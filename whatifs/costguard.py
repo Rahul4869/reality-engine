@@ -435,6 +435,10 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if table_read_runs(table_read): L.append(_line("table_read", "the older room's objections round and the Director's read", 1, S("TABLE_READ_EXTRA_INR", float), "ai_writing"))
     if G.palace_prompt_inr(): L.append(_line("palace", "the Palace playbook inside the creative prompts", 1, G.palace_prompt_inr(), "ai_writing"))
     if S("LAYMAN_PROBE_ON", bool): L.append(_line("probe", "the promise line-up: two cheap readers", 1, S("PROBE_EST_INR", float), "ai_writing", "", None, {"text:probe_gemini": 1, "text:probe_claude": 1}))
+    from whatifs import topicgate as TPG                                  # row 22 (23 Dec 2026): the topic judge reads a long video's pitches - asked only while the gate is in force; a topic that is decided is one
+    n_t = 1 if ladder else TPG.PICK_MOST
+    if S("LONG_TOPIC_JUDGE_ON", bool) and TPG.in_force(): L.append(_line("topic_judge_long", f"the topic judge reads a long video's topic before any money ({TPG.RUNS} readings a topic, at most {n_t} topic{'s' if n_t > 1 else ''})", n_t, TPG.EST_INR,
+                                                                         "ai_writing", "", None, {"text:" + TPG.JUDGE_ROLE: n_t * TPG.RUNS}))
     from whatifs.org import floor as FLOOR                                # v12 V1c: the judged floor's session (two looks of each judge) - its estimate, not a bill
     if FLOOR.on(): L.append(_line("floor", "the judged floor: two strong first-time viewers of two model families watch the opening beside the rejected video's", 1,
                                   S("VIEW_FLOOR_EST_INR", float), "ai_writing", "", None, {"watch:floor_gemini": 2, "watch:floor_claude": 2}))

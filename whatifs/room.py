@@ -275,6 +275,8 @@ def scout_and_pick(draw, ctx, episode):
 
     def showrun(good, tz, below=None):
         """The Showrunner chooses among vetted pitches and sets the spine. None when it returns no premise."""
+        from whatifs import topicgate as TPG
+        good, judge_note = TPG.order_long(good, tz, episode)       # row 22 (23 Dec 2026): the topic judge's word on a long video's topic before any money - it orders, it holds nothing
         tz_note = (SAL.PITCH_NOTE if tz and tz is p2 else                # v12 V4b (step 4, 3.4 THE PITCH): Part 2 is no Short real viewers stayed for
                    "THE OWNER'S DECISION (discussed and locked with him): the FIRST pitch. Choose it and keep its premise." if tz and tz.get("owner") else
                    "PROVEN WITH REAL VIEWERS: the FIRST pitch is the topic of our Short that real viewers stayed for. Its premise stays word for word; "
@@ -282,7 +284,7 @@ def scout_and_pick(draw, ctx, episode):
                    "TEASED AT THE END OF OUR LAST VIDEO (viewers were promised it): the FIRST pitch. Choose it and keep its premise unless it breaks a channel rule." if tz else "")
         forced = bool(tz and tz.get("ladder"))                     # MEND2 M2 ruling 7: a pitch the ladder forces is not chosen
         spine = ask("showrunner", FE.inject(GR.insert_before_json(P.fill(P.SHOWRUNNER_SET if tz and tz.get("ladder") else P.SHOWRUNNER, pitches=_j(good[:5]), draw=_j(draw), defs=_j(showrunner_defs(draw["strategies"], ctx["defs"])),
-                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode), _occasion_block()) if x)), "showrunner"), "Set the spine." if forced else "Choose and set the spine.", episode=episode, fake_key="showrunner")
+                    trends=ctx["trends"], lessons=ctx["lessons"], research=ctx.get("research", "")[:3000]), "\n".join(x for x in (PB.text_for("showrunner", draw.get("playbook")), tz_note, judge_note, CR.brief("showrunner"), _show_block(), _format_block("showrunner"), _psyche_block(episode), _occasion_block()) if x)), "showrunner"), "Set the spine." if forced else "Choose and set the spine.", episode=episode, fake_key="showrunner")
         if not spine.get("premise"): return None
         if tz and tz.get("ladder"):                                 # v12 V2c-b: the promoted Short's premise is kept word for word BY CODE (check topic_ladder compares them)
             spine["premise"] = tz["premise"]; spine["ladder"] = tz["ladder"]; spine["headline"] = spine.get("headline") or tz.get("headline") or tz["premise"]

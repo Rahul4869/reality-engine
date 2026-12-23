@@ -294,6 +294,8 @@ def _score(c, run, episode=None):
 
 def _run_ok(r): return r is not None and r[0] >= PASS_MARK and r[0] > r[1]
 
+def _after(kind): return "its word only, a long video is not held by it" if kind == "long" else "logged, replaced, never made"
+
 def judge(topic, first_line="", kind="short", title="", family="", episode=None):
     """("pass"|"fail"|"void", why) for a topic (first_line "" = the topic alone) or for the first line about to be voiced. Step 0 always, free. The model
     half only while the gate is in force (D5; in_force); a card judged before, for this version, is never paid twice. Every verdict is a row: Feature_Ledger, stage
@@ -318,7 +320,7 @@ def judge(topic, first_line="", kind="short", title="", family="", episode=None)
     if why0:
         if last is not None and last.get("status") == "fail" and _ev(last).get("step") == 0: return again(last)
         _put(p, "fail", dict(base, why=why0, step=0))
-        log(f"topic gate: {p} fails step 0 ({why0}) - logged, replaced, never made", "WARN", episode); return "fail", why0
+        log(f"topic gate: {p} fails step 0 ({why0}) - {_after(kind)}", "WARN", episode); return "fail", why0
     if last is not None and _ev(last).get("step") != 0: return again(last)
     c = card(title, first_line if first_line.strip() else topic, family); runs = []
     for run in range(RUNS):
@@ -335,7 +337,7 @@ def judge(topic, first_line="", kind="short", title="", family="", episode=None)
             why = "the claim of the first sentence could not be checked"; _put(p, "void", dict(base, why=why, scores=runs)); return "void", why
         if not cl[0]: status, why = "fail", f"the claim of the first sentence has no source behind it: {cl[1]}"
     _put(p, status, dict(base, card=c, scores=runs, why=why))
-    log(f"topic gate: {p} {'passes' if status == 'pass' else 'fails - logged, replaced, never made'}: {why}", "INFO" if status == "pass" else "WARN", episode)
+    log(f"topic gate: {p} {'passes' if status == 'pass' else 'fails - ' + _after(kind)}: {why}", "INFO" if status == "pass" else "WARN", episode)
     return status, why
 
 
@@ -367,6 +369,32 @@ def sieve(rows, kind="short"):
             st = judge(prem, "", kind, title=str(b.get("headline") or ""), family=str(b.get("family") or ""))[0]
             if live and any(_ev(r).get("scores") is not None and not _ev(r).get("again") for r in _rows(VERDICT, pid(prem))[n0:]): paid += 1
         if st == "pass" or (not live and st == ADVICE): yield b
+
+LONG_NOTE = ("A SECOND JUDGE'S WORD: some pitches carry topic_judge - passed, or not passed, by a strict judge of topics who read the title and the premise alone. Between pitches you find equally "
+             "strong take one that passed. It forbids nothing.")
+
+def order_long(pitches, fixed=None, episode=None):
+    """Row 22 of the open rows (23 Dec 2026): THE LONG VIDEO'S TOPIC BEFORE MONEY. (pitches, note): the pitches of a free choice with the judge's word on each (topic_judge), those it passed
+    first, then those it has not judged, then those it did not pass, each group in the order it came in. IT HOLDS NOTHING: the judge is proven on Shorts only, so none is dropped and none
+    is kept waiting. A topic that is decided already (`fixed`: a Short real viewers chose, his own, a promised one, Part 2) stays the first and is judged for the ledger alone - rows of
+    kind "long" are what a proof on long videos would be made of. At most PICK_MOST topics a call are paid for; while the gate is not in force only step 0 speaks, free. The cell
+    LONG_TOPIC_JUDGE_ON at FALSE, or a fault = the pitches as they came. Never raises."""
+    if not S("LONG_TOPIC_JUDGE_ON", bool): return pitches, ""
+    try:
+        live, paid, word = in_force(), 0, {}
+        for i, p in enumerate([fixed] if fixed else pitches):
+            prem, title = str(p.get("premise") or ""), str(p.get("headline") or ""); old = _rows(VERDICT, pid(prem))
+            known = any(_ev(r).get("fp") == "" and _ev(r).get("version") == version() and r.get("status") in ("pass", "fail") for r in old)
+            if live and paid >= PICK_MOST and not known: continue
+            st = judge(prem, "", "long", title=title, family=str(p.get("family") or ""), episode=episode)[0]
+            if any(_ev(r).get("scores") is not None and not _ev(r).get("again") for r in _rows(VERDICT, pid(prem))[len(old):]): paid += 1
+            if st == "pass": word[i] = "passed"
+            elif st == "fail" or st == ADVICE and step0(title, "", prem)[0]: word[i] = "not passed"
+        if fixed or not word: return pitches, ""
+        rank = {"passed": 0, None: 1, "not passed": 2}
+        return [dict(pitches[i], topic_judge=word[i]) if i in word else pitches[i] for i in sorted(range(len(pitches)), key=lambda i: rank[word.get(i)])], LONG_NOTE
+    except Exception as e:
+        log(f"topic gate: the long video's topics were not ordered ({scrub(str(e))[:120]}) - they stay as they came", "WARN", episode); return pitches, ""
 
 def voice_guard(first_line, episode):
     """AT THE VOICE STEP: once the gate is proven, the first 20 words about to be voiced must be the ones judged and passed for THIS Short (its newest
