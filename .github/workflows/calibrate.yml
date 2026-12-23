@@ -170,6 +170,7 @@ jobs:
       ep: ${{ steps.ask.outputs.ep }}
       cells: ${{ steps.ask.outputs.cells }}
       price: ${{ steps.ask.outputs.price }}
+      models: ${{ steps.ask.outputs.models }}
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -207,6 +208,7 @@ jobs:
       FILM_EP: ${{ needs.film_before.outputs.ep }}
       FILM_CELLS: ${{ needs.film_before.outputs.cells }}
       FILM_PRICE: ${{ needs.film_before.outputs.price }}
+      FILM_MODELS: ${{ needs.film_before.outputs.models }}
       WI_WORK: film_work
     steps:
       - uses: actions/checkout@v6

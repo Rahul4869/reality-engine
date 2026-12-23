@@ -1,0 +1,58 @@
+REPORT FELTK (branch desk/feltk-23dec, cut from desk/felt2-23dec 6a4c83ba; A, M and P are in)
+BOTH ROADS RUN OFFLINE END TO END with stand-in makers (CHECKED): the ordeal through shorts2.run, and the film agent from its script to the private folder. NO REAL MACHINE, MODEL OR GITHUB JOB HAS RUN ANY OF IT. Whether a film is felt is unknown. Rs 0 spent. Labels: CHECKED, MEASURED, INFERRED, NOT CHECKED.
+
+THE WORST FIRST
+1. PLAN GUARD IS RED, and with it the Checks: model names are typed in filmagent.py:9,11 and its two test files. Not my files. DUET/FILMAGENT_GUARD.diff mends it: in a scratch tree the guard was green, their 57 tests and the join passed. `git apply DUET/FILMAGENT_GUARD.diff` before a merge; the proof run does not need it.
+2. AN AGENT FILM CANNOT PASS EVERY GATE ON ITS OWN. "slop" reads a long video only; the captions', bed's and voice's checks need a voice; the film judge needs its calibration. Each says "cannot judge" by name, and that is no pass. The door files the film privately with every reason; nothing is published.
+3. The ice film he called good used USD 4.30 of machines; the stop is 4.00: gate "costguard" says no by name. Not softened.
+4. FALL-BACK, items 1 and 2 of FELT_MACHINE_2 (four kinds, three base pictures): NOT BUILT. They replace the nine kinds my order's DONE names; the agent's tools came first. The nine-kind form stands, unproven.
+5. An ordeal made by the fixed form is held by "take_look" (made, kept, never handed on) until takepick.LOOK_PROVEN is true.
+6. No daily job asks for an agent film: only the hand-started mode does.
+7. A LIMIT BROKEN: nine commits I took over early on from P and the cuts carry the owner's account name as author (as on their own public branches). Seen after the push; history is not rewritten here. All later ones are clean.
+
+ORDER OF A REAL RUN
+a) calibrate.yml mode felt_machines, until it writes the machines' pass. b) HE sets SCENE_FELT_OK to TRUE; no proof forces it. c) mode filmagent, topic quicksand. A re-started agent job is refused: start the workflow anew.
+A finished film from elsewhere: mode filmdoor with one zip link (film.mp4 + film.json: premise, title, lines, facts, maker, voice, api_usd, usd, cuts). The link must be open to read while it runs (our Drive key sees only files the app made); shut it again after.
+
+WHAT ONE RUN COSTS
+- Agent film: Claude at most USD 9 = Rs 1,053; A's own table says USD 4.3 to 8.7. Questions before and gates after: at most Rs 118. In all at most Rs 1,171 cash (costguard.lines "film"; Claude credit pays its part while it lasts). Machines: at most USD 4 of free credit.
+- Fixed form: about Rs 282 cash (INFERRED) and at most USD 3.60 free.
+- Free: every tool drawn by code, heart, breath, join, sealing.
+
+LIVE CALLERS
+| what | called at |
+|---|---|
+| library, one ordeal, refusals (kinds, ordeal.misses) | felt.py:299 |
+| asked, plan | felt.py:237, 471 |
+| takes: begin, changes, clips, shot | shorts2.py:2158, 2222, 2226, 2238 |
+| heart and breath | felt.py:817 <- shorts2.py:2284 |
+| eye-only hold | shorts2.py:2970 |
+| length and pace recorded, not held | shorts2.py:3049, filmjudge.py:1170 |
+| the lock asks the form | publicdoor.py:441 |
+| tools of the agent | filmrun.py:111 |
+| before, agent, seal, door | calibrate.yml:195, 246, 249, 302 |
+
+DONE, POINT BY POINT (CHECKED)
+- Lake ice, about 30 s, 8 clips, by the real shorts2.run: test_feltk_film, test_feltk_join.
+- A second affliction, an unknown kind, a late peak: each refused with its reason (test_feltk_ordeal).
+- The film's and the month's stop hold before a machine is asked: test_feltk_takes, test_feltk_join.
+- OFF: every form written, one made whole, on the base and here: 93 calls with the same words, every cost line the same.
+- Proof versions before = after: filmjudge 6c6385c10ac3, topicgate fd6dc0647683, stills 08c469298573. GATES not edited.
+
+FOR A AND M
+- One key more than the seam: "api_usd" (a look at a picture). filmrun._counted counts it in a share of USD 0.80 of the API stop; past it no clip is asked.
+- NEW (order of 07:56): look (one moment, one part, large) and check (the exam's question word for word; a flag, never a gate; at most about 14 a film). A: SEAM lacks both names, so filmrun adds them at the start; act() shows pictures of sheet and join only, so the agent asks sheet for look's file. One word in act() saves that turn.
+- THREE jobs, not two: "before" reads the Sheet (lock, proof, money, facts) and hands on names and numbers, model ids too, so the agent's job holds no key that posts, tells or buys. Its files travel in one encrypted artifact.
+- sharpen is by code.
+
+SMALLER CHOICES
+- SHORT_HOOK_TRIES stays 0: its judge scores curiosity and would rewrite a line over pictures already fixed. shortfacts is forced ON in both proofs.
+- FREE_MOTION_ON ships TRUE (JOB 58); nothing starts before a passed proof.
+- Checks: bubblewrap let in and the ten live days switched on, for a skipped test is red there.
+- Touched outside my list, each for the join: shortseat, shortab, filmjudge.film_verdict, specials, fakes, models.ROUTES, governor.trial_starts, dash, publicdoor, notify, org/floor, org/registry, costguard, truth's baseline, tools (rehearsal, sweep, demo, livesim, package), conftest, test_long_l7, two tests of test_feltm_film.
+
+NOT CHECKED
+Real machines with these orders; the loop with the real service; the jobs on GitHub (time, bubblewrap, the sealed file); the real Sheet and Drive in the door; the length of the real voice; how breath, heart and the code's marks sound and look on real clips.
+
+TESTS
+The wide run is still going; its count comes with the next commit.

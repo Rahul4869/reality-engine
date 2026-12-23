@@ -56,12 +56,12 @@ def why_not(name, ep):
 
 def before(name):
     from whatifs import freemotion as FM, models as M
-    ep = f"SHA{now_utc():%Y%m%d%H%M}"; cells, price = {}, {}
+    ep = f"SHA{now_utc():%Y%m%d%H%M}"; cells, price, ids = {}, {}, {}
     with _unsaid():
         why = why_not(name, ep); used = 0.0 if why else FM.used_usd()
-        if not why: mid = str(S("FILM_AGENT_MODEL") or "").strip() or M.model("opus"); fam = next((f for f in M.CLAUDE_FAMILIES if f in str(mid)), "opus"); price = M.prices(fam, mid); cells = {k: str(S(k)).strip() for k in HANDED} | {"FILM_AGENT_MODEL": str(mid)}
+        if not why: mid = str(S("FILM_AGENT_MODEL") or "").strip() or M.model("opus"); fam = next((f for f in M.CLAUDE_FAMILIES if f in str(mid)), "opus"); price = M.prices(fam, mid); cells = {k: str(S(k)).strip() for k in HANDED} | {"FILM_AGENT_MODEL": str(mid)}; ids = {f: str(M.model(f)) for f in M.CLAUDE_FAMILIES if M.model(f)}
     if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("go=false\n" if why else f"go=true\nep={ep}\ncells={json.dumps(cells)}\nprice={json.dumps(price)}\n")
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("go=false\n" if why else f"go=true\nep={ep}\ncells={json.dumps(cells)}\nprice={json.dumps(price)}\nmodels={json.dumps(ids)}\n")
     print(f"NOT BEGUN: {why}. No film was asked for." if why else f"BEGIN: {ep}, the machines have used USD {used:.2f} this month"); return 1 if why else 0
 
 # ------------------------------------------------------------------ the agent's job
@@ -70,6 +70,13 @@ def _handed():
     try: got = json.loads(os.environ.get("FILM_CELLS") or "{}"); price = {k: float(v) for k, v in json.loads(os.environ.get("FILM_PRICE") or "{}").items()}
     except (ValueError, TypeError, AttributeError): return {}
     core.FORCED.update({k: str(got[k])[:60] for k in HANDED if str(got.get(k) or "").strip()}); return price
+
+def _models_handed():
+    """His Sheet's Claude models as this job's own tab Models: its looks at pictures ask no provider's list, which may not come."""
+    from whatifs import models as M
+    try: ids = json.loads(os.environ.get("FILM_MODELS") or "{}"); rows = [{"role": f, "provider": "anthropic", "model": str(ids[f])[:60], "chosen_at": iso()} for f in M.CLAUDE_FAMILIES if ids.get(f)]
+    except (ValueError, TypeError, AttributeError): return
+    if rows: store().replace("Models", rows); M._models = None
 
 def _counted(tools, looks):
     """The tools as the loop gets them: what their looks at pictures cost is counted in `looks`, and clips are not asked when the looks could pass their share."""
@@ -95,7 +102,7 @@ def agent(name):
     if os.environ.get("GITHUB_RUN_ATTEMPT", "1") not in ("", "1"): print("The agent is not started: this job was started over, on a count of money that is old - start the workflow anew."); return 1
     try: from whatifs import filmagent as FA
     except ImportError: print("The agent is not started: its loop (whatifs/filmagent.py) is not in this tree."); return 1
-    core.quiet(t["script"]); core.FORCED["FREE_MOTION_PROOF"] = f"{iso()} pass read by the job before"; price = _handed(); mid = core.FORCED.get("FILM_AGENT_MODEL")
+    core.quiet(t["script"]); core.FORCED["FREE_MOTION_PROOF"] = f"{iso()} pass read by the job before"; price = _handed(); _models_handed(); mid = core.FORCED.get("FILM_AGENT_MODEL")
     if mid and price: FA.PRICES[mid] = price
     FA.SEAM = tuple(dict.fromkeys((*getattr(FA, "SEAM", ()), *FT.TOOLS)))      # the loop offers only the names it knows: here it is told every tool of the list
     core.FORCED["FILM_AGENT_API_USD"] = f"{S('FILM_AGENT_API_USD', float) - LOOKS_USD:g}"; looks = []; wd = os.path.realpath(_wd())
