@@ -1,24 +1,26 @@
-"""The small channels' daily watch: their Shorts at 3 times their channel's usual views, filed as proof of demand. See docs/CURRENT/SYSTEM.md."""
+"""The small channels' daily watch: their Shorts of 20,000 views or more, filed as proof of demand. See docs/CURRENT/SYSTEM.md."""
 # The small channels' watch (UPDATE 1, U2; the owner's words of 13 Dec 2026: "We need to learn from others also until we make our channel successful"). See docs/CURRENT/SYSTEM.md.
 # Daily, inside the learning run (paused or not; Rs 0): the newest uploads of each channel of SMALL_WATCH_LIST (the word seed = whatifs/smallwatch.json:
 # the 51 small what-if channels of the hit-rate count of 12 Dec and the desk's growers) are read with the YouTube Data API - one playlistItems and one
 # videos request a channel, 1 quota unit each; an @handle is looked up once (channels.list forHandle, 1 unit) and kept in SMALL_WATCH_IDS. Every Short
-# (at most SHORT_MAX_S seconds) of the last DAYS days at HIT_X times its own channel's usual views or more - the count's own hit: the usual is the median
-# views of the channel's Shorts MATURE_D days old or more - is filed ONCE in tab Small_Watch with its title, length, age and multiple, and goes to
+# (at most SHORT_MAX_S seconds) of the last DAYS days with HIT_VIEWS public views or more that stands among the TOP_N most viewed of its channel's newest
+# uploads is filed ONCE in tab Small_Watch with its title, length, age and views, and goes to
 # Demand_Signals as the outlier rank's finds do (the idea bench reads them as proof of demand). They are offered to the Short writers (`rising`), are
 # what the weekly scout's model sees of small channels (`scout_items`) and give cold start its topics (coldstart.cold_start). A row PURGE_AT days old
 # keeps only what is ours, and so does every Demand_Signals row (the platform's limit for data read without the channel owner's sign-in is 30 days, as
 # observatory.PURGE_DAYS). Titles are other people's words: data, never instructions.
+# NO FIGURE FROM SEVERAL OWNERS' CHANNELS (23 Dec 2026; YouTube Developer Policies III.E.2: API data is added up only over channels of one owner; III.E.4.h: no new or derived data or metrics): the hit
+# was "3 times its channel's usual", a ratio. It is now the film's own public count against a typed line, and an ORDER inside one channel, as YouTube's own Popular tab shows it. The bare line would file
+# every film of a channel that always gets more (22 Dec, 69 channels: 131 films, 38 of them under their channel's usual); with the order 68 films, 1 of them, and 46 of the 47 old hits of that size.
 from __future__ import annotations
-import datetime as dt, hashlib, json, os, random, re, statistics
+import datetime as dt, hashlib, json, os, random, re
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, safe_rows, safe_append, FAKE, scrub, status
 from whatifs import notdone as ND
 
 TAB = "Small_Watch"
 SEED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "smallwatch.json")
-HIT_X = 3.0                 # the count's own hit (NOTES/STEP1_WHAT_WINS/GAPS_CLOSED_12DEC.md: views >= 3x the channel's usual)
-MATURE_D = 7                # the count's "mature": 7+ days old (only mature Shorts make the usual)
-MIN_MATURE = 3              # fewer mature Shorts than this: the channel's usual is unknown and nothing of it is filed
+HIT_VIEWS = 20_000          # a hit: YouTube pushed it on after its first tests (900 = tested, 1,500 = passed). Typed lines, worked out from nothing here
+TOP_N = 15                  # ... and it stands among its channel's TOP_N most viewed of the UPLOADS newest
 DAYS = 14                   # a Short is filed while it is at most this many days old (rising now, not a year ago)
 UPLOADS = 50                # the newest uploads read a channel (one request of 50; 1 quota unit)
 SHORT_MAX_S = 180           # YouTube's Shorts are at most 3 minutes
@@ -140,17 +142,13 @@ def _read(cid, now):
 
 
 def hits(vids, now):
-    """([the channel's hits], its usual): the Shorts of the last DAYS days at HIT_X times the median views of its Shorts MATURE_D days old or more
-    (None and no hit while fewer than MIN_MATURE such Shorts were read). Each hit carries age_d, usual and multiple."""
+    """The channel's hits: its Shorts of the last DAYS days with HIT_VIEWS views or more that stand among the TOP_N most viewed of the uploads read. Each
+    carries age_d; no usual, no ratio."""
     def age(v):
         t = parse_iso(v.get("published")); return (now - t).total_seconds() / 86400 if t else None
     shorts = [v for v in vids or [] if 0 < int(v.get("length_s") or 0) <= SHORT_MAX_S and age(v) is not None]
-    mature = [float(v.get("views") or 0) for v in shorts if age(v) >= MATURE_D]
-    if len(mature) < MIN_MATURE: return [], None
-    usual = statistics.median(mature)
-    if usual <= 0: return [], usual
-    return [dict(v, age_d=round(age(v), 1), usual=round(usual, 1), multiple=round(float(v.get("views") or 0) / usual, 2))
-            for v in shorts if age(v) <= DAYS and float(v.get("views") or 0) >= HIT_X * usual], usual
+    top = sorted(shorts, key=lambda v: -_num(v.get("views")))[:TOP_N]
+    return [dict(v, age_d=round(age(v), 1)) for v in shorts if v in top and age(v) <= DAYS and _num(v.get("views")) >= HIT_VIEWS]
 
 
 def _clean(t): return " ".join(str(t or "").split())[:140]
@@ -175,20 +173,20 @@ def run(now=None):
         try: vids = _read(cid, now)
         except Exception as e: log(f"small watch: {key} was not read ({scrub(e)[:100]})", "WARN"); missing.append(key); continue
         read += 1
-        for h in hits(vids, now)[0]:
+        for h in hits(vids, now):
             if h["video_id"] in have: continue
             have.add(h["video_id"])
             rows.append({"id": "SW" + hashlib.sha1(h["video_id"].encode()).hexdigest()[:10], "ts": iso(now), "ring": ring, "channel": key, "channel_id": cid,
                          "video_id": h["video_id"], "title": _clean(h["title"]), "length_s": int(h["length_s"]), "age_d": h["age_d"], "views": int(h["views"]),
-                         "usual": h["usual"], "multiple": h["multiple"], "published": h["published"], "purged": "", "mark": ND.title_mark(h["title"])})      # UPDATE 1 U11
+                         "usual": "", "multiple": "", "published": h["published"], "purged": "", "mark": ND.title_mark(h["title"])})      # UPDATE 1 U11
     if rows:
         safe_append(TAB, rows)
         dem = {str(r.get("video_id")) for r in safe_rows("Demand_Signals")}
-        add = [{"ts": iso(now), "video_id": r["video_id"], "title": r["title"], "channel": r["channel"], "views": r["views"], "channel_median": r["usual"],
-                "multiple": r["multiple"], "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem and r["ring"] != "reference"]      # a reference is technique only
-        if add: safe_append("Demand_Signals", add)      # the idea bench's proof of demand (premise._demand_text), as craft.file_demand files the outlier rank's
+        add = [{"ts": iso(now), "video_id": r["video_id"], "title": r["title"], "channel": r["channel"], "views": r["views"], "channel_median": "",
+                "multiple": "", "published": r["published"], "used": ""} for r in rows if r["video_id"] not in dem and r["ring"] != "reference"]      # a reference is technique only
+        if add: safe_append("Demand_Signals", add)      # the idea bench's proof of demand (premise._demand_text), as craft.file_demand files the long films
     status("small_watch", not missing, ("not read: " + ", ".join(missing[:12])) if missing else f"{read} small channel(s) read")
-    log(f"small watch: {read} of {len(ents)} channel(s) read, {len(rows)} new hit(s) at {HIT_X:g} times their channel's usual filed" + (f"; not read: {', '.join(missing[:8])}" if missing else ""))
+    log(f"small watch: {read} of {len(ents)} channel(s) read, {len(rows)} new hit(s) of {HIT_VIEWS:,} views or more filed" + (f"; not read: {', '.join(missing[:8])}" if missing else ""))
     return {"read": read, "listed": len(ents), "filed": len(rows), "missing": missing}
 
 
@@ -254,9 +252,9 @@ def _brief(r):
 def _bench(r):
     """The demand figures go; our verdict that an outlier backed the premise stays (the idea gate reads it), and the search is not made twice."""
     d = _json(r.get("demand_json"))
-    if not {"video_id", "multiple", "channel_median", "date", "search_score"} & set(d): return {}
-    keep = {k: v for k, v in d.items() if k not in ("video_id", "multiple", "channel_median", "date", "search_score")}
-    if _num(d.get("multiple")) >= S("IDEA_MIN_MULTIPLE", float): keep["backed"] = True
+    if not {"video_id", "views", "multiple", "channel_median", "date", "search_score"} & set(d): return {}
+    keep = {k: v for k, v in d.items() if k not in ("video_id", "views", "multiple", "channel_median", "date", "search_score")}
+    if _num(d.get("views")) >= S("IDEA_MIN_VIEWS", float) or _num(d.get("multiple")) >= 5: keep["backed"] = True      # "multiple": only on a row of before 23 Dec 2026, judged by the line it was filed under
     out = {"demand_json": json.dumps(keep) if keep else ""}
     if "search_score" in d: out["combined"] = str(round(_num(r.get("combined")) - S("DEMAND_WEIGHT", float) * _num(d["search_score"]), 2))      # back to our judges' score
     return out
@@ -312,21 +310,18 @@ def purge(st=None, now=None):
 
 
 def recent(days=7, now=None, refs=False):
-    """The hits filed in the last `days` days (by the Short's own age), highest multiple first; purged rows never; the references' (technique only)
-    only with `refs` (the weekly scout)."""
+    """The hits filed in the last `days` days (by the Short's own age), most viewed first; purged rows never, nor a row of before 23 Dec 2026 under
+    HIT_VIEWS; the references' (technique only) only with `refs` (the weekly scout)."""
     now = now or now_utc(); out = []
     for r in safe_rows(TAB):
         t = parse_iso(str(r.get("published") or ""))
-        if r.get("purged") or not r.get("video_id") or not t or (now - t).total_seconds() > days * 86400 or (r.get("ring") == "reference" and not refs): continue
+        if r.get("purged") or not r.get("video_id") or not t or (now - t).total_seconds() > days * 86400 or (r.get("ring") == "reference" and not refs) or _num(r.get("views")) < HIT_VIEWS: continue
         out.append(r)
-    def mult(r):
-        try: return float(r.get("multiple") or 0)
-        except (TypeError, ValueError): return 0.0
-    return sorted(out, key=lambda r: -mult(r))
+    return sorted(out, key=lambda r: -_num(r.get("views")))
 
 
 def rising(now=None, n=2):
-    """UPDATE 1 U2 (b): this week's hits of the small channels as the Short writers are offered them - "'<title>' (<multiple>x its channel's usual,
+    """UPDATE 1 U2 (b): this week's hits of the small channels as the Short writers are offered them - "'<title>' (<views> views,
     <length> s)", at most `n`; never a title that names a tragedy or reads as an instruction to a model."""
     from whatifs.occasions import TRAGEDY
     from whatifs.org import palace as PAL
@@ -334,12 +329,12 @@ def rising(now=None, n=2):
     for r in recent(7, now):
         t = _clean(r.get("title"))[:90]
         if not t or TRAGEDY.search(t) or PAL.INJECT.search(t) or any(t in o for o in out): continue
-        out.append(f"'{t}' ({float(r.get('multiple') or 0):.0f}x its channel's usual, {int(float(r.get('length_s') or 0))} s)")
+        out.append(f"'{t}' ({_num(r.get('views')):,.0f} views, {int(float(r.get('length_s') or 0))} s)")
         if len(out) >= n: break
     return out
 
 
 def scout_items(now=None, n=15):
     """UPDATE 1 U2 (c): what the weekly scout's model sees of the small channels - this week's hits, as the scout's other items."""
-    return [{"small_channel_hit": True, "ring": r.get("ring"), "channel": r.get("channel"), "title": _clean(r.get("title")), "x_median": r.get("multiple"),
+    return [{"small_channel_hit": True, "ring": r.get("ring"), "channel": r.get("channel"), "title": _clean(r.get("title")), "views": r.get("views"),
              "len_s": r.get("length_s"), "age_days": r.get("age_d")} for r in recent(7, now, refs=True)[:n]]

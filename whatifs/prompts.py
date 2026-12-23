@@ -224,7 +224,7 @@ title/thumbnail promise vs script. Return JSON: {"ok":true,"problems":[{"where":
 PACKAGE: @@PKG@@"""
 
 TRENDS = """You are a YouTube + Instagram growth researcher. Use Google Search for the last 14 days. Report ONLY verifiable, current findings.
-1) Exploding videos (views far above the channel's normal) in science, what-if, curiosity, explainer and viral-fact niches, plus these channels: @@CHANNELS@@.
+1) Exploding videos (watched by very many people right now) in science, what-if, curiosity, explainer and viral-fact niches, plus these channels: @@CHANNELS@@.
 2) For each: title pattern, thumbnail pattern, hook in first 5 s, length, pacing, story structure, humour use, and why it likely popped.
 3) Platform changes in the last 14 days (YouTube, Instagram, Facebook): algorithm, monetisation, AI-content policy, Shorts/Reels features.
 4) 5 rising topics/angles in curiosity content.

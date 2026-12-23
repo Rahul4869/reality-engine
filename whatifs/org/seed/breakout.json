@@ -3,9 +3,9 @@
               "evidence": [{"source": "Breakout Protocol research, 8-9 Nov 2026 (handoff research digest)", "date": "2026-11-09", "type": "research digest"}]},
  "items": [
   {"key": "bp.idea_first", "title": "Idea first: greenlight only with outlier evidence",
-   "summary": "A premise is greenlit only with outlier evidence - a comparable video at 5 times its channel's median or more - plus a saturation check. The idea decides most of the result before a word is written.",
+   "summary": "A premise is greenlit only with outlier evidence - a comparable film of another channel with 20,000 views or more - plus a saturation check. The idea decides most of the result before a word is written.",
    "departments": ["D4", "D2", "D1"], "stages": ["ideation", "research", "planning"], "topic_tags": ["idea", "outlier", "premise"],
-   "applied_in": ["contract:idea_evidence", "setting:IDEA_MIN_MULTIPLE", "whatifs/enforce.py:premise_evidence"]},
+   "applied_in": ["contract:idea_evidence", "setting:IDEA_MIN_VIEWS", "whatifs/enforce.py:premise_evidence"]},
   {"key": "bp.packaging_first", "title": "Packaging before script, with a promise contract",
    "summary": "Titles and thumbnails are made before the script (many titles times several thumbnails, judged at phone size 168x94) and form a promise contract: the video must show what the package promised, on screen, early.",
    "departments": ["D5", "D4"], "stages": ["packaging", "writing"], "topic_tags": ["title", "thumbnail", "promise"],

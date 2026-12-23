@@ -105,7 +105,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | palace_injected | script | the Knowledge Palace playbook was inside the model prompt of every creative run's key call (the writer, the packager, the director), and the exact text is stored |
 | palace_cited | script | every creative run cited Palace knowledge it really applied: each counted citation has a quote that code found in the final output |
 | canon_in_brief | script | the writer was given the show's canon (cast and the newest aired case), called back to that case in a line of the final script, and wrote this episode's case record |
-| idea_evidence | script | the premise is backed by an outlier at IDEA_MIN_MULTIPLE x |
+| idea_evidence | script | the premise is backed by a film of others with IDEA_MIN_VIEWS views or more |
 | joke_density | script | a [PUNCH] line at least every JOKE_EVERY_SEC_LONG seconds |
 | send_and_awe | script | a [SEND] moment and an [AWE] peak (not in the last 20%) |
 | hook_lab | script | 15-candidate Hook Lab, best opening applied |
@@ -240,7 +240,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | JOKE_EVERY_SEC_LONG | 15 | at least one [PUNCH] line per this many seconds of narration (long) |
 | VISUAL_CHANGE_MAX_S | 4 | V2 - longest a picture state may hold in a long video (graphics / clips 2x) |
 | PROMISE_BY_SEC | 5 | v12 V1: 5 (was 30) - the promise is the FIRST picture of the video. v11: the thumbnail/title promise must be on screen by this second of a long video |
-| IDEA_MIN_MULTIPLE | 5 | outlier multiple required |
+| IDEA_MIN_VIEWS | 20000 | v11.1, 23 Dec 2026: the public views a film of another channel needs to back a premise (was: a multiple of its channel's usual) |
 
 **Owner**
 
@@ -477,7 +477,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/dash.py | The phone dashboard's data snapshot and its taps (never contains secrets, scripts or unreleased premises). |
 | whatifs/data.py | Seed data loaded into the Sheet at setup: topic grids, banned list, strategy pools, director lessons. |
 | whatifs/deeptrial.py | The monthly Deep Trial: one long slot a month becomes a ~20-minute episode. |
-| whatifs/demand.py | Search-demand score for bench premises from the YouTube search API (no scraping). |
+| whatifs/demand.py | Search demand for bench premises from the YouTube search API (no scraping): did one film on this idea get there. |
 | whatifs/digests.py | The daily and weekly WhatsApp briefs, built only from the owner view. |
 | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
 | whatifs/dollar.py | What a dollar costs him in rupees, read once a day from the European Central Bank's free file. |
@@ -573,7 +573,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/showfx.py | The trial's signature devices drawn by code at render time (reconstruction stack, HUD, jury meter, exhibit pins, teacup, letterbox). |
 | whatifs/similarity.py | Script similarity guard: a MinHash fingerprint of every final script, compared with the last 10. |
 | whatifs/slop.py | Slop Guard: one 0-100 'AI slop' risk score per video from existing measurements. |
-| whatifs/smallwatch.py | The small channels' daily watch: their Shorts at 3 times their channel's usual views, filed as proof of demand. |
+| whatifs/smallwatch.py | The small channels' daily watch: their Shorts of 20,000 views or more, filed as proof of demand. |
 | whatifs/sound.py | Sound design: code-generated textures under the shots, per-world beds, story events and a music bed that moves. |
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
@@ -773,7 +773,7 @@ By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, pol
 |---|---|---|---|---|---|---|
 | D0 | Owner Office | tick | desk (whatifs/org/desk.py) | brief | - | WA_ON, DASH_ON |
 | D1 | Strategy & Planning | daily | review (whatifs/cli.py) | brief | - | STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS, VIDEOS_PER_MONTH_EST, FORMAT_SHARE_F1, FORMAT_SHARE_F2, FORMAT_SHARE_F3, THINK_BOOST_VARIANTS, SHORTS_PER_WEEK, SHORTS_PER_MONTH, MOVING_SHARE_LONG, DEEP_TRIAL_ON, CASEFILES_ON, DRAWN_SHARE_PCT, EXPLORE_ROUNDS_WEEK, DEPT_LINE_N, DEPT_LINE_HIST_MIN, DEPT_LINE_BAND_PCT |
-| D2 | R&D - Research | daily | daily (whatifs/cli.py), weekly (whatifs/cli.py), observe (whatifs/cli.py), brief (whatifs/cli.py), trends (whatifs/cli.py) | brief | 300 | RESEARCH_ON, IDEA_MIN_MULTIPLE, RESEARCH_PER_WEEK, ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA |
+| D2 | R&D - Research | daily | daily (whatifs/cli.py), weekly (whatifs/cli.py), observe (whatifs/cli.py), brief (whatifs/cli.py), trends (whatifs/cli.py) | brief | 300 | RESEARCH_ON, IDEA_MIN_VIEWS, RESEARCH_PER_WEEK, ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA |
 | D3 | Review Board | weekly | assess (whatifs/cli.py) | brief | 120 | BOARD_MIN_EVIDENCE |
 | D4 | Creative - Ideation & Writers' Room | episode | write (whatifs/episode.py), draft (whatifs/preview.py) | brief | - | ROOM_MODE, ROOM_V2_DRAFTS, REHOOK_MAX_GAP_SEC, JOKE_EVERY_SEC_LONG, COLD_OPEN_LORE_FREE_SEC, DOCTOR_SHARE_PCT |
 | D5 | Packaging | episode | package (whatifs/episode.py), rescue (whatifs/manage.py) | brief | - | PROMISE_BY_SEC |
@@ -867,7 +867,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | DEPT_LINE_HIST_MIN | D1 | int | 3 to 20 | 1 | up: it weakens a quality gate | the next complete run |
 | DEPT_LINE_BAND_PCT | D1 | int | 2 to 40 | 2 | up: it weakens a quality gate | the next complete run |
 | RESEARCH_ON | D2 | bool | - | - | off: it switches off something you rely on | research |
-| IDEA_MIN_MULTIPLE | D2 | float | 2 to 20 | 2 | down: it weakens a quality gate | idea_evidence |
+| IDEA_MIN_VIEWS | D2 | int | 5000 to 1e+06 | 50000 | down: it weakens a quality gate | idea_evidence |
 | RESEARCH_PER_WEEK | D2 | int | 1 to 8 | 2 | up: it costs more money | research_cadence |
 | ASPECT_STALE_DAYS | D2 | int | 14 to 120 | 15 | - | aspect_map |
 | OBS_CAP_INR | D2 | int | 0 to 150 | 50 | up: it costs more money | research_cadence |

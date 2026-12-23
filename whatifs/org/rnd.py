@@ -320,7 +320,7 @@ def gaps(st=None, now=None):
     try:
         ol = [r for r in _recent(st.rows("Outlier_Lab"), OUTLIER_DAYS, now) if r.get("video_id") and not str(r.get("status") or "").startswith(("intake failed", "no answer"))]
         for r in ol[-3:]:
-            add("outlier", r["video_id"], f"The video '{str(r.get('title') or '')[:120]}' (YouTube id {r['video_id']}) far outperformed its channel this fortnight. "
+            add("outlier", r["video_id"], f"The video '{str(r.get('title') or '')[:120]}' (YouTube id {r['video_id']}) of another channel was among the most watched of its kind this fortnight. "
                 f"Which of its techniques would work in a stop-motion courtroom science comedy, and what evidence shows they work beyond this one video?",
                 "technique", ["D4", "D5"], "P2", 2)
     except Exception as e: log(f"research agenda: outliers not read: {scrub(e)[:120]}", "WARN")

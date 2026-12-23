@@ -60,13 +60,13 @@ def test_the_writer_is_told_his_notebook_the_techniques_that_fit_and_the_premise
                                           "applies_when": "moon, sun | shorts"},
                                          {"ts": "2026-12-01", "video_id": "v2", "hook_device": "a volcano card", "status": "active", "applies_when": "volcano | shorts"}])
     store().append("Premise_Bench", [{"bench_id": "BX1", "added": core.iso(), "status": "READY", "premise": PREMISE, "family": "F09_space", "combined": "8",
-                                      "src": "outlier", "demand_json": json.dumps({"video_id": "abc", "multiple": 4.2})}])
+                                      "src": "outlier", "demand_json": json.dumps({"video_id": "abc", "views": 420000})}])
     topic = SH.pick_topic(None)
-    assert topic["premise"] == PREMISE and topic["demand"]["multiple"] == 4.2, topic                                 # pick_topic keeps the row's demand
+    assert topic["premise"] == PREMISE and topic["demand"]["views"] == 420000, topic                                 # pick_topic keeps the row's demand
     seen = _prompts(monkeypatch)
     SH.write(topic, "S1", "you_pov", "SHC9", [])
     p = seen[0][1]
-    assert "Open on the thing itself" in p and "a moon falling toward the lens" in p and "a volcano card" not in p and "4.2 times" in p, p
+    assert "Open on the thing itself" in p and "a moon falling toward the lens" in p and "a volcano card" not in p and "420,000 views" in p, p
     assert len(SH._company(topic, "SHC9")) <= SH.COMPANY_MAX
     store().append("Craft_Notebook", [{"added": "2026-12-01", "note": "x" * 3000, "priority": "9", "active": "TRUE"}])
     assert len(SH._company(topic, "SHC9")) <= SH.COMPANY_MAX                                                          # a long notebook never bloats the prompt
@@ -81,9 +81,9 @@ def test_the_weekly_technique_search_also_reads_short_videos_and_keeps_demand_to
         calls.append((path, dict(params)))
         if path == "search": return {"items": [{"id": {"videoId": f"{params['videoDuration']}{k}"}} for k in range(params["maxResults"])]}
         if path == "videos": return {"items": [{"id": i, "snippet": {"title": f"t {i}", "channelTitle": "c", "description": "d", "channelId": "UCx", "publishedAt": "2026-12-01T00:00:00Z"},
-                                               "statistics": {"viewCount": "900000"}} for i in params["id"].split(",")]}
+                                               "statistics": {"viewCount": "1900000"}} for i in params["id"].split(",")]}
         return {"items": []}
-    monkeypatch.setattr(CR, "FAKE", False); monkeypatch.setattr(CR, "_yt", yt); monkeypatch.setattr(CR, "channel_median", lambda cid, n=15: 1000.0)
+    monkeypatch.setattr(CR, "FAKE", False); monkeypatch.setattr(CR, "_yt", yt)
     n = core.S("TECHNIQUE_MAX_VIDEOS", int)
     vids = CR.fetch_videos()
     searches = [p for path, p in calls if path == "search"]

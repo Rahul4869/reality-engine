@@ -341,7 +341,7 @@ def test_the_purge_is_judged_with_everything_off(obs, off):
 
 def test_from_the_launch_to_the_pilot_nothing_watches_an_outside_hit(monkeypatch):
     from whatifs import cli as CLI
-    assert core.DEFAULTS["OBSERVATORY_ON"][0] == "TRUE" and core.DEFAULTS["OBS_LAB_ENDS_ON"][0] == "TRUE"      # STAGE 1B item 4: ships on (a pin moved BY DESIGN); with its switch FALSE nothing watches, as before
+    assert core.DEFAULTS["OBSERVATORY_ON"][0] == "FALSE" and core.DEFAULTS["OBS_LAB_ENDS_ON"][0] == "TRUE"      # 23 Dec 2026: ships off (tests/test_viewers_23dec.py); with its switch FALSE nothing watches, as before
     t = [NOW]; _clock(monkeypatch, t); org_on(); core.set_setting("OBS_WATCHLIST", SIX)
     core.set_setting("OBSERVATORY_ON", "FALSE"); core.set_setting("OBS_LAB_ENDS_ON", "TRUE"); calls = _plant(monkeypatch, lambda n, s: s)
     assert OL.run() == [] and OBS.due() is False and OBS.schedule_issues() == []

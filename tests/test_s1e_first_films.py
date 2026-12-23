@@ -15,8 +15,8 @@ NOW = dt.datetime(2026, 12, 21, 6, 10, tzinfo=UTC)                     # 11:40 a
 
 def _hit(vid, mult, age_d=2, ring="small", purged=""):
     core.store().append(SW.TAB, [{"id": "W" + vid[:6] + str(mult), "ts": core.iso(NOW), "ring": ring, "channel": "another channel", "channel_id": "a-made-up-id",
-                                  "video_id": vid, "title": "another channel's title", "length_s": "38", "age_d": str(age_d), "views": "90000", "usual": "10000",
-                                  "multiple": str(mult), "published": core.iso(NOW - dt.timedelta(days=age_d)), "purged": purged, "mark": ""}])
+                                  "video_id": vid, "title": "another channel's title", "length_s": "38", "age_d": str(age_d), "views": str(int(mult * 10000)),
+                                  "published": core.iso(NOW - dt.timedelta(days=age_d)), "purged": purged, "mark": ""}])
 
 def _d_made(n):
     core.store().append("Specials", [{"ts": core.iso(NOW - dt.timedelta(days=k + 1)), "id": f"SHOLD{k}", "kind": "short", "title": "an earlier one", "format": "D",
@@ -43,7 +43,7 @@ def test_the_first_form_d_short_reaches_him_with_the_film_its_hour_and_a_top_sho
     assert "This is Short 1 of the first 3 in the new form" in t and LK.FIRST_D == 3, t
     assert "It goes public Tue 22 Dec, 11:40 am (India time) unless you tap Don't publish." in t, t   # the hour: 24 hours on, in his time
     assert NT.his_time(c["expires_at"]) == "Tue 22 Dec, 11:40 am"                                     # ... and it is the hour the card's own clock ends
-    assert "Beside it, a top Short of this niche this week (9x its channel's usual): https://www.youtube.com/shorts/abcDEF12345" in t and "zzzzzzzzzzz" not in t, t
+    assert "Beside it, a top Short of this niche this week (94,000 views): https://www.youtube.com/shorts/abcDEF12345" in t and "zzzzzzzzzzz" not in t, t
     assert "another channel's title" not in t                                                         # other people's words never reach his card
     assert c["default_action"] == "posted after 24 hours when its checks passed" and "If you do nothing for 24 hours it is posted by your silence" in t
     clock[0] = NOW + dt.timedelta(hours=25); NT.expire_defaults(now=clock[0]); assert posted == [sid], posted      # NOT a manual gate: his silence posts what the gate passed
@@ -74,5 +74,5 @@ def test_only_a_clean_public_id_of_this_weeks_watch_becomes_an_address(monkeypat
     _hit("purgedPURGED", 50.0, purged=core.iso(NOW)); _hit("referenceREF", 40.0, ring="reference"); _hit("old_old_old1", 30.0, age_d=SW.DAYS + 3)
     _hit("bad id/../x?y=1", 20.0); _hit("goodGOOD_-1", 6.6)
     line = TO.first_films("SHX", "D", 24)
-    assert "https://www.youtube.com/shorts/goodGOOD_-1" in line and "(7x its channel's usual)" in line, line
+    assert "https://www.youtube.com/shorts/goodGOOD_-1" in line and "(66,000 views)" in line, line
     assert not any(x in line for x in ("purgedPURGED", "referenceREF", "old_old_old1", "bad id", "../")), line

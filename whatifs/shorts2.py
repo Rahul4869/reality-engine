@@ -527,7 +527,7 @@ def _lean_order(bench):
     return out
 
 def _demand(row):
-    """COMPANY C2 (c): the demand evidence a bench row carries (premise.bench_pitches reads the same cell): {video_id, multiple, ...}, {} when none."""
+    """COMPANY C2 (c): the demand evidence a bench row carries (premise.bench_pitches reads the same cell): {video_id, views, ...}, {} when none."""
     try: d = json.loads(row.get("demand_json") or "{}") if str(row.get("demand_json") or "").strip().startswith("{") else {}
     except ValueError: d = {}
     return d if isinstance(d, dict) else {}
@@ -952,8 +952,8 @@ def _company(topic, ep, rs=None):
         if nb: out.append(cap("THE OWNER'S CRAFT NOTEBOOK (follow it): " + nb, 160))
         tq = CR.techniques_text(topic=str(topic.get("premise") or "")).split("\n", 1)
         if len(tq) > 1 and tq[1].strip(): out.append(cap("TECHNIQUES THAT FIT THIS PREMISE (observed in top videos; a tool, never a rule; never copy a scene): " + tq[1], 200))
-        d = topic.get("demand") or {}
-        if str(d.get("multiple") or "").strip(): out.append(f"DEMAND: a video on this premise drew {float(d['multiple']):.1f} times its channel's usual views: viewers already want it.")
+        v = float((topic.get("demand") or {}).get("views") or (topic.get("near") or {}).get("views") or 0)
+        if v > 0: out.append(f"DEMAND: a film of another channel close to this premise has {v:,.0f} views: viewers already want it.")
     except Exception as e: log(f"Short {ep}: the craft notes were not read for its writers ({scrub(e)[:100]})", "WARN", ep)
     txt = "\n".join(out)
     return (txt[:COMPANY_MAX - 1] + "\n") if txt else ""
@@ -1038,7 +1038,7 @@ def _rules_and_brief(topic):
 SMALL_OFFER_CHARS = 300      # UPDATE 1 U2 (b): the most characters of the small channels' hits offered to a Short's writers, beside the week's offer (about 75 tokens)
 
 def _small_offer(now=None):
-    """UPDATE 1 U2 (b): this week's hits of the small channels (3 times their channel's usual views or more), OFFERED to the Short's writers as the
+    """UPDATE 1 U2 (b): this week's hits of the small channels (smallwatch.HIT_VIEWS views or more), OFFERED to the Short's writers as the
     week's rising angles - an angle that fits, never a title to copy ('' with SMALL_WATCH_ON FALSE or no hit this week). Never raises."""
     if not S("SMALL_WATCH_ON", bool): return ""
     try:

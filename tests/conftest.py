@@ -38,7 +38,7 @@ OLD_TURN = {"DRAWN_TURN_ON": "FALSE"}      # v12 F305: the older tests - and B8'
 OLD_SCREENS = {"TWO_SCREENS_ON": "FALSE", "HD_GATE_ON": "FALSE"}
 # v12 V5: ... and without the aspect map and the Observatory (each entry is added in the step of the batch that adds its cell). The batch's own tests are tests/test_v12_v5_<n>.py.
 OLD_OBS = {"ASPECT_MAP_ON": "FALSE", "OBS_LAB_ENDS_ON": "FALSE", "EVIDENCE_FIRST_ON": "FALSE", "LOOK_GUARD_ON": "FALSE",
-           "OBSERVATORY_ON": "FALSE", "OBS_WATCHLIST": "", "OBS_ON_DONE": "test"}      # STAGE 1B item 4: ... and with the Observatory off and its list empty, as they were written (its own tests: tests/test_stage1b.py)
+           "OBSERVATORY_ON": "FALSE", "OBS_WATCHLIST": "", "OBS_OFF_DONE": "test"}      # STAGE 1B item 4: ... and with the Observatory off and its list empty, as they were written (its own tests: tests/test_stage1b.py)
 OLD_COUNCIL = {"COUNCIL_ON": "FALSE", "PALACE_PLAYBOOK_TOKENS_BY_DEPT": '{"D4": 2400}'}      # v12 B6b: the older tests run without the Council (test_v12_council_*)
 # v12 B7: ... and with the repair loop off (a failure holds at once, as before B7). The batch's own tests are tests/test_v12_repair_<n>.py.
 OLD_REPAIR = {"REPAIR_LOOP_ON": "FALSE"}
