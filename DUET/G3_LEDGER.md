@@ -1,9 +1,9 @@
 # G3_LEDGER - every joined thing, looked up again in the joined code (23 Dec 2026)
 Made by code from the branches' own diffs, on `desk/g3online-23dec` at a91e8c5a. One row for each function, constant, cell, table row or file a branch brought or changed.
 Not in the rows: tests, papers and docs/CURRENT.
-**GROUP 4 stands below group 3** (forever, tools, outside, on `desk/g4online-23dec` at 27cec26a). The line numbers of group 3's rows are those of group 3's branch;
-all 998 rows of both groups were looked up once more in the last tree of group 4: nothing is gone but the three things
-of group 3's finding 1 (CHECKED).
+**GROUP 4 stands below group 3** (forever, tools, outside, the small numbers, group 2 finished, on `desk/g4online-23dec`). On that branch EVERY row of both groups, group 3's too,
+was followed once more into the last tree by code: its line, its caller's line and that its name still stands there (1,163 rows). Nothing is gone but the three things of group 3's
+finding 1; one body moved (shorts2._face to render.face). On `desk/g3online-23dec` the same paper holds group 3's own line numbers (CHECKED).
 
 How to read a row
 - **file:line**: where it stands in the joined code. Paths are under whatifs/ unless they say more.
@@ -24,31 +24,31 @@ How to read a row
 
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
-| LOOK_GIVES | new | looks.py:164 | looks.py:171 _fit | data | test_s1d_look::test_the_look_cell_picks_the_style_text | same |
-| _fit() | changed | looks.py:166 | looks.py:340 buyer (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| buyer() | changed | looks.py:330 | shorts2.py:2111 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| parallax_segment() | changed | render.py:242 | episode.py:504 Job.rerender_times (+2) | reads LIFE_LAYER_ON FALSE, PARTICLES_ON TRUE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| LOOK_GIVES | new | looks.py:179 | looks.py:186 _fit | data | test_s1d_look::test_the_look_cell_picks_the_style_text | same |
+| _fit() | changed | looks.py:181 | looks.py:359 buyer (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| buyer() | changed | looks.py:349 | shorts2.py:2126 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| parallax_segment() | changed | render.py:254 | episode.py:504 Job.rerender_times (+2) | reads LIFE_LAYER_ON FALSE, PARTICLES_ON TRUE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
 | VIEW_ZOOM | new | shortab.py:370 | shortab.py:396 views | data | test_cuts_22dec::test_a_plan_counts_only_the_cuts_its_file_will_show | same |
 | VIEW_SEEN | new | shortab.py:371 | shortab.py:411 cut_seen | data | through cut_seen: test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
 | views() | changed | shortab.py:373 | beat.py:109 _first_cut (+3) | on; its caller reads SHORT_MOTION_ON TRUE | test_beat_22dec::test_paced_keeps_the_plan_nearest_1_6_not_the_first_in_pace | same |
-| as_still() | new | shortab.py:400 | shorts2.py:2240 _trial_clips (+1) | on; its caller reads SHORT_GRADE_ON FALSE | test_cuts_22dec::test_a_whole_short_is_cut_as_its_plan_says_and_never_stands_still | same |
+| as_still() | new | shortab.py:400 | shorts2.py:2255 _trial_clips (+1) | on; its caller reads SHORT_GRADE_ON FALSE | test_cuts_22dec::test_a_whole_short_is_cut_as_its_plan_says_and_never_stands_still | same |
 | cut_seen() | new | shortab.py:408 | shortab.py:443 pace_report | on | test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
 | pace_report() | changed | shortab.py:433 | beat.py:38 numbers (+3) | on | test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
-| (HEAD_AT, HEAD_TOP) | new | shorts2.py:1465 | shorts2.py:1484 _aim | data | through _aim: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| _FACES | new | shorts2.py:1466 | shorts2.py:1473 _face | data | through _face: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| _face() | new | shorts2.py:1468 | shorts2.py:1482 _aim (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| _aim() | new | shorts2.py:1479 | shorts2.py:1522 _closer (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| _sight_still() | changed | shorts2.py:1486 | tools/livesim_ready.py:43 install (+1) | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| CLOSER_STEPS | new | shorts2.py:1494 | shorts2.py:1512 _later_view | data | through _later_view: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| CLOSER_MARGIN | new | shorts2.py:1495 | shorts2.py:1514 _later_view | data | through _later_view: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| _joint() | new | shorts2.py:1497 | shorts2.py:1513 _later_view | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| _later_view() | new | shorts2.py:1507 | shorts2.py:2168 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| _closer() | changed | shorts2.py:1517 | tools/livesim_ready.py:43 install (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| _mend_words() | new | shorts2.py:1727 | shorts2.py:1773 _picture_mend (+1) | on; its caller reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_the_eyes_own_remakes_are_counted_in_the_same_two_tries | same |
-| _picture_mend() | changed | shorts2.py:1733 | shorts2.py:2127 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| _stills_mend() | changed | shorts2.py:2027 | shorts2.py:2138 make | reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| make() | changed | shorts2.py:2084 | shorts2.py:3079 _file_mend (+2) | reads SHORT_GRADE_ON FALSE, SHORT_PICTURE_MEND_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
-| _trial_clips() | changed | shorts2.py:2228 | shorts2.py:2161 make | on; its caller reads SHORT_GRADE_ON FALSE | test_cuts_22dec::test_a_whole_short_is_cut_as_its_plan_says_and_never_stands_still | same |
+| (HEAD_AT, HEAD_TOP) | new | shorts2.py:1489 | shorts2.py:1499 _aim | data | through _aim: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _FACES | new, moved by group 2 | render.py:79 | render.py:85 face | data | through _face: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _face() | new; its body moved to render.face by group 2 | shorts2.py:1490 | shorts2.py:1497 _aim (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _aim() | new | shorts2.py:1494 | shorts2.py:1537 _closer (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _sight_still() | changed | shorts2.py:1501 | tools/livesim_ready.py:43 install (+1) | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| CLOSER_STEPS | new | shorts2.py:1509 | shorts2.py:1527 _later_view | data | through _later_view: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| CLOSER_MARGIN | new | shorts2.py:1510 | shorts2.py:1529 _later_view | data | through _later_view: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _joint() | new | shorts2.py:1512 | shorts2.py:1528 _later_view | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _later_view() | new | shorts2.py:1522 | shorts2.py:2183 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _closer() | changed | shorts2.py:1532 | tools/livesim_ready.py:43 install (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _mend_words() | new | shorts2.py:1742 | shorts2.py:1788 _picture_mend (+1) | on; its caller reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_the_eyes_own_remakes_are_counted_in_the_same_two_tries | same |
+| _picture_mend() | changed | shorts2.py:1748 | shorts2.py:2142 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _stills_mend() | changed | shorts2.py:2042 | shorts2.py:2153 make | reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| make() | changed | shorts2.py:2099 | shorts2.py:3130 _file_mend (+2) | reads SHORT_GRADE_ON FALSE, SHORT_PICTURE_MEND_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
+| _trial_clips() | changed | shorts2.py:2243 | shorts2.py:2176 make | on; its caller reads SHORT_GRADE_ON FALSE | test_cuts_22dec::test_a_whole_short_is_cut_as_its_plan_says_and_never_stands_still | same |
 
 ## step a: the life's stand-ins (3 rows)
 
@@ -64,32 +64,32 @@ How to read a row
 |---|---|---|---|---|---|---|
 | mission_control/mission_control.html (2 lines) | file | mission_control/mission_control.html:942 | his dashboard page | as its own switches | test_tiny_numbers::test_the_page_colours_the_new_words | same |
 | _strategy_of() | changed | tools/sweep.py:680 | tools/sweep.py:676 strategy_of | reads ARM_STAND_IN_ON FALSE, PLAYBOOK_ON TRUE | through strategy_of: test_v12_strategy::test_the_ceos_month_holds_when_a_rehearsal_pair_forces_a_short_format | same |
-| cold_start() | changed | coldstart.py:17 | premise.py:203 _cold_fresh (+3) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| cold_start() | changed | coldstart.py:17 | premise.py:205 _cold_fresh (+3) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
 | cold_why() | changed | coldstart.py:33 | coldstart.py:112 cold_tell | on | test_tiny_numbers::test_with_the_running_form_the_opening_reading_changes_the_topic_and_says_so | same |
 | mode() | changed | coldstart.py:50 | org/shortseat.py:127 _wps (+3) | on | test_beat_22dec::test_the_hook_cells_carry_the_new_number_and_the_writer_is_told_ten_words | same |
 | works() | new | coldstart.py:57 | coldstart.py:88 cold_text (+1) | on | test_tiny_numbers::test_with_the_running_form_the_opening_reading_changes_the_topic_and_says_so | same |
 | _opening_words() | changed | coldstart.py:64 | coldstart.py:87 cold_text (+1) | on | test_tiny_numbers::test_with_the_running_form_the_opening_reading_changes_the_topic_and_says_so | same |
 | cold_text() | changed | coldstart.py:83 | coldstart.py:118 cold_tell | on | test_tiny_numbers::test_with_the_running_form_the_opening_reading_changes_the_topic_and_says_so | same |
 | cold_text_of() | new | coldstart.py:99 | coldstart.py:97 cold_text | on | test_tiny_numbers::test_with_the_running_form_the_opening_reading_changes_the_topic_and_says_so | same |
-| cell JUDGED_ON | new | core.py:1028 | dash.py:1166 _verdict (+5) | default "TRUE" | test_tiny_numbers::test_a_film_public_before_the_first_resume_is_old_whatever_it_counts | same |
-| cell JUDGE_FROM | new | core.py:1029 | lifetime.py:101 judged (+3) | default "" | test_tiny_numbers::test_a_film_public_before_the_first_resume_is_old_whatever_it_counts | same |
-| _verdict() | changed | dash.py:1161 | dash.py:1256 _videos | reads JUDGED_ON TRUE | test_tiny_numbers::test_six_views_beside_four_and_one_is_not_strong | both sides |
-| _videos() | changed | dash.py:1243 | dash.py:628 _plain_plan (+1) | on; its caller reads MEASURES_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
+| cell JUDGED_ON | new | core.py:1045 | dash.py:1173 _verdict (+5) | default "TRUE" | test_tiny_numbers::test_a_film_public_before_the_first_resume_is_old_whatever_it_counts | same |
+| cell JUDGE_FROM | new | core.py:1046 | lifetime.py:101 judged (+3) | default "" | test_tiny_numbers::test_a_film_public_before_the_first_resume_is_old_whatever_it_counts | same |
+| _verdict() | changed | dash.py:1168 | dash.py:1263 _videos | reads JUDGED_ON TRUE | test_tiny_numbers::test_six_views_beside_four_and_one_is_not_strong | both sides |
+| _videos() | changed | dash.py:1250 | dash.py:633 _plain_plan (+1) | on; its caller reads MEASURES_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
 | known() | new | ladder.py:212 | ladder.py:225 _open (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
-| judged() | new | ladder.py:216 | org/learning.py:577 _read_pairs (+5) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| judged() | new | ladder.py:216 | org/learning.py:580 _read_pairs (+5) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
 | _open() | new | ladder.py:221 | ladder.py:229 candidates (+1) | on | test_tiny_numbers::test_the_old_cave_short_is_not_the_next_long_video_and_one_is_still_made | both sides |
-| candidates() | changed | ladder.py:227 | tools/rehearsal.py:420 run (+3) | on | test_tiny_numbers::test_the_old_cave_short_is_not_the_next_long_video_and_one_is_still_made | same |
-| gate() | changed | ladder.py:304 | tools/rehearsal.py:301 run (+3) | on | test_v94a::test_preprod_run_saves_an_approved_draft_without_email_and_production_takes_it | same |
+| candidates() | changed | ladder.py:227 | tools/rehearsal.py:422 run (+3) | on | test_tiny_numbers::test_the_old_cave_short_is_not_the_next_long_video_and_one_is_still_made | same |
+| gate() | changed | ladder.py:304 | tools/rehearsal.py:303 run (+3) | on | test_v94a::test_preprod_run_saves_an_approved_draft_without_email_and_production_takes_it | same |
 | judged() | new | lifetime.py:95 | coldstart.py:27 cold_start (+5) | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_line_is_the_outside_one_and_never_our_own_average | both sides |
 | COUNTS | new | lifetime.py:106 | ladder.py:219 judged (+3) | data | through judged: test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
-| share_ok() | new | lifetime.py:113 | coldstart.py:40 cold_why | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_line_is_the_outside_one_and_never_our_own_average | same |
-| keep_from() | new | lifetime.py:117 | manage.py:635 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
-| tick() | changed | manage.py:415 | tools/rehearsal.py:680 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
-| learn() | changed | manage.py:991 | tools/rehearsal.py:699 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
-| _read_pairs() | changed | org/learning.py:570 | org/learning.py:633 <module> | on | test_tiny_numbers::test_no_reader_of_the_ladder_leans_on_untested_shorts | same |
-| _read_stake() | changed | org/learning.py:674 | org/learning.py:690 READINGS | on | test_tiny_numbers::test_no_reader_of_the_ladder_leans_on_untested_shorts | same |
-| family_growth() | changed | org/learning.py:698 | org/learning.py:724 family_lean | on; its caller reads PREMISE_FAMILY_LEAN_ON TRUE | test_m6_picture_stop::test_the_held_short_is_a_lost_place_and_not_made_again | same |
-| results() | changed | org/learning.py:1591 | org/learning.py:1649 results_refresh | on | test_tiny_numbers::test_one_view_is_no_best_and_five_of_fourteen_no_worst | both sides |
+| share_ok() | new | lifetime.py:138 | coldstart.py:40 cold_why | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_line_is_the_outside_one_and_never_our_own_average | same |
+| keep_from() | new | lifetime.py:142 | manage.py:658 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| tick() | changed | manage.py:420 | tools/rehearsal.py:682 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| learn() | changed | manage.py:1031 | tools/rehearsal.py:701 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
+| _read_pairs() | changed | org/learning.py:573 | org/learning.py:636 <module> | on | test_tiny_numbers::test_no_reader_of_the_ladder_leans_on_untested_shorts | same |
+| _read_stake() | changed | org/learning.py:680 | org/learning.py:696 READINGS | on | test_tiny_numbers::test_no_reader_of_the_ladder_leans_on_untested_shorts | same |
+| family_growth() | changed | org/learning.py:704 | org/learning.py:730 family_lean | on; its caller reads PREMISE_FAMILY_LEAN_ON TRUE | test_m6_picture_stop::test_the_held_short_is_a_lost_place_and_not_made_again | same |
+| results() | changed | org/learning.py:1599 | org/learning.py:1657 results_refresh | on | test_tiny_numbers::test_one_view_is_no_best_and_five_of_fourteen_no_worst | both sides |
 | short_items() | changed | org/strategy.py:75 | org/risk.py:124 pace_slip (+2) | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
 | short_arm_items() | changed | org/strategy.py:88 | org/strategy.py:201 _short_arms_target (+1) | on | test_safechange_watch::test_the_daily_job_really_asks_it | same |
 | own_results() | changed | seedbook.py:148 | seedbook.py:173 priors | on; its caller reads SEED_ON TRUE | test_tiny_numbers::test_no_reader_of_the_ladder_leans_on_untested_shorts | same |
@@ -99,83 +99,83 @@ How to read a row
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
 | .github/workflows/calibrate.yml (7 lines) | file | .github/workflows/calibrate.yml:4 | GitHub runs it | as its own switches | test_job45_stills_gate::test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_door | same |
-| PROTECTED | changed | tools/repair.py:12 | builds.py:441 _guarded (+1) | data | test_reproof::test_the_automatic_repair_never_merges_a_change_to_what_starts_a_paid_proof | both sides |
-| REFUSED_WHAT: special.yml | new | builds.py:34 | builds.py:43 _refused | data | test_c2_long_stop::test_a_short_still_starts | same |
-| REFUSED_WHAT: claude-build.yml | new | builds.py:34 | builds.py:43 _refused | data | test_af_L7a::test_h1_the_secrets_live_only_in_a_fresh_job_that_checks_out_main | same |
-| REFUSED_WHAT: fix.yml | new | builds.py:35 | builds.py:43 _refused | data | test_long_l6::test_the_long_videos_font_step_retries_and_its_fonts_are_cached | both sides |
-| REFUSED_WHAT: sheets.yml | new | builds.py:35 | builds.py:43 _refused | data | test_review1_b::test_b10_the_sheets_job_carries_the_google_key_its_pictures_are_drawn_with | both sides |
-| REFUSED_WHAT: preview.yml | new | builds.py:35 | builds.py:43 _refused | data | test_duet_settled_rows::test_gap_c2b_portraits_approved_by_the_email_link_leave_every_face | both sides |
-| REFUSED_WHAT: checks.yml | new | builds.py:35 | builds.py:43 _refused | data | test_long_l6::test_the_long_videos_font_step_retries_and_its_fonts_are_cached | both sides |
-| REFUSED_WHAT: calibrate.yml | new | builds.py:35 | builds.py:43 _refused | data | test_job45_stills_gate::test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_door | both sides |
-| REFUSED_WHAT | changed | builds.py:34 | builds.py:43 _refused | data | through _refused: test_partb_to::test_to2_a_start_github_refuses_is_one_alarm_that_leaves_when_github_accepts | both sides |
-| cell FABLE_PRICE_DONE | new | core.py:1044 | manage.py:1711 fable_price | default "" | through fable_price: test_models_22dec::test_fables_price_is_the_makers_own | same |
-| cell GEM_TIER_ALIASES | changed | core.py:1331 | drift.py:291 tier_alias | default "" | test_pr11_growth::test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the_old_ones | same |
-| cell PRICE_FABLE_IN | changed | core.py:1382 | manage.py:1703 FABLE_PRICES | default "8" | test_models_22dec::test_fables_price_is_the_makers_own | same |
-| cell PRICE_FABLE_OUT | changed | core.py:1382 | models.py:306 _family_prices (the cell's name is built from the family there), models.py:309 prices | default "40" | test_models_22dec::test_fables_price_is_the_makers_own | same |
-| cell PRICE_FABLE_CACHE_READ | changed | core.py:1389 | models.py:306 _family_prices (name built there), models.py:309 prices | default "0.025" | no test names this cell; test_models_22dec::test_fables_price_is_the_makers_own reads its two neighbours | same |
-| cell STILLS_PROOF_MOST_INR | changed | core.py:1542 | manage.py:1509 stillscap_upgrade (+5) | default "100" | test_job45_stills_gate::test_the_proof_set_is_the_desks | both sides |
-| cell PROOF_SELF_ON | new | core.py:1854 | reproof.py:22 on | default "TRUE" | test_reproof::test_switched_off_the_pipeline_starts_no_proof | same |
-| cell PROOF_AFTER_SHORTS | new | core.py:1855 | reproof.py:167 may_upgrade | default "5" | through may_upgrade: tests/test_reproof.py | same |
-| cell TEXT_MAX_PRICE_RATIO | changed | core.py:1856 | drift.py:425 dearer | default "1.0" | test_v12_drift::test_drift_cells_exist_with_safe_defaults | same |
-| cell TEXT_CANARY_CAP_INR | changed | core.py:1857 | drift.py:898 _price_card (+4) | default "150" | test_models_22dec::test_a_test_that_fits_its_cap_is_made_whole_as_before | same |
+| PROTECTED | changed | tools/repair.py:12 | builds.py:469 _guarded (+1) | data | test_reproof::test_the_automatic_repair_never_merges_a_change_to_what_starts_a_paid_proof | both sides |
+| REFUSED_WHAT: special.yml | new | builds.py:40 | builds.py:49 _refused | data | test_c2_long_stop::test_a_short_still_starts | same |
+| REFUSED_WHAT: claude-build.yml | new | builds.py:40 | builds.py:49 _refused | data | test_af_L7a::test_h1_the_secrets_live_only_in_a_fresh_job_that_checks_out_main | same |
+| REFUSED_WHAT: fix.yml | new | builds.py:41 | builds.py:49 _refused | data | test_long_l6::test_the_long_videos_font_step_retries_and_its_fonts_are_cached | both sides |
+| REFUSED_WHAT: sheets.yml | new | builds.py:41 | builds.py:49 _refused | data | test_review1_b::test_b10_the_sheets_job_carries_the_google_key_its_pictures_are_drawn_with | both sides |
+| REFUSED_WHAT: preview.yml | new | builds.py:41 | builds.py:49 _refused | data | test_duet_settled_rows::test_gap_c2b_portraits_approved_by_the_email_link_leave_every_face | both sides |
+| REFUSED_WHAT: checks.yml | new | builds.py:41 | builds.py:49 _refused | data | test_long_l6::test_the_long_videos_font_step_retries_and_its_fonts_are_cached | both sides |
+| REFUSED_WHAT: calibrate.yml | new | builds.py:41 | builds.py:49 _refused | data | test_job45_stills_gate::test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_door | both sides |
+| REFUSED_WHAT | changed | builds.py:40 | builds.py:49 _refused | data | through _refused: test_partb_to::test_to2_a_start_github_refuses_is_one_alarm_that_leaves_when_github_accepts | both sides |
+| cell FABLE_PRICE_DONE | new | core.py:1061 | manage.py:1779 fable_price | default "" | through fable_price: test_models_22dec::test_fables_price_is_the_makers_own | same |
+| cell GEM_TIER_ALIASES | changed | core.py:1348 | drift.py:301 tier_alias | default "" | test_pr11_growth::test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the_old_ones | same |
+| cell PRICE_FABLE_IN | changed | core.py:1400 | manage.py:1771 FABLE_PRICES | default "8" | test_models_22dec::test_fables_price_is_the_makers_own | same |
+| cell PRICE_FABLE_OUT | changed | core.py:1400 | models.py:307 _family_prices (the cell's name is built from the family there), models.py:310 prices | default "40" | test_models_22dec::test_fables_price_is_the_makers_own | same |
+| cell PRICE_FABLE_CACHE_READ | changed | core.py:1407 | models.py:307 _family_prices (name built there), models.py:310 prices | default "0.025" | no test names this cell; test_models_22dec::test_fables_price_is_the_makers_own reads its two neighbours | same |
+| cell STILLS_PROOF_MOST_INR | changed | core.py:1561 | manage.py:1577 stillscap_upgrade (+5) | default "100" | test_job45_stills_gate::test_the_proof_set_is_the_desks | both sides |
+| cell PROOF_SELF_ON | new | core.py:1875 | reproof.py:22 on | default "TRUE" | test_reproof::test_switched_off_the_pipeline_starts_no_proof | same |
+| cell PROOF_AFTER_SHORTS | new | core.py:1876 | reproof.py:167 may_upgrade | default "5" | through may_upgrade: tests/test_reproof.py | same |
+| cell TEXT_MAX_PRICE_RATIO | changed | core.py:1877 | drift.py:435 dearer | default "1.0" | test_v12_drift::test_drift_cells_exist_with_safe_defaults | same |
+| cell TEXT_CANARY_CAP_INR | changed | core.py:1878 | drift.py:908 _price_card (+4) | default "150" | test_models_22dec::test_a_test_that_fits_its_cap_is_made_whole_as_before | same |
 | DEFAULTS['STILLSCAP110_DONE'] | new | NOT TAKEN, on purpose | stands instead: STILLSCAP100_DONE core.py:1873, read by stillsproof.py:255 bounds_up | the papers: Rs 100, not 110 | test_judgetops_22dec / test_reproof (bounds_up) | FINDING 1 |
-| discover() | changed | drift.py:357 | models.py:29 discover_models (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
-| NEW_LINE | changed | drift.py:389 | drift.py:419 _first_seen (+1) | data | test_names_22dec::test_a_newer_picture_or_voice_with_its_kind_in_the_name_and_no_known_tier_is_seen_too | same |
-| _new_line() | changed | drift.py:391 | drift.py:378 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
-| TIER_ORDER | new | drift.py:404 | drift.py:451 _offer | data | through _offer: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| NOT_TEXT | new | drift.py:405 | drift.py:456 _offer | data | through _offer: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| price_roles() | new | drift.py:407 | drift.py:464 _offer | on | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
-| _first_seen() | new | drift.py:417 | drift.py:438 candidates | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _day_of() | new | drift.py:421 | drift.py:438 candidates | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| dearer() | new | drift.py:423 | drift.py:897 _price_card (+2) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| candidates() | new | drift.py:427 | drift.py:465 _offer | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _offer() | new | drift.py:447 | reproof.py:250 _others (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
-| hold() | changed | drift.py:541 | models.py:62 discover_models (+3) | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _fell() | changed | drift.py:564 | drift.py:1478 roll_back (+1) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
-| propose() | changed | drift.py:575 | models.py:69 discover_models | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _price_card() | changed | drift.py:891 | drift.py:1084 find_price | on | test_models_22dec::test_the_price_message_says_the_rule_and_offers_no_button_nobody_reads | same |
-| PRICE_PAGES | new | drift.py:927 | drift.py:935 _page (+1) | data | through _page: test_v12_drift::test_a_preview_is_never_switched_to_without_his_word | same |
-| _PAGES | new | drift.py:928 | drift.py:937 _page | data | through _page: test_v12_drift::test_a_preview_is_never_switched_to_without_his_word | same |
-| _page() | new | drift.py:930 | drift.py:458 _offer (+2) | on | test_v12_drift::test_a_preview_is_never_switched_to_without_his_word | same |
-| _dated() | new | drift.py:939 | drift.py:978 _google_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
-| _google_price() | new | drift.py:973 | drift.py:999 page_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | both sides |
-| _claude_price() | new | drift.py:986 | drift.py:999 page_price | on | test_models_22dec::test_claudes_own_page_prices_a_model_with_its_cache_shares | same |
-| page_price() | new | drift.py:996 | drift.py:1004 free_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
-| free_price() | new | drift.py:1001 | reproof.py:201 _topic (+5) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
-| find_price() | changed | drift.py:1059 | drift.py:1610 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| canary_verdict() | changed | drift.py:1210 | drift.py:1619 advance (+5) | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| _bar() | new | drift.py:1225 | drift.py:1233 better (+1) | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| better() | new | drift.py:1230 | drift.py:1442 _too_dear (+1) | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| _tests_of() | new | drift.py:1236 | drift.py:1619 advance (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _line_role() | new | drift.py:1263 | drift.py:1278 extra_month_inr | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| extra_month_inr() | new | drift.py:1270 | changes.py:119 text_inr (+2) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| plan_holds() | new | drift.py:1287 | drift.py:1443 _too_dear (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _call_inr() | new | drift.py:1294 | drift.py:1334 _short_test (+1) | on | test_models_22dec::test_the_newer_opus_and_sonnet_are_offered_and_priced_by_the_next_weekly_look | same |
-| canary_tasks() | new | drift.py:1302 | drift.py:1395 canary (+1) | on; its caller reads TEXT_CANARY_ON TRUE | test_models_22dec::test_the_newer_opus_and_sonnet_are_offered_and_priced_by_the_next_weekly_look | same |
-| _purse() | new | drift.py:1313 | drift.py:1327 _short_test | on | test_models_22dec::test_a_test_too_dear_for_its_cap_is_made_on_the_two_shortest_tasks_and_every_look_must_be_won | same |
-| _short_test() | new | drift.py:1323 | drift.py:1395 canary | on | test_models_22dec::test_a_test_too_dear_for_its_cap_is_made_on_the_two_shortest_tasks_and_every_look_must_be_won | same |
-| canary_allowed() | changed | drift.py:1362 | drift.py:1392 canary (+1) | reads TEXT_CANARY_ON TRUE | test_models_22dec::test_the_newer_opus_and_sonnet_are_offered_and_priced_by_the_next_weekly_look | same |
-| canary() | changed | drift.py:1384 | drift.py:1620 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_test_too_dear_for_its_cap_is_made_on_the_two_shortest_tasks_and_every_look_must_be_won | same |
-| decide() | changed | drift.py:1428 | drift.py:1621 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| _too_dear() | new | drift.py:1438 | drift.py:1431 decide | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| switch_text() | changed | drift.py:1446 | reproof.py:240 _gone (+6) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | both sides |
-| roll_back() | changed | drift.py:1467 | changes.py:280 take_back (+3) | on; its caller reads DRIFT_ON TRUE | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | both sides |
-| advance() | changed | drift.py:1590 | drift.py:142 run | reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | both sides |
+| discover() | changed | drift.py:367 | models.py:29 discover_models (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
+| NEW_LINE | changed | drift.py:399 | drift.py:429 _first_seen (+1) | data | test_names_22dec::test_a_newer_picture_or_voice_with_its_kind_in_the_name_and_no_known_tier_is_seen_too | same |
+| _new_line() | changed | drift.py:401 | drift.py:388 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
+| TIER_ORDER | new | drift.py:414 | drift.py:461 _offer | data | through _offer: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| NOT_TEXT | new | drift.py:415 | drift.py:466 _offer | data | through _offer: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| price_roles() | new | drift.py:417 | drift.py:474 _offer | on | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
+| _first_seen() | new | drift.py:427 | drift.py:448 candidates | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _day_of() | new | drift.py:431 | drift.py:448 candidates | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| dearer() | new | drift.py:433 | drift.py:907 _price_card (+2) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| candidates() | new | drift.py:437 | drift.py:475 _offer | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _offer() | new | drift.py:457 | reproof.py:250 _others (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
+| hold() | changed | drift.py:551 | models.py:62 discover_models (+3) | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _fell() | changed | drift.py:574 | drift.py:1488 roll_back (+1) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
+| propose() | changed | drift.py:585 | models.py:69 discover_models | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _price_card() | changed | drift.py:901 | drift.py:1094 find_price | on | test_models_22dec::test_the_price_message_says_the_rule_and_offers_no_button_nobody_reads | same |
+| PRICE_PAGES | new | drift.py:937 | drift.py:945 _page (+1) | data | through _page: test_v12_drift::test_a_preview_is_never_switched_to_without_his_word | same |
+| _PAGES | new | drift.py:938 | drift.py:947 _page | data | through _page: test_v12_drift::test_a_preview_is_never_switched_to_without_his_word | same |
+| _page() | new | drift.py:940 | drift.py:468 _offer (+2) | on | test_v12_drift::test_a_preview_is_never_switched_to_without_his_word | same |
+| _dated() | new | drift.py:949 | drift.py:988 _google_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
+| _google_price() | new | drift.py:983 | drift.py:1009 page_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | both sides |
+| _claude_price() | new | drift.py:996 | drift.py:1009 page_price | on | test_models_22dec::test_claudes_own_page_prices_a_model_with_its_cache_shares | same |
+| page_price() | new | drift.py:1006 | drift.py:1014 free_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
+| free_price() | new | drift.py:1011 | reproof.py:201 _topic (+5) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | both sides |
+| find_price() | changed | drift.py:1069 | drift.py:1620 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| canary_verdict() | changed | drift.py:1220 | drift.py:1629 advance (+5) | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| _bar() | new | drift.py:1235 | drift.py:1243 better (+1) | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| better() | new | drift.py:1240 | drift.py:1452 _too_dear (+1) | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| _tests_of() | new | drift.py:1246 | drift.py:1629 advance (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _line_role() | new | drift.py:1273 | drift.py:1288 extra_month_inr | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| extra_month_inr() | new | drift.py:1280 | changes.py:123 text_inr (+2) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| plan_holds() | new | drift.py:1297 | drift.py:1453 _too_dear (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _call_inr() | new | drift.py:1304 | drift.py:1344 _short_test (+1) | on | test_models_22dec::test_the_newer_opus_and_sonnet_are_offered_and_priced_by_the_next_weekly_look | same |
+| canary_tasks() | new | drift.py:1312 | drift.py:1405 canary (+1) | on; its caller reads TEXT_CANARY_ON TRUE | test_models_22dec::test_the_newer_opus_and_sonnet_are_offered_and_priced_by_the_next_weekly_look | same |
+| _purse() | new | drift.py:1323 | drift.py:1337 _short_test | on | test_models_22dec::test_a_test_too_dear_for_its_cap_is_made_on_the_two_shortest_tasks_and_every_look_must_be_won | same |
+| _short_test() | new | drift.py:1333 | drift.py:1405 canary | on | test_models_22dec::test_a_test_too_dear_for_its_cap_is_made_on_the_two_shortest_tasks_and_every_look_must_be_won | same |
+| canary_allowed() | changed | drift.py:1372 | drift.py:1402 canary (+1) | reads TEXT_CANARY_ON TRUE | test_models_22dec::test_the_newer_opus_and_sonnet_are_offered_and_priced_by_the_next_weekly_look | same |
+| canary() | changed | drift.py:1394 | drift.py:1630 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_test_too_dear_for_its_cap_is_made_on_the_two_shortest_tasks_and_every_look_must_be_won | same |
+| decide() | changed | drift.py:1438 | drift.py:1631 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| _too_dear() | new | drift.py:1448 | drift.py:1441 decide | on | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| switch_text() | changed | drift.py:1456 | reproof.py:240 _gone (+6) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | both sides |
+| roll_back() | changed | drift.py:1477 | changes.py:287 take_back (+3) | on; its caller reads DRIFT_ON TRUE | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | both sides |
+| advance() | changed | drift.py:1600 | drift.py:152 run | reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | both sides |
 | LOOK_AT | new | filmjudge.py:60 | filmjudge.py:392 _look_inr | data | through _look_inr: test_beat_22dec::test_the_first_looks_are_a_line_of_the_one_cost_model_and_the_money_door_counts_them | same |
-| _look_inr() | changed | filmjudge.py:388 | costguard.py:388 lines (+4) | on | test_beat_22dec::test_the_first_looks_are_a_line_of_the_one_cost_model_and_the_money_door_counts_them | same |
+| _look_inr() | changed | filmjudge.py:388 | costguard.py:397 lines (+4) | on | test_beat_22dec::test_the_first_looks_are_a_line_of_the_one_cost_model_and_the_money_door_counts_them | same |
 | write_row() | changed | filmjudge.py:735 | filmjudge.py:996 _paid_run (+1) | on | test_judgetops_22dec::test_the_proof_leaves_a_gone_pair_out_says_so_and_still_passes | same |
 | _tell() | changed | filmjudge.py:809 | filmjudge.py:1000 _tell_ret | on | test_judgetops_22dec::test_the_proof_leaves_a_gone_pair_out_says_so_and_still_passes | same |
-| tick() | changed | manage.py:415 | tools/rehearsal.py:680 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
-| learn() | changed | manage.py:991 | tools/rehearsal.py:699 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
-| FABLE_PRICES | new | manage.py:1703 | manage.py:1709 fable_price | data | through fable_price: test_models_22dec::test_fables_price_is_the_makers_own | same |
-| fable_price() | new | manage.py:1705 | manage.py:1069 learn (+1) | on; its caller reads META_ON TRUE | test_models_22dec::test_fables_price_is_the_makers_own | same |
-| setup() | changed | manage.py:2461 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | both sides |
-| discover_models() | changed | models.py:18 | cli.py:294 main (+6) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
+| tick() | changed | manage.py:420 | tools/rehearsal.py:682 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| learn() | changed | manage.py:1031 | tools/rehearsal.py:701 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
+| FABLE_PRICES | new | manage.py:1771 | manage.py:1777 fable_price | data | through fable_price: test_models_22dec::test_fables_price_is_the_makers_own | same |
+| fable_price() | new | manage.py:1773 | manage.py:1111 learn (+1) | on; its caller reads META_ON TRUE | test_models_22dec::test_fables_price_is_the_makers_own | same |
+| setup() | changed | manage.py:2557 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | both sides |
+| discover_models() | changed | models.py:18 | cli.py:307 main (+6) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
 | PROVING | new | models.py:83 | reproof.py:50 _as (+4) | data | test_reproof::test_his_own_start_runs_in_a_pause_as_ever | same |
 | proving() | new | models.py:85 | filmjudge.py:813 _tell (+5) | on | test_job45_stills_gate::test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule | same |
 | model() | changed | models.py:86 | anim.py:134 gemini_image (+25) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | both sides |
-| _suspect() | new | models.py:694 | models.py:757 _gemini | on | test_reproof::test_a_look_that_meets_not_found_sets_the_replacement_going | same |
-| _gemini() | changed | models.py:730 | drift.py:631 _answers (+9) | on | test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | both sides |
+| _suspect() | new | models.py:696 | models.py:760 _gemini | on | test_reproof::test_a_look_that_meets_not_found_sets_the_replacement_going | same |
+| _gemini() | changed | models.py:732 | drift.py:641 _answers (+9) | on | test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | both sides |
 | CAND | new | reproof.py:13 | topicgate.py:211 rows_of (+2) | data | through rows_of: test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
 | WF | new | reproof.py:14 | reproof.py:265 _start | data | through _start: test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
 | LOST_H | new | reproof.py:15 | reproof.py:103 asked | data | through asked: test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
@@ -183,7 +183,7 @@ How to read a row
 | JUST_SENT_MIN | new | reproof.py:17 | reproof.py:261 _start | data | through _start: test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
 | TRIES | new | reproof.py:18 | reproof.py:234 _gone | data | through _gone: test_reproof::test_a_judge_its_maker_retires_is_replaced_and_its_proof_started_once | same |
 | AGAIN_DAYS | new | reproof.py:19 | reproof.py:241 _gone (+1) | data | through _gone: test_reproof::test_a_judge_its_maker_retires_is_replaced_and_its_proof_started_once | same |
-| on() | new | reproof.py:22 | drift.py:572 _fell (+2) | reads DRIFT_ON TRUE, PROOF_SELF_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| on() | new | reproof.py:22 | drift.py:582 _fell (+2) | reads DRIFT_ON TRUE, PROOF_SELF_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
 | begin() | new | reproof.py:26 | filmjudge.py:1264 <module> (+2) | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | both sides |
 | _as() | new | reproof.py:47 | reproof.py:102 asked (+1) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
 | _rows_for() | new | reproof.py:56 | reproof.py:102 asked (+1) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
@@ -193,12 +193,12 @@ How to read a row
 | _starts() | new | reproof.py:83 | reproof.py:231 _gone (+4) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
 | _open_start() | new | reproof.py:95 | reproof.py:101 asked (+1) | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
 | asked() | new | reproof.py:98 | reproof.py:227 _gone (+1) | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
-| carry() | new | reproof.py:111 | drift.py:1478 roll_back (+2) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
+| carry() | new | reproof.py:111 | drift.py:1488 roll_back (+2) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
 | fits() | new | reproof.py:127 | reproof.py:231 _gone (+1) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | both sides |
 | bound() | new | reproof.py:144 | reproof.py:279 _card (+3) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
 | money_says() | new | reproof.py:150 | reproof.py:259 _start (+1) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
-| may_upgrade() | new | reproof.py:159 | drift.py:548 hold (+1) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
-| tick() | new | reproof.py:173 | manage.py:571 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| may_upgrade() | new | reproof.py:159 | drift.py:558 hold (+1) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
+| tick() | new | reproof.py:173 | manage.py:594 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
 | _newer() | new | reproof.py:205 | reproof.py:186 tick | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | both sides |
 | _gone() | new | reproof.py:224 | reproof.py:186 tick | on | test_reproof::test_a_judge_its_maker_retires_is_replaced_and_its_proof_started_once | same |
 | _others() | new | reproof.py:245 | reproof.py:235 _gone | on | test_reproof::test_a_failed_proof_tries_the_next_candidate_once_and_then_he_gets_one_card | same |
@@ -229,33 +229,33 @@ How to read a row
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
 | .github/workflows/calibrate.yml (3 lines) | file | .github/workflows/calibrate.yml:14 | GitHub runs it | as its own switches | test_job45_stills_gate::test_the_workflow_runs_the_stills_proof_only_in_its_own_mode_and_never_the_door | same |
-| PROTECTED | changed | tools/repair.py:12 | builds.py:441 _guarded (+1) | data | test_reproof::test_the_automatic_repair_never_merges_a_change_to_what_starts_a_paid_proof | both sides |
-| cell STILLS_PROOF_MOST_INR | changed | core.py:1542 | manage.py:1509 stillscap_upgrade (+5) | default "100" | test_job45_stills_gate::test_the_proof_set_is_the_desks | same |
-| cell JUDGE_TOPS_ON | new | core.py:1852 | judgetops.py:14 on | default "TRUE" | test_judgetops_22dec::test_the_cell_switches_it_off | same |
-| cell JUDGE_TOPS_STATE | new | core.py:1853 | judgetops.py:24 _state (+1) | default "{}" | test_judgetops_22dec::test_a_read_that_failed_changes_nothing | same |
-| cell STILLSCAP100_DONE | new | core.py:1873 | stillsproof.py:256 bounds_up | default "" | test_stillsbound_22dec::test_the_bound_is_100_and_nothing_else_was_raised | same |
-| lines() | changed | costguard.py:340 | tools/gen_docs.py:377 _render (+28) | reads CAMERA_PATH_ON TRUE, DRAWN_EST_BY_ARM_ON TRUE | test_beat_22dec::test_the_first_caption_is_on_the_first_frame_and_no_other_caption_moves | both sides |
+| PROTECTED | changed | tools/repair.py:12 | builds.py:469 _guarded (+1) | data | test_reproof::test_the_automatic_repair_never_merges_a_change_to_what_starts_a_paid_proof | both sides |
+| cell STILLS_PROOF_MOST_INR | changed | core.py:1561 | manage.py:1577 stillscap_upgrade (+5) | default "100" | test_job45_stills_gate::test_the_proof_set_is_the_desks | same |
+| cell JUDGE_TOPS_ON | new | core.py:1873 | judgetops.py:14 on | default "TRUE" | test_judgetops_22dec::test_the_cell_switches_it_off | same |
+| cell JUDGE_TOPS_STATE | new | core.py:1874 | judgetops.py:24 _state (+1) | default "{}" | test_judgetops_22dec::test_a_read_that_failed_changes_nothing | same |
+| cell STILLSCAP100_DONE | new | core.py:1894 | stillsproof.py:256 bounds_up | default "" | test_stillsbound_22dec::test_the_bound_is_100_and_nothing_else_was_raised | same |
+| lines() | changed | costguard.py:349 | tools/gen_docs.py:377 _render (+28) | reads CAMERA_PATH_ON TRUE, DRAWN_EST_BY_ARM_ON TRUE | test_beat_22dec::test_the_first_caption_is_on_the_first_frame_and_no_other_caption_moves | both sides |
 | whatifs/data/judge_spares.json (12 lines) | file | whatifs/data/judge_spares.json:1 | judgetops.py:18 spares | as its own switches | tests/test_judgetops_22dec.py (reads the file itself) | same |
-| AV_KNOWN | new | drift.py:193 | drift.py:313 gemini_roles | data | through gemini_roles: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| gemini_roles() | changed | drift.py:296 | drift.py:370 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| discover() | changed | drift.py:357 | models.py:29 discover_models (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _new_line() | changed | drift.py:391 | drift.py:378 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _offer() | changed | drift.py:447 | reproof.py:250 _others (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| AV_KINDS | new | drift.py:470 | drift.py:479 _offer_av | data | through _offer_av: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _offer_av() | new | drift.py:472 | drift.py:384 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| PROOFS | changed | drift.py:519 | changes.py:256 can_go_back (+12) | data | test_topicgate_advice_22dec::test_it_is_one_of_the_proofs_and_holds_no_model_by_itself | same |
-| proofs_on() | changed | drift.py:522 | models.py:61 discover_models (+8) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| _proof_inr() | changed | drift.py:537 | reproof.py:147 bound (+2) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
-| mechanical_only() | changed | drift.py:761 | drift.py:582 propose | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | same |
-| _av_price() | new | drift.py:790 | drift.py:785 mechanical_only | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | same |
-| answer_new() | changed | drift.py:794 | steward.py:550 _answer | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | both sides |
-| _google_cells() | new | drift.py:950 | drift.py:974 _google_price (+1) | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
-| kind_of() | new | drift.py:962 | drift.py:974 _google_price (+2) | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
-| _google_price() | changed | drift.py:973 | drift.py:999 page_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
-| free_price() | changed | drift.py:1001 | reproof.py:201 _topic (+5) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| AV_KNOWN | new | drift.py:203 | drift.py:323 gemini_roles | data | through gemini_roles: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| gemini_roles() | changed | drift.py:306 | drift.py:380 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| discover() | changed | drift.py:367 | models.py:29 discover_models (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _new_line() | changed | drift.py:401 | drift.py:388 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _offer() | changed | drift.py:457 | reproof.py:250 _others (+1) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| AV_KINDS | new | drift.py:480 | drift.py:489 _offer_av | data | through _offer_av: test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _offer_av() | new | drift.py:482 | drift.py:394 discover | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| PROOFS | changed | drift.py:529 | changes.py:261 can_go_back (+12) | data | test_topicgate_advice_22dec::test_it_is_one_of_the_proofs_and_holds_no_model_by_itself | same |
+| proofs_on() | changed | drift.py:532 | models.py:61 discover_models (+8) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| _proof_inr() | changed | drift.py:547 | reproof.py:147 bound (+2) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
+| mechanical_only() | changed | drift.py:771 | drift.py:592 propose | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | same |
+| _av_price() | new | drift.py:800 | drift.py:795 mechanical_only | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | same |
+| answer_new() | changed | drift.py:804 | steward.py:585 _answer | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | both sides |
+| _google_cells() | new | drift.py:960 | drift.py:984 _google_price (+1) | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
+| kind_of() | new | drift.py:972 | drift.py:984 _google_price (+2) | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
+| _google_price() | changed | drift.py:983 | drift.py:1009 page_price | on | test_models_22dec::test_the_makers_own_page_prices_a_model_for_free | same |
+| free_price() | changed | drift.py:1011 | reproof.py:201 _topic (+5) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
 | calibrate() | changed | filmjudge.py:831 | filmjudge.py:1138 _cli | on | test_judgetops_22dec::test_the_proof_leaves_a_gone_pair_out_says_so_and_still_passes | same |
 | _paid_run() | changed | filmjudge.py:862 | filmjudge.py:857 calibrate | on | test_judgetops_22dec::test_the_proof_leaves_a_gone_pair_out_says_so_and_still_passes | same |
-| film_verdict() | changed | filmjudge.py:1150 | publicdoor.py:523 _judge | on | test_job45_stills_gate::test_a_short_whose_stills_answer_failed_cannot_pass_and_buys_no_look | same |
+| film_verdict() | changed | filmjudge.py:1150 | publicdoor.py:543 _judge | on | test_job45_stills_gate::test_a_short_whose_stills_answer_failed_cannot_pass_and_buys_no_look | same |
 | open_films() | changed | judgejob.py:25 | judgejob.py:59 start (+1) | on | test_judgetops_22dec::test_with_fewer_than_five_left_no_short_is_started_and_he_gets_one_card | same |
 | SPARES_PATH | new | judgetops.py:8 | judgetops.py:19 spares | data | test_judgetops_22dec::test_the_spares_are_of_other_channels_and_never_move_the_judges_version | same |
 | LOOK_DAYS | new | judgetops.py:10 | judgetops.py:69 weekly | data | through weekly: test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
@@ -267,39 +267,39 @@ How to read a row
 | _watched() | new | judgetops.py:34 | judgetops.py:57 look | on | test_job45_stills_gate::test_film_verdict_stops_the_pair_looks_and_a_void_one_is_still_a_try | same |
 | _public() | new | judgetops.py:43 | judgetops.py:57 look | on | test_job45_stills_gate::test_film_verdict_stops_the_pair_looks_and_a_void_one_is_still_a_try | same |
 | look() | new | judgetops.py:55 | judgetops.py:109 for_proof (+2) | on | test_job45_stills_gate::test_film_verdict_stops_the_pair_looks_and_a_void_one_is_still_a_try | same |
-| weekly() | new | judgetops.py:64 | manage.py:534 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| weekly() | new | judgetops.py:64 | manage.py:554 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
 | _tell() | new | judgetops.py:73 | judgetops.py:61 look | on | test_job45_stills_gate::test_film_verdict_stops_the_pair_looks_and_a_void_one_is_still_a_try | same |
 | usable() | new | judgetops.py:87 | filmjudge.py:1196 film_verdict (+3) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
 | instead() | new | judgetops.py:98 | filmjudge.py:1217 film_verdict | on | test_job45_stills_gate::test_film_verdict_stops_the_pair_looks_and_a_void_one_is_still_a_try | same |
 | for_proof() | new | judgetops.py:105 | filmjudge.py:840 calibrate | on | test_judgetops_22dec::test_the_proof_leaves_a_gone_pair_out_says_so_and_still_passes | same |
-| tick() | changed | manage.py:415 | tools/rehearsal.py:680 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
-| learn() | changed | manage.py:991 | tools/rehearsal.py:699 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
-| setup() | changed | manage.py:2461 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | both sides |
-| tops_ready() | new | publicdoor.py:374 | judgejob.py:28 open_films (+2) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| may_start() | changed | publicdoor.py:438 | tools/livesim_checks.py:19 probe (+8) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
-| sweep() | changed | publicdoor.py:567 | judgejob.py:40 here (+1) | on | test_job45_stills_gate::test_a_short_whose_stills_answer_failed_cannot_pass_and_buys_no_look | both sides |
+| tick() | changed | manage.py:420 | tools/rehearsal.py:682 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| learn() | changed | manage.py:1031 | tools/rehearsal.py:701 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
+| setup() | changed | manage.py:2557 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | both sides |
+| tops_ready() | new | publicdoor.py:377 | judgejob.py:28 open_films (+2) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| may_start() | changed | publicdoor.py:447 | tools/livesim_checks.py:19 probe (+8) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| sweep() | changed | publicdoor.py:587 | judgejob.py:40 here (+1) | on | test_job45_stills_gate::test_a_short_whose_stills_answer_failed_cannot_pass_and_buys_no_look | both sides |
 | begin() | changed | reproof.py:26 | filmjudge.py:1264 <module> (+2) | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
 | _topic_ok() | changed | reproof.py:74 | reproof.py:106 asked | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
 | fits() | changed | reproof.py:127 | reproof.py:231 _gone (+1) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | both sides |
-| tick() | changed | reproof.py:173 | manage.py:571 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| tick() | changed | reproof.py:173 | manage.py:594 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
 | _topic() | new | reproof.py:191 | reproof.py:188 tick | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
-| pick_topic() | changed | shorts2.py:549 | shorts2.py:2681 run | on; its caller reads SHORT_GRADE_ON FALSE | test_m6_picture_stop::test_the_held_short_is_a_lost_place_and_not_made_again | both sides |
+| pick_topic() | changed | shorts2.py:551 | shorts2.py:2719 run | on; its caller reads SHORT_GRADE_ON FALSE | test_m6_picture_stop::test_the_held_short_is_a_lost_place_and_not_made_again | both sides |
 | BOUND_OLD | changed | stillsproof.py:235 | stillsproof.py:240 bound_upgrade | data | through bound_upgrade: test_job45_stills_gate::test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule | same |
 | bound_upgrade() | changed | stillsproof.py:237 | stillsproof.py:256 bounds_up | on | test_job45_stills_gate::test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule | same |
 | _bound_move() | new | stillsproof.py:243 | stillsproof.py:240 bound_upgrade (+1) | on | test_job45_stills_gate::test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule | same |
-| bounds_up() | new | stillsproof.py:252 | manage.py:1038 learn (+3) | on | test_job45_stills_gate::test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule | same |
+| bounds_up() | new | stillsproof.py:252 | manage.py:1080 learn (+3) | on | test_job45_stills_gate::test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule | same |
 | calibrate() | changed | stillsproof.py:265 | stillsproof.py:369 row | on | test_job45_stills_gate::test_the_offline_run_writes_one_pass_row_when_the_look_keeps_the_rule | both sides |
 | (NO_MONEY, NO_TITLES) | new | topicgate.py:37 | topicgate.py:428 calibrate (+1) | data | through calibrate: test_s1e_topic_gate::test_his_rejected_lines_fail | same |
-| proven() | changed | topicgate.py:195 | reproof.py:196 _topic (+1) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
+| proven() | changed | topicgate.py:195 | topicgate.py:423 calibrate (its _topic asks in_force() since H5) | on | test_reproof::test_no_upgrade_proof_before_five_shorts_are_public | same |
 | asked_model() | new | topicgate.py:199 | reproof.py:197 _topic (+2) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
 | rows_of() | new | topicgate.py:206 | reproof.py:197 _topic (+1) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
 | judged() | new | topicgate.py:213 | topicgate.py:219 ready | on | test_reproof::test_the_topic_gate_of_a_candidate_is_kept_apart_and_counts_where_the_gate_is_in_force | same |
 | ready() | changed | topicgate.py:217 | topicgate.py:229 in_force | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
-| in_force() | new | topicgate.py:226 | costguard.py:393 lines (+8) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
+| in_force() | new | topicgate.py:226 | costguard.py:402 lines (+8) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
 | judge() | changed | topicgate.py:297 | shorthook.py:125 topic_held (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| bank() | changed | topicgate.py:350 | shorts2.py:592 pick_topic | on | test_s1e_topic_gate::test_before_it_is_proven_it_holds_nothing_passes_nothing_and_only_writes_its_word | same |
-| sieve() | changed | topicgate.py:356 | shorts2.py:311 _new_subject (+1) | on | test_m6_picture_stop::test_the_held_short_is_a_lost_place_and_not_made_again | same |
-| voice_guard() | changed | topicgate.py:371 | shorts2.py:1276 voice | on; its caller reads SHORT_BEAT_ON TRUE | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
+| bank() | changed | topicgate.py:350 | shorts2.py:594 pick_topic | on | test_s1e_topic_gate::test_before_it_is_proven_it_holds_nothing_passes_nothing_and_only_writes_its_word | same |
+| sieve() | changed | topicgate.py:356 | shorts2.py:313 _new_subject (+1) | on | test_m6_picture_stop::test_the_held_short_is_a_lost_place_and_not_made_again | same |
+| voice_guard() | changed | topicgate.py:371 | shorts2.py:1300 voice | on; its caller reads SHORT_BEAT_ON TRUE | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
 | _write() | changed | topicgate.py:394 | topicgate.py:462 calibrate | on | test_reproof::test_the_topic_gate_of_a_candidate_is_kept_apart_and_counts_where_the_gate_is_in_force | same |
 | _tell() | changed | topicgate.py:402 | topicgate.py:462 calibrate | on | test_reproof::test_the_topic_gate_of_a_candidate_is_kept_apart_and_counts_where_the_gate_is_in_force | same |
 | calibrate() | changed | topicgate.py:417 | topicgate.py:474 row | on | test_s1e_topic_gate::test_his_rejected_lines_fail | same |
@@ -324,7 +324,7 @@ How to read a row
 | .github/workflows/pipeline.yml (7 lines) | file | .github/workflows/pipeline.yml:63 | GitHub runs it | as its own switches | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
 | .github/workflows/preprod.yml (5 lines) | file | .github/workflows/preprod.yml:43 | GitHub runs it | as its own switches | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
 | .github/workflows/preview.yml (5 lines) | file | .github/workflows/preview.yml:16 | GitHub runs it | as its own switches | test_safety::test_there_are_fifteen_workflows_and_all_parse | same |
-| .github/workflows/repair.yml (3 lines) | file | .github/workflows/repair.yml:16 | GitHub runs it | as its own switches | test_pr10_machine_time::test_t6_the_workflows | same |
+| .github/workflows/repair.yml (3 lines) | file | .github/workflows/repair.yml:17 | GitHub runs it | as its own switches | test_pr10_machine_time::test_t6_the_workflows | same |
 | .github/workflows/research.yml (2 lines) | file | .github/workflows/research.yml:10 | GitHub runs it | as its own switches | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
 | .github/workflows/restore.yml (2 lines) | file | .github/workflows/restore.yml:13 | GitHub runs it | as its own switches | test_safety::test_restore_workflow_triggers_on_plain_docx_in_the_code_folders_only | same |
 | .github/workflows/sample.yml (7 lines) | file | .github/workflows/sample.yml:40 | GitHub runs it | as its own switches | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
@@ -336,208 +336,208 @@ How to read a row
 | .github/workflows/voices.yml (3 lines) | file | .github/workflows/voices.yml:8 | GitHub runs it | as its own switches | test_safechange_machine (the image and the lock of every job) | same |
 | .github/workflows/wa_setup.yml (2 lines) | file | .github/workflows/wa_setup.yml:9 | GitHub runs it | as its own switches | test_safety::test_there_are_fifteen_workflows_and_all_parse | same |
 | .github/workflows/whatsapp.yml (2 lines) | file | .github/workflows/whatsapp.yml:13 | GitHub runs it | as its own switches | test_safety::test_there_are_fifteen_workflows_and_all_parse | same |
-| mission_control/mission_control.html (6 lines) | file | mission_control/mission_control.html:1158 | his dashboard page | as its own switches | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | same |
+| mission_control/mission_control.html (6 lines) | file | mission_control/mission_control.html:1159 | his dashboard page | as its own switches | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | same |
 | packages.lock (103 lines) | file | packages.lock:1 | every job's pip line (--constraint=packages.lock) | as its own switches | test_safechange_book::test_a_repair_of_the_code_never_touches_the_watch_the_book_or_the_lock | same |
 | ROOT | new | tools/newest.py:6 | tools/newest.py:17 _workflows (+7) | data | test_pr10_machine_time::test_t6_the_workflows | same |
 | (LOCK, WF, TRIAL) | new | tools/newest.py:7 | tools/newest.py:112 _checked (+5) | data | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
 | LISTS | new | tools/newest.py:8 | tools/newest.py:44 needs | data | through needs: test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
-| SOON_DAYS | new | tools/newest.py:9 | drift.py:1986 probe_machine (+1) | data | through probe_machine: test_safechange_machine::test_an_end_that_is_far_changes_nothing_and_a_near_one_starts_the_trial_early | same |
+| SOON_DAYS | new | tools/newest.py:9 | drift.py:1999 probe_machine (+1) | data | through probe_machine: test_safechange_machine::test_an_end_that_is_far_changes_nothing_and_a_near_one_starts_the_trial_early | same |
 | TORCH | new | tools/newest.py:10 | tools/newest.py:63 lock_for | data | through lock_for: test_safechange_machine::test_the_newest_python_is_the_newest_every_package_has_a_wheel_for | same |
 | _LINE | new | tools/newest.py:11 | tools/newest.py:32 read_lock | data | through read_lock: test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
 | _SPEC | new | tools/newest.py:12 | tools/newest.py:52 needs | data | through needs: test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
 | _read() | new | tools/newest.py:14 | tools/newest.py:112 _checked (+7) | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
 | _workflows() | new | tools/newest.py:17 | tools/newest.py:22 current (+2) | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
-| current() | new | tools/newest.py:19 | drift.py:1971 machine_ends (+3) | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
+| current() | new | tools/newest.py:19 | drift.py:1984 machine_ends (+3) | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
 | read_lock() | new | tools/newest.py:26 | tools/newest.py:112 _checked (+3) | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
-| made() | new | tools/newest.py:37 | drift.py:2000 probe_packages | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_a_red_trial_is_noted_and_a_trial_that_stopped_running_is_seen | same |
+| made() | new | tools/newest.py:37 | drift.py:2013 probe_packages | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_a_red_trial_is_noted_and_a_trial_that_stopped_running_is_seen | same |
 | needs() | new | tools/newest.py:41 | tools/newest.py:112 _checked (+1) | on | test_safechange_machine::test_every_job_names_its_image_its_python_and_the_exact_packages | same |
 | _uv() | new | tools/newest.py:57 | tools/newest.py:63 lock_for | on | test_safechange_machine::test_the_newest_python_is_the_newest_every_package_has_a_wheel_for | same |
 | lock_for() | new | tools/newest.py:61 | tools/newest.py:178 main (+1) | on | test_safechange_machine::test_the_newest_python_is_the_newest_every_package_has_a_wheel_for | same |
 | _newest_actions() | new | tools/newest.py:68 | tools/newest.py:85 resolve | on | test_safechange_machine::test_the_newest_python_is_the_newest_every_package_has_a_wheel_for | same |
 | resolve() | new | tools/newest.py:78 | tools/newest.py:173 main | on | test_safechange_machine::test_the_newest_python_is_the_newest_every_package_has_a_wheel_for | same |
-| _api() | new | tools/newest.py:92 | builds.py:511 _merges (+5) | on | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| _api() | new | tools/newest.py:92 | builds.py:539 _merges (+5) | on | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
 | _runs() | new | tools/newest.py:100 | tools/newest.py:108 _green_last_month (+1) | on | test_safechange_machine::test_green_once_is_noted_and_nothing_moves | same |
-| last_run() | new | tools/newest.py:102 | drift.py:1987 probe_machine (+1) | on; its caller reads NEWEST_ON TRUE | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
+| last_run() | new | tools/newest.py:102 | drift.py:2000 probe_machine (+1) | on; its caller reads NEWEST_ON TRUE | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
 | _green_last_month() | new | tools/newest.py:106 | tools/newest.py:155 offer | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_green_once_is_noted_and_nothing_moves | same |
 | _checked() | new | tools/newest.py:110 | tools/newest.py:147 offer | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_green_once_is_noted_and_nothing_moves | same |
 | moved() | new | tools/newest.py:120 | tools/newest.py:152 offer | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_green_once_is_noted_and_nothing_moves | same |
-| propose() | new | tools/newest.py:132 | builds.py:564 go_back (+1) | on; its caller reads NEWEST_ON TRUE | test_safechange_back::test_the_tap_makes_the_pull_request_that_takes_the_change_out_and_waits_for_his_merge | same |
+| propose() | new | tools/newest.py:132 | builds.py:592 go_back (+1) | on; its caller reads NEWEST_ON TRUE | test_safechange_back::test_the_tap_makes_the_pull_request_that_takes_the_change_out_and_waits_for_his_merge | same |
 | offer() | new | tools/newest.py:140 | tools/newest.py:176 main | reads NEWEST_ON TRUE | test_safechange_machine::test_green_once_is_noted_and_nothing_moves | same |
 | main() | new | tools/newest.py:171 | tools/newest.py:135 propose (+1) | on | test_m0_workflow::test_every_job_token_is_cut | same |
 | PACKED | changed | tools/package.py:10 | tools/package.py:184 _dirty (+2) | data | test_v12_b10::test_a_buyers_channel_never_shows_the_sellers_name | same |
-| PROTECTED | changed | tools/repair.py:12 | builds.py:441 _guarded (+1) | data | test_reproof::test_the_automatic_repair_never_merges_a_change_to_what_starts_a_paid_proof | same |
-| _went_bad() | new | tools/repair.py:129 | tools/repair.py:141 main | on | test_pr10_machine_time::test_r8_the_api_route_never_repairs_a_file_the_job_itself_runs | same |
-| main() | changed | tools/repair.py:140 | tools/repair.py:245 <module> | on | test_pr10_machine_time::test_r8_the_api_route_never_repairs_a_file_the_job_itself_runs | both sides |
-| update_library() | changed | brain.py:91 | brain.py:330 daily | on; its caller reads BRAIN_ON TRUE | test_safechange_book::test_the_weight_of_an_opening_holds_still_and_moves_when_its_turn_comes | same |
-| REFUSED_WHAT: fix.yml | changed | builds.py:35 | builds.py:43 _refused | data | test_long_l6::test_the_long_videos_font_step_retries_and_its_fonts_are_cached | same |
-| REFUSED_WHAT: sheets.yml | changed | builds.py:35 | builds.py:43 _refused | data | test_safety::test_there_are_fifteen_workflows_and_all_parse | same |
-| REFUSED_WHAT: preview.yml | changed | builds.py:35 | builds.py:43 _refused | data | test_safety::test_there_are_fifteen_workflows_and_all_parse | same |
-| REFUSED_WHAT: checks.yml | changed | builds.py:35 | builds.py:43 _refused | data | test_pr10_machine_time::test_t6_the_workflows | same |
-| REFUSED_WHAT: calibrate.yml | changed | builds.py:35 | builds.py:43 _refused | data | test_pr10_machine_time::test_t6_the_workflows | same |
-| REFUSED_WHAT: newest.yml | new | builds.py:35 | builds.py:43 _refused | data | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
-| REFUSED_WHAT | changed | builds.py:34 | builds.py:43 _refused | data | through _refused: test_partb_to::test_to2_a_start_github_refuses_is_one_alarm_that_leaves_when_github_accepts | same |
-| NOT_CODE | new | builds.py:505 | builds.py:554 short_lost | data | test_safechange_back::test_the_words_of_a_provider_that_is_down_are_the_repair_jobs_own | same |
-| _merges() | new | builds.py:507 | builds.py:520 _way_back (+1) | on; its caller reads GO_BACK_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
-| _way_back() | new | builds.py:517 | builds.py:562 go_back (+1) | on; its caller reads GO_BACK_ON TRUE | test_safechange_back::test_a_green_job_that_fails_twice_after_a_merge_is_one_card_with_one_tap | same |
-| went_bad() | new | builds.py:536 | tools/repair.py:137 _went_bad (+1) | reads GO_BACK_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
-| short_lost() | new | builds.py:551 | shorts2.py:2891 run | on; its caller reads SHORT_GRADE_ON FALSE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
-| go_back() | new | builds.py:557 | builds.py:569 _on_back | on | test_safechange_back::test_the_tap_makes_the_pull_request_that_takes_the_change_out_and_waits_for_his_merge | same |
-| _on_back() | new | builds.py:567 | builds.py:578 ensure_registered | on | test_safechange_back::test_the_tap_makes_the_pull_request_that_takes_the_change_out_and_waits_for_his_merge | same |
-| ensure_registered() | changed | builds.py:574 | dash.py:841 route (+3) | on; its caller reads GO_BACK_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
-| TAB | new | changes.py:16 | changes.py:182 _spans (+8) | data | test_af_L5::test_an_unconfirmed_claim_and_an_answered_change_open_nothing | same |
-| (LOOK_MIN, LOOK_MAX, BEFORE_MIN, BEFORE_MAX, TRIAL_DAYS) | new | changes.py:17 | changes.py:196 read | data | test_safechange_watch::test_chance_alone_undoes_a_good_change_about_one_time_in_twenty | same |
-| FALL_P | new | changes.py:18 | changes.py:197 read | data | test_safechange_watch::test_chance_alone_undoes_a_good_change_about_one_time_in_twenty | same |
-| STILL_MIN | new | changes.py:19 | changes.py:196 read | data | through read: test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
-| FALL_ALONE_P | new | changes.py:20 | changes.py:290 fall_alone | data | through fall_alone: test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
-| MOVES | new | changes.py:21 | changes.py:140 lines (+3) | data | test_beat_22dec::test_the_row_is_on_the_ledger_with_what_was_mended_and_a_broken_reader_never_stops_the_short | same |
-| (KEPT, BACK, GONE) | new | changes.py:22 | changes.py:144 lines (+1) | data | test_v12_drift::test_every_upload_declares_no_paid_placement_and_reads_it_back | same |
-| on() | new | changes.py:25 | org/risk.py:288 short_results (+1) | reads SHORT_WATCH_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
-| _at() | new | changes.py:27 | changes.py:182 _spans (+6) | on | test_models_22dec::test_a_model_that_costs_no_more_is_taken_when_it_is_as_good | same |
-| _js() | new | changes.py:29 | changes.py:76 may_start (+2) | on | test_models_22dec::test_a_model_that_costs_no_more_is_taken_when_it_is_as_good | same |
-| reaches_a_short() | new | changes.py:36 | org/execute.py:906 _start (+1) | on; its caller reads ONE_CHANGE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
-| note() | new | changes.py:40 | eleven.py:117 take (+1) | on; its caller reads ONE_CHANGE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
-| note_lever() | new | changes.py:44 | org/execute.py:930 _applied | reads ONE_CHANGE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
-| close() | new | changes.py:48 | changes.py:281 take_back (+2) | on | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | same |
-| went_back() | new | changes.py:53 | drift.py:1478 roll_back (+1) | on | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | same |
-| _days() | new | changes.py:59 | changes.py:144 lines (+2) | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
-| on_trial() | new | changes.py:63 | changes.py:78 may_start (+2) | on | test_models_22dec::test_a_model_that_costs_no_more_is_taken_when_it_is_as_good | same |
-| ASKS_DAYS | new | changes.py:71 | changes.py:77 may_start | data | through may_start: test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| may_start() | new | changes.py:73 | brain.py:96 update_library (+6) | reads ONE_CHANGE_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| VOICES | new | changes.py:87 | changes.py:258 can_go_back (+3) | data | test_s1e_picks::test_his_picks_are_what_ships | same |
-| _eleven() | new | changes.py:88 | changes.py:258 can_go_back (+2) | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
-| in_use() | new | changes.py:92 | changes.py:252 can_go_back (+1) | on | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
-| _month_inr() | new | changes.py:102 | changes.py:113 cells_inr | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
-| cells_inr() | new | changes.py:111 | steward.py:138 switch (+1) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
-| text_inr() | new | changes.py:116 | drift.py:1457 switch_text | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
-| NAMES: opus | new | changes.py:122 | changes.py:133 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
-| NAMES: fable | new | changes.py:122 | changes.py:133 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
-| NAMES: sonnet | new | changes.py:122 | changes.py:133 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
-| NAMES: haiku | new | changes.py:122 | changes.py:133 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
-| NAMES: gem_pro | new | changes.py:122 | changes.py:133 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
-| NAMES: gem_flash | new | changes.py:122 | changes.py:133 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
-| NAMES: gem_image | new | changes.py:122 | changes.py:133 name | data | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
-| NAMES: gem_tts | new | changes.py:122 | changes.py:133 name | data | test_safechange_log::test_every_setting_of_a_short_and_every_role_has_a_plain_name | same |
-| NAMES: eleven_v4 | new | changes.py:122 | changes.py:133 name | data | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
-| NAMES: eleven_turbo | new | changes.py:122 | changes.py:133 name | data | through name: test_safechange_upgrades | same |
-| NAMES: hero | new | changes.py:123 | changes.py:133 name | data | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
-| NAMES: living | new | changes.py:123 | changes.py:133 name | data | test_safechange_book::test_the_living_clip_maker_of_the_long_videos_holds_the_book_for_a_week_only | same |
-| NAMES: still | new | changes.py:123 | changes.py:133 name | data | test_af_L3::test_at_the_cap_a_paid_text_call_and_a_paid_picture_send_nothing | same |
-| NAMES: premium | new | changes.py:123 | changes.py:133 name | data | test_v101_steward::test_price_rule_blocks_an_expensive_jump | same |
-| NAMES: SHORT_GRADE_ON | new | changes.py:124 | changes.py:133 name | data | test_onepr_d::test_d1_with_the_house_grade_on_the_margin_is_measured_on_the_graded_picture | same |
-| NAMES: SHORT_MIN_S | new | changes.py:124 | changes.py:133 name | data | test_v12_short::test_the_shorts_studio_is_wired_and_its_levers_are_ruled | same |
-| NAMES: SHORT_HOOK_WORDS_MAX | new | changes.py:124 | changes.py:133 name | data | test_safechange_watch::test_a_change_of_the_organisation_on_a_short_goes_back_through_the_engine | same |
-| NAMES: SHORT_HOOK_BY_S | new | changes.py:124 | changes.py:133 name | data | test_batch2_join_22dec::test_a_short_that_starts_before_the_daily_pass_already_has_the_new_limit | same |
-| NAMES: SHORT_NUMBERS_MAX | new | changes.py:125 | changes.py:133 name | data | test_v12_short::test_a_short_has_one_number_at_most_and_no_expert_word | same |
-| NAMES: SHORT_EXPERT_MAX | new | changes.py:125 | changes.py:133 name | data | test_v12_short::test_a_short_has_one_number_at_most_and_no_expert_word | same |
-| NAMES: SHORT_TELLS_MAX | new | changes.py:125 | changes.py:133 name | data | test_v12_exec::test_tabs_settings_and_the_lever_table_are_honest | same |
-| NAMES: SHORT_PROMISE_WORDS_MAX | new | changes.py:125 | changes.py:133 name | data | test_v12_short::test_the_shorts_studio_is_wired_and_its_levers_are_ruled | same |
-| NAMES: SHORT_SOUND_BY_S | new | changes.py:126 | changes.py:133 name | data | test_v12_motion::test_the_batch_is_wired_protected_and_documented | same |
-| NAMES: SHORT_LOCALIZE_ON | new | changes.py:126 | changes.py:133 name | data | test_v12_exec::test_tabs_settings_and_the_lever_table_are_honest | same |
-| NAMES: SHORT_THUMB_ON | new | changes.py:126 | changes.py:133 name | data | test_v12_release::test_the_cover_is_the_shorts_own_first_picture_upright_and_a_jpeg | same |
-| name() | new | changes.py:128 | changes.py:143 lines | on | test_safechange_log::test_one_line_a_change_newest_first_in_plain_words | same |
-| lines() | new | changes.py:135 | dash.py:764 build_snapshot | on; its caller reads FACTS_WATCH_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | same |
-| STILL | new | changes.py:149 | changes.py:240 second_try (+1) | data | test_v12_owner::test_one_failing_video_never_stops_the_others_and_every_no_is_told | same |
-| shorts() | new | changes.py:150 | changes.py:308 watch | on | test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
-| chance() | new | changes.py:169 | changes.py:196 read | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
-| _spans() | new | changes.py:180 | changes.py:286 fall_alone (+1) | on | test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
-| read() | new | changes.py:184 | changes.py:288 fall_alone (+1) | on | test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
-| words() | new | changes.py:202 | changes.py:132 name (+1) | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
-| use_old() | new | changes.py:211 | shorts2.py:2900 run (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| old_failed() | new | changes.py:220 | drift.py:1504 report_failure (+1) | on; its caller reads TWO_SCREENS_ON TRUE | test_safechange_again::test_an_old_model_that_no_longer_answers_never_costs_the_new_one_its_place | same |
-| AGAIN_DAYS | new | changes.py:226 | changes.py:241 second_try | data | through second_try: test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
-| second_try() | new | changes.py:228 | shorts2.py:2670 run | reads OLD_MODEL_RETRY_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
-| can_go_back() | new | changes.py:248 | changes.py:232 second_try (+1) | on | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
-| take_back() | new | changes.py:262 | org/risk.py:292 _act_short | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
-| fall_alone() | new | changes.py:283 | changes.py:309 watch | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
-| tell_fall() | new | changes.py:294 | org/risk.py:293 _act_short | on | test_safechange_upgrades::test_a_fall_with_no_change_of_ours_is_told_once | same |
-| watch() | new | changes.py:301 | org/risk.py:288 short_results | on | test_safechange_book::test_a_trial_of_the_learning_part_holds_the_book_like_any_other | same |
-| review() | changed | clips.py:256 | scout.py:127 weekly | on; its caller reads SCOUT_ON TRUE | test_safechange_book::test_the_weekly_value_pick_waits_and_a_dead_clip_maker_does_not | same |
+| PROTECTED | changed | tools/repair.py:12 | builds.py:469 _guarded (+1) | data | test_reproof::test_the_automatic_repair_never_merges_a_change_to_what_starts_a_paid_proof | same |
+| _went_bad() | new | tools/repair.py:130 | tools/repair.py:152 main | on | test_pr10_machine_time::test_r8_the_api_route_never_repairs_a_file_the_job_itself_runs | same |
+| main() | changed | tools/repair.py:151 | tools/repair.py:257 <module> | on | test_pr10_machine_time::test_r8_the_api_route_never_repairs_a_file_the_job_itself_runs | both sides |
+| update_library() | changed | brain.py:105 | brain.py:349 daily | on; its caller reads BRAIN_ON TRUE | test_safechange_book::test_the_weight_of_an_opening_holds_still_and_moves_when_its_turn_comes | same |
+| REFUSED_WHAT: fix.yml | changed | builds.py:41 | builds.py:49 _refused | data | test_long_l6::test_the_long_videos_font_step_retries_and_its_fonts_are_cached | same |
+| REFUSED_WHAT: sheets.yml | changed | builds.py:41 | builds.py:49 _refused | data | test_safety::test_there_are_fifteen_workflows_and_all_parse | same |
+| REFUSED_WHAT: preview.yml | changed | builds.py:41 | builds.py:49 _refused | data | test_safety::test_there_are_fifteen_workflows_and_all_parse | same |
+| REFUSED_WHAT: checks.yml | changed | builds.py:41 | builds.py:49 _refused | data | test_pr10_machine_time::test_t6_the_workflows | same |
+| REFUSED_WHAT: calibrate.yml | changed | builds.py:41 | builds.py:49 _refused | data | test_pr10_machine_time::test_t6_the_workflows | same |
+| REFUSED_WHAT: newest.yml | new | builds.py:41 | builds.py:49 _refused | data | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
+| REFUSED_WHAT | changed | builds.py:40 | builds.py:49 _refused | data | through _refused: test_partb_to::test_to2_a_start_github_refuses_is_one_alarm_that_leaves_when_github_accepts | same |
+| NOT_CODE | new | builds.py:533 | builds.py:582 short_lost | data | test_safechange_back::test_the_words_of_a_provider_that_is_down_are_the_repair_jobs_own | same |
+| _merges() | new | builds.py:535 | builds.py:548 _way_back (+1) | on; its caller reads GO_BACK_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| _way_back() | new | builds.py:545 | builds.py:590 go_back (+1) | on; its caller reads GO_BACK_ON TRUE | test_safechange_back::test_a_green_job_that_fails_twice_after_a_merge_is_one_card_with_one_tap | same |
+| went_bad() | new | builds.py:564 | tools/repair.py:138 _went_bad (+1) | reads GO_BACK_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| short_lost() | new | builds.py:579 | shorts2.py:2942 run | on; its caller reads SHORT_GRADE_ON FALSE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| go_back() | new | builds.py:585 | builds.py:597 _on_back | on | test_safechange_back::test_the_tap_makes_the_pull_request_that_takes_the_change_out_and_waits_for_his_merge | same |
+| _on_back() | new | builds.py:595 | builds.py:606 ensure_registered | on | test_safechange_back::test_the_tap_makes_the_pull_request_that_takes_the_change_out_and_waits_for_his_merge | same |
+| ensure_registered() | changed | builds.py:602 | dash.py:848 route (+3) | on; its caller reads GO_BACK_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| TAB | new | changes.py:16 | changes.py:187 _spans (+8) | data | test_af_L5::test_an_unconfirmed_claim_and_an_answered_change_open_nothing | same |
+| (LOOK_MIN, LOOK_MAX, BEFORE_MIN, BEFORE_MAX, TRIAL_DAYS) | new | changes.py:17 | changes.py:201 read | data | test_safechange_watch::test_chance_alone_undoes_a_good_change_about_one_time_in_twenty | same |
+| FALL_P | new | changes.py:18 | changes.py:202 read | data | test_safechange_watch::test_chance_alone_undoes_a_good_change_about_one_time_in_twenty | same |
+| STILL_MIN | new | changes.py:20 | changes.py:201 read | data | through read: test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
+| FALL_ALONE_P | new | changes.py:21 | changes.py:297 fall_alone | data | through fall_alone: test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
+| MOVES | new | changes.py:22 | changes.py:145 lines (+3) | data | test_beat_22dec::test_the_row_is_on_the_ledger_with_what_was_mended_and_a_broken_reader_never_stops_the_short | same |
+| (KEPT, BACK, GONE) | new | changes.py:23 | changes.py:149 lines (+1) | data | test_v12_drift::test_every_upload_declares_no_paid_placement_and_reads_it_back | same |
+| on() | new | changes.py:26 | org/risk.py:288 short_results (+1) | reads SHORT_WATCH_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
+| _at() | new | changes.py:28 | changes.py:187 _spans (+6) | on | test_models_22dec::test_a_model_that_costs_no_more_is_taken_when_it_is_as_good | same |
+| _js() | new | changes.py:30 | changes.py:77 may_start (+2) | on | test_models_22dec::test_a_model_that_costs_no_more_is_taken_when_it_is_as_good | same |
+| reaches_a_short() | new | changes.py:37 | org/execute.py:906 _start (+1) | on; its caller reads ONE_CHANGE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
+| note() | new | changes.py:41 | eleven.py:119 take (+1) | on; its caller reads ONE_CHANGE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
+| note_lever() | new | changes.py:45 | org/execute.py:930 _applied | reads ONE_CHANGE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
+| close() | new | changes.py:49 | changes.py:288 take_back (+2) | on | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | same |
+| went_back() | new | changes.py:54 | drift.py:1488 roll_back (+1) | on | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | same |
+| _days() | new | changes.py:60 | changes.py:149 lines (+2) | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
+| on_trial() | new | changes.py:64 | changes.py:79 may_start (+2) | on | test_models_22dec::test_a_model_that_costs_no_more_is_taken_when_it_is_as_good | same |
+| ASKS_DAYS | new | changes.py:72 | changes.py:78 may_start | data | through may_start: test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| may_start() | new | changes.py:74 | brain.py:112 update_library (+6) | reads ONE_CHANGE_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| VOICES | new | changes.py:88 | changes.py:265 can_go_back (+3) | data | test_s1e_picks::test_his_picks_are_what_ships | same |
+| _eleven() | new | changes.py:89 | changes.py:265 can_go_back (+2) | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
+| in_use() | new | changes.py:93 | changes.py:257 can_go_back (+1) | on | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| _month_inr() | new | changes.py:106 | changes.py:117 cells_inr | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
+| cells_inr() | new | changes.py:115 | steward.py:167 switch (+1) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
+| text_inr() | new | changes.py:120 | drift.py:1467 switch_text | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
+| NAMES: opus | new | changes.py:126 | changes.py:138 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
+| NAMES: fable | new | changes.py:126 | changes.py:138 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
+| NAMES: sonnet | new | changes.py:126 | changes.py:138 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
+| NAMES: haiku | new | changes.py:126 | changes.py:138 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
+| NAMES: gem_pro | new | changes.py:126 | changes.py:138 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
+| NAMES: gem_flash | new | changes.py:126 | changes.py:138 name | data | test_models_22dec::test_the_role_follows_the_price_beside_the_models_in_use | same |
+| NAMES: gem_image | new | changes.py:126 | changes.py:138 name | data | test_job_imports::test_every_job_imports_only_its_own_pip_line | same |
+| NAMES: gem_tts | new | changes.py:126 | changes.py:138 name | data | test_safechange_log::test_every_setting_of_a_short_and_every_role_has_a_plain_name | same |
+| NAMES: eleven_v4 | new | changes.py:126 | changes.py:138 name | data | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
+| NAMES: eleven_turbo | new | changes.py:126 | changes.py:138 name | data | through name: test_safechange_upgrades | same |
+| NAMES: hero | new | changes.py:128 | changes.py:138 name | data | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
+| NAMES: living | new | changes.py:128 | changes.py:138 name | data | test_safechange_book::test_the_living_clip_maker_of_the_long_videos_holds_the_book_for_a_week_only | same |
+| NAMES: still | new | changes.py:128 | changes.py:138 name | data | test_af_L3::test_at_the_cap_a_paid_text_call_and_a_paid_picture_send_nothing | same |
+| NAMES: premium | new | changes.py:128 | changes.py:138 name | data | test_v101_steward::test_price_rule_blocks_an_expensive_jump | same |
+| NAMES: SHORT_GRADE_ON | new | changes.py:129 | changes.py:138 name | data | test_onepr_d::test_d1_with_the_house_grade_on_the_margin_is_measured_on_the_graded_picture | same |
+| NAMES: SHORT_MIN_S | new | changes.py:129 | changes.py:138 name | data | test_v12_short::test_the_shorts_studio_is_wired_and_its_levers_are_ruled | same |
+| NAMES: SHORT_HOOK_WORDS_MAX | new | changes.py:129 | changes.py:138 name | data | test_safechange_watch::test_a_change_of_the_organisation_on_a_short_goes_back_through_the_engine | same |
+| NAMES: SHORT_HOOK_BY_S | new | changes.py:129 | changes.py:138 name | data | test_batch2_join_22dec::test_a_short_that_starts_before_the_daily_pass_already_has_the_new_limit | same |
+| NAMES: SHORT_NUMBERS_MAX | new | changes.py:130 | changes.py:138 name | data | test_v12_short::test_a_short_has_one_number_at_most_and_no_expert_word | same |
+| NAMES: SHORT_EXPERT_MAX | new | changes.py:130 | changes.py:138 name | data | test_v12_short::test_a_short_has_one_number_at_most_and_no_expert_word | same |
+| NAMES: SHORT_TELLS_MAX | new | changes.py:130 | changes.py:138 name | data | test_v12_exec::test_tabs_settings_and_the_lever_table_are_honest | same |
+| NAMES: SHORT_PROMISE_WORDS_MAX | new | changes.py:130 | changes.py:138 name | data | test_v12_short::test_the_shorts_studio_is_wired_and_its_levers_are_ruled | same |
+| NAMES: SHORT_SOUND_BY_S | new | changes.py:131 | changes.py:138 name | data | test_v12_motion::test_the_batch_is_wired_protected_and_documented | same |
+| NAMES: SHORT_LOCALIZE_ON | new | changes.py:131 | changes.py:138 name | data | test_v12_exec::test_tabs_settings_and_the_lever_table_are_honest | same |
+| NAMES: SHORT_THUMB_ON | new | changes.py:131 | changes.py:138 name | data | test_v12_release::test_the_cover_is_the_shorts_own_first_picture_upright_and_a_jpeg | same |
+| name() | new | changes.py:133 | changes.py:148 lines | on | test_safechange_log::test_one_line_a_change_newest_first_in_plain_words | same |
+| lines() | new | changes.py:140 | dash.py:771 build_snapshot | on; its caller reads FACTS_WATCH_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | same |
+| STILL | new | changes.py:154 | changes.py:245 second_try (+1) | data | test_v12_owner::test_one_failing_video_never_stops_the_others_and_every_no_is_told | same |
+| shorts() | new | changes.py:155 | changes.py:315 watch | on | test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
+| chance() | new | changes.py:174 | changes.py:201 read | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
+| _spans() | new | changes.py:185 | changes.py:293 fall_alone (+1) | on | test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
+| read() | new | changes.py:189 | changes.py:295 fall_alone (+1) | on | test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
+| words() | new | changes.py:207 | changes.py:137 name (+1) | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
+| use_old() | new | changes.py:216 | shorts2.py:2951 run (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| old_failed() | new | changes.py:225 | drift.py:1514 report_failure (+1) | on; its caller reads TWO_SCREENS_ON TRUE | test_safechange_again::test_an_old_model_that_no_longer_answers_never_costs_the_new_one_its_place | same |
+| AGAIN_DAYS | new | changes.py:231 | changes.py:246 second_try | data | through second_try: test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| second_try() | new | changes.py:233 | shorts2.py:2708 run | reads OLD_MODEL_RETRY_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| can_go_back() | new | changes.py:253 | changes.py:237 second_try (+1) | on | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| take_back() | new | changes.py:269 | org/risk.py:292 _act_short | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
+| fall_alone() | new | changes.py:290 | changes.py:316 watch | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
+| tell_fall() | new | changes.py:301 | org/risk.py:293 _act_short | on | test_safechange_upgrades::test_a_fall_with_no_change_of_ours_is_told_once | same |
+| watch() | new | changes.py:308 | org/risk.py:288 short_results | on | test_safechange_book::test_a_trial_of_the_learning_part_holds_the_book_like_any_other | same |
+| review() | changed | clips.py:256 | scout.py:148 weekly | on; its caller reads SCOUT_ON TRUE | test_safechange_book::test_the_weekly_value_pick_waits_and_a_dead_clip_maker_does_not | same |
 | TABS: Model_Changes | changed | core.py:124 | tools/gen_docs.py:359 _render (+26) | data | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| cell ELEVEN_MODEL | changed | core.py:713 | eleven.py:138 model_id (+2) | default "v4" | test_tools_v_eleven::test_v1_the_cache_never_pays_twice_and_is_keyed_by_engine_model_voice_text_and_direction | same |
-| cell ELEVEN_IDS | new | core.py:1648 | eleven.py:101 in_use (+1) | default "{}" | through in_use: test_safechange_upgrades | same |
-| cell SHORT_WATCH_ON | new | core.py:1649 | changes.py:25 on | default "TRUE" | test_safechange_watch::test_the_daily_job_really_asks_it | same |
-| cell ONE_CHANGE_ON | new | core.py:1650 | changes.py:46 note_lever (+1) | default "TRUE" | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| cell CHANGE_QUEUE | new | core.py:1651 | changes.py:76 may_start | default "{}" | test_safechange_book::test_the_oldest_asker_goes_first | same |
-| cell NEWEST_ON | new | core.py:1652 | drift.py:1983 probe_machine (+2) | default "TRUE" | test_safechange_machine::test_nothing_newer_an_open_offer_an_odd_answer_or_the_switch_off_moves_nothing | same |
-| cell GO_BACK_ON | new | core.py:1653 | builds.py:539 went_bad | default "TRUE" | test_safechange_back::test_the_cell_switches_it_off | same |
-| cell OLD_MODEL_RETRY_ON | new | core.py:1654 | changes.py:231 second_try | default "TRUE" | test_safechange_again::test_switched_off_a_refused_topic_is_given_up_as_before | same |
-| FOR_RUN | new | core.py:2023 | changes.py:105 _month_inr (+3) | data | test_safechange_log::test_the_switches_themselves_write_what_they_cost | same |
-| S() | changed | core.py:2024 | tools/livesim_checks.py:19 probe (+1538) | on; its caller reads ATMOSPHERE_ON TRUE | test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
-| build_snapshot() | changed | dash.py:731 | cli.py:350 main (+3) | reads FACTS_WATCH_ON TRUE, LOCALIZATIONS_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
-| _B | changed | drift.py:14 | drift.py:71 BOOK | data | test_v12_drift::test_every_outside_host_in_code_has_a_book_row | same |
-| PROBES: R1 | new | drift.py:66 | drift.py:71 BOOK | data | test_pr10_machine_time::test_t5_each_message_once_a_month_and_his_two_taps | same |
-| PROBES: R2 | new | drift.py:66 | drift.py:71 BOOK | data | test_safechange_machine::test_the_two_rows_have_a_look_of_their_own | same |
-| PROBES | changed | drift.py:64 | drift.py:71 BOOK | data | test_v12_drift::test_every_outside_host_in_code_has_a_book_row | same |
-| UNWATCHED_MAX | changed | drift.py:72 | none on the live path: a ratchet the tests read (6 rows of the book without a look; 0 in group 4) | data | test_safechange_machine::test_the_two_rows_have_a_look_of_their_own | same |
-| log_change() | changed | drift.py:512 | reproof.py:216 _newer (+16) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
-| answer_new() | changed | drift.py:794 | steward.py:550 _answer | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | same |
-| switch_text() | changed | drift.py:1446 | reproof.py:240 _gone (+6) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
-| roll_back() | changed | drift.py:1467 | changes.py:280 take_back (+3) | on; its caller reads DRIFT_ON TRUE | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | same |
-| report_failure() | changed | drift.py:1496 | models.py:928 _drift_report | reads DRIFT_ON TRUE | test_safechange_again::test_an_old_model_that_no_longer_answers_never_costs_the_new_one_its_place | same |
-| closing_look() | changed | drift.py:1562 | drift.py:1626 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| advance() | changed | drift.py:1590 | drift.py:142 run | reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
-| _free_page() | new | drift.py:1961 | drift.py:1971 machine_ends | on | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
-| machine_ends() | new | drift.py:1968 | tools/newest.py:149 offer (+1) | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_the_end_dates_are_read_from_free_pages | same |
-| probe_machine() | new | drift.py:1977 | drift.py:66 PROBES | reads NEWEST_ON TRUE | test_safechange_machine::test_an_end_that_is_far_changes_nothing_and_a_near_one_starts_the_trial_early | same |
-| probe_packages() | new | drift.py:1993 | drift.py:66 PROBES | reads NEWEST_ON TRUE | test_safechange_machine::test_a_red_trial_is_noted_and_a_trial_that_stopped_running_is_seen | same |
+| cell ELEVEN_MODEL | changed | core.py:729 | eleven.py:175 model_id (+2) | default "v4" | test_tools_v_eleven::test_v1_the_cache_never_pays_twice_and_is_keyed_by_engine_model_voice_text_and_direction | same |
+| cell ELEVEN_IDS | new | core.py:1667 | eleven.py:101 in_use (+1) | default "{}" | through in_use: test_safechange_upgrades | same |
+| cell SHORT_WATCH_ON | new | core.py:1668 | changes.py:26 on | default "TRUE" | test_safechange_watch::test_the_daily_job_really_asks_it | same |
+| cell ONE_CHANGE_ON | new | core.py:1669 | changes.py:47 note_lever (+1) | default "TRUE" | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| cell CHANGE_QUEUE | new | core.py:1670 | changes.py:77 may_start | default "{}" | test_safechange_book::test_the_oldest_asker_goes_first | same |
+| cell NEWEST_ON | new | core.py:1671 | drift.py:1996 probe_machine (+2) | default "TRUE" | test_safechange_machine::test_nothing_newer_an_open_offer_an_odd_answer_or_the_switch_off_moves_nothing | same |
+| cell GO_BACK_ON | new | core.py:1672 | builds.py:567 went_bad | default "TRUE" | test_safechange_back::test_the_cell_switches_it_off | same |
+| cell OLD_MODEL_RETRY_ON | new | core.py:1673 | changes.py:236 second_try | default "TRUE" | test_safechange_again::test_switched_off_a_refused_topic_is_given_up_as_before | same |
+| FOR_RUN | new | core.py:2080 | changes.py:109 _month_inr (+3) | data | test_safechange_log::test_the_switches_themselves_write_what_they_cost | same |
+| S() | changed | core.py:2081 | tools/livesim_checks.py:19 probe (+1538) | on; its caller reads ATMOSPHERE_ON TRUE | test_beat_22dec::test_the_rulings_own_plan_passes_every_row_a_plan_can_answer | same |
+| build_snapshot() | changed | dash.py:736 | cli.py:364 main (+3) | reads FACTS_WATCH_ON TRUE, LOCALIZATIONS_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
+| _B | changed | drift.py:15 | drift.py:81 BOOK | data | test_v12_drift::test_every_outside_host_in_code_has_a_book_row | same |
+| PROBES: R1 | new | drift.py:73 | drift.py:81 BOOK | data | test_pr10_machine_time::test_t5_each_message_once_a_month_and_his_two_taps | same |
+| PROBES: R2 | new | drift.py:73 | drift.py:81 BOOK | data | test_safechange_machine::test_the_two_rows_have_a_look_of_their_own | same |
+| PROBES | changed | drift.py:71 | drift.py:81 BOOK | data | test_v12_drift::test_every_outside_host_in_code_has_a_book_row | same |
+| UNWATCHED_MAX | changed | drift.py:82 | none on the live path: a ratchet the tests read (6 rows of the book without a look; 0 in group 4) | data | test_safechange_machine::test_the_two_rows_have_a_look_of_their_own | same |
+| log_change() | changed | drift.py:522 | reproof.py:216 _newer (+16) | on | test_models_22dec::test_googles_new_family_is_offered_to_the_roles_and_nothing_is_switched | same |
+| answer_new() | changed | drift.py:804 | steward.py:585 _answer | on | test_names_22dec::test_a_picture_model_of_an_unknown_family_gets_one_card_and_no_text_test | same |
+| switch_text() | changed | drift.py:1456 | reproof.py:240 _gone (+6) | on | test_models_22dec::test_a_model_the_role_has_left_never_comes_back_as_newer | same |
+| roll_back() | changed | drift.py:1477 | changes.py:287 take_back (+3) | on; its caller reads DRIFT_ON TRUE | test_reproof::test_his_go_back_brings_the_older_model_and_its_own_proof_back | same |
+| report_failure() | changed | drift.py:1506 | models.py:950 _drift_report | reads DRIFT_ON TRUE | test_safechange_again::test_an_old_model_that_no_longer_answers_never_costs_the_new_one_its_place | same |
+| closing_look() | changed | drift.py:1572 | drift.py:1636 advance | on; its caller reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| advance() | changed | drift.py:1600 | drift.py:152 run | reads DRIFT_ON TRUE | test_models_22dec::test_a_dearer_model_that_is_only_as_good_is_not_taken_until_it_costs_no_more | same |
+| _free_page() | new | drift.py:1974 | drift.py:1984 machine_ends | on | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
+| machine_ends() | new | drift.py:1981 | tools/newest.py:149 offer (+1) | on; its caller reads NEWEST_ON TRUE | test_safechange_machine::test_the_end_dates_are_read_from_free_pages | same |
+| probe_machine() | new | drift.py:1990 | drift.py:73 PROBES | reads NEWEST_ON TRUE | test_safechange_machine::test_an_end_that_is_far_changes_nothing_and_a_near_one_starts_the_trial_early | same |
+| probe_packages() | new | drift.py:2006 | drift.py:73 PROBES | reads NEWEST_ON TRUE | test_safechange_machine::test_a_red_trial_is_noted_and_a_trial_that_stopped_running_is_seen | same |
 | TTS | changed | eleven.py:21 | eleven.py:103 in_use (+1) | data | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
-| in_use() | new | eleven.py:99 | eleven.py:123 _newer (+3) | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
-| listed() | new | eleven.py:105 | drift.py:800 answer_new (+2) | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
-| use() | new | eleven.py:110 | eleven.py:117 take | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
-| take() | new | eleven.py:114 | drift.py:801 answer_new (+1) | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
-| _newer() | new | eleven.py:119 | eleven.py:149 model_id | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
-| model_id() | changed | eleven.py:135 | voice_trial.py:209 _blind (+7) | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
-| FAKE_DRIFT: V1 | new | fakes.py:1016 | fakes.py:1028 drift_answer | data | test_m0_workflow::test_without_an_assembler_the_bought_files_go_as_they_are | same |
-| FAKE_DRIFT: V3 | new | fakes.py:1016 | fakes.py:1028 drift_answer | data | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
-| FAKE_DRIFT: V8 | new | fakes.py:1016 | fakes.py:1028 drift_answer | data | test_v12_drift::test_a_graph_version_meta_no_longer_serves_is_seen | same |
-| FAKE_DRIFT: V9 | new | fakes.py:1017 | fakes.py:1028 drift_answer | data | test_v12_drift::test_a_graph_version_meta_no_longer_serves_is_seen | same |
-| FAKE_DRIFT: K2 | new | fakes.py:1017 | fakes.py:1028 drift_answer | data | test_v12_drift::test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date | same |
-| FAKE_DRIFT: K3 | new | fakes.py:1017 | fakes.py:1028 drift_answer | data | test_v12_drift::test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date | same |
-| FAKE_DRIFT: R1 | new | fakes.py:1018 | fakes.py:1028 drift_answer | data | test_pr10_machine_time::test_t5_each_message_once_a_month_and_his_two_taps | same |
-| FAKE_DRIFT: R2 | new | fakes.py:1018 | fakes.py:1028 drift_answer | data | test_safechange_machine::test_the_two_rows_have_a_look_of_their_own | same |
-| FAKE_DRIFT | changed | fakes.py:1015 | fakes.py:1028 drift_answer | data | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
-| OLDER | new | models.py:84 | changes.py:223 old_failed (+3) | data | test_v12_owner::test_the_newest_row_is_the_last_written_even_inside_one_clock_tick | same |
+| in_use() | new | eleven.py:99 | eleven.py:142 _newer (+3) | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
+| listed() | new | eleven.py:105 | drift.py:810 answer_new (+2) | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
+| use() | new | eleven.py:110 | eleven.py:119 take | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
+| take() | new | eleven.py:114 | drift.py:811 answer_new (+1) | on | test_safechange_upgrades::test_his_tap_takes_it_and_it_goes_back_when_its_shorts_are_refused | same |
+| _newer() | new | eleven.py:137 | eleven.py:179 model_id | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
+| model_id() | changed | eleven.py:172 | voice_trial.py:209 _blind (+7) | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
+| FAKE_DRIFT: V1 | new | fakes.py:1018 | fakes.py:1032 drift_answer | data | test_m0_workflow::test_without_an_assembler_the_bought_files_go_as_they_are | same |
+| FAKE_DRIFT: V3 | new | fakes.py:1018 | fakes.py:1032 drift_answer | data | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
+| FAKE_DRIFT: V8 | new | fakes.py:1018 | fakes.py:1032 drift_answer | data | test_v12_drift::test_a_graph_version_meta_no_longer_serves_is_seen | same |
+| FAKE_DRIFT: V9 | new | fakes.py:1019 | fakes.py:1032 drift_answer | data | test_v12_drift::test_a_graph_version_meta_no_longer_serves_is_seen | same |
+| FAKE_DRIFT: K2 | new | fakes.py:1019 | fakes.py:1032 drift_answer | data | test_v12_drift::test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date | same |
+| FAKE_DRIFT: K3 | new | fakes.py:1019 | fakes.py:1032 drift_answer | data | test_v12_drift::test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date | same |
+| FAKE_DRIFT: R1 | new | fakes.py:1020 | fakes.py:1032 drift_answer | data | test_pr10_machine_time::test_t5_each_message_once_a_month_and_his_two_taps | same |
+| FAKE_DRIFT: R2 | new | fakes.py:1020 | fakes.py:1032 drift_answer | data | test_safechange_machine::test_the_two_rows_have_a_look_of_their_own | same |
+| FAKE_DRIFT | changed | fakes.py:1017 | fakes.py:1032 drift_answer | data | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | same |
+| OLDER | new | models.py:84 | changes.py:228 old_failed (+3) | data | test_v12_owner::test_the_newest_row_is_the_last_written_even_inside_one_clock_tick | same |
 | model() | changed | models.py:86 | anim.py:134 gemini_image (+25) | on | test_beat_22dec::test_the_voices_silent_head_is_cut_so_that_it_speaks_by_0_3_s | same |
-| ask() | changed | models.py:951 | tools/rehearsal.py:524 run (+86) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| NAMES: go_back | new | notify.py:94 | tools/gen_docs.py:257 _cards (+1) | data | test_safechange_back (offers) | same |
-| NAMES: build_wait | changed | notify.py:94 | tools/gen_docs.py:257 _cards (+1) | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
-| told() | new | notify.py:573 | tools/newest.py:165 offer (+2) | on | test_safechange_machine::test_an_offer_github_refuses_is_told_once_a_year | same |
+| ask() | changed | models.py:973 | tools/rehearsal.py:526 run (+86) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| NAMES: go_back | new | notify.py:97 | tools/gen_docs.py:257 _cards (+1) | data | test_safechange_back (offers) | same |
+| NAMES: build_wait | changed | notify.py:97 | tools/gen_docs.py:257 _cards (+1) | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
+| told() | new | notify.py:581 | tools/newest.py:165 offer (+2) | on | test_safechange_machine::test_an_offer_github_refuses_is_told_once_a_year | same |
 | _start() | changed | org/execute.py:865 | org/execute.py:960 _on_answer (+3) | reads CORE_SCREEN_ON TRUE, INVEST_CASE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
 | _applied() | changed | org/execute.py:926 | org/execute.py:1038 _recover (+1) | reads INVEST_CASE_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
-| undo_for() | changed | org/execute.py:1006 | changes.py:269 take_back (+1) | on | test_safechange_watch::test_a_change_of_the_organisation_on_a_short_goes_back_through_the_engine | same |
+| undo_for() | changed | org/execute.py:1006 | changes.py:276 take_back (+1) | on | test_safechange_watch::test_a_change_of_the_organisation_on_a_short_goes_back_through_the_engine | same |
 | await_turn() | new | org/memos.py:238 | org/execute.py:909 _start | on; its caller reads CORE_SCREEN_ON TRUE | test_safechange_book::test_a_setting_of_a_short_waits_and_how_many_shorts_does_not | same |
-| short_results() | new | org/risk.py:285 | org/risk.py:593 WATCH | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
-| _act_short() | new | org/risk.py:290 | org/risk.py:593 WATCH | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
+| short_results() | new | org/risk.py:285 | org/risk.py:594 WATCH | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
+| _act_short() | new | org/risk.py:290 | org/risk.py:594 WATCH | on | test_safechange_upgrades::test_one_that_fooled_its_test_goes_back_when_its_shorts_are_refused | same |
 | REGISTER_SEED | changed | org/risk.py:422 | org/risk.py:443 ensure_register | data | test_v12_v4c_12::test_the_existing_guards_are_in_the_register | same |
-| WATCH | changed | org/risk.py:587 | org/rnd.py:318 gaps (+3) | data | test_safechange_watch::test_the_daily_job_really_asks_it | same |
-| TABLE: go_back | new | plain.py:55 | plain.py:135 words | data | test_safechange_back (offers) | same |
-| TABLE | changed | plain.py:14 | plain.py:135 words | data | test_beat_22dec::test_the_table_holds_the_rulings_numbers_and_says_which_rows_mend | both sides |
+| WATCH | changed | org/risk.py:588 | org/rnd.py:318 gaps (+3) | data | test_safechange_watch::test_the_daily_job_really_asks_it | same |
+| TABLE: go_back | new | plain.py:55 | plain.py:137 words | data | test_safechange_back (offers) | same |
+| TABLE | changed | plain.py:14 | plain.py:137 words | data | test_beat_22dec::test_the_table_holds_the_rulings_numbers_and_says_which_rows_mend | both sides |
 | _newer() | changed | reproof.py:205 | reproof.py:186 tick | on | test_reproof::test_a_newer_judge_is_proven_beside_the_one_in_use_and_then_both_change_together | same |
-| run() | changed | shorts2.py:2632 | tools/demo.py:48 run (+4) | reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
-| _log() | changed | steward.py:23 | steward.py:635 sanitize (+1) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
-| switch() | changed | steward.py:134 | changes.py:277 take_back (+8) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
-| report_failure() | changed | steward.py:197 | media.py:313 animate (+1) | reads TWO_SCREENS_ON TRUE | test_v12_ms1::test_ms1_a_dead_winner_is_still_replaced | same |
-| apply_planned() | changed | steward.py:531 | manage.py:603 tick | on; its caller reads CASEFILES_ON FALSE | test_safechange_book::test_a_retired_model_never_waits | same |
-| test_candidates() | changed | steward.py:569 | manage.py:1180 learn | reads MODEL_AUTO_UPGRADE_ON TRUE | test_safechange_book::test_no_clip_test_is_paid_for_while_its_winner_could_not_go | same |
+| run() | changed | shorts2.py:2670 | tools/demo.py:48 run (+4) | reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| _log() | changed | steward.py:24 | steward.py:680 sanitize (+1) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
+| switch() | changed | steward.py:163 | changes.py:284 take_back (+8) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | same |
+| report_failure() | changed | steward.py:229 | media.py:313 animate (+1) | reads TWO_SCREENS_ON TRUE | test_v12_ms1::test_ms1_a_dead_winner_is_still_replaced | same |
+| apply_planned() | changed | steward.py:566 | manage.py:626 tick | on; its caller reads CASEFILES_ON FALSE | test_safechange_book::test_a_retired_model_never_waits | same |
+| test_candidates() | changed | steward.py:614 | manage.py:1229 learn | reads MODEL_AUTO_UPGRADE_ON TRUE | test_safechange_book::test_no_clip_test_is_paid_for_while_its_winner_could_not_go | same |
 
 ## c and d: half-price looks, a picture's thinking (16 rows)
 
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
-| look() | changed | beat.py:184 | shorts2.py:2143 make (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| cell HALF_LOOKS_ON | new | core.py:1543 | models.py:706 half | default "FALSE" | test_half_price_looks::test_the_switch_is_off_and_then_nothing_is_asked_otherwise | same |
+| look() | changed | beat.py:184 | shorts2.py:2158 make (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| cell HALF_LOOKS_ON | new | core.py:1562 | models.py:708 half | default "FALSE" | test_half_price_looks::test_the_switch_is_off_and_then_nothing_is_asked_otherwise | same |
 | _asked() | changed | filmjudge.py:293 | tools/livesim_film.py:89 install (+3) | on | test_half_price_looks::test_the_switch_is_off_and_then_nothing_is_asked_otherwise | same |
-| (HALF_WAIT_S, HALF_NOES, HALF_LEAST_S, HALF_GAP_S) | new | models.py:701 | models.py:709 half | data | through half: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| half() | new | models.py:702 | beat.py:193 look (+7) | reads HALF_LOOKS_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| _half_post() | new | models.py:712 | models.py:748 _gemini | on | test_half_price_looks::test_a_look_is_asked_at_half_price_and_booked_as_the_reply_says | same |
-| _gemini() | changed | models.py:730 | drift.py:631 _answers (+9) | on | test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | both sides |
-| ask_vision() | changed | models.py:1128 | bakeoff.py:79 judge_pair (+6) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| ask_video() | changed | models.py:1144 | outlier_lab.py:61 run (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| _usage() | changed | samplekinds.py:230 | samplekinds.py:248 _usd | on | test_half_price_looks::test_a_pictures_thinking_is_booked_at_its_own_price | same |
-| _usd() | changed | samplekinds.py:240 | samplekinds.py:283 call | on | test_half_price_looks::test_a_pictures_thinking_is_booked_at_its_own_price | same |
-| PICTURE_HALF_KEEP | new | shorts2.py:1658 | beat.py:193 look (+2) | data | through look: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| _picture_eye() | changed | shorts2.py:1679 | beat.py:233 first_picture (+3) | on; its caller reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
-| _stills_eye() | changed | shorts2.py:1963 | stillsproof.py:123 look_of (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| (HALF_WAIT_S, HALF_NOES, HALF_LEAST_S, HALF_GAP_S) | new | models.py:703 | models.py:711 half | data | through half: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| half() | new | models.py:704 | beat.py:193 look (+7) | reads HALF_LOOKS_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _half_post() | new | models.py:714 | models.py:751 _gemini | on | test_half_price_looks::test_a_look_is_asked_at_half_price_and_booked_as_the_reply_says | same |
+| _gemini() | changed | models.py:732 | drift.py:641 _answers (+9) | on | test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | both sides |
+| ask_vision() | changed | models.py:1152 | bakeoff.py:79 judge_pair (+6) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| ask_video() | changed | models.py:1169 | outlier_lab.py:62 run (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| _usage() | changed | samplekinds.py:264 | samplekinds.py:282 _usd | on | test_half_price_looks::test_a_pictures_thinking_is_booked_at_its_own_price | same |
+| _usd() | changed | samplekinds.py:274 | samplekinds.py:317 call | on | test_half_price_looks::test_a_pictures_thinking_is_booked_at_its_own_price | same |
+| PICTURE_HALF_KEEP | new | shorts2.py:1673 | beat.py:193 look (+2) | data | through look: test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _picture_eye() | changed | shorts2.py:1694 | beat.py:233 first_picture (+3) | on; its caller reads SHORT_SIGHTS_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
+| _stills_eye() | changed | shorts2.py:1978 | stillsproof.py:123 look_of (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
 | HALF_KEEP | new | stranger.py:114 | stranger.py:121 _ask | data | through _ask: test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
 | _ask() | changed | stranger.py:116 | tools/livesim_film.py:97 install (+1) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
 
@@ -545,22 +545,22 @@ How to read a row
 
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
-| FELL: per_msg_effort | new | drift.py:1632 | drift.py:1680 fell_back | data | through fell_back: tests/test_v12_drift.py | same |
-| FELL: cache | new | drift.py:1632 | drift.py:1680 fell_back | data | test_long_l7::test_the_models_cache_is_keyed_on_the_list_of_models_the_code_loads | same |
-| FELL: effort | new | drift.py:1632 | drift.py:1680 fell_back | data | test_v12_drift::test_a_new_family_is_a_candidate_never_a_role | same |
-| FELL: sampling | new | drift.py:1633 | drift.py:1680 fell_back | data | test_v12_drift::test_a_request_fallback_cards_once_per_model_then_stays_quiet | same |
-| FELL: max_tokens | new | drift.py:1633 | drift.py:1680 fell_back | data | test_v12_v5_5::test_the_older_video_call_is_not_changed | same |
-| FELL: search_tool | new | drift.py:1633 | drift.py:1680 fell_back | data | test_v12_drift::test_a_refused_search_tool_tries_the_next_type_then_alarms_never_silently | same |
-| FELL: thinking_level | new | drift.py:1634 | drift.py:1680 fell_back | data | through fell_back: tests/test_v12_drift.py | same |
-| FELL | changed | drift.py:1632 | drift.py:1680 fell_back | data | test_v12_inside::test_a_fall_back_state_is_re_drawn_in_its_acts_direction_and_the_record_then_passes_camera_shown | same |
-| _NO_THINK_LEVEL | new | models.py:161 | models.py:742 _gemini | data | test_teacher_watch_22dec (google) | same |
-| _gemini() | changed | models.py:730 | drift.py:631 _answers (+9) | on | test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | both sides |
-| (SHEET_ROOM, SHEET_THINK, SHEET_THINK_AGAIN) | new | models.py:1166 | models.py:1184 ask_sheet | data | through ask_sheet: test_teacher_watch_22dec::test_a_sheet_watch_asks_for_low_thinking_and_has_room_for_its_answer | same |
-| ask_sheet() | changed | models.py:1168 | observatory.py:106 watch | on | test_teacher_watch_22dec::test_a_sheet_watch_asks_for_low_thinking_and_has_room_for_its_answer | same |
+| FELL: per_msg_effort | new | drift.py:1642 | drift.py:1690 fell_back | data | through fell_back: tests/test_v12_drift.py | same |
+| FELL: cache | new | drift.py:1642 | drift.py:1690 fell_back | data | test_long_l7::test_the_models_cache_is_keyed_on_the_list_of_models_the_code_loads | same |
+| FELL: effort | new | drift.py:1642 | drift.py:1690 fell_back | data | test_v12_drift::test_a_new_family_is_a_candidate_never_a_role | same |
+| FELL: sampling | new | drift.py:1643 | drift.py:1690 fell_back | data | test_v12_drift::test_a_request_fallback_cards_once_per_model_then_stays_quiet | same |
+| FELL: max_tokens | new | drift.py:1643 | drift.py:1690 fell_back | data | test_v12_v5_5::test_the_older_video_call_is_not_changed | same |
+| FELL: search_tool | new | drift.py:1643 | drift.py:1690 fell_back | data | test_v12_drift::test_a_refused_search_tool_tries_the_next_type_then_alarms_never_silently | same |
+| FELL: thinking_level | new | drift.py:1644 | drift.py:1690 fell_back | data | through fell_back: tests/test_v12_drift.py | same |
+| FELL | changed | drift.py:1642 | drift.py:1690 fell_back | data | test_v12_inside::test_a_fall_back_state_is_re_drawn_in_its_acts_direction_and_the_record_then_passes_camera_shown | same |
+| _NO_THINK_LEVEL | new | models.py:161 | models.py:745 _gemini | data | test_teacher_watch_22dec (google) | same |
+| _gemini() | changed | models.py:732 | drift.py:641 _answers (+9) | on | test_job51_high_detail::test_a_video_call_asks_high_resolution_on_the_high_road_and_low_on_the_low_road | both sides |
+| (SHEET_ROOM, SHEET_THINK, SHEET_THINK_AGAIN) | new | models.py:1192 | models.py:1211 ask_sheet | data | through ask_sheet: test_teacher_watch_22dec::test_a_sheet_watch_asks_for_low_thinking_and_has_room_for_its_answer | same |
+| ask_sheet() | changed | models.py:1194 | observatory.py:106 watch | on | test_teacher_watch_22dec::test_a_sheet_watch_asks_for_low_thinking_and_has_room_for_its_answer | same |
 | (NO_ANSWER, CUT, NO_ROOM) | new | observatory.py:17 | observatory.py:19 TWICE (+2) | data | test_v12_v5_6::test_an_unwatched_pair_is_watched_in_the_next_run | same |
 | OLD_CAUSE | new | observatory.py:18 | observatory.py:528 run (+1) | data | through run: test_teacher_watch_22dec::test_a_pair_whose_watch_was_cut_says_so | same |
 | waiting() | changed | observatory.py:215 | observatory.py:515 run (+1) | on | test_teacher_watch_22dec::test_a_pair_whose_watch_was_cut_says_so | same |
-| schedule_issues() | changed | observatory.py:297 | org/rnd.py:648 cadence_issues | on; its caller reads RESEARCH_ON TRUE | test_teacher_watch_22dec::test_a_pair_ended_under_the_older_words_stays_ended_and_is_no_voided_week | same |
+| schedule_issues() | changed | observatory.py:297 | org/rnd.py:650 cadence_issues | on; its caller reads RESEARCH_ON TRUE | test_teacher_watch_22dec::test_a_pair_ended_under_the_older_words_stays_ended_and_is_no_voided_week | same |
 | run() | changed | observatory.py:509 | tools/rehearsal.py:157 observatory_week (+1) | reads FIRST_COMMENT_ON FALSE | test_teacher_watch_22dec::test_a_pair_whose_watch_was_cut_says_so | same |
 
 ## newer orders 1: his Resume, old films and too early (desk/g2small-22dec) (10 rows)
@@ -569,27 +569,27 @@ How to read a row
 |---|---|---|---|---|---|---|
 | mission_control/mission_control.html (2 lines) | file | mission_control/mission_control.html:269 | his dashboard page | as its own switches | test_tiny_numbers::test_the_page_colours_the_new_words | same |
 | mission_control/sample.js (2 lines) | file | mission_control/sample.js:83 | his dashboard page | as its own switches | test_dash_panel::test_the_sample_snapshot_carries_its_28_day_views | same |
-| _verdict() | changed | dash.py:1161 | dash.py:1256 _videos | reads JUDGED_ON TRUE | test_tiny_numbers::test_six_views_beside_four_and_one_is_not_strong | same |
-| _seen() | new | dash.py:1234 | dash.py:1255 _videos | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_dashboard_uses_the_same_words | same |
-| _videos() | changed | dash.py:1243 | dash.py:628 _plain_plan (+1) | on; its caller reads MEASURES_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | same |
+| _verdict() | changed | dash.py:1168 | dash.py:1263 _videos | reads JUDGED_ON TRUE | test_tiny_numbers::test_six_views_beside_four_and_one_is_not_strong | same |
+| _seen() | new | dash.py:1241 | dash.py:1262 _videos | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_dashboard_uses_the_same_words | same |
+| _videos() | changed | dash.py:1250 | dash.py:633 _plain_plan (+1) | on; its caller reads MEASURES_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | same |
 | judged() | changed | lifetime.py:95 | coldstart.py:27 cold_start (+5) | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_line_is_the_outside_one_and_never_our_own_average | same |
-| early() | new | lifetime.py:108 | dash.py:1169 _verdict (+1) | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_paid_questions_follow_the_rule_and_an_older_digest_asks_nothing | same |
-| keep_from() | changed | lifetime.py:117 | manage.py:635 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
-| results() | changed | org/learning.py:1591 | org/learning.py:1649 results_refresh | on | test_tiny_numbers::test_one_view_is_no_best_and_five_of_fourteen_no_worst | same |
+| early() | new | lifetime.py:108 | dash.py:1176 _verdict (+1) | reads JUDGED_ON TRUE | test_tiny_numbers::test_the_paid_questions_follow_the_rule_and_an_older_digest_asks_nothing | same |
+| keep_from() | changed | lifetime.py:142 | manage.py:658 tick | on; its caller reads CASEFILES_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| results() | changed | org/learning.py:1599 | org/learning.py:1657 results_refresh | on | test_tiny_numbers::test_one_view_is_no_best_and_five_of_fourteen_no_worst | same |
 | results_questions() | changed | org/rnd.py:210 | org/rnd.py:285 gaps | reads JUDGED_ON TRUE | test_v12_v5_6::test_the_purge_runs_and_is_judged_with_the_observatory_switched_off | same |
 
 ## newer orders 2: the Claude credit is counted (desk/mends-22dec) (10 rows)
 
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
-| cell CREDIT_AHEAD_ON | changed | core.py:1335 | manage.py:1462 creditahead_upgrade (+4) | default "TRUE" | test_mends_22dec_credit::test_it_ships_true_and_his_sheet_moves_once | same |
-| cell CREDIT_AHEAD_MOVED | new | core.py:1336 | manage.py:1464 creditahead_upgrade | default "" | test_mends_22dec_credit::test_it_ships_true_and_his_sheet_moves_once | same |
+| cell CREDIT_AHEAD_ON | changed | core.py:1352 | manage.py:1510 creditahead_upgrade (+4) | default "TRUE" | test_mends_22dec_credit::test_it_ships_true_and_his_sheet_moves_once | same |
+| cell CREDIT_AHEAD_MOVED | new | core.py:1353 | manage.py:1512 creditahead_upgrade | default "" | test_mends_22dec_credit::test_it_ships_true_and_his_sheet_moves_once | same |
 | month_fit() | changed | governor.py:482 | makeup.py:343 long_slots (+10) | reads CREDIT_AHEAD_ON TRUE | test_safechange_watch::test_the_daily_job_really_asks_it | same |
 | motion_share() | changed | governor.py:921 | push.py:150 jan_decide (+2) | reads CREDIT_AHEAD_ON TRUE | test_mends_22dec_credit::test_no_cap_no_reserve_and_no_stop_moves_and_no_short_leaves_the_plan | same |
-| split() | changed | governor.py:1152 | tools/rehearsal.py:345 run (+10) | reads CREDIT_AHEAD_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
-| learn() | changed | manage.py:991 | tools/rehearsal.py:699 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
-| creditahead_upgrade() | new | manage.py:1458 | manage.py:1034 learn (+1) | reads CREDIT_AHEAD_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
-| setup() | changed | manage.py:2461 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | same |
+| split() | changed | governor.py:1152 | tools/rehearsal.py:347 run (+10) | reads CREDIT_AHEAD_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| learn() | changed | manage.py:1031 | tools/rehearsal.py:701 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| creditahead_upgrade() | new | manage.py:1506 | manage.py:1076 learn (+1) | reads CREDIT_AHEAD_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| setup() | changed | manage.py:2557 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | same |
 | CREDIT_KEPT_USD | new | org/finance.py:473 | org/finance.py:491 ahead | data | through ahead: test_tiny_numbers::test_judge_from_is_written_once_at_the_first_resume_and_a_later_pause_never_moves_it | same |
 | ahead() | changed | org/finance.py:476 | governor.py:494 month_fit (+2) | reads CREDIT_AHEAD_ON TRUE | test_tiny_numbers::test_judge_from_is_written_once_at_the_first_resume_and_a_later_pause_never_moves_it | same |
 
@@ -611,35 +611,35 @@ How to read a row
 | _key_ended() | new | builds.py:57 | builds.py:33 dispatch | on; its caller reads GH_SECOND_KEY_ON TRUE | test_forever_github_key::test_the_ticks_own_token_starts_the_short_and_he_is_told_once | same |
 | _key_works() | new | builds.py:69 | builds.py:28 dispatch | on; its caller reads GH_SECOND_KEY_ON TRUE | test_forever_github_key::test_a_new_key_closes_the_card_and_the_next_end_is_told_again | same |
 | _trim_log() | new | caretaker.py:191 | caretaker.py:238 backup | on; its caller reads SHEET_BACKUP_ON TRUE | test_forever_log::test_old_log_rows_leave_the_sheet_after_they_are_in_the_zip | same |
-| backup() | changed | caretaker.py:207 | manage.py:1203 learn | reads SHEET_BACKUP_ON TRUE | test_forever_log::test_old_log_rows_leave_the_sheet_after_they_are_in_the_zip | same |
-| main() | changed | cli.py:153 | cli.py:394 <module> | on | test_pr10_machine_time::test_t9_the_tick_writes_how_many_inputs_are_kept | both sides |
+| backup() | changed | caretaker.py:207 | manage.py:1224 learn | reads SHEET_BACKUP_ON TRUE | test_forever_log::test_old_log_rows_leave_the_sheet_after_they_are_in_the_zip | same |
+| main() | changed | cli.py:153 | cli.py:399 <module> | on | test_pr10_machine_time::test_t9_the_tick_writes_how_many_inputs_are_kept | both sides |
 | LocalStore.drop_first() | new | core.py:266 | caretaker.py:202 _trim_log | on | test_forever_log::test_old_log_rows_leave_the_sheet_after_they_are_in_the_zip | same |
 | SheetStore.drop_first() | new | core.py:424 | caretaker.py:202 _trim_log | on | test_forever_log::test_the_live_sheet_deletes_the_top_rows_in_one_step | same |
-| cell RUN_LOG_KEEP_D | new | core.py:934 | caretaker.py:194 _trim_log | default "90" | test_forever_log::test_the_cell_says_how_long | same |
-| cell SCOUT_WEEKDAY | changed | core.py:989 | scout.py:134 weekly | default "2" | test_v11_stage_e::test_scout_logs_new_models_and_raises_deprecation | same |
-| cell SCOUT_LAST | changed | core.py:989 | scout.py:132 weekly | default "" | test_forever_pages::test_a_scout_that_failed_is_not_stamped_and_is_tried_again | same |
-| cell SHORT_PLAIN_BY_MONTH | changed | core.py:1507 | looks.py:76 _plain_pick | default '{"2027-01": "pic_plain"}' | test_forever_prices::test_the_entry_of_january_stands_until_another_one | same |
-| cell SMALL_WATCH_GROW_ON | new | core.py:1931 | smallwatch.py:168 _growing | default "TRUE" | test_forever_growers::test_switched_off_nothing_joins_and_nothing_leaves | same |
-| cell SMALL_WATCH_ADDED | new | core.py:1932 | smallwatch.py:206 grow (+2) | default "" | test_forever_growers::test_the_growing_channel_behind_a_find_joins_and_is_read_daily | same |
-| cell SMALL_WATCH_DEAD | new | core.py:1933 | smallwatch.py:259 run | default "" | test_forever_growers::test_a_refused_read_is_not_a_dead_channel | same |
-| cell SMALL_WATCH_GREW | new | core.py:1934 | smallwatch.py:217 grow | default "" | test_forever_growers::test_once_a_month_and_not_done_when_it_could_not_look | same |
-| cell SILENCE_DAYS | new | core.py:2031 | checkup.py:48 _silent (+2) | default "4" | test_forever_silence::test_quiet_while_paused_while_the_month_is_all_out_and_with_the_cell_at_nought | same |
-| cell SILENCE_SINCE | new | core.py:2032 | silence.py:149 tick | default "" | test_forever_silence::test_a_pause_closes_the_open_card | same |
-| cell SILENCE_TOLD_AT | new | core.py:2033 | silence.py:163 tick | default "" | through tick: test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
-| cell MAKER_NEXT_ON | new | core.py:2034 | makers.py:18 on | default "TRUE" | test_forever_makers::test_the_switch_off_is_as_before | same |
-| cell MAKERS_GONE | new | core.py:2035 | makers.py:45 marks (+3) | default "" | test_forever_makers::test_a_maker_the_pipeline_took_can_go_back_but_never_to_one_that_is_gone | same |
-| cell PLATFORM_CARD_ON | new | core.py:2036 | facts_watch.py:153 classify | default "TRUE" | test_forever_pages::test_no_card_for_what_does_not_touch_him | same |
-| cell SCOUT_TRIED_AT | new | core.py:2037 | scout.py:136 weekly | default "" | through weekly: test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
-| cell MODEL_TEST_SHORTS_ONLY | new | core.py:2038 | steward.py:612 tests_on | default "TRUE" | test_forever_prices::test_the_test_switch_off_is_as_before | same |
-| cell MAKER_PRICES_ON | new | core.py:2039 | makers.py:220 times (+1) | default "TRUE" | test_forever_prices::test_an_unread_list_never_stops_the_week_and_the_switch_off_reads_nothing | same |
-| cell MAKER_PRICES | new | core.py:2051 | makers.py:214 _list (+3) | default "" | test_forever_prices::test_a_moved_price_is_read_again_by_the_months_share | same |
-| cell BENCH_EMPTY_REFILL_ON | new | core.py:2052 | shorts2.py:2628 refill_once | default "TRUE" | test_forever_topics::test_no_refill_is_paid_when_it_may_not_or_cannot_help | same |
-| cell BENCH_EMPTY_REFILL_AT | new | core.py:2053 | shorts2.py:2638 refill_once | default "" | test_forever_topics::test_no_refill_is_paid_when_it_may_not_or_cannot_help | same |
-| cell GH_SECOND_KEY_ON | new | core.py:2054 | builds.py:29 dispatch | default "TRUE" | test_forever_github_key::test_the_switch_off_is_as_before | same |
-| cell GH_KEY_ENDED_AT | new | core.py:2055 | builds.py:66 _key_ended (+1) | default "" | test_forever_github_key::test_a_new_key_closes_the_card_and_the_next_end_is_told_again | same |
-| cell VOICE_NEW_TEST_ON | new | core.py:2056 | eleven.py:135 _tested (+2) | default "TRUE" | test_forever_voice::test_the_switch_off_leaves_the_card_alone | both sides |
-| cell ELEVEN_PROVEN | new | core.py:2057 | eleven.py:125 _proven (+1) | default "" | test_safechange_upgrades::test_a_voice_without_its_test_line_is_no_card_and_never_speaks | same |
-| cell SILENCE_STOP | new | core.py:2062 | silence.py:69 note_stop (+1) | default "" | test_forever_silence::test_the_makers_job_leaves_its_last_stop_and_the_card_says_it | same |
+| cell RUN_LOG_KEEP_D | new | core.py:935 | caretaker.py:194 _trim_log | default "90" | test_forever_log::test_the_cell_says_how_long | same |
+| cell SCOUT_WEEKDAY | changed | core.py:990 | scout.py:134 weekly | default "2" | test_v11_stage_e::test_scout_logs_new_models_and_raises_deprecation | same |
+| cell SCOUT_LAST | changed | core.py:990 | scout.py:132 weekly | default "" | test_forever_pages::test_a_scout_that_failed_is_not_stamped_and_is_tried_again | same |
+| cell SHORT_PLAIN_BY_MONTH | changed | core.py:1509 | looks.py:76 _plain_pick | default '{"2027-01": "pic_plain"}' | test_forever_prices::test_the_entry_of_january_stands_until_another_one | same |
+| cell SMALL_WATCH_GROW_ON | new | core.py:1935 | smallwatch.py:168 _growing | default "TRUE" | test_forever_growers::test_switched_off_nothing_joins_and_nothing_leaves | same |
+| cell SMALL_WATCH_ADDED | new | core.py:1936 | smallwatch.py:206 grow (+2) | default "" | test_forever_growers::test_the_growing_channel_behind_a_find_joins_and_is_read_daily | same |
+| cell SMALL_WATCH_DEAD | new | core.py:1937 | smallwatch.py:259 run | default "" | test_forever_growers::test_a_refused_read_is_not_a_dead_channel | same |
+| cell SMALL_WATCH_GREW | new | core.py:1938 | smallwatch.py:217 grow | default "" | test_forever_growers::test_once_a_month_and_not_done_when_it_could_not_look | same |
+| cell SILENCE_DAYS | new | core.py:2035 | checkup.py:48 _silent (+2) | default "4" | test_forever_silence::test_quiet_while_paused_while_the_month_is_all_out_and_with_the_cell_at_nought | same |
+| cell SILENCE_SINCE | new | core.py:2036 | silence.py:150 tick | default "" | test_forever_silence::test_a_pause_closes_the_open_card | same |
+| cell SILENCE_TOLD_AT | new | core.py:2037 | silence.py:164 tick | default "" | through tick: test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
+| cell MAKER_NEXT_ON | new | core.py:2038 | makers.py:18 on | default "TRUE" | test_forever_makers::test_the_switch_off_is_as_before | same |
+| cell MAKERS_GONE | new | core.py:2039 | makers.py:45 marks (+3) | default "" | test_forever_makers::test_a_maker_the_pipeline_took_can_go_back_but_never_to_one_that_is_gone | same |
+| cell PLATFORM_CARD_ON | new | core.py:2040 | facts_watch.py:153 classify | default "TRUE" | test_forever_pages::test_no_card_for_what_does_not_touch_him | same |
+| cell SCOUT_TRIED_AT | new | core.py:2041 | scout.py:136 weekly | default "" | through weekly: test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| cell MODEL_TEST_SHORTS_ONLY | new | core.py:2042 | steward.py:612 tests_on | default "TRUE" | test_forever_prices::test_the_test_switch_off_is_as_before | same |
+| cell MAKER_PRICES_ON | new | core.py:2043 | makers.py:220 times (+1) | default "TRUE" | test_forever_prices::test_an_unread_list_never_stops_the_week_and_the_switch_off_reads_nothing | same |
+| cell MAKER_PRICES | new | core.py:2055 | makers.py:214 _list (+3) | default "" | test_forever_prices::test_a_moved_price_is_read_again_by_the_months_share | same |
+| cell BENCH_EMPTY_REFILL_ON | new | core.py:2056 | shorts2.py:2643 refill_once | default "TRUE" | test_forever_topics::test_no_refill_is_paid_when_it_may_not_or_cannot_help | same |
+| cell BENCH_EMPTY_REFILL_AT | new | core.py:2057 | shorts2.py:2653 refill_once | default "" | test_forever_topics::test_no_refill_is_paid_when_it_may_not_or_cannot_help | same |
+| cell GH_SECOND_KEY_ON | new | core.py:2058 | builds.py:29 dispatch | default "TRUE" | test_forever_github_key::test_the_switch_off_is_as_before | same |
+| cell GH_KEY_ENDED_AT | new | core.py:2059 | builds.py:66 _key_ended (+1) | default "" | test_forever_github_key::test_a_new_key_closes_the_card_and_the_next_end_is_told_again | same |
+| cell VOICE_NEW_TEST_ON | new | core.py:2060 | eleven.py:135 _tested (+2) | default "TRUE" | test_forever_voice::test_the_switch_off_leaves_the_card_alone | both sides |
+| cell ELEVEN_PROVEN | new | core.py:2061 | eleven.py:125 _proven (+1) | default "" | test_safechange_upgrades::test_a_voice_without_its_test_line_is_no_card_and_never_speaks | same |
+| cell SILENCE_STOP | new | core.py:2066 | silence.py:69 note_stop (+1) | default "" | test_forever_silence::test_the_makers_job_leaves_its_last_stop_and_the_card_says_it | same |
 | _picture_lines() | changed | costguard.py:158 | costguard.py:382 lines | on; its caller reads CAMERA_PATH_ON TRUE | test_beat_22dec::test_the_first_caption_is_on_the_first_frame_and_no_other_caption_moves | same |
 | _org_lines() | changed | costguard.py:281 | costguard.py:357 lines | reads AUDITOR_ON FALSE, BETTER_ON TRUE | test_forever_voice::test_its_line_in_the_one_cost_model | both sides |
 | model_id() | changed | eleven.py:172 | bettertools.py:259 voice (+12) | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | both sides |
@@ -651,7 +651,7 @@ How to read a row
 | PROOF_NEEDS | new | eleven.py:186 | eleven.py:223 prove_new | data | through prove_new: test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
 | proof_usd() | new | eleven.py:188 | costguard.py:302 _org_lines (+1) | on; its caller reads VOICE_NEW_TEST_ON TRUE | test_forever_voice::test_one_line_in_his_own_voice_opens_the_new_version_and_he_is_asked_once | same |
 | _proof() | new | eleven.py:190 | eleven.py:233 prove_new | on; its caller reads VOICE_NEW_TEST_ON TRUE | test_forever_voice::test_one_line_in_his_own_voice_opens_the_new_version_and_he_is_asked_once | same |
-| prove_new() | new | eleven.py:202 | manage.py:1206 learn (+1) | reads VOICE_NEW_TEST_ON TRUE | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | both sides |
+| prove_new() | new | eleven.py:202 | manage.py:1227 learn (+1) | reads VOICE_NEW_TEST_ON TRUE | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | both sides |
 | SYSTEM | changed | facts_watch.py:52 | facts_watch.py:135 classify | data | test_v12_drift::test_a_watching_golden_task_is_sent_its_pictures_and_judged_by_what_it_saw | same |
 | TOUCHES | new | facts_watch.py:60 | facts_watch.py:121 _tell (+1) | data | through _tell: test_forever_pages::test_a_change_that_touches_him_is_one_plain_card | same |
 | _EARN | new | facts_watch.py:61 | facts_watch.py:94 _near (+3) | data | through _near: test_forever_pages::test_a_change_that_touches_him_is_one_plain_card | same |
@@ -662,19 +662,19 @@ How to read a row
 | _tell() | new | facts_watch.py:118 | facts_watch.py:212 _features | on | test_forever_pages::test_a_change_that_touches_him_is_one_plain_card | same |
 | classify() | changed | facts_watch.py:130 | facts_watch.py:197 _features | reads PLATFORM_CARD_ON TRUE | test_v12_drift::test_a_page_unread_twice_is_carded_also_when_the_feature_watch_is_on | both sides |
 | _features() | changed | facts_watch.py:193 | facts_watch.py:253 run | on; its caller reads FACTS_WATCH_ON TRUE | test_v12_drift::test_a_page_unread_twice_is_carded_also_when_the_feature_watch_is_on | both sides |
-| run() | changed | facts_watch.py:219 | drift.py:2057 probe_watch | reads FACTS_WATCH_ON TRUE, FEATURE_WATCH_ON TRUE | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | same |
+| run() | changed | facts_watch.py:219 | drift.py:2059 probe_watch | reads FACTS_WATCH_ON TRUE, FEATURE_WATCH_ON TRUE | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | same |
 | SHARE_CELLS | changed | governor.py:900 | governor.py:954 share_now | data | test_forever_prices::test_a_moved_price_is_read_again_by_the_months_share | same |
 | figure_kind() | new | looks.py:54 | costguard.py:168 _picture_lines (+6) | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | both sides |
 | plain_kind() | changed | looks.py:62 | costguard.py:170 _picture_lines (+6) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
 | _plain_pick() | new | looks.py:66 | looks.py:64 plain_kind | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
 | clip_kind() | changed | looks.py:101 | bettertools.py:74 _request (+4) | on | test_beat_22dec::test_the_first_caption_is_on_the_first_frame_and_no_other_caption_moves | same |
-| ready() | changed | looks.py:126 | manage.py:1638 stage1_form_d (+2) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| ready() | changed | looks.py:126 | manage.py:1678 stage1_form_d (+2) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
 | plan_usd() | changed | looks.py:202 | bettertools.py:117 usd_now (+1) | on | test_beat_22dec::test_the_first_looks_are_a_line_of_the_one_cost_model_and_the_money_door_counts_them | both sides |
 | usd() | changed | looks.py:208 | bettertools.py:155 worst_inr (+2) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
 | pic_item() | new | looks.py:214 | costguard.py:168 _picture_lines | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
 | clip_usd() | changed | looks.py:222 | bettertools.py:117 usd_now (+1) | on | test_beat_22dec::test_the_first_looks_are_a_line_of_the_one_cost_model_and_the_money_door_counts_them | same |
-| buyer() | changed | looks.py:349 | shorts2.py:2113 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
-| clip() | changed | looks.py:392 | shorts2.py:2181 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| buyer() | changed | looks.py:349 | shorts2.py:2126 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
+| clip() | changed | looks.py:393 | shorts2.py:2194 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
 | ROLE | new | makers.py:7 | bettertools.py:160 _piece (+11) | data | test_forever_makers::test_the_figures_picture_goes_to_googles_other_picture_model_with_the_sheet | same |
 | JOBS | new | makers.py:8 | bettertools.py:240 card (+7) | data | test_tools_better::test_the_whole_test_stays_inside_the_scouts_money_at_the_dearest_prices | same |
 | ORDER | new | makers.py:10 | makers.py:70 next_kind | data | through next_kind: test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
@@ -694,7 +694,7 @@ How to read a row
 | _google() | new | makers.py:142 | makers.py:163 there | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
 | _page() | new | makers.py:150 | makers.py:166 there | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
 | there() | new | makers.py:157 | makers.py:175 look (+1) | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
-| look() | new | makers.py:169 | shorts2.py:2730 run (+1) | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
+| look() | new | makers.py:169 | shorts2.py:2745 run (+1) | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
 | watch_ids() | new | makers.py:182 | facts_watch.py:73 _in_use (+1) | on; its caller reads MODEL_STEWARD_ON TRUE | test_forever_makers::test_the_steward_reads_the_makers_pages_every_week_and_moves_before_the_last_day | both sides |
 | weekly() | new | makers.py:188 | steward.py:330 watch | on; its caller reads MODEL_STEWARD_ON TRUE | test_forever_makers::test_the_steward_reads_the_makers_pages_every_week_and_moves_before_the_last_day | both sides |
 | MOVE | new | makers.py:209 | makers.py:255 prices | data | through prices: test_forever_makers::test_the_steward_reads_the_makers_pages_every_week_and_moves_before_the_last_day | same |
@@ -705,11 +705,11 @@ How to read a row
 | _tell_price() | new | makers.py:266 | makers.py:261 prices | on; its caller reads MAKER_PRICES_ON TRUE | test_forever_prices::test_a_dearer_clip_goes_into_the_plan_the_door_and_the_books_and_he_is_told_once | same |
 | _tell_odd() | new | makers.py:272 | makers.py:253 prices | on; its caller reads MAKER_PRICES_ON TRUE | test_forever_prices::test_a_figure_that_cannot_be_compared_is_never_followed_and_said_once | same |
 | _money() | new | makers.py:280 | makers.py:302 buy | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
-| buy() | new | makers.py:286 | looks.py:363 buyer (+1) | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | both sides |
-| tick() | changed | manage.py:415 | tools/rehearsal.py:680 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
-| trend_scout() | changed | manage.py:864 | tools/rehearsal.py:696 run (+1) | reads SMALL_WATCH_ON TRUE | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | both sides |
-| learn() | changed | manage.py:1015 | tools/rehearsal.py:699 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
-| refill_bench() | changed | premise.py:306 | tools/rehearsal.py:789 run (+5) | reads PREMISE_BENCH_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| buy() | new | makers.py:286 | looks.py:364 buyer (+1) | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | both sides |
+| tick() | changed | manage.py:420 | tools/rehearsal.py:682 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| trend_scout() | changed | manage.py:874 | tools/rehearsal.py:698 run (+1) | reads SMALL_WATCH_ON TRUE | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | both sides |
+| learn() | changed | manage.py:1031 | tools/rehearsal.py:701 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
+| refill_bench() | changed | premise.py:308 | tools/rehearsal.py:791 run (+5) | reads PREMISE_BENCH_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
 | GONE | new | samplekinds.py:37 | makers.py:306 buy (+3) | data | test_forever_makers::test_a_missing_or_retired_model_is_told_apart_from_any_other_refusal | same |
 | _GONE_WORDS | new | samplekinds.py:38 | samplekinds.py:43 _says_gone | data | through _says_gone: test_forever_makers::test_a_missing_or_retired_model_is_told_apart_from_any_other_refusal | same |
 | _says_gone() | new | samplekinds.py:40 | samplekinds.py:52 _gone | on | test_forever_makers::test_a_missing_or_retired_model_is_told_apart_from_any_other_refusal | same |
@@ -717,26 +717,26 @@ How to read a row
 | _fal() | changed | samplekinds.py:153 | samplekinds.py:306 call | on | test_forever_makers::test_a_missing_or_retired_model_is_told_apart_from_any_other_refusal | both sides |
 | _gem() | changed | samplekinds.py:188 | samplekinds.py:306 call | on | test_forever_makers::test_a_missing_or_retired_model_is_told_apart_from_any_other_refusal | same |
 | SCOUT_AGAIN_H | new | scout.py:127 | scout.py:135 weekly | data | through weekly: test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
-| weekly() | changed | scout.py:129 | manage.py:599 tick | reads SCOUT_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| weekly() | changed | scout.py:129 | manage.py:609 tick | reads SCOUT_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
 | buy() | changed | sellers.py:77 | bettertools.py:163 _piece (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
-| make() | changed | shorts2.py:2086 | shorts2.py:3115 _file_mend (+2) | reads SHORT_GRADE_ON FALSE, SHORT_PICTURE_MEND_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
-| REFILL_EVERY_D | new | shorts2.py:2622 | shorts2.py:2635 refill_once | data | through refill_once: test_company_short::test_run_draws_the_format_first_and_hands_it_to_the_topic_pick | same |
-| refill_once() | new | shorts2.py:2624 | shorts2.py:2715 run | reads BENCH_EMPTY_REFILL_ON TRUE, PREMISE_BENCH_ON TRUE | test_company_short::test_run_draws_the_format_first_and_hands_it_to_the_topic_pick | same |
-| run() | changed | shorts2.py:2655 | tools/demo.py:48 run (+4) | reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
-| KEY | new | silence.py:5 | silence.py:157 tick | data | test_v12_drift::test_a_voice_or_picture_model_switch_is_tested_logged_and_carded | same |
+| make() | changed | shorts2.py:2099 | shorts2.py:3130 _file_mend (+2) | reads SHORT_GRADE_ON FALSE, SHORT_PICTURE_MEND_ON TRUE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
+| REFILL_EVERY_D | new | shorts2.py:2637 | shorts2.py:2650 refill_once | data | through refill_once: test_company_short::test_run_draws_the_format_first_and_hands_it_to_the_topic_pick | same |
+| refill_once() | new | shorts2.py:2639 | shorts2.py:2730 run | reads BENCH_EMPTY_REFILL_ON TRUE, PREMISE_BENCH_ON TRUE | test_company_short::test_run_draws_the_format_first_and_hands_it_to_the_topic_pick | same |
+| run() | changed | shorts2.py:2670 | tools/demo.py:48 run (+4) | reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| KEY | new | silence.py:5 | silence.py:158 tick | data | test_v12_drift::test_a_voice_or_picture_model_switch_is_tested_logged_and_carded | same |
 | CLAUDE | new | silence.py:6 | silence.py:11 STOPS (+2) | data | test_v12_b10::test_the_package_holds_current_truth_only_and_nothing_personal | same |
 | ITSELF | new | silence.py:7 | silence.py:15 STOPS (+1) | data | test_mend_11dec::test_k3_a_breaker_card_closed_by_itself_is_no_answer_of_his_and_never_clears_the_stop | same |
-| STOPS | new | silence.py:8 | silence.py:99 _doors (+1) | data | test_forever_topics::test_nothing_comes_is_no_topic_and_not_asked_again_for_a_week | both sides |
+| STOPS | new | silence.py:8 | silence.py:100 _doors (+1) | data | test_forever_topics::test_nothing_comes_is_no_topic_and_not_asked_again_for_a_week | both sides |
 | QUIET_STOPS | new | silence.py:17 | silence.py:70 note_stop | data | through note_stop: test_forever_silence::test_the_makers_job_leaves_its_last_stop_and_the_card_says_it | same |
-| _day() | new | silence.py:20 | silence.py:137 text (+1) | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
-| last_public() | new | silence.py:42 | silence.py:153 tick | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | both sides |
-| open_slot() | new | silence.py:47 | silence.py:148 tick | reads SHORTS_TRACK_ON TRUE | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
-| limit_days() | new | silence.py:53 | silence.py:156 tick | reads SPLIT_ON TRUE | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
-| note_stop() | new | silence.py:64 | cli.py:330 main (+1) | on; its caller reads CASEFILES_ON FALSE | test_forever_silence::test_the_makers_job_leaves_its_last_stop_and_the_card_says_it | same |
-| _doors() | new | silence.py:74 | silence.py:108 reason | on | test_forever_makers::test_the_card_of_the_silence_names_it | both sides |
-| reason() | new | silence.py:102 | silence.py:136 text | on | test_forever_makers::test_the_card_of_the_silence_names_it | both sides |
-| text() | new | silence.py:135 | silence.py:159 tick | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
-| tick() | new | silence.py:142 | manage.py:486 tick | on; its caller reads CASEFILES_ON FALSE | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
+| _day() | new | silence.py:20 | silence.py:138 text (+1) | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
+| last_public() | new | silence.py:42 | silence.py:154 tick | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | both sides |
+| open_slot() | new | silence.py:47 | silence.py:149 tick | reads SHORTS_TRACK_ON TRUE | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
+| limit_days() | new | silence.py:53 | silence.py:157 tick | reads SPLIT_ON TRUE | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
+| note_stop() | new | silence.py:64 | cli.py:335 main (+1) | on; its caller reads CASEFILES_ON FALSE | test_forever_silence::test_the_makers_job_leaves_its_last_stop_and_the_card_says_it | same |
+| _doors() | new | silence.py:74 | silence.py:109 reason | on | test_forever_makers::test_the_card_of_the_silence_names_it | both sides |
+| reason() | new | silence.py:103 | silence.py:137 text | on | test_forever_makers::test_the_card_of_the_silence_names_it | both sides |
+| text() | new | silence.py:136 | silence.py:160 tick | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
+| tick() | new | silence.py:143 | manage.py:491 tick | on; its caller reads CASEFILES_ON FALSE | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
 | GROW_LOOKS | new | smallwatch.py:161 | smallwatch.py:210 grow | data | test_forever_growers::test_at_most_a_few_a_month_and_never_his_own_channel | same |
 | GROW_MAX | new | smallwatch.py:162 | smallwatch.py:210 grow | data | test_forever_growers::test_at_most_a_few_a_month_and_never_his_own_channel | same |
 | ADDED_MAX | new | smallwatch.py:163 | smallwatch.py:210 grow | data | through grow: test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
@@ -747,14 +747,14 @@ How to read a row
 | _put() | new | smallwatch.py:179 | smallwatch.py:217 grow (+2) | on; its caller reads SMALL_WATCH_ON TRUE | test_forever_growers::test_the_growing_channel_behind_a_find_joins_and_is_read_daily | same |
 | _past() | new | smallwatch.py:184 | smallwatch.py:387 purge (+1) | on; its caller reads SMALL_WATCH_ON TRUE | test_forever_growers::test_the_growing_channel_behind_a_find_joins_and_is_read_daily | same |
 | _own() | new | smallwatch.py:189 | smallwatch.py:202 grow | on; its caller reads SMALL_WATCH_ON TRUE | test_forever_growers::test_the_growing_channel_behind_a_find_joins_and_is_read_daily | same |
-| grow() | new | smallwatch.py:194 | manage.py:907 trend_scout | reads SMALL_WATCH_ON TRUE | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
-| run() | changed | smallwatch.py:221 | manage.py:1086 learn | reads SMALL_WATCH_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
+| grow() | new | smallwatch.py:194 | manage.py:923 trend_scout | reads SMALL_WATCH_ON TRUE | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
+| run() | changed | smallwatch.py:221 | manage.py:1104 learn | reads SMALL_WATCH_ON TRUE | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | same |
 | purge() | changed | smallwatch.py:370 | cli.py:26 research_round (+1) | on; its caller reads SMALL_WATCH_ON TRUE | test_v12_v5_6::test_the_purge_runs_and_is_judged_with_the_observatory_switched_off | both sides |
-| watch() | changed | steward.py:303 | manage.py:1205 learn | reads MODEL_STEWARD_ON TRUE, MODEL_UPGRADE_SCOUT_ON TRUE | test_v12_drift::test_a_fal_page_the_steward_cannot_read_is_said_not_passed | both sides |
+| watch() | changed | steward.py:303 | manage.py:1226 learn | reads MODEL_STEWARD_ON TRUE, MODEL_UPGRADE_SCOUT_ON TRUE | test_v12_drift::test_a_fal_page_the_steward_cannot_read_is_said_not_passed | both sides |
 | discover() | changed | steward.py:387 | steward.py:366 watch | reads MODEL_AUTO_UPGRADE_ON TRUE, MODEL_SCOUT_ON TRUE | test_v12_drift::test_a_fal_page_the_steward_cannot_read_is_said_not_passed | same |
 | scout_new() | changed | steward.py:479 | steward.py:426 discover | reads MODEL_AUTO_UPGRADE_ON TRUE | test_v12_drift::test_a_fal_page_the_steward_cannot_read_is_said_not_passed | same |
 | tests_on() | new | steward.py:607 | steward.py:414 discover (+2) | reads MODEL_AUTO_UPGRADE_ON TRUE, SHORTS_TRACK_ON TRUE | test_forever_prices::test_no_paid_test_while_every_short_buys_its_clips_from_its_own_cell | same |
-| test_candidates() | changed | steward.py:614 | manage.py:1208 learn | on | test_safechange_book::test_no_clip_test_is_paid_for_while_its_winner_could_not_go | both sides |
+| test_candidates() | changed | steward.py:614 | manage.py:1229 learn | on | test_safechange_book::test_no_clip_test_is_paid_for_while_its_winner_could_not_go | both sides |
 
 ## tools (desk/tools-22dec) (243 rows)
 
@@ -794,23 +794,23 @@ How to read a row
 | take() | new | bettertools.py:243 | bettertools.py:296 weekly | on | test_tools_better::test_an_as_good_and_cheaper_maker_of_the_mans_pictures_is_taken_after_one_test_beside_the_one_in_use | same |
 | put_back() | new | bettertools.py:248 | steward.py:592 _answer | on | test_tools_better::test_his_tap_puts_the_old_maker_back_and_the_new_one_is_not_offered_again | same |
 | voice() | new | bettertools.py:255 | bettertools.py:277 weekly | on | test_tools_better::test_an_as_good_and_cheaper_maker_of_the_mans_pictures_is_taken_after_one_test_beside_the_one_in_use | both sides |
-| weekly() | new | bettertools.py:270 | manage.py:1208 learn | on | test_tools_better::test_an_as_good_and_cheaper_maker_of_the_mans_pictures_is_taken_after_one_test_beside_the_one_in_use | same |
-| SHORT_METRICS | new | brain.py:244 | toolwatch.py:215 probe_yt_numbers (+1) | data | test_tools_watch::test_youtubes_numbers_are_asked_as_the_learner_asks_them | same |
-| _short_days() | changed | brain.py:256 | lifetime.py:140 _read (+3) | on | test_v12_owner::test_the_sparse_clock_loses_nothing | same |
+| weekly() | new | bettertools.py:270 | manage.py:1229 learn | on | test_tools_better::test_an_as_good_and_cheaper_maker_of_the_mans_pictures_is_taken_after_one_test_beside_the_one_in_use | same |
+| SHORT_METRICS | new | brain.py:262 | toolwatch.py:215 probe_yt_numbers (+1) | data | test_tools_watch::test_youtubes_numbers_are_asked_as_the_learner_asks_them | same |
+| _short_days() | changed | brain.py:274 | lifetime.py:165 _read (+3) | on | test_v12_owner::test_the_sparse_clock_loses_nothing | same |
 | TABS: Tool_Scout | changed | core.py:110 | tools/gen_docs.py:359 _render (+27) | data | test_pr11_growth::test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the_old_ones | same |
-| cell SCOUT_CATEGORIES | changed | core.py:1346 | manage.py:1907 tools4_upgrade (+1) | default "image-to-video,text-to-image,image-to-image,text-to-speech" | test_pr11_growth::test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the_old_ones | same |
-| cell SHORT_FIGURE_KIND | new | core.py:1504 | steward.py:8 ROLE_SETTINGS (+1) | default "pic_google" | test_tools_better::test_a_taken_maker_whose_row_is_lost_never_stops_a_short | same |
-| cell PRICE_READ_ON | new | core.py:2040 | pricebook.py:33 on | default "TRUE" | test_tools_prices::test_every_price_the_money_door_counts_with_has_a_source_and_a_day | same |
-| cell PRICE_AGE_D | new | core.py:2041 | pricebook.py:189 probe | default "45" | test_tools_prices::test_every_price_the_money_door_counts_with_has_a_source_and_a_day | same |
-| cell PRICE_READ | new | core.py:2042 | pricebook.py:37 _kept (+1) | default "" | test_tools_prices::test_every_price_the_money_door_counts_with_has_a_source_and_a_day | same |
-| cell BETTER_ON | new | core.py:2043 | costguard.py:303 _org_lines (+1) | default "TRUE" | test_tools_better::test_nothing_is_paid_when_the_test_is_too_dear_the_door_is_shut_or_the_month_had_its_two | same |
-| cell BETTER_TEST_MOST_INR | new | core.py:2044 | costguard.py:305 _org_lines (+1) | default "120" | test_tools_better::test_nothing_is_paid_when_the_test_is_too_dear_the_door_is_shut_or_the_month_had_its_two | same |
-| cell BETTER_SEEN | new | core.py:2045 | bettertools.py:26 _book (+1) | default "" | test_tools_better::test_a_dearer_maker_must_win_outright_and_fit_the_months_plan | same |
-| cell MAKERS_FOUND | new | core.py:2046 | makers.py:22 found_rows (+1) | default "" | test_tools_better::test_a_taken_maker_whose_row_is_lost_never_stops_a_short | same |
-| cell TOOLS4_DONE | new | core.py:2047 | manage.py:1909 tools4_upgrade | default "" | test_tools_better::test_the_scout_reads_pictures_and_voices_and_his_live_cell_follows_once | same |
-| cell MAKER_STRIKES | new | core.py:2048 | makers.py:103 _answered | default "" | through _answered: test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
-| cell FAL_STOP_AT | new | core.py:2049 | steward.py:60 tell_account (+3) | default "" | test_tools_gone::test_an_empty_fal_account_is_one_card_and_the_next_short_is_not_started | same |
-| cell FAL_STOP_MIN | new | core.py:2050 | steward.py:109 fal_stopped (+1) | default "60" | through fal_stopped: test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
+| cell SCOUT_CATEGORIES | changed | core.py:1347 | manage.py:1947 tools4_upgrade (+1) | default "image-to-video,text-to-image,image-to-image,text-to-speech" | test_pr11_growth::test_g3b_at_the_defaults_the_scout_and_the_model_roles_are_byte_for_byte_the_old_ones | same |
+| cell SHORT_FIGURE_KIND | new | core.py:1506 | steward.py:8 ROLE_SETTINGS (+1) | default "pic_google" | test_tools_better::test_a_taken_maker_whose_row_is_lost_never_stops_a_short | same |
+| cell PRICE_READ_ON | new | core.py:2044 | pricebook.py:33 on | default "TRUE" | test_tools_prices::test_every_price_the_money_door_counts_with_has_a_source_and_a_day | same |
+| cell PRICE_AGE_D | new | core.py:2045 | pricebook.py:189 probe | default "45" | test_tools_prices::test_every_price_the_money_door_counts_with_has_a_source_and_a_day | same |
+| cell PRICE_READ | new | core.py:2046 | pricebook.py:37 _kept (+1) | default "" | test_tools_prices::test_every_price_the_money_door_counts_with_has_a_source_and_a_day | same |
+| cell BETTER_ON | new | core.py:2047 | costguard.py:303 _org_lines (+1) | default "TRUE" | test_tools_better::test_nothing_is_paid_when_the_test_is_too_dear_the_door_is_shut_or_the_month_had_its_two | same |
+| cell BETTER_TEST_MOST_INR | new | core.py:2048 | costguard.py:305 _org_lines (+1) | default "120" | test_tools_better::test_nothing_is_paid_when_the_test_is_too_dear_the_door_is_shut_or_the_month_had_its_two | same |
+| cell BETTER_SEEN | new | core.py:2049 | bettertools.py:26 _book (+1) | default "" | test_tools_better::test_a_dearer_maker_must_win_outright_and_fit_the_months_plan | same |
+| cell MAKERS_FOUND | new | core.py:2050 | makers.py:22 found_rows (+1) | default "" | test_tools_better::test_a_taken_maker_whose_row_is_lost_never_stops_a_short | same |
+| cell TOOLS4_DONE | new | core.py:2051 | manage.py:1949 tools4_upgrade | default "" | test_tools_better::test_the_scout_reads_pictures_and_voices_and_his_live_cell_follows_once | same |
+| cell MAKER_STRIKES | new | core.py:2052 | makers.py:103 _answered | default "" | through _answered: test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
+| cell FAL_STOP_AT | new | core.py:2053 | steward.py:60 tell_account (+3) | default "" | test_tools_gone::test_an_empty_fal_account_is_one_card_and_the_next_short_is_not_started | same |
+| cell FAL_STOP_MIN | new | core.py:2054 | steward.py:109 fal_stopped (+1) | default "60" | through fal_stopped: test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
 | _org_lines() | changed | costguard.py:281 | costguard.py:357 lines | reads AUDITOR_ON FALSE, BETTER_ON TRUE | test_forever_voice::test_its_line_in_the_one_cost_model | both sides |
 | _B | changed | drift.py:15 | drift.py:81 BOOK | data | test_v12_drift::test_every_outside_host_in_code_has_a_book_row | both sides |
 | PROBES: K2 | changed | drift.py:74 | drift.py:81 BOOK | data | test_v12_drift::test_an_undated_key_alarms_once_and_a_readable_one_gets_its_date | same |
@@ -838,12 +838,12 @@ How to read a row
 | FAKE_DRIFT | changed | fakes.py:1017 | fakes.py:1032 drift_answer | data | test_v12_drift::test_the_drift_book_runs_daily_and_weekly_from_the_real_jobs | both sides |
 | figure_kind() | changed | looks.py:54 | costguard.py:168 _picture_lines (+6) | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
 | may() | new | looks.py:58 | looks.py:220 _clip_row (+4) | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
-| ready() | changed | looks.py:126 | manage.py:1638 stage1_form_d (+2) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| ready() | changed | looks.py:126 | manage.py:1678 stage1_form_d (+2) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
 | plan_usd() | changed | looks.py:202 | bettertools.py:117 usd_now (+1) | on | test_beat_22dec::test_the_first_looks_are_a_line_of_the_one_cost_model_and_the_money_door_counts_them | same |
 | usd() | changed | looks.py:208 | bettertools.py:155 worst_inr (+2) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
 | _clip_row() | changed | looks.py:218 | costguard.py:189 _hero_line (+2) | on | test_beat_22dec::test_the_first_caption_is_on_the_first_frame_and_no_other_caption_moves | same |
-| buyer() | changed | looks.py:349 | shorts2.py:2113 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
-| clip() | changed | looks.py:392 | shorts2.py:2181 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
+| buyer() | changed | looks.py:349 | shorts2.py:2126 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | both sides |
+| clip() | changed | looks.py:393 | shorts2.py:2194 make | on; its caller reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
 | FOUND | new | makers.py:15 | looks.py:60 may (+4) | data | test_tools_better::test_the_taken_maker_is_asked_with_his_sheet_and_booked_at_its_price | same |
 | TYPED | new | makers.py:16 | makers.py:76 use | data | through use: test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
 | found_rows() | new | makers.py:20 | bettertools.py:245 take (+4) | on | test_forever_makers::test_a_maker_the_pipeline_took_can_go_back_but_never_to_one_that_is_gone | same |
@@ -859,11 +859,11 @@ How to read a row
 | watch_ids() | changed | makers.py:182 | facts_watch.py:73 _in_use (+1) | on; its caller reads MODEL_STEWARD_ON TRUE | test_forever_makers::test_the_steward_reads_the_makers_pages_every_week_and_moves_before_the_last_day | same |
 | page_price() | new | makers.py:225 | pricebook.py:143 put | on | test_tools_prices::test_a_doubled_clip_price_reaches_the_plan_the_door_and_the_books_and_is_not_forgotten_by_the_weekly_list | same |
 | prices() | changed | makers.py:231 | makers.py:205 weekly | reads MAKER_PRICES_ON TRUE | test_forever_makers::test_the_steward_reads_the_makers_pages_every_week_and_moves_before_the_last_day | same |
-| buy() | changed | makers.py:286 | looks.py:363 buyer (+1) | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
-| tick() | changed | manage.py:415 | tools/rehearsal.py:680 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
-| learn() | changed | manage.py:1015 | tools/rehearsal.py:699 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
-| tools4_upgrade() | new | manage.py:1903 | manage.py:1122 learn (+1) | on; its caller reads META_ON TRUE | test_v12_owner::test_the_ladder_skip_lets_the_morning_message_pass | same |
-| setup() | changed | manage.py:2497 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | both sides |
+| buy() | changed | makers.py:286 | looks.py:364 buyer (+1) | on | test_forever_makers::test_a_dead_clip_maker_gives_way_to_the_next_at_its_own_price_and_he_is_told_once | same |
+| tick() | changed | manage.py:420 | tools/rehearsal.py:682 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| learn() | changed | manage.py:1031 | tools/rehearsal.py:701 run (+1) | on | test_tiny_numbers::test_the_learning_job_writes_the_shorts_numbers_onto_the_ladder_every_day | both sides |
+| tools4_upgrade() | new | manage.py:1943 | manage.py:1140 learn (+1) | on; its caller reads META_ON TRUE | test_v12_owner::test_the_ladder_skip_lets_the_morning_message_pass | same |
+| setup() | changed | manage.py:2557 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | both sides |
 | READ | new | pricebook.py:7 | pricebook.py:60 day_of | data | test_pr11_growth::test_g5_a_live_ladder_tab_without_votes_works_unshifted_and_the_daily_learn_job_adds_the_column_once | same |
 | (ANTH, GOOGLE, HUB, FAL) | new | pricebook.py:8 | pricebook.py:16 BOOK (+2) | data | test_tools_prices::test_a_price_row_of_one_model_is_read_again_too | same |
 | MAKERS | new | pricebook.py:9 | pricebook.py:170 _tell | data | through _tell: test_tools_prices::test_an_old_price_is_read_again_free_and_only_its_day_moves_when_the_page_says_the_same | same |
@@ -927,26 +927,26 @@ How to read a row
 | fal_status() | changed | scout.py:48 | clips.py:302 preflight (+4) | on; its caller reads SCOUT_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
 | fal_licence() | changed | scout.py:52 | clips.py:236 refresh (+1) | on | test_safechange_book::test_the_weekly_value_pick_waits_and_a_dead_clip_maker_does_not | same |
 | fal_prices() | changed | scout.py:60 | clips.py:236 refresh (+3) | on; its caller reads SCOUT_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
-| weekly() | changed | scout.py:129 | manage.py:599 tick | reads SCOUT_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
+| weekly() | changed | scout.py:129 | manage.py:609 tick | reads SCOUT_ON TRUE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
 | BUSY_WAITS | new | sellers.py:24 | sellers.py:30 _ask | data | test_tools_gone::test_a_busy_seller_is_asked_again_and_the_picture_is_paid_once | same |
 | _sleep() | new | sellers.py:25 | sellers.py:35 _ask | on | test_tools_gone (_seller) | same |
 | _ask() | new | sellers.py:27 | sellers.py:91 paid | on | test_forever_makers::test_the_sellers_door_says_gone_and_books_nothing | same |
 | buy() | changed | sellers.py:77 | bettertools.py:163 _piece (+1) | on | test_beat_22dec::test_a_first_picture_that_shows_only_the_place_is_made_again_before_its_clip | same |
 | paid() | new | sellers.py:87 | steward.py:123 fal_ready (+1) | on | test_forever_makers::test_the_sellers_door_says_gone_and_books_nothing | same |
-| BUSY_WHAT | new | shorts2.py:70 | silence.py:114 reason (+1) | data | through reason: test_forever_makers::test_the_card_of_the_silence_names_it | same |
-| _voice_wait() | changed | shorts2.py:72 | shorts2.py:2916 run | on; its caller reads SHORT_GRADE_ON FALSE | test_tools_gone::test_a_short_whose_seller_stays_busy_keeps_its_script_and_waits | both sides |
-| run() | changed | shorts2.py:2655 | tools/demo.py:48 run (+4) | reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
-| STOPS: upload_check_unread | new | silence.py:9 | silence.py:99 _doors (+1) | data | test_forever_silence::test_the_makers_job_leaves_its_last_stop_and_the_card_says_it | same |
-| STOPS: record | new | silence.py:10 | silence.py:99 _doors (+1) | data | test_beat_22dec::test_the_row_is_on_the_ledger_with_what_was_mended_and_a_broken_reader_never_stops_the_short | same |
-| STOPS: time | new | silence.py:11 | silence.py:99 _doors (+1) | data | test_v12_drift::test_three_failures_in_a_row_on_probation_roll_the_model_back | same |
-| STOPS: no topic | new | silence.py:12 | silence.py:99 _doors (+1) | data | test_company_short::test_run_draws_the_format_first_and_hands_it_to_the_topic_pick | same |
-| STOPS: fal_money | new | silence.py:13 | silence.py:99 _doors (+1) | data | test_tools_gone::test_an_empty_fal_account_is_one_card_and_the_next_short_is_not_started | same |
-| STOPS: voice_gone | new | silence.py:14 | silence.py:99 _doors (+1) | data | test_tools_gone::test_a_lost_voice_stops_the_short_before_its_script_with_one_card | same |
-| STOPS: busy | new | silence.py:15 | silence.py:99 _doors (+1) | data | test_tools_gone::test_a_short_whose_seller_stays_busy_keeps_its_script_and_waits | same |
-| STOPS: voice | new | silence.py:16 | silence.py:99 _doors (+1) | data | test_tools_gone::test_a_lost_voice_stops_the_short_before_its_script_with_one_card | same |
-| STOPS | changed | silence.py:8 | silence.py:99 _doors (+1) | data | test_forever_topics::test_nothing_comes_is_no_topic_and_not_asked_again_for_a_week | same |
-| _doors() | changed | silence.py:74 | silence.py:108 reason | on | test_forever_makers::test_the_card_of_the_silence_names_it | both sides |
-| reason() | changed | silence.py:102 | silence.py:136 text | on | test_forever_makers::test_the_card_of_the_silence_names_it | same |
+| BUSY_WHAT | new | shorts2.py:70 | silence.py:115 reason (+1) | data | through reason: test_forever_makers::test_the_card_of_the_silence_names_it | same |
+| _voice_wait() | changed | shorts2.py:72 | shorts2.py:2931 run | on; its caller reads SHORT_GRADE_ON FALSE | test_tools_gone::test_a_short_whose_seller_stays_busy_keeps_its_script_and_waits | both sides |
+| run() | changed | shorts2.py:2670 | tools/demo.py:48 run (+4) | reads SHORT_GRADE_ON FALSE | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | both sides |
+| STOPS: upload_check_unread | new | silence.py:9 | silence.py:100 _doors (+1) | data | test_forever_silence::test_the_makers_job_leaves_its_last_stop_and_the_card_says_it | same |
+| STOPS: record | new | silence.py:10 | silence.py:100 _doors (+1) | data | test_beat_22dec::test_the_row_is_on_the_ledger_with_what_was_mended_and_a_broken_reader_never_stops_the_short | same |
+| STOPS: time | new | silence.py:11 | silence.py:100 _doors (+1) | data | test_v12_drift::test_three_failures_in_a_row_on_probation_roll_the_model_back | same |
+| STOPS: no topic | new | silence.py:12 | silence.py:100 _doors (+1) | data | test_company_short::test_run_draws_the_format_first_and_hands_it_to_the_topic_pick | same |
+| STOPS: fal_money | new | silence.py:13 | silence.py:100 _doors (+1) | data | test_tools_gone::test_an_empty_fal_account_is_one_card_and_the_next_short_is_not_started | same |
+| STOPS: voice_gone | new | silence.py:14 | silence.py:100 _doors (+1) | data | test_tools_gone::test_a_lost_voice_stops_the_short_before_its_script_with_one_card | same |
+| STOPS: busy | new | silence.py:15 | silence.py:100 _doors (+1) | data | test_tools_gone::test_a_short_whose_seller_stays_busy_keeps_its_script_and_waits | same |
+| STOPS: voice | new | silence.py:16 | silence.py:100 _doors (+1) | data | test_tools_gone::test_a_lost_voice_stops_the_short_before_its_script_with_one_card | same |
+| STOPS | changed | silence.py:8 | silence.py:100 _doors (+1) | data | test_forever_topics::test_nothing_comes_is_no_topic_and_not_asked_again_for_a_week | same |
+| _doors() | changed | silence.py:74 | silence.py:109 reason | on | test_forever_makers::test_the_card_of_the_silence_names_it | both sides |
+| reason() | changed | silence.py:103 | silence.py:137 text | on | test_forever_makers::test_the_card_of_the_silence_names_it | same |
 | ROLE_SETTINGS: hero | new | steward.py:6 | changes.py:262 can_go_back (+11) | data | test_af_L4::test_a_family_version_that_won_its_paid_test_keeps_its_seat_at_the_weekly_pick | same |
 | ROLE_SETTINGS: living | new | steward.py:6 | changes.py:262 can_go_back (+11) | data | test_s1e_picks::test_the_living_heygen_rung_is_fals_true_price_never_lower | same |
 | ROLE_SETTINGS: still | new | steward.py:7 | changes.py:262 can_go_back (+11) | data | test_af_L3::test_at_the_cap_a_paid_text_call_and_a_paid_picture_send_nothing | same |
@@ -957,12 +957,12 @@ How to read a row
 | ROLE_SETTINGS | changed | steward.py:6 | changes.py:262 can_go_back (+11) | data | test_safechange_log::test_every_setting_of_a_short_and_every_role_has_a_plain_name | same |
 | _log() | changed | steward.py:24 | steward.py:680 sanitize (+1) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | both sides |
 | tell_account() | changed | steward.py:53 | media.py:20 fal_run (+3) | on | test_safechange_again::test_a_404_of_the_old_model_is_answered_by_the_one_in_use | same |
-| account_ok() | changed | steward.py:76 | models.py:1003 ask (+4) | on | test_safechange_again::test_a_404_of_the_old_model_is_answered_by_the_one_in_use | both sides |
+| account_ok() | changed | steward.py:76 | models.py:1025 ask (+4) | on | test_safechange_again::test_a_404_of_the_old_model_is_answered_by_the_one_in_use | both sides |
 | _FAL | new | steward.py:103 | steward.py:109 fal_stopped | data | through fal_stopped: test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
-| fal_stopped() | new | steward.py:105 | silence.py:91 _doors (+1) | reads AUTO_RELOAD_ON FALSE | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
-| fal_ready() | new | steward.py:111 | shorts2.py:2725 run (+1) | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
+| fal_stopped() | new | steward.py:105 | silence.py:92 _doors (+1) | reads AUTO_RELOAD_ON FALSE | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
+| fal_ready() | new | steward.py:111 | shorts2.py:2740 run (+1) | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
 | switch() | changed | steward.py:163 | bettertools.py:252 put_back (+10) | on | test_safechange_again::test_a_new_clip_makers_refused_short_is_made_by_the_old_maker | both sides |
-| watch() | changed | steward.py:303 | manage.py:1205 learn | reads MODEL_STEWARD_ON TRUE, MODEL_UPGRADE_SCOUT_ON TRUE | test_v12_drift::test_a_fal_page_the_steward_cannot_read_is_said_not_passed | same |
+| watch() | changed | steward.py:303 | manage.py:1226 learn | reads MODEL_STEWARD_ON TRUE, MODEL_UPGRADE_SCOUT_ON TRUE | test_v12_drift::test_a_fal_page_the_steward_cannot_read_is_said_not_passed | same |
 | _answer() | changed | steward.py:581 | steward.py:605 register | on | test_safechange_upgrades::test_a_newer_voice_never_speaks_by_itself_while_the_one_in_use_is_there | same |
 | ROOT | new | toolwatch.py:9 | toolwatch.py:73 actions | data | test_pr11_growth::test_t6_fix_workflow_can_be_started_by_the_tick_and_keeps_its_owner_clause | same |
 | GONE | new | toolwatch.py:10 | toolwatch.py:52 _good (+1) | data | test_pr11_growth::test_m2_an_alias_id_revived_after_a_not_found_is_costed_at_the_higher_pro_price_never_less | same |
@@ -984,8 +984,8 @@ How to read a row
 | probe_george() | new | toolwatch.py:112 | drift.py:76 PROBES | on | test_tools_watch::test_a_lasting_voice_is_never_called_lost_because_the_list_does_not_name_it | same |
 | looks_live() | new | toolwatch.py:121 | toolwatch.py:133 voice_lost | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
 | tell() | new | toolwatch.py:125 | steward.py:119 fal_ready (+1) | on | test_tools_gone::test_after_the_hold_a_free_look_decides_and_nothing_waits_for_his_tap | same |
-| voice_lost() | new | toolwatch.py:130 | shorts2.py:2728 run (+1) | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
-| short_waits() | new | toolwatch.py:145 | manage.py:554 tick | on; its caller reads CASEFILES_ON FALSE | test_tools_gone::test_short_waits_asks_the_money_first_then_the_voice | same |
+| voice_lost() | new | toolwatch.py:130 | shorts2.py:2743 run (+1) | on | test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
+| short_waits() | new | toolwatch.py:145 | manage.py:564 tick | on; its caller reads CASEFILES_ON FALSE | test_tools_gone::test_short_waits_asks_the_money_first_then_the_voice | same |
 | probe_sounds() | new | toolwatch.py:154 | drift.py:75 PROBES | on | test_tools_watch::test_a_lost_sound_model_is_said_and_costs_no_film | same |
 | probe_makers() | new | toolwatch.py:162 | drift.py:76 PROBES | on | test_tools_watch::test_every_maker_and_every_download_is_read_from_the_code_itself | same |
 | DEAD_KEY | new | toolwatch.py:176 | steward.py:119 fal_ready (+1) | data | through fal_ready: test_forever_makers::test_the_makers_are_asked_before_the_script_is_written | same |
@@ -1017,9 +1017,9 @@ How to read a row
 | POLICY_ORDER_HEAD | new | caretaker.py:34 | caretaker.py:53 policy_order | data | through policy_order: test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
 | policy_order() | new | caretaker.py:39 | caretaker.py:62 keep_policy_order | on | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
 | _policy_orders() | new | caretaker.py:55 | caretaker.py:77 _policy_answer (+2) | on | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
-| keep_policy_order() | new | caretaker.py:60 | manage.py:937 trend_scout | on; its caller reads SMALL_WATCH_ON TRUE | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
-| policy_order_kept() | new | caretaker.py:64 | manage.py:430 tick | on; its caller reads CASEFILES_ON FALSE | test_outside_rule::test_the_late_card_of_a_check_that_was_cut_offers_it_too_with_the_same_order | same |
-| _policy_answer() | changed | caretaker.py:66 | tools/livesim.py:482 resume (+2) | on | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | same |
+| keep_policy_order() | new | caretaker.py:60 | manage.py:953 trend_scout | on; its caller reads SMALL_WATCH_ON TRUE | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
+| policy_order_kept() | new | caretaker.py:64 | manage.py:435 tick | on; its caller reads CASEFILES_ON FALSE | test_outside_rule::test_the_late_card_of_a_check_that_was_cut_offers_it_too_with_the_same_order | same |
+| _policy_answer() | changed | caretaker.py:66 | tools/livesim.py:483 resume (+2) | on | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | same |
 | ROLE | new | checkup.py:7 | costguard.py:308 _org_lines (+3) | data | test_outside_doctor::test_the_look_is_a_growth_extra_and_waits_when_that_money_is_used | same |
 | KIND | new | checkup.py:8 | checkup.py:124 _key (+2) | data | through _key: test_outside_doctor::test_the_look_sees_a_fault_that_is_none_and_no_card_is_sent | same |
 | (MAX_FAULTS, MAX_GROUPS, MAX_CHARS, MAX_OUT, LIFE_CHARS) | new | checkup.py:9 | checkup.py:179 run | data | through run: test_outside_doctor::test_nothing_came_back_no_call_no_card_one_line_on_his_page | same |
@@ -1033,7 +1033,7 @@ How to read a row
 | _span() | new | checkup.py:39 | checkup.py:58 groups (+1) | on; its caller reads CHECKUP_ON TRUE | test_outside_doctor::test_a_fault_is_one_group_whatever_its_numbers_and_only_one_that_came_back_is_asked_about | same |
 | _silent() | new | checkup.py:45 | checkup.py:76 groups | on | test_outside_doctor::test_a_fault_is_one_group_whatever_its_numbers_and_only_one_that_came_back_is_asked_about | same |
 | groups() | new | checkup.py:55 | checkup.py:160 run | on; its caller reads CHECKUP_ON TRUE | test_outside_doctor::test_a_fault_is_one_group_whatever_its_numbers_and_only_one_that_came_back_is_asked_about | same |
-| simulate() | new | checkup.py:82 | cli.py:230 main | on | test_outside_doctor::test_the_simulated_life_runs_without_a_key_and_its_report_is_read | both sides |
+| simulate() | new | checkup.py:82 | cli.py:235 main | on | test_outside_doctor::test_the_simulated_life_runs_without_a_key_and_its_report_is_read | both sides |
 | price_inr() | new | checkup.py:100 | costguard.py:308 _org_lines (+1) | on | test_forever_voice::test_its_line_in_the_one_cost_model | same |
 | _may_pay() | new | checkup.py:110 | checkup.py:165 run | on; its caller reads CHECKUP_ON TRUE | test_outside_doctor::test_the_look_sees_a_fault_that_is_none_and_no_card_is_sent | same |
 | _state() | new | checkup.py:118 | checkup.py:196 _answer (+2) | on; its caller reads CHECKUP_ON TRUE | test_finish_7dec_b::test_13_a_needs_you_row_shows_one_or_two_answers_on_the_row | same |
@@ -1042,22 +1042,22 @@ How to read a row
 | _seen() | new | checkup.py:126 | checkup.py:140 _card (+2) | on; its caller reads CHECKUP_ON TRUE | test_outside_doctor::test_the_look_sees_a_fault_that_is_none_and_no_card_is_sent | same |
 | _order() | new | checkup.py:129 | checkup.py:181 run | on; its caller reads CHECKUP_ON TRUE | test_outside_doctor::test_at_most_three_faults_are_named_each_is_one_card_with_build_fix | same |
 | _card() | new | checkup.py:137 | checkup.py:181 run | on; its caller reads CHECKUP_ON TRUE | test_outside_doctor::test_at_most_three_faults_are_named_each_is_one_card_with_build_fix | same |
-| run() | new | checkup.py:145 | cli.py:235 main | reads CHECKUP_ON TRUE | test_outside_doctor::test_nothing_came_back_no_call_no_card_one_line_on_his_page | same |
-| line() | new | checkup.py:188 | dash.py:1269 _videos (+1) | reads CHECKUP_ON TRUE | test_finish_7dec_b::test_13_a_needs_you_row_shows_one_or_two_answers_on_the_row | same |
+| run() | new | checkup.py:145 | cli.py:240 main | reads CHECKUP_ON TRUE | test_outside_doctor::test_nothing_came_back_no_call_no_card_one_line_on_his_page | same |
+| line() | new | checkup.py:188 | dash.py:1275 _videos (+1) | reads CHECKUP_ON TRUE | test_finish_7dec_b::test_13_a_needs_you_row_shows_one_or_two_answers_on_the_row | same |
 | _answer() | new | checkup.py:193 | checkup.py:203 register | on | test_outside_doctor::test_build_fix_goes_to_the_repair_bot_with_a_masked_order_and_nothing_is_built_without_it | same |
 | register() | new | checkup.py:201 | notify.py:15 _ensure_handlers | on | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
-| main() | changed | cli.py:153 | cli.py:394 <module> | on | test_pr10_machine_time::test_t9_the_tick_writes_how_many_inputs_are_kept | both sides |
+| main() | changed | cli.py:153 | cli.py:399 <module> | on | test_pr10_machine_time::test_t9_the_tick_writes_how_many_inputs_are_kept | both sides |
 | TABS: Features | changed | core.py:178 | tools/gen_docs.py:359 _render (+27) | data | test_stage1c::test_5_a_pages_first_read_is_classified_once_and_its_second_read_is_not | same |
-| cell CHECKUP_ON | new | core.py:2058 | checkup.py:151 run (+2) | default "TRUE" | test_outside_doctor::test_off_or_paused_it_reads_and_pays_nothing | same |
-| cell CHECKUP_MAX_INR | new | core.py:2059 | checkup.py:113 _may_pay | default "25" | test_outside_doctor::test_one_look_is_at_most_rs_25_whichever_model_of_its_chain_answers | same |
-| cell POLICY_ORDER | new | core.py:2060 | caretaker.py:56 _policy_orders (+1) | default "" | test_outside_rule::test_the_order_cell_is_one_of_ours_and_starts_empty | same |
-| cell CHECKUP_STATE | new | core.py:2061 | checkup.py:119 _state (+1) | default "" | test_outside_doctor::test_a_break_of_the_simulated_life_may_be_named_as_a_fault | same |
-| OVERHEAD | changed | costguard.py:12 | models.py:889 _note_batch (+1) | data | test_outside_doctor::test_the_cost_model_has_its_line | same |
+| cell CHECKUP_ON | new | core.py:2062 | checkup.py:151 run (+2) | default "TRUE" | test_outside_doctor::test_off_or_paused_it_reads_and_pays_nothing | same |
+| cell CHECKUP_MAX_INR | new | core.py:2063 | checkup.py:113 _may_pay | default "25" | test_outside_doctor::test_one_look_is_at_most_rs_25_whichever_model_of_its_chain_answers | same |
+| cell POLICY_ORDER | new | core.py:2064 | caretaker.py:56 _policy_orders (+1) | default "" | test_outside_rule::test_the_order_cell_is_one_of_ours_and_starts_empty | same |
+| cell CHECKUP_STATE | new | core.py:2065 | checkup.py:119 _state (+1) | default "" | test_outside_doctor::test_a_break_of_the_simulated_life_may_be_named_as_a_fault | same |
+| OVERHEAD | changed | costguard.py:12 | models.py:910 _note_batch (+1) | data | test_outside_doctor::test_the_cost_model_has_its_line | same |
 | _org_lines() | changed | costguard.py:281 | costguard.py:357 lines | reads AUDITOR_ON FALSE, BETTER_ON TRUE | test_forever_voice::test_its_line_in_the_one_cost_model | both sides |
-| build_snapshot() | changed | dash.py:731 | cli.py:359 main (+3) | reads FACTS_WATCH_ON TRUE, LOCALIZATIONS_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
-| _videos() | changed | dash.py:1244 | dash.py:628 _plain_plan (+1) | on; its caller reads MEASURES_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
-| WORKER_COPY | new | drift.py:1911 | drift.py:1945 probe_tokens | data | through probe_tokens: test_safechange_machine::test_the_weekly_job_really_looks | same |
-| probe_tokens() | changed | drift.py:1945 | drift.py:163 (the look of book row K2, called by its name from PROBES, drift.py:74); drift.py:1969 probe_page_key | on | test_safechange_machine::test_the_weekly_job_really_looks | same |
+| build_snapshot() | changed | dash.py:736 | cli.py:364 main (+3) | reads FACTS_WATCH_ON TRUE, LOCALIZATIONS_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
+| _videos() | changed | dash.py:1250 | dash.py:633 _plain_plan (+1) | on; its caller reads MEASURES_ON TRUE | test_pr10_machine_time::test_t11_the_money_tab_carries_the_machine_line | both sides |
+| WORKER_COPY | new | drift.py:1913 | drift.py:1947 probe_tokens | data | through probe_tokens: test_safechange_machine::test_the_weekly_job_really_looks | same |
+| probe_tokens() | changed | drift.py:1947 | drift.py:163 (the look of book row K2, called by its name from PROBES, drift.py:74); drift.py:1971 probe_page_key | on | test_safechange_machine::test_the_weekly_job_really_looks | same |
 | _h8() | changed | facts_watch.py:24 | facts_watch.py:189 _store_page (+2) | on; its caller reads FACTS_WATCH_ON TRUE | test_v12_drift::test_a_page_unread_twice_is_carded_also_when_the_feature_watch_is_on | same |
 | _DISC | new | facts_watch.py:63 | facts_watch.py:94 _near (+2) | data | through _near: test_forever_pages::test_a_change_that_touches_him_is_one_plain_card | same |
 | HIS | new | facts_watch.py:64 | org/rnd.py:347 gaps (+1) | data | test_outside_rule::test_the_organisation_never_takes_up_a_rule_on_ai_film_disclosure_or_income_by_itself | same |
@@ -1070,20 +1070,20 @@ How to read a row
 | _action() | changed | facts_watch.py:158 | facts_watch.py:205 _features | on | test_v12_drift::test_a_page_unread_twice_is_carded_also_when_the_feature_watch_is_on | same |
 | _features() | changed | facts_watch.py:193 | facts_watch.py:253 run | on; its caller reads FACTS_WATCH_ON TRUE | test_v12_drift::test_a_page_unread_twice_is_carded_also_when_the_feature_watch_is_on | same |
 | fake_reply() | changed | fakes.py:610 | tools/livesim_film.py:19 words (+6) | on | test_beat_22dec::test_a_short_that_misses_every_row_is_made_kept_and_handed_over_as_today | same |
-| tick() | changed | manage.py:415 | tools/rehearsal.py:680 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
-| trend_scout() | changed | manage.py:864 | tools/rehearsal.py:696 run (+1) | reads SMALL_WATCH_ON TRUE | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | same |
-| FIX_BUTTON | new | manage.py:984 | manage.py:993 _ask_pause (+1) | data | through _ask_pause: test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
-| FIX_WORDS | new | manage.py:985 | manage.py:993 _ask_pause (+1) | data | through _ask_pause: test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
-| _ask_pause() | changed | manage.py:987 | manage.py:939 trend_scout | on; its caller reads SMALL_WATCH_ON TRUE | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
+| tick() | changed | manage.py:420 | tools/rehearsal.py:682 run (+2) | reads CASEFILES_ON FALSE, FIRST_COMMENT_ON FALSE | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | both sides |
+| trend_scout() | changed | manage.py:874 | tools/rehearsal.py:698 run (+1) | reads SMALL_WATCH_ON TRUE | test_v12_owner::test_a_policy_pause_the_weekly_check_could_not_report_is_told_by_a_paused_tick | same |
+| FIX_BUTTON | new | manage.py:1000 | manage.py:1009 _ask_pause (+1) | data | through _ask_pause: test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
+| FIX_WORDS | new | manage.py:1001 | manage.py:1009 _ask_pause (+1) | data | through _ask_pause: test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
+| _ask_pause() | changed | manage.py:1003 | manage.py:955 trend_scout | on; its caller reads SMALL_WATCH_ON TRUE | test_af_L7c::test_a_reported_rule_change_asks_him_and_pauses_nothing_until_his_tap | same |
 | ROUTES: advisor_checkup | new | models.py:208 | checkup.py:104 price_inr (+2) | data | through run: test_outside_doctor::test_nothing_came_back_no_call_no_card_one_line_on_his_page | same |
 | ROUTES | changed | models.py:175 | checkup.py:104 price_inr (+2) | data | test_outside_doctor::test_the_cost_model_has_its_line | both sides |
 | _ensure_handlers() | changed | notify.py:13 | tools/gen_docs.py:252 _cards (+6) | on | test_judgetops_22dec::test_the_tick_looks_once_a_week_and_before_it_starts_a_short | same |
-| NAMES: monthly_fault | new | notify.py:99 | tools/gen_docs.py:257 _cards (+1) | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
+| NAMES: monthly_fault | new | notify.py:101 | tools/gen_docs.py:257 _cards (+1) | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
 | gaps() | changed | org/rnd.py:273 | org/rnd.py:410 refresh | on | test_v12_v5_6::test_the_purge_runs_and_is_judged_with_the_observatory_switched_off | same |
-| TABLE: monthly_fault | new | plain.py:104 | plain.py:136 words | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
-| TABLE | changed | plain.py:14 | plain.py:136 words | data | test_beat_22dec::test_the_table_holds_the_rulings_numbers_and_says_which_rows_mend | both sides |
+| TABLE: monthly_fault | new | plain.py:105 | plain.py:137 words | data | test_v12_owner::test_every_decision_has_a_plain_name | same |
+| TABLE | changed | plain.py:14 | plain.py:137 words | data | test_beat_22dec::test_the_table_holds_the_rulings_numbers_and_says_which_rows_mend | both sides |
 | publics() | new | silence.py:25 | checkup.py:48 _silent (+1) | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
-| last_public() | changed | silence.py:42 | silence.py:153 tick | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
+| last_public() | changed | silence.py:42 | silence.py:154 tick | on | test_forever_silence::test_four_quiet_days_after_his_resume_are_one_urgent_card | same |
 
 ## my own mends of the joins: tools (6 rows)
 
@@ -1092,7 +1092,7 @@ How to read a row
 | voice() | changed | bettertools.py:255 | bettertools.py:277 weekly | on | test_tools_better::test_an_as_good_and_cheaper_maker_of_the_mans_pictures_is_taken_after_one_test_beside_the_one_in_use | same |
 | CLIP_MAKERS | new | changes.py:19 | changes.py:197 read (+1) | data | through read: test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
 | read() | changed | changes.py:189 | changes.py:295 fall_alone (+1) | on | test_safechange_again::test_the_second_one_is_not_made_a_third_time_and_says_nothing_about_the_new_model | same |
-| second_try() | changed | changes.py:233 | shorts2.py:2693 run | reads OLD_MODEL_RETRY_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
+| second_try() | changed | changes.py:233 | shorts2.py:2708 run | reads OLD_MODEL_RETRY_ON TRUE | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
 | can_go_back() | changed | changes.py:253 | changes.py:237 second_try (+1) | on | test_safechange_again::test_a_refused_short_of_a_new_writer_is_made_once_more_by_the_old_one | same |
 | george() | changed | toolwatch.py:81 | toolwatch.py:115 probe_george (+1) | on | test_tools_watch::test_a_lasting_voice_is_never_called_lost_because_the_list_does_not_name_it | same |
 
@@ -1100,16 +1100,16 @@ How to read a row
 
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
-| ROW_REASONS: api_drift | changed | notify.py:199 | notify.py:211 reason | data | test_tools_watch::test_a_tool_whose_loss_stops_the_shorts_really_asks_him | same |
-| ROW_REASONS: voice_gone | new | notify.py:201 | notify.py:211 reason | data | test_tools_watch::test_the_card_of_a_lost_voice_says_the_cause_and_the_one_thing_to_do | same |
-| ROW_REASONS | changed | notify.py:195 | notify.py:211 reason | data | test_asks_22dec::test_one_kind_two_reasons_is_told_by_the_row | same |
+| ROW_REASONS: api_drift | changed | notify.py:203 | notify.py:215 reason | data | test_tools_watch::test_a_tool_whose_loss_stops_the_shorts_really_asks_him | same |
+| ROW_REASONS: voice_gone | new | notify.py:205 | notify.py:215 reason | data | test_tools_watch::test_the_card_of_a_lost_voice_says_the_cause_and_the_one_thing_to_do | same |
+| ROW_REASONS | changed | notify.py:199 | notify.py:215 reason | data | test_asks_22dec::test_one_kind_two_reasons_is_told_by_the_row | same |
 
 ## my own mends: outside's simulated life (2 rows)
 
 | function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
 |---|---|---|---|---|---|---|
 | UNTAPPED | new | checkup.py:81 | checkup.py:90 simulate | data | through simulate: test_outside_doctor::test_the_simulated_life_runs_without_a_key_and_its_report_is_read | same |
-| simulate() | changed | checkup.py:82 | cli.py:230 main | on | test_outside_doctor::test_the_simulated_life_runs_without_a_key_and_its_report_is_read | same |
+| simulate() | changed | checkup.py:82 | cli.py:235 main | on | test_outside_doctor::test_the_simulated_life_runs_without_a_key_and_its_report_is_read | same |
 
 ## small numbers, second half (G3_NEXT of 23 Dec, point 2; my own code) (26 rows)
 
@@ -1119,7 +1119,7 @@ How to read a row
 | counts() | new | lifetime.py:127 | brain.py:108 update_library; learning.py:242 windows | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_an_untested_short_is_never_a_flop_of_its_own | own |
 | tested_words() | new | lifetime.py:132 | lifetime.py:173 _read | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_a_hundred_views_a_day_are_not_called_a_push_before_youtube_tested_it | own |
 | tested_marks() | new | breakout.py:126 | breakout.py:191 hits; breakout.py:235 monitor; breakout.py:252 monitor; shorts2.py:523 _earned | on | test_tiny_numbers_2::test_a_hits_line_is_measured_on_tested_shorts_alone | own |
-| monitor() long floor | changed | breakout.py:255 | manage.py:592 tick | BREAKOUT_MIN_VIEWS 2000 | test_tiny_numbers_2::test_a_long_video_takes_off_only_over_the_floor | own |
+| monitor() long floor | changed | breakout.py:255 | manage.py:597 tick | BREAKOUT_MIN_VIEWS 2000 | test_tiny_numbers_2::test_a_long_video_takes_off_only_over_the_floor | own |
 | HIT_DAYS, _recent_videos(hours) | new | breakout.py:114 | breakout.py:205 monitor | with HIT_VIEWS 20000 | test_tiny_numbers_2::test_a_slow_hit_gets_its_follow_up_up_to_its_fourteenth_day | own |
 | line() floor | changed | appetite.py:119 | appetite.py:49 read | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_the_hourly_line_never_falls_under_the_floor | own |
 | _untaught() | new | brain.py:91 | brain.py:109 update_library | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_what_the_rejected_films_taught_is_taken_back | own |
@@ -1127,20 +1127,20 @@ How to read a row
 | early() base | changed | learning.py:663 | breakout.py:215 monitor | on | test_tiny_numbers_2::test_twelve_views_beside_four_are_no_early_breakout | own |
 | _usual() base | changed | learning.py:192 | learning.py:241 windows | on | test_tiny_numbers_2::test_the_usual_of_a_window_leaves_out_untested_and_rejected_films | own |
 | _short_teach() 300 views | changed | learning.py:772 | learning.py:248 windows | RETENTION_MIN_VIEWS 300 | test_tiny_numbers_2::test_a_shorts_lines_are_marked_from_three_hundred_views_on | own |
-| served() | new | growth.py:19 | growth.py:29 lessons_for; dash.py:742 panel; manage.py:2497 monthly_brief | reads JUDGE_FROM | test_tiny_numbers_2::test_the_four_lessons_of_november_are_not_served | own |
-| long_history() | new | manage.py:2068 | manage.py:1227 learn | on | test_tiny_numbers_2::test_the_usual_of_a_long_video_is_made_of_tested_films | own |
-| long_reading() | new | manage.py:2073 | manage.py:1247 learn | on | test_tiny_numbers_2::test_the_learning_job_writes_no_lesson_and_no_credit_from_thirteen_views | own |
-| pkg_rescue() history | changed | manage.py:2175 | manage.py:1175 learn | PKG_RESCUE_ON | test_tiny_numbers_2::test_a_long_videos_pace_is_compared_with_tested_films_alone | own |
+| served() | new | growth.py:19 | growth.py:29 lessons_for; dash.py:747 panel; manage.py:2541 monthly_brief | reads JUDGE_FROM | test_tiny_numbers_2::test_the_four_lessons_of_november_are_not_served | own |
+| long_history() | new | manage.py:2104 | manage.py:1243 learn | on | test_tiny_numbers_2::test_the_usual_of_a_long_video_is_made_of_tested_films | own |
+| long_reading() | new | manage.py:2109 | manage.py:1263 learn | on | test_tiny_numbers_2::test_the_learning_job_writes_no_lesson_and_no_credit_from_thirteen_views | own |
+| pkg_rescue() history | changed | manage.py:2215 | manage.py:1188 learn | PKG_RESCUE_ON | test_tiny_numbers_2::test_a_long_videos_pace_is_compared_with_tested_films_alone | own |
 | _hour_rows() median | changed | manage.py:53 | manage.py:64 _learn_hour | on | test_tiny_numbers_2::test_the_posting_hour_is_not_learned_from_a_handful | own |
 | taste_block() | changed | owner_brief.py:140 | room.py:270 run_room | on | test_tiny_numbers_2::test_his_topic_is_proven_by_a_tested_film_alone | own |
 | owner_brief.learn() | changed | owner_brief.py:120 | none | FINDING: NO LIVE CALLER, on main neither - nothing ever writes OWNER_TASTE_PROVEN, so taste_block says nothing | test_tiny_numbers_2::test_his_topic_is_proven_by_a_tested_film_alone | own |
-| experiment_results() 300 views | changed | community.py:246 | manage.py:1158 learn | on | test_tiny_numbers_2::test_a_country_is_not_said_to_dominate_a_handful_of_views | own |
+| experiment_results() 300 views | changed | community.py:246 | manage.py:1171 learn | on | test_tiny_numbers_2::test_a_country_is_not_said_to_dominate_a_handful_of_views | own |
 | winners() | new | shortslab.py:70 | shortslab.py:87 link_pack | off: LINK_PACK_ALL TRUE takes the other road | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
 | bonus_of() | new | pilots.py:5 | pilots.py:27 measure | on, asked daily; no pilot is made today | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
 | _format_scores() | changed | specials.py:252 | specials.py:262 pick_format | off: old special reels | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
 | caretaker tips, craftbook._aired() | changed | caretaker.py:252 | caretaker.py:241 advisor itself, weekly; craftbook.py:199 replay | on (CARD_CALIB_ON TRUE) | through judged and counts; no test of their own names the change | own |
 | _topic() first proof (H5) | changed | reproof.py:191 | reproof.py:188 tick | PROOF_SELF_ON | test_topicgate_advice_22dec::test_its_very_first_proof_starts_by_itself | own |
-| _th(), nth winner (H11) | new | ladder.py:422 | ladder.py:455 order_followup | on | test_tiny_numbers_2::test_a_second_winner_of_the_month_adds_its_figure | own |
+| _th(), nth winner (H11) | new | ladder.py:422 | ladder.py:456 order_followup | on | test_tiny_numbers_2::test_a_second_winner_of_the_month_adds_its_figure | own |
 
 ## newer orders 3: group 2 finished (desk/g2join-23dec) (131 rows)
 
