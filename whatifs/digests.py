@@ -250,6 +250,8 @@ def learned(demo=False):
         rows = v.get(key) or []
         out.append(f"- {name}: " + ("; ".join(line(r) for r in rows[:3]) if rows else "none yet"))
     out.append(f"- Forecasts: {v.get('learning')}")
+    try: out += ["- " + x for x in BR.stay_line()]      # H8 (23 Dec 2026): does staying bring a push - from 20 read Shorts on
+    except Exception as e: log(f"the line on staying and views was not built: {scrub(e)[:120]}", "WARN")
     from whatifs.org import learning as LRN; out += ["- " + x for x in LRN.summary()]      # v12 B8 step 6: the docket's verdicts, D13's score, the jury's hit rate
     return "\n".join(out)
 

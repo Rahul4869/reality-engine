@@ -307,6 +307,34 @@ def _short_metrics(yt_id, t, now=None):
             "shares": int(sum(_f(d["shares"]) for d in days)), "subs": int(sum(_f(d["subs"]) for d in days)), "days": covered,
             "first_json": json.dumps(first_days(days, need) if covered >= need else {})}
 
+STAY_MIN_VIEWS = 30     # LEARN: a stay share under this many views is not read (one Short at 30 views is known to 9 points either way)
+
+def stay_share(row):
+    """LEARN: the share of viewers who stayed (engaged views / views) in a Short's first LADDER_READ_DAYS processed days, from its Analytics row
+    (first_json); None before that reading is complete and under STAY_MIN_VIEWS views. YouTube's API does not give "viewed against swiped away"."""
+    try: f = json.loads((row or {}).get("first_json") or "{}")
+    except (TypeError, ValueError): return None
+    v = _f(f.get("views")) if isinstance(f, dict) else 0.0
+    return min(1.0, _f(f.get("engaged")) / v) if v >= STAY_MIN_VIEWS else None
+
+STAY_LINE_N = 20        # H8: under this many read Shorts nothing is said about staying and pushing
+
+def stay_line():
+    """H8 (the open rows, row 21, 23 Dec 2026): does staying bring a push? One line of "What we learned" from STAY_LINE_N Shorts on: how closely the share who stayed (stay_share) and the public views
+    at the third day (tab Lifetime, mark 3) go together by RANK (Spearman: equal numbers share a rank). Shorts YouTube barely showed count too, they are the answer "no push"; films of before
+    his first Resume do not. Under 1.96 / sqrt(n - 1) it can be chance and is called so. Said only: nothing reads it, nothing changes by it."""
+    from whatifs import lifetime as LIFE
+    ana = {str(r.get("yt_id")): r for r in _rows("Analytics")}; xs = []
+    for r in _rows(LIFE.TAB):
+        m, s = (json.loads(r.get("marks") or "{}") or {}).get("3"), stay_share(ana.get(str(r.get("yt_id") or "-")))
+        if r.get("kind") == "short" and m and m[1] not in (None, "") and s is not None and LIFE.judged(m[1], r.get("published")) != "old": xs.append((s, _f(m[1])))
+    if len(xs) < STAY_LINE_N: return []
+    def ranks(v): v = np.array(v); return np.array([(v < x).sum() + ((v == x).sum() + 1) / 2 for x in v])
+    a, b = (ranks(v) - (len(xs) + 1) / 2 for v in zip(*xs)); d = float(np.sqrt((a * a).sum() * (b * b).sum())); link = float((a * b).sum()) / d if d else 0.0
+    least = 1.96 / (len(xs) - 1) ** 0.5
+    said = "Yes, clearly" if link >= least else "The other way round" if link <= -least else "Not that we can see"
+    return [f"Do viewers who stay bring more views? {said}: over {len(xs)} Shorts the link is {link:.2f} (1 = always, 0 = none; under {least:.2f} it can be chance). Said only, nothing changes by it."]
+
 def reading_complete(row):
     """Does this Analytics row of a Short cover its first LADDER_READ_DAYS processed days? (A row written before readings were counted by day has no
     'days': it is taken as complete and refreshed weekly, as before.)"""
