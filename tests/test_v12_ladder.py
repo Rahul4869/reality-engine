@@ -233,7 +233,7 @@ def test_a_short_at_three_times_the_median_of_the_same_mark_is_a_winner_once(mon
     for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=300 * (i + 1))      # the channel's earlier Shorts - medians: 200 at 24 h, 600 at 48 h
     st.append("Monitor48", [{"yt_id": "reelx", "video_key": "E9#r1", "kind": "short", "v24": 10 ** 6, "v48": 10 ** 7}])      # a cut-down reel is another product: it never moves the median
     _short("SHH", "What if the Moon left tonight?", 0, now=NOW - dt.timedelta(hours=25)); _short("SHM", "pm", 0, now=NOW - dt.timedelta(hours=25)); _short("SHY", "py", 0, now=NOW - dt.timedelta(hours=20))
-    _monitored(monkeypatch, {"yt_SHH": 600, "yt_SHM": 599, "yt_SHY": 99999})
+    _monitored(monkeypatch, {"yt_SHH": 600, "yt_SHM": 599, "yt_SHY": 19999})      # C5 (22 Dec, BY DESIGN): one view under a hit (HIT_VIEWS); at 20,000 it is ordered at any hour (tests/test_hit_22dec.py)
     found = BRK.monitor(NOW); assert [(f["key"], f["mark"], f["base"]) for f in found] == [("SHH", 24, 200)]          # exactly 3 times; 2.995 times is not; under 24 hours nothing is judged
     q = st.rows("Breakout_Queue"); assert len(q) == 1 and q[0]["video_key"] == "SHH" and q[0]["status"] == "ORDERED" and int(float(q[0]["left"])) == 1 and q[0]["due"] == core.iso(NOW + dt.timedelta(hours=24))      # MOVED (desk P2, 22 Dec): was 48
     assert float(_row("SHH")["multiple"]) == 3.0 and "winner at the 24-hour mark" in _row("SHH")["note"]
@@ -255,6 +255,7 @@ def test_without_history_the_line_decides_and_a_cut_down_reel_is_never_followed_
 
 def test_the_follow_up_is_made_first_told_what_the_winner_said_and_closes_its_order(monkeypatch, setting):
     _quiet(monkeypatch); _bench("What if gravity doubled?"); st = core.store()
+    setting("FOLLOWUP_BENCH_ON", "FALSE")                                                          # C5 (22 Dec, BY DESIGN): the road before it; a judged subject from the bench is tests/test_hit_22dec.py's
     _short("SHW", "What if the Sun went out?", 1, now=NOW, script="The Sun just went out.\nYour street is black at noon.")
     LAD.order_followup("SHW", "yt_SHW", 9000, 1000, 24, NOW)
     import whatifs.models as M

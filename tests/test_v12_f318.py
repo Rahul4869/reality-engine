@@ -247,7 +247,7 @@ def test_the_dashboard_says_a_low_master_and_its_redo_remakes_it(monkeypatch, se
         core.store().d["Character_Sheets"] = []
         core.store().append("Character_Sheets", [{"ts": FRESH, "character": "GRIMM", "expression": expression, "hash": H, "prompt": "P", "file": "drive:m", "status": status, "approved_at": ""}])
     def why():
-        return next(c["why"] for c in DS._docket() if c["id"] == "sheets-GRIMM")
+        return next(c["text"] for c in DS._optional_list(True) if c["id"] == "sheets-GRIMM")      # G2 (22 Dec 2026): the portraits lock by themselves, so his taps are optional ones: the same card, words and buttons, no longer under "Needs you"
     only("DRAFT (identity 6/10)")
     assert why() == why0 + " The judge scored this master 6/10 against your portrait, under 7/10: Redo remakes it.", why()
     for status in ("DRAFT (identity 7/10)", "DRAFT"):
@@ -316,7 +316,7 @@ def test_a_masters_card_with_two_low_characters_keeps_all_four_choices_on_both_s
     WA.send_buttons("Masters to approve", [tuple(p) for p in four[:3]])
     assert len(sent) == 3 and sent[2]["interactive"]["type"] == "button", sent[2:]
     assert [(b["reply"]["title"], b["reply"]["id"]) for b in sent[2]["interactive"]["action"]["buttons"]] == [tuple(p) for p in four[:3]], sent[2:]
-    verbs = {c["id"]: c.get("verbs") for c in DS._docket()}
+    verbs = {c["id"]: c.get("verbs") for c in DS._optional_list(True)}      # G2 (22 Dec 2026): optional taps now, the same buttons
     for who in ("A", "B"):
         assert verbs.get(f"sheets-{who}") == {"Lock these": f"LOCKSHEETS|{who}", "Redo": f"REDOSHEETS|{who}"}, verbs
 

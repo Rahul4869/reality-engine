@@ -37,7 +37,8 @@ def test_one_row_per_old_video_and_a_second_sweep_adds_none(monkeypatch, setting
     r = rows[0]; assert [b[0] for b in json.loads(r["buttons"])] == ["Publish it", "Leave it private"]
     assert "'A test film'" in r["text"] and "kept private" in r["text"] and "same checks" in r["text"]
     assert NT.OLD_KIND not in NT.DEFAULTS and NT.OLD_KIND not in NT.PROTECTIVE and NT.klass(NT.OLD_KIND) == NT.CARD
-    assert r["id"] in {x["id"] for x in NT.needs()} and 3 < len(NT.name(NT.OLD_KIND)) <= 24
+    assert NT.optional(r) and r["id"] not in {x["id"] for x in NT.needs()}             # G2 (22 Dec 2026): it stays private by itself, so his tap is optional: on the video's own row, not in "Needs you"
+    assert 3 < len(NT.name(NT.OLD_KIND)) <= 24
 
 def test_publish_it_publishes_nothing_itself_and_sends_it_down_the_normal_path_once(monkeypatch, setting):
     CON, ran = _review(monkeypatch, setting)

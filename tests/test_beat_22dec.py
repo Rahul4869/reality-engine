@@ -212,6 +212,7 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
     import cv2
     from tests.test_clipstart_22dec import _picture
     from tests.test_s1d_look import _png
+    from tests.test_b1b_second_look import _yes
     from whatifs import models as M, sellers as SL
     setting("SHORT_SIGHTS_ON", "TRUE"); setting("SHORT_PICTURE_MEND_ON", "TRUE"); setting("SHORT_STILLS_LOOK_ON", "FALSE"); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png"))
     wd = str(tmp_path / ep); os.makedirs(wd); ev = []; n = {"look": 0, "eye": 0, "pic": 0}; real = SL.buy
@@ -223,6 +224,7 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
             y = lumas[min(n["pic"], len(lumas) - 1)]; n["pic"] += 1; cv2.imwrite(str(path), _picture(1280, 720, y)); ev.append(("picture", seed, text, y))
         return path
     def vision(system, prompt, images, episode=None):
+        if system == SH.STILLS_SYSTEM: return {"answers": _yes(), "remake": []}       # G2 (22 Dec 2026): form D's pictures are looked at together even with the cell off (HANGS 2, joined after these tests): they pass, it is not what these tests are about
         if "You are shown the FIRST picture" in prompt:
             assert pl["premise"] in prompt and len(images) == 1; r = looks[min(n["look"], len(looks) - 1)]; n["look"] += 1; ev.append(("look", core.COST_MARK.name))
             if isinstance(r, Exception): raise r
@@ -234,7 +236,10 @@ def _first(tmp_path, monkeypatch, setting, ep, looks=(YES,), lumas=(100,), eye=N
     for cut in ("_sight_still", "_closer", "_reverse"): monkeypatch.setattr(SH, cut, lambda *a, **k: None)                       # the views and the loop are not looked at here (their own tests: tests/test_s1d_clips.py)
     if door is not None: monkeypatch.setattr(SH, "_budget_ok", lambda est, now=None: door)
     monkeypatch.setattr(AB, "ass", lambda *a, **k: (_ for _ in ()).throw(Stop()))
-    with FMT.short_using("D"), pytest.raises(Stop): SH.make(SC, v, pl, ep, wd)      # nothing here ever stops the Short: every case reaches its captions
+    if door is not None and not door[0]:                                             # G2: no money for the looks = no clip either (MEND 2, HANGS 2): held here, nothing asked
+        with FMT.short_using("D"), pytest.raises(SH.StillsHeld, match="the month's money"): SH.make(SC, v, pl, ep, wd)
+        assert not [e for e in ev if e[0] == "clip"]; return [e for e in ev if e[0] == "picture"], sum(e[0] == "look" for e in ev), pl, None
+    with FMT.short_using("D"), pytest.raises(Stop): SH.make(SC, v, pl, ep, wd)      # nothing else here ever stops the Short: every case reaches its captions
     pics = [e for e in ev if e[0] == "picture"]; at = next(i for i, e in enumerate(ev) if e[0] == "clip"); assert not [e for e in ev[at:] if e[0] != "clip"], ev      # everything about picture 1 is settled before the first clip is paid
     return pics, sum(e[0] == "look" for e in ev), pl, SEAT.light_of(os.path.join(wd, "f0.png"))["luma"]
 
@@ -272,7 +277,7 @@ def test_a_first_picture_under_80_and_the_margin_is_made_again_once_and_the_brig
 
 def test_nothing_is_asked_with_the_cell_off_or_the_money_door_shut(tmp_path, monkeypatch, setting):
     pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPA", looks=(CALM,), lumas=(83,), door=(False, "no money")); assert len(pics) == 1 and looks == 0 and _row1(pl)["state"] == "not measured"
-    setting("SHORT_BEAT_ON", "FALSE"); pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPB", looks=(CALM,), lumas=(83,)); assert len(pics) == 1 and looks == 0
+    setting("SHORT_BEAT_ON", "FALSE"); pics, looks, pl, luma = _first(tmp_path, monkeypatch, setting, "SHBPB", looks=(CALM,), lumas=(83,), door=(True, "")); assert len(pics) == 1 and looks == 0
 
 def test_a_first_picture_the_eye_made_again_too_dark_is_lifted_before_its_clip(tmp_path, monkeypatch, setting):
     """THE HOLE beside part 1: the light of picture 1 was read again after the picture eye's re-make and then not held to anything - its clip was bought at 77."""

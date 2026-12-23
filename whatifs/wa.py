@@ -86,7 +86,7 @@ def _go(body, kind=None, now=None):
 def _bill(body, kind):
     """v12 B-OWNER (PART 8; item 151: overhead, never a video's money): every delivered message is a Cost_Log row of item "whatsapp", episode "owner"
     (off every video) - a template at PRICE_WA_UTILITY_INR, a message inside the window free while the month's service messages are under
-    WA_SERVICE_FREE_PER_MONTH and at PRICE_WA_SERVICE_INR after it. Both prices are stated ceilings, not Meta's rates. Never raises."""
+    WA_SERVICE_FREE_PER_MONTH and at PRICE_WA_SERVICE_INR after it. Both prices are Meta's rupee rates for India with GST. Never raises."""
     try:
         from whatifs import core as C, costguard as CG
         tpl = body.get("type") == "template"
@@ -224,7 +224,7 @@ def _decision(r):
 
 def _decisions():
     from whatifs import notify as NT
-    return sorted(NT.needs(), key=lambda r: (str(r.get("expires_at") or "9999"), str(r.get("created") or "")))      # the earliest expiry first
+    return sorted(NT.waiting(), key=lambda r: (str(r.get("expires_at") or "9999"), str(r.get("created") or "")))      # the earliest expiry first
 
 def _menu_rows():
     from whatifs import notify as NT
@@ -346,6 +346,14 @@ def _own_line(row, lbl):
 def send_card(aid):
     """A reply: one row - its text, what his silence does, and its buttons (more than three: a list whose rows are ACT|<id>|<i>)."""
     row = next((r for r in store().rows("Owner_Actions") if r.get("id") == aid), None)
+    if not row and str(aid) == "joined":                                 # CARDS 7: a busy week's decisions stand in one row; it opens as their list
+        from whatifs import notify as NT
+        rows = next((r["rows"] for r in NT.waiting() if r.get("rows")), [])
+        if not rows: send_text("Nothing needs you now."); return "(nothing needs you)"
+        send_list(f"Your films and your money: {len(rows)} decisions." + (f" And {len(rows) - 10} more on the dashboard." if len(rows) > 10 else ""), "Open", [_decision(r) for r in rows[:10]]); return "(the joined list)"
+    if not row and str(aid).startswith("bal:"):                          # CARDS 1: a balance that is empty or low is no row of the Sheet
+        from whatifs import dash as DS
+        row = next((r for r in DS.low_rows() if r["id"] == aid), None)
     if not row: send_text("That message is no longer open."); return "(no such row)"
     btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(row.get("expires_at"))
     from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
@@ -368,10 +376,10 @@ def send_menu_groups(text="What do you want to see?"):
 
 def send_action(row):
     """notify hook for 'now' messages. Never raises.
-    v12 B-OWNER: with TWO_SCREENS_ON only an ALARM row starts a message (`push("alarm")`); every other row waits for the two lists."""
+    v12 B-OWNER: with TWO_SCREENS_ON only an ALARM row and a hit (notify.TOLD_ONCE) start a message (`push("alarm")`); every other row waits for the two lists."""
     if _on():
         from whatifs import notify as NT
-        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM else ""
+        try: return push("alarm", row) if NT.klass(row["kind"]) == NT.ALARM or NT.cards_on() and row["kind"] in NT.TOLD_ONCE else ""
         except Exception as e: log(f"WhatsApp alarm not sent ({type(e).__name__})", "WARN"); return ""
     if not configured(): return ""
     try:
@@ -598,6 +606,31 @@ def template_status():
                          params={"name": S("WA_OPEN_TEMPLATE")}, timeout=30).json().get("data", [])
         return str((d[0] if d else {}).get("status") or "")
     except Exception as e: log(f"WhatsApp template status not read: {scrub(e)[:120]}", "WARN"); return ""
+
+def currency_watch(get=None):
+    """22 Dec 2026: the currency of his WhatsApp Business Account, read once each daily learning job, in a pause too - one free GET of the account's field
+    `currency` (developers.facebook.com/docs/graph-api/reference/whats-app-business-account). Meta: from 1 January 2027 it no longer delivers for accounts of
+    businesses in India that are not in rupees. Not INR = ONE card, never said again while that currency stands (cell WA_CURRENCY_SEEN); INR = nothing, and an
+    open card closes itself (settle.currency_settled). Not readable = one log line without the account's id (the repository's logs are public), no card. Nothing
+    is ever sent to Meta here: a move to a rupee account needs his typed yes."""
+    if FAKE and get is None: return ""
+    cur, why = "", "WA_TOKEN or WA_WABA_ID is not set"
+    if env("WA_TOKEN") and env("WA_WABA_ID"):
+        try:
+            import requests
+            r = (get or requests.get)(f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_WABA_ID')}", headers={"Authorization": f"Bearer {env('WA_TOKEN')}"},
+                                      params={"fields": "currency"}, timeout=30)
+            d = r.json(); cur = str(d.get("currency") or "").strip().upper(); why = f"Meta's answer {r.status_code} (code {(d.get('error') or {}).get('code')}) holds no currency"
+        except Exception as e: why = type(e).__name__             # its name only: its words hold the address with the account's id
+    if not re.fullmatch(r"[A-Z]{3}", cur): log(f"WhatsApp: the account's currency was not read: {why}", "WARN"); return ""
+    if cur == str(S("WA_CURRENCY_SEEN") or "").split(" ")[0]: return cur
+    if cur != "INR":
+        from whatifs import notify as NT
+        NT.send("wa_currency", f"WhatsApp may stop on 1 January 2027: its account at Meta is billed in {cur}, not in rupees. The way out is a rupee account under the same number: say yes in your chat and "
+                "it is prepared, then you add your card to it yourself. Meta names the accounts of businesses in India; whether one paid by card is meant is not known. Nothing was changed: your dashboard "
+                "and your e-mail carry everything meanwhile.",
+                [("Done", "OK")], tier="now", default="nothing is changed; your dashboard and your e-mail carry everything", dedupe_key=f"wa_currency|{cur}")
+    set_setting("WA_CURRENCY_SEEN", f"{cur} {iso()}"); return cur
 
 def ensure_subscribed():
     """v10.2 (#11): Meta only delivers inbound messages after the app is subscribed to the WhatsApp Business Account (POST subscribed_apps)."""

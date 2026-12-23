@@ -169,6 +169,22 @@ def test_a_neighbours_picture_moves_by_the_neighbours_words(tmp_path, monkeypatc
     assert SH._clip_shot(pl["shots"], pl["shots"][i]) is pl["shots"][i - 1] and SH._clip_shot(pl["shots"], pl["shots"][i - 1]) is pl["shots"][i - 1]      # whose words a clip of this shot is asked with
 
 
+def test_a_make_that_broke_and_buys_the_shots_own_picture_after_all_asks_its_clip_with_its_own_words(tmp_path, monkeypatch, setting):
+    """The batch's reader, C4: the first make breaks after a neighbour's picture stood in for this shot; the second one (_make_again: redo={}) buys the
+    shot its own picture, and its clip was ordered with the neighbour's words all the same."""
+    from tests import test_job54_short_mends as J54
+    from whatifs import media as MD, models as M
+    ep = "SHB2AGN"; ev, made, pl, m, i = _standin(tmp_path, monkeypatch, setting, ep, lambda made: J54._later(made)); assert isinstance(m, dict), m
+    s, nb = pl["shots"][i], pl["shots"][i - 1]["picture"]; wd = os.path.dirname(m["path"]); sc = J54.film(); assert s["stands"] == i - 1 and s["picture"] != nb
+    told = {}; real, look = MD.animate, M.ask_vision
+    monkeypatch.setattr(MD, "animate", lambda *a, **k: told.update({int(os.path.basename(str(a[1]))[1:-4]): a[2]}) or real(*a, **k))
+    monkeypatch.setattr(M, "ask_vision", lambda system, prompt, *a, **k: look(system, prompt, *a, **k) if "pictures made for ONE short vertical video" in prompt else J54.FINE)
+    again = lambda: SH.make(sc, SH.voice(sc, ep, wd), pl, ep, wd, redo={})
+    assert again()["pictures"] == 0 and s["stands"] == i - 1 and not told                            # every clip kept: it still shows its neighbour's picture
+    os.remove(os.path.join(wd, f"c{i}.mp4")); assert again()["pictures"] == 1
+    assert "stands" not in s and s["picture"] in told[i] and nb not in told[i], told                 # a picture of its own: its own words, and one picture more
+
+
 def test_a_scene_the_plan_does_not_hold_is_still_found_on_the_file(monkeypatch):
     """The check of the finished file (contract short_scenes) lets a scene's SECOND picture pass (P1) - and never a picture of a scene the plan does not hold: that is one scene too many."""
     from whatifs import shortab as AB

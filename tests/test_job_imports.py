@@ -32,6 +32,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
+           ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
            ("restore.yml", "restore"): "an inline script of its own (python-docx and the standard library); no repo module runs there",
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
@@ -123,7 +124,7 @@ for scenario in SCEN:
             from whatifs import filmjudge as FJ_D; D._put("JUDGE-JOBS-design", FJ_D.DESIGN_FEATURE, "pass", {"form": "JOBS", "door_version": D._judge_version(), "design_version": FJ_D.design_version(), "marks": "test", "rupees": 0, "run": "test_job_imports"})      # JOB 39: the M4 caller patch - the door also needs a passing design row beside it (filmjudge.design_ready)
             from whatifs import stillsproof as SPF_J; D._put(D.STILLS_EP, D.STILLS_PROOF, "pass", {"version": SPF_J.version(), "marks": "test", "rupees": 0, "run": "t"})      # MOVED BY JOB 45: the door also needs a passing stills proof row
         if scenario == "short_due":
-            for k, v in (("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_NEED_MASTERS", "FALSE"), ("SHORTS_START_HOUR_IST", "0"), ("SHORTS_LAST_DISPATCH", ""), ("SCENE_FELT_OK", "TRUE")): core.set_setting(k, v)
+            for k, v in (("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_NEED_MASTERS", "FALSE"), ("SHORTS_START_HOUR_IST", "0"), ("SHORTS_LAST_DISPATCH", ""), ("SCENE_FELT_OK", "TRUE"), ("GEMINI_FUNDED_USD", "1000")): core.set_setting(k, v)      # G2 (22 Dec 2026): Google's balance is told, else no Short starts
             from whatifs import shorts2 as SH2
             SH2.due = lambda now=None: True                 # a Short is due (its own rules have their tests); the tick starts it
         if scenario == "snapshot": snapshot(); continue

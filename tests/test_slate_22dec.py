@@ -23,7 +23,7 @@ def slate(tmp_path, monkeypatch):
 def _script(**kw):
     s = json.loads(FK.fake_reply("short_script", "PREMISE: What if rain fell upward?\nSHORT FORMAT: D\n")); return dict(s, **kw)
 
-def _alarms(): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("pipeline_stop|slate|")]
+def _alarms(): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("slate|")]
 
 def _short(sid, slate_id, made=True, status="POSTED", n=0, **kw):
     t = core.iso(NOW + dt.timedelta(minutes=n))
@@ -60,9 +60,12 @@ def test_the_title_rule_is_advice_for_the_writer_never_a_hold():
 
 # ------------------------------------------------------------------ 5. a refused row is loud
 def test_a_refused_row_is_an_alarm_that_names_the_row_and_the_reason(slate):
+    core.set_setting("TWO_SCREENS_ON", "TRUE")                                                # the live default
     slate([dict(ROW, title="Rain Falls Up"), dict(ROW, id="T2")])
     assert SH.pick_topic(None, NOW, "D")["slate_id"] == "T2"                                  # the rows behind it are not blocked
-    a = _alarms(); assert len(a) == 1 and a[0]["kind"] == "pipeline_stop" and a[0]["tier"] == "now"
+    a = _alarms(); assert len(a) == 1 and a[0]["kind"] == "special_held" and a[0]["tier"] == "week"
+    from whatifs import notify as NT      # 23 Dec 2026, seen in the 70-day practice life: as an alarm "Production stopped" it stood under "Needs you" until his Seen, and the next row had taken its place long since
+    assert not NT.may_ask(a[0]) and not NT.stops(a[0]) and a[0]["expires_at"] and a[0]["id"] not in {r["id"] for r in NT.waiting()}
     assert "T1" in a[0]["text"] and "Rain Falls Up" in a[0]["text"] and FMT.d_title_issues("Rain Falls Up")[0] in a[0]["text"], a[0]["text"]
     SH.pick_topic(None, NOW, "D"); assert len(_alarms()) == 1                                # the same fault: one alarm
     core.store().update("Owner_Actions", "id", a[0]["id"], {"status": "ANSWERED", "answer": "SEEN"})
@@ -74,7 +77,7 @@ def test_a_refused_row_is_an_alarm_that_names_the_row_and_the_reason(slate):
 def test_a_row_given_up_after_two_tries_and_an_unreadable_file_are_alarms_too(slate):
     core.set_setting("TWO_SCREENS_ON", "TRUE")                                                # the live default
     _short("SH1", "T1", made=False, status="HELD (short_open)"); SH.pick_topic(None, NOW, "D"); assert not _alarms()      # once: tried again, no word
-    _short("SH2", "T1", made=False, status="FAILED (the voice broke)", n=1); SH.pick_topic(None, NOW, "D")
+    _short("SH2", "T1", made=False, status="HELD (short_shape)", n=1); SH.pick_topic(None, NOW, "D")      # a judge's second no (4b: a crash is no try; BY DESIGN)
     assert len(_alarms()) == 1 and "T1" in _alarms()[0]["text"] and "2 times" in _alarms()[0]["text"] and "HELD (short_open)" in _alarms()[0]["text"], _alarms()
     slate("[{"); SH.pick_topic(None, NOW, "D"); assert len(_alarms()) == 2 and "could not be read" in _alarms()[1]["text"]
 
@@ -84,7 +87,7 @@ def test_an_alarm_that_cannot_be_sent_never_stops_the_pick(slate, monkeypatch):
     said = []; monkeypatch.setattr(SH, "log", lambda m, *a, **k: said.append(m))
     def down(*a, **k): raise TimeoutError("planted")
     monkeypatch.setattr(NT, "send", down); slate([dict(ROW, title="Rain Falls Up"), dict(ROW, id="T2")])
-    assert SH.pick_topic(None, NOW, "D")["slate_id"] == "T2" and any("alarm" in m and "T1" in m for m in said), said
+    assert SH.pick_topic(None, NOW, "D")["slate_id"] == "T2" and any("the word on launch slate row T1 was not sent" in m for m in said), said
 
 
 def test_a_good_slate_raises_no_alarm(slate):
@@ -268,7 +271,7 @@ def test_a_refused_shorter_line_uses_up_one_try_and_the_next_try_is_told_which_w
     never made. Now a refused reply is one used-up try, no voice is paid for it, and the next try is told the reply and what it changed."""
     from whatifs import models as M
     row = _shipped()[3]; s = _pinned(row); ep = "SHREFUSED"; g = {"ok": False, "failed": [("short_open", "x")]}; pl = {}
-    v = {"timeline": {"units": [{"text": row["first_sentence"], "start": 0.3, "end": 4.2}]}, "seconds": 40.0}
+    v = {"timeline": {"units": [{"text": row["first_sentence"], "start": 0.3, "end": 6.9}]}, "seconds": 40.0}      # later than HOOK_LATE_S: a shorter sentence decides whether the Short is held
     ok, bad = "Ten times taller, one step breaks your leg.", "Ten times taller, you fall."; asked, road, door, clock = [], [], [], []
     monkeypatch.setattr(SH, "_road_again", lambda sc, *a, **k: road.append(sc["beats"][0]["line"]) or ({"timeline": {"units": []}}, {}, {"ok": True, "failed": []}))
     def go(script, *replies, money=99, time=99):
@@ -290,10 +293,28 @@ def test_a_refused_shorter_line_uses_up_one_try_and_the_next_try_is_told_which_w
     out = go(free, row["first_sentence"], ok); assert out[3] is g and road == [] and len(asked) == 1                                 # any other Short: no new line ends it, as before
 
 
+def test_no_new_voice_is_bought_for_a_judged_sentence_that_goes_on_late_anyway(monkeypatch, setting):
+    """The desk's ruling, 22 Dec (from RFT-1's builder): with the slower stand-in voice two of the five sentences end at about 3.9 s. The words stand on the slate and a form-D
+    Short may end its first sentence by HOOK_LATE_S, so up to three new voices were paid for nothing. RED before: the writer asked, the whole voice made again."""
+    from whatifs import models as M
+    from whatifs.org import runner as ORG, shortseat as SEAT
+    monkeypatch.setattr(ORG, "work", lambda *a, **k: asked.append("the gate again") or {"ok": True, "failed": []})
+    _live(setting, "SHORT_HOOK_WORDS_MAX"); row = _shipped()[3]; s = _pinned(row); g = {"ok": False, "failed": [("short_open", "x")]}; asked = []
+    monkeypatch.setattr(M, "ask", lambda *a, **k: asked.append("ask") or {"line": "Ten times taller, one step breaks your leg."}); monkeypatch.setattr(SH, "_budget_ok", lambda *a, **k: (True, ""))
+    monkeypatch.setattr(SH, "_road_fits", lambda *a, **k: True); monkeypatch.setattr(SH, "_road_again", lambda sc, *a, **k: asked.append("voice") or ({"timeline": {"units": []}}, {}, {"ok": True, "failed": []}))
+    pl = {"shots": [{"i": 0, "start": 0.0, "end": 5.0, "type": "kling", "src": "picture"}], "promise": {"text": "TEN TIMES TALLER", "at": 0.0}}      # nothing else is wrong with its opening
+    def go(script, end, fmt="D"):
+        asked.clear(); SH._OPEN_RETRIED.discard("SHLATE"); v = {"timeline": {"units": [{"text": script["beats"][0]["line"], "start": 0.3, "end": end}]}, "seconds": 40.0}
+        return SH._open_retry(script, v, pl, g, "SHLATE", fmt, "if_flip", [], "", {"premise": row["premise"]}, None)[3]["ok"], list(asked)
+    assert go(s, 3.86) == (True, ["the gate again"]) == go(s, SEAT.HOOK_LATE_S)                                      # as it stands: every check of the gate once more, free; nothing is bought
+    assert go(s, SEAT.HOOK_LATE_S + 0.3) == (True, ["ask", "voice"])                                # later than that it would be held: the shorter sentence is tried as before
+    free = json.loads(json.dumps(s)); free["beats"][0].pop("slate"); assert go(free, 3.86) == (True, ["ask", "voice"])      # any other Short: rewritten to its aim, as before
+
+
 def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatch, setting, tmp_path):
     """shorts2.run, five times in a row, on the shipped file: the real pick, the writer (offline, told the brief), every free check, the voice, the plan, the
     short gate - up to the first paid picture. BATCH 2: his Sheet as it stands (3 s and 8 words as values); the first Short's own start moves them to 3.6 s and 10 words, and
-    every first sentence ends inside 3.6 s on the offline voice."""
+    every first sentence ends inside 3.6 s on the offline voice, but ten times taller's (3.77 s): it stands as judged and goes on late, no new voice bought (the desk's ruling, 22 Dec)."""
     from whatifs import models as M, launch as LA
     from tests.test_s1d_look import calibrated, _png
     _live(setting, "SHORT_HOOK_WORDS_MAX"); setting("SHORT_HOOK_WORDS_AIM", "8"); setting("SHORT_HOOK_BY_S", "3"); setting("BEAT_FLIPS_DONE", ""); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); calibrated("D")
@@ -324,5 +345,5 @@ def test_the_five_rows_walk_the_whole_road_to_their_pictures_in_order(monkeypatc
         sc, pl = seen[-1]; b = sc["beats"][0]
         assert (sc["title"], b["picture"], pl["shots"][0]["picture"]) == (rows[i]["title"], rows[i]["first_picture"], rows[i]["first_picture"])
         early = [s for s in pl["shots"] if float(s["start"]) < 9]; assert len(early) >= 5 and all(s["type"] == "kling" for s in early) and pl["open"]["clips"] >= 3, early      # BATCH 2: with the moving opening in, every shot begun before second 9 is a clip (or a view of one)
-        assert b["line"] == rows[i]["first_sentence"] or i == 3 and SH._slate_shorter(rows[i]["first_sentence"], b["line"]), b["line"]      # ten times taller ends at 3.77 s on the offline voice: only shortened (the opening retry)
-    assert not [p for p in rounds if "THE HOOK:" in p or "SAME OPENING" in p or "SAME COUNT" in p] and not _alarms() and max(ends) <= 3.6 == core.S("SHORT_HOOK_BY_S", float), ends
+        assert b["line"] == rows[i]["first_sentence"], b["line"]      # RED before: ten times taller was shortened and voiced again
+    assert not [p for p in rounds if "THE HOOK:" in p or "SAME OPENING" in p or "SAME COUNT" in p] and not _alarms() and max(ends[:3] + ends[4:]) <= 3.6 == core.S("SHORT_HOOK_BY_S", float) and 3.6 < ends[3] < 4, ends

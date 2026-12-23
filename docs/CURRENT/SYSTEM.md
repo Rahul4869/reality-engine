@@ -298,6 +298,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
+| lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
 | merge.yml | Merge change | - | issues | - |
 | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
 | preprod.yml | Pre-production | 17 * * * * | workflow_dispatch | preprod |
@@ -375,7 +376,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 31 | ts, id, kind, title, format, ask ... |  |
+| Specials | 32 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
@@ -635,6 +636,12 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: prints the sign-in links, swaps the pasted address for a long-life key and emails it to the owner (never printed in the log). |
 | tools/guide_check.py | Guide check: reads a guide paper and returns every fault - a step without its CHECK, a name the code does not hold, a quoted output line the code never prints. |
 | tools/l1_trial.py | The L1 renderer trial: the drawn scenes' shapes drawn by our own drawing code and by one candidate library on the same display list, judged by a rule written before any number. |
+| tools/livesim.py | LIVESIM: the pipeline's real jobs live day by day (26 Dec 2026 to 5 Mar 2027) against a simulated outside world, and every break is written down. No network, no key, Rs 0. |
+| tools/livesim_checks.py | What must hold every day of a life of tools/livesim.py, read from the outside: the videos, the messages, the runs and the Sheet as they stand, never the pipeline's own word that all is well. |
+| tools/livesim_film.py | Inside a job of tools/livesim.py: the words an offline model answers, handed to the wire with the call, and the ready film that stands for the heavy ffmpeg work. |
+| tools/livesim_ready.py | The ready film of tools/livesim.py: where the pipeline cuts, zooms and measures a film with ffmpeg, a small finished file stands in its place, with the cuts of the Short's own plan as its record. |
+| tools/livesim_words.py | The words tools/livesim.py's offline models say where whatifs/fakes.py repeats itself: a writer that hears its brief, and what-ifs that do not run dry by the fake's own poverty. |
+| tools/livesim_world.py | The outside world of tools/livesim.py: every service the pipeline asks, answered at the wire (requests) from one memory. Nothing here is the pipeline's; nothing here calls out. |
 | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
 | tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
 | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |
@@ -972,6 +979,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 
 
 ## 14. What a video and a month cost (computed by `whatifs/costguard.py` from the shipped price cells; the live Sheet wins)
+Every figure here is worked out for one day, 2027-01-01, whatever day this paper is made. Google's narration has a dated price, in USD a million tokens (sound out, text in): 9 and 0.5 until 2026-12-31, 18 and 1 from 2027-01-01; before that day the narration lines below are half.
 ### long
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -980,7 +988,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | pictures | 83 | 0.702 | 58.27 |
 | stills brought to life: seconds of a clip model of the market | 88 s | 4.095 | 360.36 |
 | the thumbnail and its runner-up | 2 | 9.36 | 18.72 |
-| the narration, by the second | 1 | 29.2839 | 29.28 |
+| the narration, by the second | 1 | 58.5679 | 58.57 |
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
@@ -999,7 +1007,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 108 s | 0.117 | 12.64 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 959.75 |
+| one video | | | 989.04 |
 ### ladder
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1008,7 +1016,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | pictures | 82 | 0.702 | 57.56 |
 | stills brought to life: seconds of a clip model of the market | 81 s | 4.095 | 331.7 |
 | the thumbnail and its runner-up | 2 | 9.36 | 18.72 |
-| the narration, by the second | 1 | 29.2839 | 29.28 |
+| the narration, by the second | 1 | 58.5679 | 58.57 |
 | the writers' room, the juries and every edit of the script | 1 | 166.0 | 166.0 |
 | thinking tokens of the text models | 1 | 40.0 | 40.0 |
 | the premise judges, the Immersion Director, the Owner's Cut | 1 | 20.0 | 20.0 |
@@ -1027,14 +1035,14 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 96 s | 0.117 | 11.23 |
 | a small community line | 1 | 1.5 | 1.5 |
 | a small community line | 1 | 1.5 | 1.5 |
-| one video | | | 900.66 |
+| one video | | | 929.95 |
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 15 | 0.702 | 10.53 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
-| the guide's voice, by the second | 1 | 1.4913 | 1.49 |
+| the guide's voice, by the second | 1 | 2.9826 | 2.98 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
@@ -1042,14 +1050,14 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 95.92 |
+| one video | | | 97.41 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 19 | 0.702 | 13.34 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
-| the guide's voice, by the second | 1 | 1.7625 | 1.76 |
+| the guide's voice, by the second | 1 | 3.5249 | 3.52 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
@@ -1057,14 +1065,14 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 99.15 |
+| one video | | | 100.91 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 7 s | 4.095 | 28.67 |
 | the start picture of each beat | 1 | 0.702 | 0.7 |
 | 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
-| the guide's voice, by the second | 1 | 1.4913 | 1.49 |
+| the guide's voice, by the second | 1 | 2.9826 | 2.98 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
@@ -1072,17 +1080,17 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 7 s | 0.117 | 0.82 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 94.51 |
+| one video | | | 96.0 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| long videos | 4 | 959.75 | 3839.0 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 96.93 | 1260.09 |
+| long videos | 4 | 989.04 | 3956.16 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 98.53 | 1280.86 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5618.78 |
+| one month | | | 5756.71 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
@@ -1108,6 +1116,8 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
 | YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
+| Google's audit answer | api_audit_wait | card | needs | nothing changes; it is reported in the morning message |
+| A repair needs you | repair_waiting | card | needs | it waits on your list |
 | Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |
 | Pick the better model | bakeoff | card | needs | nothing changes; it is reported in the morning message |
 | A video is taking off | breakout | card | needs | nothing changes; it is reported in the morning message |
@@ -1141,7 +1151,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Shorts this month | split | card | money | nothing changes; it is reported in the morning message |
 | Budget for new voice | voice_budget | card | money | nothing changes; it is reported in the morning message |
 | A clip price changed | clip_price | card | money | nothing changes; it is reported in the morning message |
-| A balance ran out | recharge | card | money | nothing changes; it is reported in the morning message |
+| A balance needs you | recharge | card | money | nothing changes; it is reported in the morning message |
 | A price changed | scout_price | card | money | nothing changes; it is reported in the morning message |
 | A model is retiring | scout_deprecated | card | plan | nothing changes; it is reported in the morning message |
 | A model was switched | model_switch | card | plan | nothing changes; it is reported in the morning message |
@@ -1174,3 +1184,4 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | Your Google credit | google_credit | card | money | it waits on your list |
 | Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
+| WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |

@@ -30,7 +30,7 @@ def test_the_cells_ship_off_with_their_dates_and_off_is_the_old_bytes(clock):
     cap0, room0 = G.cap_inr(), G.production_room_inr()
     assert PU.terms(NOW, 3, 12) == (3, 12, None) and PU.order_due(NOW) is None and PU.winner_left(NOW) == 0 and PU.limit_all_in(NOW) is None
     assert not G.extras_allowed(1, kind="push")[0] and G.cap_inr() == cap0 and G.production_room_inr() == room0
-    for f, s in ((SH.cadence, "PU.terms("), (SH.run, "PU.order_due(now)"), (SH.due, "PU.order_due(now)"), (SH.run, "PU.kind(ep)"), (G.cap_inr, "_push_clamp("), (G.production_room_inr, "_push_winner_left()"), (MG.learn, "PU.daily()")):
+    for f, s in ((SH.cadence, "PU.terms("), (SH.extra_due, "PU.order_due(now)"), (SH.run, "extra_due(now)"), (SH.due, "extra_due(now)"), (SH.run, "PU.kind(ep)"), (G.cap_inr, "_push_clamp("), (G.production_room_inr, "_push_winner_left()"), (MG.learn, "PU.daily()")):
         assert s in inspect.getsource(f), s
 
 def test_one_card_once_and_only_his_start_turns_it_on_through_the_month_cap_override(clock):

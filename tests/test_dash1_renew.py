@@ -33,7 +33,7 @@ def test_a_3_day_old_checked_short_whose_card_lapsed_waits_a_fresh_window_then_s
     aid = _short_and_card(3.5)                                                         # its 24 hours ended 60 hours ago, during an outage
     NT.expire_defaults()
     row = next(r for r in _rows("special_ready") if r["id"] == aid); left = NT.parse_iso(row["expires_at"]) - core.now_utc()
-    assert row["status"] == "OPEN" and dt.timedelta(hours=23) < left <= dt.timedelta(hours=24) and ran == [] and aid in {r["id"] for r in NT.needs()}
+    assert row["status"] == "OPEN" and dt.timedelta(hours=23) < left <= dt.timedelta(hours=24) and ran == [] and NT.optional(row)      # G2 (22 Dec 2026): it posts itself, so its taps are optional ones on the Short's own row, not in "Needs you"
     NT.expire_defaults(core.now_utc() + dt.timedelta(hours=25))
     assert ran == [aid] and next(r for r in _rows("special_ready") if r["id"] == aid)["status"] == "DEFAULTED"      # his silence posts it, as before the outage
 

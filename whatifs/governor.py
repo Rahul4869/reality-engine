@@ -129,12 +129,12 @@ def rollover_month(now=None):
         quality = min(carry, own_saved); breakout = carry - quality
         set_setting("QUALITY_FUND_INR", f"{quality:.2f}"); set_setting("QUALITY_FUND_MONTH", mk)
         set_setting("BREAKOUT_FUND_INR", f"{breakout:.2f}"); set_setting("BREAKOUT_FUND_MONTH", mk)
-        log(f"month {mk}: reserve Rs {carry:.0f} = quality Rs {quality:.0f} + breakout Rs {breakout:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
+        log(f"month {mk}: reserve Rs {carry:.0f} = quality Rs {quality:.0f} + breakout Rs {breakout:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})", public=f"month {mk}: reserve set (quality and breakout pockets)")
         return breakout
     fund = min(S("BREAKOUT_FUND_CAP_INR", float), max(0.0, prev_cap - prev_spend)) if (S("BREAKOUT_FUND_ON", bool) and prev_cap > 0) else 0.0
     fund = _floor_first(fund)                                         # ruling 6.2: the month's own plan first
     set_setting("BREAKOUT_FUND_INR", f"{fund:.0f}"); set_setting("BREAKOUT_FUND_MONTH", mk)
-    log(f"month {mk}: breakout fund Rs {fund:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})")
+    log(f"month {mk}: breakout fund Rs {fund:.0f} (last month cap Rs {prev_cap:.0f}, spent Rs {prev_spend:.0f})", public=f"month {mk}: breakout fund set")
     return fund
 
 def record_month_close():
@@ -984,6 +984,16 @@ def open_splits(clips):
     five pictures need two cuts more. 0 with the switch off (costguard.short_shots: the estimate may only err upward)."""
     return 2 + max(0, open_pics(clips) - 3) if S("SHORT_MOTION_ON", bool) else 0
 
+SPLIT_WAIT_H = 72      # a wait for the next Short that is worth a line to him: over three days
+
+def _split_waits(now):
+    """G2: does the month's split hold the next Short back for days? As many as it pays are made, or the cadence spreads the ones left SPLIT_WAIT_H or more apart."""
+    from whatifs import shorts2 as SH
+    sp = split(now) if S("SPLIT_ON", bool) else {"fits": True}
+    if sp["fits"]: return False
+    m = re.search(r"made (\d+) hours apart", SH.cadence(now)[1])
+    return sp["made"] >= sp["fit"] or bool(m and int(m.group(1)) >= SPLIT_WAIT_H)
+
 def opening_tell(now=None):
     """P1 (P1_RULING 1.6 and section 5 A): two plain lines, each at most once a month, none asks for money - (1) the month's money no longer pays a
     moving opening: the Shorts not made wait for the next month; (2) his Rs 20,000 tap is not made and the money as it stands pays fewer Shorts than
@@ -991,7 +1001,9 @@ def opening_tell(now=None):
     from whatifs import notify as NT, allin as AI, makeup as MU
     import calendar
     now = now or now_utc(); sh = share_now(now); mk = now.strftime("%Y-%m"); last = calendar.monthrange(now.year, now.month)[1]
-    if sh is None or sh["owed"] <= 0 or (sh["door"] and sh["pays"] >= sh["owed"]): return ""
+    if sh is None or sh["owed"] <= 0: return ""
+    if sh["door"] and sh["kept"] and sh["pays"] > 0 and _long_shut() and _split_waits(now): sh = dict(sh, door=False)      # G2 (22 Dec 2026): the split lets none start though the share's door is open - the same wait, said in the same words
+    if sh["door"] and sh["pays"] >= sh["owed"]: return ""
     nxt = calendar.month_name[now.month % 12 + 1]; here = calendar.month_name[now.month]
     if not sh["door"]:
         key = f"split|{mk}|opening"; n = max(sh["owed"], MU.month_count(mk, now) - sh["made"]); later = sh["pays"] if sh["kept"] and _long_shut() else 0; n -= later

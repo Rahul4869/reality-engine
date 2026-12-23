@@ -40,11 +40,20 @@ def merge_settled(row):
     n = str(row.get("text_ref") or "").strip() or BD._pr_of(row)
     return BD.pr_settled(n) if n else ""
 
+def repair_settled(row):
+    """23 Dec 2026: a repair that waited for his Merge: the pull request its text names is merged or closed. A repair that did not come off names a run, not a change: his Done closes it."""
+    from whatifs import builds as BD
+    m = re.search(r"/pull/(\d+)", str(row.get("text") or ""))
+    return BD.pr_settled(m.group(1)) if m else ""
+
 def balance_settled(row):
     """A ran-out card: the balance reads good again."""
     from whatifs import dash as D
     p = str(row.get("dedupe_key") or "").split("|", 1)[-1]
     ids = {"anthropic": "claude"}.get(p, p)
+    if ids == "google":                                          # G2: the card stands while the counted balance does not hold one Short
+        from whatifs import publicdoor as DOOR
+        if DOOR.google_short(): return ""
     b = next((b for b in D._balance_rows() if b.get("id") == ids), None)
     return f"{b['name']} reads enough again" if b and b.get("state") == "OK" else ""
 
@@ -59,6 +68,7 @@ def sheet_settled(row):
     """A card that asks for a step in his Sheet: the cell it names holds a value (the YouTube audit: "sent" or "approved")."""
     if row.get("kind") == "api_audit":
         return "the audit form is marked sent in your Sheet" if str(S("API_AUDIT_STATUS") or "").strip().lower() in ("sent", "approved") else ""
+    if row.get("kind") == "api_audit_wait": return "you wrote Google's answer in your Sheet" if str(S("API_AUDIT_STATUS") or "").strip().lower() == "approved" else ""
     m = SHEET_LINE.search(str(row.get("text") or ""))
     return "your Sheet holds it now" if m and str(S(m.group(1)) or "").strip() else ""
 
@@ -101,10 +111,14 @@ def watchdog_settled(row):
     age = MEM.watchdog_age_h()
     return "the watchdog ran again" if age is not None and age <= 6 else ""
 
-TESTS = {**{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "recharge": balance_settled,
-         "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_drift": sheet_settled,
+def currency_settled(row):
+    """22 Dec 2026: the WhatsApp account's currency (wa.currency_watch, read every day) is the rupee now."""
+    return "the WhatsApp account is in rupees" if str(S("WA_CURRENCY_SEEN") or "").startswith("INR") else ""
+
+TESTS = {**{k: video_settled for k in VIDEO_KINDS}, "build_ready": merge_settled, "repair_waiting": repair_settled, "recharge": balance_settled,
+         "text_model_new": newer_settled, "model_new": newer_settled, "model_preview_only": newer_settled, "api_audit": sheet_settled, "api_audit_wait": sheet_settled, "api_drift": sheet_settled,
          "machine_time": machine_settled, "advisor": advisor_settled, "advice": advice_settled, "credit_line": credit_line_settled,      # T28 of job 26
-         "org_watchdog": watchdog_settled}      # DESK Q1: the one alarm here - every other alarm waits for its own cause or his Seen
+         "wa_currency": currency_settled, "org_watchdog": watchdog_settled}      # DESK Q1: the one alarm here - every other alarm waits for its own cause or his Seen
 
 def register(kind, fn):
     """A kind's own test: fn(row) -> a plain reason when the card is settled, else ""."""

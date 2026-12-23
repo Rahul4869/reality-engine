@@ -1,6 +1,6 @@
 """PR14 - the Short's pictures: a sight for every sentence, paid clips spread, moving stills between, a short loop, frame 1 measured, the gate."""
 import json, os, subprocess
-from whatifs import core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, costguard as CG, media as MD, motion as MOT
+from whatifs import allin as AI, core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, costguard as CG, media as MD, motion as MOT
 from whatifs.org import shortseat as SEAT
 
 # SH202612070132 "The Cave Where Your Skin Fogs Up" (S1, 30.29 s): its four lines as written (RE_TOOLS/short_573_run.log) and where each beat began
@@ -106,6 +106,7 @@ def test_the_camera_library_draws_an_upright_still_at_the_shorts_size_with_no_gr
 def test_a_short_of_sights_is_made_moves_in_every_half_second_loops_and_measures_frame_one(tmp_path, monkeypatch, setting):
     on(setting); setting("MOTION_LADDER_ON", "TRUE")
     calls = []; real = MD.animate
+    for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): setting(k, dict(AI.cells(False))[k])      # THE CALENDAR (22 Dec 2026): at the limit his own tap writes (the smaller of its two), as the live month runs - at the seed limit the month is bridged from 1 January 2027, when Google's Flash costs twice as much (manage.N3_PRICES, "then"), and a Short buys four clips, not five
     def anim(*a, **k): calls.append(k.get("seconds")); return real(*a, **k)
     monkeypatch.setattr(MD, "animate", anim)
     sc = film(); wd = str(tmp_path / "w"); os.makedirs(wd)

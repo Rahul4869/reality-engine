@@ -17,7 +17,7 @@ def _risks(view):
     from whatifs.notify import INFORM_KINDS
     opn = [r for r in store().rows("Owner_Actions") if str(r.get("status", "")).upper() in ("", "QUEUED", "PENDING", "SENT", "OPEN") and r.get("kind") not in INFORM_KINDS]      # v12 V4
     if S("TWO_SCREENS_ON", bool):                                                     # v12 B-OWNER: the count is "Needs you" - one definition (notify.needs)
-        from whatifs import notify as NT; opn = NT.needs()
+        from whatifs import notify as NT; opn = NT.waiting()
     if len(opn) > 2: out.append(f"{len(opn)} open decisions on the dashboard [Owner_Actions]")
     return out or ["No risks flagged [rule-based check of spend, holds and open decisions]"]
 
@@ -117,7 +117,7 @@ def head(kind="daily", now=None):
         except Exception as e: log(f"the weekly head's numbers were not built: {scrub(e)[:120]}", "WARN")
     for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]:      # DASH1 L: one past its lapse is listed nowhere
         lines.append("ALARM open: " + NT.whole(r.get("text") or "", 120))
-    need = sorted(NT.needs(), key=lambda r: str(r.get("expires_at") or "9999"))
+    need = sorted(NT.waiting(), key=lambda r: str(r.get("expires_at") or "9999"))
     first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
     lines.append(f"Needs you: {len(need)}" + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     money = sorted([r for r in NT.open_rows() if r.get("kind") in ("topup", "expiry") and not NT.stale(r)], key=lambda r: str(r.get("created") or ""), reverse=True)      # FACE2 F2: the newest first,
@@ -128,6 +128,11 @@ def head(kind="daily", now=None):
         ml = FIN.lapse_lines(now) if STR.weekly_day(now, IST) else []
         if ml: lines.append(NT.whole(" ".join(ml), 240))
     except Exception as e: log(f"the morning head's credit line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly" and NT.cards_on():                                             # CARDS 4: what the pipeline did itself, in ONE line, once a week; the mail holds each line whole
+        try:
+            did = NT.done_by_itself(now)
+            if did: lines.append(NT.subject("Done by itself this week: " + " ".join(did), 240))
+        except Exception as e: log(f"the weekly head's line of what was done by itself was not built: {scrub(e)[:120]}", "WARN")
     if kind == "weekly":                                                              # REST W7: his 15-day yardstick - the dashboard's own line (dash._yardstick), word for word
         try:
             from whatifs import dash as DS
@@ -158,12 +163,13 @@ def _send_new(kind="daily", now=None):
     """The morning message: ONE WhatsApp push (`wa.push("morning")`: the head and the eight groups' list, or the one template outside the window) and
     the mail of the WHOLE message. What it showed is stamped only when WhatsApp took the push or the mail went (V4's rule). The weekly message
     replaces the morning message of its day (Sunday): both clocks are stamped."""
-    from whatifs import wa as WA, publish as PUB
+    from whatifs import wa as WA, publish as PUB, notify as NT
     now = now or now_utc(); top = head(kind, now); took = ""
     try: took = WA.push("morning", now=now, text=top)
     except Exception as e: log(f"the {kind} message was not pushed: {scrub(e)[:120]}", "WARN")
     mailed = False
-    try: text = top + "\n\n" + whole(now)
+    did = NT.done_by_itself(now) if kind == "weekly" and NT.cards_on() else []      # CARDS 4
+    try: text = top + ("\n\n*Done by itself this week*\n" + "\n".join("- " + x for x in did) if did else "") + "\n\n" + whole(now)
     except Exception as e: text = top; log(f"the {kind} message's groups were not built - the mail carries the head alone: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA2-12b, R1-101): a raise here left the day unstamped and re-sent the billed push at every tick
     try: mailed = bool(PUB.email(f"Reality Engine {kind} brief", "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
     except Exception as e: log(f"{kind} message e-mail failed: {scrub(e)[:120]}", "WARN")
@@ -183,20 +189,39 @@ def _send_new(kind="daily", now=None):
     sent = "whatsapp" if took else ("email" if mailed else "none")
     log(f"{kind} message sent ({sent})"); return {"kind": kind, "via": sent, "chars": len(text), "chart": False}
 
+def _due_again(rows, now, day):
+    """CARDS 5: is there a reason to send the list today? A row he was not told of yet, a deadline within the next 24 hours, or an open matter that stops
+    his videos or his money last said notify.AGAIN_DAYS days ago. Returns (yes or no, what the cell NEEDS_SAID holds afterwards: "<row>=<day>" a row still open)."""
+    from whatifs import notify as NT
+    said = {a: b for a, _e, b in (x.partition("=") for x in str(S("NEEDS_SAID") or "").split(",")) if parse_iso(f"{b}T00:00:00Z")}      # what cannot be read counts as not said
+    rows = [x for r in rows for x in (r.get("rows") or [r])]; k = lambda r: f"{r.get('id')}:{r['kind']}" if str(r.get("id")).startswith("bal:") else str(r.get("id"))      # a balance that goes from low to empty is new
+    def why(r):
+        last = said.get(k(r)); end = parse_iso(r.get("expires_at"))
+        if not last or (end and now <= end <= now + dt.timedelta(hours=24)): return True
+        return NT.stops(r) and (day - dt.date.fromisoformat(last)).days >= NT.AGAIN_DAYS
+    go = any([why(r) for r in rows])
+    return go, ",".join(f"{k(r)}={day.isoformat() if go else said[k(r)]}" for r in rows if go or k(r) in said)
+
 def needs_tick(now=None):
     """The "Needs you" list: at the first tick at or after NEEDS_HOUR_IST (India time), once a day, only when a decision is open - ONE WhatsApp push
-    and its mail. No decision open = no message."""
+    and its mail. No decision open = no message. CARDS 5: and only on a day with a reason (`_due_again`), never every day."""
     from whatifs import wa as WA, notify as NT, publish as PUB
     now = now or now_utc(); loc = now.astimezone(IST)
     if loc.hour < S("NEEDS_HOUR_IST", int) or str(S("NEEDS_SENT") or "")[:10] == loc.date().isoformat(): return False
-    rows = NT.needs()
+    rows = NT.waiting()
     if not rows: return False
-    try: WA.push("needs", now=now)
+    go, said = _due_again(rows, now, loc.date()) if NT.cards_on() else (True, None)
+    keep = lambda: said is not None and said != str(S("NEEDS_SAID") or "") and set_setting("NEEDS_SAID", said)
+    if not go: keep(); return False
+    went = False                                                                       # 23 Dec 2026: a row counts as said only when the message or the mail went out
+    try: went = bool(WA.push("needs", now=now))
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
-    try: PUB.email(f"Reality Engine: {len(rows)} decision{'s' if len(rows) != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
-                   + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")
+    n = len(rows); rows = [x for r in rows for x in r.get("rows") or [r]]              # CARDS 7: the mail holds each joined decision whole
+    try: went = bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
+                   + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")) or went
     except Exception as e: log(f"the needs list e-mail failed: {scrub(e)[:120]}", "WARN")
-    set_setting("NEEDS_SENT", loc.date().isoformat()); return True
+    if not went: log("the needs list went out neither on WhatsApp nor by e-mail: nothing counts as said, the next tick tries again", "WARN"); return False
+    keep(); set_setting("NEEDS_SENT", loc.date().isoformat()); return True
 
 def tick(now=None):
     out = []

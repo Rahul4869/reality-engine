@@ -226,7 +226,10 @@ def _pictures_alike(ctx, kind, path):
     from whatifs import lookalike as LIKE
     if not S("LOOK_GUARD_ON", bool): return (off if kind == "short" else lambda w: (NA, w))("the look guard is switched off (LOOK_GUARD_ON)")          # K2 (a) for a Short (a long video's rows are not changed)
     if FAKE: return (off if kind == "short" else lambda w: (NA, w))("fake pictures: the look is judged on real films")
-    try: best, who = LIKE.check(LIKE.signature(path), ctx.get("ep", ""), kind)
+    try:
+        from whatifs import shorts2 as SH                     # the desk, 22 Dec (point 6): a launch topic's second film is not held against its first, which the film judge refused and nobody saw
+        row = next((r for r in SH._rows() if str(r.get("id")) == str(ctx.get("ep", ""))), {}) if kind == "short" else {}
+        best, who = LIKE.check(LIKE.signature(path), ctx.get("ep", ""), kind, but=SH._refused_films(row.get("slate")))
     except Exception as e: return FAIL, f"the look guard did not run ({str(e)[:80]})"
     if best > S("LOOK_SIMILAR_MAX", float) and S("LOOK_HOLD_ON", bool): return FAIL, f"{best:.0%} of its pictures are near-copies of {who}'s (limit {S('LOOK_SIMILAR_MAX', float):.0%})"
     if best > S("LOOK_SIMILAR_MAX", float):                   # LIST D (D5; job 8 F3): measured and said, NOT HELD - and never counted as a passed check

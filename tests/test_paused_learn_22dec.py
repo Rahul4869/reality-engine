@@ -93,3 +93,50 @@ def test_the_weekly_look_at_the_search_tool_waits_for_his_resume_and_is_never_ca
     monkeypatch.setitem(core.JOB, "name", "learn"); was = DR._state()
     assert DR.run(row["when"]) == [] and asked == [] and DR._state() == was      # nothing asked, nothing written: it is still due
     setting("PAUSED", "FALSE"); DR.run(row["when"]); assert len(asked) == 1 and row["id"] in DR._state()
+
+CLOCKS = {"learn.yml": [["learn"]], "trends.yml": [["trends"]], "brief.yml": [["brief"]], "pipeline.yml": [["tick"]], "preprod.yml": [["preprod", "--check"], ["preprod"]],
+          "special.yml": [["special", "--kind", "special", "--if-due", "--check"], ["special", "--kind", "special", "--if-due"]]}      # what each job with a clock of its own AND a key runs (a job without a key can pay nothing)
+
+def _paid(monkeypatch):
+    """Everything paid that a job asks, whichever road it takes: the fakes' answers, the two wires, fal - and the rows booked for them (his own messages apart)."""
+    from whatifs import media as MED
+    asked = []
+    for name in ("fake_reply", "fake_watch", "fake_sheet"):
+        real = getattr(FK, name); monkeypatch.setattr(FK, name, lambda *a, _r=real, _n=name, **k: (asked.append((_n, str(a[0])[:40] if a else "")), _r(*a, **k))[1])
+    post = FK.FAKE_ANTHROPIC.post; monkeypatch.setattr(FK.FAKE_ANTHROPIC, "post", lambda *a, **k: (asked.append(("claude", "")), post(*a, **k))[1])
+    monkeypatch.setattr(MED, "fal_run", lambda *a, **k: asked.append(("fal", str(a[0]))) or {})
+    def seen():
+        core.flush_costs(); return asked + [("booked", r.get("item"), r.get("inr")) for r in core.store().rows("Cost_Log") if r.get("provider") not in ("meta", "summary") and float(r.get("inr") or 0) > 0]
+    return seen
+
+def _job(monkeypatch, args):
+    import os, tempfile
+    monkeypatch.setenv("GITHUB_OUTPUT", os.path.join(tempfile.gettempdir(), "wi_clock_out.txt")); monkeypatch.setattr(M, "_LEARN_SAID", set()); monkeypatch.setitem(core.JOB, "name", "job"); monkeypatch.setattr(sys, "argv", ["cli", *args]); cli.main()
+
+def test_no_job_that_starts_by_its_own_clock_pays_in_a_pause(monkeypatch, setting):
+    """22 Dec 2026: his cost log named two such jobs, the learning job and the Trend Scout. A new workflow with a clock is red here until its command is listed and asks nothing."""
+    import glob, os, re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    text = {os.path.basename(p): open(p, encoding="utf-8").read() for p in glob.glob(os.path.join(root, ".github", "workflows", "*.yml"))}
+    assert {n for n, t in text.items() if re.search(r"^\s*- cron:", t, re.M) and "secrets." in t} == set(CLOCKS), "a workflow with a clock of its own and a key is not in CLOCKS: list what it runs"
+    seen = _paid(monkeypatch); setting("PAUSED", "TRUE")
+    for k in ("MONTHLY_BRIEF_ON", "SPECIALS_ON", "SHORTS_TRACK_ON", "TWO_SCREENS_ON", "DRIFT_ON", "DRIFT_PROBES_ON"): setting(k, "TRUE")
+    for wf, cmds in CLOCKS.items():
+        for when in (dt.datetime(2026, 12, 28, 9, 41, tzinfo=dt.timezone.utc), dt.datetime(2027, 1, 1, 6, 15, tzinfo=dt.timezone.utc)):      # a Monday, a first of the month
+            with time_machine.travel(when, tick=True):
+                for c in cmds: _job(monkeypatch, c); assert seen() == [], (wf, c, when)
+
+def test_the_trend_scout_a_pause_held_is_started_once_by_the_first_tick_after_his_resume(monkeypatch, setting):
+    from whatifs import builds as BLD
+    seen = _paid(monkeypatch); sent = []; monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": (sent.append(wf), len([w for w in sent if w == "trends.yml"]) > 1)[1])
+    setting("PAUSED", "TRUE"); mon = dt.datetime(2026, 12, 28, 5, 23, tzinfo=dt.timezone.utc)
+    with time_machine.travel(mon, tick=True): _job(monkeypatch, ["trends"]); assert seen() == [] and core.S("TRENDS_OWED") == "TRUE"
+    assert not [r for r in core.store().rows("Sessions") if r.get("trigger") == "trends"]      # a pause is no failed run of the department
+    with time_machine.travel(mon + dt.timedelta(hours=1), tick=True): _job(monkeypatch, ["tick"]); assert "trends.yml" not in sent      # still paused: nothing starts
+    setting("PAUSED", "FALSE")
+    for h, want in ((2, "TRUE"), (3, ""), (4, "")):      # GitHub refuses the first start: asked again at the next tick, then never again
+        with time_machine.travel(mon + dt.timedelta(hours=h), tick=True): _job(monkeypatch, ["tick"]); assert str(core.S("TRENDS_OWED") or "") == want
+    assert sent.count("trends.yml") == 2
+    n = len(seen()); setting("TRENDS_OWED", "TRUE")
+    with time_machine.travel(mon + dt.timedelta(hours=5), tick=True): _job(monkeypatch, ["trends"])
+    assert len(seen()) > n and not core.S("TRENDS_OWED") and core.store().rows("Trend_Brief")      # not paused: the week is read as before, and nothing is owed any more

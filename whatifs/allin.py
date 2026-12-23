@@ -267,7 +267,7 @@ def _answer(row, choice):
         from whatifs import governor as G
         G._YMEMO.clear(); G.yield_tell()
     except Exception as e: log(f"what yields was not read again after his Rs 20,000 tap: {scrub(e)[:100]}", "WARN")
-    log("his Rs 20,000 tap: " + json.dumps(want))
+    log("his Rs 20,000 tap: " + json.dumps(want), public="his monthly budget tap is written: " + ", ".join(want))      # log audit of 23 Dec 2026: the public log names the cells, never a figure of his
     return said
 
 
@@ -280,10 +280,10 @@ def follow(now=None):
     cur = {k: str(S(k) or "").strip() for k in keys}
     if all(cur[k] == want[k] for k in keys): return ()
     if not any(all(cur[k] == dict(cells(p))[k] for k in keys) for p in (True, False)):
-        log(f"the cells do not hold a set his tap writes ({json.dumps(cur)}) - the visibility read moves nothing", "WARN"); return ()
+        log(f"the cells do not hold a set his tap writes ({json.dumps(cur)}) - the visibility read moves nothing", "WARN", public="the cells do not hold a set his tap writes - the visibility read moves nothing"); return ()
     moved = tuple(k for k in keys if cur[k] != want[k])
     for k in moved: set_setting(k, want[k])
-    log(f"the code's visibility moved GitHub's most to Rs {want['GITHUB_MONTH_MOST_INR']} and the cap cells to Rs {want['BUDGET_CEILING_INR']} (his Rs 20,000 unchanged)")
+    log(f"the code's visibility moved GitHub's most to Rs {want['GITHUB_MONTH_MOST_INR']} and the cap cells to Rs {want['BUDGET_CEILING_INR']} (his Rs 20,000 unchanged)", public="the code's visibility moved " + ", ".join(moved))
     try:
         from whatifs import governor as G
         G._YMEMO.clear()

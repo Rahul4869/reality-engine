@@ -4,7 +4,7 @@ import os, re, json, time, base64, hashlib
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
-from whatifs.core import gheaders, gdrive_headers, env, log, S, FAKE, retry, WORK, now_utc, iso, store
+from whatifs.core import gheaders, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, store
 
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
@@ -546,6 +546,20 @@ def yt_engaged(vid, start_date):
         if not rows or not rows[0] or rows[0][0] is None: return None
         return int(float(rows[0][0]))
     except Exception as e: log(f"engaged views unavailable for {vid}: {e}", "WARN"); return None
+
+def yt_account():
+    """G2 (22 Dec 2026): what YouTube says against our own channel now ("" = it answers, or it could not be asked). ONE free read (channels.list, mine).
+    A 401, a 403 that is no used-up quota and an account without a channel are refusals; a lost connection, a 500 and the quota are not."""
+    if FAKE: return str(_fault("youtube", "account") or "")
+    try:
+        r = requests.get("https://www.googleapis.com/youtube/v3/channels", headers=gheaders(), params={"part": "id", "mine": "true"}, timeout=30)
+        d = r.json() if r.status_code < 500 else {}
+    except Exception as e: log(f"YouTube was not asked about our channel: {scrub(e)[:120]}", "WARN"); return ""
+    if r.status_code == 200: return "" if d.get("items") else "the account has no channel"
+    err = d.get("error") if isinstance(d.get("error"), dict) else {}; why = str(((err.get("errors") or [{}])[0] or {}).get("reason") or err.get("status") or "")
+    if r.status_code not in (401, 403) or re.search(r"quota|limitexceeded", why, re.I): return ""
+    return f"{r.status_code} {why}".strip()[:80]
+
 
 def yt_read(vid):
     """v12 V2c-b2: what YouTube itself says about an upload, flattened to the rows of the release sheet ({} when it cannot be read). ONE videos.list

@@ -268,3 +268,6 @@ Part 3 (same day): no text the page shows carries a setting's name, a date in co
 as it draws them (a setting, its switch, the pipeline's records, 21 Oct 2026, the change); the data and the mails keep their sources as they were.
 Part 4 (same day): on his phone, at 360 and 390 wide, nothing scrolls sideways, every tap is 44 px high, every line 13 px and every title 15 px, and the first
 "Needs you" row shows whole above the tab bar; the status card heads Settled, and Home shows health only when it is not a green light or the pipeline is paused.
+Only the important messages (22 Dec 2026: "so make sure the cards i get in dashboard or other places are the important ones only then and not spamming
+unnecessary ones which the pipeline should handle by itself"): one rule on every screen (`notify.asks_him`, switch CARDS_RULE_ON); a message asks him only
+for what only he can do, his money, his eye or a stop; the rest the pipeline does itself and says in at most five weekly lines. Alarms are never quietened.

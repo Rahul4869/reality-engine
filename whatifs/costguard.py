@@ -12,7 +12,7 @@ TEXT = ("text:", "vision", "batch")          # what the writing lines stand for 
 OVERHEAD = ("strategy", "brief", "technique_intake", "rnd_research", "board_gemini", "board_claude", "owner_chat", "owner_chat_deep", "council_draft_gemini", "council_draft_claude", "council_gemini", "council_claude",
     "occasions_check", "owner_desk", "premortem", "auditor", "features", "drift_price", "drift_probe", "drift_judge_g", "drift_judge_c", "optimizer")      # RUL-U3A: v12 DRIFT S3/S4's four routes (the classes of rnd_research and the Board); each capped by its own cell - the judges by TEXT_CANARY_CAP_INR / TEXT_CANARY_MONTH_INR (canary_allowed), drift_probe by DRIFT_PROBE_CAP_INR, drift_price by the extras allowance (governor.extras_allowed; its rows also count in the canary month) - so none is UNCAPPED; FIX-GJ-ROUTE (RUL-GJ J12-7): the optimizer (B8 step 14b) is the organisation's weekly learning - episode None, a line of _org_lines (never a video's estimate) - capped like drift_price by the growth allowance (governor.extras_allowed before each round; GROWTH_ITEMS ends ",optimizer"), so OVERHEAD and never UNCAPPED
 PROTECTED = ("policy_rescue", "owner_chat_cheap")
-PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "challenger", "challenger_base", "depth", "gold", "doctor",
+PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "psyche_g", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
     "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
@@ -58,13 +58,13 @@ def total(L): return round(sum(l["inr"] for l in L), 2)
 
 def owner_messages(now=None):
     """v12 B-OWNER (PART 8; item 151: overhead, never a video's money): this month's WhatsApp to him - Rs spent, the cap, templates, replies (service
-    messages) and the free replies left; the Money tab's line. Every delivered message is a Cost_Log row of item "whatsapp", episode "owner"."""
-    from whatifs.governor import month_spend_of
+    messages) and the free replies left; the Money tab's line. Every delivered message is a Cost_Log row of item "whatsapp", episode "owner". "Spent" is this
+    month's MESSAGES at today's prices, not the rupees booked: December's rows stand at the made-up Rs 1.0 and would keep his "Needs you" list quiet to the 31st."""
     mk = (now or now_utc()).strftime("%Y-%m")
     rows = [r for r in store().rows("Cost_Log") if r.get("item") == "whatsapp" and str(r.get("ts", "")).startswith(mk)]
     tpl = sum(1 for r in rows if r.get("basis") == "template"); rep = len(rows) - tpl
-    return {"spent": round(month_spend_of(["whatsapp"]), 2), "cap": S("WA_MONTHLY_CAP_INR", float), "templates": tpl, "replies": rep,
-            "free_left": max(0, S("WA_SERVICE_FREE_PER_MONTH", int) - rep)}
+    free = S("WA_SERVICE_FREE_PER_MONTH", int); spent = tpl * S("PRICE_WA_UTILITY_INR", float) + max(0, rep - free) * S("PRICE_WA_SERVICE_INR", float)
+    return {"spent": round(spent, 2), "cap": S("WA_MONTHLY_CAP_INR", float), "templates": tpl, "replies": rep, "free_left": max(0, free - rep)}
 
 def table_read_runs(arm_on=None):
     """Does the table read (the objections round and the Director's read) really RUN? Only in the older writers' room: under ROOM_MODE v2 the room

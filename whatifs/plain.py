@@ -37,7 +37,7 @@ TABLE = {
     "prepublic": (APPROVE, "{video}: one step before it goes public", "do the step it names, then tap Done", FREE, "{default}"),
     "shorts_kept": (APPROVE, "A Short is kept back", "Post it sends it out; Keep it keeps it back", FREE, "it stays kept back"),
     # money that will stop videos
-    "recharge": (MONEY, "A balance ran out", "recharge it on its own page", "what you add", "the work that needs it waits"),
+    "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
     "budget_guard": (MONEY, "The budget guard spoke", "{labels}", FREE, "{default}"),
     "voice_budget": (MONEY, "Set the budget for a new voice", "{labels}", "the amount you set, from the month's money", "{default}"),
     "budget": (MONEY, "New tools wait for money", "{labels}", "the amount on the button, from the month's money", "{default}"),
@@ -57,6 +57,8 @@ TABLE = {
     "occasion": (DEADLINE, "An occasion special", "{labels}", FREE, "{default}"),
     "replan": (DEADLINE, "The week's plan", "Approve all starts it; Not now keeps the plan you have", FREE, "{default}"),
     "linkpack": (DEADLINE, "Link each Short to its long video", "add the links in YouTube Studio, then tap Done", FREE, "{default}"),
+    "api_audit_wait": (STOPS, "Google's audit answer", "when Google approves, write approved in your Sheet, on the line the card names", FREE, "new videos stay paused"),
+    "repair_waiting": (DEADLINE, "The pipeline's code needs a repair", "open its page and do what the card says, then tap Done", FREE, "the fault stays as it is"),
     "model_dead": (STOPS, "A model stopped working", "{labels}", FREE, "{default}"),
     "style_pick": (DEADLINE, "Pick the show's look", "tap the look you want", FREE, "{default}"),
     "visual_idea": (OPEN, "A visual idea", "{labels}", "Build it or Switch on uses the build money; Discuss and Park cost nothing", "{default}"),
@@ -71,6 +73,7 @@ TABLE = {
     "voice_pick": (OPEN, "Voice samples", "{labels}", FREE, "{default}"),
     "voice_trial": (DEADLINE, "Pick the Shorts' voice", "{labels}", FREE, "{default}"),
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
+    "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
     "clip_price": (DEADLINE, "A clip price changed", "{labels}", FREE, "{default}"),
@@ -105,6 +108,7 @@ TABLE = {
     "merge": (DEADLINE, "A change to the pipeline is ready", "Merge now puts it in; Reject drops it", FREE, "{default}"),
     "pick": (DEADLINE, "Pick the cover for {video}", "tap the title and picture you want", FREE, "A goes out"),
     "sheets": (DEADLINE, "Lock a character's portraits", "Lock these keeps them; Redo makes new ones", "Redo makes new pictures from the month's money", "they lock by themselves after 72 hours"),
+    "films_and_money": (APPROVE, "{n} decisions about your films and your money, together", "each one below has its own tap", "what each one says", "each one does what it says itself"),      # CARDS 7: a busy week's decisions in one row
     "balance_empty": (STOPS, "{name} has run out", "recharge it on its own page, then tell the dashboard", "what you add", "new videos wait until it is recharged"),
     "balance_low": (MONEY, "{name} runs low", "recharge it on its own page, then tell the dashboard", "what you add", "{until_line}"),
 }

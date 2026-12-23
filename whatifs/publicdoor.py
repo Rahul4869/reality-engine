@@ -199,7 +199,9 @@ def his_back(film_id):
 
 def _shorts_public(mk, but=""):
     """The Shorts SEEN public in month mk: a gated one when the HD gate made it public (state PUBLIC or CAP, public_at), an ungated one when its
-    YouTube copy was sent public (its record's privacy). The word POSTED is never read: the gate keeps a POSTED Short private until it goes public."""
+    YouTube copy was sent public (its record's privacy). The word POSTED is never read: the gate keeps a POSTED Short private until it goes public. A hit's
+    EXTRA follow-up (BRK, PSH) is outside the month's planned count here as it is where Shorts are made (makeup.month_count, shorts2.made_this_month)."""
+    from whatifs import shorts2 as SH
     st = store(); n = set()
     try: gate = {str(r.get("vid") or ""): r for r in st.rows("HD_Wait")}
     except Exception: gate = {}
@@ -209,7 +211,7 @@ def _shorts_public(mk, but=""):
     except Exception: born = {}
     for r in recs:
         sid, vid = str(r.get("id") or ""), str(r.get("native_id") or "")
-        if sid == but or sid.startswith(SAMPLE) or born.get(sid, mk) < mk: continue      # K2 (S2): a Short made last month is last month's (its make date, as makeup counts), whatever day it goes public
+        if sid == but or sid.startswith(SAMPLE) or SH._followup({"id": sid}) or born.get(sid, mk) < mk: continue      # K2 (S2): a Short made last month is last month's (its make date, as makeup counts), whatever day it goes public
         g = gate.get(vid)
         if g is not None:
             if g.get("state") in ("PUBLIC", "CAP") and str(g.get("public_at") or "").startswith(mk): n.add(sid)
@@ -240,7 +242,9 @@ def _comps_public(mk, kind, but=""):
 def month_full(kind, film_id, now=None):
     """"" while the month's PUBLIC count for this kind is not reached (the film itself left out), else why not."""
     from whatifs import makeup as MU, governor as G
+    from whatifs import shorts2 as SH
     now = now or now_utc(); mk = now.strftime("%Y-%m")
+    if kind == "short" and SH._followup({"id": film_id}): return ""      # ONE COUNT (the desk, 22 Dec, point 7): what was made outside the planned count goes out outside it - seven for a hit and the winner's part bounded it where it was made
     if kind == "short":
         have, most = _shorts_public(mk, film_id), MU.month_count(mk, now)
     elif kind == "long":
@@ -385,6 +389,52 @@ def felt_lock():
     return "" if S("SCENE_FELT_OK", bool) else "no Short is started until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
 
 
+GOOGLE_KEY = "recharge|google"             # the ONE card about Google's money (steward.tell_account writes it too, when Google itself refuses)
+GOOGLE_WHY = "Google's balance"
+GOOGLE_LINE = ("Recharge Google: no new Short is started. The pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+               "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
+               "balance Google's own page shows now, in US dollars. If that page shows more already, typing it is enough.")
+GOOGLE_UNTOLD = ("Google's balance needs you: no new Short is started. How much is loaded on Google is not told yet, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+                 "without them it could never go out). Nothing is paid for meanwhile. Open Google's page: {url} - then tap I have recharged on your dashboard's Money tab and type the "
+                 "balance that page shows now, in US dollars. It is right without a recharge too.")
+
+
+def google_short(form=None):
+    """"" when Google's counted balance (GEMINI_FUNDED_USD less what Cost_Log says Google was paid) holds ONE Short's whole Google part (finance.google_part_inr:
+    every look at the finished film included), else the card's words. form None = the cheapest form that can be picked now: the run asks again with its own.
+    An amount that was never told holds nothing: he is told that, not that a balance ran out. SHORT_GOOGLE_HOLD_ON FALSE: never asked, as before."""
+    from whatifs.core import S
+    if not S("SHORT_GOOGLE_HOLD_ON", bool): return ""
+    from whatifs import costguard as CG, dash as DS, formats as FMT, governor as G
+    from whatifs.org import finance as FIN
+    need = min(FIN.google_part_inr(CG.lines("short", fmt=f)) for f in ([form] if form else list(FMT.short_shares()) or ["D"])) / (S("USD_INR", float) or 117.0)
+    left = G.gemini_left_usd() if G.fund_told("GEMINI_FUNDED_USD") else None
+    if left is not None and left >= need: return ""
+    return (GOOGLE_UNTOLD if left is None else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"])
+
+
+YOUTUBE_KEY, YOUTUBE_WHY = "uploads_private|youtube_refuses", "YouTube refuses our channel"
+YOUTUBE_LINE = ("YouTube refuses our channel, so no new Short is started and none goes out (its answer: {said}). Nothing is paid for meanwhile. Open YouTube Studio with the channel's own account "
+                "and do the step it names: https://studio.youtube.com - the pipeline asks again by itself and goes on when YouTube answers.")
+
+def youtube_refuses():
+    """G2 (22 Dec 2026): what YouTube says against our channel ("" = nothing, so a Short may start). Asked ONLY when two or more tries
+    failed since the last Short that went up there (tab Release_Sheet): a wait at our own door or for the quota is no try. SHORT_YOUTUBE_HOLD_ON FALSE: never asked, as before."""
+    from whatifs.core import S
+    if not S("SHORT_YOUTUBE_HOLD_ON", bool): return ""
+    from whatifs import publish as PUB, release as REL
+    went = lambda r: bool(str(r.get("native_id") or "").strip()); at = lambda r: str(r.get("ts") or ""); rows = [r for r in store().rows(REL.TAB) if r.get("platform") == "youtube"]
+    last = max([at(r) for r in rows if went(r)] or [""])
+    if sum(int(float(r.get("tries") or 0)) for r in rows if not went(r) and at(r) > last) < 2: return ""
+    return PUB.yt_account()
+
+
+def skipped(why):
+    """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
+    if why == felt_lock(): return "scene_not_felt"
+    return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "judge_void"
+
+
 def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
@@ -429,6 +479,21 @@ def may_start(kind, now=None, form=None):
                     return False, why_t
                 try: NT.close_key(f"{VOID_KEY}|topic", "the topic gate is ready")
                 except Exception: pass
+        words = google_short(form) if kind == "short" else ""           # G2 (22 Dec 2026): a Short begun on an empty Google balance paid its clips and was never judged
+        if words:
+            log(f"short: not started - {words.split('is started. ', 1)[1].split(' (its')[0]}", "WARN", public=f"short: not started - {GOOGLE_WHY} does not hold one Short")
+            try: NT.send("recharge", words, tier="now", default="no new Short is started; the work goes on by itself once the balance is told", expires_h=72, dedupe_key=GOOGLE_KEY)
+            except Exception as x: log(f"Google's recharge card was not sent: {scrub(x)[:120]}", "WARN")
+            return False, f"{GOOGLE_WHY} does not hold one Short with the looks at its finished film"
+        said = youtube_refuses() if kind == "short" else ""             # G2, break 3 of the test life: Shorts were made and paid for ten days while YouTube refused every one
+        if said:
+            log(f"short: not started - {YOUTUBE_WHY} ({said})", "WARN")
+            try: NT.send("uploads_private", YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new Short is started; the pipeline asks YouTube again at every check", dedupe_key=YOUTUBE_KEY)
+            except Exception as x: log(f"the alarm that YouTube refuses was not sent: {scrub(x)[:120]}", "WARN")
+            return False, f"{YOUTUBE_WHY} ({said})"
+        if kind == "short":
+            try: NT.close_key(YOUTUBE_KEY, "YouTube takes our Shorts again")
+            except Exception: pass
         return True, why
     log(f"{kind}: not started - {why}", "WARN")
     try: NT.send("judge_void", (VOID_LINE if form is None else VOID_FORM_LINE).format(why=why), dedupe_key=key)

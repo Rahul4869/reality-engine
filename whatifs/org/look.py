@@ -93,7 +93,7 @@ def stand_bad(base):
 # ------------------------------------------------------------------ the kit: his reference sheets (cell LOOK_REFS), and the rejected video's look
 def make_kit(specs, grid=(4, 3)):
     """File his reference sheets once (cell LOOK_REFS; `python -m whatifs.cli look_kit`): each (path, name, keys) re-saved as a JPEG with its long side at
-    most 1280, its SHA-256 taken from that very file, uploaded privately to Drive. Prints the names, ids and hashes, never a link. Returns the cell's entries."""
+    most 1280, its SHA-256 taken from that very file, uploaded privately to Drive. Prints the names and hashes, never an id or a link. Returns the cell's entries."""
     from PIL import Image
     from whatifs import publish as PUB, release as REL
     from whatifs.core import WORK, set_setting
@@ -104,7 +104,7 @@ def make_kit(specs, grid=(4, 3)):
         p = os.path.join(d, f"ref{i}.jpg"); im = Image.open(path).convert("RGB"); im.thumbnail((1280, 1280)); im.save(p, "JPEG", quality=92)
         sha = REL.sha(p); fid = PUB.drive_upload(p, f"look_ref_{name}.jpg", public=False)[0]
         out.append({"name": str(name), "file": fid, "sha": sha, "keys": keys, "grid": [int(grid[0]), int(grid[1])], "made": iso()[:10]})
-        print(f"look kit filed: {name}: Drive id {fid}, SHA-256 {sha}, asks {','.join(keys)}")
+        log(f"look kit filed: {name}: Drive id {fid}, SHA-256 {sha}, asks {','.join(keys)}", public=f"look kit filed: {name}: SHA-256 {sha}, asks {','.join(keys)} (its Drive id is in the Sheet: LOOK_REFS)")      # G2: Actions' log is public
     set_setting("LOOK_REFS", json.dumps(out))
     return out
 

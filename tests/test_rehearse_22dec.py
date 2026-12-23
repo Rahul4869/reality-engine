@@ -167,6 +167,7 @@ def test_no_short_of_any_kind_is_paid_before_he_felt_the_scene_and_he_reads_one_
     r = SP.run("special", force=True); assert r["ok"] is False and "ten-second scene" in r["why"], r
     assert topic == [] and not _shorts() and not _paid()
     rows = _felt_rows(); assert len(rows) == 1 and "No Short is made or paid for" in rows[0]["text"] and "SCENE_FELT_OK" in rows[0]["text"], rows
+    from whatifs import notify as NT; assert not NT.may_ask(rows[0]) and not NT.stops(rows[0]) and rows[0]["id"] not in {r["id"] for r in NT.waiting()}      # told once: never under "Needs you", never said again every three days
     assert "No Short is made or paid for" in DS._videos()["figure"]
     core.store().update("Owner_Actions", "id", rows[0]["id"], {"status": "EXPIRED"}); SH.run(force=True); assert len(_felt_rows()) == 1      # read and gone: never sent a second time
     core.store().update("Owner_Actions", "id", rows[0]["id"], {"status": "OPEN"})
@@ -358,6 +359,9 @@ def test_only_a_hand_start_of_special_yml_can_ask_for_it():
         assert out.stdout.strip() == "-m whatifs.cli " + want, (kind, re_, sw, out.stdout, out.stderr)
     files = [f for g in (".github/workflows/*.yml", ".github/actions/*/*.yml", "whatifs/**/*.py", "tools/**/*.py", "mission_control/*") for f in glob.glob(os.path.join(ROOT, *g.split("/")), recursive=True) if os.path.isfile(f)]
     names = {os.path.relpath(f, ROOT).replace(os.sep, "/") for f in files if "rehearse" in open(f, encoding="utf-8", errors="replace").read().lower()}
-    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/shorts2.py"}, names      # no schedule, tick, repair, dashboard or message hands it on
+    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/shorts2.py", "tools/livesim.py"}, names      # no schedule, tick, repair, dashboard or message hands it on
+    # G2 (22 Dec 2026): tools/livesim.py plays special.yml against a pretend world, so it reads the same input: its one sender is replaced, a raw socket is refused - and nothing that runs live starts it
+    world = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert "requests.sessions.Session.send = send" in world and "socket.socket.connect = refuse" in world
+    assert not [f for f in files if "livesim" in open(f, encoding="utf-8", errors="replace").read() and os.sep + "tools" + os.sep not in f]
     calls = [l for f in files if f.endswith(".py") for l in open(f, encoding="utf-8").read().splitlines() if "dispatch(" in l and "special.yml" in l]
     assert calls and not [l for l in calls if "rehearse" in l], calls

@@ -42,6 +42,8 @@ KINDS = {
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
     **_kinds(CARD, "money", "budget", "budget_all", "owed_money", "google_credit", "google_proof"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself; P1 follow-up (job 26): owed_money - the one card with one figure when the month cannot pay for the videos owed (whatifs/makeup.py)
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
+    **_kinds(CARD, "needs", "repair_waiting", "api_audit_wait"),      # 23 Dec 2026 (the reader of pull request 63): a repair that waits for his Merge or did not come off, and Google's audit answer he writes in his Sheet - his, so a card and a mail
+    **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
@@ -49,13 +51,13 @@ KINDS = {
     **_kinds(INFORM, "decided", "strategy", "decided_post", "pick_ack", "sheets_locked", "special_held", "appetite", "dept_line"),      # v12 V4b step 6c: "appetite" - the early release told, its Undo and Bring it back
     **_kinds(INFORM, "decided", "lapsed"),      # DASH1 L: the one line that old items whose time ended while the pipeline was not running were closed with nothing done (written closed: 48 hours, then it leaves)
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
-    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "api_audit_wait", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "plan", "scene_wait"),      # 22 Dec 2026: no Short is paid before he felt a ten-second scene (publicdoor.felt_lock) - told once
     **_kinds(INFORM, "plan", "judge_void"),      # T12 of job 26 (job 26 follow-up: its group was missing, so the kind was never registered): nothing is made or paid for while the film judge cannot pass a film - told once an outage
     **_kinds(INFORM, "posted", "short_shape"),      # JOB 38 (G8): a Short YouTube may not show as a Short (too long, or not vertical) - told once, nothing deleted
     **_kinds(INFORM, "posted", "cold_start"),      # UPDATE 1 U5: cold start told once (coldstart.cold_tell) - what changed by itself and the one hand check; it leaves when a Short passes the line
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
-    **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "repair_waiting", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
+    **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
     **_kinds(INFORM, "money", "voice_month", "budget_pct", "cost_overrun", "cost_check", "headroom", "topup", "mode_ack", "wa_cap", "advice", "credit_expiry", "credit_window", "machine_time", "credit_line", "part_quiet"),      # PART O O5n: "part_quiet" - a paid part made quiet, its Turn back on
 }
 ALARM_KINDS = tuple(k for k, v in KINDS.items() if v[0] == ALARM)
@@ -64,7 +66,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty", "budget_all", "google_credit")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
 
 def klass(kind):
@@ -80,14 +82,14 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
     "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
-    "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "ypp_tier": "Apply for monetisation",
+    "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
     "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos",
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
     "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
-    "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "voice_budget": "Budget for new voice", "clip_price": "A clip price changed", "recharge": "A balance ran out", "scout_price": "A price changed",
+    "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "voice_budget": "Budget for new voice", "clip_price": "A clip price changed", "recharge": "A balance needs you", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
@@ -95,6 +97,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "owed_money": "Money for owed videos", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
+    "wa_currency": "WhatsApp not in rupees",
 }
 
 def title_of(ref, start=False):
@@ -116,11 +119,14 @@ def name(kind):
 def group_rows(g, now=None, limit=20):
     """The rows a group shows on both screens, newest first: "needs" = `needs()`; every other group = its open rows, and "decided" also every row
     of any kind DEFAULTED in the last 48 hours ("ran by default": his silence decided it)."""
-    if g == "needs": rows = needs()
+    if g == "needs": rows = waiting()
     else:
         now = now or now_utc(); since = (now - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        left = {r.get("id") for r in needs()} if cards_on() and g in ("plan", "posted") else None      # CARDS 4 and 6: a row of the group "Needs you" that does not ask him is read under "Plan and changes", a video's own optional tap under "Posted and next"
         rows = [r for r in store().rows("Owner_Actions")
-                if (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED") and not stale(r, now))      # DASH1 L: one past its lapse is listed nowhere
+                if (left is not None and group(r.get("kind")) == "needs" and klass(r.get("kind")) != ALARM and r.get("status") in ("OPEN", "QUEUED") and r.get("id") not in left and not stale(r, now)
+                 and (g == "posted") == (r.get("kind") in OPTIONAL))
+                or (group(r.get("kind")) == g and klass(r.get("kind")) not in (ALARM, HOLD) and r.get("status") in ("OPEN", "QUEUED") and not stale(r, now))      # DASH1 L: one past its lapse is listed nowhere
                 or (g == "decided" and r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since)
                 or (g == "decided" and r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since)]      # PK1: closed by itself, 48 hours
     return sorted(rows, key=lambda r: str(r.get("created") or ""), reverse=True)[:limit]
@@ -141,10 +147,181 @@ def asks(row):
     except Exception: btns = []
     return any(str(v).strip().split(" ")[0].upper() not in _SEEN_VERBS for _l, v in btns if str(v).strip())
 
+# ------------------------------------------------------------------ CARDS 2 (22 Dec 2026): WHY each kind may ask him, as data beside KINDS
+# "only_he": nobody else can (a recharge, a key or sign-in that ends, a step on his own YouTube, Google, tax or law account, a strike, a claim, a video gone).
+# "his_money": it would pass a limit or a number that is his. "his_eye": a film no proven judge can judge, or a special he asked for. "stopped": nothing can be
+# made or posted, and what was tried did not mend it. "own": the pipeline decides, does it and writes it down - OWN_BY names the function that does it.
+# A NEW KIND NEEDS ITS LINE HERE: tests/test_asks_22dec.py fails for a kind without one. At run time a kind with no line asks him - never lost.
+ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "stopped", "own"
+REASONS = {
+    **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
+                            "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low",
+                            "repair_waiting", "api_audit_wait", "wa_currency", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
+    **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "owed_money", "org_lever", "budget_pct")},
+    **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
+                           "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
+    **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down")},
+}
+OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really does the job, on the live path
+    # the models, their prices and the pages that change
+    "model_dead": "whatifs.steward:next_candidate", "model_plan": "whatifs.steward:next_candidate", "model_switch": "whatifs.steward:switch", "model_new": "whatifs.steward:discover", "model_upgrade": "whatifs.steward:test_candidates",
+    "clip_family_new": "whatifs.steward:scout_new", "clip_price": "whatifs.clips:review", "scout_price": "whatifs.scout:weekly", "scout_deprecated": "whatifs.steward:next_candidate", "bakeoff": "whatifs.clips:review",
+    "model_preview_only": "whatifs.drift:mechanical_only", "model_rerouted": "whatifs.drift:rerouted", "text_model_new": "whatifs.drift:advance", "text_model_price": "whatifs.drift:find_price",
+    "text_model_switch": "whatifs.drift:switch_text", "text_model_back": "whatifs.drift:roll_back", "voice_gone": "whatifs.voice:narrate", "search_lost": "whatifs.drift:probe_search_tool", "yt_quota": "whatifs.drift:yt_allowed",
+    "api_drift": "whatifs.drift:fell_back", "watch_blind": "whatifs.drift:run", "drift": "whatifs.drift:run", "platform_change": "whatifs.facts_watch:classify", "carry": "whatifs.makeup:turn",
+    # the month's money and machine time, inside his limits
+    "budget_guard": "whatifs.governor:extras_allowed", "split": "whatifs.shorts2:cadence", "voice_month": "whatifs.eleven:door", "cost_overrun": "whatifs.costguard:ladder_mail", "cost_check": "whatifs.costguard:weekly_deviation_mail",
+    "headroom": "whatifs.governor:kling4_proposal", "wa_cap": "whatifs.wa:send_open", "credit_window": "whatifs.org.finance:boost", "machine_time": "whatifs.machine_time:held", "part_quiet": "whatifs.org.earn:month_round",
+    "push_on": "whatifs.push:daily", "strategy": "whatifs.org.strategy:decide",
+    # what is made and when it goes out
+    "breakout": "whatifs.ladder:order_followup", "ladder": "whatifs.ladder:promote", "occasion": "whatifs.occasions:slot_for", "occasion_dates": "whatifs.occasions:refresh_lunar_dates", "replan": "whatifs.org.strategy:next_move",
+    "style_pick": "whatifs.sheets:auto_lock", "sheets_review": "whatifs.sheets:auto_lock", "sheets_locked": "whatifs.sheets:auto_lock", "title_pick": "whatifs.packaging:rotate_tick", "short_title": "whatifs.packaging:short_titles",
+    "voice_pick": "whatifs.manage:tick", "voice_trial": "whatifs.eleven:picked", "script_preview": "whatifs.preprod:run", "maker_line": "whatifs.maker:attach", "owner_verdict": "whatifs.org.verdicts:sync",
+    "scheduled": "whatifs.manage:release", "live": "whatifs.manage:release", "audio_drop": "whatifs.manage:release", "below_bar": "whatifs.premise:below_bar_mail", "slot_skipped": "whatifs.manage:_produce_slot", "hd_late": "whatifs.hdgate:long_tick",
+    "decided_post": "whatifs.contract:approve_by_silence", "special_held": "whatifs.shorts2:_file_hold", "short_shape": "whatifs.publish:short_readback", "cold_start": "whatifs.coldstart:mode", "look_run": "whatifs.org.look:run",
+    "floor_kit": "whatifs.org.floor:session", "ab_ready": "whatifs.packaging:rotate_tick", "comment_reply": "whatifs.community:process_comments", "short_why": "whatifs.touches:weigh_picks", "week_pick": "whatifs.touches:picks",
+    "ledger_miss": "whatifs.publicdoor:record_adopted", "similar_script": "whatifs.similarity:check", "slop": "whatifs.slop:record", "preview_none": "whatifs.preview:run",
+    # the changes of the code, the organisation and what he wrote
+    "build_ready": "whatifs.builds:merge_pr", "build_wait": "whatifs.builds:start_waiting", "advisor": "whatifs.org.strategy:next_move", "monthly_brief": "whatifs.manage:monthly_brief",
+    "org_stuck": "whatifs.org.memos:watchdog", "org_cap": "whatifs.org.runner:work", "dept_line": "whatifs.org.runner:work", "card_rule": "whatifs.notify:send", "audit_p0": "whatifs.org.execute:engine_tick",
+    "appetite": "whatifs.org.appetite:fire", "comments_digest": "whatifs.community:process_comments", "region": "whatifs.community:experiment_results", "desk": "whatifs.org.desk:weigh", "desk_late": "whatifs.org.desk:weigh",
+    "idea": "whatifs.org.desk:weigh", "readback": "whatifs.touches:tap", "mode_ack": "whatifs.preview:decide", "pick_ack": "whatifs.packaging:apply_pick", "lapsed": "whatifs.notify:expire_defaults",
+    "long_rule": "",      # the branch that brings the kind names its doer
+}
+NOBODY = {      # CARDS 3: jobs nobody does by itself today - said here and in the report, never hidden; the card stays as an optional tap (`OPTIONAL`)
+    "org_build_held": "a code change the organisation asks for is not built while ORG_BUILDS_ON is FALSE: the request stays on its ticket",
+    "linkpack": "YouTube lets no program set a Short's Related video: only a hand in Studio can", "pin_comment": "YouTube lets no program pin a comment", "prepublic": "YouTube lets no program add an end screen",
+    "feature_b": "a switch inside an app that only a person can turn: it is left as it is", "visual_idea": "no code builds a visual idea: it stays parked", "old_private": "no code decides to publish a film older than CARD_OLD_DAYS: it stays private",
+}
+REASONS.update({k: OWN for k in [*OWN_BY, *NOBODY]})
+ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked for in the row's text, key and taps; the reason then; words that must stand in the sender's code)
+    "model_dead": ((r"please choose a model", STOPPED, "please choose a model (Discuss)"), (r"No Short or video is made until", STOPPED, "")),      # nobody picks one: the card stays. The second words: the proof of a new judge, joined later
+    "model_plan": ((r"please choose a model", STOPPED, "Please choose a model (Discuss)"), (r"no new Short can be made until", STOPPED, "")),
+    "model_new": ((r"without your tap", ONLY_HE, "'Use the new one' switches it on probation"),),                    # a newer voice or picture model: only his tap switches it
+    "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move")),
+    "build_ready": ((r"^(?!.*It merges by itself 24 h)", ONLY_HE, "It merges by itself 24 h after every check is green"),),      # his only where the change may not go in by itself
+    "build_wait": ((r"BUDGETSET ", HIS_MONEY, "BUDGETSET "),),
+    "org_stuck": ((r"Your instruction has not been carried out", ONLY_HE, "Your instruction has not been carried out in time"),),
+    "special_ready": ((r"SPECIAL (GOOD|REMAKE short)", OWN, "SPECIAL GOOD "),),                                      # a Short the proven gate passed: Good and Don't publish are his optional taps
+}
+
+def reason(row):
+    """CARDS 2: why this row may ask him - its kind's reason, or the row's own where one kind is sent for two matters; "" = a kind nobody described."""
+    k = row.get("kind"); said = " | ".join(str(row.get(c) or "") for c in ("dedupe_key", "text", "buttons"))
+    return next((why for rx, why, _w in ROW_REASONS.get(k, ()) if re.search(rx, said, re.I | re.S)), REASONS.get(k, ""))
+
+def own(row):
+    """CARDS 4: is this a row the pipeline decides itself (with the one rule on)?"""
+    return cards_on() and reason(row) == OWN
+
+WEEKLY_TOLD = ("model_switch", "text_model_switch", "text_model_back", "model_rerouted", "model_upgrade", "voice_gone", "special_held", "decided_post", "build_ready", "budget_guard", "split", "scout_price", "machine_time")
+#              CARDS 4: the own kinds that changed his films, his money or their safety, the most telling first; every other own row is only on the dashboard
+
+TOLD_ONCE = ("breakout",)      # 23 Dec 2026: the pipeline's own too, but the one result that matters to him: one WhatsApp message and one mail a hit, never a repeat, never "Needs you"
+
+def done_by_itself(now=None, most=5):
+    """CARDS 4: "Done by itself this week" - at most `most` lines, one a kind of WEEKLY_TOLD: the newest row's first words, and how many more there were. Only what was really done: a change of the code counts once it is merged."""
+    now = now or now_utc(); since = now - dt.timedelta(days=7); got = {}
+    for r in sorted(store().rows("Owner_Actions"), key=lambda r: str(r.get("created") or ""), reverse=True):
+        k = r.get("kind"); t = when(r.get("answered_at") if k == "build_ready" else r.get("created"))
+        if k not in WEEKLY_TOLD or not t or not since < t <= now or reason(r) != OWN: continue
+        if k == "build_ready" and not str(r.get("answer") or "").startswith("merged"): continue
+        got.setdefault(k, []).append(r)
+    said = lambda k, rs: (f"A small change of the pipeline went in after its checks: {rs[0]['answer']}" if k == "build_ready" else subject(rs[0].get("text"), 110)).rstrip(" .") + (f" (and {len(rs) - 1} more)" if len(rs) > 1 else "") + "."
+    return [said(k, got[k]) for k in WEEKLY_TOLD if got.get(k)][:most]
+
+OPTIONAL = ("special_ready", "short_title", "title_pick", "ab_ready", "comment_reply", "short_why", "week_pick", "maker_line", "owner_verdict", "script_preview", "sheets_review", "style_pick", "voice_pick", "voice_trial",
+            "linkpack", "pin_comment", "prepublic", "feature_b", "visual_idea", "old_private", "occasion")      # CARDS 6: the kinds whose taps are his if he likes - they sit on the video's or the topic's own row
+
+def optional(row, now=None):
+    """CARDS 6: is this open row an optional tap of his - Good, Don't publish, a title, a topic, a ready reply, a step in Studio? It is shown on the
+    video's or the topic's own row (`dash._optional_list`), never counted as "Needs you", never said again."""
+    from whatifs import dash as D, plain as PL
+    return (row.get("kind") in OPTIONAL and own(row) and row.get("status") in ("OPEN", "QUEUED") and not stale(row, now) and not tap_gone(row, now)
+            and (PL.changes(row) or (row.get("kind") in NOBODY and bool(D._links(row)))))
+
+AGAIN_DAYS = 3        # CARDS 5: an open matter that stops his videos or his money is said again once in this many days; nothing else is
+STOPS = ("recharge", "balance_empty", "balance_low", "google_cap", "money_stop", "risk_lock", "uploads_private", "google_signin_dead", "api_audit")      # ... beside every row whose reason is "stopped"
+
+def stops(row):
+    """CARDS 5: does this open matter stop his videos or his money?"""
+    return reason(row) == STOPPED or row.get("kind") in STOPS
+
+_STAMP = re.compile(r"\|\d{4}-(?:W\d{2}|\d{2}-\d{2}(?:T\S*)?)$")      # a week, a day or a time at the end of a key
+
+def matter(key):
+    """CARDS 5: what a row is about - its key without the week or day it was sent in, so the same page, model or key is ONE matter across weeks."""
+    return _STAMP.sub("", str(key or ""))
+
+def _said_row(kind, key, episode):
+    """CARDS 5: the row this matter already has: the newest of its kind with the same `matter`, not one he answered himself. Never a video's own
+    row, an alarm or a held film (each has its own rule), nor a kind whose silence runs something (its closed row is the record of what ran)."""
+    if not cards_on() or episode or klass(kind) in (ALARM, HOLD): return None
+    if klass(kind) == INFORM and matter(key) == key: return None                # a note of what happened is an event; only one that is sent by the day or the week is a matter
+    rows = [r for r in store().rows("Owner_Actions") if r.get("kind") == kind and matter(r.get("dedupe_key")) == matter(key) and r.get("status") != "ANSWERED"]
+    if rows: _ensure_handlers()                                                 # which kinds have a silence that runs something is known only once their modules are registered
+    if kind in DEFAULTS: return None
+    return max(rows, key=lambda r: str(r.get("created") or "")) if rows else None
+
+def _again(old, row, fresh=True):
+    """CARDS 5: the matter's row updated in place - today's words, taps and clock, how often it came - and open again. `fresh` False: he was told in the
+    last AGAIN_DAYS days, so its first time stays."""
+    put = {k: row[k] for k in ("text", "buttons", "default_action", "expires_at", "dedupe_key", "tier", "urgent")}
+    store().update("Owner_Actions", "id", old["id"], {**put, "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "count": int(float(old.get("count") or 1)) + 1, "last_at": row["created"],
+                                                      **({"created": row["created"]} if fresh else {})})
+    return old["id"]
+
+def cards_on():
+    """CARDS (22 Dec 2026): the one rule for what may ask him (cell CARDS_RULE_ON); FALSE = each screen's own rule, as before."""
+    return _on() and S("CARDS_RULE_ON", bool)
+
+def may_ask(row):
+    """CARDS 1: could this row ask him at all, whatever its status or its clock? Its tap changes something, or it holds the one link he must act on
+    (`plain.BY_LINK`); a row of a kind the register does not know always asks - never lost."""
+    from whatifs import dash as D, plain as PL
+    k = row.get("kind"); why = reason(row)
+    if not why: return True                                                  # a kind nobody described
+    if why == OWN: return False                                              # CARDS 2: the pipeline decides it itself
+    if PL.changes(row): return True
+    if klass(k) == HOLD or why == ONLY_HE and klass(k) != INFORM: return True      # a step only he can take, or a film held for him, asks though its words hold no address and its one button is "Done"
+    return klass(k) != INFORM and (why != REASONS.get(k) or (k in PL.BY_LINK and bool(D._links(row))) or k not in KINDS)      # the row's own words say his hand is needed; or one link he must act on
+
+def asks_him(row, now=None):
+    """CARDS 1 (his word of 22 Dec 2026: "the important ones only"): THE one rule of every screen - the dashboard, WhatsApp's list, the 18:00 list with
+    its mail and the morning message: an open row, not settled and not past its deadline, that `may_ask`."""
+    return row.get("status") in ("OPEN", "QUEUED") and not stale(row, now) and not tap_gone(row, now) and may_ask(row)
+
+def waiting(now=None):
+    """CARDS 1: THE list every screen shows as "Needs you" and counts: the rows of `needs`, and a balance that is empty or low (`dash.low_rows`) - then
+    without that provider's own "a balance ran out" row, which says the same."""
+    if not cards_on(): return needs()
+    from whatifs import dash as D
+    low = D.low_rows(); said = {r["dedupe_key"] for r in low}
+    return joined([r for r in needs() if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
+
+JOINED, TOGETHER = "joined", "films_and_money"      # CARDS 7: the id and the kind ("Films and money") of the one row a busy week's decisions stand in
+ALONE = ("budget_all",)      # his Rs 20,000 tap is never joined
+
+def asked_in_week(now=None):
+    """CARDS 7: how many messages of the last seven days asked him something, answered or not."""
+    since = (now or now_utc()) - dt.timedelta(days=7)
+    return len([r for r in store().rows("Owner_Actions") if (when(r.get("created")) or since) > since and may_ask(r)])
+
+def joined(rows, now=None):
+    """CARDS 7: the guard - over NEEDS_WEEK_AIM messages that asked him in seven days, the decisions about his films (`his_eye`) and his money (`his_money`)
+    stand in ONE row, `rows` = the rows themselves, each with its own taps; none is dropped. What only he can do, what stands still, an alarm and his Rs 20,000 are never held back or joined. 0 = off."""
+    aim = S("NEEDS_WEEK_AIM", int); both = [r for r in rows if reason(r) in (HIS_EYE, HIS_MONEY) and klass(r.get("kind")) != ALARM and r.get("kind") not in ALONE]
+    if aim <= 0 or len(both) < 2 or asked_in_week(now) <= aim: return rows
+    both.sort(key=lambda r: str(r.get("expires_at") or "9999")); first = next((r for r in both if r.get("expires_at") and not overdue(r)), {})
+    text = f"{len(both)} decisions about your films and your money, together: " + " ".join(f"({i + 1}) {subject(r.get('text'), 90)}" for i, r in enumerate(both))
+    return [r for r in rows if r not in both] + [{"id": JOINED, "created": max(str(r.get("created") or "") for r in both), "tier": "week", "kind": TOGETHER, "episode_id": "", "text": text[:1500], "buttons": "[]", "status": "OPEN",
+                                                  "default_action": "each one does what it says itself", "expires_at": first.get("expires_at") or "", "dedupe_key": JOINED, "rows": both}]
+
 def needs(rows=None):
-    """THE one definition of "Needs you": open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know.
+    """THE one definition of "Needs you" (CARDS 1: `asks_him`, on every screen). With CARDS_RULE_ON FALSE, as before: open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know.
     DASH1 L: never a row whose deadline passed more than CARD_LAPSE_H hours ago (`stale`): it no longer waits for him - the next tick closes it with nothing done."""
     rows = open_rows() if rows is None else [r for r in rows if r.get("status") in ("OPEN", "QUEUED")]
+    if cards_on(): return [r for r in rows if asks_him(r)]
     return [r for r in rows if not stale(r) and (r.get("kind") not in KINDS or klass(r.get("kind")) == HOLD or (klass(r.get("kind")) == CARD and asks(r)))]
 
 # ------------------------------------------------------------------ DASH1 L (the desk's ruling, 13 Dec 2026): A CARD THAT WENT STALE WHILE THE PIPELINE WAS NOT RUNNING LAPSES WITH NOTHING DONE
@@ -399,7 +576,7 @@ def close_key(key, why, prefix=False):
     return n
 
 
-def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False):
+def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False, hushed=False):
     """Create the owner action (and deliver it if its tier says so). Returns the row id, or the id of an identical open row.
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
     the ALARM list is an incident (`_alarm`): it can never be muted, and a repeat is counted on it."""
@@ -420,9 +597,11 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
     row = {"id": aid, "created": iso(), "tier": tier, "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
            "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in buttons]), "default_action": default or "", "expires_at": exp,
            "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE" if urgent else ""}
-    st.append("Owner_Actions", [row])
-    if tier == "now": _deliver_now(row)
-    if env("CF_KV_TOKEN") and needs([row]):                         # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it
+    old = _said_row(kind, key, episode)
+    if old: aid = row["id"] = _again(old, row, fresh=not hushed)      # CARDS 5: one matter = one row, updated in place
+    else: st.append("Owner_Actions", [row])
+    if tier == "now" and (not own(row) or kind in TOLD_ONCE and not old): _deliver_now(row)          # CARDS 4: what the pipeline decides itself is never a push, never a mail of its own - but a hit is told, once
+    if env("CF_KV_TOKEN") and (needs([row]) or cards_on() and optional(row)):      # finish-7dec 11 (02 item 596): a row that asks him is on his dashboard in the run that wrote it - an optional tap of his too (G2: a new Short's Good and Don't publish waited for the next tick)
         _ASKED.append(aid)
         if not DEFER[0]: show()
     return aid
@@ -532,6 +711,11 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
     alarm's own "URGENT" mail is still tried); with screens=False a raise returns False. With the switch off the call is today's, raising as today."""
     from whatifs import publish as PUB                     # looked up on the module at call time: the older tests replace PUB.email
     if not _on(): return PUB.email(subject, html, kind=level)
+    if own({"kind": kind, "text": text or html, "buttons": json.dumps([list(b) for b in buttons]), "dedupe_key": dedupe_key}):      # CARDS 4: no mail of its own; its row is on the dashboard
+        return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, tier="week", default=default, expires_h=expires_h, dedupe_key=dedupe_key) if screens else False
+    said = _said_row(kind, dedupe_key, episode) if matter(dedupe_key) != str(dedupe_key or "") else None; t0 = when((said or {}).get("created"))      # CARDS 5: a mail that is sent by the day (the top-up reminder)
+    if screens and t0 and now_utc() - t0 < dt.timedelta(days=AGAIN_DAYS) - dt.timedelta(hours=2):      # he was told in the last three days: the row says today's words, no mail (two hours of play: a daily job never starts at the same second)
+        return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, tier="week", default=default, expires_h=expires_h, dedupe_key=dedupe_key, hushed=True)
     went = False                                           # FINISHED BY FABLE (CA3-14, R1-105): "mailed" = the mail WENT - PUB.email answering False (Gmail >= 400, no OPERATOR_EMAIL) is not mailed
     try: sent = PUB.email(subject, html, kind=level); went = bool(sent)
     except Exception:                                      # R22 (10): the copy failed; the row is sent all the same
@@ -751,21 +935,22 @@ def _email_body(row):
 
 def _deliver_now(row):
     """Email now (WhatsApp later through wa.send when that module exists). Caps and quiet hours apply unless urgent; a held message is QUEUED and flushed by tick()."""
-    st = store(); urgent = str(row.get("urgent")) == "TRUE"
+    st = store(); hit = cards_on() and row.get("kind") in TOLD_ONCE; urgent = str(row.get("urgent")) == "TRUE" and not hit      # a hit is good news: no "URGENT", and one of the night waits for the end of the quiet hours
     rows = st.rows("Owner_Actions")
-    if not urgent and (in_quiet_hours() or _sent_today(rows) >= S("NOTIFY_NOW_MAX_PER_DAY", int)):
+    if not urgent and (in_quiet_hours() or not hit and _sent_today(rows) >= S("NOTIFY_NOW_MAX_PER_DAY", int)):
         st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); log(f"owner message queued ({row['kind']}): quiet hours or daily cap"); return False
-    sent = False
+    sent = pushed = False
     try:
         from whatifs import publish as PUB
         sent = bool(PUB.email(("URGENT: " if urgent else "") + subject(row["text"]), _email_body(row)))      # finish-7dec 12: never cut into the opposite
     except Exception as e: log(f"owner message email failed: {scrub(e)[:120]}", "WARN")
     try:                                                          # v9.4b hook: WhatsApp when configured
         from whatifs import wa as WA
-        if hasattr(WA, "send_action"): WA.send_action(row)
+        if hasattr(WA, "send_action"): pushed = bool(WA.send_action(row))
     except Exception: pass
+    if hit and not sent and not pushed: st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); return False      # neither the message nor the mail went: he was not told, the next tick tries again
     st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()} if sent else {"status": "OPEN", "channel": "dashboard"})      # T17 (job 26, F61): stamped only when the mail went
-    return sent
+    return sent or hit and pushed
 
 
 def flush():
@@ -967,7 +1152,7 @@ def digest(now=None, force=False):
     st = store(); eps = st.rows("Episodes"); week_ago = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     recent = [e for e in eps if str(e.get("slot_et", "")) >= week_ago]
     opens = [r for r in open_rows("week") + open_rows("now") if r.get("kind") not in INFORM_KINDS]      # v12 V4: "Nothing to do" is never shown as waiting
-    if _on(): opens = needs()                                                          # v12 B-OWNER: "Waiting for you" is "Needs you" - one definition (notify.needs)
+    if _on(): opens = [x for r in waiting() for x in r.get("rows") or [r]]                                                          # v12 B-OWNER: "Waiting for you" is "Needs you" - one definition (notify.needs)
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
     except Exception: spent = 0.0
     try:
@@ -1002,6 +1187,25 @@ def digest(now=None, force=False):
     set_setting("DIGEST_SENT_AT", (now or now_utc()).astimezone(IST).isoformat()); return True      # v10.2: the digest's own IST date (was wall-clock UTC)
 
 
+HANDLED = "handled by the pipeline"
+
+def close_old(now=None):
+    """CARDS 8: ONCE, at the first run after his Resume (cell CARDS_OLD_CLOSED empty, not paused): the open rows from before it that the pipeline decides
+    itself close as "handled by the pipeline" - no message, nothing deleted, all on the history page. Never a row whose silence runs something (a checked
+    Short, a merge: its own rule decides), an idea or input of his, or an Undo. A row that could not be closed is tried again at the next tick."""
+    from whatifs.manage import paused
+    if not cards_on() or str(S("CARDS_OLD_CLOSED") or "").strip() or paused(): return 0
+    _ensure_handlers(); now = now or now_utc(); n = bad = 0
+    for r in open_rows():
+        t = when(r.get("created"))
+        if not own(r) or r.get("kind") in DEFAULTS or r.get("kind") in STANDING_KINDS or group(r.get("kind")) in ("inputs", "decided") or not t or now - t < dt.timedelta(hours=1): continue
+        try: store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": HANDLED, "channel": "lapse"}); n += 1
+        except Exception as e: bad += 1; log(f"the old row {r.get('id')} was not closed: {scrub(e)[:100]}", "WARN")
+    if not bad: set_setting("CARDS_OLD_CLOSED", iso())
+    if n: log(f"{n} old row(s) the pipeline decides itself closed once: {HANDLED}")
+    return n
+
+
 def tick():
     """Called from the half-hourly tick: flush queued messages, run defaults, send the digest when due. Never raises.
     v12 B-OWNER: it begins with `alarm_retry` (an alarm WhatsApp did not take is pushed again; nothing with the switch off)."""
@@ -1011,7 +1215,7 @@ def tick():
     except Exception: pass
     out = {}
     from whatifs import settle as SETTLE                               # JOB 23: a card settled by another route leaves before any default runs
-    for name, fn in (("alarms", alarm_retry), ("settled", SETTLE.run), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
+    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
         try: out[name] = fn()
         except Exception as e: log(f"notify {name} failed: {scrub(e)[:120]}", "WARN")
     return out

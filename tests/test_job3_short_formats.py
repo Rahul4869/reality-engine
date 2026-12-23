@@ -3,7 +3,7 @@ Short that win at this channel's size. FORMAT A "If this happened to you", with 
 scene showing the thing the title asks about, big words, a music bed with an accent on every scene change, and a check that reads the MADE file
 for each point. Every rule is proven both ways: it passes when kept and fails when broken. S1, S2 and S3 are untouched (their tests are theirs)."""
 import json, re
-from whatifs import core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, shortab as AB
+from whatifs import allin as AI, core, contract as CON, formats as FMT, shorts2 as SH, fakes as FK, shortab as AB
 from whatifs.org import shortseat as SEAT
 
 
@@ -239,6 +239,7 @@ def test_a_made_short_of_format_b_counts_its_fifteen_scenes_fills_its_bar_and_pa
     import os
     live(setting); setting("MOTION_LADDER_ON", "TRUE")
     sc = script("B"); wd = str(tmp_path / "b"); os.makedirs(wd)
+    for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): setting(k, dict(AI.cells(False))[k])      # THE CALENDAR (22 Dec 2026): at the limit his own tap writes (the smaller of its two), as the live month runs - at the seed limit the month is bridged from 1 January 2027, when Google's Flash costs twice as much (manage.N3_PRICES, "then"), and a Short buys 20 clip seconds, not 25
     v = SH.voice(sc, "SHJ3B", wd); u = v["timeline"]["units"]; pl = SEAT.shape(SH.plan(sc, v["timeline"], "B"), sc, "B")
     assert pl["promise"]["text"] == "DAY 1" and pl["bar"] == "PANIC" and len(pl["scenes"]) == 15 and FMT.short_len("B")[0] <= pl["seconds"] <= FMT.short_len("B")[1], pl["seconds"]
     paid = sum(float(s["buy"]) for s in pl["shots"] if s["type"] == "kling" and s["src"] != "loop"); assert 0 < paid <= core.S("SHORT_CLIP_S_MAX", float)

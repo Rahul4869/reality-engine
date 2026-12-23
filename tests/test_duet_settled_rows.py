@@ -48,7 +48,7 @@ def test_c2_the_clock_lock_closes_the_card_and_a_card_with_a_portrait_still_a_dr
     live(monkeypatch, setting); setting("SHEETS_DEFAULT_LOCK_H", "72")
     aid = _portraits("VALE", "GRIMM")
     assert DS.route("LOCKSHEETS|VALE")[0]
-    assert "whatsapp: needs list" in faces(aid), faces(aid)                                       # GRIMM is still a draft: the card still asks
+    assert "dashboard: group posted (open, with buttons)" in faces(aid), faces(aid)               # GRIMM is still a draft: the card stands, its taps too (G2, 22 Dec 2026: the portraits lock by themselves, so it is on no "Needs you" list)
     old = (core.now_utc() - dt.timedelta(hours=100)).strftime("%Y-%m-%dT%H:%M:%SZ")
     core.store().update_where("Character_Sheets", {"hash": "hGRIMM"}, {"ts": old})
     assert SH.auto_lock() == 1
@@ -74,6 +74,7 @@ def test_gap_c5_a_cover_pick_the_dashboard_counts_is_counted_on_every_face(monke
 def test_c5_a_cover_pick_he_was_asked_is_one_card_on_every_face_and_leaves_with_his_pick(monkeypatch, setting):
     """JOB 19 (12, C5): where the pick card was sent (a title_pick row stands) the dashboard still shows its cover card - one on every face - and
     his pick on the dashboard settles all of them."""
+    setting("CARDS_RULE_ON", "FALSE")      # G2 (22 Dec 2026): a cover is the pipeline's own choice now and his tap optional, counted nowhere (notify.OPTIONAL); this pins that the older lists agree on it
     from whatifs import packaging as PK
     live(monkeypatch, setting)
     slot = (core.now_utc() + dt.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
