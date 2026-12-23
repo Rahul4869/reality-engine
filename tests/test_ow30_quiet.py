@@ -40,7 +40,7 @@ def test_the_live_run_tells_it(quiet, monkeypatch, setting):
 
 def test_the_topic_judges_proof_waits_for_a_day_with_room(monkeypatch, setting):
     from whatifs import publicdoor as PD, governor as G
-    n = []; monkeypatch.setattr(TPG, "calibrate", lambda *a, **k: n.append(1)); monkeypatch.setattr(TPG, "_rows", lambda f: []); setting("TOPIC_ROAD_ON", "TRUE"); setting("PAUSED", "FALSE")
+    n = []; monkeypatch.setattr(TPG, "calibrate", lambda *a, **k: n.append(1)); monkeypatch.setattr(TPG, "_rows", lambda f: []); setting("TOPIC_EXAM_OK", "TRUE"); setting("TOPIC_ROAD_ON", "TRUE"); setting("PAUSED", "FALSE")
     monkeypatch.setattr(PD, "judge_ready", lambda f=None: (True, "")); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     monkeypatch.setenv("WI_JOB_T0", str(time.time() - 45 * 60)); ROAD.first_proof(); assert not n      # a quarter of an hour left of its hour: tomorrow
     monkeypatch.setenv("WI_JOB_T0", str(time.time() - 20 * 60)); ROAD.first_proof(); assert n == [1]

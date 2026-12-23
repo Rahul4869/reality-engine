@@ -104,6 +104,7 @@ def test_the_held_out_pairs_are_a_row_of_their_own_and_the_first_proof_keeps_its
 
 def test_its_first_proof_starts_once(monkeypatch, setting):
     from whatifs import publicdoor as PD, governor as G
+    setting("TOPIC_EXAM_OK", "TRUE")      # his yes to its price is there (tests/test_exam_asks_him_23dec.py: without it nothing starts)
     n = []; monkeypatch.setattr(TPG, "calibrate", lambda *a, **k: n.append(1) or core.store().append("Feature_Ledger", [{"ts": core.iso(NOW), "episode_id": TPG.CALIB_ID, "stage": TPG.STAGE, "feature": TPG.CALIBRATED, "status": "fail", "evidence": "{}"}]))
     monkeypatch.setattr(PD, "judge_ready", lambda f=None: (False, "")); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); ROAD.first_proof(); assert not n      # the film judge comes first
     monkeypatch.setattr(PD, "judge_ready", lambda f=None: (True, "")); setting("PAUSED", "TRUE"); ROAD.first_proof(); assert not n

@@ -435,11 +435,6 @@ def skipped(why):
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "judge_void"
 
 
-def felt_lock():
-    """Why no Short may be paid for now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
-    return "" if S("SCENE_FELT_OK", bool) else "no Short is started until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
-
-
 def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
