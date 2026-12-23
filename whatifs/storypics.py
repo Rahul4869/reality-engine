@@ -92,11 +92,11 @@ def picture_words(st, k, short=False):
     x = ST.shots(st)[k - 1]; figs = x["figures"]; place = next(p["words"] for p in st["places"] if p["id"] == x["place"]); who = _who(st, figs); beasts = animals(st, figs)
     ref = "" if not figs else (f"The reference picture shows one {'animal' if beasts else 'person'} twice, near and whole: {who[0]}." if len(figs) == 1 else f"The reference picture shows, from left to right: {_and(who)}.")
     once = lambda ids, body: f"{_and(_who(st, ids))[0].upper()}{_and(_who(st, ids))[1:]}, {'' if len(ids) == 1 else 'each '}ONE time in the new picture, exactly as in the reference picture: {body}." if ids else ""
-    same = " ".join(t for t in (once([f for f in figs if f not in beasts], "same face, same hair, same clothes, two arms, two hands"), once(beasts, "an animal, same face, same fur, four legs")) if t)
+    same = " ".join(t for t in (once([f for f in figs if f not in beasts], f"same face, same hair, two arms, two hands, but in other clothes than there: {x['wears'].rstrip('.')}" if x.get("wears") else "same face, same hair, same clothes, two arms, two hands"), once(beasts, "an animal, same face, same fur, four legs")) if t)
     things = [c["prop"] for c in (_own_sheet(f) for f in st["figures"] if f["id"] in figs) if c.get("prop") and not re.search(rf"\b{re.escape(c['prop'])}", " ".join(y[w] for y in ST.shots(st) for w in ("start", "end", "act")), re.I)]      # it stands on somebody's sheet, and this story has none
     if things: same += f" No {' and no '.join(things)} in this picture."
     if figs and x.get("part"): same = f"Only {x['part']} of {_and(who)} is seen, exactly as in the reference picture: same skin, same clothes; all the rest is outside the picture."
-    if x.get("bubble"): same = " ".join(t for t in (same.replace("ONE time in the new picture", "ONE time beside the bubble"), f"Inside ONE large thought bubble: {_stop(x['bubble'])}") if t)
+    if x.get("bubble"): same = " ".join(t for t in (same.replace("ONE time in the new picture", "ONE time beside the bubble"), _stop(x["bubble"]) if x["bubble"].startswith("TWO ") else f"Inside ONE large thought bubble: {_stop(x['bubble'])}") if t)
     if x.get("crowd"): same = " ".join(t for t in (same, f"Far behind, small: {_stop(x['crowd'])}") if t)
     never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = (STYLE_A if len(beasts) == len(figs) else STYLE) if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
     if short:
@@ -122,7 +122,7 @@ HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person",
 SOFT = ("scene", "text", "melted", "still")                                                                                                    # made again once, then kept
 NO_FAULT = {"part": ("missing_person",), "crowd": ("extra_person",), "bubble": ("double", "extra_person")}      # what is no fault in such a shot: it is not asked, and not counted when it is said all the same
 ASIDE = {"part": "Of a person only this is seen, and that is right: {}. Whatever else of the body is missing lies outside the picture.", "crowd": "Small people far behind are a crowd and right: {}. Their number, hands and faces are not looked at.",
-         "bubble": "Inside the thought bubble is a thought: {}. Who is seen in it is no second person."}
+         "bubble": "Inside the thought bubble is a thought: {}. Who is seen in it is no second person.", "wears": "The clothes are others than on the sheet, and that is right: {}. Only the face and the hair are held against the sheet."}
 LOOK = """You look for faults in one {what} of an animated story before it goes into a film. {shows}
 Do not judge by the first impression: go through {count}
 In it must be seen: {who}. The scene: "{scene}"

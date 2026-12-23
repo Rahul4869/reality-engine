@@ -52,12 +52,12 @@ def lines(base, shots=None, seconds=None):
 
 # ------------------------------------------------------------------ the plan and the film
 def topic_line(st):
-    """The film's own question in at most eight words, for the small line in the picture: the title, else the title without its "What if you were"; "" when neither says every topic word the title says. Never a list, never
-    another subject: only words of this film's title in their own order."""
-    t = re.sub(r"\s+", " ", str(st["title"])).strip(); must = [w for w in st["topic_words"] if ST.says([w], t)]
-    for cut in ("", r"what if ", r"what if (you|your|the) ((were|are|had|have|got|could) )?", r"what if \w+ \w+ "):
-        s = re.sub("(?i)^" + cut, "", t) if cut else t
-        if 2 <= len(s.split()) <= TOPIC_MOST and all(ST.says([w], s) for w in must): return s[:1].upper() + s[1:]
+    """The film's own question in at most eight words, for the small line in the picture: the title, else its other_title, else one of the two without its "What if you were" (the other one first); "" when none of them says
+    every topic word that title says. Never a list, never another subject: only words of one of this film's titles in their own order."""
+    t, o = (" ".join(str(st.get(k) or "").split()) for k in ("title", "other_title")); two = [o, t] if ST.says(st["topic_words"], o) else [t]
+    for x, cut in [(x, "") for x in two[::-1]] + [(x, c) for x in two for c in (r"what if ", r"what if (you|your|the) ((were|are|had|have|got|could) )?", r"what if \w+ \w+ ")]:
+        s = re.sub("(?i)^" + cut, "", x)
+        if 2 <= len(s.split()) <= TOPIC_MOST and all(ST.says([w], s) for w in st["topic_words"] if ST.says([w], x)): return s[:1].upper() + s[1:]
     return ""
 
 def plan(st, v):
