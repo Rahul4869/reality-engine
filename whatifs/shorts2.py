@@ -150,7 +150,7 @@ def _file_held(r):
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
-UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three held in a row stop the Shorts all the same
+UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
 UNSEEN_WAIT_H = 6
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
@@ -231,6 +231,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
     held = [(t, UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    if any(STY.missed(r) for _, r in run_rows): ready = STY.ready_ids(); run_rows = [(t, r) for t, r in run_rows if not (STY.missed(r) and str(r.get("slate") or "")[len(STY.MARK):] in ready)]      # 24 Dec 2026: two such misses and one refusal stood the road still for eight days
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):

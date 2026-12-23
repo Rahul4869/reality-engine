@@ -299,10 +299,16 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
 def _title(key): return next((str(r.get("title") or "") for r in store().rows("Specials") if str(r.get("id")) == key), "")
 
 def _told(ep, why, brk):
-    """One line to him about a story whose pictures or clips kept a fault: it is not posted, and its place is owed."""
+    """One line to him about a story whose pictures or clips kept a fault: it is not posted, and its place is owed. A first picture nobody understood is tried again by itself hours later: no word, until the story steps back behind the others."""
     try:
-        from whatifs import notify as NT
-        NT.send("slot_skipped", f"A new Short was stopped while its pictures were made: {why}. Nothing is posted and nothing more is spent on it; " + ("the follow-up of that winner is still open." if brk else "its place in the month is owed."), episode=ep, dedupe_key=f"special|{ep}")
+        from whatifs import notify as NT, shorts2 as SH
+        if why.startswith(SH.UNSEEN):
+            name = next((str(r.get("id")) for r in ST.rows() if str(r.get("short_id")) == ep), ""); st = next((x for x in ST.first_list() if x["id"] == name), None)
+            if st:
+                mine = {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name}; n = sum(ST.missed(r) for r in SH._rows() if str(r.get("id")) in mine)
+                if n % ST.FIRST_MISSES == 0: NT.send("slot_skipped", f"The first picture of '{st['title']}' was understood by nobody {n} times, so the next story is made first. Nothing was posted. Nothing for you to do.", episode=ep, dedupe_key=f"special|{ep}")
+                return
+        NT.send("slot_skipped", f"A new Short was stopped while its pictures were made: {why}. It is not posted; " + ("the follow-up of that winner is still open." if brk else "its place in the month is owed."), episode=ep, dedupe_key=f"special|{ep}")
     except Exception as x: log(f"the line about the stopped Short {ep} was not sent: {scrub(x)[:120]}", "WARN", ep)
 
 def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):

@@ -56,6 +56,7 @@ SHAPE_SAYS = ("feeling", "fits", "length_s", "opens", "question", "beats", "turn
 SHAPES_N, SHAPE_REST = 3, 3     # the writer sees so many shapes of films that broke out; one that a story followed rests for so many stories
 PASSED, PUSHED = 1500, 20000    # the book's section 9: views at 48 hours
 FIRST_TRIES = 2                 # a story of the first list that could not be made this often is passed over
+FIRST_MISSES = 3                # ... whose first picture nobody understood this often (two to five rupees each) lets the others go first; twice as often, and it is passed over
 
 
 def on(): return S("STORY_ON", bool)
@@ -65,6 +66,13 @@ def one(sc):
     return isinstance((sc or {}).get("story"), dict)
 
 FILM_HOLDS = ("length_s", "fade")      # the film judge's code gates a story is held for: a wrong length, an end that fades to dark; its cuts, its pace and the light of its first frame are written down
+
+def ready_ids(): return {x["id"] for x in first_list()}      # the stories that lie ready: their writing costs nothing
+
+def missed(row):
+    """Was this try of a story over at its first picture, which nobody understood?"""
+    from whatifs import shorts2 as SH
+    return SH.UNSEEN in str((row or {}).get("status") or "")
 
 def told(row): return str((row or {}).get("slate") or "").startswith(MARK)      # is this row of Specials a story's?
 
@@ -704,15 +712,18 @@ def first_list():
 
 def first(now=None):
     """The next story of the first list, or None when all are told: in their order, each made once. One that is in the making is waited for by its own Short, one that
-    could not be made FIRST_TRIES times is passed over."""
+    could not be made FIRST_TRIES times is passed over. A first picture nobody understood is no such try: FIRST_MISSES of them and the others go first, twice as many and it is passed over."""
     from whatifs import shorts2 as SH
     by = {str(r.get("id")): r for r in store().rows("Specials")}; mine = {}
     for r in rows(): mine.setdefault(str(r.get("id")), []).append(by.get(str(r.get("short_id"))))
+    behind = None
     for st in first_list():
         had = [r for r in mine.get(st["id"], []) if r]
-        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or len(had) >= FIRST_TRIES: continue
-        return st
-    return None
+        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or sum(not missed(r) for r in had) >= FIRST_TRIES: continue
+        m = sum(missed(r) for r in had)
+        if m < FIRST_MISSES: return st
+        if m < 2 * FIRST_MISSES: behind = behind or st
+    return behind
 
 def _name(st, ep): return st.get("id") or re.sub(r"[^a-z0-9]+", "-", st["title"].lower()).strip("-")[:50] or str(ep)
 

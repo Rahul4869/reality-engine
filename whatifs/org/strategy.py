@@ -63,7 +63,8 @@ BOARD_WORDS = {"shorts": "the Shorts views that count", "hours": "the long watch
 def _slots_target(now):
     """RULE SLOTS (issue 2): the most long videos the calendar and the money hold - the largest n with 4 <= n <= min(8, the month's slots) whose month
     fits with the Shorts cell as it stands, else 4."""
-    from whatifs import governor as G
+    from whatifs import governor as G, storyshort as STY
+    if STY.on(): return {}                                   # the older long videos rest while every Short is a story (publicdoor.OLD_LONGS_REST)
     sh = S("SHORTS_PER_MONTH", int); top = min(8, G.slots(now)); fits = {}
     for n in range(4, top + 1): fits[n] = G.month_fit(n, sh, now=now)
     ok = [n for n, f in fits.items() if f["fits"]]; t = max(ok) if ok else 4
