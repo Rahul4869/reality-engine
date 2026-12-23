@@ -61,7 +61,7 @@ def test_the_release_sheet_is_data_and_names_who_sets_each_row_and_how_it_is_pro
     for plat, row, who, proof, what in REL.SHEET:
         assert who in ("code", "hand", "once", "later") and len(what) > 15, (plat, row)
         assert (proof in ("read", "sent", "file")) == (who == "code"), (plat, row)          # a row code sets says how it is proven; a row it cannot set claims no proof
-    assert REL.rows_of("youtube") == ["file", "short", "title", "description", "tags", "category", "language", "kids", "ai", "paid", "privacy", "thumbnail", "playlist", "captions", "translations"]
+    assert REL.rows_of("youtube") == ["file", "short", "size", "title", "description", "tags", "category", "language", "kids", "ai", "paid", "privacy", "thumbnail", "playlist", "captions", "translations"]
     assert REL.rows_of("instagram") == ["file", "fit", "reel", "caption", "ai", "cover", "audio", "trial"] and REL.rows_of("facebook") == ["file", "fit", "description", "ai", "published"]
     assert REL.not_ours() == {"hand": 1, "once": 1} and REL.rows_of("youtube", "hand") == ["link"]      # the link from a Short to its long video is his hand's (V3)
     sent_only = {(r[0], r[1]) for r in REL.SHEET if r[3] == "sent"}
@@ -169,7 +169,7 @@ def test_a_short_goes_out_as_three_native_uploads_of_one_master_and_every_row_ha
     assert _rc(sid, "instagram", "trial")[0] == REL.SENT and _rc(sid, "instagram", "audio")[0] == REL.SENT and "no field to read it back" in _rc(sid, "instagram", "trial")[1]
     assert _runs(sid) == [("D14", "write", "ok"), ("D7", "short_voice", "ok"), ("D13", "short_seat", "ok"), ("D8", "short_gate", "ok"), ("D14", "make", "ok"),
                           ("D8", "short_file_gate", "ok"), ("D9", "short_publish", "ok"), ("D8", "release_gate", "ok")]      # K1 (MEND list): made on the shipped motion cells, its file gate runs (no look kit filed here: no look session)
-    led = _led(sid); assert [(x["feature"], x["status"]) for x in led] == [("release_sheet", "PASS")] and "YouTube Shorts: 12 kept, 3 sent without a read-back" in led[0]["evidence"] and "2 rows are not the machine's to set" in led[0]["evidence"]
+    led = _led(sid); assert [(x["feature"], x["status"]) for x in led] == [("release_sheet", "PASS")] and "YouTube Shorts: 13 kept, 3 sent without a read-back" in led[0]["evidence"] and "2 rows are not the machine's to set" in led[0]["evidence"]
     lr = LAD.row(sid); assert lr["state"] == "POSTED" and lr["yt_id"] == row["yt_id"] and lr["posted"] == core.iso(NOW)
     monkeypatch.setattr(M, "ask", lambda *a, **k: paid.append("text")); monkeypatch.setattr(MD, "still", lambda *a, **k: paid.append("image")); monkeypatch.setattr(MD, "animate", lambda *a, **k: paid.append("clip"))
     before = len(core.store().rows("Cost_Log")); REL.short(sid, now=NOW + H); assert REL.settle(NOW + H) == []

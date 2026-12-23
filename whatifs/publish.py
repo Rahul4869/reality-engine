@@ -657,6 +657,17 @@ def yt_playlist(vid, name, description=""):
         return True
     except Exception as e: log(f"playlist failed: {e}", "WARN"); return False
 
+def yt_size(vid):
+    """23 Dec 2026: (width, height) of the file YouTube itself holds of our film (fileDetails: its owner alone may ask; 1 quota unit), or None when it did not say - never taken as full size, never as small."""
+    if not vid: return None
+    if FAKE: return (720, 1280) if _fault("youtube", "small") else (1080, 1920)
+    try:
+        r = requests.get(YT + f"videos?part=fileDetails&id={vid}", headers=gheaders(), timeout=30)
+        if r.status_code >= 300: raise RuntimeError(f"HTTP {r.status_code}")
+        v = ((((r.json() or {}).get("items") or [{}])[0].get("fileDetails") or {}).get("videoStreams") or [{}])[0]
+        w, h = int(v.get("widthPixels") or 0), int(v.get("heightPixels") or 0); return (w, h) if w and h else None
+    except Exception as e: log(f"the size of {vid} could not be read back ({scrub(e)[:100]})", "WARN"); return None
+
 def yt_has(vid, playlist=""):
     """23 Dec 2026 (his items 1195, 1200): {"captions", "playlist"}: does YouTube itself show our own English caption file (never its automatic one) on this film, and the film in the playlist of this
     name. True or False; None = it could not be read - never taken as there, never as missing. captions.list costs 50 quota units, the two playlist reads 1 each."""
