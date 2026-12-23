@@ -144,7 +144,7 @@ BACKUP_LEFT_OUT = ("Demand_Signals", "Small_Watch", "Obs_Pairs", "Outlier_Lab", 
 
 def _ours_only(tab, row):
     """The row as a zip may hold it, None when none of it may: a bench premise keeps of its demand only the viewer's comment it answers (the video,
-    multiple, median and search score are others' figures); an agenda question about an outlier video (its id and title) is left out."""
+    its views and the search score are others' figures); an agenda question about an outlier video (its id and title) is left out."""
     if tab == "Research_Agenda" and str(row.get("source")) == "outlier": return None
     if tab in ("Candidates", "Memos", "Playbook", "Owner_Briefs"):      # smallwatch.PURGE's cut, whatever the row's age: a zip outlives 21 days
         from whatifs import smallwatch as SW
@@ -155,20 +155,60 @@ def _ours_only(tab, row):
         row = dict(row, demand_json=json.dumps({"comment_id": cid}) if cid else "")
     return row
 
+def _plus(n, row, cols):
+    """[rows, filled cells] of a tab with one row more (the open rows, row 17): what a backup is counted by."""
+    n = n or [0, 0]; return [n[0] + 1, n[1] + sum(1 for k in cols if str(row.get(k, "")) not in ("", "None"))]
+
+def rebuild(path, st):
+    """Writes every tab of a backup zip into the EMPTY store `st` and returns what then stands in it: {tab: [rows, filled cells]}. The proof uses a file of its own; a lost Sheet is brought back with it too."""
+    with zipfile.ZipFile(path) as z:
+        for n in z.namelist():
+            tab = n[:-4]
+            if tab in TABS: st.append(tab, list(csv.DictReader(io.StringIO(z.read(n).decode("utf-8"), newline=""))))
+    out = {}
+    for tab, cols in TABS.items():
+        for r in st.rows(tab): out[tab] = _plus(out.get(tab), r, cols)
+    return out
+
+def backup_proof(now=None):
+    """The open rows, row 17 (23 Dec 2026): a backup nobody ever opened is no backup. Once a month the newest one is read back, rebuilt into an empty store and counted against what was written; a
+    difference (or a file that does not come back) = one card, and each later week asks again until one is whole. Never raises; the real Sheet is only read. Returns "whole", "not whole" or ""."""
+    from whatifs import core as C, notify as NT, publish as PUB
+    if not S("BACKUP_PROOF_ON", bool): return ""
+    month = f"{now or now_utc():%Y-%m}"
+    if S("BACKUP_PROVEN").startswith(month + "|") and S("BACKUP_PROVEN").endswith("|whole"): return ""
+    b = next((r for r in reversed(store().rows("Backups")) if str(r.get("counts") or "").strip()), None)
+    if not b: return ""
+    work = os.environ.get("WI_WORK", "work"); path = os.path.join(work, "proof_" + b["name"]); again = os.path.join(work, "proof_store.json")
+    try:
+        os.makedirs(work, exist_ok=True)
+        if os.path.exists(again): os.remove(again)
+        got = rebuild(os.path.join(work, b["name"]) if FAKE else PUB.drive_download(b["file"], path), C.LocalStore(again)); want = json.loads(b["counts"]); bad = sorted(t for t in {*want, *got} if want.get(t) != got.get(t))
+        why = f"{len(bad)} tab(s) came back different, the first is {bad[0]}" if bad else ""
+    except Exception as e: log(f"the backup {b['name']} was not read back: {scrub(e)[:140]}", "WARN"); why = "the file did not come back whole from Google Drive"
+    finally:
+        for p in (path, again):
+            if os.path.exists(p): os.remove(p)
+    set_setting("BACKUP_PROVEN", f"{month}|{b['name']}|{'not whole' if why else 'whole'}")
+    if not why: NT.close_key("backup_bad|", "a newer backup is whole", prefix=True); log(f"the backup {b['name']} was rebuilt and counted: whole"); return "whole"
+    NT.send("backup_bad", f"The weekly backup of your Google Sheet is not whole: {why}. Your Sheet itself is fine. Make a copy of it now by hand (File, then Make a copy); the next weekly backup is tested again.",
+            [("Done", "OK")], tier="week", default="the next weekly backup is tested", expires_h=24 * 8, dedupe_key=f"backup_bad|{b['name']}")
+    return "not whole"
+
 def backup(now=None):
     """Every tab as CSV in one zip but the private chat and what holds other channels' figures (BACKUP_LEFT_OUT, _ours_only), uploaded privately to
     Drive; the newest BACKUP_KEEP kept (older ones deleted). Returns the file name or ''."""
     if not S("SHEET_BACKUP_ON", bool): return ""
     now = now or now_utc(); name = f"reality_engine_backup_{now:%G-W%V}.zip"; st = store()
     if any(r.get("name") == name for r in st.rows("Backups")): return ""
-    buf = io.BytesIO()
+    buf = io.BytesIO(); counts = {}
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
         for tab, cols in TABS.items():
             if tab in ("WA_Chat",) or tab in BACKUP_LEFT_OUT: continue      # the private chat is not copied around; others' figures neither
             s = io.StringIO(); w = csv.DictWriter(s, fieldnames=list(cols), extrasaction="ignore"); w.writeheader()
             for r in st.rows(tab):
                 r = _ours_only(tab, r)
-                if r is not None: w.writerow({k: r.get(k, "") for k in cols})
+                if r is not None: w.writerow({k: r.get(k, "") for k in cols}); counts[tab] = _plus(counts.get(tab), r, cols)
             z.writestr(f"{tab}.csv", s.getvalue())
     path = os.path.join(os.environ.get("WI_WORK", "work"), name); os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
     open(path, "wb").write(buf.getvalue())
@@ -176,7 +216,7 @@ def backup(now=None):
     if not FAKE:
         from whatifs import publish as PUB
         fid, _url = PUB.drive_upload(path, name, public=False)
-    st.append("Backups", [{"ts": iso(), "name": name, "file": fid}])
+    st.append("Backups", [{"ts": iso(), "name": name, "file": fid, "counts": json.dumps(counts, separators=(",", ":"))}])
     rows = st.rows("Backups"); keep = S("BACKUP_KEEP", int)
     for old in rows[:-keep] if len(rows) > keep else []:
         if not FAKE and str(old.get("file", "")).strip() and not str(old.get("file")).startswith("FAKE"):
@@ -185,6 +225,34 @@ def backup(now=None):
             except Exception as e: log(f"old backup not deleted: {scrub(e)[:80]}", "WARN")
         st.update("Backups", "name", old["name"], {"file": "deleted"})
     log(f"Sheet backup saved ({name})"); return name
+
+# ------------------------------------------------------------------ Ends that nobody sees (the open rows, row 13, 23 Dec 2026)
+SHEET_MOST, SHEET_WARN = 20_000_000, 8_000_000      # Google's own limit for one Sheet: 20 million cells or 100 MB, whichever comes first (support.google.com/drive/answer/37603, read 22 Dec 2026); 8 million cells of our words are near the 100 MB
+
+def sheet_room(now=None):
+    """Once a month, free: how many cells the Sheet holds. From SHEET_WARN one card names the fullest tab; it leaves by itself once there is room. A failed read is asked again the next day."""
+    from whatifs import notify as NT
+    now = now or now_utc(); month = now.strftime("%Y-%m")
+    if S("SHEET_ROOM_MONTH") == month: return 0
+    try: tabs = store().cell_counts(); n = sum(tabs.values())
+    except Exception as e: log(f"the Sheet's size could not be read: {scrub(e)[:100]}", "WARN"); return 0
+    set_setting("SHEET_ROOM_MONTH", month)
+    if n < SHEET_WARN: NT.close_key("sheet_full|", "the Sheet has room", prefix=True); return n
+    big = max(tabs, key=tabs.get)
+    NT.send("sheet_full", f"Your Google Sheet holds {n / 1e6:.1f} million cells. Google stops it at {SHEET_MOST // 1_000_000} million cells or 100 MB, and then nothing can be written any more. The fullest tab is {big} ({tabs[big] / 1e6:.1f} million): "
+            "make a copy of the Sheet for your records, then delete the oldest rows of that tab.", [("Done", "OK")], tier="week", default="you are reminded next month", expires_h=24 * 28, dedupe_key=f"sheet_full|{month}")
+    return n
+
+def yearly_look(now=None):
+    """Once a year ONE mail: the three things only he can look at, because no free read shows them to us. Never in a pause: it then waits for the first day after it."""
+    from whatifs import notify as NT
+    from whatifs.manage import paused
+    now = now or now_utc(); y = now.strftime("%Y")
+    if S("YEARLY_LOOK_YEAR") == y or paused(): return ""
+    text = ("Three things only you can look at, once a year. 1. YouTube Studio, Content, column Restrictions: a copyright claim that blocks nothing is shown only there, and it can take a film's money. "
+            "2. The bank card at Google, Anthropic, ElevenLabs and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
+    r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
+    set_setting("YEARLY_LOOK_YEAR", y); return r
 
 # ------------------------------------------------------------------ Advisor (weekly money + growth card)
 def advisor(now=None):

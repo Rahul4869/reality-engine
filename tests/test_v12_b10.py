@@ -372,7 +372,8 @@ def test_the_cost_table_names_every_line_and_the_shipped_month_fits():
     assert whats and all(GEN._cell(w) in sec for w in whats), [w for w in whats if GEN._cell(w) not in sec]       # (a) every line of one long video
     assert "WhatsApp" in sec and f"| | | {D['WA_MONTHLY_CAP_INR'][0]} |" in sec                                      # (b) WhatsApp's line
     assert f"| one month | | | {month10} |" in sec and re.search(rf"\| Shorts [^|]*\| {shorts10} \|", sec), (month10, shorts10)      # (c) the sum, and the Shorts' row with its count
-    assert month10 <= float(D["BUDGET_CEILING_INR"][0]) and f"| the ceiling (`BUDGET_CEILING_INR`) | | | {D['BUDGET_CEILING_INR'][0]} |" in sec, month10
+    from whatifs import allin as AI              # the open rows, row 6 (23 Dec 2026): at a script's true price the shipped month is Rs 6,901 - over the ceiling of before his Rs 20,000 tap (his old most: the clips shrink, governor.yields), inside the one the tap writes
+    assert float(D["BUDGET_CEILING_INR"][0]) < month10 <= float(dict(AI.cells(False))["BUDGET_CEILING_INR"]) and f"| the ceiling (`BUDGET_CEILING_INR`) | | | {D['BUDGET_CEILING_INR'][0]} |" in sec, month10
     assert f"(THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | {obs10} |" in sec and f"never part of a video's estimate) | | | {org10} |" in sec and obs10 > 0 and org10 > 0, (obs10, org10)   # NR4: both are rows of the month
     NOT_A_VIDEO_LINE = {        # NR5 (REV1 9 d): the `_EST_INR` cells no line of costguard.py prices - each with its written reason (the first clause of the cell's own note); an eighth, or one priced later, is red
         "PREMISE_BENCH_EST_INR": "allowance for one bench refill (generation + both judges)",

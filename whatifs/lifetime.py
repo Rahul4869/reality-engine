@@ -91,6 +91,35 @@ def step(marks, days, covered, age, kind="short"):
     said = f"48 hours: step {n} of 3, {STEP_WORDS[n]} ({v:,} views" + ("; its 48-hour mark was missed, so this is from its daily views of days 0 and 1" if frm == "daily" else "") + ")"
     return {"step": n, "views": v, "from": frm, "words": said}
 
+# ------------------------------------------------------------------ TINY NUMBERS (22 Dec 2026, his item 1073): the ONE question every rule about our own films asks first
+def judged(views, published, kind="short", tested=None, passed=None):
+    """"old", "untested", "tested" or "passed" - what `views` (public views) of a film public at `published` may be used for. "old": public before cell JUDGE_FROM. "untested": under
+    STEP_TESTED - YouTube has not tested it: never good, never bad, never in a usual or an example. "passed": STEP_PASSED or more. A long video has no researched line: its shares are
+    read from RETENTION_MIN_VIEWS and it has passed at BREAKOUT_MIN_VIEWS. `tested`, `passed` = other lines (the niche's own). Cell JUDGED_ON FALSE: every number counts, as before."""
+    if not S("JUDGED_ON", bool): return "passed"
+    t0 = parse_iso(S("JUDGE_FROM")); t = published if isinstance(published, dt.datetime) else parse_iso(published)
+    if t0 and t and t < t0: return "old"
+    lo, hi = (STEP_TESTED, STEP_PASSED) if kind == "short" else (S("RETENTION_MIN_VIEWS", float), S("BREAKOUT_MIN_VIEWS", float)); v = _n(views)
+    return "untested" if v < (lo if tested is None else tested) else "tested" if v < (hi if passed is None else passed) else "passed"
+
+COUNTS = ("tested", "passed")      # what judged() says of a film a rule may lean on
+
+def share_ok(views):
+    """May a SHARE of these views (stayed, watched) be read at all? From RETENTION_MIN_VIEWS views on."""
+    return not S("JUDGED_ON", bool) or _n(views) >= S("RETENTION_MIN_VIEWS", float)
+
+def keep_from(now=None):
+    """The tick, never in a pause: writes cell JUDGE_FROM once - his Resume (RESUMED_AT), or now when it was started by hand in the Sheet. A later Resume moves RESUMED_AT, never this."""
+    from whatifs.manage import paused
+    if S("JUDGE_FROM") or paused(): return ""
+    at = iso(parse_iso(S("RESUMED_AT")) or now or now_utc()); core.set_setting("JUDGE_FROM", at)
+    log(f"our own films count from {at}: one that was public before it is never called good or bad"); return at
+
+def row_step(r, now=None):
+    """LEARN: `step` of a row of tab Lifetime as it stands: 1, 2 or 3, "" while its 48 hours are not read."""
+    t = parse_iso((r or {}).get("published"))
+    return step(_js(r.get("marks")), _js(r.get("days") or "[]"), int(_n(r.get("covered"))), ((now or now_utc()) - t).total_seconds() / 86400)["step"] if t else ""
+
 def _fold(rows):
     """[[day, number, ...]] with the days from FOLD_FROM on added up by week (each week under its first day)."""
     out = {}

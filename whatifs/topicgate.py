@@ -7,18 +7,18 @@
 #  - STEP 1       (judge): a model in a fresh context, twice, reads OUR card alone - with a line he rejected beside it in every call - and answers the
 #    tests below one by one. The card passes at the pass mark in BOTH runs and above the rejected line. STEP 2: the claim of the first sentence is
 #    checked against a source by a second model; a miss fails.
-#  - THE RUN      (calibrate): 15 same-channel title pairs, read by public id at run time and never stored - only scores. Below any mark the gate
+#  - THE RUN      (calibrate): 40 same-channel title pairs (ONE exam, 23 Dec 2026), read by public id at run time and never stored - only scores. Below any mark the gate
 #    is VOID: nothing is banked, and the door does not ask it until it has passed once (D5). The first-sentence half needs others' first words,
-#    which are never sent or stored: NOT YET PROVEN, and the row says so.
+#    which are never sent or stored: NOT YET PROVEN, and the row says so. An exam that was paid is not paid twice for the same judge.
 #  - ADVISORY UNTIL PROVEN (JOB 34 Z7, the desk on 19 Dec 2026): until a proving run has passed the gate HOLDS NOTHING AND PASSES NOTHING - not at
 #    the pick, not before a voice. What step 0 would say is written once as its word (a row with status "advice"); no row says pass or fail.
 #  - THE VOICED LINE IS THE JUDGED LINE (fingerprint, voice_guard): a rewrite of one of the first 20 words goes back through the judge; at the voice
 #    step a line that was not judged buys nothing.
 # Nothing of anyone else's is sent by the daily judge. The words of the stay-away list, the tests' wording and the pass mark are this module's own
-# (the papers give the categories and the rules, not these): each is said in the job's report for the desk. The run's money bound is NOT this
-# module's (JOB 34 Z7): the proving run asks the money door for the proving runs' one bound (filmjudge.run_bound) and holds to what it is given.
+# (the papers give the categories and the rules, not these): each is said in the job's report for the desk. The run's money stop is EXAM_MOST_INR, and
+# it is begun only when the month's growth room (filmjudge.run_bound, JOB 34 Z7) holds that much and the money door says yes.
 from __future__ import annotations
-import hashlib, json, os, re, sys, time
+import concurrent.futures as cf, hashlib, json, os, re, sys, time
 from whatifs.core import S, log, iso, store, FAKE, scrub, cost_mark
 
 STAGE, CALIBRATED, VERDICT, CALIB_ID = "topic_gate", "calibrated", "verdict", "TOPIC-GATE"
@@ -31,7 +31,9 @@ JUDGE_ROLE = "board_g"     # the Board's own strong chain of one family - a role
 CLAIM_ROLE = "board_c"     # step 2's second model: the other family
 ANSWER_TOK = 1200
 EST_INR = 2.0              # the papers' own estimate for both runs of one candidate ("about Rs 1-2"; INFERRED from token prices, no call was made)
-CLOCK_STOP_S = 8 * 60      # the proving run starts no call this long after it began: the film judge's run follows it in the same job
+EXAM_MOST_INR = 300.0      # THE EXAM'S MONEY STOP: 2 x (80 titles + 3 rejected lines) = 166 calls, Rs 166 by the estimate above; answers of its size cost Rs 0.5 to 1.6 on the live log of 23 Dec 2026
+AT_ONCE, PRICE_AFTER = 4, 12        # its calls run four at a time (one after another they took 20 to 40 minutes); after twelve the price seen x the calls left is held to the stop
+CLOCK_STOP_S = 12 * 60     # the proving run starts no call this long after it began: the film judge's run follows it in the same job (its step ends at 15 minutes)
 COST_MARK = "advisor:topic_gate"       # the proving run's cost rows carry a GROWTH_ITEMS prefix, as the film judge's do
 ADVICE = "advice"          # JOB 34 Z7: the gate's only word while it is not proven - it is no pass, no fail and no void, and no caller holds or passes on it
 UNPROVEN = "step 0 found nothing against it; the gate is not proven yet, so the model was not asked and nothing is passed"
@@ -52,11 +54,17 @@ TESTS = (
 REJECTED = ("Every night the Moon comes ten times closer. Night one.",
             "There's a T. rex in aisle five. Don't run.",
             "This black hole weighs as much as Everest. It's in your sink.")
-# The 15 usable same-channel pairs (hit id, flop id): public YouTube ids only, as the papers list them. Their titles are read at run time and never kept.
-PAIRS = (("dyicAM9Yhgg", "DnqLAdWjuHk"), ("yFdXrZv39fs", "BbStoeSCZoM"), ("Z2fbxKC-H5o", "75TcCfdIseo"), ("j6OX1lXh3kw", "5mpRyuR2YFM"), ("H0vF0z8c6LM", "30Sd9ZW-9wM"),
-         ("yqHUi3iHDEA", "vdbvm_DSba0"), ("F52q3YmVZMg", "d4TVSwPyadY"), ("_CZc2rhQwZw", "dniiX9rfHPE"), ("iFm7onlpA8U", "l6kdvBIOF1c"), ("GNI6NRZRIes", "0l8zO2g9Fyc"),
-         ("YM9hir6xUbQ", "i3E3At0F7-0"), ("Heq_ToqeiQ0", "D0llEV_Uc3I"), ("UPNdGw4Gy6c", "dn4OzuR99gU"), ("9_WNQtFkz3U", "oPq5RkDFmYA"), ("6O3Rk9aqxAo", "3W_9GI5R0rg"))
-BAR = {"pairs": 12, "agree": 0.9}      # the hit above its flop in at least 12 of the 15 (a tie against) AND in more pairs than the code score; two runs agree on 9 cards in 10
+# THE EXAM: 40 (high, low) films of 15 "what if" channels, 1 to 4 pairs a channel, both of ONE channel and at most three weeks apart, the high one over 20,000 views and over ten times the low one's,
+# both over 30 days old on 23 Dec 2026. None was in the study the question was written from. Public YouTube ids only: titles are read at run time and never kept.
+PAIRS = (("9KLW4rp-ou8", "nSdB0392LOw"), ("upD1mnXOtAM", "lVC9DfIipL4"), ("HMCWSpHJyH8", "DrHiPtepvaI"), ("ja_sxSKj2qo", "NGiXYr08C7w"), ("yN11FNYR-HI", "clq4j6NG6uk"),
+         ("GEM6Mx0d8Zc", "n608-CvK9Co"), ("y5Lg4-xB8OU", "BWBw8VVqFM4"), ("LPIpv-ZqQzM", "yn84wA3Pw4I"), ("5WK-I8YRxjQ", "c4p7b1NyEDc"), ("c5-WDEEzqbw", "9_KJ3Qol3aI"),
+         ("p9gP8Kd4QFg", "E87HL53lnE4"), ("QT_JtzKqiF4", "1E4oX89MeZs"), ("fhQ_YHgp6TA", "KVG4xSgNAyI"), ("v1oxmtzVE_M", "9WKwSe5kYDw"), ("vUhnQpTQ3_8", "bhdklmPUAtU"),
+         ("r3NPx08mpc4", "T5oq43ZzfTk"), ("QTTdnFbxqVA", "gJ4jmeakxhU"), ("_NMwuCCuEyw", "YjZJaqvFPRs"), ("iaaJzboOHl4", "CgjeBcfqsno"), ("ZH5Mf03JGTQ", "QSmdoD-Uy7M"),
+         ("nVUnUmnvuoY", "Sh3v4Su-v6A"), ("bnpsdPiiDnM", "ubu9d5ot-LM"), ("EKicw3_YaGg", "KcIwE38cZ2s"), ("REL_3lYqb8M", "uu7Q7S5LMF0"), ("FVf0wz7VDzE", "NLQ0a0GVPrk"),
+         ("6cI9LTiRg6o", "mGyz4alCUD4"), ("ahXrKDs5Cks", "4BoBgoltlY0"), ("flEzVsbrfSs", "qQqLPJ0er9c"), ("aKfufnRlKKo", "AgkziPAVqd8"), ("iq2eXG9zmRg", "GWQUSZ-5QcY"),
+         ("zI31QI_dUCs", "nIK4KoQI2Dk"), ("39MHQbrI0s4", "DDmJ7DR4BOg"), ("nXcPkHBkeJk", "67bEuspd6qg"), ("vZB7S4zebLQ", "73kN-Sb9KF8"), ("V7Esy9V05E0", "4cUbLU1uPRE"),
+         ("wvadAEZ-fSo", "h-TM7UqBRWY"), ("9zSUp0klq24", "p3BTIRbJD9o"), ("9xSjkjfpezU", "PBCwBhu_oaM"), ("3ouTqlR7tyA", "G1Gas1mZqGA"), ("NA6FS026juo", "_MRi6e_DW4o"))
+BAR = {"pairs": 26, "agree": 0.9}      # the hit above its flop in at least 26 of the 40 (a tie against; a coin gets there 4 times in 100) AND in more pairs than the code score; two runs agree on 9 cards in 10
 
 _BODY = r"(skin|flesh|bones?|skull|eyes?|eyeballs?|lungs?|organs?|blood|guts|limbs?|fingers?|teeth|brain|heart|spine)"
 _HURT = (r"(melt(s|ed|ing)?|boil(s|ed|ing)?|burst(s|ing)?|explod(e|es|ed|ing)|shatter(s|ed|ing)?|snap(s|ped|ping)?|rip(s|ped|ping)?|tear(s|ing)?|torn|crush(es|ed|ing)?"
@@ -250,17 +258,20 @@ def _claim(c, episode=None):
     w = re.match(r"[a-z]+", str((a or {}).get("right")).strip().lower()) if isinstance(a, dict) else None
     if not w or w.group() not in ("yes", "no"): return None
     if w.group() == "yes" and not str(a.get("source") or "").strip(): return False, "no source was named"
+    if w.group() == "no":
+        from whatifs import factafter as FA; FA.found(c["first20"], a.get("why") or a.get("source"), episode)      # the open rows, row 12: the same false claim in a public film of ours = one card
     return w.group() == "yes", str(a.get("why") or a.get("source") or "")[:120]
 
-def _score(c, run, episode=None):
+def _score(c, run, episode=None, bill=None):
     """One run on one card: (its yeses, the rejected line's yeses), or None = void. The rejected line beside it changes with the card and the run; the two
     are sent in an order the card decides, so the model cannot tell which is which. A call in which the rejected line itself reaches the pass mark is
-    void and is repeated (TRIES in all)."""
+    void and is repeated (TRIES in all). `bill`: a list that takes what each call cost."""
     h = int(hashlib.sha1(json.dumps(c, sort_keys=True).encode()).hexdigest(), 16)
     anchors = [r for r in REJECTED if first20(r) != c["first20"]]; a = card("", anchors[(h + run) % len(anchors)], "")
     pair = [c, a] if (h >> 8) % 2 == 0 else [a, c]; cards = [dict(x, id=i) for x, i in zip(pair, "AB")]; mine = "A" if pair[0] is c else "B"
     for _ in range(TRIES):
         got = _ask(cards, run, episode)
+        if bill is not None: bill.append(_spent_inr())
         if not got: continue
         sc, sa = sum(got[mine].values()), sum(got["B" if mine == "A" else "A"].values())
         if sa >= PASS_MARK: continue
@@ -357,21 +368,25 @@ def voice_guard(first_line, episode):
 
 # ---- THE PROVING RUN --------------------------------------------------------------------------------------------------------------------------------
 def titles(ids):
-    """{id: title} of public videos, read by id at run time through YouTube's Data API (one request). They live in this call's memory only: never
+    """{id: title} of public videos, read by id at run time through YouTube's Data API (50 ids a request, its most). They live in this call's memory only: never
     written to a tab, a log line or a row."""
-    if FAKE:          # offline stand-ins, no service: the code score alone ranks 8 of the 15 pairs right
+    if FAKE:          # offline stand-ins, no service: the code score alone ranks half of the pairs right
         flat = [i for p in PAIRS for i in p]
         return {i: (f"What If Stand-in Hit {flat.index(i)}" if flat.index(i) % 4 == 0 else f"Stand-in Hit {flat.index(i)}") if flat.index(i) % 2 == 0 else f"Stand-in Flop {flat.index(i)}"
                 for i in ids if i in flat}
     import requests
     from whatifs.core import gheaders
-    r = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet", "id": ",".join(ids)}, timeout=30); r.raise_for_status()
-    return {str(it.get("id")): str((it.get("snippet") or {}).get("title") or "") for it in r.json().get("items", [])}
+    ids, out = list(ids), {}
+    for k in range(0, len(ids), 50):
+        r = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet", "id": ",".join(ids[k:k + 50])}, timeout=30); r.raise_for_status()
+        out.update({str(it.get("id")): str((it.get("snippet") or {}).get("title") or "") for it in r.json().get("items", [])})
+    return out
 
-def _write(status, marks, pairs, rupees, why=""):
+def _write(status, marks, pairs, rupees, why="", whole=False):
     ev = {"version": version(), "model": _model(), "marks": marks, "pairs": pairs, "rupees": round(float(rupees), 2), "run": os.environ.get("GITHUB_RUN_ID", ""),
           "proven": "titles", "not_proven": "first sentences: others' first words are never sent or stored", "pass_mark": PASS_MARK}
     if why: ev["why"] = str(why)[:200]
+    if whole: ev["whole"] = True          # every card was asked: this judge has had its exam
     row = {"ts": iso(), "episode_id": CALIB_ID, "stage": STAGE, "feature": CALIBRATED, "status": status, "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
     store().append("Feature_Ledger", [row]); return row
 
@@ -389,14 +404,16 @@ def _tell(row, was_proven):
     return row
 
 def calibrate(now=None, fetch=None):
-    """THE RUN, once for each version of the judge. Asks the money door once - for the proving runs' one bound (JOB 34 Z7: filmjudge.run_bound, the
-    ruled most or what the month's growth room has left; this module has no bound of its own); reads the 30 titles by id; judges each title card and
-    each rejected line twice (two whole passes), the money so far and one more call held to that bound and the clock to CLOCK_STOP_S before every
-    call; scores the marks typed above (BAR) and writes ONE row. Titles never leave this function: the row holds ids and numbers."""
+    """THE RUN, once for each version of the judge: an exam that was asked whole and paid is never paid again (its row is the answer). It begins only when the month's growth room
+    (filmjudge.run_bound) holds EXAM_MOST_INR and the money door says yes to that sum; reads the 80 titles by id; judges each title card and each
+    rejected line twice (two whole passes, AT_ONCE calls side by side), the money so far and the dearest call seen held to EXAM_MOST_INR and the clock to CLOCK_STOP_S before
+    every group, and after PRICE_AFTER calls the price seen x the calls left too; scores the marks typed above (BAR) and writes ONE row. Titles never leave this function: the row holds ids and numbers."""
     from whatifs import governor as G, filmjudge as FJ
+    paid = [r for r in _rows(CALIBRATED) if _ev(r).get("whole") and float(_ev(r).get("rupees") or 0) > 0 and _ev(r).get("version") == version()]
+    if paid: log("topic gate: this judge has had its exam: nothing is asked and nothing is paid"); return paid[-1]
     was = proven(); t0 = time.time(); stop = lambda why, rupees=0.0, marks=None, pairs=None: _tell(_write("fail", marks or {}, pairs or {}, rupees, why), was)
-    most = FJ.run_bound()
-    ok, why = G.extras_allowed(most, kind="extra") if most > 0 else (False, "the growth room has nothing left for a proving run")
+    most, room = EXAM_MOST_INR, FJ.run_bound()
+    ok, why = G.extras_allowed(most, kind="extra") if room >= most else (False, f"the growth room has Rs {room:.0f} left, the exam may need Rs {most:.0f}")
     if not ok:
         log(f"topic gate: the money door said no: {why}", "WARN", public="topic gate: the money door said no (the reason is in the run log)")
         return stop("the money door said no")
@@ -408,15 +425,18 @@ def calibrate(now=None, fetch=None):
     have = [(h, f) for h, f in PAIRS if h in T and f in T]
     if len(have) < BAR["pairs"]: return stop(f"only {len(have)} of {len(PAIRS)} pairs have both titles to read")
     cards = [(i, card(T[i], "", "")) for h, f in have for i in (h, f)] + [(f"R{k + 1}", card("", r, "")) for k, r in enumerate(REJECTED)]
-    got = {i: [] for i, _ in cards}; spent = 0.0; worst = EST_INR / RUNS; halt = ""
+    got = {i: [] for i, _ in cards}; spent = 0.0; worst = EST_INR / RUNS; halt = ""; todo = [(i, c, run) for run in range(RUNS) for i, c in cards]
+    def one(job):          # in its own thread: the cost row's name and the call's price are kept per thread
+        i, c, run = job; bill = []
+        with cost_mark(COST_MARK): return i, _score(c, run, None, bill), sum(bill)
     try:
-        with cost_mark(COST_MARK):
-            for run in range(RUNS):
-                for i, c in cards:
-                    if spent + worst > most: halt = f"the run reached the money door's bound of Rs {most:.0f}"; break
-                    if time.time() - t0 > CLOCK_STOP_S: halt = "the run's clock ran out"; break
-                    r = _score(c, run, None); cost_ = _spent_inr(); spent += cost_; worst = max(worst, cost_); got[i].append(r)
-                if halt: break
+        with cf.ThreadPoolExecutor(max_workers=AT_ONCE) as ex:
+            for k in range(0, len(todo), AT_ONCE):
+                part = todo[k:k + AT_ONCE]
+                if spent + worst * len(part) > most: halt = f"the run reached its money stop of Rs {most:.0f}"; break
+                if k == PRICE_AFTER and spent / k * len(todo) > most: halt = f"at Rs {spent / k:.2f} a call the whole exam would cost over its money stop of Rs {most:.0f}"; break
+                if time.time() - t0 > CLOCK_STOP_S: halt = "the run's clock ran out"; break
+                for i, r, inr in ex.map(one, part): got[i].append(r); spent += inr; worst = max(worst, inr)
     except Exception as e:
         log(f"topic gate: the run broke: {type(e).__name__}: {scrub(str(e))[:200]}", "ERROR", public="topic gate: the run broke (the reason is in the run log)")
         return stop(f"the run broke: {type(e).__name__}", spent)
@@ -433,7 +453,7 @@ def calibrate(now=None, fetch=None):
            or ("" if above > code else f"it ranks no more pairs right than the code score alone ({above} against {code})")
            or ("" if agree >= BAR["agree"] * len(cards) else f"its two runs agree on {marks['agree']} cards, under 9 in 10"))
     log(f"topic gate: the proving run {'passed' if not why else 'did not pass'}: {json.dumps(marks, sort_keys=True)}", "INFO" if not why else "WARN")
-    return _tell(_write("fail" if why else "pass", marks, pairs, spent, why), was)
+    return _tell(_write("fail" if why else "pass", marks, pairs, spent, why, whole=not halt), was)
 
 
 if __name__ == "__main__":      # python -m whatifs.topicgate calibrate

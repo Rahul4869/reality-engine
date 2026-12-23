@@ -99,11 +99,14 @@ WRITE_MEASURED_LAST = 10
 WRITE_MARGIN = 1.15
 WRITE_ROLES = ("short_writer", "jury", "jury_flash", "jury_claude")      # the calls of the writing line: the scripts, the blind jury (room2.JURY), the fixes
 
-def write_measured(fmt):
+def write_measured(fmt, scripts=None):
     """WS9: [Rs] the measured writing bill of each Short of format `fmt` that has one, oldest first - its Cost_Log rows of a measured basis whose
-    role is a call of the writing line (WRITE_ROLES)."""
+    role is a call of the writing line (WRITE_ROLES). `scripts`: only the Shorts that many scripts were written for (their row's own number, shorts2.write)."""
     from whatifs import shorts2 as SH
-    ids = {str(r["id"]): str(r.get("ts") or "") for r in SH._rows() if str(r.get("format") or "") == str(fmt or "") and r.get("id")}
+    def many(r):
+        try: return int((json.loads(r.get("steps") or "{}") or {}).get("scripts") or 0)
+        except (ValueError, AttributeError, TypeError): return 0
+    ids = {str(r["id"]): str(r.get("ts") or "") for r in SH._rows() if str(r.get("format") or "") == str(fmt or "") and r.get("id") and (scripts is None or many(r) == scripts)}
     if not ids: return []
     tot = {}
     for r in store().rows("Cost_Log"):
@@ -128,14 +131,30 @@ def hook_call_inr(kind="judge"):
         p = MDL.prices("sonnet"); pin, pout = float(p["in"]), float(p["out"]); t = HOOK_REWRITE_TOK
     return round((t[0] * pin + t[1] * pout) / 1e6 * (S("USD_INR", float) or 117.0), 4)
 
-def write_inr(fmt):
-    """WS9: {inr, n, measured, est} - one Short's writing in format `fmt`: the written allowance until WRITE_MEASURED_MIN Shorts of the format are
-    measured, then the average of the last WRITE_MEASURED_LAST of them times WRITE_MARGIN."""
+def script_inr(fmt):
+    """Row 6 (23 Dec 2026): what ONE Short script costs: SHORT_SCRIPT_INR, the price of the one real bill (a form D Short), more for a format that writes more scenes than D
+    and never less; with that cell 0 the older SHORT_VARIANT_EST_INR."""
     from whatifs import formats as FMT
-    est = S("REPLAN_SHORT_INR", float) * FMT.short_scale(fmt); m = write_measured(fmt)
+    one = S("SHORT_SCRIPT_INR", float)
+    return one * max(1.0, FMT.short_scale(fmt) / FMT.short_scale("D")) if one > 0 else S("SHORT_VARIANT_EST_INR", float) * FMT.short_scale(fmt)
+
+def write_inr(fmt, scripts=None):
+    """WS9: {inr, n, measured, est} - one Short's writing in format `fmt` with `scripts` scripts (None = SHORTS_VARIANTS): each script and the rest (the rewrite, the jury, the
+    small checks) at the price of the one real bill, until WRITE_MEASURED_MIN Shorts of the format with as many scripts are measured; then the average of the last
+    WRITE_MEASURED_LAST of them times WRITE_MARGIN. SHORT_SCRIPT_INR 0 = the written allowance and any measured Short of the format, as before."""
+    from whatifs import formats as FMT
+    real = S("SHORT_SCRIPT_INR", float) > 0; k = int(scripts or max(1, S("SHORTS_VARIANTS", int)))
+    est = (k * script_inr(fmt) + S("SHORT_WRITE_REST_INR", float) * max(1.0, FMT.short_scale(fmt) / FMT.short_scale("D"))) if real else S("REPLAN_SHORT_INR", float) * FMT.short_scale(fmt)
+    m = write_measured(fmt, k if real else None)
     if len(m) < WRITE_MEASURED_MIN: return {"inr": est, "n": len(m), "measured": False, "est": est}
     last = m[-WRITE_MEASURED_LAST:]
     return {"inr": sum(last) / len(last) * WRITE_MARGIN, "n": len(m), "measured": True, "est": est}
+
+def more_scripts_inr(fmt, more):
+    """Row 6: Rs for each of the `more` scripts that run only while the credit lasts - the whole writing with them less the writing without."""
+    if S("SHORT_SCRIPT_INR", float) <= 0 or more < 1: return script_inr(fmt)
+    n = max(1, S("SHORTS_VARIANTS", int))
+    return max(0.0, write_inr(fmt, n + more)["inr"] - write_inr(fmt, n)["inr"]) / more
 
 def _sound_line(fmt, sec):
     """tools V3; the tools join part B (h7): a Short's share of the month's SOUND LINE - the library's real need, governor.sound_line_usd (the 2nd and
@@ -372,7 +391,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         _short_L = [_hero_line(fmt or FMT.short_current(), n_clips, hero_s, hero_inr),
                 *_picture_lines(fmt or FMT.short_current(), shots, pics, u),
                 _line("writing", f"{n_var} scripts, the blind jury, one fix", 1, write_inr(fmt or FMT.short_current())["inr"], "ai_writing", "", None, {"text:short_writer": n_var + 1}),      # THIRD PR T8 (WS9, C-b): follows the measured bill
-                _voice_line(fmt or FMT.short_current(), sec)] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, S("SHORT_VARIANT_EST_INR", float) * FMT.short_scale(fmt or FMT.short_current()), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
+                _voice_line(fmt or FMT.short_current(), sec)] + _sound_line(fmt, sec) +                ([_line("boost_variants", f"{boost} more scripts while the Claude credit lasts", boost, more_scripts_inr(fmt or FMT.short_current(), boost), "ai_writing", "", None, {"text:short_writer": boost})] if boost > 0 else []) + ([_line("look", "the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2})] if LOOK.on() else []) + _psyche_line("short") + [_line("stranger", "a stranger who sees only the finished film, with its sound: one call (his item 623)", 1, STRG.inr(sec), "ai_writing", "", None, {"video:gem_pro": 1}), _line("stranger_ear", "the same stranger hears only the voice take, before any picture is paid: one call", 1, STRG.inr(sec, picture=False), "ai_writing", "", None, {"video:gem_pro": 1})]
         from whatifs import hours as HR                                  # v12 F302: a Short's translation is a line of its own (one call; a second only after a failed first)
         from whatifs.release import PAID_MAX as _PAID_MAX                # R10: the line is a CEILING (upward only): the most a Short may pay, one call per try
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
@@ -393,6 +412,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         if TPG.proven():                                                 # JOB 30 E9 (D-TG): once the topic gate is proven its calls are paid for every Short - before that it asks no model
             _short_L.append(_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None,
                                   {"text:" + TPG.JUDGE_ROLE: TPG.RUNS, "text:" + TPG.CLAIM_ROLE: 1}))
+        from whatifs import topicroad as ROAD
+        if ROAD.on() and ROAD.holds():                                   # list 2, row 4: the proven judge reads the topics kept for this Short (one judged before is never paid twice: at most this)
+            _short_L.append(_line("topic_road", f"the topic judge reads {ROAD.ASKED} topics {TPG.RUNS} times each and one is made", ROAD.ASKED, TPG.EST_INR, "ai_writing", "", None, {"text:" + TPG.JUDGE_ROLE: ROAD.ASKED * TPG.RUNS}))
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)

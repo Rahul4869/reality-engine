@@ -139,6 +139,12 @@ def head(kind="daily", now=None):
             y = DS._yardstick(now)
             if y: lines.append(y)
         except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # ONEPOST: a Reel no platform has confirmed for a day - one line, nothing to tap
+        try:
+            from whatifs import release as REL
+            ua = REL.unanswered(now)
+            if ua: lines.append(ua)
+        except Exception as e: log(f"the weekly head's unconfirmed Reels were not read: {scrub(e)[:120]}", "WARN")
     if kind == "weekly":                                                              # UPDATE 1 U11: at most 3 lines of what winning channels do and we cannot yet - after the
         from whatifs import notdone as ND                                             # alarms, "Needs you" and the money lines (never in their place); a line the cut leaves out
         lines += [l for l, _g in ND.week_lines(now)]                                  # stays on the dashboard and waits for the next weekly message (stamped told only once it went)
@@ -159,6 +165,15 @@ def whole(now=None):
     from whatifs import wa as WA, owner_view as OV
     view = OV.build(); return "\n\n".join(WA.group_text(g, view, now, cut=None) for g, _t in WA.MENU_GROUPS)
 
+def own_lines(now=None):
+    """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
+    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU
+    out = []
+    for name, fn in (("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line)):
+        try: out += fn(now)
+        except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
+    return out
+
 def _send_new(kind="daily", now=None):
     """The morning message: ONE WhatsApp push (`wa.push("morning")`: the head and the eight groups' list, or the one template outside the window) and
     the mail of the WHOLE message. What it showed is stamped only when WhatsApp took the push or the mail went (V4's rule). The weekly message
@@ -169,6 +184,7 @@ def _send_new(kind="daily", now=None):
     except Exception as e: log(f"the {kind} message was not pushed: {scrub(e)[:120]}", "WARN")
     mailed = False
     did = NT.done_by_itself(now) if kind == "weekly" and NT.cards_on() else []      # CARDS 4
+    did += own_lines(now) if kind == "weekly" else []
     try: text = top + ("\n\n*Done by itself this week*\n" + "\n".join("- " + x for x in did) if did else "") + "\n\n" + whole(now)
     except Exception as e: text = top; log(f"the {kind} message's groups were not built - the mail carries the head alone: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA2-12b, R1-101): a raise here left the day unstamped and re-sent the billed push at every tick
     try: mailed = bool(PUB.email(f"Reality Engine {kind} brief", "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))

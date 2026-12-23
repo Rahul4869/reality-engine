@@ -626,8 +626,8 @@ def currency_watch(get=None):
     if cur == str(S("WA_CURRENCY_SEEN") or "").split(" ")[0]: return cur
     if cur != "INR":
         from whatifs import notify as NT
-        NT.send("wa_currency", f"WhatsApp may stop on 1 January 2027: its account at Meta is billed in {cur}, not in rupees. The way out is a rupee account under the same number: say yes in your chat and "
-                "it is prepared, then you add your card to it yourself. Meta names the accounts of businesses in India; whether one paid by card is meant is not known. Nothing was changed: your dashboard "
+        NT.send("wa_currency", f"WhatsApp may stop on 1 January 2027: its account at Meta is billed in {cur}, not in rupees. The way out is a rupee account under the same number: say yes in your chat with "
+                "Claude (it is there until 10 January) and it is made with you there; you add your card yourself. The way is not in this message's button: the pipeline cannot do it. Meta names the accounts of businesses in India; whether one paid by card is meant is not known. Nothing was changed: your dashboard "
                 "and your e-mail carry everything meanwhile.",
                 [("Done", "OK")], tier="now", default="nothing is changed; your dashboard and your e-mail carry everything", dedupe_key=f"wa_currency|{cur}")
     set_setting("WA_CURRENCY_SEEN", f"{cur} {iso()}"); return cur

@@ -105,7 +105,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | palace_injected | script | the Knowledge Palace playbook was inside the model prompt of every creative run's key call (the writer, the packager, the director), and the exact text is stored |
 | palace_cited | script | every creative run cited Palace knowledge it really applied: each counted citation has a quote that code found in the final output |
 | canon_in_brief | script | the writer was given the show's canon (cast and the newest aired case), called back to that case in a line of the final script, and wrote this episode's case record |
-| idea_evidence | script | the premise is backed by an outlier at IDEA_MIN_MULTIPLE x |
+| idea_evidence | script | the premise is backed by a film of others with IDEA_MIN_VIEWS views or more |
 | joke_density | script | a [PUNCH] line at least every JOKE_EVERY_SEC_LONG seconds |
 | send_and_awe | script | a [SEND] moment and an [AWE] peak (not in the last 20%) |
 | hook_lab | script | 15-candidate Hook Lab, best opening applied |
@@ -240,7 +240,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | JOKE_EVERY_SEC_LONG | 15 | at least one [PUNCH] line per this many seconds of narration (long) |
 | VISUAL_CHANGE_MAX_S | 4 | V2 - longest a picture state may hold in a long video (graphics / clips 2x) |
 | PROMISE_BY_SEC | 5 | v12 V1: 5 (was 30) - the promise is the FIRST picture of the video. v11: the thumbnail/title promise must be on screen by this second of a long video |
-| IDEA_MIN_MULTIPLE | 5 | outlier multiple required |
+| IDEA_MIN_VIEWS | 20000 | v11.1, 23 Dec 2026: the public views a film of another channel needs to back a premise (was: a multiple of its channel's usual) |
 
 **Owner**
 
@@ -326,12 +326,12 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Banned | 2 | phrase, reason |  |
 | Strategies | 9 | dimension, name, definition, status, plays, score_sum ... |  |
 | Episodes | 38 | episode_id, slot_et, premise, ptype, presentation_format, title ... |  |
-| Cost_Log | 17 | ts, episode_id, item, provider, units, inr ... |  |
+| Cost_Log | 18 | ts, episode_id, item, provider, units, inr ... |  |
 | Run_Log | 5 | ts, job, episode_id, level, message |  |
 | Revenue_Log | 4 | month, source, inr_received, note |  |
 | Trend_Brief | 6 | week, kind, item, detail, source, mark |  |
 | Lessons | 4 | ts, lesson, evidence, applies_to |  |
-| Playbook | 14 | rule_id, department, rule, metric, source, evidence ... | the older research rulebook (whatifs/playbook.py); NOT a Palace playbook |
+| Playbook | 17 | rule_id, department, rule, metric, source, evidence ... | the older research rulebook (whatifs/playbook.py); NOT a Palace playbook |
 | Strategy_Log | 7 | ts, dimension, action, name, replaces, mean_at_change ... |  |
 | Analytics | 28 | episode_id, yt_id, pulled, views, avg_view_pct, avg_view_sec ... |  |
 | Repairs | 5 | ts, file, error, result, pr |  |
@@ -353,7 +353,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Slop_Scores | 10 | ts, episode_id, slop, still, motion, template_sim ... |  |
 | Data_Rules | 8 | ts, key, kind, text, videos, effect ... |  |
 | Expiry_Calendar | 4 | item, expires, renew, reminded |  |
-| Backups | 3 | ts, name, file |  |
+| Backups | 4 | ts, name, file, counts |  |
 | Pilots | 8 | ts, id, bench_id, premise, hook, yt_id ... |  |
 | Outlier_Lab | 4 | ts, video_id, title, status |  |
 | Bakeoff | 3 | ts, models, card |  |
@@ -376,11 +376,11 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 32 | ts, id, kind, title, format, ask ... |  |
+| Specials | 33 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
-| Premise_Bench | 17 | bench_id, added, status, premise, headline, family ... |  |
+| Premise_Bench | 18 | bench_id, added, status, premise, headline, family ... |  |
 | Demand_Signals | 9 | ts, video_id, title, channel, views, channel_median ... |  |
 | Packaging_Tests | 15 | episode_id, yt_id, variant, title, thumb_text, thumb_file ... |  |
 | Comment_Queue | 11 | ts, episode_id, comment_id, author, kind, text ... |  |
@@ -460,6 +460,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/caretaker.py | Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). |
 | whatifs/carousel.py | Instagram 'Case Files' carousel per long episode: six slides from the episode's own stills and show plan. |
 | whatifs/cast.py | The Cast tab: recurring experts and rotating guests, no-repeat guest rotation, and the cast brief for the writer. |
+| whatifs/cellmoves.py | After a Merge the first job of any kind brings his Sheet the new settings: every one-time move of a cell, and the row of every new cell. |
 | whatifs/charts.py | Charts as PNG images for WhatsApp and the digests (real numbers only; no data = no chart). |
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
@@ -476,17 +477,20 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/dash.py | The phone dashboard's data snapshot and its taps (never contains secrets, scripts or unreleased premises). |
 | whatifs/data.py | Seed data loaded into the Sheet at setup: topic grids, banned list, strategy pools, director lessons. |
 | whatifs/deeptrial.py | The monthly Deep Trial: one long slot a month becomes a ~20-minute episode. |
-| whatifs/demand.py | Search-demand score for bench premises from the YouTube search API (no scraping). |
+| whatifs/demand.py | Search demand for bench premises from the YouTube search API (no scraping): did one film on this idea get there. |
 | whatifs/digests.py | The daily and weekly WhatsApp briefs, built only from the owner view. |
 | whatifs/doctor.py | v12 V4c step 4: the script doctor reads a finished long script once on the credit, offers single-line edits and keeps one only when code and a blind pair agree; it never holds a video. |
+| whatifs/dollar.py | What a dollar costs him in rupees, read once a day from the European Central Bank's free file. |
 | whatifs/drawn.py | Drawn by code (D6): the house kit and its closed scene language - a scene is DATA (a template, its slots, its cue words), checked, expanded, laid out and timed here alone. |
 | whatifs/drift.py | Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. |
 | whatifs/eleven.py | ElevenLabs bought through fal (no account of its own): the voice on Eleven v4 with the service's own word timings, a Short's music bed and its two moment sounds; Google's voice is the long videos' whole stand-by. |
 | whatifs/enforce.py | Hard enforcement of the researched breakout rules: writer instruction, one automatic fix, then the Feature Contract check. |
 | whatifs/engage.py | Engagement engine and emotion beats: typed, in-character audience prompts and one earned emotion beat in the writer brief. |
 | whatifs/episode.py | One full episode in resumable stages: plan (writing, voice, shots), assets (paid pictures and clips) and the final render with its checks and packaging. |
+| whatifs/factafter.py | A fact found wrong after publishing: a claim the fact check of a later film finds false, met in a public film of ours, is one card for him. |
 | whatifs/facts_watch.py | Platform Facts watcher: weekly fingerprint of the official change-log pages; a changed page is classified by the organisation (one call a week, never handed to the owner), and switched off it sends the owner one message. |
 | whatifs/fakes.py | Offline stand-ins for every model call (rehearsal mode WI_FAKE=1), including a fake prompt-cache server; zero cost. |
+| whatifs/feeling.py | The dead-film floor: does a stranger, sound off, see something done to a body that grows worse; its bars, its set and its exam, not run. |
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
@@ -499,6 +503,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/hooks.py | Opening-line candidates per episode: written, validated by code, scored by an independent judge; the best one opens the video. |
 | whatifs/hours.py | Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). |
 | whatifs/immersion.py | First-person immersion: the Immersion Director maps the script to a viewer-inside-the-scene vantage, sensation and camera effects. |
+| whatifs/inserts.py | The drawn moment of a form-D Short: one distance its sentence says, painted by code on the scene's own bought picture ("1 MILE"). Ships off (SHORT_INSERT_ON). |
 | whatifs/insights.py | Flag-gated learning and community extras (retention map and others), each fail-safe and bounded. |
 | whatifs/judgejob.py | PR 0: where the film judge is asked - in the job that made the Short, else in one job with ffmpeg that the tick starts. |
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
@@ -542,6 +547,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
 | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
+| whatifs/remake.py | A film a judge refuses is made again, once: cut again from what is paid, or its topic told once more with the reason. |
 | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
 | whatifs/replan.py | The mid-month re-planner: invests money that is truly free in breakout steps, each one a WhatsApp decision the owner can veto. |
 | whatifs/research.py | Audience and topic research before topic selection, with observed evidence kept apart from interpretation. |
@@ -567,7 +573,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/showfx.py | The trial's signature devices drawn by code at render time (reconstruction stack, HUD, jury meter, exhibit pins, teacup, letterbox). |
 | whatifs/similarity.py | Script similarity guard: a MinHash fingerprint of every final script, compared with the last 10. |
 | whatifs/slop.py | Slop Guard: one 0-100 'AI slop' risk score per video from existing measurements. |
-| whatifs/smallwatch.py | The small channels' daily watch: their Shorts at 3 times their channel's usual views, filed as proof of demand. |
+| whatifs/smallwatch.py | The small channels' daily watch: their Shorts of 20,000 views or more, filed as proof of demand. |
 | whatifs/sound.py | Sound design: code-generated textures under the shots, per-world beds, story events and a music bed that moves. |
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
@@ -577,7 +583,9 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
 | whatifs/stranger.py | The stranger's eye and ear: one judge that sees only the finished film (or hears only the voice take); code decides. |
 | whatifs/tableread.py | The optional table read of writers' room v1 (off by default; room v2 does not use it) and its with/without comparison. |
+| whatifs/takeback.py | A merged repair of the Repair Bot that turns the tests of main red is taken back by a pull request of the same bot, and he reads one line. |
 | whatifs/topicgate.py | The topic gate: one judge of a topic and of the first words spoken, before any voice is paid, and the run that proves it. |
+| whatifs/topicroad.py | The road of a Short's topic: 30 found, 8 kept by free code, the proven judge decides; until it is proven a live hit of others comes first and nothing is held. |
 | whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
@@ -589,6 +597,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/voice_trial.py | The one voice trial: the same lines of a Short three ways (directed, on the Pro voice model, a second voice), one tap each; his silence keeps the first. |
 | whatifs/voiceq.py | Designed character voices (by voice ID) and voice loudness. |
 | whatifs/wa.py | The WhatsApp control room: interactive buttons inside the 24-hour window, the approved template outside it, and inbound owner messages. |
+| whatifs/wordcheck.py | One free word check of a form D Short before its voice: words that hurt us, and a title we studied. |
 | whatifs/ypp.py | The North-Star tracker: weekly YouTube Analytics progress toward the Partner Program thresholds. |
 | whatifs/org/__init__.py | The Organisation: the departments and work stages every org module shares (Knowledge Palace now; memos, runner and registry build on these). |
 | whatifs/org/appetite.py | The appetite engine (B3, items 141 and 148 to 150): every hour of a long video's first 48 it is read - views, likes, comments and the authors who ask for more - one row a video and hour. |
@@ -764,7 +773,7 @@ By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, pol
 |---|---|---|---|---|---|---|
 | D0 | Owner Office | tick | desk (whatifs/org/desk.py) | brief | - | WA_ON, DASH_ON |
 | D1 | Strategy & Planning | daily | review (whatifs/cli.py) | brief | - | STANDARD_MAX_LONG_PER_MONTH, PUBLISH_DAYS, VIDEOS_PER_MONTH_EST, FORMAT_SHARE_F1, FORMAT_SHARE_F2, FORMAT_SHARE_F3, THINK_BOOST_VARIANTS, SHORTS_PER_WEEK, SHORTS_PER_MONTH, MOVING_SHARE_LONG, DEEP_TRIAL_ON, CASEFILES_ON, DRAWN_SHARE_PCT, EXPLORE_ROUNDS_WEEK, DEPT_LINE_N, DEPT_LINE_HIST_MIN, DEPT_LINE_BAND_PCT |
-| D2 | R&D - Research | daily | daily (whatifs/cli.py), weekly (whatifs/cli.py), observe (whatifs/cli.py), brief (whatifs/cli.py), trends (whatifs/cli.py) | brief | 300 | RESEARCH_ON, IDEA_MIN_MULTIPLE, RESEARCH_PER_WEEK, ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA |
+| D2 | R&D - Research | daily | daily (whatifs/cli.py), weekly (whatifs/cli.py), observe (whatifs/cli.py), brief (whatifs/cli.py), trends (whatifs/cli.py) | brief | 300 | RESEARCH_ON, IDEA_MIN_VIEWS, RESEARCH_PER_WEEK, ASPECT_STALE_DAYS, OBS_CAP_INR, OBS_PAIRS_PER_WEEK, OBS_HIT_MULT, OBS_ALPHA |
 | D3 | Review Board | weekly | assess (whatifs/cli.py) | brief | 120 | BOARD_MIN_EVIDENCE |
 | D4 | Creative - Ideation & Writers' Room | episode | write (whatifs/episode.py), draft (whatifs/preview.py) | brief | - | ROOM_MODE, ROOM_V2_DRAFTS, REHOOK_MAX_GAP_SEC, JOKE_EVERY_SEC_LONG, COLD_OPEN_LORE_FREE_SEC, DOCTOR_SHARE_PCT |
 | D5 | Packaging | episode | package (whatifs/episode.py), rescue (whatifs/manage.py) | brief | - | PROMISE_BY_SEC |
@@ -858,7 +867,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 | DEPT_LINE_HIST_MIN | D1 | int | 3 to 20 | 1 | up: it weakens a quality gate | the next complete run |
 | DEPT_LINE_BAND_PCT | D1 | int | 2 to 40 | 2 | up: it weakens a quality gate | the next complete run |
 | RESEARCH_ON | D2 | bool | - | - | off: it switches off something you rely on | research |
-| IDEA_MIN_MULTIPLE | D2 | float | 2 to 20 | 2 | down: it weakens a quality gate | idea_evidence |
+| IDEA_MIN_VIEWS | D2 | int | 5000 to 1e+06 | 50000 | down: it weakens a quality gate | idea_evidence |
 | RESEARCH_PER_WEEK | D2 | int | 1 to 8 | 2 | up: it costs more money | research_cadence |
 | ASPECT_STALE_DAYS | D2 | int | 14 to 120 | 15 | - | aspect_map |
 | OBS_CAP_INR | D2 | int | 0 to 150 | 50 | up: it costs more money | research_cadence |
@@ -1041,7 +1050,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 15 | 0.702 | 10.53 |
-| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| 3 scripts, the blind jury, one fix | 1 | 124.0 | 124.0 |
 | the guide's voice, by the second | 1 | 2.9826 | 2.98 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
@@ -1050,13 +1059,13 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 97.41 |
+| one video | | | 185.41 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
 | the start picture of each beat | 19 | 0.702 | 13.34 |
-| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| 3 scripts, the blind jury, one fix | 1 | 124.0 | 124.0 |
 | the guide's voice, by the second | 1 | 3.5249 | 3.52 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
@@ -1065,13 +1074,13 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 100.91 |
+| one video | | | 188.91 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | every second of the Short but the loop's: clips of the hero model | 7 s | 4.095 | 28.67 |
 | the start picture of each beat | 1 | 0.702 | 0.7 |
-| 3 scripts, the blind jury, one fix | 1 | 36.0 | 36.0 |
+| 3 scripts, the blind jury, one fix | 1 | 124.0 | 124.0 |
 | the guide's voice, by the second | 1 | 2.9826 | 2.98 |
 | the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
 | the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
@@ -1080,17 +1089,17 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a Short's title and description in its first languages (one call; a second only after a failed first) | 2 | 2.0 | 4.0 |
 | the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 7 s | 0.117 | 0.82 |
 | the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 96.0 |
+| one video | | | 184.0 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 98.53 | 1280.86 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 186.53 | 2424.86 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5756.71 |
+| one month | | | 6900.71 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
@@ -1145,6 +1154,11 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Pick the Shorts' voice | voice_trial | card | needs | nothing changes; it is reported in the morning message |
 | Before it goes public | prepublic | card | needs | nothing changes; it is reported in the morning message |
 | A serious audit finding | audit_p0 | card | needs | nothing changes; it is reported in the morning message |
+| Google Drive is full | drive_full | card | needs | nothing changes; it is reported in the morning message |
+| A film was changed | film_changed | card | needs | nothing changes; it is reported in the morning message |
+| A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
+| Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
+| A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
 | Budget guard | budget_guard | card | money | nothing changes; it is reported in the morning message |
@@ -1180,7 +1194,6 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |
-| Money for owed videos | owed_money | card | money | nothing changes; it is reported in the morning message |
 | Your Google credit | google_credit | card | money | it waits on your list |
 | Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |

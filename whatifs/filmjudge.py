@@ -212,6 +212,21 @@ def code_gates(m):
     if NO_FADE and (m.get("fade") is not False): bad.append("fade")
     return bad
 
+RECORD_ONLY = ("median_shot_s", "longest_shot_s", "third_rate_per_10s")      # list 2, row 1 (23 Dec 2026): at most 5 of the study's 33 hits pass these three - recorded, never a hold (cell FILM_PACE_HOLDS). NOT in version(): GATES is unchanged
+
+def held_gates(m):
+    """code_gates, without the three pace numbers while FILM_PACE_HOLDS is FALSE: what a film is HELD for."""
+    return [k for k in code_gates(m) if k not in RECORD_ONLY or S("FILM_PACE_HOLDS", bool)]
+
+def still_time(path):
+    """The percent of the film in which nothing moves: a frame each 0.1 s at 36 x 64 in grey; still = the mean change to the next one is under 1 of 255."""
+    import numpy as np
+    r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(path), "-an", "-vf", "fps=10,scale=36:64,format=gray", "-f", "rawvideo", "-"], capture_output=True, timeout=300)
+    f = np.frombuffer(r.stdout, np.uint8).astype(np.int16)
+    if r.returncode != 0 or f.size < 2 * 36 * 64: raise RuntimeError(f"the film's movement could not be read (ffmpeg {r.returncode})")
+    f = f[:f.size // (36 * 64) * 36 * 64].reshape(-1, 36 * 64); d = np.abs(np.diff(f, axis=0)).mean(axis=1)
+    return round(100.0 * float((d < 1.0).mean()), 1)
+
 def failed_measured(m):
     """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""
     there = lambda k: m.get(k) is True if k == "fade" else all(x is not None for x in (m.get(k) if isinstance(m.get(k), (list, tuple)) else [m.get(k)]))
@@ -1165,8 +1180,10 @@ def film_verdict(film_id, kind, path=None):
     except Exception as e: return void(f"its master could not be had: {e}")
     try: m = measures(p, str(row.get("script") or ""))
     except Exception as e: return void(f"its master could not be measured: {e}", digest=digest)
-    ev = {"form": form, "digest": digest, "version": v, "measures": m}
-    bad = code_gates(m)
+    try: still = still_time(p)
+    except Exception as e: still = None; log(f"film judge: the still time of {fid} was not read: {scrub(str(e))[:120]}", "WARN", fid)
+    ev = {"form": form, "digest": digest, "version": v, "measures": dict(m, still_pct=still)}
+    bad = held_gates(m)                                           # list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
         return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))

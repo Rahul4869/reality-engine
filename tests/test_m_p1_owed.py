@@ -96,48 +96,12 @@ def test_what_a_month_does_not_make_is_carried_until_made(his_plan):
 
 def _owed_cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]
 
-def test_a_carried_short_the_money_cannot_hold_waits_with_one_figure_line(his_plan):
-    """month_fit false: ONE card with ONE figure, one button; the 5 are still owed (carried), nothing dropped. RED: (0, 0) and a log line."""
+def test_a_carried_short_the_money_cannot_hold_waits_and_nobody_is_asked(his_plan):
+    """month_fit false: the 5 are still owed (carried through January) and no card asks for money (the open rows, row 9, 23 Dec 2026; his items 814, 830). It was one card with one figure and its tap."""
     _december_of(13); his_plan["fits"] = False
     jan = T("2027-01-01 02:00")
-    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 28      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 32. P2: the long videos of this fixture are P2's
-    cards = _owed_cards()
-    assert len(cards) == 1, cards
-    fig = MU.owed_figure(5)
-    assert fig == int(round(5 * G.short_inr())) and fig > 0
-    assert cards[0]["text"] == f"5 Shorts owed from December cost Rs {fig:,} more than this month's money holds; they are made when you say so.", cards[0]["text"]
-    assert json.loads(cards[0]["buttons"]) == [[f"Add Rs {fig:,}", f"OWEDMONEY 2027-01 {fig}"]]
-    assert sum(ch.isdigit() for ch in cards[0]["text"].replace(f"{fig:,}", "")) == 1      # one figure (and the count)
-    MU.owed_card(5, jan); assert len(_owed_cards()) == 1                                      # one card a month
-
-def test_his_tap_on_that_figure_makes_them(clock, his_plan):
-    """D-P1: his tap writes that month's MONTH_CAP_OVERRIDES = the cap + the figure, and the all-in limit yields to an override he tapped above it."""
-    _december_of(13); his_plan["fits"] = False
-    jan = T("2027-01-01 02:00")
-    core.set_setting("MONTH_CAP_OVERRIDES", "2026-12=15203")
-    clock[0] = jan
-    MU.turn(jan); card = _owed_cards()[0]; fig = MU.owed_figure(5)
-    was = core.now_utc
-    cap = G.cap_inr()
-    assert NT.answer(card["id"], json.loads(card["buttons"])[0][1], who="dash")
-    ov = G.month_override_inr(core.now_utc().strftime("%Y-%m"))
-    assert ov == pytest.approx(cap + fig), (ov, cap, fig)
-    from whatifs import allin as AI
-    core.set_setting("BUDGET_ALL_TAP_AT", "2026-12-18T05:00:00Z 20000")
-    mk = core.now_utc().strftime("%Y-%m")
-    if mk not in AI.OVERRIDES: assert AI.limit(mk, ov) == ov                                 # above cells_most_inr(): his tapped figure stands
-    assert NT.answer(card["id"], json.loads(card["buttons"])[0][1], who="dash")             # twice: nothing more
-    assert G.month_override_inr(mk) == pytest.approx(cap + fig)
-    assert G.cap_inr() == pytest.approx(cap + fig)                                          # the month's money now holds them
-    assert was is core.now_utc
-
-def test_a_job_cannot_tap_the_figure(clock, his_plan):
-    """Only the exact choice, only from his dashboard."""
-    _december_of(13); his_plan["fits"] = False
-    clock[0] = T("2027-01-01 02:00"); MU.turn(clock[0]); card = _owed_cards()[0]
-    before = core.S("MONTH_CAP_OVERRIDES")
-    assert NT.answer(card["id"], json.loads(card["buttons"])[0][1], who="tick").startswith(NT.UNDONE)
-    assert core.S("MONTH_CAP_OVERRIDES") == before
+    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 28      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27
+    assert _owed_cards() == []
 
 def test_the_week_cap_gives_way_only_to_owed_shorts(his_plan):
     """The cadence's own Shorts stop at the week cap; owed ones pass it (still at most 3 a day). RED: refused at the cap."""
@@ -150,15 +114,13 @@ def test_the_week_cap_gives_way_only_to_owed_shorts(his_plan):
     assert SH.cadence(now) == (False, "3 of 3 Shorts were made in the last 7 days")
 
 def test_the_split_never_cuts_the_count(his_plan, monkeypatch):
-    """Money short: the one-figure card and the Shorts wait for his word - never 'this month's money pays N Shorts' alone. RED: shorts2.py's split line."""
+    """Money short: the Shorts wait for the money, no card is sent, and the month still owes them (the open rows, row 9: it was one card with one figure)."""
     core.set_setting("SPLIT_ON", "TRUE"); _his_december()
     now = T("2026-12-24 12:00")
     monkeypatch.setattr(G, "split", lambda now=None: {"fits": False, "fit": 2, "plan": 18, "days_left": 8, "free_inr": 0.0})
     ok, why = SH.cadence(now)
-    assert not ok and "wait for your word" in why and "money pays" not in why, why
-    cards = _owed_cards(); fig = MU.owed_figure(16)
-    assert len(cards) == 1 and cards[0]["text"].startswith(f"16 Shorts owed this month cost Rs {fig:,} more"), cards
-    SH.cadence(now); assert len(_owed_cards()) == 1
+    assert not ok and "money pays 2 Shorts" in why, why
+    assert _owed_cards() == [] and MU.month_count("2026-12", now) == 18
 
 def test_room_for_one_reads_the_months_count(his_plan, monkeypatch):
     """The month's count while the push runs is 18, not SHORTS_PER_MONTH's 12: a 13th Short has room."""

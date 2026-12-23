@@ -203,7 +203,7 @@ ROUTES = {
     "council_gemini": ("board_g", "judge"), "council_claude": ("board_c", "judge"),      # v12 B6b: the Council's jury - the Board's own chains
     "owner_desk": ("board_c", "judge"),      # v12 B-OWNER (PART 5, R17 (9 c)): his input is weighed by the Board's own chain - strong, one family, no cheap fall-back (hard rule 9)
 }
-SAVER_MEDIUM = ("scout", "showrunner", "bible", "premise_judge", "memo", "objections", "director", "director_read", "hooks", "packager", "immersion")
+SAVER_MEDIUM = ("scout", "showrunner", "bible", "memo", "objections", "director", "director_read", "immersion")      # the open rows, row 5 (23 Dec 2026): the first line (hooks), the topic judge (premise_judge) and the package (packager) think at their full level
 CHAIN_EFFORT = {"opus": "creative", "fable": "creative", "sonnet": "edit", "haiku": "chore"}
 
 def _json_setting(key):
@@ -995,6 +995,18 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     raise RuntimeError(f"all models failed for {task}: {last}")
 
 # ---------------------------------------------------------------- v9: Message Batches for non-urgent jobs (50 % price; bounded wait, then the normal path)
+WAITED = {"s": 0.0}            # the seconds this job has waited for half-price answers
+
+def _wait_left_s():
+    """How long this job may still wait for half-price answers: the daily job BATCH_JOB_WAIT_MIN minutes in all (its hour is one for everything), any other job as before."""
+    most = S("BATCH_JOB_WAIT_MIN", float)
+    return max(0.0, most * 60 - WAITED["s"]) if most > 0 and JOB.get("name") == "learn" else float("inf")
+
+def wait_over(what, need_min=1):
+    """True (one log line) when less than need_min minutes of the daily job's wait are left: `what`, which asks for half-price answers, is started by the next daily job - nothing asked, nothing paid."""
+    if _wait_left_s() >= need_min * 60: return False
+    log(f"{what} starts in the next daily job: this one has waited {WAITED['s'] / 60:.0f} minutes for half-price answers already"); return True
+
 def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=None, fake_key=None, temperature=0.8, force=False, max_wait_min=None):
     """One non-urgent Claude call through the Message Batches API when BATCH_ON (bench refill, monthly brief, strategy, research brief). The batch is
     polled for at most BATCH_MAX_WAIT_MIN minutes; on any error or timeout it is cancelled and the SAME request goes through ask() once (never two paid
@@ -1005,7 +1017,7 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
     _ring_fence(role)                                                      # v12 V4b step 9: the door
     chain_key, ecls = route(role)
     if ASK_TAPS: system = _tap(role, system, prompt)
-    if FAKE or not (S("BATCH_ON", bool) or force) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c":
+    if FAKE or not (S("BATCH_ON", bool) or force) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c" or _wait_left_s() < 60:      # 23 Dec 2026: the daily job's wait is used up: this small call at the normal price
         return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
     from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed
     if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()) or (PREPROD["on"] and PREPROD["deadline"] and PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S <= time.time() + 60):      # REVIEW1 B8: a job whose guard leaves under a minute of waiting never creates a batch only to cancel it
@@ -1028,9 +1040,10 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         r = requests.post(ANTH + "messages/batches", headers=headers, json={"requests": [{"custom_id": "r1", "params": body}]}, timeout=60)
         if r.status_code >= 300: raise RuntimeError(f"batch create {r.status_code}: {r.text[:200]}")
         bid = r.json()["id"]; t0 = time.time(); end_ = t0 + float(max_wait_min or S("BATCH_MAX_WAIT_MIN", float)) * 60
+        end_ = min(end_, t0 + _wait_left_s())
         if PREPROD["on"] and PREPROD["deadline"]: end_ = min(end_, PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S)      # LONG L4 (G1, B4): never past the job's own guard - the close (and the direct call, the save) fit before it
         while time.time() < end_:
-            time.sleep(max(0.0, min(60, 10 + (time.time() - t0) / 10, end_ - time.time())))
+            nap = max(0.0, min(60, 10 + (time.time() - t0) / 10, end_ - time.time())); time.sleep(nap); WAITED["s"] += nap
             st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json()
             if st.get("processing_status") == "ended": break
         else:

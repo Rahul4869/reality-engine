@@ -1226,9 +1226,11 @@ def kling4_proposal():
             f"costs about Rs {extra:.0f} in total, so it fits: set KLING_CLIPS to 4 in Settings to use it (set it back to 3 any time).")
 
 def gemini_left_usd():
-    """Estimated prepaid Gemini credit left (GEMINI_FUNDED_USD minus everything logged for provider google, TTS included). None = not tracked."""
+    """Estimated prepaid Gemini credit left (GEMINI_FUNDED_USD minus everything logged for provider google, TTS included; what his Ultra credit paid is not taken from it:
+    finance.google_credit_paid_usd). None = not tracked."""
+    from whatifs.org import finance as FIN
     f = S("GEMINI_FUNDED_USD", float)
-    return None if f <= 0 else f - lifetime_spend_usd("google")
+    return None if f <= 0 else f - lifetime_spend_usd("google") + FIN.google_credit_paid_usd()
 
 def publish_days():
     """v9.4a: the publishing days of the current mode (Runway: RUNWAY_PUBLISH_DAYS)."""

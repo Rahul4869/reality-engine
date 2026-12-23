@@ -63,7 +63,7 @@ def test_idea_gate_needs_outlier_evidence_once_data_exists(setting):
     st = core.store(); setting("IDEA_MIN_SIGNALS", "2")
     ctx = {"room": {"spine": {"premise": "What if the Moon left?"}}}
     assert CON.p_idea_evidence(ctx)[0] == CON.NA                                       # no outlier data yet: honest NA, not a fake pass
-    st.append("Demand_Signals", [{"video_id": f"v{i}", "multiple": 6 + i} for i in range(3)])
+    st.append("Demand_Signals", [{"video_id": f"v{i}", "views": 60_000 + i} for i in range(3)])
     st.append("Premise_Bench", [{"bench_id": "B1", "premise": "What if the Moon left?", "status": "USED", "demand_json": json.dumps({"source_video_id": "v1"})}])
     assert CON.p_idea_evidence(ctx)[0] == "PASS"
     st.append("Premise_Bench", [{"bench_id": "B2", "premise": "What if socks were alive?", "status": "USED", "demand_json": "{}"}])

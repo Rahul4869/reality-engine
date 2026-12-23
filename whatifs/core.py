@@ -65,13 +65,13 @@ TABS = {
                   "reel3_yt", "reel4_yt", "ig3", "ig4", "fb3", "fb4", "pkg_check", "teacup_json", "kids_check", "render_min", "atmos_json", "shots_json", "drop_posted",
                   "uploaded_at", "public_at", "hd_gate", "voice"],     # v12 B-OWNER (PART 9, step 10): when the long video went up, the time YouTube publishes it now (the HD gate is its one writer; empty = the slot), the gate's line     # v9: teacup placements (t, x, y, scale)     # v8.5 (new columns go at the END so older Sheets keep their order)
  "Cost_Log":     ["ts", "episode_id", "item", "provider", "units", "inr",
-                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid"],      # v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
+                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job"],      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
  "Revenue_Log":  ["month", "source", "inr_received", "note"],
  "Trend_Brief":  ["week", "kind", "item", "detail", "source", "mark"],      # UPDATE 1 U11: mark = done by us / can do now / needs (notdone.py)
  "Lessons":      ["ts", "lesson", "evidence", "applies_to"],
- "Playbook":     ["rule_id", "department", "rule", "metric", "source", "evidence", "status", "added", "plays_on", "sum_on", "plays_off", "sum_off", "note", "mark"],      # UPDATE 1 U11: mark (notdone.py)      # v8.7: research-graded rules (K68)
+ "Playbook":     ["rule_id", "department", "rule", "metric", "source", "evidence", "status", "added", "plays_on", "sum_on", "plays_off", "sum_off", "note", "mark", "for", "gap", "since"],      # LEARN D: + for ("short" = a rule for the Shorts, "" = the long videos), gap (its measured gap), since (the day its status began) AT THE END; UPDATE 1 U11: mark (notdone.py)      # v8.7: research-graded rules (K68)
  "Strategy_Log": ["ts", "dimension", "action", "name", "replaces", "mean_at_change", "note"],      # v8.6: every automatic strategy change, its evaluation and any rollback
  "Analytics":    ["episode_id", "yt_id", "pulled", "views", "avg_view_pct", "avg_view_sec", "ret30", "ctr", "ctr_kind", "likes", "shares", "subs", "score", "from_shorts", "diagnosis", "data_note", "shorts_views", "shorts_subs",
                   "impressions", "wtpi", "rel30", "rel_avg", "engaged_views", "days", "first_json", "ripe_views", "ripe_sec", "ripe_at"],      # v12 V4 (appended): the RIPE reading of a long video, ARM_RIPE_DAYS after its slot (rule ARMS)      # v12 V2c-b (appended): days = processed days a Short's reading covers, first_json = its first LADDER_READ_DAYS days
@@ -100,7 +100,7 @@ TABS = {
  "Slop_Scores":     ["ts", "episode_id", "slop", "still", "motion", "template_sim", "voice_flatness", "opening_repeat", "fingerprint", "opening"],   # v10 (K137)
  "Data_Rules":      ["ts", "key", "kind", "text", "videos", "effect", "started_at_video", "confirmed_at_video"],      # v10 (K138): Retention Microscope rules
  "Expiry_Calendar": ["item", "expires", "renew", "reminded"],             # v10 (K140): keys, tokens and plans that expire
- "Backups":         ["ts", "name", "file"],                                 # v10 (K140): weekly Sheet backups on Drive
+ "Backups":         ["ts", "name", "file", "counts"],                                 # v10 (K140): weekly Sheet backups on Drive
  "Pilots":          ["ts", "id", "bench_id", "premise", "hook", "yt_id", "views", "bonus"],     # v10 (K141): premise test Shorts
  "Outlier_Lab":     ["ts", "video_id", "title", "status"],                  # v10 (K142): videos watched by the Outlier Lab
  "Bakeoff":         ["ts", "models", "card"],                               # v10 (K143)
@@ -111,7 +111,7 @@ TABS = {
  "Reach":           ["key", "date", "video_id", "impressions", "ctr", "updated"],   # v11 (K162): Reporting API channel_reach_basic_a1
  "Breakout_Scores": ["ts", "episode_id", "format", "score", "grade", "weakest", "components", "missing"],   # v11 (K158)
  "Obs_Pairs": ["id", "week", "ring", "chan", "chan_h", "small", "kind", "hit_id", "sib_id", "hit_date", "sib_date", "collected", "sheet_hit", "sheet_sib", "state", "inr", "purged"],   # v12 V5 step 6: NO column for a view count, a median or a multiple
- "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark"],   # UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring, length, age and multiple stay)
+ "Small_Watch": ["id", "ts", "ring", "channel", "channel_id", "video_id", "title", "length_s", "age_d", "views", "usual", "multiple", "published", "purged", "mark"],   # UPDATE 1 U2: the small channels' hits, filed daily by whatifs/smallwatch.py (21 days on, only ring and mark stay; usual and multiple are empty since 23 Dec 2026)
  "Monitor48":       ["yt_id", "video_key", "kind", "published", "v24", "v48", "updated", "wait"],                # v11 (K158); JOB 38 (G2): + wait (the mark a Short waits on YouTube Analytics for) AT THE END
  "Breakout_Queue":  ["ts", "video_key", "status", "plan", "left", "due", "done"],          # v12 V2c-b: + due (the clock of a winner's follow-up), done (the Short that paid it)
  "Jury_Log":        ["ts", "episode_id", "stage", "judge", "order", "ranking", "n"],   # v11 (K157): every blind jury decision (judges are scored later)
@@ -124,16 +124,16 @@ TABS = {
  "Model_Changes":   ["ts", "role", "from", "to", "why", "kind", "detail"],   # v10.1 (K150): every automatic model switch; v12 DRIFT: + kind (candidate / switch / rollback / api), detail
  "Viewer_Questions": ["ts", "video_id", "comment_id", "author", "text", "used"],   # v10.1 (K147)
  "Carousels":       ["ts", "episode_id", "files", "caption", "status", "ig_id"],     # v10.1 (K149)
- "Specials":        ["ts", "id", "kind", "title", "format", "ask", "yt_id", "ig", "fb", "status", "views_7d", "file", "premise", "hook", "script", "sec", "made", "sha", "cover", "checks", "line_map", "stranger", "voice", "voice_tries", "draft", "hook_score", "hook_tries", "outcome", "steps", "turns", "slate", "follow_of"],      # the hit join (22 Dec): + follow_of (the hit whose follow-up this Short tells, a planned one too: shorts2.hit_made) AT THE END; JOB 57: + slate (the launch slate row the Short was made from: shorts2._slate_topic) AT THE END; DESK B3+: + turns (form D's stake and count: formats.turns_text) AT THE END; STAGE 1B J8: + steps (how the Short passed each step: shorts2.STEP_CODES), AFTER job 38's outcome (append-only, merge of job 48);      # JOB 38 (G3): + outcome (form D's ending, formats.OUTCOMES) AT THE END;      # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once keeps its script (draft) and its voice tries;      # v12 B8 step 11 R1 111 (i): + line_map (a Short's spoken lines on its voice track and the picture under each; learning reads it at the Short's own 7 d memo)      # v12 B-OWNER (PART 7): + checks ("pass" = its check result recorded at making; nothing writes it yet)      # v12 V2c-b2: + made (when the Short's file was finished: what counts as MADE, apart from where its upload stands), sha (of the master file), cover (Drive id)      # v11: + file (Drive id for approval; was dropped), premise     # v10 (K134): cast intro + twice-monthly special reels (format learning)           # v10 G4: localized titles/descriptions set
+ "Specials":        ["ts", "id", "kind", "title", "format", "ask", "yt_id", "ig", "fb", "status", "views_7d", "file", "premise", "hook", "script", "sec", "made", "sha", "cover", "checks", "line_map", "stranger", "voice", "voice_tries", "draft", "hook_score", "hook_tries", "outcome", "steps", "turns", "slate", "follow_of", "trial"],      # LEARN D: + trial (the rule on trial and this Short's side, "PBxxxxxx:on" or ":off", then ":read" once counted: playbook.short_arm) AT THE END; the hit join (22 Dec): + follow_of (the hit whose follow-up this Short tells, a planned one too: shorts2.hit_made) AT THE END; JOB 57: + slate (the launch slate row the Short was made from: shorts2._slate_topic) AT THE END; DESK B3+: + turns (form D's stake and count: formats.turns_text) AT THE END; STAGE 1B J8: + steps (how the Short passed each step: shorts2.STEP_CODES), AFTER job 38's outcome (append-only, merge of job 48);      # JOB 38 (G3): + outcome (form D's ending, formats.OUTCOMES) AT THE END;      # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once keeps its script (draft) and its voice tries;      # v12 B8 step 11 R1 111 (i): + line_map (a Short's spoken lines on its voice track and the picture under each; learning reads it at the Short's own 7 d memo)      # v12 B-OWNER (PART 7): + checks ("pass" = its check result recorded at making; nothing writes it yet)      # v12 V2c-b2: + made (when the Short's file was finished: what counts as MADE, apart from where its upload stands), sha (of the master file), cover (Drive id)      # v11: + file (Drive id for approval; was dropped), premise     # v10 (K134): cast intro + twice-monthly special reels (format learning)           # v10 G4: localized titles/descriptions set
  "WA_Outbox":       ["ts", "wamid", "action_id", "kind", "status"],          # v9.4b: WhatsApp messages sent and their delivery status
  "WA_Chat":         ["ts", "msg_id", "who", "text"],                         # v9.4b: the owner chat (private Sheet; never in logs)                      # v9.4b: dashboard taps handled (the page clears "Queued" from these)
  "Owner_Actions":   ["id", "created", "tier", "kind", "episode_id", "text", "buttons", "default_action", "expires_at", "status", "answered_at", "answer", "channel", "delivered_at", "dedupe_key", "urgent",
                      "count", "last_at", "last_text"],      # v9.4a (WP4): every owner message, button, default and answer; v12 B-OWNER: an alarm is an incident - its repeats are counted on its row (count, last_at, last_text), never a second alarm
  # v8.11 (created by Setup and by the daily learning job on older Sheets)
  "Premise_Bench":   ["bench_id", "added", "status", "premise", "headline", "family", "ptype", "claude_score", "gemini_score", "combined", "criteria_json",
-                     "source", "episode_id", "used_at", "note", "src", "demand_json"],      # v9: src = outlier | original | comment                                              # pre-scored approved premises; the scout draws from here first
+                     "source", "episode_id", "used_at", "note", "src", "demand_json", "touched"],      # list 2, row 9: touched = is it about a thing the viewer touches every week (topicroad.touched: noted, never asked) AT THE END      # v9: src = outlier | original | comment                                              # pre-scored approved premises; the scout draws from here first
  # v9 (stage 1): "Reality on Trial"
- "Demand_Signals":  ["ts", "video_id", "title", "channel", "views", "channel_median", "multiple", "published", "used"],     # v9: outlier videos (demand evidence)
+ "Demand_Signals":  ["ts", "video_id", "title", "channel", "views", "channel_median", "multiple", "published", "used"],     # v9: films of others many people watched (demand evidence); channel_median and multiple are empty since 23 Dec 2026
  "Packaging_Tests": ["episode_id", "yt_id", "variant", "title", "thumb_text", "thumb_file", "status", "window_start", "window_end", "views_start", "views_end",
                      "views_per_hour", "ctr", "picked_by", "created"],                                          # v9: 3 pairs, owner pick, rotation result
  "Comment_Queue":   ["ts", "episode_id", "comment_id", "author", "kind", "text", "draft", "status", "replied_at", "mined", "sift"],     # v9: triaged comments (untrusted text)
@@ -254,6 +254,7 @@ class LocalStore:
         for t in TABS: self.d.setdefault(t, [])
         self.save()
     def rows(self, tab): return [dict(r) for r in self.d.get(tab, [])]
+    def cell_counts(self): return {t: len(r) * len(TABS.get(t, [])) for t, r in self.d.items()}      # the open rows, row 13: how full it is, tab by tab
     def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
     def hold(self, tabs, keep_s): return 0      # JOB 2B N1: the tick's one batch read - this store reads its own file, it keeps nothing
     def headers(self, tabs): return {t: list(TABS.get(t, [])) for t in tabs}      # PATCH1 E1: row 1 of many tabs at once (firstrun group 3) - here TABS' columns
@@ -269,6 +270,14 @@ class LocalStore:
             if str(r.get(key_col)) == str(key):
                 r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]}); self.save(); return True
         return False
+    def update_many(self, tab, key_col, changes):
+        """Several rows in one write: {key: {column: value}} (the first row of each key). Returns how many rows were changed."""
+        left, n = {str(k): v for k, v in changes.items()}, 0
+        for r in self.d.get(tab, []):
+            c = left.pop(str(r.get(key_col)), None)
+            if c: r.update({k: _cell(v) for k, v in c.items() if k in TABS[tab]}); n += 1
+        if n: self.save()
+        return n
     def update_where(self, tab, match, changes):
         """v8.9.1: update the first row matching ALL the given columns (e.g. dimension AND name)."""
         for r in self.d.get(tab, []):
@@ -343,6 +352,10 @@ class SheetStore:
                 if missing:
                     self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW",
                               json={"values": [header + missing]})
+    def cell_counts(self):
+        """The open rows, row 13 (23 Dec 2026): the cells of every tab as Google counts them (its grid, empty ones too): 10 million is the most one Sheet may hold."""
+        g = {p["title"]: p.get("gridProperties") or {} for p in (s["properties"] for s in self._req("GET", self.API + self.id + "?fields=sheets.properties(title,gridProperties)").get("sheets", []))}
+        return {t: int(x.get("rowCount") or 0) * int(x.get("columnCount") or 0) for t, x in g.items()}
     def widen(self, tab, ncols):
         """v8.9.1 (fix): a tab created with the default 26 columns (A-Z) cannot take a header or row wider than that (Episodes has 28 columns, AA-AB):
         the write fails with 'exceeds grid limits'. Columns are appended until the tab is wide enough. Returns the number of columns added."""
@@ -428,6 +441,17 @@ class SheetStore:
                 self._req("PUT", self.API + self.id + f"/values/{tab}!A{n}?valueInputOption=RAW", json={"values": [full]})
                 return True
         return False
+    def update_many(self, tab, key_col, changes):
+        """Several rows in ONE request (the desk, 23 Dec 2026: 300 single writes took the daily job 11 minutes): {key: {column: value}}, the first row of each key; only the
+        named cells are written, so nothing another process changed meanwhile is written back. Returns how many rows were changed."""
+        v = self._all(tab, fresh=True)
+        if not v: return 0
+        hdr = v[0]; ki = hdr.index(key_col); left, data, hit = {str(k): c for k, c in changes.items()}, [], 0
+        for n, row in enumerate(v[1:], start=2):
+            c = left.pop(str(row[ki]) if ki < len(row) else "", None)
+            if c: hit += 1; data += [{"range": f"{tab}!{col_letter(hdr.index(k) + 1)}{n}", "values": [[_cell(x)]]} for k, x in c.items() if k in hdr]
+        if data: self._req("POST", self.API + self.id + "/values:batchUpdate", json={"valueInputOption": "RAW", "data": data})
+        return hit
     def update_where(self, tab, match, changes):
         """v8.9.1: update the first row matching ALL the given columns (e.g. dimension AND name), so two strategies that share a name in different
         dimensions can never overwrite each other."""
@@ -520,6 +544,8 @@ DEFAULTS = {
  "META_GRAPH_VERSION": ("v24.0", "Facebook/Instagram Graph API version; raise it when Meta retires this one"),
  # automation
  "AUTO_MERGE_REPAIRS": ("FALSE", "AF-L7b: FALSE = every repair waits for your one tap (Merge) - the safe default; TRUE = the repair bot merges itself if all tests pass, the fix adds no new network/key/shell code AND the file is not one of the protected money / quality / publishing files (those always wait for you)"),
+ "REPAIR_TAKE_BACK": ("FALSE", "The open rows, row 16 (23 Dec 2026): TRUE = a merged repair of the Repair Bot that turns the tests of main red (they were green before it) is taken back by a pull request of the same bot, merged once its own checks are green, and one line tells you; never a change of yours, never over a later change of the same file. FALSE = nobody takes it back by itself. Rs 0"),
+ "REPAIR_TAKEN_BACK": ("", "auto - the last repair taken back: repair | pull request | waits or done (whatifs/takeback.py)"),
  "MAX_REPAIRS_PER_WEEK": ("3", "repair bot attempts per 7 days"),
  "VOICE_WAIT_HOURS": ("72", "wait this long for your voice pick, then use A"),
  "PILOT_DONE": ("FALSE", "auto"),
@@ -603,6 +629,7 @@ DEFAULTS = {
  "HOLD_BLOCK_AFTER": ("2", "1 = any held long video stops new ones until you decide (as in v8.2). Any other number: held videos never stop the next one and close by themselves after their slot (not posted, the place made again)"),
  "QC_VISION_REQUIRED": ("TRUE", "TRUE = if the independent Gemini picture check cannot run, the video is held instead of passing unchecked"),
  "VOICE_FALLBACK_OK": ("FALSE", "FALSE = if a character voice cannot load, the episode stops before any picture money is spent (never a third voice)"),
+ "FACT_AFTER_ON": ("TRUE", "The open rows, row 12 (23 Dec 2026): TRUE = when the fact check of a later film finds a claim false that a public Short of ours says, he gets one card: Take it down (private, never deleted) or Leave it; his silence leaves it. No paid call of its own. FALSE = nothing is compared"),
  "FACT_CHECK_ON": ("TRUE", "TRUE = a search-grounded check of the script's factual claims before any picture money is spent (about Rs 3 per video)"),
  "HOOK_ANSWER_S": ("10", "DUET JOB 41 (G10): a long video built from a Short answers that Short's question within this many seconds of speech (counted at WPM_ESTIMATE); later = ONE rewrite of the opening only [0 = off: the brief and the check as before]"),
  "CTA_LAST": ("", "auto - which hand-written like/subscribe/share lines were used last, so two videos in a row never repeat one"),
@@ -696,8 +723,7 @@ DEFAULTS = {
  "CHARACTER_INTENSITY_MIN": ("0", "lowest character intensity (0-3) the Show Plan may choose"),
  "CHARACTER_INTENSITY_MAX": ("3", "highest character intensity (0-3) the Show Plan may choose"),
  # v9 cost controls (stage 3a): AI side only, never visuals
- "OUTLIER_RANK_ON": ("TRUE", "v9: top niche videos are ranked by views / their channel's own recent median; outliers (Demand_Signals tab) feed the technique library and the bench (about 3 quota units per channel)"),
- "OUTLIER_MIN_MULTIPLE": ("2", "a video counts as an outlier when its views are at least this multiple of its channel's recent median"),
+ "OUTLIER_RANK_ON": ("TRUE", "v9: the niche's most viewed long films of the last 30 days feed the technique library, and those of a million views or more the bench (tab Demand_Signals) - each film's own count, no ratio to its channel (23 Dec 2026)"),
  "PREMISE_SOURCE_MIX": ("0.6", "share of bench premises drawn from outlier demand (same promise, NEW execution; never their titles or thumbnails); the rest original"),
  "PREMISE_MIX_EPISODES": ("8", "the source mix applies to the first N episodes; after that the bench is drawn by score only"),
  # v9 stage 3b: packaging, community, season, experiments
@@ -707,6 +733,7 @@ DEFAULTS = {
  "SHEET_EXPRESSIONS": ("10", "expressions per character on the sheets (max 12)"),
  "BATCH_ON": ("TRUE", "TRUE = non-urgent Claude jobs (bench refill, monthly brief) go through Message Batches at half price; a batch that has not finished in BATCH_MAX_WAIT_MIN is cancelled and the same request runs normally once"),
  "BATCH_MAX_WAIT_MIN": ("40", "longest wait for a batch before the normal call is used"),
+ "BATCH_JOB_WAIT_MIN": ("20", "the desk, 23 Dec 2026: the most minutes the daily job waits in all for half-price answers (Message Batches). After that a small call is asked at the normal price, and the Review Board, the Council and the month's topic bank start in the next day's job: on the day of a Resume ten waits took 28 of its 60 minutes and it was cut. 0 = no limit"),
  "PRICE_BATCH_DISCOUNT": ("0.5", "batch price as a share of the normal price (Nov 2026 docs; verify)"),
  "TTS_CACHE_ON": ("TRUE", "TRUE = every voiced request is cached by text + voice + style inside the job, so a retry or a reel never pays for the same audio twice"),
  # tools PART V with AMENDMENT 1 (his items 624, 629, 632; whatifs/eleven.py): ElevenLabs bought THROUGH FAL with the pipeline's FAL_KEY - no account, key or plan of its own
@@ -917,6 +944,8 @@ DEFAULTS = {
  "BAKEOFF_CAP_INR": ("400", "v10: most the one-time bake-off may cost"),
  "BAKEOFF_DONE": ("", "auto - when the bake-off ran"),
  "SHEET_BACKUP_ON": ("TRUE", "v10 (K140): every Sunday all Sheet tabs go to one private zip on Drive (the private chat and other channels' figures excluded)"),
+ "BACKUP_PROOF_ON": ("TRUE", "The open rows, row 17 (23 Dec 2026): TRUE = once a month the newest weekly backup is read back from Drive, rebuilt into an empty store and counted against what was written; a difference = one card, and the next backup is proven a week later. The Sheet is not touched. Rs 0"),
+ "BACKUP_PROVEN": ("", "auto - the last proof of a backup: month | backup | whole or not (whatifs/caretaker.py)"),
  "BACKUP_KEEP": ("8", "v10: newest backups kept (older ones deleted)"),
  "FACE_CHECK_ON": ("TRUE", "v10 G1 (K139): each animated cast clip in a special is checked against the locked portrait (vision model, about ₹0.2); a drifted face is replaced by a slow push-in on the portrait (₹0)"),
  "SLOP_GUARD_ON": ("TRUE", "v10 (K137): an AI-slop risk score per video (still share, template repetition, flat voice, repeated opening); recorded and shown, never a hold by itself"),
@@ -964,7 +993,7 @@ DEFAULTS = {
  "IMPACT_VARIETY_MAX": ("0.97", "v11.1: V9 - an ordered 10-s event pattern this similar to one of the last 10 episodes = a near-copy (held)"),
  "IMPACT_FLASH_MAX": ("3", "v11.1: V10 - max luminance flips per second"),
  "IDEA_GATE_ON": ("TRUE", "v11.1: idea-first - a long episode's premise must be backed by an outlier (once outlier data exists)"),
- "IDEA_MIN_MULTIPLE": ("5", "v11.1: outlier multiple required"), "IDEA_MIN_SIGNALS": ("10", "v11.1: the gate applies once this many outliers are collected"),
+ "IDEA_MIN_VIEWS": ("20000", "v11.1, 23 Dec 2026: the public views a film of another channel needs to back a premise (was: a multiple of its channel's usual)"), "IDEA_MIN_SIGNALS": ("10", "v11.1: the gate applies once this many outliers are collected"),
  "REPLAN_ON": ("TRUE", "v11 (K164): Monday money check - truly free money is proposed for one more Short a week (owner veto)"),
  "REPLAN_FLOOR_INR": ("500", "v11: kept untouched until the last week"), "REPLAN_LASTWEEK_FLOOR_INR": ("300", "v11: kept for running jobs in the last week"),
  "REPLAN_SHORT_INR": ("36", "the writing allowance of one Short (three scripts, the jury, one fix); not measured on a real bill. v12 V2d: the voice is a line of its own, estimated by the second"),
@@ -1009,9 +1038,12 @@ DEFAULTS = {
  "VIEWER_SHORT_PER_WEEK": ("1", "v12 PK3: at most this many Shorts in 7 days may take a viewer's judged question as their premise (0 = none); the Short opens on the card 'A VIEWER ASKED' and the question, the viewer is never named, no reply is posted"),
  "PREMISE_FAMILY_LEAN_ON": ("TRUE", "v12 PK4: a Short's topic leans to the premise families whose Shorts grow the channel (engaged share and subscribers per 1000 views above the median family), only with 10 measured Shorts in the family and only among premises the judges scored within 0.5 of the best; FALSE = the bench order alone"),
  "SHORTS_START_HOUR_IST": ("7", "v11: no Short is started before this hour (IST)"),
+ "SHORT_SCRIPT_INR": ("31", "The open rows, row 6 (23 Dec 2026): rupees one Short script costs, from the one real bill (Rs 249 for seven scripts: about 31 a script, 23 the rewrite, 8 the jury and the small checks). The plan counts the scripts that will really run on that day - three, or seven while the free credit lasts - until three Shorts of that many scripts have a real bill; then their mean plus the desk's 15 percent. 0 = the written allowance, as before"),
+ "SHORT_WRITE_REST_INR": ("31", "The open rows, row 6: rupees of the rest of one Short's writing beside its scripts, from the same bill: the one rewrite 23, the blind jury and the small checks 8"),
  "SHORTS_VARIANTS": ("3", "v11: script variants per Short (judged blind by Gemini)"),
  "SHORTS_REVIEW_FIRST_N": ("3", "v11: the first N standalone Shorts wait for the owner's Approve"),
  "SHORTS_LAST_DISPATCH": ("", "auto"),
+ "DOOR_NO_ANSWER": ("0", "auto - group 2b (23 Dec 2026): how often in a row a check before a Short's start gave no answer (publicdoor.tick_start); he is told at the second, an answer sets it back to 0"),
  "SHORTS_NEED_MASTERS": ("FALSE", "v12 V2c: a Short shows no character (one guide voice, the viewer's own eyes), so it no longer waits for the character masters [TRUE = Shorts wait until every character master is LOCKED]"),
  "FAIL_MAIL_AT": ("", "auto: last failure email time (one per day)"),
  "PROMISE_BY_SEC": ("5", "v12 V1: 5 (was 30) - the promise is the FIRST picture of the video. v11 (K158): the thumbnail/title promise must be on screen by this second of a long video"),
@@ -1026,6 +1058,8 @@ DEFAULTS = {
  "BREAKOUT_WINDOW_H": ("48", "v11"), "BREAKOUT_MULT": ("5", "v11: a breakout = at least this multiple of the usual 48-hour views"),
  "BREAKOUT_MIN_VIEWS": ("2000", "v11: the breakout line while there is no history (fewer than BREAKOUT_MIN_HISTORY videos)"),
  "BREAKOUT_MIN_HISTORY": ("3", "v11"),
+ "JUDGED_ON": ("TRUE", "TINY NUMBERS (22 Dec 2026): a rule about our own films asks YouTube's first test before it calls one good or bad (lifetime.judged: under 900 public views at 48 hours = not tested yet, 1,500 = passed); FALSE = every number counts, as before"),
+ "JUDGE_FROM": ("", "auto - TINY NUMBERS: when his first Resume began; a film that was public before it never counts as good or bad. Written once by the pipeline, never moved by a later pause"),
  "LIFE_ON": ("TRUE", "desk M1: every public video is measured to day 90 (tab Lifetime), also while paused - it only reads YouTube's free numbers; FALSE = off"),
  "LIFE_PUSH_VIEWS": ("100", "desk M1: a day with at least this many views is a push from YouTube. Basis: the channel's best day before its first real Shorts was about 70 views (the owner desk, 22 Dec 2026), so 100 is more than it gets by itself"),
  "LIFE_PUSH_SHARE": ("0.2", "desk M1: with LIFE_MIN_VIDEOS videos measured, a push is at least this share of their usual (median) best day when that is more than LIFE_PUSH_VIEWS. A choice, no published figure: under a fifth of the usual, YouTube hardly showed it"),
@@ -1162,7 +1196,7 @@ DEFAULTS = {
  "CAROUSEL_PER_WEEK": ("2", "v10.1: at most this many carousels in 7 days"),
  "WORKER_PUBLIC_URL": ("", "v10.1: the dashboard Worker's base URL (https://...workers.dev); carousel images are served from it for 1 day"),
  "META_AI_LABEL_ON": ("TRUE", "v10.1: Instagram/Facebook posts carry Meta's AI self-disclosure (is_ai_generated; verified 8 Nov 2026)"),
- "DEMAND_SCORE_ON": ("TRUE", "v10.1 (K146): bench premises get a search-demand score from YouTube search (own 100-calls/day bucket)"),
+ "DEMAND_SCORE_ON": ("TRUE", "v10.1 (K146): a bench premise is searched on YouTube once: 1 when one film on its idea has a million views or more, else 0 (own 100-calls/day bucket)"),
  "DEMAND_DAILY": ("10", "v10.1: bench premises scored per day"),
  "DEMAND_WEIGHT": ("0.6", "v10.1: added to the bench score per 1.0 of demand"),
  "DEMAND_LOOKBACK_DAYS": ("730", "v10.1: only videos from this many days count"),
@@ -1244,6 +1278,9 @@ DEFAULTS = {
  "STRATEGY_WINDOW_END": ("2027-01-31", "v12 V4 (rule SPLIT): until this day the Shorts are the first road into the Partner Program and no rule takes one away"),
  "CREDIT_TAPER_DAYS": ("7", "v12 V4 (rule CREDIT): the boost steps down to 0 when the Claude credit ends within this many days"),
  "RISK_UPLOADS_N": ("20", "v12 V4 (the watch book, platform_flag): how many of the newest uploads YouTube's own record is read for (one free videos.list)"),
+ "OWN_FILMS_FIRST": ("", "auto - 23 Dec 2026: when all our films were looked at for the first time (OWN_FILMS_LOOK_ON). What was gone, private or limited before that is written on tab Decisions and closes nothing; empty = the next look is the first"),
+ "OWN_FILMS_LOOK_ON": ("TRUE", "The open rows, row 11 (23 Dec 2026): TRUE = the daily job reads YouTube's own record of our public films and of the channel (free), paused or not: a film refused, gone, private, blocked or for adults only = one card; a closed channel = nothing paid is started and an alarm that needs no Google. A copyright claim that blocks nothing cannot be read by any free call. FALSE = only the strategy review looks, as before"),
+ "CHANNEL_SHUT_AT": ("", "auto - row 11: written by code when YouTube says that our channel is closed or suspended, 'when|what it said|the last alarm'; while it is set nothing paid is started. It empties by itself at the first daily look that finds the channel again"),
  "RISK_GONE_WAIT_H": ("12", "v12 V4 (platform_flag): a video gone from YouTube that he does not say he deleted closes the uploads after this many hours (silence is the safe thing)"),
  "RISK_SIM_N": ("4", "v12 V4 (repetition): the newest scripts whose likeness to the ten before each is watched"),
  "RISK_SIMILAR_PCT": ("80", "v12 V4 (repetition): fires when the median likeness reaches this percent of SCRIPT_SIMILARITY_MAX (the scripts converge before one is held)"),
@@ -1306,6 +1343,7 @@ DEFAULTS = {
  "SPEND_WARN_SENT": ("", "auto - which spend warnings were sent this month"),
  "MACHINE_LIMIT_USD": ("12", "PR10: GitHub machine time a month the pipeline counts with, USD: the included 12 plus the owner's own GitHub budget; his Budget +5 / -5 taps move it"),
  "GOOGLE_CREDIT_MONTH_INR": ("0", "help desk 3 ruling 9 (19 Dec 2026): his Gemini Ultra's Google developer credit a month in rupees (USD 40 at the day's rate), for the lines billed wholly by Google (org/finance.GOOGLE_LINES) in his spend and in the month's plan; 0 until his ONE claim tap (finance.google_card) sets it - no other road writes it"),
+ "GOOGLE_CREDIT_MONTHS": ("", "auto - group 2b (23 Dec 2026): 'YYYY-MM=rupees' for each month he said Google's own page shows his Ultra credit used (finance.google_proof_card): what it paid is not taken from the counted prepaid balance"),
  "GOOGLE_CREDIT_PROVEN_AT": ("", "auto - P1 B (22 Dec 2026): when he said Google's own billing page shows his Ultra credit used (finance.google_proof_card); the credit counts only in the calendar month of this time, 0 in every other"),
  "GOOGLE_CREDIT_PAUSED": ("", "ruling 9 (b): the time a Google billing or quota error was seen while the credit was claimed - the credit counts Rs 0 while set; a Google call that works clears it (steward.account_ok)"),
  "GOOGLE_CREDIT_CARD_FROM": ("2027-01-01", "ruling 9 (a): the first day his Google credit's claim card may be sent (his Gemini Ultra starts in January, item 826)"),
@@ -1388,7 +1426,7 @@ DEFAULTS = {
  "PRICE_FABLE_CACHE_W5": ("1.25", "5-minute cache write multiple, Fable"), "PRICE_FABLE_CACHE_W1H": ("2", "1-hour cache write multiple, Fable"),
  "VISUALS_PROTECTED": ("TRUE", "TRUE = a higher AI-writing estimate (v8.11 Opus routing) never makes the planner trim stills, living stills or Kling clips: tiers are chosen as if the AI allowance were still AI_TIER_BASE_INR. Real spend still counts in full and the cap is never passed [FALSE = the whole estimate decides the tier]"),
  "AI_TIER_BASE_INR": ("198", "the AI allowance the visual tiers were sized with (v8.10: LLM_EST_INR 148 + THINK_EST_INR 30 + ROOM_EXTRA_EST_INR 20)"),
- "AI_SAVER_ON": ("TRUE", "TRUE = AI-side savings (about Rs 30 per video, no visual cut): planning roles (scout, showrunner, bible, premise judge, memos, objections, Director, hooks, packager, reels) run at medium effort; the script, rewrites and every edit of the script keep their EFFORT_* level"),
+ "AI_SAVER_ON": ("TRUE", "TRUE = AI-side savings (about Rs 30 per video, no visual cut): planning roles (scout, showrunner, bible, memos, objections, Director, immersion) run at medium effort; the first line, the topic judge and the package do not (23 Dec 2026); the script, rewrites and every edit of the script keep their EFFORT_* level"),
  "BELOW_BAR_MAIL_ON": ("TRUE", "TRUE = one email per video that was made from a below-the-bar premise or script (scores attached); never an email for normal videos"),
  "TREND_CHANNELS": ("@WhatIfScienceShow,@kurzgesagt,@veritasium,@Vsauce,@RealLifeLore,@TheInfographicsShow,@zackdfilms,@MrBeast", "channels watched weekly"),
  # v12: the Knowledge Palace (whatifs/org/palace.py)
@@ -1499,6 +1537,7 @@ DEFAULTS = {
  "STRANGER_PLAN_THINK_TOK": ("1500", "REVIEW1 B1a: the thinking the month's plan counts for one stranger look, in tokens (with its answer room, the 2,500 output tokens priced before B1); the call itself may think up to its room (whatifs/stranger.py THINK, 8,000) - set this from the first measured real look"),
  "SHORT_GET_IT_BY_S": ("5", "K11 (his item 623; a starting value: no benchmark exists): a stranger who sees only a Short's finished film must have understood its topic by this second (check short_stranger; every answer is stored on the Short's record so the learning job sets the bar from real views later)"),
  "SHORT_MISMATCH_MAX": ("1", "K11 (a starting value: no benchmark exists): at most this many scenes of a Short whose picture does not show what the voice says, in the stranger's eyes (check short_stranger)"),
+ "SHORT_WATCH_HOLDS": ("FALSE", "The open rows, row 3 (23 Dec 2026): may the stranger's 1 to 10 for watching a finished Short again keep it from going out? FALSE (no exam has proven that number): it is stored on the Short's row and shown on its card, and holds nothing; the stranger's other questions (understood in time, the pictures show the words, no deformed face, a clear voice) hold as before. TRUE only after an exam: under SHORT_WATCH_MIN the film is kept"),
  "SHORT_WATCH_MIN": ("6", "K11 (a starting value: no benchmark exists): the stranger's 1 to 10 for watching a Short to the end and again must be at least this (check short_stranger)"),
  "LONG_STRANGER_S": ("90", "K11b (a starting value: no benchmark exists): the seconds of a finished long video's opening the stranger sees, with its sound (check film_stranger)"),
  "LONG_GET_IT_BY_S": ("15", "K11b (a starting value: no benchmark exists): the stranger must have understood a long video's topic by this second of its opening (check film_stranger)"),
@@ -1536,6 +1575,11 @@ DEFAULTS = {
  "SHORT_MAKE_AGAIN_ON": ("TRUE", "JOB 24 B: a Short whose make broke after some clips were paid is made again once in the same job - the made clips kept, only the missing shots made, after the money door and the clock (shorts2._make_again). FALSE = it fails as before"),
  "SHORT_FILE_MEND_ON": ("TRUE", "JOB 24 B: a Short held at its finished file ONLY because the stranger named scenes whose picture misses the voice's words or is deformed has those scenes made again once (new pictures and clips; the rest kept as paid), after the money door and the job's clock; FALSE = held as before"),
  "SHORT_PICTURE_MEND_ON": ("TRUE", "PICTURE MEND 15 Dec: each picture of a Short is looked at as it is made (does it show the scene's words; no deformed face or hand, no garbled text) and a faulty one is made again on the spot, at most 2 times, BEFORE its moving clip is bought; FALSE = pictures are first seen on the finished film"),
+ "SHORT_WORD_CHECK_ON": ("TRUE", "The open rows, row 7 (23 Dec 2026): before the voice of a form D Short, its title, first line, description and spoken text pass one free word check (wordcheck): medical advice, a danger to copy, harm to children, advertiser-unsafe words, a title nearly the same as a niche Short we studied. A hit is written again, once; an unsafe one that stays holds that script. Rs 0 beside the writer's one fix, which is in the plan. FALSE = no such check"),
+ "SHORT_NEXT_BEST_ON": ("TRUE", "The open rows, row 4 (23 Dec 2026): a script that after its fix rounds still breaks a hard rule (shorthook.hard_text: what a later gate holds the film for) costs no voice and no picture: the next best of the scripts already written takes its place, Rs 0; none passes = nothing more is paid and the topic goes back with the reason for its next writer. Variety and style never hold. FALSE = the paid mend before the voice, as before"),
+ "FILM_PACE_HOLDS": ("FALSE", "List 2, row 1 (23 Dec 2026): a film's median shot, its longest shot and its cuts in each third are recorded on its row and hold nothing - at most 5 of the 33 hits the desk measured pass the three. TRUE = they hold a film and a plan, as before. The judge's gate table is unchanged"),
+ "FILM_STILL_MAX": ("10", "List 2, row 1: the most percent of a finished Short in which nothing moves (a frame each 0.1 s; hits 0 to 8, our trial film 26): over it the film is cut again once from what is paid already, the better cut stays, and it is never held for this: no public film is downloaded to test the number. 0 = never cut again"),
+ "SHORT_REMAKE_ON": ("TRUE", "The open rows, row 2 (23 Dec 2026): a film a judge refuses is made again, once: refused for its pace or a picture that stands still = cut again from the pictures and clips already paid (Rs 0 for makers; its looks again, asked of the money door); refused by the film judge = its topic comes back once with the judge's reason. A second no is held: one line in the weekly mail, no card. FALSE = held at the first no, as before"),
  "SHORT_STILLS_LOOK_ON": ("TRUE", "STAGE 1B J4/J5 (19 Dec): every picture of a Short is made first and ONE look judges them all together BEFORE any clip is bought (the same figure, one style, and the look bar's questions about still pictures at its own LOOK_BAR_PCT); below the bar only the pictures it names are made again, once each, at most 3, each used only when the picture eye passes it; after that the set is looked at ONCE more and that answer counts: a no on the figure or the style that stands stops the Short before its clips are paid, its place in the month is owed (a look without an answer is asked once more; still none stops it too); it runs behind the picture eye's money door (SHORT_PICTURE_MEND_ON); FALSE = the pictures are judged one by one only - but form D's one look over all of them is asked whatever this cell and SHORT_PICTURE_MEND_ON say: the film judge never passes a Short without it"),
  "STILLS_PROOF_MOST_INR": ("55", "JOB 55 (22 Dec): Rs 55 - with our own three sets of stills in, yFdXrZv39fs and YM9hir6xUbQ out, the set is 18 looks, Rs 37.28 + the worst one more look Rs 10.91 = Rs 48.19 at December's Flash price; kept at 55 by the ruling, so a run a quarter dearer than priced still ends with a verdict (from 1 January 2027 Flash is listed at twice that: Rs 96.40 - at Rs 55 the run then refuses at Rs 0). His live cell is moved once from 51 (stillsproof.bound_upgrade). Before that, JOB 52 (his ruling, 21 Dec): Rs 51 - our plants' frames are looked at by Flash alone (a failed look is void, never the Pro fallback), so the worst one more look is an address look's Rs 10.91 and the set is Rs 39.76 + Rs 10.91 = Rs 50.67, rounded up; inside the room of about Rs 53 left after run 50899700572 (Rs 35.28). His live cell is moved once from 70 (manage.stillscap51_upgrade). Before that, JOB 51 (his ruling, 21 Dec): Rs 70, the set's worst case, rounded up to the rupee - their 5 counted films read at HIGH detail by address (Rs 3.02 a look) and our 3 plants (Rs 1.60 a look), twice each = 16 looks priced Rs 39.76, plus the worst one more look Rs 30.00 (a plant look that falls back to Pro) = Rs 69.76; the 3 scored films are left out of this run; inside the room of Rs 88 left. Was 100 (JOB 45, at LOW: Rs 66.27); his live cell is moved once, only where it still holds 100 (manage.stillscap_upgrade). The stills proof's own bound through the money door, in rupees (whatifs/stillsproof.py, calibrate.yml mode stills): the run starts only on a room that covers this whole bound, and before every look the money so far plus the most one more look can cost is held to it"),
  "SHORT_RELOOK_ON": ("TRUE", "STAGE 1B item 2 (19 Dec): a made Short kept ONLY because a look could not run (the stranger or the look bar wrote COULD NOT LOOK; no FAIL, nothing else) is looked at again at later ticks - those looks alone, on its film from Drive, through the Short's money door, at most 3 tries 6 hours apart; when every check then passed it is handed over as any checked Short; FALSE = such a Short stays kept, as before"),
@@ -1547,6 +1591,7 @@ DEFAULTS = {
  "SHORT_PROMISE_TEXT_ON": ("TRUE", "v12 V2c: TRUE = the promise is on screen as a few words from the first frame for about 2.5 seconds [FALSE = no promise text; the word-by-word captions stay]. A switch on purpose: a study of 92,654 Shorts found text on screen does not buy views, so the learning loop must be able to test it"),
  "SHORT_PROMISE_WORDS_MAX": ("6", "v12 V2c: the promise text on the first frame has at most this many words"),
  "SHORT_SIMILAR_MAX": ("0.4", "v12 V2c: a Short that shares this share of its three-word phrases with one of the last ten Shorts is 'alike' and is held (YouTube: templated storylines with minimal variation lose monetisation)"),
+ "LONG_FIRST_FREE": ("TRUE", "List 2, row 10 (23 Dec 2026, N13): TRUE = the month's first long video needs no promoted Short when none waits: it takes the best judged topic of the bench, once a month; the second to fourth wait for a Short that did well, as before. It adds no long video and no money. FALSE = every long video waits for a promoted Short"),
  "LADDER_ON": ("TRUE", "v12 V2c-b (the ladder, D10): TRUE = every topic starts as a Short; a long video is made only about a topic the promote rule took from the Shorts of the last LADDER_WINDOW_DAYS days, or with your recorded override (check topic_ladder) [FALSE = long videos take their topics from the premise bench as before; Shorts are still measured]"),
  "LADDER_WINDOW_DAYS": ("30", "v12 V2c-b (a lever of Growth and Learning, D10): a Short can be promoted to a long video for this many days after it went public; then its topic is passed over and its kept footage is deleted"),
  "SHORT_MASTER_KEEP_DAYS": ("0", "v12 B10 (issue 114): 0 = keep everything (as shipped). Set a number of days, for example 90: a Short's master and cover then leave your Drive that many days after the Short went public on every platform and was read back - only files this pipeline made, by their recorded id. They do not go to Drive's bin: this cannot be undone."),
@@ -1616,6 +1661,11 @@ DEFAULTS = {
  "V12V2C_FLIPS_DONE": ("", "v12 V2c: set once SHORTS_NEED_MASTERS moved from TRUE to FALSE where the cell still held the old default; never runs twice"),
  "CLIPPRICE_FLIPS_DONE": ("", "T24a of job 26: set once the hero clip row of CLIP_MODELS and the two PRICE cells moved to fal's true price where they still held the old figures; never runs twice"),
  "LADDERPRICE_FLIPS_DONE": ("", "JOB 30 E5: set once the living HeyGen rung of his live MODEL_LADDERS cell was looked at (0.10 moved to 0.175, any other figure left and named in the log); never runs twice"),
+ "CELLS_EVERY_JOB_ON": ("TRUE", "The open rows, row 15 (23 Dec 2026): TRUE = the first job of any kind after a Merge runs every one-time move of a cell and adds the row of every new cell (whatifs/cellmoves.py), so new code never works on old settings for hours. FALSE = only the daily job does it, as before"),
+ "CELLS_AT": ("", "auto - the version of the code whose settings have reached this Sheet: version | run | job (whatifs/cellmoves.py)"),
+ "DOLLAR_DAILY_ON": ("TRUE", "The open rows, row 14 (23 Dec 2026): TRUE = USD_INR is written once a day from the European Central Bank's free file (its rate x 117 / 92.2: the card's fee, both taxes and the margin the desk measured on 18 Dec 2026), never under DOLLAR_LEAST_INR; a day without an answer counts the last figure and 3%; a higher figure typed by hand stays. FALSE = USD_INR stays as it stands"),
+ "DOLLAR_LEAST_INR": ("113.3", "the last bill's own rupees for a dollar, all taxes in (92.2 x 1.0413 x 1.18, 18 Dec 2026): a dollar is never counted under it; type the newer bill's figure when one is read"),
+ "DOLLAR_READ": ("", "auto - the last look at the dollar: day | the bank's rate | the pipeline's own figure for USD_INR (yours stays while it is higher) | read or missed"),
  "USDINR_FLIPS_DONE": ("", "JOB 30 E4: set once USD_INR moved from 99 to 117 (the rupees his card really pays for a dollar) where the cell still held 99; any other figure is left and named in one WARN line; never runs twice"),
  "V12DRAWN_FLIPS_DONE": ("", "v12 DRAWN (P19): set once LIVING_CHARACTERS_ON moved from TRUE to FALSE where the cell still held the old default; never runs twice"),
  "V12DRAWNB_FLIPS_DONE": ("", "v12 DRAWN-b (F-2): set once LIVING_CHARACTERS_ON moved from FALSE back to TRUE where DRAWN's own move had written the FALSE (a FALSE typed by hand is never touched); never runs twice"),
@@ -1703,6 +1753,8 @@ DEFAULTS = {
  "VOICE_TRIAL_AT": ("", "auto: when the voice trial was made (empty = not yet; it is made once - clear the cell to make it once more)"),
  "VOICE_TRIAL_VOICES": ("Sadachbia|lively, quick and clear, like telling a friend something amazing;Sulafat|warm, clear and quick;Achird|friendly, quick and clear", "JOB 4B F4, K12 V5: the second voice of the trial, 'Voice|style;...' (Gemini prebuilt voices of the same model; the first that is not the Short's own voice is sample 3)"),
  "SHORT_GUIDE_VOICE": ("", "JOB 4B F4: the voice the guide of a Short speaks in, 'Voice|style' (his pick from the voice trial); empty = today's voice, the guide's own (the Characters tab). Long videos keep their own voices"),
+ "SHORT_INSERT_ON": ("FALSE", "The open rows, row 20 (23 Dec 2026; the writing ruling of 22 Dec, part 5): TRUE = the writer of a form-D Short may name ONE distance its own sentence says; code paints it on that scene's own bought picture (1 MILE, in yellow, on the road) while the sentence is said. Never in the first 9 seconds, never the first, last or a surprise scene, at most one a Short, clear of the captions; anything wrong = the plain picture, never a hold. No picture and no clip more: one look of the picture check (about Rs 1, at most about Rs 2) for a Short that has one. FALSE until two things are seen: the look names the ground right on 6 of 6 banked pictures (at most Rs 12.7), and one trial Short with a painted distance has passed the film judge"),
+ "SHORT_EAR_RETAKE_ON": ("TRUE", "The open rows, row 10b (23 Dec 2026): TRUE = when the ear says a Short's voice sounds like a machine or flat, ONE new take in the next lasting voice (eleven.SHORT_PICKS) is bought before any picture, about Rs 7 of the second take the voice's line already counts and one more hearing (about Rs 4 at most); the better of the two by the same ear goes on. The ear is not proven, so it never holds a Short. FALSE = the ear's no changes nothing, as before"),
  "SHORT_VOICE_A": ("Pulcherrima|an urgent, close storyteller", "K12 V3: the guide's voice and base style of a format A Short, 'Voice|style' (a Gemini prebuilt voice: Google calls Pulcherrima 'Forward'); every line is directed on top of it and the Short is spoken as one take. His pick (SHORT_GUIDE_VOICE) wins; empty = the guide's own voice as before"),
  "SHORT_VOICE_B": ("Schedar|a calm guide whose voice tightens", "K12 V3: the same for a format B Short (Google calls Schedar 'Even')"),
  "SHORT_VOICE_OTHER": ("Pulcherrima|an urgent, close storyteller", "K12 V3: the same for every other Short format"),
@@ -1832,6 +1884,8 @@ DEFAULTS = {
  "HD_LONG_LEAD_MIN": ("90", "v12 B-OWNER (PART 9, R22 (3)): minutes before a long video's slot from which the HD gate reads YouTube at every tick and moves its public time (one tick of the working clock always falls inside it)"),
  "HD_STEP_MIN": ("15", "v12 B-OWNER (PART 9): the steps, in minutes after the slot, on which the HD gate sets a long video's public time"),
  "HD_GUARD_MIN": ("75", "v12 B-OWNER (PART 9, R22 (3)): a long video YouTube does not show in HD is set to go public at least this many minutes after the tick that saw it, until its cap - above the working clock's longest gap (56 minutes), so the next tick looks before YouTube publishes it"),
+ "SHEET_ROOM_MONTH": ("", "auto - the month in which the size of this Sheet was last counted (the open rows, row 13, 23 Dec 2026: Google stops a Sheet at 20 million cells or 100 MB; one card from 8 million)"),
+ "YEARLY_LOOK_YEAR": ("", "auto - the year whose one mail about the three things only the owner can look at was sent (the open rows, row 13, 23 Dec 2026)"),
  "EXPIRY_CHECK_DAY": ("", "auto - the UTC date of the last key-expiry check (R22 (12): it runs at the first tick at or after 08:00 UTC, once a UTC day)"),
  "OCCASION_DAY": ("", "auto - the UTC date of the last occasion heads-up (R22 (12): the first tick at or after 09:00 UTC, once a UTC day)"),
  "HD_LONG_CAP_MIN": ("120","v12 B-OWNER (PART 9): minutes past its slot after which a long video goes public whatever YouTube shows (YouTube's own schedule publishes it; the miss is logged)"),
@@ -1876,12 +1930,12 @@ DEFAULTS = {
  "DESK_MONTHLY_CAP_INR": ("40", "v12 B-OWNER: rupees a month for weighing his inputs (one strong call an input, role owner_desk; an estimate: 40 to 80 inputs); above it the input is kept word for word and read on the 1st of next month. Inside the chat's cap"),
  "ASPECT_MAP_ON": ("TRUE", "v12 V5: the aspect map - check aspect_map judges the list, a stale row asks its own research question, every film's line names its weakest aspect [FALSE = none of the three]"),
  "ASPECT_STALE_DAYS": ("45", "v12 V5: a row of the aspect map whose newest evidence is older than this many days asks its own research question (14-120)"),
- "OBSERVATORY_ON": ("TRUE", "v12 V5: the Breakout Observatory - weekly, D2 reads the channels of OBS_WATCHLIST, pairs each hit with a sibling of the same channel, has both watched blind on the closed sheet and counts patterns [FALSE = nothing is collected, watched or filed. STAGE 1B item 4: TRUE from job 37; a Sheet still at FALSE is set TRUE once by manage.observatory_on_move (OBS_ON_DONE)]"),
+ "OBSERVATORY_ON": ("FALSE", "v12 V5: the Breakout Observatory - weekly, D2 reads the channels of OBS_WATCHLIST, pairs each hit with a sibling of the same channel, has both watched blind on the closed sheet and counts patterns [FALSE = nothing is collected, watched or filed. Off since 23 Dec 2026, set once on his Sheet by manage.observatory_off_move (OBS_OFF_DONE): it counts over the films of many owners' channels, which YouTube's Developer Policies III.E.2 and III.E.4.h do not allow; the breakouts are watched one by one by the Outlier Lab]"),
  "OBS_CAP_INR": ("150", "v12 V5: the most the Observatory may cost in a month, inside R&D's own cap (0-150; 0 = it watches nothing AND the weekly reading of new platform features waits - V4c)"),
  "OBS_WATCH_EST_INR": ("2.3", "v12 V5: rupees one watched minute is assumed to cost; a watch starts only while the cap has this much room"),
  "OBS_SECONDS": ("60", "v12 V5: the seconds of each video the watcher sees"),
  "OBS_WATCHLIST": ("lane:UCpA0V0RxVbFR1Vy-3sDm2gA,lane:UC63KneSeB7YjCLVx0-Jzang,lane:UCHyBPUGGDkdjZp2UuDAyo0Q,lane:UCG4Du2Vw0Tj-T8_Pt90qJwg,lane:UCBV6H_ZzQHW8O1h7NoiaW_w,near:UCY0VMCLKF6FiYFYGSQmUuNw,near:UCbf5GfoEG3MrLEvHhSsBUUg,near:UCAC8vUH_ApYDppT_bEP-gcw,near:UCxbkssR8aPcfOEDyTu7bAQA,near:UCSEMqo6YXfiod_b3AGhY7Tg,near:UCyzmf8dcggFrtsMEjbqbCxw,near:UC8MR1tKlg-TeCB0YNjR88cg,far:UCvz84_Q0BbvZThy75mbd-Dg,far:UCsXVk37bltHxD1rDPwtNM8Q,far:UCQF0f62JXnfFSxKDmN8SDUg,far:UCfdNM3NAhaBOXCafH7krzrA", "v12 V5: the channels the Observatory reads, as ring:channel id, comma separated; rings lane, near, far, own (own:mine = our own channel only, the fall-back). Empty = nothing is read. STAGE 1B item 4: the channels help desk 3 named (job 37), each id read from the channel's own public page; put on a Sheet whose cell is empty once by manage.observatory_on_move"),
- "OBS_ON_DONE": ("", "auto - STAGE 1B item 4 (manage.observatory_on_move): when the one-time move put the Observatory on and its watch list on the Sheet, and what it found"),
+ "OBS_OFF_DONE": ("", "auto - manage.observatory_off_move: when the one-time move put the Observatory off on the Sheet, and what it found"),
  "OBS_PAIRS_PER_WEEK": ("4", "v12 V5: pairs of hit and sibling watched a week while the cap has room (1-15)"),
  "OBS_HIT_MULT": ("5", "v12 V5: a hit has at least this many times the median views of its channel's other settled uploads of its kind (3-20)"),
  "OBS_ALPHA": ("0.05", "v12 V5: the margin of a pattern - the chance that a split of hits against siblings is luck, multiplied by every trait of the sheet, must be at or under this (0.01-0.2)"),
@@ -1896,7 +1950,7 @@ DEFAULTS = {
  "LOOK_HOLD_ON": ("FALSE", "v12 V5: a film over LOOK_SIMILAR_MAX is HELD [FALSE = the share is measured, stored and said in the check's words and nothing is held; set TRUE at the pilot once both kinds of pairs are measured on real films (3.P, P3)]"),
  "OBS_LAB_ENDS_ON": ("TRUE", "v12 V5: the Outlier Lab's daily watching call has ended; its money is the Observatory's [FALSE = the lab watches daily as built]"),
  # UPDATE 1 (13 Dec 2026, the owner's words: "We need a SOLID tactics actually implemented to get that initial and consistent push throughout"; "We need to learn from others also until we make our channel successful")
- "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days at 3 times its channel's usual views or more (the count's own hit) is filed in tab Small_Watch with its title, length, age and multiple, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels [FALSE = nothing is read]"),
+ "SMALL_WATCH_ON": ("TRUE", "UPDATE 1 U2: daily, in the learning run (paused or not, Rs 0), the newest uploads of the channels of SMALL_WATCH_LIST are read (about 2 YouTube quota units a channel); every Short of the last 14 days with 20,000 views or more that is among its channel's 15 most viewed of its newest 50 uploads is filed in tab Small_Watch with its title, length, age and views, goes to the idea bench as proof of demand, is offered to the Short writers and is what the weekly scout sees of small channels [FALSE = nothing is read]"),
  "SMALL_WATCH_LIST": ("seed", "UPDATE 1 U2: the channels the small-channel watch reads, comma separated: @handles or channel ids (UC...); 'grower:' before one keeps it on the growers' ring; the word seed = every channel of the repo's list whatifs/smallwatch.json (the 51 small what-if channels of the count of 12 Dec and the fastest growers). Add a channel after a comma; an @handle is looked up once"),
  "SMALL_WATCH_IDS": ("", "auto - UPDATE 1 U2: the channel id each @handle of SMALL_WATCH_LIST was found to have (@handle=UC...|...; '-' = no such handle), looked up once"),
  "MONEY_SCREEN_DONE": ("", "auto - MONEY SCREEN (his item 1014): when the one-time move put OWN_PLANS_INR on the Sheet and December 2026's own GitHub bill beside it, and what it wrote"),
@@ -1904,16 +1958,24 @@ DEFAULTS = {
  "SCOUT_QUERIES": ("what if you|what if your|what if earth|what if the|if you ever|what to do if|how to survive", "UPDATE 1 U3: the weekly trend scout's YouTube searches (100 quota units each), separated by | - UPDATE2 G18: the survival what-ifs' own words join them ('if you ever', 'what to do if', 'how to survive'); the niche's own words: the first words of the hit titles of the count of 12 Dec ('what if you' 54 of the 309 hits, 'what if the' 15, 'what if your' 12, 'what if earth' 8)"),
  "TECHNIQUE_QUERY": ("what if you", "UPDATE 1 U3: the search of the weekly technique study (the top longer and short videos of the last 30 days; 100 quota units for each length) - the count's commonest hit-title opening"),
  "COLD_VIEWS_48H": ("900", "JOB 56 (22 Dec 2026): 900 - a Short under it at 48 hours did not get YouTube's full first test (lifetime.step 1); was 100, his live cell moved once where it still held 100 (manage.job56_upgrade). UPDATE 1 U5: COLD START - when each of the newest 3 Shorts read at their 48-hour mark has fewer public views than this, the next Shorts take their topics from the small channels' hits of the last 14 days (when there are any) and change the title form and the kind of opening from one Short to the next; he is told once (at most once in 7 days); it ends by itself when a Short passes this line [0 = no cold start]"),
+ "COLD_OPENING_AT": ("10", "List 2, row 3 (23 Dec 2026): cold start by count - from 3 Shorts in a row under COLD_VIEWS_48H the next topics come from the small channels' hits, from this many on the opening changes too. 0 = the order of before: how long viewers stay decides what changes"),
+ "COLD_LOOK_AT": ("15", "List 2, row 3: from this many Shorts in a row under the line he gets one line that the look stays - another look is taken only when one has been proven, and none has. The look is changed last because every channel studied has hits and flops in one look. 0 = never said"),
+ "TOPIC_ROAD_ON": ("TRUE", "List 2, row 4 (23 Dec 2026): a Short's topic goes one road - 30 looked at, 8 kept by free code, the proven topic judge reads the 8 (about Rs 16 a Short, an estimate; nothing while it is not proven); until its proof it holds nothing: a topic beside a live hit of others comes first (in the first five Shorts one over a million views in 60 days), then the list's order; a topic family of the last four Shorts comes last. The launch list's rows go the same road and are never burnt. FALSE = the bench's order, as before"),
+ "TOPIC_EXAM_OK": ("FALSE", "YOURS ALONE (23 Dec 2026): TRUE lets the topic judge's one paid exam start by itself in the daily learning job (about Rs 166, stopped at Rs 300, once). While it is not TRUE that exam never starts by itself, and a topic beside a live hit of others only comes first"),
  "COLD_TOLD_AT": ("", "auto - UPDATE 1 U5: when he was last told of cold start (at most once in 7 days)"),
  "COLD_WHY": ("", "auto - UPDATE 1 U5 (13 Dec ruling): what cold start found failing, read daily from YouTube Analytics - opening (viewers swipe away at once: new opening, first line, title form), pace (they leave before the end: a view every 1.5 s, tighter words) or topic (topics from the small channels' hits); empty when cold start is off"),
- "COLD_REFILL_AT": ("", "auto - UPDATE 1 U5: when cold start last asked the idea bench for premises that answer the small channels' hits (at most once in 7 days, only when the month's money keeps the videos' room)"),
+ "COLD_REFILL_AT": ("", "auto - UPDATE 1 U5: when cold start last asked the idea bench for premises that answer the small channels' hits (at most once in 3 days, only when the month's money keeps the videos' room)"),
  "WINNER_FLOOR_VIEWS": ("1500", "JOB 56 (22 Dec 2026): 1,500 - a Short that did not pass YouTube's first test (lifetime.step under 3) gets no paid follow-up; was 1000, his live cell moved once where it still held 1000 (manage.job56_upgrade). UPDATE 1 U8 (revised 13 Dec): a Short is followed (its paid follow-up ordered, a series' next day earned) only with at least this many public views at the mark, besides SHORTS_BREAKOUT_X times the usual and, once YouTube Analytics reads them, WINNER_ENGAGED_MIN and the WINNER_APV_MIN bar"),
  "WINNER_ENGAGED_MIN": ("0.60", "UPDATE 1 U8 (revised): a winner's engaged share (engaged views / views, YouTube Analytics) must be at least this; not readable yet = JOB 38 (G2): no follow-up, the Short waits for Analytics up to 72 hours and its ladder row says so [0 = no gate]"),
  "WINNER_APV_MIN": ("70", "UPDATE 1 U8 (revised): the average percentage viewed a winner of format A or B needs (also the PACE bar of cold start) [0 = no gate]"),
  "WINNER_APV_MIN_C": ("50", "UPDATE 1 U8 (revised): the average percentage viewed a winner of format C (a whole story, 2-3 minutes) needs [0 = no gate]"),
  "SHORT_TITLE_ARMS": ("question|statement", "UPDATE 1 U7: the title forms of formats A and C, given half and half until our own numbers decide (the learning core's title evidence): question = today's one plain question; statement = a plain statement with 'you' or 'your' in its first three words and no question mark (the count: 'you/your' in the first words 26% hits against 15%, no question mark 21% against 15%). One form alone = that form always. Format B's series title stays"),
  "SHORT_OPENINGS_2_ON": ("TRUE", "UPDATE 1 U6: formats A and B each open on one of two kinds, rotated by the learning core: today's (you_pov) and one measured in hits' first second (A: your_eyes_move, the moving view of a place through the viewer's eyes, 8 of 30 hits against 0 of 30; B: your_words, 'you/your' in 1-3 word caption groups from frame 1, 10 of 30 against 4 of 30) [FALSE = the one kind of each]"),
- "SHORT_PLAYBOOK_RULES": ("2", "UPDATE 1 U10: the most playbook rules (the weekly sourced research, trial and kept ones) that reach a Short's writers, where they fit a Short [0 = none, the long videos only as before]"),
+ "SHORT_PLAYBOOK_RULES": ("2", "UPDATE 1 U10, LEARN D: the most KEPT rules that reach a Short's writers - only rules that won their trial on our own Shorts, those with the largest gap; never a long video's rule [0 = none, and no trial runs in the Shorts]"),
+ "SHORT_TRIAL_ON": ("TRUE", "LEARN D (22 Dec 2026): TRUE = one rule at a time is tried in the Shorts: every second Short is told to follow it (never a launch-slate row, a winner's follow-up or a second form's Short) and the share of viewers who stayed decides. An empty list of trials runs nothing; FALSE = no trial and no verdict"),
+ "SHORT_TRIAL_PLAYS": ("10", "LEARN D: the Shorts read on EACH side (told to follow the rule / not told) before the trial is decided; a Short under 30 views never counts, and a trial without them after 90 days is closed as unanswered"),
+ "SHORT_TRIAL_GAP_900": ("3", "List 2, row 9 (23 Dec 2026): the one bet on trial is read by how many Shorts of each side passed 900 views in 48 hours: kept when at least this many more of its ten passed than of the ten without it (3 of 10 can still be luck: a kept bet must win again after 60 days). 0 = by the share of viewers who stayed, SHORT_TRIAL_MARGIN"),
+ "SHORT_TRIAL_MARGIN": ("0.10", "LEARN D: how much larger the mean share of viewers who stayed must be with the rule than without it for the rule to be kept (0.10 = ten points: about what ten Shorts a side can show); less is dropped as not shown at our size"),
  "SHORT_BRIEF_LINES": ("1", "UPDATE 1 U10: the most lines of the weekly topic research brief that reach a Short's writers [0 = none, the long videos only as before]"),
  "SHORT_WPS": ("3.0", "UPDATE 1 U12: the words a second a Short's narration is written and directed for - the writers' word band for the format's seconds and the seat's clock count at it, and the guide is directed brisk (hits run at 3.0 words a second, non-hits 2.45) [0 = WPM_ESTIMATE and the directions as before]"),
  "SHORT_GAP_MAX_S": ("0.25", "THE ONE PR q2 (13 Dec): the most silence between two spoken lines of a Short, in seconds (the take is cut into lines; code sets the gaps) - winning Shorts never pause; long videos keep their breathing [0 = the gaps as before]; shipped 0 (off) for a while (13 Dec 2026: at 0.25 an A Short left 0.5 s of pause to read the bed on, every clip sound was dropped and the reading wandered past 26 dB); SOUND S2 (13 Dec 2026): 0.25 again - check short_bed reads the bed on the mix's stems when the pauses are too short, and every clip sound is laid"),
@@ -1950,14 +2012,19 @@ DEFAULTS = {
  "YPP_FIRST_BARS": ('[{"until": "", "subs": 500, "hours": 3000, "shorts": 3000000}]', "ROLES B4: the Partner Programme's first tier (YouTube's pages read 10 Dec 2026: 500 subscribers and 3,000 watch hours in 12 months, or 3M Shorts views in 90 days; unchanged on 1 Feb 2027), shown in his brief line beside the full gate (YPP_BARS), each as have / need with its pace in weeks; ONE apply card the day either gate is met, each gate told once. Empty = the one-bar line and its cards as before"),
  "MAKEUP_ON": ("TRUE", "ROLES B3: TRUE = a Short or a long video that failed or was held is made up in the same month at the next free slot while the month's money holds it (a Short: one more a week while the month cannot reach its count, never above SHORTS_WEEKLY_CAP; a long video: a day that is not a publishing day, at the publish hour); what the month leaves is carried into the next month's first week only when that month's free money holds it, with ONE line to him. No video is made twice; the cap and every reserve are untouched. FALSE = as before"),
  "LONG_OWED_FROM": ('{"2026-12": "2026-12-14"}', "P2 of job 26 (the desk, 18 Dec): the day from which a month's publishing days that passed with no long video (a pause, a machine-time hold) are owed ('YYYY-MM': 'YYYY-MM-DD'); a month not named counts from its 1st"),
+ "MAKEUP_FROM": ("", "The first month (YYYY-MM) whose unmade Shorts and long videos are carried into the next; what an earlier month did not make is not carried. Empty = every month, as before"),
  "MAKEUP_CARRY": ("", "ROLES B3: the month's turn, written once a month by code: 'YYYY-MM:shorts:long' carried into that month (makeup.turn; P1 of job 26: the Shorts until made)"),
- "OWED_MONEY_TAPS": ("", "P1 of job 26 (D-P1): written only by his tap on the owed money card - 'YYYY-MM=rupees': the month's cap he set for the Shorts owed; the all-in limit yields to it (allin.limit)"),
+ "MAKEUP_LAPSED": ("", "The open rows, row 9 (23 Dec 2026): written once a month by code - 'YYYY-MM:Shorts': the Shorts carried once that the month's money did not reach and that are no longer made (makeup.turn); the weekly mail says it in one line in that month's first week"),
+ "OWED_MONEY_TAPS": ("", "P1 of job 26 (D-P1): written only by a tap on the owed money card of before (none is sent any more: the open rows, row 9) - 'YYYY-MM=rupees': the month's cap he set for the Shorts owed; the all-in limit yields to it (allin.limit)"),
  "PUSH_ON": ("FALSE", "ROLES B5 (his item 639): the push to PUSH_UNTIL - only his tap on Start (the one card) sets it TRUE; after the date or his Stop it goes back to FALSE by itself and the month caps it wrote go back. FALSE = the old bytes"),
  "PUSH_UNTIL": ("2027-01-31", "ROLES B5: the push's last day (his India date); the day after, it ends by itself"),
  "PUSH_SHORTS_PER_WEEK": ("5", "ROLES B5: the Shorts a week while the push runs (the month's count follows: this rate over the month's days); every gate and the money door unchanged"),
  "PUSH_MONTH_SHORTS": ('{"2026-12": 18}', "His word (item 800, 18 Dec): a month's Shorts count while the push runs, by month (YYYY-MM: count); a month with an entry counts it (never below SHORTS_PER_MONTH), a month without one follows PUSH_SHORTS_PER_WEEK over the month's days as before"),
  "PUSH_WEEK_SHORTS": ('{"2027-01": 6}', "The desk's P4 (18 Dec): the push's Shorts a week by month (YYYY-MM: rate) while PUSH_SHORTS_PER_WEEK still holds its default; a rate he typed in that cell wins over every month here"),
+ "HIT_DAILY_ON": ("TRUE", "item 640 (23 Dec 2026): while a hit is open, the month's next planned Short comes early, one a day, as its follow-up, on a day when none is due and the winner's part pays no extra one; the rest of the month's Shorts are then spread to its end. The count and the money stay as they are. FALSE = the planned Shorts keep their pace"),
  "PUSH_WINNER_DAYS": ("7", "ROLES B5: while the push runs, a Short that takes off (SHORTS_BREAKOUT_X) gets one more Short a day on it, its format, a new subject, for this many days after it was found. The hit join (22 Dec): it is also how many follow-ups ONE hit gets in all, push on or off, his planned Shorts counted; a planned Short may catch one up to 2 days later"),
+ "FOLLOW_ON_DAYS": ("14", "List 2, row 8 (23 Dec 2026): a hit's follow-ups may go on after PUSH_WINNER_DAYS up to this many days after it was found - in planned Shorts only, never with extra money, and only while the last three of them still pull (FOLLOW_ON_X); the first miss ends it for good. The same number as PUSH_WINNER_DAYS = no going on, as before"),
+ "FOLLOW_ON_X": ("2", "List 2, row 8: the last three follow-ups of a hit must have a median of this many times the channel's ordinary 48-hour views, and one of them WINNER_FLOOR_VIEWS or more, or the hit's subject is done"),
  "PUSH_WINNER_SHORTS_MONTH": ("5", "ROLES B5: at most this many of the push's winner Shorts a month - never under PUSH_WINNER_DAYS, so one winner's follow-ups, one a day, always fit (item 640)"),
  "PUSH_MONEY": ('{"2026-12": {"add": 1400, "winner": 550}, "2027-01": {"limit": 9000, "winner": 900}}', "ROLES B5: the push's money by month, written into MONTH_CAP_OVERRIDES on his Start (the desk's recommendation; his figures go here): add = rupees on top of the month's present cap; limit = the month's cap all-in (the breakout fund and the revenue share inside it); winner = the part ONLY a winner's daily Short may spend, kept out of production. December: 850 for the faster cadence + 550 for winners; January: 9000 all-in, 900 of it for winners"),
  "PUSH_OFFERED": ("", "ROLES B5: when the push's one card was sent (never again)"),
@@ -2170,6 +2237,10 @@ class cost_mark:
     def __init__(self, name): self.name = str(name or "")
     def __enter__(self): self.was = getattr(COST_MARK, "name", ""); COST_MARK.name = self.name; return self
     def __exit__(self, *exc): COST_MARK.name = self.was; return False
+def paid_by():
+    """Row 10c: who pays, as each Cost_Log row says it: "<the workflow>: <the command>" ("by hand" outside a workflow)."""
+    return f"{str(os.environ.get('GITHUB_WORKFLOW') or 'by hand')[:40]}: {str(JOB.get('name') or 'job')[:18]}"
+
 def cost(item, provider, units, usd, episode=None, **detail):
     """detail (v8.11, optional): model, in_tok, cache_read_tok, cache_write_tok, out_tok, basis - measured token detail for the Cost_Log row."""
     inr = round(usd * S("USD_INR", float), 2)
@@ -2178,7 +2249,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
     _spend_base()
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
-                              cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
+                              job=paid_by(), cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
         _session[provider] = _session.get(provider, 0) + inr
         due = len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45
     for _fn in COST_TAPS:

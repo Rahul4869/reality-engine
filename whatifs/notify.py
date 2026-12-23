@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register"), ("whatifs.allin", "register"), ("whatifs.makeup", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.factafter", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register"), ("whatifs.allin", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -36,11 +36,11 @@ KINDS = {
              "door_private"),      # T11 of job 26: a long video with no pass from the film judge that YouTube did not take private
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
-             "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview",
+             "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview", "drive_full", "film_changed", "fact_wrong", "sheet_full", "backup_bad",
              "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
-    **_kinds(CARD, "money", "budget", "budget_all", "owed_money", "google_credit", "google_proof"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself; P1 follow-up (job 26): owed_money - the one card with one figure when the month cannot pay for the videos owed (whatifs/makeup.py)
+    **_kinds(CARD, "money", "budget", "budget_all", "google_credit", "google_proof"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "needs", "repair_waiting", "api_audit_wait"),      # 23 Dec 2026 (the reader of pull request 63): a repair that waits for his Merge or did not come off, and Google's audit answer he writes in his Sheet - his, so a card and a mail
     **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
@@ -52,12 +52,13 @@ KINDS = {
     **_kinds(INFORM, "decided", "lapsed"),      # DASH1 L: the one line that old items whose time ended while the pipeline was not running were closed with nothing done (written closed: 48 hours, then it leaves)
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
+    **_kinds(INFORM, "decided", "repair_back"),      # 23 Dec 2026: a repair that broke the tests was taken back by the pipeline itself (takeback.py): told, nothing to do
     **_kinds(INFORM, "plan", "scene_wait"),      # 22 Dec 2026: no Short is paid before he felt a ten-second scene (publicdoor.felt_lock) - told once
     **_kinds(INFORM, "plan", "judge_void"),      # T12 of job 26 (job 26 follow-up: its group was missing, so the kind was never registered): nothing is made or paid for while the film judge cannot pass a film - told once an outage
     **_kinds(INFORM, "posted", "short_shape"),      # JOB 38 (G8): a Short YouTube may not show as a Short (too long, or not vertical) - told once, nothing deleted
     **_kinds(INFORM, "posted", "cold_start"),      # UPDATE 1 U5: cold start told once (coldstart.cold_tell) - what changed by itself and the one hand check; it leaves when a Short passes the line
     **_kinds(INFORM, "research", "comments_digest", "region", "similar_script", "slop"),
-    **_kinds(INFORM, "plan", "monthly_brief", "preview_none", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
+    **_kinds(INFORM, "plan", "monthly_brief", "yearly_look", "preview_none", "org_cap", "org_build_held", "occasion_dates", "card_rule", "carry", "push_on", "week_pick"),      # PART O O2: "week_pick" - the topics coming up, his optional taps; ROLES B3: "carry" - last month's lost videos made in this month's first week (one line a month)
     **_kinds(INFORM, "money", "voice_month", "budget_pct", "cost_overrun", "cost_check", "headroom", "topup", "mode_ack", "wa_cap", "advice", "credit_expiry", "credit_window", "machine_time", "credit_line", "part_quiet"),      # PART O O5n: "part_quiet" - a paid part made quiet, its Turn back on
 }
 ALARM_KINDS = tuple(k for k, v in KINDS.items() if v[0] == ALARM)
@@ -89,13 +90,13 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
     "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
-    "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "voice_budget": "Budget for new voice", "clip_price": "A clip price changed", "recharge": "A balance needs you", "scout_price": "A price changed",
+    "drive_full": "Google Drive is full", "film_changed": "A film was changed", "fact_wrong": "A public fact is wrong", "sheet_full": "Google Sheet nearly full", "backup_bad": "A backup is not whole", "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "voice_budget": "Budget for new voice", "clip_price": "A clip price changed", "recharge": "A balance needs you", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
-    "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "owed_money": "Money for owed videos", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
+    "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
     "wa_currency": "WhatsApp not in rupees",
 }
@@ -154,12 +155,12 @@ def asks(row):
 # A NEW KIND NEEDS ITS LINE HERE: tests/test_asks_22dec.py fails for a kind without one. At run time a kind with no line asks him - never lost.
 ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "stopped", "own"
 REASONS = {
-    **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
+    **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low",
                             "repair_waiting", "api_audit_wait", "wa_currency", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
-    **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "owed_money", "org_lever", "budget_pct")},
+    **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "org_lever", "budget_pct")},
     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
-                           "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
+                           "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
     **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down")},
 }
 OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really does the job, on the live path
@@ -172,6 +173,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     # the month's money and machine time, inside his limits
     "budget_guard": "whatifs.governor:extras_allowed", "split": "whatifs.shorts2:cadence", "voice_month": "whatifs.eleven:door", "cost_overrun": "whatifs.costguard:ladder_mail", "cost_check": "whatifs.costguard:weekly_deviation_mail",
     "headroom": "whatifs.governor:kling4_proposal", "wa_cap": "whatifs.wa:send_open", "credit_window": "whatifs.org.finance:boost", "machine_time": "whatifs.machine_time:held", "part_quiet": "whatifs.org.earn:month_round",
+    "repair_back": "whatifs.takeback:look",
     "push_on": "whatifs.push:daily", "strategy": "whatifs.org.strategy:decide",
     # what is made and when it goes out
     "breakout": "whatifs.ladder:order_followup", "ladder": "whatifs.ladder:promote", "occasion": "whatifs.occasions:slot_for", "occasion_dates": "whatifs.occasions:refresh_lunar_dates", "replan": "whatifs.org.strategy:next_move",
@@ -182,7 +184,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     "floor_kit": "whatifs.org.floor:session", "ab_ready": "whatifs.packaging:rotate_tick", "comment_reply": "whatifs.community:process_comments", "short_why": "whatifs.touches:weigh_picks", "week_pick": "whatifs.touches:picks",
     "ledger_miss": "whatifs.publicdoor:record_adopted", "similar_script": "whatifs.similarity:check", "slop": "whatifs.slop:record", "preview_none": "whatifs.preview:run",
     # the changes of the code, the organisation and what he wrote
-    "build_ready": "whatifs.builds:merge_pr", "build_wait": "whatifs.builds:start_waiting", "advisor": "whatifs.org.strategy:next_move", "monthly_brief": "whatifs.manage:monthly_brief",
+    "build_ready": "whatifs.builds:merge_pr", "build_wait": "whatifs.builds:start_waiting", "advisor": "whatifs.org.strategy:next_move", "monthly_brief": "whatifs.manage:monthly_brief", "yearly_look": "whatifs.caretaker:yearly_look",
     "org_stuck": "whatifs.org.memos:watchdog", "org_cap": "whatifs.org.runner:work", "dept_line": "whatifs.org.runner:work", "card_rule": "whatifs.notify:send", "audit_p0": "whatifs.org.execute:engine_tick",
     "appetite": "whatifs.org.appetite:fire", "comments_digest": "whatifs.community:process_comments", "region": "whatifs.community:experiment_results", "desk": "whatifs.org.desk:weigh", "desk_late": "whatifs.org.desk:weigh",
     "idea": "whatifs.org.desk:weigh", "readback": "whatifs.touches:tap", "mode_ack": "whatifs.preview:decide", "pick_ack": "whatifs.packaging:apply_pick", "lapsed": "whatifs.notify:expire_defaults",
@@ -241,7 +243,7 @@ def optional(row, now=None):
             and (PL.changes(row) or (row.get("kind") in NOBODY and bool(D._links(row)))))
 
 AGAIN_DAYS = 3        # CARDS 5: an open matter that stops his videos or his money is said again once in this many days; nothing else is
-STOPS = ("recharge", "balance_empty", "balance_low", "google_cap", "money_stop", "risk_lock", "uploads_private", "google_signin_dead", "api_audit")      # ... beside every row whose reason is "stopped"
+STOPS = ("recharge", "drive_full", "balance_empty", "balance_low", "google_cap", "money_stop", "risk_lock", "uploads_private", "google_signin_dead", "api_audit")      # ... beside every row whose reason is "stopped"
 
 def stops(row):
     """CARDS 5: does this open matter stop his videos or his money?"""

@@ -300,11 +300,13 @@ def plan(sc, tl, fmt):
     def bought(i): return kind_s or (float(CL.buy(rows[i][1] - rows[i][0])[1]) if CL.hero() else SEAT.CLIP_S)
     def covered(i): return not kind_s or rows[i][1] - rows[i][0] <= kind_s * SEAT.STRETCH_MAX + 1e-6      # D6: a clip of a fixed length is planned only where it covers its scene (played at most STRETCH_MAX slower); the first scene's is always paid
     first = [i for i, r in enumerate(rows) if i == 0 or r[0] < upto - 1e-6]; at0 = max(0, len(first) - 1)      # P1: the opening's rows (the first row alone with the switch off); the later clips are spread from its last one on
+    from whatifs import inserts as INS
+    dr, ins = INS.pick(beats, rows, total, fmt)      # the open rows, row 20 (23 Dec 2026): the one drawn moment (off: none) - its picture stays a still, never a paid clip
     paid, spent, order = set(first) or {0}, sum(bought(i) for i in first), []      # hook (the tools join part B, the desk's ruling: the count is never reduced): SHORT_CLIP_S_MAX, or fewer seconds while the month's gap is bridged past its reserve; the first scene's clip is always paid
     for m in range(2, len(rows) - at0 + 1):
         for j in range(m):
             x = at0 + int(round(j * (len(rows) - at0) / m))
-            if at0 < x < len(rows) and x not in order: order.append(x)
+            if at0 < x < len(rows) and x not in order and x != dr: order.append(x)
     for x in order:
         if covered(x) and spent + bought(x) <= budget + 1e-6: paid.add(x); spent += bought(x)
     shots, stills = [], 0; dress = str((beats[0] if beats else {}).get("clothes") or "") if fmt == "D" else ""      # the desk, 22 Dec: a slate row's own clothes, on every shot that shows the man (looks._lead)
@@ -315,6 +317,7 @@ def plan(sc, tl, fmt):
                 "said": str(b.get("line") or "").strip(), "frame": "wide", "body": False, "sight": True, "view": "close", "label": str(b.get("label") or "").strip(),
                 "role": str(b.get("role") or "").strip().lower(), **({"figure": LK.shows_figure(dict(b, picture=shot_picture(sc, b, nth)))} if fmt == "D" else {})}      # STAGE 1 D5: does a form-D picture show the figure (looks.shows_figure: read on the words its buyer reads)
         if not nth and not b.get("slate") and places(b): base["seen"] = f", seen {places(b)[0]}"      # RFT-1: the camera's words behind this picture (explains leaves them out)
+        if i == dr and i not in paid: base["insert"] = ins
         if dress and base["figure"]: base["clothes"] = dress
         doing = LK.move_of(b) if fmt == "D" and nth < 2 else ""      # CLIP WORDS (22 Dec 2026): what moves in this picture, for its clip ("move" on a shot is the still's camera) - the second picture shows the scene closer; one detail of it, or it from far away, may not hold what moves
         if doing and (not b.get("slate") or LK.shows_move(doing, base["picture"])): base["doing"] = doing      # ... and a slate's first picture is fixed: a move of something it does not hold is left out
@@ -385,9 +388,11 @@ def views(shots, step=None):
     for s in shots:
         a0, L = float(s["start"]), float(s["end"]) - float(s["start"])
         n = math.ceil(L / step - 1e-6) if s.get("src") != "loop" and L > step * 1.2 else 1
+        if s.get("insert"): from whatifs import inserts as INS; n, mid = 2, INS.cut_at(s, step)      # row 20 (23 Dec 2026): a drawn scene - its plain picture, then the paint to its end
         first = len(out)
         for q in range(n):
             v = dict(s, i=len(out), start=round(a0 + L * q / n, 2), end=round(a0 + L * (q + 1) / n, 2) if q + 1 < n else s["end"])
+            if s.get("insert"): v.update({"end": mid} if not q else {"start": mid})
             if n > 1: v.update(scene_at=round(a0, 2), scene_s=round(L, 2))
             if q:
                 v.update(src="same", part=q, of=first, buy=0)
@@ -443,12 +448,13 @@ def pace_report(pl, fmt):
     cuts = [float(b["start"]) for a, b in zip(shots, shots[1:]) if 0.05 < float(b["start"]) < dur - 0.05 and cut_seen(a, b)]; edges = [0.0] + cuts + [dur]; ln = [b - a for a, b in zip(edges, edges[1:])]
     third = dur / 3.0; rates = [round(10.0 * sum(1 for c in cuts if i * third <= c < (i + 1) * third) / third, 2) for i in range(3)]
     med, longest, first, last = (round(x, 2) for x in (statistics.median(ln), max(ln), cuts[0] if cuts else dur, ln[-1])); (lo, hi), p = pc["median_s"], []
-    if not lo <= med <= hi: p.append(f"the median shot is {med:g} s ({lo:g} to {hi:g} s)")
-    if longest > pc["longest_s"]: p.append(f"one shot stays {longest:g} s (at most {pc['longest_s']:g} s)")
+    holds = S("FILM_PACE_HOLDS", bool); note = p if holds else []      # list 2, row 1 (23 Dec 2026): the three pace numbers are measured (in_pace) and hold no plan
+    if not lo <= med <= hi: note.append(f"the median shot is {med:g} s ({lo:g} to {hi:g} s)")
+    if longest > pc["longest_s"]: note.append(f"one shot stays {longest:g} s (at most {pc['longest_s']:g} s)")
     if first > pc["first_s"]: p.append(f"the first change comes at {first:g} s (by {pc['first_s']:g} s)")
     if last > pc["last_s"]: p.append(f"the last shot is {last:g} s long (at most {pc['last_s']:g} s)")
-    if min(rates) < pc["third_per_10s"]: p.append(f"a third of the Short changes {min(rates):g} times in 10 s (at least {pc['third_per_10s']:g} in every third)")
-    told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p
+    if min(rates) < pc["third_per_10s"]: note.append(f"a third of the Short changes {min(rates):g} times in 10 s (at least {pc['third_per_10s']:g} in every third)")
+    told = [s for s in shots if s.get("src") != "loop"]; ex = round(sum(1 for s in told if explains(s)) / len(told), 2) if told else 0.0; in_pace = not p and not note
     if told and sum(1 for s in told if explains(s)) < pc["explain"] * len(told):
         p.append(f"{sum(1 for s in told if explains(s))} of {len(told)} shots explain what is said (at least one shot in four): in more scenes let the picture show the thing its own line names, or the thing alone with no person in it")
     from whatifs.org import shortseat as SEAT
@@ -836,6 +842,17 @@ def header(s, W, H, m, room, ms=0):
     return kept, ((ms, at(top + max(2, ms // 16) - tp * ms), top, top + mh(ms) + 0.01) if ms else None)
 
 
+def _cap_mv(m, cap, margin, H):
+    """How far over the frame's foot the captions' line stands. JOIN5: `under` = the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them."""
+    under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"])); return max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
+
+def cap_band(pl, W, H):
+    """Row 20 (23 Dec 2026): (top, low) of the captions' ink as shares of the height, their edge with it, as `ass` sets them."""
+    m = measure(H); k = float((pl.get("mend") or {}).get("type_k") or 1.0); cap = sizes(H, m)["Cap"]
+    if k > 1: m = dict(m, ratio=float(m.get("ratio") or RATIO_SAFE) / k); cap = int(math.ceil(cap * k))
+    foot = H - _cap_mv(m, cap, float((pl.get("captions") or {}).get("margin") or 0.38), H); edge = max(3, int(cap) // 9)
+    return round((foot - (1.0 - float(m["top"])) * cap - edge) / H, 4), round((foot + edge + 3) / H, 4)
+
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on (C5: a count's first label from frame one, under the top line - SHORT_COUNT_FIRST_ON), the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
@@ -917,7 +934,8 @@ def ass(tl, path, pl, W, H):
     fits = _fits(W, H, m); cap_ws = []; lit = lit_colour() if S("SHORT_CAPTION_LIT_ON", bool) else ""
     from whatifs import beat as BEAT
     early = BEAT.on(pl.get("format"))                              # THE BEAT SHEET (22 Dec 2026): the first spoken words stand on the very first frame
-    for a, e, words, starts in caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True):
+    from whatifs import inserts as INS
+    for a, e, words, starts in INS.quiet(caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True), pl):      # row 20: never the words that stand painted under them
         if early: a, early = 0.0, False
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
@@ -945,8 +963,7 @@ def ass(tl, path, pl, W, H):
             if hd and hd[1]: mk["mark_band"] = [round(hd[1][2] / H, 4), round(hd[1][3] / H, 4)]      # G19: in the header, its ink itself (no ink above HEAD_TOP)
         else: mk = {"mark_none": "no room above the labels"}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
-    under = max(0.0, 1.0 - float(m["top"]) - float(m["ratio"]))      # JOIN5: the font's depth under the capitals, per size: the captions stand on today's baseline and grow upwards, never into the band above them
-    cap_mv = max(0, int(round(H * margin - under * (cap - int(H * CAP_FS)))))
+    cap_mv = _cap_mv(m, cap, margin, H)
     bo = max(4, int(H * 0.012)); bgs = sz["Badge"]                  # W11: the badge's box reaches `bo` round its line (BorderStyle 3)
     badge_y = max(int(H * BADGE_TOP), H - cap_mv + edge(cap) + 3 + 2 * bo)      # its box's top at least `bo` under the captions' last line, their edge and shadow
     bgs = max(least_size(H, m), min(bgs, int(H * BADGE_LOW) - bo - badge_y))     # a very short font's aim past BADGE_LOW: set smaller, never under least_size
@@ -1290,7 +1307,8 @@ def bed_spans(units, pl):
     """[(start, end)] - where check short_bed measures the bed: the pauses between the guide's sentences, away from the first frame and every scene
     change, outside the plan's `sounds.skip` (COMPANY C5: the rise, the hush and the hits; TOOLS S1: the clip sounds). From the plan and the voice
     timeline alone (bed_report reads the file there; clipsound keeps room for it before the file is made)."""
-    cuts = [float(s["start"]) for s in ((pl or {}).get("scenes") or [])[1:]]
+    from whatifs import inserts as INS
+    cuts = sorted([float(s["start"]) for s in ((pl or {}).get("scenes") or [])[1:]] + INS.knocks(pl))      # row 20: a painted line's knock is no bed either
     us = [(float(u["start"]), float(u["end"])) for u in units or []]
     spans = []
     gaps = [(0.0, us[0][0])] + [(us[i][1], us[i + 1][0]) for i in range(len(us) - 1)] if us else []

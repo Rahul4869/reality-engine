@@ -1160,7 +1160,7 @@ function learningFold() {
   const conf = c => c === "high" ? "high" : c === "medium" ? "med" : "";
   const lrows = lessons.map(l => `<div class="li"><p>${esc(l.text)}<br><small>${l.loop === "fast" ? "From Shorts" : l.loop === "medium" ? "From retention curves" : "From whole videos"}</small></p><span class="tag ${conf(l.confidence)}">${esc(l.confidence)}</span></div>`);
   const research = (R.topics || []).map(t => `<div class="li"><p>${esc(t.topic)}<br><small>${esc(t.why || "")}</small><br>${srcLine(t)}</p><span class="tag">${esc(t.kind || "topic")}</span></div>`)
-    .concat((R.outliers || []).map(o => `<div class="li"><p>${esc(o.title)}<br><small>${esc(o.channel || "")}</small><br>${srcLine(o)}</p><span class="tag high">${o.multiple != null ? esc(o.multiple) + "x" : "outlier"}</span></div>`));
+    .concat((R.outliers || []).map(o => `<div class="li"><p>${esc(o.title)}<br><small>${esc(o.channel || "")}</small><br>${srcLine(o)}</p><span class="tag high">${o.views ? num(o.views) + " views" : "seen"}</span></div>`));
   const obs = (R.observations || []).map(o => `<div class="li"><p>${esc(o.text)}<br>${srcLine(o)}</p><span class="tag">${esc(o.kind || "seen")}</span></div>`);
   const xs = (L.experiments || []).map(x => `<div class="li"><p>${esc(x.hypothesis || x.episode || "")}<br><small>${esc(x.variant || "")}${x.src ? DOT + esc(x.src) : ""}</small></p><span class="tag">${x.ctr_48h != null ? esc(x.ctr_48h) + "% CTR" : "running"}</span></div>`);
   return fold("learning", "What the channel learned", plural(lessons.length, "lesson"), `<p class="sub">Lessons</p>${listOr(lrows, "Lessons start after the first videos have their numbers.")}

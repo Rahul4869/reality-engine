@@ -1372,6 +1372,9 @@ def funded(svc, amount):
     except ValueError: return False, "not a number"
     if not (1 <= usd <= FUND_MAX_USD): return False, "the amount must be 1 to 1,000 US dollars"
     old = S(cell, float) if svc == "github" else lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
+    if svc == "google":
+        from whatifs.org import finance as FIN
+        old -= FIN.google_credit_paid_usd()      # group 2b, f: gemini_left_usd leaves out what his Ultra credit paid, so what is left stays what he typed
     set_setting(cell, f"{old + usd:.2f}")
     if svc != "github": _close_topups(svc)
     else:

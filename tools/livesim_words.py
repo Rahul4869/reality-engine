@@ -74,7 +74,10 @@ def answer(key, prompt, ctx):
     p = str(prompt)
     if key in ("bench", "premise_bank"):
         from whatifs.core import now_utc
-        m = re.search(r"\b(\d+)\b", str(ctx.get("system") or "")); return json.dumps({"premises": _new_whatifs(f"{key}|{now_utc():%Y-%m-%d}", 40 if key == "premise_bank" else 14)})
+        m = re.search(r"\b(\d+)\b", str(ctx.get("system") or "")); rows = _new_whatifs(f"{key}|{now_utc():%Y-%m-%d}", 40 if key == "premise_bank" else 14)
+        sig = re.search(r"DEMAND SIGNALS \([^\n]*?\): (\[.*?\])\s*\n", p + "\n", re.S); hits = [x["video_id"] for x in json.loads(sig.group(1))] if sig else []      # the brief asks about 60% of them to answer a hit, by its id
+        for i, r in enumerate(rows[:int(0.6 * len(rows))] if hits else []): r["source_video_id"] = hits[i % len(hits)]
+        return json.dumps({"premises": rows})
     if key in ("premise_judge_claude", "premise_judge_gemini"):
         from whatifs import fakes as FK
         out = json.loads(FK.fake_reply(key, p)); pit = re.search(r"PITCHES: (\[.*?\])\s*\nReturn JSON", p, re.S)

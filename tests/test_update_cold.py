@@ -86,7 +86,8 @@ def test_in_cold_start_the_next_topic_answers_a_small_channels_hit(setting, monk
 def test_the_cold_start_reads_why_before_it_changes_anything(setting, monkeypatch):
     from whatifs import publish as PUB, formats as FMT, shortab as AB
     from whatifs.org import shortseat as SEAT
-    cold(setting); shorts(12, 30, 40); setting("WINNER_ENGAGED_MIN", "0.60"); setting("WINNER_APV_MIN", "70"); setting("WINNER_APV_MIN_C", "50")
+    cold(setting); setting("COLD_VIEWS_48H", "900"); shorts(95, 110, 120); setting("WINNER_ENGAGED_MIN", "0.60")      # G3: today's line, and 325 views together - under 300 no share is a reason (tests/test_tiny_numbers.py)
+    setting("WINNER_APV_MIN", "70"); setting("WINNER_APV_MIN_C", "50")
     c = R.cold_start(); assert c["on"] and len(c["yts"]) == 3
     assert R.cold_why(c)[0] == "topic"                                                                   # offline nothing is readable: the topic is changed first
     for got, why in (((0.4, 80.0), "opening"), ((0.7, 50.0), "pace"), ((0.7, 85.0), "topic")):
@@ -98,7 +99,7 @@ def test_the_cold_start_reads_why_before_it_changes_anything(setting, monkeypatc
     out = AB.views([{"i": 0, "start": 0.0, "end": 2.0, "type": "still", "src": "picture", "move": "orbit"}]); assert len(out) == 2 and out[0]["end"] == 1.0      # ... and a view every 1.5 s
     setting("COLD_WHY", "opening"); assert SEAT._wps() == 3.0 and len(AB.views([{"i": 0, "start": 0.0, "end": 2.0, "type": "still", "src": "picture", "move": "orbit"}])) == 1
     core.store().append("Specials", [{"id": "SH9", "kind": "short", "format": "A", "made": core.iso(NOW)}])
-    core.store().append("Monitor48", [{"yt_id": "y9", "video_key": "SH9", "kind": "short", "published": "2026-12-19T10:00:00Z", "v48": 250}])
+    core.store().append("Monitor48", [{"yt_id": "y9", "video_key": "SH9", "kind": "short", "published": "2026-12-19T10:00:00Z", "v48": 950}])
     R.cold_tell(NOW); assert core.S("COLD_WHY") == "" and R.mode() == ""                                  # it ends by itself, and so does its reading
 
 

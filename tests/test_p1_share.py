@@ -166,7 +166,15 @@ def _walk(month, mk, days, cap=None):
 
 JAN_DAYS = [1 + (i * 30) // 22 for i in range(23)]
 
+def test_a_walked_january_at_the_real_writing_bill_still_makes_all_23(month):
+    """The open rows, row 6 (23 Dec 2026): the writing counted at its real bill (Rs 124 at three scripts, not 45) takes clips, never a Short and never the room."""
+    month.setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0])                         # the real bill: the shared fixture keeps the older price (test_tools_partb_money._shipped)
+    ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
+    assert len(ks) == 23 and not why and min(ks) == 3 and ks == sorted(ks) and G.production_room_inr() >= 0, (ks, why)
+
+
 def test_a_walked_january_never_passes_the_room(month):
+    month.setting("SHORT_SCRIPT_INR", "0")                                                          # the share's own sums, pinned at the written allowance of before row 6 of the open rows
     ks, why = _walk(month, "2027-01", JAN_DAYS, cap=13250)
     assert len(ks) == 23 and not why, (ks, why)
     assert all(3 <= k <= 12 for k in ks) and min(ks) >= 4, ks
@@ -192,6 +200,7 @@ def test_a_month_with_nothing_kept_says_its_last_shorts_are_carried(month):
 
 
 def test_the_freed_money_is_the_clips_never_a_builds(month):
+    month.setting("SHORT_SCRIPT_INR", "0")                                                          # as above
     month.setting("MONTH_CAP_OVERRIDES", "2027-01=13250"); month.at("2027-01-01 08:00"); sh = G.motion_share()
     assert 0 <= G.build_free_inr() <= sh["free_inr"] - sh["owed"] * sh["clips_inr"] + 1 < 23 * 21.1, (G.build_free_inr(), sh)      # what is left once every owed Short has its share: under one clip a Short
 

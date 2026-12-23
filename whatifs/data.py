@@ -154,6 +154,16 @@ PLAYBOOK_SEED = [
   "rule": "Give every video its own sound: a score and effects built for it change how it feels; keep textures low under the voice."},
 ]
 
+# LEARN D (22 Dec 2026): the desk's list of rules to try in the SHORTS, one at a time, first come first tried (playbook.queue_shorts). EMPTY: no Short
+# carries a trial. An entry: {"department": "writer" or "packager", "metric": "shorts", "rule": one sentence for the writer (20-240 characters), "source_url": an
+# https address or "desk:<our own count>", "why": ...}. Never a kind of opening (the learning core turns those).
+# List 2, row 9 (23 Dec 2026, ruling 7): the two bets of the watched films, in the desk's order. Both also sit in films that failed: bets, not laws.
+SHORT_TRIALS = [
+    {"department": "writer", "metric": "shorts", "source_url": "desk:the watched films of 23 Dec, move 5", "why": "four hits of over a million views carry one climbing number to the end; one channel's flops do too",
+     "rule": "Let one number that belongs to the event climb through the whole film: its label changes at least every five seconds, never falls, and is still climbing in the last scene."},
+    {"department": "writer", "metric": "shorts", "source_url": "desk:the watched films of 23 Dec, move 3", "why": "five hits show the inside by second 1.2; not tried on ours",
+     "rule": "Order the first picture as a view cut open: the outside and the inside of the thing in one frame, with the event already running inside it."}]
+
 AI_TELLS = ["delve", "tapestry", "in this video", "let's dive", "dive in", "buckle up", "imagine a world", "fascinating", "it's important to note",
             "in conclusion", "embark", "journey", "unleash", "realm", "testament to", "intricate", "moreover", "furthermore", "whether you're",
             "stay tuned", "mind-blowing", "game-changer", "here's the thing", "let that sink in", "ever wondered", "in today's", "plethora", "navigate the", "we will explore"]

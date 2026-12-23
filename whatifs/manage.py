@@ -22,6 +22,7 @@ DAYS = {"Mon": 0, "Tue": 1, "Wed": 2, "Thu": 3, "Fri": 4, "Sat": 5, "Sun": 6}
 
 def paused():
     if S("PAUSED", bool): return True
+    if S("CHANNEL_SHUT_AT"): return True      # the open rows, row 11 (23 Dec 2026): YouTube says our channel is closed - nothing paid runs until it shows it again (risk.channel_look)
     pu = parse_iso(S("PAUSED_UNTIL"))
     if pu and pu > now_utc(): return True
     return False
@@ -452,6 +453,9 @@ def tick():
             try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
                 from whatifs import builds as BDS; BDS.sweep()
             except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+            try:                                                    # the open rows, row 16 (23 Dec 2026): a merged repair that broke main is taken back (OFF: cell REPAIR_TAKE_BACK)
+                from whatifs import takeback as TKB; TKB.look()
+            except Exception as x: log(f"the last repair was not looked at: {scrub(x)}", "WARN")
             try:                                                       # T28 of job 26: a card whose matter is settled closes in a pause too (its kind's own test; no default runs)
                 from whatifs import settle as SETTLE; SETTLE.run()
             except Exception as x: log(f"settled cards skipped: {scrub(x)}", "WARN")
@@ -520,6 +524,9 @@ def tick():
         try:                                                    # K12 (MEND list): every open Merge card asks GitHub once - merged or closed there closes it (unread: it stays)
             from whatifs import builds as BDS; BDS.sweep()
         except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
+        try:                                                    # the open rows, row 16 (23 Dec 2026): a merged repair that broke main is taken back (OFF: cell REPAIR_TAKE_BACK)
+            from whatifs import takeback as TKB; TKB.look()
+        except Exception as x: log(f"the last repair was not looked at: {scrub(x)}", "WARN")
         try:                                                    # JOINB J2 (the desk's ruling): a bench refill owed while paused runs here, once, before the first pick
             owed = str(S("PREMISE_REFILL_OWED") or "").strip().upper()
             if owed in ("TRUE", "FORCE"):
@@ -540,7 +547,7 @@ def tick():
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
             if SH2.due() and (not last or (now_utc() - last).total_seconds() > 3000):
                 from whatifs import machine_time as MT, publicdoor as DOOR
-                ok_s, why_s = DOOR.may_start("short")
+                ok_s, why_s = DOOR.tick_start("short")
                 if not ok_s: raise _NotStarted(why_s)      # T12 of job 26: no Short is dispatched (G2: the true reason - the judge, the topic gate, Google's balance or YouTube)
                 try: ok_m, why_m = MT.room("short")             # PR10: a Short starts only when the month's machine time carries it
                 except Exception: ok_m, why_m = True, ""        # a room check that fails never holds anything
@@ -630,6 +637,9 @@ def tick():
     try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # TINY NUMBERS: from when our own films count - written once, at the first tick after his first Resume
+        from whatifs import lifetime as LIFE; LIFE.keep_from(now_utc())
+    except Exception as x: log(f"the day our films count from was not written: {scrub(x)}", "WARN")
     money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
@@ -943,7 +953,7 @@ def _official(src):
     return is_official(src)
 
 def _outliers():
-    """Latest uploads of the watched channels; flag videos with views >= 2x the channel's recent median (exploding)."""
+    """The three most viewed of each watched channel's newest 15 uploads, with their own counts: an order inside one channel, no ratio (23 Dec 2026)."""
     out, missing = [], []
     for h in [x.strip() for x in S("TREND_CHANNELS").split(",") if x.strip()][:10]:
         try:
@@ -952,12 +962,8 @@ def _outliers():
             pl = requests.get("https://www.googleapis.com/youtube/v3/playlistItems", headers=gheaders(), params={"part": "contentDetails", "playlistId": up, "maxResults": 15}, timeout=30).json()
             ids = ",".join(i["contentDetails"]["videoId"] for i in pl.get("items", []))
             v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json().get("items", [])
-            views = [int(x["statistics"].get("viewCount", 0)) for x in v]
-            if not views: continue
-            med = statistics.median(views) or 1
-            for x in v:
-                r = int(x["statistics"].get("viewCount", 0)) / med
-                if r >= 2: out.append({"channel": h, "title": x["snippet"]["title"], "x_median": round(r, 1), "len": x["contentDetails"]["duration"]})
+            for x in sorted(v, key=lambda x: -int(x["statistics"].get("viewCount", 0)))[:3]:
+                out.append({"channel": h, "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount", 0)), "len": x["contentDetails"]["duration"]})
         except Exception as e: log(f"outlier scan {h} failed: {e}", "WARN"); missing.append(h)
     status("trend_channels", not missing, ("not found: " + ", ".join(missing)) if missing else "all watched channels found")
     return out
@@ -1031,6 +1037,9 @@ def learn():
     except Exception as x: log(f"the WhatsApp prices' move skipped: {scrub(x)}", "WARN")
     try: usdinr_upgrade(st)                                      # JOB 30 E4: a dollar at the rupees his card really pays (99 -> 117), once
     except Exception as x: log(f"the dollar rate's move skipped: {scrub(x)}", "WARN")
+    try:                                                         # the open rows, row 14 (23 Dec 2026): what a dollar costs him today, from the bank's free file
+        from whatifs import dollar as DOL; DOL.daily()
+    except Exception as x: log(f"the day's dollar was not read: {scrub(x)}", "WARN")
     try: stillscap_upgrade(st)                                   # JOB 51: the stills proof's bound at its worst case at high detail (100 -> 70), once
     except Exception as x: log(f"the stills proof bound's move skipped: {scrub(x)}", "WARN")
     try: stillscap51_upgrade(st)                                 # JOB 52: then its bound with our plants looked at by Flash alone (70 -> 51), once
@@ -1054,8 +1063,8 @@ def learn():
     except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
     try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
-    try: observatory_on_move(st)                                 # STAGE 1B item 4: the Observatory on and its watch list on his Sheet (once)
-    except Exception as x: log(f"STAGE 1B Observatory move skipped: {scrub(x)}", "WARN")
+    try: observatory_off_move(st)                                # 23 Dec 2026: the Observatory, which counts over several owners' channels, off on his Sheet (once)
+    except Exception as x: log(f"the Observatory's off move skipped: {scrub(x)}", "WARN")
     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
     except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
@@ -1064,6 +1073,15 @@ def learn():
     try:                                                         # UPDATE 1 U5: cold start told once (at most once in 7 days); its row leaves when a Short passes the line
         from whatifs import coldstart as COLD; COLD.cold_tell()
     except Exception as x: log(f"cold start was not told: {scrub(x)}", "WARN")
+    try:                                                         # the open rows, row 9 (23 Dec 2026): a card of before that asked him for more money leaves by itself
+        from whatifs import makeup as MU; MU.close_old()
+    except Exception as x: log(f"the old money card was not closed: {scrub(x)}", "WARN")
+    try:                                                         # the open rows, row 11 (23 Dec 2026): YouTube's own record of our public films and of the channel - daily, paused or not, Rs 0
+        from whatifs.org import risk as RISK; RISK.daily_look()
+    except Exception as x: log(f"the look at our own films skipped: {scrub(x)}", "WARN")
+    try:                                                         # the open rows, row 13 (23 Dec 2026): the Sheet's size once a month, and once a year the one mail about what only he can look at
+        from whatifs import caretaker as CTK; CTK.sheet_room(); CTK.yearly_look()
+    except Exception as x: log(f"the ends nobody sees were not looked at: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)
@@ -1172,7 +1190,7 @@ def learn():
             from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
             from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
             from whatifs import microscope as MSC; MSC.learn()                # v10 (K138): data rules from retention
-            from whatifs import caretaker as CTK; CTK.backup(); CTK.advisor()  # v10 (K140): weekly Sheet backup + the Advisor card
+            from whatifs import caretaker as CTK; CTK.backup(); CTK.backup_proof(); CTK.advisor()  # v10 (K140): weekly Sheet backup + the Advisor card
             from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
             from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
             if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED
@@ -1258,6 +1276,9 @@ def learn():
     try:                                                        # SEED (12 Dec): the 30 measured-pattern topics are added once (SEED_DONE), then judged by the bench's two blind judges
         from whatifs import seedbook as SEED; SEED.daily()
     except Exception as x: log(f"seed step skipped: {scrub(x)}", "WARN")
+    try:                                                         # list 2, row 4 (23 Dec 2026): the topic judge that was never proven is proven once, when the film judge is ready - after the bench work, on a day with room
+        from whatifs import topicroad as ROAD; ROAD.first_proof()
+    except Exception as x: log(f"the topic judge's first proof skipped: {scrub(x)}", "WARN")
     flush_log()
 
 def v810_upgrade(st):
@@ -1634,18 +1655,14 @@ UPDATE1_LAB_LEFT = "what if"                                  # UPDATE 1 U3: OUT
 UPDATE1_FLIPS = (("OUTLIER_LAB_QUERY", ("what if",)), ("SHORT_BED_UNDER_DB", ("14", "14.0")), ("SHORT_VOICE_BY_S", ("1.0", "1")))      # UPDATE 1 U3, U13, U16: moved only while left at the old default
 
 
-def observatory_on_move(st):
-    """ONE time (STAGE 1B item 4, job 37; its own done cell OBS_ON_DONE): the Observatory on - OBSERVATORY_ON TRUE - and its watch list - OBS_WATCHLIST,
-    the channels of its default - on his Sheet. A list he typed stays; the cap OBS_CAP_INR is not touched. Waits while the default list is empty (no
-    channel id read yet: on with nothing to watch is no move). The done cell keeps what it found. Never runs twice: a cell changed after it stays.
-    Returns the cells written."""
-    if str(S("OBS_ON_DONE") or "").strip() or not str(DEFAULTS["OBS_WATCHLIST"][0]).strip(): return []
-    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []
-    if have.get("OBSERVATORY_ON", "").upper() != "TRUE": set_setting("OBSERVATORY_ON", "TRUE"); done.append("OBSERVATORY_ON")
-    if not have.get("OBS_WATCHLIST"): set_setting("OBS_WATCHLIST", DEFAULTS["OBS_WATCHLIST"][0]); done.append("OBS_WATCHLIST")
-    was = ",".join(f"{k}={have[k] if k != 'OBS_WATCHLIST' else str(len([x for x in have[k].split(',') if x.strip()])) + ' channel(s)'}" for k in ("OBSERVATORY_ON", "OBS_WATCHLIST") if k in have)
-    set_setting("OBS_ON_DONE", iso() + " wrote " + (",".join(done) or "none") + ("; found " + was if was else ""))
-    if done: log("STAGE 1B: the Observatory is on - " + ", ".join(done) + " written on the Sheet (its cap OBS_CAP_INR unchanged)")
+def observatory_off_move(st):
+    """ONE time (23 Dec 2026, its own done cell OBS_OFF_DONE): OBSERVATORY_ON FALSE on his Sheet, where the move of STAGE 1B had set it TRUE. The Observatory
+    counts traits over the films of many owners' channels, which YouTube's Developer Policies do not allow (III.E.2, III.E.4.h). Its watch list, its pairs and
+    their 21-day purge stay. Never runs twice: a cell changed after it stays. Returns the cells written."""
+    if str(S("OBS_OFF_DONE") or "").strip(): return []
+    was = next((str(r.get("value", "")).strip().upper() for r in st.rows("Settings") if r.get("key") == "OBSERVATORY_ON"), ""); done = []
+    if was == "TRUE": set_setting("OBSERVATORY_ON", "FALSE"); done.append("OBSERVATORY_ON"); log("the Observatory is off: it counted over several owners' channels, which YouTube's Developer Policies do not allow")
+    set_setting("OBS_OFF_DONE", iso() + " was " + (was or "no row"))
     return done
 
 def update1_move(st):
@@ -1858,7 +1875,8 @@ def v12v2cb2b_upgrade(st):
     if done: log("v12 V2c-b2b: a long video makes no cut-down reels any more; the special reels are paused; marked on the Sheet: " + ", ".join(done))
     return done
 
-RETIRED_UNREAD = (("HUMOUR_SHARE", "MEND2 M2 ruling 4 (11 Dec): no code reads this cell any more - the writer is given the format's ONE humour number (formats.block); the value is left as you last saw it"),)
+RETIRED_UNREAD = (("HUMOUR_SHARE", "MEND2 M2 ruling 4 (11 Dec): no code reads this cell any more - the writer is given the format's ONE humour number (formats.block); the value is left as you last saw it"),
+                  *((k, "23 Dec 2026: no code reads this cell any more - a film of others is judged by its own public count, never set against its channel (YouTube Developer Policies III.E.4.h)") for k in ("IDEA_MIN_MULTIPLE", "OUTLIER_MIN_MULTIPLE")))
 
 def retired_marks(st):
     """TOOLS PART B TO4 (MEND2_RESULT line 38): a cell no code reads any more is marked RETIRED in its note on a live Sheet - its value is left as he
@@ -2551,8 +2569,8 @@ def setup():
     except Exception as x: log(f"the look for the figure's sheet skipped: {type(x).__name__}", "WARN")
     try: stage1_form_d(st)                                       # STAGE 1 D1: the Shorts are made in form D from now on (once)
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
-    try: observatory_on_move(st)                                 # STAGE 1B item 4: the Observatory on and its watch list on his Sheet (once)
-    except Exception as x: log(f"STAGE 1B Observatory move skipped: {scrub(x)}", "WARN")
+    try: observatory_off_move(st)                                # 23 Dec 2026: the Observatory, which counts over several owners' channels, off on his Sheet (once)
+    except Exception as x: log(f"the Observatory's off move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

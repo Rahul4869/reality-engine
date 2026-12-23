@@ -74,7 +74,8 @@ def verdict(ans, premise, title, kind="short"):
     opening of a long video's voice take alone, the long video's bars). His line ends with whether the voice fitted (V6). PASS only when
     the sentence names the subject and the event of the premise (two content words of the premise or the title; one when the premise holds only
     one), the topic was understood by SHORT_GET_IT_BY_S (a long video: LONG_GET_IT_BY_S), at most SHORT_MISMATCH_MAX scenes do not match (a
-    finished Short), the voice is clear, and the watch score is at least SHORT_WATCH_MIN (LONG_WATCH_MIN). The rest is stored and shown."""
+    finished Short), the voice is clear, and the watch score is at least SHORT_WATCH_MIN (LONG_WATCH_MIN). The rest is stored and shown - and so is a finished
+    Short's watch score itself while SHORT_WATCH_HOLDS is FALSE (open rows, row 3, 23 Dec 2026: no exam has proven it, so it holds no paid film)."""
     if not isinstance(ans, dict) or not str(ans.get("about") or "").strip(): return "unread", "the stranger's answer could not be read", ""
     try:
         at = None if ans.get("understood_at_s") in (None, "") else float(ans["understood_at_s"]); k = float(ans.get("watch"))
@@ -96,7 +97,7 @@ def verdict(ans, premise, title, kind="short"):
     if kind == "short" and (len(dd) >= 2 or dd == [1]):                                                                      # holds a long video - two scenes, or the first, with a visible defect
         p.append("the first scene shows a deformed face or hand or garbled text" if dd == [1] else f"{len(dd)} scenes show a deformed face or hand or garbled text")
     if str(v.get("clear") or "").strip().lower() != "yes": p.append("the voice is not clear")
-    if k < wmin - 1e-6: p.append(f"it would {'keep listening' if ear else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
+    if k < wmin - 1e-6 and (kind != "short" or S("SHORT_WATCH_HOLDS", bool)): p.append(f"it would {'keep listening' if ear else 'keep watching' if long else 'watch again'} only {k:g}/10 (at least {wmin:g})")
     who = (("heard only the opening" if long else "heard only the voice") if ear else ("saw only the opening" if long else "saw only the film"))
     head = (f'A stranger who {who}: "{about}" - ' + (f"understood at {at:g} s" if at is not None else "never understood")
             + f", would {'keep listening' if ear else 'keep watching' if long else 'watch again'} {k:g}/10.")
@@ -191,6 +192,17 @@ def miss_inr(seconds, psyche=True, fmt=None):
     from whatifs import costguard as CG
     from whatifs import formats as FMT
     return round(S("SHORT_VARIANT_EST_INR", float) * (FMT.short_scale(fmt) if fmt else 1.0) + (S("PSYCHE_EST_INR", float) if psyche else 0.0) + CG.voice_inr(float(seconds or 0), short=True), 2)      # REVIEW1 B7: a Short's guide is priced as a Short's voice (the Pro voice while his tap has it on)
+
+def voice_no(ans):
+    """Row 10b (23 Dec 2026): what the ear said against the VOICE itself - a machine, or flat (every line in one tone); '' = nothing. Read by code from the one form."""
+    v = (ans or {}).get("voice"); v = v if isinstance(v, dict) else {}; said = lambda k: str(v.get(k) or "").strip().lower()
+    return " and ".join(w for w, no in (("like a machine", said("person") == "no"), ("flat", said("same_tone") == "yes")) if no)
+
+def voice_points(ans):
+    """Row 10b: how many of the form's six yes-or-no voice questions a take passes - two takes are compared on these alone; -1 = it could not be heard."""
+    v = (ans or {}).get("voice")
+    if not isinstance(v, dict): return -1
+    return sum(str(v.get(k) or "").strip().lower() == good for k, good in (("person", "yes"), ("same_tone", "no"), ("natural", "yes"), ("clear", "yes"), ("fits", "yes"), ("grabs", "yes")))
 
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars

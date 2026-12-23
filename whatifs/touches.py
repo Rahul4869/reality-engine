@@ -284,7 +284,7 @@ def first_films(ep, fmt, h, now=None):
     """JOB 30 E8 (the desk, 18 Dec 2026): THE FIRST FILMS GO TO HIM WITH SOUND - not a manual gate (his two taps stay optional, his silence posts
     what the gate passed). The words the ready card of one of the first looks.FIRST_D form-D Shorts gains: which of them it is, that the Watch
     link is the film itself to play with its sound, the hour it goes public (India time: `h` hours on, the card's own clock) and the public
-    address of ONE top Short of the niche to set beside it - this week's highest hit of the small channels' watch (smallwatch.recent: never a
+    address of ONE top Short of the niche to set beside it - this week's most viewed hit of the small channels' watch (smallwatch.recent: never a
     purged row, never a reference; only its id, as YouTube writes one - another channel's title never reaches his card). '' for any other Short."""
     if str(fmt or "") != "D": return ""
     from whatifs import looks as LK, shorts2 as SH, smallwatch as SW, notify as NT
@@ -292,10 +292,7 @@ def first_films(ep, fmt, h, now=None):
     if before >= LK.FIRST_D: return ""
     now = now or now_utc()
     top = next((r for r in SW.recent(SW.DAYS, now) if TOP_ID.match(str(r.get("video_id") or ""))), None)
-    def mult(r):
-        try: return float(r.get("multiple") or 0)
-        except (TypeError, ValueError): return 0.0
-    beside = (f" Beside it, a top Short of this niche this week ({mult(top):.0f}x its channel's usual): https://www.youtube.com/shorts/{top['video_id']} ." if top
+    beside = (f" Beside it, a top Short of this niche this week ({float(top['views']):,.0f} views): https://www.youtube.com/shorts/{top['video_id']} ." if top
               else " No top Short of the niche is on file this week to set beside it.")
     return (f" This is Short {before + 1} of the first {LK.FIRST_D} in the new form: play it with the sound on (the Watch link below is the film itself)."
             f" It goes public {NT.his_time(now + dt.timedelta(hours=float(h)))} (India time) unless you tap Don't publish.{beside}")

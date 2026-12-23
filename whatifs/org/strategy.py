@@ -9,7 +9,7 @@ TAB = "Decisions"
 IN_FORCE = ("decided", "applied")                         # a decision whose ticket the engine has not finished yet
 TAKEN_BACK = ("rolled_back", "refused", "no_effect", "void")
 DECIDED_MAX_H = 26                                        # a row "decided" this long whose ticket is not on tab Memos: its memo is sent again at each review until it is written ("resent"); void when that written ticket is no longer on tab Memos, or at once when it cannot be written (U1b 210)
-OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_MODE", "PAUSED", "SCENE_FELT_OK", "PUBLISH_DAYS",
+OWNER_ONLY = ("BUDGET_CEILING_INR", "BUDGET_FLOOR_INR", "MONTH_CAP_OVERRIDES", "BUDGET_MODE", "PAUSED", "SCENE_FELT_OK", "TOPIC_EXAM_OK", "PUBLISH_DAYS",
               "CREDIT_COVER_MONTH_MAX_INR", "CREDIT_FLOOR_INR", "CLAUDE_CREDIT_USD_MONTH", "CLAUDE_CREDIT_FROM", "CLAUDE_CREDIT_UNTIL", "CLAUDE_CREDIT_LINES", "CREDIT_TRUE_ZERO_OK", "CREDIT_WINDOW_MAX_D",     # item 53: the cap and deleting stay his
               "DRIFT_BASELINE",     # V4c step 8: only he resets the launch baseline (he clears the cell)
               "ORG_BUILDS_ON",     # RR-36: the organisation's builds stay off until you switch them on (ORG_BUILDS_ON); their caps exist now
@@ -337,7 +337,7 @@ def _boost_target(now, c, cell):
     if last and left_days < S("CREDIT_TAPER_DAYS", int): return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the credit ends in {left_days} days: the boost steps down", "numbers": {"days": left_days}, "evidence": "ok", "count": ""}}
     n, wins = _boost_gate()
     if n >= 12 and wins <= 1: return {"THINK_BOOST_VARIANTS": {"target": "0", "why": f"the jury chose one of the extra scripts {wins} time(s) in the newest {n} boosted Shorts: the boost stops for this line", "numbers": {"boosted": n, "won": wins}, "evidence": "ok", "count": ""}}      # v12 V4b step 10 (THE VALUE GATE)
-    fit = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), now=now); cost = fit["short_left"] * 2 * S("SHORT_VARIANT_EST_INR", float)
+    fit = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), now=now); cost = fit["short_left"] * 2 * (S("SHORT_SCRIPT_INR", float) or S("SHORT_VARIANT_EST_INR", float))
     up = G.month_fit(G.max_long_videos(), S("SHORTS_PER_MONTH", int), extra_inr=cost, now=now)["fits"] and FIN.cover(now) >= cost
     t = 4 if up or cell >= 4 else cell
     return {"THINK_BOOST_VARIANTS": {"target": str(t), "why": (f"the credit paid Rs {FIN.cover(now):.0f} this month; two more scripts a Short cost Rs {cost:.0f} for the rest of it" if up
@@ -915,6 +915,8 @@ def policy_read(p):
     if not m or m.group(1).lower() not in POLICY_HOSTS or len(day) != 10 or not (20 <= len(sent) <= 400): return None
     return {"url": url[:300], "date": day, "sentence": sent}
 
+def _for_short(how): return isinstance((how or {}).get("value"), dict) and how["value"].get("for") == "short"      # LEARN D: a rule for the Shorts
+
 def file(c, now=None, st=None):
     """The ONE writer of tab Candidates. Refused without a dated source or without the policy read first; parked when nothing can execute it; a hand
     candidate waits for his desk. The same id twice is a no-op. Returns the row."""
@@ -931,7 +933,8 @@ def file(c, now=None, st=None):
     elif pol is None: state = "refused: no policy reading"
     elif kind == "hand": state = "for his desk (B9)"
     elif kind != "machine" or how.get("lever_class") not in ("B", "C") or not how.get("target"): state = "parked: nothing in the pipeline can execute it yet"
-    elif how["lever_class"] == "C" and (isinstance(how.get("value"), dict) and how["value"].get("for") == "short"): state = "parked: a rulebook trial is judged on long videos only"
+    elif how["lever_class"] == "C" and _for_short(how) and not S("SHORT_TRIAL_ON", bool): state = "parked: a rulebook trial is judged on long videos only"
+    elif how["lever_class"] == "C" and _for_short(how) and c.get("filed_by") != "observatory": state = "parked: the Shorts' one trial is for the desk's list and the Observatory's counted patterns"      # LEARN D: an opinion does not earn a month of Shorts
     elif how["lever_class"] == "C" and str(how["target"]).split(":", 1)[-1] not in TRIAL_ROLES: state = f"parked: {how['target']} is no rulebook role"
     elif how["lever_class"] == "B" and not LV.owner_of(str(how["target"])): state = f"parked: {how['target']} is not a lever"
     else: state = "filed"
@@ -960,14 +963,14 @@ def trial_move(now=None, st=None):
     if any(r.get("state") == "trial" for r in cs): return None
     lim = now - dt.timedelta(days=S("TRIAL_GAP_DAYS", float))
     if any(r.get("rule") == "TRIAL" and (parse_iso(r.get("ts")) or now) > lim for r in _rows(st)): return None
-    full = _slots_full()      # RUL-GJ2 J11-1: a rulebook arm waits in the queue while every trial slot is in use - never sent to be refused for room
+    full = {b: _slots_full(b) for b in (True, False)}      # RUL-GJ2 J11-1: a rulebook arm waits in the queue while every trial slot is in use - never sent to be refused for room; LEARN D: the Shorts have one of their own
     return next((r for r in sorted(cs, key=lambda r: str(r.get("ts") or "")) if r.get("state") == "filed" and r.get("kind") == "machine"
-                 and not (full and str(_js(r.get("how"), {}).get("target") or "").startswith("playbook:"))), None)
+                 and not (str(_js(r.get("how"), {}).get("target") or "").startswith("playbook:") and full[_for_short(_js(r.get("how"), {}))])), None)
 
-def _slots_full():
-    """RUL-GJ2 J11-1: every rulebook trial slot is in use - the executor's own count (playbook rows of status trial against PB.MAX_TRIALS)."""
+def _slots_full(short=False):
+    """RUL-GJ2 J11-1: every rulebook trial slot is in use - the executor's own count (playbook.slots_full)."""
     from whatifs import playbook as PB
-    return sum(1 for r in PB.rows() if r.get("status") == "trial") >= PB.MAX_TRIALS
+    return PB.slots_full(short)
 
 def decide_trial(cand, now=None, st=None):
     """The candidate becomes a decision: class C - a ticket from D1 to D4 (the rulebook's role names no department); class B - its lever, through the
@@ -986,7 +989,7 @@ def decide_trial(cand, now=None, st=None):
     else:
         key, old, new = str(how["target"]), "", str((how.get("value") or {}).get("rule") or "")[:240]
         memo = {"type": "ticket", "from_dept": "D1", "to_depts": [TRIAL_ROLES[key.split(":", 1)[1]]], "subject": f"Strategy: try a candidate in the rulebook: {cand['title']}"[:200],
-                "body": {"lever_class": "C", "target": key, "value": how.get("value"), "acceptance_test": f"the rulebook trial runs on the next long videos and is judged on its own metric ({(how.get('value') or {}).get('metric')})"[:400],
+                "body": {"lever_class": "C", "target": key, "value": how.get("value"), "acceptance_test": f"the rulebook trial runs on the next {'Shorts' if _for_short(how) else 'long videos'} and is judged on its own metric ({(how.get('value') or {}).get('metric')})"[:400],
                          "rollback": "retire the rule from the rulebook", "decision_ref": did},
                 "dedupe_key": f"strategy|{did}", "done_when": "the engine verified the trial or retired it"}
     row = {"id": did, "ts": iso(now), "rule": "TRIAL", "key": key, "old": old, "new": new, "why": f"a candidate from the arm book: {cand['title']}", "numbers": json.dumps({"candidate": cand["id"]}),

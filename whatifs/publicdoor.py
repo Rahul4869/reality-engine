@@ -414,11 +414,12 @@ def google_short(form=None):
 
 
 YOUTUBE_KEY, YOUTUBE_WHY = "uploads_private|youtube_refuses", "YouTube refuses our channel"
+YOUTUBE_MUTE, NO_ANSWER_KEY = "YouTube could not be asked about our channel", "door_no_answer"      # group 2b, c and d (23 Dec 2026)
 YOUTUBE_LINE = ("YouTube refuses our channel, so no new Short is started and none goes out (its answer: {said}). Nothing is paid for meanwhile. Open YouTube Studio with the channel's own account "
                 "and do the step it names: https://studio.youtube.com - the pipeline asks again by itself and goes on when YouTube answers.")
 
 def youtube_refuses():
-    """G2 (22 Dec 2026): what YouTube says against our channel ("" = nothing, so a Short may start). Asked ONLY when two or more tries
+    """G2 (22 Dec 2026): what YouTube says against our channel ("" = nothing, so a Short may start; YOUTUBE_MUTE = it gave no answer, which is no yes). Asked ONLY when two or more tries
     failed since the last Short that went up there (tab Release_Sheet): a wait at our own door or for the quota is no try. SHORT_YOUTUBE_HOLD_ON FALSE: never asked, as before."""
     from whatifs.core import S
     if not S("SHORT_YOUTUBE_HOLD_ON", bool): return ""
@@ -426,13 +427,32 @@ def youtube_refuses():
     went = lambda r: bool(str(r.get("native_id") or "").strip()); at = lambda r: str(r.get("ts") or ""); rows = [r for r in store().rows(REL.TAB) if r.get("platform") == "youtube"]
     last = max([at(r) for r in rows if went(r)] or [""])
     if sum(int(float(r.get("tries") or 0)) for r in rows if not went(r) and at(r) > last) < 2: return ""
-    return PUB.yt_account()
+    return PUB.yt_account(unknown=YOUTUBE_MUTE)
 
 
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
     if why == felt_lock(): return "scene_not_felt"
-    return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "judge_void"
+    return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith((YOUTUBE_WHY, YOUTUBE_MUTE)) else "judge_void"
+
+
+def tick_start(kind):
+    """Group 2b, c (23 Dec 2026): may_start as the tick asks it. A check that crashes, or a YouTube that gives no answer, starts nothing; the first time that is one log line, the second
+    time in a row (cell DOOR_NO_ANSWER) he is told once and a crash leaves its record, on which the tick's job turns red for the Repair Bot. The next answer, yes or no, ends both."""
+    from whatifs import notify as NT
+    from whatifs.core import S, SWALLOWED, set_setting
+    n = S("DOOR_NO_ANSWER", int) + 1
+    try: ok, why = may_start(kind); mute = why == YOUTUBE_MUTE
+    except Exception as e:
+        ok, why, mute = False, f"a check before the start stopped with {type(e).__name__}", True
+        log(f"{kind}: the check before its start" + (SWALLOWED if n == 2 else " stopped: ") + scrub(str(e))[:200], "WARN")      # these words leave the record (core._swallowed), once an outage
+    if not mute:
+        if n > 1: set_setting("DOOR_NO_ANSWER", "0"); NT.close_key(NO_ANSWER_KEY, "the check answers again")
+        return ok, why
+    set_setting("DOOR_NO_ANSWER", str(n))
+    if n == 2: NT.send("judge_void", f"A check before the next Short gave no answer twice in a row, so no new Short is started and nothing is paid for: {why}. It is asked again at every check and "
+                       "goes on by itself; a fault of the code goes to the Repair Bot. Nothing to do.", dedupe_key=NO_ANSWER_KEY)
+    return ok, why
 
 
 def may_start(kind, now=None, form=None):
@@ -444,6 +464,8 @@ def may_start(kind, now=None, form=None):
     wait (one line for ever, open or closed), and that line closes when "long" is in the list.
     HIS RULE (item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
     from whatifs import notify as NT
+    from whatifs.core import S
+    if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
     if kind == "short":
         why_f = felt_lock()
         if why_f:
@@ -486,6 +508,7 @@ def may_start(kind, now=None, form=None):
             except Exception as x: log(f"Google's recharge card was not sent: {scrub(x)[:120]}", "WARN")
             return False, f"{GOOGLE_WHY} does not hold one Short with the looks at its finished film"
         said = youtube_refuses() if kind == "short" else ""             # G2, break 3 of the test life: Shorts were made and paid for ten days while YouTube refused every one
+        if said == YOUTUBE_MUTE: log(f"short: not started - {YOUTUBE_MUTE}, after two tries that failed; it is asked again at the next check", "WARN"); return False, YOUTUBE_MUTE
         if said:
             log(f"short: not started - {YOUTUBE_WHY} ({said})", "WARN")
             try: NT.send("uploads_private", YOUTUBE_LINE.format(said=said), tier="now", urgent=True, default="no new Short is started; the pipeline asks YouTube again at every check", dedupe_key=YOUTUBE_KEY)
