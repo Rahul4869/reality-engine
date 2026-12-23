@@ -51,10 +51,10 @@ Mended on the way: one line in four days when no topic is left (shorts2.py:285);
 
 ## CHECKS
 Free rehearsal: green (exit 0) at 46e5eb7b, the last code of this branch but one line of a message's register (8a601526).
-Whole suite: running at 46e5eb7b; 86 of 608 files done, one red (test_asks_22dec: the lock's message had no reason), mended in 8a601526. The end follows here.
+Whole suite, M, file by file at 46e5eb7b: 425 of 608 files so far, the rest runs now. Red: test_asks_22dec (mine, mended 8a601526), test_p1_share (mine, mended 801aa0d1), one test of test_onepr_g (before me), one of test_integration (only because of the folder's name on this machine).
 Red before me too: one test of test_onepr_g.py, one of test_job3_short_formats.py, test_v12_hdgate.py `test_his_window_card`.
 Changed older tests: v12_owner (kinds), v12_strategy, paused_learn, stage1b, safety and pr10 (workflows), v12_b10 (the month), v12_c18_f9, asks (scene_wait), conftest (new cells off).
 JOINS: troubles-23dec also edits makeup.py and adds `yt_account` (keep mine); safechange-22dec has its own Go back card beside row 16; felt-23dec has feeling.py too.
 
 ## LEFT
-Rows 21, 22: desk/g4online-23dec stood only at 02:05Z. They and OPEN_ROWS_3's own rows belong on new branches (desk/onlywords2-23dec, desk/lastrows-23dec); my order allows no push to another branch, so they are not begun. His or your word opens them.
+OPEN_ROWS_3's ten orders: built on desk/lastrows-23dec, cut from this head (DUET/REPORT_LASTROWS.md). Rows 21 and 22: built on desk/onlywords2-23dec, cut from desk/g4online-23dec (DUET/REPORT_ONLYWORDS2.md). He said yes to both branches.
