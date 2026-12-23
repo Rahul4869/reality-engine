@@ -38,7 +38,7 @@ def short(monkeypatch, setting, clip):
     _proven([f for f in FMT.SHORTS if f != "D"] + ["D"])
     def make(sid, now=NOW, waits=True):
         core.store().append("Specials", [{"ts": core.iso(now), "id": sid, "kind": "short", "title": "What if the Moon left?", "format": "D", "status": "AWAITING_APPROVAL", "made": core.iso(now),
-                                          "sha": REL.sha(clip), "checks": "pass", "premise": "What if the Moon left?", "hook": "The Moon is gone.", "sec": 1, "script": "[]", "file": f"drive:{sid}.mp4"}])
+                                          "sha": REL.sha(clip), "checks": "pass", "premise": "What if the Moon left?", "hook": "The Moon is gone.", "sec": 1, "script": "The Moon is gone.", "line_map": '[[0.0, 1.0, 0, "still", false, "The Moon is gone."]]', "file": f"drive:{sid}.mp4"}])      # with its timed lines: a Short without its caption file is FLAWED (23 Dec 2026)
         up = SP._await_review(clip, {"title": "What if the Moon left?", "format": "D"}, "short", sid, [], checks="pass"); core.store().update("Specials", "id", sid, up)
         if not waits: REL.queue(sid, now)
         assert _row(sid)["status"] == "AWAITING_APPROVAL" and _row(sid)["file"] == f"drive:{sid}.mp4"
