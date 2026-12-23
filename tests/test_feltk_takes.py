@@ -100,21 +100,24 @@ def test_the_clips_are_one_order_with_the_chain_the_way_and_the_seconds(wd, monk
 
 
 def test_a_broken_take_is_thrown_out_and_the_next_one_is_used_with_the_reason_kept(wd, monkeypatch):
-    road, pick = stand_in(monkeypatch, os.path.join(wd, "m"), bad={"clip_0_0", "clip_3_0", "clip_3_1"}); sc, pl = _plan(); _own(pl, wd); st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png")); TK.changes(st, sc, pl, "SHK", wd); TK.clips(st, sc, pl, "SHK", wd)
+    road, pick = stand_in(monkeypatch, os.path.join(wd, "m"), bad={"clip_0_0", *(f"clip_3_{n}" for n in range(4))}); sc, pl = _plan(); _own(pl, wd); st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png")); TK.changes(st, sc, pl, "SHK", wd); TK.clips(st, sc, pl, "SHK", wd)
     rows = [r for r in st["table"] if r["what"] == "clip"]; one = [r for r in rows if r["shot"] == 1]; assert [r["used"] for r in one] == [False, True, False] and one[0]["why"] == ["still"] and one[0]["ok"] is False
-    assert "3" not in st["raw"] and "0" in st["raw"] and not any(r["used"] for r in rows if r["shot"] == 4)      # shot 4 has no take that is ok: bought as before
+    assert "3" not in st["raw"] and "0" in st["raw"] and not any(r["used"] for r in st["table"] if r["shot"] == 4 and r["what"] in ("clip", "again"))      # shot 4 has no take that is ok, asked again too: bought as before
     saved = json.load(open(os.path.join(wd, "takes.json"))); assert len(saved["table"]) == len(st["table"]) and all(os.path.isfile(os.path.join(wd, "takes", r["file"])) for r in saved["table"])
     said = TK.says(st); assert "7 of 8 clips" in said and "shot 4" in said, said
 
 
-def test_a_clip_that_does_not_go_on_from_the_chosen_one_is_not_used(wd, monkeypatch):
+def test_a_clip_that_does_not_go_on_from_the_chosen_one_is_not_used_and_asked_again_from_its_last_frame(wd, monkeypatch):
     road, pick = stand_in(monkeypatch, os.path.join(wd, "m")); clips = road.clips
     def off(jobs, ep):
         out = clips(jobs, ep)
-        for k, p in enumerate(out["6"]): moving(p, seed=5000 + k)      # the machine went on from another take
+        if len(jobs) == 8:
+            for k, p in enumerate(out["6"]): moving(p, seed=5000 + k)      # the machine went on from another take
         return out
     monkeypatch.setattr(road, "clips", off, raising=False); sc, pl = _plan(); _own(pl, wd); st = TK.begin(sc, pl, "SHK", wd, os.path.join(wd, "sheet.png")); TK.changes(st, sc, pl, "SHK", wd); TK.clips(st, sc, pl, "SHK", wd)
-    assert "6" not in st["raw"] and "7" not in st["raw"] and "5" in st["raw"] and any("does not go on" in " ".join(r["why"]) for r in st["table"] if r["shot"] == 7), st["raw"]
+    first = [r for r in st["table"] if r["shot"] in (7, 8) and r["what"] == "clip"]; assert first and not any(r["used"] for r in first) and all("does not go on" in " ".join(r["why"]) for r in first), first
+    again = road.asked[-1][1]; assert [(j["key"], j["after"]) for j in again] == [("6", None), ("7", "6")] and again[0]["first"].endswith("from_7.png") and float(np.abs(cv2.imread(again[0]["first"]).astype(int) - frames(st["raw"]["5"])[-1]).mean()) < 3
+    assert st["alone"] == [6] and "_again_" in st["raw"]["6"] and "_again_" in st["raw"]["7"]
 
 
 def test_a_parents_take_is_the_one_its_children_go_on_from(wd, monkeypatch):
@@ -139,17 +142,17 @@ def test_a_machine_that_breaks_costs_the_film_nothing_but_the_free_road(wd, monk
 
 
 # ------------------------------------------------------------------ the cut of a take
-def _cut(tmp_path, pl, i, n=97, followed=False, second=None, **k):
-    raw = moving(tmp_path / f"r{i}.mp4", seed=i, n=n); out = str(tmp_path / f"c{i}.mp4"); r = TK.cut(raw, out, pl["shots"][i], 180, 320, followed=followed, second=second, **k); return raw, frames(out), r
+def _cut(tmp_path, pl, i, n=97, followed=False, **k):
+    raw = moving(tmp_path / f"r{i}.mp4", seed=i, n=n); out = str(tmp_path / f"c{i}.mp4"); r = TK.cut(raw, out, pl["shots"][i], 180, 320, followed=followed, **k); return raw, frames(out), r
 
 
-def test_a_take_is_cut_to_its_shot_and_the_second_in_which_it_happens(tmp_path):
-    _sc, pl = _plan(); s = pl["shots"][0]; raw, v, r = _cut(tmp_path, pl, 0, second=(0.9, 2.7)); assert len(v) == SH._frames(s) and v[0].shape[:2] == (320, 180)
+def test_a_take_is_cut_to_its_shot_around_the_second_the_look_named(tmp_path):
+    _sc, pl = _plan(); s = pl["shots"][0]; raw, v, r = _cut(tmp_path, pl, 0, best=0.9 + (s["end"] - s["start"]) * 1.15 / 2); assert len(v) == SH._frames(s) and v[0].shape[:2] == (320, 180)
     assert r["from"] == 22 and r["speed"] == 1.15 and r["to"] <= 97 - 20, r
 
 
 def test_a_clip_that_is_gone_on_from_is_shown_to_its_last_frame_and_the_next_begins_there(tmp_path):
-    _sc, pl = _plan(); a, b = pl["shots"][4], pl["shots"][5]; raw, v, r = _cut(tmp_path, pl, 4, followed=True, second=(0.5, 2.0)); assert r["to"] == 97
+    _sc, pl = _plan(); a, b = pl["shots"][4], pl["shots"][5]; raw, v, r = _cut(tmp_path, pl, 4, followed=True, best=0.5); assert r["to"] == 97
     raw2 = moving(tmp_path / "r5.mp4", seed=55, n=125, first=frames(raw)[-5:]); out = str(tmp_path / "c5.mp4"); r2 = TK.cut(raw2, out, b, 180, 320, followed=True, chained=True); w = frames(out); assert r2["from"] == 5 and r2["to"] == 125
     assert float(np.abs(v[-1].astype(int) - w[0].astype(int)).mean()) < 60      # the picture and the camera are where they were
 

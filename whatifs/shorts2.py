@@ -2222,7 +2222,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             else: _later_view(clips, clip, shots, s)
         elif s["i"] in kept: s.update({"slow": 1.0} if free is not None else {})      # JOB 24 B: made and paid already - kept as it is, nothing bought again
         elif free is not None:                                      # FELTK 4: a take cut to its shot, free or bought
-            n_ = TK.shot(free, raws, shots, s, clip, wd, ep, sheet, eye, W, H); paid += n_; paid_s += n_ * int(s.get("buy") or SEAT.CLIP_S); brought += not n_
+            n_ = TK.shot(free, raws, shots, s, clip, wd, ep, sheet, eye, W, H, worst=s["i"] == int(pl["felt"].get("worst") or 0) - 1); paid += n_; paid_s += n_ * int(s.get("buy") or SEAT.CLIP_S); brought += not n_
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
             if s["i"] not in own and not (pl.get("first_picture") and not s["i"]):      # his approved first picture is there already: no clip before it to go on from
@@ -2950,6 +2950,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 if m2:
                     made = m2; lk, sg, gf = _judged()
                     log(f"Short {ep}: after its file mend the gate of the finished file " + ("passed it" if gf["ok"] else "still holds it: " + ", ".join(f for f, _ in gf["failed"])), "INFO" if gf["ok"] else "WARN", ep)
+            from whatifs import takes as TK
+            gf = TK.gate(pl, gf)                                    # FELTK (23 Dec 2026): one ordeal is for the desk's eye until the look that chooses its takes has passed its exam (every other film: gf as it is)
             if gf is not None: step(ep, "file", "1" if f_first else ("m" if gf["ok"] else "h"))      # STAGE 1B J8
             from whatifs import beat as BEAT
             if BEAT.on(fmt): BEAT.record(ep, made, v, pl, fmt, gf)         # THE BEAT SHEET (22 Dec 2026): the finished file held against the nine rows - one row on the record, never a hold

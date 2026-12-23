@@ -401,6 +401,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import beat as BEAT
         if BEAT.on(fmt or FMT.short_current()):                          # THE BEAT SHEET (22 Dec 2026): the looks at its first picture as a stranger sees it, before that picture's clip is bought
             _short_L.append(_line("short_first_look", f"the first picture looked at as a stranger sees it: at most {BEAT.FIRST_LOOKS} looks (one, when it is right as made)", BEAT.FIRST_LOOKS, hook_call_inr("look"), "ai_writing", "", None, {"vision": BEAT.FIRST_LOOKS}))
+        from whatifs import takes as TK
+        n_ = TK.looks_most(fmt or FMT.short_current())
+        if n_: _short_L.append(_line("take_looks", "the takes of each shot seen on one sheet, the best that can be used chosen (the most a film may ask)", n_, hook_call_inr("look") * 1.5, "ai_writing", "", None, {"vision": n_}))      # FELTK (23 Dec 2026): only for one ordeal, only once that look is proven
         from whatifs import shortfacts as SF
         if SF.on():                                                      # LESSONS 2 (22 Dec 2026): its science looked up at a source before its voice is bought
             _short_L.append(_line("short_facts", f"its science looked up at a source before its voice is bought: at most {SF.LOOKS} looks (one, when every line stands; the rewrite between them asks the month's money itself, as every mend)", SF.LOOKS, SF.look_inr(), "ai_writing", "", None, {"text:research": SF.LOOKS}))

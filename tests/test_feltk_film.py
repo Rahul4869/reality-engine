@@ -43,6 +43,7 @@ def test_lake_ice_is_made_from_one_order_of_takes(monkeypatch, tmp_path, setting
     assert FELT.held(FJ.code_gates(m), pl) in ([], ["words_per_s"], ["frame0_light"], ["frame0_light", "words_per_s"]), m      # the words are the stand-in voice's, the light is the stand-in pictures'
     r = AB.scenes_report(got["path"], pl, "D"); assert r["problems"] == [] and r["planned"] == 4, r      # four takes on the screen: a clip that goes on is no cut on the finished file
     w = pl["shots"][pl["felt"]["worst"] - 1]; assert w["end"] / m["length_s"] >= 1 - ORD.PEAK and "free takes" in json.loads(row["steps"])["takes"] and json.loads(row["steps"])["form"] == "ordeal"
+    assert row["status"].startswith("FILE_HELD (") and "take_look" in row["status"], row["status"]      # the look that chooses is not proven: made, kept, never handed on
     assert row["made"] and got["m"]["clips"] == 0 and got["m"]["pictures"] == 0 and got["m"]["free"] == 8, got["m"]
 
 
@@ -59,5 +60,6 @@ def test_what_the_machines_do_not_bring_is_bought_shot_by_shot(monkeypatch, tmp_
 
 
 def test_without_the_machines_the_film_is_made_as_before(monkeypatch, tmp_path, setting):
-    pl, m, got, wd, row = _run(monkeypatch, tmp_path, setting, "SHPAID"); assert got["m"]["clips"] == 8 and got["m"]["pictures"] == 4 and 26 <= m["length_s"] <= 34 and row["made"], (got["m"], m)
+    """The two parts in the tree or not, a cell off: every clip bought. It is an ordeal all the same, so it is held for the desk's eye."""
+    pl, m, got, wd, row = _run(monkeypatch, tmp_path, setting, "SHPAID"); assert got["m"]["clips"] == 8 and got["m"]["pictures"] == 4 and 26 <= m["length_s"] <= 34 and row["made"] and "take_look" in row["status"], (got["m"], m, row["status"])
     r = AB.scenes_report(got["path"], pl, "D"); assert r["problems"] == [], r

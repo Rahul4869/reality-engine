@@ -64,11 +64,16 @@ class Road:
 class Pick:
     """takepick as part P gives it: code() and choose(), the first take that is ok."""
     def __init__(self, road): self.road, self.asked = road, []
-    def look_proven(self): return False
+    proven = False
+    def look_proven(self): return self.proven
     def code(self, path, kind, ref=None):
         self.asked.append((path, kind, ref)); bad = self.road.is_bad(path) or os.path.basename(path)[:-4].split("__")[-1] in self.road.bad; return {"ok": not bad, "why": ["still"] if bad else [], "second": (1.0, 1.0 + float(kind.get("cut_s") or 1.0)), "m": {}}
     def choose(self, paths, kind, ref=None, look=None):
-        each = [self.code(p, kind, ref) for p in paths]; i = next((n for n, e in enumerate(each) if e["ok"]), None); return {"i": i, "why": "the first take code lets through" if i is not None else "no take is ok", "each": each}
+        each = [self.code(p, kind, ref) for p in paths]; ok = [n for n, e in enumerate(each) if e["ok"]]
+        if ok and look and self.look_proven():
+            k = look([paths[n] for n in ok], kind, ref)
+            if isinstance(k, int): return {"i": ok[k], "why": "the look's choice", "each": each}
+        return {"i": ok[0] if ok else None, "why": "the first take code lets through" if ok else "no take is ok", "each": each}
 
 
 def stand_in(monkeypatch, folder, **k):
