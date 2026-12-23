@@ -532,6 +532,7 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     if rc.get("playlist", [""])[0] != SENT:
         name, about = SEO.playlist(row) if SEO.is_story(row) else (FMT.short_name(str(row.get("format") or "")) or "Shorts", "")
         rc["playlist"] = [SENT, f"'{name}'"] if PUB.yt_playlist(vid, name, about) else [REFUSED, f"the Short could not be added to the playlist '{name}'"]
+    if not str(row.get("script") or "").strip(): rc["captions"] = [OFF, "nobody speaks in it"]      # FOLLOW2 row 2: no words, no caption file, no flaw
     if rc.get("captions", [""])[0] not in (SENT, OFF, REFUSED):                    # X_SEO item 5: our exact words, once (400 quota units)
         try:
             os.makedirs(WORK, exist_ok=True); srt = SEO.captions(row, os.path.join(WORK, f"{row['id']}.srt"))
