@@ -178,12 +178,12 @@ jobs:
       group: film
       cancel-in-progress: false
     outputs:
-      go: ${{ steps.ask.outputs.go }}
-      ep: ${{ steps.ask.outputs.ep }}
-      cells: ${{ steps.ask.outputs.cells }}
-      price: ${{ steps.ask.outputs.price }}
-      models: ${{ steps.ask.outputs.models }}
-      voice: ${{ steps.ask.outputs.voice }}
+      go: ${{ steps.ask.outputs.go || steps.ask_voice.outputs.go }}
+      ep: ${{ steps.ask.outputs.ep || steps.ask_voice.outputs.ep }}
+      cells: ${{ steps.ask.outputs.cells || steps.ask_voice.outputs.cells }}
+      price: ${{ steps.ask.outputs.price || steps.ask_voice.outputs.price }}
+      models: ${{ steps.ask.outputs.models || steps.ask_voice.outputs.models }}
+      voice: ${{ steps.ask.outputs.voice || steps.ask_voice.outputs.voice }}
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -194,9 +194,6 @@ jobs:
       FILM_TOPIC: ${{ inputs.film_topic }}
       FILM_VOICE: ${{ inputs.voice }}
       FILM_HAND: ${{ inputs.hand }}
-      # a film that speaks: the key of the voice's seller, and the one the take is sealed with for the agent's job - here only when the form says yes
-      FAL_KEY: ${{ inputs.voice == 'yes' && secrets.FAL_KEY || '' }}
-      MODAL_TOKEN_SECRET: ${{ inputs.voice == 'yes' && secrets.MODAL_TOKEN_SECRET || '' }}
       WI_WORK: film_work
     steps:
       - uses: actions/checkout@v6
@@ -212,11 +209,20 @@ jobs:
         if: inputs.voice == 'yes'
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
-      - name: His lock, the machines' proof and stops, the month's money, the script's facts at a source, the voice take if one is asked for - before a film is asked for
+      - name: His lock, the machines' proof and stops, the month's money, the script's facts at a source - before a film is asked for
         id: ask
+        if: inputs.voice != 'yes'
+        run: python -m whatifs.filmrun before "$FILM_TOPIC"
+      - name: The same for a film that speaks, and its voice take
+        id: ask_voice
+        if: inputs.voice == 'yes'
+        # the key of the voice's seller, and the one the take is sealed with for the agent's job: in this step alone
+        env:
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: python -m whatifs.filmrun before "$FILM_TOPIC"
       - name: The voice take, sealed, for the agent's job
-        if: steps.ask.outputs.voice == 'true'
+        if: steps.ask_voice.outputs.voice == 'true'
         uses: actions/upload-artifact@v6
         with:
           name: voice-${{ github.run_id }}

@@ -198,11 +198,13 @@ def test_a_film_that_speaks_but_brings_no_seconds_of_its_words_cannot_be_judged_
 def test_the_form_asks_no_voice_by_itself_and_no_key_of_one_lies_about_unasked():
     w = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "calibrate.yml"), encoding="utf-8")); q = (w.get("on") or w[True])["workflow_dispatch"]["inputs"]["voice"]; j = w["jobs"]
     assert q["type"] == "choice" and q["options"] == ["no", "yes"] and q["default"] == "no"; b, a = j["film_before"], j["film_agent"]
-    for k in ("FAL_KEY", "MODAL_TOKEN_SECRET"): assert re.fullmatch(r"\$\{\{ inputs\.voice == 'yes' && secrets\." + k + r" \|\| '' \}\}", b["env"][k])
-    assert b["env"]["FILM_VOICE"] == "${{ inputs.voice }}" and a["env"]["FILM_VOICE"] == "${{ needs.film_before.outputs.voice }}" and "FAL_KEY" not in a["env"] and b["outputs"]["voice"] == "${{ steps.ask.outputs.voice }}"
-    up = [s for s in b["steps"] if "upload-artifact" in str(s.get("uses"))]; assert len(up) == 1 and up[0]["with"]["path"] == "film_work/voice.sealed" and up[0]["if"] == "steps.ask.outputs.voice == 'true'" and up[0]["with"]["if-no-files-found"] == "error"
+    asks = [s for s in b["steps"] if "filmrun before" in str(s.get("run"))]; keys = ("FAL_KEY", "MODAL_TOKEN_SECRET")          # one command, two steps: only the one of a film that speaks holds the voice's two keys, and only it runs then
+    assert [(s["id"], s["if"], s.get("env")) for s in asks] == [("ask", "inputs.voice != 'yes'", None), ("ask_voice", "inputs.voice == 'yes'", {k: "${{ secrets." + k + " }}" for k in keys})] and asks[0]["run"] == asks[1]["run"]
+    assert not any(k in b["env"] or k in str([s for s in b["steps"] if s is not asks[1]]) for k in keys) and all(v == "${{ steps.ask.outputs." + k + " || steps.ask_voice.outputs." + k + " }}" for k, v in b["outputs"].items())
+    assert b["env"]["FILM_VOICE"] == "${{ inputs.voice }}" and a["env"]["FILM_VOICE"] == "${{ needs.film_before.outputs.voice }}" and "FAL_KEY" not in a["env"]
+    up = [s for s in b["steps"] if "upload-artifact" in str(s.get("uses"))]; assert len(up) == 1 and up[0]["with"]["path"] == "film_work/voice.sealed" and up[0]["if"] == "steps.ask_voice.outputs.voice == 'true'" and up[0]["with"]["if-no-files-found"] == "error"
     down = [s for s in a["steps"] if "download-artifact" in str(s.get("uses"))]; assert len(down) == 1 and down[0]["if"] == "needs.film_before.outputs.voice == 'true'" and down[0]["with"]["name"] == up[0]["with"]["name"] and not down[0].get("continue-on-error")
-    ff = next(s for s in b["steps"] if "actions/ffmpeg" in str(s.get("uses"))); assert ff["if"] == "inputs.voice == 'yes'" and b["steps"].index(ff) < next(i for i, s in enumerate(b["steps"]) if s.get("id") == "ask")
+    ff = next(s for s in b["steps"] if "actions/ffmpeg" in str(s.get("uses"))); assert ff["if"] == "inputs.voice == 'yes'" and b["steps"].index(ff) < next(i for i, s in enumerate(b["steps"]) if s.get("id") == "ask_voice")
 
 
 def test_the_take_is_a_step_of_its_department_that_the_register_knows():
