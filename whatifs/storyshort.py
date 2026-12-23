@@ -216,9 +216,13 @@ def base(st, k):
 
 def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k]
 
+def turned(st, k):
+    """The number of the earlier shot whose own clip shot k shows run the other way (its "same" and "reverse" together: what fell flies up again without a seam), else 0. It is no new picture and no new clip."""
+    x = shots(st)[k - 1]; m = x.get("same") or 0; return m if m and x.get("reverse") and not shots(st)[m - 1].get("reverse") else 0
+
 def filmed(st):
     """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S, or they are marked "hero", with or without a person."""
-    return [k for k, x in enumerate(shots(st), 1) if x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)]
+    return [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k)]
 
 def trip(st):
     """The places in the order we are in them, each stay once."""
@@ -424,7 +428,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
               "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out; "TWO bubbles: in hers ..., in his ..." when two people have one>, "wears": <only when the ONE person in it is dressed otherwise than in figures: what he or she wears here, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>,
-              "reverse": <true only when the finished clip runs BACKWARDS (what fell flies up again): start, act and end then say how it is filmed, and the viewer sees the end first; else leave it out>}],
+              "reverse": <true only when the finished clip runs BACKWARDS (what fell flies up again): start, act and end then say how it is filmed, and the viewer sees the end first; together with "same": that earlier shot's own clip runs back, so what fell there flies up again without a cut; else leave it out>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "out, bed, or heart (notes on the heart's own beats)",
              "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>, "backwards": <true only when that sound is played backwards: it then ENDS on this second; else leave it out>}]},

@@ -29,7 +29,8 @@
  "topic_words": [
   "read minds",
   "read her mind",
-  "thinks"
+  "thinks",
+  "thoughts"
  ],
  "send_to": "a boy to the girl he has liked all year: look up",
  "own_question": "What would hang over your head right now?",
@@ -109,12 +110,12 @@
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "Your dog looks up. And you see what he thinks."
+     "say": "You can see your dog's thoughts. To him, you're a king."
     },
     {
      "who": "NARRATOR",
      "tone": "close",
-     "say": "So today you'll know what SHE thinks. The girl at the cafe.",
+     "say": "So you run to your date. What does SHE think of you?",
      "shot": 2
     }
    ],
@@ -133,9 +134,9 @@
     },
     {
      "seconds": 4.4,
-     "start": "The open front door of a small house, seen from the garden path: the young man runs out of it towards us, large in the middle, his moss-green cardigan flying behind him, both arms swinging, a big grin. Behind him on the doorstep sits Biscuit, small and round, and wags his tail. Beside the path a postman in a dark-blue uniform leans back from the dog, both hands up before his chest, and over the postman hangs one large grey thought bubble.",
-     "end": "The young man is close to us at the edge of the picture, and the postman stands with his back against the hedge, both hands still up.",
-     "act": "The young man runs down the path past us with swinging arms, his cardigan flying; behind him the postman takes two quick steps back with both hands up, and Biscuit wags his tail and stays on the doorstep.",
+     "start": "The open front door of a small house, seen from the garden path. Near and large beside the path a postman in a dark-blue uniform leans back, both hands up before his chest, from Biscuit, who sits small and round on the doorstep and wags his tail; over the postman hangs one large grey thought bubble. Behind them, in the middle, the young man comes running out of the door, his moss-green cardigan flying, a big grin.",
+     "end": "The young man is large and close to us, past them both, and the postman stands with his back against the hedge, both hands still up.",
+     "act": "The postman takes two quick steps back with both hands up while Biscuit wags his tail; the young man runs out of the door and down the path past both of them towards us, his cardigan flying.",
      "camera": "low, from the front, still",
      "hero": false,
      "figures": [
@@ -266,7 +267,7 @@
     {
      "who": "NARRATOR",
      "tone": "close",
-     "say": "The cafe. She's waiting. Now you'll know."
+     "say": "There she is. You can't see her bubble."
     }
    ],
    "shots": [
@@ -520,7 +521,7 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "She laughs. And the man in the bubble turns round."
+     "say": "She laughs. And the man in the bubble turns around."
     }
    ],
    "shots": [
@@ -662,12 +663,12 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "Then you see the window."
+     "say": "Wait. Look at the window."
     },
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "You've had one too. All day.",
+     "say": "You've had a bubble too. All day.",
      "shot": 2
     }
    ],
@@ -730,7 +731,7 @@
     {
      "who": "NARRATOR",
      "tone": "smile",
-     "say": "She's been reading yours since hello."
+     "say": "She's been reading it since you sat down."
     }
    ],
    "shots": [

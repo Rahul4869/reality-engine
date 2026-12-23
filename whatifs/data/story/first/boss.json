@@ -159,18 +159,24 @@
     {
      "who": "NARRATOR",
      "tone": "rising",
-     "say": "Today you're the boss. One day to be the best they ever had."
+     "say": "Today you're the boss."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "By tonight, everyone must love you.",
+     "shot": 2
     },
     {
      "who": "NARRATOR",
      "tone": "wicked",
      "say": "First order: dogs get desks.",
-     "shot": 2
+     "shot": 3
     }
    ],
    "shots": [
     {
-     "seconds": 4.7,
+     "seconds": 2.3,
      "start": "The same sunny corner office: the young man, small, sits in a black leather chair far too big for him, both hands on its thick arms, his brown shoe and his orange sock high above the floor, the city behind the glass.",
      "end": "He faces us again, his curls blown to one side, a big grin on his face.",
      "act": "He pushes off, and the big chair turns slowly once all the way round with him, both his hands on its arms, his feet in the air.",
@@ -179,6 +185,16 @@
      "figures": [
       "YOU"
      ]
+    },
+    {
+     "seconds": 2.4,
+     "start": "Seen from the big black chair in the sunny corner office: behind the glass wall, side by side, stand six office people in shirts and blouses, three women and three men, their arms crossed, and all six look straight at us through the glass; not one of them smiles.",
+     "end": "One of the six has lifted one eyebrow; the others have not moved.",
+     "act": "The six stand still with crossed arms and stare at us; one of them slowly lifts one eyebrow.",
+     "camera": "from the front, a slow push in",
+     "hero": false,
+     "figures": [],
+     "crowd": "six office people side by side behind the glass wall, arms crossed, none of them smiles"
     },
     {
      "seconds": 1.9,
@@ -210,16 +226,16 @@
      {
       "what": "chair_creak",
       "shot": 1,
-      "at": 2.4
+      "at": 1.6
      },
      {
       "what": "keys",
-      "shot": 2,
+      "shot": 3,
       "at": 0.2
      },
      {
       "what": "yap",
-      "shot": 2,
+      "shot": 3,
       "at": 1.3
      }
     ]
@@ -347,7 +363,7 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "At four, the biggest order of the year comes in. Nobody's here."
+     "say": "At four, all the phones ring. Everybody wants boxes. Nobody's here."
     }
    ],
    "shots": [
@@ -399,7 +415,7 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "So you pack it yourself. Nine thousand boxes."
+     "say": "Nine thousand boxes by morning. You pack one."
     }
    ],
    "shots": [
@@ -605,7 +621,7 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "They came back. In pyjamas. Nobody asked them."
+     "say": "They came back. In pajamas. Nobody asked them."
     }
    ],
    "shots": [
@@ -661,7 +677,7 @@
     {
      "who": "NARRATOR",
      "tone": "rising",
-     "say": "By sunrise, every truck is gone."
+     "say": "By sunrise, nine thousand boxes drive away."
     }
    ],
    "shots": [

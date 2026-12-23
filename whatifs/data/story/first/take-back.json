@@ -95,12 +95,18 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "You drop your mother's birthday cake. So you take it back."
+     "say": "You drop your mother's birthday cake."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "So you take it back.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.2,
+     "seconds": 2.1,
      "start": "A sunny pavement. The young man, seen from the front from head to foot, leans forward, both open hands stretched out with the palms up, and just below his hands a whole pink birthday cake with one white candle hangs in the air by itself, tilted, drops of pink cream in the air all round it. His eyes are wide, his mouth is open.",
      "end": "The pink birthday cake lies flat on the stones at his feet, cream all round it, and his two empty hands are still stretched out over it.",
      "act": "The cake falls out of the air straight down on the stones and goes flat, and pink cream jumps to all sides; his two empty hands stay stretched out.",
@@ -108,7 +114,19 @@
      "hero": true,
      "figures": [
       "YOU"
+     ]
+    },
+    {
+     "seconds": 2.1,
+     "start": "A sunny pavement. The young man, seen from the front from head to foot, leans forward, both open hands stretched out with the palms up, and just below his hands a whole pink birthday cake with one white candle hangs in the air by itself, tilted, drops of pink cream in the air all round it. His eyes are wide, his mouth is open.",
+     "end": "The pink birthday cake lies flat on the stones at his feet, cream all round it, and his two empty hands are still stretched out over it.",
+     "act": "The cake falls out of the air straight down on the stones and goes flat, and pink cream jumps to all sides; his two empty hands stay stretched out.",
+     "camera": "from the front, whole figure, still",
+     "hero": false,
+     "figures": [
+      "YOU"
      ],
+     "same": 1,
      "reverse": true
     }
    ],
@@ -124,7 +142,12 @@
      {
       "what": "splat",
       "shot": 1,
-      "at": 3.2,
+      "at": 0.6
+     },
+     {
+      "what": "splat",
+      "shot": 2,
+      "at": 1.4,
       "backwards": true
      }
     ]
@@ -146,12 +169,30 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "Today nothing may go wrong. A ball, a window: take it back."
+     "say": "Her birthday must be perfect."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Broken window? Take it back.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.3,
+     "seconds": 1.9,
+     "start": "The sunny pavement: the young man, near, seen from the front from the waist up, holds the whole pink birthday cake with one white candle in both hands before his face, his cheeks round, his lips pointed at one tiny grey speck of dust on the smooth pink cream.",
+     "end": "The speck is gone, and he smiles at the clean cake.",
+     "act": "He blows once, softly, the tiny speck of dust flies off the cream, and he begins to smile; both his hands stay on the cake.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "place": "PAVEMENT"
+    },
+    {
+     "seconds": 2.5,
      "start": "The front of a small white house in bright sun with one big window, its pane whole and shining. The young man stands on the lawn before it, seen from behind and from the side, whole from head to foot, his right leg in the brown shoe swung forward, both arms out for balance, and one step before his shoe an orange ball hangs in the air.",
      "end": "In the big window is a hole like a star, bright pieces lie on the grass under it, the ball is gone, and he holds both hands on his head.",
      "act": "The ball flies from his shoe straight through the big window, the pane breaks into many bright pieces, and he pulls up his shoulders.",
@@ -174,8 +215,8 @@
     "hits": [
      {
       "what": "window_break",
-      "shot": 1,
-      "at": 3.6,
+      "shot": 2,
+      "at": 1.8,
       "backwards": true
      }
     ]
@@ -197,7 +238,7 @@
     {
      "who": "NARRATOR",
      "tone": "wicked",
-     "say": "Now you get ideas. One throw, backwards, from the far end."
+     "say": "Now you get ideas. One throw, no looking, cake in hand."
     },
     {
      "who": "NARRATOR",
@@ -355,7 +396,7 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "Now the one that matters. Her door."
+     "say": "Now the hard one. Your mother's door."
     },
     {
      "who": "NARRATOR",
@@ -483,12 +524,12 @@
     {
      "who": "NARRATOR",
      "tone": "stiff",
-     "say": "Take two. Deep voice. She says thanks."
+     "say": "Second try. Deep voice. She says thanks."
     },
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Take nine. Flowers. A poem. A bow. She checks you for fever.",
+     "say": "Ninth try. Flowers. A poem. A bow. She checks you for fever.",
      "shot": 2
     }
    ],

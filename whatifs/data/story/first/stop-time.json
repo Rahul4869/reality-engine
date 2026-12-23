@@ -315,7 +315,7 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "But the truck swerves, and knocks a ladder."
+     "say": "The truck misses him. And hits a ladder."
     },
     {
      "who": "NARRATOR",
@@ -497,12 +497,28 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "But now there's a cake in the road. The school bus swerves."
+     "say": "But now there's cake in the road."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "And a school bus.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.2,
+     "seconds": 1.9,
+     "start": "The middle of the street in the sun, seen low over the stones: large and near, a big squashed WHITE wedding cake lies in the road, thick cream all round it, a deep hollow in its middle. Far behind it, small, a YELLOW school bus comes down the street towards it.",
+     "end": "The yellow bus is larger, close behind the cake.",
+     "act": "The small yellow bus comes nearer and nearer behind the cake; the cake does not move.",
+     "camera": "low, from the road, still",
+     "hero": false,
+     "figures": [],
+     "place": "STREET"
+    },
+    {
+     "seconds": 2.4,
      "start": "At the end of the street, large: a YELLOW school bus turns sharply round a big squashed white cake that lies in the middle of the road, and heads for the white wooden rail of a little stone bridge over a green river.",
      "end": "The front of the bus is through the rail, its front wheels over the edge of the bridge, and pieces of wood hang round it.",
      "act": "The yellow bus turns round the cake, slides to the side, and its front goes through the white wooden rail of the bridge; pieces of wood fly up into the air.",
@@ -523,13 +539,13 @@
     "hits": [
      {
       "what": "tyres",
-      "shot": 1,
-      "at": 1.2
+      "shot": 2,
+      "at": 0.0
      },
      {
       "what": "wood_break",
-      "shot": 1,
-      "at": 3.0
+      "shot": 2,
+      "at": 1.2
      }
     ]
    },
@@ -741,7 +757,7 @@
     {
      "who": "LILY",
      "tone": "rising",
-     "say": "It was HIM! One sock!",
+     "say": "It was HIM! Mister One Sock!",
      "shot": 2,
      "heard": "far"
     }
@@ -885,7 +901,7 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "One more breath. This one, you keep."
+     "say": "One more breath. Just to look."
     }
    ],
    "shots": [

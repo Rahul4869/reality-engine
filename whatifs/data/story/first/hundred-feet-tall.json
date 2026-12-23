@@ -186,7 +186,7 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "A girl in a red balloon waves. At last, somebody at eye level."
+     "say": "A girl in a red balloon waves. At last, someone your height."
     }
    ],
    "shots": [
@@ -236,12 +236,18 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "One step toward her, and you're over the morning traffic."
+     "say": "One step toward her."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Your sock is stuck in traffic.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.7,
+     "seconds": 1.8,
      "start": "Seen from the road, low, between small cars that stand in a jam: a giant foot in a thick bright ORANGE knitted sock, as big as a bus, hangs in the air over the middle of the road, its shadow on the cars. Above it a dark-grey trouser leg goes up out of the picture. Far ahead over the roofs hangs one small red hot-air balloon.",
      "end": "The orange sock stands on the road between the cars, as high as a house, the cars beside it stand crooked, and the red balloon still hangs over the roofs.",
      "act": "The giant foot comes down on the road between the cars with all its weight, and the small cars hop up and rock on their wheels.",
@@ -251,6 +257,15 @@
       "YOU"
      ],
      "part": "the left foot in its thick orange sock and the lower end of the dark-grey trouser leg"
+    },
+    {
+     "seconds": 2.0,
+     "start": "Seen from inside a small empty car, over its steering wheel: thick bright ORANGE knitted wool fills the whole windscreen, every stitch as big as a hand, so that nothing else can be seen through the glass. Warm orange light lies on the dashboard.",
+     "end": "The orange wool is pressed flat and close against the glass.",
+     "act": "The orange wool outside wriggles from side to side, stuck, and the car rocks softly with it.",
+     "camera": "from the driver's seat, still",
+     "hero": false,
+     "figures": []
     }
    ],
    "sound": {
@@ -269,8 +284,8 @@
      },
      {
       "what": "car_horns",
-      "shot": 1,
-      "at": 1.6
+      "shot": 2,
+      "at": 0.1
      }
     ]
    },
@@ -407,7 +422,7 @@
     {
      "who": "NARRATOR",
      "tone": "breathless",
-     "say": "So you run. But every step throws cars in the air."
+     "say": "So you run. But the cars jump like popcorn."
     },
     {
      "who": "NARRATOR",
@@ -500,7 +515,7 @@
     {
      "who": "NARRATOR",
      "tone": "calm",
-     "say": "So you wade in. Up to your knees.",
+     "say": "So you walk in. Up to your knees.",
      "shot": 2
     }
    ],
@@ -576,7 +591,7 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "She lands in your palm like a ladybird.",
+     "say": "She lands in your palm like a ladybug.",
      "shot": 2
     }
    ],
@@ -638,15 +653,15 @@
     {
      "who": "NARRATOR",
      "tone": "rising",
-     "say": "You carry her home. The whole town looks up."
+     "say": "You tiptoe home with her. Not one car jumps."
     }
    ],
    "shots": [
     {
      "seconds": 3.4,
-     "start": "Dusk over the town, a few windows lit. The giant young man, whole from head to foot, the red tiled roof on his black curls like a hat, comes on tiptoe between small houses that reach only to his knees, and holds his right hand high before his chest, the small basket of the red balloon on its palm; his left hand shields it.",
+     "start": "Dusk over the town, a few windows lit. The giant young man, whole from head to foot, the red tiled roof on his black curls like a hat, comes on tiptoe between small houses that reach only to his knees, a row of small parked cars close beside his feet, and holds his right hand high before his chest, the small basket of the red balloon on its palm; his left hand shields it.",
      "end": "He stands nearer, all the windows below him shine, and all the small people wave up at him.",
-     "act": "He walks one careful step on tiptoe, his right hand high, his left hand before it; below him one window after the other lights up, and the small people raise their arms.",
+     "act": "He walks one careful step on tiptoe, his right hand high, his left hand before it; below him one window after the other lights up, and the small people raise their arms; not one of the parked cars at his feet moves.",
      "camera": "low, from the street, tilts up to his hand",
      "hero": false,
      "figures": [

@@ -433,6 +433,15 @@ def _back(files, secs, ep):
         except Exception as e: log(f"Short {ep}: a clip could not be turned backwards ({scrub(e)[:120]})", "WARN", ep)
     return out
 
+def _replay(src, out, was, secs):
+    """The clip of an earlier shot run the other way, free: from the last picture the film showed of it (`was` seconds) back to its first, in `secs` seconds at most (the film slows a shorter one)."""
+    import subprocess
+    from whatifs import shorts2 as SH2
+    SH2._reverse(src, out, was)
+    if secs < was - 0.05:
+        quick = out[:-4] + "_quick.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", out, "-vf", f"setpts=PTS*{secs / was:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "18", quick], check=True, timeout=300); os.replace(quick, out)
+    return out
+
 def moved(img, out, secs, k, fps=30):
     """A picture without a person, moved by code: the camera goes a little closer or aside (never over 1.12), its light breathes. Nothing in it is bent."""
     import subprocess
@@ -466,7 +475,7 @@ def make(st, secs, ep, wd):
             files.append(p)
             if k in held: continue      # it goes on from the shot before it, below
             with Image.open(pics[ST.base(st, k)][0]) as im: im.convert("RGB").save(p)
-        must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood]; say = lambda m, k: clip_words(st, k)
+        must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood and not ST.turned(st, k)]; say = lambda m, k: clip_words(st, k)
         film = lambda m, want: {k: _back(v, secs[k - 1], ep) if shots[k - 1].get("reverse") else v for k, v in m.clips([(k, w, min(CLIP_MOST_S, secs[k - 1] + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want}).items()}
         done = _rounds("clip", must + rest, by[:-1], film, say, see, ep, tally, must=False)      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
         no = {}; done.update(_rounds("clip", [k for k in must if k not in done], by[-1:], film, say, see, ep, tally, gone=no)); stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
@@ -475,7 +484,8 @@ def make(st, secs, ep, wd):
         for k in range(1, n + 1):
             p = os.path.join(wd, f"c{k - 1}.mp4")
             if k in held: _closer(out[-1] if k - 1 in done else files[k - 2], files[k - 1])
-            if k in done: os.replace(done[k][0], p)
+            if ST.turned(st, k): _replay(out[ST.turned(st, k) - 1], p, secs[ST.turned(st, k) - 1], secs[k - 1])
+            elif k in done: os.replace(done[k][0], p)
             else: moved(files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
             out.append(p)
         bought = len(by[-1].bought)
