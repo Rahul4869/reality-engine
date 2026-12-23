@@ -23,8 +23,9 @@ def cold_start(st=None):
     (Monitor48 v48) had fewer public views than COLD_VIEWS_48H. A Short at or past the line among them ends it by itself. Off with the cell at 0."""
     line = S("COLD_VIEWS_48H", float); out = {"on": False, "line": line, "views": [], "ids": []}
     if line <= 0: return out
+    from whatifs import storyshort as ST
     st = st or store()
-    own = {str(r.get("id") or "") for r in st.rows("Specials") if r.get("kind") == "short"} - {""}
+    own = {str(r.get("id") or "") for r in st.rows("Specials") if r.get("kind") == "short" and not ST.told(r)} - {""}      # a story has its own cold start (storycold.py)
     mon = sorted((m for m in st.rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "") and str(m.get("video_key") or "") in own),
                  key=lambda m: (str(m.get("published") or ""), str(m.get("video_key") or "")))
     from whatifs import lifetime as LIFE

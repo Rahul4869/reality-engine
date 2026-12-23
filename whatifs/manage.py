@@ -644,6 +644,9 @@ def tick():
     try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # 23 Dec 2026: the stories' cold start, right after the numbers it reads: what he is told of it (a story reads the rest itself)
+        from whatifs import storycold as COLDS; COLDS.tell()
+    except Exception as x: log(f"the stories' cold start was not told: {scrub(x)}", "WARN")
     try:                                                        # TINY NUMBERS: from when our own films count - written once, at the first tick after his first Resume
         from whatifs import lifetime as LIFE; LIFE.keep_from(now_utc())
     except Exception as x: log(f"the day our films count from was not written: {scrub(x)}", "WARN")
