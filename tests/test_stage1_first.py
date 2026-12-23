@@ -37,6 +37,16 @@ def test_a_story_that_cannot_be_read_stops_only_itself_with_one_line(monkeypatch
     monkeypatch.setattr(ST, "_file", lambda n: mine[n] if n in mine else real(n)); assert [st["id"] for st in ST.first_list()] == ["b"]; said = capsys.readouterr().out      # broken, whole, no beats, not there
     assert [said.count(f"the story {n} ") for n in ("a.json", "b.json", "c.json", "gone.json")] == [1, 0, 1, 1]
 
+def test_the_whole_set_is_told_in_its_order_and_every_sound_of_it_is_a_recording():
+    from whatifs import storysound as SS
+    assert [st["id"] for st in first_list()] == ["invisible", "hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back"]
+    for st in first_list():
+        assert [say for c, say in ST.faults(st) if c == "sound"] == []; r = [b["sound"]["room"] for b in st["beats"] if b["sound"]["room"] not in ("", "bathroom")]; assert r and all(SS.library().get(SS.place(x), {}).get("place") for x in r), (st["id"], r)
+
+def test_no_opening_says_the_line_of_the_beat_after_it():
+    for st in first_list():
+        for o in st["openings"]: a, b = ST.own(o["say"]), ST.own(" ".join(l["say"] for l in st["beats"][1]["lines"])); assert len(a & b) < 0.6 * min(len(a), len(b)), (st["id"], o["say"])
+
 def test_the_old_five_are_kept_aside_and_are_told_no_more():
     old = json.loads(ST._file("first_old.json"))["stories"]; assert len(old) == 5 and not {x["id"] for x in old} & {st["id"] for st in first_list()}
 

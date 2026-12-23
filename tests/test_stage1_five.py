@@ -1,4 +1,4 @@
-"""STAGE 1, row 1 (24 Dec 2026): the set's other five stories, word for word SET_ONE_V6.md 2 to 6, each in its own file of whatifs/data/story/first/. A name of a sound is read here as if its recording were there."""
+"""STAGE 1, row 1 (24 Dec 2026): the set's other five stories, word for word SET_ONE_V6.md 2 to 6, each in its own file of whatifs/data/story/first/."""
 import json, os
 import pytest
 from whatifs import freemotion as FM, samplekinds as SK, storycold as COLD, storypics as SP, storyrun as STR, storyshort as ST
@@ -15,8 +15,7 @@ ENTERS = {"hundred-feet-tall": 12, "read-minds": 12, "boss": 11, "stop-time": 15
 
 @pytest.fixture(autouse=True)
 def as_shipped(monkeypatch):
-    hits = {h["what"] for n in FIVE for b in json.loads(ST._file(os.path.join("first", n + ".json")))["beats"] for h in b["sound"]["hits"]}
-    monkeypatch.setattr(ST, "cast", cast); monkeypatch.setattr(ST, "HITS", tuple(dict.fromkeys((*ST.HITS, *sorted(hits)))))
+    monkeypatch.setattr(ST, "cast", cast)
 
 def tale(n): return ST.read(json.loads(ST._file(os.path.join("first", n + ".json"))))
 
