@@ -240,7 +240,7 @@ def PU_stop():
     PU.stop("the walk again", JAN)
 
 def test_a_hit_while_a_refused_row_waits_goes_first_and_the_row_loses_no_try(world, slate):
-    _noes(world, 1); case(world, HIT_JAN - dt.timedelta(hours=4), 26, HIT_JAN)      # to the month's end: after the hit the rest is spread
+    _noes(world, 1); case(world, HIT_JAN - dt.timedelta(hours=4), 14, HIT_JAN)
     got = [(r.get("slate") or "", bool(r.get("follow_of") or SH._followup(r))) for r in rows() if r["id"] != "SHOLD"]
     first = [i for i, (_s, f) in enumerate(got) if f]; assert got[0] == ("row1", False) and first[0] == 1 and not any(s for s, _f in got[first[0]:first[-1] + 1]), got
     assert [s for s, f in got if not f][1:5] == ["row1", "row2", "row3", "row4"] and not alarms(), got

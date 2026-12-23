@@ -132,7 +132,7 @@ def test_with_the_push_off_the_planned_shorts_of_its_days_are_its_follow_ups(wor
 def test_his_stop_after_the_second_follow_up_ends_them_all(world):
     got = case(world, JAN, 31, HIT_JAN, more={36: lambda: BRK._answer({}, f"BREAKOUT NO {world.hit}")})
     assert len(got) == 2 and max(days_after(HIT_JAN, got)) < 1.5; after = [r for r in rows() if r["ts"] > got[-1]["ts"]]
-    assert len(after) >= 9 and not any(r.get("follow_of") or SH._followup(r) for r in after)                             # the planned Shorts go on with their own subjects
+    assert len(after) > 10 and not any(r.get("follow_of") or SH._followup(r) for r in after)                             # the planned Shorts go on with their own subjects
 
 def test_an_empty_bench_still_gives_the_hit_its_follow_ups_in_its_own_frame(world):
     core.store().replace("Premise_Bench", []); got = case(world, HIT_JAN, 12, HIT_JAN); seven(got, HIT_JAN)
@@ -142,7 +142,7 @@ SLATE = [{"id": f"row{i}", "premise": f"What if row {i} came true?", "title": f"
 
 def test_slate_rows_wait_while_a_hit_is_followed_and_keep_their_order_and_their_tries(world, monkeypatch):
     monkeypatch.setattr(SH, "launch_slate", lambda path=None: SLATE); monkeypatch.setattr(SH, "slate_issues", lambda row: [])
-    t = T("2027-01-02 00:00"); case(world, t, 22, HIT_JAN); got = [(r["slate"], bool(r.get("follow_of"))) for r in rows() if not SH._followup(r) and r["id"] != "SHOLD"]
+    t = T("2027-01-04 00:00"); case(world, t, 16, HIT_JAN); got = [(r["slate"], bool(r.get("follow_of"))) for r in rows() if not SH._followup(r) and r["id"] != "SHOLD"]
     first = [i for i, (s, f) in enumerate(got) if f]; assert got[:2] == [("row1", False), ("row2", False)] and first[0] == 2      # two slate rows before the hit was found ...
     assert [s for s, f in got if s] == ["row1", "row2", "row3", "row4"] and not any(s for s, f in got if f)             # ... the others after it, in their order; a follow-up never carries a row
     assert not any(s for s, f in got[first[0]:first[-1] + 1]) and all(str(r["status"]) == "POSTED" for r in rows()); seven(follow(), HIT_JAN)                                  # none is begun while the planned Shorts are the hit's

@@ -22,7 +22,7 @@ class ToneVoice:
 from whatifs.core import S, TABS
 
 def near_a_hit(rows, now=None):
-    """List 2, row 4 (23 Dec 2026): the offline world has a live hit of others too - these bench rows answer it, or the topic road (whatifs/topicroad.py) rightly makes nothing while its judge
+    """List 2, row 4 (23 Dec 2026): the offline world has a live hit of others too - these bench rows answer it, so the topic road (whatifs/topicroad.py) puts them first while its judge
     has no proof. The families stay as they are."""
     from whatifs.core import now_utc, store
     now = now or now_utc(); vid = "standinhit1"
