@@ -217,7 +217,7 @@ class _Film:
     def __init__(self, job, tools, client, clock, sleep, wall, log):
         self.job, self.tools, self.client, self.clock, self.sleep, self.wall, self.log = job, tools, client, clock, sleep, wall, log
         self.wd = os.path.realpath(job.wd); self.own = os.path.join(self.wd, "agent_private"); os.makedirs(self.own, exist_ok=True)
-        self.model, self.effort = _cell("FILM_AGENT_MODEL", MODEL), _cell("FILM_AGENT_EFFORT", "high").lower()
+        self.model, self.effort = _cell("FILM_AGENT_MODEL", MODEL), _cell("FILM_AGENT_EFFORT", "high").lower(); self.eye_model, self.usd_eye = _cell("FILM_AGENT_EYE_MODEL", "") or self.model, 0.0      # the look at a joined draft may be another model's than the hand's
         self.stops = {"api_usd": _amount("FILM_AGENT_API_USD", API_USD), "machine_usd": _amount("FELT_FILM_USD", MACHINE_USD), "minutes": _amount("FILM_AGENT_MINUTES", MINUTES), "calls": _amount("FILM_AGENT_CALLS", CALLS)}
         self.t0 = clock(); self.usd_api = self.usd_machine = 0.0; self.calls = self.turn = self.page = 0; self.big_call = self.long_call = 0.0; self.big_ask = {}; self.sent_at = self.t0
         self.rows, self.carried = [], []; self.first, self.live, self.weights, self.toolset, self.listed_closed = [], [], {}, [], False
@@ -241,7 +241,7 @@ class _Film:
         row = {"turn": self.turn, "tool": tool if tool in SEAM + LOOP + ("claude", "runner") else "unknown", "s": round(float(s), 1), "usd": round(float(usd), 4), "code": code if CODE.fullmatch(str(code)) else "odd_code", **{k: int(v) for k, v in n.items()}}
         self.rows.append(row); self.log.say(f"t{row['turn']}", row["tool"], f"{row['s']:.0f} s", f"USD {row['usd']:.3f}", row["code"]); self.write("agent_ledger.json", {"rows": self.rows, **self.sums()})
 
-    def sums(self): return {"usd_api": round(self.usd_api, 4), "usd_machine": round(self.usd_machine, 4), "calls": self.calls, "minutes": round(self.minutes(), 1), "tokens_a_call": round(sum(self.carried) / len(self.carried)) if self.carried else 0}
+    def sums(self): return {"usd_api": round(self.usd_api, 4), "usd_eye": round(self.usd_eye, 4), "usd_machine": round(self.usd_machine, 4), "calls": self.calls, "minutes": round(self.minutes(), 1), "tokens_a_call": round(sum(self.carried) / len(self.carried)) if self.carried else 0}
 
     def write(self, name, what, mode="w"):
         try:
@@ -250,7 +250,7 @@ class _Film:
 
     # ---- the call to Claude
     def body(self, messages, out, eye=False):
-        if eye: return {"model": self.model, "max_tokens": out, "thinking": {"type": "adaptive"}, "output_config": {"effort": self.effort}, "messages": messages, "system": [_text(EYE)]}
+        if eye: return {"model": self.eye_model, "max_tokens": out, "thinking": {"type": "adaptive"}, "output_config": {"effort": self.effort}, "messages": messages, "system": [_text(EYE)]}
         return {"model": self.model, "max_tokens": out, "thinking": {"type": "adaptive"}, "output_config": {"effort": self.effort}, "tools": self.toolset, "messages": messages,
                 "system": [_text(SYSTEM), dict(_text(self.handbook), cache_control={"type": "ephemeral", "ttl": "1h"})]}
 
@@ -275,7 +275,7 @@ class _Film:
         """The seconds this call may take; its answer cut to what the money still holds. A call that could pass a stop is not made."""
         why = self.over()
         if why: raise _Stop(why)
-        p = PRICES[self.model]; head = self.weigh(body["system"]) + len(json.dumps(body.get("tools") or [])) / 2.2
+        p = PRICES[body["model"]]; head = self.weigh(body["system"]) + len(json.dumps(body.get("tools") or [])) / 2.2
         fixed = (head * p["w1h"] + (self.size() if page else self.weigh(body["messages"][0]["content"])) * p["w5"]) * p["in"] / 1e6; left = self.stops["api_usd"] - self.usd_api - fixed; body["max_tokens"] = int(min(body["max_tokens"], left / p["out"] * 1e6))
         if body["max_tokens"] < (MIN_OUT if page else 1000): raise _Stop("api_usd")
         self.worst = fixed + body["max_tokens"] * p["out"] / 1e6
@@ -291,14 +291,14 @@ class _Film:
             except Exception: self.say("claude", self.clock() - t, 0, "api_fault"); raise _Stop("api_fault")
             took = self.clock() - t; self.long_call = max(self.long_call, took)
             if st == 200:
-                u = j.get("usage") or {}; usd = usd_of(u, self.model) if u else self.worst; self.usd_api += usd; self.big_call = max(self.big_call, usd); self.refolded = False
+                u = j.get("usage") or {}; usd = usd_of(u, body["model"]) if u else self.worst; self.usd_api += usd; self.usd_eye += usd if eye else 0.0; self.big_call = max(self.big_call, usd); self.refolded = False
                 n = lambda k: int(u.get(k) or 0); self.carried.append(n("input_tokens") + n("cache_read_input_tokens") + n("cache_creation_input_tokens")); stop = str(j.get("stop_reason") or "no_reason"); stop += "_" + str((j.get("stop_details") or {}).get("category") or "other") if stop == "refusal" else ""
                 self.say("claude", took, usd, stop if u else "no_usage", fresh=n("input_tokens"), read=n("cache_read_input_tokens"), written=n("cache_creation_input_tokens"), out=n("output_tokens"))
-                if not str(j.get("model") or self.model).startswith(self.model): raise _Stop("other_model")
+                if not str(j.get("model") or body["model"]).startswith(body["model"]): raise _Stop("other_model")
                 return j
             err = j.get("error") or {}; words = str(err.get("message") or "").lower() if isinstance(err, dict) else ""; kind = str(err.get("type") or "") if isinstance(err, dict) else ""
             if st in (0, 408, 409, 425, 429) or st >= 500:
-                usd = self.worst if st == 0 and "Connect" not in kind else 0.0; self.usd_api += usd; self.big_call = max(self.big_call, usd)          # a call cut off on the way may still be billed: counted whole
+                usd = self.worst if st == 0 and "Connect" not in kind else 0.0; self.usd_api += usd; self.usd_eye += usd if eye else 0.0; self.big_call = max(self.big_call, usd)          # a call cut off on the way may still be billed: counted whole
                 tries += 1; self.say("claude", took, usd, "api_no_answer" if st == 0 else f"http_{st}")
                 if tries >= (NO_ANSWER if st == 0 else BUSY): raise _Stop("api_busy")
                 self.sleep(min(60.0, after or 5.0 * 4 ** (tries - 1))); continue
@@ -332,6 +332,7 @@ class _Film:
         self.page += 1; self.live = []; self.listed_closed = self.shut(); self.toolset = self.tool_list()
         script = self.job.script if isinstance(self.job.script, str) else json.dumps(self.job.script, ensure_ascii=True)
         c = [_text(f"<script_and_facts topic={json.dumps(str(getattr(self.job, 'topic', '')))}>\n{script[:16000]}\n</script_and_facts>")]
+        if getattr(self.job, "voice", None): from whatifs import filmvoice as FV; c += [_text(FV.tell(self.job.voice))]
         if self.pin: c += [_text(f"THE MAN, pinned: {self.pin[0]}"), self.pin[1]]
         for name, b in self.seen: c += [_text(f"SEEN LAST: {name}"), b]
         t = f"PAGE {self.page}. " + ("This is the start: plan the film first." if not self.turns else "Go on from here; what is not on this page is gone.")
@@ -507,7 +508,7 @@ class _Film:
         """The whole film -> its code. Whatever happens, it ends here and not in a trace."""
         try:
             if "join" not in self.tools: raise _Stop("no_join_tool")
-            if self.model not in PRICES: raise _Stop("no_price")
+            if self.model not in PRICES or self.eye_model not in PRICES: raise _Stop("no_price")
             if self.effort not in ("low", "medium", "high", "xhigh", "max"): self.effort = "high"
             try:
                 with open(HANDBOOK, encoding="utf-8") as f: self.handbook = f.read()
@@ -572,9 +573,9 @@ class _Film:
 
 
 def run(job, tools, client=None, clock=time.monotonic, sleep=time.sleep, wall=None):
-    """Make one film -> {ok, film, saved, usd_api, usd_machine, calls, minutes, tokens_a_call, stop, join, model, ledger}. `ok` = there is a joined file, whatever ended the work; `stop` says what did.
+    """Make one film -> {ok, film, saved, usd_api (usd_eye of it: the looks at joined drafts), usd_machine, calls, minutes, tokens_a_call, stop, join, model, ledger}. `ok` = there is a joined file, whatever ended the work; `stop` says what did.
     job: wd, script, topic (left_usd is kept here); tools: whatifs/filmtools.TOOLS. `saved` holds words of the film: never print it. Never raises."""
-    none = {"ok": False, "film": None, "saved": [], "usd_api": 0.0, "usd_machine": 0.0, "calls": 0, "minutes": 0.0, "tokens_a_call": 0, "join": "no_saved_list", "model": "", "ledger": []}
+    none = {"ok": False, "film": None, "saved": [], "usd_api": 0.0, "usd_eye": 0.0, "usd_machine": 0.0, "calls": 0, "minutes": 0.0, "tokens_a_call": 0, "join": "no_saved_list", "model": "", "ledger": []}
     if not on(): return dict(none, stop="off")
     if not os.path.isdir(str(getattr(job, "wd", ""))): return dict(none, stop="no_work_folder")
     log, f = _Quiet(), None

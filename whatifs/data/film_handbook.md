@@ -98,7 +98,7 @@ Look at a set once, on one sheet, and write a line for every take before you do 
 A first-class film has at most one wrong shot, and none in the first 3 seconds.
 
 ## 8. Voice, captions, sound
-The script is approved. Its lines are used word for word; you may drop one, never add a claim, a number or a fact, and never bend one. If there is a voice take, its seconds set the cuts and the picture shows what the line says while it is said. If not, the captions carry the lines: 1 to 4 words at a time, never on a face, never two texts at once beside the clock.
+The script is approved. Its lines are used word for word; you may drop one, never add a claim, a number or a fact, and never bend one. If there is a voice take, your page says so and what it asks of you: its seconds set the cuts, the picture shows what the line says while it is said, the runner lays it and lights its words, and none of its lines is dropped. If not, the captions carry the lines: 1 to 4 words at a time, never on a face, never two texts at once beside the clock.
 Sound has a shape: near silence, then the hit; not one level all through. A low hit at each blow, breath close, wind or water under it, a heartbeat that slows. The voice stands at least 5 dB over everything else. Nothing is said in the second of the worst pain.
 
 ## 9. Money

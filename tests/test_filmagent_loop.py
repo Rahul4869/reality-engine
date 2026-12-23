@@ -28,7 +28,7 @@ def test_a_whole_film_from_the_plan_to_the_joined_file(tmp_path, monkeypatch):
     r, c, k = film(tmp_path, WHOLE, monkeypatch); clean(c)
     assert r["ok"] and r["stop"] == "finished" and r["join"] == "joined" and open(r["film"], "rb").read().startswith(b"film") and r["saved"]["cut_list"][0]["to"] == 2
     assert r["calls"] == len(c.bodies) == 12 and r["usd_machine"] == pytest.approx(0.5) and r["usd_api"] == pytest.approx(sum(FA.usd_of(u, r["model"]) for u in c.usages), abs=1e-3)
-    assert set(r) == {"ok", "film", "saved", "usd_api", "usd_machine", "calls", "minutes", "tokens_a_call", "stop", "join", "model", "ledger"}
+    assert set(r) == {"ok", "film", "saved", "usd_api", "usd_eye", "usd_machine", "calls", "minutes", "tokens_a_call", "stop", "join", "model", "ledger"}
     assert {b["model"] for b in c.bodies} == {"fake-opus"} and {b["output_config"]["effort"] for b in c.bodies} == {"high"}
     d = json.load(open(os.path.join(k.wd, "agent_ledger.json"), encoding="utf-8")); assert d["stop"] == "finished" and d["rows"] == r["ledger"] and "saved" not in d and "film" not in d
 

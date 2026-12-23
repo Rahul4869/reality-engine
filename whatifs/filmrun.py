@@ -16,8 +16,9 @@ NOT_HIS = tuple(k for k in core._SECRET_ENVS if k not in HIS)
 SEALED, MAGIC = "film.sealed", b"FILM1\n"
 PACK_MOST = 3 << 30                      # bytes a package may unfold to
 STATUS = "FILE_HELD (film_door)"         # the row of a film the door has seen: no road of the pipeline posts it, counts it or looks at it again
-HANDED = ("FILM_AGENT_API_USD", "FILM_AGENT_MINUTES", "FILM_AGENT_CALLS", "FILM_AGENT_EFFORT", "FILM_AGENT_MODEL", "FREE_MOTION_USD_MONTH", "FREE_MOTION_WAIT_MIN")      # what the job with the Sheet tells the agent's job of it: names of cells and their short values, no more
+HANDED = ("FILM_AGENT_API_USD", "FILM_AGENT_MINUTES", "FILM_AGENT_CALLS", "FILM_AGENT_EFFORT", "FILM_AGENT_MODEL", "FILM_AGENT_EYE_MODEL", "FREE_MOTION_USD_MONTH", "FREE_MOTION_WAIT_MIN")      # what the job with the Sheet tells the agent's job of it: names of cells and their short values, no more
 LOOKS_USD, LOOK_MOST_USD, CLIPS_KEEP_USD = 0.80, 0.03, 0.36    # the part of the API's stop kept for the looks at pictures (filmtools.seen, check; the loop does not count them), the most one of them costs, and what flags (check) leave for the looks before clips
+HANDS = {"dear": "opus", "cheap": "sonnet"}      # the form's input `hand`: which of Claude's families makes the film; the look at the joined draft stays with the dear one (FILM_AGENT_EYE_MODEL)
 PAID = ("facts", "stills", "stranger", "look", "film_judge")      # the gates that ask a model
 CANNOT = "cannot judge"
 
@@ -36,7 +37,9 @@ def _facts(sc, m, ep):
     """Its words looked up at a source; a look that found none is asked once more, of the other maker's search. A no is a no."""
     from whatifs import shortfacts as SF
     t = {"premise": m["premise"], "facts": _known(m.get("facts"))}; r = SF.look(sc, t, ep); return SF.look(sc, t, ep, role=SF.SECOND) if r["ok"] is None else r
-def _most(*keys): from whatifs import costguard as CG; return sum(l["inr"] for l in CG.lines("film") if not keys or l["key"] in keys)
+def _hand(): return os.environ.get("FILM_HAND", "").strip() or "dear"
+def _speaks(): return os.environ.get("FILM_VOICE", "").strip() in ("yes", "true")      # the form's input `voice`, which ships no
+def _most(*keys, voice=False): from whatifs import costguard as CG, filmtools as FT; return sum(l["inr"] for l in CG.lines("film", seconds=FT.FILM_MOST_S if voice else None) if not keys or l["key"] in keys)
 
 @contextlib.contextmanager
 def _unsaid():
@@ -49,25 +52,38 @@ def why_not(name, ep):
     from whatifs import governor as G, publicdoor as DOOR, takes as TK
     t = topic(name)
     if not t: return "topic"
+    if _hand() not in HANDS or not all(_hands()): return "hand"
     if DOOR.felt_lock("D", t["script"]): return "his_lock"
     if TK.shut(ep, "FILM_AGENT_ON", S("FELT_FILM_USD", float)): return "machines"
-    if G.production_room_inr() < _most(): return "money"
-    return "" if _facts(t["script"], t, ep)["ok"] is True else "facts"
+    if G.production_room_inr() < _most(voice=_speaks()): return "money"
+    if _facts(t["script"], t, ep)["ok"] is not True: return "facts"
+    return "" if not _speaks() or _spoken(t, ep) else "voice"
+
+def _hands():
+    """(the model that makes the film, the model that looks at its joined draft), by their ids: the dear hand is the cell's or the newest of its family, the cheap one the newest of its own."""
+    from whatifs import models as M
+    dear = str(M.model(HANDS["dear"]) or ""); return str(M.model(HANDS["cheap"]) or "") if _hand() == "cheap" else str(S("FILM_AGENT_MODEL") or "").strip() or dear, str(S("FILM_AGENT_EYE_MODEL") or "").strip() or dear
+
+def _spoken(t, ep):
+    """The one take of a film that speaks, made after every other question has said yes; False = it could not be made, and no machine is asked."""
+    from whatifs import filmtools as FT, filmvoice as FV
+    try: FV.take(t, ep, FT.FILM_MOST_S - .5); return True
+    except Exception as e: log(f"the film's voice was not made: {type(e).__name__}: {scrub(e)[:300]}", "WARN", ep, public="the film's voice was not made"); return False
 
 def before(name):
     from whatifs import freemotion as FM, models as M
     ep = f"SHA{now_utc():%Y%m%d%H%M}"; cells, price, ids = {}, {}, {}
     with _unsaid():
         why = why_not(name, ep); used = 0.0 if why else FM.used_usd()
-        if not why: mid = str(S("FILM_AGENT_MODEL") or "").strip() or M.model("opus"); fam = next((f for f in M.CLAUDE_FAMILIES if f in str(mid)), "opus"); price = M.prices(fam, mid); cells = {k: str(S(k)).strip() for k in HANDED} | {"FILM_AGENT_MODEL": str(mid)}; ids = {f: str(M.model(f)) for f in M.CLAUDE_FAMILIES if M.model(f)}
+        if not why: hand, eye = _hands(); price = {m: M.prices(next((f for f in M.CLAUDE_FAMILIES if f in m), "opus"), m) for m in (hand, eye)}; cells = {k: str(S(k)).strip() for k in HANDED} | {"FILM_AGENT_MODEL": hand, "FILM_AGENT_EYE_MODEL": eye}; ids = {f: str(M.model(f)) for f in M.CLAUDE_FAMILIES if M.model(f)}
     if os.environ.get("GITHUB_OUTPUT"):
-        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("go=false\n" if why else f"go=true\nep={ep}\ncells={json.dumps(cells)}\nprice={json.dumps(price)}\nmodels={json.dumps(ids)}\n")
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as f: f.write("go=false\n" if why else f"go=true\nep={ep}\ncells={json.dumps(cells)}\nprice={json.dumps(price)}\nmodels={json.dumps(ids)}\n" + ("voice=true\n" if _speaks() else ""))
     print(f"NOT BEGUN: {why}. No film was asked for." if why else f"BEGIN: {ep}, the machines have used USD {used:.2f} this month"); return 1 if why else 0
 
 # ------------------------------------------------------------------ the agent's job
 def _handed():
     """What the job before read in the Sheet, as this process's own cells; a name that is not on the list is left where it is."""
-    try: got = json.loads(os.environ.get("FILM_CELLS") or "{}"); price = {k: float(v) for k, v in json.loads(os.environ.get("FILM_PRICE") or "{}").items()}
+    try: got = json.loads(os.environ.get("FILM_CELLS") or "{}"); price = {str(m): {k: float(v) for k, v in p.items()} for m, p in json.loads(os.environ.get("FILM_PRICE") or "{}").items()}
     except (ValueError, TypeError, AttributeError): return {}
     core.FORCED.update({k: str(got[k])[:60] for k in HANDED if str(got.get(k) or "").strip()}); return price
 
@@ -78,13 +94,29 @@ def _models_handed():
     except (ValueError, TypeError, AttributeError): return
     if rows: store().replace("Models", rows); M._models = None
 
-def _counted(tools, looks):
-    """The tools as the loop gets them: what their looks at pictures cost is counted in `looks`, and clips are not asked when the looks could pass their share."""
+class _Trail:
+    """Which clips were asked of the machines, and from which takes every later file was made: what of them stands in the last saved cut is what was kept."""
+    def __init__(self, wd): self.wd, self.asked, self.clips, self.of = wd, 0, set(), {}
+    def rel(self, x): return os.path.relpath(os.path.join(self.wd, str(x)), self.wd)
+    def note(self, name, a, r):
+        from whatifs import filmtools as FT
+        outs = [self.rel(f) for f in r.get("files") or []]; ins = [self.rel(x) for v in a.values() for x in (v if isinstance(v, list) else [v]) if isinstance(x, str) and "." in x]
+        if name == "clips" and (outs or float(r.get("usd") or 0) > 0): self.asked += max(len(outs), len(a.get("orders") or ()) * int(a.get("seeds") or 1)); self.clips |= set(outs)
+        elif name != "clips": self.of.update({o: [i for i in ins if FT._stem(i) in o] or ins for o in outs})
+    def kept(self, cuts):
+        todo, seen = [self.rel(c["file"]) for c in cuts if isinstance(c, dict) and c.get("file")], set()
+        while todo:
+            f = todo.pop()
+            if f not in seen: seen.add(f); todo += [] if f in self.clips else self.of.get(f, [])
+        return len(seen & self.clips)
+
+def _counted(tools, looks, trail):
+    """The tools as the loop gets them: what their looks at pictures cost is counted in `looks`, clips are not asked when the looks could pass their share, and `trail` notes what was made of what."""
     def of(name, fn):
         def go(job, **a):
             if name == "check" and sum(looks) + LOOK_MOST_USD > LOOKS_USD - CLIPS_KEEP_USD: return {"ok": False, "usd": 0.0, "files": [], "note": "no more flags on pictures: what is left is kept for the look before each clip; look yourself"}
             if name == "clips" and sum(looks) + LOOK_MOST_USD * len(a.get("orders") or ()) > LOOKS_USD: return {"ok": False, "usd": 0.0, "files": [], "note": "the money for looks at pictures is used up: no more clips; mend by code, by an edit or by the cut"}
-            r = fn(job, **a); looks.append(float((r or {}).get("api_usd") or 0)); return r
+            r = fn(job, **a); looks.append(float((r or {}).get("api_usd") or 0)); trail.note(name, a, r or {}); return r
         return go
     return {n: dict(t, fn=of(n, t["fn"])) for n, t in tools.items()}
 
@@ -102,19 +134,24 @@ def agent(name):
     if os.environ.get("GITHUB_RUN_ATTEMPT", "1") not in ("", "1"): print("The agent is not started: this job was started over, on a count of money that is old - start the workflow anew."); return 1
     try: from whatifs import filmagent as FA
     except ImportError: print("The agent is not started: its loop (whatifs/filmagent.py) is not in this tree."); return 1
-    core.quiet(t["script"]); core.FORCED["FREE_MOTION_PROOF"] = f"{iso()} pass read by the job before"; price = _handed(); _models_handed(); mid = core.FORCED.get("FILM_AGENT_MODEL")
-    if mid and price: FA.PRICES[mid] = price
+    voice = None
+    if _speaks():
+        from whatifs import filmvoice as FV
+        try: voice = FV.given(os.path.realpath(_wd()))
+        except (Shut, OSError, ValueError, KeyError, TypeError): print("The agent is not started: the voice of the job before did not come or did not open."); return 1
+    core.quiet(t["script"]); core.FORCED["FREE_MOTION_PROOF"] = f"{iso()} pass read by the job before"; price = _handed(); _models_handed(); FA.PRICES.update(price)
     FA.SEAM = tuple(dict.fromkeys((*getattr(FA, "SEAM", ()), *FT.TOOLS)))      # the loop offers only the names it knows: here it is told every tool of the list
-    core.FORCED["FILM_AGENT_API_USD"] = f"{S('FILM_AGENT_API_USD', float) - LOOKS_USD:g}"; looks = []; wd = os.path.realpath(_wd())
-    said = {"premise": t["premise"], "title": t["title"], "facts": t["facts"], "lines": [], "cuts": [], "maker": "the agent", "voice": False, "ep": ep, "film": "", "stop": "crash"}; job = types.SimpleNamespace(wd=wd, script=t["script"], topic=t["premise"], left_usd=S("FELT_FILM_USD", float), ep=ep)
+    core.FORCED["FILM_AGENT_API_USD"] = f"{S('FILM_AGENT_API_USD', float) - LOOKS_USD:g}"; looks = []; wd = os.path.realpath(_wd()); trail = _Trail(wd)
+    said = {"premise": t["premise"], "title": t["title"], "facts": t["facts"], "lines": [], "cuts": [], "maker": "the agent", "voice": False, "hand": _hand(), "ep": ep, "film": "", "stop": "crash"}; job = types.SimpleNamespace(wd=wd, script=t["script"], topic=t["premise"], left_usd=S("FELT_FILM_USD", float), ep=ep, voice=voice)
     try:
-        with _lines_hushed(): r = FA.run(job, _counted(FT.TOOLS, looks))
+        with _lines_hushed(): r = FA.run(job, _counted(FT.TOOLS, looks, trail))
         cut = r["saved"] if isinstance(r.get("saved"), dict) else {}
-        said.update(film=r["film"] or "", stop=r["stop"], join=r["join"], calls=r["calls"], minutes=r["minutes"], api_usd=float(r["usd_api"]), usd=float(r["usd_machine"]), cuts=cut.get("cuts") or [], lines=[str(c["text"]) for c in cut.get("captions") or [] if isinstance(c, dict) and str(c.get("text") or "").strip()])
+        said.update(film=r["film"] or "", stop=r["stop"], join=r["join"], calls=r["calls"], tokens_a_call=r.get("tokens_a_call"), usd_eye=r.get("usd_eye"), minutes=r["minutes"], api_usd=float(r["usd_api"]), usd=float(r["usd_machine"]), cuts=cut.get("cuts") or [], lines=[str(c["text"]) for c in cut.get("captions") or [] if isinstance(c, dict) and str(c.get("text") or "").strip()])
+        if voice: said.update(FV.said(voice, said["film"]), lines=[b["line"] for b in t["script"]["beats"]] + said["lines"])
     except Exception as e: said.update(_spent(wd)); print(f"The loop fell over: {type(e).__name__}"); log(f"the film agent fell over: {scrub(e)[:300]}", "WARN", ep, public="the film agent fell over")
     finally:
         for f in list(FM.FILMS.values()): said["usd"] = float(said.get("usd") or 0) + float(f.close()["usd"])
-    said["api_usd"] = round(float(said.get("api_usd") or 0) + sum(looks), 4); said["usd"] = round(float(said.get("usd") or 0), 4); said["looks_usd"] = round(sum(looks), 4); said["credit"] = RS.credit(RS.used(wd)); core.flush_log()
+    said["api_usd"] = round(float(said.get("api_usd") or 0) + sum(looks), 4); said["usd"] = round(float(said.get("usd") or 0), 4); said["looks_usd"] = round(sum(looks), 4); said["clips_asked"], said["clips_kept"] = trail.asked, trail.kept(said["cuts"]); said["credit"] = RS.credit(RS.used(wd)); core.flush_log()
     with open(os.path.join(core.WORK, "said.json"), "w", encoding="utf-8") as f: json.dump(said, f)
     print(f"THE AGENT: {'a film' if said['film'] else 'no film'}, stop {said['stop'] or 'none'}, {said.get('calls', '?')} calls, {said.get('minutes', '?')} min, USD {said['api_usd']} and {said['usd']}"); return 0 if said["film"] else 1
 
@@ -138,6 +175,7 @@ def seal():
         if os.path.isdir(os.path.join(wd, n)): shutil.copytree(os.path.join(wd, n), os.path.join(d, n), symlinks=True, ignore=lambda a, ns: [x for x in ns if os.path.islink(os.path.join(a, x))])
         elif n.endswith((".json", ".jsonl")) and n not in ("film.json", "rows.json") and not os.path.islink(os.path.join(wd, n)): shutil.copyfile(os.path.join(wd, n), os.path.join(d, n))
     if said.get("film") and film.startswith(os.path.realpath(wd) + os.sep) and os.path.isfile(film): shutil.copyfile(film, os.path.join(d, "film.mp4"))
+    for k, x in (said.pop("stems", None) or {}).items(): shutil.copyfile(x, os.path.join(d, f"stem_{k}.wav"))      # the two halves of its sound: check short_bed reads them where the pauses are short
     rows = {"Cost_Log": mine("Cost_Log", "episode_id"), FM.TAB: mine(FM.TAB, "ep")}
     for n, x in (("film.json", said), ("rows.json", rows)):
         with open(os.path.join(d, n), "w", encoding="utf-8") as f: json.dump(x, f, default=str)
@@ -230,9 +268,11 @@ def _plan(path, starts):
     T = FJ._duration(path); seen = AB.cuts_of(path, T - 0.1, shaken=True); st = starts or [0.0]; vis = [x for x in st if x < 0.05 or any(abs(c - x) <= 0.2 for c in seen)]
     return {"felt": {"ordeal": True}, "seconds": T, "loop_at": T, "scenes": [{"start": a, "end": b} for a, b in zip(vis, vis[1:] + [T])], "shots": [{"beat": n, "start": a, "end": b, "src": "picture", "part": a not in vis} for n, (a, b) in enumerate(zip(st, st[1:] + [T]))]}
 
+def file_of(path, cuts, units, more): return {"path": path, "units": units, "sound": None, "format": "D", "plan": _plan(path, _starts(cuts)) | more}      # a made film as the checks of a Short's file take it
+
 def _gates(path, m, ep, wd):
     """Every gate by its name: {name: ("pass" | "no" | "cannot judge", why)}. The free ones first; a paid one is asked only while the month's money holds all of them."""
-    from whatifs import contract as CON, felt as FELT, filmjudge as FJ, formats as FMT, freemotion as FM, governor as G, packaging as PK, publicdoor as DOOR, shorts2 as SH, stranger as ST
+    from whatifs import contract as CON, felt as FELT, filmjudge as FJ, formats as FMT, filmvoice as FV, freemotion as FM, governor as G, packaging as PK, publicdoor as DOOR, shorts2 as SH, stranger as ST
     from whatifs.org import look as LOOK
     sc = {"title": m["title"], "beats": [{"line": l} for l in m["lines"]], "ordeal": {}}; text = "\n".join(m["lines"]); out = {}
     yes = lambda bad: ("no", bad) if bad else ("pass", "")
@@ -256,11 +296,11 @@ def _gates(path, m, ep, wd):
         from whatifs.org import runner as ORG
         said["look"] = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, path, wd, "short"), measure=LOOK.m_run)) or {}; return word(said["look"])
     def file():
-        st = _starts(m.get("cuts")); r = CON.run("short_file", {"ep": ep, "short_file": {"path": path, "units": [], "sound": None, "format": "D", "plan": _plan(path, st)}, "stranger": said.get("stranger"), "look": said.get("look")}, ep)
+        st = _starts(m.get("cuts")); us = m["timeline"].get("units") if m.get("voice") and isinstance(m.get("timeline"), dict) else []; stems = {k: os.path.join(os.path.dirname(path), f"stem_{k}.wav") for k in ("bed", "voice")}; r = CON.run("short_file", {"ep": ep, "short_file": file_of(path, m.get("cuts"), us or [], FV.plan(m.get("words"), stems) if us else {}), "stranger": said.get("stranger"), "look": said.get("look")}, ep)
         def blind(f, e):      # what a check says of a film only because it has no voice, or its maker left no cut list, is no judgement of the film
             if f == "short_scenes": return "" if st else "its maker's record names no cuts"
-            if m.get("voice"): return ""
-            return "the film has no voice" if f in ("short_type", "short_bed") and "font was missing" not in e or f == "short_sound" and e.strip(" ;.") == NO_VOICE else ""
+            if us: return ""
+            return ("its maker's record carries no seconds of its words" if m.get("voice") else "the film has no voice") if f in ("short_type", "short_bed") and "font was missing" not in e or f == "short_sound" and e.strip(" ;.") == NO_VOICE else ""
         bad = [(f, blind(f, str(e))) for f, e in r["failed"]]; hard = [f for f, w in bad if not w]
         return ("no", ", ".join(hard)) if hard else (CANNOT, "; ".join(f"{f}: {w}" for f, w in bad)) if bad else ("pass", "")
     def film_judge(): v, ev = FJ.film_verdict(ep, "short", path); return (CANNOT, str(ev.get("why") or "")) if v == "void" else yes("" if v == "pass" else str(ev.get("why") or "refused"))
@@ -273,6 +313,21 @@ def _gates(path, m, ep, wd):
     return out
 NO_VOICE = "no voice timeline reached the gate"
 
+TOLD = (("hand", "hand"), ("calls", "calls"), ("tokens a call", "tokens_a_call"), ("USD hand", "usd_hand"), ("USD eye", "usd_eye"), ("USD looks at pictures", "usd_looks"), ("USD machines", "usd_machines"), ("minutes", "minutes"), ("clips asked", "clips_asked"), ("clips kept", "clips_kept"))
+def _run_of(m):
+    """What one run used, in numbers; None where its maker left none."""
+    n = {k: _num(m.get(k)) for k in ("calls", "tokens_a_call", "usd_eye", "minutes", "clips_asked", "clips_kept")} | {"usd_looks": _num(m.get("looks_usd")), "usd_machines": _num(m.get("usd"))}; api = _num(m.get("api_usd"))
+    return n | {"hand": m.get("hand") if m.get("hand") in HANDS else None, "usd_hand": None if api is None else round(api - (n["usd_eye"] or 0) - (n["usd_looks"] or 0), 4)}
+
+def _beside(run, premise, ep):
+    """This run beside the last other one on the same script - of the other hand, if there is one: numbers alone, for the public log."""
+    def told(r):
+        try: return json.loads(r.get("steps") or "{}").get("run")
+        except ValueError: return None
+    old = [t for r in store().rows("Specials") if str(r.get("premise")) == premise and str(r.get("id")) != ep for t in [told(r)] if isinstance(t, dict)]; both = [run] + ([x for x in old if x.get("hand") != run["hand"]] or old)[-1:]
+    say = lambda k, v: "?" if v is None else str(v) if k == "hand" else f"{float(v):.2f}" if k.startswith("usd") else f"{float(v):.0f}"
+    print("SIDE BY SIDE: this run" + (" and the last other one on this script" if len(both) > 1 else "; no other run on this script is on record") + "\n" + "\n".join(f"{n} | " + " | ".join(say(k, r.get(k)) for r in both) for n, k in TOLD))
+
 def door(d, ep):
     """A finished film and what its maker says of it, WHOEVER made it: its money booked, every gate asked, the film and its takes in the private folder. {gates, held, blind, filed, why}. It publishes nothing."""
     from whatifs import publish as PUB, release as REL
@@ -283,9 +338,9 @@ def door(d, ep):
     if m["stop"] == "no_credit":
         from whatifs import steward as STW
         STW.tell_account("claude", RuntimeError("credit balance is too low"))
-    path = os.path.join(d, "film.mp4")
+    path = os.path.join(d, "film.mp4"); run = _run_of(m); _beside(run, m["premise"], ep)
     if not os.path.isfile(path): r["why"] = f"no film: {re.sub(r'[^a-z_ ]', '', str(m['stop']).lower())[:30] or 'its maker left none'}"; print(r["why"]); return r
-    row = {"ts": iso(), "id": ep, "kind": "short", "title": m["title"], "format": "D", "premise": m["premise"], "script": "\n".join(m["lines"]), "status": STATUS, "sha": REL.sha(path), "steps": json.dumps({"form": "ordeal", "door": str(m.get("maker") or "")[:40]} | ({"credit": str(m["credit"])[:300]} if m.get("credit") else {}))}      # credit = the line its description must carry on the day it is published
+    row = {"ts": iso(), "id": ep, "kind": "short", "title": m["title"], "format": "D", "premise": m["premise"], "script": "\n".join(m["lines"]), "status": STATUS, "sha": REL.sha(path), "steps": json.dumps({"form": "ordeal", "door": str(m.get("maker") or "")[:40], "run": run} | ({"credit": str(m["credit"])[:300]} if m.get("credit") else {}))}      # credit = the line its description must carry on the day it is published
     if not store().update("Specials", "id", ep, row): store().append("Specials", [row])
     wd = os.path.join(core.WORK, ep); os.makedirs(wd, exist_ok=True)
     with _unsaid(): r["gates"] = _gates(path, m, ep, wd)

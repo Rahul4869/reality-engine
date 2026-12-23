@@ -392,7 +392,7 @@ def caption(job, r, file, lines, seconds=None):
     if still and not seconds: raise Bad("words on a picture need its 'seconds'")
     return _put(job, _stem(file) + "_words", (_said(f, i / fps, lines) for i, f in enumerate(v)), fps)
 
-CAP_Y, CAP_SIZE, CLEAR, DO = .74, 96, .80, (255, 214, 10)      # one height, low, over the platform's own buttons and lines; the second colour: what the viewer should do
+CAP_Y, CAP_SIZE, CLEAR, DO = .74, 96, .80, (110, 255, 90)      # one height, low, over the platform's own buttons and lines; the second colour: what the viewer should do
 def _lines(ls):
     for x in ls:
         why = _risk(x["text"])
@@ -400,8 +400,8 @@ def _lines(ls):
         if x["to"] <= x["from"]: raise Bad(f"'{x['text'][:40]}' goes before it comes")
         if len(x["text"].split()) > 12: raise Bad(f"'{x['text'][:40]}' has more than 12 words")
     return ls
-def _said(f, t, lines):
-    x = next((x for x in lines if x["from"] <= t < x["to"]), None); return _words(f, x["text"], CAP_Y, CAP_SIZE, DO if x.get("do") else (255, 255, 255)) if x else f
+def _said(f, t, lines, y=None):
+    x = next((x for x in lines if x["from"] <= t < x["to"]), None); return _words(f, x["text"], y or CAP_Y, CAP_SIZE, DO if x.get("do") else (255, 255, 255)) if x else f
 
 # ------------------------------------------------------------------ the camera
 @tool("shake", "The code's own camera: a hand-held shake, a slow push in, a blow (a jump closer with a blur) at one second. It also makes a stand-in shot of 1.5 s at most out of a picture.", ("file",),
@@ -599,40 +599,57 @@ _SND = _p("object", "a sound", properties={"file": _p("string", "a sound file"),
       captions=_p("array", "the words, by the film's own seconds", maxItems=40, items=_p("object", "a line", properties={"text": _p("string", "at most 12 words"), "from": _p("number", "second it comes", minimum=0), "to": _p("number", "second it goes", minimum=0), "do": _p("boolean", "true = this tells the viewer what to DO: it stands in the second colour")}, required=["text", "from", "to"])))
 def join(job, r, cuts, sounds=(), captions=()):
     import cv2, numpy as np, soundfile as sf
-    W, H = FILM; lines = _lines(list(captions)); plan = []
+    from whatifs import filmvoice as FV
+    W, H = FILM; lines = _lines(list(captions)); plan = []; v = getattr(job, "voice", None)      # a film that speaks (whatifs/filmvoice.py): the take is laid and its words are lit here, by nobody's order
+    if v:
+        try: top, top_s, lines = FV.own_lines(lines)
+        except FV.NoVoice as e: raise Bad(str(e))
     for k, c in enumerate(cuts, 1):
         try:
-            v, fps = read(at(job, c["file"])); still = not fps; sp = float(c.get("speed") or 1); a, b = float(c.get("from") or 0), c.get("to")
+            f, fps = read(at(job, c["file"])); still = not fps; sp = float(c.get("speed") or 1); a, b = float(c.get("from") or 0), c.get("to")
             if still and b is None: raise Bad("a picture needs its 'to'")
-            end = float(b if b is not None else len(v) / fps)
+            end = float(b if b is not None else len(f) / fps)
             if end <= a: raise Bad("it ends before it begins")
-            if not still and end > len(v) / fps + .05: raise Bad(f"the file is {len(v) / fps:.1f} s long")
-            n = max(1, round((end - a) / (1 if still else sp) * OUT_FPS)); plan.append((c["file"], n, a, fps, sp)); del v
+            if not still and end > len(f) / fps + .05: raise Bad(f"the file is {len(f) / fps:.1f} s long")
+            n = max(1, round((end - a) / (1 if still else sp) * OUT_FPS)); plan.append((c["file"], n, a, fps, sp)); del f
         except Bad as e: raise Bad(f"cut {k}: {e}")
     total = sum(p[1] for p in plan); T = total / OUT_FPS
     if T > FILM_MOST_S: raise Bad(f"the film is {T:.1f} s long: at most {FILM_MOST_S:g} s")
-    mix = np.zeros(int(T * SR) + 1)
+    if v and T < v["units"][-1]["end"] + .1: raise Bad(f"the film is {T:.1f} s long and the voice speaks until {v['units'][-1]['end']:.1f} s: let the pictures last as long")
+    mix = np.zeros(int(T * SR) + 1); laid = []
     for k, s in enumerate(sounds or (), 1):
         try: x = wave(at(job, s["file"], WAVS + VIDS)) * 10 ** (float(s.get("db") or 0) / 20)
         except Bad as e: raise Bad(f"sound {k}: {e}")
         i = int(float(s["at"]) * SR)
         if i >= len(mix): raise Bad(f"sound {k}: it begins after the film's end")
-        x = x[:len(mix) - i]; mix[i:i + len(x)] += x
+        x = x[:len(mix) - i]; mix[i:i + len(x)] += x; laid.append((float(s["at"]), len(x) / SR))
     pk = np.abs(mix).max(); mix = np.tanh(mix / max(pk, 1e-9) * 1.1) / np.tanh(1.1) * .89 if pk > .89 else mix; seen_ = []; marks = set(np.linspace(0, total - 1, min(24, total)).round().astype(int)); silent, snd, out = (_new(job, x, e) for x, e in (("silent", ".mp4"), ("mix", ".wav"), ("film", ".mp4")))
+    def cell(g, i): c = cv2.resize(g, (180, 320), interpolation=cv2.INTER_AREA); cv2.putText(c, f"{i / OUT_FPS:.1f}", (4, 312), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 0), 3); cv2.putText(c, f"{i / OUT_FPS:.1f}", (4, 312), cv2.FONT_HERSHEY_SIMPLEX, .5, (255, 255, 255), 1); return c
     def go():
         i = 0
         for file, n, a, fps, sp in plan:
-            v, _f = read(at(job, file)); h, w = v[0].shape[:2]; z = max(W / w, H / h)
+            q, _f = read(at(job, file)); h, w = q[0].shape[:2]; z = max(W / w, H / h)
             for j in range(n):
-                f = v[0] if not fps else v[min(len(v) - 1, int(round((a + j / OUT_FPS * sp) * fps)))]; g = cv2.resize(f, (max(W, round(w * z)), max(H, round(h * z))), interpolation=cv2.INTER_CUBIC if z > 1 else cv2.INTER_AREA); y, x = (g.shape[0] - H) // 2, (g.shape[1] - W) // 2; g = _said(g[y:y + H, x:x + W], i / OUT_FPS, lines)
-                if i in marks: c = cv2.resize(g, (180, 320), interpolation=cv2.INTER_AREA); cv2.putText(c, f"{i / OUT_FPS:.1f}", (4, 312), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 0), 3); cv2.putText(c, f"{i / OUT_FPS:.1f}", (4, 312), cv2.FONT_HERSHEY_SIMPLEX, .5, (255, 255, 255), 1); seen_.append(c)
+                f = q[0] if not fps else q[min(len(q) - 1, int(round((a + j / OUT_FPS * sp) * fps)))]; g = cv2.resize(f, (max(W, round(w * z)), max(H, round(h * z))), interpolation=cv2.INTER_CUBIC if z > 1 else cv2.INTER_AREA); y, x = (g.shape[0] - H) // 2, (g.shape[1] - W) // 2; g = _said(g[y:y + H, x:x + W], i / OUT_FPS, lines, FV.DO_Y if v else None)
+                if i in marks and not v: seen_.append(cell(g, i))
                 i += 1; yield g
-    write(go(), OUT_FPS, silent, 16); sf.write(snd, mix[:int(T * SR)].astype(np.float32), SR)
-    p = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], capture_output=True, text=True, timeout=300)
-    for x in (silent, snd): os.remove(x)
+    write(go(), OUT_FPS, silent, 16); mix = mix[:int(T * SR)]; put = ["-c:v", "copy"]
+    if not v: sf.write(snd, mix.astype(np.float32), SR)
+    else: ass, made = FV.words(v, top, top_s, T, W, H, os.path.splitext(snd)[0] + ".ass"); mixed, more = FV.lay(mix, v, SR, laid); os.replace(mixed, snd); put = ["-vf", FV.burn(ass), "-c:v", "libx264", "-preset", "veryfast", "-crf", "17", "-pix_fmt", "yuv420p"]
+    p = subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", silent, "-i", snd, "-map", "0:v", "-map", "1:a", *put, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], capture_output=True, text=True, timeout=300)
+    for x in (silent, snd) + ((ass,) if v else ()): os.remove(x)
     if p.returncode: raise RuntimeError("the film was not joined: " + p.stderr[-120:])
+    if v:      # the sheet shows the words that were burned in; the record of this very file is what the film may say of its voice
+        from whatifs import release as REL
+        v["made"].append(dict(made, **more, sha=REL.sha(out))); heard = FV.hear(out, v, v["made"][-1], list(cuts)); c = cv2.VideoCapture(out); i = 0
+        while True:
+            ok, g = c.read()
+            if not ok: break
+            if i in marks: seen_.append(cell(g, i))
+            i += 1
+        c.release()
     while len(seen_) % 8: seen_.append(np.zeros_like(seen_[0]))
     s = np.vstack([np.hstack(seen_[k:k + 8]) for k in range(0, len(seen_), 8)]); k = min(1.0, SHEET_SIDE / max(s.shape[:2])); sh = _new(job, "film-sheet", ".jpg"); cv2.imwrite(sh, cv2.resize(s, None, fx=k, fy=k, interpolation=cv2.INTER_AREA) if k < 1 else s, [cv2.IMWRITE_JPEG_QUALITY, 88])
-    return {"files": [_rel(job, out), _rel(job, sh)], "note": f"{T:.1f} s, {len(plan)} pieces" + (", no sound" if not len(sounds or ()) else "")}
+    return {"files": [_rel(job, out), _rel(job, sh)], "note": f"{T:.1f} s, {len(plan)} pieces" + (", no sound" if not len(sounds or ()) else "") + (f". THE GATES would say no: {heard}" if v and heard else "")}
 
 TOOLS = {n: TOOLS[n] for n in "pictures edit clips sharpen sheet look check measure mark fall rise dark dye black_clock shake crop strain layer caption sound join".split()}      # the names of the seam, in its order: a tool more or less is an error here

@@ -71,9 +71,9 @@ def test_the_question_before_it_hands_on_only_names_and_numbers(open_road, setti
     out = tmp_path / "out.txt"; monkeypatch.setenv("GITHUB_OUTPUT", str(out)); setting("FILM_AGENT_API_USD", "7.5"); setting("FREE_MOTION_USD_MONTH", "22"); setting("FILM_AGENT_CALLS", "55")
     assert FR.main(["before", "quicksand"]) == 0; got = dict(l.split("=", 1) for l in out.read_text().splitlines()); assert set(got) == {"go", "ep", "cells", "price", "models"} and got["go"] == "true" and got["ep"].startswith("SHA")
     from whatifs import models as M
-    c, p = json.loads(got["cells"]), json.loads(got["price"]); assert set(c) == set(FR.HANDED) and (c["FILM_AGENT_API_USD"], c["FREE_MOTION_USD_MONTH"], c["FILM_AGENT_CALLS"], c["FILM_AGENT_MODEL"]) == ("7.5", "22", "55", M.model("opus")) and p == M.prices("opus")
+    c, p = json.loads(got["cells"]), json.loads(got["price"]); assert set(c) == set(FR.HANDED) and (c["FILM_AGENT_API_USD"], c["FREE_MOTION_USD_MONTH"], c["FILM_AGENT_CALLS"], c["FILM_AGENT_MODEL"]) == ("7.5", "22", "55", M.model("opus")) and p == {M.model("opus"): M.prices("opus")}
     assert json.loads(got["models"]) == {f: M.model(f) for f in M.CLAUDE_FAMILIES} and len(json.loads(got["models"])["sonnet"]) > 3          # the looks at pictures are asked of these too: with no list the first look would have to find one
-    setting("FILM_AGENT_MODEL", "fake-sonnet"); out.write_text(""); assert FR.main(["before", "quicksand"]) == 0; got = dict(l.split("=", 1) for l in out.read_text().splitlines()); assert json.loads(got["cells"])["FILM_AGENT_MODEL"] == "fake-sonnet" and json.loads(got["price"]) == M.prices("sonnet")          # his own choice
+    setting("FILM_AGENT_MODEL", "fake-sonnet"); out.write_text(""); assert FR.main(["before", "quicksand"]) == 0; got = dict(l.split("=", 1) for l in out.read_text().splitlines()); assert json.loads(got["cells"])["FILM_AGENT_MODEL"] == "fake-sonnet" and json.loads(got["price"]) == {M.model("sonnet"): M.prices("sonnet"), M.model("opus"): M.prices("opus")}          # his own choice
 
 
 def test_what_the_questions_cost_is_in_the_book_when_they_end(open_road, monkeypatch):
@@ -113,7 +113,7 @@ CUT = {"cuts": [{"file": "takes/t.mp4", "from": 0, "to": 1.5}], "sounds": [], "c
 def _made(job, film, **k):
     os.makedirs(os.path.join(job.wd, "takes"), exist_ok=True); open(os.path.join(job.wd, "takes", "t.mp4"), "wb").write(b"take"); p = os.path.join(job.wd, "film.mp4"); open(p, "wb").write(open(film, "rb").read())
     return dict({"ok": True, "film": p, "saved": CUT, "usd_api": 5.5, "usd_machine": 3.1, "calls": 40, "minutes": 61.0, "tokens_a_call": 1, "stop": "finished", "join": "joined", "model": "fake-opus", "ledger": []}, **k)
-HAND = {"FILM_EP": "SHA202612241200", "FILM_CELLS": json.dumps({"FILM_AGENT_API_USD": "8", "FILM_AGENT_MINUTES": "120", "FILM_AGENT_CALLS": "60", "FILM_AGENT_MODEL": "fake-opus", "FILM_AGENT_EFFORT": "high", "FREE_MOTION_USD_MONTH": "22", "FREE_MOTION_WAIT_MIN": "0.5", "SCENE_FELT_OK": "TRUE"}), "FILM_PRICE": json.dumps({"in": 4.0, "out": 20.0, "read": 0.05, "w5": 1.25, "w1h": 2.0}), "FILM_MODELS": json.dumps({"opus": "fake-opus", "sonnet": "fake-sonnet-his", "odd": "x"})}
+HAND = {"FILM_EP": "SHA202612241200", "FILM_CELLS": json.dumps({"FILM_AGENT_API_USD": "8", "FILM_AGENT_MINUTES": "120", "FILM_AGENT_CALLS": "60", "FILM_AGENT_MODEL": "fake-opus", "FILM_AGENT_EFFORT": "high", "FREE_MOTION_USD_MONTH": "22", "FREE_MOTION_WAIT_MIN": "0.5", "SCENE_FELT_OK": "TRUE"}), "FILM_PRICE": json.dumps({"fake-opus": {"in": 4.0, "out": 20.0, "read": 0.05, "w5": 1.25, "w1h": 2.0}}), "FILM_MODELS": json.dumps({"opus": "fake-opus", "sonnet": "fake-sonnet-his", "odd": "x"})}
 @pytest.fixture
 def handed(monkeypatch): [monkeypatch.setenv(k, v) for k, v in HAND.items()]
 
@@ -347,8 +347,8 @@ def test_the_workflow_keeps_the_agent_from_every_key_but_two_and_nothing_open_le
 def test_the_workflow_hands_on_what_the_code_reads_and_gives_the_loop_its_time_and_its_wall():
     import inspect
     from whatifs import filmagent as FA
-    j = _flow()["jobs"]; a, b = j["film_agent"], j["film_before"]; src = inspect.getsource(FR); outs = set(b["outputs"]); assert outs == {"go", "ep", "cells", "price", "models"} and all(f"{o}=" in src for o in outs)
-    env = {k: str(v) for k, v in a["env"].items() if "needs.film_before" in str(v)}; assert env == {"FILM_EP": "${{ needs.film_before.outputs.ep }}", "FILM_CELLS": "${{ needs.film_before.outputs.cells }}", "FILM_PRICE": "${{ needs.film_before.outputs.price }}", "FILM_MODELS": "${{ needs.film_before.outputs.models }}"} and all(f'"{k}"' in src for k in env)
+    j = _flow()["jobs"]; a, b = j["film_agent"], j["film_before"]; src = inspect.getsource(FR); outs = set(b["outputs"]); assert outs == {"go", "ep", "cells", "price", "models", "voice"} and all(f"{o}=" in src for o in outs)
+    env = {k: str(v) for k, v in a["env"].items() if "needs.film_before" in str(v)}; assert env == {"FILM_EP": "${{ needs.film_before.outputs.ep }}", "FILM_CELLS": "${{ needs.film_before.outputs.cells }}", "FILM_PRICE": "${{ needs.film_before.outputs.price }}", "FILM_MODELS": "${{ needs.film_before.outputs.models }}", "FILM_VOICE": "${{ needs.film_before.outputs.voice }}"} and all(f'"{k}"' in src for k in env)
     step = next(s for s in a["steps"] if "filmrun agent" in str(s.get("run"))); most = FA.MINUTES + FA.JOIN_S / 60; assert step["timeout-minutes"] >= most + 3 and a["timeout-minutes"] >= step["timeout-minutes"] + 25          # the runner's last join is not cut off, nor the seal after it
     n = a["steps"].index(step); before = a["steps"][:n]; assert any("bubblewrap" in str(s.get("with", {}).get("extra")) for s in before) and any("apparmor_restrict_unprivileged_userns=0" in str(s.get("run")) for s in before)          # the wall round the agent's shell (filmagent.Wall): without it there is no shell
 

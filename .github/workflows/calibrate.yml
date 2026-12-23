@@ -26,6 +26,18 @@ on:
         required: false
         default: quicksand
         type: string
+      hand:
+        description: "mode filmagent: dear = the newest Opus makes the film (as it ships); cheap = the newest Sonnet, about half the price. The look at the joined draft stays with the dear one. The same script may be started once with each: everything after the script is made anew"
+        required: false
+        default: dear
+        type: choice
+        options: [dear, cheap]
+      voice:
+        description: "mode filmagent: yes = the film speaks - ONE take of its lines on the pipeline's own voice, about Rs 8 to 12 (costguard's line); no = exactly the film without a voice. Nobody types yes before the owner has agreed to that sum"
+        required: false
+        default: "no"
+        type: choice
+        options: ["no", "yes"]
       film:          # FILM_AGENT (23 Dec 2026): read from the event file by the code (whatifs/filmrun.py) and never printed: it is in no env block and on no command line
         description: "mode filmdoor only: a link to ONE zip with film.mp4 and film.json (Drive: Anyone with the link; Restricted again after the run)"
         required: false
@@ -171,6 +183,7 @@ jobs:
       cells: ${{ steps.ask.outputs.cells }}
       price: ${{ steps.ask.outputs.price }}
       models: ${{ steps.ask.outputs.models }}
+      voice: ${{ steps.ask.outputs.voice }}
     env:
       SHEET_ID: ${{ secrets.SHEET_ID }}
       G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
@@ -179,6 +192,11 @@ jobs:
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
       FILM_TOPIC: ${{ inputs.film_topic }}
+      FILM_VOICE: ${{ inputs.voice }}
+      FILM_HAND: ${{ inputs.hand }}
+      # a film that speaks: the key of the voice's seller, and the one the take is sealed with for the agent's job - here only when the form says yes
+      FAL_KEY: ${{ inputs.voice == 'yes' && secrets.FAL_KEY || '' }}
+      MODAL_TOKEN_SECRET: ${{ inputs.voice == 'yes' && secrets.MODAL_TOKEN_SECRET || '' }}
       WI_WORK: film_work
     steps:
       - uses: actions/checkout@v6
@@ -190,9 +208,21 @@ jobs:
         run: |
           pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
-      - name: His lock, the machines' proof and stops, the month's money, the script's facts at a source - before a film is asked for
+      - name: ffmpeg for the voice take (only when the form asks for a voice)
+        if: inputs.voice == 'yes'
+        timeout-minutes: 30
+        uses: ./.github/actions/ffmpeg
+      - name: His lock, the machines' proof and stops, the month's money, the script's facts at a source, the voice take if one is asked for - before a film is asked for
         id: ask
         run: python -m whatifs.filmrun before "$FILM_TOPIC"
+      - name: The voice take, sealed, for the agent's job
+        if: steps.ask.outputs.voice == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: voice-${{ github.run_id }}
+          path: film_work/voice.sealed
+          retention-days: 7
+          if-no-files-found: error
   film_agent:
     if: ${{ needs.film_before.outputs.go == 'true' }}
     needs: film_before
@@ -209,6 +239,8 @@ jobs:
       FILM_CELLS: ${{ needs.film_before.outputs.cells }}
       FILM_PRICE: ${{ needs.film_before.outputs.price }}
       FILM_MODELS: ${{ needs.film_before.outputs.models }}
+      FILM_VOICE: ${{ needs.film_before.outputs.voice }}
+      FILM_HAND: ${{ inputs.hand }}
       WI_WORK: film_work
     steps:
       - uses: actions/checkout@v6
@@ -241,6 +273,12 @@ jobs:
         run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
       - name: The wall round the agent's shell (Ubuntu shuts bubblewrap out until it is told otherwise; the loop tries the wall from inside, and without one there is no shell)
         run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+      - name: The voice take of the job before (without it a film that should speak is not begun)
+        if: needs.film_before.outputs.voice == 'true'
+        uses: actions/download-artifact@v7
+        with:
+          name: voice-${{ github.run_id }}
+          path: film_work
       - name: The agent makes one film (its log says turns, tools, seconds, money and codes; no line of the film)
         timeout-minutes: 145
         run: python -m whatifs.filmrun agent "$FILM_TOPIC"

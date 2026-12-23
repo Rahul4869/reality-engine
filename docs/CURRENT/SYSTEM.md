@@ -498,6 +498,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/filmjudge.py | The film judge: the code half and the model half of one judge of a finished Short, and the run that proves it on named top Shorts. |
 | whatifs/filmrun.py | The run of a film the agent makes (D14): the questions before it, the agent's job without a posting key, the sealed way out of it, the door every finished film passes. |
 | whatifs/filmtools.py | The closed list of tools the film-making agent works with: the free machines, what code draws, sound, join. |
+| whatifs/filmvoice.py | The voice of a film the agent makes (D7): one take before the machines, sealed; laid over the rest and lit word by word in every join; what the voice's gates read. |
 | whatifs/firstrun.py | v12 B10 step 10: the first-run verification is code (issues 18, 92, 117, 212, 214; 01 section 12). |
 | whatifs/fixes.py | Repairs for problems full QC finds, in a fixed order with limits: free fixes first, paid fixes only up to a rupee cap. |
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |

@@ -351,8 +351,8 @@ def _outlier_lines():
     return [_line(OLB.LINE, "the Outlier Lab: the first minute of a few small channels' hits a day, watched at low resolution (an extra: the growth allowance pays it)",
                   n, OLB.watch_inr(), "ai_writing", "", "gemini_flash", {"text:" + OLB.LINE: n})]
 
-def _film_lines():
-    """FILM_AGENT (23 Dec 2026): the most one film of the agent (whatifs/filmrun.py) may cost: its own stop, and what the questions before it and the door after it ask of a model. The free machines are no cash."""
+def _film_lines(seconds=None):
+    """FILM_AGENT (23 Dec 2026): the most one film of the agent (whatifs/filmrun.py) may cost: its own stop, and what the questions before it and the door after it ask of a model. The free machines are no cash. seconds = the longest its voice may speak (None = a film without a voice, as it ships)."""
     from whatifs import filmjudge as FJ, shortfacts as SF, stranger as STRG
     one, two = FJ.LIVE_LOOKS + FJ.LIVE_THIRD, FJ.LIVE_PAIRS
     return [_line("film_agent", "the agent that makes the film: every call of it, up to its stop (FILM_AGENT_API_USD)", 1, S("FILM_AGENT_API_USD", float) * S("USD_INR", float), "ai_writing", "", "film_agent", {}),
@@ -361,7 +361,13 @@ def _film_lines():
             _line("film_stills", "one look over a frame of every shot: the same man, one style", 1, hook_call_inr("look"), "ai_writing", "", None, {"vision": 1}),
             _line("stranger", "a stranger who sees only the finished film, with its sound", 1, STRG.inr(40.0), "ai_writing", "", None, {"video:gem_pro": 1}),
             _line("look", "the look bar's one session", 1, S("LOOK_EST_INR", float), "ai_writing", "", None, {"watch:look_claude": 2}),
-            _line("film_judge", f"the film judge's publish gate: at most {one} looks at it and {two} pair looks", one + two, (one * FJ._look_inr() + two * FJ._pair_inr()) / (one + two), "ai_writing", "", None, {"video:gem_pro": one + two})]
+            _line("film_judge", f"the film judge's publish gate: at most {one} looks at it and {two} pair looks", one + two, (one * FJ._look_inr() + two * FJ._pair_inr()) / (one + two), "ai_writing", "", None, {"video:gem_pro": one + two})] + (_film_voice(seconds) if seconds else [])
+
+def _film_voice(seconds):
+    """One take on a Short's own voice road (whatifs/filmvoice.py), and the topic gate's word on its first line, which every voice of a Short needs once that gate is proven."""
+    from whatifs import topicgate as TPG
+    gate = [_line("topic_gate", f"the topic gate reads the first line {TPG.RUNS} times before its voice is paid, and a second model checks its claim", 1, TPG.EST_INR, "ai_writing", "", None, {"text:" + TPG.JUDGE_ROLE: TPG.RUNS, "text:" + TPG.CLAIM_ROLE: 1})]
+    return [_voice_line("D", seconds)] + (gate if TPG.proven() else [])
 
 def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fmt=None, shots=None, seconds=None, living_s=None, drawn=None, cases=None):
     """THE estimate: every paid second and call of one video as a line - {key, what, n, unit, unit_inr, inr, stage, item, calls}. `n` times the price
@@ -376,7 +382,7 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
     if kind == "voice_trial": return _trial_lines()      # UPDATE2 D3: the blind voice card - a one-off card, never a line of a video
     if kind == "outlier": return _outlier_lines()      # REST M2: the Outlier Lab's month - an extra, never a line of a video
     if kind == "build": return _build_lines()      # item 630 (TOOLS I2): one build on the pay-per-use key - a maintenance job, never a line of a video
-    if kind == "film": return _film_lines()      # FILM_AGENT (23 Dec 2026): a film the agent makes - a kind of its own, never a line of another
+    if kind == "film": return _film_lines(seconds)      # FILM_AGENT (23 Dec 2026): a film the agent makes - a kind of its own, never a line of another
     from whatifs import governor as G, clips as CL, media as MD
     u = S("USD_INR", float); hero_inr = CL.hero_usd_s() * u
     if kind == "observatory":                                                 # v12 V5 step 9: THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE - each hit, its sibling, one video a week twice

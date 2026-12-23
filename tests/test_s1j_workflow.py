@@ -9,7 +9,7 @@ def test_calibrate_has_no_schedule():
 
 # FELTK + FILM_AGENT (23 Dec 2026): the other modes have jobs of their own. Each condition of the file, word for word: the run's own mode, "however the step before ended", and what the film's first job said (his lock, its money, its facts)
 OF_THE_MODE = ("if: inputs.mode == 'stills'", "if: inputs.mode != 'stills'", "if: ${{ !startsWith(inputs.mode, 'felt') && !startsWith(inputs.mode, 'film') }}", "if: ${{ startsWith(inputs.mode, 'felt') }}", "if: ${{ inputs.mode == 'filmagent' }}",
-               "if: inputs.mode == 'filmagent'", "if: always()", "- if: always()", "if: ${{ needs.film_before.outputs.go == 'true' }}", "if: ${{ always() && (inputs.mode == 'filmdoor' || needs.film_before.outputs.go == 'true') }}")
+               "if: inputs.mode == 'filmagent'", "if: inputs.voice == 'yes'", "if: steps.ask.outputs.voice == 'true'", "if: needs.film_before.outputs.voice == 'true'", "if: always()", "- if: always()", "if: ${{ needs.film_before.outputs.go == 'true' }}", "if: ${{ always() && (inputs.mode == 'filmdoor' || needs.film_before.outputs.go == 'true') }}")
 
 def test_calibrate_runs_while_paused():
     """The run never asks the tick or the pause switch: its one gate is the money door (extras_allowed), which has no pause test."""
