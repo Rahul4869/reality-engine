@@ -107,9 +107,9 @@ def tell(now=None):
     return n
 
 def _other_title(st, now_there):
-    """Another title out of the story's own lines: one of its openings, else its own question; it names the topic, fits, and is not the one that stands there. "" = there is none."""
+    """Another title of the story's own: its other_title, else one of its openings, else its own question; it names the topic, fits, and is not the one that stands there. "" = there is none."""
     from whatifs.packaging import natural_issues
-    for x in [o.get("say") for o in st.get("openings") or []] + [st.get("own_question")]:
+    for x in [st.get("other_title")] + [o.get("say") for o in st.get("openings") or []] + [st.get("own_question")]:
         t = " ".join(str(x or "").split()).rstrip(".")
         if t and len(t) <= TITLE_MOST and ST.says(st.get("topic_words") or [], t) and len(ST.own(t) & ST.own(now_there)) < 0.6 * max(1, len(ST.own(t) | ST.own(now_there))) and not natural_issues(t): return t
     return ""

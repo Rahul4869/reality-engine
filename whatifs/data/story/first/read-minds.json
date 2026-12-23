@@ -1,0 +1,775 @@
+{
+ "id": "read-minds",
+ "set": "set-one",
+ "title": "What If You Read Her Mind And Saw Another Man?",
+ "other_title": "What If You Could Read Minds?",
+ "moment": "I'd finally know what she really thinks of me.",
+ "well": "LOVE",
+ "power": "he sees what everybody thinks, as a bubble over the head",
+ "rule": "A thought hangs over every head as a picture in a bubble, without a sound; he sees all of them, only not that he has one too.",
+ "sign": "the soft thought bubbles over the heads",
+ "why_twice": "He was a king in somebody's bubble from the first second, and the awning hid hers on purpose.",
+ "never": "",
+ "one_question": {
+  "question": "What does the girl at the cafe think of him?",
+  "asked": 1,
+  "answered": 9
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "TENDER",
+  "turn_beat": 8,
+  "back_beat": 0
+ },
+ "plant": {
+  "what": "a gold crown in a thought bubble",
+  "first": "in the dog's bubble his master wears a gold crown",
+  "pays": 11
+ },
+ "topic_words": [
+  "read minds",
+  "read her mind",
+  "thinks"
+ ],
+ "send_to": "a boy to the girl he has liked all year: look up",
+ "own_question": "What would hang over your head right now?",
+ "openings": [
+  {
+   "say": "Your dog looks up. And you see what he thinks.",
+   "screen": "",
+   "picture": "The bright floor of a sunny living room, seen from above. Very large and near: Biscuit's whole face looks straight up at us, his mouth open and happy. Over his head hangs one large soft GOLD thought bubble."
+  },
+  {
+   "say": "You can see what everybody thinks. Even your dog.",
+   "screen": "",
+   "picture": "The bright floor of a sunny living room, seen from the side. In the middle, large: Biscuit sits upright and looks up, his tail blurred with wagging, and over his head hangs one large soft GOLD thought bubble, bigger than he is himself. In the bubble stands the young man with black curls, round glasses and a moss-green cardigan like a king, a gold crown on his head, one big sausage in his hand."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "MAYA",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar.",
+   "animal": true
+  },
+  {
+   "id": "TATTOO",
+   "who": "the tattooed man",
+   "voice": "",
+   "words": "The tattooed man: a huge man of about forty-five, as broad as a door, a shaved head, a thick black beard, a grim mouth, deep-set eyes under heavy eyebrows, blue tattoos of anchors and waves on both his bare arms, a black leather waistcoat over a bright TURQUOISE T-shirt, dark jeans, heavy boots."
+  }
+ ],
+ "places": [
+  {
+   "id": "HOME",
+   "words": "a bright living room, a pale wooden floor, a green armchair, sun through a window"
+  },
+  {
+   "id": "DOOR",
+   "words": "the open front door of a small house, a garden path between hedges, morning sun"
+  },
+  {
+   "id": "BUS",
+   "words": "the inside of a clean city bus, red seats, yellow poles, sun through large windows"
+  },
+  {
+   "id": "CAFE",
+   "words": "the terrace of a small cafe in a quiet street, round tables, a wide red and white striped awning, warm late sun"
+  }
+ ],
+ "seeds": [
+  {
+   "what": "a thought bubble",
+   "first_beat": 1,
+   "matters_beat": 4
+  }
+ ],
+ "beats": [
+  {
+   "feeling": "amazed",
+   "place": "HOME",
+   "figures": [
+    "BISCUIT",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "surprised",
+     "say": "Your dog looks up. And you see what he thinks."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "So today you'll know what SHE thinks. The girl at the cafe.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.8,
+     "start": "The bright floor of a sunny living room, seen from above. Very large and near: Biscuit's whole face looks straight up at us, his mouth open and happy. Over his head hangs one large soft GOLD thought bubble.",
+     "end": "Biscuit's head is tilted to the other side, and the gold bubble has bobbed a little higher.",
+     "act": "Biscuit looks up, his tail wags so that his whole body rocks, and the gold bubble over his head bobs gently up and down.",
+     "camera": "from above, near, a slow push in",
+     "hero": true,
+     "figures": [
+      "BISCUIT"
+     ],
+     "bubble": "the young man with black curls, round glasses and a moss-green cardigan, a gold crown on his head, one big sausage held up in his hand like a sceptre"
+    },
+    {
+     "seconds": 4.4,
+     "start": "The open front door of a small house, seen from the garden path: the young man runs out of it towards us, large in the middle, his moss-green cardigan flying behind him, both arms swinging, a big grin. Behind him on the doorstep sits Biscuit, small and round, and wags his tail. Beside the path a postman in a dark-blue uniform leans back from the dog, both hands up before his chest, and over the postman hangs one large grey thought bubble.",
+     "end": "The young man is close to us at the edge of the picture, and the postman stands with his back against the hedge, both hands still up.",
+     "act": "The young man runs down the path past us with swinging arms, his cardigan flying; behind him the postman takes two quick steps back with both hands up, and Biscuit wags his tail and stays on the doorstep.",
+     "camera": "low, from the front, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "BISCUIT"
+     ],
+     "place": "DOOR",
+     "crowd": "the postman beside the path, who backs away from the dog",
+     "bubble": "the same small sandy-coloured dog as a huge shaggy monster with enormous teeth"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "panting",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "panting",
+      "shot": 1,
+      "at": 2.1
+     },
+     {
+      "what": "letterbox",
+      "shot": 2,
+      "at": 0.1
+     },
+     {
+      "what": "steps_back",
+      "shot": 2,
+      "at": 1.2
+     },
+     {
+      "what": "yap",
+      "shot": 2,
+      "at": 2.4
+     }
+    ]
+   },
+   "question": "What will he see over her head?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "delighted",
+   "place": "BUS",
+   "figures": [
+    "TATTOO"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "The scariest man on the bus thinks about kittens."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "The whole bus is a picture book.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.3,
+     "start": "Inside a sunny city bus: the tattooed man sits on a red seat, so broad that he fills two, his thick arms crossed over his chest, his mouth grim, his eyes straight ahead. Over his head hangs one large soft PINK thought bubble.",
+     "end": "He looks out of the window, as grim as before, and the pink bubble has bobbed to the other side.",
+     "act": "He sits with crossed arms and breathes slowly in and out, rocked by the bus, and the pink bubble bobs over his head.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "TATTOO"
+     ],
+     "bubble": "a basket full of small fluffy kittens"
+    },
+    {
+     "seconds": 2.6,
+     "start": "Inside a sunny city bus, seen from the last row: the backs of ten small heads in rows of red seats, and over every head hangs its own soft glowing thought bubble like a lantern, each in another colour: in one a cake, in one a beach, in one a football goal, in one a bed.",
+     "end": "All the bubbles hang to the right, and the sun has come round to the other windows.",
+     "act": "The bus leans into a bend, and all the glowing bubbles sway together like lanterns on a string, first to the left, then to the right.",
+     "camera": "high, from the back, glides forward over the seats",
+     "hero": true,
+     "figures": [],
+     "crowd": "the passengers in their seats, seen from behind"
+    }
+   ],
+   "sound": {
+    "room": "inside the bus",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "stop_bell",
+      "shot": 2,
+      "at": 1.5
+     }
+    ]
+   },
+   "question": "Will he like what is in hers?",
+   "because": "BECAUSE he wants to see what she thinks, he takes the bus to her, and looks over every head in it",
+   "carry": {
+    "kind": "object",
+    "what": "a thought bubble"
+   }
+  },
+  {
+   "feeling": "nervous",
+   "place": "CAFE",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "The cafe. She's waiting. Now you'll know."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.7,
+     "start": "Seen through the large window of a bus, whose dark frame stands at the edges of the picture: across a quiet street the young woman sits alone at a round cafe table in the sun, seen from the side, both hands round a cup. A wide red and white striped awning hangs so low over her that nothing above her hair can be seen.",
+     "end": "She looks up from her cup towards the bus, and the striped awning still hides all that is over her head.",
+     "act": "The bus slows down, the cafe glides into the middle of the window and stands still, and she lifts her head from her cup.",
+     "camera": "from the side, glides past and stops",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "inside the bus",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "bus_brakes",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "busdoor",
+      "shot": 1,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "Whose picture hangs over her head?",
+   "because": "BECAUSE the bus stops at her cafe, he sees her sitting there",
+   "carry": {
+    "kind": "object",
+    "what": "the bus"
+   }
+  },
+  {
+   "feeling": "crushed",
+   "place": "CAFE",
+   "figures": [
+    "MAYA",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "You sit down. You look up. It's a man."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Tall. Great hair. So you fix your hair.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.3,
+     "start": "The young woman sits at the round cafe table, seen from the front across the table, her chin on her right hand, her left hand on her cup, and looks at us with a small smile. High over her head hangs one large soft GOLD thought bubble.",
+     "end": "She has lowered her eyes to her cup, and the gold bubble hangs a little lower.",
+     "act": "She smiles a little, her chin on her right hand, and the gold bubble over her head bobs; the man in it does not turn round.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "bubble": "a tall man seen from behind, only his broad back and his smooth hair, all of him in one warm gold light"
+    },
+    {
+     "seconds": 3.0,
+     "start": "The young man sits at the round cafe table in the sun, seen from the front, both hands flat on his wet black curls, which he has pressed down quite smooth. An empty water glass stands before him. His eyes look up.",
+     "end": "Both hands lie on the table, his hair is flat and wet, and one curl stands straight up on top.",
+     "act": "He takes both hands off his wet flat hair and lays them on the table, and one single curl springs back up.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chair",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "cup",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "water_pour",
+      "shot": 2,
+      "at": 0.1
+     },
+     {
+      "what": "glass_down",
+      "shot": 2,
+      "at": 1.5
+     }
+    ]
+   },
+   "question": "What has that man got that he hasn't?",
+   "because": "BECAUSE he wants to know it, he sits down with her and looks up",
+   "carry": {
+    "kind": "object",
+    "what": "the round table of the cafe"
+   }
+  },
+  {
+   "feeling": "stubborn",
+   "place": "CAFE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Now he brings flowers."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "So you take the ones from the table.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.5,
+     "start": "Very large: one soft GOLD thought bubble before the edge of a red and white striped awning; it fills nearly the whole picture.",
+     "end": "The gold bubble has bobbed a little higher, and one rose petal falls.",
+     "act": "The gold bubble bobs gently, and the roses in it nod.",
+     "camera": "close, from the front, still",
+     "hero": false,
+     "figures": [],
+     "bubble": "a tall man seen from behind, only his broad back and his smooth hair, all of him in one warm gold light, a big bunch of red roses in his right hand"
+    },
+    {
+     "seconds": 3.0,
+     "start": "The young man leans over the round cafe table and holds out three white daisies to us with his right hand; the little glass vase still hangs on their stems, and water drips from it. His left hand lies flat on the table. His hair is flat and wet, one curl stands up.",
+     "end": "The daisies are close to us, he smiles crookedly, and a small puddle lies on the table.",
+     "act": "He holds the three daisies out further with his right hand, the little vase swings on their stems, and water drips on the table; his left hand stays where it is.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "table_drip",
+      "shot": 2,
+      "at": 0.5
+     },
+     {
+      "what": "table_drip",
+      "shot": 2,
+      "at": 1.8
+     }
+    ]
+   },
+   "question": "Can he keep up with that man?",
+   "because": "BECAUSE the man in her bubble has smooth hair and now flowers too",
+   "carry": {
+    "kind": "object",
+    "what": "the round table and his wet hair"
+   }
+  },
+  {
+   "feeling": "ridiculous",
+   "place": "CAFE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "breathless",
+     "say": "Now he's dancing. You can't dance. You dance."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.1,
+     "start": "Beside a round cafe table in the sun: the young man, whole from head to foot, stands on his brown shoe alone, the other knee pulled up high with the orange sock in the air, both elbows out at his sides like the wings of a chicken. His hair is flat and wet, one curl stands up.",
+     "end": "He stands on both feet, his arms still out, and the chair lies on its back behind him.",
+     "act": "He hops on one leg, flaps both bent arms like a chicken, wobbles, and knocks over a chair with his hip.",
+     "camera": "from the front, whole figure",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "shoes_scuff",
+      "shot": 1,
+      "at": 0.3
+     }
+    ]
+   },
+   "question": "What does she say to that?",
+   "because": "BECAUSE he does everything the man in her bubble does",
+   "carry": {
+    "kind": "object",
+    "what": "his wet hair"
+   }
+  },
+  {
+   "feeling": "breathless",
+   "place": "CAFE",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "She laughs. And the man in the bubble turns round."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.8,
+     "start": "Very large: one soft GOLD thought bubble before the edge of a red and white striped awning; it fills nearly the whole picture, and the light in it has grown brighter.",
+     "end": "His shoulder has come round, and the edge of one cheek and of one round glass can be seen.",
+     "act": "The man in the gold bubble slowly begins to turn round, first his head, then his shoulder.",
+     "camera": "close, from the front, a slow push in",
+     "hero": true,
+     "figures": [],
+     "bubble": "a tall man seen from behind, only his broad back and his smooth hair, all of him in one warm gold light"
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "laugh_short",
+      "shot": 1,
+      "at": 0.1
+     }
+    ]
+   },
+   "question": "Who is he?",
+   "because": "BECAUSE his dance makes her laugh, the man in her bubble moves",
+   "carry": {
+    "kind": "figure",
+    "what": "the chicken dance and the man in the bubble"
+   }
+  },
+  {
+   "feeling": "struck",
+   "place": "CAFE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Round glasses. One orange sock. It's you."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.6,
+     "start": "Inside a soft GOLD thought bubble that fills the whole picture, its cloudy edge all round: the young man, whole from head to foot, a little taller and straighter than he really is, his black curls smooth and shining, looks at us, a bunch of red roses in his right hand, his left hand on his heart. On his left foot the orange sock shines.",
+     "end": "He smiles shyly, and his round glasses shine.",
+     "act": "He lifts his head, looks straight at us and slowly begins to smile, and gold dust turns round him; both hands stay where they are.",
+     "camera": "from the front, whole figure, a slow push in",
+     "hero": true,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the quiet street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": []
+   },
+   "question": "Does she really see him like that?",
+   "because": "BECAUSE the man in the bubble has turned round, he can see the face",
+   "carry": {
+    "kind": "object",
+    "what": "round glasses in the bubble"
+   }
+  },
+  {
+   "feeling": "loved",
+   "place": "CAFE",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "That's how you look to her."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.6,
+     "start": "Very near: the face of the young woman at the cafe table, her chin on her right hand, a small gold light on her cheek. Over her head hangs one large soft GOLD thought bubble. Her left hand sets a cup on its saucer.",
+     "end": "She smiles with her whole face, and her eyes shine.",
+     "act": "She sets the cup down with her left hand, looks at us and slowly begins to smile; her chin stays on her right hand.",
+     "camera": "very close, from the front, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "bubble": "the young man with black curls and round glasses in his moss-green cardigan, shining"
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "cup_saucer",
+      "shot": 1,
+      "at": 0.5
+     }
+    ]
+   },
+   "question": "How long has she known?",
+   "because": "BECAUSE that shining man is what she thinks when she looks at him",
+   "carry": {
+    "kind": "object",
+    "what": "the gold bubble"
+   }
+  },
+  {
+   "feeling": "found out",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Then you see the window."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "You've had one too. All day.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.0,
+     "start": "The large dark window of a cafe, as a mirror: in it, seen from the front, the young man sits at a round table, both hands on its edge, and over the head of his mirror image hangs one large soft GOLD thought bubble.",
+     "end": "His face is close to the glass, his mouth is open, his eyes look up.",
+     "act": "He leans towards the glass with both hands on the edge of the table, lifts his eyes to the bubble over his own head, and his mouth opens.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "bubble": "only bright gold light, nobody to be made out yet"
+    },
+    {
+     "seconds": 2.4,
+     "start": "Inside a soft GOLD thought bubble that fills the whole picture, its cloudy edge all round: the young woman, seen from the waist up, a gold crown on her short dark hair, both arms at her sides, smiles at us.",
+     "end": "Her head is tilted, and the gold crown sits askew on her hair.",
+     "act": "She tilts her head and smiles, the gold crown slips a little, and the whole bubble bobs.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the cafe, soft",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 0.2
+     }
+    ]
+   },
+   "question": "So who has been reading whom?",
+   "because": "BECAUSE she keeps looking a little above his head, he looks there too",
+   "carry": {
+    "kind": "object",
+    "what": "a gold bubble"
+   }
+  },
+  {
+   "feeling": "together",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "She's been reading yours since hello."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.7,
+     "start": "Seen from the side: the young man on the left and the young woman on the right sit opposite each other at a round cafe table, each with both hands round a cup. Over each of the two heads hangs its own soft GOLD thought bubble. He looks at her face; she looks just above his head.",
+     "end": "She looks him in the eyes, one eyebrow still up, and he has begun to grin.",
+     "act": "She looks up at the bubble over his head, one of her eyebrows lifts, and she laughs through her nose; all four hands stay on the cups.",
+     "camera": "from the side, near, a slow push in",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "bubble": "TWO bubbles: in hers a small picture of him with a gold crown, in his a small picture of her with a gold crown"
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "laugh_nose",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "And what did she see in the bus?",
+   "because": "BECAUSE she can do it too, and has known from the first word",
+   "carry": {
+    "kind": "object",
+    "what": "the gold crown in the bubble"
+   }
+  }
+ ]
+}
