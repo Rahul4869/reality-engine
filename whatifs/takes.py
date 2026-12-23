@@ -16,15 +16,29 @@ MAN_ON = ("Picture 1 is the scene, picture 2 is the man. Put the man of picture 
 LEGS_MOVE = "From the very first frame his legs drop, jerk and kick, the ground rushes. The camera shakes. One continuous shot, no cut, realistic physics."      # his own legs, as long as they are filmed like any other shot
 
 
+STATE_FRAMES, FALL_S, FALL_IN = 125, 0.5, 2.4      # a clip of a state; the seconds a fall goes into the dark at the end of its shot, and how much closer it gets there
+SINKS = "From the very first frame he sinks straight down and away from us, fast, his hair and his hands flung up, until he is gone out of the picture. The camera stays where it is. One continuous shot, no cut, realistic physics."      # played backwards he shoots up: no maker gave that on time (ICE_LESSONS 4)
+
 def wanted(pl): return bool((((pl or {}).get("felt")) or {}).get("ordeal"))
 def _kind(s):
     k = KIN.get(s["kind"])
     if k["id"] == "own-legs": k["tries"], k["frames"] = 2, 125; k["words"]["picture"] = F.FRAMES["own-eyes-down"]; k["words"]["move"] = LEGS_MOVE
+    if s.get("state") is not None: k["cut"], k["frames"] = {"head": 9, "tail": 20}, STATE_FRAMES      # it stands on a picture of its own: cut as every clip that does
     return k
 def _need(s): return float(s["end"]) - float(s["start"])
 def _shots(pl, src=("picture", "chain")): return [s for s in pl["shots"] if s.get("src") in src and s.get("kind")]
 def _child(pl, s): return next((x for x in pl["shots"] if x.get("after") == s["i"] and x.get("src") == "chain"), None)
 
+def stands(): return S("FELT_STATES_ON", bool) and S("FELT_FREE_PICTURES_ON", bool)
+def _root(pl, s):
+    """The shot whose own picture is the base of this one: man, place and camera."""
+    by = {x["i"]: x for x in pl["shots"]}
+    while s.get("src") == "chain": s = by[s["after"]]
+    return by[s["state"]] if s.get("state") is not None else s
+def _stand(st, pl):
+    """The shots whose state came home as a picture: each stands on it from here on, and hangs on no clip."""
+    for s, r in [(s, _root(pl, s)["i"]) for s in _shots(pl, ("chain",)) if str(s["i"]) in (st.get("state") or {})]: s.update(src="picture", state=r); s.pop("after", None)
+def _ahead(pl): q = dict(pl, shots=[dict(s) for s in pl["shots"]]); _stand({"state": {str(s["i"]): 1 for s in _shots(q, ("chain",))} if stands() else {}}, q); return q      # the plan as it is hoped to stand: what is counted before
 FRAMES_MOST = 169                         # the longest clip of the free machine (RECIPE)
 def holds(pl, s, k):
     """The seconds the frames asked of a clip can show at the speed they were made in, without those never shown."""
@@ -45,6 +59,7 @@ def _turn(pl):
     while s is not None and s.get("src") == "chain": s = by.get(s.get("after"))
     return s["i"] if s else None
 def _seeds(pl, s): t = KIN.lib()["picture_tries"]; return t["turn"] if s["i"] == _turn(pl) else t["scene"]
+def _edits(s): t = KIN.lib()["picture_tries"]; return t["edit_later"] if stands() and s["i"] >= KIN.lib()["opening"]["clips"] else t["edit"]      # with a picture for every state the film's money goes there
 def _parts(n):
     """Tries of one picture as jobs: a machine makes no more than so many of one job (freemotion.MOST_TRIES)."""
     from whatifs import freemotion as FM
@@ -53,10 +68,10 @@ def _tries(s, k): return KIN.lib()["opening"]["tries"] if s["i"] < KIN.lib()["op
 
 def usd(pl):
     """What this film costs on the free machines, in dollars of their credit, at the meter's measured figures (kinds.json "meter"): {pictures, clips, sum, takes} - asked before a machine is."""
-    L = KIN.lib(); m, t = L["meter"], L["picture_tries"]; ss = _shots(pl); own = [s for s in ss if s["src"] == "picture" and not s.get("inside")]
-    changed = sum(1 for s in ss if s["src"] == "picture" for x in (_kind(s)["words"].get("last"), _kind(s)["words"].get("flash"), s.get("inside")) if x); clips = [(_frames(pl, s, _kind(s)), _tries(s, _kind(s))) for s in ss] + [(k["frames"], k["tries"]) for s in ss for k in [_kind(s)] if k.get("lead")]
-    n = {"scene": sum(_seeds(pl, s) for s in own), "edit": len(own) * t["edit"] + changed * t["change"], "clip": sum(c for _f, c in clips) + L["remakes"]}
-    p = (m["scene"]["load_s"] + n["scene"] * m["scene"]["take_s"]) * m["scene"]["usd_s"] + ((2 if changed else 1) * m["edit"]["load_s"] + n["edit"] * m["edit"]["take_s"]) * m["edit"]["usd_s"]
+    L = KIN.lib(); m, t = L["meter"], L["picture_tries"]; pl = _ahead(pl); ss = _shots(pl); own = [s for s in ss if s["src"] == "picture" and not s.get("inside") and s.get("state") is None]
+    changed = sum(1 for s in ss if s.get("state") is not None) + sum(1 for s in ss if s["src"] == "picture" for x in (_kind(s)["words"].get("last"), _kind(s)["words"].get("flash"), s.get("inside")) if x); clips = [(_frames(pl, s, _kind(s)), _tries(s, _kind(s))) for s in ss] + [(k["frames"], k["tries"]) for s in ss for k in [_kind(s)] if k.get("lead")]
+    n = {"scene": sum(_seeds(pl, s) for s in own), "edit": sum(_edits(s) for s in own) + changed * t["change"], "clip": sum(c for _f, c in clips) + L["remakes"]}
+    p = (m["scene"]["load_s"] + n["scene"] * m["scene"]["take_s"]) * m["scene"]["usd_s"] + ((2 if changed else 1) * m["edit"]["load_s"] + n["edit"] * m["edit"]["take_s"] + sum(_edits(s) for s in own) * m["edit"]["ref_s"]) * m["edit"]["usd_s"]
     c = (2 * m["clip"]["load_s"] + (sum(f * c for f, c in clips) + L["remakes"] * FRAMES_MOST) * m["clip"]["frame_s"]) * m["clip"]["usd_s"]      # two starts: the order and its one more round
     o = (m["clip"]["load_s"] + sum(f * c for f, c in clips) * m["clip"]["frame_s"]) * m["clip"]["usd_s"]; return {"pictures": round(p, 2), "clips": round(c, 2), "order": round(o, 2), "sum": round(p + c, 2), "takes": n}      # order = the first order of the clips alone: what the pictures cost over the forecast comes out of the one more round
 
@@ -140,31 +155,38 @@ def _line(x): x = " ".join(str(x or "").split()).rstrip(" ."); return x[:1].uppe
 def scene_words(s, k):
     f = s["felt"]; return " ".join(x for x in (_line(k["words"]["picture"]), _line(s["picture"]), f"The man wears {F.worn_here(s).rstrip('.')}." if f.get("gear") else "", _line(f.get("thing")), "Light: " + _line(f["light"]) if f.get("light") else "",
                                                "Place: " + _line(f["place"]) if f.get("place") else "", F.RECIPE_PICTURE if f.get("view") == "medium" else "", f"A photograph, {F.LOOK_FRAME}, one man only, no lettering.") if x)
+def _wears(s): g = F.worn_here(s).rstrip("."); return f"He wears {g}." if g else ""
 def man_words(s, k): return " ".join((MAN_ON.format(gear=F.worn_here(s).rstrip(".")), k["words"]["edit"]))
-def move_words(s, k): return " ".join(x for x in (_line("; ".join(s.get("moves") or [])), k["words"]["move"]) if x)
+def move_words(s, k, again=False):
+    """What the clip maker is asked: his move, what he wears, the kind's own words. again = the one more round: what is seen first, the first of the move alone, and that nothing else comes in - when every try of a
+    round failed the order was wrong, not the luck (ICE_LESSONS)."""
+    m = "; ".join(s.get("moves") or [])
+    if k.get("back"): return " ".join(x for x in (_line(s["picture"]) if again else "", _wears(s), SINKS, NOBODY if again else "") if x)
+    return " ".join(x for x in (*((_line(s.get("seen") or s["picture"]), _line(m.split(",")[0]), NOBODY) if again else (_line(m),)), _wears(s), k["words"]["move"]) if x)
+NOBODY = "Nothing and nobody else comes into the picture."
 def _seed(ep, *w): return zlib.crc32("|".join([str(ep), *(str(x) for x in w)]).encode()) % 2 ** 31
 
 def begin(sc, pl, ep, wd, sheet, redo=None):
     """Before the first picture is bought (shorts2.make): the film's takes on record, or a new record with every scene and every scene with the man in it, two orders a film. Never raises."""
     long_ = too_short(pl)
     if long_: raise RuntimeError(f"the film is too short for its words and is not begun: {long_}")
-    p = os.path.join(wd, FILE); st = {"why": "", "pics": {}, "changed": {}, "raw": {}, "lead": {}, "second": {}, "table": [], "asked": [], "taken": 0, "done": [], "alone": [], "dropped": [], "shots": [s["i"] for s in _shots(pl)]}
+    p = os.path.join(wd, FILE); st = {"why": "", "pics": {}, "changed": {}, "raw": {}, "lead": {}, "second": {}, "table": [], "asked": [], "taken": 0, "done": [], "alone": [], "back": [], "state": {}, "dropped": [], "shots": [s["i"] for s in _shots(pl)]}
     if os.path.isfile(p):
         with open(p, encoding="utf-8") as f: st = json.load(f)
         for i in redo or {}:      # a shot the finished film was held for: its take is not used again, nor what was drawn from its picture
             for d in ("raw", "lead"): st[d].pop(str(i), None)
             for k in [k for k in st["changed"] if k.split(":")[0] == str(i)]: st["changed"].pop(k)
-        return st
+        _stand(st, pl); return st
     u = usd(pl); why = shut(ep, "FELT_FREE_PICTURES_ON", u["pictures"] + (u["order"] if S("FELT_TRIES_ON", bool) else 0.0))      # the one more round asks for itself, with what is left then (_again)
     if why: _why(st, why, ep); _save(st, wd); return st
-    log(f"Short {ep}: at most USD {min(u['sum'], S('FELT_FILM_USD', float)):.2f} of the free credit for this film ({u['takes']['scene']} scenes, {u['takes']['edit']} edits, {u['takes']['clip']} clips)", "INFO", ep); n = KIN.lib()["picture_tries"]
+    log(f"Short {ep}: at most USD {min(u['sum'], S('FELT_FILM_USD', float)):.2f} of the free credit for this film ({u['takes']['scene']} scenes, {u['takes']['edit']} edits, {u['takes']['clip']} clips)", "INFO", ep)
     try:
         ref = man(sheet, wd); own = [s for s in _shots(pl, ("picture",)) if not s.get("inside")]; ks = {s["i"]: _kind(s) for s in own}
         got = _ask(st, "pictures", [{"key": str(s["i"]) + (f"+{q}" if q else ""), "make": "scene", "words": scene_words(s, ks[s["i"]]), "refs": [], "seeds": c, "w": SCENE[0], "h": SCENE[1]} for s in own for q, c in enumerate(_parts(_seeds(pl, s)))], ep); base = {}
         for s in own:
             t = [p for q in range(len(_parts(_seeds(pl, s)))) for p in got.get(str(s["i"]) + (f"+{q}" if q else "")) or []]
             if t: r = _pick(t, ks[s["i"]], None, Look(sc, s, ks[s["i"]], ep, wd, "scene")); q = _file(st, wd, s, "scene", t, r); base[s["i"]] = q[r["i"]] if r["i"] is not None else None
-        got = _ask(st, "pictures", [{"key": str(s["i"]), "make": "edit", "words": man_words(s, ks[s["i"]]), "refs": [base[s["i"]], ref], "seeds": n["edit"], "w": EDIT[0], "h": EDIT[1]} for s in own if base.get(s["i"])], ep)
+        got = _ask(st, "pictures", [{"key": str(s["i"]), "make": "edit", "words": man_words(s, ks[s["i"]]), "refs": [base[s["i"]], ref], "seeds": _edits(s), "w": EDIT[0], "h": EDIT[1]} for s in own if base.get(s["i"])], ep)
         for s in own:
             t = got.get(str(s["i"])) or []
             if t: r = _pick(t, ks[s["i"]], ref, Look(sc, s, ks[s["i"]], ep, wd, "edit")); q = _file(st, wd, s, "edit", t, r); st["pics"][str(s["i"])] = [q[x] for x in r["order"]]
@@ -194,11 +216,14 @@ def changes(st, sc, pl, ep, wd):
     """After the pictures passed and before a clip is bought: the same pictures changed - how a shot ends, the skeleton that flashes, him cut open - in ONE order (an edit of an edited scene, never one more)."""
     if "changes" in st["done"] or not S("FELT_FREE_PICTURES_ON", bool): return
     u = usd(pl); m = KIN.lib()["meter"]["edit"]; jobs = []; n = KIN.lib()["picture_tries"]["change"]
+    for s in _shots(pl, ("chain",)) if stands() else []:      # one base picture holds the man, the place and the camera: every state is an edit of it, never of another edit
+        img = os.path.join(wd, f"f{_root(pl, s)['i']}.png")
+        if os.path.isfile(img): jobs.append((s, "state", f"{_kind(s)['words']['state']} {_line(s['picture'])} {_wears(s)}", img))
     for s in _shots(pl, ("picture",)):
         w = _kind(s)["words"]; img = os.path.join(wd, f"f{s['edit'] if s.get('inside') else s['i']}.png")
         if not os.path.isfile(img): continue
         if s.get("inside"): jobs.append((s, "inside", f"{w['edit']} {_line(s.get('seen') or s['picture'])}", img))
-        elif w.get("last") and s.get("last"): jobs.append((s, "last", f"{w['last']} {_line(s['last'])}", img))
+        elif w.get("last") and s.get("last"): jobs.append((s, "last", f"{w['last']} {_line(s['last'])} {_wears(s)}", img))
         if w.get("flash"): jobs.append((s, "flash", w["flash"], img))
     if not jobs: return
     why = shut(ep, "FELT_FREE_PICTURES_ON", (m["load_s"] + len(jobs) * n * m["take_s"]) * m["usd_s"] + (u["order"] if S("FELT_TRIES_ON", bool) else 0.0))
@@ -209,14 +234,15 @@ def changes(st, sc, pl, ep, wd):
         for s, what, _w, _i in jobs:
             t = got.get(f"{s['i']}:{what}") or []
             if not t: continue
-            r = _pick(t, _kind(s), ref if what == "last" and os.path.isfile(ref) else None, Look(sc, s, _kind(s), ep, wd, what)); q = _file(st, wd, s, what, t, r)
-            if what == "inside": st["pics"][str(s["i"])] = [q[x] for x in r["order"]]
-            elif r["i"] is not None: st["changed"][f"{s['i']}:{what}"] = q[r["i"]]
+            r = _pick(t, _kind(s), ref if what in ("last", "state") and os.path.isfile(ref) else None, Look(sc, s, _kind(s), ep, wd, what)); q = _file(st, wd, s, what, t, r)
+            if what in ("inside", "state"): st["pics"][str(s["i"])] = [q[x] for x in r["order"]]
+            if what == "state": st["state"].update({str(s["i"]): 1} if offer(st, s["i"], os.path.join(wd, f"f{s['i']}.png")) else {}); st["taken"] -= str(s["i"]) in st["state"]      # no picture any maker is paid for
+            elif what != "inside" and r["i"] is not None: st["changed"][f"{s['i']}:{what}"] = q[r["i"]]
     except Exception as e: _why(st, f"{type(e).__name__} ({scrub(e)[:80]})", ep)
-    _save(st, wd)
+    _stand(st, pl); _save(st, wd)
 
 def _job(pl, s, k, ep, wd, st, tries, name, after, first):
-    f = _frames(pl, s, k); return {"key": str(s["i"]), "first": first, "after": after, "last": st["changed"].get(f"{s['i']}:last"), "words": move_words(s, k), "kind": k, "tries": tries, "secs": round(f / KIN.lib()["fps"], 3), "w": CLIP[0], "h": CLIP[1], "seed": _seed(ep, s["i"], name)}
+    f = _frames(pl, s, k); return {"key": str(s["i"]), "first": first, "after": after, "last": st["changed"].get(f"{s['i']}:last"), "words": move_words(s, k, name == "again"), "kind": k, "tries": tries, "secs": round(f / KIN.lib()["fps"], 3), "w": CLIP[0], "h": CLIP[1], "seed": _seed(ep, s["i"], name)}
 
 def clips(st, sc, pl, ep, wd):
     """Every clip of the film in ONE order: two or three takes each, a clip that goes on from the one before in the same start. What is not there after it is asked ONE more time (_again); what is not there then is
@@ -229,6 +255,7 @@ def clips(st, sc, pl, ep, wd):
         k = _kind(s); k["cut_s"] = round(_need(s), 3); img = os.path.join(wd, f"f{s['i']}.png"); chain = s["src"] == "chain"
         if fl is not None and s["i"] in (fl - 1, fl): k["way"] = str(way.get("from" if s["i"] < fl else "to") or "")
         if not chain and not os.path.isfile(img): continue
+        if stands() and s["i"] == fl and k.get("way") == "up" and not k.get("lead") and not k["words"].get("last") and not chain and _child(pl, s) is None: k["back"], k["way"] = True, "down"; st["back"].append(s["i"])
         kinds[s["i"]] = k; jobs.append(_job(pl, s, k, ep, wd, st, _tries(s, k), "clip", str(s["after"]) if chain else None, None if chain else img))
         if k.get("lead"): lk = dict(k, way="", cut_s=None); jobs.append(dict(jobs[-1], key=f"{s['i']}:lead", after=None, first=img, last=None, words=k["lead"]["move"], kind=lk, tries=k["tries"], secs=round(k["frames"] / fps, 3), seed=_seed(ep, s["i"], "lead")))
     try:
@@ -319,6 +346,7 @@ STAND_IN = "another man stands in for him in these pictures and is changed for h
 
 def wish(s, k, still=False):
     """THE SHOT in plain words: the picture, what moves, how it ends, and the kind's own line - what must be seen, what is wrong in it."""
+    if k.get("back"): s = dict(s, moves=[SINKS.split(". ")[0]])      # he is seen sinking: the clip is turned round afterwards
     return " ".join(x for x in (_line(s.get("seen") if s.get("inside") else s["picture"]), "" if still else _line("; ".join(s.get("moves") or [])), _line("At its end: " + str(s["last"])) if s.get("last") and not still else "", k["eye"]) if x)
 
 # THE SECOND QUESTION (BRIEFS/EYE_EXAM.md 2, the desk, 23 Dec): asked of the take that won. As a gate it FAILED its exam (it refuses 71 of 100 faulty takes and 26 of 100 good ones; the bar was 15), so only ONE of
@@ -474,7 +502,7 @@ def last_frame(raw, out, at=None):
     import cv2
     v, _f = _read(raw); cv2.imwrite(out, v[max(0, min(len(v), at or len(v)) - 1)]); return out
 
-def _window(n, fps, need, k, chained, followed, start=False, jumps=()):
+def _window(n, fps, need, k, chained, followed, start=False, jumps=(), end=False):
     """(first frame, frame after the last one, speed) of a take of n frames for a shot of `need` seconds: the middle of what may be shown (the second of most change was no better: PART P's exam), its beginning
     (`start`), moved off a jump code found (`jumps`: the frames before one)."""
     want = need * fps; lo = k["cut"]["head"] if chained or not followed else 0; hi = n if followed else n - k["cut"]["tail"]
@@ -488,8 +516,8 @@ def _window(n, fps, need, k, chained, followed, start=False, jumps=()):
     if want * sp > hi - lo and not chained: lo = 0
     if want * sp > hi - lo: sp = (hi - lo) / want
     if sp < 1 / SLOW_MOST: raise ValueError(f"the take is too short for its shot ({n / fps:.1f} s for {need:.1f} s)")
-    w = want * sp; a = lo if chained else hi - w if followed else lo if start else min(max(lo, (lo + hi) / 2 - w / 2), hi - w); a = int(round(max(0.0, a)))
-    if not chained and not followed and any(a <= j < a + w - 1 for j in jumps): a = min((x for x in range(int(lo), int(hi - w) + 1) if not any(x <= j < x + w - 1 for j in jumps)), key=lambda x: abs(x - a), default=a)
+    w = want * sp; a = lo if chained else hi - w if followed or end else lo if start else min(max(lo, (lo + hi) / 2 - w / 2), hi - w); a = int(round(max(0.0, a)))
+    if not chained and not followed and not end and any(a <= j < a + w - 1 for j in jumps): a = min((x for x in range(int(lo), int(hi - w) + 1) if not any(x <= j < x + w - 1 for j in jumps)), key=lambda x: abs(x - a), default=a)
     return a, min(n, int(round(a + w))), sp
 
 def _nz(t, seed): return 0.5 * math.sin(13.2 * t + seed * 1.7) + 0.3 * math.sin(29.5 * t + seed * 2.9) + 0.2 * math.sin(52.0 * t + seed * 4.3)      # a hand that shakes: three waves, -1 to 1
@@ -501,31 +529,40 @@ def _view(f, W, H, z, x, y, rot, dx, dy):
     m = cv2.getRotationMatrix2D((x * w, y * h), rot, k); m[0, 2] += W / 2 - x * w + dx * W; m[1, 2] += H / 2 - y * h + dy * H
     return cv2.warpAffine(f, m, (W, H), flags=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101)
 
-def cut(raw, out, s, W, H, followed=False, chained=False, jumps=(), lead=None, flash=None, alone=False, piece=None):
+def _dark(f):
+    """The darkest place in the middle of a frame, as shares of its width and height: where a fall goes."""
+    import cv2, numpy as np
+    g = cv2.GaussianBlur(cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (45, 80)), (0, 0), 4); y, x = np.unravel_index(int(g[12:68, 7:38].argmin()), (56, 31)); return (x + 7.5) / 45, (y + 12.5) / 80
+
+def cut(raw, out, s, W, H, followed=False, chained=False, jumps=(), lead=None, flash=None, alone=False, piece=None, back=False):
     """One take as its shot shows it, on the film's own grid (OUT_FPS): the window, the speed, the kind's camera (zoom, look, roll, shake, the blur a cut comes in with), him thrown at the lens (the other clip
     backwards, then this one), the skeleton that flashes. Returns {from, to, speed, lead_s}: frames of the take."""
     import cv2, numpy as np
     from whatifs import shorts2 as SH
-    v, fps = _read(raw); k = KIN.get(s["kind"]); k["cut"] = dict(k["cut"], head=1) if alone else k["cut"]; c = s["camera"];      # alone = it goes on from one picture, not from five frames
+    v, fps = _read(raw); k = _kind(s); k["cut"] = dict(k["cut"], head=1) if alone else k["cut"]; c = s["camera"]
+    if back: v = v[::-1]; k["cut"] = {"head": k["cut"]["tail"], "tail": 1}; jumps = [len(v) - 2 - j for j in jumps]      # he sank: turned round he shoots up, and ends on the picture he was made from
+    # alone = it goes on from one picture, not from five frames
     N = SH._frames(s); need = N / OUT_FPS; pre = []
     if lead:
         L, lf = _read(lead); sp = k["lead"]["speed"]; m = max(1, int(min(0.6 * need, (len(L) - 1) / lf / sp) * OUT_FPS)); pre = [L[min(len(L) - 1, int(round((m - 1 - j) / OUT_FPS * lf * sp)))] for j in range(m)]
-    a, b, sp = piece or _window(len(v), fps, (N - len(pre)) / OUT_FPS, k, chained, followed, start=bool(pre), jumps=jumps)
+    a, b, sp = piece or _window(len(v), fps, (N - len(pre)) / OUT_FPS, k, chained, followed, start=bool(pre), jumps=jumps, end=back)
     src = pre + [v[min(b - 1, a + int(j * (b - a) / max(1, N - len(pre))))] for j in range(N - len(pre))]
     if followed: src[-1] = v[b - 1]
     q = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(OUT_FPS), "-i", "-", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
     fl = cv2.imread(flash) if flash else None; sd = int(s.get("take") or 0) * 3 + 1; (z0, z1), (p0, p1), (r0, r1), st = c["zoom"], c["look"], c["roll"], c["shake"]
+    m_ = min(N - 1, int(FALL_S * OUT_FPS)); dk = _dark(src[-1]) if s.get("fall") else None
     try:
         for j, f in enumerate(src):
             u = j / max(1, N - 1); e = u * u * (3 - 2 * u); t = float(s["start"]) + j / OUT_FPS
             cam = (z0 * (z1 / z0) ** u, p0[0] + (p1[0] - p0[0]) * e, p0[1] + (p1[1] - p0[1]) * e, 1.6 * st * _nz(t, sd) * 0.6 + r0 + (r1 - r0) * u, 0.006 * st * _nz(t, sd + 7), 0.006 * st * _nz(t, sd + 13)); im = _view(f, W, H, *cam)
+            if s.get("fall") and j >= N - m_: q_ = ((j - N + m_ + 1) / m_) ** 2; im = (_view(f, W, H, cam[0] * (1 + FALL_IN * q_), cam[1] + (dk[0] - cam[1]) * q_, cam[2] + (dk[1] - cam[2]) * q_, *cam[3:]) * (1 - 0.94 * q_)).astype(np.uint8)
             al = float((k.get("flash") or {}).get(str(j), 0)) if fl is not None else 0.0
             if al: im = cv2.addWeighted(_view(fl, W, H, *cam), al, im, 1 - al, 0)
             bl = int(c["blur"] * H / 1920 * (1 - j / 6)) if j < 6 and s["i"] and not chained else 0
             q.stdin.write((cv2.blur(im, (1, bl)) if bl > 1 else im).astype(np.uint8).tobytes())
     finally: q.stdin.close(); q.wait(300)
     if q.returncode: raise RuntimeError("ffmpeg did not write the cut")
-    return {"from": a, "to": b, "speed": round(sp, 3), "lead_s": round(len(pre) / OUT_FPS, 3)}
+    return {"from": a, "to": b, "speed": round(sp, 3), "back": back, "lead_s": round(len(pre) / OUT_FPS, 3)}
 
 # ------------------------------------------------------------------ one shot of the film (shorts2.make, the clips pass)
 def follow(redo, shots):
@@ -543,7 +580,7 @@ def shot(st, raws, shots, s, clip, wd, ep, sheet, eye, W, H, worst=False):
     def piece(raw, free_):
         st.setdefault("shown", {})[str(i)] = raw
         r = cut(raw, clip, s, W, H, followed=nxt in raws, chained=chain, alone=chain and (not free_ or i in st["alone"]), jumps=(e.get("jumps") or ()) if free_ else (), lead=st["lead"].get(str(i)) if free_ else None,
-                flash=st["changed"].get(f"{i}:flash")); s["slow"] = 1.0; ends[str(i)] = r["to"]; _save(st, wd)
+                flash=st["changed"].get(f"{i}:flash"), back=free_ and i in (st.get("back") or [])); s["slow"] = 1.0; ends[str(i)] = r["to"]; _save(st, wd)
     if i in raws and (not chain or s["after"] in raws):
         try: piece(raws[i], True); return 0
         except ValueError as x: log(f"Short {ep}: the free take of shot {i + 1} is not used - {x}", "WARN", ep); raws.pop(i); st["raw"].pop(str(i), None)

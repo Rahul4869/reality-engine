@@ -406,6 +406,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import takes as TK
         n_ = TK.looks_most(fmt or FMT.short_current())
         if n_: _short_L.append(_line("take_looks", "the takes of each shot seen on one sheet and put in an order, the best first (the most a film may ask)", n_, hook_call_inr("takes"), "ai_writing", "", None, {"watch:take_look": n_}))      # FELTK (23 Dec 2026): only for one ordeal, only with FELT_EYE_ON
+        from whatifs import eleven as EL, ordeal as ORD
+        if ORD.breathing(fmt or FMT.short_current()): _short_L.append(_line("felt_breath", "one take of a man out of breath from the Short's own voice, once a film", 1, len(ORD.BREATH) / 1000.0 * EL.usd_1k("v4") * S("USD_INR", float), "tts", "", "eleven_tts", {"voice_breath": 1}))      # FELTK 5: only for one ordeal, only with FELT_BREATH_ON
         n_ = TK.refusals_most(fmt or FMT.short_current())
         if n_: _short_L.append(_line("take_refusals", "the take that won each shot seen once more, large: a thing that does not belong in it orders one more round", n_, hook_call_inr("refuse"), "ai_writing", "", None, {"watch:take_refuse": n_}))      # FELTK (23 Dec 2026): only for one ordeal, only with FELT_REFUSE_ON
         from whatifs import shortfacts as SF

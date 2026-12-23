@@ -27,6 +27,11 @@ def test_a_films_pictures_changes_and_clips_come_home_through_the_three_parts(re
     for s in TK._shots(pl, ("chain",)): assert TK.joins(st["raw"][str(s["after"])], st["raw"][str(s["i"])]), s["i"]                              # what goes on goes on from the take that is shown before it
 
 
+def test_with_a_picture_for_every_state_no_clip_waits_for_another_and_it_all_fits_in_the_films_money(real, wd, setting):
+    setting("FELT_STATES_ON", "TRUE"); sc, pl = _plan(); st = _through(sc, pl, wd); assert st["why"] == "" and len(st["raw"]) == 8 and [s["src"] for s in pl["shots"]] == ["picture"] * 8 + ["loop"] and st["back"] == [1], TK.says(st)
+    assert len([r for r in st["table"] if r["what"] == "state"]) == 8 and len(_starts(real)) == 4 and TK.used("SHJ") < core.S("FELT_FILM_USD", float) and sum(float(r["usd_most"]) for r in _rows()) < core.S("FELT_FILM_USD", float), [(r["run"], r["usd_most"]) for r in _rows()]
+
+
 def test_a_dead_take_is_thrown_out_inside_the_machine_and_made_again_there(real, wd):
     sc, pl = _plan(); s = pl["shots"][1]; assert s["src"] == "picture" and TK._child(pl, s); s["moves"] = ["ONCEDEAD the water closes over him"]; st = _through(sc, pl, wd)
     mine = [r for r in st["table"] if r["shot"] == 2 and r["what"] == "clip"]; assert len(st["raw"]) == 8 and mine and all(TP.code(os.path.join(wd, "takes", r["file"]), TK._kind(s))["ok"] for r in mine if r["used"]), mine
@@ -45,8 +50,9 @@ def test_lake_ice_is_made_whole_by_the_real_run_and_the_three_parts(real, wd, mo
     from whatifs import looks as LK
     bought = []; clip = LK.clip; monkeypatch.setattr(LK, "clip", lambda *a, **k: (bought.append(a[2]), clip(*a, **k))[1])
     FILM._cells(setting, monkeypatch)
-    for c in ("FELT_EYE_ON", "FELT_REFUSE_ON", "FELT_FREE_PICTURES_ON", "FELT_TRIES_ON"): setting(c, "TRUE")
+    for c in ("FELT_EYE_ON", "FELT_REFUSE_ON", "FELT_FREE_PICTURES_ON", "FELT_TRIES_ON", "FELT_STATES_ON"): setting(c, "TRUE")
     pl, m, got, folder, row = FILM._run(monkeypatch, tmp_path, setting, "SHJOIN"); print("MEASURED", m); print("ROW", {k: str(row.get(k))[:300] for k in ("title", "status", "made", "why", "steps")})
     assert bought == [] and got["m"]["free"] == 8 and got["m"]["clips"] == 0 and got["m"]["pictures"] == 0, got["m"]
+    assert os.path.exists(os.path.join(folder, "bed_body.wav"))      # his heart is under the film (ordeal.body through felt.score, in the real make)
     assert pl["felt"]["ordeal"] == "cold" and 26 <= m["length_s"] <= 34 and row["made"] and row["status"].startswith("FILE_HELD (") and "take_look" in row["status"], (m["length_s"], row["status"])
     assert {x["name"] for x in _starts(real)} == {"scenes_it", "edits_it", "takes_it"} and TK.used("SHJOIN") < core.S("FELT_FILM_USD", float)

@@ -2281,7 +2281,7 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     else: bed, sound_kind = SP._sound(total, beat_secs, os.path.join(wd, "bed.wav")), ""
     mk = pl.get("mend") or {}                                   # STAGE 1B J7: the code mends of the finished file's faults (_code_fix), kept on the plan for every make after it
     from whatifs import felt as FELT
-    bed, said_ = FELT.score(bed, v["wav"], pl, wd) if pl.get("felt") else (bed, v["wav"])      # FELT (23 Dec 2026): a cue a rung, the voice under it, the held breath silent
+    bed, said_ = FELT.score(bed, v["wav"], pl, wd, tl, ep) if pl.get("felt") else (bed, v["wav"])      # FELT (23 Dec 2026): a cue a rung, the voice under it, the held breath silent
     snd = AB.mix(bed, said_, os.path.join(wd, "mix.wav"), **(dict(cl_, sounds=pl.get("sounds")) if cs_ else {}), **({"under_db": float(mk["bed_under"])} if "bed_under" in mk else {})) if pl.get("scenes") else SP._mix(bed, [(v["wav"], 0.0)], os.path.join(wd, "mix.wav"), **cl_)
     if pl.get("stems") and not cs_: pl["stems"].pop("clips", None)      # SOUND S2: a clips' stem only when clip sounds were laid
     mst = AB.master(snd, tl.get("units") or [], **({"stems": list(pl["stems"].values())} if pl.get("stems") else {})) if (S("SHORT_LUFS", float) < 0 or S("SHORT_END_WITHIN_DB", float) > 0) else {}      # UPDATE 1 U14 + U15: no fade-out at the end; -14 LUFS, true peak -1 dBTP

@@ -811,9 +811,10 @@ def sounds(shots_, pl, fmt, total, subject=""):
     s = AB.moments(shots_, fmt, total, subject); h = hole(pl); q = cues(pl); u = ((pl.get("felt") or {}).get("flip") or {}).get("hush")
     return {"textures": s.get("textures") or [], "skip": [[round(c["at"] - 0.05, 2), round(c["at"] + CUE_S, 2)] for c in q] + ([[round(h[0] - 0.05, 2), round(h[1] + 0.02, 2)]] if h else []) + ([[round(u[0] - 0.05, 2), round(u[1] + 0.02, 2)]] if u else []), **({"hole": [round(x, 3) for x in h]} if h else {}), **({"hush": [round(x, 3) for x in u] + [HUSH_G]} if u else {})}
 
-def score(bed, voice, pl, wd):
+def score(bed, voice, pl, wd, tl=None, ep=""):
     """(bed, voice) as a felt Short mixes them: the bed silent in the held breath and carrying each rung's cue, the voice lower while a cue strikes. The two files as they are for any other Short."""
     q = cues(pl)
+    if tl and ((pl or {}).get("felt") or {}).get("ordeal"): from whatifs import ordeal as ORD; bed = ORD.body(bed, pl, tl, wd, ep)      # FELTK 5: his heart, and his breath when one was bought
     if not q: return bed, voice
     import os, numpy as np, soundfile as sf
     from whatifs import shortab as AB

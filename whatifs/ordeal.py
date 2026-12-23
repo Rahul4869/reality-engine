@@ -5,7 +5,7 @@
 from __future__ import annotations
 import json, os, re
 from whatifs import felt as F, kinds as KIN
-from whatifs.core import S
+from whatifs.core import S, log, scrub
 
 SHOTS, WORDS = 8, (70, 90)        # eight clips; at three words a second beside the hush, the hit and the breath: 26 to 33 s
 OPENING = 3                       # the first shots: three takes each instead of two (kinds.json "opening"), his face among them
@@ -16,6 +16,9 @@ SEEN_MOST, MOVE_MOST = 32, 24     # words of a picture and of a move: what is ov
 LOOP_S = 0.8                      # the first clip played backwards at the very end: short, the worst stands to the last breath
 KEPT = ("title", "promise", "ordeal", "thing", "flip", "place", "light", "gear", "gauge", "worst", "shots", "facts")      # what the writer writes ...
 SHOT = ("kind", "part", "seen", "last", "move", "mark", "from", "to", "sound", "say")                                        # ... and in every shot; the rest of a shot is the code's (carry)
+BRIGHT = re.compile(r"\b(?:bands?|stripe\w*|striped|print(?:s|ed)?|logos?|pattern\w*|check(?:s|ed|ered)|plaid|letter(?:s|ing)|white|cream|yellow|orange|pink|red|neon|bright\w*)\b", re.I)      # what a maker of pictures doubles, or what is seen wrong only in the joined film
+FEET = re.compile(r"\b(?:boots?|shoes?|sneakers?|trainers?|sandals?|socks?|bare ?foot|bare feet)\b", re.I)
+MARKED = r"\b(?:blood\w*|bleed\w*|frost\w*|rime|blister\w*|bruis\w*|(?:turns?|turning|go(?:es)?|going|flush(?:es)?|grows?)(?: \w+)? (?:red|white|blue|black|grey|gray|purple|pale)%s)\b"      # a mark on him in a move
 OTHERS = re.compile(r"\b(?:another|a second|the other) (?:man|person|body|figure)\b|\b(?:two|three|several) (?:men|people|figures)\b|\b(?:woman|women|child|children|boys?|girls?|crowd|people|rescuers?|friends?|divers?|doctors?|helpers?)\b", re.I)
 
 def one(sc): return isinstance(sc, dict) and isinstance(sc.get("ordeal"), dict)
@@ -42,7 +45,7 @@ THE CAMERA STAYS: after the opening it does not look for new sights. Take a new 
 - THE WORST is the last shot, still on the screen in the last 12% of the film. There is no rescue, no lesson, no calm. Before it the code puts one second without a word.
 - seen: at most 30 words, for a maker of pictures who knows nothing of the film. FIRST the part of the body and what is visibly being done to it, then his face if it is in the picture, then the place. One frozen instant in the middle of it. Write him as "the man". One man, never a second person. He is never posed, never standing by, never calm. No text.
 - last: only for the kinds that ask for it: what is different in the very same picture at its end, at most 25 words. Empty for every other kind.
-- move: at most 20 words: named parts of the body with verbs that hit (jerks, claws, kicks, darts, slams), what the force does to his hair and clothes. The body moves, never the camera.
+- move: at most 20 words: named parts of the body with verbs that hit (jerks, claws, kicks, darts, slams), what the force does to his hair and clothes. The body moves, never the camera. What the affliction leaves on him - frost, blood, a colour of his skin - is never in a move: the pictures show it ("seen", "last", "mark"), and a maker of clips asked for it makes gore.
 - mark: from shot 3 on, what the affliction has newly left on him, in at most 10 words, with the word of "mark" in it and the part of the body it is on. Never the same place twice.
 - THE MAKER OF PICTURES TAKES EVERY WORD AS IT STANDS: no comparison at all (no "like a", no "the size of"): it is drawn as the thing itself. Never "crack": say breaks, splits, snaps. Never "blue lips". Rain says which way it flies.
 - say: the words over the shot, as many as its kind carries; the shot before the worst one carries [BREATH] fewer, for the breath is held at its end. Every shot from the second on ends with the end of a sentence.
@@ -50,7 +53,7 @@ THE CAMERA STAYS: after the opening it does not look for new sights. Take a new 
 STEP 3. THE VOICE: [WORDS] words in all. One person who knows what is about to happen to you and says it a second before it does. Present tense, "you" and "your". The picture shows WHAT happens; the voice says what it means for your next second. A fact is spoken only at the moment it acts on you, and only as what you feel or lose. No advice, no rule, nothing others did elsewhere. At most ONE spoken number. Never "like a", never "imagine", "in fact", "scientists", "also". No question. Short plain words a twelve-year-old knows. One thing the viewer would never guess, true, in the first half; one at the worst. The last sentence is finished, spoken to you.
 If a RECIPE from watched breakouts stands below the premise, take its FRAME ONE for shot 1 and its SENTENCE ONE for the first sentence. Its COUNT is not for this film: one ordeal is never a count.
 
-ONE GEAR: what he wears, one line, the same in every picture. Without a reason in the what-if it is: orange T-shirt with one broad white band, navy knee-length shorts, white sneakers.
+ONE GEAR: what he wears, one line, the same in every picture. Without a reason in the what-if it is: plain dark grey jumper, plain dark trousers, plain black boots. Dark and plain, no band, no stripe, no print, nothing pale: a maker of pictures makes two of each. What is on his feet is always named.
 ONE LIGHT: one line, the same in every picture, bright enough for a phone.
 ONE GAUGE: one number that runs on the screen and is true for every picture. Its name is one or two short words, at most 14 letters. Each shot gives its value at the start and at the end; it moves one way only.
 SOUND: the sound of the thing itself in every shot, at most 5 words.
@@ -163,6 +166,8 @@ def misses(sc):
     for i, s in enumerate(ss, 1):
         bad = [f"{r}" for k, how in (("seen", "edit" if K[i - 1] == "cut-open" else "picture"), ("last", "edit"), ("move", "move"), ("mark", "picture")) for r in KIN.refused(s.get(k), how)]
         if bad: p.append(f"shot {i} holds a refused word: {'; '.join(dict.fromkeys(bad))}")
+        m = re.search(MARKED % (rf"|{root}\w*" if root else ""), str(s.get("move") or ""), re.I)
+        if m: p.append(f"the move of shot {i} asks for a mark on him ('{m.group(0)}'): the pictures show it, never a move")
         long_ = [f"{k} has {len(str(s.get(k) or '').split())} words (at most {most})" for k, most in (("seen", SEEN_MOST), ("last", SEEN_MOST), ("move", MOVE_MOST)) if len(str(s.get(k) or "").split()) > most]
         if long_: p.append(f"shot {i}: {'; '.join(long_)}")
         c = F.CALM.search(str(s.get("seen") or ""))
@@ -207,6 +212,9 @@ def misses(sc):
     gear = str(sc.get("gear") or "").lower(); other = sorted({x.group(0).lower() for s in ss for x in F.CLOTHES.finditer(f"{s.get('seen') or ''} {s.get('last') or ''}") if x.group(0).lower().rstrip("s") not in gear})
     if not gear.strip(): p.append("no gear: one line of what he wears, the same from first to last")
     elif other: p.append(f"a picture dresses him in what the gear does not name: {', '.join(other[:5])}")
+    m = [x.group(0) for x in BRIGHT.finditer(gear)]
+    if m: p.append(f"the gear is not dark and plain ('{', '.join(m)}')")
+    if gear.strip() and not FEET.search(gear): p.append("the gear does not say what is on his feet")
     if not str(sc.get("light") or "").strip(): p.append("no light: one line, the same in every picture")
     vals = [F._num(s.get(k)) for s in ss for k in ("from", "to")]; g = str(F._dict(sc.get("gauge")).get("name") or "").strip()
     if not g or len(g) > F.GAUGE_NAME: p.append(f"the gauge has no name of at most {F.GAUGE_NAME} letters")
@@ -262,9 +270,43 @@ def plan(sc, tl, fmt="D"):
         mine = [x for x in out[:-1] if x["take"] == t]; sc_.append({"start": mine[0]["start"], "end": mine[-1]["end"], "label": "", "role": mine[0]["role"]})
     k = F.breath_at(sc); j = min(len(ws) - 1, max(1, round((k or 1) * len(ws) / max(1, len(F.text(sc).split()))))) if ws else 0; hole = [round(ws[j - 1][1], 3), round(ws[j][0], 3)] if k and ws else None
     early = [x for x in out[:-1] if x["src"] in ("picture", "chain") and not x.get("inside") and x["start"] < S("SHORT_OPEN_S", float) - 1e-6]; own = [x for x in out[:-1] if x["src"] in ("picture", "chain")]; hit = F._hit(sc, tl, tm, ss[0].get("sound"))
+    if hit and S("FELT_STATES_ON", bool) and F._dict(sc.get("flip")).get("from") == "down" and out[hit["shot"] - 1]["kind"] != "own-legs": out[hit["shot"] - 1]["fall"] = True      # no maker lets a body fall on time: the code goes into the dark (takes.cut)
     pl = {"format": fmt, "seconds": total, "shots": out, "scenes": sc_, "loop_at": loop_at, "top_s": F.TOP_S,
           "felt": {"ordeal": str(o.get("affliction") or ""), "worst": W, "thing": th["name"], **({"flip": hit} if hit else {}), **({"hole": hole} if hole else {}), "gauge": sc.get("gauge") or {},
                    "rungs": [{"from": s.get("from"), "to": s.get("to"), "fx": "all-black" if s["kind"] == "black-gauge" else "none", "sound": s.get("sound") or KIN.get(s["kind"])["sound"]} for s in ss]},
           "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)}, "promise": {"text": " ".join(str(sc.get("promise") or "").split()), "at": 0.0},
           "verdict": "", "open": {"clips": len(early), "pictures": sum(1 for x in early if x["src"] == "picture"), "target": AB.OPEN_TARGET, "all": len(own)}}
     return dict(pl, sounds=F.sounds(out, pl, fmt, total, sc.get("place")))
+
+
+# ---------------------------------------------------------------- 5: his body in the sound
+BREATH = "[exhales] hah. [exhales] hah. [exhales] huh. [exhales] hah! [exhales] huh! [exhales] hah! [exhales] hah!! [exhales] huh!!"      # a man out of breath, harder and harder; the tags are eleven.TAGS_USED (on the model's own list)
+WET = re.compile(r"\bunder ?water\b|\b(?:under|beneath|below) the (?:ice|water|surface)\b|\bwater (?:\w+ ){0,3}over (?:his|the man's) (?:\w+ ){0,3}(?:face|mouth|nose|head)\b", re.I)
+
+def wet(pl):
+    """[(from, to)] of the shots in which his face is under water: there no breath is heard, his heart alone."""
+    return [(float(s["start"]), float(s["end"])) for s in (pl or {}).get("shots") or [] if s.get("src") != "loop" and WET.search(f"{s.get('picture') or ''} . {' . '.join(s.get('moves') or [])}")]
+
+def breathing(fmt): return F.on(fmt) and not S("FELT_LONG_ON", bool) and S("FELT_BREATH_ON", bool)
+
+def breath(wd, ep):
+    """The file of the ONE breath take a film buys from its own voice's seller ('' = none: the cell is off, that voice cannot breathe, no money, no answer, nothing in it). Never a second one for the same film."""
+    from whatifs import bodytrack as BT, eleven as EL, looks as LK
+    import soundfile as sf
+    p = os.path.join(wd, "breath.wav")
+    if not breathing("D"): return ""
+    if os.path.exists(p): return p
+    try:
+        kind, name = LK.voice_pick()
+        if LK.VOICE_KINDS.get(kind, ("",))[:2] != ("eleven", "v4"): raise ValueError(f"the voice of cell SHORT_VOICE_D ({kind}) reads no breath")
+        with LK.voice_force("D"): x, _w, _hit = EL.speak(BREATH, name, EL.model_id(), 11, episode=ep, only=True)
+        if not BT.breaths(x, EL.SR): raise ValueError("no single breath was found in the take")
+        sf.write(p, x, EL.SR); return p
+    except Exception as e: log(f"Short {ep}: no breath was bought for it ({type(e).__name__}: {scrub(e)[:160]}): his heart alone is under the film", "WARN", ep); return ""
+
+def body(bed, pl, tl, wd, ep):
+    """The bed's file with his body in it: his heart by code (Rs 0), rising to the worst shot, and his breath when one was bought. No breath is made of noise. Laid before the cues and the held second, which stays silent."""
+    from whatifs import bodytrack as BT
+    f = pl["felt"]; ss = pl["shots"]; w = ss[int(f.get("worst") or len(ss)) - 1]; h = F.hole(pl); u = (f.get("flip") or {}).get("hush"); take = breath(wd, ep) or None
+    return BT.add(bed, os.path.join(wd, "bed_body.wav"), (w["start"], w["end"]), hush=[tuple(x) for x in (u, h) if x], held=wet(pl) if take else [(0.0, float(pl["seconds"]) + 1)],
+                  words=[(float(x["start"]), float(x["end"])) for x in (tl or {}).get("units") or []], take=take)

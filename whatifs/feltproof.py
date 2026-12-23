@@ -7,7 +7,7 @@ from whatifs.core import S, log, now_utc, store
 
 KEYS = ("MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")
 TOPICS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "felt_topics.json")
-CELLS = {"FELT_FORM_ON": "TRUE", "FELT_LONG_ON": "FALSE", "FELT_FREE_PICTURES_ON": "TRUE", "FELT_TRIES_ON": "TRUE", "FELT_EYE_ON": "TRUE", "FELT_REFUSE_ON": "TRUE", "SHORT_FACTS_ON": "TRUE", "FREE_MOTION_ON": "TRUE"}      # on for this process alone
+CELLS = {"FELT_FORM_ON": "TRUE", "FELT_LONG_ON": "FALSE", "FELT_FREE_PICTURES_ON": "TRUE", "FELT_TRIES_ON": "TRUE", "FELT_STATES_ON": "TRUE", "FELT_EYE_ON": "TRUE", "FELT_REFUSE_ON": "TRUE", "SHORT_FACTS_ON": "TRUE", "FREE_MOTION_ON": "TRUE"}      # on for this process alone
 
 
 def topics():
