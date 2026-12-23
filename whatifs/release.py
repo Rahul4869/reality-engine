@@ -252,8 +252,8 @@ def compare(platform, want, got):
     return out
 
 def state_of(receipts):
-    """The state of one platform's record from its receipts: FLAWED when a row is bad, OPEN while one waits, else DONE."""
-    v = [r[0] for r in (receipts or {}).values()]
+    """The state of one platform's record from its receipts: FLAWED when a row is bad, OPEN while one waits, else DONE. A refused translation is no flaw: the film is whole in English (24 Dec 2026)."""
+    v = [r[0] for k, r in (receipts or {}).items() if not (k == "translations" and r[0] == REFUSED)]
     return FLAWED if any(x in BAD for x in v) else OPEN if WAITING in v else DONE
 
 # ------------------------------------------------------------------ the record (tab Release_Sheet: one row per Short and platform)
@@ -531,7 +531,8 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
             while not got.get("processed") and left > 0:
                 time.sleep(POLL_S); left -= POLL_S; got = PUB.yt_read(vid) or got
             if got.get("processed"):
-                rc["thumbnail"] = [SENT, "set after processing had succeeded"] if PUB.yt_thumbnail(vid, cov) else [REFUSED, "YouTube refused the thumbnail (custom thumbnails need a phone-verified channel)"]
+                ok = PUB.yt_thumbnail(vid, cov)
+                rc["thumbnail"] = [SENT, "set after processing had succeeded"] if ok else [OFF, COVER_NOT_YET] if ok is None else [REFUSED, "YouTube refused the thumbnail (custom thumbnails need a phone-verified channel)"]
             else:
                 rc["thumbnail"] = ([REFUSED, f"YouTube had not finished processing after {S('RELEASE_SETTLE_H')} hours: the thumbnail was never set"] if late
                                    else [WAITING, "YouTube is still processing the video: a thumbnail set now might be accepted and never shown"])
@@ -896,6 +897,7 @@ def _tell_missing(sid, now):
     m = _missing_memo(sid)
     for _ in range(2 if m and missing(sid) else 0): MEM.escalate(m["id"], TOLD, now=now)
 
+COVER_NOT_YET = "YouTube lets this channel set no cover of its own before its phone check: it picks a frame"      # 24 Dec 2026: a young channel's Short is whole without it
 PARTS = {"thumbnail": "its own cover", "captions": "our caption file", "size": "its full size"}
 
 def _tell_parts(sid):
@@ -905,6 +907,7 @@ def _tell_parts(sid):
     r = next((x for x in records(sid) if x["platform"] == "youtube"), {}); rc = r.get("receipts") or {}; key = f"short_part|{sid}"
     gone = [k for k in PARTS if r.get("state") == FLAWED and (rc.get(k) or [""])[0] in BAD]; told = {x.get("dedupe_key") for x in store().rows("Owner_Actions")}; name = f"\"{' '.join(str((_short_row(sid) or {}).get('title') or sid).split())[:80]}\""
     if IN_SD in str((rc.get("size") or ["", ""])[1]) and f"{key}|sd" not in told: NT.send("short_part", f"{name} is up{' at its full size' if rc['size'][0] == KEPT else ''}, and YouTube still shows it in SD {S('RELEASE_SETTLE_H')} hours after it was made. It counts as done; you need do nothing.", dedupe_key=f"{key}|sd")
+    if (rc.get("thumbnail") or ["", ""])[1] == COVER_NOT_YET and "short_part|cover_not_yet" not in told: NT.send("short_part", "YouTube lets our channel set covers of its own only after its phone check: once, at youtube.com/verify. Until then it picks a frame by itself; every Short goes out all the same.", dedupe_key="short_part|cover_not_yet")
     if not gone or key in told: return
     NT.send("short_part", f"{name} is on YouTube without {' and '.join(PARTS[k] for k in gone)}: {'; '.join(rc[k][1] for k in gone)[:240]}. It stays up; you need do nothing.", dedupe_key=key)
 
