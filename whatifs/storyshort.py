@@ -173,6 +173,9 @@ def read(raw):
                 y["same"] = _i(x["same"], 1, 99, f"{at}: a shot's same")
                 if y["same"] >= shots: raise Unread(f"{at}: shot {shots} starts from the picture of shot {y['same']}, which does not come before it")
             y.update({c: _t(x[c], 160) for c in ("part", "crowd", "bubble") if isinstance(x.get(c), str) and _t(x[c])})      # what of a person is seen, the small people far behind, who is seen inside a thought bubble
+            if x.get("reverse") is not None:
+                if not isinstance(x["reverse"], bool): raise Unread(f"{at}: a shot's reverse is neither true nor false")
+                y.update({"reverse": True} if x["reverse"] else {})      # its finished clip runs backwards (storypics._back)
             got.append(y)
         for l in lines:
             if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
@@ -409,7 +412,8 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
-              "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
+              "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>,
+              "reverse": <true only when the finished clip runs BACKWARDS (what fell flies up again): start, act and end then say how it is filmed, and the viewer sees the end first; else leave it out>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "bed, heart (notes on the heart's own beats) or out",
              "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>}]},
@@ -560,12 +564,16 @@ Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb 
 At most three entries in each list, the worst first; an empty list when there is nothing. Below is a reading of another story: be as exact as that, name the beat and the reason, never the taste."""
 MOST_TOKENS = 16000
 
+def seen(x):
+    """A shot as the viewer sees it: how it begins -> how it ends; one that runs backwards begins with its end."""
+    return " -> ".join((x["end"], x["start"]) if x.get("reverse") else (x["start"], x["end"]))
+
 def _plain(st):
     """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""
     who = {f["id"]: f["who"] for f in st["figures"]}; out = [f"TITLE: {st['title']}", f"THE POWER: {st['power']}. ITS RULE: {st['rule']}", f"PLANTED IN THE FIRST PICTURE: {st['plant']['what']}"]
     for k, b in enumerate(st["beats"], 1):
         out.append(f"{k}. ({beat_s(b):g} s) " + " ".join(f"{'NARRATOR' if l['who'] == NARRATOR else who[l['who']].upper()} [{l['tone']}]: \"{l['say']}\"" for l in b["lines"]) + (" (no words)" if not b["lines"] else "")
-                   + " | SEEN: " + " / ".join(f"{x['start']} -> {x['end']}" for x in b["shots"]))
+                   + " | SEEN: " + " / ".join(seen(x) for x in b["shots"]))
     return "\n".join(out)
 
 def opened(st, k, why, told=()):
@@ -595,7 +603,7 @@ def retell(st, ep):
     "" = switched off, or no answer: nothing is held."""
     from whatifs.models import ask
     if not S("STORY_RETELL_ON", bool): return ""
-    try: out = _t(ask("story_retell", RETELL, "\n".join(f"{x['start']} -> {x['end']}" for b in st["beats"] for x in b["shots"]), want_json=False, max_tokens=1500, temperature=0.3, episode=ep), 1500); why = "an empty answer"
+    try: out = _t(ask("story_retell", RETELL, "\n".join(seen(x) for b in st["beats"] for x in b["shots"]), want_json=False, max_tokens=1500, temperature=0.3, episode=ep), 1500); why = "an empty answer"
     except Exception as e: out, why = "", scrub(e)[:120]
     if not out: log(f"Short {ep}: nobody told the story back from its pictures ({why}): the judge reads it without that, nothing is held", "WARN", ep)
     return out
