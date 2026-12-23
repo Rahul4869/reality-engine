@@ -92,8 +92,8 @@ def test_buy_runs_mains_code_on_attempt_1_only():
 def test_artifacts_and_retention():
     j = _y()["jobs"]
     ups = {(n, s["with"]["name"]): s for n in j for s in _uses(j[n], "actions/upload-artifact")}
-    assert {k: v["with"]["retention-days"] for k, v in ups.items()} == {("gate", "sample-prev"): 1, ("gate", "sample-gate-${{ github.run_attempt }}"): 90,
-                                                                       ("buy", "sample-ledger-${{ github.run_attempt }}"): 90, ("buy", "sample-bought"): 3,
+    assert {k: v["with"]["retention-days"] for k, v in ups.items()} == {("gate", "sample-prev"): 1, ("gate", "sample-gate-${{ github.run_attempt }}"): 14,
+                                                                       ("buy", "sample-ledger-${{ github.run_attempt }}"): 14, ("buy", "sample-bought"): 3,
                                                                        ("assemble", "sample-small"): 3, ("assemble", "sample-full"): 3}
     assert all(s["uses"] == "actions/upload-artifact@v6" for s in ups.values())
     later = {k: v for k, v in ups.items() if k[0] in ("buy", "assemble")}

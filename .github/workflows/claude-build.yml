@@ -40,15 +40,16 @@ on:
         required: false
         default: "2"
         type: string
-permissions:
-  contents: write
-  pull-requests: write
-  issues: write
-  actions: read
-  id-token: write
+permissions: {}          # the last rows, order 9 b (zizmor, excessive-permissions): each job names its own rights; a job added later starts with none
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+      issues: write
+      actions: read
+      id-token: write
     timeout-minutes: ${{ fromJSON(inputs.max_minutes || '90') }}
     concurrency:
       group: build

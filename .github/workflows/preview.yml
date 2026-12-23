@@ -9,7 +9,6 @@ on:
     types: [opened]
 permissions:
   contents: read
-  issues: write
 jobs:
   preview:
     if: github.event_name == 'workflow_dispatch'
@@ -61,6 +60,9 @@ jobs:
           retention-days: 3
   decide:
     if: github.event_name == 'issues' && github.event.issue.user.login == github.repository_owner && (startsWith(github.event.issue.title, 'APPROVE DRAFT') || startsWith(github.event.issue.title, 'REJECT DRAFT') || startsWith(github.event.issue.title, 'PICK EP') || startsWith(github.event.issue.title, 'APPROVE SHEET') || startsWith(github.event.issue.title, 'REDO SHEET') || startsWith(github.event.issue.title, 'MODE ') || startsWith(github.event.issue.title, 'ACT A'))
+    permissions:          # the last rows, order 9 b (zizmor, excessive-permissions): only this job closes an issue; the job in which a model writes a script never could need it
+      contents: read
+      issues: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

@@ -40,6 +40,7 @@ TABLE = {
     "recharge": (MONEY, "A balance needs you", "recharge it on its own page", "what you add", "the work that needs it waits"),
     "drive_full": (MONEY, "Your Google Drive is full", "make room in Drive", FREE, "no new Short is started until there is room"),
     "sheet_full": (DEADLINE, "Your Google Sheet is nearly full", "copy the Sheet, then delete the oldest rows of its fullest tab", FREE, "you are reminded next month"),
+    "log_look": (DEADLINE, "Something private stands in a public log", "do the numbered steps on the card", FREE, "nothing stops; what stands there stays open to everyone"),
     "studio_look": (DEADLINE, "YouTube Studio needs your eye", "do the numbered clicks on the card", FREE, "nothing stops; you are asked again only when something new is due"),
     "backup_bad": (DEADLINE, "A backup of your Google Sheet is not whole", "make a copy of the Sheet by hand: File, then Make a copy", FREE, "the next weekly backup is tested"),
     "film_changed": (STOPS, "YouTube changed one of your films", "look at it in Studio", FREE, "the other films go on"),

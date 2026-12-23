@@ -1,7 +1,7 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import csv, datetime as dt, html, io, json, os, re, statistics, zipfile
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting, env
 
 EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
@@ -253,6 +253,22 @@ def yearly_look(now=None):
             "2. The bank card at Google, Anthropic, ElevenLabs and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)
     set_setting("YEARLY_LOOK_YEAR", y); return r
+
+def log_card(path):
+    """The last rows, order 9 a (23 Dec 2026): what the month's look through our public job logs and stored files found (tools/logscan.py: {month, read, unread, finds: [{run, file, line, name}]}), on
+    ONE card a month with what to do: the page's logs away, and a found key made new. Nothing found = nothing sent. The found text itself is never here: the reader never writes it down."""
+    from tools import logscan as LS
+    from whatifs import notify as NT
+    with open(path, encoding="utf-8") as f: d = json.load(f)
+    finds = d["finds"]; log(f"the month's logs: {d['read']} read, {d['unread']} not read, {len(finds)} places found", "WARN" if finds or d["unread"] > d["read"] else "INFO")
+    if not finds: return ""
+    kinds = {f["name"] for f in finds}; keys = sorted(LS.PLAIN[k][0] for k in kinds if LS.PLAIN[k][1] == "key"); rest = sorted(LS.PLAIN[k][0] for k in kinds if LS.PLAIN[k][1] != "key")
+    runs = list(dict.fromkeys(f["run"] for f in finds)); pages = " ".join(f"https://github.com/{env('GH_REPO')}/actions/runs/{r}" for r in runs[:5]) + (f" and {len(runs) - 5} more" if len(runs) > 5 else "")
+    text = (f"Anyone can open the pages of our robot's work. This month's look found there: {', '.join(keys + rest)}. 1. Open each page below, tap the three dots at the top right, then Delete all logs; "
+            f"a stored file at the bottom of the page goes with its bin. " + (f"2. Somebody may have read it, so make a new key at its seller ({', '.join(keys)}), put it in the place of the old one (GitHub, Settings, "
+            "Secrets and variables, Actions), and delete the old one at the seller. " if keys else "") + f"Pages: {pages}")
+    r = NT.send("log_look", text, [("Done", "OK")], tier="now" if keys else "week", default="nothing stops; what stands there stays open to everyone", expires_h=24 * 28, dedupe_key=f"log_look|{d['month']}")
+    return r
 
 STUDIO_FILMS = 10                       # new public films until his eye on the claims is due again
 

@@ -1,0 +1,48 @@
+name: Log look
+# The last rows, order 9 a (23 Dec 2026): once a month the public logs and stored files of the last 31 days are read for keys and private details (tools/logscan.py). The step that reads holds no key of
+# ours; its own log says numbers only. The step that tells makes one card when something was found (caretaker.log_card); nothing found = nothing sent. The secret LOGSCAN_WORDS (his private words, with
+# commas between them) is optional: without it nobody looks for them.
+on:
+  schedule:
+    - cron: "17 1 2 * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300          # up to 1,900 requests, 6 seconds apart: the hourly job needs its own part of GitHub's 1,000 an hour
+    concurrency:
+      group: logscan
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Read the month's logs (prints numbers only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LOGSCAN_WORDS: ${{ secrets.LOGSCAN_WORDS }}
+        run: python tools/logscan.py --month "$RUNNER_TEMP/finds.json"
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5" "cryptography>=42,<46"
+      - name: One card, only when something was found
+        env:
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+          G_REFRESH: ${{ secrets.G_REFRESH }}
+          G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+          OWNER_EMAIL: ${{ secrets.OWNER_EMAIL }}
+          GH_REPO: ${{ github.repository }}
+          WA_TOKEN: ${{ secrets.WA_TOKEN }}
+          WA_PHONE_ID: ${{ secrets.WA_PHONE_ID }}
+          WA_WABA_ID: ${{ secrets.WA_WABA_ID }}
+          OWNER_WA: ${{ secrets.OWNER_WA }}
+          CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
+          CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
+          CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+        run: python -m whatifs.cli logcard "$RUNNER_TEMP/finds.json"

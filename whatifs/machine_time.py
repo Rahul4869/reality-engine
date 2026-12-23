@@ -1,6 +1,6 @@
 """Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import json, math, datetime as dt
+import json, math, re, datetime as dt
 from whatifs.core import S, set_setting, env, log, now_utc, iso, parse_iso, FAKE, scrub
 
 API = "https://api.github.com"
@@ -92,6 +92,25 @@ def billed(job, since, now=None, first=None):
     slim = "ubuntu-slim" in (job.get("labels") or [])
     if not slim and repo_public(): return 0.0
     return _minutes(job, since, now, first) * _pairs("MACHINE_RATES")["slim" if slim else "std"]
+
+PRICE_PAGE = "https://docs.github.com/en/billing/reference/actions-runner-pricing"
+_PRICE_ROW = re.compile(r"(?<!\w)actions_linux(_slim)?(?!\w)[^$\n]*\$\s*(\d+(?:\.\d+)?)")
+
+def read_price(now=None, fetch=None):
+    """The last rows, order 10 a (23 Dec 2026): GitHub's own price page, read once a month (tried once a day until it answers), moves MACHINE_RATES by itself; it asks nobody. MACHINE_PRICE_READ keeps
+    "day of the last good read|day of the last try". A page without both prices, the small machine dearer than the big one, or a price more than five times off the one we hold changes nothing."""
+    now = now or now_utc(); day = now.date().isoformat(); good, _, tried = str(S("MACHINE_PRICE_READ") or "").partition("|")
+    if good[:7] == day[:7] or tried == day or (FAKE and fetch is None): return ""
+    set_setting("MACHINE_PRICE_READ", f"{good}|{day}")
+    if fetch is None: from whatifs.drift import _fetch_page as fetch
+    try: seen = {("slim" if m.group(1) else "std"): float(m.group(2)) for m in _PRICE_ROW.finditer(re.sub(r"_\s+", "_", fetch(PRICE_PAGE)))}
+    except Exception as e: log(f"GitHub's price page was not read ({scrub(e)[:100]}): the prices we hold stand", "WARN"); return ""
+    held = _pairs("MACHINE_RATES")
+    if set(seen) != {"std", "slim"} or not 0 < seen["slim"] <= seen["std"] or any(not held[k] / 5 < v < held[k] * 5 for k, v in seen.items()):
+        log(f"GitHub's price page gave no usable price ({seen}): the prices we hold stand", "WARN"); return ""
+    if any(abs(held[k] - v) > 1e-9 for k, v in seen.items()):
+        set_setting("MACHINE_RATES", f"std={seen['std']:g},slim={seen['slim']:g}"); log(f"GitHub's machine prices changed on its own page: {seen['std']:g} and {seen['slim']:g} USD a minute (they were {held['std']:g} and {held['slim']:g})")
+    set_setting("MACHINE_PRICE_READ", f"{day}|{day}"); return day
 
 def _since(now):
     first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
@@ -390,6 +409,8 @@ def each_tick(now=None):
             st = _state(now)
             if not st.get("err"): st["err"] = iso(now); set_setting("MACHINE_TIME_STATE", json.dumps(st, separators=(",", ":"), sort_keys=True))
         except Exception as y: log(f"machine time: the failed count was not recorded ({scrub(y)[:120]})", "WARN")
+    try: read_price(now)
+    except Exception as x: log(f"GitHub's price page: {scrub(x)[:160]}", "WARN")
     try: read_bill(now)
     except Exception as x: log(f"GitHub's own bill was not read ({type(x).__name__}) - the pipeline's count is shown", "WARN")
     try: watch(now)

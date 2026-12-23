@@ -280,6 +280,8 @@ def main():
             m = re.match(r"^FIX (EP\w+)$", (sys.argv[2] if len(sys.argv) > 2 else "").strip())
             if not m: raise SystemExit("usage: python -m whatifs.cli fixheld 'FIX <episode id>'")
             res = fix_held(m.group(1)); print(json.dumps({k: res.get(k) for k in ("ok", "held", "episode", "yt", "problems")}, default=str))
+        elif cmd == "logcard":                                            # the last rows, order 9 a: logscan.yml -> one card when the month's logs held a key or a private detail
+            from whatifs.caretaker import log_card; log_card(sys.argv[2])
         elif cmd == "prready":                                            # v8.9: change-ready email with a one-click merge link
             from whatifs.manage import pr_ready; pr_ready()
         elif cmd == "preview":                                            # v8.10: Script Preview (scout + writers' room only, emailed as a DRAFT)

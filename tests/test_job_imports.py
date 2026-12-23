@@ -30,6 +30,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
+             ("logscan.yml", "look"): ["logcard", "snapshot"],          # the last rows, order 9 a: the month's finds -> his card
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("claude-build.yml", "build"): "Claude Code works there; whatifs runs only in the commands it types (gen_docs, Plan Guard, tests), under repair.yml's own list",
@@ -37,7 +38,7 @@ NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and th
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
-           "wa_templates": ["wa_templates"]}
+           "wa_templates": ["wa_templates"], "logcard": ["logcard", "finds.json"]}
 
 DRIVER = r'''
 import base64, importlib, importlib.abc, json, os, runpy, sys, traceback
@@ -219,7 +220,11 @@ for scenario in SCEN:
         if scenario == "previewdecide": st.append("Script_Previews", [{"draft_id": "DRAFT20261206", "status": "DRAFT"}])      # his tap on an open draft
         if scenario == "prready":                           # a pull request run, as Checks passes it (the mail itself is fake)
             os.environ.update(GH_REPO="o/r", PR_NUMBER="41", PR_TITLE="A test change", PR_URL="https://github.com/o/r/pull/41")
-        cli(scenario, *json.loads(os.environ["JOB_COMMANDS"])[scenario])
+        cmd = json.loads(os.environ["JOB_COMMANDS"])[scenario]
+        if scenario == "logcard":                           # one find: the card is written
+            os.makedirs(os.environ["WI_WORK"], exist_ok=True); cmd = [cmd[0], os.path.join(os.environ["WI_WORK"], cmd[1])]
+            json.dump({"month": "2026-12", "read": 1, "unread": 0, "finds": [{"run": 1, "file": "a.txt", "line": 1, "name": "email"}]}, open(cmd[1], "w"))
+        cli(scenario, *cmd)
 json.dump(results, open(OUT, "w"))
 '''
 

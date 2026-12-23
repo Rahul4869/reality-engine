@@ -128,6 +128,12 @@ jobs:
           python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
           python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"          # v12 B0b: the episode id + failed checks as annotations (the id reproduces the run: tools/sweep.py)
           exit "$rc"
+      - name: Holes in the workflows (zizmor, offline; what is left on purpose stands in zizmor.yml with its reason)
+        if: ${{ !cancelled() && matrix.shard == 1 }}          # the last rows, order 9 b: once a run, also when a test was red
+        timeout-minutes: 5
+        run: |
+          pip install -q --no-deps "zizmor==1.33.1" || { echo "::warning::zizmor could not be fetched: the workflows were not read for holes on this run"; exit 0; }
+          zizmor --offline --no-progress --min-severity high --config zizmor.yml .github/
   ready_mail:
     # AF-L7d (audit M4): the change-ready mail runs on a second machine, only after every check above passed, from main's code - never from the
     # pull request's tree - so a pull request's code never runs beside the Sheet, Google, WhatsApp and merge keys

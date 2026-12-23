@@ -1,0 +1,12 @@
+# What zizmor (step "Holes in the workflows" of checks.yml, severity high) may leave, each with its reason. First run, 23 Dec 2026: 125 findings read one by one; the five "excessive-permissions" were
+# mended (claude-build.yml, preview.yml); the rest stands here. A new finding of any other kind or place holds the change.
+rules:
+  unpinned-uses:          # 118 places
+    config:
+      policies:
+        "actions/*": ref-pin                              # GitHub's own steps, run on GitHub's own machines: whoever could move their tags already owns the machine; a fingerprint would stand still, and nobody is here to move it
+        "anthropics/claude-code-action": ref-pin          # the maker of the model that gets that job's key anyway; the job holds no Sheet, WhatsApp, owner or merge key (AF-L7a)
+        "*": hash-pin                                     # anybody else's step only by its fingerprint
+  dangerous-triggers:
+    ignore:
+      - repair.yml:3                                      # the Repair Bot must wake when a job failed; its `if` lets through only this repository's own runs of main, never a pull request's or a fork's

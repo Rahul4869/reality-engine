@@ -24,6 +24,25 @@ def _cells(row): return [c.strip() for c in str(row.get("cells") or "").split(",
 def _val(c):
     try: return str(S(c))
     except Exception: return None
+# The last rows, order 10 (23 Dec 2026): a duty a program can do is never told to him, not even late (a row of the seed with "by"). Each answers with the words of its proof, or "" = not yet.
+def _machine_price(st, now):
+    good = _day(str(S("MACHINE_PRICE_READ") or "").partition("|")[0])
+    return f"GitHub's price page was read on {good}" if good and (now.date() - good).days <= 35 else ""
+def _first_build(st, now):
+    """The first change the organisation built itself that is in main and not taken back (tab Tickets, class E; execute._verify_build reads its tests and sends a revert when they are red) has stood
+    STOOD_DAYS days, and of the last 100 finished runs on main the newest of every job is not red."""
+    from whatifs.manage import _gh
+    at = {}
+    for r in st.rows("Lever_Changes"):
+        if r.get("action") == "merged": at[r.get("ticket_id")] = parse_iso(r.get("ts"))
+    t = next((r for r in sorted(st.rows("Tickets"), key=lambda r: str(r.get("created"))) if r.get("lever_class") == "E" and r.get("state") == "verified" and at.get(r.get("id"))), None)
+    if t is None or now - at[t["id"]] < dt.timedelta(days=STOOD_DAYS): return ""
+    last = {}
+    for r in sorted(_gh("/actions/runs?branch=main&status=completed&per_page=100")["workflow_runs"], key=lambda r: str(r.get("created_at"))): last[r["name"]] = r.get("conclusion")
+    return f"change #{t['pr']} stood {STOOD_DAYS} days with green jobs" if last and "failure" not in last.values() else ""
+STOOD_DAYS, PROGRAMS = 7, {"machine_price": _machine_price, "first_build": _first_build}
+def _programs():
+    with open(SEED, encoding="utf-8") as f: return {r["what"]: PROGRAMS[r["by"]] for r in json.load(f) if r.get("by")}
 def _snapshot(cells): return json.dumps({c: _val(c) for c in cells}, sort_keys=True)
 def _key(kind, row): return f"{kind}|{row['date']}|{row['what']}"
 
@@ -109,8 +128,13 @@ def sweep(now=None, st=None):
     if not on(): return 0
     st = st or store(); now = _utc(now); today = now.date(); sent = 0
     from whatifs import notify as NT
-    _resolve(st)
+    _resolve(st); mine = _programs()
     for r in due(now, AHEAD_DAYS, st):
+        if r["what"] in mine:
+            try: how = mine[r["what"]](st, now)
+            except Exception as e: how = ""; log(f"a duty the program does was not looked at: {scrub(e)[:120]}", "WARN")
+            if how: _close(st, r["date"], r["what"], now, f"by the program: {how}")
+            continue
         cells, d = _cells(r), _day(r["date"])
         try: was = json.loads(r.get("was") or "{}")
         except ValueError: was = {}

@@ -62,7 +62,7 @@ jobs:
           path: |
             out/gate.json
             out/card.json
-          retention-days: 90
+          retention-days: 14
       - name: Go (only after the gate's figures are kept)
         id: ok
         if: steps.gate.outputs.go == 'true'
@@ -106,7 +106,7 @@ jobs:
         with:
           name: sample-ledger-${{ github.run_attempt }}
           path: out/ledger/
-          retention-days: 90
+          retention-days: 14
           if-no-files-found: ignore
       - name: What was bought (kept even when the job fails or is cancelled)
         if: always()

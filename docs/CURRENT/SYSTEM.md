@@ -298,6 +298,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | google_signin.yml | Google Sign-in (one time) | - | workflow_dispatch | - |
 | keepalive.yml | Keep Alive | 0 3 1,15 * * | workflow_dispatch | - |
 | learn.yml | Learning Loop | 41 9 * * * | workflow_dispatch | learn |
+| logscan.yml | Log look | 17 1 2 * * | workflow_dispatch | logcard |
 | merge.yml | Merge change | - | issues | - |
 | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
 | preprod.yml | Pre-production | 17 * * * * | workflow_dispatch | preprod |
@@ -652,6 +653,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/livesim_ready.py | The ready film of tools/livesim.py: where the pipeline cuts, zooms and measures a film with ffmpeg, a small finished file stands in its place, with the cuts of the Short's own plan as its record. |
 | tools/livesim_words.py | The words tools/livesim.py's offline models say where whatifs/fakes.py repeats itself: a writer that hears its brief, and what-ifs that do not run dry by the fake's own poverty. |
 | tools/livesim_world.py | The outside world of tools/livesim.py: every service the pipeline asks, answered at the wire (requests) from one memory. Nothing here is the pipeline's; nothing here calls out. |
+| tools/logscan.py | Reads this repository's public job logs and stored files for keys and private details: prints file, line and the NAME of a pattern, never the match. |
 | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
 | tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
 | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |
@@ -1158,6 +1160,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A public fact is wrong | fact_wrong | card | needs | nothing changes; it is reported in the morning message |
 | Google Sheet nearly full | sheet_full | card | needs | nothing changes; it is reported in the morning message |
 | A look in YouTube Studio | studio_look | card | needs | nothing changes; it is reported in the morning message |
+| Something private in a public log | log_look | card | needs | nothing changes; it is reported in the morning message |
 | A backup is not whole | backup_bad | card | needs | nothing changes; it is reported in the morning message |
 | A dated duty of yours | duty | card | needs | it waits on your list |
 | Shorts are being kept | shorts_kept | card | needs | nothing changes; it is reported in the morning message |
