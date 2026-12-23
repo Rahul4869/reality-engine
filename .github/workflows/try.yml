@@ -1,0 +1,30 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "rehearsal"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          rm .github/workflows/try.yml
+          set +e; node --test mission_control/test_worker.mjs > node.txt 2>&1; n=$?; tail -12 node.txt; python tools/plan_guard.py; g=$?; mkdir -p fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"; WI_FAKE=1 WI_SMALL=1 WI_WORK=rh python -m whatifs.cli rehearsal > out.txt 2>&1; r=$?; grep -E "FAILED|held|Error|WARN" out.txt | tail -40; tail -5 out.txt; echo "node $n guard $g rehearsal $r passed"; rc=$((n+g+r))
+          echo "TRYEND"; exit $rc
