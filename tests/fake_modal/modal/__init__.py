@@ -46,7 +46,32 @@ class Volume:
     def listdir(self, path, **k):
         _say(f"listing a volume of {WORKSPACE}")
         if CFG.get("no_weights") and not os.path.exists(os.environ["FAKE_MODAL_LOG"] + ".fetched"): return []
-        return [_Entry(sys.modules["__main__"].MARK)]
+        main = sys.modules["__main__"]; return [_Entry(m) for m in (*getattr(main, "MARKS", {}), getattr(main, "MARK", "")) if m]
+    def read_file(self, path):
+        yield ("another commit" if CFG.get("old_weights") and not os.path.exists(os.environ["FAKE_MODAL_LOG"] + ".fetched") else sys.modules["__main__"].MARKS[path.strip("/")]).encode()
+
+
+class Workspace:
+    """The meter of the account (FELTM): FAKE_MODAL's meter = the dollars of this month's credit that are gone; without it the client may not read it."""
+    @classmethod
+    def from_context(cls): return cls()
+    @property
+    def billing(self): return self
+    def summary(self, cycle=None):
+        import types
+        if "meter" not in CFG: raise exception.PermissionDeniedError(f"{WORKSPACE} may not read its bill")
+        return types.SimpleNamespace(metered_cost=CFG["meter"] + 0.5, billed_cost=0, adjustments={"Credits": -CFG["meter"], "Free storage": -0.5})
+
+
+def _anew(name, args, b):
+    """One machine of a PC without fork: the file that asked is read again under its own name, and its function runs there."""
+    try:
+        out = getattr(sys.modules["__main__"], name).fn(*args)
+        if hasattr(out, "__next__"):
+            for x in out: b.send(("y", x))
+        else: b.send(("r", out))
+        b.send(("end", None)); b.close(); os._exit(0)
+    except BaseException as e: b.send(("err", f"{type(e).__name__} in {LINK}")); os._exit(1)
 
 
 class Function:
@@ -54,7 +79,8 @@ class Function:
 
     def _machine(self, args):
         _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=self.opts.get("retries"), max_containers=self.opts.get("max_containers"))
-        ctx = mp.get_context("fork"); a, b = ctx.Pipe(duplex=False)
+        fork = "fork" in mp.get_all_start_methods(); ctx = mp.get_context("fork" if fork else "spawn"); a, b = ctx.Pipe(duplex=False)
+        if not fork: p = ctx.Process(target=_anew, args=(self.name, args, b), daemon=True); p.start(); b.close(); return p, a      # a PC without fork: a fresh Python reads the file again, as a container does
         def run():
             a.close(); out = self.fn(*args)
             if hasattr(out, "__next__"):
