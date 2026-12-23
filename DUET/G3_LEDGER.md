@@ -589,3 +589,9 @@ How to read a row
 | setup() | changed | manage.py:2461 | tools/demo.py:31 own_sheet (+4) | reads META_ON TRUE, PREMISE_BENCH_ON TRUE | test_v12_owner::test_every_row_of_the_table | same |
 | CREDIT_KEPT_USD | new | org/finance.py:473 | org/finance.py:491 ahead | data | through ahead: test_tiny_numbers::test_judge_from_is_written_once_at_the_first_resume_and_a_later_pause_never_moves_it | same |
 | ahead() | changed | org/finance.py:476 | governor.py:494 month_fit (+2) | reads CREDIT_AHEAD_ON TRUE | test_tiny_numbers::test_judge_from_is_written_once_at_the_first_resume_and_a_later_pause_never_moves_it | same |
+
+## my own mends: what the whole suite found (1 rows)
+
+| function or cell | new or changed | file:line (whatifs/) | live caller | on or off | test | text |
+|---|---|---|---|---|---|---|
+| TICK_TABS: + "Models" | changed | manage.py:412 | manage.py:418 tick | on | test_job2b_tick::test_an_idle_tick_reads_its_tabs_in_one_request_and_never_reads_a_tab_again_it_did_not_write | own |
