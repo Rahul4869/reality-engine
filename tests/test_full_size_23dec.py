@@ -53,3 +53,24 @@ def test_a_real_short_offline_has_the_row_and_a_small_one_is_told_once(monkeypat
     monkeypatch.setattr(PUB, "yt_size", lambda vid: (720, 1280)); _short(monkeypatch, setting, "SHSZ2", now=NOW, premise="What if the wind stopped?")
     y = _recs("SHSZ2")["youtube"]; assert y["state"] == REL.FLAWED and y["receipts"]["size"][0] == REL.DRIFT
     said = [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == "short_part|SHSZ2"]; assert len(said) == 1 and "full size" in said[0]["text"] and "720 x 1280" in said[0]["text"]
+
+def test_a_full_size_file_that_youtube_still_shows_in_sd_is_no_good_film(monkeypatch):
+    """23 Dec 2026 (help desk 4: two films stood as SD 13 and 5 hours after posting): the file YouTube holds may be full size while its viewers get SD. It waits its settling time, then the row is bad."""
+    monkeypatch.setattr(PUB, "yt_size", lambda vid: (1080, 1920)); sd, hd = {"processed": True, "hd": False}, {"processed": True, "hd": True}
+    assert REL._size_receipt("ytA", hd, False)[0] == REL.KEPT and REL._size_receipt("ytA", hd, True)[0] == REL.KEPT
+    assert REL._size_receipt("ytA", sd, False)[0] == REL.WAITING
+    st, why = REL._size_receipt("ytA", sd, True); assert st == REL.DRIFT and "SD" in why
+    monkeypatch.setattr(PUB, "yt_size", lambda vid: None); assert REL._size_receipt("ytA", sd, True)[0] == REL.DRIFT and REL._size_receipt("ytA", hd, True)[0] == REL.SKIPPED      # the size never said: SD is still SD
+    monkeypatch.setattr(PUB, "yt_size", lambda vid: (720, 1280)); assert "720 x 1280" in REL._size_receipt("ytA", sd, False)[1]      # a small file is told at once, with its size
+
+def test_a_short_still_in_sd_after_its_day_is_flawed_and_told_once(monkeypatch, setting):
+    PUB.FAKE_FAULTS["youtube"] = {"sd": True}; _short(monkeypatch, setting, "SHSD1", now=NOW, premise="What if the wind stopped?")
+    y = _recs("SHSD1")["youtube"]; assert y["receipts"]["size"][0] == REL.WAITING and y["state"] == REL.OPEN
+    said = lambda: [r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == "short_part|SHSD1"]; REL.settle(now=NOW + dt.timedelta(hours=5)); assert _recs("SHSD1")["youtube"]["state"] == REL.OPEN and not said()
+    for h in (25, 26): REL.settle(now=NOW + dt.timedelta(hours=h))
+    y = _recs("SHSD1")["youtube"]; assert y["receipts"]["size"][0] == REL.DRIFT and y["state"] == REL.FLAWED and len(said()) == 1 and "SD" in said()[0]["text"]
+
+
+def test_a_short_that_turns_hd_within_its_day_is_good(monkeypatch, setting):
+    PUB.FAKE_FAULTS["youtube"] = {"sd": True}; _short(monkeypatch, setting, "SHSD2", now=NOW, premise="What if the wind stopped?"); PUB.FAKE_FAULTS.clear()
+    REL.settle(now=NOW + dt.timedelta(hours=3)); assert _recs("SHSD2")["youtube"]["receipts"]["size"] == [REL.KEPT, "1080 x 1920"]
