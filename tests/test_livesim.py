@@ -1,4 +1,5 @@
 """tools/livesim.py: its checks see a break, a ref is lived on its own code; and (in GitHub's strict run, WI_NO_SKIPS=1, or with LIVESIM_SHORT=1: it takes about three minutes and Linux) ten days of the real jobs with two troubles."""
+import json
 import os
 import pathlib
 import pickle
@@ -13,17 +14,22 @@ import pytest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
-@pytest.fixture(scope="module")
-def life():
+def _lived(letter, *more):
     if "1" not in (os.environ.get("LIVESIM_SHORT"), os.environ.get("WI_NO_SKIPS")): pytest.skip("the ten-day life takes about three minutes (175 s on GitHub, 23 Dec 2026): LIVESIM_SHORT=1 runs it; the strict run always does")
     if not hasattr(os, "fork"): pytest.skip("each job of the life is a process of its own (os.fork): Linux only")
     if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
     d = pathlib.Path(tempfile.mkdtemp(prefix="livesim_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
-    r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", "s", "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
+    r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", letter, *more, "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
     table = (d / "life.md").read_text(encoding="ascii"); shutil.rmtree(d, ignore_errors=True)
     return dict(w, table=table)
+
+@pytest.fixture(scope="module")
+def life(): return _lived("s")
+
+@pytest.fixture(scope="module")
+def story_life(): return _lived("g", "--days", "4")
 
 
 def kinds(life, kind): return [b for b in life["breaks"].values() if b["kind"] == kind and not b["own"]]
@@ -41,6 +47,18 @@ def test_what_must_hold_every_day_holds_in_the_short_life(life):
     assert not kinds(life, "money"), kinds(life, "money")            # never over the month's cap
     assert not kinds(life, "job"), kinds(life, "job")                # no job red but the one the life itself killed
     assert not kinds(life, "observer"), kinds(life, "observer")      # every day's figures were read
+
+
+def _rows(life, tab): t = life["tabs"].get(tab) or [[]]; return [dict(zip(t[0], r)) for r in t[1:]]
+
+
+def test_the_story_road_lives_its_days(story_life):
+    """24 Dec 2026: with STORY_ON TRUE the same promises hold every day, each story is told once and in the order of the first list, and nothing of the older road is begun or bought for a Short."""
+    for kind in ("double", "judge", "money", "job", "observer", "story"): assert not kinds(story_life, kind), kinds(story_life, kind)
+    assert len(story_life["lines"]) == 4 and sum(x["public"] for x in story_life["lines"]) >= 1 and not story_life["roles"].get("short_script") and len(story_life["roles"]["story_writer"]) >= 1
+    first = [json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first", n).read_text(encoding="utf-8"))["id"] for n in json.loads(pathlib.Path(ROOT, "whatifs", "data", "story", "first.json").read_text(encoding="utf-8"))["stories"]]
+    shorts = {r["id"]: r for r in _rows(story_life, "Specials") if r["kind"] == "short"}; told = [(r["short_id"], r["id"]) for r in _rows(story_life, "Stories") if r["kind"] == "story"]; made = [s for i, s in told if shorts[i].get("made")]
+    assert shorts and all(r["slate"].startswith("story:") for r in shorts.values()) and len(made) >= 2 and len(set(made)) == len(made) and [s for _i, s in told][:len(first)] == first[:len(told)], told
 
 
 def test_a_break_is_seen():
@@ -96,7 +114,7 @@ def test_every_stand_in_of_the_ready_film_takes_what_the_real_step_is_given():
     from tools import livesim_ready as LR
     from whatifs import contract as CON
     kit = types.SimpleNamespace(small_clip=lambda: "", picture=lambda k: b""); pairs = []; was = CON.FEATURES
-    try: LR.install(types.SimpleNamespace(kit=kit), None, None, lambda real, new: pairs.append((real, new)))
+    try: L_ = types.SimpleNamespace(kit=kit, special={"machine": True}); LR.install(L_, None, None, lambda real, new: pairs.append((real, new))); LR.story(L_, lambda real, new: pairs.append((real, new)))
     finally: CON.FEATURES = was
     assert len(pairs) >= 10
     for real, new in pairs:

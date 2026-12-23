@@ -22,7 +22,12 @@ def install(life, job, clock, put):
     def assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
         with open(standing(life.kit, total), "rb") as f: data = f.read()
         ep = os.path.splitext(os.path.basename(out))[0]; note = (f"LIVESIM:{ep}:{float(total):.2f}:" + ",".join(f"{float(s['start']):.2f}" for s in shots) + f"|{grade[:12]}|{lift}|{len(clips)}").encode()
+        if getattr(life, "special", {}).get("story"):           # a story is measured by ear as well (storyrun.heard): its own mix stands under the ready picture
+            t = out + ".own.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", standing(life.kit, total), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", t], check=True)
+            with open(t, "rb") as f: data = f.read()
+            os.remove(t)
         with open(out, "wb") as f: f.write(data + struct.pack(">I", 8 + len(note)) + b"free" + note)
+        return out
     def record(path):
         with open(path, "rb") as f: f.seek(max(0, os.path.getsize(path) - 2000)); m = re.search(rb"LIVESIM:([\w-]+):([\d.]+):([\d.,]*)\|", f.read())
         return (float(m.group(2)), [float(x) for x in m.group(3).split(b",") if x and float(x) > 0.05]) if m else None
@@ -44,3 +49,36 @@ def install(life, job, clock, put):
     put(SH._frame_at, lambda clip, t, out: open(out, "wb").write(life.kit.picture(hashlib.md5(f"{clip}{t}".encode()).hexdigest())) and None); put(SH._loop_diff, lambda path: 0.009); put(SH.regrade, lambda made, shots: {})
     put(ST.small_copy, lambda path, out, seconds=None: shutil.copyfile(path, out))
     CON.FEATURES = [(a, b, (lambda ctx: (CON.PASS, "the ready film of the life (not measured)")) if b == "short_file" and a in PASSED else c, *d) for a, b, c, *d in CON.FEATURES]
+
+def story(life, put):
+    """What the story road needs beside it: a shot that code moves (storypics.moved) is a small clip. Its voices, pictures, clips and looks are all asked and paid at the pipeline's own doors; its sound is made and measured for real."""
+    from whatifs import storypics as SP
+    def moved(img, out, secs, k, fps=30): shutil.copyfile(life.kit.small_clip(), out); return out
+    put(SP.moved, moved)
+    if life.special.get("machine"): machine(life, put)
+
+def machine(life, put):
+    """The free machines answer: freemotion.Film with its orders, its money stop, its rows on tab Free_Motion and its looks stays the pipeline's own; only the client's process (freemotion._Up) is stood in.
+    A take has the size that was ordered, takes the machine's own measured seconds and costs its own rate, the wait behind it too. Kinder than the real one: a machine is always free and no take is faulty."""
+    import io, time
+    from PIL import Image
+    from whatifs import freemotion as FM
+    CP, CM = FM.CP, FM.CM
+    class Up(FM._Up):
+        on = False
+        def up(self): return self.on and time.time() < self.free + self.wait
+        def usd(self): return self.count + (min(time.time() - self.free, self.wait + FM.SLACK) * self.rate if self.on else 0.0)
+        def most(self): return self.count + (self.wait + FM.SLACK) * self.rate if self.up() else self.usd()
+        def ask(self, order, allow, limit):
+            warm = self.up(); self.count = self.usd(); w, jobs = self.what, order["jobs"]; load = 0 if warm else (CM.TAKES_LOAD_S + CM.FIRST_S if w == "clip" else CP.MODELS[w]["load_s"] + CP.MODELS[w]["first_s"])
+            s = load + sum((CM.take_s(j) if w == "clip" else CP.take_s(w, j)) * j["tries"] for j in jobs); at = os.path.join(self.d, str(self.n)); os.makedirs(at, exist_ok=True); takes = []
+            for j in jobs:
+                for t in range(j["tries"]):
+                    key = f"{order['name']}|{j['i']}|{t}|{j['seed']}"; p = os.path.join(at, f"t{j['i']}_{t}." + ("mp4" if w == "clip" else "jpg")); takes.append({"i": j["i"], "take": t, "fault": "", "s": s / max(1, len(jobs))})
+                    if w == "clip": data = life.kit.clip(key, 5.3, j["w"], j["h"])
+                    else: b = io.BytesIO(); Image.open(io.BytesIO(life.kit.picture(key))).convert("RGB").resize((j["w"], j["h"])).save(b, "JPEG", quality=85); data = b.getvalue()
+                    with open(p, "wb") as f: f.write(data)
+            time.sleep(s + (0 if warm else CM.START_S)); self.count += s * self.rate; self.free, self.on = time.time(), True; self.n += 1
+            return {"usd": self.count, "takes": takes, "load_s": load, "why": ""}, warm, at
+        def close(self): self.count, self.on = self.usd(), False
+    put(FM._Up, Up); put(FM._py, lambda: "livesim")

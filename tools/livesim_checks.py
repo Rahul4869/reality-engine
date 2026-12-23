@@ -1,5 +1,5 @@
 """What must hold every day of a life of tools/livesim.py, read from the outside: the videos, the messages, the runs and the Sheet as they stand, never the pipeline's own word that all is well. See docs/CURRENT/SYSTEM.md."""
-import calendar, collections, json, re
+import calendar, collections, json, os, re
 
 SHORT_BAD = ("HELD", "FILE_HELD", "FAILED")
 MONEY_ASK = re.compile(r"\b(recharge|top[- ]?up|add (?:money|credit|funds)|raise (?:the|your) (?:cap|limit|budget)|more money|increase (?:the|your) (?:cap|limit|budget)|buy (?:more|credit))", re.I)
@@ -70,11 +70,33 @@ def day(life, d, pr):
         if r.get("status") == "OPEN" and r.get("created") and (t1 - L.t_of(r["created"])) / 86400 > 15: life.brk("waits", f"a question to him of kind {r.get('kind')} stays open for more than 15 days")
     if pr.get("paused") is True and D > "2026-12-26": life.brk("paused", "the channel is paused though nobody paused it")
     if pr.get("judge") is False: life.brk("judge", "the film judge is not proven: no Short may start", why=str(pr.get("judge_why"))[:200])
+    if getattr(life, "special", {}).get("story"): story(life, sp, D)
     M = S_.setdefault("months", collections.OrderedDict()).setdefault(mk, {"made": 0, "held": 0, "public": 0, "failed": 0}); M["made"] += len(made); M["held"] += len([r for r in held if "HELD" in r["status"]]); M["failed"] += len([r for r in held if r["status"].startswith("FAILED")])
     M["public"] += len(pub); M.update(planned=pr.get("planned"), cap=cap, spent=round(month), billed=round(true_), carried=pr.get("carried"), counted=pr.get("counted"))
     if D[8:] == f"{calendar.monthrange(int(mk[:4]), int(mk[5:]))[1]:02d}" and num(pr.get("planned")) > M["public"]: life.brk("plan", f"{mk}: {M['public']} public of {pr.get('planned')} planned (made {M['made']}, held {M['held']}, failed {M['failed']}; Rs {month:.0f} of Rs {cap:.0f} spent)")
     life.lines.append({"day": D, "made": len(made), "held": len(held), "public": len(pub), "rs": round(today), "month": round(month), "cap": round(cap), "msg": len(said), "red": len([1 for b in life.breaks.values() if b["kind"] == "job" and b["last"] == D]),
                        "why": "; ".join(dict.fromkeys(str(r["status"])[:60] for r in held))[:90]})
+
+OLD_TOPIC = ("bench", "premise_bank", "premise_judge_claude", "premise_judge_gemini", "short_script", "short_fix")      # who is asked when the older road looks for a Short's topic or writes one
+def told(w):
+    """[(the Short's id, the story's id)] of every story that was begun, in their order, and the ids of the first list. Its files are read as they lie: a call of the pipeline's own would open a store in the
+    process every later job is forked from."""
+    from tools import livesim as L
+    d = os.path.join(L.ROOT, "whatifs", "data", "story"); js = lambda *p: json.load(open(os.path.join(d, *p), encoding="utf-8"))
+    return [(r.get("short_id"), r.get("id")) for r in w.rows("Stories") if r.get("kind") == "story"], [js("first", n)["id"] for n in js("first.json")["stories"]]
+
+def story(life, sp, D):
+    """The story road's own promises: each story is made once, the first list in its order and before any other, and nothing of the older road is begun or bought for a Short."""
+    from tools import livesim as L
+    w = life.world; rows, first = told(w); made = {r["id"] for r in sp if str(r.get("made") or "").strip()}; mine = [s for i, s in rows if i in made]
+    for s in {s for s in mine if mine.count(s) > 1}: life.brk("story", f"the story '{s}' was made more than once")
+    mine = list(dict.fromkeys(s for _i, s in rows)); n = len([s for s in mine if s in first])
+    if mine[:n] != first[:n]: life.brk("story", f"the stories did not come in the order of the first list ({', '.join(mine[:n + 1])[:90]})")
+    for r in sp:
+        if str(r.get("ts", "")) >= L.iso(L.RESUME) and not str(r.get("slate") or "").startswith("story:"): life.brk("story", f"a Short of the older road was begun while STORY_ON is TRUE ({r.get('id')})", why=str(r.get("status"))[:60])
+    for role in OLD_TOPIC:
+        n = len([t for t in w.roles.get(role, ()) if t >= L.RESUME and L.day_of(t) == D])
+        if n: life.brk("story", f"the older road's {role} was asked while STORY_ON is TRUE")
 
 def longest(public, start, end):
     """The longest wait for a public Short in days: from his Resume to the first, between two, and from the last to the life's end."""
