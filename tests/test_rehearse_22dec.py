@@ -167,6 +167,7 @@ def test_no_short_of_any_kind_is_paid_before_he_felt_the_scene_and_he_reads_one_
     r = SP.run("special", force=True); assert r["ok"] is False and "ten-second scene" in r["why"], r
     assert topic == [] and not _shorts() and not _paid()
     rows = _felt_rows(); assert len(rows) == 1 and "No Short is made or paid for" in rows[0]["text"] and "SCENE_FELT_OK" in rows[0]["text"], rows
+    from whatifs import notify as NT; assert not NT.may_ask(rows[0]) and not NT.stops(rows[0]) and rows[0]["id"] not in {r["id"] for r in NT.waiting()}      # told once: never under "Needs you", never said again every three days
     assert "No Short is made or paid for" in DS._videos()["figure"]
     core.store().update("Owner_Actions", "id", rows[0]["id"], {"status": "EXPIRED"}); SH.run(force=True); assert len(_felt_rows()) == 1      # read and gone: never sent a second time
     core.store().update("Owner_Actions", "id", rows[0]["id"], {"status": "OPEN"})

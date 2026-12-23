@@ -123,7 +123,7 @@ def test_the_reasons_are_the_briefs():
     assert {NT.REASONS[k] for k in ("recharge", "expiry", "google_signin_dead", "google_testing", "token_undated", "api_audit", "ypp_tier", "credit_line", "google_credit", "duty", "kids_flag", "policy",
                                     "uploads_private", "risk_lock", "risk_gone", "balance_empty", "balance_low")} == {"only_he"}
     assert {NT.REASONS[k] for k in ("budget", "budget_all", "owed_money", "voice_budget", "push", "money_stop")} == {"his_money"}
-    assert {NT.REASONS[k] for k in ("contract_hold", "creative_review", "floor_eye", "floor_hold", "look_hold", "special_review")} == {"his_eye"}
+    assert {NT.REASONS[k] for k in ("contract_hold", "creative_review", "floor_eye", "floor_hold", "look_hold", "special_review", "scene_wait")} == {"his_eye"}
     assert {NT.REASONS[k] for k in ("pipeline_stop", "judge_void", "shorts_kept")} == {"stopped"}
 
 def test_a_row_the_pipeline_decides_itself_asks_on_no_screen(on, sent):
