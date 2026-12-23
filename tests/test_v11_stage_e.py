@@ -30,8 +30,8 @@ def test_free_money_keeps_the_long_slots_and_the_floor(monkeypatch, setting):
     monkeypatch.setattr(G, "full_episode_inr", lambda: 530.0)
     monkeypatch.setattr("whatifs.publicdoor.JUDGED_KINDS", ("short", "long"))      # BATCH 2 (P1, governor.long_kept): a month in which long videos may start
     assert RPL.free_inr(MON) == pytest.approx(3000 - 2 * 530 - 500)
-    monkeypatch.setattr("whatifs.publicdoor.JUDGED_KINDS", ("short",)); monkeypatch.setattr("whatifs.publicdoor.LEGACY", False)      # while none may, the money of one is kept
-    assert RPL.free_inr(MON) == pytest.approx(3000 - 1 * 530 - 500)
+    monkeypatch.setattr("whatifs.publicdoor.JUDGED_KINDS", ("short",)); monkeypatch.setattr("whatifs.publicdoor.LEGACY", False)      # TROUBLES 9: while none may, that money is the Shorts' (this proposes Shorts)
+    assert RPL.free_inr(MON) == pytest.approx(3000 - 500)
 
 def test_scout_logs_new_models_and_raises_deprecation(monkeypatch, setting):
     _quiet(monkeypatch); setting("SCOUT_WEEKDAY", "0")
