@@ -61,7 +61,7 @@ def test_a_set_nobody_knows_holds_nothing(tmp_path):
 def test_stories_that_cannot_be_read_delete_nothing(tmp_path, monkeypatch):
     fid = public("SHE", tmp_path)
     def boom(sid): raise RuntimeError("the Sheet did not answer")
-    with monkeypatch.context() as m: m.setattr(ST, "set_of", boom); LAD.read(late())
+    real = ST.set_of; monkeypatch.setattr(ST, "set_of", boom); LAD.read(late()); monkeypatch.setattr(ST, "set_of", real)
     assert os.path.exists(drive(fid)) and step("SHE")["footage"] == fid and step("SHE")["state"] != "PASSED"      # asked again at the next reading
     LAD.read(late()); assert step("SHE")["state"] == "PASSED" and not os.path.exists(drive(fid))
 

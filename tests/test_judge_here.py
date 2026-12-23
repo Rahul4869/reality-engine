@@ -21,7 +21,7 @@ def film():
     if not _FILM:
         import pathlib
         from tests.conftest import _TMP
-        d = pathlib.Path(_TMP) / "judge_here"; d.mkdir(parents=True, exist_ok=True); _FILM.append(make_film(d / "good.mp4", 60, shot=1.6))
+        d = pathlib.Path(_TMP) / "judge_here"; d.mkdir(parents=True, exist_ok=True); _FILM.append(make_film(d / "good.mp4", 60, shot=1.6, size="360x640"))      # the full size at the tests' third: 1080 x 1920 (release.fit, 23 Dec 2026: a smaller copy is not sent)
     return _FILM[0]
 
 

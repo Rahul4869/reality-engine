@@ -106,7 +106,7 @@ def test_with_his_eye_off_a_judged_short_goes_to_publishing_and_waits_there_for_
     from tests.s1j_kit import make_film
     from tests.test_s1d_joins import _made
     monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); setting("SHORT_EYE_ON", "FALSE"); setting("SHORTS_REVIEW_FIRST_N", "0")
-    f = str(tmp_path / "f.mp4"); make_film(f, seconds=40.0); _made("SHRHP", f, status="MADE"); core.store().update("Specials", "id", "SHRHP", {"checks": "pass", "title": "t"})
+    f = str(tmp_path / "f.mp4"); make_film(f, seconds=40.0, size="360x640"); _made("SHRHP", f, status="MADE"); core.store().update("Specials", "id", "SHRHP", {"checks": "pass", "title": "t"})
     row = next(r for r in _shorts() if r["id"] == "SHRHP"); PD.record("SHRHP", "pass", {}, row["sha"])
     SH._route(row, "t", ["One line."], f, None, 0, core.now_utc()); MG.tick()
     r, = _shorts(); assert sent == [] and not r.get("yt_id") and r["status"] == "UPLOAD_WAITING (the pipeline is paused)", (sent, r)
