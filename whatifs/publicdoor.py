@@ -343,6 +343,7 @@ JUDGED_KINDS = ("short",)                  # C2 (desk, 22 Dec): THE kinds filmju
 #                                          long-video judge, when it is built, opens "long" by this one change (tests/test_c2_long_stop.py ties the list to film_verdict)
 OLD_LONGS = ("long", "compilation", "casefiles")      # STAGE 1b row 13: these three rest while the story road is on, judged or not; the long film of a set of stories is another road
 OLD_LONGS_REST = "the old long videos rest while the story road makes the films (STORY_ON)"
+SETFILM = "setfilm"                        # the long film of a set (whatifs/setjudge.py KIND): a kind of its own, not in the list above
 LONG_KEY = f"{VOID_KEY}|long"
 LONG_LINE = ("Long videos (the month's compilation too) wait until the film judge is proven on them: none is made or paid for meanwhile. "
              "This does not stop the Shorts.")
@@ -472,6 +473,8 @@ def may_start(kind, now=None, form=None):
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
+    if kind == SETFILM:                                                 # the long film of a set (23 Dec 2026): its own judge and its own proof; every other long film is asked below, as before
+        from whatifs import setjudge as SJ; return SJ.may_start(now)
     if kind == "short":
         why_f = felt_lock()
         if why_f:
@@ -569,8 +572,8 @@ def waiting(now=None):
     st = store(); out = []
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
-        if r.get("kind") != "short" or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
-        if (s == NO_VERDICT or s == "AWAITING_APPROVAL") and verdict(sid)[0] == "void": out.append((sid, "short", None))
+        if r.get("kind") not in ("short", SETFILM) or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
+        if (s == NO_VERDICT or s == "AWAITING_APPROVAL") and verdict(sid)[0] == "void": out.append((sid, r["kind"], None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
         if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue
@@ -581,7 +584,7 @@ def waiting(now=None):
 def _lose(film_id, kind, now):
     """A film that waited CARD_OLD_DAYS judged days with no verdict is LOST and owed: a Short in the FILE_HELD family, a long video "SKIPPED"."""
     st = store()
-    if kind == "short": st.update("Specials", "id", film_id, {"status": "FILE_HELD (no film verdict)"})
+    if kind in ("short", SETFILM): st.update("Specials", "id", film_id, {"status": "FILE_HELD (no film verdict)"})
     else:
         e = next((x for x in st.rows("Episodes") if str(x.get("episode_id") or "") == film_id), {})
         from whatifs import makeup as MU
