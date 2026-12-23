@@ -77,6 +77,13 @@ def test_each_weekly_run_asks_one_standing_topic_on_top_of_its_quota_and_a_month
     assert rm and all(m["to_depts"] == ["D3"] and m["links"]["verified"] == "rnd.verify" for m in rm)    # the road R&D's answers already go: the Review Board
     assert len(rm) == sum(1 for x in rows if x["status"] == "answered")
 
+def test_the_fullest_weekly_run_still_fits_one_session_of_the_review_board(monkeypatch):
+    """23 Dec 2026: with two standing topics a run writes seven memos (the owner's question, four of our own, two standing); the Board judged six, and the free rehearsal stopped at the seventh."""
+    from whatifs import facts_watch as FW
+    t = core.parse_iso("2027-01-04T01:00:00Z"); monkeypatch.setattr(FW, "took_a_question", lambda now: False); row = lambda n, source, urgency: {"id": f"{source}{n}", "ts": core.iso(t), "source": source, "urgency": urgency, "priority": 1}
+    week = RND._pick([row(0, "owner", "P0")] + [row(n, "aspect", "P2") for n in range(9)] + [row(n, "standing", "P1") for n in range(5)], t)
+    assert [sum(1 for r in week if r["source"] == x) for x in ("owner", "aspect", "standing")] == [1, 4, 2] and len(week) <= core.S("BOARD_MAX_MEMOS", int)
+
 def test_a_spent_d2_cap_asks_no_standing_topic(setting, monkeypatch):
     t = mid_month(); monkeypatch.setattr(RND, "now_utc", lambda: t); setting("RESEARCH_PER_WEEK", "4"); spend(300)
     r = RUN.run("D2", "weekly", RND.deep, budget="org", urgency="P0")                    # P0 lets the run start at the cap; a P1 question inside it may not

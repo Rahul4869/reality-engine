@@ -1801,7 +1801,7 @@ DEFAULTS = {
  "RESEARCH_DEEP_EVERY_DAYS": ("7", "the weekly deep research runs when its last complete run is this many days old (checked by every daily learning job, so a missed day never skips a week; 3-14)"),
  "BOARD_MIN_EVIDENCE": ("5", "the Review Board rejects a research memo whose evidence score is below this (0-10; the score can never exceed what code could verify about its sources)"),
  "BOARD_ORDERS": ("2", "how many orders each Review Board judge reads the memos in (2 = original and reversed: judges change their verdict with the order)"),
- "BOARD_MAX_MEMOS": ("6", "research memos one Review Board session judges (plus one planted canary); the rest wait for the next session (1-10)"),
+ "BOARD_MAX_MEMOS": ("7", "research memos one Review Board session judges (plus one planted canary); the rest wait for the next session (1-10). 7 = the fullest weekly run: his question, four of our own, two standing topics"),
  # v12 V4: the CEO and the ladder (the scoreboard, finance wired, Strategy's loop and rule book, the watch book, the arm book, the owner's desk)
  "STRATEGY_ON": ("TRUE", "v12 V4 (D1, D10, D11): TRUE = the scoreboard leads his brief, finance is wired, Strategy reviews and decides by its rule book, the watch book acts the same day and the owner's desk answers; FALSE = exactly the behaviour of the code V4 is built on: the Monday re-planner card, the long video's breakout card, no review, no watch, no desk, the credit a view, month_spend in every reader"),
  "YPP_BARS": ('[{"until": "2027-01-31", "subs": 1000, "hours": 4000, "shorts": 10000000}, {"until": "", "subs": 1000, "hours": 8000, "shorts": 20000000}]',
