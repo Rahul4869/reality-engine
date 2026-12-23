@@ -436,7 +436,7 @@ def sheet(paths, out, still=False):
     import cv2, numpy as np
     big = [[cv2.imread(p)] if still else None for p in paths]; secs = [[""]] * len(paths)
     if not still:
-        for n, p in enumerate(paths): v, fps = _read(p); ns = [int(round(x)) for x in np.linspace(0, len(v) - 1, LOOK_AT)]; big[n] = [v[x] for x in ns]; secs = secs[:n] + [[f"{x / fps:.1f}" for x in ns]] + secs[n + 1:]
+        for n, p in enumerate(paths): got, _n, fps = few(p, lambda m, _f: [round(x) for x in np.linspace(0, m - 1, LOOK_AT)]); ns = [x for x, _g in got]; big[n] = [g for _x, g in got]; secs = secs[:n] + [[f"{x / fps:.1f}" for x in ns]] + secs[n + 1:]
     cols = min(3, len(paths)) if still else 1; rows = math.ceil(len(paths) / cols); one = (SIDE_MOST - 8) // cols; ra = max(b[0].shape[0] / b[0].shape[1] for b in big); w = int(min(562 if still else 210, (one - 40) / (1 if still else LOOK_AT), (SIDE_MOST / rows - 24) / ra)); h = int(w * ra); cells = []
     for n, b in enumerate(big):
         c = np.full((h + 22, 40 + w * len(b), 3), 255, np.uint8); cv2.putText(c, chr(65 + n), (6, 34), cv2.FONT_HERSHEY_SIMPLEX, 1.1, (0, 0, 0), 3)
@@ -472,6 +472,20 @@ def gate(pl, gf):
     why = eye_only(pl); return gf if not why else dict(gf or {}, ok=False, failed=list((gf or {}).get("failed") or []) + [("take_look", why)])
 
 # ------------------------------------------------------------------ frames
+def few(path, pick):
+    """([(number, frame)] for the numbers pick(how many, frames a second) names, how many, frames a second) of a clip, one frame held at a time beside them: a whole film is more than a machine holds."""
+    import cv2
+    cap = cv2.VideoCapture(str(path)); fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0); n = max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT) or 1)); ns = [min(n - 1, max(0, int(x))) for x in pick(n, fps)]; got, i, f = {}, 0, None
+    while i <= max(ns, default=0):
+        ok, g = cap.read()
+        if not ok: break
+        f = g
+        if i in ns: got[i] = f
+        i += 1
+    cap.release()
+    if f is None: raise ValueError(f"{os.path.basename(str(path))} holds no picture")
+    return [(x, got.get(x, f)) for x in ns], n, fps
+
 def _read(path):
     import cv2
     cap = cv2.VideoCapture(str(path)); fps = float(cap.get(cv2.CAP_PROP_FPS) or 24.0); v = []

@@ -98,7 +98,9 @@ def test_a_job_started_over_does_not_spend_a_second_time_on_an_old_count(monkeyp
 
 
 def test_without_its_loop_it_says_so_and_nothing_is_begun(monkeypatch, capsys):
-    monkeypatch.setitem(sys.modules, "whatifs.filmagent", None); assert FR.main(["agent", "quicksand"]) == 1; assert "filmagent" in capsys.readouterr().out
+    import whatifs
+    monkeypatch.setitem(sys.modules, "whatifs.filmagent", None); monkeypatch.delattr(whatifs, "filmagent", raising=False)      # gone also where a test before this one has loaded it
+    assert FR.main(["agent", "quicksand"]) == 1; assert "filmagent" in capsys.readouterr().out
 
 
 CUT = {"cuts": [{"file": "takes/t.mp4", "from": 0, "to": 1.5}], "sounds": [], "captions": [{"text": "The sand has you.", "from": 0, "to": 1.4}, {"text": "It holds.", "from": 1.5, "to": 2.5}]}

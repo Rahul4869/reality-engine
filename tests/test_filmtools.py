@@ -138,6 +138,15 @@ def test_a_close_look_at_a_picture_and_a_sheet_of_one_picture_are_shown_at_full_
     for r in (do(job, "look", file="big.png", crop=[0, 0, 1, 1]), do(job, "sheet", files=["big.png"])): assert r["ok"] and max(cv2.imread(os.path.join(job.wd, r["files"][0])).shape[:2]) == T.SHEET_SIDE, r
 
 
+def test_the_whole_film_is_looked_at_without_holding_all_its_frames(job, monkeypatch):
+    """Thirty seconds of finished film are 900 frames, over 5 GB when they are all held at once: more than its machine has to spare."""
+    from whatifs import takes as TK
+    want = [do(job, t, **k) for t, k in (("look", {"file": "a.mp4", "from": 0.5, "frames": 3}), ("sheet", {"files": ["a.mp4", "a.mp4"]}), ("measure", {"file": "a.mp4"}))]; first = [cv2.imread(os.path.join(job.wd, r["files"][0])) for r in want[:2]]
+    all_ = lambda *a: pytest.fail("every frame was held"); monkeypatch.setattr(T, "read", all_); monkeypatch.setattr(TK, "_read", all_); held = []; from whatifs import takepick as TP; monkeypatch.setattr(TP, "_face", lambda f: held.append(f.shape))
+    r = do(job, "look", file="a.mp4", frames=3, **{"from": 0.5}); s = do(job, "sheet", files=["a.mp4", "a.mp4"]); m = do(job, "measure", file="a.mp4"); assert r["ok"] and s["ok"] and m["ok"] and len(held) >= 12 and m["note"].split(";")[0] == want[2]["note"].split(";")[0] and "2.0 s, 48 frames, 24 a second, 180 x 320" in m["note"], (r, s, m)
+    for a, x in zip(first, (r, s)): assert np.abs(cv2.imread(os.path.join(job.wd, x["files"][0])).astype(int) - a).mean() < 0.5          # the same picture as before
+
+
 CHECKED = {k: {"evidence": f"{k} looked at", "verdict": "pass"} for k in ("first_sight", "body", "foreign", "direction", "paint", "man")}
 def test_the_flag_names_what_it_saw_and_never_decides(job, looks, monkeypatch):
     shown = []; ask = M.ask_watch; monkeypatch.setattr(M, "ask_watch", lambda role, system, prompt, views, **k: shown.append((role, prompt, cv2.imread(views[0]["frames"][0]).shape)) or ask(role, system, prompt, views, **k))

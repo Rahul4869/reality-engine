@@ -203,6 +203,11 @@ def _take(job, file, seconds=None):
     if still and seconds: v, fps = [v[0]] * max(2, round(seconds * OUT_FPS)), float(OUT_FPS)
     return v, fps, still
 
+def _some(job, file, pick):
+    """([(number, frame)] that pick(how many, frames a second) names, how many, frames a second, is it a picture) - a whole film is never held at once."""
+    from whatifs import takes as TK
+    p = at(job, file); return ([(0, read(p)[0][0])], 1, 0.0, True) if p.lower().endswith(PICS) else (*TK.few(p, pick), False)
+
 def _put(job, name, frames, fps, still=False):
     """The made file: a picture stays a picture."""
     import cv2
@@ -482,10 +487,13 @@ def _tiles(cells, words):
       **{"from": _p("number", "the second it begins (0)", minimum=0, maximum=60), "to": _p("number", "the second it ends (the end)", minimum=0, maximum=60)}, crop=_p("array", "the part: [left, top, right, bottom] as shares of the picture, 0 to 1 (the whole)", minItems=4, maxItems=4, items={"type": "number", "minimum": 0, "maximum": 1}),
       frames=_p("integer", "how many stills (6)", minimum=1, maximum=12))
 def look(job, r, file, to=None, crop=None, frames=6, **k):
-    v, fps, still = _take(job, file); start = float(k.get("from") or 0.0); x0, y0, x1, y1 = b = _box(crop or [0, 0, 1, 1]); T = len(v) / fps if fps else 0.0; end = T if to is None else min(T, float(to))
-    if not still and start >= T: raise Bad(f"it is {T:.1f} s long")
-    if not still and end <= start: raise Bad("'from' lies before 'to'")
-    ns = [0] if still else sorted({min(len(v) - 1, round((start + (end - start) * i / max(1, frames - 1)) * fps)) for i in range(frames)}); h, w = v[0].shape[:2]; cut = lambda f: f[int(y0 * h):max(int(y0 * h) + 8, int(y1 * h)), int(x0 * w):max(int(x0 * w) + 8, int(x1 * w))]
+    start = float(k.get("from") or 0.0); x0, y0, x1, y1 = b = _box(crop or [0, 0, 1, 1]); end = [0.0]
+    def at_(n, fps):
+        T = n / fps; end[0] = T if to is None else min(T, float(to))
+        if start >= T: raise Bad(f"it is {T:.1f} s long")
+        if end[0] <= start: raise Bad("'from' lies before 'to'")
+        return sorted({min(n - 1, round((start + (end[0] - start) * i / max(1, frames - 1)) * fps)) for i in range(frames)})
+    got, _n, fps, still = _some(job, file, at_); end = end[0]; ns = [i for i, _f in got]; v = dict(got); h, w = got[0][1].shape[:2]; cut = lambda f: f[int(y0 * h):max(int(y0 * h) + 8, int(y1 * h)), int(x0 * w):max(int(x0 * w) + 8, int(x1 * w))]
     part = "whole" if not crop else "the part " + ", ".join(f"{x:g}" for x in b); return dict(_shown(job, "look", _tiles([cut(v[n]) for n in ns], [f"{n / fps:.2f} s" if fps else "" for n in ns])), note=f"{file}, {part}" + ("" if still else f": {len(ns)} stills from {start:g} to {end:g} s, left to right, then down"))
 
 QUESTION = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "picture_question.txt")      # word for word the one that sat the exam: changed, its counts are void
@@ -540,11 +548,11 @@ def check(job, r, picture, order):
 def measure(job, r, file):
     import numpy as np
     from whatifs import takepick as TP
-    p = at(job, file); v, fps = read(p); c = TP.code(p, {}); m = c["m"]; look = [v[i] for i in np.linspace(0, len(v) - 1, min(12, len(v))).round().astype(int)]; faces = "not looked for"
+    p = at(job, file); got, n, fps, _still = _some(job, file, lambda n, _f: np.linspace(0, n - 1, min(12, n)).round().astype(int)); c = TP.code(p, {}); m = c["m"]; look = [f for _i, f in got]; faces = "not looked for"
     try: faces = f"{sum(1 for f in look if TP._face(f) is not None)} of {len(look)} frames"
     except Exception as e: log(f"film agent: no face was looked for ({type(e).__name__})", "WARN", ep(job))
-    long_ = f"{len(v) / fps:.1f} s, {len(v)} frames, {fps:g} a second" if fps else "a picture"
-    return {"note": f"{long_}, {v[0].shape[1]} x {v[0].shape[0]}; dead: {'no' if c['ok'] else 'yes (' + ', '.join(c['why']) + (' ' + str(m['broken']) if m.get('broken') else '') + ')'}; standing still {m.get('still', 0):g}% of its best part; "
+    long_ = f"{n / fps:.1f} s, {n} frames, {fps:g} a second" if fps else "a picture"
+    return {"note": f"{long_}, {look[0].shape[1]} x {look[0].shape[0]}; dead: {'no' if c['ok'] else 'yes (' + ', '.join(c['why']) + (' ' + str(m['broken']) if m.get('broken') else '') + ')'}; standing still {m.get('still', 0):g}% of its best part; "
                     f"jumps at {', '.join(f'{j / fps:.1f} s' for j in m.get('jumps') or []) or 'none'}; a face in {faces}"}
 
 # ------------------------------------------------------------------ sound
