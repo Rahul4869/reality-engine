@@ -118,3 +118,24 @@ def test_the_marks_so_far_are_in_every_picture_that_is_made():
     sc, pl = _plan(); ss = pl["shots"]; assert ss[0]["picture"] == sc["shots"][0]["seen"].strip()
     b = ss[4]["picture"]; assert b.startswith(sc["shots"][4]["seen"].strip().rstrip(".")) and all(m in b for m in sc["shots"][3]["marks"]) and sc["shots"][4]["mark"] not in b      # its own mark comes with its last picture
     assert "On him" not in SH.plan(FELT.carry(_films()[1]), _tl(FELT.carry(_films()[1])), "D")["shots"][7]["picture"]      # a look inside keeps the picture it is drawn from
+
+
+# ------------------------------------------------------------------ the camera's own shake is no cut (23 Dec 2026: a whole film of the paid road was held for "an unplanned jump at 7.6 s inside scene 2" - the code's hand on a white stripe)
+def _shaken(path, pics, n=60, w=360, h=640):
+    """A film of still pictures, n frames each, under the code's own hand (takes._view): a jolt of the hardest shake's size every ten frames."""
+    import cv2
+    from whatifs import takes as TK
+    out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 30, (w, h)); j = 0
+    for p in pics:
+        im = cv2.resize(cv2.imread(p), (w, h))
+        for _ in range(n): u = 1 if j % 20 >= 10 else -1; out.write(TK._view(im, w, h, 1.2, .5, .5, .8 * u, .012 * u, .012 * u)); j += 1
+    out.release(); return str(path)
+
+
+def test_the_hand_that_shakes_is_no_cut_and_a_cut_under_it_is_still_found(tmp_path):
+    from whatifs import shortab as AB
+    from tests.test_cuts_22dec import PICS
+    false = 0
+    for q, p in enumerate(PICS[:6]): f = _shaken(tmp_path / f"one{q}.mp4", [p]); false += len(AB.cuts_of(f, 2.0)); assert AB.cuts_of(f, 2.0, shaken=True) == [], p
+    assert false                                                      # the finder as it was sees cuts in the shake: what held the film
+    f = _shaken(tmp_path / "three.mp4", [PICS[0], PICS[1], PICS[2]]); assert [round(x, 1) for x in AB.cuts_of(f, 6.0, shaken=True)] == [2.0, 4.0]

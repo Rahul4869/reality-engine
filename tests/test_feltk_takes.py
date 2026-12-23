@@ -24,7 +24,7 @@ def wd(tmp_path):
 def _plan(film=0): sc = FELT.carry(_films()[film]); return sc, SH.plan(sc, _tl(sc), "D")
 def _own(pl, wd):
     for s in pl["shots"]:
-        if s["src"] == "picture": cv2.imwrite(os.path.join(wd, f"f{s['i']}.png"), np.full((320, 180, 3), 90 + 10 * s["i"], np.uint8))
+        if s["src"] == "picture": cv2.imwrite(os.path.join(wd, f"f{s['i']}.png"), cv2.resize(np.random.default_rng(s["i"]).integers(40, 230, (16, 9, 3)).astype(np.uint8), (180, 320)))
 
 
 # ------------------------------------------------------------------ the cells, the stops

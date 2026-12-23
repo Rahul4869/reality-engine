@@ -12,6 +12,15 @@ def moving(path, seed, n=97, w=180, h=320, first=None, still=False, light=120):
     out.release(); return str(path)
 
 
+def grow(path, picture, seed, n=120, w=180, h=320, first=None):
+    """A small clip that starts on `picture` (a file) or goes on from the frames `first`: the view drives into it and drifts, every take its own way - as a clip maker given a start picture does."""
+    im = first[-1] if first else cv2.resize(cv2.imread(str(picture)), (w, h)); r = np.random.default_rng(seed); a = r.uniform(0, 6.28); out = cv2.VideoWriter(str(path), cv2.VideoWriter_fourcc(*"mp4v"), 24, (w, h)); lead = list(first or [])
+    for i in range(n):
+        if i < len(lead): out.write(lead[i]); continue
+        u = (i - len(lead)) / max(1, n - 1); m = cv2.getRotationMatrix2D((w / 2, h / 2), 9 * u * np.sin(a), 1 + 0.2 * u); m[:, 2] += (0.1 * u * w * np.cos(a), 0.1 * u * h * np.sin(a)); out.write(cv2.warpAffine(im, m, (w, h), borderMode=cv2.BORDER_REFLECT_101))
+    out.release(); return str(path)
+
+
 def frames(path):
     cap = cv2.VideoCapture(str(path)); v = []
     while True:
@@ -24,7 +33,7 @@ def frames(path):
 class Road:
     """freemotion as part M gives it: pictures() and clips(), the month's stop and count, one row a start. `bad` = names of takes ("3:0" = shot 3's first clip take) the pick throws out."""
     TAB = "Free_Motion"
-    def __init__(self, folder, bad=(), none=(), stop=25.0, used=0.0): self.d, self.bad, self.none, self.stop, self.spent, self.asked = str(folder), set(bad), set(none), stop, used, []
+    def __init__(self, folder, bad=(), none=(), stop=25.0, used=0.0, bank=()): self.bank = list(bank); self.d, self.bad, self.none, self.stop, self.spent, self.asked = str(folder), set(bad), set(none), stop, used, []
     def on(self): return True
     def stop_usd(self): return self.stop
     def used_usd(self, rows=None): return self.spent
@@ -34,7 +43,7 @@ class Road:
             for r in j["refs"]: assert os.path.isfile(r), r
             if j["key"] in self.none: continue
             for k in range(j["seeds"]):
-                p = os.path.join(self.d, f"{j['make']}_{j['key'].replace(':', '_')}_{k}.png"); g = np.random.default_rng(len(self.asked) * 100 + len(out) * 10 + k).integers(60, 220, (16, 9, 3)).astype(np.uint8); cv2.imwrite(p, cv2.resize(g, (180, 320))); out.setdefault(j["key"], []).append(p)
+                p = os.path.join(self.d, f"{j['make']}_{j['key'].replace(':', '_')}_{k}.png"); g = np.random.default_rng(len(self.asked) * 100 + len(out) * 10 + k).integers(60, 220, (16, 9, 3)).astype(np.uint8); g = cv2.imread(self.bank[(3 * len(self.asked) + len(out)) % len(self.bank)]) if self.bank else g; cv2.imwrite(p, cv2.resize(g, (180, 320) if not self.bank else (360, 640))); out.setdefault(j["key"], []).append(p)
         return out
     def clips(self, jobs, episode):
         self.asked.append(("clips", jobs)); out = {}
@@ -46,7 +55,7 @@ class Road:
                 ok = [p for p in out.get(j["after"], []) if not self.is_bad(p)]
                 if not ok: continue
                 lead = frames(ok[0])[-5:]
-            for k in range(j["tries"]): out.setdefault(j["key"], []).append(moving(os.path.join(self.d, f"clip_{j['key']}_{k}.mp4"), seed=1000 * q + k, n=max(25, int(round(j["secs"] * 24))), first=lead))
+            for k in range(j["tries"]): out.setdefault(j["key"], []).append(grow(os.path.join(self.d, f"clip_{j['key']}_{k}.mp4"), j["first"], seed=1000 * q + k, n=max(25, int(round(j["secs"] * 24))), first=lead))
         return out
     def is_bad(self, path):
         b = os.path.basename(path); b = b[:b.rindex(".")]; return b in self.bad

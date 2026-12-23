@@ -2139,15 +2139,21 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     W, H = SP._vsize(); sw, sh = _still_size(); shots = pl["shots"]; clips = []; paid = pics = paid_s = 0; first = None
     sheet = LK.sheet(wd) if pl.get("format") == "D" else None      # STAGE 1 D5: the figure's sheet, read BEFORE any picture is bought (no sheet: it raises, nothing paid)
     eye = None                                                  # PICTURE MEND 15 Dec: the Short's tally of looks, asked of the money door once, before the first look
+    from whatifs import takes as TK
+    free = None; raws, brought = {}, 0                           # FELTK 4 (23 Dec 2026): the takes of ONE ORDEAL - every other film: nothing here
+    if TK.wanted(pl):
+        if redo: redo = TK.follow(redo, shots)                   # a clip that goes on from one made again is made again with it
+        free = TK.begin(sc, pl, ep, wd, sheet, redo)
     kept = {s["i"] for s in shots if redo is not None and s["i"] not in redo and os.path.isfile(os.path.join(wd, f"c{s['i']}.mp4"))}      # JOB 24 B: made and paid already - kept as they are, nothing bought again
     own = {}                                                    # STAGE 1B J4/J5: THE STILLS PASS - every picture the Short buys is made, measured and looked at by the picture eye BEFORE any clip is bought
     for s in shots:
-        again = redo is not None and s["i"] in redo                  # JOB 24 B: a shot made again starts on a new picture of its own, told what the finished film missed
+        again = redo is not None and s["i"] in redo and s.get("after") is None      # JOB 24 B: a shot made again starts on a new picture of its own, told what the finished film missed (FELTK: a clip that goes on never does)
         if s.get("inside") or s.get("src") in ("loop", "same") or s["i"] in kept or not (s.get("src") == "picture" or not s["i"] or again): continue      # a view, the loop, a paid shot, or a shot that starts on the frame the clip before ends on: the clips pass
         img = os.path.join(wd, f"f{s['i']}.png")
         pp = _view_prompt(s.get("picture") or "", s.get("view"), s.get("body")) if s.get("sight") else _picture_prompt(s.get("picture") or "")      # PR14 step 3: its view
         still = MD.still
         if sheet: pp, still = LK.words(s), LK.buyer(s, sheet)      # STAGE 1 D5: a form-D picture - the look's words, through the sellers' door (the figure's sheet with every shot that shows him)
+        if free is not None: still = TK.buyer(free, s, still)      # FELTK 4: its free takes first
         if again: pp = pp + str(redo[s["i"]] or "")
         his = str(pl.get("first_picture") or "") if not s["i"] else ""      # the desk, 22 Dec: his approved first picture
         if his: import shutil; shutil.copyfile(his, img)
@@ -2201,10 +2207,12 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     if dead:                                                    # P1 (beat row 4, HARD): before SHORT_OPEN_S every shot moves - and no clip is bought on a picture nobody read (T7): held here, before a clip is paid
         step(ep, "stills", "h")
         raise PictureHeld(f"picture {', '.join(str(i) for i in dead)} of the opening was never read by the picture eye ({(eye or {}).get('closed') or 'no readable answer'}) and would stand still before {S('SHORT_OPEN_S', float):g} s: held before its clips were bought, none paid")
+    if free is not None: TK.changes(free, sc, pl, ep, wd)      # FELTK 4: the changed pictures in one order, the look inside among them
     if any(s.get("inside") for s in shots):                     # FELT2 (23 Dec 2026): the looks inside, drawn from the outside pictures that were judged
         from whatifs import felt as FELT
-        pics += FELT.insides(pl, own, wd, ep, sw, sh, eye, redo, kept)
-    if ep in _TRIAL: _trial_clips(ep, pl, shots, kept)            # his item 1057: counted before the first clip is paid, so that the film is judged inside his Rs 594
+        pics += FELT.insides(pl, own, wd, ep, sw, sh, eye, redo, kept, **({"free_": free} if free is not None else {}))
+    if free is not None: TK.clips(free, sc, pl, ep, wd); raws = {int(i): p for i, p in free["raw"].items()}      # FELTK 4: every clip of the film in one order, sifted; what is not in it is bought below
+    if ep in _TRIAL: _trial_clips(ep, pl, shots, set(kept) | set(raws))            # his item 1057: counted before the first clip is paid, so that the film is judged inside his Rs 594
     for s in shots:                                             # STAGE 1B J4/J5: THE CLIPS PASS - bought as before, shot by shot, each on a picture that was judged
         clip = os.path.join(wd, f"c{s['i']}.mp4"); sec = float(s.get("scene_s") or (float(s["end"]) - float(s["start"])))      # UPDATE 1 U17: a scene cut into views buys its clip for the whole scene
         if s.get("src") == "loop": _reverse(clips[0], clip, sec / slow_of(s))
@@ -2212,7 +2220,9 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
             k0 = int(s["of"])
             if s.get("type") == "still": _sight_still(os.path.join(wd, f"f{k0}.png"), clip, s, ep)
             else: _later_view(clips, clip, shots, s)
-        elif s["i"] in kept: pass                                   # JOB 24 B: made and paid already - kept as it is, nothing bought again
+        elif s["i"] in kept: s.update({"slow": 1.0} if free is not None else {})      # JOB 24 B: made and paid already - kept as it is, nothing bought again
+        elif free is not None:                                      # FELTK 4: a take cut to its shot, free or bought
+            n_ = TK.shot(free, raws, shots, s, clip, wd, ep, sheet, eye, W, H); paid += n_; paid_s += n_ * int(s.get("buy") or SEAT.CLIP_S); brought += not n_
         else:
             img = os.path.join(wd, f"f{s['i']}.png"); prev = shots[s["i"] - 1] if s["i"] else None
             if s["i"] not in own and not (pl.get("first_picture") and not s["i"]):      # his approved first picture is there already: no clip before it to go on from
@@ -2272,7 +2282,8 @@ def make(sc, v, pl, ep, wd, brk=False, redo=None):
     cov = ""
     try: cov = cover(os.path.join(wd, "f0.png"), str((pl.get("promise") or {}).get("text") or sc.get("title") or ""), os.path.join(wd, "cover.jpg"))
     except Exception as e: log(f"the cover of Short {ep} was not drawn ({scrub(e)[:100]}): the platforms pick a frame", "WARN", ep)
-    return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
+    if free is not None: TK.close(free, wd); pics -= free["taken"]; _STEPS_SEEN.setdefault(str(ep), {})["takes"] = TK.says(free)[:600]      # FELTK 4: on the Short's row
+    return {"path": out, "seconds": round(total, 2), "clips": paid, "paid_s": paid_s, "pictures": pics, **({"free": brought} if free is not None else {}), "loop_diff": _loop_diff(out), "cover": cov, "sound": sound_kind, "first": first,
             "parts": {"clips": clips, "snd": snd, "ass": ass, "fd": fd, "total": total, "lift": lift, **({"pl": pl} if pl.get("felt") else {})}, **({"clip_sounds": len(cs_)} if cs_ else {}), **({"master": mst} if mst else {})}      # v12 DRAWN-b (L2): what `regrade` joins again | TOOLS S1: how many clips sound of themselves
 
 def _trial_clips(ep, pl, shots, kept=()):

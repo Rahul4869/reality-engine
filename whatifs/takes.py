@@ -118,7 +118,9 @@ def begin(sc, pl, ep, wd, sheet, redo=None):
     p = os.path.join(wd, FILE); st = {"why": "", "pics": {}, "changed": {}, "raw": {}, "lead": {}, "second": {}, "table": [], "asked": [], "taken": 0, "done": [], "shots": [s["i"] for s in _shots(pl)]}
     if os.path.isfile(p):
         with open(p, encoding="utf-8") as f: st = json.load(f)
-        for i in redo or {}: st["raw"].pop(str(i), None)      # a shot the finished film was held for: its take is not used again
+        for i in redo or {}:      # a shot the finished film was held for: its take is not used again, nor what was drawn from its picture
+            for d in ("raw", "lead"): st[d].pop(str(i), None)
+            for k in [k for k in st["changed"] if k.split(":")[0] == str(i)]: st["changed"].pop(k)
         return st
     u = usd(pl); why = shut(ep, "FELT_FREE_PICTURES_ON", u["sum"] if S("FELT_TRIES_ON", bool) else u["pictures"])
     if why: _why(st, why, ep); _save(st, wd); return st
@@ -195,21 +197,22 @@ def clips(st, sc, pl, ep, wd):
         jobs.append(dict(base, key=str(s["i"]), first=None if chain else img, after=str(s["after"]) if chain else None, last=st["changed"].get(f"{s['i']}:last"), words=move_words(s, k), kind=k, tries=_tries(s, k), secs=round(_frames(pl, s, k) / fps, 3), seed=_seed(ep, s["i"], "clip")))
         if k.get("lead"): lk = dict(k, way="", cut_s=None); jobs.append(dict(base, key=f"{s['i']}:lead", first=img, words=k["lead"]["move"], kind=lk, tries=k["tries"], secs=round(k["frames"] / fps, 3), seed=_seed(ep, s["i"], "lead")))
     try:
-        ref = os.path.join(wd, "man.png"); ref = ref if os.path.isfile(ref) else None; got = _ask(st, "clips", jobs, ep)
+        ref = os.path.join(wd, "man.png"); ref = ref if os.path.isfile(ref) else None; got = _ask(st, "clips", jobs, ep); used = {}
         for s in _shots(pl):
             i = str(s["i"]); t = got.get(i) or []; k = kinds.get(s["i"])
             if not t: continue
             r = _pick(t, k, ref); r = dict(r, each=[dict(e, why=list(e.get("why") or [])) for e in r["each"]])
             if s["src"] == "chain":      # only a take that goes on from the one shown before it
-                before = st["raw"].get(str(s["after"]))
+                a = str(s["after"])
                 for p, e in zip(t, r["each"]):
-                    if e["ok"] and not (before and joins(before, p)): e["ok"] = False; e["why"].append("does not go on from the take used before it")
+                    if e["ok"] and not (a in used and _whose(got[a], p) == used[a]): e["ok"] = False; e["why"].append("does not go on from the take used before it")
                 if r["i"] is not None and not r["each"][r["i"]]["ok"]: r["i"] = next((n for n, e in enumerate(r["each"]) if e["ok"]), None)
             nxt = _child(pl, s); after = got.get(str(nxt["i"])) if nxt else None
-            if after and r["i"] is not None and not any(joins(t[r["i"]], p) for p in after):      # the machine went on from another take of this shot: that one, when code lets it through too
-                j = next((n for n, e in enumerate(r["each"]) if e["ok"] and any(joins(t[n], p) for p in after)), None); r["i"] = r["i"] if j is None else j
+            own = [_whose(t, p) for p in after or []]
+            if after and r["i"] is not None and r["i"] not in own:      # the machine went on from another take of this shot: that one, when code lets it through too
+                r["i"] = next((n for n, e in enumerate(r["each"]) if e["ok"] and n in own), r["i"])
             q = _file(st, wd, s, "clip", t, r)
-            if r["i"] is not None: st["raw"][i] = q[r["i"]]; st["second"][i] = r["each"][r["i"]].get("second")
+            if r["i"] is not None: used[i] = r["i"]; st["raw"][i] = q[r["i"]]; st["second"][i] = r["each"][r["i"]].get("second")
             t = got.get(f"{i}:lead") or []
             if t:
                 r = _pick(t, dict(k, way="", cut_s=None), ref); q = _file(st, wd, s, "lead", t, r)
@@ -234,8 +237,14 @@ def _ends(path, last):
     v, _f = _read(path); v = v[-5:] if last else v[:5]; return np.stack([cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (72, 128), interpolation=cv2.INTER_AREA).astype(np.float32) for f in v])
 def joins(before, after):
     """Does this clip go on from that one: are its first frames the last ones of it?"""
+    return _whose([before], after) == 0
+
+def _whose(before, after):
+    """Which of these takes the clip goes on from: the one whose last frames are nearest to its first (takes of one picture can end alike); None = none of them."""
     import numpy as np
-    a, b = _ends(before, True), _ends(after, False); n = min(len(a), len(b)); return float(np.abs(a[-n:] - b[:n]).mean()) <= JOIN_MOST
+    b = _ends(after, False); far = []
+    for p in before: a = _ends(p, True); n = min(len(a), len(b)); far.append(float(np.abs(a[-n:] - b[:n]).mean()))
+    return min(range(len(far)), key=far.__getitem__) if far and min(far) <= JOIN_MOST else None
 
 def last_frame(raw, out, at=None):
     """The frame a clip is left on (`at` = the frame after it; None = the file's last): the picture a bought clip goes on from, before the code's camera."""
@@ -290,3 +299,28 @@ def cut(raw, out, s, W, H, followed=False, chained=False, second=None, lead=None
     finally: q.stdin.close(); q.wait(300)
     if q.returncode: raise RuntimeError("ffmpeg did not write the cut")
     return {"from": a, "to": b, "speed": round(sp, 3), "lead_s": round(len(pre) / OUT_FPS, 3)}
+
+# ------------------------------------------------------------------ one shot of the film (shorts2.make, the clips pass)
+def follow(redo, shots):
+    """The shots made again, and with each of them every clip that goes on from it."""
+    out = dict(redo)
+    for s in shots:
+        if s.get("src") == "chain" and s.get("after") in out: out.setdefault(s["i"], "")
+    return out
+
+def shot(st, raws, shots, s, clip, wd, ep, sheet, eye, W, H):
+    """This shot's piece of the film at `clip`: its free take cut to it, else a clip bought as before - from its own picture, or from the frame the clip before it was left on - and cut the same way.
+    Returns how many clips were bought (0 or 1)."""
+    from whatifs import looks as LK
+    i = s["i"]; chain = s.get("src") == "chain"; nxt = next((x["i"] for x in shots if x.get("after") == i and x.get("src") == "chain"), None); ends = st.setdefault("ends", {})
+    def piece(raw, free_):
+        st.setdefault("shown", {})[str(i)] = raw
+        r = cut(raw, clip, s, W, H, followed=nxt in raws, chained=chain, second=st["second"].get(str(i)) if free_ else None, lead=st["lead"].get(str(i)) if free_ else None, flash=st["changed"].get(f"{i}:flash")); s["slow"] = 1.0; ends[str(i)] = r["to"]; _save(st, wd)
+    if i in raws and (not chain or s["after"] in raws):
+        try: piece(raws[i], True); return 0
+        except ValueError as e: log(f"Short {ep}: the free take of shot {i + 1} is not used - {e}", "WARN", ep); raws.pop(i); st["raw"].pop(str(i), None)
+    raws.pop(i, None); st["raw"].pop(str(i), None); img = os.path.join(wd, f"f{i}.png"); raw = os.path.join(wd, f"raw{i}.mp4")      # nothing that went on from a take that is not shown is used
+    if chain: last_frame(st["shown"][str(s["after"])], img, ends.get(str(s["after"])))
+    LK.clip(img, LK.clip_words(s), raw, ep, sheet, seed=f"{ep}|{i}|clip"); piece(raw, False); return 1
+
+def close(st, wd): _save(st, wd)

@@ -112,6 +112,7 @@ def free():
 def cams():
     """How many cameras this Short may have - each is one picture and one clip: the clips the month's money pays it (governor.d_clip_s, the share as it is), with the free maker in all of CAMS_OF."""
     from whatifs import governor as G, looks as LK
+    if ordeal(): return min(_ord().SHOTS, int(float(G.d_clip_s()) // LK.clip_s()))      # FELTK: every clip of an ordeal can be bought - the free machines save the money, they are never counted on
     return CAMS_OF[1] if free() else min(CAMS_OF[1], int(float(G.d_clip_s()) // LK.clip_s()))
 
 # ------------------------------------------------------------------ the writer's order (FELT_BRIEF point 7: tried on six topics by writers who saw nothing else; DUET/felt/)
@@ -391,7 +392,7 @@ def unchecked():
 def why_not():
     """Why no felt Short can be made now ('' = it can), said before its first paid call (looks.ready): nobody checks its facts, or the month's money pays fewer clips than CAMS_OF[0] (a man slid about as a still)."""
     if unchecked(): return f"a felt Short waits (FELT_FORM_ON): {unchecked()}"
-    n = cams(); return "" if n >= CAMS_OF[0] else f"the month's money pays a Short {n} clips, and a felt Short needs at least {CAMS_OF[0]} (FELT_FORM_ON): a man is never shown as a still moved by code"
+    n = cams(); least = _ord().SHOTS if ordeal() else CAMS_OF[0]; return "" if n >= least else f"the month's money pays a Short {n} clips, and a felt Short needs at least {least} (FELT_FORM_ON): a man is never shown as a still moved by code"
 
 def _spoken(tl):
     """[(start, end)] of every word of a voice timeline (a unit whose words are not timed: its words in equal parts)."""
@@ -546,6 +547,7 @@ def moved(shot):
     """What a felt clip is asked with: the moves of its shots in their order, already begun, in one take; the camera is not told to hold still (the force may shake it)."""
     from whatifs import looks as LK, samplekinds as SK
     m = [LK.plain(x).rstrip(" .,;:-") for x in shot.get("moves") or []]; m = [x[:1].upper() + x[1:] if not i else x[:1].lower() + x[1:] for i, x in enumerate(m) if x]
+    if shot.get("last") and m: m.append("at its end: " + LK.plain(shot["last"]).rstrip(" .,;:-"))      # FELTK: a bought clip has no last picture - its words say how it ends
     glass = "His skin and his clothes have drained to clear glass and stay clear; the parts inside him move" if shot.get("inside") else ""
     return LK._cut(" ".join(x for x in (LK._stop(glass), LK._stop("; then ".join(m)), "" if glass else RECIPE_MOVE, "The movement has already begun in the first frame, strong and fast, and never stops. One unbroken take, the camera stays with him.", LK._stop(LK.plain(shot.get("picture"))), LK.CLIP_NEVER + ".") if x), SK.TEXT_MOST)
 
@@ -592,7 +594,7 @@ def outside(shots_, s):
             v.update(part=part, at=round(t / float(a["slow"]), 3), zoom=1.0 if z > 1.0 else AB.VIEW_ZOOM if near else AGAIN)
         z = float(v.get("zoom") or 1.0); t += float(v["end"]) - float(v["start"])
 
-def insides(pl, own, wd, ep, w, h, eye, redo=None, kept=()):
+def insides(pl, own, wd, ep, w, h, eye, redo=None, kept=(), free_=None):
     """FELT2 point 3: the pictures inside of a felt Short, made AFTER its outside pictures were judged together and before any clip is bought (shorts2.make): each one is the picture before it given back to the
     maker with the words of what changes (edit_words), looked at beside that picture (INSIDE_EYE). A no, or no readable answer = made once more; then the rung stays outside (outside) and the film goes on. An eye
     that is closed buys none. Returns the pictures bought here; the plan keeps what came of each (pl["felt"]["inside"])."""
@@ -606,7 +608,11 @@ def insides(pl, own, wd, ep, w, h, eye, redo=None, kept=()):
             if not eye or not eye.get("open") or s["edit"] in eye.get("unread", ()): why = "nobody can look at it now"; break
             if left is not None and left < SH.PICTURE_EYE_LEFT_MIN: why = f"{left:.0f} minutes of the job are left"; break
             try:
-                with cost_mark(SH.PICTURE_MEND if k else ""): SL.buy(LK.FIGURE_KIND, edit_words(s, show), ep, img, refs=[was], seed=f"{ep}|{s['i']}|inside{k}")
+                if free_ is not None:      # FELTK: a take of the free machine first, the same eye on it
+                    from whatifs import takes as TK
+                    if not TK.offer(free_, s["i"], img): free_ = None
+                if free_ is None:
+                    with cost_mark(SH.PICTURE_MEND if k else ""): SL.buy(LK.FIGURE_KIND, edit_words(s, show), ep, img, refs=[was], seed=f"{ep}|{s['i']}|inside{k}")
                 n += 1
             except Exception as e: why = f"it could not be made ({scrub(e)[:80]})"; break
             with cost_mark(SH.PICTURE_MEND): r = SH._picture_eye(img, s.get("said"), s["picture"], ep, shot=dict(s, outside=was))
@@ -614,7 +620,7 @@ def insides(pl, own, wd, ep, w, h, eye, redo=None, kept=()):
             if isinstance(r, dict) and r["ok"]: ok = True; own[s["i"]] = {"img": img, "words": edit_words(s), "still": None, "seed": f"{ep}|{s['i']}"}; break
             why = r["why"] if isinstance(r, dict) else "the eye could not read it"; show = (r or {}).get("show") or show
         told.append({"shot": s["i"] + 1, "ok": ok, "why": "" if ok else why[:160]})
-        if not ok: outside(pl["shots"], s)
+        if not ok: (_ord().outside if s.get("kind") else outside)(pl["shots"], s)
         log(f"Short {ep}: its look inside (shot {s['i'] + 1}) " + ("reads as anatomy, everything in its place, the same man" if ok else f"is not used, the rung stays outside: {why}"), "INFO" if ok else "WARN", ep)
     return n
 

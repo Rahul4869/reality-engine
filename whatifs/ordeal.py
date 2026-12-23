@@ -229,7 +229,12 @@ def with_marks(s, k):
     if s.get("view") == "extreme-close": had = [m for m in had if _parts(m) & _parts(seen) or m is had[-1]]
     return seen + (f"{'' if seen.endswith(('.', '!')) else '.'} On him already: {'; '.join(had)}." if had and seen and s.get("view") != "inside" else "")
 
-LEN = (24.0, 36.0)                # the seconds aimed at: what the money and the voice job count with; the finished length is recorded (felt.held)
+def outside(shots_, s):
+    """A look inside that no eye passed: the shot goes on from the clip before it instead - the camera stays with him, one more of the usual kind."""
+    a = next(x for x in reversed(shots_[:s["i"]]) if x.get("src") != "same"); s.pop("inside", None); s.pop("edit", None)
+    s.update(kind="goes-on", src="chain", after=a["i"], camera=KIN.camera(KIN.get("goes-on"), a["camera"]), picture=a["picture"], felt=dict(s["felt"], view=a["felt"]["view"]))
+
+LEN = (22.0, 36.0)                # the seconds aimed at: what the money and the voice job count with (the voice is measured before its silences are made); the finished length is recorded (felt.held)
 
 def plan(sc, tl, fmt="D"):
     """The pictures of an ordeal, by code from its shots and the REAL voice timeline (no model, nothing paid): every shot is one clip of its kind; one that goes on starts on the last frames of the clip

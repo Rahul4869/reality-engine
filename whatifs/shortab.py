@@ -1289,9 +1289,10 @@ def open_report(path):
             "still_pct": round(100.0 * still_s / dur, 1) if dur else 0.0, "still_long_s": max(runs, default=0) * MOT.CELL_S}
 
 
-def cuts_of(path, until, strength=False):
+def cuts_of(path, until, strength=False, shaken=False):
     """The scene changes of a made file before second `until`: the moments the band that never carries words jumps (CUT_MIN and CUT_RATIO);
-    strength = True (SOUND S1): [(second, the jump)] - how far over the floor each cut is."""
+    strength = True (SOUND S1): [(second, the jump)] - how far over the floor each cut is. shaken = True (FELTK, 23 Dec 2026: a film whose camera is shaken by code): a jump that the same picture
+    explains, moved a little (_moved), is the hand and no cut."""
     fps = 30.0; w, h = 64, 24
     raw = subprocess.run(["ffmpeg", "-v", "error", "-t", f"{max(0.1, until):.3f}", "-i", path, "-vf", f"fps={fps:g},crop=iw:ih*0.22:0:ih*0.30,scale={w}:{h}:flags=area,format=gray",
                           "-f", "rawvideo", "-"], capture_output=True, timeout=600).stdout
@@ -1302,6 +1303,19 @@ def cuts_of(path, until, strength=False):
     for k in range(len(d)):
         near = np.concatenate([d[max(0, k - 6):k], d[k + 1:k + 7]])
         if d[k] >= CUT_MIN and d[k] >= CUT_RATIO * (float(np.median(near)) if len(near) else 0.0): out.append((round((k + 1) / fps, 2), round(float(d[k]), 3)) if strength else round((k + 1) / fps, 2))
+    if shaken and out: far = _moved(path, [round((c[0] if strength else c) * fps) for c in out], fps); out = [c for c, x in zip(out, far) if x >= CUT_MIN]
+    return out
+
+def _moved(path, ks, fps, w=160, h=64, by=8):
+    """What is left of the change into each of these frames when the picture before it is moved to fit (up to 5% of the width): the hand's jump leaves little, a cut to another picture leaves it all."""
+    pick = "+".join(f"eq(n\\,{k - 1})+eq(n\\,{k})" for k in ks)
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-i", path, "-vf", f"fps={fps:g},select='{pick}',crop=iw:ih*0.22:0:ih*0.30,scale={w}:{h}:flags=area,format=gray", "-fps_mode", "passthrough", "-f", "rawvideo", "-"],
+                         capture_output=True, timeout=600).stdout
+    n = len(raw) // (w * h); fr = np.frombuffer(raw[:n * w * h], np.uint8).reshape(n, h, w).astype(np.float32) / 255.0; at = {k: i for i, k in enumerate(sorted({x for k in ks for x in (k - 1, k)}))}; out = []
+    for k in ks:
+        if at[k] >= n: out.append(1.0); continue                      # not read: it stays a cut
+        a, b = fr[at[k - 1]], fr[at[k]][by:h - by, by:w - by]
+        out.append(min(float(np.abs(a[by + y:h - by + y, by + x:w - by + x] - b).mean()) for y in range(-by, by + 1) for x in range(-by, by + 1)))
     return out
 
 
@@ -1314,7 +1328,7 @@ def scenes_report(path, pl, fmt):
     first = {}                                                         # BATCH 2: where each scene of the shot list begins - only a LATER picture of the same scene is its second one; a picture of a scene the plan does not hold is a scene too many
     for s in (pl or {}).get("shots") or []: first.setdefault(s.get("beat"), float(s["start"]))
     vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part") or (s.get("src") == "picture" and own and float(s["start"]) > first[s.get("beat")] + 0.02 and not any(abs(float(s["start"]) - x) <= 0.02 for x in own))]      # UPDATE 1 U17: a cut between two views of one scene is no new scene; P1: nor is the cut to a scene's second picture (before, a Short with one was held on its finished file)
-    raw = cuts_of(path, loop_at - 0.1, strength=True); ps = [float(s["start"]) for s in sc[1:]]
+    raw = cuts_of(path, loop_at - 0.1, strength=True, **({"shaken": True} if ((pl or {}).get("felt") or {}).get("ordeal") else {})); ps = [float(s["start"]) for s in sc[1:]]
     if (pl or {}).get("felt"):                                          # FELT (23 Dec 2026): its scenes are its rungs, and what an effect does to the picture (three white frames, a black start) is no scene
         from whatifs import felt as FELT
         lo, hi = FELT.RUNGS if not pl["felt"].get("ordeal") else (2, 2 * len(pl["shots"])); fx = FELT.jumps(pl); raw = [(c, d) for c, d in raw if not any(abs(c - x) <= 0.04 for x in fx)]
