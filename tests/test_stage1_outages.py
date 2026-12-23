@@ -46,3 +46,10 @@ def test_an_empty_balance_is_one_card_and_one_mail_when_three_lines_are_spoken_a
     for t in ts: t.start()
     for t in ts: t.join()
     assert sent == ["recharge|fal"] and len([r for r in core.store().rows("Owner_Actions") if r["dedupe_key"] == "recharge|fal"]) == 1
+
+def test_the_founding_knowledge_is_read_again_on_another_day(monkeypatch):
+    """Its dates are held against today: a reading of an earlier day (a test that stops the clock) is not kept for the days after it."""
+    import datetime as dt
+    from whatifs.org import palace as PAL
+    monkeypatch.setattr(PAL, "_SEED", {}); monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 10, tzinfo=dt.timezone.utc)); assert any("not in the future" in b for b in PAL.seed_items()[1])
+    monkeypatch.setattr(PAL, "now_utc", lambda: dt.datetime(2026, 12, 24, tzinfo=dt.timezone.utc)); assert PAL.seed_items()[1] == []
