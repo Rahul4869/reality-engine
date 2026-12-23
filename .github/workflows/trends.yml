@@ -1,12 +1,16 @@
 name: Trend Scout
-# SIDE BRANCH desk/nichecount-23dec ONLY, never merged: this file carries one read-only count (tools/niche_count.py) instead of the weekly scout. It holds
+# SIDE BRANCH desk/nichecount-23dec ONLY, never merged: this file carries two read-only counts (tools/niche_count.py, tools/past_count.py) instead of the weekly scout. It holds
 # YouTube's reading sign-in and nothing else: no Sheet, no AI key, no message. The list of channels comes in with the start and is never printed.
 on:
   workflow_dispatch:
     inputs:
       channels:
         description: "@handle:subscribers|@handle|..."
-        required: true
+        required: false
+        type: string
+      accounts:
+        description: "|@handle|@handle|... (the past of old accounts, tools/past_count.py; the empty first one = our own)"
+        required: false
         type: string
 permissions:
   contents: read
@@ -20,7 +24,7 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13"
-      - run: python tools/niche_count.py
+      - run: python tools/${{ inputs.accounts && 'past_count' || 'niche_count' }}.py
         env:
           G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
           G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
