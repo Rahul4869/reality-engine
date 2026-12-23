@@ -90,11 +90,11 @@ def _handed():
     core.FORCED.update({k: str(got[k])[:60] for k in HANDED if str(got.get(k) or "").strip()}); return price
 
 def _models_handed():
-    """His Sheet's Claude models as this job's own tab Models: its looks at pictures ask no provider's list, which may not come."""
+    """His Sheet's Claude models as this process's own list: its looks at pictures ask no provider's list, which may not come."""
     from whatifs import models as M
-    try: ids = json.loads(os.environ.get("FILM_MODELS") or "{}"); rows = [{"role": f, "provider": "anthropic", "model": str(ids[f])[:60], "chosen_at": iso()} for f in M.CLAUDE_FAMILIES if ids.get(f)]
+    try: ids = json.loads(os.environ.get("FILM_MODELS") or "{}"); names = {f: str(ids[f])[:60] for f in M.CLAUDE_FAMILIES if ids.get(f)}
     except (ValueError, TypeError, AttributeError): return
-    if rows: store().replace("Models", rows); M._models = None
+    if names: M._models = names      # held by this process alone: tab Models has its own three writers (tests/test_v12_drift.py)
 
 def dearest(rows, n=5):
     """The dearest turns of the hand and what they were for: the tools it called in them, by name."""
