@@ -21,7 +21,7 @@ Marks: a line without one is CHECKED in the joined code; MEASURED, INFERRED and 
 
 ## Tests
 - Own tests of all branches: 1,095 passed, 2 skipped. Newer orders: 7 + 1 red, then green; neighbours 182 + 86 + 101 passed. Free rehearsal GREEN after cuts, models, safechange and at the end. The 70-day life (life a) on the last code, a91e8c5a: 71 Shorts made, 54 public, longest gap 6.6 days, Rs 27,292 booked in 70 days, never over a month's cap; after cuts 69 made, after models 71, after safechange 70 (MEASURED). No new kind of break.
-- judgetops had no life of its own: it was in safechange's. The whole suite ran on group 4's code, which holds all of this: see REPORT_G4.
+- judgetops had no life of its own: it was in safechange's. The whole suite ran on group 4's code, which holds all of this: see REPORT_G4. It found two reds that stood on judgetops' own branch, unseen in its report, and they are mended here too: every tick read the tab Models alone (manage.py TICK_TABS), and three test files asked for more than the proof's serial runner gives. After it: rehearsal GREEN once more; the life above is the one before this small mend.
 
 ## Not done, not checked
 - NOT CHECKED: his live Sheet, any real model, voice or YouTube answer, a real flex reply, GitHub's own Checks.

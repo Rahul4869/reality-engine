@@ -31,6 +31,7 @@ Marks: a line without one is CHECKED in the joined code; MEASURED, INFERRED and 
 - FOUND, on main too: owner_brief.learn has no caller, so "his proven topics" never reach a writer.
 - NOT CHECKED: a real WhatsApp from the Worker; the services' real answers for a dead model, key or step; a real test of a found maker; his live Sheet; GitHub's own Checks (they do not run on this branch).
 - desk/g2join-23dec has two newer commits (bf24f53c, 2220ba82). NOT TAKEN: no green check yet. bf24f53c's one red part was chance: a test forbids the digits 124 and GitHub's run number was 51244024758 (CHECKED; mended here too). Tried on a copy: two clashes, both "keep both" (notify.KINDS: monthly_fault AND repair_waiting, api_audit_wait; the count in test_v12_owner becomes 88), and test_m4_design_look mended on both sides: take either.
+- Not touched by me: proving/, shim/, whatifs/felt.py; whatifs/formats.py is group 2's file byte for byte (CHECKED).
 - desk/troubles-23dec: not taken, as ordered. Groups 5 to 7: not begun, my task ends here.
 
 ## Protected files changed beyond group 3's list
