@@ -1,5 +1,7 @@
 """tools/livesim.py: its checks see a break, a ref is lived on its own code; and (only with LIVESIM_SHORT=1: it takes over two minutes) ten days of the real jobs with two troubles."""
 import os
+import pathlib
+import tempfile
 import pickle
 import re
 import shutil
@@ -12,10 +14,10 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 @pytest.fixture(scope="module")
-def life(tmp_path_factory):
+def life():
     if os.environ.get("LIVESIM_SHORT") != "1": pytest.skip("the ten-day life takes over two minutes (130 to 160 s measured on 22 Dec 2026): LIVESIM_SHORT=1 runs it")
     if not shutil.which("ffmpeg"): pytest.skip("the life's clips and voice need ffmpeg")
-    d = tmp_path_factory.mktemp("life"); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
+    d = pathlib.Path(tempfile.mkdtemp(prefix="livesim_test_")); env = {k: v for k, v in os.environ.items() if not k.startswith(("WI_", "GH_", "GITHUB_"))}
     r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", "s", "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
