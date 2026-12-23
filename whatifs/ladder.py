@@ -638,6 +638,11 @@ OWN_KEEP = 60                    # OWN_COMMENT_STATE keeps the newest this many
 OWN_TRIES = 3                    # THE ONE PR R11 (Duet 21E): refused tries of one Short at most (each a 50-unit insert); then no more, one log line
 _LOWER = {"you", "your", "the", "a", "an", "all", "every", "everyone", "everything", "we", "our", "there", "it", "no", "nobody", "one", "people", "humans"}
 
+def own_ids():
+    """The channel's own first comments, by YouTube's comment id."""
+    try: return {str(a["cid"]) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("cid")}
+    except ValueError: return set()
+
 def own_done():
     """The Shorts that already carry the channel's own first comment (OWN_COMMENT_STATE): {short id}."""
     try: return {str(a.get("short")) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("cid")}      # R11: a refused try is no comment

@@ -43,6 +43,9 @@ def lines(base, shots=None, seconds=None):
          ln("story_looks", "one look at every picture and at every clip before it goes into the film", most_p + most_c, LOOK_INR, "ai_writing", "", None, None)]
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
     if S("STORY_FRAMES_ON", bool): L.append(ln("four_frames", "one cheap look at four stills of the finished film, no sound, no title: what is it about", 1, STRG.frames_inr(), "ai_writing", "", None, {"vision": 1}))
+    if S("SHORT_ANSWERS_ON", bool):
+        from whatifs import community as COM
+        L.append(ln("answers", "answers to viewers in its first two days: one call a pass", COM.ANSWER_H // COM.ANSWER_GAP_H, COM.answer_inr(), "ai_writing", "", None, {"text:viewer_answer": 1}))
     n = FJ.LIVE_LOOKS + FJ.LIVE_THIRD
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 

@@ -641,6 +641,9 @@ def tick():
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
+    try:                                                        # 23 Dec 2026 (ships OFF; never while paused)
+        if S("SHORT_ANSWERS_ON", bool): from whatifs import community as COMA; COMA.answer_viewers()
+    except Exception as x: log(f"answers to viewers skipped: {scrub(x)}", "WARN")
     try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
