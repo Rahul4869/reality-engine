@@ -62,6 +62,16 @@ def told(row): return str((row or {}).get("slate") or "").startswith(MARK)      
 
 def of(sc): return (sc or {}).get("story") or {}
 
+def set_of(short_id):
+    """The id of the set this Short's story was planned in, "" = none (most stories). Its row on tab Stories says it."""
+    r = next((r for r in rows() if str(r.get("short_id") or "") == str(short_id)), None)
+    try: return str(json.loads((r or {}).get("json") or "{}").get("set") or "")
+    except ValueError: return ""
+
+def set_waits(short_id):
+    """Is the long film of this Short's set still to be made? The set's own row on tab Stories (kind "set") names in short_id the film that was made, or why there will be none; empty = it is still to come."""
+    s = set_of(short_id); return bool(s) and any(str(r.get("id") or "") == s and not str(r.get("short_id") or "").strip() for r in rows("set"))
+
 def _file(name):
     with open(os.path.join(DATA, name), encoding="utf-8") as f: return f.read()
 

@@ -252,6 +252,22 @@ def sheets(st, ep, wd, by):
     if lack: raise Held(f"nobody could draw {_and(lack)}: held before any picture")
     return out
 
+def kept(footage, wd):
+    """The people of a Short that is made, for another job on an empty disk: ({figure: its sheet}, the whole story) out of the Short's private archive in Drive (ladder.keep). ({}, {}) = none is there: they are drawn anew."""
+    import json, zipfile
+    from whatifs import publish as PUB
+    if not footage: return {}, {}
+    os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "kept.zip"); out = {}
+    try:
+        PUB.drive_download(footage, z)
+        with zipfile.ZipFile(z) as f:
+            for n in f.namelist():
+                if m := re.fullmatch(r"sheet_([A-Z0-9_]+)\.png", n): f.extract(n, wd); out[m[1]] = os.path.join(wd, n)
+            return out, (json.loads(f.read("short.json")).get("script") or {}).get("story") or {}
+    except Exception as e: log(f"a Short's kept people were not read ({scrub(e)[:120]}): they are drawn anew", "WARN"); return {}, {}
+    finally:
+        if os.path.exists(z): os.remove(z)
+
 def _pick_sheet(files, fig, ep):
     from PIL import Image
     from whatifs.models import ask_vision
