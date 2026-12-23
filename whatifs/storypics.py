@@ -167,7 +167,7 @@ def look(path, st, k, sheet, ep):
     shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: {held}a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
     off = {k for c, ks in NO_FAULT.items() if x.get(c) for k in ks} | ({"hand", "finger", "arm"} if alone else set())
     aside = (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c))
-    ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(x["start"] + (f" -> {x['end']}" if clip else "")).replace('"', "'"),
+    ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
                       kinds=", ".join(i for i in HARD + SOFT if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
     send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
     for _try in (0, 1):
@@ -361,6 +361,15 @@ def _other_opening(st):
     """The picture of another opening of the story, for its first shot; "" = it has none."""
     now = ST.own(ST.shots(st)[0]["start"]); return next((o["picture"] for o in st.get("openings") or [] if ST.own(o["picture"]) != now), "")
 
+def _back(files, secs, ep):
+    """The finished clips of a shot that runs backwards, turned by ffmpeg, free: of each the `secs` the film shows, so that it ends on its own picture. One that cannot be turned was not brought."""
+    from whatifs import shorts2 as SH2
+    out = []
+    for f in files:
+        try: out.append(SH2._reverse(f, f[:-4] + "_back.mp4", secs))
+        except Exception as e: log(f"Short {ep}: a clip could not be turned backwards ({scrub(e)[:120]})", "WARN", ep)
+    return out
+
 def moved(img, out, secs, k, fps=30):
     """A picture without a person, moved by code: the camera goes a little closer or aside (never over 1.12), its light breathes. Nothing in it is bent."""
     import subprocess
@@ -401,7 +410,7 @@ def make(st, secs, ep, wd):
             if k in held: continue      # it goes on from the shot before it, below
             with Image.open(pics[ST.base(st, k)][0]) as im: im.convert("RGB").save(p)
         must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood]; say = lambda m, k: clip_words(st, k)
-        film = lambda m, want: m.clips([(k, w, min(CLIP_MOST_S, secs[k - 1] + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want})
+        film = lambda m, want: {k: _back(v, secs[k - 1], ep) if shots[k - 1].get("reverse") else v for k, v in m.clips([(k, w, min(CLIP_MOST_S, secs[k - 1] + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want}).items()}
         done = _rounds("clip", must + rest, by[:-1], film, say, see, ep, tally, must=False)      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
         no = {}; done.update(_rounds("clip", [k for k in must if k not in done], by[-1:], film, say, see, ep, tally, gone=no)); stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
         _spare(stood, {**gone, **no})
