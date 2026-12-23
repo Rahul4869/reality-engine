@@ -56,7 +56,7 @@ def platform_flag(now=None, st=None):
     blocked somewhere), PRIVATE (row 11: it had viewers and is private now). One finding a video; the fixed point is the video's id."""
     st = st or store(); ups = _uploads(st, FILMS_N if S("OWN_FILMS_LOOK_ON", bool) else S("RISK_UPLOADS_N", int)); states = _video_states([u[0] for u in ups])
     if states is None: return []
-    out = []; public = _seen_public(st)
+    out = []; public = _seen_public(st); first = S("OWN_FILMS_LOOK_ON", bool) and not S("OWN_FILMS_FIRST")
     for vid, title, _w in ups:
         s = states.get(vid)
         if s is None:
@@ -72,7 +72,20 @@ def platform_flag(now=None, st=None):
                         if s.get("rating") == "ytAgeRestricted" else f"YouTube blocks it in {len(s['blocked'])} countr{'y' if len(s['blocked']) == 1 else 'ies'} now"})
         elif s.get("privacy") == "private" and vid in public:
             out.append({"fires": True, "point": vid, "kind": "private", "title": title, "why": f"{title} was public and is private now", "numbers": {"vid": vid}, "say": "it was public and is private now"})
-    return out
+    return _first_look(out, ups, states, st, now or now_utc()) if first else out
+
+def _first_look(found, ups, states, st, now):
+    """The first look at ALL our films (the reader of 23 Dec 2026): what was gone, private or limited before it is written down as known and told to nobody - one film he deleted long ago
+    would else close the uploads twelve hours after his Resume. Only a film YouTube refused among the newest RISK_UPLOADS_N still acts. Dated in OWN_FILMS_FIRST once YouTube answered."""
+    from whatifs.org import strategy as STR
+    if ups and not states: return []
+    new = {u[0] for u in ups[-S("RISK_UPLOADS_N", int):]}; acts = [f for f in found if f["kind"] == "rejected" and f["point"] in new]; known = [f for f in found if f not in acts]
+    told = {_point({"id": "platform_flag"}, r.get("new"), _js(r.get("numbers"), {}).get("kind")) for r in _rows(st) if r["key"] == "platform_flag"}
+    rows = [dict(_row({"id": "platform_flag"}, f, "judged", f"{f['why']} - so it was at the first look at all our films", now), id=STR._did("WATCH", "platform_flag", f["point"], "first", now), briefed=iso(now))
+            for f in known if (f["point"], f["kind"]) not in told]
+    if rows: st.append("Decisions", rows)
+    set_setting("OWN_FILMS_FIRST", iso(now)); log(f"watch book: the first look at our {len(ups)} films: {len(rows)} were gone, private or limited before it - written down, nothing is closed for them")
+    return acts
 
 def lock(vid, why, now=None, title=""):
     """Close the uploads (UPLOAD_LOCK on) and say so in its own true words, with one tap that opens them again. Never launch.lock_detected (its mail

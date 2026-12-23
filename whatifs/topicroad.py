@@ -92,6 +92,13 @@ def holds():
     return TPG.ready()[0]
 
 
+def unrefused(rows):
+    """The bench rows the proven judge has not refused (its newest verdict under the version in use). A refused topic stays READY: without this the same best ASKED would be kept at every
+    try and the ninth never read (the reader of 23 Dec 2026). No proven judge: every row."""
+    from whatifs import topicgate as TPG
+    return [b for b in rows if TPG._newest(str(b.get("premise") or "")) != "fail"] if holds() else list(rows)
+
+
 def sieve0(rows, now=None):
     """The free half: of the first FOUND topics those step 0 lets through, at most ASKED - beside a live hit first, then by the code's own score, else in the bench's order."""
     from whatifs import topicgate as TPG
@@ -106,7 +113,8 @@ def sift(rows, now=None):
     """The bench topics a Short may be made from, best first. Proven judge: it reads the ASKED and those it passes come, highest first. No proof: nothing is paid, and only a topic beside a
     near live hit comes, in the bench's order (the first FIRST Shorts: a hit over BIG). A family of the last four Shorts waits, at most FAMILY_WAIT_D days after the last one."""
     from whatifs import topicgate as TPG
-    now = now or now_utc(); fams, last = _families(now); late = [b for b in rows if str(b.get("family") or "") in fams]; waits = last is not None and now - last < dt.timedelta(days=FAMILY_WAIT_D)
+    now = now or now_utc(); hot = live(now); rows = sorted(unrefused(rows), key=lambda b: not near(b, hot))      # beside a live hit first, before the list is cut at FOUND
+    fams, last = _families(now); late = [b for b in rows if str(b.get("family") or "") in fams]; waits = last is not None and now - last < dt.timedelta(days=FAMILY_WAIT_D)
     new = [b for b in rows if b not in late]; out = []
     for some in ([new] if waits else [new, late]):
         if holds():

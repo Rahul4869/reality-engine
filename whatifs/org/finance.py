@@ -265,6 +265,15 @@ def google_cover(now=None):
     mk = (now or now_utc()).strftime("%Y-%m")
     return min(c, sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(mk)))
 
+def google_credit_paid_usd(now=None):
+    """Group 2b, f (23 Dec 2026): the dollars of Google's bills his Ultra credit paid, not the prepaid balance - each month he said Google's own page shows it (cell GOOGLE_CREDIT_MONTHS
+    'YYYY-MM=rupees', written by that Yes), at most that month's rows; this month's through google_cover, so nothing while Google holds the credit back."""
+    now = now or now_utc(); mk = now.strftime("%Y-%m"); paid = google_cover(now)
+    for part in str(S("GOOGLE_CREDIT_MONTHS") or "").split(","):
+        m, _e, inr = part.strip().partition("=")
+        if m and m < mk: paid += min(_f(inr), sum(_f(r.get("inr")) for r in _cost_rows() if r.get("provider") == "google" and r.get("basis") != "summary" and str(r.get("ts") or "").startswith(m)))
+    return paid / (S("USD_INR", float) or 117.0)
+
 def google_line_inr(L):
     """Rupees of the lines of one video's estimate (costguard.lines) billed wholly by Google: GOOGLE_LINES, a picture line only when every picture
     it buys is a Google maker's (another form's pictures are fal's stills)."""
@@ -375,6 +384,7 @@ def _google_proved(row, choice):
     if str(choice).strip() == PROOF_NO: return "Noted: the plan counts no Google credit this month."
     if f"|{mk}|" not in str(row.get("dedupe_key") or ""): return "That question was about another month. Nothing changes: you are asked again this month."
     set_setting("GOOGLE_CREDIT_PROVEN_AT", iso(now))
+    set_setting("GOOGLE_CREDIT_MONTHS", ",".join([p for p in str(S("GOOGLE_CREDIT_MONTHS") or "").split(",") if p.strip() and not p.startswith(mk)] + [f"{mk}={S('GOOGLE_CREDIT_MONTH_INR', float):.0f}"]))
     try:
         from whatifs import governor as G
         G._YMEMO.clear(); G.yield_tell()

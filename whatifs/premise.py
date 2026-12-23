@@ -207,13 +207,18 @@ def _cold_fresh():
 
 COLD_REFILL_N = 3            # UPDATE 1 U5: the premises cold start asks of the bench at least
 ROAD_REFILL_N = 7            # row 19 (23 Dec 2026): ... and the topic road, while its judge is not proven: a Short a day until the next request (three a week left most slots of the test life empty)
-COLD_REFILL_DAYS = 7         # ... at most once in this many days (COLD_REFILL_AT)
+COLD_REFILL_DAYS = 3         # ... at most once in this many days (COLD_REFILL_AT); 7 until item 1115: 12 Shorts a month need new topics sooner
+NEAR_READY = 3               # the topic road: this many ready topics beside a live hit are enough, fewer and new ones are asked for
 
 def _cold_owed(have):
     """UPDATE 1 U5: should the bench be refilled for cold start though it is not low? Yes while cold start is on, the small channels have hits of the last
-    14 days, no READY premise answers one of them, and the last such refill (COLD_REFILL_AT) is COLD_REFILL_DAYS old or more."""
+    14 days, no READY premise answers one of them (the topic road: fewer than NEAR_READY do), and the last such refill (COLD_REFILL_AT) is COLD_REFILL_DAYS old or more."""
     fresh = _cold_fresh()
-    if not fresh or any(str((json.loads(r.get("demand_json") or "{}") if str(r.get("demand_json") or "").startswith("{") else {}).get("video_id") or "") in fresh for r in have): return False
+    n = sum(str((json.loads(r.get("demand_json") or "{}") if str(r.get("demand_json") or "").startswith("{") else {}).get("video_id") or "") in fresh for r in have)
+    return bool(fresh) and n < (NEAR_READY if S("TOPIC_ROAD_ON", bool) else 1) and _cold_rested()
+
+def _cold_rested():
+    """Is the last refill of this kind COLD_REFILL_DAYS old or more?"""
     t = parse_iso(str(S("COLD_REFILL_AT") or ""))
     return not (t and now_utc() - t < dt.timedelta(days=COLD_REFILL_DAYS))
 
@@ -311,10 +316,12 @@ def refill_bench(force=False, episode=None):
     them with BOTH blind judges, and keep only those at or above PREMISE_MIN_SCORE until PREMISE_BENCH_TARGET is reached. Only when the month can pay
     for every remaining video plus the refill. Never raises. Returns the number of premises added."""
     if not S("PREMISE_BENCH_ON", bool): return 0
-    have = own_rows(bench_rows()); want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
-    cold = not force and len(have) >= S("PREMISE_BENCH_MIN", int) and _cold_owed(have)      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits
+    from whatifs import topicroad as ROAD
+    have = own_rows(bench_rows()); full = len(have) >= S("PREMISE_BENCH_MIN", int); have = ROAD.unrefused(have) if ROAD.on() else have      # a topic the proven judge refused is not ready, whatever its row says
+    want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
+    cold = not force and full and (_cold_owed(have) or (len(have) < S("PREMISE_BENCH_MIN", int) and _cold_rested()))      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits; and a list full of refused ones asks at the same pace
     if cold: want = max(want, ROAD_REFILL_N if S("TOPIC_ROAD_ON", bool) else COLD_REFILL_N)
-    if not force and not cold and len(have) >= S("PREMISE_BENCH_MIN", int): return 0
+    if not force and not cold and full: return 0
     if want <= 0: return 0
     from whatifs.manage import paused
     if paused():                                            # JOINB J2 (the desk's ruling): nothing is paid while the channel is paused - the refill is owed to the
@@ -326,7 +333,7 @@ def refill_bench(force=False, episode=None):
     if not force and room < need:
         log(f"premise bench low ({len(have)} ready) but the month's room (Rs {room:.0f}) is kept for videos (needs Rs {need:.0f}) - refill waits", "WARN"); return 0
     made = _bench_make(want, episode)
-    if cold: set_setting("COLD_REFILL_AT", iso())                 # UPDATE 1 U5: asked once a week at most, whatever the judges kept
+    if cold: set_setting("COLD_REFILL_AT", iso())                 # UPDATE 1 U5: asked once in COLD_REFILL_DAYS at most, whatever the judges kept
     if not made: return 0
     cands, keep = made; near = _cold_fresh() if S("TOPIC_ROAD_ON", bool) else set()
     keep = sorted(keep, key=lambda c: str((c.get("demand") or {}).get("video_id") or "") not in near)[:want]      # list 2, row 4: of those above the bar, the ones that answer a live hit are kept first

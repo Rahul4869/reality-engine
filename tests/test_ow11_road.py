@@ -114,13 +114,13 @@ def test_its_first_proof_starts_once(monkeypatch, setting):
 
 
 def test_a_full_bench_without_a_near_hit_is_refilled_with_the_live_hits_first(monkeypatch):
-    """Without this a bench of twelve far topics would stop every Short for good: the weekly refill (COLD_REFILL_DAYS, its own money door) is owed, and it is told the hits to answer."""
+    """Without this a bench of twelve far topics would stop every Short for good: the refill (COLD_REFILL_DAYS, its own money door) is owed, and it is told the hits to answer."""
     bench(12); monkeypatch.setattr(PRM, "now_utc", lambda: NOW); have = PRM.bench_rows(mark_stale=False); assert not PRM._cold_owed(have)      # no live hit anywhere: nothing to ask for
     core.store().append("Demand_Signals", [{"ts": core.iso(NOW), "video_id": "small", "title": "A small one", "views": 90_000, "multiple": 40, "published": core.iso(NOW - dt.timedelta(days=4))},
                                            {"ts": core.iso(NOW), "video_id": "big", "title": "A big one", "views": 4_000_000, "multiple": 5, "published": core.iso(NOW - dt.timedelta(days=30))}])
     assert PRM._cold_fresh() == {"big"} and PRM._cold_owed(have); txt = PRM._demand_text(); assert txt.index('"big"') < txt.index('"small"')
-    core.set_setting("COLD_REFILL_AT", core.iso(NOW - dt.timedelta(days=2))); assert not PRM._cold_owed(have)                                       # once a week at most
-    core.set_setting("COLD_REFILL_AT", ""); assert not PRM._cold_owed(have + [{"premise": "What if x", "demand_json": json.dumps({"video_id": "big"})}])
+    core.set_setting("COLD_REFILL_AT", core.iso(NOW - dt.timedelta(days=2))); assert not PRM._cold_owed(have)                                       # every third day at most
+    core.set_setting("COLD_REFILL_AT", ""); near = [{"premise": "What if x", "demand_json": json.dumps({"video_id": "big"})}]; assert PRM._cold_owed(have + near * 2) and not PRM._cold_owed(have + near * 3)      # item 1115: three wait
     monkeypatch.setattr(ROAD, "holds", lambda: True); assert PRM._cold_fresh() == set()                                                             # a proven judge needs no hit
 
 

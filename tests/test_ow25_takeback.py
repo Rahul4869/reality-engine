@@ -5,7 +5,7 @@ import pytest
 from whatifs import builds as BLD, core, manage as MG, takeback as TB
 
 NOW = dt.datetime(2027, 1, 5, 12, tzinfo=dt.timezone.utc)
-def told(): return [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") == "repair_waiting"]
+def told(): return [r["text"] for r in core.store().rows("Owner_Actions") if r.get("kind") in ("repair_waiting", "repair_back")]
 
 
 class GitHub:

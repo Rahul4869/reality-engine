@@ -450,8 +450,33 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
                 tier="now", urgent=True, default="it waits for that scene" if shut else "the follow-up is made", expires_h=max(hours, 24.0 * last), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
+    if short: _older_hits(key, now)
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
+
+def _hit_name(r): return str(r.get("title") or r.get("premise") or r.get("id") or "a Short")
+
+def _older_hits(key, now):
+    """Group 2b, b (23 Dec 2026): the daily follow-ups go to the newest hit alone (shorts2.open_hit), so the open card of an older one says so in its own place - no second
+    message - and still names its first follow-up while that one is owed. Never raises."""
+    try:
+        from whatifs import notify as NT, publicdoor as DOOR
+        if DOOR.felt_lock(): return                                      # then no card promises a follow-up at all
+        rows = {str(r.get("id")): r for r in store().rows("Specials")}; owed = {q.get("video_key") for q in open_orders()}; new = _hit_name(rows.get(str(key)) or {"id": key})
+        for q in store().rows(QUEUE):
+            w = rows.get(str(q.get("video_key") or "")); yt = str((w or {}).get("yt_id") or "")
+            card = next((c for c in NT.open_rows() if c.get("dedupe_key") == f"breakout|{yt}"), None) if w and yt and str(q.get("video_key")) != str(key) else None
+            if card: store().update("Owner_Actions", "id", card["id"], {"text": f"Your Short '{_hit_name(w)}' took off, and now '{new}' did too. The daily follow-ups go to that one, the newer hit; "
+                + ("this one still gets ONE follow-up Short with a new subject. " if q.get("video_key") in owed else "this one keeps the follow-ups it has. ") + f"Nothing to do; Stop it means no more are made of this one. https://youtu.be/{yt}"})
+    except Exception as e: log(f"the card of an older hit was not brought up to date: {scrub(e)[:120]}", "WARN")
+
+def _series_over(key, tries):
+    """Group 2b, a (23 Dec 2026): two held tries end a hit's whole series (shorts2.given_up): he is told once and its card, which promises more, leaves."""
+    from whatifs import notify as NT
+    w = next((r for r in store().rows("Specials") if str(r.get("id")) == str(key)), {"id": key})
+    NT.send("strategy", f"'{_hit_name(w)}' took off, but {tries} tries at a follow-up were stopped by our own checks. So no further one is paid for this hit; the planned Shorts go on with "
+            "subjects of their own. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=f"series_over|{key}")
+    if w.get("yt_id"): NT.close_key(f"breakout|{w['yt_id']}", "its follow-ups ended: our own checks stopped them")
 
 def open_orders(rs=None):
     """Follow-up orders that are still to be made (ordered by code, or approved by the owner for a long video's breakout)."""
@@ -467,8 +492,11 @@ def order_tried(key, why, now=None):
     """A try to make the follow-up did not end in a Short: the order keeps when and why (the next try waits, the overdue memo names the reason), and
     how many of its tries a check held (C5: `why` starts with "held")."""
     try:
-        n = held_tries(next((q for q in store().rows(QUEUE) if q.get("video_key") == key), None)) + str(why).startswith("held")
-        store().update(QUEUE, "video_key", key, {"plan": "1 follow-up Short" + (f"; held {n}x" if n else "") + f"; last try {iso(now or now_utc())}: {str(why)[:160]}"})
+        from whatifs import shorts2 as SH
+        q = next((x for x in store().rows(QUEUE) if x.get("video_key") == key), None); n = held_tries(q) + str(why).startswith("held"); was = SH.given_up(q)
+        plan = "1 follow-up Short" + (f"; held {n}x" if n else "") + f"; last try {iso(now or now_utc())}: {str(why)[:160]}"
+        store().update(QUEUE, "video_key", key, {"plan": plan})
+        if q and not was and SH.given_up({"plan": plan}): _series_over(key, n)
     except Exception as e: log(f"order note not written: {scrub(e)[:80]}", "WARN")
 
 def order_done(key, short_id, now=None, kept=""):
