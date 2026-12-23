@@ -1327,7 +1327,7 @@ def scenes_report(path, pl, fmt):
     own = [float(s["start"]) for s in sc]
     first = {}                                                         # BATCH 2: where each scene of the shot list begins - only a LATER picture of the same scene is its second one; a picture of a scene the plan does not hold is a scene too many
     for s in (pl or {}).get("shots") or []: first.setdefault(s.get("beat"), float(s["start"]))
-    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part") or (s.get("src") == "picture" and own and float(s["start"]) > first[s.get("beat")] + 0.02 and not any(abs(float(s["start"]) - x) <= 0.02 for x in own))]      # UPDATE 1 U17: a cut between two views of one scene is no new scene; P1: nor is the cut to a scene's second picture (before, a Short with one was held on its finished file)
+    vw = [float(s["start"]) for s in (pl or {}).get("shots") or [] if s.get("part") or s.get("state") is not None or (s.get("src") == "picture" and own and float(s["start"]) > first[s.get("beat")] + 0.02 and not any(abs(float(s["start"]) - x) <= 0.02 for x in own))]      # UPDATE 1 U17: a cut between two views of one scene is no new scene; P1: nor is the cut to a scene's second picture (before, a Short with one was held on its finished file)
     raw = cuts_of(path, loop_at - 0.1, strength=True, **({"shaken": True} if ((pl or {}).get("felt") or {}).get("ordeal") else {})); ps = [float(s["start"]) for s in sc[1:]]
     if (pl or {}).get("felt"):                                          # FELT (23 Dec 2026): its scenes are its rungs, and what an effect does to the picture (three white frames, a black start) is no scene
         from whatifs import felt as FELT

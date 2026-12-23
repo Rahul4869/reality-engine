@@ -55,6 +55,13 @@ def test_a_shot_made_again_after_the_file_was_looked_at_keeps_its_own_picture(st
     assert pl2["shots"][5]["src"] == "picture" and TK.follow({4: ""}, pl2["shots"]) == {4: ""} and "5" not in st2["raw"] and st2["pics"].get("5"), "the next try of the same state is offered first"
 
 
+def test_the_cut_to_a_state_is_no_unplanned_jump_and_a_soft_one_is_no_missing_scene(states, wd, monkeypatch):
+    from whatifs import shortab as AB
+    _road, _sc, pl, st = _run(monkeypatch, wd); own = [float(x["start"]) for x in pl["scenes"][1:]]; at = [float(s["start"]) for s in pl["shots"] if s.get("state") is not None]; assert len(at) == 4
+    for cuts in (own + at, own + at[:1], own): monkeypatch.setattr(AB, "cuts_of", lambda *a, _c=sorted(cuts), **k: [(c, 90.0) for c in _c]); r = AB.scenes_report("x.mp4", pl, "D"); assert r["problems"] == [] and r["found"] == r["planned"] == 4, r
+    monkeypatch.setattr(AB, "cuts_of", lambda *a, **k: [(c, 90.0) for c in sorted(own + [at[0] + 1.5])]); assert "unplanned jump" in " ".join(AB.scenes_report("x.mp4", pl, "D")["problems"])      # a jump inside a clip still is one
+
+
 # ------------------------------------------------------------------ marks are never asked of a clip maker
 def test_a_move_that_asks_a_clip_maker_for_blood_frost_or_red_skin_is_refused():
     for f in _films(): assert ORD.misses(FELT.carry(copy.deepcopy(f))) == []

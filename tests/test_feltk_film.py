@@ -62,6 +62,15 @@ def test_lake_ice_is_made_from_one_order_of_takes(monkeypatch, tmp_path, setting
     assert row["made"] and got["m"]["clips"] == 0 and got["m"]["pictures"] == 0 and got["m"]["free"] == 8, got["m"]
 
 
+def test_with_a_picture_for_every_state_the_film_is_made_the_same_way_and_only_the_eye_holds_it(monkeypatch, tmp_path, setting):
+    """FELTK 9: as the proof runs it - the states are edits of the base picture, the rise is turned round, the fall is the code's; the finished file is judged by every gate a Short has."""
+    road, pick = stand_in(monkeypatch, str(tmp_path / "machine"), bank=PICS); setting("FELT_STATES_ON", "TRUE"); clip = LK.clip; monkeypatch.setattr(LK, "clip", lambda *a, **k: pytest.fail("a clip was bought"))
+    pl, m, got, wd, row = _run(monkeypatch, tmp_path, setting, "SHSTATE"); print("MEASURED", m); print("ROW", row["status"], str(row.get("why"))[:300]); t = json.load(open(os.path.join(wd, "takes.json")))
+    assert [s["src"] for s in pl["shots"]] == ["picture"] * 8 + ["loop"] and t["back"] == [1] and pl["shots"][0]["fall"] and m["cuts"] >= 5 and got["m"]["clips"] == 0 and got["m"]["pictures"] == 0, (m, got["m"], t["why"])
+    r = AB.scenes_report(got["path"], pl, "D"); assert r["problems"] == [], r
+    assert row["made"] and set(row["status"].removeprefix("FILE_HELD (").rstrip(")").split(", ")) <= {"film_pace", "take_look"} and "take_look" in row["status"], row["status"]      # the pace: the stand-in voice is a slow one
+
+
 def _counted(still, paid):
     def s(*a, **k): paid.append(a[1]); return still(*a, **k)
     s.takes_first = still.takes_first; s.anew = still.anew; return s
