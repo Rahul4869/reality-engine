@@ -19,6 +19,13 @@ PART P is pushed (desk/feltp-23dec 1c23eea6, DUET/REPORT_FELTP.md). Its code FAI
 - LENGTH: 8 clips of 97 frames cut by the ruling's margins give only 17 to 22 s. Ask 125 frames a clip (as cloud_motion.py does for 5 s), 169 for a chained kind, and count the used seconds against the voice before any machine is asked; a film too short for its words is not begun. The film's stop of USD 3.60 stays: fewer picture seeds pay for the longer clips.
 - M: the clip machine's image needs OpenCV and whatifs/data/faces (10.9 MB, licences in PART P's report) if code() runs inside it.
 
+## PART K JOINS THE MACHINE (added 23 Dec 06:10 IST; it overrides point 6 of PART K where they differ)
+- YOU ARE THE JOINER of the felt machine: felt2 + K + M + P + desk/cuts-22dec (ab9f544b or later) + shortfacts.py from desk/lessons-22dec, on ONE branch that runs the first film (wanted 25 December).
+- THE LOCK ASKS THE FORM: in that join publicdoor.felt_lock() opens only when he said he felt a scene AND the Short is of the felt form (felt.is_the_form). His yes never pays for the old films. A test: cell TRUE + an old form = refused.
+- shortfacts is ON for this form: no line about science is bought before it was looked up.
+- FIRST LINE: shorthook's tries (cell SHORT_HOOK_TRIES, today 0): do they work for this form? If they cost under Rs 10 a film, default 2; else say why not.
+- The first picture of the turn gets the most tries of all shots. Every shot moves: that settles "later shots stand still" for this form.
+
 ## PART K - branch desk/feltk-23dec, cut from origin/desk/felt2-23dec
 Files: whatifs/kinds.py, whatifs/data/kinds.json, felt.py, formats.py (form D only), shorts2.py (make and its helpers), costguard.py, core.py (cells), tests/test_feltk_*.py.
 1. THE LIBRARY: the nine kinds of ruling 3.6, each with view, order words for picture / edit / move, frames, speed, cut rule, zoom, shake and blur numbers, sound cue, tries, proven. Refused words of the recipe refused in every order.

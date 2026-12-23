@@ -1,0 +1,41 @@
+# OPEN_ROWS_3 (23 Dec 2026, 06:10 IST): the last rows without a builder. Rs 0. Same rules as OPEN_ROWS.md.
+FOUND BY: a list of 130 things that must be true, read by a program from main and the branches. 16 had no builder.
+
+## FIRST: CLOSE desk/onlywords-23dec, so that it can be joined
+Four of its rows are needed before the channel starts again (no unproven gate refuses a paid film; no card asks for more money; the true price of a script; new cells reach the Sheet with any job). It joins RIGHT AFTER GROUP 2.
+1. Finish the row in hand. Start no other row of list 2 whose files another branch holds; name in the report what is left.
+2. Take in the newest origin/desk/cuts-22dec (ab9f544b or later): your copy of publicdoor.felt_lock is OLDER (it stops trials only). The newest one, which stops every paid Short, must stand after the join; its tests too.
+3. Push, and write DUET/REPORT_ONLYWORDS.md (7,000 bytes at most): what is built, its live caller, cell and default, what it spends, what is left.
+
+## THEN: a new branch desk/lastrows-23dec, cut from that head. Report: DUET/REPORT_LASTROWS.md
+In this order, each with a red test first and its live caller at file:line:
+1. A DEAD SHORT IS CLOSED. A Short whose machine died keeps the word MAKING for ever, holds its topic and stands on his page. The first job after it closes the row as failed (older than the longest run a maker can have), frees the topic, writes one line in the weekly mail, no card. Never touch a row whose run is still going: ask GitHub's run id, not the clock alone.
+2. SENT ONLY ONCE to Facebook and Instagram. Before a film is sent again, the page is asked whether it is there (by our own id in the text or the saved container id); two jobs in the same second, or an upload longer than an hour, never send twice. YouTube has this already: use the same shape. No answer = not sent, asked again at the next tick.
+3. A LONG VIDEO IS NOT PUBLIC ON AN UNPROVEN JUDGE. Until a judge has passed an exam on long videos, a long video goes public only by his Approve. Fail shut. (Shorts are not touched.)
+4. BRANDS, FACES, FLASHING, A DAY OF DISASTER. (a) flashing: more than 3 full-frame light changes in one second over a quarter of the picture = cut again without them; by code, offline test; (b) a real brand or a known real face: one more closed question in the stills look that is already paid, as a RECORD first (its version() must not move: a separate question or none); (c) no Short about a kind of disaster goes public within 72 hours of a real one of that kind in the news the pipeline already reads; it waits, it is not lost.
+5. THE STUDIO CARD. Once a week, and only when something is due: what no program can read (claims, limits, "Get notified", applying for the Partner Programme when the numbers are there), each with the exact clicks. Never two weeks the same card without a change.
+6. A HIT MAY GET TWO SHORTS ON ONE DAY only when both subjects passed the topic judge and the month's room is there; else one. Cell, default 1. The four marks of a good Short (kept watching, watched to the end, replays, subscribers per 1,000 views) are measured as aims and hold nothing.
+7. FREED RUPEES FIND WORK. When clips come free from the borrowed machine, the money the month's plan had for bought clips goes, in this order, to: better openings, then more Shorts, then a reserve. By the plan's own arithmetic, never above the month's cap, one line in the weekly mail. Off until the free machine is proven.
+
+NOT YOURS: the lost second told to the writer and subscribers per kind of film (they need desk/learn-22dec: with group 6); first-line tries, first pictures, moving later shots (the felt form: PART K).
+
+# FOR PART K (desk/feltk-23dec), added to FELTM_BRIEF.md
+- YOU ARE THE JOINER of the felt machine: felt2 + K + M + P + desk/cuts-22dec (ab9f544b or later) + shortfacts.py from desk/lessons-22dec, on ONE branch that runs the first film (wanted 25 December).
+- THE LOCK ASKS THE FORM: in that join publicdoor.felt_lock() opens only when he said he felt a scene AND the Short is of the felt form (felt.is_the_form). His yes never pays for the old films. A test: cell TRUE + an old form = refused.
+- shortfacts is ON for this form: no line about science is bought before it was looked up.
+- FIRST LINE: shorthook's tries (cell SHORT_HOOK_TRIES, today 0): do they work for this form? If they cost under Rs 10 a film, default 2; else say why not.
+- The first picture of the turn gets the most tries of all shots. Every shot moves: that settles "later shots stand still" for this form.
+
+# FOR WHOEVER JOINS: where two builders made the same thing
+| thing | the one that stands |
+|---|---|
+| small numbers, JUDGE_FROM | g3online, with the parts of g2small that G3_NEXT.md names; onlywords yields |
+| cold start | onlywords (made from g3online's file, newer) |
+| trial slot | onlywords |
+| facts look | lessons' shortfacts.py, ON for the felt form |
+| reading the ladder, cut-off watch | g3online |
+| look at clips | felt form: PART K and P; bought clips of other forms: mends' clipeye |
+| first long video without a hit | onlywords |
+| YouTube's door | g2online, plus what troubles adds |
+| Google's stop, prices, new-voice test, taking back a bad change | the joiner reads both, keeps ONE, writes which and why, and keeps the tests of both |
+After every join: no function, test or cell of either side is gone unless named in the report.
