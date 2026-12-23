@@ -133,10 +133,17 @@ TITLE = "What If Your Girlfriend Could Feel Everything You Feel?"
 def _rows(): return [r for r in core.store().rows("Feature_Ledger") if r.get("stage") == WF.STAGE]
 
 
-def test_the_list_holds_the_whole_day_film_with_words_youtube_takes_and_its_caption_file():
-    fs = WF.hand_films(); f = next(x for x in fs if x["title"] == TITLE); t, d, tags = PUB.clean_meta(f["title"], f["description"], f["tags"])
-    assert (t, d, tags) == (f["title"], f["description"], f["tags"]) and len(tags) == 7 and d.startswith("What if your girlfriend could feel everything you feel?") and f["category"] == "24"
-    srt = open(f["srt"], encoding="utf-8").read(); assert srt.startswith("1\n00:00:01,123 --> ") and "will you" not in t.lower() and "\r" not in srt
+def test_the_list_holds_the_whole_day_film_with_words_youtube_takes():
+    f = next(x for x in WF.hand_films() if x["title"] == TITLE); t, d, _tags = PUB.clean_meta(f["title"], f["description"], [])
+    assert (t, d) == (f["title"], f["description"]) and d.startswith("What if your girlfriend could feel everything you feel?") and f["category"] == "24" and "will you" not in t.lower()
+
+
+def test_what_the_desk_set_on_the_whole_day_film_by_hand_is_never_sent_again(monkeypatch):
+    """Help desk 4, 23 Dec 13:40Z (his items 1206, 1207): its language, our English captions and the title's language were set in Studio; its tags stay as they are, empty or not."""
+    f = next(x for x in WF.hand_films() if x["title"] == TITLE); assert not f.get("tags") and not f["srt"]
+    vid = _up("ytDONE", title=TITLE, description="his words", tags=[], category="24", fixed={"language": "en", "audio_language": "en"}, thumbnail="his.jpg", captions="English", playlist=f["playlist"])
+    for n in ("yt_finish", "yt_captions"): monkeypatch.setattr(PUB, n, lambda *a, n=n, **k: pytest.fail(f"{n} was sent"))
+    ok, left = WF.whole(WF.finish(vid, f, f["srt"])); assert (ok, left) == (True, []) and PUB.yt_read(vid)["tags"] == []
 
 
 def _hand(monkeypatch, tmp_path, vid="ytWHOLE"):
@@ -168,4 +175,4 @@ def test_the_step_hangs_in_the_tick_after_the_pause_has_returned():
 
 def test_every_file_the_list_names_is_kept_by_git():
     import subprocess
-    for f in WF.hand_films(): assert subprocess.run(["git", "check-ignore", "-q", f["srt"]], cwd=os.path.dirname(core.__file__)).returncode == 1, f["srt"]
+    for f in WF.hand_films(): assert not f["srt"] or subprocess.run(["git", "check-ignore", "-q", f["srt"]], cwd=os.path.dirname(core.__file__)).returncode == 1, f["srt"]

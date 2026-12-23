@@ -19,7 +19,7 @@ def finish(vid, want, srt=""):
     todo = PUB.finish_fields(got, want)
     if todo and PUB.yt_finish(vid, want) is not None: got = PUB.yt_read(vid) or got
     left = PUB.finish_fields(got, want); rc = {"title": [KEPT, "never changed here"]}
-    for k in FIELDS: rc[k] = [DRIFT, "still empty"] if k in left else [FIXED, "set and read back"] if k in todo else [KEPT, "was there"]
+    for k in FIELDS: rc[k] = [DRIFT, "still empty"] if k in left else [FIXED, "set and read back"] if k in todo else [KEPT, "was there" if got.get(k) else "empty; left as it is"]
     cat = str(got.get("category") or ""); rc["category"] = [KEPT, "is right"] if cat == str(want.get("category") or cat) else [DRIFT, f"is {cat}, not {want['category']}; left as it is"]
     rc["kids"] = [DRIFT, "is set to made for kids; left as it is"] if got.get("kids") else [KEPT, "not made for kids"]
     rc["cover"] = {True: [KEPT, "was there"], None: [WAITING, "YouTube did not say whether it is there"]}.get(got.get("cover"), [DRIFT, "none of our own; left as it is"])
@@ -45,8 +45,8 @@ def whole(rc):
 
 
 def hand_films():
-    """The films made and put up by hand before his Resume (data/hand_films.json), each with its caption file's place."""
-    with open(os.path.join(DATA, "hand_films.json"), encoding="utf-8") as f: return [dict(x, srt=os.path.join(DATA, "hand_films", x["srt"])) for x in json.load(f)["films"]]
+    """The films made and put up by hand before his Resume (data/hand_films.json), each with its caption file's place, or none."""
+    with open(os.path.join(DATA, "hand_films.json"), encoding="utf-8") as f: return [dict(x, srt=os.path.join(DATA, "hand_films", x["srt"]) if x.get("srt") else "") for x in json.load(f)["films"]]
 
 
 def hand(now=None):
