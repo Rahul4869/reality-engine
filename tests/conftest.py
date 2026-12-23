@@ -130,6 +130,12 @@ def no_network(monkeypatch):
     yield
 
 @pytest.fixture(autouse=True)
+def old_stories(monkeypatch):
+    """STAGE 1 (24 Dec 2026): the older tests know the two people they were written for (data/story/cast/old); as they ship: tests/test_stage1_cast.py"""
+    import json; from whatifs import storyshort as ST
+    monkeypatch.setattr(ST, "cast", lambda: [dict(c, file="old/" + c["file"]) for c in json.loads(ST._file(os.path.join("cast", "old", "cast.json")))["figures"]])
+
+@pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
     core._settings_cache = None

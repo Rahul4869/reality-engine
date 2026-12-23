@@ -98,7 +98,7 @@ def test_one_joined_sheet_a_shot_near_and_whole_for_one_person_side_by_side_for_
 
 def test_the_kept_people_are_never_drawn_again_and_a_new_one_is_drawn_once_the_best_of_its_tries(road, tmp_path, eye):
     st = first(); by, go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); new = [f["id"] for f in st["figures"] if f["id"] not in ("YOU", "SHE")]
-    assert by[0].asked == [("sheets", new)] and by[1].asked == [] and sh["YOU"].endswith(os.path.join("cast", "you.jpg")) and set(sh) == {f["id"] for f in st["figures"]}
+    assert by[0].asked == [("sheets", new)] and by[1].asked == [] and sh["YOU"].endswith("you.jpg") and set(sh) == {f["id"] for f in st["figures"]}
     assert open(sh[new[0]], "rb").read() and np.array_equal(np.asarray(Image.open(sh[new[0]])), np.asarray(Image.open(by[0].bought[1])))      # the eye said: number 2
 
 def test_somebody_nobody_can_draw_holds_the_film_before_any_picture(road):
