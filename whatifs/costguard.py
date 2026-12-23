@@ -415,6 +415,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import topicroad as ROAD
         if ROAD.on() and ROAD.holds():                                   # list 2, row 4: the proven judge reads the topics kept for this Short (one judged before is never paid twice: at most this)
             _short_L.append(_line("topic_road", f"the topic judge reads {ROAD.ASKED} topics {TPG.RUNS} times each and one is made", ROAD.ASKED, TPG.EST_INR, "ai_writing", "", None, {"text:" + TPG.JUDGE_ROLE: ROAD.ASKED * TPG.RUNS}))
+        from whatifs import storyshort as STY
+        if STY.on():                                                     # THE STORY ROAD: every Short is a story now, and a story buys other things
+            from whatifs import storyrun as STR; return STR.lines(_short_L, shots, seconds)
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)

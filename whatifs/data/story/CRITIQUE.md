@@ -1,4 +1,4 @@
-# A GOOD READING (of a draft of "What If Your Girlfriend Could Feel Everything You Feel?", beat by beat; seconds at 2.6 words a second). "Now" says what the mended story does.
+# A GOOD READING (of a draft of "What If Your Girlfriend Could Feel Everything You Feel?", beat by beat). "Now" says what the mended story does.
 - 1 good first second. 2 fine but soft: a man smiling at a phone. 3 = beat 1 again (she giggles in the meeting, twice): the thumb moves at about 9 s.
 - 4 the red dress and the turned head are the oldest joke on the internet; four sentences and a wedding bubble make it 8 s long: second place where the thumb moves, about 17 s.
 - 5 HOLE: she just got butterflies for herself; how does she know these are for another woman? Now his guilt tells her.

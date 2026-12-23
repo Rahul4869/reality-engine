@@ -22,6 +22,7 @@ CAP_FS = 0.080                   # the captions' font size, as a share of the fr
 TOP_FS = 0.068                   # the top line's font size (it wraps to a second line, never runs off the frame)
 LABEL_FS = 0.058                 # the scene label's font size (the time passed)
 STAMP_FS = 0.075                 # the verdict's stamp
+TOPIC_PX, TOPIC_X, TOPIC_Y = 38, 65 / 1080, (290 / 1920, 340 / 1920)      # the story road's small line of the film's topic words (ruling 13): capitals of 38 pixels at 1080 wide (a 44 px letter of the film's face), its left edge, and the rows it stands in - free in both apps' own boxes
 STAMP_READ_S = 1.0               # THE ONE PR D8 (review 20D 10): the verdict's stamp shows at least this long - a last scene too short for it, it starts earlier
 MARK_PCT = 1.6                   # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's name mark - its capitals this share (%) of the frame height: small, a mark, not words to read
 MARK_W = 0.6                     # S1: ... never wider than this share of the frame
@@ -944,7 +945,7 @@ def ass(tl, path, pl, W, H):
     spans = mark_spans(loop_at) if name and scenes else []
     ms = _fit(name, max(8, int(round(H * MARK_PCT / 100.0 / max(0.05, float(m["ratio"]))))), int(W * MARK_W), W, H, m) if spans else 0
     hd, kp_ty, kp_style = None, {}, ""                         # LOOK G19 (the desk, 13 Dec 2026): when the top line leaves it does not leave - it SETTLES to one compact line
-    if pr and S("SHORT_TITLE_KEPT_ON", bool):                   # (kept_line: the top line, else the Short's name, only else cut) kept to the last frame, the loop join included,
+    if pr and S("SHORT_TITLE_KEPT_ON", bool) and not pl.get("story"):                   # (kept_line: the top line, else the Short's name, only else cut) kept to the last frame, the loop join included,
         fin = max(loop_at, float(pl.get("seconds") or 0)) + 1.0; kl = kept_line(pl, W, H, m)      # under the name mark (two tiers, header) and above every label - nothing under it moves
         hd = header(kl[1], W, H, m, ink(H * 0.07, LABEL_FS) - 0.5 - edge(lab) - PITCH_GAP * H, ms) if kl and fin - top_s > 0.1 else None
         if hd:
@@ -962,6 +963,14 @@ def ass(tl, path, pl, W, H):
             mk = {"mark_band": [round((mk_y - 0.006 * H) / H, 4), round((end_m + 0.004 * H) / H, 4)], "mark_at": [[round(a, 3), round(e, 3)] for a, e in spans], "mark_s": ms}
             if hd and hd[1]: mk["mark_band"] = [round(hd[1][2] / H, 4), round(hd[1][3] / H, 4)]      # G19: in the header, its ink itself (no ink above HEAD_TOP)
         else: mk = {"mark_none": "no room above the labels"}
+    tw = _clean((pl.get("topic") or {}).get("text")); tw_style, tw_ty = "", {}      # THE STORY ROAD, ruling 13: one small line of the film's own topic words, white with a thin shadow; it never stands with a top line or a kept line
+    if tw:
+        y0, y1 = TOPIC_Y[0] * H, TOPIC_Y[1] * H; s = min(TOPIC_PX * W / 1080.0 / max(0.05, float(m["ratio"])), (y1 - y0) / (1.0 - float(m["top"])))
+        s = _fit(tw.upper(), max(8, int(s)), int(W * (1 - 2 * TOPIC_X) * 1.25), W, H, m)      # its room is asked 1.25 times: _width counts small letters as capitals, they take 0.73 of that
+        for a, e in pl["topic"]["at"]:
+            if (a := max(a, top_s if pr else 0.0)) < e: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Topic,,0,0,0,,{{\\an7\\pos({int(TOPIC_X * W)},{round(y0 - float(m['top']) * s, 1)})}}{tw}")
+        tw_style = "Style: Topic,%s,%d,&H00FFFFFF,&H00FFFFFF,&H60000000,&H60000000,0,0,0,0,100,100,1,0,1,1,2,7,0,0,0,1\n" % (FONT, s)
+        tw_ty = {"topic_band": [round(y0 / H, 4), round((y0 + (1.0 - float(m["top"])) * s) / H, 4)], "topic_s": s}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     cap_mv = _cap_mv(m, cap, margin, H)
     bo = max(4, int(H * 0.012)); bgs = sz["Badge"]                  # W11: the badge's box reaches `bo` round its line (BorderStyle 3)
@@ -981,11 +990,11 @@ def ass(tl, path, pl, W, H):
             + style % ("Stamp", FONT, stp, acc, edge(stp), 4, 8, int(H * 0.15))
             + style % ("Bar", FONT, bfs, "&H00FFFFFF", edge(bfs), 3, 8, int(H * BAR_Y))
             + "Style: Box,%s,10,&H00FFFFFF,&H00FFFFFF,&H00000000,&H00000000,0,0,0,0,100,100,0,0,1,0,0,7,0,0,0,1\n" % FONT
-            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y) + mk_style + kp_style
+            + "Style: Badge,%s,%d,&H00FFFFFF,&H00FFFFFF,&H002020D0,&H002020D0,1,0,0,0,100,100,1,0,3,%d,0,8,%d,%d,%d,1\n" % (FONT, bgs, bo, bl, W - br, badge_y) + mk_style + kp_style + tw_style
             + "\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text\n")
     bdg = [round((badge_y - bo) / H, 4), round((badge_y + bgs + bo) / H, 4)] if any(str(x.get("role") or "") in ("wrong", "right") for x in scenes) else None
     pl["type"] = dict({k: m.get(k) for k in ("font", "ratio", "top", "adv", "k", "w", "measured", "why") if m.get(k) is not None}, sizes=dict(sz, Badge=bgs), least=least_size(H, m), H=H,
-                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
+                      **({"bar_band": band} if band else {}), **({"badge_band": bdg} if bdg else {}), **({"badge_wide": True} if bdg and b_wide else {}), **cap_n, **stamp, **mk, **kp_ty, **tw_ty)      # W11: where the badge's box stands, for type_report; JOINB J9: the floor won
     with open(path, "w", encoding="utf-8", newline="\n") as fh: fh.write(head + "\n".join(ev) + "\n")
     return path
 

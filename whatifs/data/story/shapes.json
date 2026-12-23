@@ -1,1 +1,482 @@
-[]
+[
+ {
+  "id": "granted-but-with-a-catch",
+  "feeling": "wish",
+  "fits": "several wishes everybody has had, each fulfilled, each with an honest catch",
+  "length_s": 57,
+  "opens": "A lucky find is tried out at once and somebody who can fulfil anything appears. By second 7 one plain sentence has promised that he will be sorry each time.",
+  "question": "What is the catch this time, and does he ever get one that stays good?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The find, the one who fulfils, and the promise of the whole game."
+   },
+   {
+    "at_s": 7,
+    "does": "The commonest wish comes true, and far too much of it lands on him."
+   },
+   {
+    "at_s": 17,
+    "does": "A second, different wish works; a true fact spoils it and is the joke."
+   },
+   {
+    "at_s": 24,
+    "does": "A third works too, but his own body cannot keep up with it."
+   },
+   {
+    "at_s": 33,
+    "does": "The fourth brings an earlier joke back, and the other one laughs at him."
+   },
+   {
+    "at_s": 40,
+    "does": "The biggest wish ends in endless emptiness, with one silent friend beside him."
+   },
+   {
+    "at_s": 52,
+    "does": "He spends the last one on undoing the very first step."
+   }
+  ],
+  "turn": "At second 40 the joking stops: the greatest wish of all leaves him with nearly nobody.",
+  "end": "The last wish wipes out the beginning, and the closing picture is the opening picture. The game is learned by then, so one starts it again to catch what was missed.",
+  "example": "What if everyone you miss had to appear the moment you miss them? Your best friend lands in your exam, your ex in your kitchen, your boss beside your bed; then you think of your late father and dare not finish the thought. His coat hung by the door in the first picture, and now it is wet from the rain.",
+  "source": {
+   "channel": "@MolliKroni3D",
+   "id": "23fDT1S6ai4",
+   "views": "3,561,882",
+   "note": "NOTES/HELP_DESK/WHOLE_SHORT_23DEC/P_WISH_FILM_WATCHED.md:2-18 (40 frames and the caption words); posted four days after the channel's first Short; same channel's low films 4.0K and 53.7K: WATCHED_GIANTS_23DEC.md:71, BAR_WATCHED_18DEC.md:91"
+  },
+  "strength": "watched, one film"
+ },
+ {
+  "id": "dream-power-shuts-you-in",
+  "feeling": "power",
+  "fits": "a power everybody longs for that quietly takes the world away, piece by piece",
+  "length_s": 46,
+  "opens": "The longed-for power is already at work on everything around him in an everyday place. By second 6 the voice has said that it is not at all what you picture.",
+  "question": "What will it take from him next, and can he still get out?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The whole place obeys the power; he walks through it."
+   },
+   {
+    "at_s": 6,
+    "does": "First loss: he can no longer see."
+   },
+   {
+    "at_s": 12,
+    "does": "Second loss: every sound is gone."
+   },
+   {
+    "at_s": 20,
+    "does": "Third loss reaches his body: he is held where he stands."
+   },
+   {
+    "at_s": 28,
+    "does": "The smallest, softest thing there is turns out stronger than he is."
+   },
+   {
+    "at_s": 35,
+    "does": "The losses are put together in quick pictures."
+   },
+   {
+    "at_s": 41,
+    "does": "What he gained is counted, and it is laughably little."
+   }
+  ],
+  "turn": "The power never fails. It works perfectly, and exactly that is what locks him in.",
+  "end": "One dry line about the tiny thing he really got out of it, a last look, no moral. People come back and send it on because they want to argue with the idea.",
+  "example": "What if nobody could ever say no to you? The raise, the best table, the kiss are yours; then the teasing stops, the quarrels stop, nothing surprises you, and when you ask her if she loves you, you cannot believe the yes. Go back: in the first picture she says it one breath before your power begins.",
+  "source": {
+   "channel": "@MolliKroni3D",
+   "id": "T2IXHs8UKd0",
+   "views": "16.5M",
+   "note": "NOTES/STEP1_WHAT_WINS/BAR_WATCHED_18DEC.md:38-45 (shot by shot, 16.3M then) and NOTES/HELP_DESK/WHOLE_SHORT_23DEC/B_HITS_AND_FLOPS.md:13,32,48; 355 times its own channel's later film on the same power (46K)"
+  },
+  "strength": "watched, one film"
+ },
+ {
+  "id": "same-small-loss-again",
+  "feeling": "funny",
+  "fits": "one great power tried out in daily life, with a small gag as frame",
+  "length_s": 59,
+  "opens": "A small everyday mishap hangs beside him while the new power is already running, and the voice asks what you would notice first.",
+  "question": "What is it really like to have this, and what does it cost?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The mishap and the power in one picture; he turns to us."
+   },
+   {
+    "at_s": 2,
+    "does": "The answer is not the expected one: something is missing."
+   },
+   {
+    "at_s": 7,
+    "does": "Ordinary creatures around him become strange, one after another."
+   },
+   {
+    "at_s": 20,
+    "does": "He smirks and shows off."
+   },
+   {
+    "at_s": 23,
+    "does": "He slips: his ordinary things are not made for this power."
+   },
+   {
+    "at_s": 36,
+    "does": "A number climbs, he goes too far, his face pays for it."
+   },
+   {
+    "at_s": 45,
+    "does": "The price is comic: an everyday need grown to a huge size."
+   },
+   {
+    "at_s": 54,
+    "does": "All that he stirred up behind him catches up."
+   },
+   {
+    "at_s": 56,
+    "does": "The small mishap from the start hits him once more."
+   }
+  ],
+  "turn": "At second 54 what he left behind reaches him.",
+  "end": "With all that power he suffers his very first little loss again. The circle closes on a laugh, and one looks at the start again.",
+  "example": "What if one look from you made anybody laugh? The bus, the judge, a full stadium; your boss cannot fire you for giggling; then you look up at a funeral. In the first picture one woman does not laugh, and in the last she still does not: she is the only one who takes you seriously.",
+  "source": {
+   "channel": "@MolliKroni3D",
+   "id": "hzKoTQZznos",
+   "views": "9.4M",
+   "note": "NOTES/STEP1_WHAT_WINS/BAR_WATCHED_18DEC.md:46-52 (shot by shot), ending also :14; new channel, first Short 10 Oct: G_CRACKED_AT_ONCE.md:7"
+  },
+  "strength": "watched, one film"
+ },
+ {
+  "id": "counted-to-the-absurd",
+  "feeling": "funny",
+  "fits": "a small act anybody could do, counted up until it changes everything",
+  "length_s": 52,
+  "opens": "The silly act itself fills the picture at 0.0, and by second 1 a number has begun to count.",
+  "question": "How far does the number go, and what happens when it gets there?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The act, close and large, no set-up."
+   },
+   {
+    "at_s": 1,
+    "does": "The number starts and from now on never falls."
+   },
+   {
+    "at_s": 5,
+    "does": "Another way of seeing shows what the act does unseen."
+   },
+   {
+    "at_s": null,
+    "does": "The number leaps; not only the tries but their force is counted."
+   },
+   {
+    "at_s": 35,
+    "does": "The number reaches its top."
+   },
+   {
+    "at_s": null,
+    "does": "Very last picture: the most enormous result, beyond any sense."
+   }
+  ],
+  "turn": "Right before the end the count passes the point from which nothing can be taken back.",
+  "end": "The biggest thing is kept for the last moment, and the closing words flow into the opening question, so the film is running again before one notices.",
+  "example": "What if every hug you gave made you a little taller? By noon you look over the doors, by evening over the roofs, and everybody wants one; then the one person you really want to hug fits into your palm. In the first picture she had to bend down to you.",
+  "source": {
+   "channel": "@MolliKroni3D",
+   "id": "UPNdGw4Gy6c",
+   "views": "1.98M",
+   "note": "Opening, number and sentence loop: NOTES/STEP1_WHAT_WINS/BAR_WATCHED_18DEC.md:91 and WATCHED_GIANTS_23DEC.md:71,81-82. Point of no return at 90 of 93 s: @OMEGAIF A855rNASHA8, 4.4M after four films at 10-14K (WATCHED_GIANTS_23DEC.md:71,80-81; G_CRACKED_AT_ONCE.md:7). Greatest result as last picture, 49 of 49 s: @Chnowa_Studio mBaILpckfPE, 12.6M, channel median 112K (WATCHED_GIANTS_23DEC.md:69,80-81). The number alone is no reason: that channel's flops have it too (:81)"
+  },
+  "strength": "watched, 3 films"
+ },
+ {
+  "id": "closer-until-it-is-a-world",
+  "feeling": "awe",
+  "fits": "something tiny between two people or things that turns out to be immense",
+  "length_s": 62,
+  "opens": "Two things we all know touch, seen near and plainly. From that touch one single movement inward begins.",
+  "question": "What is really in there, and how far in can we go?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The touch: simple, near, familiar."
+   },
+   {
+    "at_s": null,
+    "does": "One movement without a cut goes in through the surface."
+   },
+   {
+    "at_s": null,
+    "does": "A number shows the distance left and keeps shrinking."
+   },
+   {
+    "at_s": null,
+    "does": "The longest unbroken stretch, about 40 s: the small has become a landscape."
+   },
+   {
+    "at_s": 60,
+    "does": "The farthest point and greatest sight, only in the last tenth."
+   },
+   {
+    "at_s": null,
+    "does": "Out again, to the picture we began with."
+   }
+  ],
+  "turn": "Where we saw a touch there is still a distance.",
+  "end": "It comes back to its own first picture. Nothing in it has changed, only what we know about it, so one looks at the touch again.",
+  "example": "What if you could see what lies between two hands resting a finger apart on a bench? The nearer you come, the wider it gets: a valley full of every sentence they never dared to say, and one light far across it. Back outside her finger is already moving, and it was moving in the first picture.",
+  "source": {
+   "channel": "@theinsidehow",
+   "id": "yFVO4W0hyOg",
+   "views": "16.8M",
+   "note": "NOTES/STEP1_WHAT_WINS/WATCHED_GIANTS_23DEC.md:61,65,78 (74 of the channel's 96 films under 10K). Farthest point at 60-65 of 67 s, then out: @BABA_EXPLAINS DNFNb5XJ44w, 5.4M, channel median 94K (same file:68,80). The second at which the first film goes in is not noted"
+  },
+  "strength": "watched, 2 films"
+ },
+ {
+  "id": "you-are-the-one-they-fear",
+  "feeling": "sympathy",
+  "fits": "the monster, the villain or the outsider told from inside, from birth to size",
+  "length_s": 70,
+  "opens": "The feared one rises huge behind two small onlookers, its name on the screen, and the voice asks what would happen if it were born now. You are it.",
+  "question": "How big will I get, and what do I want from them?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The feared one in full size, moving, watched by two people."
+   },
+   {
+    "at_s": 7,
+    "does": "Back to the start: you are newborn and tiny."
+   },
+   {
+    "at_s": 10,
+    "does": "Others are after you; you are the weak one."
+   },
+   {
+    "at_s": 17,
+    "does": "What you need to live, told as a funny list."
+   },
+   {
+    "at_s": 26,
+    "does": "We see the world through your eyes."
+   },
+   {
+    "at_s": 30,
+    "does": "Years later the roles are reversed: now you are the strong one."
+   },
+   {
+    "at_s": 37,
+    "does": "Your size is laid beside a thing everybody knows."
+   },
+   {
+    "at_s": 44,
+    "does": "People come for you, with a price on you."
+   },
+   {
+    "at_s": 49,
+    "does": "Night; you are right beside their homes."
+   },
+   {
+    "at_s": 53,
+    "does": "The reason you came is small and harmless."
+   },
+   {
+    "at_s": 61,
+    "does": "The cold comes, the thing you cannot stand."
+   }
+  ],
+  "turn": "At second 53 the dreaded one turns out to want nobody. It only wants to be warm.",
+  "end": "One short dry goodbye line and a last picture that says there will be more of you. The menace of the first picture is seen with other eyes the second time.",
+  "example": "What if you were the monster under a lonely boy's bed? You start as small as a mouse and grow with every night he is afraid; his parents come with torches; one night you finally stretch out your claw, and all you do is give him back the blanket that slips to the floor in the first picture.",
+  "source": {
+   "channel": "StickManiaw",
+   "id": "GNI6NRZRIes",
+   "views": "1.65M",
+   "note": "NOTES/STEP1_WHAT_WINS/BAR_WATCHED_18DEC.md:66-72 (shot by shot), against the same channel's 57.5k film :93; the channel's usual views are not in the notes"
+  },
+  "strength": "watched, one film"
+ },
+ {
+  "id": "pulling-makes-it-worse",
+  "feeling": "danger",
+  "fits": "a trap everybody believes they know, where the natural reaction is the mistake",
+  "length_s": 74,
+  "opens": "The place of danger lies bright before us and we are already rushing at it. An if-you sentence, and by second 3 a belief from childhood is declared wrong.",
+  "question": "How do I get out if everything I would do makes it worse?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The danger, and the belief about it is overturned."
+   },
+   {
+    "at_s": 5,
+    "does": "One very simple picture shows why the belief is wrong."
+   },
+   {
+    "at_s": 15,
+    "does": "He does what you would do, and it gets worse."
+   },
+   {
+    "at_s": 20,
+    "does": "It closes around him and will not give."
+   },
+   {
+    "at_s": 26,
+    "does": "How strong it holds, set beside something heavy we all know."
+   },
+   {
+    "at_s": 34,
+    "does": "Calm small moves, each a different one, slowly free him."
+   },
+   {
+    "at_s": 60,
+    "does": "The real danger was another one all along."
+   },
+   {
+    "at_s": 67,
+    "does": "That other danger arrives while he is still there."
+   },
+   {
+    "at_s": 72,
+    "does": "The opening picture once more."
+   }
+  ],
+  "turn": "At about three quarters or four fifths: what everybody fears here is not what gets you.",
+  "end": "It cuts back to its own first picture, and now one knows what to look for in it. It is sent on because everybody grew up with the same wrong belief.",
+  "example": "What if you could see someone falling out of love with you? She grows paler with every call you make, every flower, every 'are we okay'; you stop pulling, and slowly her colour returns. Then you see whose hand has gone pale instead: yours, and it was the paler one in the first picture.",
+  "source": {
+   "channel": "@sixequalsthree",
+   "id": "9_WNQtFkz3U",
+   "views": "34.9M",
+   "note": "NOTES/STEP1_WHAT_WINS/BAR_WATCHED_18DEC.md:20-29 (shot by shot, 30.0M then), NOTES/HELP_DESK/WHOLE_SHORT_23DEC/B_HITS_AND_FLOPS.md:17,36; its two films before had 66K and 25K: G_CRACKED_AT_ONCE.md:7. Second film on the same shape: jXH8kEj7Lks, 17.8M, BAR_WATCHED_18DEC.md:30-37. WARNING: the same template with a weaker subject got 23.8k (BAR_WATCHED_18DEC.md:89) and 135K (B_HITS_AND_FLOPS.md:24,43)"
+  },
+  "strength": "watched, 2 films"
+ },
+ {
+  "id": "follow-one-small-thing",
+  "feeling": "curiosity",
+  "fits": "one small thing sets off and touches many places or lives before it stops",
+  "length_s": null,
+  "opens": "The one thing sets off within the first second. No place, no person is explained first.",
+  "question": "Where does it end, and what will it have done by then?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "It sets off."
+   },
+   {
+    "at_s": 4,
+    "does": "We are with it inside a world we never see."
+   },
+   {
+    "at_s": null,
+    "does": "Station after station; the same thing is in every picture."
+   },
+   {
+    "at_s": null,
+    "does": "Its path stays visible as a coloured trail behind it."
+   },
+   {
+    "at_s": null,
+    "does": "Long pictures in which the thing itself changes."
+   },
+   {
+    "at_s": null,
+    "does": "Only at the very end it reaches its last stop."
+   }
+  ],
+  "turn": "None in our notes. The pull is only where it will end and whom it reaches.",
+  "end": "The last stop is the answer. One goes back because the first, harmless second now has a consequence.",
+  "example": "What if you could follow one kind word? You tell a tired cashier she is brave, and a golden thread runs from her to her son, to his teacher, to a driver who brakes just in time. The woman on the crossing is your own mother, and she walked past behind you in the first picture.",
+  "source": {
+   "channel": "@MedExplained3",
+   "id": "god9XI_o3S4",
+   "views": "47.0M",
+   "note": "NOTES/STEP1_WHAT_WINS/WATCHED_GIANTS_23DEC.md:58,65,77 (180 s; none of the channel's 192 newest films over 1M). Same journey with characters: @SyncNexis G_ZdvyccHc8, 46.1M, 28 s (:59). Trail and last stop at a person: Zack D. Films XlN1Ms4T6NU, 33.5M (:31,77,82). Lengths differ widely, so length_s is left empty"
+  },
+  "strength": "watched, 3 films"
+ },
+ {
+  "id": "life-goes-on-without-you",
+  "feeling": "pity",
+  "fits": "someone is there and nobody knows it, while years of ordinary life go by",
+  "length_s": 34,
+  "opens": "He falls head first towards us at 0.0, and it is the loudest moment of the whole film.",
+  "question": "Will anybody ever notice that he is there?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The fall, straight at us, at full volume."
+   },
+   {
+    "at_s": 8,
+    "does": "He cannot move, he calls, and not one person hears it."
+   },
+   {
+    "at_s": 15,
+    "does": "Years of everyday life pass around him in one single picture."
+   },
+   {
+    "at_s": 28,
+    "does": "We see what all that time has made of him."
+   }
+  ],
+  "turn": "At second 15 the film stops struggling with him and lets the world simply carry on.",
+  "end": "The truth is seen only when it is too late. Horror and pity are what people write about, and that is why it is passed on.",
+  "example": "What if you could stay in the room after you were gone? You shout and nobody hears; ten birthdays go by in one single picture, and your chair is always set. Then your little sister, a grown woman now, says good night to exactly the spot where you stand, as she does in the first picture.",
+  "source": {
+   "channel": "Zack D. Films",
+   "id": "tvhGkYiTB80",
+   "views": "41.9M",
+   "note": "NOTES/HELP_DESK/WHOLE_SHORT_23DEC/B_HITS_AND_FLOPS.md:12,31; a channel of 30M subscribers (:5), so a hit of a giant, not a small channel's break-out"
+  },
+  "strength": "watched, one film"
+ },
+ {
+  "id": "a-part-of-them-inside-you",
+  "feeling": "wonder",
+  "fits": "you get what makes another creature or person special, inside your own body",
+  "length_s": null,
+  "opens": "The other creature is seen first, and by second 2.5 the part that makes it special sits in his own see-through chest.",
+  "question": "What will it do to me, and can I live with it?",
+  "beats": [
+   {
+    "at_s": 0,
+    "does": "The other creature, alive and moving."
+   },
+   {
+    "at_s": 2.5,
+    "does": "Its special part goes into him, and we see it there."
+   },
+   {
+    "at_s": null,
+    "does": "About 18 s in all we watch it at work inside him."
+   },
+   {
+    "at_s": null,
+    "does": "It takes up more and more room in him."
+   },
+   {
+    "at_s": null,
+    "does": "Last: one ordinary thing he can no longer stop doing."
+   }
+  ],
+  "turn": "The gift becomes a need: it wants to be fed, and he has to obey.",
+  "end": "The last picture is a man who cannot stop. It is funny and a little sad, and one wants to see again how it got into him.",
+  "example": "What if your dog's heart beat in your chest? You run to every door, you forgive within a second, you love the postman; then she leaves for work and the waiting nearly breaks you. Now you know what he felt each time you shut that door, and shutting it is the first picture.",
+  "source": {
+   "channel": "Zack D. Films",
+   "id": "ob4_mDwWkM0",
+   "views": "35.8M",
+   "note": "NOTES/STEP1_WHAT_WINS/WATCHED_GIANTS_23DEC.md:35,42 (named there the best model for our own form; his film of two days before has 5.0M, :36). The same form with an animal's nose got only 2.9M: ZACK_D_WATCHED_23DEC.md:12, so the part must matter to the viewer. Length not noted; a channel of 30M subscribers"
+  },
+  "strength": "watched, one film"
+ }
+]

@@ -142,8 +142,6 @@ def _hook(row):
     """The first spoken sentence of the Short (what its record kept of the script)."""
     from whatifs.org import shortseat as SEAT
     first = next((l.strip() for l in str(row.get("script") or "").splitlines() if l.strip()), "")
-    from whatifs import storyshort as STY
-    if STY.told(row): return first                               # the story road: its first line whole - it names the topic in the words people use
     s = SEAT.sentences(first)
     return (s[0] if s else first).strip()
 

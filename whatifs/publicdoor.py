@@ -385,8 +385,10 @@ def _judge_version():
 
 
 def felt_lock():
-    """Why no Short may be paid for now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
-    return "" if S("SCENE_FELT_OK", bool) else "no Short is started until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
+    """Why no Short may be paid for now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone.
+    A story is not asked it (the desk, 23 Dec 2026): the cell is about a scene of the older road, which makes nothing while STORY_ON is TRUE."""
+    from whatifs import storyshort as STY
+    return "" if S("SCENE_FELT_OK", bool) or STY.on() else "no Short is started until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
 
 
 GOOGLE_KEY = "recharge|google"             # the ONE card about Google's money (steward.tell_account writes it too, when Google itself refuses)

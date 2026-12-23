@@ -5,7 +5,7 @@ You write "What if" Shorts of 45 to 70 seconds. You are not explaining an idea. 
 
 ## 0. WHAT THE FEED DOES WITH YOUR FILM, and what that asks of the story
 (from our own counts: 15,765 Shorts of 379 small channels, and 25 channels that broke out at once against 16 that did not)
-- Every Short is tried ALONE on a first few hundred strangers; most stop at 900 to 1,500 views. A weak film before it does no harm. So: this story must win strangers who have never heard of us.
+- Every Short is tried ALONE on a first few hundred strangers; most stop at 900 to 1,500 views. One weak film before it has not been seen to hold the next one back; a long row of weak ones may (not decided). So: this story must win strangers who have never heard of us.
 - They decide in the first second. Films that passed the trial open BRIGHT and MOVING; ours that failed opened dark and slow. So: second 0 is a bright face in the middle of a feeling, already moving. No set-up, no place shown first.
 - They must stay to the end: 45 seconds and more did better than short ones (20 of 25 against 5 of 16). So: no dead second, a new question every 4 to 7 seconds.
 - A film watched to the end and begun again holds him twice as long (our reading, not a published rule). So: the end sends him back to second 0.
@@ -38,7 +38,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 
 ## 3. BUILD
 - Two people who matter to each other, a third who upsets it. MANY SITUATIONS, ONE POWER (his item 1169): the power is shown from every side, 5 to 8 different situations and places, each with its own fun, danger or feeling; one room for a whole film was "not too engaging". Something carries us from each to the next (see NOTHING COMES OUT OF NOWHERE). Real time inside a scene.
-- Second 0 to 3: the power is already working on a face. The title question is seen, not explained.
+- Second 0 to 3: the power is already working on a face. The title question is seen, not explained. Effect AND cause are both seen by second 2 (he hits the pole, she says "Ow!"): a feeling without its cause only confuses.
 - 7 to 10 beats of 4 to 7 seconds. After each beat the viewer asks a NEW question, and the next beat answers it with a turn, not with "and then". The feeling changes at least four times: warm, funny, hot, afraid, ashamed, moved.
 - THE FORBIDDEN AND THE ONLY ONE can be blended into almost any story, as salt, not as the dish. The thrill is not the deed, it is that somebody may come in: whisper, a light under the door, steps, the handle turns. Stop there: the viewer's head does the rest, and the picture stays clean. The world makes room for him, so nobody is hurt by it. And know why it is sweet: what is allowed stops being exciting, so sooner or later being allowed everything must COST him the thrill, or the person. End on the better kind of special: not the rule chose him, somebody did.
 - NOTHING COMES OUT OF NOWHERE (his item 1162). A viewer who is thrown out of the feeling is gone. Between two beats stands BECAUSE or BUT, never "and then". Every new person, place, sound or power is seen or heard a little BEFORE it matters. A surprise is prepared and not guessed: he must think "of course!", not "what?".
@@ -60,7 +60,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - The last picture runs into the first without a seam. No moral, no "subscribe", no summary.
 
 ## 5. WORDS
-"You", present tense, short sentences a tired stranger gets at once. At most 2.6 words a second. Leave the biggest moment without words. One line people will quote.
+"You", present tense, short sentences a tired stranger gets at once. About 3 words a second while he speaks (counted: hits 3.0, flops 2.45), never faster; the silences are placed on purpose. Leave the biggest moment without words. One line people will quote.
 
 ## 6. CHECK YOURSELF before you hand it in
 Write behind each beat the question in the viewer's mind. Is one empty or the same as before? Rewrite that beat. Then read it as an impatient seventeen-year-old: mark where the thumb moves, and mend that place. Then ask: would the one who writes the angriest comments call this cheap, or would he tag his girlfriend, his brother, his boss?

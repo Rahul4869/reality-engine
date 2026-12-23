@@ -41,7 +41,7 @@ def first_three(now, need, rows=None):
 def _held(r): return not _made(r) and str(r.get("status") or "").startswith("HELD")          # refused by the short gate: written, voiced, judged - and NOT made
 
 MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE its first paid call; how it ended is written over it (one row)
-MAKING_STALE_MIN = 60                   # special.yml's timeout-minutes: a MAKING row older than this was left by a job its time limit cut off - a crash
+MAKING_STALE_MIN = 90                   # special.yml's timeout-minutes: a MAKING row older than this was left by a job its time limit cut off - a crash
 
 VOICE_WAITING = "VOICE_WAITING"         # THIRD PR T9 (TV-b, ruling A): the Shorts' voice could not speak it - script kept, voiced again after its wait
 VOICE_WAIT_H = (1, 3, 6, 12, 24)        # item 874 (no other voice speaks a Short): hours before the 2nd, 3rd ... try of its voice; after the last one it is set aside
@@ -57,7 +57,8 @@ def voice_waiting(now=None, slate=False):
     now = now or now_utc()
     def due_(r):
         t = parse_iso(r.get("ts")); return not t or (now - t).total_seconds() >= 3600 * VOICE_WAIT_H[min(_voice_tries(r), len(VOICE_WAIT_H)) - 1]
-    w = [r for r in _rows() if str(r.get("status") or "").startswith(VOICE_WAITING) and not str(r.get("made") or "").strip() and str(r.get("draft") or "").strip() and (str(r.get("slate") or "").strip() if slate else due_(r))]
+    from whatifs import storyshort as STY      # a story waits for the story road, an older Short for the older one
+    w = [r for r in _rows() if STY.told(r) == STY.on() and str(r.get("status") or "").startswith(VOICE_WAITING) and not str(r.get("made") or "").strip() and str(r.get("draft") or "").strip() and (str(r.get("slate") or "").strip() if slate else due_(r))]
     return min(w, key=lambda r: str(r.get("ts") or "")) if w else None
 
 def _resumed(row):
@@ -95,7 +96,7 @@ def _left_made(r, now=None):
 
 def _failed(r): return not _made(r) and (str(r.get("status") or "").startswith("FAILED") or _cut(r))      # its job crashed (or was cut off) before the file was finished
 
-SHORT_JOB_MIN = 60                      # REVIEW1 S2: special.yml's timeout-minutes - the whole job, counted from its first step (SHORT_T0)
+SHORT_JOB_MIN = 90                      # REVIEW1 S2: special.yml's timeout-minutes - the whole job, counted from its first step (SHORT_T0)
 MAKE_MIN = 20                           # the least time make() (every picture and clip), the finished file's checks and the hand-over need
 
 def time_left_min():
@@ -1729,12 +1730,13 @@ def _frames(shot):
     """The short-repair job (10 Dec): how many frames a shot is on screen - its start and end put on the FPS grid, so the frames of all shots add up to round(total x FPS)."""
     return max(1, int(round(float(shot["end"]) * FPS)) - int(round(float(shot["start"]) * FPS)))
 
-def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0):
+def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
     """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file; `grade` (the house grade, `render.GRADE`) stands UNDER the
     captions, never over them. `ass` and `fd` as `make` quoted them. The short-repair job (10 Dec): every shot is cut by its FRAME count (`_frames`), so the joined
     picture is round(total x FPS) frames on every ffmpeg and the closing `-t` never cuts into the loop; the loop shot keeps its LAST frames, so the
     file ends on the frame its reversed clip ends on. Cut by time, the shots drifted by whole frames and the `-t` cut the loop's last frames.
-    STAGE 1B J7: lift = grey levels added to the whole picture under the grade and the captions (the code mend of a frame 1 the file gate found too dark)."""
+    STAGE 1B J7: lift = grey levels added to the whole picture under the grade and the captions (the code mend of a frame 1 the file gate found too dark).
+    swell = the story road's filter that lets the picture swell with the heart (storyrun.swell), under the captions too."""
     from whatifs import specials as SP
     W, H = SP._vsize()
     inputs, filt = [], []
@@ -1746,7 +1748,7 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0):
         filt.append(f"[{k}:v]setpts={slow_of(s):.4f}*PTS,scale={W}:{H}:force_original_aspect_ratio=increase,crop={W}:{H},setsar=1,fps={FPS},{keep},"
                     f"setpts=PTS-STARTPTS,format=yuv420p[v{k}]")
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
-    filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
+    filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}{swell + ',' if swell else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True, timeout=900)
     return out
@@ -2811,6 +2813,9 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
     one = next((r for r in _rows() if str(r.get("slate") or "").strip() and _made(r) and not _kept(r)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
+    from whatifs import storyshort as STY
+    if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road
+        from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse)
     wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
     order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
     #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)
@@ -3481,6 +3486,9 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
         wait = S("SHORT_EYE_WAIT_H", float) if (reviewed >= S("SHORTS_REVIEW_FIRST_N", int) or (REL.on() and _eye())) else None      # JOB 54 item 2: under his eye the first ones wait SHORT_EYE_WAIT_H like the rest (was 72 h); his Approve card (eye off) as before
         if _followup(rec) and _eye() and S("SHORT_EYE_FOLLOW_H", float) > 0:      # PART O O3a: his eye never slows the chase of a winner - its follow-up waits SHORT_EYE_FOLLOW_H (never longer than a planned Short would)
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
+        from whatifs import storyshort as STY
+        if STY.told(rec) and wait is not None:                  # a story that passed goes out at its next posting slot, not a day later; until then his two buttons work as ever
+            from whatifs import storyrun as STR; to = STR.slot_h(now); wait = wait if to is None else min(wait, to)
         st.update("Specials", "id", ep, {"checks": "pass"})      # HANGS 1 (22 Dec): on record BEFORE the card goes out, as on the road below - a tick that ran while it was sent closed the card and kept the Short (specials._close_unchecked)
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)

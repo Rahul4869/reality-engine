@@ -153,12 +153,38 @@ def test_of_several_tries_the_whole_one_and_then_the_most_appealing_is_taken(roa
     said = [{"faults": [], "appeal": 5}, {"faults": [("scene", "")], "appeal": 9}, {"faults": [], "appeal": 8}, {"faults": [("arm", "")], "appeal": 10}]; assert SP._best(said) == 2
 
 
+def test_the_near_half_of_a_sheet_is_the_face_and_not_the_edges_or_the_feet(tmp_path):
+    im = Image.new("RGB", (100, 200), (0, 0, 255)); im.paste((255, 0, 0), (0, 0, 9, 200)); im.paste((255, 0, 0), (91, 0, 100, 200)); im.paste((255, 0, 0), (0, 130, 100, 200)); near = np.asarray(SP._close(im))
+    assert near.shape[:2] == (120, 78) and not (near[..., 0] > 0).any()
+
+def test_a_look_that_fails_once_is_asked_once_more(eye, tmp_path):
+    eye.says("You look for faults", None, bad("arm")); assert SP.look(_pic(tmp_path / "a.png"), first(), 1, None, "SHST")["faults"] == [("arm", "left")] and len(eye.asked) == 2
+
+def test_a_kept_person_in_other_clothes_is_drawn_anew(road, tmp_path):
+    st = first(); st["figures"][1]["words"] += " Tonight a red silk dress."; by, _go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); assert "SHE" in by[0].asked[0][1] and "cast" not in sh["SHE"] and "cast" in sh["YOU"]
+
+def test_a_machine_that_brings_nothing_is_not_asked_a_second_time(road):
+    by, go = road(first(), free={"gone": {"pictures"}}); go(); assert [a[0] for a in by[0].asked].count("pictures") == 1 and [a[0] for a in by[1].asked].count("pictures") == 1
+
+def test_a_second_try_that_is_worse_does_not_replace_the_first(road, eye):
+    st = first(); k = ST.pictures(st)[1]; eye.says(f'The scene: "{scene(st, k)}"\n', bad("melted"), fine(faults=[{"kind": "melted", "what": "a"}, {"kind": "style", "what": "b"}])); by, go = road(st); r = go()
+    mine = [p for p in by[0].bought if f"machine_{k}_" in p and p.endswith(".png")]; assert len(mine) == 2 and np.array_equal(np.asarray(Image.open(r["pictures"][k - 1])), np.asarray(Image.open(mine[0])))
+
+def test_a_faulty_clip_of_the_machine_never_goes_in_a_person_is_bought_a_thing_is_moved_by_code(road, eye):
+    st = first(); who = ST.filmed(st)[2]; thing = next(k for k in range(1, len(ST.shots(st)) + 1) if k not in ST.filmed(st)); x = lambda k: ST.shots(st)[k - 1]
+    for k in (who, thing): eye.says(f'{x(k)["start"]} -> {x(k)["end"]}'.replace('"', "'"), bad("hand"), bad("hand"), fine())
+    by, go = road(st); r = go(); assert [[w[0] for w in a[1]] for a in by[1].asked if a[0] == "clips"] == [[who]] and r["by_code"] == [thing]
+
+
 # ------------------------------------------------------------------ who moves what
 def test_the_machine_films_every_shot_and_the_outcome_lies_in_order(road, tmp_path):
     st = first(); by, go = road(st); r = go(); n = len(ST.shots(st)); films = [w for what, w in by[0].asked if what == "clips"]
     assert len(films) == 1 and sorted(x[0] for x in films[0]) == list(range(1, n + 1)) and r["by_code"] == [] and r["bought"] == 0 and by[1].asked == [] and r["machine_usd"] == 1.25
     assert r["clips"] == [os.path.join(str(tmp_path / "wd"), f"c{i}.mp4") for i in range(n)] and all(os.path.isfile(p) for p in r["clips"] + r["pictures"]) and len(set(open(p, "rb").read() for p in r["clips"])) == n
     assert by[0].closed == by[1].closed == 1 and by[0].rows.count("hero_clip") == n and by[0].rows.count("image") == len(ST.pictures(st)) + 2
+
+def test_no_clip_is_asked_longer_than_the_machine_was_ever_measured(road, monkeypatch, tmp_path):
+    st = first(); by, _go = road(st); SP.make(st, [9.0] + [2.0] * (len(ST.shots(st)) - 1), "SHST", str(tmp_path / "wd")); asked = dict((k, s) for w in [w for what, w in by[0].asked if what == "clips"] for k, _w, s in w); assert asked[1] == SP.CLIP_MOST_S and asked[2] == 2.2
 
 def test_a_person_who_is_seen_over_a_second_is_never_moved_by_code(road):
     st = first(); must = ST.filmed(st); by, go = road(st, free={"gone": {"clips"}}); r = go()
@@ -194,6 +220,10 @@ def test_the_free_machine_makes_it_all_and_it_is_booked_at_nothing(cloud, monkey
     assert sorted(m["name"] for m in _starts(cloud)) == ["edits_it", "scenes_it", "takes_it"] and all(FM.read(p)[1:3] == (480, 832) for p in r["clips"])
     core.flush_costs(); rows = [x for x in core.store().rows("Cost_Log") if x["episode_id"] == "SHMACH"]; free = [x for x in rows if x["provider"] == "modal"]; assert len(free) == 4 and all(float(x["inr"]) == 0 for x in free)
     assert sum(float(x["usd"]) for x in _rows()) == pytest.approx(r["machine_usd"], abs=0.01)
+
+def test_words_the_machines_door_refuses_are_left_out_alone(cloud, monkeypatch, tmp_path):
+    m = SP.Machine("SHW", str(tmp_path)); asked = []; monkeypatch.setattr(m.film, "clips", lambda jobs: asked.append([j["key"] for j in jobs]) or {"ok": True, "note": "", "files": []})
+    monkeypatch.setattr(FM, "_words", lambda j, what: ("", "a word nobody may say" if j["key"] == "2" else "")); m._ask("clip", [{"key": k, "words": k, "secs": 2.0} for k in ("1", "2", "3")]); assert asked == [["1", "3"]]
 
 def test_an_order_with_no_words_of_its_own_keeps_the_makers(cloud, tmp_path):
     j = [{"key": "1", "make": "edit", "words": "a boat", "refs": [_pic(tmp_path / "a.png", 1, (232, 416))], "seeds": 1, "w": 232, "h": 416}]
