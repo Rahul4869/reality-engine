@@ -1592,34 +1592,39 @@ def results(st=None, now=None):
     """ROLES R1: (text, data) of the digest of our newest RESULTS_DIGEST_N public videos, at most RESULTS_DIGEST_CHARS characters. Each video: its kind and
     format, its first line, its engaged-view share, share watched and subscribers per 1,000 views (YouTube's own numbers, never invented); the best and the
     worst of each kind with two or more measured, with the difference; with no real number yet ONE line says so. Pure: reads tabs, writes nothing. TINY NUMBERS (lifetime.judged): a film
-    public before his first Resume is left out, and one YouTube has not tested yet says that with its views - never a share, never the best or the worst, so no research is asked about it."""
-    from whatifs import lifetime as LIFE
+    public before his first Resume is left out, and one YouTube has not tested yet says that with its views - never a share, never the best or the worst, so no research is asked about it;
+    a Short public for under 48 hours says "too early to say" (lifetime.early)."""
+    from whatifs import ladder as LAD, lifetime as LIFE
     st = st or store(); now = now or now_utc(); cap = max(0, S("RESULTS_DIGEST_CHARS", int))
     an = {}
     for a in st.rows("Analytics"):
         y = str(a.get("yt_id") or "").strip()
         if y: an[y] = a                                                   # the newest pull of a video is its last row
+    try: went = LAD.posted_at()                                           # when it really went public: a Short he had to approve first is public later than it was made
+    except Exception as e: log(f"results digest: the Ladder's dates were not read, the day each was made is used: {scrub(e)[:120]}", "WARN"); went = {}
     vids = _public(st, S("RESULTS_DIGEST_N", int)); data = {"read": iso(now), "videos": [], "best": {}, "worst": {}, "measured": 0}
     for v in vids:
-        m = _measured(an.get(v["yt"])); how = LIFE.judged((m or {}).get("views"), v["ts"], v["kind"])
+        m = _measured(an.get(v["yt"])); at = parse_iso(went.get(v["key"])) or v["ts"]; how = LIFE.judged((m or {}).get("views"), at, v["kind"])
+        if how != "old" and LIFE.early(at, v["kind"], now): how = "early"
         if how != "old": data["videos"].append({k: v[k] for k in ("key", "yt", "kind", "fmt")} | {"line": _said(v["line"], 200), "m": m, "judged": how})
     got = [x for x in data["videos"] if x["m"]]; data["measured"] = len(got)
     if not got:
         n = len(data["videos"])
         text = f"{DIGEST_HEAD}: no real number yet - " + (f"{n} of our videos is public and YouTube has measured none of them." if n == 1 else
-                                                          f"{n} of our videos are public and YouTube has measured none of them." if n else "none of our videos is public yet.")
+                                                          f"{n} of our videos are public and YouTube has measured none of them." if n else "none of our new videos is public yet." if vids else "none of our videos is public yet.")
         return text[:cap], data
     day = max((str(an[x["yt"]].get("pulled") or "")[:10] for x in got), default="") or iso(now)[:10]
     word = {"short": "Short", "long": "long video"}
     def vl(x):
         m = x["m"]; head = f"- {word[x['kind']]} {x['fmt']}".rstrip() + f": \"{_said(x['line'])}\" - "
         if not m: return head + "not measured yet (YouTube has given no number)"
+        if x["judged"] == "early": return head + f"under 48 hours old, too early to say ({m['views']:,} view{'' if m['views'] == 1 else 's'})"
         if x["judged"] == "untested": return head + f"not tested by YouTube yet ({m['views']:,} view{'' if m['views'] == 1 else 's'})"
         return head + (f"engaged {m['engaged'] * 100:.0f}%, " + (f"watched {m['watched']:.0f}%, " if m["watched"] is not None else "watched not read, ")
                        + (f"{m['subs_k']:.1f} subscribers per 1,000 views" if m["subs_k"] is not None else "subscribers not read"))
     top = []
     for kind in ("short", "long"):
-        ks = [x for x in got if x["kind"] == kind and x["judged"] != "untested"]
+        ks = [x for x in got if x["kind"] == kind and x["judged"] in LIFE.COUNTS]
         if len(ks) < 2: continue
         b = max(ks, key=lambda x: x["m"]["engaged"]); w = min(ks, key=lambda x: x["m"]["engaged"])
         data["best"][kind], data["worst"][kind] = b["key"], w["key"]

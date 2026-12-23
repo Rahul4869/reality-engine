@@ -210,15 +210,16 @@ def _recent(rows, days, now, key="ts"):
 def results_questions(st=None, now=None):
     """ROLES R5 (item 636): the research questions of the results digest (learning.results_data) as add() arguments - why the worst video of a kind lost its
     viewers where it did (its 7 d line marks when read), what the best did, and what the current winners of our two leading Short formats do that ours do
-    not; at most RESEARCH_RESULTS_N, [] when the cell is 0 or YouTube has measured none of our videos."""
+    not; at most RESEARCH_RESULTS_N, [] when the cell is 0 or no digest was written yet. TINY NUMBERS: only a video YouTube has
+    tested (lifetime.judged, on the digest's own row - a row from before that rule carries no such word) is asked about; the winners' question needs no number of ours."""
     n = S("RESEARCH_RESULTS_N", int)
     if n <= 0: return []
     from whatifs.org import learning as LRN
-    from whatifs import formats as FMT
+    from whatifs import formats as FMT, lifetime as LIFE
     from whatifs.core import DEFAULTS
     st = st or store(); d = LRN.results_data(st)
-    if not int(d.get("measured") or 0): return []
-    vids = {v.get("key"): v for v in d.get("videos") or []}; out = []
+    if not d: return []
+    vids = {v.get("key"): v for v in d.get("videos") or [] if v.get("m") and (v.get("judged") in LIFE.COUNTS or not S("JUDGED_ON", bool))}; out = []
     def pct(v): return round(float(v["m"]["engaged"]) * 100)
     for kind in ("short", "long"):
         w, b = vids.get((d.get("worst") or {}).get(kind)), vids.get((d.get("best") or {}).get(kind))
@@ -231,7 +232,7 @@ def results_questions(st=None, now=None):
         room = 300 - len(head) - len(tail) - 2                        # the agenda keeps 300 characters of a question: the line marks fill only the room left
         out.append(("results", f"worst|{w['key']}", head + (f"; {lost[:room]}" if lost and room > 20 else "") + tail, "technique", dept, "P1", 9))
         out.append(("results", f"best|{b['key']}", f"What did our {word} \"{str(b['line'])[:70]}\" (format {b['fmt'] or 'unknown'}) do that our others did not? It kept {pct(b)}% "
-                    f"engaged, the best of our last {len(vids)} videos. Is there evidence it works beyond one video, and how do we repeat it without copying it?",
+                    f"engaged, the best of our last {len(vids)} tested videos. Is there evidence it works beyond one video, and how do we repeat it without copying it?",
                     "technique", dept, "P1", 8))
     top = sorted(((S(k, float), k[len("SHORT_SHARE_"):]) for k in DEFAULTS if k.startswith("SHORT_SHARE_") and S(k, float) > 0), reverse=True)[:2]
     if top:

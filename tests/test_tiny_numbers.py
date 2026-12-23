@@ -6,12 +6,21 @@ import glob
 import json
 import os
 
+import pytest
+import time_machine
+
 from whatifs import core, coldstart as COLD, dash as DS, ladder as LAD, lifetime as LIFE, seedbook as SEED
 from whatifs.org import learning as LRN, rnd as RND, strategy as STR
 
 NOW = dt.datetime(2027, 1, 2, 6, 0, tzinfo=dt.timezone.utc)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 z = core.iso
+
+
+@pytest.fixture(autouse=True)
+def _resumed(setting):
+    """His Resume was before every film of these tests, unless a test says when it was (until it every film of ours is an old one)."""
+    setting("JUDGE_FROM", "2026-11-01T00:00:00Z")
 
 
 def short(sid, days, v48=None, views=None, engaged=None, watched=70.0, fmt="D", first=None, line="A line."):
@@ -44,12 +53,74 @@ def test_a_film_public_before_the_first_resume_is_old_whatever_it_counts(setting
 
 def test_judge_from_is_written_once_at_the_first_resume_and_a_later_pause_never_moves_it(setting):
     from whatifs import manage as MG
-    setting("PAUSED", "TRUE"); LIFE.keep_from(NOW); assert core.S("JUDGE_FROM") == ""                        # in a pause nothing begins
+    setting("JUDGE_FROM", ""); setting("PAUSED", "TRUE"); LIFE.keep_from(NOW); assert core.S("JUDGE_FROM") == ""                        # in a pause nothing begins
     from whatifs import caretaker as CT; CT._policy_answer({}, "RESUME"); first = core.S("RESUMED_AT"); assert first
     LIFE.keep_from(NOW); assert core.S("JUDGE_FROM") == first
     setting("PAUSED", "TRUE"); setting("RESUMED_AT", "2027-02-01T00:00:00Z"); setting("PAUSED", "FALSE"); LIFE.keep_from(NOW); assert core.S("JUDGE_FROM") == first
     setting("JUDGE_FROM", ""); setting("RESUMED_AT", ""); LIFE.keep_from(NOW); assert core.S("JUDGE_FROM") == z(NOW)      # started by hand in the Sheet: from now
     setting("JUDGE_FROM", ""); MG.tick(); assert core.S("JUDGE_FROM")                                      # the tick writes it
+
+
+# ------------------------------------------------------------------ G3_NEXT 1 (five parts of 90554b71, desk/g2small-22dec, written into this version)
+def test_until_his_resume_every_film_of_ours_is_old(setting):
+    setting("JUDGE_FROM", ""); assert core.DEFAULTS["JUDGE_FROM"][0] == ""
+    assert LIFE.judged(90000, z(NOW)) == LIFE.judged(90000, "") == LIFE.judged(5000, z(NOW), kind="long") == "old"
+    short("CAVE", 5, v48=5000, views=5000, engaged=4900); setting("LADDER_ON", "TRUE"); setting("SHORTS_TRACK_ON", "TRUE")
+    LAD.read(NOW); assert LAD.runner_ups() == [] and STR.short_items() == []
+
+
+def test_the_tick_that_writes_the_day_makes_the_writers_digest_anew(setting):
+    """The first Short after his Resume can be written before the next daily job: it was written from the numbers of the films he rejected."""
+    from whatifs import manage as MG
+    setting("RESULTS_DIGEST_CHARS", "900"); setting("JUDGE_FROM", "")
+    core.store().append(LRN.DIGEST_TAB, [{"ts": z(NOW - dt.timedelta(days=9)), "text": "WHAT OUR LAST VIDEOS DID: Best Short kept 100%", "hash": "x", "measured": 2, "videos": 2, "json": "{}"}])
+    short("CAVE", 40, views=1, engaged=1, line="The cave closes."); setting("PAUSED", "TRUE")
+    with time_machine.travel(NOW, tick=False): MG.tick()
+    assert "100%" in LRN.results_text()                                                                       # in a pause nothing begins
+    setting("PAUSED", "FALSE")
+    with time_machine.travel(NOW, tick=False): MG.tick()
+    t = LRN.results_text(); assert core.S("JUDGE_FROM") and t == "WHAT OUR LAST VIDEOS DID: no real number yet - none of our new videos is public yet.", t
+
+
+def test_a_digest_that_cannot_be_made_never_costs_the_day_itself(setting, monkeypatch):
+    setting("JUDGE_FROM", ""); monkeypatch.setattr(LRN, "results_refresh", lambda *a, **k: 1 / 0)
+    LIFE.keep_from(NOW); assert core.S("JUDGE_FROM") == z(NOW)
+
+
+def _refs(): return [q[1].split("|")[0] for q in RND.results_questions(now=NOW)]
+
+
+def test_the_paid_questions_follow_the_rule_and_an_older_digest_asks_nothing(setting):
+    setting("RESULTS_DIGEST_CHARS", "900"); setting("RESEARCH_RESULTS_N", "4")
+    v = lambda k, e: {"key": k, "yt": "y" + k, "kind": "short", "fmt": "B", "line": "x", "m": {"views": 9, "engaged": e, "watched": 1, "subs_k": 0}}
+    core.store().append(LRN.DIGEST_TAB, [{"ts": z(NOW - dt.timedelta(days=9)), "text": "t", "hash": "x", "measured": 2, "videos": 2,
+                                           "json": json.dumps({"measured": 2, "videos": [v("A", 1.0), v("B", 0.36)], "best": {"short": "A"}, "worst": {"short": "B"}})}])
+    assert _refs() == ["formats"]                                                                             # R&D's round runs before the day's digest is written: the row of before the rule orders nothing
+    setting("JUDGE_FROM", "2026-12-26T05:30:00Z"); short("CAVE", 40, views=1, engaged=1); LRN.results_refresh(now=NOW); assert _refs() == ["formats"]      # only old films: what the winners of small channels do is still asked
+    short("GOOD", 5, views=4000, engaged=2800); short("WEAK", 4, views=950, engaged=380); short("THIN", 4, views=12, engaged=11); LRN.results_refresh(now=NOW)
+    assert _refs() == ["worst", "best", "formats"] and "the best of our last 2 tested videos" in RND.results_questions(now=NOW)[1][2]
+    setting("JUDGED_ON", "FALSE"); assert _refs() == ["worst", "best", "formats"]
+
+
+def test_a_short_under_48_hours_is_too_early_to_say_and_never_not_tested(setting):
+    setting("RESULTS_DIGEST_CHARS", "900"); setting("RESEARCH_RESULTS_N", "4")
+    short("DAY1", 1, views=300, engaged=200, line="A day old."); short("FAST", 1, views=5000, engaged=4900, line="A fast one."); short("SEEN", 5, views=1000, engaged=400, line="A tested one.")
+    text, d = LRN.results(now=NOW)
+    assert '"A day old." - under 48 hours old, too early to say (300 views)' in text and '"A fast one." - under 48 hours old, too early to say (5,000 views)' in text and "not tested" not in text and "Best" not in text, text
+    assert d["best"] == {} and "engaged 40%" in text
+    core.store().update("Ladder", "id", "SEEN", {"posted": z(NOW - dt.timedelta(hours=30))})                 # made five days ago, public for 30 hours: its public time counts
+    assert '"A tested one." - under 48 hours old, too early to say (1,000 views)' in LRN.results(now=NOW)[0]
+
+
+def test_the_dashboard_uses_the_same_words(setting):
+    def words():
+        with time_machine.travel(NOW, tick=False): return {r["id"]: r["verdict"] for r in DS._videos()["recent"]}
+    mark = lambda sid, days, marks: core.store().append(LIFE.TAB, [{"yt_id": "y" + sid, "video_key": sid, "kind": "short", "published": z(NOW - dt.timedelta(days=days)), "marks": json.dumps(marks)}])
+    short("NEW", 1); assert words() == {"NEW": "Waiting"}
+    mark("NEW", 1, {"1": [1.0, 700]}); assert words() == {"NEW": "Too early"}
+    short("LOW", 3); mark("LOW", 3, {"1": [1.0, 5], "2": [2.0, 12]}); short("OK", 4); mark("OK", 4, {"2": [2.0, 950]}); short("HIT", 1); mark("HIT", 1, {"1": [1.0, 26000]})
+    assert words() == {"NEW": "Too early", "LOW": "Not tested yet", "OK": "Tested", "HIT": "Hit"}            # read from its 48-hour mark, not only a week later
+    setting("JUDGE_FROM", ""); assert set(words().values()) == {""}
 
 
 # ------------------------------------------------------------------ rows 1 and 2: the digest the writers read, and the research it orders
@@ -76,7 +147,7 @@ def test_the_rejected_films_leave_the_digest_and_two_tested_ones_are_compared(se
 
 # ------------------------------------------------------------------ row 7: the word on his dashboard
 def test_six_views_beside_four_and_one_is_not_strong(setting):
-    up = z(NOW); w = lambda v, peers=(4, 1, 2, 3): DS._verdict(v, list(peers), "short", up)
+    up = z(core.now_utc() - dt.timedelta(days=3)); w = lambda v, peers=(4, 1, 2, 3): DS._verdict(v, list(peers), "short", up)
     assert [w(v) for v in (None, 6, 899, 900, 1500, 20000)] == ["Waiting", "Not tested yet", "Not tested yet", "Tested", "Passed the first test", "Hit"]
     assert w(60, (20, 20, 20)) == "Not tested yet"
     setting("JUDGE_FROM", "2027-02-01T00:00:00Z"); assert w(5000) == ""                                      # an old film has no word
@@ -85,6 +156,7 @@ def test_six_views_beside_four_and_one_is_not_strong(setting):
 
 def test_the_page_colours_the_new_words():
     page = open(os.path.join(ROOT, "mission_control", "mission_control.html"), encoding="utf-8").read()
+    assert page.count('"Passed the first test": "high"') == 2 and "The word compares each with your usual" not in page and "too early in its first 48 hours" in page
     assert '"Passed the first test": "high"' in page and 'Hit: "high"' in page
 
 

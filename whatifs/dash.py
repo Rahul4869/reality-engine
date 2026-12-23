@@ -1159,7 +1159,7 @@ def _released_shorts():
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
             for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
 
-def _verdict(v, peers, kind="long", at=None):
+def _verdict(v, peers, kind="long", at=None, now=None):
     """A few words on a video's views; Waiting when not read yet. TINY NUMBERS: a Short against YouTube's own first test (lifetime.judged) and the hit line, never against our other Shorts.
     A long video, from BREAKOUT_MIN_VIEWS views on, against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below."""
     from whatifs import lifetime as LIFE
@@ -1167,7 +1167,7 @@ def _verdict(v, peers, kind="long", at=None):
     if S("JUDGED_ON", bool):
         how = LIFE.judged(v, at, kind)
         if how == "old": return ""
-        if kind == "short": return "Hit" if v >= S("HIT_VIEWS", float) > 0 else {"untested": "Not tested yet", "tested": "Tested", "passed": "Passed the first test"}[how]
+        if kind == "short": return "Hit" if v >= S("HIT_VIEWS", float) > 0 else "Too early" if LIFE.early(at, kind, now) else {"untested": "Not tested yet", "tested": "Tested", "passed": "Passed the first test"}[how]
         if how != "passed": return ""
     read = [p for p in peers if p is not None]
     if len(read) < 3: return ""
@@ -1232,6 +1232,15 @@ def _life(vid):
     try: return (LIFE.life(vid) or {}).get("verdict", "")
     except Exception as e: log(f"dashboard: a video's life was not read: {scrub(e)[:120]}", "WARN"); return ""
 
+def _seen(x):
+    """(views, when it went public) for the word on a video: of a Short the most public views known at any age (its marks on tab Lifetime; the list shows its 7-day count) and the time the
+    Ladder says it really went public. Another kind, or a tab that cannot be read: what the list holds."""
+    if x["kind"] != "short" or not S("JUDGED_ON", bool): return x["views"], x["at"]
+    from whatifs import ladder as LAD, lifetime as LIFE
+    try: marks = (LIFE.life(x["id"]) or {}).get("marks") or {}; at = LAD.posted_at().get(x["id"]) or x["at"]
+    except Exception as e: log(f"dashboard: a Short's marks were not read: {scrub(e)[:120]}", "WARN"); return x["views"], x["at"]
+    return max([m["views"] for m in marks.values() if m.get("views") is not None] + ([x["views"]] if x["views"] is not None else []), default=None), at
+
 def _videos():
     from whatifs import governor as G
     now = now_utc(); longs, shorts = _released_long(now), _released_shorts()
@@ -1243,7 +1252,9 @@ def _videos():
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"], x["at"]), life=_life(x["id"]),
+    for x in recent:
+        v, at = _seen(x)
+        x.update(verdict=_verdict(v, [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"], at, now), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     from whatifs import checkup as CU
