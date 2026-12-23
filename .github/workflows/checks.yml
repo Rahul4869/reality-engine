@@ -21,19 +21,27 @@ jobs:
         timeout-minutes: 30
         uses: ./.github/actions/ffmpeg
       - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"          # time-machine: a test of the mends freezes the clock with it (tests/test_s1e_checks.py keeps this line equal to what the tests import)
-      - name: Twenty-four days, then every question that is still open, word for word
+      - name: The strict run's own practice-life test (WI_NO_SKIPS=1, as in main's Checks)
+        env:
+          WI_FAKE: "1"
+          WI_NO_SKIPS: "1"
         run: |
-          mkdir -p out
+          mkdir -p out; set -o pipefail
+          python -m pytest tests/test_livesim.py tests/test_duties_by_code_23dec.py -q --durations=5 2>&1 | tee out/strict.md | tail -n 40
+      - name: Twenty-four days, then every question that is still open
+        if: ${{ !cancelled() }}
+        run: |
           python tools/livesim.py --life a --days 24 --money after --keep out/k24 --out out/life24.md 2>&1 | tail -n 14
           python - <<'PY'
           import pickle
           w = pickle.load(open("out/k24/world.pkl", "rb")); t = w["tabs"]["Owner_Actions"]; h = t[0]
           rows = [dict(zip(h, r)) for r in t[1:]]
           for r in rows:
-              if r.get("status") in ("OPEN", "QUEUED"): print("OPEN |", r.get("created"), "|", r.get("kind"), "|", r.get("tier"), "|", r.get("dedupe_key"), "|", str(r.get("text"))[:420].replace("\n", " "), "|", str(r.get("buttons"))[:160])
-          print("SENT OF THE KIND pipeline_stop:")
+              if r.get("status") in ("OPEN", "QUEUED") and r.get("kind") != "maker_line": print("OPEN |", r.get("created"), "|", r.get("kind"), "|", r.get("tier"), "|", r.get("dedupe_key"), "|", str(r.get("text"))[:160].replace("\n", " "))
           for r in rows:
-              if r.get("kind") == "pipeline_stop": print("STOP |", r.get("created"), "|", r.get("status"), "|", r.get("dedupe_key"), "|", str(r.get("answer"))[:120], "|", str(r.get("text"))[:300].replace("\n", " "))
+              if str(r.get("dedupe_key")).startswith(("slate|", "pipeline_stop|")): print("STOP |", r.get("created"), "|", r.get("status"), "|", r.get("kind"), "|", r.get("dedupe_key"), "|", str(r.get("answer"))[:120], "|", str(r.get("expires_at")))
+          h = w["tabs"]["Duties"][0]
+          for r in w["tabs"]["Duties"][1:]: print("DUTY |", " | ".join(str(dict(zip(h, r)).get(k))[:70] for k in ("date", "what", "done", "late")))
           PY
       - if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v6
