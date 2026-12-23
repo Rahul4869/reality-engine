@@ -179,7 +179,7 @@ def _moves(job, files, long_):
         keys = next((ks for ks in long_.values() if key in ks), [key]); i = keys.index(key)
         if any(b == take for (k, _t), (_f, b) in got.items() if i + 1 < len(keys) and k == keys[i + 1]): continue      # another clip goes on from this take: it is a part of that move
         line = [f]
-        while i and before: i -= 1; f, before = got[(keys[i], before)]; line.insert(0, f)
+        while i and before and (keys[i - 1], before) in got: i -= 1; f, before = got[(keys[i], before)]; line.insert(0, f)
         if len(line) == 1: rest.append(line[0]); continue
         v, fps = [], 24
         for n, x in enumerate(line): q, fps = read(at(job, x)); v += q[CM.GOES_ON:] if n else q      # its first frames are the last ones of the clip before: shown once

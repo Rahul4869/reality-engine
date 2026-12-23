@@ -471,8 +471,9 @@ class _Film:
     def first_move(self, a):
         """The first ask of clips proves the way: one long move alone, and a look at it before the rest is asked. (code, words), or None = go on."""
         came = [o["files"] for o in self.orders if o["tool"] == "clips" and o["files"]]
-        if not came: return None if len(a.get("orders") or []) == 1 and (a["orders"][0] or {}).get("goes_on") else ("one_move_first", "not asked: the first ask of clips is ONE long move alone (one order with goes_on: the fall and the sinking), to see whether he stays the same man in the same place to its end; the others after your look at it")
-        return ("look_first", "not asked: look at the first long move to its end (sheet) and write your line on it with ledger - is he the same man in the same place? If not, build the others of two clips") if len(came) == 1 and not any(f in self.lines for f in came[0]) else None
+        os_ = a.get("orders") if isinstance(a.get("orders"), list) else []
+        if not came: return None if len(os_) == 1 and isinstance(os_[0], dict) and os_[0].get("goes_on") else ("one_move_first", "not asked: the first ask of clips is ONE long move alone (one order with goes_on: the fall and the sinking), to see whether he stays the same man in the same place to its end; the others after your look at it")
+        return ("look_first", "not asked: look at the first long move to its end (sheet) and write your line on it with ledger - is he the same man in the same place? If not, tell that beat in short pictures from the home view, and build the other long moves of two clips") if len(came) == 1 and not any(f in self.lines for f in came[0]) else None
 
     def save(self, a):
         need = [k for k in (self.tools["join"].get("schema") or {}).get("required") or [] if k not in a]

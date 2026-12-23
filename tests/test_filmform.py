@@ -36,6 +36,11 @@ def test_the_first_ask_of_clips_is_one_long_move_and_the_rest_waits_for_the_look
     assert [x["code"] for x in r["ledger"] if x["tool"] == "clips"] == ["one_move_first", "one_move_first", "ok", "look_first"] and [len(a[1]["orders"]) for a in k.asked if a[0] == "clips"] == [1]
 
 
+@pytest.mark.parametrize("orders", [["he drops"], "he drops", {"name": "a"}, None, [None]])
+def test_an_ask_that_makes_no_sense_is_answered_and_ends_nothing(orders, tmp_path, monkeypatch):
+    r, c, k = loop(tmp_path, [_ledger(LIST), {"use": [("clips", {"orders": orders, "seeds": 1})]}, SAVE, DONE], monkeypatch); clean(c); assert r["stop"] == "finished" and [x["code"] for x in r["ledger"] if x["tool"] == "clips"] == ["one_move_first"] and "clips" not in _asked(k)
+
+
 def test_the_look_opens_the_rest(tmp_path, monkeypatch):
     r, c, k = loop(tmp_path, [_ledger(LIST), _clips(MOVE), _clips(MOVE, dict(MOVE, name="b")), _ledger(LIST, [{"take": "takes/clips1_0.mp4", "line": "the same man to its end"}]), _clips(MOVE, dict(MOVE, name="b")), SAVE, DONE], monkeypatch); clean(c); assert [x["code"] for x in r["ledger"] if x["tool"] == "clips"] == ["ok", "look_first", "ok"] and [len(a[1]["orders"]) for a in k.asked if a[0] == "clips"] == [1, 2]
 
@@ -67,6 +72,11 @@ def test_a_long_move_comes_home_as_one_file_without_a_doubled_frame(job, looks, 
 
 def test_a_move_whose_end_did_not_come_home_is_as_long_as_what_did(job, looks, monkeypatch):
     Chain(monkeypatch, fail=("fall-3",)); r = T.TOOLS["clips"]["fn"](job, orders=[LONG], seeds=1); assert r["ok"] and len(T.read(os.path.join(job.wd, r["files"][0]))[0]) == 97 + 52
+
+
+def test_a_piece_whose_beginning_is_lost_comes_home_alone_and_nothing_paid_is_lost(job, looks, monkeypatch):
+    m = Chain(monkeypatch); real = m.go; m.go = lambda jobs, j: (lambda r: dict(r, files=[f for f in r["files"] if "__fall_s1" not in f]))(real(jobs, j)); r = T.TOOLS["clips"]["fn"](job, orders=[LONG], seeds=1)
+    assert r["ok"] and len(r["files"]) == 1 and r["parts"][r["files"][0]] == ["takes/clip1__fall-2_s1_from1.mp4", "takes/clip1__fall-3_s1_from1.mp4"], r
 
 
 def test_a_clip_of_one_piece_is_what_it_was(job, road, looks):
