@@ -439,6 +439,8 @@ def stall(st=None, now=None):
     try:
         st = st or store(); now = now or now_utc(); since = now - dt.timedelta(days=STALL_DAYS); eps = st.rows("Episodes")
         made = any(t is not None and t >= since for t in map(_made_at, eps))      # DUET 20 (8): the upload's own stamp, never `updated`
+        from whatifs import storyshort as STY
+        if STY.on(): NT.close_key(STALL_KEY, "the old long videos rest while the stories are made", prefix=True); return ""      # STAGE 1b row 13: none is due, so nothing has stopped
         if made or _in_production(st, now):
             if any(r.get("status") in ("OPEN", "QUEUED") and str(r.get("dedupe_key") or "").startswith(STALL_KEY) for r in st.rows("Owner_Actions")):
                 NT.close_key(STALL_KEY, "a long video is in the making again", prefix=True)

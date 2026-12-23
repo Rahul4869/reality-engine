@@ -190,7 +190,8 @@ def first_proof():
     from whatifs import filmjudge as FJ, governor as G, publicdoor as PD, shorts2 as SH, topicgate as TPG
     from whatifs.manage import paused
     try:
-        if not S("TOPIC_EXAM_OK", bool): return None      # his yes first (23 Dec 2026): nothing starts and nothing is written
+        from whatifs import storyshort as STY
+        if not S("TOPIC_EXAM_OK", bool) or STY.on(): return None      # his yes first (23 Dec 2026): nothing starts and nothing is written; no story is asked of this judge
         if not on() or paused() or TPG._rows(TPG.CALIBRATED) or not PD.judge_ready(SH.FMT.SLATE_FORMS[0])[0]: return None
         t0 = float(os.environ.get("WI_JOB_T0") or 0)
         if t0 and LEARN_JOB_MIN - (time.time() - t0) / 60 < PROOF_MIN: log("topic gate: its first proof waits for a day whose learning job has room for it"); return None      # row 19 (23 Dec 2026): it ran the job over its hour in the test life

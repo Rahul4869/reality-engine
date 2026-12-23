@@ -21,7 +21,7 @@ SESSION_EST_INR = 35.0      # what one session may cost at most (3.M): the room 
 
 def on():
     """Does the Council sit (the organisation on and COUNCIL_ON TRUE)?"""
-    return RUN.on() and S("COUNCIL_ON", bool)
+    return RUN.on() and S("COUNCIL_ON", bool) and not REG.rests("C")
 
 
 def _every():
@@ -318,7 +318,7 @@ def held_issues(st=None, now=None):
     """(problems, stats, na) for check council_held: the Council met on schedule with everything that waited, every decision of it stands
     (decision_issues), every memo it closed is cited by the decision that closed it, and it never spent past its cap without an owner question."""
     if not RUN.on(): return [], {}, "organisation switched off"
-    if not S("COUNCIL_ON", bool): return [], {}, "the Council is switched off (COUNCIL_ON)"
+    if not on(): return [], {}, "the Council is switched off (COUNCIL_ON), or rests while the story road makes the films"
     st = st or store(); now = now or now_utc(); since = parse_iso(S("ORG_SINCE")); days = _every() + GRACE_D
     if not since or now - since < dt.timedelta(days=days):
         return [], {}, f"the organisation is {(now - since).days if since else 0} d old on this Sheet: the Council is judged from {days:.0f} days"
