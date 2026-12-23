@@ -301,7 +301,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | lookahead.yml | Look Ahead | 40 2 3 * * | workflow_dispatch | rehearsal |
 | merge.yml | Merge change | - | issues | - |
 | pipeline.yml | Pipeline | 7,37 * * * * | workflow_dispatch, repository_dispatch | dash_drain, produce, tick |
-| preprod.yml | Pre-production | 17 * * * * | workflow_dispatch | preprod |
+| preprod.yml | Pre-production | - | workflow_dispatch | preprod |
 | preview.yml | Script Preview | - | workflow_dispatch, issues | preview, previewdecide |
 | repair.yml | Repair Bot | - | workflow_run | - |
 | research.yml | Research Brief | - | workflow_dispatch | research |
@@ -544,6 +544,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/publish.py | Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. |
 | whatifs/push.py | The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it for PUSH_WINNER_DAYS, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. |
 | whatifs/qc.py | Quality checks before anything goes public; any FAIL stops the upload of that file. |
+| whatifs/quietday.py | The quiet hours of the clock: a pass with nothing due is a light one, and pre-production's hourly look is part of the full one. |
 | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
 | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
