@@ -1,4 +1,4 @@
-# ICE FILM: what the machine must be able to do by itself (from the build note, 23 Dec 01:15 IST)
+# ICE FILM: what the machine must be able to do by itself (from the build note, 23 Dec 06:45 IST)
 A 30.8 s film of one ordeal, made by hand on about USD 4.3 of free credit (132 takes). The owner has not judged it yet. In 14 of its 16 pieces the hand had to overrule the fixed tries: this table is the list of what a machine without a hand would have got wrong.
 
 ## Where my eye overruled the fixed tries (the second product): 16 times, in 14 of 16 pieces

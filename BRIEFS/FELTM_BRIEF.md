@@ -26,14 +26,14 @@ PART P is pushed (desk/feltp-23dec 1c23eea6, DUET/REPORT_FELTP.md). Its code FAI
 - SHOT MORE THAN LUCK: the clip score is hardly above luck, the picture score is. So put the tries where the eye is good: more first pictures a shot, fewer clips from each.
 - PRICE: about USD 0.39 a film (0.20 as a batch); it goes on the free Claude credit while that lasts, and stands in the cost plan as cash from 11 January.
 
-## THE REFUSER'S EXAM (added 23 Dec 00:58 IST): it FAILED as a gate; how it is used all the same
+## THE REFUSER'S EXAM (added 23 Dec 06:28 IST): it FAILED as a gate; how it is used all the same
 EYE_EXAM.md, second part: it refuses 71% of the faulty takes but 26% of the good ones too (bar 15%).
 - refuse() looks at the WINNER of each shot only. Only the answer "foreign_thing" orders one more round of takes; every other answer is written on the row and orders nothing.
 - A REFUSED TAKE IS NEVER LOST: the new takes and the old winner are ranked together, so a wrong refusal costs one round and no quality.
 - WHAT IS LEFT, by arithmetic from both exams: 0.3 to 0.9 of 8 shots with a hard fault, a little less with the extra round. That is too many for a public film, so the machine must MAKE fewer faults: (a) from LABELS' sums in FELT_MACHINE.md, a kind of shot whose takes are good less often than 1 in 3 is not used in the first films; no mushroom-shaped cloud, no hail as single balls, no open belly; (b) the money goes into more first pictures (the eye is good there) and fewer clips from the best one or two; (c) the finished film passes the stills look and the film judge as every Short does, and the first films are seen by a person before they are public.
 - NEXT TEST of the eye: the takes of the ice film, another man and another place, with the same two questions, unchanged.
 
-## WHAT THE ICE FILM TAUGHT (added 23 Dec 01:15 IST): BRIEFS/ICE_LESSONS.md, read the table
+## WHAT THE ICE FILM TAUGHT (added 23 Dec 06:45 IST): BRIEFS/ICE_LESSONS.md, read the table
 - MARKS ON THE BODY ARE DRAWN BY CODE, never asked of a model: blood under the skin, red or white hands, rime, frost on the rim. Asked of the clip model, blood became gore every time.
 - ONE base picture holds the man, the place and the camera; every state is an EDIT of it. Do not chain a clip from the last frames of the one before when the base picture can give the state.
 - A FALL and a RISE are made by code (a zoom into the dark; a sinking clip played backwards): no model gave them on time.
