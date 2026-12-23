@@ -423,10 +423,12 @@ def production_room_inr():
     """v8.7: what production may still spend this month. The maintenance reserve is kept INSIDE the cap (it was above it until v8.6, so a month could total
     the cap + Rs 100): production stops BUDGET_MAINT_RESERVE_INR below the cap; the last part is for maintenance jobs and an in-flight overshoot only."""
     from whatifs.org import floor as FLR                                                                              # imported here: floor imports governor
+    from whatifs import freed as FR
     return (remaining_inr() - (max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - build_reserve_used_inr()) - earmark_left_inr() - specials_left_inr()      # v9.4a/v10: earmarks are never production money; item 630 (AMENDMENT 1): a build paid from the maintenance part leaves production's room as it was
             - breakout_fund_left_inr()                                                                                     # v11: nor is the breakout fund
             - quality_fund_left_inr()                                                                                      # v12 V4c step 14: nor the quality pocket
             - org_left_inr()                                                                                               # v12 B5: nor the organisation's thinking caps
+            - FR.held_inr()                                                                                                # the last rows, order 7: what the free clips saved and no work was found for
             - _push_winner_left()                                                                                          # ROLES B5 (item 639): nor the push's winner part
             - FLR.pilot_left_inr())                                                                                        # code review C18 (8), RULINGS_U1c 4.2: nor what is left for a pilot still owed
 
@@ -914,7 +916,8 @@ def _shorts_owed(now, made, count=None):
     n = max(0, S("SHORTS_PER_MONTH", int))
     if not MU.on(): return max(0, (int(count) if count is not None else push_shorts(n, now)) - made)
     days = MU._ist_days_left(now); one = min(days, max(0, LK.FIRST_D - SH.d_made())); can = one + MU.OWED_DAY_MAX * (days - one)
-    own = (int(count) if count is not None else PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), n)[1]) - made
+    from whatifs import freed as FR
+    own = (int(count) if count is not None else PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), n)[1]) + FR.more(now) - made      # the last rows, order 7: the further Shorts the freed money pays share its month from the first day
     if own <= 0 and count is None: own = MU.month_count(now.strftime("%Y-%m"), now) - made
     return max(0, min(own, can))
 

@@ -135,7 +135,8 @@ def _carry_m(mk, now, per_w, per_m):
     """T4 (job 26): the month's count with the Shorts carried into it - P1: the whole month, until they are made (what the month does not make is
     carried again by the next turn)."""
     c, _l = carried(mk)
-    return per_m + c
+    from whatifs import freed as FR
+    return per_m + c + FR.more(now)                           # the last rows, order 7: the further Shorts the borrowed machine's freed money pays
 
 def month_count(mk, now=None):
     """T4 (job 26): THE count of Shorts of month mk - SHORTS_PER_MONTH, the push's count while it runs (push.terms) and its carry (P1: until made). The

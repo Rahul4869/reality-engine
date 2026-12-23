@@ -64,10 +64,11 @@ def before_spend(sc, fmt, ep, hist, rec, wait=None):
         rec.update(hook_score=wait.get("hook_score") or "", hook_tries=wait.get("hook_tries") or ""); return sc
     try:
         from whatifs.org import shortseat as SEAT
+        from whatifs import freed as FR                      # the last rows, order 7: what the free clips saved pays better first lines first
         if not _first(sc) or not isinstance((sc.get("beats") or [None])[0], dict): rec.update(hook_score=NOT_SCORED, hook_tries=0); return sc
         best = score(sc, ep)
         if best is None: rec.update(hook_score=NOT_SCORED, hook_tries=0); return sc
-        bar = S("CONTRACT_HOOK_MIN_SCORE", float); most = max(0, S("SHORT_HOOK_TRIES", int)); tries = 0; keep = sc
+        bar = S("CONTRACT_HOOK_MIN_SCORE", float); most = max(0, S("SHORT_HOOK_TRIES", int)) + FR.tries(); tries = 0; keep = sc
         while best < bar and tries < most:
             tries += 1
             try:

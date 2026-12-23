@@ -397,7 +397,8 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         if S("SHORT_LOCALIZE_ON", bool) and HR.short_langs(): _short_L.append(_line("short_localize", "a Short's title and description in its first languages (one call; a second only after a failed first)", _PAID_MAX, S("SHORT_LOCALIZE_EST_INR", float), "ai_writing", "", None, {"text:localize": _PAID_MAX}))
         _short_L += _clip_sound_line(hero_s)                             # TOOLS S1: the sound of every second of its paid clips
         if S("SHORT_HOOK_SCORE_ON", bool):                               # UPDATE2 H2: the first line's score (and its rewrites under the bar, at their worst case) at TRUE prices
-            tries = max(0, S("SHORT_HOOK_TRIES", int))                  # THE ONE PR (the desk's ruling): ships 0 - one judge call on Flash, about Rs 0.45
+            from whatifs import freed as FR
+            tries = max(0, S("SHORT_HOOK_TRIES", int)) + FR.tries()                  # THE ONE PR (the desk's ruling): ships 0 - one judge call on Flash, about Rs 0.45
             _short_L.append(_line("short_hook_score", "the first line scored by the hook lab's judge before any spend" + (f"; under the bar scored again after each rewrite, at most {tries} (worst case)" if tries else ""),
                                   1 + tries, hook_call_inr("judge"), "ai_writing", "", None, {"text:flash": 1 + tries}))
             if tries: _short_L.append(_line("short_hook_rewrite", "the first line rewritten under the bar by the lab's writer (worst case)", tries, hook_call_inr("rewrite"), "ai_writing", "", None, {"text:hooks": tries}))
