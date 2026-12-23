@@ -36,6 +36,7 @@ jobs:
           G_REFRESH: ${{ secrets.G_REFRESH }}
           MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
           MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}      # the look at each clip's picture (freemotion._unseen): without it no clip is asked for
         run: python -m whatifs.freemotion proof $([ "$WHAT" = felt ] && echo felt)
       - name: What it made, to look at (our own made pictures; kept three days)
         if: always()

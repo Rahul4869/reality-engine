@@ -56,22 +56,24 @@ def draw(p):
     import numpy as np
     from PIL import Image
     make = p["make"]; m = MODELS[make]; fits = lambda s: (time.time() - T0 + CM.START_S + s) * m["usd_s"] <= p["allow"] and time.time() + s <= p["until"]
-    yield {"hello": round(time.time() - T0, 1)}
-    if not fits(m["load_s"] - time.time() + T0): yield {"end": "stop"}; return
-    CM.watch(p, m["usd_s"], T0, CM.START_S); maker = _ming() if make == "scene" else _qwen(); yield {"loaded": round(time.time() - T0, 1)}
+    yield {"hello": round(time.time() - T0, 1), "me": CM.ME}; CM.watch(p, m["usd_s"], T0, CM.START_S)
+    if make not in CM.HELD:
+        if not fits(m["load_s"] - time.time() + T0): yield {"end": "stop"}; return
+        CM.HELD[make] = _ming() if make == "scene" else _qwen(); yield {"loaded": round(time.time() - T0, 1)}
+    maker = CM.HELD[make]
     pic = {k: Image.open(io.BytesIO(base64.b64decode(b))).convert("RGB") for k, b in p["files"].items()}; broke = 0
     for k in range(max((j["tries"] for j in p["jobs"]), default=0)):
         for j in p["jobs"]:
             if k >= j["tries"]: continue
-            if not fits(take_s(make, j) * 1.3): yield {"end": "stop"}; return
+            if not fits(take_s(make, j) * 1.3): yield {"end": "stop", **CM.laid(p)}; return
             t = time.time(); seed = int(j["seed"]) + k; x = {"i": j["i"], "take": k, "seed": seed, "err": "", "fault": "", "jpg": b""}
             try:
                 im = maker(j, [pic[r] for r in j["refs"]], seed).convert("RGB"); b = io.BytesIO(); im.save(b, "JPEG", quality=95, subsampling=0); x["jpg"] = b.getvalue(); broke = 0
                 if np.asarray(im.resize((90, 160))).std() < 4: x["fault"] = "flat"
             except Exception as e: x["err"] = type(e).__name__[:40]; x["fault"] = "none"; broke += 1
-            yield dict(x, s=round(time.time() - t, 1))
-            if broke > 1: yield {"end": "crash"}; return
-    yield {"end": ""}
+            CM.shelve(p, j, x, "jpg"); yield dict(x, s=round(time.time() - t, 1))
+            if broke > 1: yield {"end": "crash", **CM.laid(p)}; return
+    yield {"end": "", **CM.laid(p)}
 
 
 def fetch(names):
@@ -95,14 +97,14 @@ if modal:
              .pip_install("torch==2.11.0", "torchvision==0.26.0", "diffusers==0.43.0", "transformers==5.27.1",
                           "accelerate==1.16.0", "safetensors==0.8.0", "imageio==2.39.0", "imageio-ffmpeg==0.8.2", "av")
              .env({"HF_ENABLE_PARALLEL_LOADING": "YES", "HF_HUB_OFFLINE": "1"}).add_local_python_source("cloud_motion"))
-    _box = lambda make, gpu, gib: dict(gpu=gpu, cpu=(4, 8), memory=(gib * 512, gib * 1024), volumes={"/w": CM.W.with_mount_options(read_only=True)},
-                                       timeout=max(1, int(CM.ALLOW / MODELS[make]["usd_s"] - CM.START_S)), **CM._one)
+    _box = lambda make, gpu, gib: dict(gpu=gpu, cpu=(4, 8), memory=(gib * 512, gib * 1024), volumes={"/w": CM.W.with_mount_options(read_only=True), "/t": CM.T},
+                                       timeout=max(1, int(CM.ALLOW / MODELS[make]["usd_s"] - CM.START_S)), **CM._stay)
 
     @app.function(image=_scene, **_box("scene", "H100", 64))
-    def scenes_it(p): yield from draw(p)
+    def scenes_it(p): yield from CM.stay(draw(p))
 
     @app.function(image=_edit, **_box("edit", "RTX-PRO-6000", 72))
-    def edits_it(p): yield from draw(p)
+    def edits_it(p): yield from CM.stay(draw(p))
 
     @app.function(image=CM._get.add_local_python_source("cloud_motion"), cpu=(2, 4), memory=(32 * 512, 32 * 1024), volumes={"/w": CM.W}, timeout=2400, **CM._one)
     def fetch_pictures(names): fetch(names)
@@ -124,8 +126,8 @@ class Pictures(CM.Run):
     def ask_it(self, told): return (scenes_it if self.p["make"] == "scene" else edits_it).remote_gen(told)
     def keep(self, x):
         if x["jpg"]:
-            with open(os.path.join(self.d, f"t{x['i']}_{x['take']}.jpg"), "wb") as f: f.write(x["jpg"])
+            with open(os.path.join(self.out, f"t{x['i']}_{x['take']}.jpg"), "wb") as f: f.write(x["jpg"])
         self.r.setdefault("takes", []).append({k: x[k] for k in ("i", "take", "seed", "s", "err", "fault")})
 
 
-if __name__ == "__main__": Pictures(sys.argv[1]).go()
+if __name__ == "__main__": (type("WarmPictures", (CM.Warm, Pictures), {}) if CM.WAIT else Pictures)(sys.argv[1]).go()

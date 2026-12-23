@@ -1,6 +1,6 @@
 """FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import base64, datetime as dt, io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, zlib
+import atexit, base64, datetime as dt, hashlib, io, json, os, re, shutil, signal, subprocess, sys, tempfile, time, types, zlib
 from whatifs.core import FAKE, S, WORK, iso, log, now_utc, set_setting, store
 from whatifs import cloud_motion as CM, cloud_pictures as CP
 
@@ -62,12 +62,14 @@ def _py():
 
 def _env(): return {k: os.environ[k] for k in ("PATH", "HOME", "LANG") + KEYS if os.environ.get(k)}      # the two keys and no other: whatever the client does, it holds nothing else of his
 
+def _lay(d):
+    for f in (CM.__file__, CP.__file__, SIFT):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
+        if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
+
 def _child(d, limit, allow, script="cloud_motion.py"):
     """The client in a process of its own: alone in its folder, with the two keys only, and all it prints goes nowhere (its lines hold the name of his
     workspace, and this repository's logs are public). True = it ended by itself in its time; else it was interrupted, then ended."""
-    for f in (CM.__file__, CP.__file__, SIFT):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
-        if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
-    no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
+    _lay(d); no = subprocess.DEVNULL; p = subprocess.Popen([_py(), script, d], cwd=d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}"), stdin=no, stdout=no, stderr=no, start_new_session=True)
     try: p.wait(limit); return True
     except subprocess.TimeoutExpired: return False
     finally:
@@ -172,9 +174,42 @@ def _words(j, what):
     if not t or not t.isascii() or len(t) > 4000: return "", "its words are empty, not plain or too long"
     bad = PKG.ad_risk(t); return ("", f"its words are refused: {str(bad)[:60]}") if bad else (t, "")
 
-def _order(what, jobs, ep):
+SEEN = {}                           # the pictures a look has passed, by their own bytes: one look a picture
+
+def _looked(p, say, told, ep, wd):
+    """One look at one picture: why no clip is made from it, '' = it may be, None = there was no answer. A film with a work folder (`wd`) asks the film-making agent's own look (filmtools.seen: Claude, its answer
+    kept beside the film by the picture's bytes, so what the tool has asked already is not paid twice); every other road, and a tree without that part, asks the pipeline's picture eye."""
+    if wd:
+        try: from whatifs import filmtools as FT
+        except ImportError: FT = None
+        if FT: return str(FT.seen(types.SimpleNamespace(wd=wd, ep=ep, topic=ep), {"api_usd": 0.0}, p) or "")
+    from whatifs import shorts2 as SH
+    from whatifs.core import cost_mark
+    with cost_mark(SH.PICTURE_MEND): r = SH._picture_eye(p, say, say, ep)
+    if not isinstance(r, dict): return None
+    return "" if r.get("clean") is True and (r.get("shows") is True or not told) else f"the look at its picture says no: {str(r.get('why') or '')[:90]}"
+
+def _unseen(j, ep, wd=None):
+    """Why a clip's pictures did not pass the stills look ('' = they did): the pipeline's own look at ONE picture before its clip (shorts2._picture_eye), asked here of the very files that go out - its first
+    picture and its last one (a clip that goes on starts inside a clip whose picture was looked at). "clean" must be yes; "shows" too when the job says what its picture was asked to show (`shows`). A look
+    that gives no answer is a no: the video model's own checker is off, so nothing here switches this off (FILM_AGENT_BUILD)."""
+    told = " ".join(str(j.get("shows") or "").split()); say = told or str(j["words"])
+    for p in (j.get("first") if j.get("after") is None else None, j.get("last")):
+        if not p: continue
+        with open(p, "rb") as f: k = (hashlib.sha256(f.read()).hexdigest(), told)
+        if k not in SEEN:
+            why = _looked(p, say, told, ep, wd)
+            if why is None: return "the look at its picture gave no answer: no clip without it"
+            if why: return why                                                   # only a yes is remembered: a no, or a look that failed, is asked again
+            SEEN[k] = ""
+    return ""
+
+def _order(what, jobs, ep, no=None, wd=None):
     """The jobs as the machine gets them and the pictures they name, each once: ([job], {name: base64}, [key]) - a job whose picture, size, words or parent is not in order is left out and said. A clip
-    that goes on from another comes after it (all first clips, then all second ones: the sift of a parent is done by then)."""
+    that goes on from another comes after it (all first clips, then all second ones: the sift of a parent is done by then). no = a list: what is not in order is written into it, and not into the log."""
+    def out(key, why, code):
+        if no is None: log(f"free takes: {what} {key} is not asked - {code[:90]}", "WARN", ep)
+        else: no.append(f"{key}: {why}")
     ok, files, names = {}, {}, {}
     def pic(path, w=0, h=0):
         k = (os.path.abspath(path), w, h)
@@ -201,7 +236,11 @@ def _order(what, jobs, ep):
             else: x["refs"] = [pic(p) for p in j.get("refs") or []]
             if what == "edit" and not x["refs"]: raise ValueError("an edit without a picture")
             ok[key] = x
-        except Exception as e: log(f"free takes: {what} {key} is not asked - {str(e)[:90] if isinstance(e, ValueError) else type(e).__name__}", "WARN", ep)
+        except Exception as e: w_ = str(e)[:150] if isinstance(e, ValueError) else f"it could not be read ({type(e).__name__})"; out(key, w_, w_)
+    if what == "clip" and not no:      # the words of every clip stand: now the look at its pictures, before any machine is asked
+        for j in jobs:
+            why = _unseen(j, ep, wd) if str(j["key"]) in ok else ""
+            if why: del ok[str(j["key"])]; out(str(j["key"]), why, why.split(":")[0])
     deep = {}
     def depth(k, seen=()):
         if k not in ok or k in seen: return None                                       # its parent is not asked, or the chain bites its own tail
@@ -209,10 +248,10 @@ def _order(what, jobs, ep):
         return deep[k]
     keys = sorted((k for k in ok if depth(k) is not None), key=lambda k: deep[k])
     for k in ok:
-        if k not in keys: log(f"free takes: clip {k} is not asked - the clip it goes on from is not", "WARN", ep)
-    at = {k: n for n, k in enumerate(keys)}; out = [dict(ok[k], i=at[k]) for k in keys]
-    for x in out: x.pop("key"); x.update({"after": at[x["after"]] if x["after"] is not None else None} if what == "clip" else {})
-    return out, files, keys
+        if k not in keys: out(k, "the clip it goes on from is not in the order", "the clip it goes on from is not")
+    at = {k: n for n, k in enumerate(keys)}; send = [dict(ok[k], i=at[k]) for k in keys]
+    for x in send: x.pop("key"); x.update({"after": at[x["after"]] if x["after"] is not None else None} if what == "clip" else {})
+    return send, files, keys
 
 def _shape(path, what):
     """(width, height, frames) of a take as it lies here; (0, 0, 0) = it cannot be read."""
@@ -225,6 +264,19 @@ def _shape(path, what):
     cap = cv2.VideoCapture(path); w, h, n = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)), 0
     while cap.grab(): n += 1
     cap.release(); return (w, h, n) if n else (0, 0, 0)
+
+def _bring(what, jobs, keys, came, d, to, name):
+    """The takes that lie in `d` as the machine sent them, looked at and moved to `to` as <name>__<key>_s<take>: ({key: [whole files, lowest seed first]}, ["key:fault"]). A faulty one is kept beside the
+    others under its fault's name and not handed on."""
+    got, bad, ext = {}, [], "mp4" if what == "clip" else "jpg"
+    for x in sorted(came, key=lambda x: (x["i"], x["take"])):
+        j, key = jobs[x["i"]], keys[x["i"]]; src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault = x["fault"]
+        if os.path.isfile(src):
+            w, h, n = _shape(src, what); fault = fault or ("" if (w, h) == (j["w"], j["h"]) and (what != "clip" or n >= j["n"] - 4) else "shape")
+            at = os.path.join(to, f"{name}__{_safe(key)}_s{x['take'] + 1}" + (f"_from{x['from'] + 1}" if x.get("from") is not None else "") + (f"_{fault}" if fault else "") + f".{ext}"); shutil.move(src, at)
+            if not fault: got.setdefault(key, []).append(at)
+        if fault: bad.append(f"{key}:{fault}")
+    return got, bad
 
 def _takes_run(what, jobs, files, keys, ep, run, room, limit):
     """One start: its row at its MOST before a machine is asked for, the client's process, the takes that came home whole, the row at the count. ({key: [files]}, why, the row)."""
@@ -243,14 +295,7 @@ def _takes_run(what, jobs, files, keys, ep, run, room, limit):
         try:
             with open(os.path.join(d, "report.json")) as f: r = json.load(f)
         except (OSError, ValueError): pass
-        got, bad, came = {}, [], sorted(r.get("takes") or [], key=lambda x: (x["i"], x["take"])); ext = "mp4" if what == "clip" else "jpg"
-        for x in came:
-            j, key = jobs[x["i"]], keys[x["i"]]; src = os.path.join(d, f"t{x['i']}_{x['take']}.{ext}"); fault = x["fault"]
-            if os.path.isfile(src):
-                w, h, n = _shape(src, what); fault = fault or ("" if (w, h) == (j["w"], j["h"]) and (what != "clip" or n >= j["n"] - 4) else "shape")
-                at = os.path.join(to, f"{_safe(run)}__{_safe(key)}_s{x['take'] + 1}" + (f"_from{x['from'] + 1}" if x.get("from") is not None else "") + (f"_{fault}" if fault else "") + f".{ext}"); shutil.move(src, at)      # a faulty take is kept beside the others and not handed on
-                if not fault: got.setdefault(key, []).append(at)
-            if fault: bad.append(f"{key}:{fault}")
+        came = r.get("takes") or []; got, bad = _bring(what, jobs, keys, came, d, to, _safe(run))
         why = str(r.get("why") or ("" if whole else "time")) or " ".join(bad)[:120]; usd = round(float(r["usd"]), 4) if r.get("closed") else most
         row = {"state": "closed", "used": len(got), "usd": usd, "freed_inr": round(len(got) * _clip_inr(), 2) if what == "clip" else 0, "why": why, "closed": iso()}
         try: done = store().update(TAB, "run", run, row)
@@ -287,6 +332,161 @@ def pictures(jobs, episode):
     got = {}
     for make in ("scene", "edit"): got.update(takes(make, [j for j in jobs or [] if j.get("make") == make], episode))
     return got
+
+# ------------------------------------------------------------------ a film that asks several times (FILM_AGENT_BUILD, 23 Dec 2026): the film-making agent's machines
+WAIT_S = {"scene": 50, "edit": 50, "clip": 100}      # how long a machine stays up for the next ask. THE SUM: a second of waiting costs what a second of loading costs (the same card), and a new start costs
+#   the load and the slower first take: 46 + 1 s, 30 + 17 s, 80 + 17 s (MEASURED 23 Dec 2026). Past that a new start is the cheaper one EVEN WHEN the next ask comes. The cell FREE_MOTION_WAIT_MIN (minutes, one for all) moves it
+WAIT_MOST = 600                      # no cell keeps a machine up longer
+ASK_S, SLACK = 2400, 15              # the longest one ask may take; seconds beyond the wait in which an idle machine is surely gone (its own clock: 5, Modal's: 10)
+NOTE = 300                           # THE SEAM: the most characters of a note
+WHY = {"credit": "the month's credit has no room for it", "meter": "the account's meter could not be read, and here is no other count of the month", "stop": "the money it was given was used up", "time": "it took too long",
+       "busy": "no machine was free within five minutes", "crash": "the machine broke", "restart": "the machine was started twice", "flat": "the first shot came out as one even grey", "refused": "the account refused it",
+       "net": "the line to the machine broke", "left": "the job let go of it"}
+
+def _wait_s(what):
+    try: v = str(S("FREE_MOTION_WAIT_MIN") or "").strip(); return min(WAIT_MOST, max(1, int(float(v) * 60))) if v else WAIT_S[what]
+    except (TypeError, ValueError, KeyError): return WAIT_S[what]
+
+class _Up:
+    """One machine of a film, seen from the job: the client's process (it holds the machine only as long as we hold the other end of its standard input), its folder and what it costs."""
+    def __init__(self, what, wait):
+        self.what, self.wait, self.rate = what, wait, CP.MODELS[what]["usd_s"] if what != "clip" else CM.RATE; self.d = tempfile.mkdtemp(prefix="ff_"); self.n, self.count, self.free, self.told, self.p, self.over = 0, 0.0, 0.0, 0.0, None, False
+
+    def up(self): return self.p is not None and self.p.poll() is None
+    def usd(self):
+        """What it has cost up to now, the wait with it (never lower than the bill). One whose client is gone without a word is counted to the end of its wait."""
+        if self.up(): return self.count + (time.time() - self.free) * self.rate
+        if self.p and not self.over: self.over = True; r = self._r("report.json"); self.count = max(self.count, float(r["usd"])) if r.get("closed") else self.count + (self.wait + SLACK) * self.rate
+        return self.count
+    def most(self): return self.count + (self.wait + SLACK) * self.rate if self.up() else self.usd()      # what it can come to if nobody asks it again
+    def _r(self, name):
+        try:
+            with open(os.path.join(self.d, name)) as f: return json.load(f)
+        except (OSError, ValueError): return {}
+
+    def ask(self, order, allow, limit):
+        """One order, on the machine that is up or on a new one: (its report, was it warm, where its takes lie). (None, ...) = the machine left just before the order came."""
+        warm = self.up()
+        if warm:
+            p = os.path.join(self.d, f"order_{self.n}.json")
+            with open(p + ".new", "w") as f: json.dump(order, f)
+            os.replace(p + ".new", p)
+            while self.up() and not os.path.isfile(p + ".taken"): time.sleep(0.02)
+            if not os.path.isfile(p + ".taken"): return None, True, ""
+        else:
+            with open(os.path.join(self.d, "in.json"), "w") as f: json.dump(order, f)
+            _lay(self.d); no = subprocess.DEVNULL; script = os.path.basename((CP if self.what != "clip" else CM).__file__)
+            self.p = subprocess.Popen([_py(), script, self.d], cwd=self.d, env=dict(_env(), FREE_MOTION_ALLOW=f"{allow:.4f}", FREE_MOTION_WAIT=str(self.wait)), stdin=subprocess.PIPE, stdout=no, stderr=no, start_new_session=True)
+        done, at, t = os.path.join(self.d, f"done_{self.n}.json"), os.path.join(self.d, str(self.n)), time.time()
+        while self.up() and not os.path.isfile(done) and time.time() < t + limit + 30: time.sleep(0.05)
+        if os.path.isfile(done): r = self._r(os.path.basename(done)); self.count, self.free = float(r["usd"]), time.time(); self.n += 1; return r, warm, at
+        self.close(); self.over = True; r = self._r("report.json"); self.count = float(r.get("usd", 0.0)) if r.get("closed") else max(allow, float(r.get("usd", 0.0))); return dict(r, why=r.get("why") or "crash"), warm, at      # it did not end in order: what cannot be counted is counted at its most
+
+    def close(self):
+        """It lets go of the machine and waits for its end: 20 seconds, then it is interrupted, then killed (the machine's own clock ends it all the same)."""
+        if self.p is None: return
+        try: self.p.stdin.close()
+        except OSError: pass
+        try: self.p.wait(20)
+        except subprocess.TimeoutExpired:
+            self.p.send_signal(signal.SIGINT) if os.name != "nt" else self.p.terminate()
+            try: self.p.wait(5)
+            except subprocess.TimeoutExpired: self.p.kill(); self.p.wait()
+
+class Film:
+    """The machines of ONE film for a maker that asks as it goes: `with Film(ep, wd, left) as f: f.pictures(jobs); f.edit(jobs); f.clips(jobs)`, the jobs as in FELTM_BRIEF's interfaces. Each ask returns
+    {"ok", "usd", "files", "note"} and never raises: usd = what this ask cost, its machine's load and the wait before it included; a bad order is ok False with the reason, no machine asked and nothing paid.
+    close() returns the same shape with what is still owed (the last waits): with it the asks' dollars are the film's whole count.
+    left = the dollars the film's stop still has, asked anew at every ask (a function or a number that the maker lowers by what we told). THE STOP: all machines that are up, each counted to the end of its
+    wait, and the new order at its most never come to more than that; each machine ends itself at its share.
+    It needs no Sheet: the month's stop is asked of the account's own meter, and an unreadable meter starts nothing. It logs codes and numbers only."""
+    def __init__(self, ep, wd, left):
+        self.ep, self.wd, self.left, self.m, self.owed, self.told, self.n = str(ep), str(wd), left, {}, 0.0, 0.0, 0; self.run = f"{_safe(ep)[:40]}-{now_utc():%m%d-%H%M%S}"; atexit.register(self.close)
+    def __enter__(self): return self
+    def __exit__(self, *_e): self.close()
+
+    def pictures(self, jobs): return self._safe("scene", jobs)
+    def edit(self, jobs): return self._safe("edit", jobs)
+    def clips(self, jobs): return self._safe("clip", jobs)
+
+    def usd(self):
+        """The film's whole count up to now: what was told and what is not told yet."""
+        return self.told + self.owed + sum(u.usd() - u.told for u in self.m.values())
+
+    def close(self):
+        """The film is over: every machine is let go of, now. What it returns belongs into the film's money."""
+        try:
+            for u in self.m.values(): u.close()
+            self._gather(); usd, self.owed = self.owed, 0.0; self.told += usd; return {"ok": True, "usd": round(usd, 4), "files": [], "note": "the machines are closed" + (f"; USD {usd:.3f} for the last waits" if usd else "")}
+        except Exception as e: return {"ok": False, "usd": 0.0, "files": [], "note": f"the machines were not closed in order ({type(e).__name__}); each ends itself within its wait"}
+
+    def _gather(self):
+        """The machines that ended while nobody asked: their last wait is owed, their folders go."""
+        for w in [w for w, u in self.m.items() if not u.up()]: u = self.m.pop(w); self.owed += max(0.0, u.usd() - u.told); shutil.rmtree(u.d, ignore_errors=True)
+
+    def _no(self, why): return {"ok": False, "usd": 0.0, "files": [], "note": str(why)[:NOTE]}
+    def _safe(self, what, jobs):
+        try: r = self._ask(what, jobs)
+        except Exception as e: r = self._no(f"the ask broke ({type(e).__name__})")
+        log(f"film: {WHAT[what]}: {len(r['files'])} files, USD {r['usd']:.3f}, {'ok' if r['ok'] else 'no'}", "INFO"); return r
+
+    def _ask(self, what, jobs):
+        if not isinstance(jobs, (list, tuple)) or not jobs or not all(isinstance(j, dict) and str(j.get("key") or "").strip() for j in jobs): return self._no("an order is a list of jobs, each with its key")
+        if not (all(os.environ.get(k) for k in KEYS) and _py()): return self._no("the free machines cannot be reached from here: no key, or no client")
+        no = []; send, files, keys = _order(what, jobs, self.ep, no, self.wd)
+        if no: return self._no("nothing was asked - " + "; ".join(no))                     # one bad job stops the order: mended, it goes out whole
+        for x, k in zip(send, keys): x["key"] = k
+        self._gather(); left = float(self.left() if callable(self.left) else self.left) - self.owed
+        others = sum(u.most() - u.told for w, u in self.m.items() if w != what)
+        for _try in (0, 1):
+            u = self.m.get(what) or self.m.setdefault(what, _Up(what, _wait_s(what))); room = left - others + u.told                                                                  # what this machine may come to in all, the part that was told before with it
+            secs = (lambda t: CP.pictures_s(what, send, t)) if what != "clip" else (lambda t: CM.takes_s(send, t)); load = CP.MODELS[what]["load_s"] if what != "clip" else CM.TAKES_LOAD_S
+            least, spent = (secs(False) - (load if u.up() else 0)) * u.rate, u.usd(); most = min(secs(True) * 1.2 * u.rate, CP.MODELS[what]["most"] if what != "clip" else CM.TAKES_USD_MOST)
+            if spent + least * 1.1 > room: self._gather(); return self._no(f"the film's money: USD {max(0.0, room - spent):.2f} is left for it, one try of each needs {least * 1.1:.2f}")
+            allow = min(room, spent + most); limit = min(ASK_S, secs(True) * 1.5 + BUSY_S); self.n += not _try; name = f"{what}{self.n}"
+            r, warm, at = u.ask({"what": what, "make": what, "jobs": send, "files": files, "remakes": CM.REMAKES, "allow": allow, "spent": spent, "limit": limit, "busy": BUSY_S, "ahead": max(0.0, secs(False) - CM.BOOT), "load": load,
+                             "drop": float(_margin()), "stop": stop_usd(), "alone": True, "wait": u.wait, "shelf": self.run, "name": name}, allow, limit)
+            if r is not None: break
+            self._gather(); left = float(self.left() if callable(self.left) else self.left) - self.owed      # it had just left: its last wait is owed, a new one is asked once
+        to = os.path.join(self.wd, "takes"); os.makedirs(to, exist_ok=True); got, bad = _bring(what, send, keys, r.get("takes") or [], at, to, name)
+        own = max(0.0, u.count - u.told); u.told = u.count; self._gather(); usd, owed, self.owed = own + self.owed, self.owed, 0.0; self.told += usd; fs = [f for k in keys for f in got.get(k, [])]; why = r.get("why") or ""
+        lack = [k for k in keys if k not in got]; note = [f"{len(fs)} takes for {len(got)} of {len(keys)} orders", "warm" if warm and not r.get("load_s") else f"loaded in {r.get('load_s') or 0:.0f} s"]
+        if why: note.append(WHY.get(why, "it broke"))
+        if lack: note.append("nothing for " + ", ".join(lack[:8]))
+        if bad: note.append("faulty: " + ", ".join(bad[:8]))
+        if owed > 0.0005: note.append(f"USD {owed:.3f} of it for a machine that waited for nothing")
+        return {"ok": bool(fs), "usd": round(usd, 4), "files": fs, "note": "; ".join(note)[:NOTE]}
+
+FILMS = {}
+def film(job):
+    """The one Film of a maker's job (THE SEAM: .wd, .left_usd, .topic): the same one at every ask. FM.film(job).close() when the film ends."""
+    k = os.path.abspath(job.wd)
+    if k not in FILMS: FILMS[k] = Film(str(getattr(job, "ep", "") or os.path.basename(k)), k, lambda: job.left_usd)
+    return FILMS[k]
+
+def fetch(run, to):
+    """A film's shelf (Film.run) brought into the folder `to`: the files. [] = there is none, or it cannot be reached. No machine is asked, nothing is paid."""
+    os.makedirs(to, exist_ok=True); return sorted(os.path.join(to, f) for f in os.listdir(to)) if _shelf({"run": run, "get": os.path.abspath(to)}) else []
+
+def lay(run, files):
+    """Files laid on a film's shelf for another job (the joined film, the ledger): how many. The shelf is private: it is reached with the account's two keys only."""
+    return _shelf({"run": run, "put": [os.path.abspath(f) for f in files]})
+
+def _shelf(order):
+    if not (all(os.environ.get(k) for k in KEYS) and _py()): return 0
+    d = tempfile.mkdtemp(prefix="fs_")
+    try:
+        with open(os.path.join(d, "in.json"), "w") as f: json.dump(dict(order, what="shelf"), f)
+        _child(d, 600, 0.0)
+        with open(os.path.join(d, "report.json")) as f: r = json.load(f)
+        if r["err"]: log(f"film: the shelf answered {r['err']}", "WARN")
+        return 0 if r["err"] else int(r["n"])
+    except (OSError, ValueError): return 0
+    finally: shutil.rmtree(d, ignore_errors=True)
+
+def book(ep, usd, asked=0, used=0):
+    """The film's dollars on record in the Sheet (the job AFTER the maker's, which has the Sheet): one closed row, so that the month's count and the next film know of them."""
+    store().append(TAB, [{"run": f"{ep} film {iso()}", "month": month(), "ts": iso(), "ep": ep, "state": "closed", "asked": asked, "used": used, "usd_most": round(usd, 4), "usd": round(usd, 4), "freed_inr": 0, "why": "", "closed": iso()}])
 
 # ------------------------------------------------------------------ his one line
 SAID = {"credit": "this month's free hours are used up", "key": "its key is missing on GitHub", "refused": "its key is no longer accepted", "busy": "no free machine was to be had",

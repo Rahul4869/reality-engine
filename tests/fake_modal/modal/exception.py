@@ -9,3 +9,4 @@ class ResourceExhaustedError(Error): pass
 class RemoteError(Error): pass
 class ConnectionError(Error): pass
 class FunctionTimeoutError(Error): pass
+class NotFoundError(Error): pass

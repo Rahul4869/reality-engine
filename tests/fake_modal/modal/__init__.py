@@ -36,6 +36,9 @@ class _Entry:
     def __init__(self, path): self.path = path
 
 
+SHELF = (os.environ.get("FAKE_MODAL_LOG") or "machines") + ".shelf"      # what lies on the volume of the takes: a real folder
+
+
 class Volume:
     def __init__(self, name): self.name = name
     @classmethod
@@ -45,9 +48,20 @@ class Volume:
     def reload(self): pass
     def listdir(self, path, **k):
         _say(f"listing a volume of {WORKSPACE}")
+        if self.name == "felt-takes":
+            d = os.path.join(SHELF, *path.strip("/").split("/"))
+            if not os.path.isdir(d): raise exception.NotFoundError(f"no {path} in {WORKSPACE}")
+            return [_Entry(path.strip("/") + "/" + n) for n in sorted(os.listdir(d))]
         if CFG.get("no_weights") and not os.path.exists(os.environ["FAKE_MODAL_LOG"] + ".fetched"): return []
         main = sys.modules["__main__"]; return [_Entry(m) for m in (*getattr(main, "MARKS", {}), getattr(main, "MARK", "")) if m]
+    def batch_upload(self, force=False):
+        import contextlib, shutil, types
+        def put(src, to): to = os.path.join(SHELF, *to.strip("/").split("/")); os.makedirs(os.path.dirname(to), exist_ok=True); shutil.copy(src, to)
+        return contextlib.nullcontext(types.SimpleNamespace(put_file=put))
     def read_file(self, path):
+        if self.name == "felt-takes":
+            with open(os.path.join(SHELF, *path.strip("/").split("/")), "rb") as f: yield f.read()
+            return
         yield ("another commit" if CFG.get("old_weights") and not os.path.exists(os.environ["FAKE_MODAL_LOG"] + ".fetched") else sys.modules["__main__"].MARKS[path.strip("/")]).encode()
 
 
@@ -74,8 +88,51 @@ def _anew(name, args, b):
     except BaseException as e: b.send(("err", f"{type(e).__name__} in {LINK}")); os._exit(1)
 
 
+def _stays(name, b):
+    """One machine that takes order after order (single_use_containers False). Like a real one it is not told when the client is gone: it goes on standing there, and only its own code ends it. While it
+    lives it writes the time into <log>.<its number>.alive."""
+    import threading
+    def beat():
+        while True:
+            try:
+                with open(f"{os.environ['FAKE_MODAL_LOG']}.{os.getpid()}.alive", "w") as f: f.write(str(time.time()))
+            except OSError: pass
+            time.sleep(0.1)
+    threading.Thread(target=beat, daemon=True).start(); fn = getattr(sys.modules["__main__"], name).fn
+    call = 0
+    def send(x):
+        try: b.send((call, *x))
+        except (OSError, EOFError): pass
+    while True:
+        try: call, args = b.recv()
+        except (OSError, EOFError):
+            while True: time.sleep(1)
+        try:
+            for x in fn(*args): send(("y", x))
+            send(("end", None))
+        except BaseException as e: send(("err", f"{type(e).__name__} in {LINK}"))
+
+
+UP = []                                  # the machines of this app that stay up
+
+
 class Function:
-    def __init__(self, fn, opts): self.fn, self.opts, self.name = fn, opts, fn.__name__
+    def __init__(self, fn, opts): self.fn, self.opts, self.name, self.box = fn, opts, fn.__name__, None
+
+    def _warm(self, args):
+        """The machine that is still up, or a new one; FAKE_MODAL's reaped = it was taken away while nobody asked."""
+        if self.box and CFG.get("reaped"): self.box[0].kill(); self.box[0].join()
+        if not self.box or not self.box[0].is_alive():
+            _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=None, max_containers=self.opts.get("max_containers"), window=self.opts.get("scaledown_window"))
+            ctx = mp.get_context("spawn"); a, b = ctx.Pipe(); p = ctx.Process(target=_stays, args=(self.name, b), daemon=True); p.start(); b.close(); self.box = (p, a); UP.append(p)
+        a = self.box[1]; self.call = getattr(self, "call", 0) + 1; a.send((self.call, args))
+        while True:
+            try: call, kind, x = a.recv()
+            except (OSError, EOFError): raise exception.RemoteError(f"the container of {LINK} is gone")
+            if call != self.call: continue                               # of a call nobody listens to any more
+            if kind == "end": return
+            if kind == "err": raise exception.RemoteError(x)
+            yield x
 
     def _machine(self, args):
         _log(name=self.name, gpu=self.opts.get("gpu"), timeout=self.opts.get("timeout"), retries=self.opts.get("retries"), max_containers=self.opts.get("max_containers"))
@@ -96,6 +153,7 @@ class Function:
     def _read(self, args):
         if CFG.get("refuse"): raise getattr(exception, CFG["refuse"])(f"{WORKSPACE} may not start this")
         while CFG.get("busy"): time.sleep(0.05)
+        if self.opts.get("single_use_containers") is False: yield from self._warm(args); return
         p, a = self._machine(args); sent = 0
         try:
             while True:
@@ -132,5 +190,7 @@ class App:
                 while True: time.sleep(0.05)
             try: yield self
             except KeyboardInterrupt: _say(f"App aborted. View run at {LINK}")
-            finally: _say(f"App completed. View run at {LINK}")
+            finally:
+                for p in UP: p.kill()                                    # the app is closed: its machines with it
+                _say(f"App completed. View run at {LINK}")
         return ctx()
