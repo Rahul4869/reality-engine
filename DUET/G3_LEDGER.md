@@ -1118,7 +1118,7 @@ How to read a row
 | films() | new | lifetime.py:113 | brain.py:108 update_library; breakout.py:130 tested_marks | on | test_tiny_numbers_2::test_the_usual_of_a_winner_is_made_of_tested_shorts_alone | own |
 | counts() | new | lifetime.py:127 | brain.py:108 update_library; learning.py:242 windows | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_an_untested_short_is_never_a_flop_of_its_own | own |
 | tested_words() | new | lifetime.py:132 | lifetime.py:173 _read | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_a_hundred_views_a_day_are_not_called_a_push_before_youtube_tested_it | own |
-| tested_marks() | new | breakout.py:126 | breakout.py:191 hits; breakout.py:126 monitor; breakout.py:252 monitor; shorts2.py:523 _earned | on | test_tiny_numbers_2::test_a_hits_line_is_measured_on_tested_shorts_alone | own |
+| tested_marks() | new | breakout.py:126 | breakout.py:191 hits; breakout.py:235 monitor; breakout.py:252 monitor; shorts2.py:523 _earned | on | test_tiny_numbers_2::test_a_hits_line_is_measured_on_tested_shorts_alone | own |
 | monitor() long floor | changed | breakout.py:255 | manage.py:592 tick | BREAKOUT_MIN_VIEWS 2000 | test_tiny_numbers_2::test_a_long_video_takes_off_only_over_the_floor | own |
 | HIT_DAYS, _recent_videos(hours) | new | breakout.py:114 | breakout.py:205 monitor | with HIT_VIEWS 20000 | test_tiny_numbers_2::test_a_slow_hit_gets_its_follow_up_up_to_its_fourteenth_day | own |
 | line() floor | changed | appetite.py:119 | appetite.py:49 read | reads JUDGED_ON TRUE | test_tiny_numbers_2::test_the_hourly_line_never_falls_under_the_floor | own |
@@ -1136,8 +1136,8 @@ How to read a row
 | owner_brief.learn() | changed | owner_brief.py:120 | none | FINDING: NO LIVE CALLER, on main neither - nothing ever writes OWNER_TASTE_PROVEN, so taste_block says nothing | test_tiny_numbers_2::test_his_topic_is_proven_by_a_tested_film_alone | own |
 | experiment_results() 300 views | changed | community.py:246 | manage.py:1158 learn | on | test_tiny_numbers_2::test_a_country_is_not_said_to_dominate_a_handful_of_views | own |
 | winners() | new | shortslab.py:70 | shortslab.py:87 link_pack | off: LINK_PACK_ALL TRUE takes the other road | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
-| bonus_of() | new | pilots.py:5 | pilots.py:27 measure | off: no pilots are made | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
+| bonus_of() | new | pilots.py:5 | pilots.py:27 measure | on, asked daily; no pilot is made today | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
 | _format_scores() | changed | specials.py:252 | specials.py:262 pick_format | off: old special reels | test_tiny_numbers_2::test_the_resting_readers_ask_it_too | own |
-| caretaker tips, craftbook._aired() | changed | caretaker.py:252 | caretaker.py:241 advisor itself, weekly; craftbook.py:199 replay | tips on; the card replay off | through judged and counts; no test of their own names the change | own |
+| caretaker tips, craftbook._aired() | changed | caretaker.py:252 | caretaker.py:241 advisor itself, weekly; craftbook.py:199 replay | on (CARD_CALIB_ON TRUE) | through judged and counts; no test of their own names the change | own |
 | _topic() first proof (H5) | changed | reproof.py:191 | reproof.py:188 tick | PROOF_SELF_ON | test_topicgate_advice_22dec::test_its_very_first_proof_starts_by_itself | own |
 | _th(), nth winner (H11) | new | ladder.py:422 | ladder.py:455 order_followup | on | test_tiny_numbers_2::test_a_second_winner_of_the_month_adds_its_figure | own |
