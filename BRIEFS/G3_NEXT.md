@@ -23,3 +23,12 @@ Read this at your next step, and again before each report. It adds to G3_BRIEF.m
 2. The TINY_NUMBERS rows you name as not done (4, 5, 6, 9 to 12, 14, 17 to 20) and H2 to H12, and the breakout medians that still count Shorts YouTube never tested: they are the owner's order 1073 (nothing of ours is called good or bad against our own small numbers). Do them in group 4, each with a red test, before groups 5 to 7.
 3. The figures of the last 70-day life go into REPORT_G3 when it ends; a life that ends without films is red.
 4. Then groups 5 to 7 as written above. Never wait for an approval; push every 45 minutes.
+
+## ADDED 23 Dec 07:53 IST, for GROUP 6 (rows P13, P14 of the list: our own viewers teach the next Short)
+CHECKED in main: the road is there and nearly shut. shorts2._company (756) tells the writer the line the last two marked Shorts lost most on; but learning._short_teach (745) marks a Short only when it stands 2x above or below our usual (PERF_OUTLIER_X, learning.py 241-245), 7 days old. A steady dead film is never marked.
+OPEN IT, when desk/curve-22dec and desk/learn-22dec come in; build no second road:
+1. learning.teach runs on the day-4 curve that desk/curve-22dec stores, for EVERY Short with 300 views or more. Under 300: nothing is said (at 300 views a fall of 3 points is noise of about 2).
+2. Told as well: the share gone in the first 3 seconds (skipped today), and YouTube's own normal for that length (relativeRetentionPerformance, 0.5 = normal): a film dead all through has no worst second of its own, only this shows it. startedWatching and stoppedWatching if the same request gives them.
+3. It reaches the writer as DATA, never as a law; a KIND of line is a lesson only when several films show it. The film-making agent gets the same lines in its brief.
+4. A test: a Short that is neither hit nor flop, 400 views, day 4, ends in the next writer's order. RED today.
+5. GROUP 7: NICHE_LINES_ON (desk/years-22dec) comes in with default FALSE and is not switched on: it makes a figure from many owners' channels, which YouTube's policy III.E.2 and III.E.4.h forbid. Read DUET/REPORT_VIEWERS.md on desk/viewers-23dec before groups 6 and 7: it names every such place.
