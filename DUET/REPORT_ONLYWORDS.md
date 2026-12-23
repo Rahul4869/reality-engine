@@ -50,7 +50,7 @@ Mended on the way: one line in four days when no topic is left (shorts2.py:285);
 10 the small part only, C: ladder.py:316. LONG_FIRST_FREE TRUE.
 
 ## CHECKS
-Free rehearsal: green (exit 0) at 46e5eb7b, the last code of this branch but one line of a message's register (8a601526).
+Free rehearsal: green (exit 0) at afe9feb4, the last code of this branch.
 Whole suite, M, all 608 files, at 46e5eb7b: 584 files green (7,291 tests). 18 ran out of time without a red; run again at 23851c6e: all green, 958 tests. Red, mine, mended: test_asks_22dec (8a601526), test_p1_share (801aa0d1), test_v12_opening_e2e (23851c6e: its fresh Sheet had LONG_FIRST_FREE on; test only). Mine too: five of test_ow29_insert (row 20) were red without the house font, as on GitHub's Checks; it falls back like the rest now. Red, not mine: one of test_integration (this machine's folder name) and the next line.
 Red before me: one test of test_onepr_g.py, test_v12_hdgate.py `test_his_window_card`; one of test_job3_short_formats.py now and then.
 Changed older tests: v12_owner (kinds), v12_strategy, paused_learn, stage1b, safety and pr10 (workflows), v12_b10 (the month), v12_c18_f9, asks (scene_wait), conftest (new cells off).
