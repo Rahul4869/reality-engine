@@ -574,7 +574,7 @@ def yt_read(vid):
         out = {"title": sn.get("title"), "description": sn.get("description"), "tags": list(sn.get("tags") or []), "category": sn.get("categoryId"),
                "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"), "privacy": stt.get("privacyStatus"),
                "kids": bool(stt.get("selfDeclaredMadeForKids")), "ai": stt.get("containsSyntheticMedia"), "processed": not _fault("youtube", "processing"),
-               "hd": not _fault("youtube", "sd"), "paid": (body.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement")}
+               "hd": not _fault("youtube", "sd"), "paid": (body.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement"), "cover": bool(rec.get("thumbnail"))}
         out.update(_fault("youtube", "drift") or {}); out.update(rec.get("fixed") or {})      # a repair made after the upload wins over what the platform dropped
         return out
     try:
@@ -587,6 +587,7 @@ def yt_read(vid):
                 "kids": bool(stt.get("selfDeclaredMadeForKids") or stt.get("madeForKids")), "ai": stt.get("containsSyntheticMedia"),
                 "processed": (it.get("processingDetails") or {}).get("processingStatus") == "succeeded",
                 "hd": (it.get("contentDetails") or {}).get("definition") == "hd",
+                "cover": (it.get("contentDetails") or {}).get("hasCustomThumbnail"),      # 23 Dec 2026: a cover of our own is set (YouTube shows it to the channel alone; None = it said nothing)
                 "paid": (it.get("paidProductPlacementDetails") or {}).get("hasPaidProductPlacement"),      # v12 DRIFT S7: None when YouTube leaves it out
                 "localizations": {l: v.get("title") for l, v in (it.get("localizations") or {}).items() if isinstance(v, dict)}}      # v12 F302: the translated titles YouTube itself shows ({} = none)
     except Exception as e: log(f"read-back of {vid} failed: {e}", "WARN"); return {}
@@ -655,6 +656,70 @@ def yt_playlist(vid, name):
         if not 200 <= rr.status_code < 300: log(f"playlist insert failed {rr.status_code}: {rr.text[:200]}", "WARN"); return False      # v12 V4b step 5: True only on a 2xx of the insert
         return True
     except Exception as e: log(f"playlist failed: {e}", "WARN"); return False
+
+def yt_has(vid, playlist=""):
+    """23 Dec 2026 (his items 1195, 1200): {"captions", "playlist"}: does YouTube itself show our own English caption file (never its automatic one) on this film, and the film in the playlist of this
+    name. True or False; None = it could not be read - never taken as there, never as missing. captions.list costs 50 quota units, the two playlist reads 1 each."""
+    if FAKE:
+        rec = _fake_get("youtube", vid); return {"captions": bool(rec.get("captions")), "playlist": bool(playlist) and rec.get("playlist") == str(playlist)}
+    def ask(what):
+        r = requests.get(YT + what, headers=gheaders(), timeout=30)
+        if r.status_code >= 300: raise RuntimeError(f"HTTP {r.status_code}")
+        return [i for i in (r.json() or {}).get("items") or []]
+    def one(name, f):
+        try: return f()
+        except Exception as e: log(f"the {name} of {vid} could not be read back ({scrub(e)[:100]})", "WARN"); return None
+    def ours():
+        from whatifs import drift as DR; DR.yt_spend("main", 50, "captions read")
+        return any(str(s.get("trackKind") or "").lower() != "asr" and str(s.get("language") or "").lower().startswith("en") for s in ((i.get("snippet") or {}) for i in ask(f"captions?part=snippet&videoId={vid}")))
+    def listed():
+        pl = next((p["id"] for p in ask("playlists?part=snippet&mine=true&maxResults=50") if (p.get("snippet") or {}).get("title") == playlist), None)
+        return bool(pl and ask(f"playlistItems?part=id&playlistId={pl}&videoId={vid}"))
+    return {"captions": one("caption file", ours), "playlist": one("playlist", listed) if playlist else False}
+
+def finish_fields(got, want):
+    """23 Dec 2026 (his item 1200): what still has to be set on a film that is up already, by yt_read's names: only what is EMPTY or WRONG. His own description and his own tags stay (the missing tags are
+    added while there is room); the category and "made for kids" are put right; the AI answer only when `want` names one. The title is never in it: a film's title is not touched here."""
+    _t, desc, tags = clean_meta("", want.get("description"), want.get("tags")); out = {}
+    if desc and not str(got.get("description") or "").strip(): out["description"] = desc
+    have = [str(g) for g in got.get("tags") or []]; cost = lambda g: len(g) + (2 if " " in g else 0) + 1
+    room, low, add = 450 - sum(cost(g) for g in have), {g.lower() for g in have}, []
+    for g in tags:
+        if g.lower() not in low and cost(g) <= room and len(have) + len(add) < 30: add.append(g); room -= cost(g)
+    if add: out["tags"] = have + add
+    if want.get("category") and str(got.get("category") or "") != str(want["category"]): out["category"] = str(want["category"])
+    for k in ("language", "audio_language"):
+        if not got.get(k): out[k] = "en"
+    if got.get("kids"): out["kids"] = False
+    if want.get("ai") is not None and bool(got.get("ai")) != bool(want["ai"]): out["ai"] = bool(want["ai"])
+    return out
+
+def yt_finish(vid, want):
+    """23 Dec 2026 (his item 1200): fill in what a film on the channel still lacks (finish_fields) with ONE videos.update (50 quota units). The rest of its snippet, its title included, goes back exactly as
+    YouTube returned it, and its status (privacy, time) is sent only when the audience or the AI answer has to change. Returns the names set, [] = nothing was missing, None = not read or not taken."""
+    if FAKE:
+        got = yt_read(vid)
+        if not got or "finish" in (_fault("youtube", "refuse") or ()): return None
+        todo = finish_fields(got, want)
+        if todo: _fake_put("youtube", vid, fixed={**(_fake_get("youtube", vid).get("fixed") or {}), **todo})
+        return sorted(todo)
+    try:
+        r = requests.get(YT + f"videos?part=snippet,status&id={vid}", headers=gheaders(), timeout=30).json()
+        if not r.get("items"): return None
+        sn, stt = r["items"][0]["snippet"], dict(r["items"][0].get("status") or {})
+        todo = finish_fields({"description": sn.get("description"), "tags": sn.get("tags"), "category": sn.get("categoryId"), "language": sn.get("defaultLanguage"), "audio_language": sn.get("defaultAudioLanguage"),
+                              "kids": stt.get("selfDeclaredMadeForKids"), "ai": stt.get("containsSyntheticMedia")}, want)
+        if not todo: return []
+        at = {"description": "description", "tags": "tags", "category": "categoryId", "language": "defaultLanguage", "audio_language": "defaultAudioLanguage"}
+        body = {"id": vid, "snippet": {**{k: sn[k] for k in ("title", *at.values()) if k in sn}, **{at[k]: v for k, v in todo.items() if k in at}}}
+        if "kids" in todo: stt["selfDeclaredMadeForKids"] = False
+        if "ai" in todo: stt["containsSyntheticMedia"] = todo["ai"]
+        if "kids" in todo or "ai" in todo: body["status"] = stt
+        _yt_count("main", "update")
+        rr = requests.put(YT + "videos?part=" + yt_parts(body), headers=gheaders(), json=body, timeout=30); _yt_seen(rr)
+        if rr.status_code >= 400: log(f"finishing {vid} failed {rr.status_code}: {rr.text[:200]}", "WARN"); return None
+        return sorted(todo)
+    except Exception as e: log(f"finishing {vid} failed: {scrub(e)[:160]}", "WARN"); return None
 
 def yt_comment(vid, text):
     """v12 V4b step 5 (memo 3.5, P23): what YouTube KEPT - the new comment's id (real: its answer's `id` on a 2xx), else None: refused, failed, or an
