@@ -1,43 +1,75 @@
-"""STAGE 1, row 8 (23 Dec 2026): the places of the first set are heard - brushing, pigeons and their wings, a bus door, drips, a phone, a lift's bell, a park, and rain that carries a moment without music. All made by code."""
+"""STAGE 1, row 8 (24 Dec 2026): a story is heard in real recordings alone. Of nine sounds made by code a blind ear named one, so what we have no recording of is left out and the writer is told; a street that is
+cut dead and a sound played backwards are recordings too, treated; and the music comes once."""
+import json, os, re
 import numpy as np, pytest, soundfile as sf
 from whatifs import shortab as AB, storyshort as ST, storysound as SS
-from tests.test_story_sound import story
+from tests.test_story_sound import level, made, story, third
+from tests.test_story_write import raw
 
-NEW = ("brushing", "coo", "wings", "hiss", "drip", "phone", "lift")
+SR = SS._SR
+FIRST = ("brushing", "tap_drip", "sock_steps", "busdoor", "seat_springs", "shriek", "run_off", "hat_drop", "pigeons", "wing_flap", "wings", "pencil", "wade", "paper_drip", "drip", "run_gravel", "umbrella_drop", "puddle_step")      # INVISIBLE's
 
-def top(x):
-    X = np.abs(np.fft.rfft(x * np.hanning(len(x)))); return float(np.fft.rfftfreq(len(x), 1 / SS._SR)[int(np.argmax(X))])
-def share(x, lo, hi):
-    X = np.abs(np.fft.rfft(x)) ** 2; f = np.fft.rfftfreq(len(x), 1 / SS._SR); return float(X[(f > lo) & (f < hi)].sum() / X.sum())
-def bursts(x, least=0.35):
-    """How often it swells: the times the 20 ms loudness climbs over `least` of its top."""
-    k = SS._SR // 50; e = np.array([np.sqrt(np.mean(x[i:i + k] ** 2)) for i in range(0, len(x) - k, k)]); on = e > least * e.max(); return int(np.sum(on[1:] & ~on[:-1]) + on[0])
-def snd(what): return SS.hit(what, SS._rng(what))
+def have(monkeypatch, places=(), **sounds):
+    """A library of our own: places of steady noise, and each sound as it is given."""
+    lib = dict({n: {"name": n, "place": True} for n in places}, **{n: {"name": n} for n in sounds}); monkeypatch.setattr(SS, "library", lambda: lib)
+    monkeypatch.setattr(SS, "_rec", lambda n: SS._peak(SS._rng(n).standard_normal(6 * SR)) if n in places else sounds.get(n))
 
-def test_each_new_sound_is_found_by_its_name():
-    assert set(NEW) <= set(ST.HITS) and all(n in ST.form() for n in NEW)
-    for n in NEW: assert len(snd(n)) > 0.4 * SS._SR, n
-    xs = {n: snd(n) for n in ST.HITS}; assert len({x.tobytes() for x in xs.values()}) == len(ST.HITS)      # no two names are one sound
+def rising(): return np.linspace(0.0, 1.0, SR // 2)      # half a second that grows: backwards it falls
 
-def test_brushing_goes_to_and_fro_and_is_all_bristle():
-    x = snd("brushing"); assert 5 <= bursts(x) <= 14 and share(x, 1500, 9000) > 0.7 and 1.2 < len(x) / SS._SR < 2.6
 
-def test_pigeons_coo_low_and_round_and_their_wings_beat():
-    x = snd("coo"); assert 280 < top(x) < 620 and share(x, 200, 1400) > 0.85 and bursts(x, 0.2) >= 2
-    w = snd("wings"); assert bursts(w) >= 5 and share(w, 300, 7000) > 0.7
+def test_the_writer_is_offered_only_what_we_can_play_and_told_of_the_rest(monkeypatch):
+    have(monkeypatch, ("rain",), bell=rising(), heart=rising()); assert SS.placed() == ["bell", "stop", "go"] and re.search(r'"what": "one of ([^"]*)"', ST.form())[1] == "bell, stop, go"
+    r = raw(); r["beats"][0]["sound"]["hits"] = [{"what": "Gong!", "shot": 1, "at": 0}, {"what": "bell", "shot": 1, "at": 1, "backwards": True}]; st = ST.read(r)      # never a reason to refuse a story
+    assert st["beats"][0]["sound"]["hits"] == [{"what": "gong", "shot": 1, "at": 0.0}, {"what": "bell", "shot": 1, "at": 1.0, "backwards": True}]
+    said = [w for c, w in ST.faults(st) if c == "sound" and w.startswith("beat 1 ")]; assert len(said) == 1 and "'gong'" in said[0] and "sound" not in ST.BROKEN
+    assert "THE MUSIC COMES ONCE" in ST.form()
 
-def test_a_bus_door_breathes_out_drips_fall_and_a_lift_rings_clean():
-    h = snd("hiss"); assert share(h, 1500, 12000) > 0.6
-    d = snd("drip"); assert bursts(d) >= 3 and share(d, 500, 4000) > 0.7
-    b = snd("lift"); assert share(b, top(b) - 25, top(b) + 25) > 0.3 and top(b) < 1000 < top(snd("bell")) and bursts(snd("phone")) >= 4
+def test_a_place_is_known_by_its_words_the_longest_name_first(monkeypatch):
+    have(monkeypatch, ("rain", "rain_umbrella", "park", "street", "night_street", "bus", "cafe", "bathroom", "river"))
+    want = {"the park": "park", "rain": "rain", "a park in the rain": "rain", "rain on an umbrella": "rain_umbrella", "inside the bus": "bus", "a street with a bus stop": "street", "the night street": "night_street", "a car park": "street", "bathroom": "bathroom",
+            "restaurant": "cafe", "water": "river", "wind": "high_wind", "night": "air"}
+    assert {w: SS.place(w) for w in want} == want and SS.room("wind", SR, SS._rng(1)) is None      # we have no wind here: nothing is heard, nothing is made
 
-def test_a_park_is_no_room_with_a_clock():
-    assert [SS.room_kind(w) for w in ("the park", "pigeons in a park", "a garden with birds", "night", "rain in the park", "a car park")] == ["park", "park", "park", "air", "rain", "street"]
-    x = SS.room("the park", 12 * SS._SR, SS._rng("p")); assert float(np.sqrt(np.mean(x ** 2))) == pytest.approx(AB.BED_RMS, rel=0.01) and share(x, 280, 620) > 0.15
+def test_a_recorded_place_goes_round_at_the_bed_s_level_without_a_gap(monkeypatch):
+    have(monkeypatch, ("park",)); x = SS.room("the park", 20 * SR, SS._rng("p")); assert len(x) == 20 * SR and float(np.sqrt(np.mean(x ** 2))) == pytest.approx(AB.BED_RMS, rel=0.01) and x[:6 * SR] == pytest.approx(x[6 * SR:12 * SR])
+    k = SR // 10; assert min(float(np.sqrt(np.mean(x[i:i + k] ** 2))) for i in range(0, len(x) - k, k)) > 0.5 * AB.BED_RMS
 
-def test_rain_carries_a_moment_without_music_and_lies_low_beside_it(tmp_path):
-    level = {}
+@pytest.mark.parametrize("where", ["rain", "cafe"])
+def test_the_place_carries_the_film_until_the_music_comes_and_then_lies_low(tmp_path, monkeypatch, where):
+    have(monkeypatch, ("rain", "cafe")); loud = {}
     for how in ("bed", "out"):
-        st = story(room="rain", music=how, silence=0); ck = SS.plain_clock(st); x = sf.read(SS.track(st, ck, ck[-1]["end"], "S", str(tmp_path / f"{how}.wav"), music=lambda m, n: np.zeros(n))["path"])[0][:, 0]; c = [c for c in ck if c["beat"] == 3]; a, e = c[0]["start"] + 0.6, c[-1]["end"] - 0.6
-        level[how] = float(np.sqrt(np.mean(x[int(a * SS._SR):int(e * SS._SR)] ** 2)))
-    assert level["out"] == pytest.approx(SS.RAIN_ALONE * AB.BED_RMS, rel=0.35) and level["out"] > 2 * level["bed"]
+        st = story(room=where, music=how, silence=0); ck, a, e = third(st); x = sf.read(SS.track(st, ck, ck[-1]["end"], "S", str(tmp_path / f"{how}.wav"), music=lambda m, n: np.zeros(n))["path"])[0][:, 0]; loud[how] = level(x, a + 0.6, e - 0.6)
+    assert loud["out"] == pytest.approx(loud["bed"] * SS.ALONE / SS.ROOM_UNDER, rel=0.05)
+
+def quiet(st):
+    for b in st["beats"]: b["sound"]["music"] = "out"
+    return st
+
+def test_everything_is_cut_dead_on_one_frame_and_back_on_another(tmp_path, monkeypatch):
+    have(monkeypatch, ("cafe",), long=np.ones(2 * SR), step=np.ones(SR // 10)); st = quiet(story(hits=[{"what": w, "shot": 1, "at": at} for w, at in (("long", 0.5), ("stop", 1.0), ("step", 2.0), ("go", 3.0))])); _c, a, _e = third(st)
+    x, r = made(st, tmp_path); assert r["score"]["dead"] == [(pytest.approx(a + 1.0, abs=0.02), pytest.approx(a + 3.0, abs=0.02))] and r["left_out"] == []
+    assert level(x, a + 0.6, a + 0.95) > 0.2 and level(x, a + 1.02, a + 1.98) == 0.0 and level(x, a + 2.0, a + 2.08) > 0.2 and level(x, a + 2.15, a + 2.95) == 0.0 and level(x, a + 3.05, a + 3.3) > 0.02      # what sounded ends; what he does in the stillness is heard
+
+def test_a_stop_without_a_go_lasts_to_the_end_and_over_the_beats(monkeypatch):
+    have(monkeypatch); st = story(hits=[{"what": "stop", "shot": 1, "at": 1.0}]); ck, a, _e = third(st); total = ck[-1]["end"]; assert SS.score(st, ck, total)["dead"] == [(pytest.approx(a + 1.0, abs=0.02), total)]
+    st["beats"][4]["sound"]["hits"] = [{"what": "go", "shot": 1, "at": 0.0}]; b = next(c["start"] for c in ck if c["beat"] == 5); assert SS.score(st, ck, total)["dead"][0][1] == pytest.approx(b, abs=0.02)
+
+def test_a_sound_played_backwards_ends_on_its_frame(tmp_path, monkeypatch):
+    have(monkeypatch, bang=1.0 - rising()); st = quiet(story(hits=[{"what": "bang", "shot": 1, "at": 2.0, "backwards": True}], room="")); _c, a, _e = third(st)
+    for b in st["beats"]: b["sound"]["room"] = ""
+    x, _r = made(st, tmp_path); assert level(x, a + 1.4, a + 1.98) > 0.05 and level(x, a + 1.9, a + 1.98) > 3 * level(x, a + 1.5, a + 1.6) and level(x, a + 2.02, a + 2.5) == 0.0
+
+def test_invisible_s_music_comes_at_the_turn_and_leaves_one_hole_where_he_is_missed():
+    st = ST.read(json.loads(ST._file(os.path.join("first", "invisible.json"))))
+    how = [b["sound"]["music"] for b in st["beats"]]; assert how == ["out"] * 10 + ["bed", "out", "bed", "bed"] and st["beats"][10]["lines"][0]["say"].startswith("She doesn't") and ST.seconds(st) == pytest.approx(49.1)
+    assert all(h["what"] in FIRST for b in st["beats"] for h in b["sound"]["hits"]) and {b["sound"]["room"] for b in st["beats"]} == {"bathroom", "street", "bus", "park", "wind in leaves", "rain", "rain on an umbrella"}
+
+def test_all_the_first_film_places_is_there_but_a_quiet_bathroom():
+    """No free recording of a quiet tiled room was found (24 Dec 2026): it is left out, the brush and the tap are heard alone."""
+    st = ST.read(json.loads(ST._file(os.path.join("first", "invisible.json"))))
+    assert {h["what"] for b in st["beats"] for h in b["sound"]["hits"] if SS._rec(h["what"]) is None} == set() and {b["sound"]["room"] for b in st["beats"] if SS._rec(SS.place(b["sound"]["room"])) is None} == {"bathroom"}
+
+def test_a_stand_in_is_played_softer(tmp_path, monkeypatch):
+    have(monkeypatch, good=np.ones(SR // 10), weak=np.ones(SR // 10)); SS.library()["weak"]["level"] = 0.5; st = quiet(story(hits=[{"what": "good", "shot": 1, "at": 1.0}, {"what": "weak", "shot": 1, "at": 2.0}])); _c, a, _e = third(st)
+    for b in st["beats"]: b["sound"]["room"] = ""
+    x, _r = made(st, tmp_path); assert level(x, a + 2.01, a + 2.09) == pytest.approx(0.5 * level(x, a + 1.01, a + 1.09), rel=0.05) > 0.05
