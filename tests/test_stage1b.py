@@ -55,7 +55,7 @@ def test_j8_a_made_short_carries_on_its_row_how_it_passed_each_step(setting, mon
     row = next(x for x in core.store().rows("Specials") if x["id"] == ep)
     st = json.loads(row.get("steps") or "{}")
     assert r.get("ok") and row.get("made"), (r, row.get("status"))
-    assert set(st) >= {"text", "gate", "stills", "file"} and set(st.values()) <= set(SH.STEP_CODES), st
+    assert set(st) >= {"text", "gate", "stills", "file"} and {v for k, v in st.items() if k in SH.STEP_NAMES} <= set(SH.STEP_CODES) and st["scripts"] == 3, st      # beside the steps: how many scripts were written (the open rows, row 6)
 
 def test_j8_step_and_put_write_the_steps_column():
     assert "steps" in core.TABS["Specials"]
