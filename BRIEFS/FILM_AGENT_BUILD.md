@@ -92,3 +92,17 @@ A fresh judge set the ice film beside three Shorts it watched the same hour (Zac
 3. In the handbook, one line on writing: orders and verdicts in short lines, no plan told twice, no picture described that is only kept.
 4. The run's report splits the hand's bill into four: written tokens, new pictures read, new text read, read again from the cache; and gives the five dearest turns with what they were for. That table decides the next cut.
 5. Nothing here delays the first run: point 2 needs only the input; the first run stays opus, effort high.
+
+## ADDED 23 Dec 10:20 IST: order 12, THE FORM CHANGES. THIS WINS OVER EVERY EARLIER LINE ON FORM (order 6's 17 pieces by the second, "each shot the next worse moment", the clock)
+WHY: strangers were shown the ice film: "average, overkill on visuals, little motion and continuity". Beside Zack D. Films' ice Short (64 million) both are true. His: about 5 long moves in 30 s, the whole man small in one wide place, he travels, never a close face, one small line of words. Ours: 16 pieces, a man from the waist up who goes nowhere, screaming from 4 s, and on the screen at once a clock, big words, a frost frame, a neon body and shake. Our picture changes as much as his; but the camera and the cuts move, not the man.
+THE HANDBOOK SAYS NOW:
+1. ONE JOURNEY. The film is one man going through one place: he stands, goes in, sinks, is held, turns, gets out, lies safe. A stranger without sound can say at every second where he is and which way he is going.
+2. FIVE TO EIGHT LONG MOVES of 3 to 6 seconds, not 16 pieces. A long move = a clip and the clips that go on from its last frames (97 + 57 + 57 frames; the follower starts on the parent's last five). A cut only where the place or the side changes; after a cut he is where he was, facing the same way, as deep, as wet.
+3. THE WHOLE BODY, in its place, in at least two thirds of the film. For quicksand: the ground cut open from the side, he and the sand line both seen, as the home view. At most two close views (hands, face), none before 5 s.
+4. ONE THING ON THE SCREEN AT A TIME. The picture and one small line of words at one height. No clock, no label, no frame of frost or mud, no glow. A number stands on the screen only in place of the words.
+5. THE CAMERA goes with him, slowly round, in or out. Shake: at the one hit, 0.3 s at most, once or twice a film.
+6. THE FACE opens slowly: afraid, straining, one cry at the worst moment, relief. One cry a film.
+7. The look inside only if the body itself turns to glass in the same picture (ZACK_D_WATCHED: same man, same pose); no drawn body under a photo head. For quicksand the cut-open ground IS the inside view: no body view needed.
+WHAT STAYS from ice film 3: one ordeal that gets worse, true facts, "you", silence before the hit, real breath, the end that runs into the start.
+CHECKS the runner makes on the shot list before a machine is asked: at most 8 moves; each names where he is, which way he faces and how deep; at least two thirds say "whole body"; else the hand writes it again.
+MONEY: fewer pictures and fewer pieces to look at; report what it saves. NOT PROVEN: a chain of three clips keeps the man and the place. So the first ask of clips is ONE chain (the fall and the sinking, about 9 s); the hand looks at it before it asks for the rest; if the man changes in it, moves of two clips.
