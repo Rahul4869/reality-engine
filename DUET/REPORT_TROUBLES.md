@@ -20,10 +20,10 @@ Branch desk/troubles-23dec. Red = ced49a14 (g2online + cuts). A life = tools/liv
 | all in turn (d, 70 days) | 28 public, gap 25.3 days* | 36 public, gap 18.9* |
 | quiet life a, 70 days | 56 public, 71 made, gap 6.6 days | 54 public, 71 made, gap 5.8 |
 | quiet life, 65 days* | 56 public, 57 made, gap 4.8 | the same, day for day |
-*Without luck: the tool's viewer fails 1 film in 10, its judge 1 in 6, by the film's number, so two lives never draw alike. In these both say yes (a changed copy of the tool, not in the branch). With luck d gave 20 public before, 14 after (15 films refused, not 11), gap 42.3 and 31.2.
+*Without luck: the tool's viewer fails 1 film in 10, its judge 1 in 6, by the film's number, so two lives never draw alike. In these both say yes and the tool's writer avoids an opening it was told of (a changed copy, not in the branch). With luck d gave 20 public before, 14 after (15 films refused, not 11; my first fault below still in), gap 42.3 and 31.2.
 
 ## THE MENDS: code - live caller - cell
-- 1: org/psyche.py:100 (Google gives the marks when Claude refuses) - shorts2.run; org/finance.py:446 credit_ends - manage.py:450, :617 - AUTO_RELOAD_ON silences it.
+- 1: org/psyche.py:100 (Google gives the marks when Claude refuses) - shorts2.py:2742, :2500; org/finance.py:446 credit_ends - manage.py:450, :617 - AUTO_RELOAD_ON silences it.
 - 2: notify.py:1231 out_of_band - preflight.py:99 - cli.py:376. No cell.
 - 3: publicdoor.py:497, :507 (may_start), release.py:1034 _yt_turn, :1039 first_out - asked at manage.py:538, :574, shorts2.py:2654 - SHORT_YOUTUBE_HOLD_ON.
 - 5: steward.py:144 outside, :152 outside_over - shorts2.py:220, :2895 - REPAIR_LOOP_ON, SHORT_STOP_AFTER.
@@ -40,9 +40,13 @@ JOIN: touched in shorts2.py failed_as, cadence, _breaker, run (its except), relo
 Only one maker can draw the figure from its sheet. First choice: Seedream v4.5 edit on fal, USD 0.04 a picture, up to 10 references; then FLUX.2 pro edit, Seedream 5.5 edit (prices on fal's pages, 22 Dec). Proof: two banked Shorts drawn again (16 pictures, about Rs 75), then the live stills look twice on both sets and on the first maker's own (6 looks, about Rs 22). Pass = no "figure" and no "style" flag. **About Rs 100, at most Rs 190: his yes first.** Then one row in samplekinds.KINDS; never two makers in one Short.
 
 ## CHECKS
-The free rehearsal: GREEN, exit 0, on 480ac629. The whole suite: its long files still run.
+- The free rehearsal: GREEN, exit 0, on 480ac629 (after it only tests and docs changed).
+- All 580 test files ran once, the 83 near my code again at the end. 8 tests are red, the same 8 on ced49a14: in job_imports, job3_short_formats, onepr_g, rehearse_22dec, v12_b10, v12_floor, v12_floor_his_word, v12_hdgate.
+- filmjudge 6c6385c10ac3, stillsproof 08c469298573, topicgate fd6dc0647683: the same before and after. Plan Guard GREEN; proving/ and shim/ untouched.
+- Older tests that pinned a replaced rule or sentence were moved, each with its reason: v11_stage_e, v11_shorts, pr11_growth, duet20_pins, v12_b10, v12_v5_5, v810 and the word tests.
 
 ## NOT CHECKED
+- The other test files on the very last commit: about 500 ran a few commits earlier.
 - No real service was asked: every refusal is the test world's.
 - fal's balance has no free read: it heals by his told recharge or an answer. A 5xx, or a failure that names no maker, still counts to the 72 hours.
 - In d Google's cap and zero share one switch; each was lived alone too.
