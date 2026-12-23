@@ -78,7 +78,6 @@ def meta(monkeypatch, setting):
         return m.t
     m.clock = clock; m.first = lambda: REL.short("SHOP1", now=clock(0)); m.tick = lambda minutes: REL.settle(clock(minutes)); clock(0); return m
 
-BOTH = pytest.mark.parametrize("p", [IG, FB])
 def _rec(p): return _recs("SHOP1")[p]
 def _up(m, p, calls=1):
     """The film is out ONCE on platform p, its record holds that very Reel, and it was sent `calls` times."""
@@ -87,7 +86,7 @@ def _up(m, p, calls=1):
     assert "container" not in r["sent"], r["sent"]
 
 # ------------------------------------------------------------------ (a) (d) it was taken, the answer was lost or wrong
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 @pytest.mark.parametrize("how", ["timeout taken", "500 taken", "null taken"])
 def test_a_reel_that_was_taken_is_never_posted_again_whatever_was_answered(meta, p, how):
     meta.plan[p] = [how] * 9; meta.first(); _up(meta, p)                                      # RED: up to four of one film
@@ -95,7 +94,7 @@ def test_a_reel_that_was_taken_is_never_posted_again_whatever_was_answered(meta,
     _up(meta, IG); _up(meta, FB); assert json.loads(_rec(IG)["sent"])["cover_url"] and _row("SHOP1")["status"] == "POSTED"      # with its cover, as it was sent
 
 # ------------------------------------------------------------------ (b) it was not taken
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 def test_a_reel_that_was_not_taken_waits_for_a_clear_no_and_then_goes_out_once(meta, p):
     meta.plan[p] = ["timeout"]; meta.first()
     assert meta.calls[p] == 1 and not meta.out[p], (meta.calls, meta.out)                  # RED: another road at once, nobody asked
@@ -103,20 +102,20 @@ def test_a_reel_that_was_not_taken_waits_for_a_clear_no_and_then_goes_out_once(m
     meta.tick(30); assert meta.calls[p] == 1 and not meta.out[p]                           # "ready, not published" half an hour later may still be on its way
     meta.tick(60); _up(meta, p, calls=2)
 
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 def test_a_clear_no_right_away_goes_on_without_a_wait_for_the_question(meta, p):
     meta.plan[p] = ["400 broken"]; meta.first()
     if p == FB: assert _rec(FB)["state"] == REL.RETRY and not meta.out[FB]; meta.tick(30)  # Facebook has no other road: the next tick
     _up(meta, p, calls=2)
 
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 def test_a_platform_that_says_no_every_time_is_tried_as_often_as_the_cell_says(meta, p):
     meta.plan[p] = ["400"] * 9; meta.first()
     for n in range(1, 8): meta.tick(60 * n)
     assert meta.calls[p] == core.S("RELEASE_TRIES_MAX", int) and not meta.out[p] and _rec(p)["state"] == REL.FAILED, (meta.calls, _rec(p))
 
 # ------------------------------------------------------------------ (c) nobody answers the question either
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 @pytest.mark.parametrize("taken", [True, False])
 def test_no_answer_to_the_question_waits_and_asks_again_and_sends_nothing(meta, p, taken):
     meta.plan[p] = ["timeout taken" if taken else "timeout"]; meta.mute = True; meta.first()
@@ -135,7 +134,7 @@ def test_a_reel_that_is_out_and_not_in_the_list_is_kept_under_its_container(meta
     assert r["receipts"]["reel"][0] == REL.SENT and "could not be read back" in r["receipts"]["reel"][1]
 
 # ------------------------------------------------------------------ (e) the run is killed around the publishing call
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 @pytest.mark.parametrize("taken", [True, False])
 def test_a_run_killed_at_the_publishing_call_is_asked_about_before_anything_is_sent(meta, p, taken):
     meta.plan[p] = ["cut taken" if taken else "cut"]
@@ -144,7 +143,7 @@ def test_a_run_killed_at_the_publishing_call_is_asked_about_before_anything_is_s
     meta.tick(359); assert meta.calls[p] == 1
     meta.tick(361); _up(meta, p, calls=1 if taken else 2)
 
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 def test_a_reel_whose_record_could_not_be_written_is_found_at_the_next_tick(meta, monkeypatch, p):
     real, bad = REL._save, []
     def save(sid, platform, now, **kw):
@@ -153,7 +152,7 @@ def test_a_reel_whose_record_could_not_be_written_is_found_at_the_next_tick(meta
     monkeypatch.setattr(REL, "_save", save); meta.first(); assert bad and _rec(p)["state"] == REL.RETRY
     meta.tick(30); _up(meta, p)
 
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 def test_a_reel_recorded_as_failed_is_asked_about_before_his_one_more_try_sends_it(meta, monkeypatch, setting, p):
     """The Sheet fails right after the LAST allowed try went out: the record says FAILED, the Reel is out, he keeps it."""
     from whatifs.org import repairs as RP
@@ -164,7 +163,7 @@ def test_a_reel_recorded_as_failed_is_asked_about_before_his_one_more_try_sends_
     monkeypatch.setattr(REL, "_save", save); meta.first(); assert _rec(p)["state"] == REL.FAILED and len(meta.out[p]) == 1
     assert "is sent once more" in REL.again("SHOP1", meta.clock(30)); meta.tick(60); _up(meta, p)
 
-@BOTH
+@pytest.mark.parametrize("p", [IG, FB])
 def test_what_cannot_be_put_on_record_is_not_published(meta, monkeypatch, p):
     real = REL._save
     def save(sid, platform, now, **kw):
