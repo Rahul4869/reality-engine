@@ -206,7 +206,7 @@
      "silence": 0,
      "hits": [
       {
-       "what": "tick",
+       "what": "cup_rattle",
        "shot": 1,
        "at": 2.0
       }
