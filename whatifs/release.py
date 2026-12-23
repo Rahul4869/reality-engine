@@ -446,6 +446,7 @@ def _translations(vid, row, got, late, now):
     DOWN: YouTube could not be asked - the send returned nothing or raised - the translation was paid for; FALSE: a try that gave nothing; ERROR: the translation call RAISED - a try like FALSE, told as what it is, and at the cap DRIFT, never SKIPPED; a raise of the monthly budget cap is no try and leaves no row). Every paid call leaves a row (R1): a raise counts as one of the PAID_MAX tries."""
     from whatifs import hours as HR, publish as PUB
     got = got or {}; prior = None
+    if S("SHORT_LOCALIZE_ON", bool) and HR.waits(): return [OFF, f"English only until one Short of the channel has {S('HIT_VIEWS', float) or 20000:,.0f} views (LOCALIZE_AFTER_HIT_ON)"]      # 23 Dec 2026: nothing is asked or paid
     if S("SHORT_LOCALIZE_ON", bool):                    # v12 F314 (first acts; RULING_U3I C1, C2): only a Short with NO row of its yt_id yet can be held out - one that has any row (paid, tried, refused, held out) never is - and none is held out while no language is set
         n = S("SHORT_LOCALIZE_HOLDOUT", int)
         text = [OFF, f"held out: {f'one Short in {n}' if n > 0 else 'a Short in the lane'} stays in English so the gain of translation can be measured (SHORT_LOCALIZE_HOLDOUT)"]
