@@ -3,7 +3,7 @@
 # names `cells` closes by itself when every named cell has changed since the message; every other row closes by his tap "Done" (notify.answer).
 from __future__ import annotations
 import datetime as dt, json, os, re
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, set_setting
+from whatifs.core import DEFAULTS, S, log, store, iso, now_utc, parse_iso, scrub, set_setting
 
 TAB = "Duties"
 AHEAD_DAYS = 7                                                   # the message goes this many days before the day
@@ -110,8 +110,13 @@ def _flash_step(r, now, st):
     except (TypeError, ValueError): ok = False
     if not ok: return None                                          # no listed price to write: the duty is told as before
     if now.date() < _day(r["date"]): return ""
-    for c, v in new.items(): set_setting(c, v)
-    return "the pipeline wrote Google's new price into both cells"
+    his = []
+    for c, v in new.items():                                        # 23 Dec 2026: only over the old shipped price; a figure he typed is his
+        try: have = float(_val(c))
+        except (TypeError, ValueError): have = None
+        if have in (None, float(DEFAULTS[c][0])): set_setting(c, v)
+        elif have != float(v): his.append(c); log(f"{c} holds {have:g}, a figure that is not the pipeline's own: it is left, Google's page says {v}", "WARN")
+    return "the pipeline wrote Google's new price" + (f"; left as they stand: {', '.join(his)}" if his else " into both cells")
 
 def _weekly_minutes(r, now, st):
     """How long the first weekly research run took, read from its own Sessions row; above WEEKLY_MOST_MIN it is a line for the desk, never a chore of his."""
