@@ -142,11 +142,11 @@ def test_t5_a_next_day_of_a_b_series_only_when_the_day_before_earned_it_at_its_4
                                  "premise": PREMISE, "hook": "you_pov", "yt_id": "yB1", "script": "Your moon is gone this morning.\nAnd tomorrow, the sea will rise even higher."}])
     assert SH.pick_topic(None, None, "B")["premise"] == PLACE                                                                     # no reading yet: a new topic's Day 1
     store().append("Ladder", [{"id": k, "premise": "x", "state": "READ"} for k in ("SHB1", "SHO1", "SHO2", "SHO3")])
-    store().append("Monitor48", [{"yt_id": y, "video_key": k, "kind": "short", "v24": v, "v48": v} for y, k, v in (("yo1", "SHO1", "300"), ("yo2", "SHO2", "500"), ("yo3", "SHO3", "400"))])
+    store().append("Monitor48", [{"yt_id": y, "video_key": k, "kind": "short", "v24": v, "v48": v} for y, k, v in (("yo1", "SHO1", "900"), ("yo2", "SHO2", "1500"), ("yo3", "SHO3", "1200"))])
     store().append("Monitor48", [{"yt_id": "yB1", "video_key": "SHB1", "kind": "short", "v24": "5000", "v48": ""}])
     assert SH.pick_topic(None, None, "B")["premise"] == PLACE                                                                     # a 24-hour reading only: the 48-hour one decides
-    store().update("Monitor48", "yt_id", "yB1", {"v48": "900"}); assert SH.pick_topic(None, None, "B")["premise"] == PLACE        # above the usual 400, under 3 x 400: not earned
-    store().update("Monitor48", "yt_id", "yB1", {"v48": "1200"}); t = SH.pick_topic(None, None, "B")                             # 3 x the usual: earned
+    store().update("Monitor48", "yt_id", "yB1", {"v48": "3000"}); assert SH.pick_topic(None, None, "B")["premise"] == PLACE       # above the usual 1,200 (of films YouTube tested), under 3 x 1,200: not earned
+    store().update("Monitor48", "yt_id", "yB1", {"v48": "3600"}); t = SH.pick_topic(None, None, "B")                             # 3 x the usual: earned
     assert (t["premise"], t["series"], t["series_of"]) == (PREMISE, 2, "SHB1") and "sea will rise even higher" in t["yesterday"], t      # Day 2 of the same premise
     assert SH.pick_topic(None, None, "A")["premise"] == PLACE                                                                     # an A Short never continues a series
     seen = _prompts(monkeypatch)
@@ -157,7 +157,7 @@ def test_t5_a_next_day_of_a_b_series_only_when_the_day_before_earned_it_at_its_4
     setting("BREAKOUT_MIN_HISTORY", "3")
     for i in (2, 3): store().append("Specials", [{"ts": f"2026-12-0{i + 2}T10:00:00Z", "id": f"SHB{i}", "kind": "short", "format": "B", "status": "POSTED", "made": f"2026-12-0{i + 2}T10:00:00Z",
                                                   "premise": PREMISE, "hook": "you_pov", "yt_id": f"yB{i}", "script": "x"}])
-    store().append("Monitor48", [{"yt_id": "yB3", "video_key": "SHB3", "kind": "short", "v24": "", "v48": "2000"}]); store().append("Ladder", [{"id": "SHB3", "premise": "x", "state": "READ"}])
+    store().append("Monitor48", [{"yt_id": "yB3", "video_key": "SHB3", "kind": "short", "v24": "", "v48": "5000"}]); store().append("Ladder", [{"id": "SHB3", "premise": "x", "state": "READ"}])
     assert AB.day_of(PREMISE) == 4 and SH.pick_topic(None, None, "B")["premise"] == PLACE                                          # three parts made: a new series starts
     setting("SHORT_SERIES_DAYS_MAX", "5"); t = SH.pick_topic(None, None, "B"); assert (t["series"], t["series_of"]) == (4, "SHB3"), t      # the cell decides; part 3 earned it
     store().update("Monitor48", "yt_id", "yB3", {"v48": "100"}); assert SH.pick_topic(None, None, "B")["premise"] == PLACE        # part 3 read under the line: a new topic's Day 1

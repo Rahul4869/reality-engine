@@ -81,11 +81,11 @@ def test_a_count_youtube_did_not_give_is_asked_again_and_never_written_as_zero(m
 # ------------------------------------------------------------------ the daily series and its sources
 def test_the_daily_series_and_the_source_of_each_day_are_kept_and_read_back_by_one_function(monkeypatch):
     src = {"yt_S1": {"SHORTS": [[0, 300, 150], [1, 80, 30]], "YT_SEARCH": [[1, 9, 9]]}}
-    _youtube(monkeypatch, daily={"yt_S1": [310, 0, 90]}, sources=src); _post("S1", 9); LIFE.tick(NOW); v = LIFE.life("yt_S1")
+    _youtube(monkeypatch, daily={"yt_S1": [910, 0, 265]}, sources=src); _post("S1", 9); LIFE.tick(NOW); v = LIFE.life("yt_S1")
     assert v == LIFE.life("S1") and LIFE.life("nobody") is None
-    assert v["days"] == [{"day": 0, "views": 310, "engaged": 155, "watched_pct": 60.0, "shares": 0, "subs": 0}, {"day": 2, "views": 90, "engaged": 45, "watched_pct": 60.0, "shares": 0, "subs": 0}]
+    assert v["days"] == [{"day": 0, "views": 910, "engaged": 455, "watched_pct": 60.0, "shares": 0, "subs": 0}, {"day": 2, "views": 265, "engaged": 132, "watched_pct": 60.0, "shares": 0, "subs": 0}]
     assert v["sources"] == {"SHORTS": [{"day": 0, "views": 300, "engaged": 150}, {"day": 1, "views": 80, "engaged": 30}], "YT_SEARCH": [{"day": 1, "views": 9, "engaged": 9}]}
-    assert (v["state"], v["best"], v["covered"], v["kind"]) == ("stopped", 310, 6, "short") and v["verdict"].startswith("Pushed on day 1, then stopped on day 4")
+    assert (v["state"], v["best"], v["covered"], v["kind"]) == ("stopped", 910, 6, "short") and v["verdict"].startswith("Pushed on day 1, then stopped on day 4")
 
 def test_a_failed_read_keeps_what_was_read_and_waits_for_the_next_day(monkeypatch):
     _youtube(monkeypatch, daily={"yt_S1": [310]}, sources={"yt_S1": {"SHORTS": [[0, 310, 100]]}}); _post("S1", 5); LIFE.tick(NOW); was = LIFE.life("S1")
@@ -175,7 +175,7 @@ def test_a_running_tick_measures_too(monkeypatch, setting):
 
 def test_the_winner_decision_is_the_same_with_and_without_the_life_reading(monkeypatch, setting):
     _quiet(monkeypatch); _on(setting); st = core.store()
-    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=300 * (i + 1))
+    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=900 + 100 * i)      # TINY NUMBERS (23 Dec 2026): films YouTube tested, 900 views and more
     _short("SHH", "What if the Moon left tonight?", 0, now=NOW - dt.timedelta(hours=25)); _short("SHM", "pm", 0, now=NOW - dt.timedelta(hours=25))
     views = {"yt_SHH": 600, "yt_SHM": 599}; monkeypatch.setattr(BRK, "_views", lambda ids: {y: views.get(y, 5) for y in ids})
     born = copy.deepcopy(st.d); out = {}

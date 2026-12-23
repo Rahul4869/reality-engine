@@ -113,13 +113,13 @@ def test_a_shorts_own_7d_memo_pulls_its_curve_once(monkeypatch):
     from whatifs.org import memos as MEM
     pub = NOW - dt.timedelta(days=10.5)
     for y, lm in (("s7", json.dumps(_lm(45.0, 3.0, {8: "kling"}))), ("s8", "")):
-        store().append("Monitor48", [{"yt_id": y, "video_key": "SH-" + y, "kind": "short", "published": iso(pub), "v24": "", "v48": "", "updated": ""}])
+        store().append("Monitor48", [{"yt_id": y, "video_key": "SH-" + y, "kind": "short", "published": iso(pub), "v24": "", "v48": "900", "updated": ""}])      # TINY NUMBERS (23 Dec 2026): films YouTube tested, 900 views and more
         store().append("Specials", [{"id": "SH-" + y, "kind": "short", "sec": "45.0", "line_map": lm}])
     monkeypatch.setattr(BR, "_short_days", lambda y, t, now: [{"i": i, "views": 10.0, "engaged": 5.0, "avp": 50.0, "shares": 0, "subs": 1} for i in range(12)])
-    monkeypatch.setattr(LRN, "_usual", lambda kind, name, st, rs=None: (1000.0, 6))
+    monkeypatch.setattr(LRN, "_usual", lambda *a, **k: (1000.0, 6))
     calls = []
     def pull(y, t, dur=None, end=None):
-        calls.append((y, dur, (end - t).days)); return {"views": 35, "curve": _curve(45.0, ((24, 27, 0.02),))}
+        calls.append((y, dur, (end - t).days)); return {"views": 350, "curve": _curve(45.0, ((24, 27, 0.02),))}      # TINY NUMBERS: a line is marked from 300 views on
     monkeypatch.setattr(MG, "_analytics", pull)
     LRN.windows(now=NOW)
     memo = {m["links"]["key"]: m for m in MEM.rows() if m["type"] == "performance_memo" and "key" in (m.get("links") or {})}

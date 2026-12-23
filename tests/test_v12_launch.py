@@ -124,7 +124,7 @@ def _db_ep(eid, hours, pkg="", **kw):
 
 def _db_hist(n, age_h, pace=100.0):
     """n earlier videos the rescue measured at `age_h` hours (their pkg_check is set: history only, never read again)."""
-    for i in range(n): _db_ep(f"EPDH{int(age_h)}{i}", 400, json.dumps({"pace": pace, "action": "kept", "age_h": age_h, "src": "views"}))
+    for i in range(n): _db_ep(f"EPDH{int(age_h)}{i}", 400, json.dumps({"pace": pace, "views": round(pace * age_h), "action": "kept", "age_h": age_h, "src": "views"}))
 
 def _db_rec(eid): return json.loads(next(r for r in core.store().rows("Episodes") if r["episode_id"] == eid)["pkg_check"])
 
@@ -206,7 +206,7 @@ def test_with_anti_myth_off_the_rescue_and_the_edits_are_the_base(monkeypatch, s
     from tests.test_v85 import _fakes
     setting("ANTI_MYTH_ON", "FALSE"); assert PK.may_edit(_db_ep("EPDB11", 1), core.now_utc()) == (True, "")
     calls = _fakes(monkeypatch, 80 * 20, tmp_path)
-    for i in range(3): _db_ep(f"EPDH0{i}", 400, json.dumps({"pace": 100.0, "action": "kept"}))                             # no age_h: the base reads them
+    for i in range(3): _db_ep(f"EPDH0{i}", 400, json.dumps({"pace": 100.0, "views": 17000, "action": "kept"}))                             # no age_h: the base reads them
     _db_ep("EPDB12", 80)                                                                                                     # read at PKG_RESCUE_HOURS (72) to 120 h, as before
     assert MG.pkg_rescue() == [("EPDB12", "swapped title + thumbnail")] and calls["title"] == ["Title B"] and len(calls["thumb"]) == 1
     assert not {"var", "pred"} & set(_db_rec("EPDB12"))
@@ -1398,8 +1398,8 @@ def test_act_e_orders_the_next_related_short_for_every_long_video_the_override_s
     setting("STRATEGY_ON", "TRUE"); setting("SALVO_ON", "TRUE")
     now = dt.datetime(2026, 12, 3, 12, 0, tzinfo=dt.timezone.utc); pub = (now - dt.timedelta(hours=49)).strftime("%Y-%m-%dT%H:%M:%SZ")
     st = core.store()
-    st.append("Monitor48", [{"yt_id": f"old{i}", "kind": "long", "v48": 100} for i in range(3)])
-    monkeypatch.setattr(BRK, "_views", lambda ids: {i: 900 for i in ids})
+    st.append("Monitor48", [{"yt_id": f"old{i}", "kind": "long", "v48": 1000} for i in range(3)])
+    monkeypatch.setattr(BRK, "_views", lambda ids: {i: 9000 for i in ids})
     st.append("Episodes", [{"episode_id": "E8", "yt_id": "hot8", "slot_et": pub, "status": "LIVE", "premise": "What if the sea froze tonight?"}])
     assert [f["yt_id"] for f in BRK.monitor(now)] == ["hot8"]
     def orders(k): return [q for q in st.rows(LAD.QUEUE) if q.get("video_key") == k]

@@ -148,7 +148,7 @@ def test_analytics_never_invents_numbers(monkeypatch):
 
 # ------------------------------------------------------------------ smarter rescue
 def _pace_hist(paces):
-    for i, p in enumerate(paces): _live(f"PH{i}", 200, pkg_check=json.dumps({"pace": p, "action": "kept"}))
+    for i, p in enumerate(paces): _live(f"PH{i}", 200, pkg_check=json.dumps({"pace": p, "views": p * 200, "action": "kept"}))
 
 def test_no_swap_during_a_channel_wide_dip(monkeypatch):
     _pace_hist([100, 100, 100, 20, 20, 20]); _live("EPDIP", 40, pkg_check="")

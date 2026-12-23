@@ -230,7 +230,7 @@ def _monitored(monkeypatch, views):
 
 def test_a_short_at_three_times_the_median_of_the_same_mark_is_a_winner_once(monkeypatch, setting):
     _quiet(monkeypatch); st = core.store()
-    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=300 * (i + 1))      # the channel's earlier Shorts - medians: 200 at 24 h, 600 at 48 h
+    for i in range(3): _short(f"SHO{i}", f"po{i}", 9, now=NOW, v24=100 * (i + 1), v48=900 + 100 * i)      # the channel's earlier Shorts, tested by YouTube (TINY NUMBERS) - medians: 200 at 24 h, 1000 at 48 h
     st.append("Monitor48", [{"yt_id": "reelx", "video_key": "E9#r1", "kind": "short", "v24": 10 ** 6, "v48": 10 ** 7}])      # a cut-down reel is another product: it never moves the median
     _short("SHH", "What if the Moon left tonight?", 0, now=NOW - dt.timedelta(hours=25)); _short("SHM", "pm", 0, now=NOW - dt.timedelta(hours=25)); _short("SHY", "py", 0, now=NOW - dt.timedelta(hours=20))
     _monitored(monkeypatch, {"yt_SHH": 600, "yt_SHM": 599, "yt_SHY": 19999})      # C5 (22 Dec, BY DESIGN): one view under a hit (HIT_VIEWS); at 20,000 it is ordered at any hour (tests/test_hit_22dec.py)
@@ -240,7 +240,7 @@ def test_a_short_at_three_times_the_median_of_the_same_mark_is_a_winner_once(mon
     card = [a for a in st.rows("Owner_Actions") if a.get("kind") == "breakout"]; assert len(card) == 1 and "ONE follow-up" in card[0]["text"] and "BREAKOUT NO SHH" in card[0]["buttons"] and "Approve" not in card[0]["buttons"]
     from whatifs.org import memos as MEM
     pm = [m for m in MEM.rows(st) if m["type"] == "performance_memo"]; assert len(pm) == 1 and pm[0]["body"]["window"] == "breakout" and pm[0]["to_depts"] == ["D14", "D4", "D9"]
-    _monitored(monkeypatch, {"yt_SHH": 2000, "yt_SHM": 1799, "yt_SHY": 899})                       # a day later: 48-hour marks (median 600) and SHY's 24-hour mark (median now 300)
+    _monitored(monkeypatch, {"yt_SHH": 3000, "yt_SHM": 2999, "yt_SHY": 899})                       # a day later: 48-hour marks (median 1000) and SHY's 24-hour mark (median now 300)
     assert BRK.monitor(NOW) == [] and [f["key"] for f in BRK.monitor(NOW + dt.timedelta(hours=24))] == ["SHH"] and len(st.rows("Breakout_Queue")) == 1      # a winner again at the 48-hour mark - and still ONE order
     LAD.read(NOW); assert LAD.rank(LAD.candidates())[0] == "winner"                                 # and the promote rule puts it first
     assert NT.answer(card[0]["id"], "BREAKOUT NO SHH").startswith("stopped") and st.rows("Breakout_Queue")[0]["status"] == "DECLINED" and LAD.open_orders() == []
