@@ -24,6 +24,7 @@ In this order, each with a red test first and its live caller at file:line:
 5. THE STUDIO CARD. Once a week, and only when something is due: what no program can read (claims, limits, "Get notified", applying for the Partner Programme when the numbers are there), each with the exact clicks. Never two weeks the same card without a change.
 6. A HIT MAY GET TWO SHORTS ON ONE DAY only when both subjects passed the topic judge and the month's room is there; else one. Cell, default 1. The four marks of a good Short (kept watching, watched to the end, replays, subscribers per 1,000 views) are measured as aims and hold nothing.
 7. FREED RUPEES FIND WORK. When clips come free from the borrowed machine, the money the month's plan had for bought clips goes, in this order, to: better openings, then more Shorts, then a reserve. By the plan's own arithmetic, never above the month's cap, one line in the weekly mail. Off until the free machine is proven.
+8. OLD FINISHED SHORTS (added 23 Dec 06:55 IST). (a) release.settle drops an approved Short in silence once it is older than LADDER_WINDOW_DAYS, and it counts as made for ever: close its row, one line to him, its place is made up. (b) a Short finished before a Resume does not go out by itself at that Resume: one card asks him, silence = it stays back. A Short made after the Resume is not touched.
 
 NOT YOURS: the lost second told to the writer and subscribers per kind of film (they need desk/learn-22dec: with group 6); first-line tries, first pictures, moving later shots (the felt form: PART K).
 
