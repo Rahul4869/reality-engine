@@ -1,6 +1,7 @@
 {
  "note": "The offline stand-in's story (WI_FAKE=1): what the writer's model hands in at Rs 0.",
  "story": {
+  "own_question": "Which lie would your grandmother taste first?",
   "title": "What If Your Grandmother Could Taste Every Lie You Tell Her?",
   "well": "SAVING",
   "moment": "I tell my grandmother that all is well because I do not want her to worry.",

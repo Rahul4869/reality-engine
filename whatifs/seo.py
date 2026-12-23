@@ -68,8 +68,16 @@ def texts(row, title, hook, two):
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, said, two or None, "", REL.HOW, yt) if x is not None).strip(),
                         "tags": list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX)), "category": CATEGORY},
-            "instagram": {"caption": "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip()},
-            "facebook": {"description": "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip()}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+
+def under(row, text):
+    """A caption with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
+    from whatifs import storyshort as ST
+    try: q = ST.question_of(row.get("id"))
+    except Exception as e: log(f"the film's own question was not read: {scrub(e)[:100]}", "WARN"); return text
+    if not q or _plain(q) in _plain(text): return text
+    ls = text.split("\n"); k = len(ls) - (1 if ls[-1].startswith("#") else 0); return "\n".join(ls[:k] + [q] + ls[k:])
 
 def playlist(row):
     """(name, its two sentences) of a story's family."""

@@ -9,6 +9,7 @@
     "feel"
    ],
    "send_to": "a boy to his girlfriend: this is us",
+   "own_question": "Which feeling would you try to hide from her?",
    "well": "LOVE",
    "moment": "I look calm, but I am scared that I am not good enough for her.",
    "power": "she feels every feeling he has, in her own body",
@@ -918,6 +919,7 @@
     "deleted"
    ],
    "send_to": "a girl to her best friend: thank god she can't see mine",
+   "own_question": "Who would get your deleted messages tonight?",
    "well": "LOVE",
    "moment": "At two in the morning I write to her, and then I delete it, because it is over.",
    "power": "every deleted message flies to the one it was meant for",
@@ -1649,6 +1651,7 @@
     "rule"
    ],
    "send_to": "one brother to the other: you on day one",
+   "own_question": "Which rule would you break first?",
    "well": "FORBIDDEN",
    "moment": "I want to do the one thing I may not do, and I do not dare.",
    "power": "every rule stops at his feet",
@@ -2503,6 +2506,7 @@
     "tomorrow"
    ],
    "send_to": "a daughter to her dad: call me tonight",
+   "own_question": "Would you look at the last photo?",
    "well": "ONE_MORE_TIME",
    "moment": "I am so afraid of what may come tomorrow that I miss the ones who are here today.",
    "power": "tonight his phone already holds the photos it will take tomorrow",
@@ -3249,6 +3253,7 @@
     "woke up"
    ],
    "send_to": "a little brother to the big one: you would do exactly this",
+   "own_question": "What would you spend your last hand of light on?",
    "well": "SAVING",
    "moment": "Just once I want to be the one who is strong enough when it matters.",
    "power": "he wakes up full of a golden light that makes him strong enough for anything",

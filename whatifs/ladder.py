@@ -645,13 +645,19 @@ def own_done():
 
 def own_text(r, link=""):
     """One plain question from the Short's own premise, by rule (no model call; no ask for likes, subscribers or shares): 'If <the what-if>, what
-    would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title."""
+    would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title.
+    A story's own question, written with it (storyshort.own_question), stands in the rule's place."""
+    more = chr(10) * 2 + "Full story: " + link if link else ""
+    if r.get("hook") == "story":
+        from whatifs import storyshort as ST
+        q = ST.question_of(r.get("id"))
+        if q: return q + more
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()
     if not p: return ""
     w = p.split()[0]
     if w.lower() in _LOWER: p = w.lower() + p[len(w):]
-    return f"If {p}, what would you do first?" + (chr(10) * 2 + "Full story: " + link if link else "")
+    return f"If {p}, what would you do first?" + more
 
 def _long_link(r, st):
     """The youtu.be link of the long video made about this Short (its ladder row's episode_id) once that video is LIVE, else ""."""

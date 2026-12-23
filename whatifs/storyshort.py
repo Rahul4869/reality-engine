@@ -185,6 +185,7 @@ def read(raw):
     w = [" ".join(re.findall(r"[a-z0-9']+", x.lower())) for x in (raw.get("topic_words") if isinstance(raw.get("topic_words"), list) else []) if isinstance(x, str)]; w = [x for x in w if x]
     st["topic_words"] = w if TOPIC_WORDS[0] <= len(w) <= TOPIC_WORDS[1] else []
     st["send_to"] = _t(raw.get("send_to"), 160) if isinstance(raw.get("send_to"), str) else ""
+    st["own_question"] = own_question(raw.get("own_question"), st)
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")
     return st
@@ -287,6 +288,24 @@ def unsafe(st):
     pic = next((m.group(0) for x in shots(st) for c in ("start", "end", "act") for m in [UNSAFE_PICTURE.search(x[c])] if m), "")
     return [f"{k}: {w}" for k, w in WC.hard(script(st))] + ([f"a picture shows '{pic}'"] if pic else [])
 
+# THE FILM'S OWN QUESTION (23 Dec 2026): the channel's first comment under it (ladder.own_text) and the last line of words of its Instagram and Facebook captions (seo.texts). Not ladder.ASK_NOT: that
+# list also refuses a clean "window", "winter" and "would you share it with her"; here an ask is an order to the viewer (the verb begins the sentence) or names what is asked for.
+NO_ASK = re.compile(r"(?:^|[.!?:;]\s*|\bplease\s+)(?:like|share|follow|comment)\b|\b(?:subscrib\w*|giveaways?|prizes?|hit like|like and|(?:a|for|many|more|some|\d+) likes?|comments? (?:to|below|if|down)|let (?:me|us) know|win (?:a |an |some |free )*(?:cash|money|gifts?|i?phone))\b|#", re.I)
+QUESTION_WORDS = (3, 18)
+_ANY_FILM = _STOP | {"would", "could", "should", "think", "first", "did"}      # words that make a question about no film
+
+def own_question(v, st):
+    """The writer's one line under the film when it is clean: one question, short, with a word of THIS film in it, no ask, no link; else "" and the rule of every Short stands. Never a fault: no call is made for it."""
+    from whatifs import community as COM, release as REL, wordcheck as WC
+    q = _t(v, 160) if isinstance(v, str) else ""; film = " ".join([st["title"], st["plant"]["what"]] + [shown(st, k) for k in range(1, len(st["beats"]) + 1)])
+    ok = q.endswith("?") and q.count("?") == 1 and QUESTION_WORDS[0] <= _words(q) <= QUESTION_WORDS[1] and any(len(w) > 2 and w not in _ANY_FILM and says([w], film) for w in re.findall(r"[a-z]+", q.lower()))
+    return q if ok and not (NO_ASK.search(q) or COM.BAD.search(q) or slop(q) or REL.text_issues("instagram", q) or WC.hard({"beats": [{"line": q}]})) else ""
+
+def question_of(sid):
+    """The own question of the story that Short `sid` tells, looked at once more (his Sheet holds it); "" = it has none."""
+    r = next((r for r in reversed(rows()) if sid and str(r.get("short_id")) == str(sid)), None); st = json.loads(r.get("json") or "{}") if r else {}
+    return own_question(st.get("own_question"), st) if st.get("own_question") else ""
+
 def faults(st, past=()):
     """[(code, what is wrong, in the writer's words)] of a read story, [] = none. Aims, not walls: only the codes of BROKEN hold a story, after its one rewrite."""
     from whatifs.org import shortseat as SEAT
@@ -368,6 +387,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "shape": "the id of the shape you follow when SHAPES THAT BROKE OUT are given, else empty",
  "topic_words": ["two to four words in which people themselves name what this film is about: girlfriend, feel; never a term"],
  "send_to": "who sends this film to whom, one person to one person, a colon, and the words he writes with it (my girlfriend: this is us); never friends, never anyone",
+ "own_question": "one line that stands under the film: a question to somebody who has just seen it, answered in two or three words, that could stand under no other film (Which lie would she taste first?); it gives nothing of the end away and never asks for a like, a comment or a share",
  "openings": [{"say": "the first spoken line", "screen": "at most six words that stand on the screen with it, or empty", "picture": "the first picture, written as a shot's start is"}, FIVE of them],
  "figures": [{"id": "ONE WORD IN CAPITALS", "who": "the young man", "voice": "one of @@VOICES@@ when he or she speaks, else empty", "words": "The young man: age, build, face, hair, and ONE big mark in one strong colour he always wears; at most 350 characters, nothing about mood or action"}],
  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, @@PLACES@@ of them, five or more different situations],
@@ -580,6 +600,7 @@ def write(ep, order=None, now=None):
                          + "\nHand in the whole JSON object again" + (", without the field openings." if st and not k else "."), ep)
     if two and k and two["openings"]: st["openings"][k - 1] = _reworded(st["openings"][k - 1], two["openings"][0], two["topic_words"] or st["topic_words"])
     if two and st: two.update(openings=st["openings"], opened=st["opened"], shape=st["shape"], followed=st["followed"]); two = opened(two, k, why, told) if k else two      # the reader's choice stands after the rewrite too
+    if two and st: two["own_question"] = two["own_question"] or st["own_question"]
     if two: found2 = faults(two, told)
     if two and (not st or (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes))): st, found, notes = two, found2, []      # the judge's notes went into the rewrite: they do not count against it
     if not st: raise Held("the writer's answer could not be read twice: " + found2[0][1][:160])
