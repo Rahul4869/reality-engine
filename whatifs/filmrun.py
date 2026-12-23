@@ -16,7 +16,7 @@ NOT_HIS = tuple(k for k in core._SECRET_ENVS if k not in HIS)
 SEALED, MAGIC = "film.sealed", b"FILM1\n"
 PACK_MOST = 3 << 30                      # bytes a package may unfold to
 STATUS = "FILE_HELD (film_door)"         # the row of a film the door has seen: no road of the pipeline posts it, counts it or looks at it again
-HANDED = ("FILM_AGENT_API_USD", "FILM_AGENT_MINUTES", "FILM_AGENT_CALLS", "FILM_AGENT_EFFORT", "FILM_AGENT_MODEL", "FREE_MOTION_USD_MONTH")      # what the job with the Sheet tells the agent's job of it: names of cells and their short values, no more
+HANDED = ("FILM_AGENT_API_USD", "FILM_AGENT_MINUTES", "FILM_AGENT_CALLS", "FILM_AGENT_EFFORT", "FILM_AGENT_MODEL", "FREE_MOTION_USD_MONTH", "FREE_MOTION_WAIT_MIN")      # what the job with the Sheet tells the agent's job of it: names of cells and their short values, no more
 LOOKS_USD, LOOK_MOST_USD, CLIPS_KEEP_USD = 0.80, 0.03, 0.36    # the part of the API's stop kept for the looks at pictures (filmtools.seen, check; the loop does not count them), the most one of them costs, and what flags (check) leave for the looks before clips
 PAID = ("facts", "stills", "stranger", "look", "film_judge")      # the gates that ask a model
 CANNOT = "cannot judge"
@@ -95,7 +95,7 @@ def _spent(wd):
 
 def agent(name):
     """The loop (whatifs/filmagent.py) with the script as data, the tools, and what the job before read in the Sheet. Its machines are let go here, whatever happened."""
-    from whatifs import filmtools as FT, freemotion as FM
+    from whatifs import filmtools as FT, freemotion as FM, realsounds as RS
     lying = [k for k in NOT_HIS if os.environ.get(k)]; ep = os.environ.get("FILM_EP") or f"SHA{now_utc():%Y%m%d%H%M}"; t = topic(name)
     if lying: print(f"The agent is not started: {', '.join(lying)} lies in its job's environment."); return 1
     if not t: print("The agent is not started: the topic is not known."); return 1
@@ -114,7 +114,7 @@ def agent(name):
     except Exception as e: said.update(_spent(wd)); print(f"The loop fell over: {type(e).__name__}"); log(f"the film agent fell over: {scrub(e)[:300]}", "WARN", ep, public="the film agent fell over")
     finally:
         for f in list(FM.FILMS.values()): said["usd"] = float(said.get("usd") or 0) + float(f.close()["usd"])
-    said["api_usd"] = round(float(said.get("api_usd") or 0) + sum(looks), 4); said["usd"] = round(float(said.get("usd") or 0), 4); said["looks_usd"] = round(sum(looks), 4); core.flush_log()
+    said["api_usd"] = round(float(said.get("api_usd") or 0) + sum(looks), 4); said["usd"] = round(float(said.get("usd") or 0), 4); said["looks_usd"] = round(sum(looks), 4); said["credit"] = RS.credit(RS.used(wd)); core.flush_log()
     with open(os.path.join(core.WORK, "said.json"), "w", encoding="utf-8") as f: json.dump(said, f)
     print(f"THE AGENT: {'a film' if said['film'] else 'no film'}, stop {said['stop'] or 'none'}, {said.get('calls', '?')} calls, {said.get('minutes', '?')} min, USD {said['api_usd']} and {said['usd']}"); return 0 if said["film"] else 1
 
@@ -131,7 +131,8 @@ def seal():
     ep = said.get("ep") or os.environ.get("FILM_EP", ""); d = os.path.join(core.WORK, "pack"); shutil.rmtree(d, ignore_errors=True); os.makedirs(d); mine = lambda tab, key: [r for r in store().rows(tab) if str(r.get(key)) == ep]
     api, usd = float(said.get("api_usd") or 0) - float(said.get("looks_usd") or 0), float(said.get("usd") or 0)      # a look wrote its own row when it was made
     if api > 0 and not any(r.get("item") == "film_agent" for r in mine("Cost_Log", "episode_id")): core.cost("film_agent", "anthropic", int(said.get("calls") or 1), api, episode=ep); core.flush_log()
-    if usd > 0 and not mine(FM.TAB, "ep"): FM.book(ep, usd)
+    rest = usd - sum(float(r.get("usd") or 0) for r in mine(FM.TAB, "ep"))      # every ask books itself; what the loop counted beyond (an ask that broke without its bill) is booked here
+    if rest > 0.005: FM.book(ep, rest)
     film = os.path.realpath(os.path.join(wd, str(said.get("film") or "")))
     for n in sorted(os.listdir(wd)):
         if os.path.isdir(os.path.join(wd, n)): shutil.copytree(os.path.join(wd, n), os.path.join(d, n), symlinks=True, ignore=lambda a, ns: [x for x in ns if os.path.islink(os.path.join(a, x))])
@@ -284,7 +285,7 @@ def door(d, ep):
         STW.tell_account("claude", RuntimeError("credit balance is too low"))
     path = os.path.join(d, "film.mp4")
     if not os.path.isfile(path): r["why"] = f"no film: {re.sub(r'[^a-z_ ]', '', str(m['stop']).lower())[:30] or 'its maker left none'}"; print(r["why"]); return r
-    row = {"ts": iso(), "id": ep, "kind": "short", "title": m["title"], "format": "D", "premise": m["premise"], "script": "\n".join(m["lines"]), "status": STATUS, "sha": REL.sha(path), "steps": json.dumps({"form": "ordeal", "door": str(m.get("maker") or "")[:40]})}
+    row = {"ts": iso(), "id": ep, "kind": "short", "title": m["title"], "format": "D", "premise": m["premise"], "script": "\n".join(m["lines"]), "status": STATUS, "sha": REL.sha(path), "steps": json.dumps({"form": "ordeal", "door": str(m.get("maker") or "")[:40]} | ({"credit": str(m["credit"])[:300]} if m.get("credit") else {}))}      # credit = the line its description must carry on the day it is published
     if not store().update("Specials", "id", ep, row): store().append("Specials", [row])
     wd = os.path.join(core.WORK, ep); os.makedirs(wd, exist_ok=True)
     with _unsaid(): r["gates"] = _gates(path, m, ep, wd)

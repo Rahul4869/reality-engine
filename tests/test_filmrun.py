@@ -105,7 +105,7 @@ CUT = {"cuts": [{"file": "takes/t.mp4", "from": 0, "to": 1.5}], "sounds": [], "c
 def _made(job, film, **k):
     os.makedirs(os.path.join(job.wd, "takes"), exist_ok=True); open(os.path.join(job.wd, "takes", "t.mp4"), "wb").write(b"take"); p = os.path.join(job.wd, "film.mp4"); open(p, "wb").write(open(film, "rb").read())
     return dict({"ok": True, "film": p, "saved": CUT, "usd_api": 5.5, "usd_machine": 3.1, "calls": 40, "minutes": 61.0, "tokens_a_call": 1, "stop": "finished", "join": "joined", "model": "fake-opus", "ledger": []}, **k)
-HAND = {"FILM_EP": "SHA202612241200", "FILM_CELLS": json.dumps({"FILM_AGENT_API_USD": "8", "FILM_AGENT_MINUTES": "120", "FILM_AGENT_CALLS": "60", "FILM_AGENT_MODEL": "fake-opus", "FILM_AGENT_EFFORT": "high", "FREE_MOTION_USD_MONTH": "22", "SCENE_FELT_OK": "TRUE"}), "FILM_PRICE": json.dumps({"in": 4.0, "out": 20.0, "read": 0.05, "w5": 1.25, "w1h": 2.0}), "FILM_MODELS": json.dumps({"opus": "fake-opus", "sonnet": "fake-sonnet-his", "odd": "x"})}
+HAND = {"FILM_EP": "SHA202612241200", "FILM_CELLS": json.dumps({"FILM_AGENT_API_USD": "8", "FILM_AGENT_MINUTES": "120", "FILM_AGENT_CALLS": "60", "FILM_AGENT_MODEL": "fake-opus", "FILM_AGENT_EFFORT": "high", "FREE_MOTION_USD_MONTH": "22", "FREE_MOTION_WAIT_MIN": "0.5", "SCENE_FELT_OK": "TRUE"}), "FILM_PRICE": json.dumps({"in": 4.0, "out": 20.0, "read": 0.05, "w5": 1.25, "w1h": 2.0}), "FILM_MODELS": json.dumps({"opus": "fake-opus", "sonnet": "fake-sonnet-his", "odd": "x"})}
 @pytest.fixture
 def handed(monkeypatch): [monkeypatch.setenv(k, v) for k, v in HAND.items()]
 
@@ -121,11 +121,11 @@ def test_the_agents_job_gets_the_script_the_tools_and_what_the_job_before_handed
     got = {}; import whatifs.filmtools as T
     def run(job, tools):
         import whatifs.filmagent as FA
-        got.update(ep=job.ep, left=job.left_usd, topic=job.topic, lines=[b["line"] for b in job.script["beats"]], facts=job.script["facts"], on=core.S("FILM_AGENT_ON", bool), machines=FM.on(), tools=list(tools), api=float(core.FORCED["FILM_AGENT_API_USD"]), month=FM.stop_usd(), model=core.FORCED["FILM_AGENT_MODEL"], price=FA.PRICES["fake-opus"], lock=core.FORCED.get("SCENE_FELT_OK")); print(" ".join(got["lines"]))
+        got.update(ep=job.ep, left=job.left_usd, topic=job.topic, lines=[b["line"] for b in job.script["beats"]], facts=job.script["facts"], on=core.S("FILM_AGENT_ON", bool), machines=FM.on(), tools=list(tools), api=float(core.FORCED["FILM_AGENT_API_USD"]), month=FM.stop_usd(), wait=FM._wait_s("clip"), model=core.FORCED["FILM_AGENT_MODEL"], price=FA.PRICES["fake-opus"], lock=core.FORCED.get("SCENE_FELT_OK")); print(" ".join(got["lines"]))
         return _made(job, film)
     _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0
     t = FR.topic("quicksand"); assert got["ep"] == "SHA202612241200" and got["left"] == 4.0 and got["topic"] == t["premise"] and got["lines"] == [b["line"] for b in t["script"]["beats"]] and got["facts"] and got["on"] and got["machines"] and got["tools"] == list(T.TOOLS)
-    assert got["month"] == 22 and got["model"] == "fake-opus" and got["price"]["out"] == 20.0 and got["lock"] is None          # only the names on the list are taken from the job before: his lock is his
+    assert got["wait"] == 30 and got["month"] == 22 and got["model"] == "fake-opus" and got["price"]["out"] == 20.0 and got["lock"] is None          # only the names on the list are taken from the job before: his lock is his
     assert got["api"] == pytest.approx(8 - FR.LOOKS_USD)          # the looks at the pictures are paid out of the same stop: the loop, which does not count them, gets the rest
     assert "swallow" not in capsys.readouterr().out          # whatever the loop prints of the film, the public log does not say it
     assert FR.main(["seal"]) == 0; s = os.path.join(core.WORK, FR.SEALED); raw = open(s, "rb").read(); assert b"sand has you" not in raw and b"ftyp" not in raw[:4096] and b"PK\x03\x04" not in raw[:64]
@@ -173,6 +173,20 @@ def test_a_loop_that_ends_badly_still_hands_on_what_it_spent(monkeypatch, handed
     if how == "is cut off": os.remove(os.path.join(core.WORK, "said.json"))
     assert FR.main(["seal"]) == 0; d = str(tmp_path / "there"); FR.unseal(os.path.join(core.WORK, FR.SEALED), d); assert not os.path.exists(os.path.join(d, "film.mp4")); said, rows = json.load(open(os.path.join(d, "film.json"))), json.load(open(os.path.join(d, "rows.json")))
     assert said["stop"] == "crash" and [float(r["usd"]) for r in rows[FM.TAB]] == [1.2] and [float(r["inr"]) for r in rows["Cost_Log"]] == [round(2.25 * core.S("USD_INR", float), 2)]
+
+
+def test_the_machines_dollars_are_sealed_once_whoever_booked_them(monkeypatch, handed, film, tmp_path):
+    """The machines book every ask themselves (freemotion.Film); what the loop counted beyond it - an ask that broke without its bill - is booked by the seal, and nothing twice."""
+    _loop(monkeypatch, lambda job, tools: FM.book(job.ep, 1.0) or FM.book(job.ep, 1.8) or _made(job, film)); assert FR.main(["agent", "quicksand"]) == 0 and FR.main(["seal"]) == 0; d = str(tmp_path / "x"); FR.unseal(os.path.join(core.WORK, FR.SEALED), d)
+    assert sorted(float(r["usd"]) for r in json.load(open(os.path.join(d, "rows.json")))[FM.TAB]) == pytest.approx([0.3, 1.0, 1.8])
+
+
+def test_the_line_a_film_owes_the_makers_of_its_sounds_stands_on_its_row(open_road, monkeypatch, handed, film, tmp_path):
+    from whatifs import realsounds as RS
+    def run(job, tools): json.dump(["man1-fast-breath"], open(os.path.join(job.wd, "sounds_used.json"), "w")); return _made(job, film)
+    _loop(monkeypatch, run); assert FR.main(["agent", "quicksand"]) == 0; said = json.load(open(os.path.join(core.WORK, "said.json"))); assert said["credit"] == RS.SET["credit"]
+    _judges(monkeypatch); FR.door(_kit(tmp_path, film, credit=said["credit"]), "SHC1"); assert json.loads(next(r for r in core.store().rows("Specials") if r["id"] == "SHC1")["steps"])["credit"] == RS.SET["credit"]
+    FR.door(_kit(tmp_path, film), "SHC2"); assert "credit" not in json.loads(next(r for r in core.store().rows("Specials") if r["id"] == "SHC2")["steps"])
 
 
 def test_a_film_whose_saved_list_holds_no_words_or_no_list_is_still_said(monkeypatch, handed, film):

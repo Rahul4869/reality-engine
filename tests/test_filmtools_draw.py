@@ -90,9 +90,11 @@ def test_words_stand_only_while_they_are_said_and_inside_the_frame(job):
     assert not do(job, "caption", file="a.mp4", lines=[{"text": "blood and gore", "from": 0, "to": 1}])["ok"]
 
 
-def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job):
-    assert T.SOUNDS and all(os.path.isfile(p) for p, _s in T.SOUNDS.values())
-    for n in list(T.SOUNDS) + ["low-hit", "crack", "wind", "rising"]: r = do(job, "sound", name=n, seconds=2.0); x, sr = sf.read(os.path.join(job.wd, r["files"][0])); assert r["ok"] and sr == 48000 and np.abs(x).max() > .1 and np.isfinite(x).all() and len(x) <= 2.05 * sr, n
+def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job, monkeypatch):
+    from whatifs import realsounds as RS
+    assert set(T.SOUNDS) == set(RS.SHELF) and all(n in T.TOOLS["sound"]["schema"]["properties"]["name"]["description"] for n in RS.SHELF); r = do(job, "sound", name="breath", seconds=2.0); assert r["ok"] and "no ear" in r["note"] and RS.used(job.wd) == ["breath"]
+    monkeypatch.setattr(RS, "path", lambda n: None); r = do(job, "sound", name="gasp-1", seconds=1.0); assert not r["ok"] and "cannot be had" in r["note"]      # it did not come: said, never raised
+    for n in ["low-hit", "crack", "wind", "rising"]: r = do(job, "sound", name=n, seconds=2.0); x, sr = sf.read(os.path.join(job.wd, r["files"][0])); assert r["ok"] and sr == 48000 and np.abs(x).max() > .1 and np.isfinite(x).all() and len(x) <= 2.05 * sr, n
     r = do(job, "sound", name="a siren", seconds=1.0); assert not r["ok"] and "low-hit" in r["note"]
     r = do(job, "sound", name="body", seconds=10.0, worst=[7.0, 9.0]); assert r["ok"]      # his heart and breath under a whole film (part M's bodytrack)
 

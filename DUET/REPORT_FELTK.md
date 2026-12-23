@@ -44,6 +44,8 @@ FOR A AND M
 - NEW (order of 07:56): look (one moment, one part, large) and check (the exam's question word for word; a flag, never a gate; at most about 14 a film). A: SEAM lacks both names, so filmrun adds them at the start; act() shows pictures of sheet and join only, so the agent asks sheet for look's file. One word in act() saves that turn.
 - THREE jobs, not two: "before" reads the Sheet (lock, proof, money, facts) and hands on names and numbers, model ids too, so the agent's job holds no key that posts, tells or buys. Its files travel in one encrypted artifact.
 - sharpen is by code.
+- M's 27 real sounds are in (FELTM 6 and 7; his patch taken by hand, without its two hunks that undid newer lines). NO EAR HAS HEARD THEM. Their credit line stands on the film's row (Specials, steps.credit): whoever builds the publish step of such a film must put it into the description.
+- The machines book each ask; the seal books only what the loop counted beyond it.
 
 SMALLER CHOICES
 - SHORT_HOOK_TRIES stays 0: its judge scores curiosity and would rewrite a line over pictures already fixed. shortfacts is forced ON in both proofs.

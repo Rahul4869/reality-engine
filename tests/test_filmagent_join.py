@@ -57,7 +57,7 @@ def test_one_film_from_the_agents_start_to_the_private_folder(job, monkeypatch, 
     up = []; monkeypatch.setattr(PUB, "drive_upload", lambda p, n, *a, **k: up.append((n, k.get("public"))) or ("fid", "")); seen = {}; real = FR._gates; monkeypatch.setattr(FR, "_gates", lambda p, m, ep, wd: seen.update(real(p, m, ep, wd)) or seen); monkeypatch.setenv("FILM_EP", one["ep"])
     assert FR.main(["door"]) == 0; out = capfd.readouterr().out; row = next(r for r in core.store().rows("Specials") if r["id"] == one["ep"]); assert row["status"] == FR.STATUS and [n for n, _p in up] == [f"{one['ep']}.mp4", f"{one['ep']}_takes.zip"] and not any(p for _n, p in up)
     assert seen["costguard"][0] == seen["words"][0] == seen["facts"][0] == seen["his_lock"][0] == "pass", seen
-    assert float(next(r for r in core.store().rows(FM.TAB) if r["ep"] == one["ep"])["usd"]) == pytest.approx(one["usd"], abs=1e-3) and {r["item"] for r in core.store().rows("Cost_Log") if r["episode_id"] == one["ep"]} >= {"film_agent", "look"}
+    assert sum(float(r["usd"]) for r in core.store().rows(FM.TAB) if r["ep"] == one["ep"]) == pytest.approx(one["usd"], abs=2e-3) and {r["item"] for r in core.store().rows("Cost_Log") if r["episode_id"] == one["ep"]} >= {"film_agent", "look"}
     assert "Nothing was published" in out and not any(l.lower() in out.lower() for l in LINES)
     film = os.path.join(core.WORK, "in", "film.mp4"); T = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", film], capture_output=True, text=True).stdout); assert 25 <= T <= 35
 
@@ -66,4 +66,4 @@ def test_no_credit_in_the_middle_is_one_card_and_the_money_is_booked(job, monkey
     svc, rc = job(stop=2); assert rc == 1; one = json.load(open(os.path.join(core.WORK, "said.json"))); assert one["stop"] == "no_credit" and not one["film"] and one["usd"] > 0          # nothing was saved: no film
     monkeypatch.setattr(FM, "store", core.store); assert FR.main(["seal"]) == 0; _next_job(monkeypatch, tmp_path); request.getfixturevalue("open_road"); monkeypatch.setenv("FILM_EP", one["ep"])
     from whatifs import steward as STW
-    cards = []; monkeypatch.setattr(STW, "tell_account", lambda who, e, *a, **k: cards.append(who)); assert FR.main(["door"]) == 1 and cards == ["claude"] and float(next(r for r in core.store().rows(FM.TAB) if r["ep"] == one["ep"])["usd"]) == pytest.approx(one["usd"], abs=1e-3)
+    cards = []; monkeypatch.setattr(STW, "tell_account", lambda who, e, *a, **k: cards.append(who)); assert FR.main(["door"]) == 1 and cards == ["claude"] and sum(float(r["usd"]) for r in core.store().rows(FM.TAB) if r["ep"] == one["ep"]) == pytest.approx(one["usd"], abs=2e-3)

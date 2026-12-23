@@ -3,6 +3,7 @@
 # the work folder), "note" (at most 300 characters)} and, one key more than the paper, "api_usd": what this ask cost the API (the look at a picture before its clip) - the run counts it in the API stop (whatifs/filmrun.py, _counted). fn never
 # raises: a bad order is ok False and why. job = {.wd, .script, .left_usd, .topic} and, when it is there, .ep (the name its bill is written under). No key, no Sheet and no address is ever part of an answer.
 import json, math, os, re, subprocess
+from whatifs import realsounds as RS
 from whatifs.core import log, scrub
 
 TOOLS = {}
@@ -548,19 +549,19 @@ def measure(job, r, file):
 
 # ------------------------------------------------------------------ sound
 SR = 48000
-_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
-SOUNDS = {"breath": (os.path.join(_DATA, "breath", "breath.flac"), "seven breaths of a man, quietest first")}      # recordings in the public domain (CC0), each folder names its pages
+SOUNDS = {n: f"{c['what']}, {c['seconds']:.0f} s" for n, c in RS.SHELF.items()}      # real recordings in the public domain (part M's shelf); man1-... and man2-... are one man each
 TONES = {"low-hit": "boom", "crack": "crack", "creak": "creak", "heart": "heart", "rush": "roar", "hiss": "hiss"}      # felt.cue: by code
 BEDS = ("wind", "rising", "water")
 
-@tool("sound", "A sound for the film as a file (Rs 0): a recording, a tone made by code, or `body` = his heart and breath under a whole film. Lay it with join.", ("name", "seconds"), name=_p("string", "breath, low-hit, crack, creak, heart, rush, hiss, wind, water, rising, body"),
+@tool("sound", "A sound for the film as a file (Rs 0): a recording, a tone made by code, or `body` = his heart and breath under a whole film. Lay it with join.", ("name", "seconds"), name=_p("string", "real recordings, asked first: " + "; ".join(f"{n} ({w})" for n, w in SOUNDS.items()) + ". Made by code: low-hit, crack, creak, heart, rush, hiss, wind, water, rising, body"),
       seconds=_p("number", "how long at most", minimum=0.2, maximum=60), worst=_p("array", "body only: [from, to] of the worst seconds; it rises to them", minItems=2, maxItems=2, items={"type": "number", "minimum": 0, "maximum": 60}))
 def sound(job, r, name, seconds, worst=None):
     import numpy as np, soundfile as sf
     from whatifs import bodytrack as BT, felt as F, sound as SD
     n = int(seconds * SR); t = np.arange(n) / SR; rng = np.random.default_rng(11); low = lambda k: SD._smooth(rng.standard_normal(n).astype(np.float32), k); name = name.strip().lower()
-    if name in SOUNDS:
-        x, sr = sf.read(SOUNDS[name][0], dtype="float64"); x = x if x.ndim == 1 else x.mean(1); x = x if sr == SR else np.interp(np.arange(int(len(x) * SR / sr)) * sr / SR, np.arange(len(x)), x); x = x[:n]
+    real = RS.read(name, SR, job.wd); said = "; " + real[1] if real else ""      # written down in the work folder for the description's credits (RS.credit(RS.used(wd)))
+    if real: x = real[0][:n]
+    elif name in SOUNDS: raise Bad(f"the recording '{name}' cannot be had now: another one, or a sound made by code")
     elif name in TONES: x = F.cue(TONES[name], ep(job), SR)[:n]
     elif name == "wind": x = (low(60) * 3 + .25 * low(9)) * (1 + .5 * np.sin(2 * np.pi * .23 * t + 1) + .3 * np.sin(2 * np.pi * .61 * t))
     elif name == "water": x = (low(24) + .3 * low(5)) * (1 + .8 * np.sin(2 * np.pi * .16 * t - 1.4)) ** 2
@@ -569,11 +570,11 @@ def sound(job, r, name, seconds, worst=None):
         w = worst or [seconds * .7, seconds * .9]
         if not 0 <= w[0] < w[1] <= seconds: raise Bad("the worst seconds are not inside the film")
         x = BT.track(seconds, tuple(w), take=sf.read(BT.BREATH, dtype="float64"))
-    else: raise Bad(f"there is no sound '{name[:30]}': {', '.join([*SOUNDS, *TONES, *BEDS, 'body'])}")
+    else: raise Bad(f"there is no sound '{name[:30]}': {', '.join([*TONES, *BEDS, 'body', *SOUNDS])}")
     x = np.asarray(x, np.float64); f = min(len(x) // 4, int(.03 * SR)); x = x / (np.abs(x).max() + 1e-9) * .7
     if name not in TONES and f: x[:f] *= np.linspace(0, 1, f)
     if f: x[-f:] *= np.linspace(1, 0, f)
-    out = _new(job, name, ".wav"); sf.write(out, x.astype(np.float32), SR); return {"files": [_rel(job, out)], "note": f"{len(x) / SR:.1f} s"}
+    out = _new(job, name, ".wav"); sf.write(out, x.astype(np.float32), SR); return {"files": [_rel(job, out)], "note": f"{len(x) / SR:.1f} s{said}"}
 
 def wave(path):
     """The samples of any file with sound, mono at SR."""
