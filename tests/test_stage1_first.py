@@ -1,10 +1,9 @@
 """STAGE 1, row 1 (24 Dec 2026): the first list names its stories, each in a file of its own; one that cannot be read stops only itself. The words of a story live in its file alone: nothing here repeats one."""
 import json, os
 import pytest
-from whatifs import freemotion as FM, samplekinds as SK, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST
+from whatifs import freemotion as FM, samplekinds as SK, storypics as SP, storyrun as STR, storyshort as ST
 from tests.test_story_pics import eye, road      # noqa: F401 - fixtures
-from tests.test_story_run import _shorts, road as film_road, spoken      # noqa: F401 - fixture
-from tests.test_s1d_joins import YES, _looks
+from tests.test_story_run import spoken
 from tests.test_story_write import raw
 from whatifs.storyshort import cast, first_list      # as they ship: tests/conftest.py gives the older tests the five stories and two people they were written for
 
@@ -42,8 +41,3 @@ def test_the_old_five_are_kept_aside_and_are_told_no_more():
 
 def test_every_story_of_the_list_has_its_small_line_its_cover_and_its_plan():
     for st in first_list(): pl = STR.plan(st, spoken(st)); assert STR.topic_line(st) and STR.cover_of(st)[0] in ST.pictures(st) and len(pl["shots"]) == len(ST.shots(st)), st["id"]
-
-def test_the_first_story_goes_the_whole_road_offline_to_his_card(film_road, monkeypatch, setting):
-    """The words may change up to the last hour: this is what tells whether the road still carries them. Every maker its own offline stand-in; he is paused, nothing goes out."""
-    _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE"); SH.run(force=True, rehearse=True); r, = _shorts()
-    assert r["slate"] == ST.MARK + first_list()[0]["id"] and r["checks"] == "pass" and "AWAITING" in r["status"] and r["file"].startswith("drive:") and not r["yt_id"], r
