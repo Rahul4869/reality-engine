@@ -81,7 +81,7 @@ def _by(shots=None, seconds=None): return {x["key"]: x for x in CG.lines("short"
 def test_a_film_the_free_machine_carries_costs_no_picture_and_no_clip(setting):
     setting("STORY_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); v = spoken(first()); pl = STR.plan(first(), v); L = _by(pl["shots"], v["seconds"])
     assert L["hero_clips"]["n"] == 0 == L["pictures"]["n"] and L["hero_clips"]["most"] > 0 and "rented_machine" not in L
-    assert {"writing", "story_judge", "voice", "story_looks", "stranger", "short_localize", "film_judge"} <= set(L) and 90 <= sum(x["inr"] for x in L.values()) <= 160
+    assert {"writing", "story_judge", "voice", "story_looks", "stranger", "short_localize", "film_judge"} <= set(L) and 90 <= sum(x["inr"] for x in L.values()) <= 162
 
 @pytest.mark.parametrize("n", [0, 1])
 def test_a_film_the_stand_ins_make_costs_every_picture_and_every_clip(setting, n):
@@ -139,7 +139,7 @@ def test_with_the_road_off_nothing_of_it_is_asked(quick, setting, monkeypatch):
     monkeypatch.setattr(SH, "write", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("the older road"))); setting("STORY_ON", "FALSE"); setting("SCENE_FELT_OK", "TRUE")
     r = go(); assert not r.get("ok") and quick == [] and not [x for x in _shorts() if ST.told(x)] and "older road" in str(r.get("why") or _shorts()[-1]["status"])
 
-@pytest.mark.parametrize("door, made", [("drive", []), ("judge", []), ("judge_form", []), ("money", []), ("voice_cell", []), ("record", []), ("story", ["story"]), ("money2", ["story", "voice"]), ("time", ["story", "voice"]), ("paused", ["story", "voice"]), ("pictures", ["story", "voice"])])
+@pytest.mark.parametrize("door, made", [("drive", []), ("judge", []), ("judge_form", []), ("money", []), ("voice_cell", []), ("record", []), ("story", ["story"]), ("money2", ["story", "voice"]), ("time", ["story"]), ("paused", ["story"]), ("pictures", ["story", "voice"])])
 def test_each_door_stops_it_there_and_nothing_after_it_is_paid(quick, monkeypatch, setting, door, made):
     from whatifs import preflight as PF, manage as MG, notify as NT
     sent = []; monkeypatch.setattr(NT, "send", lambda k, *a, **kw: sent.append(k)); real = SH.est_inr

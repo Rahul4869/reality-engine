@@ -37,7 +37,7 @@ def test_the_road_ships_off_and_its_book_is_word_for_word():
 def test_the_first_five_are_finished_scripts_without_a_fault():
     five = ST.first_list(); assert [x["id"] for x in five] == IDS
     for st in five:
-        assert ST.faults(st) == [], st["title"]
+        assert [c for c, _say in ST.faults(st)] == (["first_shot"] if st["id"] == "whole-day" else []), st["title"]      # STAGE 1b row 3: it opens with two quick cuts, as it was approved on 23 December: a note, no reason to hold it
         assert len(st["figures"]) <= 4 and len(ST.pictures(st)) <= ST.PICTURES and ST.LEN_S[0] <= ST.seconds(st) <= ST.LEN_S[1] == 59.5 and len(ST.filmed(st)) <= 20
         assert 4 <= len(set(ST.trip(st))) <= 8 and len(ST.trip(st)) >= 5 and st["one_question"]["asked"] <= 3 and st["rule"]      # many situations, one power, one question
     assert sum(ST.beat_words(b) for b in five[0]["beats"]) == 137 and len(five[0]["beats"]) == 12      # the measure: the whole day as it was cut on 23 December
@@ -399,7 +399,7 @@ def test_the_general_answer_is_asked_again_in_the_one_rewrite_and_never_holds(as
     assert all(s["send_to"].count(":") == 1 and "send_to" not in codes(s) for s in ST.first_list())
 
 def test_the_pace_is_the_books_about_three_words_a_second(monkeypatch):
-    assert ST.WPS == 3.0 and "about 3 words a second" in ST.form() and "2.6 words" not in ST.form() and "About 3 words a second while he speaks" in ST.book() and "2.6" not in ST.book() and "2.6" not in ST._file("CRITIQUE.md")
+    assert ST.WPS == 3.0 and "about 3 words a second" in ST.form() and "2.5 to 2.6 words a second over the whole film" in ST.form() and "About 3 words a second while he speaks" in ST.book() and "2.6" not in ST.book() and "2.6" not in ST._file("CRITIQUE.md")
     r = raw(); s = sum(x["seconds"] for x in r["beats"][4]["shots"]); fits = int(3.0 * s); r["beats"][4]["lines"] = [dict(r["beats"][4]["lines"][0], say="word " * fits)]; assert "words" not in codes(ST.read(r))
     r["beats"][4]["lines"][0]["say"] = "word " * (fits + 3); assert "words" in codes(ST.read(r))
 
@@ -421,7 +421,7 @@ def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
     with pytest.raises(ST.Unread, match="begins on shot 5"): ST.read(raw)
 
 def test_the_writer_is_told_the_length_and_what_the_cut_film_taught():
-    f = ST.form(); assert "at most 59 seconds" in f and "45 to 70 seconds" not in f + ST.book() and "never longer than 59.5" in ST.book()
+    f = ST.form(); assert "42 to 59 seconds in all, never more" in f and "45 to 70 seconds" not in f + ST.book() and "never longer than 59.5" in ST.book()
     for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "never two shots in a row that show nobody", "where each hand is", '"shot":'): assert say in f, say
 
 def test_a_figure_that_only_one_shot_names_is_in_no_other_picture_of_its_beat():
