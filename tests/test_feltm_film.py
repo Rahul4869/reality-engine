@@ -85,18 +85,28 @@ def test_a_film_without_money_starts_nothing(film):
 
 
 # ------------------------------------------------------------------ one start, several asks
-def test_a_second_ask_finds_the_machine_warm_and_pays_no_load(film):
-    c, make = film; c.on(); f = make(); a = f.pictures([_scene("a"), _scene("b")]); time.sleep(1.0); b = f.pictures([_scene("c"), _scene("d")])
+@pytest.fixture
+def long(film, monkeypatch): monkeypatch.setattr(FM, "WAIT_S", dict(scene=20, edit=20, clip=20)); return film      # for the tests where a slow PC must not outlast the wait
+
+
+def test_a_warm_ask_is_priced_without_a_start(long, tmp_path):
+    """The last asks of a film are small: what a new start costs is not asked of them, and a new one is not started on so little."""
+    c, make = long; c.on(); left = [4.0]; f = make(lambda: left[0]); f.pictures([_scene("a", n=1)]); left[0] = 0.05; r = f.pictures([_scene("b", n=1)]); assert r["ok"] and "warm" in r["note"], r
+    r = f.edit([_edit("a", [_still(tmp_path / "s.png")], n=1)]); assert not r["ok"] and "money" in r["note"] and len(_starts(c)) == 1
+
+
+def test_a_second_ask_finds_the_machine_warm_and_pays_no_load(long):
+    c, make = long; c.on(); f = make(); a = f.pictures([_scene("a"), _scene("b")]); time.sleep(1.0); b = f.pictures([_scene("c"), _scene("d")])
     assert a["ok"] and b["ok"] and len(a["files"]) == len(b["files"]) == 4, (a, b)
     assert len(set(a["files"] + b["files"])) == 4 * 2 and all(os.path.isfile(x) and x.startswith(f.wd) for x in a["files"] + b["files"])
-    m = _starts(c); assert len(m) == 1 and m[0]["max_containers"] == 1 and m[0]["window"] == WAIT + 2 * CM.SPARE and "loaded" in a["note"] and "warm" in b["note"]
+    m = _starts(c); assert len(m) == 1 and m[0]["max_containers"] == 1 and m[0]["window"] == 20 + 2 * CM.SPARE and "loaded" in a["note"] and "warm" in b["note"]
     u = CP.MODELS["scene"]["usd_s"]; assert a["usd"] > (CM.START_S + CM.TAIL) * u > b["usd"] >= 1.0 * u                                                 # the start on the first; the second of waiting on the second
     z = f.close(); assert f.usd() == pytest.approx(a["usd"] + b["usd"] + z["usd"], abs=2e-3)      # nothing of the count is told to nobody, nothing twice
 
 
-def test_edits_and_clips_stay_warm_as_well(film, tmp_path):
-    c, make = film; c.on(); f = make(); s = _still(tmp_path / "s.png")
-    e = [f.edit([_edit("a", [s], n=1)]) for _ in (0, 1)]; k = [f.clips([_clip(tmp_path, "0", tries=1), _clip(tmp_path, "1", after="0", tries=1)]) for _ in (0, 1)]
+def test_edits_and_clips_stay_warm_as_well(long, tmp_path):
+    c, make = long; c.on(); f = make(); s = _still(tmp_path / "s.png")
+    e = [f.edit([_edit("a", [s], n=1)]), f.pictures([_edit("a", [s], n=1)])]; k = [f.clips([_clip(tmp_path, "0", tries=1), _clip(tmp_path, "1", after="0", tries=1)]) for _ in (0, 1)]
     assert all(r["ok"] for r in e + k), (e, k); assert sorted(x["name"] for x in _starts(c)) == ["edits_it", "takes_it"] and all("warm" in r["note"] for r in (e[1], k[1])) and len(k[1]["files"]) == 2
 
 
@@ -105,13 +115,13 @@ def test_after_the_wait_a_new_one_is_started_and_the_wait_is_owed(film):
     assert b["ok"] and len(_starts(c)) == 2 and "loaded" in b["note"] and "waited for nothing" in b["note"]
 
 
-def test_a_machine_taken_away_between_two_asks_is_replaced_and_both_are_counted(film):
-    c, make = film; c.on(reaped=True); f = make(); a = f.pictures([_scene("a", n=1)]); b = f.pictures([_scene("b", n=1)]); u = CP.MODELS["scene"]["usd_s"]
+def test_a_machine_taken_away_between_two_asks_is_replaced_and_both_are_counted(long):
+    c, make = long; c.on(reaped=True); f = make(); a = f.pictures([_scene("a", n=1)]); b = f.pictures([_scene("b", n=1)]); u = CP.MODELS["scene"]["usd_s"]
     assert b["ok"] and "loaded" in b["note"] and len(_starts(c)) == 2 and b["usd"] > (CM.START_S + CM.TAIL) * u and a["usd"] > (CM.START_S + CM.TAIL) * u
 
 
-def test_all_machines_together_stay_inside_what_is_left(film, monkeypatch, tmp_path):
-    c, make = film; c.on(); monkeypatch.setattr(FM, "WAIT_S", dict(scene=20, edit=20, clip=20)); left = [4.0]; f = make(lambda: left[0]); asked = []; real = FM._Up.ask
+def test_all_machines_together_stay_inside_what_is_left(long, monkeypatch, tmp_path):
+    c, make = long; c.on(); left = [4.0]; f = make(lambda: left[0]); asked = []; real = FM._Up.ask
     def ask(u, order, allow, limit): asked.append((allow - u.told) + sum(o.most() - o.told for o in f.m.values() if o is not u)); return real(u, order, allow, limit)
     monkeypatch.setattr(FM._Up, "ask", ask)
     for r in (lambda: f.pictures([_scene("a", n=1)]), lambda: f.edit([_edit("a", [_still(tmp_path / "s.png")], n=1)]), lambda: f.clips([_clip(tmp_path, "0", tries=1)])):
