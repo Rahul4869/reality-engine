@@ -51,10 +51,10 @@ Mended on the way: one line in four days when no topic is left (shorts2.py:285);
 
 ## CHECKS
 Free rehearsal: green (exit 0) at 46e5eb7b, the last code of this branch but one line of a message's register (8a601526).
-Whole suite, M, file by file at 46e5eb7b: 425 of 608 files so far, the rest runs now. Red: test_asks_22dec (mine, mended 8a601526), test_p1_share (mine, mended 801aa0d1), one test of test_onepr_g (before me), one of test_integration (only because of the folder's name on this machine).
-Red before me too: one test of test_onepr_g.py, one of test_job3_short_formats.py, test_v12_hdgate.py `test_his_window_card`.
+Whole suite, M, all 608 files, at 46e5eb7b: 584 files green (7,291 tests). 18 ran out of time without a red and are run again: s1j_calibrate, stage1b, tools_clip_sound, v12_b10, v12_cutdowns, v12_drawn, v12_drawn_b, v12_drawn_film, v12_drawn_film_b, v12_f301, v12_f302, v12_floor_report, v12_inside, v12_look, v12_motion, v12_owner, v12_release, v12_repairc_2. Red, mine, mended: test_asks_22dec (8a601526), test_p1_share (801aa0d1), test_v12_opening_e2e (23851c6e: its fresh Sheet had LONG_FIRST_FREE on; test only). Red, not mine: one of test_integration (this machine's folder name) and the next line.
+Red before me: one test of test_onepr_g.py, test_v12_hdgate.py `test_his_window_card`; one of test_job3_short_formats.py now and then.
 Changed older tests: v12_owner (kinds), v12_strategy, paused_learn, stage1b, safety and pr10 (workflows), v12_b10 (the month), v12_c18_f9, asks (scene_wait), conftest (new cells off).
 JOINS: troubles-23dec also edits makeup.py and adds `yt_account` (keep mine); safechange-22dec has its own Go back card beside row 16; felt-23dec has feeling.py too.
 
 ## LEFT
-OPEN_ROWS_3's ten orders: built on desk/lastrows-23dec, cut from this head (DUET/REPORT_LASTROWS.md). Rows 21 and 22: built on desk/onlywords2-23dec, cut from desk/g4online-23dec (DUET/REPORT_ONLYWORDS2.md). He said yes to both branches.
+OPEN_ROWS_3's ten orders: built on desk/lastrows-23dec, cut from this head (DUET/REPORT_LASTROWS.md). Rows 21 and 22: built on desk/onlywords2-23dec, cut from desk/g4online-23dec (DUET/REPORT_ONLYWORDS2.md).
