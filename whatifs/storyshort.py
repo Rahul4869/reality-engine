@@ -26,7 +26,6 @@ TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "a
 HEARD = ("", "far", "unseen")      # from where a line is heard: from the front as every line, from far away, or near from somebody the picture does not show (storysound.heard)
 EVENTS = ("", "join", "apart", "miss", "away")      # what a heart does beside beating: two become one, two out of step, one beat missed, fainter and slower with every step
 MUSIC = ("bed", "heart", "out")      # the mood's music; notes on the heart's own beats; none
-HITS = ("bell", "plop", "cup", "tick", "buzz", "glass", "knock", "steps", "door", "chair", "whistle", "horn", "siren", "whoosh", "boom", "splash", "snap", "bonk", "brushing", "coo", "wings", "hiss", "drip", "phone", "lift")      # the sounds code can place on a frame (storysound.hit)
 CARRIES = ("feeling", "sound", "object", "light", "figure", "place_in_frame")
 WPS = 3.0                       # the book's pace: about three words a second while somebody speaks, never faster
 ANYBODY = {"friends", "friend", "anyone", "anybody", "everyone", "everybody", "people", "someone", "somebody", "viewers", "viewer", "family", "others", "the", "a", "an", "my", "your", "his", "her", "their", "to", "all", "who", "likes", "it", "this", "and", "or", "of", "with"}      # words that name nobody in particular: a film is sent to ONE person (ruling 14)
@@ -184,7 +183,7 @@ def read(raw):
         if breath and breath not in ids: raise Unread(f"{at}: {breath} breathes and is no figure")
         hits = []
         for x in _list(s.get("hits"), f"{at}: hits", 0, 6):
-            x = _dict(x, f"{at}: a hit"); hits.append({"what": _pick(x.get("what"), HITS, f"{at}: a hit"), "shot": _i(x.get("shot") or 1, 1, len(got), f"{at}: a hit's shot"), "at": _f(x.get("at") or 0, 0.0, 10.0, f"{at}: a hit's at")})
+            x = _dict(x, f"{at}: a hit"); hits.append({"what": "_".join(re.findall(r"[a-z0-9]+", _need(x.get("what"), f"{at}: a hit", 40).lower())), "shot": _i(x.get("shot") or 1, 1, len(got), f"{at}: a hit's shot"), "at": _f(x.get("at") or 0, 0.0, 10.0, f"{at}: a hit's at"), **({"backwards": True} if x.get("backwards") is True else {})})
         c = _dict(b.get("carry") or {}, f"{at}: carry")
         st["beats"].append({"feeling": _need(b.get("feeling"), f"{at}: feeling", 60), "place": spot, "figures": figs, "lines": lines, "shots": got,
                             "sound": {"room": _t(s.get("room"), 60), "inside_of": inside, "heart": h or ([72, 72] if inside else []), "event": _pick(s.get("event"), EVENTS, f"{at}: event", ""), "breath": breath,
@@ -247,7 +246,7 @@ def shown(st, k):
     b = st["beats"][k - 1]; who = {f["id"]: f["who"] for f in st["figures"]}; s = b["sound"]
     heart = "heart " if s["heart"] else ""
     return " ".join([l["say"] for l in b["lines"]] + [x[c] for x in b["shots"] for c in ("start", "end", "act")] + [who[i] for i in b["figures"]] + [p["words"] for p in st["places"] if p["id"] in {x["place"] for x in b["shots"]}]
-                    + [s["room"], heart, "breath" if s["breath"] else ""] + [h["what"] for h in s["hits"]])
+                    + [s["room"], heart, "breath" if s["breath"] else ""] + [h["what"].replace("_", " ") for h in s["hits"]])
 
 def names(st, k, what): return bool(own(what) & own(shown(st, k)))
 
@@ -326,6 +325,7 @@ def question_of(sid):
 
 def faults(st, past=()):
     """[(code, what is wrong, in the writer's words)] of a read story, [] = none. Aims, not walls: only the codes of BROKEN hold a story, after its one rewrite."""
+    from whatifs import storysound as SS
     from whatifs.org import shortseat as SEAT
     out = []; add = lambda code, say: out.append((code, say)); beats = st["beats"]; n = len(beats); sec = seconds(st); p = st["plant"]
     if not HOLD_S[0] <= sec <= HOLD_S[1]: add("length", f"the story runs {sec:g} s; it must run {LEN_S[0]:g} to {LEN_S[1]:g}")
@@ -339,6 +339,8 @@ def faults(st, past=()):
         for x in b["shots"]:
             if own(x["start"]) == own(x["end"]) or _t(x["start"]).lower() == _t(x["end"]).lower(): add("dead", f"beat {k}: a shot ends as it began ('{x['start'][:60]}')")
             if x["seconds"] > SHOT_MOST_S: add("shot_s", f"beat {k}: a shot of {x['seconds']:g} s; at most {SHOT_MOST_S:g}")
+        for h in b["sound"]["hits"]:
+            if h["what"] not in SS.placed(): add("sound", f"beat {k} places the sound '{h['what']}', of which there is no recording: it would not be heard")
         if not b["question"]: add("question", f"beat {k} leaves no question in the viewer's mind")
         elif any(own(b["question"]) and own(b["question"]) == own(c["question"]) for c in beats[:k - 1]): add("question", f"beat {k} asks a question that was asked before: '{b['question']}'")
         if k > 1:
@@ -417,21 +419,23 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
               "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
-             "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "bed, heart (notes on the heart's own beats) or out",
-             "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>}]},
+             "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "out, bed, or heart (notes on the heart's own beats)",
+             "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>, "backwards": <true only when that sound is played backwards: it then ENDS on this second; else leave it out>}]},
    "question": "what the viewer asks after this beat", "because": "BECAUSE of what in the beat before", "carry": {"kind": "one of @@CARRIES@@", "what": "what is seen or heard at the end of the beat before AND in this one"}}]}
 OPENINGS: five DIFFERENT ways into the same beat 1 (somebody says a thing that stops the thumb; it has already happened; the power seen at work; the one question; something that should not be there). A reader picks one, and its words take the place of beat 1's first line and its picture the place of the first shot's start.
 So each one is spoken by the voice of beat 1's first line, stands in beat 1's place with its people and the plant, lets the first shot's act and end follow from it, and gives away nothing of the end.
 ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one.
 A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five, never two shots in a row that show nobody.
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"); two very short shots of 0.4 to 1 second may do it. Later too a joke's cause is seen on the screen before its effect, never only said.
+WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC COMES ONCE: "out" from beat 1, then "bed" from the one beat where the heart turns, to the end.
 WHAT A PICTURE MAKER CAN HOLD: somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 COUNT BEFORE YOU HAND IT IN: 45 seconds at least and at most 59 seconds in all (a longer film may be blocked); about 3 words a second while somebody speaks, never more in any beat, and the silences placed on purpose; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts at most 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
 
 def form():
+    from whatifs import storysound as SS
     f = FORM
-    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", HITS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (S("STORY_CLIPS", int),)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
+    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (S("STORY_CLIPS", int),)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 
 def cast():
@@ -649,7 +653,7 @@ def write(ep, order=None, now=None):
         seen = retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
         notes, k, why = judge(st, ep, told); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
         _shaped(st, shown, none); found += COLD.missed(st, cold)
-    if not found and not notes: return COLD.mark(st, cold), []
+    if not notes and all(c == "sound" for c, _say in found): return COLD.mark(st, cold), [f"{c}: {say}" for c, say in found]      # a sound nobody has is left out of the film: no rewrite is paid for it
     before = ("YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold")}, separators=(",", ":"))) if st else "Your last answer could not be read."
     two, found2 = _draft(prompt + "\n\n" + before + "\n\nREWRITE IT ONCE. Keep the idea, the plant and what grips. Mend exactly this:\n" + "\n".join(f"- {say}" for _c, say in found + notes) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
                             + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")

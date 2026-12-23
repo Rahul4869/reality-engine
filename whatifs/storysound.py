@@ -1,6 +1,6 @@
 """THE STORY ROAD, its sound (Rs 0, by code, on the voice's real times): place, heart, breath, a music that follows the heart, silence, and every sound on the frame of its cause. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import functools, hashlib, os, re
+import functools, hashlib, json, os, re
 import numpy as np
 
 _SR = 48000
@@ -10,10 +10,13 @@ EARLY_S = 0.4                   # a new room is heard this long before its pictu
 ROOM_OUT_S = 0.5                # ... and is gone this fast when we go inside a body; it comes back as slowly
 HEART_IN, HEART_OUT = 0.67, 0.3      # the heart's peak on the bed's scale (shortab.BED_RMS = 0.1): from inside a body, and beside a room
 ROOM_UNDER, HIT_PEAK, BREATH_PEAK = 0.18, 0.4, 0.12      # the room beside the music; a hit; a breath
-RAIN_ALONE = 0.55               # ... rain where the music is out: it carries the moment and is heard, not guessed (every other room stays low, else it covers the sounds placed in it)
+ALONE = 0.55                    # ... and where the music is out: there the place carries the film, still under the sounds placed in it
 UNDER_DB = 4.5                  # where nobody speaks the music lies this far under the voice (shortab.mix's under_db for a story): the finished coffee date's own balance, whose quiet half seconds are music and heart
 DUCK_DB, DUCK_HITS = 10.5, 0.62 # ... and under every word the music goes this much lower, heart and hits by this share of it (measured in the hand-made film's mix)
-RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "sounds")      # eight real recordings, CC0 (list.json has each one's maker and source)
+RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "sounds")      # real recordings, CC0 (list.json: name, what, maker, source, licence; "place": true = it goes round as a room): the ONLY sounds
+# of places, things and bodies. A sound made by code is none: of nine, a blind ear named one (24 Dec 2026). A new recording is a file and its line in list.json ("level": how loud, 1 = as the others; a stand-in lies lower), no code
+BODY = ("heart", "breath")      # recordings a script never places: the heart and breath columns do
+STOP, GO = "stop", "go"         # two marks a script places like a sound: on this frame the place and all that still sounds is cut dead; on this one it is back
 TWO_HEARTS = 0.42               # two hearts out of step: the second one so many of its own periods later
 JOINED_AT = 0.6                 # ... they beat as one from this share of the beat on
 AWAY_LEAST = 0.12               # a heart one walks away from: how much of it is left at the end
@@ -24,7 +27,7 @@ CAST = {      # a figure's own voice, by its kind (storyshort.VOICES): a name of
     "WOMAN": "Florence",
     "NARRATOR": "",      # the voice that tells the Shorts, whichever it is (storyvoice.voices)
 }
-ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|bath|pool", "water"),
+ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|pool|shower|\bbath\b", "water"),
          (r"street|traffic|city|crossing|road|car\b|train|bus\b|station", "street"), (r"hospital|clinic", "ward"), (r"office|shop|store|lift|kitchen", "hum"), (r"", "air"))
 ROOTS = {"PLAYFUL": 60, "EPIC": 50, "TENDER": 57, "MYSTERY": 52}
 
@@ -35,14 +38,18 @@ def _hz(m): return 440.0 * 2 ** ((m - 69) / 12.0)
 def _peak(x, p=1.0): return x * (p / (float(np.max(np.abs(x))) + 1e-9)) if len(x) else x
 def _rms(x, r): return x * (r / (float(np.sqrt(np.mean(x ** 2))) + 1e-9)) if len(x) else x
 
-def _band(n, lo, hi, rng):
-    """Noise between two pitches, n samples."""
-    X = np.fft.rfft(rng.standard_normal(n)); f = np.fft.rfftfreq(n, 1 / _SR); X *= ((f > lo) & (f < hi))
-    return np.fft.irfft(X, n)
+@functools.lru_cache(maxsize=None)
+def library():
+    """{name: its line} of every recording we have."""
+    with open(os.path.join(RECORDED, "list.json"), encoding="utf-8") as f: return {x["name"]: x for x in json.load(f)["sounds"]}
+
+def placed():
+    """The names a script may place on a frame: what we have a recording of, and the two marks."""
+    return sorted(n for n, x in library().items() if not x.get("place") and n not in BODY) + [STOP, GO]
 
 @functools.lru_cache(maxsize=None)
 def _rec(name):
-    """One of our recordings, its samples at _SR, peak 1; None = it is not there or cannot be read (the sound made by code takes its place)."""
+    """One of our recordings, its samples at _SR, peak 1; None = it is not there or cannot be read: that sound is left out (track says so)."""
     try:
         import soundfile as sf
         x, r = sf.read(os.path.join(RECORDED, f"{name}.ogg"), dtype="float64"); x = x if x.ndim == 1 else x.mean(1); return _peak(x) if r == _SR and len(x) else None
@@ -87,8 +94,8 @@ def _hearts(bs):
     return out
 
 def score(st, clock, total):
-    """All that is heard, as times: {hearts, pulses, inside, silences, rooms, music, hits, breaths}. The one place that reads the script's sound column."""
-    bs = _beats(st, clock); total = float(total); out = {"hearts": _hearts(bs), "inside": [], "silences": [], "rooms": [], "music": [], "hits": [], "breaths": [], "total": total}
+    """All that is heard, as times: {hearts, pulses, inside, silences, rooms, music, hits, backwards, dead, breaths}: a sound played backwards ENDS on its frame; dead = where the place is cut off. The one place that reads the script's sound column."""
+    bs = _beats(st, clock); total = float(total); out = {"hearts": _hearts(bs), "inside": [], "silences": [], "rooms": [], "music": [], "hits": [], "backwards": [], "dead": [], "breaths": [], "total": total}; marks = []
     for k, b, a, e, own in bs:
         s = b["sound"]
         if s["inside_of"]: out["inside"].append((a, e))
@@ -102,10 +109,13 @@ def score(st, clock, total):
         else: q.append(m)
         for h in s["hits"]:
             c = own[h["shot"] - 1]; planned = b["shots"][h["shot"] - 1]["seconds"]; real = float(c["end"]) - float(c["start"])
-            out["hits"].append((frame(float(c["start"]) + min(real - 0.05, h["at"] * real / max(0.1, planned))), h["what"]))
+            (marks if h["what"] in (STOP, GO) else out["backwards" if h.get("backwards") else "hits"]).append((frame(float(c["start"]) + min(real - 0.05, h["at"] * real / max(0.1, planned))), h["what"]))
         if s["breath"]:
             rate = (s["heart"] or [72, 72]); t = a + 0.5
             while t < e - 0.6: p = (t - a) / max(0.1, e - a); out["breaths"].append((round(t, 3), 0.5 + 0.5 * p)); t += 60.0 / (rate[0] + (rate[1] - rate[0]) * p) * 3.5
+    for t, what in marks:
+        if what == STOP and not (out["dead"] and out["dead"][-1][1] == total): out["dead"].append((t, total))
+        if what == GO and out["dead"]: out["dead"][-1] = (out["dead"][-1][0], min(t, out["dead"][-1][1]))
     first = next((r[2] for r in out["rooms"] if r[0] == 0.0), "")
     if first and (not out["rooms"] or out["rooms"][-1][2] != first): out["rooms"].append((max(0.0, total - EARLY_S), total, first))      # the end runs back into second 0
     out["pulses"] = sorted({t for t, _g, k in out["hearts"] if st["beats"][k - 1]["sound"]["inside_of"] and not any(a - 1e-6 <= t < e - 1e-6 for a, e in out["silences"])})
@@ -113,100 +123,20 @@ def score(st, clock, total):
 
 
 # ------------------------------------------------------------------ the sounds themselves
-def beat_sound(gap=0.27):
-    """One heartbeat, lub and dub, peak 1: low as in a chest, with overtones and a soft skin knock that a phone's small speaker can play."""
-    m = int(0.55 * _SR); t = np.arange(m) / _SR; x = np.zeros(m)
-    def thud(at, f, g):
-        u = np.maximum(0.0, t - at); on = t >= at
-        body = sum(w * np.sin(2 * np.pi * f * h * u) * np.exp(-u * d) for h, w, d in ((1, 0.9, 26), (2, 0.8, 30), (4, 0.6, 36), (8, 0.55, 46), (11, 0.35, 60)))
-        x[:] += g * on * body * np.minimum(1.0, u / 0.003)
-    thud(0.0, 58, 1.0); thud(gap, 50, 0.72)
-    return _peak(x)
-
-def breath_sound(rng):
-    """In and out through a half open mouth, about 1.3 s, peak 1."""
-    a, b = int(0.55 * _SR), int(0.7 * _SR); up = _band(a, 700, 4200, rng) * np.sin(np.pi * np.linspace(0, 1, a)) ** 1.5; down = _band(b, 350, 2400, rng) * np.sin(np.pi * np.linspace(0, 1, b) ** 0.6) ** 1.5
-    return _peak(np.concatenate([_peak(up, 0.8), np.zeros(int(0.08 * _SR)), _peak(down)]))
-
-def hit(what, rng):
-    """One of the sounds a script may place (storyshort.HITS), peak 1, starting on its first sample."""
-    def ring(sec, parts): t = np.arange(int(sec * _SR)) / _SR; return sum(w * np.sin(2 * np.pi * f * t + p) * np.exp(-t * d) for f, w, d, p in parts)
-    def knock(f=190.0, d=22.0, sec=0.3): t = np.arange(int(sec * _SR)) / _SR; return np.sin(2 * np.pi * f * t) * np.exp(-t * d) + 0.5 * np.sin(2 * np.pi * f * 3.1 * t) * np.exp(-t * 48) + 0.5 * rng.standard_normal(len(t)) * np.exp(-t * 160)
-    def row(x, times):
-        n = int(max(times) * _SR) + len(x); y = np.zeros(n)
-        for i, at in enumerate(times): j = int(at * _SR); y[j:j + len(x)] += x * (1.0 - 0.12 * (i % 2))
-        return y
-    def hiss(sec, lo, hi, shape): n = int(sec * _SR); return _band(n, lo, hi, rng) * shape(np.linspace(0, 1, n))
-    t = lambda sec: np.arange(int(sec * _SR)) / _SR
-    if _rec(what) is not None: return _rec(what)
-    if what == "bell": x = ring(1.6, ((1320, 1, 3, 0), (2640, 0.6, 4, 0), (3960, 0.35, 6, 0), (5420, 0.25, 8, 0)))
-    elif what == "glass": x = ring(1.2, ((2090, 1, 4, 0), (3310, 0.6, 5, 0), (5230, 0.4, 7, 0)))
-    elif what == "cup": x = np.concatenate([ring(0.05, ((1750, 1, 60, 0), (3900, 0.7, 80, 0))), ring(0.35, ((1580, 0.8, 24, 0), (3120, 0.6, 30, 0), (4700, 0.3, 40, 0)))])
-    elif what == "plop": u = t(0.22); x = np.sin(2 * np.pi * np.cumsum(260 + 900 * (u / 0.22) ** 2) / _SR) * np.sin(np.pi * u / 0.22) ** 0.6
-    elif what == "tick": u = t(0.06); x = np.sin(2 * np.pi * 2300 * u) * np.exp(-u * 120) + 0.5 * rng.standard_normal(len(u)) * np.exp(-u * 260)
-    elif what == "buzz": u = t(0.42); x = np.sign(np.sin(2 * np.pi * 172 * u)) * (0.6 + 0.4 * np.sin(2 * np.pi * 24 * u)) * np.minimum(1.0, np.minimum(u / 0.01, (0.42 - u) / 0.03)); x = x - np.convolve(x, np.ones(9) / 9, "same") * 0.4
-    elif what == "knock": x = row(knock(), (0.0, 0.22, 0.44))
-    elif what == "bonk": x = knock(260, 16, 0.4)              # a head on wood
-    elif what == "snap": u = t(0.12); x = rng.standard_normal(len(u)) * np.exp(-u * 190) + 0.6 * np.sin(2 * np.pi * 1450 * u) * np.exp(-u * 90)
-    elif what == "steps": x = row(knock(120, 30, 0.2) + 0.4 * np.pad(hiss(0.08, 900, 5000, lambda p: 1 - p), (0, int(0.2 * _SR) - int(0.08 * _SR))), (0.0, 0.55, 1.1, 1.65))
-    elif what == "door": x = np.concatenate([_peak(hiss(0.35, 200, 1400, lambda p: np.sin(np.pi * p)), 0.35), knock(95, 14, 0.5)])
-    elif what == "chair": x = np.concatenate([_peak(hiss(0.18, 600, 3000, lambda p: p), 0.5), row(knock(150, 18, 0.35), (0.0, 0.13))])
-    elif what == "whistle": u = t(0.7); x = np.sin(2 * np.pi * np.cumsum(2850 + 130 * np.sign(np.sin(2 * np.pi * 34 * u))) / _SR) * np.minimum(1.0, np.minimum(u / 0.02, (0.7 - u) / 0.05))
-    elif what == "horn": u = t(0.65); x = sum(w * np.sin(2 * np.pi * f * u) for f, w in ((415, 1), (520, 0.9), (830, 0.5), (1040, 0.45), (1660, 0.2))) * np.minimum(1.0, np.minimum(u / 0.02, (0.65 - u) / 0.08))
-    elif what == "siren": u = t(2.4); x = np.sin(2 * np.pi * np.cumsum(np.where((u % 1.2) < 0.6, 660.0, 880.0)) / _SR) * np.sin(np.pi * u / 2.4)
-    elif what == "whoosh": x = hiss(0.6, 300, 5000, lambda p: np.exp(-((p - 0.45) / 0.2) ** 2))
-    elif what == "splash": x = hiss(0.8, 500, 7000, lambda p: np.minimum(1, p / 0.02) * np.exp(-p * 5)) + 0.0
-    elif what == "boom": u = t(1.8); x = np.sin(2 * np.pi * np.cumsum(38 + 70 * np.exp(-u * 9)) / _SR) * np.exp(-u * 2.6) + 0.35 * np.sin(2 * np.pi * np.cumsum(140 + 420 * np.exp(-u * 12)) / _SR) * np.exp(-u * 7) + 0.4 * _peak(_band(len(u), 200, 1800, rng)) * np.exp(-u * 8)
-    elif what == "brushing":                              # a toothbrush: to and fro, the way back a little darker
-        q = [_peak(hiss(0.17, 1900 if i % 2 else 2700, 7000 if i % 2 else 9000, lambda p: np.sin(np.pi * p) ** 1.4), 1.0 - 0.15 * (i % 2)) for i in range(9)]; x = np.concatenate([np.concatenate([a, np.zeros(int(0.02 * _SR))]) for a in q])
-    elif what == "coo":                                   # a pigeon: short, long and rolling, short
-        def note(sec, f0, f1, g): u = t(sec); return g * np.sin(2 * np.pi * np.cumsum(f0 + (f1 - f0) * np.sin(np.pi * u / sec)) / _SR) * np.sin(np.pi * u / sec) ** 0.7 * (1 + 0.45 * np.sin(2 * np.pi * 24 * u)) * (1 + 0.12 * np.sin(2 * np.pi * 7 * u))
-        n = lambda *a: note(*a) + 0.22 * note(a[0], 2 * a[1], 2 * a[2], a[3]); gap = np.zeros(int(0.07 * _SR)); x = np.concatenate([n(0.24, 370, 430, 0.7), gap, n(0.55, 390, 480, 1.0), gap, n(0.3, 370, 410, 0.75)])
-    elif what == "wings":                                 # pigeons that fly up: many flaps, close together, then away
-        x = np.zeros(int(1.7 * _SR))
-        for b in range(3):
-            for i in range(12): _put(x, 0.05 * b + i * (0.105 + 0.012 * b), hiss(0.07, 350, 4200, lambda p: np.minimum(1, p / 0.12) * np.exp(-p * 3.2)), (1.0 - 0.3 * b) * np.exp(-i * 0.13))
-    elif what == "hiss": x = np.concatenate([hiss(0.75, 1800, 10000, lambda p: np.minimum(1, p / 0.03) * np.exp(-p * 2.6)), 0.8 * knock(110, 26, 0.3)])      # a bus door: air, then the door stands
-    elif what == "drip":
-        x = np.zeros(int(1.5 * _SR))
-        for at, f, g in ((0.0, 900, 1.0), (0.42, 1150, 0.7), (0.71, 820, 0.85), (1.2, 1040, 0.75)): u = t(0.13); _put(x, at, np.sin(2 * np.pi * np.cumsum(f * (1 + 0.9 * (u / 0.13) ** 2)) / _SR) * np.exp(-u * 34) * np.minimum(1.0, u / 0.002), g)
-    elif what == "phone":                                 # a phone rings: the same four notes twice
-        x = np.zeros(int(1.6 * _SR))
-        for i in range(8): _put(x, 0.75 * (i // 4) + 0.15 * (i % 4), ring(0.3, ((987.8 * 2 ** ((0, 4, 7, 12)[i % 4] / 12), 1, 13, 0), (1975.5 * 2 ** ((0, 4, 7, 12)[i % 4] / 12), 0.3, 20, 0))))
-    elif what == "lift": x = ring(1.5, ((740, 1, 3.4, 0), (1480, 0.28, 5, 0), (2220, 0.1, 8, 0)))
-    else: raise ValueError(f"no such sound: {what}")
-    return _peak(np.asarray(x, np.float64))
-
 def room_kind(words): return next(k for rx, k in ROOMS if re.search(rx, str(words or "").lower()))
 
+PLACE = {"talk": "cafe", "wind": "high_wind", "water": "river", "hum": "office"}      # a kind of room whose recording has another name than the kind
+def place(words):
+    """Which recorded place a room's words mean: the one whose whole name stands in them (the longest name first), else the one of their kind; it may not be there."""
+    w = str(words or "").lower().replace("car park", "street"); said = set(re.findall(r"[a-z]+", w)); kind = PLACE.get(room_kind(w), room_kind(w))
+    mine = [n for n, x in library().items() if x.get("place") and set(n.split("_")) <= said]; most = max((n.count("_") for n in mine), default=0); mine = [n for n in mine if n.count("_") == most]
+    return kind if kind in mine or not mine else mine[0]
+
 def room(words, n, rng):
-    """The place as one hears it, n samples, the level of the music (shortab.BED_RMS)."""
+    """The place as one hears it, n samples, the level of the music (shortab.BED_RMS): its recording, which is a loop, so any place in it may be the first. None = we have none of it."""
     from whatifs.shortab import BED_RMS
-    kind = room_kind(words); t = np.arange(n) / _SR
-    def slow(per): g = np.interp(t, np.arange(0, n / _SR + 2 * per, per), rng.uniform(0.0, 1.0, int(n / _SR / per) + 3)[:len(np.arange(0, n / _SR + 2 * per, per))]); return g
-    if kind == "talk" and _rec("cafe") is not None: c = _rec("cafe"); x = np.resize(np.roll(c, -int(rng.integers(len(c)))), n)      # a real room; it is a loop, so any place in it may be the first
-    elif kind == "talk":
-        x = sum(_rms(_band(n, f, f * 3.2, rng), 1.0) * slow(0.19) * slow(1.7) for f in (240, 310, 420, 560))
-        for at in np.cumsum(rng.exponential(2.6, max(1, int(n / _SR / 1.5)))): _put(x, float(at), hit("cup", rng), float(rng.uniform(1.0, 2.2)))
-    elif kind in ("rain", "wind"):
-        from whatifs.sound import texture
-        x = texture(kind, n / _SR, str(rng.integers(1 << 30))).mean(1)[:n]; x = np.pad(x, (0, n - len(x))).astype(np.float64)
-        if kind == "wind": x = _rms(x, 1.0) + 0.5 * _rms(_band(n, 400, 1500, rng), 1.0) * slow(0.8)      # what a phone plays of it
-    elif kind == "water": x = _rms(_band(n, 500, 5000, rng), 1.0) * (0.6 + 0.4 * slow(0.07)) + 0.8 * _rms(_band(n, 250, 900, rng), 1.0) * slow(0.05)
-    elif kind == "street": x = _rms(_band(n, 60, 500, rng), 1.0) + 0.7 * _rms(_band(n, 400, 2600, rng), 1.0) * slow(1.3) ** 2
-    elif kind == "ward":
-        x = 0.5 * _rms(_band(n, 90, 700, rng), 1.0); b = _peak(np.sin(2 * np.pi * 980 * np.arange(int(0.09 * _SR)) / _SR) * np.hanning(int(0.09 * _SR)))
-        for at in np.arange(0.4, n / _SR, 1.1): _put(x, float(at), b, 1.6)
-    elif kind == "park":                                  # air in leaves, pigeons now and then, a small bird far off
-        x = 0.35 * _rms(_band(n, 300, 3000, rng), 1.0) * (0.6 + 0.4 * slow(1.1)); c = hit("coo", rng)
-        for at in np.cumsum(rng.uniform(1.9, 3.6, int(n / _SR / 1.9) + 1)) - 1.6: _put(x, float(max(0.0, at)), c, float(rng.uniform(1.2, 2.2)))
-        for at in np.cumsum(rng.uniform(2.5, 5.0, int(n / _SR / 2.5) + 1)):
-            for i in range(3): u = np.arange(int(0.07 * _SR)) / _SR; _put(x, float(at) + 0.12 * i, np.sin(2 * np.pi * np.cumsum(3300 + 900 * np.sin(np.pi * u / 0.07)) / _SR) * np.hanning(len(u)), 0.35)
-    elif kind == "hum": x = _rms(_band(n, 90, 420, rng), 1.0) + 0.35 * _rms(_band(n, 420, 2000, rng), 1.0)
-    else:
-        x = _rms(_band(n, 150, 1800, rng), 0.6)
-        for at in np.arange(0.5, n / _SR, 1.0): _put(x, float(at), hit("tick", rng), 0.7)      # a quiet room: air and a clock
-    return _rms(np.asarray(x, np.float64), BED_RMS)
+    c = _rec(place(words))
+    return None if c is None else _rms(np.resize(np.roll(c, -int(rng.integers(len(c)))), n), BED_RMS)
 
 @functools.lru_cache(maxsize=512)
 def _note(m, sec, kind):
@@ -242,13 +172,13 @@ def tune(mood, n, rng):
     from whatifs.shortab import BED_RMS
     x = np.zeros(n); root = ROOTS[mood]; sec = n / _SR
     if mood == "PLAYFUL":
-        click = _rec("snap") if _rec("snap") is not None else hit("tick", rng)
+        click = _rec("snap")
         for b in range(int(sec / BEAT_S) + 1):
             c = CHORDS[mood][(b // 4) % 4]; t = b * BEAT_S; tone = SONG[b % 16]
             if b % 2 == 0: _put(x, t, _note(c[0] - (0 if b % 4 == 0 or c[0] <= 45 else 5), 0.55, "pluck"), 1.26)
             else:
                 for i, m in enumerate(c[1:]): _put(x, t + 0.006 * i, _note(m, 0.3, "pluck"), 0.63)
-                _put(x, t, click, 0.35)
+                if click is not None: _put(x, t, click, 0.35)
             if tone: _put(x, t, _note(tone, 0.45, "pluck"), 0.89); _put(x, t, _note(tone, 0.9, "box"), 0.32)
     elif mood == "EPIC":
         q = 60 / 84; prog = ((0, 7, 12, 15), (-4, 3, 8, 12), (3, 10, 15, 19), (-2, 5, 10, 14)); bar = 4 * q
@@ -323,15 +253,17 @@ def under(voice, n):
 def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
     """THE STORY'S SOUND UNDER ITS VOICES, written to `path` (mono as stereo, on the scale shortab.mix expects: the music at shortab.BED_RMS where nobody speaks). `keep` = 0
     where a clip's own sound takes the room's place (clipsound.keep); `music(mood, n)` = the mood's bought music or None; `voice` = the voices' file: music, room, heart and
-    hits go down under its words. Returns {path, kind, score, curve}: the curve goes with the clips' own sounds, score["pulses"] to the picture that swells with the heart."""
+    hits go down under its words. What we have no recording of is left out, never made ("left_out"). Returns {path, kind, score, curve, left_out}: the curve goes with the clips' own sounds, score["pulses"] to the picture that swells with the heart."""
     import soundfile as sf
     from whatifs.shortab import BED_RMS
-    sc = score(st, clock, total); n = max(2, int(float(total) * _SR)); rng = _rng(seed, "story"); out = np.zeros(n); low = under(voice, n)
-    alone = ROOM_UNDER + (RAIN_ALONE - ROOM_UNDER) * _gate(n, [(a, b) for a, b, _m, how in sc["music"] if how == "out"], 0.02, 0.25)
+    sc = score(st, clock, total); n = max(2, int(float(total) * _SR)); rng = _rng(seed, "story"); out = np.zeros(n); low = under(voice, n); none = set(); live = 1.0 - _gate(n, sc["dead"], 0.003, 0.003)
+    alone = ROOM_UNDER + (ALONE - ROOM_UNDER) * _gate(n, [(a, b) for a, b, _m, how in sc["music"] if how == "out"], 0.02, 0.25)
     for a, b, words in sc["rooms"]:
         i0, i1 = int(a * _SR), min(n, int((b + ROOM_OUT_S) * _SR))
         if i1 - i0 < 100: continue
-        x = room(words, i1 - i0, rng) * _gate(i1 - i0, [(EARLY_S * 0.75 if a > 0 else 0.0, b - a)], EARLY_S * 0.75, ROOM_OUT_S); out[i0:i1] += x * (alone[i0:i1] if room_kind(words) == "rain" else ROOM_UNDER) * (np.asarray(keep[i0:i1]) if keep is not None and len(keep) >= i1 else 1.0)
+        x = room(words, i1 - i0, rng)
+        if x is None: none.add(place(words)); continue
+        x = x * live[i0:i1] * alone[i0:i1] * _gate(i1 - i0, [(EARLY_S * 0.75 if a > 0 else 0.0, b - a)], EARLY_S * 0.75, ROOM_OUT_S); out[i0:i1] += x * (np.asarray(keep[i0:i1]) if keep is not None and len(keep) >= i1 else 1.0)
     beds = {}
     for a, b, mood, how in sc["music"]:
         if how == "out": continue
@@ -342,14 +274,18 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
     for k, b, a, e, _own in _beats(st, clock):
         x = two(b["sound"]["event"], mood_at(st, k), e - a - 0.1)
         if x is not None: _put(out, a, x, 0.33)
-    out = out * low; body = np.zeros(n); one, quick = beat_sound(), beat_sound(0.21)
-    fast = {round(t, 4) for (t, _g, _k), (u, _h, _l) in zip(sc["hearts"], sc["hearts"][1:]) if u - t < 0.5}
-    for t, g, _k in sc["hearts"]: _put(body, t, quick if round(t, 4) in fast else one, g)
-    for t, g in sc["breaths"]: _put(body, t, breath_sound(rng), BREATH_PEAK * g)
-    for t, what in sc["hits"]: _put(body, t, hit(what, rng), HIT_PEAK)
+    out = out * low; body = np.zeros(n)
+    for t, what, g in [(t, "heart", g) for t, g, _k in sc["hearts"]] + [(t, "breath", BREATH_PEAK * g) for t, g in sc["breaths"]] + [(t, what, HIT_PEAK) for t, what in sc["hits"]] + [(t, "<" + what, HIT_PEAK) for t, what in sc["backwards"]]:
+        x = _rec(what.lstrip("<"))
+        if x is None: none.add(what.lstrip("<")); continue
+        if what[0] == "<": x = x[::-1][-max(1, int(t * _SR)):]; t -= len(x) / _SR
+        end = next((a for a, _b in sc["dead"] if a > t + 1e-6), None) if what not in BODY else None      # what still sounds when all is cut dead ends there
+        if end is not None and int((end - t) * _SR) < len(x): x = x[:max(1, int((end - t) * _SR))]; x = x * _gate(len(x), [(0.0, len(x) / _SR - 0.003)], 0.003, 0.003)
+        _put(body, t, x, g * library().get(what.lstrip("<"), {}).get("level", 1.0))
+    if none: from whatifs.core import log; log(f"a story's sound: no recording of {', '.join(sorted(none))}: left out", "WARN")
     out += body * (1.0 - (1.0 - low) * DUCK_HITS); out *= hush(sc, n); ramp = max(1, int(0.004 * _SR)); out[:ramp] *= np.linspace(0, 1, ramp)
     sf.write(path, np.stack([out, out], 1).astype(np.float32), _SR, subtype="FLOAT")
-    return {"path": path, "kind": "story", "score": sc, "curve": curve(sc, n)}
+    return {"path": path, "kind": "story", "score": sc, "curve": curve(sc, n), "left_out": sorted(none)}
 
 def loud(path):
     """A story's finished mix brought to the Short's loudness, in place: one gain, and what stands over half of full scale is bent, not cut (a heart as loud as a voice would else keep the
