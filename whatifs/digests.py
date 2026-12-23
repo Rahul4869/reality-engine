@@ -134,6 +134,12 @@ def head(kind="daily", now=None):
             y = DS._yardstick(now)
             if y: lines.append(y)
         except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly":                                                              # ONEPOST: a Reel no platform has confirmed for a day - one line, nothing to tap
+        try:
+            from whatifs import release as REL
+            ua = REL.unanswered(now)
+            if ua: lines.append(ua)
+        except Exception as e: log(f"the weekly head's unconfirmed Reels were not read: {scrub(e)[:120]}", "WARN")
     if kind == "weekly":                                                              # UPDATE 1 U11: at most 3 lines of what winning channels do and we cannot yet - after the
         from whatifs import notdone as ND                                             # alarms, "Needs you" and the money lines (never in their place); a line the cut leaves out
         lines += [l for l, _g in ND.week_lines(now)]                                  # stays on the dashboard and waits for the next weekly message (stamped told only once it went)

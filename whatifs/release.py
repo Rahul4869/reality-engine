@@ -17,7 +17,7 @@ OPEN, RETRY = "OPEN", "RETRY"                                                   
 DONE, FLAWED, FAILED = "DONE", "FLAWED", "FAILED"                                  # every row good / up, a row is bad / never went up
 FINAL = (DONE, FLAWED, FAILED, SKIPPED, OFF)
 SENDING = "SENDING"                                                                # ONE run is sending it now: its time and that run's mark stand in `note` (_stamp); every other run leaves the Short alone (_busy)
-SENDING_H, JOB_H = 1, 6                 # hours a SENDING record is left alone; older = its run died: the upload is looked for on the channel first (_look_for), only then sent again
+SENDING_H, JOB_H = 6, 6                 # hours a SENDING record is left alone (ONEPOST: never less than the longest job, 350 minutes); older = its run died: the upload is looked for on the platform first (_look_for, _ask_reel), only then sent again
 CLAIM_WAIT_S, CLAIM_LATE_S = 12, 8      # _claim: seconds between a run's mark and its reading back / the most its own reading and writing may take (always less than the wait)
 PRIVATE_LINE = "a private copy of this Short on Drive could not be cleared up: which one is in the Sheet's Run_Log"      # MEND 4: Actions' log is public, a Drive id is not for it
 YT_SHORT_MAX_S = 180                    # YouTube files an upright or square upload of at most three minutes as a Short (Help 15424877; no API field says so)
@@ -340,6 +340,35 @@ def _look_for(row, rec, now):
     _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",
           sent={"status": {"privacyStatus": "private" if S("HD_GATE_ON", bool) else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
 
+def _mark(sid, platform, now, rec):
+    """ONEPOST: what the sender calls right BEFORE the call that makes a Reel public: its container (Instagram) or video (Facebook) and the try are on record, so
+    this run, or the one after a dead one, can ask the platform (publish.reel_out)."""
+    return lambda box: _save(sid, platform, now, sent=box, tries=int(float((rec or {}).get("tries") or 0)) + 1)
+
+def _ask_reel(platform, sid, rec, now):
+    """ONEPOST, as `_look_for` does for YouTube: an earlier pass sent the call that makes this Reel public and kept no answer (a time-out, a 500, a dead run). Out =
+    adopted on its record, the pass then only finishes it; a clear no = it may be sent again, inside its tries; no answer raises Unsure: it waits."""
+    from whatifs import publish as PUB, publicdoor as DOOR
+    box = _js((rec or {}).get("sent"), {})
+    if _out(rec) or not box.get("container"): return rec
+    nid = PUB.reel_out(platform, box); sent = {k: v for k, v in box.items() if k not in ("container", "at")} if nid else {}
+    if nid:
+        DOOR.record_sent(sid, str(rec.get("sha") or ""), nid)
+        _save(sid, platform, now, native_id=nid, state=OPEN, sent=sent, note="it had gone out on an earlier pass: found and kept, not sent again")
+        log(f"release: {sid}: its Reel on {NAMES[platform]} had gone out on an earlier pass - kept, not sent again", "WARN", sid)
+    else:
+        _save(sid, platform, now, sent=sent)
+        if int(float(rec.get("tries") or 0)) >= max(1, S("RELEASE_TRIES_MAX", int)): raise RuntimeError(f"{NAMES[platform]} says it did not go out")
+    return dict(rec, native_id=nid, sent=sent)
+
+def unanswered(now=None):
+    """ONEPOST: one plain line for the weekly message: the Shorts a platform has not answered about for a day ("" = none). Nothing for him to do."""
+    now = now or now_utc(); ls = []
+    for r in records():
+        at = parse_iso(_js(r.get("sent"), {}).get("at"))
+        if at and not _out(r) and r.get("state") not in FINAL and (now - at).total_seconds() > 86400: ls.append(f"\"{_hook(_short_row(r.get('id')) or {})[:60]}\" ({NAMES[r['platform']]})")
+    return f"Sent, but not confirmed for over a day: {', '.join(ls)}. The platform is asked again by itself; nothing is posted twice." if ls else ""
+
 def _short_row(sid):
     return next((r for r in store().rows("Specials") if r.get("id") == sid and r.get("kind") == "short"), None)
 
@@ -586,13 +615,14 @@ def _instagram(row, path, digest, cov, tx, rec, now):
                 try: curl = link(cov)
                 except Exception as e: log(f"the cover link could not be opened ({scrub(e)[:80]}): Instagram takes the promise frame", "WARN", row["id"])
             off = None if curl or not S("SHORT_THUMB_ON", bool) else PROMISE_FRAME_MS
-            try: mid = PUB.ig_reel(None, cap, curl, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"])
+            try: mid = PUB.ig_reel(None, cap, curl, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"], before=_mark(row["id"], "instagram", now, rec))
+            except PUB.Unsure: raise                                                 # ONEPOST: it may be out - never a second Reel for the cover's sake
             except Exception as e:
                 if not curl: raise
                 # Instagram must FETCH a cover image from a link, and a link can fail on Meta's side: the Reel is never lost for its cover - once more, on the promise frame
                 log(f"Instagram refused the Reel with its cover image ({scrub(e)[:100]}): once more with the promise frame as the cover", "WARN", row["id"])
                 curl = None; off = PROMISE_FRAME_MS
-                mid = PUB.ig_reel(None, cap, None, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"])
+                mid = PUB.ig_reel(None, cap, None, video_path=path, url_fn=lambda: link(path), thumb_offset_ms=off, audio_name=audio, trial=trial, ref=row["id"], before=_mark(row["id"], "instagram", now, rec))
             sent = PUB.ig_reel_params(cap, curl, off, audio, trial)
             DOOR.record_sent(row["id"], digest, mid)                                 # T11 of job 26
             _save(row["id"], "instagram", now, native_id=mid, state=OPEN, sha=digest, sent=sent)      # on record at once (see the YouTube sender)
@@ -623,7 +653,7 @@ def _facebook(row, path, digest, cov, tx, rec, now):
     if not fid:                                                                     # (it is up already: a later pass only reads it back)
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R3", path, "short", now)      # T11 of job 26: the door, first
         try:
-            fid = PUB.fb_reel(None, desc, video_path=path, url_fn=lambda: link(path), ref=row["id"])
+            fid = PUB.fb_reel(None, desc, video_path=path, url_fn=lambda: link(path), ref=row["id"], before=_mark(row["id"], "facebook", now, rec))
             _save(row["id"], "facebook", now, native_id=fid, state=OPEN, sha=digest)                # on record at once (see the YouTube sender)
             DOOR.record_sent(row["id"], digest, fid)                                 # T11 of job 26
         finally:
@@ -661,6 +691,7 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         bad = fit(platform, pr)
         if bad and not (rec or {}).get("native_id"):                                 # the file does not fit this platform: it is not sent there, and never cut to fit
             _save(sid, platform, now, state=SKIPPED, note="; ".join(bad)[:300], receipts={"fit" if platform != "youtube" else "short": [SKIPPED, "; ".join(bad)[:200]]}); return SKIPPED
+        if platform != "youtube": rec = _ask_reel(platform, sid, rec, now)            # ONEPOST: sent before and no answer kept - asked first
         nid, sent, got, rc = _SEND[platform](row, path, digest, cov, tx, rec, now)
         stt = state_of(rc)
         _save(sid, platform, now, native_id=nid, state=stt, sha=digest, sent=sent, got=got, receipts=rc, tries=tries + (0 if (rec or {}).get("native_id") else 1),
@@ -669,6 +700,8 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
     except Exception as e:
         if type(e).__name__ == "Refused":        # T11 of job 26: the door to the public said no - not a try, nothing sent; asked again at the next pass
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"held at the door: {scrub(e)[:200]}"); return RETRY
+        if type(e).__name__ == "Unsure":         # ONEPOST: the platform has not said whether it is out - it waits and is asked at the next pass; the question is no try (_mark counted the sending)
+            _save(sid, platform, now, state=RETRY, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         if type(e).__name__ == "QuotaHeld":      # v12 DRIFT S7 step 22: YouTube's quota is used up - the try is not counted; settle tries again on a later tick, after the reset
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         tries += 1; stt = FAILED if tries >= max(1, S("RELEASE_TRIES_MAX", int)) else RETRY

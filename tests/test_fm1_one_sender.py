@@ -1,5 +1,5 @@
 """Mend 1 of 5 before the Resume (desk, 22 Dec 2026; point 1 of the read of pull request 56): one Short is sent by ONE run - SENDING is on record before the first
-upload and every other run leaves it alone for an hour; a run that died is looked for on the channel before anything is sent again. No keys, no network."""
+upload and every other run leaves it alone for SENDING_H; a run that died is looked for on the channel before anything is sent again. No keys, no network."""
 import datetime as dt, json, os, shutil
 import pytest
 from whatifs import core, release as REL, publish as PUB, publicdoor as DOOR, specials as SP
@@ -60,11 +60,11 @@ def test_two_runs_that_both_read_queued_the_last_mark_written_sends_and_the_othe
     mine = REL._release("SHFM3", None, None, NOW)
     assert n == ONE and out[1]["yt_id"] and "being sent right now" in mine["waiting"], (n, mine)
 
-def test_a_run_too_slow_to_be_sure_of_its_mark_sends_nothing_and_the_short_goes_out_after_the_hour(monkeypatch, setting):
+def test_a_run_too_slow_to_be_sure_of_its_mark_sends_nothing_and_the_short_goes_out_after_the_hold(monkeypatch, setting):
     n = _ready(monkeypatch, setting, "SHFM4"); monkeypatch.setattr(REL, "CLAIM_LATE_S", -1)
     assert "is approved and waits" in SP.approve("SHFM4") and n == NONE and _recs("SHFM4")["youtube"]["state"] == REL.SENDING
-    monkeypatch.setattr(REL, "CLAIM_LATE_S", 8); assert REL.settle(_clock(monkeypatch, 59)) == [] and n == NONE
-    assert REL.settle(_clock(monkeypatch, 61)) == ["SHFM4"] and n == ONE and _row("SHFM4")["status"] == "POSTED"
+    monkeypatch.setattr(REL, "CLAIM_LATE_S", 8); assert REL.settle(_clock(monkeypatch, 359)) == [] and n == NONE
+    assert REL.settle(_clock(monkeypatch, 361)) == ["SHFM4"] and n == ONE and _row("SHFM4")["status"] == "POSTED"
     assert REL.CLAIM_LATE_S < REL.CLAIM_WAIT_S                                            # the proof of the claim rests on it
 
 def test_a_run_that_was_overtaken_stops_at_its_next_platform(monkeypatch, setting):
@@ -83,18 +83,18 @@ def _dies(monkeypatch, setting, sid, name, after):
     with pytest.raises(Cut): print("ANSWER", SP.approve(sid))
     monkeypatch.setattr(PUB, name, real); return n
 
-def test_a_run_that_died_before_its_upload_is_left_alone_for_an_hour_then_sent_once(monkeypatch, setting):
+def test_a_run_that_died_before_its_upload_is_left_alone_for_the_hold_then_sent_once(monkeypatch, setting):
     n = _dies(monkeypatch, setting, "SHFM6", "yt_upload", after=False)
     assert {r["state"] for r in _recs("SHFM6").values()} == {REL.SENDING}
-    assert REL.settle(_clock(monkeypatch, 59)) == [] and "is approved and waits" in SP.approve("SHFM6") and n == NONE
+    assert REL.settle(_clock(monkeypatch, 359)) == [] and "is approved and waits" in SP.approve("SHFM6") and n == NONE
     ok, why = REL.report("SHFM6"); assert not ok and "YouTube Shorts: is being sent" in why
-    assert REL.settle(_clock(monkeypatch, 61)) == ["SHFM6"] and n == ONE and _row("SHFM6")["status"] == "POSTED"
+    assert REL.settle(_clock(monkeypatch, 361)) == ["SHFM6"] and n == ONE and _row("SHFM6")["status"] == "POSTED"
 
 @pytest.mark.parametrize("name,after", [("_ledger_add", False), ("_ledger_add", True)])
 def test_an_upload_that_went_through_before_the_run_died_is_found_and_never_sent_again(monkeypatch, setting, name, after):
     """Cut before the upload ledger's row (only the channel knows) and right after it (the ledger knows)."""
     n = _dies(monkeypatch, setting, "SHFM7", name, after); assert n == dict(NONE, youtube=1) and not _recs("SHFM7")["youtube"]["native_id"]
-    assert REL.settle(_clock(monkeypatch, 61)) == ["SHFM7"] and n == ONE, n
+    assert REL.settle(_clock(monkeypatch, 361)) == ["SHFM7"] and n == ONE, n
     y = _recs("SHFM7")["youtube"]; assert y["native_id"] == "FAKE_SHFM7.mp4" and y["state"] == REL.DONE and _row("SHFM7")["yt_id"] == y["native_id"] and _row("SHFM7")["status"] == "POSTED"
     sent = [json.loads(r["evidence"]) for r in core.store().rows("Feature_Ledger") if r["episode_id"] == "SHFM7" and r["feature"] == DOOR.SENT and "FAKE_SHFM7.mp4" in r["evidence"]]
     assert [x["digest"] for x in sent] == [_row("SHFM7")["sha"]]                           # record_adopted knows the cut
@@ -102,14 +102,14 @@ def test_an_upload_that_went_through_before_the_run_died_is_found_and_never_sent
 
 def test_an_upload_of_a_dead_run_is_found_before_the_rule_can_close_its_record(monkeypatch, setting):
     n = _dies(monkeypatch, setting, "SHFM8", "_ledger_add", after=False); monkeypatch.setattr(REL, "rule", lambda sid, word=False: "its place this month is taken")
-    REL.settle(_clock(monkeypatch, 61))
+    REL.settle(_clock(monkeypatch, 361))
     assert _recs("SHFM8")["youtube"]["native_id"] == "FAKE_SHFM8.mp4" and _row("SHFM8")["status"] == "POSTED" and n["youtube"] == 1
 
 def test_when_youtube_cannot_be_asked_nothing_is_sent_again(monkeypatch, setting):
     n = _dies(monkeypatch, setting, "SHFM9", "_ledger_add", after=False); real = PUB.on_channel
     monkeypatch.setattr(PUB, "on_channel", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("YouTube playlistItems 503")))
-    REL.settle(_clock(monkeypatch, 61)); assert n == dict(NONE, youtube=1) and _recs("SHFM9")["youtube"]["state"] == REL.SENDING
-    monkeypatch.setattr(PUB, "on_channel", real); REL.settle(_clock(monkeypatch, 90)); assert n == ONE and _row("SHFM9")["status"] == "POSTED"
+    REL.settle(_clock(monkeypatch, 361)); assert n == dict(NONE, youtube=1) and _recs("SHFM9")["youtube"]["state"] == REL.SENDING
+    monkeypatch.setattr(PUB, "on_channel", real); REL.settle(_clock(monkeypatch, 390)); assert n == ONE and _row("SHFM9")["status"] == "POSTED"
 
 def test_the_channel_is_read_by_title_time_and_what_no_record_holds(monkeypatch):
     class R:
