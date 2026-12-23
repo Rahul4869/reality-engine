@@ -61,3 +61,10 @@ The ice film was made a third time, and it held the owner to its last second: th
 - What was mended between the first and the third version, so do it right the first time: a dark first frame of boots; plaster and rubber hands; a cloud over the mouth; hair that changed colour; the way out told and not shown.
 A film of yours is laid beside this list before you call it finished: where is it weaker, and can code or one clip mend it?
 Never write a line of that film's voice or captions into the repo: it is not published.
+
+## ADDED 23 Dec 09:45 IST: order 7, WHERE THE MEASURE STILL LOSES AGAINST THE BEST
+A fresh judge set the ice film beside three Shorts it watched the same hour (Zack D. Films, ice, 64.9M views; SixEqualsThree, quicksand, 34.9M; Zack D. Films, skyscraper, 6.6M): close behind, not as good. Its first second is stronger than all three; it loses where a stranger without sound cannot tell WHERE he is. Four rules for the handbook, short; the first is a MUST for the quicksand film:
+1. THE SIDE VIEW. By second 2 to 3 one shot from the side, the ground (or ice, or water) cut open: the surface and what lies under it in one picture, his whole body in it, how deep he is. Come back to the same view each time his state changes: stuck, the sand packs, water runs in, one leg free. Both top quicksand and ice Shorts stand on this view. Order it as a picture first (a clean cut through wet sand, daylight above the line, his legs below it), then clips from it.
+2. ONE PLACE, ONE LANDMARK, the same in every shot (one rock, one groyne, the line of the sea), so that no cut feels like another beach. The hole and the ground keep their shape and colour.
+3. EVERY SHOT CHANGES something: height, place or the state of his body. The same man at the same size with the same open mouth twice in a row = one of them goes. A scream is used once near the start and once at the worst moment, not all through. A clock that has reached its end leaves the picture.
+4. WORDS KEEP ONE HEIGHT, low, clear of the lowest fifth where YouTube lays its own words; anything else on the screen points at the thing it names. Never three texts at once.
