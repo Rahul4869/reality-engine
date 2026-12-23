@@ -2,124 +2,160 @@
  "note": "The first five stories of the story road, finished scripts in the writer's own JSON (whatifs/storyshort.py). Each is told once; then the writer finds its own.",
  "stories": [
   {
-   "id": "coffee-date",
+   "id": "whole-day",
    "title": "What If Your Girlfriend Could Feel Everything You Feel?",
    "well": "LOVE",
-   "moment": "I am crazy about her and I cannot say it.",
+   "moment": "I look calm, but I am scared that I am not good enough for her.",
    "power": "she feels every feeling he has, in her own body",
-   "sign": "a soft gold light that beats at his chest and at once at hers",
+   "rule": "She feels what his body and his heart feel; she never hears a thought.",
+   "one_question": {
+    "question": "Will she find out that he carries a ring for her, and will he dare?",
+    "asked": 2,
+    "answered": 13
+   },
+   "sign": "a thin gold thread of light from his chest to hers: gold is love, red is jealousy, white and trembling is fear, thin and grey is feeling small",
    "mood": {
     "main": "PLAYFUL",
     "second": "TENDER",
-    "turn_beat": 9
+    "turn_beat": 10,
+    "back_beat": 13
    },
    "plant": {
-    "what": "the waiter sets down her cup",
-    "first": "a waiter's hand sets down her cup and he leaves behind her",
-    "pays": 11
+    "what": "a small midnight-blue ring box in her yellow bag",
+    "first": "her open mustard-yellow bag stands in front of the picture and in it lies a small midnight-blue ring box, before the light reaches her",
+    "pays": 13
    },
-   "why_twice": "The first racing heart may have been the waiter's all the time: he goes back to see who set down her cup.",
+   "why_twice": "The last line sends him back to second 0: the box is there first and the light comes after. She had chosen him before she could feel a thing.",
    "figures": [
     {
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: about twenty-four, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: about twenty-four, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow coat with a wide collar, a cream blouse under it, a dark-green skirt."
+     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
     },
     {
-     "id": "WAITER",
-     "who": "the waiter",
-     "voice": "",
-     "words": "The waiter: about twenty-six, tall, very handsome, wavy black hair, strong jaw, warm dark eyes, a white shirt with rolled sleeves, a long dark-green apron."
+     "id": "DAD",
+     "who": "her dad, who is her boss",
+     "voice": "MAN",
+     "words": "Her dad and boss: about fifty-eight, tall, heavy, bald with a grey beard cut short, strong dark eyebrows, a dark-green suit, and black shoes with ONE big gold buckle each."
     },
     {
      "id": "DRESS",
-     "who": "the girl in the red dress",
+     "who": "the woman in the red dress",
      "voice": "",
-     "words": "The girl in the red dress: about twenty-four, long straight black hair, a simple bright red dress, red shoes."
+     "words": "The woman in the red dress: about thirty, long straight black hair, a simple bright red dress to the knee, red shoes with heels."
     }
    ],
    "places": [
     {
-     "id": "CAFE",
-     "words": "a small cafe in the evening, one round table for two at the window, warm lamps, blue dusk outside"
+     "id": "MEETING",
+     "words": "a bright meeting room in the morning, a long pale table, a big glowing screen, tall windows over the city"
+    },
+    {
+     "id": "ROOFS",
+     "words": "warm red and blue roofs of a city seen from above in soft morning light"
+    },
+    {
+     "id": "BUS",
+     "words": "the inside of a city bus in the morning, yellow poles, big windows, sun on the seats"
+    },
+    {
+     "id": "STOP",
+     "words": "a bus stop on a sunny street, green trees, shop windows"
+    },
+    {
+     "id": "DESK",
+     "words": "her desk in a light open office, plants, a desk lamp, the city behind the glass"
+    },
+    {
+     "id": "OFFICE",
+     "words": "a big dark-wood office with a heavy desk, a leather chair and one lamp, evening light through the blinds"
+    },
+    {
+     "id": "DINNER",
+     "words": "a warm old dining room at night, a long table with a white cloth, soup plates, a tall clock on the wall"
+    },
+    {
+     "id": "BRIDGE",
+     "words": "a stone bridge at night, street lamps, dark water with city lights in it"
     }
    ],
    "seeds": [
     {
-     "what": "the girl in the red dress",
-     "first_beat": 3,
-     "matters_beat": 5
+     "what": "the woman in the red dress",
+     "first_beat": 2,
+     "matters_beat": 4
     },
     {
-     "what": "the waiter",
+     "what": "the shoes with the gold buckles",
      "first_beat": 1,
+     "matters_beat": 9
+    },
+    {
+     "what": "a second gold thread from her heart",
+     "first_beat": 7,
+     "matters_beat": 12
+    },
+    {
+     "what": "the small dark-green ring box",
+     "first_beat": 2,
      "matters_beat": 11
     }
    ],
    "beats": [
     {
      "feeling": "startled",
-     "place": "CAFE",
+     "place": "MEETING",
      "figures": [
-      "YOU",
       "SHE",
-      "WAITER"
+      "DAD"
      ],
      "lines": [
       {
        "who": "NARRATOR",
        "tone": "close",
        "say": "What if your girlfriend could feel everything you feel?"
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "amused",
-       "say": "First coffee date. You're too shy to speak."
       }
      ],
      "shots": [
       {
-       "seconds": 2.6,
-       "start": "The young woman, large and close at the cafe table, both hands on her chest, eyes wide, mouth open. A soft gold light glows at her chest and at the chest of the young man opposite, who sits stiff and calm. Behind her the waiter, half out of the picture, is just setting down her cup.",
-       "end": "She leans forward, one hand still on her chest, staring at him; the waiter is gone, only the cup stands there.",
-       "act": "A heart races in her chest and it is not hers: her shoulders jump, she grabs her chest, then looks slowly from her hand to him",
-       "camera": "close, snaps to her face"
+       "seconds": 2.7,
+       "start": "The young woman stands at the bright screen of the meeting room, one arm raised in the middle of a gesture, her face to us. In front of the picture, large, her open mustard-yellow bag with a small midnight-blue ring box in it. Three colleagues at the table; at its head her dad and boss with a pen, gold buckles on his shoes.",
+       "end": "A thin gold thread of light runs from the window into her chest and she is bent forward laughing, one hand over her mouth.",
+       "act": "Something warm hits her in the middle of a word: a gold thread shoots in at the window and into her chest, her shoulders jump, she bursts out laughing and claps her hand over her mouth",
+       "camera": "straight on over the bag, snaps to her face"
       },
       {
-       "seconds": 3.9,
-       "start": "The young man at the cafe table, both hands around a big coffee cup, his mouth half open to say something, ears pink.",
-       "end": "Only his eyes look over the rim of the cup, the cup hides the rest of his face.",
-       "act": "She looks at him and he loses his nerve: he opens his mouth, closes it, lifts the cup and hides behind it",
-       "camera": "close, still for one beat, then a small push in"
+       "seconds": 0.8,
+       "start": "Her dad and boss at the head of the table, his pen stopped in the air, one eyebrow up.",
+       "end": "The eyebrow is higher and the pen lies on the paper.",
+       "act": "He has never heard her laugh in here: the pen stops, his eyebrow climbs",
+       "camera": "close, dead still",
+       "figures": [
+        "DAD"
+       ]
       }
      ],
      "sound": {
-      "room": "cafe",
+      "room": "office",
       "inside_of": "",
       "heart": [
-       120,
-       120
+       96,
+       96
       ],
       "event": "",
       "breath": "",
       "music": "bed",
       "silence": 0,
-      "hits": [
-       {
-        "what": "cup",
-        "shot": 1,
-        "at": 0.3
-       }
-      ]
+      "hits": []
      },
-     "question": "Whose heart is that?",
+     "question": "Why is she laughing?",
      "because": "",
      "carry": {
       "kind": "",
@@ -128,122 +164,69 @@
     },
     {
      "feeling": "in love",
-     "place": "CAFE",
+     "place": "BUS",
      "figures": [
-      "YOU",
-      "SHE"
+      "YOU"
      ],
      "lines": [
       {
        "who": "NARRATOR",
-       "tone": "smile",
-       "say": "So you say:"
-      },
-      {
-       "who": "YOU",
-       "tone": "soft",
-       "say": "Nice coffee."
+       "tone": "warm",
+       "say": "Nine a.m. You're on the bus with a ring for her."
       },
       {
        "who": "NARRATOR",
-       "tone": "warm",
-       "say": "But what she feels is: I'm crazy about you."
+       "tone": "smile",
+       "say": "She gets your butterflies."
       }
      ],
      "shots": [
       {
        "seconds": 2.2,
-       "start": "The young man's face very close, a tiny brave smile, the coffee cup lowered under his chin.",
-       "end": "He nods at the cup, the smile is gone, his eyes ask if that was all right.",
-       "act": "The words come out and are the wrong ones: he smiles too early, nods at the cup, swallows",
-       "camera": "very close, still",
-       "same": 2
+       "start": "The gold thread runs out of an open window and away over the roofs of the city, very fast, towards a small yellow bus far below.",
+       "end": "The gold thread dips down and in at a window of the bus.",
+       "act": "We fly back along the thread to the one it comes from: over chimneys, washing lines, a sleeping cat",
+       "camera": "flies along the thread, low over the roofs",
+       "figures": [],
+       "place": "ROOFS"
       },
       {
-       "seconds": 3.8,
-       "start": "The young woman's face very close, a wave of soft gold light rising from her chest over her neck, her cheeks beginning to turn red.",
-       "end": "She bites back a smile, cheeks glowing red, her head tilted: she is listening to his heart.",
-       "act": "The warm wave of his feeling reaches her face: her cheeks go red, she presses her lips together so as not to smile, then stops and listens",
-       "camera": "very close, slow push in"
+       "seconds": 4.0,
+       "start": "The young man stands in the bus, a small open dark-green ring box in his hand, the gold thread starting at his chest, grinning at the ring; he holds on to nothing.",
+       "end": "He hugs the small green box to his chest with both hands; behind the glass a woman in a red dress waits at the next stop, small.",
+       "act": "He sees her face in his mind when he looks at the ring: he grins like an idiot, bites his lip, hugs the box",
+       "camera": "close, sways with the bus"
       }
      ],
      "sound": {
-      "room": "cafe",
+      "room": "bus",
       "inside_of": "",
-      "heart": [],
+      "heart": [
+       104,
+       104
+      ],
       "event": "",
       "breath": "",
       "music": "bed",
       "silence": 0,
-      "hits": []
+      "hits": [
+       {
+        "what": "whoosh",
+        "shot": 1,
+        "at": 0.1
+       }
+      ]
      },
-     "question": "Does she know it is for her?",
-     "because": "she felt his heart and now waits for his words",
+     "question": "Will she find out about the ring?",
+     "because": "what made her laugh came in at the window, so we follow it back",
      "carry": {
-      "kind": "object",
-      "what": "the coffee cup"
+      "kind": "light",
+      "what": "the gold thread"
      }
     },
     {
-     "feeling": "longing",
-     "place": "CAFE",
-     "figures": [
-      "YOU",
-      "SHE",
-      "DRESS"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "She can hear your heart."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "And she knows what you're about to say."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 2.3,
-       "start": "The young woman's eyes fill the picture, lips a little open, warm light on one side of her face.",
-       "end": "Her eyes have lifted to him, the light on her face is warmer and brighter.",
-       "act": "She hears his heart from inside and nothing else: her eyes lift slowly, her breath stops, the light on her face grows warmer with every beat",
-       "camera": "very close, no shake",
-       "same": 4
-      },
-      {
-       "seconds": 2.7,
-       "start": "The young man close at the table, breathing in, his fingers on the coffee cup; far behind him, small, outside the dark window, a figure in a red dress walks along the street.",
-       "end": "His shoulders are up, his mouth is just opening, rings tremble in the coffee, the small red figure is nearer behind the glass.",
-       "act": "He gathers his courage: he breathes in, his throat moves, his fingers turn the cup until the coffee trembles in rings",
-       "camera": "close, slow push in"
-      }
-     ],
-     "sound": {
-      "room": "",
-      "inside_of": "YOU",
-      "heart": [
-       80,
-       100
-      ],
-      "event": "",
-      "breath": "YOU",
-      "music": "heart",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "Will he say it?",
-     "because": "she stopped to listen, so the room falls away",
-     "carry": {
-      "kind": "sound",
-      "what": "his heart"
-     }
-    },
-    {
-     "feeling": "caught",
-     "place": "CAFE",
+     "feeling": "shock",
+     "place": "BUS",
      "figures": [
       "YOU",
       "SHE"
@@ -251,43 +234,616 @@
      "lines": [
       {
        "who": "SHE",
-       "tone": "wicked",
-       "say": "Did you practise this in the mirror?"
-      },
-      {
-       "who": "YOU",
-       "tone": "quick",
-       "say": "No."
+       "tone": "surprised",
+       "say": "Ow!"
       },
       {
        "who": "NARRATOR",
        "tone": "amused",
-       "say": "Your heart says: eleven times."
+       "say": "Yes. Everything."
       }
      ],
      "shots": [
       {
-       "seconds": 1.9,
-       "start": "The young woman with her chin on her hand, one eyebrow up, half a smile.",
-       "end": "The smile has grown on one side, she waits.",
-       "act": "She knows and lets him wriggle: she puts her chin on her hand and lifts one eyebrow",
-       "camera": "close, a beat of stillness",
-       "same": 4
-      },
-      {
        "seconds": 1.6,
-       "start": "The young man, eyes huge, ears and cheeks glowing red, the gold light jumping at his chest, a spoon rattling on the saucer.",
-       "end": "He is still shaking his head, redder than before.",
-       "act": "His heart gives him away: he shakes his head much too fast, the light at his chest jumps with every beat",
-       "camera": "close, snaps to his face",
-       "same": 6
+       "start": "The bus brakes: the young man tips forward, his forehead against a yellow pole, the small green box flying out of his hand.",
+       "end": "He has caught the green box in the air and holds his forehead with the other hand.",
+       "act": "He held on to nothing: the brakes bite, his forehead meets the pole, he snatches the box out of the air",
+       "camera": "close, jolts with him",
+       "figures": [
+        "YOU"
+       ]
       },
       {
        "seconds": 2.0,
-       "start": "A big candy-coloured thought bubble: the young man in striped pyjamas before a bathroom mirror, a toothbrush held like a microphone, one hand on his heart.",
-       "end": "In the bubble he bows deeply to his own mirror picture.",
-       "act": "In his thoughts he practises like a singer: he sings into the toothbrush, hand on his heart, and bows",
-       "camera": "the bubble grows until it fills the picture"
+       "start": "The young woman in the meeting room grabs her own forehead with both hands, her eyes squeezed shut, the gold thread shaking at her chest.",
+       "end": "One eye is open: her colleagues are looking at each other, who hit her?",
+       "act": "The bump runs down the thread and arrives: she grabs her forehead, cries out, then peeks through her fingers at the others",
+       "camera": "snaps to her face",
+       "figures": [
+        "SHE"
+       ],
+       "place": "MEETING"
+      }
+     ],
+     "sound": {
+      "room": "bus",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "bonk",
+        "shot": 1,
+        "at": 0.5
+       },
+       {
+        "what": "bonk",
+        "shot": 2,
+        "at": 0.0
+       }
+      ]
+     },
+     "question": "So it is not only feelings?",
+     "because": "he looked at the ring and not at the road",
+     "carry": {
+      "kind": "object",
+      "what": "the small green box"
+     }
+    },
+    {
+     "feeling": "a flutter",
+     "place": "STOP",
+     "figures": [
+      "YOU",
+      "DRESS"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "close",
+       "say": "A red dress walks by. One second. More butterflies."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "soft",
+       "say": "Across town, she thinks they're for her."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 3.4,
+       "start": "The young man has just stepped off the bus at the bus stop, the green box still in his hand, the gold thread at his chest; the woman in the red dress walks past him; over his head a big candy-coloured thought bubble opens.",
+       "end": "His head has turned after her; in the bubble he himself, with his own face and hair, rides a white horse with the woman in the red dress past a wedding cake and doves.",
+       "act": "He only wants to look for one second: his head turns by itself, and his brain puts a whole wedding over it",
+       "camera": "close, slides with his turning head"
+      },
+      {
+       "seconds": 2.8,
+       "start": "The young woman at her desk, chin on her hand, a pencil in her fingers, small gold sparks where the gold thread meets her chest.",
+       "end": "Her eyes are closed and she smiles, her head tilted to the warm light.",
+       "act": "She takes it for herself: she sighs, leans her cheek into her hand and closes her eyes",
+       "camera": "close, slow push in",
+       "figures": [
+        "SHE"
+       ],
+       "place": "DESK"
+      }
+     ],
+     "sound": {
+      "room": "street",
+      "inside_of": "",
+      "heart": [
+       120,
+       110
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "plop",
+        "shot": 1,
+        "at": 1.4
+       }
+      ]
+     },
+     "question": "Does she really not notice?",
+     "because": "the bus threw him out at the stop where the red dress waits",
+     "carry": {
+      "kind": "light",
+      "what": "the gold thread"
+     }
+    },
+    {
+     "feeling": "guilty",
+     "place": "STOP",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "quiet",
+       "say": "Then you feel guilty."
+      },
+      {
+       "who": "SHE",
+       "tone": "stiff",
+       "say": "Who. Is. She."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.1,
+       "start": "The young man at the bus stop looks down from the thought bubble to the open green box in his hand, the ring in it, the gold thread trembling at his chest.",
+       "end": "The bubble has burst into drops, his mouth hangs open, the box is pressed shut.",
+       "act": "The ring looks back at him: his eyes drop to it, his smile falls, the bubble bursts over his head",
+       "camera": "close, then down to the ring"
+      },
+      {
+       "seconds": 1.2,
+       "start": "The gold thread over the roofs, seen from above.",
+       "end": "The thread is red from one end to the other and as tight as a string.",
+       "act": "His guilt runs along it: the gold turns red, roof by roof, towards her window",
+       "camera": "races along the thread",
+       "figures": [],
+       "place": "ROOFS"
+      },
+      {
+       "seconds": 2.2,
+       "start": "The young woman at her desk, the red thread at her chest, her smile frozen, a phone at her ear, a pencil in her other fist.",
+       "end": "The pencil is in two pieces and her eyes are narrow.",
+       "act": "First butterflies, then a bad conscience: that is all she needs. Her smile stops, the pencil snaps, she says it very slowly into the phone",
+       "camera": "very close, no shake",
+       "figures": [
+        "SHE"
+       ],
+       "place": "DESK"
+      }
+     ],
+     "sound": {
+      "room": "street",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 3,
+      "hits": [
+       {
+        "what": "plop",
+        "shot": 1,
+        "at": 1.3
+       },
+       {
+        "what": "snap",
+        "shot": 3,
+        "at": 0.3
+       }
+      ]
+     },
+     "question": "What does he say now?",
+     "because": "he was looking at another woman with the ring in his hand",
+     "carry": {
+      "kind": "object",
+      "what": "the green box"
+     }
+    },
+    {
+     "feeling": "terrified",
+     "place": "STOP",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "quick",
+       "say": "Now you're terrified. She feels that, too."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "wicked",
+       "say": "And she likes it."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.0,
+       "start": "The young man at the bus stop stiff as a board, phone at his ear, the thread at his chest white and trembling.",
+       "end": "He runs, the white thread whipping behind him.",
+       "act": "He has no good answer: he goes stiff, swallows, and starts to run",
+       "camera": "close, then he runs out of the picture"
+      },
+      {
+       "seconds": 2.3,
+       "start": "The young woman leans back in her chair at the desk, the white trembling thread at her chest, her fingertips together.",
+       "end": "She has turned once round in her chair and a slow smile begins.",
+       "act": "She feels his knees shake and it feels very good: she leans back, turns the chair slowly, begins to smile",
+       "camera": "slow push in, turns with her",
+       "figures": [
+        "SHE"
+       ],
+       "place": "DESK"
+      }
+     ],
+     "sound": {
+      "room": "street",
+      "inside_of": "",
+      "heart": [
+       130,
+       160
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": []
+     },
+     "question": "What will she do with him?",
+     "because": "she asked, and he has no answer",
+     "carry": {
+      "kind": "light",
+      "what": "the thread"
+     }
+    },
+    {
+     "feeling": "melting",
+     "place": "OFFICE",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "quick",
+       "say": "You run over to explain."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "whisper",
+       "say": "In her boss's office, she feels one kiss twice. Once as her. Once as you."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.6,
+       "start": "The young man at the door of the dark office, out of breath, one finger raised, his mouth open to explain; the young woman has him by the hand.",
+       "end": "She has pulled him in, the door is closing, his finger is still raised.",
+       "act": "He has a whole speech ready and gets one breath of it: she takes his hand and pulls, the speech is gone",
+       "camera": "close on the hands, then up"
+      },
+      {
+       "seconds": 5.1,
+       "start": "The kiss from the side, simple and short: the young man and the young woman beside the heavy desk, two gold lights in their chests, papers and pens beginning to lift from the desk.",
+       "end": "Papers and pens float all around them; a second gold thread starts from her heart towards his chest and stops a finger's width before it.",
+       "act": "She feels it as herself and as him, and the room cannot hold it: they lean in, eyes closed, the papers rise, a thread of her own begins to grow",
+       "camera": "slow half circle around them",
+       "hero": true
+      }
+     ],
+     "sound": {
+      "room": "",
+      "inside_of": "BOTH",
+      "heart": [
+       124,
+       88
+      ],
+      "event": "join",
+      "breath": "",
+      "music": "heart",
+      "silence": 0,
+      "hits": []
+     },
+     "question": "What happens when her thread reaches him?",
+     "because": "he ran all the way to explain, and she does not want to hear it",
+     "carry": {
+      "kind": "light",
+      "what": "the thread"
+     }
+    },
+    {
+     "feeling": "caught",
+     "place": "OFFICE",
+     "figures": [
+      "YOU",
+      "SHE",
+      "DAD"
+     ],
+     "lines": [],
+     "shots": [
+      {
+       "seconds": 1.4,
+       "start": "The brass handle of the office door, close; behind it papers and a gold thread hang in the air.",
+       "end": "The handle is down, the papers are falling, the thread has gone out.",
+       "act": "Somebody is outside: the handle goes down, the light goes out, everything drops",
+       "camera": "very close, no move but a slow push in",
+       "figures": []
+      },
+      {
+       "seconds": 3.5,
+       "start": "Under the heavy desk, low: the young man and the young woman pressed together, before them two black shoes with gold buckles; his head is just hitting the desk top.",
+       "end": "Her mouth is wide open for a cry and his hand lies over it; the shoes with the gold buckles have turned away.",
+       "act": "He bumps his head and makes no sound, but SHE feels it: her mouth opens, his hand is there just in time, both hold their breath until the shoes turn",
+       "camera": "low, still, only their eyes move"
+      }
+     ],
+     "sound": {
+      "room": "office",
+      "inside_of": "",
+      "heart": [
+       140,
+       160
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "door",
+        "shot": 1,
+        "at": 0.2
+       },
+       {
+        "what": "steps",
+        "shot": 2,
+        "at": 0.0
+       },
+       {
+        "what": "bonk",
+        "shot": 2,
+        "at": 1.5
+       }
+      ]
+     },
+     "question": "Did he hear them?",
+     "because": "it is her boss's office and he forgot his pen",
+     "carry": {
+      "kind": "object",
+      "what": "the papers"
+     }
+    },
+    {
+     "feeling": "sweating",
+     "place": "DINNER",
+     "figures": [
+      "YOU",
+      "SHE",
+      "DAD"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "Dinner at her dad's. You know those shoes."
+      },
+      {
+       "who": "DAD",
+       "tone": "calm",
+       "say": "Somebody was in my office."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "stiff",
+       "say": "You stay calm. On the outside."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.7,
+       "start": "Under a white table cloth in the dining room: two black shoes with gold buckles, quite still.",
+       "end": "One of the shoes with the gold buckles taps the floor once.",
+       "act": "The same shoes, and now they have time",
+       "camera": "low, slow push in to the buckles",
+       "figures": []
+      },
+      {
+       "seconds": 2.2,
+       "start": "Her dad at the head of the dinner table, a white napkin in his collar, a spoon in his fist, looking from one to the other.",
+       "end": "His eyes have stopped on us.",
+       "act": "He has thought about it all day: he looks left, looks right, says it, and stops at one of them",
+       "camera": "close, still",
+       "figures": [
+        "DAD"
+       ]
+      },
+      {
+       "seconds": 3.3,
+       "start": "The young man at the dinner table smiles like a stone; beside him the young woman, a spoon of soup half way to her mouth, the white trembling thread between them.",
+       "end": "She shakes from head to foot, the soup has flown off her spoon across the table; he is still smiling.",
+       "act": "He holds everything in and she gets it all: his smile does not move, her hand begins to shake, the soup flies",
+       "camera": "wide enough for both, snaps to the soup",
+       "figures": [
+        "YOU",
+        "SHE"
+       ]
+      }
+     ],
+     "sound": {
+      "room": "a quiet room",
+      "inside_of": "",
+      "heart": [
+       150,
+       150
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "steps",
+        "shot": 1,
+        "at": 0.0
+       },
+       {
+        "what": "cup",
+        "shot": 3,
+        "at": 2.0
+       }
+      ]
+     },
+     "question": "Does he know it was them?",
+     "because": "the shoes were in the office, and now they are under the table",
+     "carry": {
+      "kind": "object",
+      "what": "the shoes with the gold buckles"
+     }
+    },
+    {
+     "feeling": "small",
+     "place": "DINNER",
+     "figures": [
+      "YOU",
+      "SHE",
+      "DAD"
+     ],
+     "lines": [
+      {
+       "who": "DAD",
+       "tone": "quiet",
+       "say": "Can you make her happy?"
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "quiet",
+       "say": "You say yes. She feels how small you feel."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.0,
+       "start": "Her dad wipes one drop of soup from his cheek with the napkin and looks up, no longer angry.",
+       "end": "The napkin lies on the table, his hands are folded, he waits.",
+       "act": "He is a father and he means it: he wipes his cheek, puts the napkin down, folds his hands and asks",
+       "camera": "close, slow push in",
+       "figures": [
+        "DAD"
+       ]
+      },
+      {
+       "seconds": 3.4,
+       "start": "The big dinner table from high above: the young man very small at it, nodding and smiling, the thread at his chest thin and grey; the young woman beside him.",
+       "end": "Her shaking has stopped and she has turned her head and looks at him.",
+       "act": "He says yes and does not believe it: he nods too often, his shoulders come up, the thread goes grey, and she turns and looks at him",
+       "camera": "high above, slowly further up",
+       "figures": [
+        "YOU",
+        "SHE"
+       ]
+      }
+     ],
+     "sound": {
+      "room": "",
+      "inside_of": "YOU",
+      "heart": [
+       90,
+       60
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": []
+     },
+     "question": "Will he still ask her?",
+     "because": "her dad has seen how she shakes, and it frightens him, too",
+     "carry": {
+      "kind": "object",
+      "what": "the soup on the napkin"
+     }
+    },
+    {
+     "feeling": "lost courage",
+     "place": "BRIDGE",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "On the way home, the ring stays in your pocket."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 5.0,
+       "start": "The young man and the young woman walk over the stone bridge at night, one step apart, the thin grey thread between them, her yellow bag closed on her shoulder; in his hand, half out of his pocket, the dark-green box.",
+       "end": "He has stopped behind her, the green box is back in the pocket, and he has turned to the dark water.",
+       "act": "Almost: he looks at her back, the box comes out, his thumb lies on the lid, he pushes it back, his steps stop and he turns to the water",
+       "camera": "walks with them, then stays with him"
+      }
+     ],
+     "sound": {
+      "room": "",
+      "inside_of": "YOU",
+      "heart": [
+       60,
+       46
+      ],
+      "event": "away",
+      "breath": "",
+      "music": "out",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "steps",
+        "shot": 1,
+        "at": 0.2
+       }
+      ]
+     },
+     "question": "Is it over?",
+     "because": "he said yes and felt that it was a lie",
+     "carry": {
+      "kind": "light",
+      "what": "the thin grey thread"
+     }
+    },
+    {
+     "feeling": "struck",
+     "place": "BRIDGE",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "whisper",
+       "say": "Then a heart starts pounding in your chest."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "close",
+       "say": "It isn't yours."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.2,
+       "start": "The dark bridge, empty; from behind a second gold thread comes along the stone rail, strong and bright.",
+       "end": "The gold thread has reached the end of the rail and shines like a lamp.",
+       "act": "What began in the kiss goes on: a thread from HER heart, and this time nothing stops it",
+       "camera": "flies with the thread, low",
+       "figures": []
+      },
+      {
+       "seconds": 3.1,
+       "start": "The gold thread hits the young man in the chest from behind at the bridge rail, his arms fly up.",
+       "end": "He has turned round, one hand on his chest: behind him the young woman stands with both hands on her yellow bag, shaking.",
+       "act": "Somebody else's heart beats in him and nearly knocks him over: he staggers, grabs his chest, turns, and sees her",
+       "camera": "close, whip turn with him",
+       "hero": true
       }
      ],
      "sound": {
@@ -298,265 +854,21 @@
        140
       ],
       "event": "",
-      "breath": "",
+      "breath": "SHE",
       "music": "heart",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "plop",
-        "shot": 3,
-        "at": 0.0
-       }
-      ]
-     },
-     "question": "What else can she hear?",
-     "because": "he breathed in to say it, but she is quicker",
-     "carry": {
-      "kind": "sound",
-      "what": "his heart"
-     }
-    },
-    {
-     "feeling": "happy, then a stab",
-     "place": "CAFE",
-     "figures": [
-      "YOU",
-      "SHE",
-      "DRESS"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "She takes your hand."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "But then your heart skips. And it isn't for her."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.0,
-       "start": "Two hands on the cafe table, hers just taking his, both chests glowing gold; behind the glass the red dress passes the window.",
-       "end": "The two hands are locked, both gold lights shine as one, their faces lean close over the table.",
-       "act": "She laughs and takes his hand: the two lights fall into one beat, they lean closer, he opens his mouth to say it",
-       "camera": "slow, from the hands up to the faces",
-       "hero": true
-      },
-      {
-       "seconds": 1.6,
-       "start": "The young woman's face very close, eyes closed, happy, gold light on her cheek.",
-       "end": "Her eyes are open, the smile stands still.",
-       "act": "She hears one beat missing: her eyes open before she knows why",
-       "camera": "very close, still",
-       "same": 10
-      },
-      {
-       "seconds": 1.9,
-       "start": "The young man's face from the side, soft red light falling on his cheek from the opening door.",
-       "end": "His head has not moved, but his eyes have slid to the side towards the red light.",
-       "act": "Red light touches his cheek and he cannot help it: only his eyes slide away, his face stays with her",
-       "camera": "close, still"
-      }
-     ],
-     "sound": {
-      "room": "",
-      "inside_of": "BOTH",
-      "heart": [
-       90,
-       90
-      ],
-      "event": "join",
-      "breath": "",
-      "music": "heart",
-      "silence": 2,
-      "hits": [
-       {
-        "what": "bell",
-        "shot": 3,
-        "at": 0.2
-       }
-      ]
-     },
-     "question": "Who is it for?",
-     "because": "she heard the truth, so she takes his hand",
-     "carry": {
-      "kind": "light",
-      "what": "the gold light"
-     }
-    },
-    {
-     "feeling": "guilty wonder",
-     "place": "CAFE",
-     "figures": [
-      "YOU",
-      "DRESS"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "amused",
-       "say": "You look for one second. But your brain makes a whole movie."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 1.8,
-       "start": "The young man's eye fills the picture; in the shining dark of the eye stands the tiny girl in the red dress.",
-       "end": "The red dress in his eye has grown, the eye is wide.",
-       "act": "He looks: the pupil grows and the red dress grows in it",
-       "camera": "extremely close, slow push into the eye",
-       "same": 12
-      },
-      {
-       "seconds": 3.6,
-       "start": "A huge candy-coloured thought bubble over the cafe: the young man with a ridiculously big chest and long flowing hair rides a white horse along a beach, the girl in the red dress behind him.",
-       "end": "In the bubble the horse has stopped before a giant wedding cake and the two wave from its top.",
-       "act": "His head runs away with him: in the bubble he gallops along the beach, hair flying, and lands on top of a wedding cake",
-       "camera": "sweeps sideways like a film trailer",
-       "hero": true
-      }
-     ],
-     "sound": {
-      "room": "cafe",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "plop",
-        "shot": 2,
-        "at": 0.0
-       }
-      ]
-     },
-     "question": "Will she notice?",
-     "because": "his eyes slid to the red light on his cheek",
-     "carry": {
-      "kind": "light",
-      "what": "the red light and the red dress"
-     }
-    },
-    {
-     "feeling": "betrayed",
-     "place": "CAFE",
-     "figures": [
-      "YOU",
-      "SHE",
-      "DRESS"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "And across the table, she feels the butterflies. They're not for her."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 4.6,
-       "start": "The young woman at the table, small gold butterflies of light rising from her chest, her smile still there, her eyes no longer smiling.",
-       "end": "She has turned her head and looks past the butterflies at the big bubble above him.",
-       "act": "The butterflies are his and they are for somebody else: her smile stays, her eyes don't, she follows his look slowly, girl, bubble, him",
-       "camera": "close, slides slowly sideways"
-      },
-      {
-       "seconds": 1.7,
-       "start": "The young woman's arm with a coffee spoon stretched up to the candy-coloured bubble.",
-       "end": "The bubble has burst into drops of sugar; behind them the young man turns round, caught.",
-       "act": "She has seen enough: she pokes the bubble with her coffee spoon and it bursts; he spins round",
-       "camera": "quick, then dead still",
-       "same": 15
-      }
-     ],
-     "sound": {
-      "room": "cafe",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "out",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "plop",
-        "shot": 2,
-        "at": 0.5
-       }
-      ]
-     },
-     "question": "What will she do to him?",
-     "because": "his head ran away and she feels all of it",
-     "carry": {
-      "kind": "object",
-      "what": "the bubble"
-     }
-    },
-    {
-     "feeling": "afraid",
-     "place": "CAFE",
-     "figures": [
-      "YOU",
-      "SHE",
-      "WAITER"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "amused",
-       "say": "Now you're afraid. She feels that, too. She likes it."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "She takes her coat. You can't say a word."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 4.0,
-       "start": "The young woman stirs her coffee very slowly, a dangerous little smile, looking at a menu behind which only the hair of the young man is seen; blurred behind her the waiter fills up her cup.",
-       "end": "She has put the spoon down and thanks the waiter over her shoulder; two frightened eyes look over the menu.",
-       "act": "She enjoys his fear: she stirs slowly, never blinking; he sinks behind the menu",
-       "camera": "still, from the side"
-      },
-      {
-       "seconds": 3.4,
-       "start": "The young woman stands beside the table, one arm in her mustard-yellow coat; the young man's hand is stretched out towards her.",
-       "end": "She has turned to go; his hand has stopped in the air, empty.",
-       "act": "He wants to stop her and has no words: his hand reaches out and stops half way in the air",
-       "camera": "close on the hand, then up to his face",
-       "same": 17
-      }
-     ],
-     "sound": {
-      "room": "cafe",
-      "inside_of": "",
-      "heart": [
-       120,
-       100
-      ],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
+      "silence": 1,
       "hits": []
      },
-     "question": "Will he let her go?",
-     "because": "she popped his bubble, now she has him in her hand",
+     "question": "Why is SHE so afraid?",
+     "because": "she felt how small he feels, and she cannot bear it",
      "carry": {
-      "kind": "object",
-      "what": "the coffee spoon"
+      "kind": "sound",
+      "what": "a heart"
      }
     },
     {
-     "feeling": "heartbroken",
-     "place": "CAFE",
+     "feeling": "chosen",
+     "place": "BRIDGE",
      "figures": [
       "YOU",
       "SHE"
@@ -564,174 +876,52 @@
      "lines": [
       {
        "who": "NARRATOR",
-       "tone": "breaking",
-       "say": "At the door, something hits her chest. A pain too big to be hers."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "It's what losing her feels like. To you."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 4.8,
-       "start": "The young woman from behind at the cafe door, one hand on the door handle, the light at her chest turned from gold to blue.",
-       "end": "She has bent forward and holds on to the door frame, the blue light strong, her eyes wide.",
-       "act": "With every step his heart gets fainter in her ear, then the pain hits: she stops, folds forward, holds on to the frame",
-       "camera": "walks with her, then stops when she stops"
-      },
-      {
-       "seconds": 3.7,
-       "start": "Seen from the door across the whole cafe: the young man alone at the table, blue light at his chest, looking at the empty chair and at the hand he had stretched out.",
-       "end": "The young woman's face at the edge of the picture has turned to him; he has not moved.",
-       "act": "He has nobody to hide from now: he does not cry, he only looks at the empty chair, the hand slowly closes",
-       "camera": "long, slow, no shake"
-      }
-     ],
-     "sound": {
-      "room": "cafe",
-      "inside_of": "",
-      "heart": [
-       84,
-       48
-      ],
-      "event": "away",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "Will she go back?",
-     "because": "he could not say a word, so she walks",
-     "carry": {
-      "kind": "feeling",
-      "what": "his hand in the air"
-     }
-    },
-    {
-     "feeling": "moved",
-     "place": "CAFE",
-     "figures": [
-      "YOU",
-      "SHE",
-      "WAITER"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "soft",
-       "say": "So she sits back down."
-      },
-      {
-       "who": "YOU",
-       "tone": "breaking",
-       "say": "Nice coffee."
-      },
-      {
-       "who": "SHE",
        "tone": "smile",
-       "say": "I know."
+       "say": "It was in her bag before she felt any of it."
       }
      ],
      "shots": [
       {
-       "seconds": 5.0,
-       "start": "The young woman sits down at the cafe table again, eyes wet; the young man pushes the cup a little towards her; the waiter passes, blurred, behind the two.",
-       "end": "She laughs with a tear on her cheek and lifts the cup; both chests glow soft gold again.",
-       "act": "He still cannot say it and she answers what she hears: he pushes the cup to her, she laughs, a tear runs",
-       "camera": "slow, hands first, then the two faces"
+       "seconds": 4.6,
+       "start": "The young woman on the bridge holds a small midnight-blue ring box out to the young man, a ring in it, her yellow bag open on her arm, her eyes one big question.",
+       "end": "He holds his own small green box beside the blue one and both laugh with their foreheads together, two gold threads between them.",
+       "act": "She is more afraid than he ever was: her hands shake, he stares at the box, pulls out his own, she sees it, and both burst out laughing",
+       "camera": "close, from the blue box up to her eyes, then on the two boxes"
+      },
+      {
+       "seconds": 1.5,
+       "start": "Inside the dark yellow bag, the small midnight-blue ring box, quite alone.",
+       "end": "The bag is open to a bright morning: the blue box, and behind it the glowing screen of the meeting room; no gold light yet.",
+       "act": "We sink into the bag at night and come out in the morning: first the box, then the light",
+       "camera": "sinks into the bag and out of it again, slowly",
+       "figures": [],
+       "place": "MEETING"
       }
      ],
      "sound": {
-      "room": "cafe",
+      "room": "water",
       "inside_of": "",
       "heart": [
-       66,
-       66
+       120,
+       96
       ],
       "event": "join",
       "breath": "",
       "music": "bed",
       "silence": 0,
-      "hits": []
-     },
-     "question": "Is everything good now?",
-     "because": "she knows now whose pain it was",
-     "carry": {
-      "kind": "light",
-      "what": "the light at his chest"
-     }
-    },
-    {
-     "feeling": "a last shock",
-     "place": "CAFE",
-     "figures": [
-      "YOU",
-      "SHE",
-      "WAITER"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "quick",
-       "say": "Then your heart starts racing. But it isn't yours."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "He brought the first coffee, too."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 2.2,
-       "start": "The young man, large and close at the cafe table, both hands on his chest, eyes wide, mouth open, exactly as she sat at the start; gold light beats at his chest.",
-       "end": "He looks from his hand to her.",
-       "act": "A heart races in his chest and it is not his: his shoulders jump, he grabs his chest, he looks at her",
-       "camera": "close, snaps to his face"
-      },
-      {
-       "seconds": 2.3,
-       "start": "The young woman's face over the cup, her eyes on somebody behind him, a small candy-coloured thought bubble beginning to grow out of her hair.",
-       "end": "The bubble is as large as her head and there is a white horse in it.",
-       "act": "She looks a second too long at somebody behind him: her cheeks go red, a bubble grows",
-       "camera": "close, still",
-       "same": 21
-      },
-      {
-       "seconds": 2.5,
-       "start": "The young man's face, it dawns on him; behind him the waiter's hand sets down a cup.",
-       "end": "The cup stands on the table, the waiter's hand is just leaving, the young man looks straight at us.",
-       "act": "He understands who made her heart race: his eyes go wide and wander slowly to the cup beside him",
-       "camera": "close, slow push in to the cup",
-       "same": 22
-      }
-     ],
-     "sound": {
-      "room": "cafe",
-      "inside_of": "",
-      "heart": [
-       120,
-       130
-      ],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
       "hits": [
        {
-        "what": "cup",
-        "shot": 3,
-        "at": 1.6
+        "what": "tick",
+        "shot": 1,
+        "at": 2.4
        }
       ]
      },
-     "question": "Whose heart was it at the start?",
-     "because": "two hearts can be heard by both, so now he hears hers",
+     "question": "Was the box there all the time?",
+     "because": "she turned it over all day in her bag and now she has felt his doubt",
      "carry": {
       "kind": "object",
-      "what": "the cup"
+      "what": "her yellow bag"
      }
     }
    ]
@@ -742,11 +932,18 @@
    "well": "LOVE",
    "moment": "At two in the morning I write to her, and then I delete it, because it is over.",
    "power": "every deleted message flies to the one it was meant for",
+   "rule": "Every message goes to the one it was meant for in the moment it is deleted; none is ever lost.",
+   "one_question": {
+    "question": "Will she learn that he never stopped caring before he gives her up?",
+    "asked": 1,
+    "answered": 11
+   },
    "sign": "small golden letters that lift off the glass and fly",
    "mood": {
     "main": "PLAYFUL",
     "second": "TENDER",
-    "turn_beat": 5
+    "turn_beat": 5,
+    "back_beat": 12
    },
    "plant": {
     "what": "her thumb on delete",
@@ -759,13 +956,13 @@
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: about twenty-four, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: about twenty-four, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow coat with a wide collar, a cream blouse under it, a dark-green skirt."
+     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
     },
     {
      "id": "MAN",
@@ -786,12 +983,32 @@
      "words": "a small dark bedroom at night, a phone the only light, blue dusk and roofs outside the window"
     },
     {
+     "id": "ROOFS",
+     "words": "blue night roofs, chimneys, one lit window far away"
+    },
+    {
      "id": "RESTAURANT",
      "words": "a small restaurant table for two with one candle, warm lamps, rain on the window"
     },
     {
+     "id": "BIRTHDAY",
+     "words": "the same restaurant table a year ago, almost empty, every lamp out but one"
+    },
+    {
      "id": "HOSPITAL",
      "words": "a clean pale-blue hospital corridor at night with one warm lamp"
+    },
+    {
+     "id": "BEDSIDE",
+     "words": "a small white hospital room in the first sun, a high bed, a big window"
+    },
+    {
+     "id": "STREET",
+     "words": "a night street in the rain, street lamps, wet stones"
+    },
+    {
+     "id": "DOOR",
+     "words": "his own front door at night, warm light from inside on the dark stairs"
     }
    ],
    "seeds": [
@@ -883,7 +1100,9 @@
        "start": "A stream of small golden letters races over blue night roofs, past the whiskers of a surprised cat.",
        "end": "The golden letters dive through a warm lit window.",
        "act": "The words know where she is: they race over the roofs and dive down to her window",
-       "camera": "flies with the letters"
+       "camera": "flies with the letters",
+       "figures": [],
+       "place": "ROOFS"
       },
       {
        "seconds": 2.8,
@@ -1032,7 +1251,7 @@
     },
     {
      "feeling": "hurt",
-     "place": "RESTAURANT",
+     "place": "BIRTHDAY",
      "figures": [
       "SHE"
      ],
@@ -1046,7 +1265,7 @@
      "shots": [
       {
        "seconds": 5.8,
-       "start": "The same restaurant table: the young woman, now in a red dress under her open coat, alone, the chair opposite empty, a birthday candle burning; letters turning from gold to blue float over the table.",
+       "start": "The same restaurant table: the young woman, now in a red dress under her open cardigan, alone, the chair opposite empty, a birthday candle burning; letters turning from gold to blue float over the table.",
        "end": "The birthday candle has burnt down to a stump, she has not moved, the letters are all blue.",
        "act": "She is back in that night: the candle burns down in one breath while she waits and looks at the empty chair",
        "camera": "still, the light changes, nothing else"
@@ -1139,7 +1358,7 @@
     },
     {
      "feeling": "relief",
-     "place": "HOSPITAL",
+     "place": "BEDSIDE",
      "figures": [
       "YOU",
       "MUM"
@@ -1155,7 +1374,7 @@
       {
        "seconds": 5.0,
        "start": "His mother, tiny in a big white hospital bed, cross and wide awake, pointing at the empty place beside the young man, who stands there with the flowers.",
-       "end": "He laughs and cries at once and hides his face in the flowers; she still points.",
+       "end": "He laughs and cries at once and hides his face in the flowers; she still points; one blue letter floats past the window.",
        "act": "She is awake and already cross: she points at the empty place beside him, he breaks into a laugh and a sob together",
        "camera": "close, from her finger to his face"
       }
@@ -1222,7 +1441,7 @@
     },
     {
      "feeling": "hope",
-     "place": "RESTAURANT",
+     "place": "STREET",
      "figures": [
       "SHE"
      ],
@@ -1230,15 +1449,15 @@
      "shots": [
       {
        "seconds": 1.7,
-       "start": "Her chair falls over backwards beside the restaurant table, her coat flying, letters whirling up.",
+       "start": "Her chair falls over backwards beside the restaurant table, her cardigan flying, letters whirling up.",
        "end": "The chair lies on the floor, the door swings.",
        "act": "She cannot sit there one second longer: she jumps up, the chair falls, she is gone",
        "camera": "quick, whips after her",
-       "same": 11
+       "place": "RESTAURANT"
       },
       {
        "seconds": 3.6,
-       "start": "The young woman runs through the rain in a night street, mustard-yellow coat flying, golden letters flying beside her, faster than she is.",
+       "start": "The young woman runs through the rain in a night street, mustard-yellow cardigan flying, golden letters flying beside her, faster than she is.",
        "end": "She is small under the street lamps, the golden letters are far ahead.",
        "act": "She has to be there before he gives up: she runs, slips, runs on, the letters turn gold and fly ahead",
        "camera": "runs beside her, then falls back",
@@ -1321,7 +1540,7 @@
     },
     {
      "feeling": "found",
-     "place": "ROOM",
+     "place": "DOOR",
      "figures": [
       "YOU",
       "SHE"
@@ -1336,7 +1555,7 @@
      "shots": [
       {
        "seconds": 4.0,
-       "start": "The open door of the bedroom: the young woman stands there soaked, hair dripping, two coffees in her hands, out of breath; the young man in front of her in the light of the phone.",
+       "start": "The open front door: the young woman stands there soaked, hair dripping, two coffees in her hands, out of breath; the young man in front of her in the light of the phone.",
        "end": "She holds one of the two coffees out to him, both are smiling.",
        "act": "She ran all the way and has only this one sentence: she catches her breath, says it, holds out the coffee",
        "camera": "close, from the two coffees up to her face"
@@ -1382,9 +1601,9 @@
      "shots": [
       {
        "seconds": 3.0,
-       "start": "The young man's phone on the bed lights up like a lamp, a fountain of golden letters pours out of it and fills the dark bedroom.",
+       "start": "The young man's phone lights up in his hand like a lamp, a fountain of golden letters pours out of it and fills the dark bedroom; one of the two coffees in his other hand.",
        "end": "The whole room glows gold; he is reading, his mouth open.",
-       "act": "Now hers come: the phone jumps on the bed, letters pour out, he begins to read",
+       "act": "Now hers come: the phone jumps in his hand, letters pour out, he begins to read",
        "camera": "low, rises with the letters"
       },
       {
@@ -1437,72 +1656,96 @@
    "id": "every-rule",
    "title": "What If You Were The Only One Allowed To Break Every Rule?",
    "well": "FORBIDDEN",
-   "moment": "I want to do the one thing nobody may do, and not be alone doing it.",
+   "moment": "I want to do the one thing I may not do, and I do not dare.",
    "power": "every rule stops at his feet",
+   "rule": "Nobody may stop him, ever. So nothing he does takes any courage.",
+   "one_question": {
+    "question": "Will he dare the one thing that no rule forbids: her?",
+    "asked": 3,
+    "answered": 13
+   },
    "sign": "a gold band on his wrist that glows with every rule he breaks",
    "mood": {
     "main": "PLAYFUL",
     "second": "TENDER",
-    "turn_beat": 8
+    "turn_beat": 8,
+    "back_beat": 12
    },
    "plant": {
-    "what": "the girl crosses on red",
+    "what": "the young woman crosses on red",
     "first": "far behind him the young woman crosses on red as well and nobody stops her",
-    "pays": 11
+    "pays": 13
    },
-   "why_twice": "She has been crossing on red behind him since the first second: he goes back and finds her.",
+   "why_twice": "She crosses on red behind him in the first second: he goes back and finds her there.",
    "figures": [
     {
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: about twenty-four, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: about twenty-four, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow coat with a wide collar, a cream blouse under it, a dark-green skirt."
+     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
     },
     {
      "id": "POLICEMAN",
      "who": "the policeman",
      "voice": "",
-     "words": "The policeman: about fifty, round, big white moustache, dark-blue uniform with silver buttons, white gloves, a flat cap."
+     "words": "The policeman: about fifty, round, a big white moustache, a dark-blue uniform with silver buttons, white gloves, a flat cap."
     },
     {
-     "id": "BOSS",
-     "who": "the boss",
-     "voice": "",
-     "words": "The boss: about fifty-five, heavy, bald, a grey moustache, a dark-blue suit with a red tie."
+     "id": "WATCHMAN",
+     "who": "the watchman",
+     "voice": "MAN",
+     "words": "The watchman: about seventy, thin, a long grey beard, a dark-red uniform coat with brass buttons, a flat cap, a brass lantern in his hand."
     }
    ],
    "places": [
     {
-     "id": "STREET",
-     "words": "a wide city crossing at evening, a red traffic light, cars standing in rows, warm shop windows, blue dusk"
+     "id": "CROSSING",
+     "words": "a wide city crossing at evening, a big red traffic light, rows of waiting cars, warm shop windows, blue dusk"
     },
     {
-     "id": "OFFICE",
-     "words": "a big dark office on a high floor at night, city lights behind the window, one desk lamp, a heavy leather chair"
+     "id": "BAKERY",
+     "words": "a small old bakery, warm yellow light, a window full of cakes, a glass door"
+    },
+    {
+     "id": "MUSEUM",
+     "words": "a huge museum hall at night, a dinosaur skeleton as long as a bus, red ropes, moonlight from a glass roof"
+    },
+    {
+     "id": "RIVER",
+     "words": "a wide black river at night between lit houses, the lamps of the city in the water"
+    },
+    {
+     "id": "TOWER",
+     "words": "the room behind the big glowing dial of a clock tower at night, brass wheels, dust in the warm light"
     }
    ],
    "seeds": [
     {
-     "what": "the boss",
-     "first_beat": 3,
-     "matters_beat": 5
+     "what": "the watchman's lantern",
+     "first_beat": 7,
+     "matters_beat": 8
     },
     {
-     "what": "steps in the corridor",
-     "first_beat": 3,
-     "matters_beat": 4
+     "what": "the big cake",
+     "first_beat": 2,
+     "matters_beat": 10
+    },
+    {
+     "what": "steps on the stairs",
+     "first_beat": 7,
+     "matters_beat": 8
     }
    ],
    "beats": [
     {
      "feeling": "cheeky",
-     "place": "STREET",
+     "place": "CROSSING",
      "figures": [
       "YOU",
       "SHE",
@@ -1517,19 +1760,19 @@
      ],
      "shots": [
       {
-       "seconds": 2.6,
-       "start": "The young man strolls over the crossing under a big red traffic light, an ice cream in his hand, a gold band glowing on his wrist, all cars standing still. The policeman salutes him. Far behind him the young woman crosses on red as well; nobody looks at her.",
-       "end": "He is in the middle of the crossing, licking the ice cream, the policeman still salutes, she has reached the other side.",
-       "act": "The red light is not meant for him: he strolls, licks his ice cream, lifts one finger to the policeman, who salutes",
+       "seconds": 2.7,
+       "start": "The young man strolls over the crossing under a big red traffic light, a gold band glowing on his wrist, all cars standing still. The policeman salutes him. Far behind him the young woman crosses on red as well; nobody looks at her.",
+       "end": "He stands in the middle of the crossing and takes a bow; she has reached the other side.",
+       "act": "The red light is not meant for him: he strolls, lifts one finger to the policeman, who salutes, and bows to the cars",
        "camera": "low, from his shoes up"
       },
       {
-       "seconds": 2.4,
-       "start": "Close on the gold band on his wrist, glowing, the red light reflected in it.",
-       "end": "The band glows brighter, his fingers wiggle.",
-       "act": "One more rule broken: the band flares, he looks at it and grins",
-       "camera": "very close, still",
-       "same": 1
+       "seconds": 2.2,
+       "start": "The big red traffic light from below, rows of headlights waiting under it.",
+       "end": "A gold shimmer runs over the red glass and more cars have stopped behind.",
+       "act": "The whole city waits for one man: more and more headlights stop",
+       "camera": "slow push in to the light",
+       "figures": []
       }
      ],
      "sound": {
@@ -1542,13 +1785,13 @@
       "silence": 0,
       "hits": [
        {
-        "what": "glass",
+        "what": "horn",
         "shot": 2,
-        "at": 0.2
+        "at": 0.5
        }
       ]
      },
-     "question": "What would he do first?",
+     "question": "What will he do with it?",
      "because": "",
      "carry": {
       "kind": "",
@@ -1556,721 +1799,26 @@
      }
     },
     {
-     "feeling": "daring",
-     "place": "STREET",
+     "feeling": "greedy",
+     "place": "BAKERY",
      "figures": [
       "YOU",
       "SHE"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "smile",
-       "say": "For a year you've wanted to ask her."
-      },
-      {
-       "who": "YOU",
-       "tone": "whisper",
-       "say": "Come. I'll show you something you're not allowed to see."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.2,
-       "start": "The young woman at the other side of the crossing turns round, surprised, the wind in her hair; the young man stands before her.",
-       "end": "He holds out his hand with the glowing gold band; she looks at the hand.",
-       "act": "Because he may do anything, he does the thing he never dared: he swallows, holds out his hand, the band glows",
-       "camera": "close, from his face to the hand"
-      },
-      {
-       "seconds": 3.6,
-       "start": "Two hands, hers just above his, the gold band between them.",
-       "end": "Her hand lies in his and he pulls her along.",
-       "act": "She thinks for one second about everything that is forbidden, then takes the hand",
-       "camera": "very close, then whips after them",
-       "same": 3
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "Where is he taking her?",
-     "because": "nobody can say no to him now",
-     "carry": {
-      "kind": "light",
-      "what": "the gold band"
-     }
-    },
-    {
-     "feeling": "thrill",
-     "place": "OFFICE",
-     "figures": [
-      "YOU",
-      "SHE"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "The boss's office. At night. His chair. His chocolates."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.4,
-       "start": "The young woman spins in the heavy leather chair of the boss in the dark office, city lights behind her, a portrait of the bald boss with his grey moustache on the wall; the gold band is the only other light.",
-       "end": "The chair has stopped, she has a chocolate in her mouth and a finger on her lips.",
-       "act": "Nobody is there and they whisper all the same: she spins, stops, steals a chocolate, puts a finger on her lips",
-       "camera": "slides sideways past the desk lamp"
-      },
-      {
-       "seconds": 3.1,
-       "start": "Under the desk two high shoes stand alone on the carpet; two pairs of feet, hers bare.",
-       "end": "Her bare toes have touched his sneaker; a thin line of light lies under the door behind.",
-       "act": "She slips out of her shoes: her toes curl into the carpet and touch his shoe",
-       "camera": "very low, still"
-      }
-     ],
-     "sound": {
-      "room": "",
-      "inside_of": "BOTH",
-      "heart": [
-       78,
-       92
-      ],
-      "event": "apart",
-      "breath": "",
-      "music": "heart",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "steps",
-        "shot": 2,
-        "at": 1.4
-       }
-      ]
-     },
-     "question": "Will anybody come?",
-     "because": "she took his hand and he promised something forbidden",
-     "carry": {
-      "kind": "light",
-      "what": "the gold band is the only light"
-     }
-    },
-    {
-     "feeling": "almost",
-     "place": "OFFICE",
-     "figures": [
-      "YOU",
-      "SHE"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "Nobody can stop you."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "But listen."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.7,
-       "start": "The young woman sits on the edge of the boss's desk, the young man before her, foreheads almost touching, the gold band lighting both faces.",
-       "end": "They have stopped laughing, one breath between them, eyes half closed.",
-       "act": "The laughing stops by itself: she looks at his mouth, he forgets to breathe, they come closer",
-       "camera": "slow, close, no shake",
-       "hero": true
-      },
-      {
-       "seconds": 2.6,
-       "start": "The door of the dark office, light under it, the shadow of two feet in the light.",
-       "end": "The door handle has begun to turn.",
-       "act": "The steps they heard have stopped at the door: the light under it widens, the handle turns",
-       "camera": "very slow push in to the handle"
-      }
-     ],
-     "sound": {
-      "room": "",
-      "inside_of": "BOTH",
-      "heart": [
-       100,
-       130
-      ],
-      "event": "join",
-      "breath": "YOU",
-      "music": "heart",
-      "silence": 2,
-      "hits": [
-       {
-        "what": "steps",
-        "shot": 1,
-        "at": 0.6
-       },
-       {
-        "what": "steps",
-        "shot": 1,
-        "at": 2.2
-       }
-      ]
-     },
-     "question": "Who is it?",
-     "because": "her shoes are off and the steps come nearer",
-     "carry": {
-      "kind": "sound",
-      "what": "the steps"
-     }
-    },
-    {
-     "feeling": "absurd relief",
-     "place": "OFFICE",
-     "figures": [
-      "YOU",
-      "SHE",
-      "BOSS"
      ],
      "lines": [
       {
        "who": "NARRATOR",
        "tone": "amused",
-       "say": "The boss. He looks at your wrist."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "stiff",
-       "say": "Take all the time you need, sir."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.2,
-       "start": "The boss fills the open door of the office, light behind him, mouth open to shout, looking at the two on his desk.",
-       "end": "His eyes have found the glowing gold band and his mouth has closed.",
-       "act": "He sees the band and swallows his own shout: his chest sinks, his chin trembles, he bows",
-       "camera": "straight on, still"
-      },
-      {
-       "seconds": 2.6,
-       "start": "The boss, small now, closes the door very softly with two fingers.",
-       "end": "Only the line of light under the door is left.",
-       "act": "He must not disturb him: he bows, walks backwards, closes the door without a sound",
-       "camera": "still",
-       "same": 9
-      }
-     ],
-     "sound": {
-      "room": "office",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "out",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "door",
-        "shot": 2,
-        "at": 1.8
-       }
-      ]
-     },
-     "question": "Is there anything he cannot do?",
-     "because": "the handle turned and it is his boss",
-     "carry": {
-      "kind": "sound",
-      "what": "the door"
-     }
-    },
-    {
-     "feeling": "cold",
-     "place": "OFFICE",
-     "figures": [
-      "YOU",
-      "SHE"
-     ],
-     "lines": [
-      {
-       "who": "SHE",
-       "tone": "calm",
-       "say": "So nothing can ever happen to you?"
-      },
-      {
-       "who": "YOU",
-       "tone": "laughing",
-       "say": "Nothing!"
-      },
-      {
-       "who": "SHE",
-       "tone": "quiet",
-       "say": "Then it wasn't brave."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.6,
-       "start": "The young woman on the edge of the desk, no longer smiling, looking at the closed door; the young man beside her laughs.",
-       "end": "She has turned to him and looks at the gold band, he is still laughing.",
-       "act": "The danger is gone and so is the thrill: her smile goes out, she slides down from the desk and looks at the band",
-       "camera": "close on her, he laughs out of focus",
-       "same": 7
-      },
-      {
-       "seconds": 2.9,
-       "start": "The young woman in her mustard-yellow coat at the door, shoes in her hand.",
-       "end": "She is gone; he stands alone in the light of the band.",
-       "act": "She takes her coat because it was only a game for him: she looks back once and goes; his laugh dies",
-       "camera": "still, he gets smaller"
-      }
-     ],
-     "sound": {
-      "room": "office",
-      "inside_of": "",
-      "heart": [
-       80,
-       60
-      ],
-      "event": "away",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "Did he lose her?",
-     "because": "nobody can touch him, so nothing he did was for her",
-     "carry": {
-      "kind": "feeling",
-      "what": "the thrill at the door"
-     }
-    },
-    {
-     "feeling": "empty",
-     "place": "STREET",
-     "figures": [
-      "YOU"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "Every light turns green. Every door opens. The cake is free. It tastes of nothing."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.4,
-       "start": "The young man walks down the evening street, every traffic light turning green before him, shop doors opening by themselves, a baker holding out a huge cake; he does not look at any of it.",
-       "end": "He is through, everything is open behind him, his head is down.",
-       "act": "The world makes room and he does not care: doors open, he walks past, hands in his pockets",
-       "camera": "walks backwards before him"
-      },
-      {
-       "seconds": 3.0,
-       "start": "Close on the young man with a fork of cake in his mouth, chewing slowly, the gold band dull on his wrist.",
-       "end": "He has put the fork down.",
-       "act": "It tastes of nothing: he chews, stops, puts the fork down and looks at the band",
-       "camera": "close, still",
-       "same": 13
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "What does he really want?",
-     "because": "she was the only thing he wanted and she left",
-     "carry": {
-      "kind": "light",
-      "what": "the band, now dull"
-     }
-    },
-    {
-     "feeling": "brave",
-     "place": "STREET",
-     "figures": [
-      "YOU",
-      "SHE",
-      "POLICEMAN"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "So you take it off."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "breathless",
-       "say": "And now nobody stops for you."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 2.8,
-       "start": "The young man lays the gold band on the kerb stone; across the crossing, under a red traffic light, stands the young woman in her yellow coat.",
-       "end": "The band lies alone on the stone, he has stood up.",
-       "act": "Being allowed cost him everything: he pulls the band off, lays it down, stands up with empty hands",
-       "camera": "very close on the band, then up to him"
-      },
-      {
-       "seconds": 3.6,
-       "start": "The young man in the middle of the crossing between cars that have just stopped, headlights on his face, hands up to say sorry, his eyes on her.",
-       "end": "He is three steps from her, a car horn behind him, the policeman puts the whistle to his mouth.",
-       "act": "Now it counts and he is afraid: he says sorry to every car, his knees shake, he goes on to her",
-       "camera": "low, beside him, headlights cross the picture"
-      }
-     ],
-     "sound": {
-      "room": "",
-      "inside_of": "YOU",
-      "heart": [
-       130,
-       150
-      ],
-      "event": "",
-      "breath": "YOU",
-      "music": "heart",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "horn",
-        "shot": 2,
-        "at": 0.8
-       },
-       {
-        "what": "horn",
-        "shot": 2,
-        "at": 2.2
-       }
-      ]
-     },
-     "question": "Will she still want him?",
-     "because": "nothing tastes when nothing can happen",
-     "carry": {
-      "kind": "object",
-      "what": "the band"
-     }
-    },
-    {
-     "feeling": "happy",
-     "place": "STREET",
-     "figures": [
-      "YOU",
-      "SHE",
-      "POLICEMAN"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "warm",
-       "say": "A whistle. That's a fine. You've never been so happy to pay one."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.8,
-       "start": "In the middle of the crossing the young woman holds the young man's face in both hands and kisses him; all cars stand still, their headlights make a ring of light around the two.",
-       "end": "They laugh with foreheads together, the ring of headlights around them.",
-       "act": "He came without anything that protects him: she takes his face in her hands and kisses him, he forgets his arms",
-       "camera": "slow circle around them",
-       "hero": true
-      },
-      {
-       "seconds": 3.0,
-       "start": "The policeman, whistle in his mouth, red in the face, holds a parking ticket under the young man's nose.",
-       "end": "The young man kisses the ticket and hands over his money.",
-       "act": "A real rule and a real fine: he takes the ticket, beams and presses it to his heart",
-       "camera": "snaps to the three",
-       "same": 17
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 1,
-      "hits": [
-       {
-        "what": "whistle",
-        "shot": 2,
-        "at": 0.0
-       }
-      ]
-     },
-     "question": "And she? Nobody fines her?",
-     "because": "she saw him walk without the band",
-     "carry": {
-      "kind": "sound",
-      "what": "the whistle of the policeman"
-     }
-    },
-    {
-     "feeling": "puzzled",
-     "place": "STREET",
-     "figures": [
-      "YOU",
-      "SHE",
-      "POLICEMAN"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "amused",
-       "say": "Then he turns to her. And salutes."
+       "say": "The biggest cake is yours. The baker even thanks you."
       }
      ],
      "shots": [
       {
        "seconds": 4.4,
-       "start": "The policeman salutes the young woman, deeply respectful; the young man looks from one to the other, the ticket in his hand.",
-       "end": "Her sleeve has slipped: on her wrist glows a gold band, much older and wider than his was.",
-       "act": "The policeman knows her: he clicks his heels and salutes, she pulls at her sleeve too late, the band shines",
-       "camera": "close, from the salute down to her wrist"
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "out",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "glass",
-        "shot": 1,
-        "at": 2.6
-       }
-      ]
-     },
-     "question": "Since when does she have one?",
-     "because": "the fine was for him alone",
-     "carry": {
-      "kind": "figure",
-      "what": "the policeman"
-     }
-    },
-    {
-     "feeling": "chosen",
-     "place": "STREET",
-     "figures": [
-      "YOU",
-      "SHE"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "soft",
-       "say": "She could have had anything, all along. You're the one thing she wanted to ask for."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.4,
-       "start": "The young woman's face very close, caught, smiling, the old gold band beside her cheek.",
-       "end": "She shrugs and holds out her hand to him.",
-       "act": "She has nothing left to hide: she bites her lip, shrugs, holds out her hand",
-       "camera": "very close, slow",
-       "same": 19
-      },
-      {
-       "seconds": 3.3,
-       "start": "The young woman crosses on red far behind a young man with an ice cream, all cars standing still, evening light: the picture of the first second.",
-       "end": "She is on the crossing under the red light, looking at his back, smiling.",
-       "act": "She has walked behind him all the time: she crosses on red, sees him and slows down",
-       "camera": "from her back to his, the way the film began",
-       "same": 1
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [
-       72,
-       72
-      ],
-      "event": "join",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "Was she there from the start?",
-     "because": "her band is older than his",
-     "carry": {
-      "kind": "light",
-      "what": "her gold band"
-     }
-    }
-   ]
-  },
-  {
-   "id": "tomorrows-photos",
-   "title": "What If Your Phone Showed Tomorrow's Photos?",
-   "well": "ONLY_ONE",
-   "moment": "Does it work out with her, and how much time do I have left?",
-   "power": "his phone shows the photos of tomorrow",
-   "sign": "a violet light that comes out of the phone and grows with every photo",
-   "mood": {
-    "main": "MYSTERY",
-    "second": "TENDER",
-    "turn_beat": 9
-   },
-   "plant": {
-    "what": "the black photo with tiny silver bubbles",
-    "first": "the last photo is black with tiny silver bubbles in it",
-    "pays": 10
-   },
-   "why_twice": "The black photo was only the fountain: he goes back and sees the bubbles.",
-   "figures": [
-    {
-     "id": "YOU",
-     "who": "the young man",
-     "voice": "HE",
-     "words": "The young man: about twenty-four, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
-    },
-    {
-     "id": "SHE",
-     "who": "the young woman",
-     "voice": "SHE",
-     "words": "The young woman: about twenty-four, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow coat with a wide collar, a cream blouse under it, a dark-green skirt."
-    },
-    {
-     "id": "BROTHER",
-     "who": "his brother",
-     "voice": "",
-     "words": "His brother: about twenty-eight, broad, short curly black hair, a stubble beard, a blue denim jacket, heavy boots."
-    }
-   ],
-   "places": [
-    {
-     "id": "FOUNTAIN",
-     "words": "a small old town square in violet evening light, a round stone fountain with bubbling water, one lamp"
-    },
-    {
-     "id": "SHOP",
-     "words": "a tiny corner shop crammed with sweets and newspapers, one bright lamp over the counter"
-    },
-    {
-     "id": "STREET",
-     "words": "a narrow street before a tall old house with many windows, a motorbike at the kerb, wet stones, violet evening"
-    }
-   ],
-   "seeds": [
-    {
-     "what": "the young woman",
-     "first_beat": 1,
-     "matters_beat": 3
-    },
-    {
-     "what": "the motorbike",
-     "first_beat": 3,
-     "matters_beat": 6
-    },
-    {
-     "what": "his brother",
-     "first_beat": 5,
-     "matters_beat": 6
-    },
-    {
-     "what": "the fountain",
-     "first_beat": 1,
-     "matters_beat": 8
-    }
-   ],
-   "beats": [
-    {
-     "feeling": "uneasy",
-     "place": "FOUNTAIN",
-     "figures": [
-      "YOU",
-      "SHE"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "low",
-       "say": "What if your phone showed tomorrow's photos? The last one is black."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 2.6,
-       "start": "The young man on the stone edge of the fountain, large, his face lit violet from below, holding his phone towards us: on it a black photo with tiny silver bubbles. Far behind him the young woman walks across the square.",
-       "end": "He has pulled the phone nearer, the violet light is stronger.",
-       "act": "The date on the photos is tomorrow: he scrolls, stops, pulls the phone nearer",
-       "camera": "slides sideways round him"
-      },
-      {
-       "seconds": 2.6,
-       "start": "Close on the phone in his hand: a black photo with tiny silver bubbles in it, violet light around it; behind it, out of focus, the water of the fountain.",
-       "end": "His thumb hovers over the black photo and does not dare to touch it.",
-       "act": "The last photo shows nothing: his thumb hovers over it and draws back",
-       "camera": "very close, slow"
-      }
-     ],
-     "sound": {
-      "room": "water",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "tick",
-        "shot": 2,
-        "at": 0.3
-       }
-      ]
-     },
-     "question": "What happens then?",
-     "because": "",
-     "carry": {
-      "kind": "",
-      "what": ""
-     }
-    },
-    {
-     "feeling": "greedy joy",
-     "place": "SHOP",
-     "figures": [
-      "YOU"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "quick",
-       "say": "First photo: you, winning. You scream in the shop."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 4.8,
-       "start": "The young man in the tiny shop holds a small winning ticket and his phone side by side, both show the same picture, his mouth opening.",
-       "end": "He jumps with both arms in the air, sweets rain from the shelf.",
-       "act": "The photo was right: he looks from the phone to the ticket, then screams and jumps, the shelf comes down",
-       "camera": "quick, snaps to his face"
+       "start": "The young man in the bakery, his face deep in a cream cake as big as a wheel, the gold band glowing on his wrist; the small fat baker holds the glass door open and bows.",
+       "end": "He comes up with cream on his nose; behind the glass door the young woman stands and laughs at him.",
+       "act": "Nobody says no: he bites into the middle, comes up for air, and sees who has been watching",
+       "camera": "close, snaps back to the door"
       }
      ],
      "sound": {
@@ -2289,16 +1837,16 @@
        }
       ]
      },
-     "question": "What is on the next photo?",
-     "because": "the photos start in the morning, so he goes where the first one was taken",
+     "question": "Is there anything he may not have?",
+     "because": "a red light could not stop him, so he tries the cake he always wanted",
      "carry": {
-      "kind": "object",
-      "what": "the phone"
+      "kind": "light",
+      "what": "the gold band"
      }
     },
     {
-     "feeling": "shy hope",
-     "place": "STREET",
+     "feeling": "shy",
+     "place": "BAKERY",
      "figures": [
       "YOU",
       "SHE"
@@ -2306,30 +1854,1093 @@
      "lines": [
       {
        "who": "NARRATOR",
-       "tone": "smile",
-       "say": "Next one: you, kissing the girl from the third floor. She doesn't know your name."
+       "tone": "quiet",
+       "say": "Only one thing you still don't dare. Her."
       }
      ],
      "shots": [
       {
-       "seconds": 3.0,
-       "start": "Close on the phone: a photo of the young man and the young woman kissing, violet light around it.",
-       "end": "He has turned the phone upside down to be sure.",
-       "act": "He cannot believe the photo: he turns the phone round, and round again",
-       "camera": "very close"
+       "seconds": 2.4,
+       "start": "The young man wipes the cream from his nose and stares at the young woman through the glass door, his hand half raised.",
+       "end": "His hand is on the glass, his mouth open, no word comes.",
+       "act": "Every door opens for him and now he cannot open his mouth: he wipes his nose, lifts his hand, stops",
+       "camera": "very close, still"
       },
       {
-       "seconds": 3.4,
-       "start": "The young man before the tall old house, the phone pressed to his chest; the young woman comes out of the door, a motorbike beside her at the kerb.",
-       "end": "She has stopped in front of him and looks at him, a question on her face.",
-       "act": "She steps out at that very moment: he hides the phone, stands up too straight, she stops",
-       "camera": "low, still"
+       "seconds": 2.6,
+       "start": "Two hands on the two sides of the glass door, his with the gold band, hers beside it.",
+       "end": "The door is open and her hand lies in his.",
+       "act": "He does not say it, he shows it: he opens the door and holds out his hand, she looks at it and takes it",
+       "camera": "close on the hands"
+      }
+     ],
+     "sound": {
+      "room": "shop",
+      "inside_of": "",
+      "heart": [
+       90,
+       116
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": []
+     },
+     "question": "Where does he take her?",
+     "because": "she laughed at the cream on his nose",
+     "carry": {
+      "kind": "figure",
+      "what": "the young woman behind the glass door"
+     }
+    },
+    {
+     "feeling": "joy",
+     "place": "MUSEUM",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "quick",
+       "say": "So you show her what it feels like."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.6,
+       "start": "A red rope in the dark museum hall, before it an endless dinosaur skeleton in the moonlight.",
+       "end": "The rope lies open on the floor and dust dances in the moonlight.",
+       "act": "The rope is there to keep everybody out: it falls by itself",
+       "camera": "low, slow push in",
+       "figures": []
+      },
+      {
+       "seconds": 3.6,
+       "start": "The young man and the young woman slide down the long neck of the dinosaur skeleton hand in hand, she with a king's golden crown much too big for her.",
+       "end": "They lie in a heap at the bottom, the crown over her eyes, she cannot stop laughing.",
+       "act": "What nobody may touch is the best slide in the world: they fly down the neck, screaming, and land on each other",
+       "camera": "races down with them, stops dead"
+      }
+     ],
+     "sound": {
+      "room": "hall",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "whoosh",
+        "shot": 2,
+        "at": 0.2
+       },
+       {
+        "what": "glass",
+        "shot": 2,
+        "at": 2.4
+       }
+      ]
+     },
+     "question": "How far does it go?",
+     "because": "she took his hand, so now he wants to see her laugh again",
+     "carry": {
+      "kind": "object",
+      "what": "her hand in his hand"
+     }
+    },
+    {
+     "feeling": "wonder",
+     "place": "RIVER",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "soft",
+       "say": "Even the river has to let you walk."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.6,
+       "start": "Black water at night, very close; a gold ring of light spreads on it where a foot has just been.",
+       "end": "Three gold rings lie one behind the other on the water.",
+       "act": "Water is not allowed to swallow him: every step leaves a gold ring",
+       "camera": "low over the water, moves on",
+       "figures": []
+      },
+      {
+       "seconds": 4.2,
+       "start": "The young man and the young woman walk hand in hand over the black river, the lit city upside down under their shoes, the crown on her head.",
+       "end": "She has stopped in the middle, looks down, then up at him, and holds his arm with both hands.",
+       "act": "She does not trust it for three steps, then she does: she looks down, grips his arm, and looks at him instead of the water",
+       "camera": "wide, then slowly closer",
+       "hero": true
+      }
+     ],
+     "sound": {
+      "room": "water",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "plop",
+        "shot": 1,
+        "at": 0.2
+       },
+       {
+        "what": "plop",
+        "shot": 1,
+        "at": 0.9
+       }
+      ]
+     },
+     "question": "Does he tell her now?",
+     "because": "no rope held them, so he tries the water",
+     "carry": {
+      "kind": "object",
+      "what": "the crown on her head"
+     }
+    },
+    {
+     "feeling": "daring",
+     "place": "TOWER",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "close",
+       "say": "She has to be home by midnight. So you stop the clock."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 5.0,
+       "start": "Behind the huge glowing dial of the clock tower: the young man stands on a brass wheel and holds the long black minute hand with both hands, one minute before twelve; the young woman beside him in the crown, wet shoes, her hand over her mouth.",
+       "end": "The hand of the clock trembles and stands still; he wipes his forehead and grins at her.",
+       "act": "One rule is left and he will not let it have her: he jumps up, hangs on the hand of the clock, and time gives in",
+       "camera": "wide from below, slow push in"
+      }
+     ],
+     "sound": {
+      "room": "hall",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 0.4
+       },
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 1.4
+       },
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 2.4
+       },
+       {
+        "what": "boom",
+        "shot": 1,
+        "at": 3.2
+       }
+      ]
+     },
+     "question": "What do they do with the time?",
+     "because": "every step on the river took longer than the last, and it is late",
+     "carry": {
+      "kind": "object",
+      "what": "the crown"
+     }
+    },
+    {
+     "feeling": "longing",
+     "place": "TOWER",
+     "figures": [
+      "YOU",
+      "SHE",
+      "WATCHMAN"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "whisper",
+       "say": "Nobody can see you here."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "whisper",
+       "say": "But listen."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 3.8,
+       "start": "The young man and the young woman very close before the glowing dial, foreheads almost together, the crown pushed back on her hair.",
+       "end": "Their noses touch, her eyes are closed.",
+       "act": "There is no clock and nobody else: she takes the crown off, he forgets to breathe, they lean in",
+       "camera": "very close, slow half circle"
+      },
+      {
+       "seconds": 1.4,
+       "start": "A strip of warm lantern light under the old wooden door of the tower room.",
+       "end": "Two shadows of shoes stand in the strip of light.",
+       "act": "Steps on the stairs, and the light comes nearer until it stops",
+       "camera": "low, slow push in to the door",
+       "figures": []
+      },
+      {
+       "seconds": 1.8,
+       "start": "Two pairs of huge eyes in the dark, the young man's hand and the young woman's hand on each other's mouths.",
+       "end": "The eyes have both turned to the door, and she is trying not to laugh.",
+       "act": "It is forbidden after all, and nothing was ever so sweet: they freeze, look at the door, and she shakes with laughter",
+       "camera": "very close, dead still",
+       "figures": [
+        "YOU",
+        "SHE"
+       ]
+      }
+     ],
+     "sound": {
+      "room": "",
+      "inside_of": "BOTH",
+      "heart": [
+       92,
+       150
+      ],
+      "event": "join",
+      "breath": "SHE",
+      "music": "heart",
+      "silence": 3,
+      "hits": [
+       {
+        "what": "steps",
+        "shot": 2,
+        "at": 0.0
+       },
+       {
+        "what": "door",
+        "shot": 3,
+        "at": 1.3
+       }
+      ]
+     },
+     "question": "Who is at the door?",
+     "because": "the clock stands still, so nobody is waiting for them",
+     "carry": {
+      "kind": "light",
+      "what": "the glowing dial"
+     }
+    },
+    {
+     "feeling": "let down",
+     "place": "TOWER",
+     "figures": [
+      "YOU",
+      "SHE",
+      "WATCHMAN"
+     ],
+     "lines": [
+      {
+       "who": "WATCHMAN",
+       "tone": "warm",
+       "say": "Take all the time you need, sir."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 4.4,
+       "start": "The watchman stands in the open door with his lantern and bows deeply to the gold band on the young man's wrist; the two stand apart, hands still in the air.",
+       "end": "The watchman is gone, the door stands open; the young woman has lowered her hand and no longer looks at the young man.",
+       "act": "He is not caught, he is served: the watchman sees the band, bows, goes, and everything that was sweet goes with him",
+       "camera": "from the lantern to her face"
+      }
+     ],
+     "sound": {
+      "room": "hall",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "steps",
+        "shot": 1,
+        "at": 2.4
+       }
+      ]
+     },
+     "question": "Why does she step back?",
+     "because": "the steps were those of a man who has to obey the band",
+     "carry": {
+      "kind": "light",
+      "what": "the lantern light"
+     }
+    },
+    {
+     "feeling": "ashamed",
+     "place": "TOWER",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "SHE",
+       "tone": "quiet",
+       "say": "So nothing can ever happen to you?"
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "Nothing."
+      },
+      {
+       "who": "SHE",
+       "tone": "soft",
+       "say": "Then you're not brave. You're just allowed."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.8,
+       "start": "The young woman's face close, the clock light on one cheek, looking for something in his face.",
+       "end": "She has found nothing there and nods slowly.",
+       "act": "She wants him to be a little afraid with her: she looks into his eyes, waits, nods",
+       "camera": "very close, still",
+       "figures": [
+        "SHE"
+       ]
+      },
+      {
+       "seconds": 3.2,
+       "start": "The young man stands alone before the glowing dial, the golden crown on his own head, her steps already on the stairs.",
+       "end": "He reaches out after her too late, the crown slides over his eyes.",
+       "act": "She sets the crown on him and goes: he smiles, understands, reaches out, and there is only the stairs",
+       "camera": "close, then slowly back until he is small",
+       "figures": [
+        "YOU"
+       ]
+      }
+     ],
+     "sound": {
+      "room": "hall",
+      "inside_of": "",
+      "heart": [
+       80,
+       60
+      ],
+      "event": "away",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "steps",
+        "shot": 2,
+        "at": 0.4
+       }
+      ]
+     },
+     "question": "What is all of it worth without her?",
+     "because": "the watchman bowed, and she saw that he had never risked anything",
+     "carry": {
+      "kind": "light",
+      "what": "the light of the clock"
+     }
+    },
+    {
+     "feeling": "empty",
+     "place": "BAKERY",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "The next cake is free, too. It tastes of nothing."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 4.6,
+       "start": "The young man alone in the bakery before a cake as big as the first one, the golden crown crooked on his head, a full fork before his mouth; the baker holds the glass door open and bows.",
+       "end": "The fork lies down again, the cake is whole, he looks at the gold band on his wrist.",
+       "act": "It is the same cake and nobody laughs at his nose: he chews, stops, puts the fork down, looks at the band",
+       "camera": "still, from the front"
+      }
+     ],
+     "sound": {
+      "room": "shop",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "out",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "cup",
+        "shot": 1,
+        "at": 3.2
+       }
+      ]
+     },
+     "question": "Will he give it back?",
+     "because": "she is gone and everything else is still allowed",
+     "carry": {
+      "kind": "object",
+      "what": "the crown"
+     }
+    },
+    {
+     "feeling": "scared",
+     "place": "CROSSING",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "quick",
+       "say": "So you take it off. And this time, nobody stops for you."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.6,
+       "start": "The gold band lies on the kerb of the crossing beside a white sneaker, its light going out.",
+       "end": "The band is dark and the shoe is gone.",
+       "act": "It is only a piece of metal now, and he goes without it",
+       "camera": "very low, still",
+       "figures": []
+      },
+      {
+       "seconds": 4.0,
+       "start": "The young man in the middle of the crossing under the big red traffic light, headlights rushing at him from both sides, his arms up.",
+       "end": "He sits on the bonnet of a car that stopped a hand before him, white as chalk, and begins to laugh.",
+       "act": "Red means him, too: brakes scream, he jumps, lands on a bonnet, feels his own heart and has to laugh",
+       "camera": "whips round him, stops dead"
+      }
+     ],
+     "sound": {
+      "room": "street",
+      "inside_of": "",
+      "heart": [
+       150,
+       170
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "horn",
+        "shot": 2,
+        "at": 0.2
+       },
+       {
+        "what": "horn",
+        "shot": 2,
+        "at": 1.2
+       }
+      ]
+     },
+     "question": "Was that worth it?",
+     "because": "the cake told him what the band had cost him",
+     "carry": {
+      "kind": "object",
+      "what": "the gold band"
+     }
+    },
+    {
+     "feeling": "happy",
+     "place": "CROSSING",
+     "figures": [
+      "YOU",
+      "POLICEMAN"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "amused",
+       "say": "A whistle. A fine! You could kiss him."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 4.4,
+       "start": "The policeman, purple with anger, his whistle in his mouth, holds a ticket under the nose of the young man, who beams at him.",
+       "end": "The young man hugs the policeman with ticket and all; the policeman's cap is crooked and his arms stand out stiffly.",
+       "act": "Somebody forbids him something at last: the policeman whistles, shouts, writes, and he falls round his neck",
+       "camera": "close, snaps to the policeman's face"
       }
      ],
      "sound": {
       "room": "street",
       "inside_of": "",
       "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "whistle",
+        "shot": 1,
+        "at": 0.1
+       }
+      ]
+     },
+     "question": "And what does the policeman see behind him?",
+     "because": "he walked on red like everybody else and was caught",
+     "carry": {
+      "kind": "place_in_frame",
+      "what": "the crossing"
+     }
+    },
+    {
+     "feeling": "overjoyed",
+     "place": "CROSSING",
+     "figures": [
+      "YOU",
+      "SHE",
+      "POLICEMAN"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "surprised",
+       "say": "Then he turns to her. And salutes."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "soft",
+       "say": "She was allowed everything, too. She only waited for you to dare."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 3.0,
+       "start": "The policeman salutes the young woman, who stands on red in the middle of the crossing, her sleeve pushed back: on her wrist a gold band just like his.",
+       "end": "She pulls the band off over her fingers and lets it drop.",
+       "act": "She had it all the time: the policeman's hand flies to his cap, she smiles, takes her band off and lets it fall",
+       "camera": "from the white glove to her wrist"
+      },
+      {
+       "seconds": 4.0,
+       "start": "The young man and the young woman face to face on the crossing, no band on either wrist, all cars hooting, the big red light above them.",
+       "end": "He has kissed her, she has pulled him along by the hand, and both run over the crossing on red.",
+       "act": "Now it is forbidden and he does it: he takes her face in his hands, kisses her, and they run",
+       "camera": "circles them once, then stays behind as in the first picture",
+       "hero": true
+      }
+     ],
+     "sound": {
+      "room": "street",
+      "inside_of": "",
+      "heart": [
+       120,
+       120
+      ],
+      "event": "join",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "horn",
+        "shot": 2,
+        "at": 0.3
+       },
+       {
+        "what": "horn",
+        "shot": 2,
+        "at": 1.5
+       }
+      ]
+     },
+     "question": "Did she cross on red at the start?",
+     "because": "the policeman lets nobody go, and yet he bows to one",
+     "carry": {
+      "kind": "figure",
+      "what": "the policeman"
+     }
+    }
+   ]
+  },
+  {
+   "id": "tomorrows-photos",
+   "title": "What If Your Phone Showed Tomorrow's Photos?",
+   "well": "ONE_MORE_TIME",
+   "moment": "I am so afraid of what may come tomorrow that I miss the ones who are here today.",
+   "power": "tonight his phone already holds the photos it will take tomorrow",
+   "rule": "Every photo comes true, but never the way he reads it.",
+   "one_question": {
+    "question": "Why is the last photo black?",
+    "asked": 1,
+    "answered": 11
+   },
+   "sign": "the cold blue light of the phone on his face, and a warm flash each time a photo comes true",
+   "mood": {
+    "main": "PLAYFUL",
+    "second": "MYSTERY",
+    "turn_beat": 4,
+    "back_beat": 11
+   },
+   "plant": {
+    "what": "a thin orange edge in the black photo",
+    "first": "the black photo on his phone has a thin orange line of wool along one edge",
+    "pays": 11
+   },
+   "why_twice": "The black photo in the first second has an orange edge: he goes back and sees that it was his own pocket all the time.",
+   "figures": [
+    {
+     "id": "YOU",
+     "who": "the young man",
+     "voice": "HE",
+     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+    },
+    {
+     "id": "SHE",
+     "who": "the young woman",
+     "voice": "SHE",
+     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
+    },
+    {
+     "id": "BROTHER",
+     "who": "his brother",
+     "voice": "MAN",
+     "words": "His brother: about thirty-two, broad, short curly black hair, a stubble beard, a blue denim jacket, heavy boots."
+    }
+   ],
+   "places": [
+    {
+     "id": "BEDROOM",
+     "words": "a small dark bedroom before sunrise, blue light, an unmade bed"
+    },
+    {
+     "id": "MARKET",
+     "words": "a loud fish market in the morning, ice, silver fish, a lottery stand, striped awnings"
+    },
+    {
+     "id": "STAIRS",
+     "words": "the old wooden stairs of his house, warm light through a coloured window"
+    },
+    {
+     "id": "STREET",
+     "words": "a city street in heavy rain at dusk, wet asphalt, umbrellas, headlights"
+    },
+    {
+     "id": "HOSPITAL",
+     "words": "a small warm hospital room, a high white bed, a soft lamp, rain on the window"
+    },
+    {
+     "id": "FOUNTAIN",
+     "words": "a quiet square at night, an old stone fountain, a clock tower behind it, street lamps on the wet stones"
+    }
+   ],
+   "seeds": [
+    {
+     "what": "the young woman from the third floor",
+     "first_beat": 1,
+     "matters_beat": 3
+    },
+    {
+     "what": "his brother",
+     "first_beat": 1,
+     "matters_beat": 4
+    },
+    {
+     "what": "the clock tower",
+     "first_beat": 8,
+     "matters_beat": 10
+    }
+   ],
+   "beats": [
+    {
+     "feeling": "curious, then cold",
+     "place": "BEDROOM",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "close",
+       "say": "What if your phone showed tomorrow's photos?"
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "quiet",
+       "say": "The last one is black."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.7,
+       "start": "Very close: a phone in the dark bedroom; on it a row of small bright photos and one that is black with a thin orange edge; the cold light on the young man's grinning face behind it.",
+       "end": "His thumb has stopped on the black photo with the orange edge and the grin is gone.",
+       "act": "They have tomorrow's date and he is in all of them: he grins, swipes, swipes, and his thumb stops",
+       "camera": "very close on the phone, focus goes to his face"
+      },
+      {
+       "seconds": 2.3,
+       "start": "On his bedroom wall a pinboard in the blue light: an old photo of him and his brother, arm in arm, and a paper heart with the young woman from the third floor drawn on it.",
+       "end": "The light of the phone has gone out on the photo of his brother.",
+       "act": "Everybody he could lose hangs on this wall",
+       "camera": "slides over the wall, stops at the brother",
+       "figures": []
+      }
+     ],
+     "sound": {
+      "room": "night",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 0.5
+       },
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 1.0
+       },
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 1.6
+       }
+      ]
+     },
+     "question": "What happens in the black one?",
+     "because": "",
+     "carry": {
+      "kind": "",
+      "what": ""
+     }
+    },
+    {
+     "feeling": "greedy joy",
+     "place": "MARKET",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "smile",
+       "say": "Number one: you, screaming for joy. So you've won."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "amused",
+       "say": "Not quite."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.6,
+       "start": "The phone, big: a photo of the young man at a market, arms up, mouth wide open, silver glitter all around him.",
+       "end": "The photo shines and he gives it a kiss.",
+       "act": "It looks like the best day of his life",
+       "camera": "slow push in to the photo",
+       "figures": []
+      },
+      {
+       "seconds": 4.4,
+       "start": "The young man at the lottery stand of the fish market scratches a ticket with a grin, his other hand on a box of ice; a big red crab lifts its claw beside his finger.",
+       "end": "He screams with both arms up, the crab on his finger, ice flying around him like silver glitter; his phone falls and flashes.",
+       "act": "He is already spending the money when the crab closes its claw: he screams, his arms fly up, the ice flies, the phone falls and takes the photo",
+       "camera": "close, whips back to the whole picture"
+      }
+     ],
+     "sound": {
+      "room": "street",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "snap",
+        "shot": 2,
+        "at": 1.7
+       },
+       {
+        "what": "splash",
+        "shot": 2,
+        "at": 2.0
+       },
+       {
+        "what": "tick",
+        "shot": 2,
+        "at": 3.2
+       }
+      ]
+     },
+     "question": "Are they all like that?",
+     "because": "he wants the first photo to come true at once",
+     "carry": {
+      "kind": "object",
+      "what": "the photo on his phone"
+     }
+    },
+    {
+     "feeling": "in love",
+     "place": "STAIRS",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "warm",
+       "say": "Number two: you, in her arms. The girl from the third floor."
+      },
+      {
+       "who": "SHE",
+       "tone": "amused",
+       "say": "Careful."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.2,
+       "start": "The young man climbs the wooden stairs with a plaster on his finger and a bunch of flowers, lips moving, practising; the phone in his hand shows a photo: he in the arms of the young woman from the third floor.",
+       "end": "One white sneaker comes down on the edge of a step and slips.",
+       "act": "He has a whole sentence ready for her after a year: he mutters it, looks at the photo and not at the step",
+       "camera": "close, walks up with him",
+       "figures": [
+        "YOU"
+       ]
+      },
+      {
+       "seconds": 3.6,
+       "start": "The young man falls backwards down the stairs, flowers flying; the young woman with a shopping bag stands below him with open arms.",
+       "end": "He lies in her arms like a child, flowers raining on both, and stares up at her; she laughs.",
+       "act": "The sentence is gone and so is the step: he falls, she drops the bag and catches him",
+       "camera": "falls with him, stops dead at her face"
+      }
+     ],
+     "sound": {
+      "room": "stairs",
+      "inside_of": "",
+      "heart": [
+       96,
+       130
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "steps",
+        "shot": 1,
+        "at": 0.0
+       },
+       {
+        "what": "tick",
+        "shot": 2,
+        "at": 2.6
+       }
+      ]
+     },
+     "question": "Can he say a word to her now?",
+     "because": "the crab taught him nothing, he still believes the photos",
+     "carry": {
+      "kind": "object",
+      "what": "a photo on his phone"
+     }
+    },
+    {
+     "feeling": "a stab",
+     "place": "STAIRS",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "Number three. Your brother. A hospital bed."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.6,
+       "start": "The phone lies on a wooden step between flowers; on it a photo: his brother in a white hospital bed, eyes closed.",
+       "end": "The phone's light has gone cold blue on the flowers.",
+       "act": "It fell open at the next photo",
+       "camera": "slow push in, no sound",
+       "figures": []
+      },
+      {
+       "seconds": 3.2,
+       "start": "The young man, still in her arms on the stairs, sees the phone; the smile stands on his face without him.",
+       "end": "He is gone, she holds only the flowers and looks after him.",
+       "act": "He forgets where he lies and with whom: his smile goes out, he tears himself loose and runs",
+       "camera": "very close, then she is alone in the picture"
+      }
+     ],
+     "sound": {
+      "room": "stairs",
+      "inside_of": "",
+      "heart": [
+       130,
+       150
+      ],
+      "event": "",
+      "breath": "",
+      "music": "out",
+      "silence": 1,
+      "hits": [
+       {
+        "what": "glass",
+        "shot": 1,
+        "at": 0.0
+       }
+      ]
+     },
+     "question": "Is his brother alive?",
+     "because": "the phone fell when he fell, and it shows what comes next",
+     "carry": {
+      "kind": "object",
+      "what": "the flowers"
+     }
+    },
+    {
+     "feeling": "fear",
+     "place": "STREET",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "breathless",
+       "say": "You two don't talk anymore. He doesn't pick up."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 4.8,
+       "start": "The young man runs through the rain between headlights, the phone at his ear, one flower still caught in his sweater.",
+       "end": "He has run into a car door, turned round it and runs on, soaked, still listening to the ringing.",
+       "act": "Every ring is a year he did not call: he runs, listens, wipes the rain from the phone, runs faster",
+       "camera": "runs beside him, cars whip through the picture"
+      }
+     ],
+     "sound": {
+      "room": "",
+      "inside_of": "YOU",
+      "heart": [
+       140,
+       160
+      ],
+      "event": "",
+      "breath": "YOU",
+      "music": "heart",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "horn",
+        "shot": 1,
+        "at": 1.8
+       }
+      ]
+     },
+     "question": "Does he come too late?",
+     "because": "the third photo has a bed in it, so he runs to the hospital",
+     "carry": {
+      "kind": "object",
+      "what": "a flower"
+     }
+    },
+    {
+     "feeling": "relief",
+     "place": "HOSPITAL",
+     "figures": [
+      "YOU",
+      "BROTHER"
+     ],
+     "lines": [
+      {
+       "who": "BROTHER",
+       "tone": "amused",
+       "say": "I fainted."
+      },
+      {
+       "who": "BROTHER",
+       "tone": "soft",
+       "say": "It's a girl."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.0,
+       "start": "A white hospital door flies open: the young man in it, dripping wet, the flower in his sweater, afraid to look.",
+       "end": "He holds on to the door frame and has stopped breathing.",
+       "act": "He does not want to know and has to: he pushes the door, stops, holds on to the frame",
+       "camera": "straight at him, dead still at the end",
+       "figures": [
+        "YOU"
+       ]
+      },
+      {
+       "seconds": 4.0,
+       "start": "His brother lies on the high white bed, big, pale, a cold cloth on his forehead, eyes closed, just as in the photo; beside him a nurse with a very small bundle.",
+       "end": "He has opened one eye, and the bundle in the nurse's arms stretches a tiny fist.",
+       "act": "He is not dying, he became a father and fell over: one eye opens, he grins weakly and points at the bundle",
+       "camera": "close, slides from his face to the tiny fist",
+       "figures": [
+        "BROTHER"
+       ]
+      }
+     ],
+     "sound": {
+      "room": "",
+      "inside_of": "YOU",
+      "heart": [
+       150,
+       84
+      ],
       "event": "",
       "breath": "",
       "music": "bed",
@@ -2337,271 +2948,172 @@
       "hits": [
        {
         "what": "door",
-        "shot": 2,
-        "at": 0.4
-       }
-      ]
-     },
-     "question": "How on earth will that happen?",
-     "because": "the first photo came true, so the second one must",
-     "carry": {
-      "kind": "object",
-      "what": "the phone"
-     }
-    },
-    {
-     "feeling": "shame",
-     "place": "STREET",
-     "figures": [
-      "YOU",
-      "SHE"
-     ],
-     "lines": [
-      {
-       "who": "YOU",
-       "tone": "quick",
-       "say": "Your house. It's very... tall."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "amused",
-       "say": "So how do we get from here to there?"
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 2.6,
-       "start": "The young man points stiffly up at the tall old house, the phone still pressed to his chest, a terrible smile, sweat on his forehead.",
-       "end": "His finger still points up, his smile has died.",
-       "act": "The kiss is in his head and nonsense comes out: he points at the house, hears himself, freezes",
-       "camera": "close, snaps to his face",
-       "same": 5
-      },
-      {
-       "seconds": 2.8,
-       "start": "The young woman looks up at the house, then at him, biting back a laugh.",
-       "end": "She walks off and looks back once over her shoulder.",
-       "act": "Nobody ever said that to her: she looks up, looks at him, walks off and turns round once",
-       "camera": "close, still",
-       "same": 5
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "out",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "Has he ruined it?",
-     "because": "he knows too much and cannot say it",
-     "carry": {
-      "kind": "object",
-      "what": "the tall old house"
-     }
-    },
-    {
-     "feeling": "fear",
-     "place": "STREET",
-     "figures": [
-      "YOU",
-      "BROTHER"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "Then: your brother. A hospital bed. Ten to nine tonight."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 2.9,
-       "start": "Close on the phone: a photo of his brother in a hospital bed, a motorbike helmet beside him, violet light.",
-       "end": "The violet light trembles, a drop has fallen on the glass.",
-       "act": "The next photo is his brother: his thumb stops, the hand begins to shake",
-       "camera": "very close, still"
-      },
-      {
-       "seconds": 2.7,
-       "start": "The young man's face, all joy gone, the phone at his ear, the winning ticket falling from his hand.",
-       "end": "He has started to run.",
-       "act": "His brother does not pick up: he lets the ticket fall and runs",
-       "camera": "close, then lets him run out of the picture"
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [
-       90,
-       120
-      ],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "buzz",
         "shot": 1,
-        "at": 0.3
+        "at": 0.0
        },
        {
-        "what": "buzz",
+        "what": "tick",
         "shot": 2,
-        "at": 0.4
+        "at": 3.4
        }
       ]
      },
-     "question": "Can he still change it?",
-     "because": "he looked at the next photo to see her again",
+     "question": "And now, do they talk?",
+     "because": "he ran the whole way because of a bed in a photo",
      "carry": {
       "kind": "object",
-      "what": "the phone"
+      "what": "the flower in his sweater"
      }
     },
     {
-     "feeling": "defiant",
-     "place": "STREET",
+     "feeling": "moved",
+     "place": "HOSPITAL",
      "figures": [
       "YOU",
       "BROTHER"
      ],
      "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "breathless",
-       "say": "He's still angry. You stand in front of his motorbike. And you won't move."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.2,
-       "start": "The young man with both arms spread before the headlight of the motorbike; his brother on it, shouting.",
-       "end": "The front wheel touches his knee, he has not moved.",
-       "act": "They had a fight and he will not listen: his brother shouts and revs, he spreads his arms and shuts his eyes",
-       "camera": "low, from behind the wheel"
-      },
-      {
-       "seconds": 3.2,
-       "start": "The two brothers' faces close to each other in the headlight, one shouting, one with wet eyes.",
-       "end": "The brother has stopped shouting and looks at the phone he is shown.",
-       "act": "He holds the phone up to him: the shouting stops in the middle of a word",
-       "camera": "close, no shake",
-       "same": 10
-      }
-     ],
-     "sound": {
-      "room": "street",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "bed",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "Will he listen?",
-     "because": "the bed in the photo has a motorbike helmet beside it",
-     "carry": {
-      "kind": "object",
-      "what": "the motorbike"
-     }
-    },
-    {
-     "feeling": "shock, relief",
-     "place": "STREET",
-     "figures": [
-      "YOU",
-      "BROTHER"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "A truck. Without him in its way."
-      },
       {
        "who": "NARRATOR",
        "tone": "soft",
-       "say": "And the photo fades."
+       "say": "The photos never lie. You just read them wrong."
       }
      ],
      "shots": [
       {
-       "seconds": 2.6,
-       "start": "A huge truck thunders through the empty crossing at the end of the street, its light sweeping over the two brothers beside the standing motorbike.",
-       "end": "The truck is gone, wet leaves whirl in the light, both stare after it.",
-       "act": "It comes exactly where he would have been: the truck roars past, both flinch, nobody is there",
-       "camera": "whip turn after the truck"
-      },
-      {
-       "seconds": 3.2,
-       "start": "Close on the phone in his hand: the photo of the hospital bed is growing pale, his brother's hand on his shoulder.",
-       "end": "The picture is empty; the brother has pulled him into his arms.",
-       "act": "It will not happen now: the photo fades, the brother pulls him close, hard",
-       "camera": "very close, then the two"
+       "seconds": 4.6,
+       "start": "The young man and his brother forehead to forehead on the edge of the hospital bed, the tiny bundle between them, both crying and laughing.",
+       "end": "The bundle has caught the young man's finger, the one with the plaster, and both look down at it.",
+       "act": "Neither of them says sorry, the small hand does it for them: it takes his finger, and both have to laugh",
+       "camera": "slow circle around the three",
+       "hero": true
       }
      ],
      "sound": {
-      "room": "street",
+      "room": "hospital",
       "inside_of": "",
       "heart": [
-       130,
-       80
+       84,
+       72
       ],
       "event": "",
       "breath": "",
       "music": "bed",
-      "silence": 1,
-      "hits": [
-       {
-        "what": "boom",
-        "shot": 1,
-        "at": 0.2
-       }
-      ]
+      "silence": 0,
+      "hits": []
      },
      "question": "Then what is the black one?",
-     "because": "he stopped the motorbike in time",
+     "because": "nobody died, somebody was born",
      "carry": {
-      "kind": "object",
-      "what": "the motorbike"
+      "kind": "figure",
+      "what": "the tiny fist and the bundle"
      }
     },
     {
      "feeling": "dread",
      "place": "FOUNTAIN",
      "figures": [
-      "YOU"
+      "YOU",
+      "SHE"
      ],
      "lines": [
       {
        "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "But after the black one there is nothing. And you have two minutes."
+       "tone": "quiet",
+       "say": "So what is the black one?"
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "You have two minutes."
       }
      ],
      "shots": [
       {
-       "seconds": 5.0,
-       "start": "The young man alone on the edge of the fountain, the phone with the black photo in both hands, its violet light on his face, calling somebody with the other thumb.",
-       "end": "The phone is at his ear, his eyes are closed, he smiles a little: he only listens to a voice.",
-       "act": "He thinks these are his last two minutes: he calls his mother and says nothing, he only wants to hear her",
-       "camera": "slow, close, no shake",
-       "same": 1
+       "seconds": 1.8,
+       "start": "The clock tower at night, seen from the wet stones: two minutes before twelve.",
+       "end": "The long hand jumps one step further.",
+       "act": "Tomorrow is nearly over and one photo is left",
+       "camera": "from below, slow push in",
+       "figures": []
+      },
+      {
+       "seconds": 3.8,
+       "start": "The young man sits alone on the edge of the fountain, the plaster on his finger, the black photo on the phone lights his face from below; far behind him under a lamp the young woman comes with his flowers.",
+       "end": "She stands behind him and he has not heard her.",
+       "act": "He has tried to read it a hundred times: he turns the phone, holds it close, and does not see who is coming",
+       "camera": "close, very slow push in"
+      }
+     ],
+     "sound": {
+      "room": "water",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 0.0
+       },
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 1.0
+       }
+      ]
+     },
+     "question": "Does she find out what he is afraid of?",
+     "because": "two photos he read wrong, and the third too, so he does not trust his own eyes",
+     "carry": {
+      "kind": "figure",
+      "what": "the finger with the plaster"
+     }
+    },
+    {
+     "feeling": "tender",
+     "place": "FOUNTAIN",
+     "figures": [
+      "YOU",
+      "SHE"
+     ],
+     "lines": [
+      {
+       "who": "SHE",
+       "tone": "soft",
+       "say": "You're shaking."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "whisper",
+       "say": "One minute. If it's your last, you won't spend it on a phone."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 2.6,
+       "start": "The young woman sits down beside the young man on the fountain, the battered flowers in her lap, and lays her hand on his.",
+       "end": "His hand under hers has stopped shaking.",
+       "act": "She does not ask why: she sits down, takes his hand, waits",
+       "camera": "close on the hands, then her face"
+      },
+      {
+       "seconds": 3.6,
+       "start": "The young man looks from the black photo to the young woman beside him.",
+       "end": "The phone has gone into the pocket of his orange sweater and he looks only at her.",
+       "act": "He has looked at tomorrow all day and she sits here now: he looks at the phone, at her, and puts it away",
+       "camera": "close, focus goes from the phone to her"
       }
      ],
      "sound": {
       "room": "",
-      "inside_of": "YOU",
+      "inside_of": "BOTH",
       "heart": [
-       84,
-       110
+       120,
+       96
       ],
       "event": "",
       "breath": "YOU",
@@ -2609,77 +3121,15 @@
       "silence": 0,
       "hits": []
      },
-     "question": "What would I do with two minutes?",
-     "because": "every photo came true but one, and only the black one is left",
+     "question": "What does he do with one minute?",
+     "because": "she came to bring back the flowers he had dropped",
      "carry": {
       "kind": "object",
-      "what": "the photo"
+      "what": "the flowers"
      }
     },
     {
-     "feeling": "courage",
-     "place": "FOUNTAIN",
-     "figures": [
-      "YOU",
-      "SHE"
-     ],
-     "lines": [
-      {
-       "who": "SHE",
-       "tone": "soft",
-       "say": "Why are you shaking?"
-      },
-      {
-       "who": "YOU",
-       "tone": "breaking",
-       "say": "I have one minute left."
-      },
-      {
-       "who": "SHE",
-       "tone": "smile",
-       "say": "Then why are you looking at a phone?"
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.3,
-       "start": "The young woman stands before the young man at the fountain, bending down to him, her hand on his shaking hands and the phone.",
-       "end": "He has looked up, the violet light only on his chin now.",
-       "act": "She saw him shake and came back: she bends down, lays her hand on his, he looks up",
-       "camera": "close, from the hands to the faces",
-       "hero": true
-      },
-      {
-       "seconds": 3.5,
-       "start": "The young woman's face very close, warm lamp light on one side, violet on the other.",
-       "end": "She has pushed the phone down with one finger and smiles.",
-       "act": "She does not know what he knows and says the one right thing: she pushes the phone down with one finger",
-       "camera": "very close, slow",
-       "same": 15
-      }
-     ],
-     "sound": {
-      "room": "",
-      "inside_of": "YOU",
-      "heart": [
-       110,
-       130
-      ],
-      "event": "",
-      "breath": "",
-      "music": "heart",
-      "silence": 0,
-      "hits": []
-     },
-     "question": "What will he do with it?",
-     "because": "he sat down where she passes every evening",
-     "carry": {
-      "kind": "object",
-      "what": "the phone"
-     }
-    },
-    {
-     "feeling": "bliss",
+     "feeling": "everything",
      "place": "FOUNTAIN",
      "figures": [
       "YOU",
@@ -2688,49 +3138,47 @@
      "lines": [],
      "shots": [
       {
-       "seconds": 3.0,
-       "start": "At the fountain the young woman kisses the young man; the phone is slipping out of his open hand over the water.",
-       "end": "They kiss, his hand is empty, a small splash behind them.",
-       "act": "He stops counting: he lets go of everything, the phone slides from his hand",
-       "camera": "slow circle, ends on the empty hand",
+       "seconds": 5.6,
+       "start": "The young man and the young woman on the edge of the fountain, faces very close, the clock tower behind them just before twelve, all the water of the fountain lit from below.",
+       "end": "They kiss, the clock stands at twelve, and through the wool of his pocket shines one tiny flash.",
+       "act": "He says nothing, he does it: he takes her face in his hands, she comes to meet him, and in his pocket the phone takes a photo",
+       "camera": "slow half circle, then down to the pocket",
        "hero": true
-      },
-      {
-       "seconds": 2.8,
-       "start": "Under the water of the fountain: the phone sinks, its screen black, tiny silver bubbles rising around it.",
-       "end": "The screen is quite black, only the silver bubbles are left: the photo from the first second.",
-       "act": "It sinks and takes its last picture: the violet light goes out, silver bubbles rise past the glass",
-       "camera": "sinks with the phone"
       }
      ],
      "sound": {
       "room": "",
       "inside_of": "BOTH",
       "heart": [
-       96,
-       96
+       100,
+       100
       ],
       "event": "join",
       "breath": "",
       "music": "heart",
-      "silence": 2,
+      "silence": 1,
       "hits": [
        {
-        "what": "splash",
-        "shot": 2,
-        "at": 0.0
+        "what": "bell",
+        "shot": 1,
+        "at": 2.6
+       },
+       {
+        "what": "snap",
+        "shot": 1,
+        "at": 4.6
        }
       ]
      },
-     "question": "So that was the black photo?",
-     "because": "she pushed the phone away and he looked at her",
+     "question": "What was that flash?",
+     "because": "there is one minute left and he knows now what it is for",
      "carry": {
-      "kind": "object",
-      "what": "the phone"
+      "kind": "figure",
+      "what": "the young woman beside him"
      }
     },
     {
-     "feeling": "light",
+     "feeling": "laughing at himself",
      "place": "FOUNTAIN",
      "figures": [
       "YOU",
@@ -2739,37 +3187,48 @@
      "lines": [
       {
        "who": "NARRATOR",
-       "tone": "soft",
-       "say": "There are no more photos. Not because it ends. Because you stopped looking."
+       "tone": "smile",
+       "say": "The last one is black. It was in your pocket."
       }
      ],
      "shots": [
       {
-       "seconds": 5.8,
-       "start": "The young man and the young woman on the edge of the fountain, shoulder to shoulder, in warm lamp light; in the dark water below them a small violet glow.",
-       "end": "She has put her head on his shoulder; in the water the glow has become a face lit violet from below.",
-       "act": "The black minute is over and he is still there: he breathes out, laughs, she leans on him; the water carries us down to the light",
-       "camera": "slow, from the two down into the water, where the film began"
+       "seconds": 1.8,
+       "start": "The inside of a knitted orange pocket, dark, the phone in it, one bright flash.",
+       "end": "Black, with a thin orange edge of wool where the pocket opens.",
+       "act": "Two people press together and the phone does what it likes",
+       "camera": "very close, still",
+       "figures": []
+      },
+      {
+       "seconds": 2.8,
+       "start": "The phone in two hands before the fountain: the photo is black with a thin orange edge; the young man and the young woman bend over it, cheek to cheek.",
+       "end": "They laugh, and the black photo with the orange edge fills the picture.",
+       "act": "He finally reads it right: he looks at the orange edge, at his pocket, and laughs until he has to hold on to her",
+       "camera": "goes into the black photo until nothing else is seen"
       }
      ],
      "sound": {
       "room": "water",
       "inside_of": "",
-      "heart": [
-       70,
-       70
-      ],
-      "event": "join",
+      "heart": [],
+      "event": "",
       "breath": "",
       "music": "bed",
       "silence": 0,
-      "hits": []
+      "hits": [
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 0.2
+       }
+      ]
      },
-     "question": "Did I see the bubbles at the start?",
-     "because": "the black photo was the fountain and not the end",
+     "question": "Was the orange edge there from the start?",
+     "because": "midnight is over, he is still here, and there is a new photo",
      "carry": {
       "kind": "object",
-      "what": "the fountain"
+      "what": "his pocket"
      }
     }
    ]
@@ -2778,18 +3237,25 @@
    "id": "woke-up-with-powers",
    "title": "What If You Woke Up With Goku's Powers?",
    "well": "SAVING",
-   "moment": "Just once, be the one who is strong enough when it matters.",
-   "power": "he wakes up strong enough to hold up the sky",
-   "sign": "a warm golden light around him that grows with every step",
+   "moment": "Just once I want to be the one who is strong enough when it matters.",
+   "power": "he wakes up full of a golden light that makes him strong enough for anything",
+   "rule": "Each time he uses the light there is less of it; only what he gave away for others comes back.",
+   "one_question": {
+    "question": "Will there be enough of the light left when it matters?",
+    "asked": 2,
+    "answered": 11
+   },
+   "sign": "the golden light in him, from his hair down to his fingers, that goes out piece by piece",
    "mood": {
-    "main": "EPIC",
-    "second": "PLAYFUL",
-    "turn_beat": 3
+    "main": "PLAYFUL",
+    "second": "EPIC",
+    "turn_beat": 6,
+    "back_beat": 13
    },
    "plant": {
     "what": "the old man's watering can hangs in the air",
-    "first": "across the street the old man waters his flowers and the can hangs in the air by itself",
-    "pays": 11
+    "first": "across the street the old man waters his flowers and the watering can hangs in the air by itself",
+    "pays": 13
    },
    "why_twice": "The neighbour's can hangs in the air from the first second: he goes back to see it.",
    "figures": [
@@ -2797,19 +3263,19 @@
      "id": "YOU",
      "who": "the young man",
      "voice": "HE",
-     "words": "The young man: about twenty-four, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
+     "words": "The young man: a grown man of about twenty-eight, slim, round friendly face, big dark-brown eyes, thick clear eyebrows, short messy dark-brown hair, warm light-brown skin, a soft knitted orange sweater with ONE broad cream stripe across the chest, dark-blue trousers, white sneakers."
     },
     {
      "id": "SHE",
      "who": "the young woman",
      "voice": "SHE",
-     "words": "The young woman: about twenty-four, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow coat with a wide collar, a cream blouse under it, a dark-green skirt."
+     "words": "The young woman: a grown woman of about twenty-eight, heart-shaped face, large warm hazel eyes, thick clear eyebrows, shoulder-length wavy chestnut hair, a mustard-yellow cardigan over a cream blouse with a wide collar, a dark-green skirt, brown ankle boots."
     },
     {
-     "id": "BOYFRIEND",
-     "who": "the new boyfriend",
+     "id": "GIRL",
+     "who": "the small girl",
      "voice": "",
-     "words": "The new boyfriend: about twenty-seven, very muscular, tight white shirt, blond hair combed back, a thick neck, a small mean mouth."
+     "words": "The small girl: about seven, two thick black plaits, big round dark eyes, a gap in her teeth, a bright red raincoat with a hood."
     },
     {
      "id": "OLDMAN",
@@ -2821,15 +3287,27 @@
    "places": [
     {
      "id": "BEDROOM",
-     "words": "a small bedroom at sunrise, an open window, across the street a balcony full of flowers"
+     "words": "a small bedroom, an open window, across the street a balcony full of flowers"
     },
     {
      "id": "SKY",
-     "words": "a huge sky over a city of small roofs, towering clouds, gold against deep teal"
+     "words": "a huge morning sky over a city of small roofs, towering clouds, gold against deep teal"
     },
     {
      "id": "DINNER",
      "words": "a long birthday table with candles and a big cream cake, warm lamps, a window with the city behind it"
+    },
+    {
+     "id": "BRIDGE",
+     "words": "a high iron bridge at sunset, a broken rail, deep water far below"
+    },
+    {
+     "id": "SQUARE",
+     "words": "a big city square at dusk full of people, lamps, trams, church towers"
+    },
+    {
+     "id": "ROOF",
+     "words": "a flat old roof high over the city, chimneys, a red evening sky"
     }
    ],
    "seeds": [
@@ -2839,18 +3317,23 @@
      "matters_beat": 3
     },
     {
-     "what": "the new boyfriend",
-     "first_beat": 3,
-     "matters_beat": 4
-    },
-    {
      "what": "a red star",
      "first_beat": 2,
-     "matters_beat": 6
+     "matters_beat": 8
     },
     {
      "what": "the old man",
      "first_beat": 1,
+     "matters_beat": 13
+    },
+    {
+     "what": "the school bus",
+     "first_beat": 5,
+     "matters_beat": 6
+    },
+    {
+     "what": "the small girl",
+     "first_beat": 6,
      "matters_beat": 11
     }
    ],
@@ -2872,18 +3355,17 @@
      "shots": [
       {
        "seconds": 2.6,
-       "start": "The young man asleep in the air a hand above his bed, a golden light under his eyelids, the blanket hanging down; on the wall a photo of him and the young woman, his ex. Through the open window, across the street, the old man waters his flowers and the watering can hangs in the air by itself.",
+       "start": "The young man asleep in the air a hand above his bed, golden light in his hair and hands; on the wall a photo of him and the young woman, his ex. Through the open window, across the street, the old man waters his flowers and the watering can hangs in the air by itself.",
        "end": "One golden eye is open.",
-       "act": "Something is different this morning: the light under his lids grows, one eye opens",
+       "act": "Something is different this morning: his hair begins to shine, one eye opens",
        "camera": "slow push in over the bed"
       },
       {
        "seconds": 2.0,
-       "start": "The young man's face close, both eyes golden and wide, looking down at the bed below him.",
-       "end": "He falls into the bed, feathers fly.",
-       "act": "He sees the bed under him and it scares him: he gasps and drops, feathers fly",
-       "camera": "close, then drops with him",
-       "same": 1
+       "start": "The young man's face close, eyes wide, golden light in his hair, looking down at the bed below him.",
+       "end": "He lies in the bed, feathers fly around his grin.",
+       "act": "He sees the bed under him and gets a fright: he gasps, drops, and begins to grin",
+       "camera": "close, then drops with him"
       }
      ],
      "sound": {
@@ -2901,13 +3383,13 @@
         "at": 0.4
        },
        {
-        "what": "knock",
+        "what": "bonk",
         "shot": 2,
-        "at": 1.4
+        "at": 1.2
        }
       ]
      },
-     "question": "What would I do first?",
+     "question": "What would you do first?",
      "because": "",
      "carry": {
       "kind": "",
@@ -2925,23 +3407,28 @@
        "who": "NARRATOR",
        "tone": "rising",
        "say": "You run. And the street lets go of you."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "quiet",
+       "say": "But each time, there's a little less."
       }
      ],
      "shots": [
       {
-       "seconds": 2.4,
-       "start": "The young man runs down the street in the sunrise, golden light around him, his feet already off the ground.",
-       "end": "The street is a thin line far below his white sneakers.",
-       "act": "He only wanted to run: each step gets longer, then the ground lets go",
-       "camera": "starts at his feet and pulls away for ever"
+       "seconds": 4.2,
+       "start": "The whole flight in one picture: the young man, arms wide, above roofs, towers and clouds, golden light from his hair to his fingers, the rising sun before him; high up one small red star.",
+       "end": "He turns on his back in the sunlight over a sea of clouds and laughs.",
+       "act": "Nothing holds him: he shoots up through the cloud, spreads his arms, rolls over with joy",
+       "camera": "pulls away until he is small, slow at the top",
+       "hero": true
       },
       {
-       "seconds": 4.2,
-       "start": "The whole flight in one picture: the young man, arms wide, above roofs, towers and clouds, a golden trail behind him, the rising sun before him; high up one small red star.",
-       "end": "He is a small golden spark over a sea of clouds, the red star a little bigger.",
-       "act": "Nothing holds him: he shoots up through the cloud, spreads his arms, laughs without a sound",
-       "camera": "pulls away until he is tiny, slow at the top",
-       "hero": true
+       "seconds": 2.2,
+       "start": "The young man's hair in the wind, close, the golden light going out in it tip by tip.",
+       "end": "The hair is dark again, only his chest and hands still glow.",
+       "act": "It has cost something: he looks up at his own hair and sees the gold go out",
+       "camera": "very close, still"
       }
      ],
      "sound": {
@@ -2956,15 +3443,20 @@
        {
         "what": "whoosh",
         "shot": 1,
-        "at": 1.2
+        "at": 0.3
+       },
+       {
+        "what": "glass",
+        "shot": 2,
+        "at": 0.8
        }
       ]
      },
-     "question": "Where would I go?",
-     "because": "he can float, so he tries the rest",
+     "question": "How much is in there?",
+     "because": "he hung in the air in his sleep, so now he tries it awake",
      "carry": {
       "kind": "light",
-      "what": "the golden light around him"
+      "what": "the golden light in his hair"
      }
     },
     {
@@ -2972,30 +3464,21 @@
      "place": "DINNER",
      "figures": [
       "YOU",
-      "SHE",
-      "BOYFRIEND"
+      "SHE"
      ],
      "lines": [
       {
        "who": "NARRATOR",
        "tone": "amused",
-       "say": "Think of somebody, and you're there. You think of your ex."
+       "say": "You should save it. You think of your ex."
       }
      ],
      "shots": [
       {
-       "seconds": 2.8,
-       "start": "The young man in the clouds, eyes closed, in his golden light the photo of the young woman, his ex.",
-       "end": "Only a golden outline of him is left in the cloud.",
-       "act": "He should not think of her and does: he smiles, and is gone",
-       "camera": "close, then empty air",
-       "same": 4
-      },
-      {
-       "seconds": 3.4,
-       "start": "The young man in pyjama trousers and his orange sweater stands on the birthday table with one foot in the cream cake, golden light going out around him; the young woman and all guests stare; the new boyfriend beside her has a fork half way to his mouth.",
-       "end": "He lifts one hand and waves with two fingers; cream drips.",
-       "act": "He lands in the middle of her party: he looks down at the cake, up at her, waves with two fingers",
+       "seconds": 4.4,
+       "start": "The young man in his orange sweater stands on the birthday table with one foot in the cream cake, golden light only in his chest and hands; the young woman and all guests stare; a very muscular blond man in a tight white shirt has a fork half way to his mouth.",
+       "end": "He lifts one hand and waves with two fingers; cream drips from his shoe.",
+       "act": "He only thought of her and here he is: he looks down at the cake, up at her, waves with two fingers",
        "camera": "snaps to his face, dead still"
       }
      ],
@@ -3011,20 +3494,20 @@
        {
         "what": "whoosh",
         "shot": 1,
-        "at": 2.3
+        "at": 0.0
        },
        {
         "what": "plop",
-        "shot": 2,
-        "at": 0.0
+        "shot": 1,
+        "at": 0.3
        }
       ]
      },
      "question": "How does he get out of this?",
-     "because": "up there he can go anywhere, and his heart is quicker than his head",
+     "because": "up there he can be anywhere, and his heart is quicker than his head",
      "carry": {
       "kind": "light",
-      "what": "his golden light"
+      "what": "the golden light in his chest and hands"
      }
     },
     {
@@ -3032,22 +3515,25 @@
      "place": "DINNER",
      "figures": [
       "YOU",
-      "BOYFRIEND"
+      "SHE"
      ],
      "lines": [
       {
        "who": "NARRATOR",
        "tone": "quick",
-       "say": "Her new boyfriend pushes you. And he flies."
+       "say": "Her new boyfriend pushes you. He flies."
       }
      ],
      "shots": [
       {
-       "seconds": 5.0,
-       "start": "The new boyfriend, red with anger, pushes both hands against the chest of the young man, who does not move at all; a golden shimmer runs over his orange sweater.",
-       "end": "The new boyfriend hangs in the curtains at the far wall, the young man looks at his own chest in surprise.",
-       "act": "He pushes a mountain: the new boyfriend shoves, bounces off and flies backwards into the curtains",
-       "camera": "from the hands, whip turn after him"
+       "seconds": 4.4,
+       "start": "The very muscular blond man in the tight white shirt pushes both hands against the chest of the young man, who does not move at all; a golden shimmer runs over the orange sweater.",
+       "end": "The blond man hangs in the curtains at the far wall, the young man looks at his own chest, where the light has gone out.",
+       "act": "He pushes a mountain: the blond man shoves, bounces off and flies backwards into the curtains",
+       "camera": "from the hands, whip turn after him",
+       "figures": [
+        "YOU"
+       ]
       }
      ],
      "sound": {
@@ -3063,18 +3549,23 @@
         "what": "boom",
         "shot": 1,
         "at": 1.4
+       },
+       {
+        "what": "glass",
+        "shot": 1,
+        "at": 2.2
        }
       ]
      },
-     "question": "Will he hit back?",
-     "because": "there is a foot in her cake and a stranger beside him",
+     "question": "Will he hit him, too?",
+     "because": "there is a stranger's foot in her cake",
      "carry": {
-      "kind": "figure",
-      "what": "the new boyfriend"
+      "kind": "object",
+      "what": "the cake"
      }
     },
     {
-     "feeling": "frightened of himself",
+     "feeling": "ashamed",
      "place": "DINNER",
      "figures": [
       "YOU",
@@ -3083,38 +3574,43 @@
      "lines": [
       {
        "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "You could end it now."
+       "tone": "low",
+       "say": "One more punch. Then you see her face."
       },
       {
        "who": "NARRATOR",
        "tone": "whisper",
-       "say": "Then you see her face. She's afraid of you."
+       "say": "She's afraid of you."
       }
      ],
      "shots": [
       {
-       "seconds": 2.8,
-       "start": "The young man with one raised fist, golden light flaring like fire around him, all candles blown flat.",
-       "end": "The fist trembles, the light has reached the ceiling.",
-       "act": "He is angry and strong enough: the fist goes up, the light flares, the plates rattle",
-       "camera": "low, rises with the light"
+       "seconds": 2.4,
+       "start": "The young man with one raised fist, golden light flaring from it like fire, all candles blown flat.",
+       "end": "The fist trembles and stands still in the air.",
+       "act": "It feels good to be the strong one: the fist goes up, the light flares, the plates rattle",
+       "camera": "low, rises with the light",
+       "figures": [
+        "YOU"
+       ]
       },
       {
-       "seconds": 3.6,
-       "start": "The young woman's face very close, golden light in her eyes, stepping back, one hand before her.",
+       "seconds": 3.4,
+       "start": "The young woman's face very close, golden light in her eyes, stepping back, one hand before her; behind her in the window the school bus drives up to the bridge, small.",
        "end": "The golden light in her eyes has gone out, she still holds her breath.",
-       "act": "She is afraid of HIM: she steps back, and in her eyes he sees himself; the light goes down",
+       "act": "She is afraid of HIM: she steps back, and in her eyes he sees himself, and the light goes down",
        "camera": "very close, no shake",
-       "same": 6
+       "figures": [
+        "SHE"
+       ]
       }
      ],
      "sound": {
       "room": "",
       "inside_of": "YOU",
       "heart": [
-       120,
-       72
+       130,
+       76
       ],
       "event": "",
       "breath": "YOU",
@@ -3123,105 +3619,48 @@
       "hits": []
      },
      "question": "What is it good for, then?",
-     "because": "one push and the man flew through the room",
+     "because": "one push and a man flew through the room",
      "carry": {
       "kind": "light",
       "what": "the golden light"
      }
     },
     {
-     "feeling": "alarm",
-     "place": "DINNER",
+     "feeling": "courage",
+     "place": "BRIDGE",
      "figures": [
       "YOU",
-      "SHE"
+      "GIRL"
      ],
      "lines": [
       {
        "who": "NARRATOR",
        "tone": "quick",
-       "say": "Then every phone screams."
+       "say": "Then you hear twenty children scream."
       }
      ],
      "shots": [
       {
-       "seconds": 2.6,
-       "start": "The window behind the birthday table has turned deep red; all guests hold screaming phones and look out; the red star has become a burning rock as big as the city.",
-       "end": "Every face is red from the window.",
-       "act": "The red star has arrived: the light turns red, all heads turn to the window at once",
-       "camera": "whip turn to the window"
+       "seconds": 1.4,
+       "start": "A yellow school bus hangs half over the broken rail of the high iron bridge.",
+       "end": "The bus has tipped further, one wheel turns over the deep water.",
+       "act": "The road was wet and the rail was old: the bus tips",
+       "camera": "from below, slow",
+       "figures": []
       },
       {
-       "seconds": 2.9,
-       "start": "All faces in the red light, the young woman in the middle, now turned to us.",
-       "end": "Everybody looks straight at him.",
-       "act": "First they look at the sky, then, one after the other, at him",
-       "camera": "slow push in to her",
-       "same": 10
-      }
-     ],
-     "sound": {
-      "room": "",
-      "inside_of": "",
-      "heart": [],
-      "event": "",
-      "breath": "",
-      "music": "out",
-      "silence": 0,
-      "hits": [
-       {
-        "what": "buzz",
-        "shot": 1,
-        "at": 0.0
-       },
-       {
-        "what": "boom",
-        "shot": 1,
-        "at": 1.2
-       }
-      ]
-     },
-     "question": "Can he stop it?",
-     "because": "the red star was coming all morning",
-     "carry": {
-      "kind": "light",
-      "what": "red light where the gold was"
-     }
-    },
-    {
-     "feeling": "struggle",
-     "place": "SKY",
-     "figures": [
-      "YOU"
-     ],
-     "lines": [
-      {
-       "who": "NARRATOR",
-       "tone": "breathless",
-       "say": "Both hands. It's not enough. It pushes you down to your knees."
-      }
-     ],
-     "shots": [
-      {
-       "seconds": 3.0,
-       "start": "The tiny golden figure of the young man under a burning rock as big as the city, both hands against it.",
-       "end": "He is lower, almost at the roofs, the light flickers.",
-       "act": "He pushes with everything: his arms shake, the rock comes on, he slides down through the sky",
-       "camera": "very wide, he is a spark"
-      },
-      {
-       "seconds": 3.2,
-       "start": "The young man on his knees on a flat roof, both hands above him against the glowing rock, teeth clenched.",
-       "end": "One knee has broken through the roof tiles, his golden light is almost out.",
-       "act": "It is too heavy for one: he sinks to his knees, the tiles crack, his light goes small",
-       "camera": "close, shakes with him"
+       "seconds": 4.4,
+       "start": "The young man stands under the front of the yellow school bus and holds it with both hands, golden light in his arms; behind the glass above him the small girl presses her hand to the window.",
+       "end": "The bus stands on the bridge again and he hangs on the rail with one arm, out of breath.",
+       "act": "There is nobody else: he throws himself under it, his knees give way, he shouts without a sound and lifts",
+       "camera": "low, shakes with him, then still"
       }
      ],
      "sound": {
       "room": "wind",
       "inside_of": "",
       "heart": [
-       150,
+       140,
        160
       ],
       "event": "",
@@ -3231,26 +3670,72 @@
       "hits": [
        {
         "what": "boom",
-        "shot": 1,
-        "at": 0.1
-       },
-       {
-        "what": "boom",
         "shot": 2,
-        "at": 1.0
+        "at": 0.2
        }
       ]
      },
-     "question": "Is he not strong enough?",
-     "because": "everybody looked at him, so he flew",
+     "question": "What did that cost him?",
+     "because": "with the light in her eyes gone he hears what is behind the window",
      "carry": {
       "kind": "object",
-      "what": "the burning rock"
+      "what": "the school bus"
      }
     },
     {
-     "feeling": "love",
-     "place": "SKY",
+     "feeling": "proud, then worried",
+     "place": "BRIDGE",
+     "figures": [
+      "YOU",
+      "GIRL"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "soft",
+       "say": "She gives you her star."
+      },
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "And you have one hand of light left."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 5.0,
+       "start": "The small girl stands on the bridge before the young man, who kneels, and sticks a small silver paper star on his orange sweater.",
+       "end": "He holds up his two hands: one is dark, only the other still glows.",
+       "act": "It is all she has and she gives it: she takes the star from her own coat, presses it on, he smiles, and then he sees his hands",
+       "camera": "close on the star, then the hands"
+      }
+     ],
+     "sound": {
+      "room": "wind",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "tick",
+        "shot": 1,
+        "at": 1.2
+       }
+      ]
+     },
+     "question": "Is one hand enough for anything?",
+     "because": "he held the bus with everything he had",
+     "carry": {
+      "kind": "figure",
+      "what": "the small girl"
+     }
+    },
+    {
+     "feeling": "alarm",
+     "place": "SQUARE",
      "figures": [
       "YOU",
       "SHE"
@@ -3258,53 +3743,187 @@
      "lines": [
       {
        "who": "NARRATOR",
-       "tone": "whisper",
-       "say": "So you close your eyes. And you think of them all."
+       "tone": "quiet",
+       "say": "Then the evening turns red."
       }
      ],
      "shots": [
       {
-       "seconds": 6.2,
-       "start": "The young man's face very close under the red glow, eyes closed, sweat and dust, quite calm; in the small golden light before him tiny pictures: a mother in a kitchen, the young woman laughing.",
-       "end": "He smiles, the golden light on his face has turned warm and steady.",
-       "act": "He stops pushing and thinks of them: his face lets go, the breath comes slowly, the small light grows steady",
-       "camera": "very close, still",
-       "same": 13
+       "seconds": 2.0,
+       "start": "The sky over the square: the red star has become a burning rock as big as a town, red light on all towers.",
+       "end": "The rock is bigger and the lamps of the square have gone out.",
+       "act": "It has been coming since the morning",
+       "camera": "from below, slow push in",
+       "figures": []
+      },
+      {
+       "seconds": 2.6,
+       "start": "Hundreds of people in the red light of the square with their heads back, among them the young woman.",
+       "end": "All heads have turned and look straight at him.",
+       "act": "First they look at the sky, then, one after the other, at the only one who shines",
+       "camera": "slow push in to her",
+       "figures": [
+        "SHE"
+       ]
+      }
+     ],
+     "sound": {
+      "room": "square",
+      "inside_of": "",
+      "heart": [],
+      "event": "",
+      "breath": "",
+      "music": "out",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "boom",
+        "shot": 1,
+        "at": 0.0
+       },
+       {
+        "what": "siren",
+        "shot": 1,
+        "at": 0.6
+       }
+      ]
+     },
+     "question": "Can he stop that with one hand?",
+     "because": "the red star was there at sunrise and he flew past it",
+     "carry": {
+      "kind": "light",
+      "what": "a light: his one hand against the red"
+     }
+    },
+    {
+     "feeling": "struggle",
+     "place": "ROOF",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "breathless",
+       "say": "One hand of light. It isn't enough."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 1.4,
+       "start": "A tiny golden spark under a burning rock as big as a town.",
+       "end": "The spark has sunk almost to the roofs.",
+       "act": "He holds and it does not even slow down",
+       "camera": "very wide",
+       "figures": []
+      },
+      {
+       "seconds": 3.4,
+       "start": "The young man on his knees on the flat roof, one glowing hand above him against the red light, teeth clenched, the silver star on his sweater.",
+       "end": "The tiles break under his knee and the light in his hand flickers.",
+       "act": "It is too heavy for one: his arm shakes, he sinks, the tiles crack",
+       "camera": "close, shakes with him"
+      }
+     ],
+     "sound": {
+      "room": "wind",
+      "inside_of": "",
+      "heart": [
+       150,
+       170
+      ],
+      "event": "",
+      "breath": "",
+      "music": "bed",
+      "silence": 0,
+      "hits": [
+       {
+        "what": "boom",
+        "shot": 2,
+        "at": 1.6
+       }
+      ]
+     },
+     "question": "Why is there so little left?",
+     "because": "everybody looked at him, so he flew up",
+     "carry": {
+      "kind": "light",
+      "what": "the red light"
+     }
+    },
+    {
+     "feeling": "regret",
+     "place": "ROOF",
+     "figures": [
+      "YOU"
+     ],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "low",
+       "say": "You spent it on a cake. On a punch. On her face when she saw you."
+      }
+     ],
+     "shots": [
+      {
+       "seconds": 6.0,
+       "start": "The young man's face very close in the red glow, dust and sweat, the last golden light in his palm before his eyes.",
+       "end": "The palm is dark, he has closed his eyes.",
+       "act": "He counts what it went on and it was all for himself: he looks at the light in his palm, closes his hand to keep it, and it goes out",
+       "camera": "very close, still"
       }
      ],
      "sound": {
       "room": "",
       "inside_of": "YOU",
       "heart": [
-       130,
-       60
+       150,
+       50
       ],
-      "event": "",
+      "event": "away",
       "breath": "YOU",
       "music": "heart",
       "silence": 0,
       "hits": []
      },
-     "question": "What is he waiting for?",
-     "because": "strength alone was not enough",
+     "question": "Is it over?",
+     "because": "the light is nearly gone and he knows where it went",
      "carry": {
       "kind": "light",
-      "what": "his golden light, almost out"
+      "what": "the light in his hand"
      }
     },
     {
-     "feeling": "triumph",
-     "place": "SKY",
+     "feeling": "everything",
+     "place": "ROOF",
      "figures": [
-      "YOU"
+      "YOU",
+      "GIRL"
      ],
-     "lines": [],
+     "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "whisper",
+       "say": "But what you gave away comes back."
+      }
+     ],
      "shots": [
       {
-       "seconds": 5.4,
-       "start": "Golden light breaks out of the young man on the roof like a sunrise and lights the whole city as bright as day, the burning rock above him cracking from inside.",
-       "end": "The whole sky is gold, the rock has burst into a thousand pieces.",
-       "act": "It comes out of him and it is not anger: he opens his eyes, the light breaks out, the rock cracks",
+       "seconds": 1.8,
+       "start": "The small girl alone in the dark square, one hand held up to the sky, a small golden light in it.",
+       "end": "Behind her more hands go up, each with its own small light.",
+       "act": "She has no star left but she has this: she holds it up for him, and the others see it",
+       "camera": "from above, sinks to her",
+       "figures": [
+        "GIRL"
+       ],
+       "place": "SQUARE"
+      },
+      {
+       "seconds": 4.6,
+       "start": "Thousands of small golden lights rise from the whole city and stream into the young man on the roof, the silver star on his sweater shining.",
+       "end": "He stands with both arms up in light as bright as day and the rock above him has burst into a thousand pieces.",
+       "act": "It is not his strength, it is theirs: the lights run into his back, he stands up, opens his eyes, and it breaks out of him",
        "camera": "starts at his eyes and pulls away over the whole city",
        "hero": true
       }
@@ -3319,22 +3938,27 @@
       "silence": 1,
       "hits": [
        {
-        "what": "boom",
+        "what": "glass",
         "shot": 1,
-        "at": 0.6
+        "at": 0.5
+       },
+       {
+        "what": "boom",
+        "shot": 2,
+        "at": 2.2
        }
       ]
      },
-     "question": "Did everybody live?",
-     "because": "he thought of them and not of himself",
+     "question": "Did it hold?",
+     "because": "he gave his strength away once today, to twenty children",
      "carry": {
       "kind": "light",
-      "what": "the golden light"
+      "what": "one small light in one hand"
      }
     },
     {
-     "feeling": "wonder, then fear",
-     "place": "SKY",
+     "feeling": "peace",
+     "place": "SQUARE",
      "figures": [
       "YOU"
      ],
@@ -3343,31 +3967,27 @@
        "who": "NARRATOR",
        "tone": "soft",
        "say": "It comes down as a thousand shooting stars."
-      },
-      {
-       "who": "NARRATOR",
-       "tone": "quiet",
-       "say": "And your light goes out."
       }
      ],
      "shots": [
       {
-       "seconds": 3.0,
-       "start": "Night over the city: a thousand golden shooting stars fall slowly, on the roofs small people point at the sky.",
-       "end": "On every roof somebody has closed the eyes and makes a wish.",
-       "act": "The rock is only light now: the stars fall, people point, then close their eyes and wish",
-       "camera": "wide, slow, falls with the stars"
+       "seconds": 2.0,
+       "start": "A thousand golden shooting stars fall over the dark towers of the square.",
+       "end": "The square is as bright as a summer night, all heads look up.",
+       "act": "The rock is only light now",
+       "camera": "wide, slow, falls with the stars",
+       "figures": []
       },
       {
-       "seconds": 3.0,
-       "start": "The young man high in the air between the falling stars, the last golden light leaving his hands.",
-       "end": "His hands are dark, he has begun to fall, looking up.",
-       "act": "It is used up: the light goes out in his hands, he looks at them, and falls",
-       "camera": "close on the hands, then he falls away from us"
+       "seconds": 2.6,
+       "start": "The young man walks home through the crowd in the square, dusty, no light in him at all; everybody looks up at the stars and nobody at him.",
+       "end": "He smiles to himself and pulls the sleeve over his dark hand.",
+       "act": "Nobody sees him and he finds that he likes it: he looks at his hands, at their faces, and smiles",
+       "camera": "walks with him, against the crowd"
       }
      ],
      "sound": {
-      "room": "wind",
+      "room": "square",
       "inside_of": "",
       "heart": [],
       "event": "",
@@ -3376,27 +3996,32 @@
       "silence": 0,
       "hits": [
        {
-        "what": "glass",
+        "what": "whoosh",
         "shot": 1,
-        "at": 0.6
+        "at": 0.3
        }
       ]
      },
-     "question": "Who catches him?",
-     "because": "he gave all of it away",
+     "question": "Does really nobody know?",
+     "because": "all of it went out of him in one moment",
      "carry": {
       "kind": "object",
-      "what": "the thousand pieces of the rock, now stars"
+      "what": "the thousand pieces, now stars"
      }
     },
     {
      "feeling": "delight",
-     "place": "SKY",
+     "place": "BEDROOM",
      "figures": [
       "YOU",
       "OLDMAN"
      ],
      "lines": [
+      {
+       "who": "NARRATOR",
+       "tone": "quiet",
+       "say": "Nobody will ever know it was you."
+      },
       {
        "who": "OLDMAN",
        "tone": "amused",
@@ -3405,38 +4030,49 @@
      ],
      "shots": [
       {
-       "seconds": 2.6,
-       "start": "The young man falls through the night towards the roofs, arms out, orange sweater flapping.",
-       "end": "A thin old hand has closed round his wrist.",
-       "act": "He falls and there is nobody: he shuts his eyes, and a hand catches his wrist",
-       "camera": "falls with him, stops dead"
+       "seconds": 2.4,
+       "start": "The young man drops on his bed, dusty, the silver star on his sweater, and turns his head to the open window.",
+       "end": "He has sat up very straight, his mouth open.",
+       "act": "He is nearly asleep when somebody speaks: he turns his head, looks, and sits up",
+       "camera": "slow push in over the bed"
       },
       {
-       "seconds": 3.4,
-       "start": "The old man in striped pyjamas and slippers floats in the air and holds the young man by the wrist with one hand; beside him his watering can hangs in the air by itself.",
-       "end": "The old man winks and goes on watering a flower on his balcony, the young man still hanging from his other hand.",
-       "act": "He has done this for eighty years: he looks him over, says it, winks, and waters his flowers with the other hand",
-       "camera": "close, from the hand to the slippers to the can"
+       "seconds": 3.2,
+       "start": "Across the street the old man in striped pyjamas floats in the air before his balcony among the last falling stars; beside him the watering can hangs in the air by itself.",
+       "end": "The old man winks and the watering can waters a flower without him.",
+       "act": "He has done this for sixty years: he looks him over, says it, winks, and lets the can go on alone",
+       "camera": "from the slippers up to the wink"
       }
      ],
      "sound": {
-      "room": "wind",
+      "room": "night",
       "inside_of": "",
       "heart": [
-       150,
-       80
+       70,
+       90
       ],
-      "event": "away",
+      "event": "",
       "breath": "",
       "music": "bed",
-      "silence": 2,
-      "hits": []
+      "silence": 0,
+      "hits": [
+       {
+        "what": "plop",
+        "shot": 2,
+        "at": 0.2
+       },
+       {
+        "what": "glass",
+        "shot": 2,
+        "at": 2.4
+       }
+      ]
      },
-     "question": "Was the can in the air at the start?",
-     "because": "somebody across the street has watched him all the time",
+     "question": "Did that can hang there this morning?",
+     "because": "everybody looked at the stars, only one looked across the street",
      "carry": {
-      "kind": "figure",
-      "what": "the falling young man"
+      "kind": "object",
+      "what": "the last falling stars"
      }
     }
    ]

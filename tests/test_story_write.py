@@ -9,7 +9,7 @@ from whatifs import community as COM, core, costguard as CG, data as DATA, forma
 
 HERE = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "whatifs", "data", "story")
 RAW = json.load(open(os.path.join(HERE, "fake.json"), encoding="ascii"))["story"]
-IDS = ["coffee-date", "deleted-messages", "every-rule", "tomorrows-photos", "woke-up-with-powers"]
+IDS = ["whole-day", "deleted-messages", "every-rule", "tomorrows-photos", "woke-up-with-powers"]
 
 def raw(): return copy.deepcopy(RAW)
 def codes(st, past=()): return [c for c, _say in ST.faults(st, past)]
@@ -39,7 +39,9 @@ def test_the_first_five_are_finished_scripts_without_a_fault():
     five = ST.first_list(); assert [x["id"] for x in five] == IDS
     for st in five:
         assert ST.faults(st) == [], st["title"]
-        assert len(st["figures"]) <= 4 and len(ST.pictures(st)) <= ST.PICTURES and ST.LEN_S[0] <= ST.seconds(st) <= ST.LEN_S[1]
+        assert len(st["figures"]) <= 4 and len(ST.pictures(st)) <= ST.PICTURES and ST.LEN_S[0] <= ST.seconds(st) <= ST.LEN_S[1] and len(ST.filmed(st)) <= 20
+        assert 4 <= len(set(ST.trip(st))) <= 8 and len(ST.trip(st)) >= 5 and st["one_question"]["asked"] <= 3 and st["rule"]      # many situations, one power, one question
+    assert sum(ST.beat_words(b) for b in five[0]["beats"]) == 147 and len(five[0]["beats"]) == 13      # the measure: the whole day as its reader left it
 
 def test_the_writer_is_a_paid_role_of_the_shorts():
     assert M.ROUTES["story_writer"] == ("sonnet", "creative") and "story_writer" in CG.PRODUCTION and "Stories" in core.TABS
@@ -47,8 +49,8 @@ def test_the_writer_is_a_paid_role_of_the_shorts():
 
 # ---------------------------------------------------------------- what is read
 @pytest.mark.parametrize("break_it, says", [
-    (lambda r: r.pop("plant"), "plant is no object"), (lambda r: r.update(well="FEAR"), "well is 'FEAR'"), (lambda r: r["beats"][0].update(place="MOON"), "place is 'MOON'"),
-    (lambda r: r["beats"][0]["figures"].append("GHOST"), "GHOST"), (lambda r: r["beats"][0]["lines"][0].update(who="GHOST"), "GHOST speaks"), (lambda r: r["beats"][0]["lines"][0].update(tone="shouting"), "tone is"),
+    (lambda r: r.pop("plant"), "plant is no object"), (lambda r: r.pop("rule"), "rule is empty"), (lambda r: r["beats"][0]["shots"][0].update(figures=["GHOST"]), "GHOST"), (lambda r: r["beats"][0]["shots"][0].update(place="MOON"), "place is .MOON."), (lambda r: r.update(well="FEAR"), "well is 'FEAR'"), (lambda r: r["beats"][0].update(place="MOON"), "place is 'MOON'"),
+    (lambda r: r["beats"][0]["figures"].append("GHOST"), "beat 1 names a figure"), (lambda r: r["beats"][0]["lines"][0].update(who="GHOST"), "GHOST speaks"), (lambda r: r["beats"][0]["lines"][0].update(tone="shouting"), "tone is"),
     (lambda r: r["beats"][1]["shots"][0].update(same=9), "does not come before"), (lambda r: r["beats"][0]["shots"][0].update(seconds="long"), "no number"), (lambda r: r["beats"][0]["sound"].update(heart=[900, 900]), "outside 30 to 180"),
     (lambda r: r["beats"][0]["sound"]["hits"].append({"what": "gong", "shot": 1, "at": 0}), "a hit is 'gong'"), (lambda r: r.update(beats=[]), "beats has 0 entries")])
 def test_a_wrong_answer_is_refused_with_its_reason(break_it, says):
@@ -75,6 +77,7 @@ FAULTS = {
     "no_plant": lambda r: r["plant"].update(pays=3),
     "slop": lambda r: r["beats"][5]["lines"][0].update(say="At the end of the day, it's a tapestry."),
     "ask": lambda r: r["beats"][5]["lines"][0].update(say="Then the smallest one: like and subscribe."),
+    "one_question": lambda r: r["one_question"].update(asked=5),
     "unsafe": lambda r: _start(r, 3, "The grandmother holds a knife over the tea cup in the green steam; the small girl holds her breath."),
     "title": lambda r: r.update(title="What If Your Grandmother Could Taste Every Lie For One Day?"),
 }
@@ -83,12 +86,38 @@ def test_each_check_finds_its_fault(code):
     assert codes(ST.read(raw())) == []; r = raw(); FAULTS[code](r)
     assert code in codes(ST.read(r))
 
-def test_more_than_fourteen_pictures_and_a_place_without_a_carrier():
-    st = ST.first_list()[0]
-    for x in ST.shots(st): x.pop("same", None)
-    assert "pictures" in codes(st)
-    r = raw(); r["places"].append({"id": "ROOF", "words": "a dark roof"}); r["beats"][7]["place"] = "ROOF"; r["beats"][7]["carry"] = {"kind": "feeling", "what": "the warm light"}
-    assert "place" in codes(ST.read(r)); r["beats"][7]["carry"]["kind"] = "light"; assert "place" not in codes(ST.read(r))
+def _all_in(r, *spots):
+    """The whole film in these places, one after the other."""
+    for i, b in enumerate(r["beats"]):
+        b["place"] = spots[i % len(spots)]
+        for x in b["shots"]: x.pop("place", None)
+    return r
+
+def test_the_same_words_in_another_order_are_no_change_and_the_plant_pays_off_at_the_end():
+    r = raw(); r["beats"][1]["shots"][0].update(start="The cup stands on the table.", end="On the table stands the cup!"); assert "dead" in codes(ST.read(r))
+    r = raw(); r["plant"]["pays"] = 3; r["beats"][2]["shots"][0]["start"] += " The second tea cup."; assert "no_plant" in codes(ST.read(r))
+
+def test_a_film_in_one_room_is_sent_back_and_held():
+    st = ST.read(_all_in(raw(), "KITCHEN")); assert "one_room" in codes(st) and any("every side" in x for x in ST.broken(ST.faults(st)))
+    assert "one_room" in codes(ST.read(_all_in(raw(), "KITCHEN", "BUS"))); three = codes(ST.read(_all_in(raw(), "KITCHEN", "BUS", "DOOR"))); assert "places" in three and "one_room" not in three
+    r = raw(); [b.update(place="KITCHEN") for b in r["beats"][:5]]; [x.pop("place", None) for b in r["beats"] for x in b["shots"]]; r["beats"][5]["place"] = "BUS"; r["beats"][6]["place"] = "DOOR"; r["beats"][7]["place"] = "OFFICE"
+    assert "situations" in codes(ST.read(r))
+
+def test_a_new_place_needs_a_carrier_between_two_beats_and_between_two_shots():
+    r = raw(); r["beats"][6]["carry"] = {"kind": "feeling", "what": "the golden steam"}; assert "place" in codes(ST.read(r)); r["beats"][6]["carry"]["kind"] = "light"; assert "place" not in codes(ST.read(r))
+    r["beats"][0]["shots"][1]["start"] = "The young man in the empty office, a much too big smile."; assert "place" in codes(ST.read(r))
+
+def test_a_shot_that_goes_on_uses_the_first_picture_of_its_chain_and_words_can_make_a_beat_longer():
+    st = ST.first_list()[1]; ln = ST.shots(st); going = [k for k, x in enumerate(ln, 1) if x.get("same")]; assert going and all(ST.base(st, k) < k and not ln[ST.base(st, k) - 1].get("same") for k in going)
+    assert len(ST.pictures(st)) == len(ln) - len(going)
+    r = raw(); s = ST.seconds(ST.read(r)); r["beats"][4]["lines"][0]["say"] = "word " * 30; assert abs(ST.seconds(ST.read(r)) - s - (30 / ST.WPS - 6.4)) < 0.11
+
+def test_a_shot_that_shows_a_person_is_a_real_clip_and_there_are_at_most_twenty(setting):
+    setting("STORY_CLIPS", "9"); assert "clips" in codes(ST.read(raw())); assert "at most 9 shots" in ST.form(); setting("STORY_CLIPS", "20"); assert "clips" not in codes(ST.read(raw()))
+    st = ST.read(raw()); n = len(ST.shots(st)); alone = [k for k, x in enumerate(ST.shots(st), 1) if not x["figures"]]; assert alone and set(ST.filmed(st)) == set(range(1, n + 1)) - set(alone)
+    ST.shots(st)[0]["seconds"] = 1.0; assert 1 not in ST.filmed(st)      # as short as that a still may stand
+    r = raw(); r["beats"] = r["beats"][:1] * 12 + r["beats"][1:4]; r["plant"]["pays"] = 15; r["one_question"]["answered"] = 15; assert "clips" in codes(ST.read(r))
+    st = ST.read(raw()); st["beats"][0]["shots"] *= 16; assert "pictures" in codes(st)
 
 def test_only_what_is_really_broken_holds():
     r = raw(); FAULTS["silence"](r); FAULTS["hero"](r); st = ST.read(r); assert codes(st) and ST.broken(ST.faults(st)) == []
@@ -99,6 +128,7 @@ def test_a_story_told_before_is_known_and_a_new_one_is_not():
     st = ST.read(raw()); old = [{"title": q["title"], "well": q["well"], "power": q["power"], "text": ST.text(q)} for q in ST.first_list()]
     assert ST.again(st, old) == ""
     for mine in ({"title": "What if your grandmother could taste your lies?"}, {"title": "x", "well": "SAVING", "power": "she tastes my lies in her tea"}, {"title": "x", "text": ST.text(st)}): assert ST.again(st, old + [mine])
+    assert "again" in [c for c, _s in ST.faults(st, [{"title": st["title"]}])]
 
 def test_a_president_is_no_real_person_and_the_older_shorts_ban_stands():
     r = raw(); r["title"] = "What If You Were President And Your Grandmother Tasted It?"; assert "unsafe" not in codes(ST.read(r))
@@ -131,6 +161,12 @@ def test_a_broken_story_is_held_after_its_one_rewrite(asked):
     with pytest.raises(ST.Held, match="knife"): ST.write("S1")
     assert len(asked.log) == 3
 
+def test_the_judge_asks_what_a_hard_reader_found_and_its_notes_reach_the_rewrite(asked):
+    asked.say["jury"] = [{"no_one_question": "it is a row of sketches", "made_up": [{"beat": 6, "what": "a midnight nobody had named"}], "same_reaction": [3], "tells": [{"beat": 2, "line": "she puts sugar in"}], "old_joke": [{"beat": 4, "what": "a banana skin"}], "plant": "nobody can see it"}]
+    st, notes = ST.write("S1"); (_r, system, prompt), again = asked.log[1], asked.log[2][2]; assert notes == [] and len(asked.log) == 3
+    assert ST._file("CRITIQUE.md").strip() in system and "ITS RULE: " + st["rule"] in prompt and "PLANTED IN THE FIRST PICTURE" in prompt and "her tongue" not in prompt
+    for w in ("a row of sketches", "beat 6: made up on the spot", "beat 3 shows a reaction we have already seen", "the line only tells what the picture shows: 'she puts sugar in'", "beat 4: the oldest joke there is", "the plant: nobody can see it"): assert w in again, w
+
 def test_a_judge_that_does_not_answer_holds_nothing(asked):
     asked.say["jury"] = [RuntimeError("down")]; st, notes = ST.write("S1"); assert notes == [] and st["title"] == RAW["title"]
 
@@ -155,7 +191,7 @@ def test_the_first_five_go_first_each_once_in_their_order_then_the_pipeline_find
     assert got[:5] == [x["title"] for x in ST.first_list()] and got[5] == RAW["title"]
 
 def test_a_story_whose_short_failed_is_made_once_more_then_passed_over():
-    ST.story("A"); shorts(id="A", status="FAILED (x)", made=""); assert ST.first()["id"] == "coffee-date"
+    ST.story("A"); shorts(id="A", status="FAILED (x)", made=""); assert ST.first()["id"] == "whole-day"
     ST.story("B"); shorts(id="B", status="FAILED (x)", made=""); assert ST.first()["id"] == "deleted-messages"
 
 def test_nothing_of_the_danger_films_reaches_the_writer():

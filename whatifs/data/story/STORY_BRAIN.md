@@ -37,7 +37,7 @@ Only now ask for each: which ONE impossible power would put him right into the m
 Keep the five that make YOU want to know what happens. Then keep the one you would tell a friend tonight.
 
 ## 3. BUILD
-- Two people who matter to each other, a third who upsets it. One place is best; more places only when something carries us there (see NOTHING COMES OUT OF NOWHERE). Real time inside a scene.
+- Two people who matter to each other, a third who upsets it. MANY SITUATIONS, ONE POWER (his item 1169): the power is shown from every side, 5 to 8 different situations and places, each with its own fun, danger or feeling; one room for a whole film was "not too engaging". Something carries us from each to the next (see NOTHING COMES OUT OF NOWHERE). Real time inside a scene.
 - Second 0 to 3: the power is already working on a face. The title question is seen, not explained.
 - 7 to 10 beats of 4 to 7 seconds. After each beat the viewer asks a NEW question, and the next beat answers it with a turn, not with "and then". The feeling changes at least four times: warm, funny, hot, afraid, ashamed, moved.
 - THE FORBIDDEN AND THE ONLY ONE can be blended into almost any story, as salt, not as the dish. The thrill is not the deed, it is that somebody may come in: whisper, a light under the door, steps, the handle turns. Stop there: the viewer's head does the rest, and the picture stays clean. The world makes room for him, so nobody is hurt by it. And know why it is sweet: what is allowed stops being exciting, so sooner or later being allowed everything must COST him the thrill, or the person. End on the better kind of special: not the rule chose him, somebody did.

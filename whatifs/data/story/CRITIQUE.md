@@ -1,0 +1,12 @@
+# A GOOD READING (of a draft of "What If Your Girlfriend Could Feel Everything You Feel?", beat by beat; seconds at 2.6 words a second). "Now" says what the mended story does.
+- 1 good first second. 2 fine but soft: a man smiling at a phone. 3 = beat 1 again (she giggles in the meeting, twice): the thumb moves at about 9 s.
+- 4 the red dress and the turned head are the oldest joke on the internet; four sentences and a wedding bubble make it 8 s long: second place where the thumb moves, about 17 s.
+- 5 HOLE: she just got butterflies for herself; how does she know these are for another woman? Now his guilt tells her.
+- 6 the best line of the film, kept. 7 any romantic comedy, but true to the rule. It was not prepared: until then only moods had travelled, no touch. Now the bump on the bus shows that the body travels too.
+- 8 hiding under a desk has been seen a hundred times, and the power did nothing in it. Now the power is the danger: he bumps his head, she has to swallow the cry.
+- 9 funny, but dad came from nowhere. Now the shoes carry us to him.
+- 10-11 HOLE: a midnight nobody had mentioned ends a power nobody had limited. It feels like a rule made up on the spot. Cut.
+- 12 HOLE: the thread turns round for no reason. Now it is begun in the kiss and broken off by the door.
+- 13 not guessed too early; rather not understood: two rings in ten seconds, his first shown at the very end. And she had felt all day that he loves her, so why was she scared? Now she has felt him doubt.
+- The machine's voice: "And in the middle of her meeting, she gets your butterflies", "But your brain makes a whole movie", "She's as scared as you are. Because she has one too" (tells what the picture shows).
+- Without sound: 1, 5, 8, 9, 13 were clear; 7 (twice), 11 and 12 were not. In version 2 the captions are still needed for 7 and 10.

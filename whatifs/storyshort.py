@@ -1,7 +1,6 @@
-"""THE STORY ROAD: a Short that is a story between people - found, written, checked and planned by the pipeline itself. See docs/CURRENT/SYSTEM.md.
-
-Cell STORY_ON. FALSE: nothing here is asked and every older Short is made exactly as before. TRUE: every new Short is a story. A story is a KIND of form D (its
-script carries the key "story"), so the money doors, the assembly, the film judge's proof and the publishing of form D are used as they stand."""
+"""THE STORY ROAD: a Short that is a story between people - found, written, checked and planned by the pipeline itself. See docs/CURRENT/SYSTEM.md."""
+# Cell STORY_ON. FALSE: nothing here is asked and every older Short is made exactly as before. TRUE: every new Short is a story. A story is a KIND of form D (its
+# script carries the key "story"), so the money doors, the assembly, the film judge's proof and the publishing of form D are used as they stand.
 from __future__ import annotations
 import hashlib, json, os, re
 
@@ -9,7 +8,7 @@ from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "d3957d24262be1e1c8a226c339bfb648e79d89b6ffbc6f1b49df5ac9fd308982",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "057395429718d4ad0203b9ee342d7dc90dbc11c9b591322e8f98da207c9db40f",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order
@@ -19,20 +18,22 @@ VOICES = ("HE", "SHE", "MAN", "WOMAN")      # the four voices a figure may speak
 TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff")
 EVENTS = ("", "join", "apart", "miss", "away")      # what a heart does beside beating: two become one, two out of step, one beat missed, fainter and slower with every step
 MUSIC = ("bed", "heart", "out")      # the mood's music; notes on the heart's own beats; none
-HITS = ("bell", "plop", "cup", "tick", "buzz", "glass", "knock", "steps", "door", "chair", "whistle", "horn", "siren", "whoosh", "boom", "splash")      # the sounds code can place on a frame (storysound.hit)
+HITS = ("bell", "plop", "cup", "tick", "buzz", "glass", "knock", "steps", "door", "chair", "whistle", "horn", "siren", "whoosh", "boom", "splash", "snap", "bonk")      # the sounds code can place on a frame (storysound.hit)
 CARRIES = ("feeling", "sound", "object", "light", "figure", "place_in_frame")
 WPS = 2.6                       # the book's most words a second
 LEN_S = (45.0, 70.0)            # the book's length; HELD only outside HOLD_S
 HOLD_S = (45.0, 75.0)           # ... the length form D itself is held to (cells SHORT_MIN_S_D and SHORT_MAX_S_D, the film judge's own length)
-BEATS = (7, 12)                 # the book aims at 7 to 10; the finished coffee date and the ex story have 11 and 12
+BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories of the first list have 11 to 13
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
 SHOTS_A_BEAT = 3
-PICTURES = 14                   # the most NEW pictures a story buys; a further shot starts from an earlier one's picture (its "same")
+PICTURES = 30                   # the most NEW pictures a story asks for; a further shot starts from an earlier one's picture (its "same")
+ALONE_S = 1.0                   # a shot that shows a person for longer is a real clip (code moves only the camera, light and things); the most of them: cell STORY_CLIPS
 STRETCH_S = (5.0, 18.0)         # BUILD THE FEELING: the book's 6 to 12 s; the coffee date's runs 17 s
-FIGURES, PLACES, SPEAKERS, CHANGES = 4, 4, 3, 4
+FIGURES, SPEAKERS, CHANGES = 4, 3, 4
+PLACES, SITUATIONS = (4, 8), 5  # MANY SITUATIONS, ONE POWER (the book's section 3): so many different places, and at least so many times we are somewhere else than before
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
-FACT_KEYS = ("title", "moment", "well", "power", "sign", "why_twice")
-BROKEN = ("json", "unsafe", "again", "no_plant", "length")      # what holds a story after its one rewrite; every other fault is written on its row
+FACT_KEYS = ("title", "moment", "well", "power", "rule", "sign", "why_twice")
+BROKEN = ("json", "unsafe", "again", "no_plant", "length", "one_room")      # what holds a story after its one rewrite; every other fault is written on its row
 UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab\w*|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
 _STOP = set("the and you your yours she her hers him his they them their has had have was were are its for from with into onto over under out off this that these those one two who whom what when where why how "
             "not but all any own very again still now then than there here only more most same another other others some every each both beside behind before after across around through down about".split())
@@ -108,14 +109,16 @@ def read(raw):
     beats = _list(raw.get("beats"), "beats", 4, 16); n = len(beats)
     m = _dict(raw.get("mood"), "mood"); main = _pick(m.get("main"), MOODS, "mood.main")
     st["mood"] = {"main": main, "second": _pick(m.get("second"), MOODS + ("",), "mood.second", ""), "turn_beat": _i(m.get("turn_beat") or 0, 0, n, "mood.turn_beat")}
-    if not st["mood"]["second"] or not st["mood"]["turn_beat"]: st["mood"].update(second="", turn_beat=0)
+    st["mood"]["back_beat"] = _i(m.get("back_beat") or 0, 0, n, "mood.back_beat")
+    if not st["mood"]["second"] or not st["mood"]["turn_beat"]: st["mood"].update(second="", turn_beat=0, back_beat=0)
     p = _dict(raw.get("plant"), "plant"); st["plant"] = {"what": _need(p.get("what"), "plant.what", 200), "first": _need(p.get("first"), "plant.first", 300), "pays": _i(p.get("pays"), 1, n, "plant.pays")}
+    q = _dict(raw.get("one_question"), "one_question"); st["one_question"] = {"question": _need(q.get("question"), "one_question.question", 200), "asked": _i(q.get("asked"), 1, n, "one_question.asked"), "answered": _i(q.get("answered"), 1, n, "one_question.answered")}
     st["figures"] = []
     for f in _list(raw.get("figures"), "figures", 1, 8):
         f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), VOICES + ("",), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 420)})
     ids = [f["id"] for f in st["figures"]]
     if len(set(ids)) != len(ids): raise Unread("two figures have one id")
-    st["places"] = [{"id": _id(_dict(x, "a place").get("id"), "a place's id"), "words": _need(x.get("words"), "a place's words", 260)} for x in _list(raw.get("places"), "places", 1, 6)]
+    st["places"] = [{"id": _id(_dict(x, "a place").get("id"), "a place's id"), "words": _need(x.get("words"), "a place's words", 260)} for x in _list(raw.get("places"), "places", 1, 12)]
     spots = [x["id"] for x in st["places"]]
     st["seeds"] = [{"what": _need(_dict(x, "a seed").get("what"), "a seed's what", 120), "first_beat": _i(x.get("first_beat"), 1, n, "a seed's first_beat"), "matters_beat": _i(x.get("matters_beat"), 1, n, "a seed's matters_beat")}
                    for x in _list(raw.get("seeds"), "seeds", 0, 12)]
@@ -123,6 +126,7 @@ def read(raw):
     for k, b in enumerate(beats, 1):
         at = f"beat {k}"; b = _dict(b, at); figs = [_id(x, f"{at}: a figure") for x in _list(b.get("figures"), f"{at}: figures", 0, 6)]
         if set(figs) - set(ids): raise Unread(f"{at} names a figure that is not in figures: {', '.join(sorted(set(figs) - set(ids)))}")
+        spot = _pick(b.get("place"), spots, f"{at}: place")
         lines = []
         for l in _list(b.get("lines"), f"{at}: lines", 0, 6):
             l = _dict(l, f"{at}: a line"); who = _id(l.get("who"), f"{at}: who speaks")
@@ -132,7 +136,10 @@ def read(raw):
         for x in _list(b.get("shots"), f"{at}: shots", 1, SHOTS_A_BEAT + 1):
             x = _dict(x, f"{at}: a shot"); shots += 1
             y = {"seconds": _f(x.get("seconds"), 0.8, 10.0, f"{at}: a shot's seconds"), "start": _need(x.get("start"), f"{at}: a shot's start"), "end": _need(x.get("end"), f"{at}: a shot's end", 400), "act": _need(x.get("act"), f"{at}: a shot's act", 400),
-                 "camera": _need(x.get("camera"), f"{at}: a shot's camera", 120), "hero": x.get("hero") is True}
+                 "camera": _need(x.get("camera"), f"{at}: a shot's camera", 120), "hero": x.get("hero") is True,
+                 "figures": [_id(v, f"{at}: a shot's figure") for v in _list(x.get("figures"), f"{at}: a shot's figures", 0, 6)] if x.get("figures") is not None else list(figs), "place": _pick(x.get("place"), spots, f"{at}: a shot's place", spot)}
+            if set(y["figures"]) - set(ids): raise Unread(f"{at}: a shot shows a figure that is not in figures: {', '.join(sorted(set(y['figures']) - set(ids)))}")
+            figs += [v for v in y["figures"] if v not in figs]
             if x.get("same") not in (None, "", 0, False):
                 y["same"] = _i(x["same"], 1, 99, f"{at}: a shot's same")
                 if y["same"] >= shots: raise Unread(f"{at}: shot {shots} starts from the picture of shot {y['same']}, which does not come before it")
@@ -146,7 +153,7 @@ def read(raw):
         for x in _list(s.get("hits"), f"{at}: hits", 0, 6):
             x = _dict(x, f"{at}: a hit"); hits.append({"what": _pick(x.get("what"), HITS, f"{at}: a hit"), "shot": _i(x.get("shot") or 1, 1, len(got), f"{at}: a hit's shot"), "at": _f(x.get("at") or 0, 0.0, 10.0, f"{at}: a hit's at")})
         c = _dict(b.get("carry") or {}, f"{at}: carry")
-        st["beats"].append({"feeling": _need(b.get("feeling"), f"{at}: feeling", 60), "place": _pick(b.get("place"), spots, f"{at}: place"), "figures": figs, "lines": lines, "shots": got,
+        st["beats"].append({"feeling": _need(b.get("feeling"), f"{at}: feeling", 60), "place": spot, "figures": figs, "lines": lines, "shots": got,
                             "sound": {"room": _t(s.get("room"), 60), "inside_of": inside, "heart": h or ([72, 72] if inside else []), "event": _pick(s.get("event"), EVENTS, f"{at}: event", ""), "breath": breath,
                                       "music": _pick(s.get("music"), MUSIC, f"{at}: music", "bed"), "silence": _i(s.get("silence") or 0, 0, len(got), f"{at}: silence"), "hits": hits},
                             "question": _t(b.get("question"), 200), "because": _t(b.get("because"), 240), "carry": {"kind": _pick(c.get("kind"), CARRIES + ("",), f"{at}: carry", ""), "what": _t(c.get("what"), 120)}})
@@ -163,6 +170,16 @@ def base(st, k):
     return k
 
 def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k]
+
+def filmed(st):
+    """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S."""
+    return [k for k, x in enumerate(shots(st), 1) if x["figures"] and x["seconds"] > ALONE_S]
+
+def trip(st):
+    """The places in the order we are in them, each stay once."""
+    out = []
+    for x in shots(st): out += [x["place"]] if not out or out[-1] != x["place"] else []
+    return out
 
 def spoken(st): return [l for b in st["beats"] for l in b["lines"]]
 
@@ -184,7 +201,7 @@ def shown(st, k):
     """All that is seen or heard in beat k (from 1), as one text: its lines, its pictures, its figures, its place, its sound."""
     b = st["beats"][k - 1]; who = {f["id"]: f["who"] for f in st["figures"]}; s = b["sound"]
     heart = "heart " if s["heart"] else ""
-    return " ".join([l["say"] for l in b["lines"]] + [x[c] for x in b["shots"] for c in ("start", "end", "act")] + [who[i] for i in b["figures"]] + [next(p["words"] for p in st["places"] if p["id"] == b["place"])]
+    return " ".join([l["say"] for l in b["lines"]] + [x[c] for x in b["shots"] for c in ("start", "end", "act")] + [who[i] for i in b["figures"]] + [p["words"] for p in st["places"] if p["id"] in {x["place"] for x in b["shots"]}]
                     + [s["room"], heart, "breath" if s["breath"] else ""] + [h["what"] for h in s["hits"]])
 
 def names(st, k, what): return bool(own(what) & own(shown(st, k)))
@@ -244,12 +261,20 @@ def faults(st, past=()):
             c = b["carry"]
             if not c["kind"] or not c["what"]: add("carry", f"nothing is carried over from beat {k - 1} to beat {k}")
             elif not (names(st, k - 1, c["what"]) and names(st, k, c["what"])): add("carry", f"'{c['what']}' is carried into beat {k} but is not seen or heard in both beat {k - 1} and beat {k}")
-            elif b["place"] != beats[k - 2]["place"] and c["kind"] == "feeling": add("place", f"beat {k} jumps to another place and nothing one can see or hear takes us there")
+            elif b["shots"][0]["place"] != beats[k - 2]["shots"][-1]["place"] and c["kind"] == "feeling": add("place", f"beat {k} jumps to another place and nothing one can see or hear takes us there")
+        for x, y in zip(b["shots"], b["shots"][1:]):
+            if x["place"] != y["place"] and not own(x["start"] + " " + x["end"]) & own(y["start"]): add("place", f"beat {k} jumps to another place between two shots and nothing is seen in both")
     if all(b["lines"] for b in beats) and not any(beat_s(b) - beat_words(b) / WPS >= 1.5 for b in beats): add("wordless", "no moment stands without words; the biggest one should")
     if len(pictures(st)) > PICTURES: add("pictures", f"{len(pictures(st))} different pictures; at most {PICTURES}: let a shot start from an earlier one's picture (same)")
+    q = st["one_question"]
+    if q["asked"] > 3 or q["answered"] < n - 2: add("one_question", f"the one question of the film ('{q['question']}') is asked in beat {q['asked']} and answered in beat {q['answered']}: it must be there from the first seconds (beats 1 to 3) and stay open until the last three beats")
     if sum(beats[k]["feeling"].lower() != beats[k - 1]["feeling"].lower() for k in range(1, n)) < CHANGES: add("feeling", f"the feeling changes less than {CHANGES} times")
     if len(st["figures"]) > FIGURES: add("figures", f"{len(st['figures'])} figures; at most {FIGURES}")
-    if len({b["place"] for b in beats}) > PLACES: add("places", f"more than {PLACES} places")
+    where = trip(st); spots = len(set(where))
+    if spots < 3: add("one_room", f"the whole film plays in {spots} place{'s' * (spots > 1)}: show the power from every side, {SITUATIONS} to 8 different situations in {PLACES[0]} to {PLACES[1]} places")
+    elif not PLACES[0] <= spots <= PLACES[1]: add("places", f"{spots} places; {PLACES[0]} to {PLACES[1]} is right")
+    if spots >= 3 and len(where) < SITUATIONS: add("situations", f"only {len(where)} situations; {SITUATIONS} to 8 different ones are right, each with its own fun, danger or feeling")
+    if len(filmed(st)) > S("STORY_CLIPS", int): add("clips", f"{len(filmed(st))} shots show a person for longer than a second; at most {S('STORY_CLIPS', int)}: join two that stand in one place, or show a thing or the place instead (figures [])")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     if len(who) > SPEAKERS: add("speakers", f"{len(who)} voices ({', '.join(who)}); at most {SPEAKERS} with the narrator")
     if mute: add("voice", f"{', '.join(mute)} speaks and has no voice of his or her own")
@@ -263,7 +288,7 @@ def faults(st, past=()):
         if x["first_beat"] >= x["matters_beat"]: add("seed", f"'{x['what']}' matters in beat {x['matters_beat']} and is not seen or heard before it")
         for k in (x["first_beat"], x["matters_beat"]):
             if w and not names(st, k, x["what"]): add("seed", f"'{x['what']}' is not seen or heard in beat {k}, as its seed says")
-    for f in st["figures"]:
+    for f in st["figures"][1:]:                                 # the first figure is the one we follow: the title's "you"
         k = next((i for i, b in enumerate(beats, 1) if f["id"] in b["figures"] or any(l["who"] == f["id"] for l in b["lines"])), 0)
         if k > 1 and not any(w & own(f["who"]) and x["first_beat"] < x["matters_beat"] and x["first_beat"] <= k for x, w in low): add("nowhere", f"{f['who']} is there in beat {k} out of nowhere: show or name him, her or it a little before it matters (seeds)")
     if not (own(p["what"]) & own(beats[0]["shots"][0]["start"] + " " + beats[0]["shots"][0]["end"])): add("no_plant", f"the plant '{p['what']}' is not in the first picture")
@@ -282,26 +307,29 @@ def broken(found): return [f"{say}" for code, say in found if code in BROKEN]
 
 # ------------------------------------------------------------------ what the writer reads
 FORM = """HAND IN one JSON object and nothing else, with exactly these fields (this form takes the place of the list in section 8):
-{"title": "", "moment": "the private moment, one sentence", "well": "one of @@WELLS@@", "power": "the one impossible thing, one sentence", "sign": "what is seen of it on a body, in nearly every picture",
- "mood": {"main": "one of @@MOODS@@", "second": "one of them or empty", "turn_beat": 0},
+{"title": "", "moment": "the private moment, one sentence", "well": "one of @@WELLS@@", "power": "the one impossible thing, one sentence", "rule": "what the power does and what it does NOT do, one sentence; every turn of the story follows from it, and it is shown before the middle",
+ "one_question": {"question": "the ONE question that runs through all situations and keeps him watching", "asked": <the beat where he first asks it: 1, 2 or 3>, "answered": <the beat where it is answered: one of the last three>}, "sign": "what is seen of it on a body, in nearly every picture",
+ "mood": {"main": "one of @@MOODS@@", "second": "one of them or empty", "turn_beat": <the beat where the second one begins, else 0>, "back_beat": <the later beat where the main one returns, else 0>},
  "plant": {"what": "the thing itself, in three to eight words", "first": "how it stands in the first picture, unmentioned", "pays": <the beat, one of the last two, where it is understood>}, "why_twice": "",
  "figures": [{"id": "ONE WORD IN CAPITALS", "who": "the young man", "voice": "one of @@VOICES@@ when he or she speaks, else empty", "words": "The young man: age, build, face, hair, and ONE big mark in one strong colour he always wears; at most 350 characters, nothing about mood or action"}],
- "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}],
+ "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, @@PLACES@@ of them, five or more different situations],
  "seeds": [{"what": "a figure, a place's thing or a sound that comes in after beat 1", "first_beat": <where it is first seen or heard in passing>, "matters_beat": <the later beat where it matters>}],
  "beats": [{"feeling": "one or two words", "place": "CAFE", "figures": ["who is in the picture"],
    "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets"}],
    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
-              "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
+              "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
+              "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "bed, heart (notes on the heart's own beats) or out",
              "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>}]},
    "question": "what the viewer asks after this beat", "because": "BECAUSE of what in the beat before", "carry": {"kind": "one of @@CARRIES@@", "what": "what is seen or heard at the end of the beat before AND in this one"}}]}
-COUNT BEFORE YOU HAND IT IN: 45 to 70 seconds in all; at most 2.6 words a second in every beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
+A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five.
+COUNT BEFORE YOU HAND IT IN: 45 to 70 seconds in all; at most 2.6 words a second in every beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts at most 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
 
 def form():
     f = FORM
-    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", VOICES), ("TONES", TONES), ("HITS", HITS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
+    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", VOICES), ("TONES", TONES), ("HITS", HITS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (S("STORY_CLIPS", int),)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 
 def rows(kind="story"): return [r for r in store().rows(TAB) if str(r.get("kind") or "") == kind]
@@ -376,13 +404,15 @@ def ask_words(order=None, now=None):
 # ------------------------------------------------------------------ writing: a draft, one judge, one rewrite
 JUDGE = """You are seventeen, impatient, your thumb on the screen, and you have seen every AI video there is. You read the script of ONE vertical Short of about a minute, beat by beat. You are fair: what grips you, you say nothing about.
 Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb moves there, one short sentence"}], "same_question": [<beats whose question was answered or asked before>], "nowhere": [{"beat": <number>, "what": "who or what turns up there without a reason in the beat before"}],
+"no_one_question": "empty when ONE question runs from the first seconds through every situation to the end; else what makes it a row of sketches", "made_up": [{"beat": <number>, "what": "what is made up on the spot there and does not follow from the power's own rule"}],
+"same_reaction": [<beats that show a reaction we have already seen>], "tells": [{"beat": <number>, "line": "the words that only tell what the picture shows"}], "old_joke": [{"beat": <number>, "what": "the oldest joke there is, without a turn of its own"}], "plant": "empty when the thing planted in the first picture is seen there and understood only at the end; else what is wrong with it",
 "told_before": "the title of the earlier story this is, or empty", "cheap": "what in it is cheap, or makes fun of somebody, or empty", "unsafe": "what a sixteen-year-old should not see or copy, or empty", "best": <the number of the best beat>, "one_change": "the ONE change that would make you watch it to the end and again, one sentence"}
-At most three entries in each list, the worst first; an empty list when there is nothing."""
+At most three entries in each list, the worst first; an empty list when there is nothing. Below is a reading of another story: be as exact as that, name the beat and the reason, never the taste."""
 MOST_TOKENS = 16000
 
 def _plain(st):
     """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""
-    who = {f["id"]: f["who"] for f in st["figures"]}; out = [f"TITLE: {st['title']}"]
+    who = {f["id"]: f["who"] for f in st["figures"]}; out = [f"TITLE: {st['title']}", f"THE POWER: {st['power']}. ITS RULE: {st['rule']}", f"PLANTED IN THE FIRST PICTURE: {st['plant']['what']}"]
     for k, b in enumerate(st["beats"], 1):
         out.append(f"{k}. ({beat_s(b):g} s) " + " ".join(f"{'NARRATOR' if l['who'] == NARRATOR else who[l['who']].upper()} [{l['tone']}]: \"{l['say']}\"" for l in b["lines"]) + (" (no words)" if not b["lines"] else "")
                    + " | SEEN: " + " / ".join(f"{x['start']} -> {x['end']}" for x in b["shots"]))
@@ -391,7 +421,7 @@ def _plain(st):
 def judge(st, ep, told=()):
     """The one judging call: notes for the rewrite ([] = none, None = it could not be read; a judge that does not answer holds nothing)."""
     from whatifs.models import ask
-    try: r = ask("jury", JUDGE, "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']})" for q in told) or "none") + "\n\n" + _plain(st), max_tokens=3000, temperature=0.3, episode=ep, fake_key="story_judge")
+    try: r = ask("jury", JUDGE + "\n\n" + _file("CRITIQUE.md").strip(), "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']})" for q in told) or "none") + "\n\n" + _plain(st), max_tokens=3000, temperature=0.3, episode=ep, fake_key="story_judge")
     except Exception as e: log(f"Short {ep}: the story's judge did not answer ({scrub(e)[:120]}): its notes are missing, nothing is held", "WARN", ep); return None
     if not isinstance(r, dict): return None
     n = len(st["beats"]); out = []
@@ -400,9 +430,12 @@ def judge(st, ep, told=()):
         if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get("why")): out.append(("thumb", f"beat {int(x['beat'])}: the thumb moves: {_t(x['why'], 200)}"))
     for x in (r.get("same_question") if isinstance(r.get("same_question"), list) else [])[:3]:
         if ok(x): out.append(("same_question", f"beat {int(x)} asks nothing new"))
-    for x in (r.get("nowhere") if isinstance(r.get("nowhere"), list) else [])[:3]:
-        if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get("what")): out.append(("from_nowhere", f"beat {int(x['beat'])}: {_t(x['what'], 120)} comes out of nowhere"))
-    for k, w in (("told_before", "it reads like an earlier story: "), ("cheap", "it is cheap: "), ("unsafe", "not fit for a sixteen-year-old: ")):
+    for x in (r.get("same_reaction") if isinstance(r.get("same_reaction"), list) else [])[:3]:
+        if ok(x): out.append(("same_reaction", f"beat {int(x)} shows a reaction we have already seen: give it another one, or cut it"))
+    for key, field, say in (("nowhere", "what", "{} comes out of nowhere"), ("made_up", "what", "made up on the spot, it does not follow from the power's rule: {}"), ("tells", "line", "the line only tells what the picture shows: '{}'"), ("old_joke", "what", "the oldest joke there is, give it a turn of its own: {}")):
+        for x in (r.get(key) if isinstance(r.get(key), list) else [])[:3]:
+            if isinstance(x, dict) and ok(x.get("beat")) and _t(x.get(field)): out.append((key, f"beat {int(x['beat'])}: " + say.format(_t(x[field], 160))))
+    for k, w in (("no_one_question", "no one question runs through it: "), ("plant", "the plant: "), ("told_before", "it reads like an earlier story: "), ("cheap", "it is cheap: "), ("unsafe", "not fit for a sixteen-year-old: ")):
         v = _t(r.get(k), 160)
         if v and v.lower() not in ("none", "no", "empty", "n/a", "-"): out.append((k, w + v))
     if out and _t(r.get("one_change")): out.append(("one_change", "the one change that would help most: " + _t(r["one_change"], 220)))

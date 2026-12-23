@@ -1,0 +1,69 @@
+{
+ "why": "real recordings in the public domain (CC0: free for any use, no credit asked), cut for a story's sound",
+ "sounds": [
+  {
+   "name": "cafe",
+   "what": "a quiet cafe: talk, cups, a milk frother",
+   "maker": "Anya_Media",
+   "from": "freesound.org sound 437461",
+   "licence": "CC0 1.0",
+   "sha256": "bba12627be8699bf14eefacbdbc2a5a09ef738716227800dc673b6af01cfc696"
+  },
+  {
+   "name": "snap",
+   "what": "a finger snap",
+   "maker": "banan_",
+   "from": "freesound.org sound 387082",
+   "licence": "CC0 1.0",
+   "sha256": "d1e477f0c74d0141c77c74b9c3aeeae803b8d11dfa1f51070fbacf64ed9ddf10"
+  },
+  {
+   "name": "cup",
+   "what": "a cup set down",
+   "maker": "TheHiraHira",
+   "from": "freesound.org sound 460241",
+   "licence": "CC0 1.0",
+   "sha256": "f8a038b5e3589afff469d125774af6b2489837d818339c1273064a41d29ecb99"
+  },
+  {
+   "name": "bell",
+   "what": "the bell over a shop's door",
+   "maker": "3bagbrew",
+   "from": "freesound.org sound 57743",
+   "licence": "CC0 1.0",
+   "sha256": "e89169f5b89291226b6fca6c178a5d36badccdcfc3d33a526ae33521d7e6b49a"
+  },
+  {
+   "name": "chair",
+   "what": "a wooden chair moved",
+   "maker": "harrietniamh",
+   "from": "freesound.org sound 219677",
+   "licence": "CC0 1.0",
+   "sha256": "8a2f4633db3a864e86fae39fc46d5dbc9de26b5ab6ca47007e2643427065b0cb"
+  },
+  {
+   "name": "plop",
+   "what": "a plop",
+   "maker": "Breviceps",
+   "from": "freesound.org sound 447910",
+   "licence": "CC0 1.0",
+   "sha256": "26496dd4a3f44a53bacaa676cd77cb5f002a429d5ea5b508b3107e9f763f6c7a"
+  },
+  {
+   "name": "door",
+   "what": "a door opened",
+   "maker": "skyumori",
+   "from": "freesound.org sound 104533",
+   "licence": "CC0 1.0",
+   "sha256": "ef835e23ab31da8eea85dabe93e0bce1510935228201120788eaa71bf368a90a"
+  },
+  {
+   "name": "knock",
+   "what": "knocks on a door",
+   "maker": "SubwaySandwitch420",
+   "from": "freesound.org sound 540770",
+   "licence": "CC0 1.0",
+   "sha256": "eca340f85e93afcecf1096116317d264924f2bdbd6290c3ec768c5c5395111e0"
+  }
+ ]
+}
