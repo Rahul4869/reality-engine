@@ -266,6 +266,7 @@ article.case.done { opacity: .7; }
 .vrow small { display: block; font-weight: 400; }
 .vrow .views { text-align: right; font-variant-numeric: tabular-nums; }
 .vrow .views b { display: block; font-size: 15px; }
+.vrow .views .tag, .glance .prow .pv .tag { white-space: normal; max-width: 80px; padding: 2px 6px; letter-spacing: 0; line-height: 1.25; justify-content: center; text-align: center; }      /* TINY NUMBERS: "Passed the first test" on a phone takes two or three lines, the title keeps its room */
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .chip { font-size: 13px; padding: 4px 8px; border-radius: 8px; background: var(--panel-2); color: var(--chalk); }
 /* money */
@@ -1003,7 +1004,7 @@ function partVideos() {
       ${slots.length ? `<p class="small muted" style="margin:16px 0 0">Then</p><div class="chips">${slots.map(s => `<span class="chip">${esc(when(s.at))}</span>`).join("")}</div>` : ""}</div></div>
     ${optRest(rec.slice(0, 5).map(r => r.id).concat(n && n.episode ? [n.episode] : []))}
     <div class="blk"><div class="card" id="recent"><p class="sub" style="margin:0 0 16px">Recent</p>${rows ? `<div>${rows}</div>` : `<p class="empty">No video is public yet. The first appears here with its views.</p>`}
-      ${rows ? `<p class="small muted" style="margin:16px 0 0">Views: long videos at 72 hours, Shorts at 7 days. The word compares each with your usual.</p>` : ""}</div></div>
+      ${rows ? `<p class="small muted" style="margin:16px 0 0">Views: long videos at 72 hours, Shorts at 7 days. A Short's word goes by YouTube's own first test of it: too early in its first 48 hours, then not tested yet, tested or passed. A long video's word compares it with your usual.</p>` : ""}</div></div>
     ${FIVE() ? `<div class="blk">${planFold()}</div>` : guard("channel", channelPart) + guard("goal", goalPart)}`;      // JOB 23 Part 2: the plan here; goal and channel in Growth
 }
 
