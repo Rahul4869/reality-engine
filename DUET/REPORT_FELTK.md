@@ -60,5 +60,5 @@ Real machines with these orders; the loop with the real service; the jobs on Git
 
 TESTS
 PART K's own 40 files: 989 passed, 0 failed (the film files at a444e933, the others at 99721b75).
-Wide run: 273 of 616 files on heads with order 13, going on. Red: one test each in test_job3_short_formats and test_onepr_g (red on the base too), and M's two above.
+Wide run: 533 of 616 files on heads with order 13, the rest still running. Red: one test each in test_job3_short_formats and test_onepr_g (red on the base too), and M's two above.
 Rehearsal GREEN at a444e933. PLAN GUARD GREEN, gen_docs without a difference.
