@@ -62,6 +62,8 @@ def _py():
 
 def _env(): return {k: os.environ[k] for k in ("PATH", "HOME", "LANG") + KEYS if os.environ.get(k)}      # the two keys and no other: whatever the client does, it holds nothing else of his
 
+def _interrupt(p): p.terminate() if os.name == "nt" else p.send_signal(signal.SIGINT)      # Windows knows no such signal: there it is ended
+
 def _lay(d):
     for f in (CM.__file__, CP.__file__, SIFT):                                      # the sift (part P) runs inside the clip machine; not in this tree = nothing is thrown out there
         if os.path.isfile(f): shutil.copy(f, os.path.join(d, os.path.basename(f)))
@@ -74,9 +76,9 @@ def _child(d, limit, allow, script="cloud_motion.py"):
     except subprocess.TimeoutExpired: return False
     finally:
         if p.poll() is None:
-            p.send_signal(signal.SIGINT)
+            _interrupt(p)
             try: p.wait(5)
-            except subprocess.TimeoutExpired: os.killpg(p.pid, signal.SIGKILL); p.wait()
+            except subprocess.TimeoutExpired: p.kill() if os.name == "nt" else os.killpg(p.pid, signal.SIGKILL); p.wait()
 
 def _png(path, w, h):
     """The picture as the machine gets it: cut to the clip's shape around its middle, never stretched."""
@@ -389,7 +391,7 @@ class _Up:
         except OSError: pass
         try: self.p.wait(20)
         except subprocess.TimeoutExpired:
-            self.p.send_signal(signal.SIGINT) if os.name != "nt" else self.p.terminate()
+            _interrupt(self.p)
             try: self.p.wait(5)
             except subprocess.TimeoutExpired: self.p.kill(); self.p.wait()
 
