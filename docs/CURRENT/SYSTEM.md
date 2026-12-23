@@ -510,6 +510,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/looks.py | STAGE 1 D5, D7, D8: the look, the figure and the voice of a form-D Short - the sample card's own texts (looks.json), the figure's sheet, who makes which picture and clip, who speaks. |
 | whatifs/machine_time.py | Machine time: the month's GitHub machine minutes counted from job times, the warnings before the monthly limit and the room check before big jobs. |
 | whatifs/maker.py | The maker's line (D7): one sentence of his own, asked at a topic's Short, spoken after a lead-in as the long video's last words and kept in its description - never cut, never mended. |
+| whatifs/makers.py | The makers of a form-D Short that give way: one its seller no longer has is replaced by the next fitting maker of the same job. |
 | whatifs/makeup.py | The buffer (ROLES B3, his item 636): a Short or a long video that failed or was held does not lose the month its place - it is made up in the same month at the next free slot while the month's money holds it; what the month's end leaves is carried into the next month until it is made (P1 of job 26: owed Shorts the money cannot hold wait for his word on ONE figure), and he gets ONE line with the count. |
 | whatifs/manage.py | Scheduler and upkeep: tick, release, packaging rescue, hold/resume, trend scout, learning loop, guardian, setup, self-test and the one-time setting moves. |
 | whatifs/media.py | fal.ai images and clips, free NASA/Pexels footage, depth maps, motion graphics and fake assets for rehearsal. |
@@ -1093,8 +1094,8 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
-| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 329.99 |
-| one month | | | 5756.71 |
+| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 330.94 |
+| one month | | | 5757.66 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
