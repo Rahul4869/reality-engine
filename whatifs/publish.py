@@ -907,16 +907,50 @@ def _rupload(url, path):
     if r.status_code >= 400 or j.get("success") is False: raise RuntimeError(f"Meta upload {r.status_code}: {str(j or r.text)[:200]}")
     return True
 
-def _ig_finish(ig, cid):
+class Unsure(RuntimeError):
+    """ONEPOST (23 Dec 2026): the call that makes a Reel public was sent and the platform has not said whether it is out. It is asked again later, never sent again."""
+
+NOT_OUT_MIN = 60      # ONEPOST: minutes after that call before "ready, not published" is a no (Meta names no time): a Reel that comes an hour late costs less than a second one
+
+def reel_out(platform, box):
+    """ONEPOST: is the Reel out whose publishing call was sent? `box` = what went on record right before it: the id of its Instagram container or Facebook video,
+    the time, the caption. Returns its id; "" = the platform says no; Unsure = no answer, or one that does not say. Instagram: the container's status_code
+    (PUBLISHED = out; ERROR, EXPIRED = no), the Reel's own id from the account's media list - one not listed there (Meta does not say whether a Trial Reel is) is
+    kept as "container <id>". Facebook: the video's status (publish_status published = out; an error, or the publishing not started = no)."""
+    from whatifs.core import parse_iso
+    from whatifs.release import _same
+    at = parse_iso(box.get("at")); late = bool(at) and (now_utc() - at).total_seconds() >= NOT_OUT_MIN * 60; cid = str(box["container"]); no = False
+    def ask(what, **q): return requests.get(gv() + what, headers=MH(), params=q, timeout=30).json()
+    try:
+        if platform == "instagram":
+            said = ask(cid, fields="status_code").get("status_code"); no = said in ("ERROR", "EXPIRED") or (said == "FINISHED" and late)
+            if said == "PUBLISHED":
+                since = {"since": int(at.timestamp()) - 3600} if at else {}      # an hour for the clocks: an older Reel with this very caption is another film's
+                mid = next((m["id"] for m in ask(f"{S('IG_USER_ID')}/media", fields="id,caption", limit=50, **since)["data"] if box.get("caption") and _same(m.get("caption"), box["caption"])), "")
+                if mid or late: return mid or f"container {cid}"
+        else:
+            st = ask(cid, fields="status").get("status") or {}; pub = st.get("publishing_phase") or {}; said = st.get("video_status")
+            if pub.get("publish_status") == "published": return cid
+            no = "error" in (said, pub.get("status"), pub.get("publish_status"), (st.get("processing_phase") or {}).get("status"), (st.get("uploading_phase") or {}).get("status")) \
+                or said in ("expired", "upload_failed") or (late and pub.get("status") == "not_started" and said in ("uploading", "upload_complete", "ready"))
+    except Exception as e: said = type(e).__name__                # never its words: they can carry the account's id, and the log is public
+    if no: return ""
+    raise Unsure(f"{platform.capitalize()} has not said yet whether the Reel went out ({said}): it is asked again, not sent again")
+
+def _ig_finish(ig, cid, base=None, before=None):
     for _ in range(60):
         s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json()
         if s.get("status_code") == "FINISHED": break
         if s.get("status_code") == "ERROR": raise RuntimeError(f"IG processing: {s}")
         time.sleep(10)
     else: raise RuntimeError("IG processing: not FINISHED after 60 polls - nothing was published")      # PATCH1 B1 (B12): never published unprocessed
-    p = requests.post(gv() + f"{ig}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json()
-    if "id" not in p: raise RuntimeError(f"IG publish: {p}")
-    return p["id"]
+    box = dict(base or {}, container=cid, at=iso(now_utc()))
+    if before: before(box)                                       # ONEPOST: on record BEFORE the call that makes it public (a raise here publishes nothing)
+    try: p = requests.post(gv() + f"{ig}/media_publish", headers=MH(), data={"creation_id": cid}, timeout=60).json(); mid = p.get("id")
+    except Exception as e: p, mid = type(e).__name__, ""
+    mid = mid or reel_out("instagram", box)                      # ONEPOST: no id came back - Instagram is asked, before any other road
+    if not mid: raise RuntimeError(f"IG publish: {p}")
+    return mid
 
 def ig_reel_params(caption, cover_url=None, thumb_offset_ms=None, audio_name="", trial="", ai=None):
     """v12 V2c-b2: the parameters of an Instagram Reel container, built WITHOUT a network call (the upload sends exactly these). cover_url wins over
@@ -958,9 +992,10 @@ def _meta_refusal(platform, params=None, video_path=None):
         if lim.get("max_w") and w > lim["max_w"]: return f"the video is {w} pixels wide, over {lim['max_w']}"
     return ""
 
-def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, thumb_offset_ms=None, audio_name="", trial="", ref=None):
+def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, thumb_offset_ms=None, audio_name="", trial="", ref=None, before=None):
     """Instagram Reel. v8.9.1: with video_path the file is sent directly (Instagram's resumable upload), so Meta never has to fetch it from a Drive
     link (Drive can answer crawlers with an HTML page). Only if that fails is a public link used (url_fn makes it on demand; the caller makes it private).
+    before(box) puts the container on record right before the call that publishes it (reel_out); Unsure then ends every road.
     ref = what this Reel is (a Short's id): offline, the stand-in platform keeps the request under it so the read-back can answer."""
     base = ig_reel_params(caption, cover_url, thumb_offset_ms, audio_name, trial)
     if FAKE:
@@ -977,7 +1012,8 @@ def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, th
             c = requests.post(gv() + f"{ig}/media", headers=MH(), data=dict(base, upload_type="resumable"), timeout=60).json()
             if "id" not in c: raise RuntimeError(f"IG container: {c}")
             _rupload(c.get("uri") or f"https://rupload.facebook.com/ig-api-upload/{graph_version()}/{c['id']}", video_path)
-            return _ig_finish(ig, c["id"])
+            return _ig_finish(ig, c["id"], base, before)
+        except Unsure: raise                                     # ONEPOST: it may be out - no second road
         except Exception as e:
             if not (video_url or url_fn): raise
             log(f"IG direct upload failed ({str(e)[:160]}) - trying the link upload", "WARN")
@@ -985,7 +1021,7 @@ def ig_reel(video_url, caption, cover_url=None, video_path=None, url_fn=None, th
     if not video_url: raise RuntimeError("IG: no file and no link to upload")
     c = requests.post(gv() + f"{ig}/media", headers=MH(), data=dict(base, video_url=video_url), timeout=60).json()
     if "id" not in c: raise RuntimeError(f"IG container: {c}")
-    return _ig_finish(ig, c["id"])
+    return _ig_finish(ig, c["id"], base, before)
 
 def ig_read(mid):
     """v12 V2c-b2: what Instagram itself says about a published Reel, flattened to the rows of the release sheet ({} when it cannot be read).
@@ -1025,8 +1061,8 @@ def fb_read(vid):
                 "permalink": r.get("permalink_url") or ""}
     except Exception as e: log(f"read-back of Facebook {vid} failed: {e}", "WARN"); return {}
 
-def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None):
-    """Facebook Reel. v8.9.1: the file's bytes go straight to rupload.facebook.com; a public link (url_fn) is only the fallback.
+def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None, before=None):
+    """Facebook Reel. v8.9.1: the file's bytes go straight to rupload.facebook.com; a public link (url_fn) is only the fallback. before = as in ig_reel.
     ref = what this Reel is (a Short's id): offline, the stand-in platform keeps the request under it so the read-back can answer."""
     if FAKE:
         if ref and _fault("facebook", "fail"): raise RuntimeError("FB start: offline fault")
@@ -1051,8 +1087,11 @@ def fb_reel(video_url, description, video_path=None, url_fn=None, ref=None):
         if not video_url: raise RuntimeError("FB: no file and no link to upload")
         u = requests.post(up, headers={"Authorization": "OAuth " + k, "file_url": video_url}, timeout=300).json()
         if not u.get("success", True): raise RuntimeError(f"FB upload: {u}")
-    f = requests.post(gv() + f"{page}/video_reels", data=fb_reel_finish(description, vid), headers=MH(), timeout=60).json()
-    if not f.get("success"): raise RuntimeError(f"FB finish: {f}")
+    box = {"container": vid, "at": iso(now_utc())}
+    if before: before(box)                                       # ONEPOST: as Instagram's (_ig_finish)
+    try: f = requests.post(gv() + f"{page}/video_reels", data=fb_reel_finish(description, vid), headers=MH(), timeout=60).json(); ok = f.get("success")
+    except Exception as e: f, ok = type(e).__name__, False
+    if not ok and not reel_out("facebook", box): raise RuntimeError(f"FB finish: {f}")
     _fb_wait(vid)
     return vid
 
