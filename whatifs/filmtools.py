@@ -368,7 +368,7 @@ def _words(f, text, y, size, colour=(255, 255, 255)):
         lines = [x for x in lines if x]
         if len(lines) <= 3 and max((d.textlength(x, font=F) for x in lines), default=0) <= .86 * w or size < 14: break
         size *= .9
-    st = size * 1.16; y0 = y * h - st * (len(lines) - 1) / 2
+    st = size * 1.16; y0 = min(y * h - st * (len(lines) - 1) / 2, CLEAR * h - size * .62 - st * (len(lines) - 1))      # its last line never reaches the lowest fifth, where the platform lays its own words
     for k, x in enumerate(lines): d.text((w / 2, y0 + k * st), x, font=F, fill=colour, anchor="mm", stroke_width=max(1, int(size * .09)), stroke_fill=(0, 0, 0))
     return np.asarray(im)[..., ::-1].copy()
 
@@ -386,13 +386,13 @@ def black_clock(job, r, seconds, clock, kind="clock", label="", red=False):
     return _put(job, "black", (one(u) for u in _clock(n)), OUT_FPS)
 
 @tool("caption", "Words burned in, low in the picture, white with a black rim. Best on the joined film (join takes them too).", ("file", "lines"), file=_FILE,
-      lines=_p("array", "the lines", minItems=1, maxItems=40, items=_p("object", "a line", properties={"text": _p("string", "at most 12 words"), "from": _p("number", "second it comes", minimum=0), "to": _p("number", "second it goes", minimum=0)}, required=["text", "from", "to"])), seconds=_SECS)
+      lines=_p("array", "the lines", minItems=1, maxItems=40, items=_p("object", "a line", properties={"text": _p("string", "at most 12 words"), "from": _p("number", "second it comes", minimum=0), "to": _p("number", "second it goes", minimum=0), "do": _p("boolean", "true = this tells the viewer what to DO: it stands in the second colour")}, required=["text", "from", "to"])), seconds=_SECS)
 def caption(job, r, file, lines, seconds=None):
     lines = _lines(lines); v, fps, still = _take(job, file, seconds)
     if still and not seconds: raise Bad("words on a picture need its 'seconds'")
     return _put(job, _stem(file) + "_words", (_said(f, i / fps, lines) for i, f in enumerate(v)), fps)
 
-CAP_Y, CAP_SIZE = .74, 96      # low, over the platform's own buttons and lines
+CAP_Y, CAP_SIZE, CLEAR, DO = .74, 96, .80, (255, 214, 10)      # one height, low, over the platform's own buttons and lines; the second colour: what the viewer should do
 def _lines(ls):
     for x in ls:
         why = _risk(x["text"])
@@ -401,7 +401,7 @@ def _lines(ls):
         if len(x["text"].split()) > 12: raise Bad(f"'{x['text'][:40]}' has more than 12 words")
     return ls
 def _said(f, t, lines):
-    x = next((x for x in lines if x["from"] <= t < x["to"]), None); return _words(f, x["text"], CAP_Y, CAP_SIZE) if x else f
+    x = next((x for x in lines if x["from"] <= t < x["to"]), None); return _words(f, x["text"], CAP_Y, CAP_SIZE, DO if x.get("do") else (255, 255, 255)) if x else f
 
 # ------------------------------------------------------------------ the camera
 @tool("shake", "The code's own camera: a hand-held shake, a slow push in, a blow (a jump closer with a blur) at one second. It also makes a stand-in shot of 1.5 s at most out of a picture.", ("file",),
@@ -596,7 +596,7 @@ FILM_MOST_S = 40.0
 _CUT = _p("object", "a piece", properties={"file": _p("string", "a clip, or a picture (it stands as it is: move it with shake first)"), "from": _p("number", "its first second (0)", minimum=0), "to": _p("number", "its last second (its end); a picture needs it", minimum=0), "speed": _p("number", "1 = as it is, 2 = twice as fast", minimum=0.5, maximum=4)}, required=["file"])
 _SND = _p("object", "a sound", properties={"file": _p("string", "a sound file"), "at": _p("number", "second it begins", minimum=0), "db": _p("number", "how loud: 0 = as made, -12 = under the rest", minimum=-40, maximum=6)}, required=["file", "at"])
 @tool("join", "The whole film from a cut list: 1080 x 1920, 30 frames a second, its sounds and its words. Gives the film and a sheet of it. Join a whole draft early.", ("cuts",), cuts=_p("array", "the pieces in order", minItems=1, maxItems=40, items=_CUT), sounds=_p("array", "the sounds", maxItems=40, items=_SND),
-      captions=_p("array", "the words, by the film's own seconds", maxItems=40, items=_p("object", "a line", properties={"text": _p("string", "at most 12 words"), "from": _p("number", "second it comes", minimum=0), "to": _p("number", "second it goes", minimum=0)}, required=["text", "from", "to"])))
+      captions=_p("array", "the words, by the film's own seconds", maxItems=40, items=_p("object", "a line", properties={"text": _p("string", "at most 12 words"), "from": _p("number", "second it comes", minimum=0), "to": _p("number", "second it goes", minimum=0), "do": _p("boolean", "true = this tells the viewer what to DO: it stands in the second colour")}, required=["text", "from", "to"])))
 def join(job, r, cuts, sounds=(), captions=()):
     import cv2, numpy as np, soundfile as sf
     W, H = FILM; lines = _lines(list(captions)); plan = []

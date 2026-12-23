@@ -90,6 +90,14 @@ def test_words_stand_only_while_they_are_said_and_inside_the_frame(job):
     assert not do(job, "caption", file="a.mp4", lines=[{"text": "blood and gore", "from": 0, "to": 1}])["ok"]
 
 
+def test_what_a_viewer_should_do_stands_in_a_second_colour_at_the_same_height(job):
+    """Order 6 of 23 Dec: the words that tell him what to DO are told apart at a glance; all words keep one height, clear of the lowest fifth."""
+    say = {"text": "Lean back", "from": 0.0, "to": 1.0}; a, b = (frames(job, do(job, "caption", file="a.mp4", lines=[dict(say, **k)])["files"][0])[0][10].astype(int) for k in ({}, {"do": True})); w = frames(job, "a.mp4")[0][10].astype(int)
+    on = lambda f: np.abs(f - w).max(2) > 90; lit = lambda f: f[on(f) & (f[..., 2] > 200)].mean(0)      # the letters, without their dark edge
+    assert lit(a)[0] > 200 and lit(b)[0] < 90 and lit(b)[2] > 220, (lit(a), lit(b)); ya, yb = (np.nonzero(on(f))[0] for f in (a, b)); assert abs(ya.min() - yb.min()) <= 2 and yb.max() < .8 * H
+    long_ = frames(job, do(job, "caption", file="a.mp4", lines=[dict(say, text="The sand you stirred settles down again and packs tight around them")])["files"][0])[0][10].astype(int); assert np.nonzero(on(long_))[0].max() < .81 * H          # three lines too
+
+
 def test_a_sound_is_one_of_the_list_or_a_tone_of_ours(job, monkeypatch):
     from whatifs import realsounds as RS
     assert set(T.SOUNDS) == set(RS.SHELF) and all(n in T.TOOLS["sound"]["schema"]["properties"]["name"]["description"] for n in RS.SHELF); r = do(job, "sound", name="breath", seconds=2.0); assert r["ok"] and "no ear" in r["note"] and RS.used(job.wd) == ["breath"]

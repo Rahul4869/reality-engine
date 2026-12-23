@@ -228,7 +228,10 @@ def test_a_fault_of_the_runner_itself_still_ends_in_a_joined_film(tmp_path, monk
 # ------------------------------------------------------------------ the handbook
 def test_the_handbook_fits_and_holds_its_orders():
     t = open(FA.HANDBOOK, encoding="ascii", newline="").read(); assert "\r" not in t and len(t) / 2.5 <= 15000
-    for w in ("THREE BASE PICTURES", "ALL BASE PICTURES in one ask", "ALL CLIPS in one ask", "before 40% of the money", "THREE WORST", "14 of 18", "22 of 41", "18 of 23", "30 of 36", "WORDS THAT FAILED", "One man, one set of clothes", "No gore", "No method a viewer could copy", "to oneself", "Silence before the first hit", "The end runs into the first shot", "One look inside", "turnaround sheet", "AS ITS FIRST FRAME SHOWS IT"): assert w in t, w
+    for w in ("THREE BASE PICTURES", "ALL BASE PICTURES in one ask", "ALL CLIPS in one ask", "before 40% of the money", "THREE WORST", "14 of 18", "22 of 41", "18 of 23", "30 of 36", "WORDS THAT FAILED", "One man, one set of clothes", "No gore", "No method a viewer could copy", "to oneself", "Silence before the first hit", "The end runs into the first shot", "One look inside", "turnaround sheet", "AS ITS FIRST FRAME SHOWS IT",
+              "WORDS ON THE FIRST FRAME", "gone by 1.9 s", "second colour", "17 pieces", "THE SIDE VIEW", "By second 2 to 3", "ONE PLACE, ONE LANDMARK", "EVERY SHOT CHANGES", "ONE HEIGHT", "the lowest fifth", "Never three texts at once",
+              "agree from shot to shot", "name a way out need a picture", "never lie over clothes", "needs the doing", "bright and sharp", "where is it weaker"): assert w in t, w          # orders 4, 6 and 7 of 23 Dec
+    assert "no title" not in t and t.isascii()
 
 
 # ------------------------------------------------------------------ long runs, and what they cost

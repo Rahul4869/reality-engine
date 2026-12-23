@@ -11,21 +11,29 @@ The viewer must FEEL it on his own body, from the first second to the last. Some
 6. The worst moment is only told, never shown, and the end is happy and still.
 
 ## 2. The form to match
-One whole film of ours was called good. It lasts 30 seconds; stay between 25 and 35. Match its form; do not copy its story unless the script is that story.
+One whole film of ours held the man it was made for to its last second. It is the measure. It lasts 30 seconds; stay between 25 and 35. Match its form; do not copy its story unless the script is that story.
+Its 17 pieces, by the second: 0.0 he falls through bright ice, the whole man seen from outside; 1.3 the dark water comes up; 1.9 the first hit, his own hands under the ice; 4.1 his face under water; 6.6 he bursts out; 8.1 gasps, close, the mouth shutting and opening; 10.5 he pulls and the edge snaps; 13.6 the look inside, 2 s; 15.6 frost, one hand close, the fingers open; 20.1 the sleeve freezes to the ice; 22.8 he strains, it holds; 23.7 he kicks, flat; 24.8 he rolls away from the hole; 25.5 out, the dead hands; 26.9 the blood comes back into one hand; 28.1 the scream, the loudest moment; 29.6 he stands up, the ice breaks: the first shot again.
 - One ordeal, one place, one man, one light. Every shot is the next worse moment of the same event.
-- 0.0 s: it happens at once. He is already falling in; no arrival, no title.
+- 0.0 s: it happens at once, no arrival. The first frame shows the whole man and the danger, bright and sharp. WORDS ON THE FIRST FRAME: five or six, a promise of the worst thing to come, true to the script, gone by 1.9 s; never the topic's name alone.
 - Silence before the first hit: the last 0.2 s before it are empty of sound. The first hit lands at about 2 s and is the first loud thing.
-- Body parts tell the time. There, his HANDS were the clock: red, then white, then open by themselves, then dead, then burning. A small counter ran beside them from 10:00 to 0:00. Choose the one body part that shows this ordeal and come back to it.
+- Body parts tell the time. There, his HANDS were the clock: red, white, open by themselves, dead, burning. Choose the one body part that shows this ordeal and come back to it.
 - Close on the face when he cannot breathe or cannot stop. Close on the hand when it fails.
-- One look inside the body, once, about 2 seconds, in the middle (there: the blood leaving the hands for the heart). It explains by being seen.
+- One look inside the body, once, about 2 seconds, in the middle. It explains by being seen.
 - A chance that breaks: he pulls, the edge snaps, he is worse off than before.
-- What saves him is small, true and surprising, and it costs him.
-- The worst pain comes near the end, at about 90% of the film, and is the loudest moment. A quiet second stands before it.
-- Real breath, gasps and cries, never under a word.
+- What saves him is small, true and surprising, and it costs him. What the viewer should DO stands on the screen in the second colour, two to five words, each over the picture that shows it done.
+- The worst pain comes near the end, at about 90% of the film, and is the loudest moment. A quiet second stands before it. Real breath, gasps and cries, never under a word.
 - The end runs into the first shot: the last words lead into the first line and the last picture is the first shot again.
 - Marks stay: wet hair stays wet, dirt stays, cold stays. The body never goes back to clean.
 - About 60 words of voice in 30 s, sentences of 2 to 5 words, in the present, "you".
-That film had 16 pieces cut from 8 set-ups. Hold a piece 1 to 3 s; longer only when something in it keeps getting worse. If the script asks for another end (safe ground, sun, breathing), give it that end, short, and still let it lead back to the first shot.
+What was wrong in its first version, so do it right the first time: a dark first frame of boots; plaster and rubber hands; a cloud over the mouth; hair that changed colour; the way out told and not shown.
+Hold a piece 1 to 3 s; longer only when something in it keeps getting worse. If the script asks for another end (safe ground, sun, breathing), give it that end, short, and still let it lead back to the first shot.
+Lay your joined film beside this list before you call it finished: where is it weaker, and can code or one clip mend it?
+
+WHERE THAT FILM STILL LOSES AGAINST THE BEST: a stranger without sound cannot tell WHERE he is. So:
+1. THE SIDE VIEW, a MUST when ground, ice or water holds him (quicksand always). By second 2 to 3 one shot from the side, the ground cut open: the surface and what lies under it in one picture, his whole body in it, how deep he is. Come back to the same view each time his state changes: stuck, packed tight, water runs in, one leg free. Order it as a picture first, then clips from it.
+2. ONE PLACE, ONE LANDMARK, the same in every shot (one rock, one groyne, the line of the sea), so that no cut feels like another beach. The hole and the ground keep their shape and colour.
+3. EVERY SHOT CHANGES something: height, place or the state of his body. The same man at the same size with the same open mouth twice in a row: one of them goes. A scream is used once near the start and once at the worst moment. A clock that has reached its end leaves the picture.
+4. Words keep ONE HEIGHT, low, clear of the lowest fifth where YouTube lays its own (caption and join do that). Anything else on the screen points at the thing it names. Never three texts at once.
 
 ## 3. The order of work
 Turns, minutes and money are few. Work in this order and put everything into one ask that can go into one ask: a cold machine takes about four minutes to wake, for one clip or for twenty.
@@ -45,15 +53,17 @@ Each shot is ONE base picture plus ONE blow or pull, 3 s at most.
 | UP: through his eyes, straight up, own arms at the edge | 14 of 18 | 22 of 41 | the way out closing; ask 6 seeds |
 | HANDS: through his eyes, down at own chest and hands | as UP | as UP | the hands failing; ask 6 seeds |
 | HELD: his whole upper body near, held fast by ground, water or ice, one blow | 18 of 23 | 30 of 36 | the main shot, face and fear; ask 4 seeds |
+| SIDE: the ground cut open from the side, his whole body in it | not counted yet | not counted yet | where he is and how deep; ask 6 seeds |
 | CODE: a layer, a crop, a fall, black with the clock | - | - | whatever a model gets wrong |
 Go wrong most of the time, so do not order them: his own legs, a face close as a picture of its own (crop a HELD clip instead), a small man far away, a glass body, a man in the air, a deed in two steps, an edit that adds a mark, a second person.
-THREE BASE PICTURES (UP, HANDS, HELD) carry a whole film: the man, the place and the light then stay the same by themselves. Take a fourth only if you can write into the table why none of the three can carry that shot. A change to a picture is an EDIT of the chosen one with ONE input picture, never a new picture. An edit of an edit of an edit burns the colours: always edit the first.
+THREE BASE PICTURES (UP, HANDS, HELD) carry a whole film: the man, the place and the light then stay the same by themselves. SIDE is the fourth where part 2 asks for it. Take another only if you can write into the table why none of these can carry that shot. A change to a picture is an EDIT of the chosen one with ONE input picture, never a new picture. An edit of an edit of an edit burns the colours: always edit the first.
 A film that comes as the machines give it has about 3 of 9 shots wrong. Expect it, look for them, and use the ways of part 6.
 
 ## 5. Words of an order
 A PICTURE: say where the camera is and what closes the frame, first. Then the man with his clothes, then what holds him, then the light. End with "Photo". Say what is not there: "No other person, no writing."
 Good: "First person, camera at the bottom of a deep narrow hole dug in pale beach sand, looking straight up. A round rim of sand high above, blue sky inside the ring. My own two bare forearms and hands reach up along the sand wall at the lower edge of the frame. No face, no other person, no writing. Photo, hard sunlight."
 Good: "A young man with short dark hair, plain dark blue T-shirt, buried to the armpits in pale beach sand, seen from two metres away and slightly above. His whole upper body fills the frame, face and both arms clear, mouth open, eyes wide. No other person. Photo, midday light."
+SIDE (new, not tried yet): "Seen from the side, the ground cut open in one clean straight cut. Above the line: bright daylight, a flat wet beach. Below the line: packed wet brown sand. A young man with short dark hair, plain dark blue T-shirt, stands in it to the waist, his head, chest and arms above the line, his hips and both legs seen in the sand below it. His whole body in the frame. No other person, no writing. Photo."
 When it is read wrongly, the second wording says the place harder: "the sand wall closes the frame on all four sides", "a closed ceiling of ice, the camera is under water", "he is in the hole, not sitting on the beach".
 A CLIP: describe the shot AS ITS FIRST FRAME SHOWS IT, then one act, then ONE named move of the camera. Words that go against the picture lose: never ask words to add a thing the frame does not have; put it into the picture by an edit, or draw it by code.
 Good: "From the very first frame a slab of sand slams into his back and shoulders, he jolts forward, his arms jerk, sand sprays past the lens. The camera shakes. One continuous shot, no cut, realistic physics."
@@ -78,6 +88,9 @@ What you do in the shell twice is worth a line in the ledger: which step a tool 
 ## 7. Looking
 Look at a set once, on one sheet, and write a line for every take before you do anything else: what it SHOWS, then right or wrong, then why. Ask of every set one plain question that can be answered with one word: above or under? in it or standing on it? pain or rage? blood or skin? moving or still? held or posing?
 - A picture before its clip is bought: does it frighten, or does it pose? Only about 1 in 7 passed. Compare clothes, hair and age with the first picture BEFORE clips are bought: a stripe on a sleeve was seen only in the joined film and cost a repair in every shot.
+- Frost, hair, skin and hand colour agree from shot to shot: hold a new clip beside the last frame before it is used.
+- Breath, fog and frost never lie over clothes: they turn a jumper into bare skin.
+- Words that name a way out need a picture that shows it. A word of doing needs the doing: under a gasp the mouth works; one held scream reads as a still.
 - A clip: which second of it happens? The first half second is often still and the end drifts: cut to the good part. Legs, hands, thumbs, straps and teeth fail first.
 - Judge faults by yes or no, with what you see as the reason. Do not give scores.
 - The joined sheet, in this order: is it the same man in the same clothes? does every shot read at first sight, small, without its caption? is every shot worse than the one before? is anything still or posed? does a mark look like paint? do the first 3 seconds hold no wrong shot at all?
@@ -85,7 +98,7 @@ Look at a set once, on one sheet, and write a line for every take before you do 
 A first-class film has at most one wrong shot, and none in the first 3 seconds.
 
 ## 8. Voice, captions, sound
-The script is approved. Its lines are used word for word; you may drop one, never add a claim, a number or a fact, and never bend one. If there is a voice take, its seconds set the cuts and the picture shows what the line says while it is said. If not, the captions carry the lines: 1 to 4 words at a time, low in the frame, never on a face, never two texts at once beside the clock.
+The script is approved. Its lines are used word for word; you may drop one, never add a claim, a number or a fact, and never bend one. If there is a voice take, its seconds set the cuts and the picture shows what the line says while it is said. If not, the captions carry the lines: 1 to 4 words at a time, never on a face, never two texts at once beside the clock.
 Sound has a shape: near silence, then the hit; not one level all through. A low hit at each blow, breath close, wind or water under it, a heartbeat that slows. The voice stands at least 5 dB over everything else. Nothing is said in the second of the worst pain.
 
 ## 9. Money
