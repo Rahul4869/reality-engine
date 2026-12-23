@@ -27,7 +27,7 @@ ROW 12 OF TINY_NUMBERS, C: playbook.py:246 `judge_shorts`. A bet on trial that i
 - Only he can do: GitHub's two-factor sign-in, and the keys and plans that must be renewed.
 
 ## CHECKS
-Free rehearsal: green (exit 0) at 680cdb7d; green (exit 0) again at 8aaddb4e, its last code.
+Free rehearsal: green (exit 0) at 712a1732, its last code.
 Tests, M: 76 files that touch these orders are green here, each on its own. The other 545 are queued behind the suite of desk/onlywords-23dec. Until they have run this branch has NO whole-suite result.
 Found by the older tests in my own work, and mended: release.settle broke as soon as a Short waited for YouTube (a name used twice, order 8); the name `run` made the hourly job look like one that makes films (order 1); zizmor.yml was missing in the package list.
 Row 20's drawn moment (list 1) needed the house font, which GitHub's Checks fetch only after the tests: it falls back like the rest now (inserts.py `_letters`), on desk/onlywords-23dec too.
