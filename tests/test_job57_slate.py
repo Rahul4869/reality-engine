@@ -207,7 +207,7 @@ def test_origin_slate_is_an_ordinary_topic_for_its_readers():
     assert SEED.hints(t) == ""
     assert 'topic.get("origin") in ("bench", "viewer", "slate")' in inspect.getsource(SH.run)                              # a slate premise that also waits on the bench is marked USED
     assert SHH.topic_held({"title": t["title"], "beats": [{"line": t["first_sentence"]}]}, "SHL9", t) == []                  # the topic gate (unproven here: its word only)
-    assert core.TABS["Specials"][-3:] == ["slate", "follow_of", "trial"]      # LEARN D (pin moved BY DESIGN): + trial at the end; the hit join (pin moved BY DESIGN): + follow_of at the end
+    assert core.TABS["Specials"][-4:] == ["slate", "follow_of", "trial", "run"]      # order 1 of the last rows (pin moved BY DESIGN): + run at the end; LEARN D (pin moved BY DESIGN): + trial at the end; the hit join (pin moved BY DESIGN): + follow_of at the end
 
 
 def test_no_writers_round_is_paid_for_what_the_code_puts_back(monkeypatch):

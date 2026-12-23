@@ -185,15 +185,31 @@ def show_qc(units, plan, cups=None):
 
 RED_SWING = 0.10        # a red change is a flash only when the red share of the frame moves this much across the 25 % line (the luminance guard's 10 % of full scale)
 
+AREA_SHARE, AREA_STEP, AREA_DARK, AREA_FRAMES = 0.25, 0.10, 0.80, 3      # the last rows, order 4 a: a light change = this share of the picture brighter (or darker) by a tenth of full light, its darker side under 80 %, inside three frames
+
+class _Area:
+    """The last rows, order 4 a (23 Dec 2026): THE AREA, not the mean of the whole picture - lightning over a quarter of a dark sky hardly moves the mean. Each cell keeps its last turning point; the
+    share that turned brighter minus the share that turned darker is the change, so a moving picture (as many cells up as down) is none. feed(frame) -> +1, -1 or 0."""
+    def __init__(self): self.lo = self.hi = self.way = None; self.last = []; self.said = 0
+    def feed(self, sm):
+        c = sm / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4); L = 0.0722 * c[..., 0] + 0.7152 * c[..., 1] + 0.2126 * c[..., 2]
+        if self.lo is None: self.lo, self.hi, self.way = L.copy(), L.copy(), np.zeros(L.shape, np.int8); return 0
+        up = (self.way <= 0) & (L - self.lo >= AREA_STEP) & (self.lo < AREA_DARK); down = (self.way >= 0) & (self.hi - L >= AREA_STEP) & (L < AREA_DARK) & ~up
+        self.way[up], self.way[down] = 1, -1; turned = up | down
+        self.lo, self.hi = np.where(turned, L, np.minimum(self.lo, L)), np.where(turned, L, np.maximum(self.hi, L))
+        self.last = (self.last + [float(up.mean() - down.mean())])[-AREA_FRAMES:]; net = sum(self.last); sign = 1 if net > 0 else -1
+        if abs(net) < AREA_SHARE or sign == self.said: return 0
+        self.said, self.last = sign, []; return sign
+
 def photosensitivity(path, max_flash=3, step=1):
-    """Measured on the finished master: luminance flashes per second (a flash = an opposing pair of changes of >= 10 % of full scale in mean luminance)
+    """Measured on the finished master: luminance flashes per second (a flash = an opposing pair of changes of >= 10 % of full scale in mean luminance, or over a quarter of the picture: _Area)
     and large-area red flashing (a red-dominant frame share above 25 % alternating within a second, each change moving the share RED_SWING or more). Returns [(code, detail, t)]."""
-    cap = cv2.VideoCapture(path); fpsv = cap.get(cv2.CAP_PROP_FPS) or 30; lum, red = [], []; k = 0
+    cap = cv2.VideoCapture(path); fpsv = cap.get(cv2.CAP_PROP_FPS) or 30; lum, red, area, cells = [], [], [], _Area(); k = 0
     while True:
         ok, fr = cap.read()
         if not ok: break
         if k % step == 0:
-            sm = cv2.resize(fr, (64, 36)).astype(np.float32); lum.append(float((0.114 * sm[..., 0] + 0.587 * sm[..., 1] + 0.299 * sm[..., 2]).mean()))
+            sm = cv2.resize(fr, (64, 36)).astype(np.float32); area.append(cells.feed(sm)); lum.append(float((0.114 * sm[..., 0] + 0.587 * sm[..., 1] + 0.299 * sm[..., 2]).mean()))
             red.append(float(((sm[..., 2] > 150) & (sm[..., 2] > 2 * sm[..., 1]) & (sm[..., 2] > 2 * sm[..., 0])).mean()))
         k += 1
     cap.release(); out = []; n = int(round(fpsv / step))
@@ -202,6 +218,9 @@ def photosensitivity(path, max_flash=3, step=1):
     flashes = [big[j][0] for j in range(1, len(big)) if big[j][1] != big[j - 1][1] and big[j][0] - big[j - 1][0] <= n // 3]
     for i in flashes:
         if sum(1 for x in flashes if i <= x < i + n) > max_flash: out.append(("photosensitive_flash", f"more than {max_flash} flashes in one second near {i / n:.1f}s", round(i / n, 1))); break
+    turned = [i for i, x in enumerate(area) if x]
+    for i in turned if not out else []:
+        if sum(1 for x in turned if i <= x < i + n) > max_flash: out.append(("photosensitive_flash", f"more than {max_flash} light changes in one second over a quarter of the picture near {i / n:.1f}s", round(i / n, 1))); break
     rd = [1 if r > 0.25 else 0 for r in red]
     turns, a = [], 0                                    # DUET job 7: a change counts only when the red share really moves (RED_SWING of the frame) across its line - a still red picture drifting round 25 % never flashes
     while a < len(rd):

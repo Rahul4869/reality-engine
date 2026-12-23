@@ -375,7 +375,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Model_Changes | 7 | ts, role, from, to, why, kind ... |  |
 | Viewer_Questions | 6 | ts, video_id, comment_id, author, text, used |  |
 | Carousels | 6 | ts, episode_id, files, caption, status, ig_id |  |
-| Specials | 33 | ts, id, kind, title, format, ask ... |  |
+| Specials | 34 | ts, id, kind, title, format, ask ... |  |
 | WA_Outbox | 5 | ts, wamid, action_id, kind, status |  |
 | WA_Chat | 4 | ts, msg_id, who, text |  |
 | Owner_Actions | 19 | id, created, tier, kind, episode_id, text ... |  |
@@ -519,6 +519,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/microscope.py | Retention Microscope: second-by-second retention turns shot types into boosters or killers for the writer's brief. |
 | whatifs/models.py | Model discovery (names never typed in code), Claude and Gemini calls with prompt caching and routing, JSON repair, fallback and fake mode. |
 | whatifs/motion.py | The motion ladder (Visual Production, D6): the moving seconds of a video as a budget - placed by code on lines that can show a whole clip, cut by one rule the renderer and the checks share, and found again on the finished file. |
+| whatifs/newsday.py | A real disaster in the news holds a Short about the same kind of disaster for NEWS_WAIT_H hours: read from the trending feed the pipeline already reads. |
 | whatifs/notdone.py | The mark of every technique the outside learning files (done by us, can do now, needs) and the weekly not-done lines. |
 | whatifs/notify.py | The one owner-messaging layer with no-spam tiers; every owner message goes through notify.send(). |
 | whatifs/observatory.py | The Breakout Observatory (D2): a fixed watch-list, a hit and its sibling of the same channel, both watched blind on the closed sheet of the aspect map, patterns counted by code, one bridge into the arm book. |

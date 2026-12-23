@@ -1,7 +1,7 @@
 """Shorts Studio (D14): the standalone Short as a product of its own - a Short format as data, three scripts judged blind, every second moving (a paid clip, or between clips a picture moved by code), the loop closed by code where the format loops (a whole story ends on a finished line), and the viewer's seat (D13) for a Short before any picture is paid. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, json, math, os, re, subprocess, time
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, quiet
+from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, FAKE, WORK, scrub, quiet
 from whatifs import formats as FMT
 from whatifs.org import shortseat as SEAT
 
@@ -92,6 +92,29 @@ def _cut(r, now=None):
 def _left_made(r, now=None):
     """HANGS 3 (22 Dec): a Short made whose row still says so when its job's hour is over - cut off before its hand-over ended."""
     return _made(r) and str(r.get("status") or "") == "MADE" and _cut(dict(r, status=MAKING), now)
+
+DEAD = "FAILED (its machine died before the film was finished)"
+DEAD_H = 24                             # with no run on the row, or no answer of GitHub: only after a day - GitHub ends any job after six hours
+
+def close_dead(now=None):
+    """The last rows, order 1 (23 Dec 2026): a Short whose machine died kept the word MAKING for ever and stood on his page. The first tick after its hour asks GitHub whether that run is over
+    and closes the row as failed: its topic is free, the weekly mail says it (dead_line), no card. A run that still goes on is never touched, however old. Returns the ids closed. Never raises."""
+    from whatifs import manage as MG
+    now = now or now_utc(); out = []
+    for r in _rows():
+        if not _cut(r, now): continue
+        run, old = str(r.get("run") or "").strip(), (parse_iso(r.get("ts")) or now - dt.timedelta(days=9)) < now - dt.timedelta(hours=DEAD_H)
+        try: state = str((MG._gh(f"/actions/runs/{run}") or {}).get("status") or "") if run else ""
+        except Exception as e: state = "completed" if "answered 404" in str(e) else ""      # GitHub keeps no such run any more: it is over
+        if state != "completed" and (state or not old): continue
+        try: store().update("Specials", "id", r["id"], {"status": DEAD}); out.append(r["id"]); log(f"Short {r['id']}: its machine died before the film was finished - closed, its topic is free", "WARN", r["id"])
+        except Exception as e: log(f"Short {r.get('id')}: its dead row was not closed ({scrub(e)[:100]}) - asked again at the next tick", "WARN")
+    return out
+
+def dead_line(now=None):
+    """The weekly mail's line: the Shorts of the last 7 days whose machine died. [] for none."""
+    now = now or now_utc(); t = [str(r.get("title") or r.get("premise") or r["id"])[:70] for r in _rows() if r.get("status") == DEAD and (parse_iso(r.get("ts")) or now - dt.timedelta(days=9)) > now - dt.timedelta(days=7)]
+    return [f"{len(t)} Short{'s' if len(t) > 1 else ''} stopped half-made because the machine died; closed, the topic{'s are' if len(t) > 1 else ' is'} free again: " + "; ".join(t[:3])] if t else []
 
 def _failed(r): return not _made(r) and (str(r.get("status") or "").startswith("FAILED") or _cut(r))      # its job crashed (or was cut off) before the file was finished
 
@@ -1753,11 +1776,12 @@ class StillsHeld(PictureHeld):
     (filmjudge.film_verdict reads the same answer), so it stops as PictureHeld does. `say` = why, in the owner's words."""
     def __init__(self, why, say): super().__init__(why); self.say = say
 PICTURE_EYE = ('You are shown ONE picture made for one scene of a short vertical video. The narrator\'s words over this scene: "{say}". What the picture was asked to show: "{picture}".\n'
-               'Answer two questions about the picture as a viewer sees it on a phone:\n'
+               'Answer three questions about the picture as a viewer sees it on a phone:\n'
                "1. shows - does the picture clearly show what the narrator's words are about? The same subject and the same event; mood alone is not enough.\n"
                "2. clean - is it free of the faults a viewer notices at once: a deformed or extra face, hand, finger or limb; garbled or nonsense text, letters or signs; a melted or doubled object?\n"
+               "3. real - does it show a real brand's name or logo, or the face of a real, widely known person? Give the name only when you are sure of it; otherwise leave it empty.\n"
                'When a question is no, also say what the picture should show instead, in positive words only: name what to draw, never the fault.\n'
-               'Return ONLY JSON: {{"shows": true|false, "clean": true|false, "why": "<one short line: what is wrong, or fine>", "show": "<one short line: what to draw instead, or empty>"}}')      # PICTURE MEND 15 Dec: the eye's words (the desk's brief, exact); CODE decides ok = shows and clean | STAGE 1B item 3: + "show"
+               'Return ONLY JSON: {{"shows": true|false, "clean": true|false, "why": "<one short line: what is wrong, or fine>", "show": "<one short line: what to draw instead, or empty>", "real": "<the brand or person, or empty>"}}')      # PICTURE MEND 15 Dec: the eye's words (the desk's brief, exact); CODE decides ok = shows and clean | STAGE 1B item 3: + "show"
 PICTURE_NOT_SHOWN = " Show exactly this, clearly, as the main subject: {picture}."      # PICTURE MEND 15 Dec: added at the END of a re-made picture's words when the eye saw it not show its scene
 PICTURE_NOT_CLEAN = " No text, no letters, no signs. Faces and hands natural and simple, or out of frame."      # PICTURE MEND 15 Dec: added at the END when the eye saw a deformed face or hand or garbled text
 PICTURE_SIMPLE = " Keep it simple: one figure at most, its hands out of the frame, plain surfaces without lettering."      # STAGE 1B item 3 (F11 change 5): the words of the ONE last try of a picture still faulty after its re-makes
@@ -1789,6 +1813,9 @@ def _picture_eye(img, say, picture, ep):
         r = got.get("r")
     except Exception as e: r = None; log(f"Short {ep}: the picture eye could not look ({scrub(e)[:100]}) - the picture is kept as made", "WARN", ep)
     if not isinstance(r, dict) or not isinstance(r.get("shows"), bool) or not isinstance(r.get("clean"), bool): return None      # could not look, or an answer that cannot be read: kept
+    real, seen = " ".join(str(r.get("real") or "").split())[:60], _STEPS_SEEN.setdefault(str(ep), {}); k = os.path.basename(str(img)).rsplit(".", 1)[0]      # the last rows, order 4 b (23 Dec 2026): a real brand or a known face, by picture - a RECORD on the Short's row: it holds nothing
+    if real: seen.setdefault("real", {})[k] = real
+    else: seen.get("real", {}).pop(k, None)
     return {"ok": r["shows"] and r["clean"], "shows": r["shows"], "clean": r["clean"], "why": " ".join(str(r.get("why") or "").split())[:160] or "no reason given",
             "show": _show(r.get("show"))}      # STAGE 1B item 3: what to draw instead - never the fault's own words (the why goes to the log only)
 
@@ -2364,6 +2391,24 @@ def _lift_first(img, floor, first, ep):
     except Exception as e:
         log(f"Short {ep}: frame 1 could not be lifted by code ({scrub(e)[:100]}) - kept as made", "WARN", ep); return first
 
+CALM = "photosensitivity=frames=30:threshold=0.5"      # the last rows, order 4 a (23 Dec 2026): ffmpeg's own filter - a frame that would flash is blended with the ones before it, every other frame stays as it is
+
+def _calm(made, pl, ep):
+    """The last rows, order 4 a: a finished Short that flashes (more than three light changes in a second over a quarter of the picture: showfx.photosensitivity) is joined again ONCE from its
+    paid clips without them, under the captions (Rs 0). [] = it does not flash (any more); [("short_flash", why)] = it still does: held, never published. A file that cannot be read is left
+    to the film judge, which reads the same one."""
+    if not S("PHOTOSENSITIVITY_QC_ON", bool): return []
+    from whatifs import render as RN, showfx as SFX
+    try:
+        bad = SFX.photosensitivity(made["path"])
+        if not bad: return []
+        p, calm = made["parts"], made["path"] + ".calm.mp4"
+        _assemble(pl["shots"], p["clips"], p["snd"], p["ass"], p["fd"], calm, p["total"], grade=CALM + ("," + RN.GRADE if S("SHORT_GRADE_ON", bool) else ""), lift=float(p.get("lift") or 0))
+        left = SFX.photosensitivity(calm); os.replace(calm, made["path"]); p["calm"] = True
+        log(f"Short {ep}: {bad[0][1]} - joined again without them, nothing bought" + ("" if not left else "; it still flashes: held"), "WARN" if left else "INFO", ep)
+        return [("short_flash", left[0][1])] if left else []
+    except Exception as e: log(f"Short {ep}: whether it flashes was not settled ({scrub(e)[:120]})", "WARN", ep); return [("short_flash", bad[0][1])] if "bad" in locals() and bad else []
+
 def regrade(made, shots):
     """The look bar's free fix of a Short: the SAME paid clips, sound and captions joined again with the house grade under the captions. Buys nothing.
     THE ONE PR D1 (review 20D 1): the free fix may never make frame 1 fail - a graded file whose frame 1 fails short_first's measure where the file
@@ -2371,7 +2416,7 @@ def regrade(made, shots):
     from whatifs import render as RN
     from whatifs.org import shortseat as SEAT
     p = made["parts"]; look = made["path"] + ".look.mp4"
-    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], look, p["total"], grade=RN.GRADE, lift=float(p.get("lift") or 0))      # STAGE 1B J7: a mended frame 1 keeps its lift
+    _assemble(shots, p["clips"], p["snd"], p["ass"], p["fd"], look, p["total"], grade=(CALM + "," if p.get("calm") else "") + RN.GRADE, lift=float(p.get("lift") or 0))      # STAGE 1B J7: a mended frame 1 keeps its lift
     if S("SHORT_SIGHTS_ON", bool):
         before, after = SEAT.light_of(made["path"]), SEAT.light_of(look)
         if before["ok"] and not after["ok"]:
@@ -2840,7 +2885,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if wait: _put(dict(wait, status=("FAILED (set aside: no money for its voice again - " + str(why)[:70] + ")")[:120]))      # THE ONE PR D5 (review 20D 11): it steps aside with its reason - never due on every tick, never blocking orders, the push, the cadence
         if brk: LAD.order_tried(topic["follow_of"], f"no money ({str(why)[:100]})", now)
         log(f"Shorts: paused ({why})", "WARN"); return {"ok": False, "skipped": "budget", "why": why}
-    rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "",
+    rec = {"ts": iso(now), "id": ep, "kind": "short", "title": "", "format": fmt, "ask": "", "yt_id": "", "ig": "", "fb": "", "status": "MADE", "views_7d": "", "file": "", "run": env("GITHUB_RUN_ID"),
            "premise": topic["premise"], "hook": arch, "script": "", "sec": "", **({"slate": topic["slate_id"]} if topic.get("slate_id") else {}),
            **({"follow_of": str(topic["follow_of"])} if topic.get("follow_of") else {})}      # the hit join: the hit this Short follows, whoever pays it; JOB 57: a slate row's id on its Short's row - never picked again once made (but once more after the film judge's no), two noes of a judge at most
     if not wait and not brk and not rehearse and not topic.get("slate_id") and not topic.get("follow_of"):      # LEARN D: this Short's side of the one trial, set once (a Short voiced again keeps its row's and its draft's)
@@ -2943,7 +2988,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             # v12 V2d-b: THE FINISHED FILE has a gate of its own - does every half second move, does it sound from its first frame? JOINB J1 (W-a, D-a): it runs for
             # EVERY made Short - a switched-off clip market or motion ladder (motion.on() False) once skipped it and kept every Short; each check, the look bar and the stranger keep their own switch
             def _judged():                                       # JOB 24 B: the look, the stranger and the file gate - once, and again after a file mend
-                bad = _film_pace(made["path"], rec["script"], fmt, ep)      # DESK B1b: the film judge's own free gates first - a film it must fail buys no look
+                bad = _calm(made, pl, ep) + _film_pace(made["path"], rec["script"], fmt, ep)      # the last rows, order 4 a: + no flashing; DESK B1b: the film judge's own free gates first - a film it must fail buys no look
                 if bad: return None, None, {"ok": False, "failed": bad, "rows": []}
                 lk = None
                 from whatifs.org import look as LOOK                 # v12 DRAWN-b (L1a, L2): the look bar - one strong judge looks at the finished Short blind, beside his reference sheets; below it once, the Short is re-graded for free and looked at again

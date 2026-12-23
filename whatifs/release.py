@@ -739,7 +739,12 @@ def _door(sid, row, path, have, now):
     from whatifs import publicdoor as DOOR
     if all((have.get(p) or {}).get("native_id") or (have.get(p) or {}).get("state") in FINAL for p in PLATFORMS): return ""
     ok, why = DOOR.may_go_public(sid, "R1", path, "short", now)
-    if ok: return ""
+    if ok:                                                                          # the last rows, order 4 c (23 Dec 2026): not on the day of a real disaster of its kind - its records stay QUEUED, settle asks again at every tick
+        from whatifs import newsday as NEWS
+        why = NEWS.wait(row, now)
+        if not why: return ""
+        if not any(str((r or {}).get("native_id") or "").strip() for r in have.values()): store().update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"[:120]})
+        log(f"Short {sid} waits: {why}", "INFO", sid); return why
     log(f"Short {sid} is not sent: {why} (the door to the public)", "WARN", sid)
     if any(str((r or {}).get("native_id") or "").strip() for r in have.values()): return why
     s = str(row.get("status") or "")

@@ -422,6 +422,12 @@ def tick():
     try:                                                               # T11 of job 26 (R10): YouTube's own clock never posts a film the judge did not pass (paused or not)
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
     except Exception as x: log(f"the public door's sweep did not run: {scrub(x)[:160]}", "WARN")
+    try:                                                               # the last rows, order 1 (23 Dec 2026): a Short whose machine died is closed by the first tick after it (in a pause too: the trial Short is made in one)
+        from whatifs import shorts2 as SH1; SH1.close_dead()
+    except Exception as x: log(f"the Shorts whose machine died were not closed: {scrub(x)[:160]}", "WARN")
+    try:                                                               # the last rows, order 4 c: a real disaster in the news holds a Short of its kind (in a pause too: its 72 hours run)
+        from whatifs import newsday as NEWS; NEWS.read()
+    except Exception as x: log(f"the news of the day was not read: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]

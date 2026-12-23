@@ -214,4 +214,4 @@ def test_its_ticket_takes_the_shorts_slot_apart_from_the_long_ones_and_the_next_
     core.store().update("Candidates", "id", cand["id"], {"state": "running since 2027-02-20"}); assert STR.trial_move(NOW + 60 * DAY) is None      # one Short trial at a time
 
 def test_the_new_columns_stand_at_the_end():
-    assert core.TABS["Playbook"][-3:] == ["for", "gap", "since"] and core.TABS["Specials"][-1] == "trial"
+    assert core.TABS["Playbook"][-3:] == ["for", "gap", "since"] and core.TABS["Specials"][-2] == "trial"
