@@ -21,17 +21,24 @@ def _rows(tab):
     try: return store().rows(tab)
     except Exception: return []
 
+def next_story(now=None):
+    """While every Short is a story (STORY_ON): the next one, by its title or in words; "" on the older road, whose slots and topics are then named as before."""
+    from whatifs import storyshort as STY
+    if not STY.on(): return ""
+    st = STY.first(now); return st["title"] if st else "a new story, written when it is its turn"
+
 # ------------------------------------------------------------------ sections
 def today(now=None):
     from whatifs import manage as MG
     now = now or now_utc()
     eps = _rows("Episodes")
     nxt = None
-    try: nxt = (MG.next_slots(1, now) or [None])[0]
+    story = next_story(now)                                                  # the long videos of the older road rest while the stories are made: no slot of theirs is named
+    try: nxt = None if story else (MG.next_slots(1, now) or [None])[0]
     except Exception: pass
     making = [e for e in eps if str(e.get("status", "")).upper() in ("PLANNING", "VOICING", "VISUALS", "UPLOADED", "SCHEDULED", "AWAITING_APPROVAL", "HOLD_QC", "HELD")
               and MG.KEPT_PRIVATE not in str(e.get("notes") or "")]      # MEND3 M8: a video kept private after the pause is not in progress
-    out = {"now": iso(now), "paused": MG.paused() if hasattr(MG, "paused") else False}
+    out = {"now": iso(now), "paused": MG.paused() if hasattr(MG, "paused") else False, **({"next_story": story} if story else {})}
     if nxt:
         hrs = max(0.0, (nxt - now).total_seconds() / 3600)
         from whatifs import notify as NT                                     # TOOLS PART B W7: his India clock words ("Sat 12 Dec, 9:58 am")
@@ -101,6 +108,8 @@ def coming_long(n=3):
     return rows[:n]
 
 def recommendations(n=3):
+    story = next_story()
+    if story: return {"next_cases": [], "shorts": [{"idea": story, "topic": story, "src": "Stories"}], "watch_for_craft": [], "stories": True}
     bench = [b for b in _rows("Premise_Bench") if str(b.get("status")) == "READY"]
     bench.sort(key=lambda b: -(_f(b.get("combined"), 0) or 0))
     if _tidy():                                                              # DASH1 D: what the pipeline will really make next - never an old, made or dropped row
@@ -186,19 +195,19 @@ def strategy():
     t = today(); rec = recommendations(2); mode = "standard"
     try: mode = G.budget_mode()
     except Exception: pass
-    plan = []
+    plan = [f"Next Short: {t['next_story']}. One film a day at most, spread evenly over the month."] if t.get("next_story") else []
     if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({_per_week() if _tidy() else 'three'} Shorts a week, each a topic of its own).")      # DASH1 C: the cadence in force, never typed
     if rec.get("next_cases"): plan.append(("Next long video's strongest idea: " if _tidy() else "Strongest idea on the bench: ") + rec["next_cases"][0]["premise"])
-    if _tidy() and rec.get("shorts"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
+    if _tidy() and rec.get("shorts") and not rec.get("stories"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
     rules = _rows("Data_Rules")[-2:]
     if rules: plan.append("Briefs follow the latest data rules: " + "; ".join(str(r.get("text"))[:70] for r in rules))
     plan.append(f"Budget mode: {mode} (Rs {G.cap_inr():,.0f} this month for AI and services).")                          # v12 V4: the cap in force, not the ceiling cell
-    return {"plan": plan, "why": "Built from the slot calendar, the idea bench and the data rules above (rule-based, no AI guess).", "kind": "interpretation"}
+    return {"plan": plan, "why": f"Built from {'the list of stories' if t.get('next_story') else 'the slot calendar, the idea bench'} and the data rules above (rule-based, no AI guess).", "kind": "interpretation"}
 
 def experiments():
     xs = [{"episode": r.get("episode_id"), "hypothesis": r.get("hypothesis"), "variant": r.get("packaging_variant"), "ctr_48h": _f(r.get("ctr_48h")),
            "src": "Experiments"} for r in _rows("Experiments")[-4:]]
-    return {"running": xs, **({} if xs else {"empty": "Experiments start with the first long video (title/thumbnail and opening tests)."})}
+    return {"running": xs, **({} if xs else {"empty": "No test is running." if next_story() else "Experiments start with the first long video (title/thumbnail and opening tests)."})}
 
 def money():
     from whatifs import governor as G
@@ -255,10 +264,10 @@ def render(name, view):
     if s.get("empty"): return f"{demo}*{TITLES.get(name, name)}*\n{s['empty']}"
     if name == "today":
         ns = s.get("next_slot") or {}
-        lines = [f"Next slot: {ns.get('ist', '-')} (in {_n(ns.get('in_hours'))} h)"] + \
+        lines = [f"Next Short: {s['next_story']}" if s.get("next_story") else f"Next slot: {ns.get('ist', '-')} (in {_n(ns.get('in_hours'))} h)"] + \
                 [f"In progress: {x.get('title')} ({x.get('status')})" for x in (s.get("in_progress") or [])[:2]] + \
                 [f"Released today: {x.get('title')}" for x in (s.get("released_today") or [])[:2]]
-        src = "Episodes tab + slot calendar"
+        src = "Episodes and Stories tabs" if s.get("next_story") else "Episodes tab + slot calendar"
     elif name == "numbers":
         tt = s.get("totals") or {}; vids = s.get("videos") or []
         lines = [f"Views {_n(tt.get('views'))} | subs {_n(tt.get('subs'))} | avg viewed {_n(tt.get('avg_view_pct'), '%')}"] + \
@@ -271,13 +280,13 @@ def render(name, view):
     elif name == "recommendations":
         lines = [f"Next case: {c['premise']} (score {_n(c.get('score'))}" + (f", search demand {c['search_demand']:.2f}" if c.get("search_demand") is not None else "") + ")"
                  for c in (s.get("next_cases") or [])[:3]] + [f"Short: {x['idea']}" for x in (s.get("shorts") or [])[:2]]
-        src = "Premise_Bench (writers' + Gemini scores, YouTube search) + Pilots"
+        src = "Stories tab" if s.get("stories") else "Premise_Bench (writers' + Gemini scores, YouTube search) + Pilots"
     elif name == "observations":
         lines = [("Observed: " if o.get("kind") == "observed" else "Interpretation: ") + str(o.get("text")) + f" [{o.get('src')}]" for o in (s.get("items") or [])[-4:]]
         src = "Retention Microscope, Slop Guard, Model Steward, YouTube Analytics"
     elif name == "strategy":
         lines = list(s.get("plan") or [])[:4] + [f"(Interpretation: {s.get('why')})"]
-        src = "rule-based from the calendar, the bench and the data rules"
+        src = "rule-based from the list of stories and the data rules" if (view.get("today") or {}).get("next_story") else "rule-based from the calendar, the bench and the data rules"
     elif name == "experiments":
         lines = [f"{x.get('episode')}: {x.get('hypothesis') or x.get('variant')} (CTR 48 h {_n(x.get('ctr_48h'), '%')})" for x in (s.get("running") or [])[-3:]]
         src = "Experiments tab"
