@@ -261,12 +261,19 @@ if modal:
 CODES = {"AuthError": "refused", "PermissionDeniedError": "refused", "ResourceExhaustedError": "credit", "ConnectionError": "net", "ServiceError": "net", "FunctionTimeoutError": "stop"}
 
 
+def meter(): return float(modal.Workspace.from_context().billing.summary().metered_cost)      # before the free gigabytes are taken off: a little high, never low
+
+def read_meter(d):
+    """The account's own meter, no machine asked: report.json says the month's dollars, or null."""
+    try: usd = meter()
+    except Exception: usd = None
+    with open(os.path.join(d, "report.json"), "w") as f: json.dump({"usd": usd}, f)
+
 def meter_full(p):
     """Has the account's own meter of this month's credit no room for this run? It counts what the Sheet cannot know (every run made by hand). None = the client may not read it: then the Sheet's count
     stands, and where there is no Sheet (a film's own job, p["alone"]) nothing is started."""
     if not p.get("stop"): return False
-    try:
-        gone = float(modal.Workspace.from_context().billing.summary().metered_cost)      # before the free gigabytes are taken off: a little high, never low
+    try: gone = meter()
     except Exception: return None
     return gone + p["allow"] - p.get("spent", 0.0) > p["stop"]
 
@@ -449,5 +456,5 @@ def shelf(d):
 
 if __name__ == "__main__":
     with open(os.path.join(sys.argv[1], "in.json")) as _f: _in = json.load(_f)
-    if _in.get("what") == "shelf": shelf(sys.argv[1])
+    if _in.get("what") in ("shelf", "meter"): (shelf if _in["what"] == "shelf" else read_meter)(sys.argv[1])
     else: (type("WarmTakes", (Warm, Takes), {}) if WAIT else Takes if _in.get("what") == "clip" else Run)(sys.argv[1]).go()

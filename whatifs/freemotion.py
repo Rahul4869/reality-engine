@@ -39,6 +39,21 @@ def _rows():
 
 def used_usd(rows=None): return sum(_n(r.get("usd"), CM.USD_RUN_MOST) for r in (_rows() if rows is None else rows) if str(r.get("month")) == month())
 
+def _meter():
+    """What the account's own meter says this month has cost, in US dollars: it knows the runs made by hand too. The client is asked, no machine. None = it cannot be read."""
+    if not (all(os.environ.get(k) for k in KEYS) and _py()): return None
+    d = tempfile.mkdtemp(prefix="fc_")
+    try:
+        with open(os.path.join(d, "in.json"), "w") as f: json.dump({"what": "meter"}, f)
+        _child(d, 60, 0.0)
+        with open(os.path.join(d, "report.json")) as f: return float(json.load(f)["usd"])
+    except (OSError, ValueError, KeyError, TypeError): return None
+    finally: shutil.rmtree(d, ignore_errors=True)
+
+def credit_left():
+    """What the month's stop still has, in US dollars: by the tab's count, or by the account's own meter where that leaves less."""
+    return stop_usd() - max(used_usd(), _meter() or 0.0)
+
 def freed_inr():
     """The rupees this month's free clips did not cost (each at today's maker's price). governor.production_room_inr takes them out of what production
     may plan with: the clips' share would else turn them into more clips by itself. 0 while the switch is off."""
@@ -519,11 +534,11 @@ SAID = {"credit": "this month's free hours are used up", "key": "its key is miss
         "late": "there was no time left for them", "time": "they took too long", "net": "the line to the machine broke", "bad": "what came back was faulty"}
 
 def _tell(why):
-    """Its trouble on record in FREE_MOTION_NOTE ('<day> <reason>', '<day> over'): the first of a month stays the month's one line; a Short whose free
+    """Its trouble on record in FREE_MOTION_NOTE ('<day> <reason>', '<day> over'): the first of a month stays the month's one line, only the ended credit takes its place; a Short whose free
     clips came home ends it. A record that cannot be written stops nothing."""
     try:
         day, _s, was = str(S("FREE_MOTION_NOTE") or "").partition(" "); this = day[:7] == month()
-        if why and not this: set_setting("FREE_MOTION_NOTE", f"{now_utc():%Y-%m-%d} " + ("bad" if ":" in why or why == "flat" else why))
+        if why and (not this or (why == "credit" and was != why)): set_setting("FREE_MOTION_NOTE", f"{now_utc():%Y-%m-%d} " + ("bad" if ":" in why or why == "flat" else why))
         elif not why and this and was != "over": set_setting("FREE_MOTION_NOTE", f"{day} over")
     except Exception as e: log(f"free motion: its note was not written ({type(e).__name__})", "WARN")
 
@@ -567,8 +582,8 @@ def proof_felt():
     log(f"free takes: the proof {'passed' if ok else 'FAILED (' + (why or 'crash') + ')'}: {len(a)} of 2 scenes, {len(b)} of 1 edit, {len(c)} of 2 clips, USD {usd:.2f} counted", "INFO" if ok else "WARN"); return ok
 
 def main(argv):
-    if list(argv) not in (["proof"], ["proof", "felt"]): raise SystemExit("python -m whatifs.freemotion proof [felt]")
-    ok = proof_felt() if len(argv) > 1 else proof()
+    if list(argv) not in (["proof"], ["proof", "felt"], ["proof", "clips"]): raise SystemExit("python -m whatifs.freemotion proof [felt | clips]")
+    ok = proof() if argv[-1] == "clips" else proof_felt()      # the story's own machines, unless the three clips are named
     from whatifs.core import flush_log
     flush_log(); raise SystemExit(0 if ok else 1)
 

@@ -173,7 +173,7 @@ for scenario in SCEN:
         from whatifs import freemotion as FM
         d = OUT + ".fm"; os.makedirs(d); real = FM._env; os.environ.update(MODAL_TOKEN_ID="made-up-id", MODAL_TOKEN_SECRET="made-up-secret"); FM._py = lambda: sys.executable
         stand_in = {"PYTHONPATH": os.path.join(os.getcwd(), "tests", "fake_modal"), "FAKE_MODAL_LOG": os.path.join(d, "log"), "FREE_MOTION_WEIGHTS": d}
-        FM._env = lambda: dict(real(), **stand_in); os.chdir(d); _record(scenario, lambda: FM.main(["proof"])); results[-1]["action"] = core.S("FREE_MOTION_PROOF").split()[1]
+        FM._env = lambda: dict(real(), **stand_in); os.chdir(d); _record(scenario, lambda: FM.main(["proof", "clips"])); results[-1]["action"] = core.S("FREE_MOTION_PROOF").split()[1]
     elif scenario == "signin_imports": _record(scenario, lambda: importlib.import_module("tools.google_signin"))
     elif scenario == "release":                             # LONG L7 (G4): a SCHEDULED long video that YouTube shows public is released (comment, carousel, LIVE);
         import subprocess as _sp                            # a program the release job does not install (ffmpeg, ffprobe, espeak) is red like a blocked import
