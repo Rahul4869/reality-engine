@@ -184,3 +184,22 @@ def test_the_lines_his_phone_shows_hold_the_reason_and_what_he_can_do(monkeypatc
     p = NT.phone({"kind": "pipeline_stop", "text": said, "default_action": "it is tried again by itself", "buttons": "", "urgent": "TRUE"})
     assert "Nothing has gone public since you started the pipeline on Sat 26 Dec" in p and why[:40] in p and NT.sentences(do)[0][:100] in p, p
     assert do in said and "closes by itself" in said
+
+
+# ---- the join of 23 Dec 2026: the doors groups 2 and 3 added (publicdoor.may_start) shut the tick BEFORE the Short's job runs, so that job can note nothing
+@pytest.mark.parametrize("door,says,do", [("tops_ready", "top Shorts", "Claude"), ("google_short", "Google", "Recharge Google"), ("youtube_refuses", "YouTube refuses our channel", "YouTube Studio")])
+def test_the_card_names_every_door_the_tick_asks_before_a_short_starts(live, monkeypatch, door, says, do):
+    said = {"tops_ready": lambda *a: (False, "only 1 of the top Shorts it compares ours with are still public on YouTube, 3 are needed"), "google_short": lambda *a: "Recharge Google: no new Short is started.", "youtube_refuses": lambda *a: "account suspended"}
+    monkeypatch.setattr(DOOR, door, said[door])
+    with _at(T0): MG.tick()
+    with _at(T0 + 4 * D + H): MG.tick()
+    r, = _rows("OPEN"); assert says in r["text"] and do in r["text"] and "no single cause" not in r["text"], r["text"]
+
+
+def test_a_topic_gate_that_is_not_ready_is_never_the_reason(live, monkeypatch):
+    """Group 3 (desk, A2): proven once and not ready now, the topic gate's word is advice and stops nothing - the card may not say it lets no topic through."""
+    from whatifs import topicgate as TG
+    monkeypatch.setattr(TG, "proven", lambda: True); monkeypatch.setattr(TG, "ready", lambda: (False, "the topic gate changed since its last calibration"))
+    with _at(T0): MG.tick()
+    with _at(T0 + 4 * D + H): MG.tick()
+    r, = _rows("OPEN"); assert "topic gate" not in r["text"] and "no topic is let through" not in r["text"], r["text"]

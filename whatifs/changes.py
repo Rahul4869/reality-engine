@@ -95,6 +95,9 @@ def in_use(c):
     if c.get("kind") == "trial": return str(c["to"])
     if c.get("kind") == "lever": return str(S(c["role"]))
     if c["role"] in VOICES: return _eleven().in_use(VOICES[c["role"]])
+    if str(c["role"]).startswith("short_"):                      # FOREVER 2: a maker of the form-D Shorts whose seller no longer had it (makers.gone)
+        from whatifs import makers as MK
+        return MK.model_of(dict(MK.used()).get(MK.BOOK.get(c["role"], ""), ""))
     return STW.current(c["role"]) if c["role"] in STW.ROLE_SETTINGS else DR._current().get(c["role"])
 
 
@@ -120,6 +123,7 @@ def text_inr(role, frm, to):
     except Exception as e: log(f"what a change costs was not counted: {str(e)[:100]}", "WARN"); return ""
 
 NAMES = {"opus": "The writer", "fable": "The second writer", "sonnet": "The editor", "haiku": "The helper for small jobs", "gem_pro": "The film judge", "gem_flash": "The eye that checks the pictures", "gem_image": "The picture maker", "gem_tts": "The voice", "eleven_v4": "The voice of the Shorts", "eleven_turbo": "The voice of the Shorts",
+         "short_figure": "The maker of the Shorts' pictures with the man", "short_plain": "The maker of the Shorts' other pictures", "short_clip": "The clip maker of the Shorts",
          "hero": "The clip maker", "living": "The clip maker of the long videos", "still": "The picture maker of the long videos", "premium": "The maker of the cover pictures",
          "SHORT_GRADE_ON": "One colour style on every Short", "SHORT_MIN_S": "The shortest a Short may be, in seconds", "SHORT_HOOK_WORDS_MAX": "The most words in a Short's first line", "SHORT_HOOK_BY_S": "The second by which the first line is said",
          "SHORT_NUMBERS_MAX": "The most numbers in a Short", "SHORT_EXPERT_MAX": "The most expert words in a Short", "SHORT_TELLS_MAX": "The most machine-like phrases in a Short", "SHORT_PROMISE_WORDS_MAX": "The most words in a Short's promise",

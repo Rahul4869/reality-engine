@@ -6,6 +6,7 @@ from whatifs import samplekinds as SK
 
 ROLE = "pic_role"           # no row of the sellers' table: Google's picture model of role gem_image (tab Models), which the pipeline tests and renews by itself - it takes the figure's sheet too
 JOBS = {"figure": "the pictures with the man in them", "plain": "the pictures without him", "clip": "the moving clips"}
+BOOK = {"short_figure": "figure", "short_plain": "plain", "short_clip": "clip"}      # the same jobs in the one book of changes (whatifs/changes.py, tab Model_Changes)
 ORDER = {"figure": ("pic_google", ROLE), "plain": ("pic_plain", "pic_google", ROLE)}      # who may do the job, in order; the clips: every clip kind, the cheapest a second first
 CLIP_LEAST_S = 3            # a stand-in's clip is never shorter than this
 TIMES = 2                   # a model that went this often is not taken back: no see-saw between two makers
@@ -68,10 +69,18 @@ def gone(kind, why, now=None, until=None):
         hit = [(j, k) for j, k in used() if model_of(k) == m]
         e = {"on": (now or now_utc()).strftime("%Y-%m-%d"), "why": scrub(str(why))[:160], "n": int(e.get("n") or 0) + 1, "told": bool(e.get("told"))}
         d[m] = e; set_setting("MAKERS_GONE", json.dumps(d)); log(f"makers: {m} is gone ({why}) - the next fitting maker takes its work", "WARN")
+        for role, job in BOOK.items():                                # the join of 23 Dec 2026: a line of the one book - the Shorts after it are read against those before, and no other change is blamed for them
+            n = next((use(j, k) for j, k in hit if j == job), kind)
+            if model_of(n) != m: _book(lambda CH: CH.note(role, m, model_of(n), f"its seller no longer has it ({e['why']})", "switch", "", now or now_utc()))
         if hit and not e["told"]:
             _tell(m, hit, until); e["told"] = True; set_setting("MAKERS_GONE", json.dumps(d))
         return True
     except Exception as x: log(f"makers: {kind} could not be marked as gone ({scrub(x)[:100]})", "WARN"); return False
+
+def _book(fn):
+    from whatifs import changes as CH
+    try: fn(CH)
+    except Exception as x: log(f"makers: the book of changes was not written ({scrub(x)[:100]})", "WARN")
 
 def _tell(m, hit, until):
     from whatifs import notify as NT
@@ -142,12 +151,14 @@ def weekly(seen, now=None):
         i = (seen or {}).get(model_of(k)) or {}; r = i.get("retire_on"); day = dt.date.fromisoformat(r) if r else None
         if i.get("status") == "dead": gone(k, "its page says it is retired", now)
         elif day and day >= now.date() and (day - now.date()).days <= S("MODEL_SWITCH_LEAD_DAYS", int): gone(k, f"it is retired on {r}", now, until=day)
-    d = marks(); kinds = {v["model"]: k for k, v in SK.KINDS.items()}
+    d = marks(); kinds = {v["model"]: k for k, v in SK.KINDS.items()}; was = {j: model_of(k) for j, k in used()}
     for m, e in d.items():
         i = (seen or {}).get(m)
         if e.get("back") or int(e.get("n") or 0) >= TIMES or m not in kinds or (i is not None and (i.get("status") != "ok" or i.get("retire_on"))): continue
         if there(kinds[m]) is True: e["back"] = now.strftime("%Y-%m-%d"); log(f"makers: {m} is there again - it takes its work back", "WARN")
     if d != marks(): set_setting("MAKERS_GONE", json.dumps(d))
+    for role, job in BOOK.items():
+        if model_of(dict(used())[job]) != was[job]: _book(lambda CH: CH.went_back(role, was[job], now))      # its stand-in's line of the book is over
     look(now); prices(now)
 
 

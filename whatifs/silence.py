@@ -66,13 +66,16 @@ def note_stop(out, now=None):
 
 def _doors(now, start):
     """The doors that are shut NOW, the first one first, each as (why, what he can do)."""
-    from whatifs import launch as LA, publicdoor as DOOR, shorts2 as SH2, looks as LK, topicgate as TG, machine_time as MT, governor as G, notify as NT, premise as PRM, formats as FMT, makers as MK
+    from whatifs import launch as LA, publicdoor as DOOR, shorts2 as SH2, looks as LK, machine_time as MT, governor as G, notify as NT, premise as PRM, formats as FMT, makers as MK
     if LA.lock_state() == "on": yield "YouTube keeps every video of ours private (its upload lock is on)", "Open YouTube Studio on your phone and read the messages from YouTube there. The lock is checked again by itself."
     ok, why = DOOR.judge_ready()
     d = "D" in FMT.short_shares()
     if ok and d: ok, why = DOOR.judge_ready("D")
     if not ok: yield f"{why}, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or open Claude and paste this message."
-    if TG.proven() and not TG.ready()[0]: yield f"{TG.ready()[1]}, so no topic is let through", CLAUDE
+    ok, why = DOOR.tops_ready()                        # the join of 23 Dec 2026: the other doors of publicdoor.may_start - they shut the tick before the Short's job runs, so that job can note nothing (the topic gate is none of them: it stops nothing)
+    if not ok: yield f"{why}, so no film may start", CLAUDE
+    if DOOR.google_short(): yield "the money counted with Google does not cover one more Short, so none is started", "Recharge Google if its page shows too little; then tap 'I have recharged' on your dashboard's Money tab and type the balance that page shows."
+    if DOOR.youtube_refuses(): yield "YouTube refuses our channel, so no Short is started", "Open YouTube Studio with the channel's own account and do the step it names; the pipeline asks again by itself."
     n = sum(1 for r in safe_rows("Specials") if r.get("kind") == "short" and r.get("status") == "AWAITING_APPROVAL")
     if n: yield f"{'a finished Short waits' if n == 1 else f'{n} finished Shorts wait'} for your Approve", "Open your panel and tap Approve (or Reject) on the card."
     b = [r for r in safe_rows("HD_Wait") if str(r.get("kind")) == "short" and (parse_iso(r.get("uploaded")) or start) > start]

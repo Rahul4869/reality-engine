@@ -168,3 +168,20 @@ def test_the_card_of_the_silence_names_it(setting, monkeypatch):
     setting("SHORT_SHEET_FILE", "sheet.png"); monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "")); monkeypatch.setattr(FMT, "short_shares", lambda: {"D": 1})
     for k in LK.CLIP_KINDS: MK.gone(k, "retired", T0)
     why, do = SIL.reason(T0, T0 - dt.timedelta(days=5)); assert "no maker" in why and "Claude" in do, (why, do)
+
+
+# ------------------------------------------------------------------ the join of 23 Dec 2026: the one book of what the pipeline changed by itself (whatifs/changes.py, SAFECHANGE)
+def test_a_maker_that_gave_way_stands_in_the_book_and_is_closed_when_it_is_back(monkeypatch, setting):
+    """Without its line the watch would blame the newest change that IS in the book for worse films, and take an innocent one back."""
+    from whatifs import changes as CH
+    assert MK.gone("clip_heygen_768_5s", "fal refused the job (404)", T0)
+    r, = [x for x in core.store().rows("Model_Changes") if x["role"] == "short_clip"]; assert (r["from"], r["to"], r["kind"]) == (HEY, TURBO, "switch") and "no longer has it" in r["why"]
+    assert [c["role"] for c in CH.on_trial(T0 + dt.timedelta(days=1))] == ["short_clip"] and CH.in_use(r) == TURBO, "on trial: the next change of our own waits for it"
+    assert not CH.may_start("opus", T0 + dt.timedelta(days=1))[0] and not CH.can_go_back(r), "and there is nothing to go back to"
+    l, = CH.lines(T0 + dt.timedelta(days=1)); assert l["what"].startswith("The clip maker of the Shorts: ") and l["how"] == "on trial", l
+    monkeypatch.setattr(MK, "there", lambda kind: True); MK.weekly({HEY: {"status": "ok"}}, T0 + dt.timedelta(days=8))
+    assert LK.clip_kind() == "clip_heygen_768_5s"; r, = [x for x in core.store().rows("Model_Changes") if x["role"] == "short_clip"]; assert r["state"] == "went back" and CH.on_trial(T0 + dt.timedelta(days=9)) == []
+
+
+def test_a_maker_nobody_uses_is_no_line_of_the_book(setting):
+    assert MK.gone("clip_h3turbo_768_3s", "its page says it is retired", T0) and core.store().rows("Model_Changes") == []
