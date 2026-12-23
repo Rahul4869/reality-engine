@@ -68,3 +68,10 @@ A fresh judge set the ice film beside three Shorts it watched the same hour (Zac
 2. ONE PLACE, ONE LANDMARK, the same in every shot (one rock, one groyne, the line of the sea), so that no cut feels like another beach. The hole and the ground keep their shape and colour.
 3. EVERY SHOT CHANGES something: height, place or the state of his body. The same man at the same size with the same open mouth twice in a row = one of them goes. A scream is used once near the start and once at the worst moment, not all through. A clock that has reached its end leaves the picture.
 4. WORDS KEEP ONE HEIGHT, low, clear of the lowest fifth where YouTube lays its own words; anything else on the screen points at the thing it names. Never three texts at once.
+
+## ADDED 23 Dec 09:50 IST: order 8, TWELVE FILMS A MONTH, AND THE FIRST RUN SOONER
+1. THE FIRST REAL RUN IS PULLED FORWARD. Close orders 1 to 7 first, before any more wide test runs: the handbook lines and the guard are short work. Write "FELTK CLOSED" with the head on top of DUET/REPORT_FELTK.md the moment they are in and their own tests are green; the wide run may go on after that word.
+2. The machines' pass (mode felt_machines) can run before that: say in the report, in one line, whether anything still stands in its way besides the two Modal secrets.
+3. THE CHEAPER HAND. A month's money holds 12 films only with the hand at half the price. Make sure the run can be started twice on the SAME script, once with each value of FILM_AGENT_MODEL, and that everything after the script is made anew: an input of the workflow for the hand, the dear one as shipped. The look at the joined draft (EYE) stays with the dear one in both: a cell of its own.
+4. The report of a run shows, side by side for two runs: calls, tokens a call, USD of the hand, USD of the eye, USD of the machines, minutes, clips asked and kept.
+5. Not now: no third hand, no new tools.
