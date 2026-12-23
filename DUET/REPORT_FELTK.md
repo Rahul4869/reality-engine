@@ -1,4 +1,4 @@
-FELTK CLOSED for orders 1 to 13 at @@HEAD@@. @@COUNT@@ The machines' pass and then the film may run.
+NOT CLOSED YET: orders 1 to 13 are built; the last test run is going. DO NOT START THE FILM; this line is replaced when the run is read.
 (The head closed before, cd7cee57, HELD EVERY ORDINARY SHORT: the voice take was a step no department's register knew. My fault; found by the whole-film tests, mended in 7408f7c1. Do not use cd7cee57.)
 REPORT FELTK (branch desk/feltk-23dec, cut from desk/felt2-23dec 6a4c83ba; A, M and P are in). Labels: CHECKED, MEASURED, INFERRED, NOT CHECKED.
 BOTH ROADS RUN OFFLINE END TO END with stand-in makers (CHECKED): the ordeal through shorts2.run, and the film agent from its script to the private folder. NO REAL MACHINE, MODEL, VOICE OR GITHUB JOB HAS RUN ANY OF IT. Whether a film is felt is unknown. Rs 0 spent.
@@ -57,4 +57,4 @@ NOT CHECKED
 Real machines with these orders; the loop with the real service; the jobs on GitHub (time, bubblewrap, the sealed file); the real Sheet and Drive in the door; the real voice's length; how marks, heart and breath look and sound on real clips.
 
 TESTS
-@@TESTS@@
+Going.
