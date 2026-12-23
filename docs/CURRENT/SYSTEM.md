@@ -554,6 +554,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/qc.py | Quality checks before anything goes public; any FAIL stops the upload of that file. |
 | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
 | whatifs/reactions.py | Reaction moments: a short voiced reaction plus original code-drawn effects that amplify the feeling. |
+| whatifs/realsounds.py | REAL SOUNDS (23 Dec 2026): one fixed shelf of real recordings for the felt films - a man's breath, gasps and cries, water, ice, wind - all in the public domain (CC0), fetched without a key. |
 | whatifs/release.py | The release sheet (Publishing, D9): every setting of every platform as data - who sets it, what it must be, how it is proven - one master file sent natively to YouTube Shorts, Instagram Reels and Facebook Reels, and a receipt for every row read back from the platform. |
 | whatifs/render.py | The renderer: segments (parallax stills, crops, clips, graphics, particles) piped into FFmpeg, frame-accurate against the narration clock, with score and effects. |
 | whatifs/replan.py | The mid-month re-planner: invests money that is truly free in breakout steps, each one a WhatsApp decision the owner can veto. |

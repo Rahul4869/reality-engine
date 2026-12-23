@@ -399,7 +399,8 @@ class Film:
     close() returns the same shape with what is still owed (the last waits): with it the asks' dollars are the film's whole count.
     left = the dollars the film's stop still has, asked anew at every ask (a function or a number that the maker lowers by what we told). THE STOP: all machines that are up, each counted to the end of its
     wait, and the new order at its most never come to more than that; each machine ends itself at its share.
-    It needs no Sheet: the month's stop is asked of the account's own meter, and an unreadable meter starts nothing. It logs codes and numbers only."""
+    THE MONTH: where the tab Free_Motion can be read and has rows (the Sheet, or the rows a job was given), its count stands and every ask is booked there; where it cannot, only the account's own meter
+    is the stop, and a meter that cannot be read starts nothing. It logs codes and numbers only."""
     def __init__(self, ep, wd, left):
         self.ep, self.wd, self.left, self.m, self.owed, self.told, self.n = str(ep), str(wd), left, {}, 0.0, 0.0, 0; self.run = f"{_safe(ep)[:40]}-{now_utc():%m%d-%H%M%S}"; atexit.register(self.close)
     def __enter__(self): return self
@@ -418,12 +419,25 @@ class Film:
         """The film is over: every machine is let go of, now. What it returns belongs into the film's money."""
         try:
             for u in self.m.values(): u.close()
-            self._gather(); usd, self.owed = self.owed, 0.0; self.told += usd; return {"ok": True, "usd": round(usd, 4), "files": [], "note": "the machines are closed" + (f"; USD {usd:.3f} for the last waits" if usd else "")}
+            self._gather(); usd, self.owed = self.owed, 0.0; self.told += usd; self._book(usd); return {"ok": True, "usd": round(usd, 4), "files": [], "note": "the machines are closed" + (f"; USD {usd:.3f} for the last waits" if usd else "")}
         except Exception as e: return {"ok": False, "usd": 0.0, "files": [], "note": f"the machines were not closed in order ({type(e).__name__}); each ends itself within its wait"}
 
     def _gather(self):
         """The machines that ended while nobody asked: their last wait is owed, their folders go."""
         for w in [w for w, u in self.m.items() if not u.up()]: u = self.m.pop(w); self.owed += max(0.0, u.usd() - u.told); shutil.rmtree(u.d, ignore_errors=True)
+
+    def _month(self):
+        """What the month's stop still has by the tab's count, or None: no tab here, or an empty one."""
+        try: return stop_usd() - used_usd() if _rows() else None
+        except Exception: return None
+
+    def _book(self, usd, asked=0, used=0):
+        if usd <= 0: return
+        try: book(self.ep, usd, asked, used)
+        except Exception as e: log(f"film: its dollars are not on the tab ({type(e).__name__}); its answers and the account's meter have them", "WARN")
+
+    def _left(self):
+        m = self._month(); left = float(self.left() if callable(self.left) else self.left) - self.owed; return left if m is None else min(left, m - self.owed)
 
     def _no(self, why): return {"ok": False, "usd": 0.0, "files": [], "note": str(why)[:NOTE]}
     def _safe(self, what, jobs):
@@ -433,11 +447,12 @@ class Film:
 
     def _ask(self, what, jobs):
         if not isinstance(jobs, (list, tuple)) or not jobs or not all(isinstance(j, dict) and str(j.get("key") or "").strip() for j in jobs): return self._no("an order is a list of jobs, each with its key")
+        if not S("FREE_MOTION_ON", bool): return self._no("the free machines are switched off (FREE_MOTION_ON)")
         if not (all(os.environ.get(k) for k in KEYS) and _py()): return self._no("the free machines cannot be reached from here: no key, or no client")
         no = []; send, files, keys = _order(what, jobs, self.ep, no, self.wd)
         if no: return self._no("nothing was asked - " + "; ".join(no))                     # one bad job stops the order: mended, it goes out whole
         for x, k in zip(send, keys): x["key"] = k
-        self._gather(); left = float(self.left() if callable(self.left) else self.left) - self.owed
+        self._gather(); left = self._left()
         others = sum(u.most() - u.told for w, u in self.m.items() if w != what)
         for _try in (0, 1):
             u = self.m.get(what) or self.m.setdefault(what, _Up(what, _wait_s(what))); room = left - others + u.told                                                                  # what this machine may come to in all, the part that was told before with it
@@ -446,11 +461,11 @@ class Film:
             if spent + least * 1.1 > room: self._gather(); return self._no(f"the film's money: USD {max(0.0, room - spent):.2f} is left for it, one try of each needs {least * 1.1:.2f}")
             allow = min(room, spent + most); limit = min(ASK_S, secs(True) * 1.5 + BUSY_S); self.n += not _try; name = f"{what}{self.n}"
             r, warm, at = u.ask({"what": what, "make": what, "jobs": send, "files": files, "remakes": CM.REMAKES, "allow": allow, "spent": spent, "limit": limit, "busy": BUSY_S, "ahead": max(0.0, secs(False) - CM.BOOT), "load": load,
-                             "drop": float(_margin()), "stop": stop_usd(), "alone": True, "wait": u.wait, "shelf": self.run, "name": name}, allow, limit)
+                             "drop": float(_margin()), "stop": stop_usd(), "alone": self._month() is None, "wait": u.wait, "shelf": self.run, "name": name}, allow, limit)
             if r is not None: break
-            self._gather(); left = float(self.left() if callable(self.left) else self.left) - self.owed      # it had just left: its last wait is owed, a new one is asked once
+            self._gather(); left = self._left()      # it had just left: its last wait is owed, a new one is asked once
         to = os.path.join(self.wd, "takes"); os.makedirs(to, exist_ok=True); got, bad = _bring(what, send, keys, r.get("takes") or [], at, to, name)
-        own = max(0.0, u.count - u.told); u.told = u.count; self._gather(); usd, owed, self.owed = own + self.owed, self.owed, 0.0; self.told += usd; fs = [f for k in keys for f in got.get(k, [])]; why = r.get("why") or ""
+        own = max(0.0, u.count - u.told); u.told = u.count; self._gather(); usd, owed, self.owed = own + self.owed, self.owed, 0.0; self.told += usd; self._book(usd, len(keys), len(got)); fs = [f for k in keys for f in got.get(k, [])]; why = r.get("why") or ""
         lack = [k for k in keys if k not in got]; note = [f"{len(fs)} takes for {len(got)} of {len(keys)} orders", "warm" if warm and not r.get("load_s") else f"loaded in {r.get('load_s') or 0:.0f} s"]
         if why: note.append(WHY.get(why, "it broke"))
         if lack: note.append("nothing for " + ", ".join(lack[:8]))
@@ -486,8 +501,8 @@ def _shelf(order):
     finally: shutil.rmtree(d, ignore_errors=True)
 
 def book(ep, usd, asked=0, used=0):
-    """The film's dollars on record in the Sheet (the job AFTER the maker's, which has the Sheet): one closed row, so that the month's count and the next film know of them."""
-    store().append(TAB, [{"run": f"{ep} film {iso()}", "month": month(), "ts": iso(), "ep": ep, "state": "closed", "asked": asked, "used": used, "usd_most": round(usd, 4), "usd": round(usd, 4), "freed_inr": 0, "why": "", "closed": iso()}])
+    """An ask's dollars on the tab, one closed row: so that the month's count and the next film know of them. (A job that comes after the maker's may book what the maker told, when no row of it came home.)"""
+    store().append(TAB, [{"run": f"{ep} film {iso()} {os.urandom(2).hex()}", "month": month(), "ts": iso(), "ep": ep, "state": "closed", "asked": asked, "used": used, "usd_most": round(usd, 4), "usd": round(usd, 4), "freed_inr": 0, "why": "", "closed": iso()}])
 
 # ------------------------------------------------------------------ his one line
 SAID = {"credit": "this month's free hours are used up", "key": "its key is missing on GitHub", "refused": "its key is no longer accepted", "busy": "no free machine was to be had",

@@ -1,8 +1,21 @@
 # REPORT FELTM (23 Dec 2026): the free machines of a felt film. Branch desk/feltm-23dec
-The online builder had pushed nothing; no name clash. Both machines have run really through the new code, once each. No whole film has: five orders came home, not forty.
+SECOND PIECE (23 Dec, 08:00 IST): ONE START SERVES SEVERAL ASKS. `freemotion.film(job)` -> .pictures(jobs), .edit(jobs), .clips(jobs), .close(); each answers {ok, usd, files, note}, never raises. K has it in the agent's job already.
+| the scene machine, really run once, bill USD 0.137 (counted 0.205) | seconds | counted |
+|---|---|---|
+| first ask, two pictures | 63.6 | USD 0.111 |
+| second ask, 12 s later, warm | 9.0 | 0.030, the wait in it |
+SAVED by the second ask: 55 s, about USD 0.046 (a load of 0.063 less 0.017 of waiting). Edit (about 50 s, 0.055) and clip (100 s, 0.23) are only counted.
+THE WAIT: a second of it costs what a second of loading costs, so waiting longer than the load loses even when the next ask comes: scene 50 s, edit 50, clip 100. Cell FREE_MOTION_WAIT_MIN (minutes, for all; K adds it; empty = these).
+NONE STAYS UP: closed by close(), by the wait, by the job's end however it goes, by the film's money. Seen red first. Real: the client was killed hard; the machine ended itself within 34 s (wait set to 30); Modal noticed the lost client only 2.5 minutes later.
+THE GUARDS stand in clips() itself, both roads, no switch: words, then a look at first and last picture; no answer = no clip. The agent's film asks filmtools.seen (Claude), the Short's road the picture eye (Gemini: about 8 more looks a film; the free proof now holds that key).
+THE TAKES lie on the volume "felt-takes" in a folder of the run (`Film.run`); `freemotion.fetch(run, to)` brings them: done really. Nobody empties it yet.
+REAL SOUNDS: whatifs/realsounds.py, 27 CC0 recordings (26 of FSD50K at one fixed commit, no key, checksums, and the breath shipped before), licence and maker checked per clip in the metadata by `python -m whatifs.realsounds`. man1-..., man2-... = one maker each; the four gasps may be four men. NO EAR HAS HEARD THEM. For K: DUET/FELTM_FOR_K.patch (the sound tool reads the shelf first); the description needs `realsounds.credit(realsounds.used(wd))`.
+NOT PROVEN: warm edits and clips, two machines up at once, a machine Modal takes away: offline only.
+
+FIRST PIECE. Two real starts, five orders came home, not forty.
 
 ## The worst first
-1. THE FIRST FILM IS REFUSED AS THE CELLS STAND. FREE_MOTION_USD_MONTH ships 18 (core.py, K's file; the ruling says 25). The account's own meter stood at USD 17.43 after the proof, and the code asks it before every start: the scenes alone (at most 0.64) pass 18. With 25 there is room for two films in December, not three. K sets 25.
+1. THE MONTH'S STOP must be 25 (K has set it): the account's own meter stands at USD 18.14 and is asked before every start. Room for one film of 4.00 and part of a second in December.
 2. A FILM AS K COUNTS IT PASSES ITS USD 3.60. An edit that reads TWO pictures (scene + man) takes 68 s, not 44. kinds.json counts 44 for all and asks 3 tries: 8 x 3 = about USD 2.1 counted for that start alone. My code stops an edit start at USD 1.60: every shot gets its first two tries, the third is lost. Way out, best first: one picture an edit (ICE_LESSONS says the same: 44 s, and the man stays); or 2 tries.
 3. THE CLIP MODEL'S OWN SAFETY CHECKER IS OFF. It lives in a gated repository (nvidia/Cosmos-1.0-Guardrail) that asks to accept a licence; not accepted. In its place, before a clip: packaging.ad_risk on the words of every order (scene, edit, clip), and K's order of work, where clips are asked after the stills look. K's nine kinds' plain words all pass ad_risk. The owner can accept that licence if the desk wants the checker.
 4. NOT PROVEN ON THE REAL MACHINE, only offline: a clip from a first to a last picture (the hand's ten.py did it; my code gives the same call), a clip with both a parent and a last picture (nobody has done it), remakes, orders over two jobs, the fetch of the weights (they lay there already).
@@ -28,7 +41,6 @@ The clip start was at first refused at home (the counts of the first two were hi
 - THE BODY IN SOUND: whatifs/bodytrack.py, Rs 0. Heart 96 to 172 a minute, breath every 2.3 to 0.95 s, rising to the worst shot and back at the start's level at the end; both silent in the hush before a hit; in the held breath the heart alone. The breath is a real man's: seven breaths out of two CC0 recordings the ice film used (whatifs/data/breath/README.txt). No voice take need be bought. To hear it: `python -m whatifs.bodytrack out.wav`.
 
 ## What K changes
-1. FREE_MOTION_USD_MONTH to 25.
 2. kinds.json "meter": edit.take_s 68.5 where two pictures are read, or one picture an edit. clip.load_s 140 is enough (212 is the older start's); scene.load_s 80.
 3. The track, before AB.mix: `bed = bodytrack.lay(pl, tl.get("units"), bed, os.path.join(wd, "bed_body.wav"))` under FELT_BREATH_ON.
 4. The artifact of a run: WORK/free_takes/ as well.
