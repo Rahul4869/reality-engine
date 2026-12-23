@@ -43,10 +43,9 @@ def test_past_its_window_it_is_closed_told_once_and_its_place_is_made_up(world, 
     REL.settle(at(clock, "2027-01-04 06:00")); assert len(cards("special_held")) == 1 and MU.carried("2027-01")[0] == n + 1
 
 
-def test_a_line_that_was_not_sent_closes_nothing_and_one_that_is_out_somewhere_is_left(world, clock, monkeypatch):
+def test_a_line_that_was_not_sent_closes_nothing_and_one_that_is_out_somewhere_is_left(world, clock):
     add("SHX", "2026-12-02 06:00"); add("SHY", "2026-12-02 07:00"); REL._save("SHY", "youtube", clock[0], state=REL.DONE, native_id="y1"); REL._save("SHY", "instagram", clock[0], state=REL.RETRY); now = at(clock, "2027-01-03 06:00")
-    with monkeypatch.context() as m:
-        m.setattr(NT, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no line"))); REL.settle(now); assert row("SHX")["status"] == "APPROVED"
+    m = pytest.MonkeyPatch(); m.setattr(NT, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no line"))); REL.settle(now); m.undo(); assert row("SHX")["status"] == "APPROVED"
     REL.settle(now); assert row("SHX")["status"] == SH.STAYS_BACK and row("SHY")["status"] == "APPROVED"
 
 

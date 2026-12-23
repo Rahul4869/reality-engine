@@ -7,6 +7,7 @@ import inspect
 import json
 
 from tests.test_hitjoin_22dec import HIT_JAN, T, case, fresh, hit, india, world  # noqa: F401 (the fixture)
+import pytest
 from whatifs import brain as BR, core, digests as DG, shorts2 as SH, topicgate as TPG, topicroad as ROAD
 
 
@@ -42,9 +43,9 @@ def one_made(now):
 def test_every_door_of_the_second_one(world, setting, monkeypatch):
     now = world.now = T("2027-01-05 16:00"); hit(world)(); one_made(now); asked = judge(monkeypatch, lambda p: "pass"); assert SH.second_today(now, ask=True) is None       # the cell at 1
     setting("HIT_SHORTS_A_DAY", "2"); assert SH.second_today(now) and asked == [] and SH.second_today(now, ask=True) and "What if thing 0 vanished?" in asked      # the tick asks the judge nothing
-    with monkeypatch.context() as m: m.setattr(ROAD, "holds", lambda: False); assert SH.second_today(now) is None                                                            # no proven judge
-    with monkeypatch.context() as m: m.setattr(SH, "room_for_one", lambda now=None: False); assert SH.second_today(now) is None                                              # no room in the month
-    with monkeypatch.context() as m: m.setattr(SH, "_new_subject", lambda *a: None); assert SH.second_today(now, ask=True) is None                                                # no second subject the judge passes
+    m = pytest.MonkeyPatch(); m.setattr(ROAD, "holds", lambda: False); got = SH.second_today(now); m.undo(); assert got is None                                                            # no proven judge
+    m = pytest.MonkeyPatch(); m.setattr(SH, "room_for_one", lambda now=None: False); got = SH.second_today(now); m.undo(); assert got is None                                              # no room in the month
+    m = pytest.MonkeyPatch(); m.setattr(SH, "_new_subject", lambda *a: None); got = SH.second_today(now, ask=True); m.undo(); assert got is None                                                # no second subject the judge passes
     core.store().append("Specials", [{"ts": core.iso(now), "id": "SH2", "kind": "short", "status": "HELD (short gate: short_open)", "made": "", "premise": "x", "follow_of": "SHOLD"}]); assert SH.second_today(now) is None      # its one try of the day is spent
 
 
