@@ -55,7 +55,7 @@ def test_no_other_short_carries_the_line_and_its_words_file_is_as_before(tmp_pat
 # ------------------------------------------------------------------ the whole road
 def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, capsys, setting):
     """The real command, the real making, checks, hand-over and door, every maker its own offline stand-in; only the film judge's looks are stood in. Paused: made, judged, on his card, nothing goes out."""
-    looks = _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE"); covers, draw, mk, made = [], SH.cover, SP.make, []; monkeypatch.setattr(SP, "make", lambda *a: made.append(mk(*a)) or made[-1]); monkeypatch.setattr(SH, "cover", lambda frame, text, path: covers.append((frame, text)) or draw(frame, text, path))
+    looks = _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE"); monkeypatch.setattr(SP, "free", lambda ep, wd: True); covers, draw, mk, made = [], SH.cover, SP.make, []; monkeypatch.setattr(SP, "make", lambda *a: made.append(mk(*a)) or made[-1]); monkeypatch.setattr(SH, "cover", lambda frame, text, path: covers.append((frame, text)) or draw(frame, text, path))
     monkeypatch.setattr(sys, "argv", ["whatifs.cli", "special", "--kind", "short", "--rehearse"]); cli.main(); said = capsys.readouterr().out; json.loads(said.strip().splitlines()[-1])
     assert " - the Short is kept" not in said and "skipped for" not in said and "Goku" not in said                    # no bookkeeping step failed
     rows = _shorts(); assert len(rows) == 1; r = rows[0]; L = _ledger(r["id"]); steps = json.loads(r["steps"])
@@ -283,4 +283,5 @@ def test_the_extra_topic_search_for_shorts_rests_while_every_short_is_a_story(se
     ready = [{"premise": f"What if {i}?"} for i in range(core.S("PREMISE_BENCH_MIN", int))]; monkeypatch.setattr(PRM, "bench_rows", lambda *a, **k: list(ready)); monkeypatch.setattr(PRM, "own_rows", lambda r: r); setting("TOPIC_ROAD_ON", "FALSE")
     PRM.refill_bench(); assert len(asked) == 1                                         # a full list, a cold channel: asked for the Shorts, as before
     setting("COLD_REFILL_AT", ""); setting("STORY_ON", "TRUE"); PRM.refill_bench(); assert len(asked) == 1      # nobody would use it
-    ready[:] = ready[:2]; PRM.refill_bench(); assert len(asked) == 2                    # the long videos still draw from the list: a low one is filled as ever
+    ready[:] = ready[:2]; PRM.refill_bench(); assert len(asked) == 1                    # and the old long videos rest as well (row 13): a low list waits
+    setting("COLD_REFILL_AT", ""); setting("STORY_ON", "FALSE"); PRM.refill_bench(); assert len(asked) == 2      # the old road again: filled as ever

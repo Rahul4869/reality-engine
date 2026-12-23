@@ -49,7 +49,7 @@ def test_no_other_short_reads_the_stories(monkeypatch):
     REL.texts({"id": "SH1", "kind": "short", "title": "The Day the Moon Left", "script": "The Moon just left."})
 
 def test_the_captions_end_on_it_before_the_hashtags_and_youtubes_words_stay():
-    was = REL.texts(special()); kept(Q); now = REL.texts(special())
+    kept(""); was = REL.texts(special()); kept(Q); now = REL.texts(special())
     assert now["youtube"] == was["youtube"] and now != was
     for p, k in (("instagram", "caption"), ("facebook", "description")):
         a, b = was[p][k].split("\n"), now[p][k].split("\n"); assert b == a[:-1] + [Q, a[-1]] and a[-1].startswith("#") and REL.text_issues(p, now[p][k]) == [], p
