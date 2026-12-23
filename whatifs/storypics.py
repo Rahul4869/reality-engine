@@ -16,7 +16,10 @@ ROUNDS = 2                      # tries with one maker: a make, and one more whe
 MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
 STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
          "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
-THING = "Warm stylised 3D animated-feature look, vertical 9:16, soft rounded shapes, matte surfaces. One clear thing, large and central, a simple softly blurred background. Nobody else is in the picture. Nothing in it is written: no text, no letters."
+NOBODY = " Nobody else is in the picture."
+THING = ("Warm stylised 3D animated-feature look, vertical 9:16, soft rounded shapes, matte surfaces. ONE thing, very large, near the camera, in the middle third of the picture; behind it the whole place, simple and clear, few things in it."
+         + NOBODY + " Nothing in it is written: no text, no letters.")      # the pictures made by hand on 23 Dec 2026: a thing small before a blurred place loses both
+MOVES = re.compile(r"\b(?:push|pull|tilt|pan|track|follow|mov|glid|ris|sink|orbit|dolly|zoom|drift|circl)\w*\b", re.I)      # a camera's words that say how it moves
 FRAMED = re.compile(r"\b(?:close|near|wide|low|high|above|below|front|side|behind|whole|half)\b", re.I)      # a camera's words that say how a picture is framed; the others only say how it moves
 LIGHT = {"PLAYFUL": "Honey-coloured light, bright clear colours, one warm and one cool colour.", "EPIC": "Huge sky, gold light against deep teal, wind in hair and cloth.",
          "TENDER": "Blue dusk against one warm lamp, soft edges, floating dust in the light.", "MYSTERY": "Violet and deep blue evening, never black, one strange coloured light, long soft shadows."}
@@ -24,8 +27,9 @@ SHEET = ("Character reference picture, one single figure, whole body from head t
          + " Plain cream studio background, nothing else in the picture, no text.")
 NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, extra person, the same person twice, third hand, third arm, extra ear, extra leg, extra fingers, fused fingers, deformed hands, melted face, "
             "text, letters, logo, watermark, blurry, low quality")
-CLIP_ALWAYS = ("Character animation of a modern animated feature film, movement from the very first frame. The camera stays still. One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
-               "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move; nobody and nothing comes in from the edges.")
+STILL_CAMERA, WHOLE = "The camera stays still.", "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move"
+CLIP_ALWAYS = (f"Character animation of a modern animated feature film, movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
+               f"{WHOLE}; nobody and nothing comes in from the edges.")
 THING_ALWAYS = "A shot of a modern animated feature film, movement from the very first frame. One continuous shot, no cut, nobody comes in, nothing is written."
 CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I), "a jolt in the chest"),      # words that made a clip draw what nobody asked for (seen on the machine, 23 Dec 2026): white lines and hearts on the chest,
              (re.compile(r"\bflickers?\b", re.I), "glows"), (re.compile(r"\bflicker(?:ing|ed)\b", re.I), "glowing"), (re.compile(r"\bstrikes\b", re.I), "touches"), (re.compile(r"\bstriking\b", re.I), "touching"),      # ... a shoe on fire, an explosion
@@ -78,7 +82,10 @@ def picture_words(st, k, short=False):
     x = ST.shots(st)[k - 1]; figs = x["figures"]; place = next(p["words"] for p in st["places"] if p["id"] == x["place"]); who = _who(st, figs)
     ref = "" if not figs else (f"The reference picture shows one person twice, near and whole: {who[0]}." if len(figs) == 1 else f"The reference picture shows, from left to right: {_and(who)}.")
     same = "" if not figs else f"{_and(who)[0].upper()}{_and(who)[1:]}, {'' if len(figs) == 1 else 'each '}ONE time in the new picture, exactly as in the reference picture: same face, same hair, same clothes, two arms, two hands."
-    never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = STYLE if figs else THING
+    if figs and x.get("part"): same = f"Only {x['part']} of {_and(who)} is seen, exactly as in the reference picture: same skin, same clothes; all the rest is outside the picture."
+    if x.get("bubble"): same = " ".join(t for t in (same.replace("ONE time in the new picture", "ONE time beside the bubble"), f"Inside ONE large thought bubble: {_stop(x['bubble'])}") if t)
+    if x.get("crowd"): same = " ".join(t for t in (same, f"Far behind, small: {_stop(x['crowd'])}") if t)
+    never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = STYLE if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
     if short:
         from whatifs import looks as LK, samplekinds as SK
         return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, style.split(". ")[0] + ". No text.", never, f"The place: {place}.") if t)), SK.TEXT_MOST)
@@ -87,7 +94,11 @@ def picture_words(st, k, short=False):
 def clip_words(st, k):
     """The words of shot k's clip: the cause and what the body does, how it ends, and what stays the same. Nobody who is not in the picture is named."""
     x = ST.shots(st)[k - 1]; act = _present(x["act"], st, x["figures"]); end = _present(x["end"], st, x["figures"])
-    w = " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", CLIP_ALWAYS if x["figures"] else THING_ALWAYS) if t)
+    moves = ", ".join(p for p in re.split(r"\s*[,;]\s*", x["camera"]) if MOVES.search(p)) if x["hero"] or not x["figures"] else ""; cam = f"The camera: {_stop(moves)}" if moves else ""
+    always = CLIP_ALWAYS.replace(STILL_CAMERA, cam or STILL_CAMERA) if x["figures"] else " ".join(t for t in (cam, THING_ALWAYS) if t)
+    if x.get("part"): always = always.replace(WHOLE, f"only {x['part']} is seen, all through the shot")
+    if x.get("crowd"): always += f" Far behind, small: {_stop(x['crowd'])}"
+    w = " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", always) if t)
     for rx, say in CLIP_SAYS: w = rx.sub(say, w)
     return w
 
@@ -95,10 +106,13 @@ def clip_words(st, k):
 # ------------------------------------------------------------------ the look at every picture and every clip
 HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person", "missing_person", "not_the_same", "known_figure", "unseen")      # a film with one of these is never posted
 SOFT = ("scene", "text", "melted", "still")                                                                                                    # made again once, then kept
+NO_FAULT = {"part": ("missing_person",), "crowd": ("extra_person",), "bubble": ("double", "extra_person")}      # what is no fault in such a shot: it is not asked, and not counted when it is said all the same
+ASIDE = {"part": "Of a person only this is seen, and that is right: {}. Whatever else of the body is missing lies outside the picture.", "crowd": "Small people far behind are a crowd and right: {}. Their number, hands and faces are not looked at.",
+         "bubble": "Inside the thought bubble is a thought: {}. Who is seen in it is no second person."}
 LOOK = """You look for faults in one {what} of an animated story before it goes into a film. {shows}
 Do not judge by the first impression: go through every person in front one by one and COUNT the hands, arms, legs, ears and the fingers you can see. An animated look is right: large heads, large eyes and simple rounded hands with four or five fingers are no fault, and neither is a hand that is hidden.
 In it must be seen: {who}. The scene: "{scene}"
-Answer ONLY with this JSON: {{"count": "one line: each person in front with the hands, arms and ears you counted", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"}}
+{aside}Answer ONLY with this JSON: {{"count": "one line: each person in front with the hands, arms and ears you counted", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"}}
 The kinds: hand, finger, arm, leg, ear, face = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
 
 def _b64(im, w=768):
@@ -133,15 +147,16 @@ def look(path, st, k, sheet, ep):
     if not ims: return {"faults": [("unseen", "it could not be read")], "appeal": 0, "draw": ""}
     m = len(ims); ims = side_by_side(ims) if clip else ims; n = len(ims)
     shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: a hand, a finger or a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
-    ask = LOOK.format(what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(x["start"] + (f" -> {x['end']}" if clip else "")).replace('"', "'"),
-                      kinds=", ".join(i for i in HARD + SOFT if i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
+    off = {k for c, ks in NO_FAULT.items() if x.get(c) for k in ks}; aside = "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c))
+    ask = LOOK.format(aside=aside, what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(x["start"] + (f" -> {x['end']}" if clip else "")).replace('"', "'"),
+                      kinds=", ".join(i for i in HARD + SOFT if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
     send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
     for _try in (0, 1):
         try:
             with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", ask, send, episode=ep)
         except Exception as e: log(f"Short {ep}: a look at shot {k} failed ({scrub(e)[:100]})", "WARN", ep); r = None
         if isinstance(r, dict) and isinstance(r.get("faults"), list):
-            bad = [(str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]) for f in r["faults"] if isinstance(f, dict) and str(f.get("kind")) in HARD + SOFT]
+            bad = [(str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]) for f in r["faults"] if isinstance(f, dict) and str(f.get("kind")) in HARD + SOFT and str(f.get("kind")) not in off]
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
             except (TypeError, ValueError): appeal = 0.0
             return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160]}
@@ -279,7 +294,7 @@ def _pick_sheet(files, fig, ep):
 
 def _again(words, said):
     """The words of the next try: what to draw instead goes first, in positive words."""
-    return " ".join(t for t in (_stop(said["draw"]) if said else "", words, "Everybody has two arms, two hands and two ears." if said and hard(said) else "") if t)
+    return " ".join(t for t in (_stop(said["draw"]) if said else "", words, "Everybody has two arms, two hands and two ears." if said and hard(said) and "two arms" in words else "") if t)
 
 def _rounds(what, todo, by, make, words, see, ep, tally, must=True):
     """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft

@@ -35,6 +35,7 @@ HOLD_S = (45.0, 66.0)           # ... on paper: what runs longer than this canno
 BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories of the first list have 11 to 13
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
 SHOTS_A_BEAT = 3
+HEROES = 4                      # the most pictures a story may mark "hero" (the writer is asked for one or two; a hand-written story has more)
 PICTURES = 30                   # the most NEW pictures a story asks for; a further shot starts from an earlier one's picture (its "same")
 ALONE_S = 1.0                   # a shot that shows a person for longer is a real clip (code moves only the camera, light and things); the most of them: cell STORY_CLIPS
 STRETCH_S = (5.0, 18.0)         # BUILD THE FEELING: the book's 6 to 12 s; the coffee date's runs 17 s
@@ -170,6 +171,7 @@ def read(raw):
             if x.get("same") not in (None, "", 0, False):
                 y["same"] = _i(x["same"], 1, 99, f"{at}: a shot's same")
                 if y["same"] >= shots: raise Unread(f"{at}: shot {shots} starts from the picture of shot {y['same']}, which does not come before it")
+            y.update({c: _t(x[c], 160) for c in ("part", "crowd", "bubble") if isinstance(x.get(c), str) and _t(x[c])})      # what of a person is seen, the small people far behind, who is seen inside a thought bubble
             got.append(y)
         for l in lines:
             if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
@@ -210,8 +212,8 @@ def base(st, k):
 def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k]
 
 def filmed(st):
-    """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S."""
-    return [k for k, x in enumerate(shots(st), 1) if x["figures"] and x["seconds"] > ALONE_S]
+    """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S, or they are marked "hero", with or without a person."""
+    return [k for k, x in enumerate(shots(st), 1) if x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)]
 
 def trip(st):
     """The places in the order we are in them, each stay once."""
@@ -356,7 +358,7 @@ def faults(st, past=()):
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     if len(who) > SPEAKERS: add("speakers", f"{len(who)} voices ({', '.join(who)}); at most {SPEAKERS} with the narrator")
     if mute: add("voice", f"{', '.join(mute)} speaks and has no voice of his or her own")
-    if not 1 <= sum(x["hero"] for x in shots(st)) <= 2: add("hero", "mark one or two hero pictures")
+    if not 1 <= sum(x["hero"] for x in shots(st)) <= HEROES: add("hero", "mark one or two hero pictures")
     run = stretch(st)
     if not STRETCH_S[0] <= run <= STRETCH_S[1]: add("stretch", f"the feeling is built from inside a body for {run:g} s; 6 to 12 is right")
     if not any(b["sound"]["silence"] for b in beats): add("silence", "no half second of nothing stands before the strongest moment")
@@ -405,7 +407,8 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
    "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>, "heard": <"far" when it comes from far away, "unseen" when its speaker is near and the picture does not show him, else leave the field out>}],
    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
-              "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
+              "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
+              "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "bed, heart (notes on the heart's own beats) or out",
              "silence": <the number of the shot in this beat before which there is half a second of nothing, else 0>, "hits": [{"what": "one of @@HITS@@", "shot": 1, "at": <seconds after that shot begins>}]},
