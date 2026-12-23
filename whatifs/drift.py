@@ -56,7 +56,7 @@ _B = (  # id, what, hosts, guard, when, watch
     ("F5", "The typed list of retired models", (), "fn:whatifs.truth.hits", "weekly", "guard"),
     ("O1", "The Google Trends feed", ("trends.google.com",), "fn:whatifs.research._http", "weekly", "none"),
     ("O2", "Stack Exchange, NASA pictures, Pexels and Artificial Analysis", ("api.stackexchange.com", "images-api.nasa.gov", "api.pexels.com", "artificialanalysis.ai"), "fn:whatifs.research.collect_qa", "call", "guard"),
-    ("O3", "The dollar to rupee rate and the WhatsApp message prices", (), None, "weekly", "none"),
+    ("O3", "The dollar to rupee rate and the WhatsApp message prices", ("www.ecb.europa.eu", "api.frankfurter.dev"), "fn:whatifs.dollar.daily", "weekly", "none"),      # the open rows, row 14 (23 Dec 2026): the rate is read daily by dollar.daily, which keeps the higher rate when both banks' files are silent; the message prices stay unwatched
     ("R1", "The GitHub runner image, ffmpeg, Python and torch", (), "file:.github/workflows/checks.yml", "weekly", "none"),
     ("R2", "The Python packages", (), "file:requirements.txt", "weekly", "none"),
     ("W1", "facts_watch, the page watcher itself", ("developers.google.com", "support.google.com", "docs.claude.com", "ai.google.dev", "developers.cloudflare.com", "platform.claude.com", "developers.facebook.com", "fal.ai"), "fn:whatifs.facts_watch.run", "weekly", "S9"),

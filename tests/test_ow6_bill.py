@@ -50,3 +50,23 @@ def test_the_writers_brief_is_cached_and_not_a_word_of_it_changes(monkeypatch):
     assert SH._STEPS_SEEN["SHBILL1"]["scripts"] == 3                   # on its row: which bills are compared
     assert len(asked) >= 4 and all(str(s).startswith(plain[0]) and isinstance(s, P.Packed) and s.episode for _r, s in asked), len(asked)
     read, wrote = sum(t["read"] for t in toks), sum(t["w5"] + t["w1h"] for t in toks); assert wrote and read >= 3 * wrote, (read, wrote)      # written once, read by every script and every fix
+
+
+def test_the_month_at_a_scripts_true_price_before_and_after_his_tap(setting, monkeypatch):
+    """What row 6 does to the plan (the older money tests keep the older price: tests/test_tools_partb_money.py:_shipped). Before his Rs 20,000 tap the shipped month needs Rs 9,320 and even the
+    floor of motion is Rs 1,637 short; after it December, January and February pay that plan with no clip cut."""
+    from tests.test_s1z_fit import _tap, _shipped, _fill, _clock, _forget, DEC, JAN, FEB
+    from whatifs import governor as G
+    _shipped(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); _fill(); _clock(monkeypatch, DEC); _forget()
+    y = G.yields(DEC); assert G.cap_inr() == 6370 and G.month_need_inr() == 9320 and not y["fits"] and y["bridge"]["short_inr"] == pytest.approx(1637.28, abs=0.01) and G.split(DEC)["fit"] == 12, y
+    _tap(monkeypatch, DEC)
+    for w in (DEC, JAN, FEB):
+        _clock(monkeypatch, w); _forget(); y = G.yields(w); assert G.month_need_inr() == 9320 and y["fits"] and y["bridge"] is None and G.split(w)["fit"] == 12, (w, y)
+
+
+def test_in_form_d_the_pushs_january_does_not_fit_after_his_tap(setting, monkeypatch):
+    """23 Shorts at a script's true price need Rs 18,020 (Rs 15,930 before row 6), over the cap: their clips shrink, none leaves the plan. December and February fit."""
+    from tests.test_s1z_fit import _his, _tap, _clock, _forget, DEC, JAN, FEB
+    from whatifs import governor as G
+    _his(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); setting("SHORT_MOTION_ON", "TRUE"); _clock(monkeypatch, DEC); _forget(); _tap(monkeypatch, DEC)
+    for w, need, fits in ((DEC, 12400, True), (JAN, 18020, False), (FEB, 11540, True)): _clock(monkeypatch, w); _forget(); assert (G.month_need_inr(), G.yields(w)["fits"]) == (need, fits), (w, G.month_need_inr())

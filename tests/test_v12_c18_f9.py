@@ -60,6 +60,7 @@ def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_th
     RISK.lock("F9V1", "planted rejection", F9_NOW, "Planted title")
     RISK._act_platform({"kind": "rejected", "point": "F9V2", "why": "planted rejection", "title": "Planted two"}, F9_NOW, None)
     RISK._act_platform({"kind": "gone", "point": "F9V3", "why": "gone", "title": "Planted three"}, F9_NOW, None)
+    RISK._act_platform({"kind": "limited", "point": "F9V5", "why": "planted limit", "title": "Planted five", "say": "YouTube shows it only to signed-in adults now"}, F9_NOW, None)      # the open rows, row 11 (23 Dec 2026): the card film_changed
     # risk (V4c steps 8 and 9, RUL-MU2r2 H1): the drift card of a first firing reading (it only speaks), and the department line's card
     setting("DRIFT_CONFIRM_N", "2")
     RISK._act_drift({"fires": True, "point": "F9W|2027-W01", "kind": "drift_F9", "why": "planted drift", "numbers": {"measure": "F9", "value": 2.0, "baseline": 1.0, "band": 0.5}}, F9_NOW, core.store())
@@ -95,7 +96,7 @@ def test_every_card_v4_sends_is_run_and_names_its_default_and_its_deadline_as_th
         else: assert isinstance(c["default"], str) and c["default"].strip(), c                         # RULE D: every other card says what his silence does
         if c["kind"] in OPEN_BY_DESIGN: assert c["expires_h"] is None, c                               # RULE E: kept open by the memo, nor may a deadline be added
         else: assert isinstance(c["expires_h"], (int, float)) and not isinstance(c["expires_h"], bool) and c["expires_h"] > 0, c      # RULE E
-    assert {c["kind"] for c in got} == {"desk", "idea", "risk_gone", "risk_lock", "strategy", "drift", "dept_line", "desk_late"}, got
+    assert {c["kind"] for c in got} == {"desk", "idea", "risk_gone", "risk_lock", "film_changed", "strategy", "drift", "dept_line", "desk_late"}, got
     assert sum(c["kind"] == "desk" and c["key"].startswith("desk|taken|") for c in got) == 1 and any(c["kind"] == "idea" for c in got) and sum(c["kind"] == "desk_late" for c in got) == 2, got
     sends = sum(open(os.path.join(F9_ROOT, rel), encoding="utf-8").read().count("NT.send(") for rel in F9_FILES)      # the scan test's count (11 today: + risk's drift and dept_line cards, V4c; + desk.late and desk.unsaid's desk_late cards, B9)
     sites = {c["site"] for c in got}
