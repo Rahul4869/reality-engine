@@ -65,3 +65,31 @@ def test_the_steps_that_stamp_their_day_or_month_do_not_stamp_it_while_paused(mo
     assert RK.premortem() is None and AUD.run() is None and LRN.optimize() == []; MNG._evolve()
     assert {k: core.S(k) for k in before} == before and len(st.rows("Decisions")) == dec
     assert [r["status"] for r in st.rows("Strategies") if r["dimension"] == "zz"] == ["ACTIVE"] * 3
+
+
+def test_the_two_wires_every_paid_question_leaves_by_are_shut_too(monkeypatch, setting):
+    """The drift book's looks and a group's warm-up call go straight to the wire, past the doors above (found 22 Dec 2026 by a second, whole search)."""
+    went = []
+    class R: status_code = 200; text = "{}"; headers = {}
+    monkeypatch.setattr(M.requests, "post", lambda url, **k: went.append(url) or R()); monkeypatch.setattr(FK.FAKE_ANTHROPIC, "post", lambda *a: went.append("claude") or R())
+    wires = (lambda: M._post({}, {}), lambda: M._gemini("gem_flash", "s", "p", 1, 0.0, False, False))
+    monkeypatch.setitem(core.JOB, "name", "learn"); setting("PAUSED", "TRUE")
+    for w in wires:
+        with pytest.raises(M.LearnPaused): w()
+    assert went == []
+    for job, pause in (("learn", "FALSE"), ("special", "TRUE")):
+        monkeypatch.setitem(core.JOB, "name", job); setting("PAUSED", pause); n = len(went)
+        for w in wires:
+            try: w()
+            except M.LearnPaused: raise
+            except Exception: pass      # an empty answer is no reply: only that the call left matters here
+        assert len(went) >= n + 2, (job, pause)
+
+def test_the_weekly_look_at_the_search_tool_waits_for_his_resume_and_is_never_called_blind(monkeypatch, setting):
+    from whatifs import drift as DR
+    asked = []; monkeypatch.setattr(DR, "_ask_search", lambda tool: asked.append(tool) or (500, "down"))
+    row = next(r for r in DR.BOOK if r["probe"] in ("probe_search_tool", DR.probe_search_tool)); monkeypatch.setattr(DR, "BOOK", [row])
+    for k in ("DRIFT_ON", "DRIFT_PROBES_ON", "PAUSED"): setting(k, "TRUE")
+    monkeypatch.setitem(core.JOB, "name", "learn"); was = DR._state()
+    assert DR.run(row["when"]) == [] and asked == [] and DR._state() == was      # nothing asked, nothing written: it is still due
+    setting("PAUSED", "FALSE"); DR.run(row["when"]); assert len(asked) == 1 and row["id"] in DR._state()

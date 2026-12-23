@@ -270,6 +270,14 @@ class LocalStore:
             if str(r.get(key_col)) == str(key):
                 r.update({k: _cell(v) for k, v in changes.items() if k in TABS[tab]}); self.save(); return True
         return False
+    def update_many(self, tab, key_col, changes):
+        """Several rows in one write: {key: {column: value}} (the first row of each key). Returns how many rows were changed."""
+        left, n = {str(k): v for k, v in changes.items()}, 0
+        for r in self.d.get(tab, []):
+            c = left.pop(str(r.get(key_col)), None)
+            if c: r.update({k: _cell(v) for k, v in c.items() if k in TABS[tab]}); n += 1
+        if n: self.save()
+        return n
     def update_where(self, tab, match, changes):
         """v8.9.1: update the first row matching ALL the given columns (e.g. dimension AND name)."""
         for r in self.d.get(tab, []):
@@ -433,6 +441,17 @@ class SheetStore:
                 self._req("PUT", self.API + self.id + f"/values/{tab}!A{n}?valueInputOption=RAW", json={"values": [full]})
                 return True
         return False
+    def update_many(self, tab, key_col, changes):
+        """Several rows in ONE request (the desk, 23 Dec 2026: 300 single writes took the daily job 11 minutes): {key: {column: value}}, the first row of each key; only the
+        named cells are written, so nothing another process changed meanwhile is written back. Returns how many rows were changed."""
+        v = self._all(tab, fresh=True)
+        if not v: return 0
+        hdr = v[0]; ki = hdr.index(key_col); left, data, hit = {str(k): c for k, c in changes.items()}, [], 0
+        for n, row in enumerate(v[1:], start=2):
+            c = left.pop(str(row[ki]) if ki < len(row) else "", None)
+            if c: hit += 1; data += [{"range": f"{tab}!{col_letter(hdr.index(k) + 1)}{n}", "values": [[_cell(x)]]} for k, x in c.items() if k in hdr]
+        if data: self._req("POST", self.API + self.id + "/values:batchUpdate", json={"valueInputOption": "RAW", "data": data})
+        return hit
     def update_where(self, tab, match, changes):
         """v8.9.1: update the first row matching ALL the given columns (e.g. dimension AND name), so two strategies that share a name in different
         dimensions can never overwrite each other."""
@@ -479,7 +498,7 @@ DEFAULTS = {
  # schedule
  "PAUSED": ("FALSE", "TRUE stops everything"),
  "PAUSED_UNTIL": ("", "auto-set by Guardian"),
- "SCENE_FELT_OK": ("FALSE", "YOURS ALONE (22 Dec 2026): TRUE once a joined ten-second scene made you feel it. While it is not TRUE no paid trial Short is started. Ordinary Shorts after your Resume do not look at it"),
+ "SCENE_FELT_OK": ("FALSE", "YOURS ALONE (22 Dec 2026): TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published"),
  "RESUMED_AT": ("", "auto - K2: when his last Resume ended a pause; Shorts held or crashed before it no longer count toward the 72-hour stop (shorts2.cadence)"),
  "PUBLISH_DAYS": ("Sat", "US Eastern day(s) of the long-video slots. Owner plan (10 Nov 2026): ONE long video a week, 4 a month; the month's count is capped by STANDARD_MAX_LONG_PER_MONTH and the money governor"),
  "PUBLISH_HOUR_ET": ("10:00", "centre of slot, US Eastern"),
@@ -715,6 +734,7 @@ DEFAULTS = {
  "SHEET_EXPRESSIONS": ("10", "expressions per character on the sheets (max 12)"),
  "BATCH_ON": ("TRUE", "TRUE = non-urgent Claude jobs (bench refill, monthly brief) go through Message Batches at half price; a batch that has not finished in BATCH_MAX_WAIT_MIN is cancelled and the same request runs normally once"),
  "BATCH_MAX_WAIT_MIN": ("40", "longest wait for a batch before the normal call is used"),
+ "BATCH_JOB_WAIT_MIN": ("20", "the desk, 23 Dec 2026: the most minutes the daily job waits in all for half-price answers (Message Batches). After that a small call is asked at the normal price, and the Review Board, the Council and the month's topic bank start in the next day's job: on the day of a Resume ten waits took 28 of its 60 minutes and it was cut. 0 = no limit"),
  "PRICE_BATCH_DISCOUNT": ("0.5", "batch price as a share of the normal price (Nov 2026 docs; verify)"),
  "TTS_CACHE_ON": ("TRUE", "TRUE = every voiced request is cached by text + voice + style inside the job, so a retry or a reel never pays for the same audio twice"),
  # tools PART V with AMENDMENT 1 (his items 624, 629, 632; whatifs/eleven.py): ElevenLabs bought THROUGH FAL with the pipeline's FAL_KEY - no account, key or plan of its own
@@ -1555,7 +1575,7 @@ DEFAULTS = {
  "SHORT_WORD_CHECK_ON": ("TRUE", "The open rows, row 7 (23 Dec 2026): before the voice of a form D Short, its title, first line, description and spoken text pass one free word check (wordcheck): medical advice, a danger to copy, harm to children, advertiser-unsafe words, a title nearly the same as a niche Short we studied. A hit is written again, once; an unsafe one that stays holds that script. Rs 0 beside the writer's one fix, which is in the plan. FALSE = no such check"),
  "SHORT_NEXT_BEST_ON": ("TRUE", "The open rows, row 4 (23 Dec 2026): a script that after its fix rounds still breaks a hard rule (shorthook.hard_text: what a later gate holds the film for) costs no voice and no picture: the next best of the scripts already written takes its place, Rs 0; none passes = nothing more is paid and the topic goes back with the reason for its next writer. Variety and style never hold. FALSE = the paid mend before the voice, as before"),
  "FILM_PACE_HOLDS": ("FALSE", "List 2, row 1 (23 Dec 2026): a film's median shot, its longest shot and its cuts in each third are recorded on its row and hold nothing - at most 5 of the 33 hits the desk measured pass the three. TRUE = they hold a film and a plan, as before. The judge's gate table is unchanged"),
- "FILM_STILL_MAX": ("10", "List 2, row 1: the most percent of a finished Short in which nothing moves (a frame each 0.1 s; hits 0 to 8, our trial film 26): over it the film is cut again once, then held - only once the floor's own exam has passed (whatifs/stillexam.py); until then a number on its row. 0 = no floor"),
+ "FILM_STILL_MAX": ("10", "List 2, row 1: the most percent of a finished Short in which nothing moves (a frame each 0.1 s; hits 0 to 8, our trial film 26): over it the film is cut again once from what is paid already, the better cut stays, and it is never held for this: no public film is downloaded to test the number. 0 = never cut again"),
  "SHORT_REMAKE_ON": ("TRUE", "The open rows, row 2 (23 Dec 2026): a film a judge refuses is made again, once: refused for its pace or a picture that stands still = cut again from the pictures and clips already paid (Rs 0 for makers; its looks again, asked of the money door); refused by the film judge = its topic comes back once with the judge's reason. A second no is held: one line in the weekly mail, no card. FALSE = held at the first no, as before"),
  "SHORT_STILLS_LOOK_ON": ("TRUE", "STAGE 1B J4/J5 (19 Dec): every picture of a Short is made first and ONE look judges them all together BEFORE any clip is bought (the same figure, one style, and the look bar's questions about still pictures at its own LOOK_BAR_PCT); below the bar only the pictures it names are made again, once each, at most 3, each used only when the picture eye passes it; after that the set is looked at ONCE more and that answer counts: a no on the figure or the style that stands stops the Short before its clips are paid, its place in the month is owed (a look without an answer is asked once more; still none stops it too); it runs behind the picture eye's money door (SHORT_PICTURE_MEND_ON); FALSE = the pictures are judged one by one only - but form D's one look over all of them is asked whatever this cell and SHORT_PICTURE_MEND_ON say: the film judge never passes a Short without it"),
  "STILLS_PROOF_MOST_INR": ("55", "JOB 55 (22 Dec): Rs 55 - with our own three sets of stills in, yFdXrZv39fs and YM9hir6xUbQ out, the set is 18 looks, Rs 37.28 + the worst one more look Rs 10.91 = Rs 48.19 at December's Flash price; kept at 55 by the ruling, so a run a quarter dearer than priced still ends with a verdict (from 1 January 2027 Flash is listed at twice that: Rs 96.40 - at Rs 55 the run then refuses at Rs 0). His live cell is moved once from 51 (stillsproof.bound_upgrade). Before that, JOB 52 (his ruling, 21 Dec): Rs 51 - our plants' frames are looked at by Flash alone (a failed look is void, never the Pro fallback), so the worst one more look is an address look's Rs 10.91 and the set is Rs 39.76 + Rs 10.91 = Rs 50.67, rounded up; inside the room of about Rs 53 left after run 50899700572 (Rs 35.28). His live cell is moved once from 70 (manage.stillscap51_upgrade). Before that, JOB 51 (his ruling, 21 Dec): Rs 70, the set's worst case, rounded up to the rupee - their 5 counted films read at HIGH detail by address (Rs 3.02 a look) and our 3 plants (Rs 1.60 a look), twice each = 16 looks priced Rs 39.76, plus the worst one more look Rs 30.00 (a plant look that falls back to Pro) = Rs 69.76; the 3 scored films are left out of this run; inside the room of Rs 88 left. Was 100 (JOB 45, at LOW: Rs 66.27); his live cell is moved once, only where it still holds 100 (manage.stillscap_upgrade). The stills proof's own bound through the money door, in rupees (whatifs/stillsproof.py, calibrate.yml mode stills): the run starts only on a room that covers this whole bound, and before every look the money so far plus the most one more look can cost is held to it"),

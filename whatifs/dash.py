@@ -228,6 +228,11 @@ def _cover():
 
 JUDGE_FORM = "D"                                     # STAGE 1 D11: the form stage 1 makes - the film judge's check writes THE ROW of this form (episode_id JUDGE-<form>)
 
+def _felt_line():
+    """No Short is paid before he felt a scene: the door's own line on the Videos card as long as it is so, "" once his cell SCENE_FELT_OK is TRUE."""
+    from whatifs import publicdoor as PD
+    return PD.FELT_LINE if PD.felt_lock() else ""
+
 def _sheet_line():
     """JOB 30 E6: the figure's sheet on the Videos card - '' while stage 1 is off and once the sheet is filed (its address never reaches his page);
     else 'not yet set' with the reason the pipeline's last look left (SHORT_SHEET_NOTE), and what that means for him."""
@@ -1244,7 +1249,7 @@ def _videos():
             "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
             "judge": _judge_line(),      # STAGE 1 D11: the film judge's line, under the month's two counts
             "passes": _pass_line(now),   # STAGE 1B J8: the month's pass rate per step
-            "figure": _sheet_line()}     # JOB 30 E6: the figure's sheet, while it is not set - and why
+            "figure": " ".join(x for x in (_felt_line(), _sheet_line()) if x)}     # why no Short is made: he has not felt a scene yet | JOB 30 E6: the figure's sheet, while it is not set - and why
 
 def github_state(r):
     """JOB 23: the GitHub balance's word from what is left NOW (machine_time.reading `r`): EMPTY only when nothing is left or a job of his waits for

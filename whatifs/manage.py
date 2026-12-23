@@ -2051,7 +2051,7 @@ def _top_up(st):
         have = {r["name"] for r in st.rows("Strategies")}; new = [r for r in strategy_rows() if r["name"] not in have]
         if have and new: st.append("Strategies", new); log(f"{len(new)} new strategy option(s) added to the Strategies tab")
     except Exception as x: log(f"strategy top-up skipped: {scrub(x)}", "WARN")
-    try:                                                         # 22 Dec 2026: the owner's own lock on a paid trial needs its row, or he has no cell to set; what stands there is never touched
+    try:                                                         # 22 Dec 2026: the owner's own lock on paid Shorts needs its row, or he has no cell to set; what stands there is never touched
         keys = {r.get("key") for r in st.rows("Settings")}
         if keys and "SCENE_FELT_OK" not in keys: st.append("Settings", [{"key": "SCENE_FELT_OK", "value": DEFAULTS["SCENE_FELT_OK"][0], "note": DEFAULTS["SCENE_FELT_OK"][1]}])
     except Exception as x: log(f"the row SCENE_FELT_OK was not added: {scrub(x)}", "WARN")

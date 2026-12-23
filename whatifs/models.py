@@ -538,6 +538,7 @@ def _claude_body(role, system, prompt, max_tokens, temperature, search, effort, 
     return body, headers, info, room, mid, eff
 
 def _post(body, headers):
+    _learn_door()                                                  # the wire itself: the drift book's looks and a group's warm-up call come here past the doors above
     if FAKE:
         from whatifs.fakes import FAKE_ANTHROPIC
         return FAKE_ANTHROPIC.post(body, headers)
@@ -686,6 +687,7 @@ def _flash_cells(now=None):
 
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
+    _learn_door()                                                  # the wire itself, as in _post
     mid = getattr(FORCED, "ids", {}).get(role) or model(role) or model("gem_flash")
     answered = role if getattr(FORCED, "ids", {}).get(role) or model(role) else "gem_flash"                # v12 B5: the role that REALLY answers (a missing Pro model falls to Flash here): last_call() must never call a cheap model strong
     vparts = []
@@ -916,8 +918,8 @@ def _held(prov, r=None):
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
-    _learn_door()
     wide = _wide_door(episode)                                                 # v12 V4c (step 2): a credit-only call is refused here, before the fake branch, unless its lanes are open
+    _learn_door()
     task = role; chain_key, ecls = route(role); _CUR.task = _cost_role(task); _CALL.task = str(task)          # v9.1: Cost_Log 'role'; v9.2: per-role caps
     _ring_fence(task)                                                      # v12 V4b step 9: the door, before anything is routed or faked
     _due = False if _direct else _note_batch(task, search)                 # v12 V4b step 9 (P-7): decided here so a test can read LAST_BATCH
@@ -992,17 +994,29 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     raise RuntimeError(f"all models failed for {task}: {last}")
 
 # ---------------------------------------------------------------- v9: Message Batches for non-urgent jobs (50 % price; bounded wait, then the normal path)
+WAITED = {"s": 0.0}            # the seconds this job has waited for half-price answers
+
+def _wait_left_s():
+    """How long this job may still wait for half-price answers: the daily job BATCH_JOB_WAIT_MIN minutes in all (its hour is one for everything), any other job as before."""
+    most = S("BATCH_JOB_WAIT_MIN", float)
+    return max(0.0, most * 60 - WAITED["s"]) if most > 0 and JOB.get("name") == "learn" else float("inf")
+
+def wait_over(what, need_min=1):
+    """True (one log line) when less than need_min minutes of the daily job's wait are left: `what`, which asks for half-price answers, is started by the next daily job - nothing asked, nothing paid."""
+    if _wait_left_s() >= need_min * 60: return False
+    log(f"{what} starts in the next daily job: this one has waited {WAITED['s'] / 60:.0f} minutes for half-price answers already"); return True
+
 def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=None, fake_key=None, temperature=0.8, force=False, max_wait_min=None):
     """One non-urgent Claude call through the Message Batches API when BATCH_ON (bench refill, monthly brief, strategy, research brief). The batch is
     polled for at most BATCH_MAX_WAIT_MIN minutes; on any error or timeout it is cancelled and the SAME request goes through ask() once (never two paid
     answers: a cancelled batch request that already finished is used instead). Cost is logged at PRICE_BATCH_DISCOUNT x the normal rate.
     Prompt caching inside batches is applied as usual; whether the discounts stack was not verified (see the report)."""
-    _learn_door()
     _wide_door(episode, batch=True)                                           # v12 V4c (step 2): a credit-only call is always direct, never a batch
+    _learn_door()
     _ring_fence(role)                                                      # v12 V4b step 9: the door
     chain_key, ecls = route(role)
     if ASK_TAPS: system = _tap(role, system, prompt)
-    if FAKE or not (S("BATCH_ON", bool) or force) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c":
+    if FAKE or not (S("BATCH_ON", bool) or force) or chain_key not in CHAINS or CHAINS[chain_key][0][0] != "c" or _wait_left_s() < 60:      # 23 Dec 2026: the daily job's wait is used up: this small call at the normal price
         return ask(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature, _direct=True)
     from whatifs.governor import claude_allowed, monthly_cap_reached, opus_allowed
     if not claude_allowed() or monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS) or (chain_key in ("opus", "fable") and not opus_allowed()) or (PREPROD["on"] and PREPROD["deadline"] and PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S <= time.time() + 60):      # REVIEW1 B8: a job whose guard leaves under a minute of waiting never creates a batch only to cancel it
@@ -1025,9 +1039,10 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         r = requests.post(ANTH + "messages/batches", headers=headers, json={"requests": [{"custom_id": "r1", "params": body}]}, timeout=60)
         if r.status_code >= 300: raise RuntimeError(f"batch create {r.status_code}: {r.text[:200]}")
         bid = r.json()["id"]; t0 = time.time(); end_ = t0 + float(max_wait_min or S("BATCH_MAX_WAIT_MIN", float)) * 60
+        end_ = min(end_, t0 + _wait_left_s())
         if PREPROD["on"] and PREPROD["deadline"]: end_ = min(end_, PREPROD["deadline"] - BATCH_CLOSE_LOOKS * BATCH_CLOSE_GAP_S)      # LONG L4 (G1, B4): never past the job's own guard - the close (and the direct call, the save) fit before it
         while time.time() < end_:
-            time.sleep(max(0.0, min(60, 10 + (time.time() - t0) / 10, end_ - time.time())))
+            nap = max(0.0, min(60, 10 + (time.time() - t0) / 10, end_ - time.time())); time.sleep(nap); WAITED["s"] += nap
             st = requests.get(ANTH + f"messages/batches/{bid}", headers=headers, timeout=60).json()
             if st.get("processing_status") == "ended": break
         else:

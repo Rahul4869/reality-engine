@@ -196,6 +196,12 @@ class World:
                 elif "appendDimension" in r:
                     k = next(k for k, v in self.sheet_ids.items() if v == r["appendDimension"]["sheetId"]); self.cols[k] += int(r["appendDimension"]["length"])
             return js({"replies": []})
+        if rest == "/values:batchUpdate":                                                                 # core.SheetStore.update_many: single cells of many rows
+            for d in json.loads(b)["data"]:
+                k, rng = d["range"].split("!"); g = re.match(r"([A-Z]+)(\d+)$", rng); self.enc.pop(k, None); rows = self._trim(k); n0, c0 = int(g.group(2)) - 1, self._col(g.group(1)) - 1
+                while len(rows) <= n0: rows.append([])
+                rows[n0].extend([""] * (c0 + 1 - len(rows[n0]))); rows[n0][c0] = str(d["values"][0][0])
+            return js({"totalUpdatedCells": len(json.loads(b)["data"])})
         if rest.startswith("/values:batchGet"):
             rs = hint.get("ranges") or []; out = []
             for r in rs:

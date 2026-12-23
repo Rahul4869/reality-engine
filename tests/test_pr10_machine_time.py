@@ -205,7 +205,7 @@ def test_t6_the_workflows():
     assert 'grep -q "guard_and_rehearsal"' in run and run.index("guard_and_rehearsal") < run.index("gh pr merge")
     files = sorted(f for f in os.listdir(os.path.join(ROOT, ".github", "workflows")) if f.endswith(".yml"))
     machines = {(f, n): j.get("runs-on") for f in files for n, j in _wf(f)["jobs"].items()}
-    assert len(files) == 28 and set(machines.values()) <= {"ubuntu-latest", "ubuntu-slim"}, machines      # the two rates of MACHINE_RATES cover every job; 28 = + still_exam.yml (list 2, row 2, a pin moved BY DESIGN: started by hand, never by a clock); 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
+    assert len(files) == 27 and set(machines.values()) <= {"ubuntu-latest", "ubuntu-slim"}, machines      # the two rates of MACHINE_RATES cover every job; 27 = + calibrate.yml (JOB 28, a pin moved BY DESIGN); 26 = + sample.yml (M0, a pin moved BY DESIGN)
 
 
 # ------------------------------------------------------------------ T7: a tree tested once

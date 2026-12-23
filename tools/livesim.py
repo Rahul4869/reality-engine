@@ -482,6 +482,8 @@ def seed_sheet(money):
 def resume():
     """His one tap of the base life: Resume, through the dashboard's own answer."""
     from whatifs import caretaker as CT
+    from whatifs.core import set_setting
+    set_setting("SCENE_FELT_OK", "TRUE")      # his other act before a paid Short (publicdoor.felt_lock): he felt a scene's picture and sound
     print(CT._policy_answer({}, "RESUME"))
 
 

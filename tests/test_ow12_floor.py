@@ -20,7 +20,7 @@ def test_it_is_named_a_dead_film_floor(capsys):
 
 def test_the_set_stands_before_any_look():
     assert len(JF.MUST_PASS) == 12 and JF.SCENE in JF.MUST_PASS and {"9AXOjHwur_w", "XlN1Ms4T6NU"} == set(JF.NEVER_INSIDE) <= set(JF.MUST_PASS)
-    import json; must = json.load(open(os.path.join(ROOT, "whatifs", "data", "still_set.json"), encoding="utf-8"))["must"][:4]; assert set(must) <= set(JF.MUST_PASS)      # the four labelled AI hits
+    assert {"god9XI_o3S4", "G_ZdvyccHc8", "BffIITO6VRM", "yFVO4W0hyOg"} <= set(JF.MUST_PASS)      # the four labelled AI hits
 
 
 def test_nine_of_ten_must_pass_every_film_of_ours_must_fail_and_the_pair_must_split():

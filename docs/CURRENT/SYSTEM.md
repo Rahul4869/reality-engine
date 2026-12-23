@@ -202,7 +202,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | DEEP_TRIAL_ON | FALSE | one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 that needs the owner to switch on) |
 | PREPROD_ON | TRUE | the writers' room for the next slot runs early (when nobody waits) through Message Batches at half price; production takes the result as written [FALSE = the room runs inside production] |
 | PAUSED | FALSE | TRUE stops everything |
-| SCENE_FELT_OK | FALSE | YOURS ALONE (22 Dec 2026): TRUE once a joined ten-second scene made you feel it. While it is not TRUE no paid trial Short is started. Ordinary Shorts after your Resume do not look at it |
+| SCENE_FELT_OK | FALSE | YOURS ALONE (22 Dec 2026): TRUE once a joined ten-second scene made you feel it. While it is not TRUE no Short of any kind is started or paid for, after your Resume too; Shorts already made are still checked and published |
 
 **Writers' room and show**
 
@@ -309,7 +309,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | setup.yml | Setup | - | workflow_dispatch | setup, voices |
 | sheets.yml | sheets | - | workflow_dispatch | sheets |
 | special.yml | Special reel | 40 14 * * * | workflow_dispatch | special |
-| still_exam.yml | Exam of the still floor | - | workflow_dispatch | - |
 | trends.yml | Trend Scout | 23 5 * * 1 | workflow_dispatch | trends |
 | upload_check.yml | Upload check | - | workflow_dispatch | upload_check |
 | voices.yml | Voice Lab | - | workflow_dispatch | voices |
@@ -578,7 +577,6 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
-| whatifs/stillexam.py | The still floor's own exam: may a film that stands still be held? Measured on public hits, flops and our trial Short, nothing paid, nothing kept. |
 | whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |
 | whatifs/stock.py | Real footage (Visual Production, D6): free NASA and Pexels footage as a short 'reality anchor' of a long video - placed by code under its rules, kept with a record of where it came from, changed by the renderer and credited in the description. |
 | whatifs/story.py | One story (D5): the thumbnail a viewer taps is the picture the long video opens on - the first picture of the promoted Short whose footage opens it - and its runner-up is another look at the same scene. |
@@ -1123,6 +1121,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Video kept private | hd_blocked | hold | needs | nothing changes; it is reported in the morning message |
 | Video still on its clock | door_private | hold | needs | nothing changes; it is reported in the morning message |
 | Nothing made until the judge is ready | judge_void | inform | plan | nothing changes; it is reported in the morning message |
+| Shorts wait for a scene | scene_wait | inform | plan | nothing changes; it is reported in the morning message |
 | A setting needs your OK | org_lever | hold | needs | what the card itself says will happen |
 | YouTube audit form | api_audit | hold | needs | nothing changes; it is reported in the morning message |
 | Apply for monetisation | ypp_tier | hold | needs | nothing changes; it is reported in the morning message |

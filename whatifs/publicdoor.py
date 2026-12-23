@@ -1,7 +1,7 @@
 """The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import contextlib, json
-from whatifs.core import log, store, iso, now_utc, parse_iso, scrub
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub
 
 STAGE = "public_door"                    # T11 of job 26: the door's rows on tab Feature_Ledger (episode_id = the film's id)
 VERDICT, SENT, TAKEN, CALIBRATED, WAITED = "film_verdict", "sent", "taken_private", "judge_calibrated", "waited_h"
@@ -347,6 +347,9 @@ LONG_LINE = ("Long videos (the month's compilation too) wait until the film judg
 TOPIC_KINDS = ("short", "long")            # JOB 30 E9: the kinds that voice a new first line - the topic gate's (a compilation and Case Files voice none)
 TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the topic gate cannot pass a topic yet ({why}). "
                    "What is not made is owed afterwards within the month's number.")
+FELT_KEY = "feltscene"                     # his rule (item 1081): no Short is paid before a joined ten-second scene made him feel it - told once for the whole wait
+FELT_LINE = ("No Short is made or paid for yet: first a joined ten-second scene must make you feel it. When one does, set the cell SCENE_FELT_OK to TRUE on your Sheet. "
+             "Shorts already made are still checked and published.")
 LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdict, counted only while a calibrated judge could look (B5)
 
 
@@ -426,16 +429,32 @@ def skipped(why):
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith(YOUTUBE_WHY) else "judge_void"
 
 
+def felt_lock():
+    """Why no Short may be paid for now, in one plain sentence, or "" (he felt the scene): his cell SCENE_FELT_OK, FALSE as it ships and set by him alone."""
+    return "" if S("SCENE_FELT_OK", bool) else "no Short is started until a joined ten-second scene has made the owner feel it (the cell SCENE_FELT_OK is not TRUE)"
+
+
 def may_start(kind, now=None, form=None):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
     first question's yes never closes it and its words stay true of a Short.
     C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
-    wait (one line for ever, open or closed), and that line closes when "long" is in the list."""
+    wait (one line for ever, open or closed), and that line closes when "long" is in the list.
+    HIS RULE (item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
+    if kind == "short":
+        why_f = felt_lock()
+        if why_f:
+            log(f"short: not started - {why_f}", "WARN")
+            try:
+                if not any(r.get("dedupe_key") == FELT_KEY for r in store().rows("Owner_Actions")): NT.send("scene_wait", FELT_LINE, dedupe_key=FELT_KEY)
+            except Exception as x: log(f"the line that Shorts wait for a scene he feels was not sent: {scrub(x)[:120]}", "WARN")
+            return False, why_f
+        try: NT.close_key(FELT_KEY, "you felt a scene")
+        except Exception: pass
     ok, why = judge_ready(form); key = VOID_KEY if form is None else f"{VOID_KEY}|{form}"
     if ok:
         try: NT.close_key(key, "the film judge is ready")
