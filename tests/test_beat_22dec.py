@@ -396,7 +396,7 @@ def test_nothing_of_the_beat_sheet_moves_what_the_paid_proofs_were_given_for(set
 
 def test_what_the_proofs_were_given_for_has_not_moved():
     from whatifs import filmjudge as FJ, stillsproof as SPF, topicgate as TPG
-    assert (FJ.version(), SPF.version(), TPG.version()) == ("6c6385c10ac3", "08c469298573", "fd6dc0647683")      # printed before this build: a changed hash would void a paid proof (BATCH 2: the middle one is batch 1's - pull request 54 moved the stills proof on purpose, 6531934f93dd before)
+    assert (FJ.version(), SPF.version(), TPG.version()) == ("6c6385c10ac3", "08c469298573", "ab9acc187441")      # printed before this build: a changed hash would void a paid proof (23 Dec 2026: the topic judge got its one exam of 40 pairs and was never proven, fd6dc0647683 before; BATCH 2: the middle one is batch 1's - pull request 54 moved the stills proof on purpose, 6531934f93dd before)
 
 def _led(ep): return [r for r in core.store().rows("Feature_Ledger") if r["episode_id"] == ep and r["stage"] == BEAT.STAGE]
 

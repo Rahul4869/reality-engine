@@ -153,8 +153,8 @@ def test_ready_is_a_pass_of_the_current_version():
 
 
 # ---- the proving run ---------------------------------------------------------------------------------------------------------------------
-def _world(monkeypatch, above=12, ties=0, code=8, flip=0, void=0):
-    """Titles for the 15 pairs and a model: the hit scores above its flop in `above` pairs, equal in `ties`, below in the rest; the code score
+def _world(monkeypatch, above=26, ties=0, code=20, flip=0, void=0):
+    """Titles for the 40 pairs and a model: the hit scores above its flop in `above` pairs, equal in `ties`, below in the rest; the code score
     alone puts the hit first in `code` pairs; in `flip` cards the second run disagrees with the first; in `void` cards no answer can be read."""
     T, want = {}, {}
     for n, (h, f) in enumerate(TG.PAIRS):
@@ -179,29 +179,54 @@ def _world(monkeypatch, above=12, ties=0, code=8, flip=0, void=0):
 def test_the_proving_run_passes_only_at_every_mark(monkeypatch):
     def run(**kw):
         row = TG.calibrate(fetch=_world(monkeypatch, **kw)); return row["status"], json.loads(row["evidence"])
-    st, ev = run(above=12, code=8)
-    assert st == "pass" and ev["marks"] == {"pairs": "12 of 15", "code_pairs": "8 of 15", "rejected_fail": "3 of 3", "agree": "33 of 33"} and ev["version"] == TG.version()
+    st, ev = run(above=26, code=20)
+    assert st == "pass" and ev["marks"] == {"pairs": "26 of 40", "code_pairs": "20 of 40", "rejected_fail": "3 of 3", "agree": "83 of 83"} and ev["version"] == TG.version()
     assert ev["proven"] == "titles" and "first sentences" in ev["not_proven"]                    # others' first words are never sent or stored: said so
     assert TG.ready()[0] and TG.proven()
-    assert run(above=11, code=8)[0] == "fail"                                                     # 11 of 15
-    st, ev = run(above=11, ties=4, code=8)
-    assert st == "fail" and ev["marks"]["pairs"] == "11 of 15"                                    # a tie counts against
-    st, ev = run(above=13, code=13)
+    assert run(above=25, code=20)[0] == "fail"                                                    # 25 of 40
+    st, ev = run(above=25, ties=15, code=20)
+    assert st == "fail" and ev["marks"]["pairs"] == "25 of 40"                                    # a tie counts against
+    st, ev = run(above=30, code=30)
     assert st == "fail" and "code" in ev["why"]                                                   # not in MORE pairs than the code score alone
-    assert run(above=15, code=8, flip=3)[0] == "pass"                                             # 30 of 33 agree: 9 in 10
-    st, ev = run(above=15, code=8, flip=4)
-    assert st == "fail" and ev["marks"]["agree"] == "29 of 33"                                    # under 9 in 10
-    st, ev = run(above=15, code=8, void=2)
-    assert st == "pass" and ev["marks"]["pairs"] == "14 of 15" and ev["marks"]["agree"] == "31 of 33"      # a card no run could read counts against every mark it is in
-    assert run(above=15, code=8, void=8)[0] == "fail"                                             # ... four pairs unread: 11 of 15
+    assert run(above=40, code=20, flip=8)[0] == "pass"                                            # 75 of 83 agree: 9 in 10
+    st, ev = run(above=40, code=20, flip=9)
+    assert st == "fail" and ev["marks"]["agree"] == "74 of 83"                                    # under 9 in 10
+    st, ev = run(above=40, code=20, void=2)
+    assert st == "pass" and ev["marks"]["pairs"] == "39 of 40" and ev["marks"]["agree"] == "81 of 83"      # a card no run could read counts against every mark it is in
+    assert run(above=30, code=20, void=10)[0] == "fail"                                           # ... five pairs unread: 25 of 40
     assert TG.ready() == (False, "the topic gate's newest calibration did not pass")              # below any mark it is VOID
+
+
+def test_the_exam_is_forty_pairs_a_coin_does_not_pass():
+    """23 Dec 2026: 15 pairs with 12 and ten held-out pairs with 7 became one exam. A coin passed the ten in 17 tries of 100; it passes this one in 4, and a judge right 7 times in 10 passes it 8 times in 10."""
+    from math import comb
+    flat = [i for p in TG.PAIRS for i in p]; n, need = len(TG.PAIRS), TG.BAR["pairs"]
+    assert (n, need, TG.BAR["agree"], len(set(flat))) == (40, 26, 0.9, 80) and all(len(i) == 11 for i in flat)
+    beats = lambda p: sum(comb(n, k) * p ** k * (1 - p) ** (n - k) for k in range(need, n + 1))
+    assert beats(0.5) < 0.05 and beats(0.7) > 0.8
+    old = {"dyicAM9Yhgg", "DnqLAdWjuHk", "yFdXrZv39fs", "9_WNQtFkz3U", "6O3Rk9aqxAo"}             # the pairs the question was fitted on are gone
+    assert not old & set(flat)
+    from whatifs import topicroad as ROAD
+    assert not hasattr(ROAD, "HELD_OUT") and "TOPIC_HELDOUT_MIN" not in core.DEFAULTS and not {v["near"] for v in ROAD.SLATE.values()} & set(flat)
+
+
+def test_eighty_titles_are_asked_fifty_at_a_time(monkeypatch):
+    import requests
+    asked = []
+    class R:
+        def __init__(self, ids): self.ids = ids
+        def raise_for_status(self): pass
+        def json(self): return {"items": [{"id": i, "snippet": {"title": "t " + i}} for i in self.ids]}
+    monkeypatch.setattr(TG, "FAKE", False); monkeypatch.setattr(core, "gheaders", lambda: {}, raising=False)
+    monkeypatch.setattr(requests, "get", lambda url, headers=None, params=None, timeout=0: (asked.append(len(params["id"].split(","))), R(params["id"].split(",")))[1])
+    assert len(TG.titles([i for p in TG.PAIRS for i in p])) == 80 and asked == [50, 30]           # YouTube answers at most 50 ids a request
 
 
 def test_only_scores_are_stored(monkeypatch):
     seen = []
     orig = core.log
     monkeypatch.setattr(TG, "log", lambda *a, **k: (seen.append((a, k)), orig(*a, **k))[1])
-    row = TG.calibrate(fetch=_world(monkeypatch, above=13, code=8))
+    row = TG.calibrate(fetch=_world(monkeypatch, above=28, code=20))
     assert row["status"] == "pass"
     st = core.store()
     dump = json.dumps({tab: st.rows(tab) for tab in list(st.d)}) + json.dumps(seen, default=str)
@@ -213,39 +238,58 @@ def test_only_scores_are_stored(monkeypatch):
     with pytest.raises(AssertionError): assert "Zebra" not in json.dumps([TG.card("What If Zebra Hit 1", "", "")])      # (the check can see a title when one is kept)
 
 
-def test_the_proving_run_asks_the_money_door_and_stops_at_its_bound(monkeypatch):
-    """JOB 34 Z7: the bound is the money door's (filmjudge.run_bound: the proving run's ruled most, or what the growth room has left) - the gate has no
-    bound of its own (its Rs 150 constant went)."""
+def test_the_exam_has_a_money_stop_of_its_own_and_holds_to_it(monkeypatch):
+    """23 Dec 2026: the exam's most is named and recomputed for its 166 calls (EXAM_MOST_INR); JOB 34 Z7 stands: it needs room in the growth allowance (filmjudge.run_bound) and the door's yes."""
     from whatifs import governor as G, filmjudge as FJ
-    assert not hasattr(TG, "CALIB_MOST_INR")
-    most = FJ.run_bound(); assert 0 < most <= FJ.CALIB_MOST_INR
-    fetch = _world(monkeypatch); real_score = TG._score; asked = []
+    calls = TG.RUNS * (2 * len(TG.PAIRS) + len(TG.REJECTED)); assert calls == 166 and calls * TG.EST_INR / TG.RUNS == 166.0 < TG.EXAM_MOST_INR == 300.0 < FJ.CALIB_MOST_INR
+    fetch = _world(monkeypatch); real_score = TG._score; asked = []; n = []
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (asked.append((est, kind)), (False, "no room"))[1])
     monkeypatch.setattr(TG, "_score", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no call after the door said no")))
     row = TG.calibrate(fetch=fetch)
-    assert row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"] and asked == [(most, "extra")]
-    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "room")); monkeypatch.setattr(TG, "_score", real_score)
-    fetch = _world(monkeypatch); n = []
-    real = TG._ask
-    monkeypatch.setattr(TG, "_ask", lambda cards, run, episode=None: (n.append(1), real(cards, run, episode))[1])
-    monkeypatch.setattr(TG, "_spent_inr", lambda: 40.0)                                           # each call measured at Rs 40
-    row = TG.calibrate(fetch=fetch)
-    assert row["status"] == "fail" and "bound" in json.loads(row["evidence"])["why"] and len(n) * 40.0 <= most < (len(n) + 1) * 40.0
-    monkeypatch.setattr(FJ, "run_bound", lambda: 90.0); asked.clear()                             # the growth room has Rs 90 left: that is asked, and the run stops inside it
-    monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (asked.append((est, kind)), (True, "room"))[1])
-    n.clear(); row = TG.calibrate(fetch=fetch)
-    assert asked == [(90.0, "extra")] and len(n) == 2 and row["status"] == "fail" and "Rs 90" in json.loads(row["evidence"])["why"], (asked, len(n), row)
-    monkeypatch.setattr(FJ, "run_bound", lambda: 0.0); n.clear(); asked.clear(); row = TG.calibrate(fetch=fetch)
-    assert n == [] and asked == [] and row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"]      # no room at all: no call is made
+    assert row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"] and asked == [(TG.EXAM_MOST_INR, "extra")]
+    monkeypatch.setattr(FJ, "run_bound", lambda: 299.0); asked.clear(); row = TG.calibrate(fetch=fetch)      # the month's room is smaller than the exam's most: it is not begun
+    assert row["status"] == "fail" and "money door" in json.loads(row["evidence"])["why"] and asked == []
+    monkeypatch.setattr(FJ, "run_bound", lambda: 600.0); monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (True, "room")); monkeypatch.setattr(TG, "_score", real_score)
+    fetch = _world(monkeypatch); real = TG._ask; price = [1.6]
+    monkeypatch.setattr(TG, "_ask", lambda cards, run, episode=None: (n.append(1), real(cards, run, episode))[1]); monkeypatch.setattr(TG, "_spent_inr", lambda: price[0])
+    row = TG.calibrate(fetch=fetch); assert row["status"] == "pass" and len(n) == 166 and json.loads(row["evidence"])["rupees"] == pytest.approx(265.6)      # the dearest short answer measured on 23 Dec: it fits
+    core.store().replace("Feature_Ledger", []); n.clear(); price[0] = 9.0; row = TG.calibrate(fetch=fetch); ev = json.loads(row["evidence"])      # a judge that thinks long: seen after the first calls, not after Rs 300
+    assert row["status"] == "fail" and "Rs 9.00 a call" in ev["why"] and len(n) == TG.PRICE_AFTER and ev["rupees"] == TG.PRICE_AFTER * 9.0 < TG.EXAM_MOST_INR
+    n.clear(); price[0] = 90.0; row = TG.calibrate(fetch=fetch); assert row["status"] == "fail" and len(n) * 90.0 <= TG.EXAM_MOST_INR + 90.0 * (TG.AT_ONCE - 1), (len(n), row)
 
 
-def test_with_fewer_than_twelve_pairs_to_read_nothing_is_paid(monkeypatch):
+def test_a_call_that_is_asked_again_is_counted_twice_and_each_worker_books_its_own(monkeypatch):
+    """The stop reads what each call cost in the thread that made it, a voided first answer too; every cost row carries the exam's name (core.cost_mark is per thread)."""
+    from whatifs import filmjudge as FJ, governor as G
+    import threading
+    monkeypatch.setattr(FJ, "run_bound", lambda: 600.0); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
+    fetch = _world(monkeypatch); real = TG._ask; who = set(); marks = set(); mine = threading.local()
+    def ask(cards, run, episode=None):
+        who.add(threading.get_ident()); marks.add(getattr(core.COST_MARK, "name", "")); mine.n = getattr(mine, "n", 0) + 1
+        return None if mine.n % 2 else real(cards, run, episode)                                   # every first answer cannot be read: asked once more
+    monkeypatch.setattr(TG, "_ask", ask); monkeypatch.setattr(TG, "_spent_inr", lambda: 0.5)
+    ev = json.loads(TG.calibrate(fetch=fetch)["evidence"])
+    assert ev["rupees"] == pytest.approx(166.0) and len(who) > 1 and threading.get_ident() not in who
+    assert marks == {TG.COST_MARK}, marks
+
+
+def test_an_exam_that_was_paid_is_never_paid_again_for_the_same_judge(monkeypatch):
+    """The step of calibrate.yml runs at each proof of the film judge: the second time it answers with the row there is. A run its clock or money ended may be begun again by hand."""
+    fetch = _world(monkeypatch); monkeypatch.setattr(TG, "_spent_inr", lambda: 1.0); n = []; real = TG._ask
+    monkeypatch.setattr(TG, "_ask", lambda *a, **k: (n.append(1), real(*a, **k))[1])
+    clock = TG.CLOCK_STOP_S; monkeypatch.setattr(TG, "CLOCK_STOP_S", -1); row = TG.calibrate(fetch=fetch); assert row["status"] == "fail" and "clock" in json.loads(row["evidence"])["why"] and n == []
+    monkeypatch.setattr(TG, "CLOCK_STOP_S", clock); row = TG.calibrate(fetch=fetch); assert row["status"] == "pass" and len(n) == 166
+    again = TG.calibrate(fetch=lambda ids: pytest.fail("the titles were read again")); assert len(n) == 166 and again["evidence"] == row["evidence"] and len(TG._rows(TG.CALIBRATED)) == 2
+    monkeypatch.setattr(TG, "PASS_MARK", TG.PASS_MARK - 1); TG.calibrate(fetch=fetch); assert len(n) == 332      # another judge is another exam
+
+
+def test_with_fewer_pairs_to_read_than_the_mark_nothing_is_paid(monkeypatch):
     T = TG.titles([i for p in TG.PAIRS for i in p])                                               # offline stand-ins: no service is asked
-    assert len(T) == 30 and all(isinstance(v, str) and v for v in T.values())
-    gone = dict(T); [gone.pop(i) for p in TG.PAIRS[:4] for i in p]; gone[TG.PAIRS[5][0]] = "  "    # four pairs gone, and one title empty
+    assert len(T) == 80 and all(isinstance(v, str) and v for v in T.values())
+    gone = dict(T); [gone.pop(i) for p in TG.PAIRS[:14] for i in p]; gone[TG.PAIRS[15][0]] = "  "  # fourteen pairs gone, and one title empty
     monkeypatch.setattr(TG, "_score", lambda *a, **k: (_ for _ in ()).throw(AssertionError("a run that cannot reach its mark pays nothing")))
     row = TG.calibrate(fetch=lambda ids: gone)
-    assert row["status"] == "fail" and json.loads(row["evidence"])["why"] == "only 10 of 15 pairs have both titles to read"
+    assert row["status"] == "fail" and json.loads(row["evidence"])["why"] == "only 25 of 40 pairs have both titles to read"
     row = TG.calibrate(fetch=lambda ids: (_ for _ in ()).throw(RuntimeError("quota")))
     assert row["status"] == "fail" and json.loads(row["evidence"])["why"] == "the titles could not be read"
 
@@ -369,7 +413,7 @@ def test_the_proving_run_is_a_step_of_the_judges_one_hand_started_workflow():
     mine = [s for s in steps if str(s.get("run", "")).startswith("python -m whatifs.topicgate calibrate")]
     assert len(mine) == 1 and steps.index(mine[0]) == len(steps) - 2                               # right before the film judge's own step, which stays last
     assert mine[0].get("continue-on-error") is True and mine[0].get("timeout-minutes") == 15       # it can never stop or starve the film judge's run
-    assert TG.CLOCK_STOP_S <= 10 * 60 and set(wf[True]) == {"workflow_dispatch"}
+    assert TG.CLOCK_STOP_S <= 12 * 60 and "40 title pairs" in mine[0]["name"] and set(wf[True]) == {"workflow_dispatch"}
     env = wf["jobs"]["calibrate"]["env"]
     assert "ANTHROPIC_KEY" not in env and TG.JUDGE_ROLE == "board_g"                               # the run's model is on the key the workflow already holds
 
