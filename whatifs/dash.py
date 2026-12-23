@@ -632,6 +632,8 @@ def _plain_plan(now=None):
     now = now or now_utc(); out = []
     m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
     out.append(f"This month: {lg.get('done', 0)} of {lg.get('plan', 0)} long videos and {sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
+    from whatifs import ahead as AH
+    if AH.words(now): out.append(AH.words(now))
     rec = OV.recommendations(1); t = OV.today(now)
     idea = ((rec.get("next_cases") or [{}])[0]).get("premise") or ""
     slot = (t.get("next_slot") or {}).get("ist") or ""

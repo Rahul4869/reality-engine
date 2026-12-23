@@ -1043,7 +1043,7 @@ def settle(now=None):
     processing is finished - only when YouTube says it is ready, or its time is up. Level-triggered: it reads state, so a dropped tick loses
     nothing. Returns the ids it worked on."""
     if not on(): return []
-    from whatifs import launch as LA, publish as PUB
+    from whatifs import launch as LA, publish as PUB, ahead as AH
     now = now or now_utc(); done = []; by = {}
     for r in records(): by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []
@@ -1054,7 +1054,7 @@ def settle(now=None):
     for sid, recs in by.items():
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
-        t0 = parse_iso(row.get("made"))
+        t0 = parse_iso(AH.aged(row).get("made"))                                      # films made ahead: its days count from the day it was handed over
         if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue      # past the ladder's window nothing is sent any more
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H

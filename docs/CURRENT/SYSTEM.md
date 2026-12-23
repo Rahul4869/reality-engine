@@ -446,6 +446,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | module | purpose |
 |---|---|
 | whatifs/__init__.py | Reality Engine: the automated pipeline behind the YouTube channel Reality on Trial. |
+| whatifs/ahead.py | Films made ahead (23 Dec 2026, a finished Short waits for its day). |
 | whatifs/allin.py | His one tap "Set Rs 20,000 a month" (T27 of job 26, his items 795, 826-830): one card, one tap of his on the dashboard writes six cells, and after it no month's cap is above its figure. JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"): there is no second tap - the Claude credit's floor and month cover are written by this one tap while the credit's lane is open, and no cover is held out of a month's cap. |
 | whatifs/anim.py | Animation director: places the animated (Kling) scenes of a long video at the retention cliffs and writes their motion prompts. |
 | whatifs/art.py | Thumbnails and reel covers: premium key art, cinematic grade, bold type, phone-size readability check, brand mark. |

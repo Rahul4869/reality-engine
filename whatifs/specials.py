@@ -519,14 +519,14 @@ def _ready_silence(row):
     """v12 B-OWNER (PART 7): the default of a `special_ready` card that expired unanswered. The special is posted (`approve`, the function his tap
     calls) only when its Specials row still waits, uploads are open, nothing is paused and its own check result recorded at making is a pass;
     otherwise nothing is posted and the card is not renewed."""
-    from whatifs import launch as LA, notify as NT
+    from whatifs import launch as LA, notify as NT, ahead as AH
     from whatifs.manage import paused
     sid = str(row.get("episode_id") or "")
     rec = next((r for r in store().rows("Specials") if r.get("id") == sid), None)
     if not rec: out = f"not posted: {sid} not found"
     elif rec.get("status") != "AWAITING_APPROVAL": out = f"not posted: {sid} no longer waits ({rec.get('status')})"
     elif str(rec.get("checks") or "").lower() != "pass": out = f"not posted: {sid} has no check on record"
-    elif NT.old_hold(rec, sid, keys=("made", "ts"), what="Short" if rec.get("kind") == "short" else "video"): out = f"not posted: {sid} was made more than CARD_OLD_DAYS days ago"      # JOB 26 D5: his silence never posts a film that old (he is asked once)
+    elif NT.old_hold(AH.aged(rec), sid, keys=("made", "ts"), what="Short" if rec.get("kind") == "short" else "video"): out = f"not posted: {sid} was made more than CARD_OLD_DAYS days ago"      # JOB 26 D5: his silence never posts a film that old (he is asked once)
     elif not LA.uploads_open(): out = "not posted: uploads are not open"
     elif paused(): out = "not posted: the engine is paused"
     else: out = str(approve(sid))
@@ -554,6 +554,9 @@ def ready_sweep():
     try:                                                            # LIST D (D6): a checked Short whose hand-over failed is handed over once more (shorts2.hand_again)
         from whatifs import shorts2 as SH2; SH2.hand_again()
     except Exception as e: log(f"the failed hand-overs were not tried again: {scrub(e)[:160]}", "WARN")
+    try:                                                            # films made ahead (23 Dec): a finished Short whose day comes is handed over (ahead.sweep)
+        from whatifs import ahead as AH; AH.sweep()
+    except Exception as e: log(f"the Shorts that wait for their day were not looked at: {scrub(e)[:160]}", "WARN")
     try:                                                            # STAGE 1B item 2: a Short kept only because a look could not run is looked at again (shorts2.relook)
         from whatifs import shorts2 as SH2; SH2.relook()
     except Exception as e: log(f"the Shorts kept for a look that could not run were not looked at again: {scrub(e)[:160]}", "WARN")

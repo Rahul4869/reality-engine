@@ -560,11 +560,12 @@ def _judge():
 def waiting(now=None):
     """Made-not-public films with no verdict, never his refusals: Shorts that wait at the door or for his Approve, long videos held for want of a
     pass or waiting for his Approve. [(film id, kind, path or None)]."""
+    from whatifs import ahead as AH
     st = store(); out = []
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
         if r.get("kind") != "short" or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
-        if (s == NO_VERDICT or s == "AWAITING_APPROVAL") and verdict(sid)[0] == "void": out.append((sid, "short", None))
+        if s in (NO_VERDICT, "AWAITING_APPROVAL", AH.READY) and verdict(sid)[0] == "void": out.append((sid, "short", None))      # AH.READY: a Short that waits for its day is judged while it waits
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
         if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue

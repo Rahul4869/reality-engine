@@ -59,6 +59,7 @@ def world(monkeypatch, tmp_path, setting):
             for k in getattr(CT, name):
                 if k in core.DEFAULTS and not k.endswith("_DONE"): setting(k, core.DEFAULTS[k][0])
     setting("TOPIC_ROAD_ON", "FALSE")                                   # list 2, row 4: these walks count Shorts and rupees; no live hit of others stands in this world
+    setting("AHEAD_ON", "FALSE")      # in this walk a Short is out the moment it is made, so none can wait for its day; with the line: tests/test_ahead_23dec.py
     setting("LADDER_ON", core.DEFAULTS["LADDER_ON"][0]); setting("SHORT_SHEET_FILE", _png(tmp_path / "sheet.png")); calibrated("D")
     monkeypatch.setattr(SH, "launch_slate", lambda path=None: [])
     core.store().append("Premise_Bench", [{"bench_id": f"B{i}", "premise": f"What if thing {i} vanished?", "headline": f"thing {i}", "family": "F09_space_visitors" if i % 3 else "F10_food_chain", "status": "READY",

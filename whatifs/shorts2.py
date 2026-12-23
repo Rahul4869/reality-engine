@@ -182,6 +182,10 @@ def cadence(now=None, skip_wait=False, ahead=False):
     from whatifs import makeup as MU, push as PU            # ROLES B3 (item 636): a Short lost this month is made up while the month cannot reach its count; a carried one rides the first week
     per_w, per_m, g5 = PU.terms(now, per_w, per_m)            # ROLES B5 (item 639): while the push runs, its rate and the month's count that follows it
     per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month, made=made, apart=min([float(gap_h())] + ([g5] if g5 is not None else [])))      # P1: the own pace counted the cadence's own way
+    from whatifs import ahead as AH                         # films made ahead (23 Dec): while finished Shorts may wait for their day, making has its own pace - going out keeps the week's (ahead.place)
+    if not ahead and not skip_wait:
+        no, ahead = AH.door(now, made, per_m - month)
+        if no: return False, no
     if ahead: per_w, gap = max(per_w, 7 * MU.OWED_DAY_MAX), float(MU.OWED_GAP_MIN_H)
     owed = MU.on() and gap is not None                       # P1 (job 26): the month owes its count less made - the week's rate and its cap are the cadence's own; owed Shorts ride above them
     if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
@@ -3455,7 +3459,9 @@ def _hand_over(rec, sc, out, cov, reviewed, now, gates=None):
         seen = STRG.seen((gates[1] or {}).get("rows") if gates and len(gates) > 1 and gates[1] else [])      # K11: the stranger's one line on his card
         from whatifs import beat as BEAT
         if why: upd = SP.keep_short(out, ep, why, fid=str(rec.get("file") or "").replace("drive:", "") or None, seen=" ".join(x for x in (seen, BEAT.card(ep)) if x))      # not fully checked: kept - one row, no button, the check in plain words, no clock (item 619); REVIEW1 S4: the Drive file it has, never a second upload
-        else: return _route(rec, sc["title"], FMT.short_lines(sc), out, cov, reviewed, now, seen)
+        else:
+            from whatifs import ahead as AH
+            return AH.keep(rec, now) or _route(rec, sc["title"], FMT.short_lines(sc), out, cov, reviewed, now, seen)      # films made ahead: its place in the week is not open yet - it waits, no card
         st.update("Specials", "id", ep, upd); return upd
     except Exception as e:
         log(f"Short {ep} is made, but it could not be handed over ({scrub(e)[:160]})" + (": it is handed over once more at the next tick" if checked else ": it is kept"), "WARN", ep)
@@ -3503,7 +3509,7 @@ def hand_again(now=None):
     from whatifs import notify as NT
     now = now or now_utc(); st = store(); done = []; kept = []; old = S("CARD_OLD_DAYS", int)      # THE ONE PR R1 (the desk's ruling, 13 Dec): 0 = every age, as before
     retry = HANDOVER_RETRY.split("{")[0]
-    from whatifs import release as REL, ladder as LAD
+    from whatifs import release as REL, ladder as LAD, ahead as AH
     for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry) or _left_made(x, now))]:
         ep = r["id"]; s = str(r.get("status") or "")
         if s == "MADE" and REL.records(ep): continue                  # HANGS 3: Publishing has it - its own pass of every tick sees it through
@@ -3511,8 +3517,8 @@ def hand_again(now=None):
         if s == "MADE" and r.get("follow_of"): LAD.order_done(str(r["follow_of"]), ep, now, kept="" if ok_ else HANDOVER_OLD)      # HANGS 3: it is its order's paid Short, as at the end of run() - never bought a second time
         if s == "MADE" and not ok_:
             log(f"Short {ep}: its job was cut off after it was made and its record carries no pass of every check - kept, its place owed", "WARN", ep); kept.append((ep, False)); continue
-        if s == HANDOVER_OLD_WORDS or NT.too_old(r, now, keys=("made", "ts")):      # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
-            kept.append((ep, NT.too_old(r, now, keys=("made", "ts"))))       # whose silence posts it, no Publishing - its row kept, marked once (JOB 26 D3: after his line is sent), the film stays in Drive
+        if s == HANDOVER_OLD_WORDS or NT.too_old(AH.aged(r), now, keys=("made", "ts")):      # made more than CARD_OLD_DAYS ago (the channel paused since 13 Nov): no fresh card
+            kept.append((ep, NT.too_old(AH.aged(r), now, keys=("made", "ts"))))       # whose silence posts it, no Publishing - its row kept, marked once (JOB 26 D3: after his line is sent), the film stays in Drive
             continue
         last = NT.when(s[len(retry):].rstrip(")")) if s.startswith(retry) else None
         if last and now - last < dt.timedelta(days=1): continue           # T9 (F38): tried again once a day
