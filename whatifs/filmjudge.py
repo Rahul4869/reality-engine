@@ -1176,6 +1176,7 @@ def film_verdict(film_id, kind, path=None):
     def void(why, **ev):
         log(f"film judge: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"film judge: {fid} is not judged (the reason is in the run log)")
         return "void", dict(ev, why=scrub(str(why))[:160], version=v)
+    if kind == PD.SETFILM: from whatifs import setjudge as SJ; return SJ.verdict(film_id, path)      # the long film of a set has a judge of its own
     if kind != "short": return void("the film judge is proven on Shorts only")
     row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == "short"), None)
     if not row: return void("no Short of this id is on record")
