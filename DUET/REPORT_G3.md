@@ -1,7 +1,7 @@
 # REPORT_G3 - group 3 is one branch (`desk/g3online-23dec`, 23 Dec 2026). Paths are under whatifs/. Rs 0 spent.
 Marks: a line without one is CHECKED in the joined code; MEASURED, INFERRED and NOT CHECKED are said.
 **The three proofs, before = after every join: filmjudge 6c6385c10ac3, stillsproof 08c469298573, topicgate fd6dc0647683. CHECKED**
-**Read first:** (1) the stills proof's limit goes from Rs 55 to Rs 100, once, on his Sheet: the papers call it his word; the models branch wanted 110, NOT taken. (2) CREDIT_AHEAD_ON ships TRUE by G3_NEXT (the brief said change none): no cap, reserve or stop reads it. (3) Everything here is code on a branch: nothing is live before the merge and his Resume.
+**Read first:** (1) FOR THE DESK TO SETTLE WITH HIM: the stills proof's limit goes from Rs 55 to Rs 100, once, on his Sheet. Two papers quote him differently: REPORT_MODELS "Raise it to Rs 110", SAFECHANGE_BRIEF "the owner's word on record is Rs 100". I took the smaller; at January's price the proof needs Rs 96.40, so 100 holds it. (2) CREDIT_AHEAD_ON ships TRUE by G3_NEXT (the brief said change none): no cap, reserve or stop reads it. (3) Everything here is code on a branch: nothing is live before the merge and his Resume.
 
 ## Works now that did not (file:line of the live caller; every row in DUET/G3_LEDGER.md)
 - The Ladder's numbers are read every day: manage.py:1153. Before, NOBODY called it: every rule on the Shorts' numbers was blind.
@@ -20,7 +20,7 @@ Marks: a line without one is CHECKED in the joined code; MEASURED, INFERRED and 
 - `THINK_BOOST_VARIANTS` 0, unchanged: more scripts a Short, only while a Claude line is open; Strategy raises it by itself to at most 4: a form-D Short then costs Rs 347 in place of 287.
 
 ## Tests
-- Own tests of all branches: 1,095 passed, 2 skipped. Newer orders: 7 + 1 red, then green; neighbours 182 + 86 + 101 passed. Free rehearsal GREEN after cuts, models, safechange and at the end. The last 70-day life runs while this is written: its figures follow in the next commit.
+- Own tests of all branches: 1,095 passed, 2 skipped. Newer orders: 7 + 1 red, then green; neighbours 182 + 86 + 101 passed. Free rehearsal GREEN after cuts, models, safechange and at the end. The 70-day life (life a) on the last code, a91e8c5a: 71 Shorts made, 54 public, longest gap 6.6 days, Rs 27,292 booked in 70 days, never over a month's cap; after cuts 69 made, after models 71, after safechange 70 (MEASURED). No new kind of break.
 - judgetops had no life of its own: it was in safechange's. The whole suite ran on group 4's code, which holds all of this: see REPORT_G4.
 
 ## Not done, not checked
@@ -28,10 +28,10 @@ Marks: a line without one is CHECKED in the joined code; MEASURED, INFERRED and 
 - TINY_NUMBERS rows 4, 5, 6, 9 to 12, 14, 17 to 20 and H2 to H12 are not done; the breakout medians still count Shorts YouTube never tested.
 - The gone parts of 90554b71 (its own judge_from, long-video words) and all other mends of desk/mends-22dec are not here, as ordered.
 - A watch cut twice may cost Rs 15 where the estimate says 2.30; the Observatory's cap of Rs 150 holds it (INFERRED).
-- Group 2 finished (G3_NEXT 4) has no branch name yet: not taken. Groups 5 to 7: not begun, my task ends at group 4.
+- The rows of TINY_NUMBERS named above are done in group 4 by the desk's newer order; group 2 finished (desk/g2join-23dec): see REPORT_G4. Groups 5 to 7: not begun, my task ends at group 4.
 
 ## The papers had wrong
-The look bar asks Claude, so flex cannot serve it. G3_BRIEF's `keepalive` clash is for main, not here. Two tests were red since group 2 (test_job_imports, test_rehearse_22dec) and two since my step a (test_pr11_growth): all mended. Joined by cherry-pick: 00_ONLINE_RULES forbids a merge.
+The look bar asks Claude, so flex cannot serve it. G3_BRIEF's `keepalive` clash is for main, not here. Two tests were red since group 2 (test_job_imports, test_rehearse_22dec) two since my step a (test_pr11_growth), one since the models join (test_v91_matrix): all mended. Joined by cherry-pick: 00_ONLINE_RULES forbids a merge.
 
 ## Protected files changed, and others touch them too
 core, manage, governor, models, drift, shorts2, publicdoor, builds, ladder, filmjudge, stillsproof, topicgate, reproof, judgetops, changes, stranger, eleven, clips, costguard, samplekinds, shortab, org/finance, org/rnd, org/risk, org/strategy, org/execute, org/memos, tools/repair.py, tools/newest.py, packages.lock.
