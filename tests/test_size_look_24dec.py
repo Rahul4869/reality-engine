@@ -88,13 +88,13 @@ def test_it_never_stops_a_film(page, setting, what):
 
 def test_a_public_cover_is_read_from_its_public_address_and_kept_nowhere(monkeypatch, tmp_path):
     import requests
-    b = io.BytesIO(); Image.new("RGB", (1080, 1920), (0, 200, 0)).save(b, "JPEG"); got = []; monkeypatch.setattr(COV, "FAKE", False); monkeypatch.chdir(tmp_path); answers = [200, 404, None]
+    b = io.BytesIO(); Image.new("RGB", (1080, 1920), (0, 200, 0)).save(b, "JPEG"); got = []; monkeypatch.setattr(COV, "FAKE", False); monkeypatch.chdir(tmp_path); was = set(tmp_path.rglob("*")); answers = [200, 404, None]
     def get(url, **k):
         got.append((url, k)); a = answers.pop(0)
         if a is None: raise OSError("no line")
         return type("R", (), {"status_code": a, "content": b.getvalue()})()
     monkeypatch.setattr(requests, "get", get); im = COV._public("abcdefghijk"); assert im.size == (339, 510) and im.getpixel((9, 9))[1] > 150 and COV._public("abcdefghijk") is None and COV._public("abcdefghijk") is None
-    assert got[0] == ("https://i.ytimg.com/vi/abcdefghijk/oardefault.jpg", {"timeout": 10}) and list(tmp_path.iterdir()) == []
+    assert got[0] == ("https://i.ytimg.com/vi/abcdefghijk/oardefault.jpg", {"timeout": 10}) and set(tmp_path.rglob("*")) == was
 
 def test_its_switch_and_its_price(setting):
     assert core.DEFAULTS["STORY_BESIDE_ON"][0] == "TRUE"; setting("STORY_BESIDE_ON", "FALSE"); assert "cover_beside" not in {x["key"] for x in STR.lines([])}
