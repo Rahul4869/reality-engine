@@ -1,0 +1,43 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        life:
+          - "--life g --days 14 --seed 1"
+          - "--life g --days 14 --seed 2"
+          - "--life g --days 14 --seed 3"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          LIFE: ${{ matrix.life }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p "$RUNNER_TEMP/life"
+          for k in $(env | grep -oE '^(GITHUB_|GH_|WI_)[A-Z0-9_]*'); do [ "$k" = GITHUB_OUTPUT ] || unset $k; done
+          python tools/livesim.py $LIFE --keep "$RUNNER_TEMP/life" --out "$RUNNER_TEMP/life/life.md" > out.txt 2>&1; rc=$?
+          echo "LIFEBEGIN"; tail -c 60000 out.txt; echo "TABLE"; cat "$RUNNER_TEMP/life/life.md"; echo "LIFEEND"; exit $rc
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: life-${{ strategy.job-index }}
+          retention-days: 1
+          path: |
+            ${{ runner.temp }}/life/logs
+            ${{ runner.temp }}/life/life.log
+            ${{ runner.temp }}/life/life.md
+            ${{ runner.temp }}/life/world.pkl

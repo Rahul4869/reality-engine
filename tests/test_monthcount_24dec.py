@@ -60,9 +60,9 @@ def test_from_an_afternoon_too_and_a_month_that_is_spread_still_ends_with_money(
 def test_a_film_is_due_from_the_india_day_on_which_its_wait_ends_never_four_hours_after_the_last():
     t = T("2026-12-28 15:40"); assert MU.due_from(t, 23) == T("2026-12-28 19:40") and MU.due_from(t, 31) == T("2026-12-29 18:30") and MU.due_from(T("2026-12-28 04:00"), 23) == T("2026-12-28 18:30")
 
-def test_after_a_refused_film_the_next_try_comes_with_the_next_india_day(life, month, setting):
-    now = month.at("2026-12-28 11:39"); core.store().append("Specials", [{"id": "SHR", "kind": "short", "ts": core.iso(now), "status": "HELD (story_safety)", "slate": f"{ST.MARK}a", "format": "D"}])
-    ok, why = SH.cadence(month.at("2026-12-28 17:00")); assert not ok and "the next try comes the next day" in why; assert SH.cadence(month.at("2026-12-29 03:25"))[0]
+def test_after_a_broken_job_the_next_try_comes_six_hours_later(life, month, setting):      # after a refused film at once: tests/test_nolostday_24dec.py
+    now = month.at("2026-12-28 11:39"); core.store().append("Specials", [{"id": "SHR", "kind": "short", "ts": core.iso(now), "status": "FAILED (the Short failed (x))", "slate": f"{ST.MARK}a", "format": "D"}])
+    ok, why = SH.cadence(month.at("2026-12-28 17:00")); assert not ok and "6 hours after it" in why; assert SH.cadence(month.at("2026-12-28 19:03"))[0]
     setting("STORY_ON", "FALSE"); ok, why = SH.cadence(month.at("2026-12-29 03:25")); assert not ok and "24 hours after it" in why      # the older road waits its hours
 
 def test_what_waits_to_go_out_misses_no_day_by_an_hour_either(life, month, monkeypatch):
