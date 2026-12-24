@@ -244,19 +244,19 @@ def frames(rec_field, path, words, ep):
     return record(rec_field, "frames", res)
 
 def first(path, st, ep):
-    """FRAME ZERO of a story Short: its first picture alone, before a word is spoken, and two questions: what can this person do, and what is odd here? Code sets the answer beside the story: "named" = it says one of the topic's
-    words, two telling words of the power and its rule, or two of what is odd in this picture; "missed"; "unread" = no answer, twice: the film goes on, a silent helper stops nothing."""
+    """FRAME ZERO of a story Short: its first picture alone, before a word is spoken, and three questions: what goes on, what can this person do, and what is odd here? Code sets the answer beside the story: "named" = it says one of the topic's
+    words, two telling words of the power and its rule, or two of what is odd in this picture; "missed" = none of that, or he cannot say what goes on; "unread" = no answer, twice: the film goes on, a silent helper stops nothing."""
     from PIL import Image
     from whatifs import models as M, storypics as SPI, storyshort as STY
     ans, x, img = None, STY.shots(st)[0], SPI._b64(Image.open(path))
     for _try in (0, 1):
         try: r = M.ask_vision("You see ONE picture, the first of a short video, and nothing else: no sound, no words about it. You know nothing about it. Say only what you see in it; do not be polite and do not guess.",
-                              'What can this person do that nobody can, and what is odd here? Answer ONLY with this JSON: {"can": "<what the one this is about can do that nobody can, one sentence; empty when the picture shows no such thing>", "odd": "<the ONE thing in it that cannot be so, one sentence; empty when all is as it should be>"}', [img], episode=ep, roles=("gem_flash",))
+                              'What goes on here? What can this person do that nobody can, and what is odd? Answer ONLY with this JSON: {"on": "<what goes on, one sentence; empty when one cannot tell>", "can": "<what the one this is about can do that nobody can, one sentence; empty when the picture shows no such thing>", "odd": "<the ONE thing in it that cannot be so, one sentence; empty when all is as it should be>"}', [img], episode=ep, roles=("gem_flash",))
         except Exception as e: log(f"{ep}: the first picture was not looked at: {scrub(e)[:120]}", "WARN", ep); r = None
-        if isinstance(r, dict) and {"can", "odd"} & set(r): ans = {k: " ".join(str(r.get(k) or "").split())[:300] for k in ("can", "odd")}; quiet(ans); break      # the job's log is public and the film is not out
+        if isinstance(r, dict) and {"can", "odd"} & set(r): ans = {k: " ".join(str(r.get(k) or "").split())[:300] for k in ("on", "can", "odd") if k in r or k != "on"}; quiet(ans); break      # the job's log is public and the film is not out
     if not ans: res = {"status": "unread", "why": "nobody answered what is odd in the first picture", "answer": None}
     else:
-        both = STY.own(ans["can"] + " " + ans["odd"]); ok = STY.says(st["topic_words"], " ".join(ans.values())) or len(both & STY.own(st["power"] + " " + st["rule"])) > 1 or len(STY.own(ans["odd"]) & STY.own(x["start"])) > 1
+        both = STY.own(ans["can"] + " " + ans["odd"]); ok = ans.get("on") != "" and (STY.says(st["topic_words"], ans["can"] + " " + ans["odd"]) or len(both & STY.own(st["power"] + " " + st["rule"])) > 1 or len(STY.own(ans["odd"]) & STY.own(x["start"])) > 1)
         res = {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first picture what is odd: {ans['odd'] or ans['can'] or 'nothing, he says'}", "answer": ans}
     log(f"{ep}: frame zero {res['status']}", "INFO" if res["status"] == "named" else "WARN", ep); return res
 
