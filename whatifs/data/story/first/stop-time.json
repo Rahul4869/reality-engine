@@ -140,14 +140,15 @@
     },
     {
      "seconds": 3.6,
-     "start": "At the kerb, seen from the side: the young man steps up with stiff Biscuit under one arm like a long plank, cheeks blown round, and behind him the blue truck stands still.",
+     "start": "At the kerb, seen from the side: the young man steps up with stiff Biscuit under one arm like a long plank, cheeks blown round, and behind him the blue truck stands still. Far back in the street, small, a yellow school bus stands still too, the little sister Lily's face at its window.",
      "end": "He stands on the pavement, Biscuit still stiff under his arm, the truck a step behind him.",
      "act": "To get his dog away from the truck, he lifts one foot and steps up onto the kerb, Biscuit held flat under one arm, the other arm out.",
      "camera": "from the side, whole figure",
      "hero": false,
      "figures": [
       "YOU",
-      "BISCUIT"
+      "BISCUIT",
+      "LILY"
      ]
     }
    ],

@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "fcf14aff749d817d05ef4189638d7b4c1d60d808ea98f4f7e929e9763ca4093a",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "de2d2e5254eddde69f091447565213bc2e8d09bfc5f10edc3e74cfe893391e90",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order

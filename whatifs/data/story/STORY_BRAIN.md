@@ -58,6 +58,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - Two tests for a beat. SOUND OFF: is the trouble understood from the picture alone? PICTURE OFF: does the sound say what happens and how it feels?
 - Nothing out of nowhere (the owner's view, 1162): what matters later is seen or heard a little before; a sound, a thing or a feeling carries us over a change of place or time.
 - He knows more than the hero, once: show the viewer alone one thing and say no word about it. Hold back the REASON, never the fact.
+- THE OVEN MOMENT (the owner's find, 1326): dough, cheese, oven, and all the while one waits for the golden pizza to be lifted out. By the second beat the viewer could DRAW the moment that is coming (that slipper will leave the floor); one thing in the picture shows how near we are and changes from beat to beat; the end gives exactly that, and one thing more. Never said aloud; what is held back is HOW it comes about.
 - Good and bad change places; a false answer before the true one; the funniest moment right before the worst; the title question again at the worst moment; the feeling changes several times.
 - What is said and what is felt are two things, and the picture shows the second: a thought bubble, a pulse, a hand that stops in the air.
 - For a TENDER film: before it lands the world falls silent, we hear a heart or a breath, somebody holds it back with a tease, then it is allowed or broken. A funny or a great film runs through without a pause.
