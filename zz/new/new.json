@@ -1,0 +1,200 @@
+{
+"n01_young_man": [
+"the young man with black curls, head and shoulders",
+[
+0,
+0.32,
+0.77,
+1
+]
+],
+"n01_dog": [
+"the jumping golden dog",
+[
+0.55,
+0.22,
+1,
+0.49
+]
+],
+"n02_painter": [
+"the falling painter in white",
+[
+0.02,
+0.12,
+1,
+0.6
+]
+],
+"n03_bus": [
+"the yellow school bus",
+[
+0.11,
+0.32,
+0.86,
+0.57
+]
+],
+"n03_cake": [
+"the white cake on its cart",
+[
+0.02,
+0.55,
+0.5,
+0.8
+]
+],
+"n04_dog": [
+"the golden dog",
+[
+0.59,
+0.57,
+0.88,
+0.73
+]
+],
+"n04_girl": [
+"the girl in the yellow raincoat",
+[
+0.31,
+0.36,
+0.73,
+0.7
+]
+],
+"n05_sock": [
+"the orange sock",
+[
+0.55,
+0.76,
+0.83,
+0.97
+]
+],
+"n05_brush": [
+"the red toothbrush",
+[
+0.06,
+0.33,
+0.59,
+0.375
+]
+],
+"n06_lady": [
+"the old woman",
+[
+0.28,
+0.22,
+0.72,
+0.91
+]
+],
+"n06_sock": [
+"the orange sock",
+[
+0.68,
+0.79,
+0.89,
+0.96
+]
+],
+"n07_girl": [
+"the girl in the blue coat with her yellow umbrella",
+[
+0.2,
+0.12,
+0.79,
+0.86
+]
+],
+"n08_woman": [
+"the young woman in the yellow coat",
+[
+0.17,
+0.25,
+0.76,
+0.63
+]
+],
+"n08_bag": [
+"the yellow handbag",
+[
+0.02,
+0.71,
+0.36,
+0.93
+]
+],
+"n09_man": [
+"the young man in the orange sweater",
+[
+0.1,
+0.07,
+0.9,
+1
+]
+],
+"n10_woman": [
+"the blonde woman in the red dress",
+[
+0.53,
+0.31,
+0.99,
+1
+]
+],
+"n11_phone": [
+"the phone",
+[
+0.33,
+0.31,
+0.73,
+0.78
+]
+],
+"n12_man": [
+"the running young man",
+[
+0.16,
+0.14,
+0.88,
+0.96
+]
+],
+"n13_bag": [
+"the yellow handbag",
+[
+0.29,
+0.62,
+0.69,
+0.87
+]
+],
+"n14_woman": [
+"the young woman with the ring box",
+[
+0.2,
+0.18,
+0.91,
+1
+]
+],
+"n15_boss": [
+"the pink angry boss",
+[
+0.23,
+0.04,
+1,
+1
+]
+],
+"n16_sock": [
+"the foot in the orange sock",
+[
+0.53,
+0,
+0.71,
+0.33
+]
+]
+}
