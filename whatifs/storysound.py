@@ -76,8 +76,8 @@ def mood_at(st, k):
     m = st["mood"]; mine = st["beats"][k - 1].get("mood")
     return mine or m["second"] if m["second"] and m["turn_beat"] <= k and not (m.get("back_beat") and k >= m["back_beat"]) else m["main"]
 
-MUSIC_TRIES = {2: "first beat", 3: "turn", 4: "first beat", 5: "turn"}      # 24 Dec 2026: nobody has counted whether a film is better with its music from the first second or from the turn: our first films try both, each says so on its row
-def music_try(n): return MUSIC_TRIES.get(n, "")
+MUSIC_TRIES = {3: "turn", 4: "first beat", 5: "turn"}      # 24 Dec 2026: nobody has counted whether a film is better with its music from the first second or from the turn: our first films try both, each says so on its row; not film 2 (FLOAT: the spoon that falls silent is its answer)
+def music_try(n, st): return "" if st.get("directed") else MUSIC_TRIES.get(n, "")      # a directed paper places its music itself and wins over a try
 
 def _on(st): return next((k for k, b in enumerate(st["beats"], 1) if b["sound"]["music"] != "out"), 0)      # the beat in which its paper lets the music begin, 0 = never
 

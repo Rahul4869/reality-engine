@@ -1183,7 +1183,7 @@ def story(ep, order=None, now=None, own=False):
         if his and his.get("premise"): from whatifs import premise as PRM; PRM.bench_mark_used(ep, his["premise"])
     st, notes = DIR.directed(st, ep, notes, paper, now=now)      # the last word on its movement, before anything is spoken or paid
     from whatifs import storysound as SS
-    if how := SS.music_try(films_n() + 1): st = dict(st, music_from=how); notes = [f"music: from the {how}, to compare (films 2 and 4 from the first beat, 3 and 5 from the turn)"] + notes
+    if how := SS.music_try(films_n() + 1, st): st = dict(st, music_from=how); notes = [f"music: from the {how}, to compare (film 4 from the first beat, 3 and 5 from the turn)"] + notes
     quiet(st); keep(st, ep, notes, now)      # the job's log is public and the film is not out
     log(f"Short {ep}: the story '{st['title']}' ({seconds(st):g} s, {len(st['beats'])} beats, {len(pictures(st))} pictures)" + (f"; not perfect: {'; '.join(notes)[:300]}" if notes else ""), "INFO", ep)
     return dict(script(st), story_notes=notes)
