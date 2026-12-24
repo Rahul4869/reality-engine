@@ -152,6 +152,11 @@ def _shown(res):
     from whatifs.core import hushed
     return {k: hushed(v) if isinstance(v, str) else v for k, v in (res or {}).items() if k not in PRIVATE + WORDS}
 
+def _stories_in_pause():
+    """GAP A row 1 (24 Dec 2026): may preprod start in his pause, for the stories the free credit writes ahead? What cannot be read = no."""
+    try: from whatifs.org import finance as FIN; return FIN.ahead_in_pause()
+    except Exception as e: log(f"the credit could not be read, the pause holds ({type(e).__name__})", "WARN"); return False
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "tick"
     JOB["name"] = cmd
@@ -175,7 +180,7 @@ def main():
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
             from whatifs.publicdoor import felt_lock; why_t = felt_lock()
             if why_t: print(f"refused: {why_t} - nothing was made, nothing was paid"); return
-        if _paused() and not trial and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
+        if _paused() and not trial and ((cmd == "preprod" and not _stories_in_pause()) or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
     except Exception:

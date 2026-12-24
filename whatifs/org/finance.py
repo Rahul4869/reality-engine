@@ -681,17 +681,24 @@ def _paused(now=None):
     pu = parse_iso(S("PAUSED_UNTIL"))
     return bool(pu and pu > (now or now_utc()))
 
-def wide_why(now=None):
-    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed."""
+def lane_of(episode): return (str(episode or "").split("-") + ["", ""])[1]      # of an id made by wide_id
+
+def wide_why(now=None, lane=""):
+    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed.
+    lane "story" alone is not stopped by his pause (GAP A row 1, 24 Dec 2026, STORY_AHEAD_IN_PAUSE_ON): a credit line always ends, in a pause too; every other condition holds for it."""
     now = now or now_utc()
     if not on(): return "the CEO is off"
-    if _paused(now): return "the pipeline is paused"
+    if _paused(now) and not (lane == "story" and S("STORY_AHEAD_IN_PAUSE_ON", bool)): return "the pipeline is paused"
     if not S("CREDIT_WIDE_ON", bool): return "CREDIT_WIDE_ON is FALSE"
     if not _open_lines(now): return "no credit line is open"
     if not S("CREDIT_TRUE_ZERO_OK", bool): return "your true zero is not confirmed (CREDIT_TRUE_ZERO_OK)"
     return ""
 
-def wide_open(now=None): return not wide_why(now)
+def wide_open(now=None, lane=""): return not wide_why(now, lane)
+
+def ahead_in_pause(now=None):
+    """May the hourly job write stories ahead though the pipeline is paused: on the credit alone, and never while our channel is shut."""
+    return S("STORY_AHEAD_IN_PAUSE_ON", bool) and not S("CHANNEL_SHUT_AT") and wide_open(now, "story")
 
 def boost_wide(key, now=None):
     """The cell's value while the wide lanes are open, else 0 (the reader closes a lane on the line's end, as `boost` does for V4)."""
@@ -712,19 +719,20 @@ def _days(line, now):
     today = now.date()
     return (today - _day(line["from"])).days, max(0, (_day(line["until"]) - today).days)
 
-def wide_room(now=None):
+FLOOR_FREE_D = 30      # GAP A row 1: on a line that ends within so many days the stories written ahead are not held back by the floor: what is kept back there lapses with it
+def wide_room(now=None, lane=""):
     """Rupees the wide lanes may still use on the open line with the OLDEST expiry: what would lapse - the line's left less the floor less the pace of
     the rest (the line's spend without the wide rows, per elapsed day, for the days left); 0.0 unless the lanes are open; never below 0."""
     now = now or now_utc()
-    if not wide_open(now): return 0.0
+    if not wide_open(now, lane): return 0.0
     line = _open_lines(now)[0]; elapsed, days_left = _days(line, now)
     base_day = max(0.0, _f(line["spent_inr"]) - sum(_f(r.get("inr")) for r in wide_rows(now, line))) / elapsed if elapsed > 0 else 0.0
-    room = line["left_inr"] - S("CREDIT_FLOOR_INR", float) - base_day * days_left
+    room = line["left_inr"] - (0.0 if lane == "story" and days_left <= FLOOR_FREE_D else S("CREDIT_FLOOR_INR", float)) - base_day * days_left
     return round(max(0.0, room), 2)
 
-def wide_day(now=None):
+def wide_day(now=None, lane=""):
     """A day's share of the room: the room over the days left less V4b's sweep window (at least 1) - the whole room inside the sweep window."""
-    now = now or now_utc(); room = wide_room(now)
+    now = now or now_utc(); room = wide_room(now, lane)
     if room <= 0: return 0.0
     days_left = _days(_open_lines(now)[0], now)[1]
     return round(room / max(1.0, days_left - S("CREDIT_SWEEP_H", float) / 24), 2)
@@ -743,11 +751,11 @@ def wide_run(lane, est_inr, fn, now=None):
     """The ONE way a lane spends: ("closed", why) | ("failed", words) when it failed today | ("no room", ..) above what is left of the day's share |
     ("quota", ..) at the day's call count (read BEFORE a job starts: one job may pass it by its own calls, no further job starts that day) | else
     fn() inside try -> ("ran", result) or ("failed", words); a failed lane is not tried again the same day (CREDIT_WIDE_FAILED {lane: day})."""
-    now = now or now_utc(); forget(); why = wide_why(now); day = now.strftime("%Y-%m-%d")
+    now = now or now_utc(); forget(); why = wide_why(now, lane); day = now.strftime("%Y-%m-%d")
     if why: return "closed", why
     if _failed().get(lane) == day: return "failed", f"{lane} failed earlier today and is not tried again until tomorrow"
     today = [r for r in wide_rows(now) if _day_of(r) == day]
-    left = wide_day(now) - sum(_f(r.get("inr")) for r in today)
+    left = wide_day(now, lane) - sum(_f(r.get("inr")) for r in today)
     if est_inr > left: return "no room", f"{lane} needs Rs {est_inr:.0f} and the day's share has Rs {max(0.0, left):.0f} left"
     if len(today) >= S("CREDIT_WIDE_CALLS_DAY", int): return "quota", f"{len(today)} wide calls today - the day's quota is reached"
     try: return "ran", fn()
