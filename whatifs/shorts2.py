@@ -279,7 +279,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
     fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r)
     held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE, TRIAL_KEPT) and not str(r.get("status") or "").startswith(VOICE_WAITING) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     run_rows = [(t, r) for t, r in run_rows if STY.UNJUDGED not in str(r.get("status")) and (r.get("status") != MAKING or _cut(r, now))]      # row 22: a judge that is away is no failed film; nor is a film that is being made at this moment
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
@@ -3604,7 +3604,10 @@ def hand_again(now=None):
     from whatifs import release as REL, ladder as LAD
     for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry) or _left_made(x, now))]:
         ep = r["id"]; s = str(r.get("status") or "")
-        if s == "MADE" and REL.records(ep): continue                  # HANGS 3: Publishing has it - its own pass of every tick sees it through
+        if s == "MADE":
+            try:
+                if REL.records(ep): continue                  # HANGS 3: Publishing has it - its own pass of every tick sees it through
+            except Exception as e: log(f"Short {ep}: Release_Sheet could not be read ({scrub(e)[:120]}); tried again next tick", "WARN", ep); continue
         ok_ = str(r.get("checks") or "").strip().lower() == "pass"
         if s == "MADE" and r.get("follow_of"): LAD.order_done(str(r["follow_of"]), ep, now, kept="" if ok_ else HANDOVER_OLD)      # HANGS 3: it is its order's paid Short, as at the end of run() - never bought a second time
         if s == "MADE" and not ok_:

@@ -921,7 +921,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
             read_by = lambda st, codes: [x for x in (judge(st, ep, told, "story_reader") or ([],))[0] if x[0] in codes]; notes = read_by(st, HEAVY)
             if notes:
                 three, found3 = mended(st, found + notes, "THIS IS YOUR REWRITE, AND A NEW READER FOUND A HOLE IN IT. Every beat that is not named here stays word for word as it is.")
-                if three and (len(broken(found3)), len(found3)) <= (len(broken(found)) + len(notes), len(found) + len(notes)): st, found, notes = three, found3, read_by(three, hold) if any(c in hold for c, _x in notes) else []      # is it still there? one more reading, only when it was one that holds
+                if three and (len(broken(found3)), len(found3)) <= (len(broken(found)), len(found) + len(notes)): st, found, notes = three, found3, read_by(three, hold) if any(c in hold for c, _x in notes) else []      # is it still there? one more reading, only when it was one that holds
     if broken(found): raise Held("; ".join(broken(found))[:300])
     if still := [say for c, say in hold.items() if c in [n for n, _x in notes]]: raise Unforgiven(f"after its last mend a reader still finds in it {', '.join(still)}: it is not filmed")
     return ends(st, found + notes)
@@ -1009,14 +1009,20 @@ def _late(st, told):
     try: return bool(broken(faults(st, [q for q in told if q["id"] != st["id"]])))
     except Exception as e: log(f"a story that was written ahead no longer fits the road and is passed over ({type(e).__name__})", "WARN"); return True
 
+def _told_ids():
+    """Story ids that already have a made film or a story-caused refusal (not a single failed seller/machine try)."""
+    from whatifs import shorts2 as SH
+    done = {str(r.get("id")) for r in SH._rows() if SH._made(r) or SH.story_no(r)}
+    return {str(r.get("id")) for r in rows() if str(r.get("short_id") or "") in done}
+
 def _room():
     """How many stories the shelf still takes: STORY_AHEAD_N less those that wait."""
-    told = {str(r.get("id")) for r in rows()}; return S("STORY_AHEAD_N", int) - sum(str(r.get("id")) not in told for r in rows("ahead"))
+    told = _told_ids(); return S("STORY_AHEAD_N", int) - sum(str(r.get("id")) not in told for r in rows("ahead"))
 
 STOCK_LEAST = 3                 # so many ready stories always wait (24 Dec 2026): what is filmed on a day the writer does not answer
 def ready_n(now=None):
     """How many stories lie ready and are not told yet: the first list's and the shelf's."""
-    told = {str(r.get("id")) for r in rows()}; return sum(st["id"] not in told for st in first_list() + shelf(now))
+    told = _told_ids(); return sum(st["id"] not in told for st in first_list() + shelf(now))
 
 def _stock_due(now=None):
     """Fewer than STOCK_LEAST stories lie ready and no credit writes one: the month's money may, one a day, never while paused. What is written now is not paid on the day it is filmed."""
@@ -1064,7 +1070,9 @@ def write_ahead(now=None):
             if n or not _stock_due(t): break
             ep = f"SHA{t:%Y%m%d}"; got = job()      # the least stock, from the month's money
             if got[0] is None: why = f"the month's own story was not kept: {got[1]}"; break
-            quiet(got[0]); keep(got[0], ep, got[1], t, "ahead"); n += 1; break
+            quiet(got[0])
+            if his: got[0]["idea"] = his["id"]
+            keep(got[0], ep, got[1], t, "ahead"); n += 1; break
         silent = status == "ran" and isinstance(got[1], Unjudged)
         if not tries and not silent:
             why = "two were refused in a row"
@@ -1088,7 +1096,7 @@ def _note(st, notes): return "; ".join([st["opened"], st["followed"], *([st["dre
 
 def reopened(st, ep, notes=()):
     """The story as it opens now, on its row. Never raises."""
-    try: store().update(TAB, "short_id", ep, {"note": _note(st, notes), "json": json.dumps(st, separators=(",", ":"))})
+    try: store().update_where(TAB, {"kind": "story", "short_id": ep}, {"note": _note(st, notes), "json": json.dumps(st, separators=(",", ":"))})
     except Exception as e: log(f"Short {ep}: its story's row still has the opening before ({scrub(e)[:120]})", "WARN", ep)
 
 def keep(st, ep, notes=(), now=None, kind="story"):

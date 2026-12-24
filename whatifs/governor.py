@@ -612,7 +612,7 @@ TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one tria
 STORY_TRIAL_MOST_INR = 600.0   # his word, item 1274 (24 Dec 2026), for the story road's one trial (the shoe story, made and not posted): "Yes, up to Rs 600". 0 = the line above stands and every Short of the launch slate counts into it
 TRIAL_END_INR = 5.0            # no call starts in the last rupees: one look of the film judge is about Rs 4
 TRIAL_ORDER_INR = 21.0         # the dearest single order to a maker: a 5 s clip at its bound
-TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
+TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge", "story_view", "film_marks", "four_frames", "cover")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
 _TRIAL = {}                    # the stop of the one film this job makes: a trial's, or since 24 Dec 2026 every story's own ("film": its ceiling, "past": what its earlier tries cost, "mine": what this job paid for it, film_starts); {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
 
 _FILM_LOCK = threading.Lock()

@@ -36,7 +36,9 @@ def _alive(now):
     shorts = {r.get("id"): r for r in st.rows("Specials")}
     for r in shorts.values():
         if not old(parse_iso(r.get("made")) or parse_iso(r.get("ts")), FRESH_H): return "a Short is in its first hours"
-    for r in REL.records():
+    try: rs = REL.records()
+    except Exception: return "release records could not be read"
+    for r in rs:
         made = shorts.get(r.get("id")) or {}
         if r.get("state") in (REL.QUEUED, REL.RETRY, REL.SENDING) and not old(parse_iso(made.get("made")) or parse_iso(r.get("ts")), 24): return "a Short is on its way out"
     if any(r.get("state") == HG.WAITING and not old(parse_iso(r.get("uploaded")), 24) for r in st.rows("HD_Wait")): return "a video waits for its sharp picture"

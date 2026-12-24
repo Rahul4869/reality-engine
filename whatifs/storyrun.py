@@ -71,7 +71,7 @@ def carried():
     from whatifs import governor as G, looks as LK
     most = S("STORY_FILM_MAX_INR", float)
     if most <= 0: return None
-    have = most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in ("writing", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
+    have = most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in ("writing", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks"))
     return max(0.0, have / (1 + AGAIN) - MEAN["people"] * LK.plan_usd() * S("USD_INR", float))
 
 
@@ -364,6 +364,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
                 st, ugly = UGLY.before(st, ep); notes = notes + [f"ugly film: {ugly}"] if ugly else notes
             try: st, eye = PICS.frame_zero(st, ep, wd)
             except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])
+            except Exception: PICS.save(st, ep, wd, first=False); raise
             if eye["status"] == "missed": notes = [*notes, "first_picture: " + eye["why"]]; SH._note_missed(ep, notes)      # it holds nothing: the better opening is made, and its row says so
             if st is not sc["story"] or eye["status"] == "missed": ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
@@ -371,6 +372,8 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         kept = lambda: PICS.save(st, ep, wd, shelf=False)      # its first picture is paid: a film that stops before the others does not pay for it twice
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
+        except ST.Held as e:
+            kept(); return stopped("HELD", scrub(e)[:200])
         except VO.NewVoiceOnce as e:
             kept()
             if SH._voice_tries(rec) > len(SH.VOICE_WAIT_H):      # its last try: set aside, never spoken by another voice
@@ -400,15 +403,15 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         except PICS.Held as e: PICS.save(st, ep, wd); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])      # HELD = the story's own fault, FAILED = the machine's, a seller's or the money's (shorts2.story_no)
         except Exception: PICS.save(st, ep, wd); raise
         finally: TRY.note(ep, v)
+        if ST.shots(st)[0]["start"] != pl["shots"][0]["picture"]: pl["shots"][0]["picture"] = ST.shots(st)[0]["start"]; ST.reopened(st, ep, notes)
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
         G.trial_clips_paid()
         try: made = film(st, v, pl, got, ep, wd)
         except Exception: PICS.save(st, ep, wd); raise
-        CG.reconcile(ep, planned, "short story")
         gf = judged(made, st, v, pl, rec, ep, wd)
         if gf.get("lost"): st, sc, made, gf = _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes)
         PICS.spent(st); SH.step(ep, "file", "1" if gf["ok"] else "h")
-        return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now)
+        return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, planned=planned)
     except Exception as e:
         if rec.get("made") and any(r.get("id") == ep and SH._made(r) for r in SH._rows()): _broke(ep); log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         try: return _ends(ep, key, now, f"the Short failed ({scrub(e)[:100]})", rec, "FAILED", tell=say("story" if isinstance(e, ST.Held) else "money" if isinstance(e, G.NoRoom) else "outside"))
@@ -419,14 +422,17 @@ def _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes):
     the first film when nobody has a better picture, or the money or the job's time says no."""
     from whatifs import shorts2 as SH, storypics as PICS, storyview as VIEW, stranger as STRG
     from whatifs.manage import paused
-    left = SH.time_left_min(); was = made["path"] + ".first"
+    left = SH.time_left_min()
     if (left is not None and left < SH.MAKE_MIN) or (ep not in SH._TRIAL and paused()): log(f"Short {ep}: no time is left to make its weak pictures anew", "WARN", ep); return st, sc, made, gf
     two = VIEW.anew(st, gf["lost"], ep)
     if two is None or not PICS.once_more(two, v["secs"], ep, wd): return st, sc, made, gf
-    shutil.copyfile(made["path"], was)
+    keep = {p: p + ".first" for p in dict.fromkeys([made["path"], made.get("cover") or "", os.path.join(wd, "bed.wav"), os.path.join(wd, "mix.wav"), os.path.join(wd, "captions.ass"), *((made.get("stems") or {}).values())]) if p and os.path.exists(p)}
+    for src, dst in keep.items(): shutil.copyfile(src, dst)
+    restore = lambda: [os.replace(dst, src) for src, dst in keep.items() if os.path.exists(dst)]
     try:
         got = PICS.make(two, v["secs"], ep, wd); film2 = film(two, v, pl, got, ep, wd); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut")); rec["stranger"] = STRG.record(rec.get("stranger"), "first_film", gf["lost"]); gf2 = judged(film2, two, v, pl, rec, ep, wd)
-    except Exception as e: log(f"Short {ep}: its weak pictures could not be made anew ({scrub(e)[:160]}): the first film stays held", "WARN", ep); os.replace(was, made["path"]); return st, sc, made, gf
+    except Exception as e: log(f"Short {ep}: its weak pictures could not be made anew ({scrub(e)[:160]}): the first film stays held", "WARN", ep); restore(); return st, sc, made, gf
+    if any(k in ("story_film", "story_sound") for k, _ in gf2["failed"]) and not any(k in ("story_film", "story_sound") for k, _ in gf["failed"]): restore(); return st, sc, made, gf
     for s, x in zip(pl["shots"], ST.shots(two)): s["picture"] = x["start"]
     ST.reopened(two, ep, [*notes, "two viewers did not understand " + " and ".join(VIEW.POINTS[k] for k in gf["lost"]["lost"]) + ": its weakest pictures were made anew"])
     return two, dict(ST.script(two), story_notes=notes, frame_zero=sc["frame_zero"]), film2, gf2
@@ -470,9 +476,9 @@ def remix(ep, wd=None):
     store().update("Specials", "id", ep, {"file": "drive:" + fid, "sha": REL.sha(made["path"])}); log(f"Short {ep} has a new sound ({found}): {fid} takes the place of {was}, which stays in Drive", episode=ep)
     return {"ok": True, "path": made["path"], "was": was}
 
-def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
+def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, planned=None):
     """The film is made: kept with what it is made of, on record, on the ladder, and handed over - or held when it is broken. Bookkeeping never loses a paid film."""
-    from whatifs import brain as BR, ladder as LAD, opening as OPN, shorts2 as SH, stranger as STRG
+    from whatifs import brain as BR, costguard as CG, ladder as LAD, opening as OPN, shorts2 as SH, stranger as STRG
     def try_(what, f, else_=None):
         try: return f()
         except Exception as x: log(f"Short {ep}: {what} ({scrub(x)[:120]}) - the Short is kept", "WARN", ep); return else_
@@ -485,6 +491,7 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
     if gf["ok"] and not SH._not_checked((g, gf)):      # its cover is finished, and paid, only for a film that goes out: a held one keeps the free cut
         made["cover"], said = try_("its cover was not finished", lambda: COVER.finish(st, ep, wd, made["cover"]), (made["cover"], None))
         if said: rec["stranger"] = try_("what was said of its cover was not written down", lambda: STRG.record(rec.get("stranger"), "cover", said), rec.get("stranger"))
+    if planned is not None: try_("its costs were not reconciled", lambda: CG.reconcile(ep, planned, "short story"))
     rec.update(SH._keep_master(ep, made["path"], made["cover"], now))
     from whatifs import dash as DS
     try_("its dashboard picture was not stored", lambda: DS.put_thumb(ep, made["cover"] or os.path.join(wd, "f0.png")))
