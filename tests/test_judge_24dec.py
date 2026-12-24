@@ -113,3 +113,15 @@ def test_a_sent_back_answer_that_cannot_be_read_gives_way_to_the_next_story_and_
     two.say.update(story_writer=[other(1), "no story"], story_reader=[DULL])
     with pytest.raises(ST.Unforgiven): ST.write("S1")
     two.say.update(story_writer=[other(2), "no story", "no story", "no story", other(2)]); st, notes = ST.write("S2", {"id": "sun", "wish": "one percent of the sun"}); assert st["title"] == title(2) and any(n.startswith("idea: ") for n in notes)
+
+AGAIN = "this is the story of 'X' once more"
+def test_a_dull_idea_between_two_told_ones_does_not_hide_that_the_writer_is_stuck(asked):
+    st = ST.read(other(1)); [ST._refused(st, f"R{i}", why) for i, why in enumerate((AGAIN, "its idea is dull: a phone sorts photos anyway", AGAIN))]; assert [r["short_id"] for r in ST.stuck()] == ["R2", "R0"]
+
+def test_a_stuck_writer_s_told_story_is_thrown_away_before_the_two_questions_and_so_is_the_one_after_a_dull_one(two, monkeypatch):
+    real = ST.faults; monkeypatch.setattr(ST, "faults", lambda st, told=(): real(st, told) + ([("again", AGAIN)] if st["title"] == title(2) else [])); [ST._refused(ST.read(other(5)), f"R{i}", AGAIN) for i in (0, 1)]
+    two.say.update(story_writer=[other(2)], story_reader=[DULL])
+    with pytest.raises(ST.Held, match="once more"): ST.write("S1")
+    assert roles(two) == ["story_writer"]; two.log.clear(); two.say.update(story_writer=[other(1), other(2)])
+    with pytest.raises(ST.Held, match="once more"): ST.write("S2")
+    assert roles(two) == ["story_writer", "story_reader", "story_writer"]      # the told one is not even asked about
