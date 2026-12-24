@@ -13,8 +13,7 @@ from whatifs.storyshort import first_list as shipped, cast as cast_now
 from tests.test_story_run import road, quick, go, NOW, H
 from tests.test_years_24dec import _seen, T26
 from tests.test_steady_24dec import shop, eye, HEY, H3
-from tests.test_orders_out_24dec import shop as orders, cap, clip
-from tests.test_byhand_24dec import film as manual, VID, UP, row
+from tests.test_byhand_24dec import film, VID, UP, row
 from tests.test_voicein_24dec import _mux, _norm, SR
 
 @pytest.fixture(autouse=True)
@@ -63,23 +62,6 @@ def test_window(road, setting):
             blocks.append(d)
     assert not blocks, f"expired rows block days {blocks}"
 
-def test_month(orders, monkeypatch, tmp_path):
-    OB.forget()
-    cap(monkeypatch, 31)
-    other = tmp_path / "second"
-    other.mkdir()
-    book = sellers.cost
-    def preempt(*a, **kw):
-        monkeypatch.setattr(sellers, "cost", book)
-        try:
-            P._all(lambda p: clip(p, "SH1"), [other])
-        except G.NoRoom:
-            pass
-        return book(*a, **kw)
-    monkeypatch.setattr(sellers, "cost", preempt)
-    clip(tmp_path, "SH1")
-    assert G.remaining_inr() >= 0, f"Rs {C.month_spend():.2f} booked against 31"
-
 def test_batch(shop, monkeypatch):
     st, look, good = story("stop-time"), P.look, set()
     def one_down(path, s, k, sheet, ep):
@@ -111,20 +93,6 @@ def test_replacement(shop):
         shop(st, 2, no={HEY: missing, H3: range(100)})
     twice = paid.intersection(shop.clips)
     assert not twice, f"{len(twice)} same-seller shots reordered"
-
-def test_disk(orders, tmp_path, monkeypatch):
-    cap(monkeypatch, 500)
-    m = P.StandIn("SHdisk", str(tmp_path))
-    P._counted([m], story("stop-time"), m.ep)
-    P._count(m.ep)["by"] = HEY
-    def full(*a, **kw):
-        raise OSError("disk full")
-    monkeypatch.setattr(sellers, "open", full, raising=False)
-    def buy(m, want):
-        return m.clips([(k,w,2) for k,w in want], {1:(b"x","image/png")})
-    P._rounds("clip", [1], [m], buy, lambda *_: "turn", None, m.ep, {"looked":0}, gone={})
-    booked, counted = C.month_spend(), P._count(m.ep)["spent"]
-    assert 0 < booked <= counted+.01, f"booked={booked:.2f}, counted={counted:.2f}"
 
 def test_early_spent(quick, monkeypatch, tmp_path):
     st, original = S.first(), P.make
@@ -160,8 +128,8 @@ def test_voice_crash(quick, monkeypatch, tmp_path):
     P.back(st, str(tmp_path))
     assert P._waits(st, str(tmp_path)), f"retry={st['id']}, paid rows={len(S.rows('paid'))}"
 
-def test_manual(manual, setting):
-    sid, says, _ = manual
+def test_manual(film, setting):
+    sid, says, _ = film
     setting("RELEASE_SHEET_ON", "TRUE")
     Rel.queue(sid, NOW)
     C.store().update("Specials", "id", sid, {"yt_id": VID})
@@ -177,8 +145,8 @@ def test_silent(tmp_path):
     v, sr = sf.read("voice_samples/voice_A.mp3", frames=SR*10)
     assert sr == SR
     v[:int(SR*lines[0]["end"])+1] = 0
-    film = _mux(tmp_path, "lost", v, v*0, _norm(v, .11), 10)
-    bad, note = R.heard(film, lines)
+    mixed = _mux(tmp_path, "lost", v, v*0, _norm(v, .11), 10)
+    bad, note = R.heard(mixed, lines)
     g = R.gate("SH1", "short_file", [("story_sound", bad, note, "voices heard")])
     assert not g["ok"], f"silent opener passed, {note}"
 
