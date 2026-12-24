@@ -24,7 +24,7 @@ def test_a_rewrite_without_a_hole_costs_no_further_call(asked):
     assert roles(asked) == ["story_writer", "jury", "story_writer", "story_reader"] and st["why_twice"] == "version 2" and notes == []      # a matter of taste moves nothing: only what a viewer would not follow
 
 def test_a_third_version_that_is_worse_is_not_filmed_and_the_hole_is_said(asked):
-    worse = told(3); FAULTS["no_plant"](worse); FAULTS["silence"](worse); asked.say.update(NOTE, story_writer=[told(1), told(2), worse], story_reader=[HOLE]); st, notes = ST.write("S1")
+    worse = told(3); FAULTS["no_plant"](worse); FAULTS["hero"](worse); asked.say.update(NOTE, story_writer=[told(1), told(2), worse], story_reader=[HOLE]); st, notes = ST.write("S1")
     assert st["why_twice"] == "version 2" and len(notes) == 1 and "a bus driver nobody has seen" in notes[0]
 
 def test_a_draft_that_needed_no_rewrite_is_not_read_again(asked):
@@ -61,12 +61,12 @@ def test_an_untrue_line_a_long_calm_a_lost_hero_and_an_unfelt_body_are_mended_in
     asked.say["jury"] = [NEW]; ST.write("S1"); system, again = asked.log[1][1], asked.log[2][2]; assert all(f'"{k}"' in system for k in (*NEW, "dream"))
     assert all(w in again for w in ("Every lie weighs a ton", "his lies lift him", "from second 20 to second 33", "from second 12 to second 23", "hears or sees that it is cold", "with the sound off nobody knows"))
 
-@pytest.mark.parametrize("k, said", [("untrue", "his lies lift him"), ("all_well", "from second 20 to second 33"), ("hero_gone", "from second 12 to second 23")])
-def test_an_untrue_line_a_long_calm_and_a_lost_hero_are_heavy(asked, k, said):
+@pytest.mark.parametrize("k, said", [("untrue", "his lies lift him"), ("hero_gone", "from second 12 to second 23")])
+def test_an_untrue_line_and_a_lost_hero_are_heavy(asked, k, said):
     asked.say.update(NOTE, story_writer=[told(1), told(2), told(3)], story_reader=[{k: NEW[k]}, {}]); st, notes = ST.write("S1"); assert st["why_twice"] == "version 3" and notes == [] and said in asked.log[4][2]
 
 def test_what_no_body_feels_or_one_sense_misses_is_a_note(asked):
-    asked.say.update(NOTE, story_writer=[told(1), told(2)], story_reader=[{k: NEW[k] for k in ("unfelt", "one_sense")}]); ST.write("S1"); assert roles(asked) == ["story_writer", "jury", "story_writer", "story_reader"]      # not heavy: no third version is paid
+    asked.say.update(NOTE, story_writer=[told(1), told(2)], story_reader=[{k: NEW[k] for k in ("unfelt", "one_sense", "all_well")}]); ST.write("S1"); assert roles(asked) == ["story_writer", "jury", "story_writer", "story_reader"]      # not heavy: no third version is paid
 
 def test_what_a_viewer_pictures_for_himself_is_kept_as_a_note_and_never_pays_a_rewrite(asked):
     asked.say["jury"] = [{"dream": "I stop time and pull my own dog off the road"}]; st, notes = ST.write("S1"); assert roles(asked) == ["story_writer", "jury"] and notes == [] and "pull my own dog off the road" in ST._note(st, notes)
@@ -74,4 +74,4 @@ def test_what_a_viewer_pictures_for_himself_is_kept_as_a_note_and_never_pays_a_r
     asked.log.clear(); asked.say["jury"] = [{}]; st, notes = ST.write("S3"); assert "dream" not in ST._note(st, notes)      # not answered = not said
 
 def test_the_book_tells_the_writer_to_leave_the_viewer_dreaming():
-    b = ST.book(); assert "HE DREAMS ON (item 1137" in b and "what would I do with it" in b
+    b = ST.book(); assert "he dreams on: when the film is over the viewer thinks of what HE would do with it" in b.split("## 3. RULES THAT HOLD")[1].split("## 4.")[0]

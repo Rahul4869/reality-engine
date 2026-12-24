@@ -17,6 +17,7 @@ SPARED = 2                      # A MEND for a film that is paid already, never 
 MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
 STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
          "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
+WIDE = {"Simple softly blurred background, few props, 35 mm lens.": "A wide, deep picture, sharp to the horizon, few props."}      # a great or a strange story shows its world; a blurred background made it small (24 Dec 2026)
 NOBODY = " Nobody else is in the picture."
 THING = ("Warm stylised 3D animated-feature look, vertical 9:16, soft rounded shapes, matte surfaces. ONE thing, very large, near the camera, in the middle third of the picture; behind it the whole place, simple and clear, few things in it."
          + NOBODY + " Nothing in it is written: no text, no letters.")      # the pictures made by hand on 23 Dec 2026: a thing small before a blurred place loses both
@@ -25,6 +26,7 @@ FRAMED = re.compile(r"\b(?:close|near|wide|low|high|above|below|front|side|behin
 UNWRITTEN = re.compile(r"Nothing in (?:the picture|it) is written: no text, no letters\.")      # ... but for a word that stands on a thing in the cover's picture (storycover.word)
 LIGHT = {"PLAYFUL": "Honey-coloured light, bright clear colours, one warm and one cool colour.", "EPIC": "Huge sky, gold light against deep teal, wind in hair and cloth.",
          "TENDER": "Blue dusk against one warm lamp, soft edges, floating dust in the light.", "MYSTERY": "Violet and deep blue evening, never black, one strange coloured light, long soft shadows."}
+FIRST_LIGHT = {"TENDER": "Golden late sun, bright and clear, one warm lamp, soft edges.", "MYSTERY": "Bright clear evening, violet and gold, one strange coloured light, the whole figure well lit."}      # a phone shows a dark first picture as a black tile: picture 1 is bright in every mood (24 Dec 2026)
 SHEET = ("Character reference picture, one single figure, whole body from head to shoes, standing, seen from the front, large in the picture. {words} Arms a little away from the body, both open hands visible. " + STYLE.split(" One clear")[0]
          + " Plain cream studio background, nothing else in the picture, no text.")
 STYLE_A = STYLE.replace("slightly large heads and hands", "slightly large heads").replace("the people large", "the animal large")      # an animal has no hands: no word of them goes out for one, else the maker draws them
@@ -35,6 +37,7 @@ NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, 
 STILL_CAMERA, WHOLE = "The camera stays still.", "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move"
 CLIP_ALWAYS = (f"Character animation of a modern animated feature film, movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
                f"{WHOLE}; nobody and nothing comes in from the edges.")
+ENTERS = re.compile(r"\b(?:enter|arriv|appear|join)\w*|\b(?:com|walk|run|step|fl(?:y|i)|burst|storm|rush|jump|roll|slid|crash|swing|climb|fall|lean|reach|press|pour)\w* (?:in|into|through|down|up|out of)\b", re.I)      # somebody or something comes in, and the clip is not told that nothing may
 CLIP_ANIMAL = CLIP_ALWAYS.replace("faces, hair, clothes, hands and the place", "face, fur and the place").replace(WHOLE, "the animal keeps its four legs, its ears and its tail")
 THING_ALWAYS = "A shot of a modern animated feature film, movement from the very first frame. One continuous shot, no cut, nobody comes in, nothing is written."
 CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I), "a jolt in the chest"),      # words that made a clip draw what nobody asked for (seen on the machine, 23 Dec 2026): white lines and hearts on the chest,
@@ -89,6 +92,15 @@ def _present(text, st, figs):
     parts = [p for p in re.split(r"(?<=[,;:.!?])\s+", str(text or "")) if not any(rx.search(p) for rx in away)]
     return " ".join(parts).rstrip(" ,;:")
 
+def light(st, k):
+    """The light of picture k: its mood's, and the first one's bright in every mood."""
+    m = _mood(st, k); return (FIRST_LIGHT.get(m) if k == 1 else None) or LIGHT[m]
+
+def _look(words, mood):
+    """The look for this mood: the great and the strange ones wide and sharp, the others near with a soft background."""
+    for near, wide in WIDE.items(): words = words.replace(near, wide) if mood in ("EPIC", "MYSTERY") else words
+    return words
+
 def picture_words(st, k, short=False):
     """The words of shot k's picture. short = for the bought maker: the same words, the scene first, inside the length of its request."""
     x = ST.shots(st)[k - 1]; figs = x["figures"]; place = next(p["words"] for p in st["places"] if p["id"] == x["place"]); who = _who(st, figs); beasts = animals(st, figs)
@@ -101,12 +113,12 @@ def picture_words(st, k, short=False):
     if figs and x.get("part"): same = f"Only {x['part']} of {_and(who)} is seen, exactly as in the reference picture: same skin, same clothes; all the rest is outside the picture."
     if x.get("bubble"): same = " ".join(t for t in (same.replace("ONE time in the new picture", "ONE time beside the bubble"), _stop(x["bubble"]) if x["bubble"].startswith("TWO ") else f"Inside ONE large thought bubble: {_stop(x['bubble'])}") if t)
     if x.get("crowd"): same = " ".join(t for t in (same, f"Far behind, small: {_stop(x['crowd'])}") if t)
-    never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = (STYLE_A if len(beasts) == len(figs) else STYLE) if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
+    never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = _look(STYLE_A if len(beasts) == len(figs) else STYLE, _mood(st, k)) if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
     if on := COVER.word(st, k): style = UNWRITTEN.sub(f"One thing alone is written in it: {on}, spelled exactly so, in large thick clear letters, painted on the thing it belongs to and lit with it. No other letters.", style)
     if short:
         from whatifs import looks as LK, samplekinds as SK
-        return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, never, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)]) if t)), SK.text_most("pic_google"))
-    return " ".join(t for t in (ref, "Draw a new picture." if ref else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)], never) if t)
+        return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, never, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, light(st, k)) if t)), SK.text_most("pic_google"))
+    return " ".join(t for t in (ref, "Draw a new picture." if ref else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, light(st, k), never) if t)
 
 def clip_words(st, k):
     """The words of shot k's clip: the cause and what the body does, how it ends, and what stays the same. Nobody who is not in the picture is named."""
@@ -114,6 +126,7 @@ def clip_words(st, k):
     moves = ", ".join(p for p in re.split(r"\s*[,;]\s*", x["camera"]) if MOVES.search(p)) if x["hero"] or not x["figures"] else ""; cam = f"The camera: {_stop(moves)}" if moves else ""
     beasts = animals(st, x["figures"]); body = CLIP_ANIMAL if beasts and len(beasts) == len(x["figures"]) else CLIP_ALWAYS.replace(WHOLE, WHOLE.replace("everybody", "every person") + "; the animal keeps its four legs") if beasts else CLIP_ALWAYS
     always = body.replace(STILL_CAMERA, cam or STILL_CAMERA) if x["figures"] else " ".join(t for t in (cam, THING_ALWAYS) if t)
+    if ENTERS.search(act + " " + end): always = always.replace("; nobody and nothing comes in from the edges", "").replace(", nobody comes in", "")
     if x.get("part"): always = always.replace(WHOLE, f"only {x['part']} is seen, all through the shot")
     if x.get("crowd"): always += f" Far behind, small: {_stop(x['crowd'])}"
     w = " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", always) if t)
@@ -500,11 +513,16 @@ def _draw(st, ks, ep, by, refs, tally, gone):
 
 FIRST = "first"                    # the files of the first picture that waits for make: itself, and what was said of it
 
+def _nearer(said, st):
+    """How many telling words of what a stranger said of a first picture belong to that picture or to the story's power: which of two that nobody fully understood is the better one."""
+    return len(ST.own(" ".join(str(v) for v in (said.get("answer") or {}).values())) & (ST.own(st["power"] + " " + st["rule"]) | ST.own(ST.shots(st)[0]["start"])))
+
 def frame_zero(st, ep, wd):
     """THE FIRST PICTURE, before a word is spoken or anything else is drawn: looked at for faults, then shown to a stranger who knows nothing (stranger.first). One he does not understand, or that cannot be made whole, gives way to the
-    other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither. The picture waits in `wd` for make. Raises Held when none could be made whole."""
+    other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither, and the film goes on with the better of the two (24 Dec 2026: it holds nothing, its row says it).
+    The picture waits in `wd` for make. Raises Held when none could be made whole."""
     from whatifs import stranger as STRG
-    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st      # an earlier try of this film (back) had settled how it opens
+    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st; tried = []      # an earlier try of this film (back) had settled how it opens
     try:
         for turn in (0, 1):
             gone = {}; was = brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
@@ -513,11 +531,15 @@ def frame_zero(st, ep, wd):
                 p = os.path.join(wd, FIRST + ".png"); None if was else shutil.copyfile(got[1][0], p)
                 with open(os.path.join(wd, FIRST + ".json"), "w") as f: json.dump({"start": ST.shots(st)[0]["start"], "said": got[1][1], "tally": tally}, f)
                 if said["status"] != "missed": return st, said
+                for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}.{x}"), os.path.join(wd, f"{FIRST}_{turn}.{x}"))
+                tried.append((_nearer(said, st), -turn, st, said))
             other = None if turn else _other(st)
-            if not other:
-                if gone: raise _no(gone)
-                return st, said
+            if not other: break
             st = other
+        if not tried: raise _no(gone)
+        _n, turn, st, said = max(tried, key=lambda t: t[:2])
+        for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}_{-turn}.{x}"), os.path.join(wd, f"{FIRST}.{x}"))
+        return st, dict(said, why=f"{said['why']}; " + (f"both openings were missed, the better one is used ({st.get('opened') or 'its own first beat'})" if len(tried) > 1 else "it has no other whole opening and goes on with this one"))
     finally:
         for m in by: m.close()
 

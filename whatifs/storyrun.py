@@ -60,6 +60,16 @@ def lines(base, shots=None, seconds=None):
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 
 
+def carried():
+    """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people
+    too. None = no ceiling. The writer is told: a story past it is written and spoken, and then not begun."""
+    from whatifs import governor as G, looks as LK
+    most = S("STORY_FILM_MAX_INR", float)
+    if most <= 0: return None
+    have = most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in ("writing", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
+    return max(0.0, have / (1 + AGAIN) - MEAN["people"] * LK.plan_usd() * S("USD_INR", float))
+
+
 # ------------------------------------------------------------------ the plan and the film
 def topic_line(st):
     """The film's own question in at most eight words, for the small line in the picture: the title, else its other_title, else one of the two without its "What if you were" (the other one first); "" when none of them says
@@ -75,7 +85,7 @@ def plan(st, v):
     """The Short's plan as every reader of it knows it (the footage, the learning's line map, the captions): one shot a cut of the voices' own clock, the words of the opening above it until the first cut."""
     from whatifs import formats as FMT
     own, must, f = set(ST.pictures(st)), set(ST.filmed(st)), FMT.SHORTS[FORM]
-    shots = [{"i": i, "beat": c["beat"] - 1, "start": c["start"], "end": c["end"], "slow": 1.0, "src": "picture" if i + 1 in own else "same", "type": "kling" if i + 1 in must else "still", "picture": x["start"], **({"near": True} if x.get("near") else {}), **({"lifted": n} if (n := LIFT.looks(x)) else {}), **({"cover": n} if i == 0 and (n := COVER.pictures(st)) else {})}
+    shots = [{"i": i, "beat": c["beat"] - 1, "start": c["start"], "end": c["end"], "slow": 1.0, "src": "picture" if i + 1 in own else "same", "type": "kling" if i + 1 in must else "still", "picture": x["start"], **({"near": True} if x.get("near") else {}), **({"move": x["move"]} if x.get("move") else {}), **({"lifted": n} if (n := LIFT.looks(x)) else {}), **({"cover": n} if i == 0 and (n := COVER.pictures(st)) else {})}
              for i, (x, c) in enumerate(zip(ST.shots(st), v["clock"]))]
     return {"format": FORM, "story": True, "seconds": v["seconds"], "loop_at": v["seconds"], "scenes": [], "shots": shots, "promise": {"text": st["screen"]},
             "topic": {"text": topic_line(st), "at": [[0.0, TOPIC_S], [max(TOPIC_S, v["seconds"] - TOPIC_END_S), v["seconds"]]]}, "top_s": max(1.2, shots[0]["end"]), "premise": st["title"],
@@ -313,10 +323,10 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             if out := shut(""): return out
             try: st, eye = PICS.frame_zero(st, ep, wd)
             except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])
-            if st is not sc["story"]: ST.reopened(st, ep, notes)
+            if eye["status"] == "missed": notes = [*notes, "first_picture: " + eye["why"]]; SH._note_missed(ep, notes)      # it holds nothing: the better opening is made, and its row says so
+            if st is not sc["story"] or eye["status"] == "missed": ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
-        if sc["frame_zero"]["status"] == "missed": PICS.save(st, ep, wd, shelf=False, first=False); return stopped("HELD", SH.UNSEEN + ": " + sc["frame_zero"]["why"])
         kept = lambda: PICS.save(st, ep, wd, shelf=False)      # its first picture is paid: a film that stops before the others does not pay for it twice
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
@@ -383,19 +393,13 @@ def _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes):
 def _title(key): return next((str(r.get("title") or "") for r in store().rows("Specials") if str(r.get("id")) == key), "")
 
 def _told(ep, why, brk):
-    """One line to him about a story whose pictures or clips kept a fault: it is not posted, and its place is owed. A first picture nobody understood is tried again by itself hours later: no word, until the story steps back behind the others."""
+    """One line to him about a story whose pictures or clips kept a fault: it is not posted, and its place is owed."""
     try:
         from whatifs import notify as NT, shorts2 as SH
         if why.startswith(SH.WAITS):
             half = "free machine" in why; NT.send("slot_skipped", f"The free machine stopped in the middle of a film, and the month's money does not hold the bought rest ({why.split(': ', 1)[-1]}). The film keeps what it has and is tried again by itself. Nothing for you to do." if half else
                     "The seller of our moving pictures did not deliver all shots of a film today. The film keeps what it has and is finished by itself at its next try, all of it by one maker, so that it looks the same from start to end. Nothing for you to do.",
                     episode=ep, dedupe_key=f"special|waits{'' if half else '2'}|{now_utc():%Y-%m}"); return
-        if why.startswith(SH.UNSEEN):
-            name = next((str(r.get("id")) for r in ST.rows() if str(r.get("short_id")) == ep), ""); st = next((x for x in ST.first_list() if x["id"] == name), None)
-            if st:
-                mine = {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name}; n = sum(ST.missed(r) for r in SH._rows() if str(r.get("id")) in mine)
-                if n % ST.FIRST_MISSES == 0: NT.send("slot_skipped", f"The first picture of '{st['title']}' was understood by nobody {n} times, so the next story is made first. Nothing was posted. Nothing for you to do.", episode=ep, dedupe_key=f"special|{ep}")
-                return
         NT.send("slot_skipped", f"A new Short was stopped while its pictures were made: {why}. It is not posted; " + ("the follow-up of that winner is still open." if brk else "its place in the month is owed."), episode=ep, dedupe_key=f"special|{ep}")
     except Exception as x: log(f"the line about the stopped Short {ep} was not sent: {scrub(x)[:120]}", "WARN", ep)
 

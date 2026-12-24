@@ -18,17 +18,13 @@ def row(at, status, made=False, story="a"):
     core.store().append("Specials", [{"id": "SH" + at.replace(" ", "").replace(":", "").replace("-", ""), "kind": "short", "ts": ts, "status": status, "slate": f"{ST.MARK}{story}", "format": "D", "made": ts if made else ""}])
 
 # ------------------------------------------------------------------ a fault of one story
-@pytest.mark.parametrize("status, made", [("HELD (held: a fault stays in the picture of shot 3 (hands: six fingers))", False), (f"HELD (held: {SH.UNSEEN}: a cake?)", False), ("HELD (held: after its last mend a reader still finds in it an untrue line)", False),
+@pytest.mark.parametrize("status, made", [("HELD (held: a fault stays in the picture of shot 3 (hands: six fingers))", False), ("HELD (held: after its last mend a reader still finds in it an untrue line)", False),
                                           ("FILE_HELD (film_verdict)", True), ("FILE_HELD (short_stranger)", True), ("HELD (story_safety)", True)])
 def test_a_refused_film_never_stops_the_next_one(due, status, made): row("03:25", status, made); assert due("05:00") == (True, "")
 
 def test_two_refused_films_are_enough_for_one_india_day(due):
     row("03:25", "FILE_HELD (film_verdict)", True); row("11:39", "HELD (story_safety)", True); ok, why = due("15:00"); assert not ok and "refused today" in why and "the next one comes tomorrow" in why
     assert due("19:03")[0]                                         # 00:33 in India: another day
-
-def test_a_first_picture_nobody_understood_is_half_a_try(due):
-    for at in ("03:00", "04:00", "05:00"): row(at, f"HELD (held: {SH.UNSEEN}: a cake?)")
-    assert due("06:00")[0]; row("06:10", f"HELD (held: {SH.UNSEEN}: a cake?)"); assert not due("07:00")[0]
 
 def test_a_judge_that_says_no_to_everything_stops_the_road_after_five_and_he_is_told(due):
     for i, at in enumerate(("2026-12-26 03:00", "2026-12-26 08:00", "2026-12-27 03:00", "2026-12-27 08:00")): row(at, "FILE_HELD (film_verdict)", True, f"s{i}")

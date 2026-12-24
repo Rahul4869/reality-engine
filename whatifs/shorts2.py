@@ -185,9 +185,7 @@ def even_out(now, outs):
 
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 STALLED_WAIT_H = 6                      # ... while every Short is a story, after a fault of the machine, a seller or the money (help desk 4, 24 Dec 2026). A fault that lies in one story (story_no) makes nobody wait:
-STORY_NOS_DAY, STORY_NOS_ROW = 2, 5     # the next one starts at once - but a judge that says no to everything never spends the month: so many refused films an India day (a first picture nobody understood is half a one), and so many in a row stop the Shorts as three broken jobs do
-UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
-UNSEEN_WAIT_H = 6
+STORY_NOS_DAY, STORY_NOS_ROW = 2, 5     # the next one starts at once - but a judge that says no to everything never spends the month: so many refused films an India day, and so many in a row stop the Shorts as three broken jobs do
 WAITS = "waits for its maker"      # ... of a film its maker left half made (storypics): the free machine while the month does not hold the bought rest, or the maker of its clips, a day: it keeps what it has, and that is no failed try
 JUDGE_WAIT_H = 1                         # ... and one whose judge did not answer: the next tick (storyshort.UNJUDGED)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
@@ -196,7 +194,7 @@ def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      
 
 STORY_NO = ("film_verdict", "short_stranger", "story_safety")      # the checks of a finished film whose no lies in its story
 def story_no(r):
-    """Did this film of the story road end by a fault of its own story: its text, a picture that kept its fault, a first picture nobody understood, the judge's no? Else it was the machine, a seller, the money or a judge that is away."""
+    """Did this film of the story road end by a fault of its own story: its text, a picture that kept its fault, the judge's no? Else it was the machine, a seller, the money or a judge that is away."""
     from whatifs import storyshort as STY
     s = str(r.get("status") or "")
     if not str(r.get("slate") or "").startswith(STY.MARK) or STY.UNJUDGED in s or _refused(r): return False
@@ -279,11 +277,10 @@ def cadence(now=None, skip_wait=False, ahead=False):
         if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
     if made and not skip_wait and now < (MU.due_from(max(made), apart) if even else max(made) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r)
-    held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
+    held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     run_rows = [(t, r) for t, r in run_rows if STY.UNJUDGED not in str(r.get("status")) and (r.get("status") != MAKING or _cut(r, now))]      # row 22: a judge that is away is no failed film; nor is a film that is being made at this moment
-    if any(STY.missed(r) for _, r in run_rows): ready = STY.ready_ids(); run_rows = [(t, r) for t, r in run_rows if not (STY.missed(r) and str(r.get("slate") or "")[len(STY.MARK):] in ready)]      # 24 Dec 2026: two such misses and one refusal stood the road still for eight days
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     nos = sum(1 for t, r in run_rows if t in run_ and own(r))
@@ -294,8 +291,8 @@ def cadence(now=None, skip_wait=False, ahead=False):
             return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
     if not skip_wait:
         from whatifs.notify import IST
-        nos = sum(0.5 if UNSEEN in str(r.get("status")) else 1 for t, h, r in mine if h and (not fresh or t > fresh) and own(r) and t.astimezone(IST).date() == now.astimezone(IST).date())
-        if nos >= STORY_NOS_DAY: return False, f"{nos:g} films of stories were refused today (India time): the next one comes tomorrow"
+        nos = sum(1 for t, h, r in mine if h and (not fresh or t > fresh) and own(r) and t.astimezone(IST).date() == now.astimezone(IST).date())
+        if nos >= STORY_NOS_DAY: return False, f"{nos} films of stories were refused today (India time): the next one comes tomorrow"
     till = lambda t, w: t + dt.timedelta(hours=w)
     waits = [(t, w) for t, w in held if now < till(t, w) and (not made or t > max(made))]
     if waits and not skip_wait:

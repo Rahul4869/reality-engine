@@ -97,7 +97,7 @@ def says(r): return " | ".join(LIFT.wrong(ST.read(r)))
 
 def test_a_thing_is_never_seen_twice():
     assert says(last(lifted=[one()])) == "" and "lifted" not in codes(ST.read(last(lifted=[one()])))
-    r = last(lifted=[one()], same=1); assert "one would see it twice" in says(r) and "lifted" in codes(ST.read(r)) and "lifted" in ST.SIZE
+    r = last(lifted=[one()], same=1); assert "one would see it twice" in says(r) and "lifted" in codes(ST.read(r))
     assert says(last(lifted=[one()], same=1, near="the open window")) == "" and "twice" in says(last(lifted=[one()], same=1, near="the red kettle"))
     x = one(how="shakes"); del x["from"], x["to"]; assert says(last(lifted=[x], same=1)) == "" and "from where it comes" in says(last(lifted=[x])); x["how"] = "slides"; assert "only shake" in says(last(lifted=[x], same=1))
     f = raw()["figures"][0]["id"]; r = last(lifted=[one(of=f)]); assert says(r) == ""; r["beats"][-1]["shots"][-1]["figures"] = [f]; assert "would see two" in says(r)

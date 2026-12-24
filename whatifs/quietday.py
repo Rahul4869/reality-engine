@@ -80,11 +80,10 @@ def wake():
 
 def _preprod(now):
     """Pre-production's look (it was a job of its own every hour: a paid minute beside a clock that has the tabs read). A yes starts its workflow, once an hour at most;
-    that job looks again before it pays anything."""
+    that job looks again before it pays anything. In his pause it says yes for the free credit's stories alone (preprod.run, GAP A row 1)."""
     from whatifs import preprod as PP
-    from whatifs.manage import paused
     last = parse_iso(S("PREPROD_ASKED_AT"))
-    if (last and (now - last).total_seconds() < LOOK_MIN * 60) or paused() or PP.run(check_only=True) != "yes": return False
+    if (last and (now - last).total_seconds() < LOOK_MIN * 60) or PP.run(check_only=True) != "yes": return False
     from whatifs import builds as BLD
     if BLD.dispatch("preprod.yml", {}): set_setting("PREPROD_ASKED_AT", iso(now)); return True
     return False

@@ -124,7 +124,7 @@ def test_the_clock_starts_pre_production_and_no_schedule_looks_beside_it(quiet, 
     QD.after("idle", M(20), M(21)); assert len(sent) == 1                                             # its job runs or was just asked for: once an hour at most
     QD.after("idle", M(70), M(71)); assert len(sent) == 2
     ans[0] = "no"; QD.after("idle", M(140), M(141)); assert len(sent) == 2
-    ans[0] = "yes"; monkeypatch.setattr(MG, "paused", lambda: True); QD.after("paused", M(300), M(301)); assert len(sent) == 2      # never in a pause
+    monkeypatch.undo(); assert PP.run(check_only=True) in ("yes", "no")      # in a pause the job's own look answers, and says yes for the free credit's stories alone: tests/test_gap_a1_24dec.py
 
 # ------------------------------------------------------------------ 1d. the learning run: a tab read once is kept a minute, and nothing is installed it never asks for
 def test_the_learning_run_keeps_its_reads_as_the_clock_does(monkeypatch, tmp_path, setting):

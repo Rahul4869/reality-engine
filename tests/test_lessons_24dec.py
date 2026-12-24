@@ -26,22 +26,22 @@ def test_and_he_is_told_so_in_the_same_words(monkeypatch):
     said = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: said.append(text)); film("SH0", 15, 15); assert COLD.tell(NOW) == 1 and "to almost nobody yet" in said[0] and "(15 views)" in said[0]
 
 
-# ------------------------------------------------------------------ 2. the second form plays in one place, and that is no fault there
-def test_one_place_breaks_a_story_of_form_a_and_none_of_form_b(setting):
+# ------------------------------------------------------------------ 2. one place is no fault in any form (RULES_CHECK_FILMS, row 4: places made no difference in 27 pairs)
+def test_one_place_breaks_no_story():
     r = raw(); r["places"] = r["places"][:1]; spot = r["places"][0]["id"]
     for b in r["beats"]:
         b["place"] = spot
         for x in b["shots"]: x.pop("place", None)
-    st = ST.read(r); codes = lambda: {c for c, _s in ST.faults(st)}; assert "one_room" in codes(); setting("STORY_FORM", "B"); assert not codes() & {"one_room", "places", "situations"}
+    st = ST.read(r); codes = lambda: {c for c, _s in ST.faults(st)}; assert not codes() & {"one_room", "places", "situations"}
 
 
 # ------------------------------------------------------------------ 5, 10, 11, 12. the rule book
 def test_the_book_says_what_the_owner_and_the_readers_taught():
     book, crit = ST._file("STORY_BRAIN.md"), ST._file("CRITIQUE.md")
     assert "never built that way again" not in book and "One film is a hint, never a rule. Avoid a way of building a beat only when viewers left at it in two or more of our films with 900 views or more." in book
-    assert "- the viewer would have to READ a phone or a slip of paper to understand it: let the message fly as a thing, or be spoken. And first the joy of the power, then its price." in book.split("## 3. BUILD")[0].split("## 2.")[1]
-    assert "- THE LOST ORANGE SOCK lies or hangs somewhere once in every film" in book.split("## 4.")[0].split("HIS ONE WEAKNESS")[1]
-    assert crit.rstrip().endswith("two comparisons in one line; a sight nobody can picture.") and "facts read over pictures while nothing happens to YOU" in crit
+    assert "- the viewer would have to READ a phone or a slip of paper to understand it: let the message fly as a thing, or be spoken." in book.split("## 3. ")[0].split("## 2.")[1]
+    assert "The lost orange sock may lie somewhere, never worth a picture of its own." in book.split("## 4. HINTS")[1].split("## 5.")[0]
+    assert "two comparisons in one line; a sight nobody can picture.\n# THE SECOND (of a made-up draft, a great and funny one" in crit and crit.rstrip().endswith("the joy of the power carries it.") and "facts read over pictures while nothing happens to YOU" in crit
 
 
 # ------------------------------------------------------------------ 6, 7. a memory that counts, and the first seconds
