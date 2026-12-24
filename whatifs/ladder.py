@@ -53,7 +53,7 @@ def keep(ep, wd, sc, pl, tl):
                     p = os.path.join(wd, name)
                     if os.path.exists(p): f.write(p, name); clips += name.endswith(".mp4")
             for name in sorted(os.listdir(wd)):
-                if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", name) or (name == "voice.wav" and (sc or {}).get("story")): f.write(os.path.join(wd, name), name)      # its voices: storyrun.remix gives the film another sound without them being read again
+                if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", name) or (name in ("voice.wav", "sound_voice.flac", "sound_music.flac", "sound_effects.flac") and (sc or {}).get("story")): f.write(os.path.join(wd, name), name)      # its sound in three files (storysound.tracks); its voices: storyrun.remix gives the film another sound without them being read again
             f.writestr("short.json", json.dumps({"id": ep, "script": {k: (sc or {}).get(k) for k in ("title", "promise", "beats") + (("story",) if (sc or {}).get("story") else ())}, "plan": pl, "timeline": tl}, ensure_ascii=False, default=str))
         if not clips: raise RuntimeError("no clip was found to keep")
         fid, _url = PUB.drive_upload(z, f"{ep}_footage.zip")

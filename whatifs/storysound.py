@@ -300,7 +300,7 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
     hits go down under its words. What we have no recording of is left out, never made ("left_out"). Returns {path, kind, score, curve, left_out}: the curve goes with the clips' own sounds, score["pulses"] to the picture that swells with the heart."""
     import soundfile as sf
     from whatifs.shortab import BED_RMS
-    sc = score(st, clock, total); n = max(2, int(float(total) * _SR)); rng = _rng(seed, "story"); out = np.zeros(n); low = under(voice, n); none = set(); live = 1.0 - _gate(n, sc["dead"], 0.003, 0.003)
+    sc = score(st, clock, total); n = max(2, int(float(total) * _SR)); rng = _rng(seed, "story"); out = np.zeros(n); mus = np.zeros(n); low = under(voice, n); none = set(); live = 1.0 - _gate(n, sc["dead"], 0.003, 0.003)
     alone = ROOM_UNDER + (ALONE - ROOM_UNDER) * _gate(n, [(a, b) for a, b, _m, how in sc["music"] if how == "out"], 0.02, 0.25)
     for a, b, words in sc["rooms"]:
         i0, i1 = int(a * _SR), min(n, int((b + ROOM_OUT_S) * _SR))
@@ -312,12 +312,12 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
     for a, b, mood, how in sc["music"]:
         if how == "out": continue
         i0, i1 = int(a * _SR), min(n, int((b + 0.25) * _SR))
-        if how == "heart": out += heart_tune([t for t in sc["pulses"] if a - 1e-6 <= t < b], mood, n); continue
+        if how == "heart": x = heart_tune([t for t in sc["pulses"] if a - 1e-6 <= t < b], mood, n); out += x; mus += x; continue
         if mood not in beds: got = music(mood, n) if music else None; since[mood] = i0 if got is not None and len(got) >= n else 0; beds[mood] = _rms(np.asarray(got[:n], np.float64), BED_RMS) if got is not None and len(got) >= n else tune(mood, n, rng)
-        out[i0:i1] += beds[mood][i0 - since[mood]:i1 - since[mood]] * cut[i0:i1] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25)
+        x = beds[mood][i0 - since[mood]:i1 - since[mood]] * cut[i0:i1] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25); out[i0:i1] += x; mus[i0:i1] += x
     for k, b, a, e, _own in _beats(st, clock):
         x = two(b["sound"]["event"], mood_at(st, k), e - a - 0.1)
-        if x is not None: _put(out, a, x, 0.33)
+        if x is not None: _put(out, a, x, 0.33); _put(mus, a, x, 0.33)
     out = out * low; body = np.zeros(n)
     for t, what, g in [(t, "heart", g) for t, g, _k in sc["hearts"]] + [(t, "breath", BREATH_PEAK * g) for t, g in sc["breaths"]] + [(t, what, HIT_PEAK) for t, what in sc["hits"]] + [(t, "<" + what, HIT_PEAK) for t, what in sc["backwards"]]:
         x = _rec(what.lstrip("<"))
@@ -329,9 +329,21 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         if 0 < i < len(x) and j < n and low[j:j + len(x) - i].min() < 0.9: x = x * np.interp(np.arange(len(x)) / _SR, [i / _SR, i / _SR + TAIL_S], [1.0, TAIL_LEFT])
         _put(body, t, x, g * library().get(what.lstrip("<"), {}).get("level", 1.0))
     if none: from whatifs.core import log; log(f"a story's sound: no recording of {', '.join(sorted(none))}: left out", "WARN")
-    out += body * (1.0 - (1.0 - low) * DUCK_HITS); out *= hush(sc, n); ramp = max(1, int(0.004 * _SR)); out[:ramp] *= np.linspace(0, 1, ramp)
-    sf.write(path, np.stack([out, out], 1).astype(np.float32), _SR, subtype="FLOAT")
-    return {"path": path, "kind": "story", "score": sc, "curve": curve(sc, n), "left_out": sorted(none)}
+    out += body * (1.0 - (1.0 - low) * DUCK_HITS); mus *= low; ramp = max(1, int(0.004 * _SR)); only = os.path.splitext(path)[0] + "_music.wav"
+    for x in (out, mus): x *= hush(sc, n); x[:ramp] *= np.linspace(0, 1, ramp)
+    sf.write(path, np.stack([out, out], 1).astype(np.float32), _SR, subtype="FLOAT"); sf.write(only, mus.astype(np.float32), _SR, subtype="FLOAT")
+    return {"path": path, "music": only, "kind": "story", "score": sc, "curve": curve(sc, n), "left_out": sorted(none)}
+
+def tracks(t, snd, wd):
+    """The film's sound as three files in `wd`, for its archive (ladder.keep): sound_voice, sound_music and sound_effects.flac, each as loud as it stands in the mix `snd` (before the film's last loudness); together they are that mix. A film is never lost for them."""
+    import soundfile as sf
+    from whatifs.shortab import stem_paths
+    try:
+        bed, voice = (sf.read(stem_paths(snd)[k], dtype="float64")[0] for k in ("bed", "voice")); x = sf.read(t["path"], dtype="float64")[0][:, 0]
+        mus = sf.read(t["music"], dtype="float64")[0] * float(np.dot(x, bed) / max(1e-12, np.dot(x, x)))
+        for name, y in (("voice", voice), ("music", mus), ("effects", bed - mus)): sf.write(os.path.join(wd, f"sound_{name}.flac"), y, _SR, subtype="PCM_24")
+    except Exception as e:
+        from whatifs.core import log; log(f"the film's voices, music and effects were not kept as files of their own ({str(e)[:120]})", "WARN")
 
 def loud(path):
     """A story's finished mix brought to the Short's loudness, in place: one gain, and what stands over half of full scale is bent, not cut (a heart as loud as a voice would else keep the
