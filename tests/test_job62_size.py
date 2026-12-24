@@ -10,9 +10,10 @@ MEASURED = {"minutes": 5.2, "peak_mb": 1202, "by_step": {"voice": 0.0, "plan": 0
 def _wf(name): return yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", name), encoding="utf-8"))
 
 def test_every_paid_job_writes_its_highest_memory_at_its_end(monkeypatch, capsys, tmp_path):
-    said = []; monkeypatch.setattr(cli, "log", lambda m, *a, **k: said.append(m)); summary = tmp_path / "summary.md"; monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
-    monkeypatch.setattr(sys, "argv", ["cli", "remix", "not-a-film"]); cli.main()
-    line = next(m for m in said if m.startswith("highest memory of this remix job")); assert " MB in Python" in line and line in summary.read_text()
+    said = []; summary = tmp_path / "summary.md"; monkeypatch.setenv("GITHUB_STEP_SUMMARY", str(summary))
+    from whatifs import core
+    monkeypatch.setattr(sys, "argv", ["cli", "remix", "not-a-film"]); cli.main(); said = [r["message"] for r in core._logbuf] + [r.get("message", "") for r in core.store().rows("Run_Log")]
+    line = next(m for m in said if m.startswith("highest memory of this remix job")); assert " MB in Python" in line and line in summary.read_text() and "highest memory" not in capsys.readouterr().out      # stdout stays the job's
     assert set(cli.PAID_JOBS) >= {"produce", "special", "preprod", "fixheld"}
 
 def test_a_job_that_pays_nothing_writes_none(monkeypatch):
@@ -28,7 +29,7 @@ def test_the_film_jobs_limit_holds_twice_the_measured_film_and_the_live_waits_it
 def test_a_repair_from_it_has_room_for_twice_the_measured_film():
     assert _wf("repair.yml")["jobs"]["repair"]["timeout-minutes"] >= 2 * MEASURED["minutes"]
 
-@pytest.mark.skipif(os.environ.get("FILMSIZE") != "1", reason="the whole film takes minutes: FILMSIZE=1 runs it (taskset -c 0,1)")
 def test_one_whole_film_with_stand_ins_fits_in_7_gb():
+    if os.environ.get("FILMSIZE") != "1": pytest.skip("the whole film takes minutes: FILMSIZE=1 runs it (taskset -c 0,1)")
     from tools import filmsize as FS
     got = FS.main([]); assert max(got["peak_mb"].values()) < 7 * 1024 and got["minutes"] < SH.SHORT_JOB_MIN / 2
