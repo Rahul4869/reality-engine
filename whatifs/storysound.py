@@ -295,6 +295,26 @@ def under(voice, n):
     for i in range(m): c = u if p[i] > at else d; at = c * at + (1 - c) * p[i]; e[i] = at
     down = np.clip((20 * np.log10(e + 1e-6) + 28.5) / 14.0, 0.0, 1.0); return np.interp(np.arange(n), (np.arange(m) + 0.5) * blk, 10 ** (-down * DUCK_DB / 20.0), right=1.0)
 
+HOLE_S, HOLE_DB = 0.6, -29.0    # so long nothing may be heard but in a silence of the story; softer than this beside the music is nothing (-50 dBFS in the finished film)
+def _holes(out, voice, sc, n):
+    """[(from, to)] in which nothing at all is heard though the story orders no silence there (25 Dec 2026: the first finished film was dead from 32.2 to 33.9 s): longer than HOLE_S, the half second after a place was cut dead left out.
+    Where its paper says both when all stops and when it goes on, the silence between them is ordered."""
+    import soundfile as sf
+    from whatifs.shortab import BED_RMS
+    w = _SR // 50; m = n // w; loud = lambda x, r: np.sqrt((x[:len(x) // (r // 50) * (r // 50)].reshape(-1, r // 50) ** 2).mean(1)); e = loud(out[:m * w], _SR)
+    if voice:
+        v, r = sf.read(voice, dtype="float64"); v = loud(v if v.ndim == 1 else v.mean(1), r)[:m]; top = v[v > 0.05 * v.max()] if len(v) and v.max() > 0 else []
+        if len(top): e[:len(v)] = np.maximum(e[:len(v)], v * BED_RMS * 10 ** (UNDER_DB / 20) / float(np.sqrt(np.mean(top ** 2))))
+    dead = e < BED_RMS * 10 ** (HOLE_DB / 20); t = np.arange(m) / 50.0; found = []; k = 0
+    for a, b in sc["dead"]:
+        if b < sc["total"] - 1e-6: dead[(t >= a) & (t < b)] = False
+    while k < m:
+        j = k
+        while j < m and dead[j]: j += 1
+        if j - k > HOLE_S * 50: found.append((max([k / 50] + [a + SILENCE_S for a, _b in sc["dead"] if k / 50 <= a + 0.02 < j / 50]), j / 50))
+        k = max(j, k + 1)
+    return [(a, b) for a, b in found if b - a > 0.05]
+
 def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
     """THE STORY'S SOUND UNDER ITS VOICES, written to `path` (mono as stereo, on the scale shortab.mix expects: the music at shortab.BED_RMS where nobody speaks). `keep` = 0
     where a clip's own sound takes the room's place (clipsound.keep); `music(mood, n)` = the mood's bought music or None; `voice` = the voices' file: music, room, heart and
@@ -330,7 +350,11 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         if 0 < i < len(x) and j < n and low[j:j + len(x) - i].min() < 0.9: x = x * np.interp(np.arange(len(x)) / _SR, [i / _SR, i / _SR + TAIL_S], [1.0, TAIL_LEFT])
         _put(body, t, x, g * library().get(what.lstrip("<"), {}).get("level", 1.0))
     if none: from whatifs.core import log; log(f"a story's sound: no recording of {', '.join(sorted(none))}: left out", "WARN")
-    out += body * (1.0 - (1.0 - low) * DUCK_HITS); mus *= low; ramp = max(1, int(0.004 * _SR)); only = os.path.splitext(path)[0] + "_music.wav"
+    out += body * (1.0 - (1.0 - low) * DUCK_HITS)
+    for a, b in _holes(out * hush(sc, n), voice, sc, n):      # the place is heard there, softly: the one before it, else the first one
+        words = next((r[2] for r in reversed(sc["rooms"]) if r[0] <= a), sc["rooms"][0][2] if sc["rooms"] else ""); i0, i1 = int(a * _SR), min(n, int((b + 0.1) * _SR)); x = room(words, i1 - i0, rng) if words else None
+        if x is not None: out[i0:i1] += x * ROOM_UNDER * _gate(i1 - i0, [(0.1, b - a)], 0.1, 0.1)
+    mus *= low; ramp = max(1, int(0.004 * _SR)); only = os.path.splitext(path)[0] + "_music.wav"
     for x in (out, mus): x *= hush(sc, n); x[:ramp] *= np.linspace(0, 1, ramp)
     sf.write(path, np.stack([out, out], 1).astype(np.float32), _SR, subtype="FLOAT"); sf.write(only, mus.astype(np.float32), _SR, subtype="FLOAT")
     return {"path": path, "music": only, "kind": "story", "score": sc, "curve": curve(sc, n), "left_out": sorted(none)}

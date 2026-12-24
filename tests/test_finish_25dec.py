@@ -91,3 +91,25 @@ def test_the_first_films_four_still_places_are_found_and_its_calm_ones_are_left_
     assert [(round(a, 1), round(b, 1)) for a, b in got] == [(3.1, 4.0), (13.0, 13.6), (23.2, 23.5), (33.5, 33.7)], got
     for a, b in ((6.0, 10.3), (16.3, 18.0), (21.1, 22.9), (25.6, 28.8)): assert not any(p < b and q > a for p, q in got)
     assert CUT.rests(shots, moves, [False] * 17, [(0.0, 35.8, 0.0)], 28.0) == [] and sum(b - a for a, b in CUT.rests(shots, [[]] * 17, [False] * 17, [], 34.0)) <= 35.833 - 34.0      # somebody speaks all the time; never under the least a film may have
+
+# ------------------------------------------------------------------ C: the room is heard where the story orders no silence
+def _levels(x, r, a, b):
+    y = x[int(a * r):int(b * r)]; w = r // 20; return [20 * np.log10(np.sqrt(np.mean(y[i:i + w] ** 2)) + 1e-9) for i in range(0, len(y) - w + 1, w)]
+def _longest(db, under=-50.0):
+    n = most = 0
+    for x in db: n = n + 1 if x < under else 0; most = max(most, n)
+    return most / 20
+
+def test_no_dead_hole_stands_in_a_film_but_the_silence_its_story_orders(tmp_path, setting):
+    """The end of the first finished film: the place is cut dead for good at 1.0 s and one word follows a silence: 32.2 to 33.9 s of it were nothing at all."""
+    import soundfile as sf
+    from whatifs import shortab as AB
+    for k in ("SHORT_LUFS", "SHORT_TRUE_PEAK_DB", "SHORT_END_WITHIN_DB"): setting(k, core.DEFAULTS[k][0])
+    st = _story_of([(2.0, []), (4.0, [("stop", 0.0)])]); st["beats"][1]["shots"] = [dict(st["beats"][1]["shots"][0], seconds=s) for s in (2.0, 2.0)]; st["beats"][1]["sound"].update(room="", silence=2); st["beats"][1]["sound"]["hits"].append({"what": "squeak_up", "shot": 2, "at": 1.2})
+    clock = [{"beat": b, "start": a, "end": e} for b, a, e in ((1, 0.0, 2.0), (2, 2.0, 4.0), (2, 4.0, 6.0))]; r = 48000; v = np.zeros(6 * r, np.float32); units = [{"text": x, "start": a, "end": b} for a, b, x in ((0.3, 1.5, "Look down here."), (2.1, 2.5, "Don't."), (4.1, 4.7, "My turn."))]
+    for u, g in zip(units, (0.2, 0.2, 0.09)): i, j = int(u["start"] * r), int(u["end"] * r); v[i:j] = g * np.sin(np.arange(j - i) / 20)
+    sf.write(tmp_path / "v.wav", v, r); t = SS.track(st, clock, 6.0, "SH1", str(tmp_path / "bed.wav"), voice=str(tmp_path / "v.wav")); snd = AB.mix(t["path"], str(tmp_path / "v.wav"), str(tmp_path / "mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); AB.master(snd, units)
+    x, r = sf.read(snd); x = x[:, 0]; db = _levels(x, r, 0.0, 5.9); assert _longest(db) <= 0.6, [round(d) for d in db]
+    assert max(_levels(x, r, 3.55, 3.95)) < -80 and max(_levels(x, r, 2.7, 3.4)) < max(_levels(x, r, 2.1, 2.5)) - 12      # the silence it orders is one, and the room is soft
+    assert max(_levels(x, r, 4.9, 5.9)) <= max(_levels(x, r, 4.1, 4.7)) + 4      # the squeak after the whisper
+    st["beats"][1]["sound"]["hits"].append({"what": "go", "shot": 2, "at": 0.0}); clock2 = SS.score(st, clock, 6.0); assert clock2["dead"] == [(2.0, 4.0)] and not [h for h in SS._holes(np.zeros(6 * SS._SR), None, clock2, 6 * SS._SR) if h[0] < 4.0 and h[1] > 2.0]      # stop AND go on its paper: that silence is ordered
