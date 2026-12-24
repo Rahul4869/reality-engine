@@ -2356,7 +2356,7 @@
    "maker": "sqeeeek",
    "from": "freesound.org sound 380101",
    "licence": "CC0 1.0",
-   "sha256": "55a7f39c693bc35cee1688df154c750d5cff0d76db1fbb11ed023d633f29a2fa"
+   "sha256": "fcd5f16a0c1fb612911eb0da9c68d19348263a5c358d00eefd77d6b93e103be2"
   },
   {
    "name": "breath_out",
@@ -2385,10 +2385,10 @@
   {
    "name": "door_creak",
    "what": "a door creaking open slowly",
-   "maker": "deleted_user_7146007",
-   "from": "freesound.org sound 383816",
+   "maker": "CastIronCarousel",
+   "from": "freesound.org sound 216881",
    "licence": "CC0 1.0",
-   "sha256": "4e15d0c5755210a0238366a4c49fd46473b114b7d0fc6b92a7b1d25838cbd096"
+   "sha256": "4fba035f6f69cddf1deeb73c6ed58330aa472dcf4588c949efa0ed5b4d0121cd"
   },
   {
    "name": "cupboard",
@@ -3271,10 +3271,10 @@
    "name": "sigh_5",
    "of": "sigh",
    "what": "a soft sigh",
-   "maker": "nekomimi07",
-   "from": "freesound.org sound 411022",
+   "maker": "lazemaze",
+   "from": "freesound.org sound 277043",
    "licence": "CC0 1.0",
-   "sha256": "71b75078e2bce6395a741b5256f1ae10e9e8f77b1e86308198c3e65001342d29"
+   "sha256": "1ac66e543e46fa06257f8e8a895d3955d12fd2a688e3d5f404537b287aa98efa"
   },
   {
    "name": "blow",
@@ -3295,10 +3295,10 @@
   {
    "name": "camera_shutter",
    "what": "one click of a camera",
-   "maker": "hmilleo",
-   "from": "freesound.org sound 404846",
+   "maker": "xef6",
+   "from": "freesound.org sound 61059",
    "licence": "CC0 1.0",
-   "sha256": "ba5fee4cb0ff99773b434e07b19b4241dc14662290606b18767e146cd9dd01d8"
+   "sha256": "d3295d85f41b2a87091cccd7208800e42225e00f1704f5299860f8a1dd901969"
   },
   {
    "name": "hands_rub",
@@ -3335,10 +3335,10 @@
   {
    "name": "cloth_flap",
    "what": "cloth flapping",
-   "maker": "memuse",
-   "from": "freesound.org sound 280205",
+   "maker": "Adam_N",
+   "from": "freesound.org sound 330967",
    "licence": "CC0 1.0",
-   "sha256": "485f9b794a045e47baa8845865feb2040f082dfbf32214a34f4e322f92fa9ce5"
+   "sha256": "12c5f921478d2d5d6bc1573e379baadf4f08e4a3fffd0ca98a84b353009bcd21"
   },
   {
    "name": "puppy_growl",
