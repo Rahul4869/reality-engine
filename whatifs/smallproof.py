@@ -127,7 +127,7 @@ def _tell(role):
     elif sum(r["status"] == "fail" for r in ts) >= MISSES:
         NT.send("judge_small", f"No Short goes out: the model that {PLAIN[role]} was replaced and the new one missed a planted fault twice. Tap Run the full check (recommended): at most Rs {DR._proof_inr(role):.0f} "
                 "of this month's money, and films go on by themselves when it passes. Nothing else is paid for meanwhile.", [("Run the full check", "JUDGE FULL")], tier="now",
-                default="no Short goes out until a check passes; each newer model is tried by itself", dedupe_key=key)
+                default="no Short goes out until a check passes; each newer model is tried by itself", expires_h=24 * 30, dedupe_key=key)      # after that the silent stop's own card names the way (silence._doors)
 
 
 def run():
