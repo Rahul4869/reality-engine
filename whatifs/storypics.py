@@ -615,7 +615,7 @@ def back(st, wd):
     name = ST._name(st, ""); row = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None); fid = (row or {}).get("short_id") or ""
     if row and (not fid or _unpacked(fid, wd)): return      # its film was made, or here it is
     try: new = next((f for f in MASK._in_store(_archive(name)) if f != fid), "")
-    except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); return
+    except Exception as e: log(f"what an earlier try paid for could not be looked for in Drive ({type(e).__name__}: {scrub(e)[:120]})", "WARN"); return
     if new and _unpacked(new, wd): _paid_row(name, new); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
 
 def _unpacked(fid, wd):
@@ -643,9 +643,9 @@ def paid(st, secs, wd):
 
 def brought(st, wd):
     """What the pictures and clips of a MADE film were paid as, on this job's disk: its row is closed (spent), its archive still lies in Drive. False = it is not there any more."""
-    from whatifs import storycut as CUT
-    try: f = next(iter(CUT._in_store(_archive(ST._name(st, "")))), "")
-    except Exception as e: log(f"Drive was not asked for what a film was made of ({scrub(e)[:120]})", "WARN"); return False
+    from whatifs import storymask as MASK
+    try: f = next(iter(MASK._in_store(_archive(ST._name(st, "")))), "")
+    except Exception as e: log(f"what a film was made of could not be looked for in Drive ({type(e).__name__}: {scrub(e)[:120]})", "WARN"); return False
     return bool(f) and _unpacked(f, wd)
 
 def _dropped(wrong, wd):
