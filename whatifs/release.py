@@ -299,7 +299,7 @@ def no_way_up(now=None):
     n = len(shut_out(now)); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
 
 WAIT_KEY = "pipeline_stop|films_wait|"
-WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute"))      # an open one of these says already why no film goes up, and what to do
+WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute", "channel_unmarked"))      # an open one of these says already why no film goes up, and what to do
 
 def way_up_tell(now=None):
     """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. A card he has seen is not sent again for the same stop."""
@@ -853,7 +853,12 @@ def _release(sid, path, cov, now):
         st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (the pipeline is paused)"})
         return {"id": sid, "waiting": "the pipeline is paused", "states": {}}
     have = {r["platform"]: r for r in records(sid)}; states = {}
-    from whatifs import storycold as COLD                                           # row 26 (T1): it stays QUEUED, as for the hours between two films
+    from whatifs import publish as PUB, storycold as COLD, storyshort as ST
+    why = PUB.story_waits() if ST.told(row) and not _out(have.get("youtube")) else ""      # 24 Dec 2026: no story to a channel that is not marked as ours, nor to another platform meanwhile; no try is counted, and `shut_out` counts it
+    if why:
+        if (have.get("youtube") or {}).get("state") not in FINAL: _save(sid, "youtube", now, state=RETRY, note=f"waiting: {why}")
+        st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
+    # row 26 (T1): it stays QUEUED, as for the hours between two films
     rests = COLD.resting(now)
     if rests and not any(map(_out, have.values())):
         why = f"posting rests until {rests:%d %b}"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}

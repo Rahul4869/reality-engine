@@ -38,3 +38,39 @@ def test_b7_a_card_from_before_the_move_closes_nothing_once_the_date_is_there(lo
     setting("JUDGE_FROM", ""); RISK._gone_default(c); assert core.S("UPLOAD_LOCK") == "on"
 
 def test_b7_a_marked_channel_and_no_date_yet_nothing_of_ours_is_out_on_it(look, setting): setting("JUDGE_FROM", ""); setting("YT_CHANNEL_MARK", "x" * 16); look.update(("yOLD", "yNEW")); _look(); assert not cards("risk_gone")
+
+
+# ------------------------------------------------------------------ A8: no mark of the new channel, no story anywhere
+@pytest.fixture
+def road(monkeypatch, setting):
+    """The release road with its door open; road(sid, story=True) = one finished Short that waits; road.n = what left for each platform."""
+    from tests import test_v12_release as TR
+    monkeypatch.setattr(DOOR, "LEGACY", True); TR._shipped_cells(setting); setting("SHORT_LOCALIZE_ON", "FALSE"); monkeypatch.delenv("G_REFRESH_YT", raising=False)
+    class Road:
+        T, row, recs = TR.NOW, staticmethod(TR._row), staticmethod(TR._recs); n = TR._count(monkeypatch)
+        def __call__(self, sid, story=True, premise="What if the Moon left tonight?"):
+            setting("STORY_ON", "FALSE"); monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: False); TR._short(monkeypatch, setting, sid, premise=premise)
+            if story: core.store().update("Specials", "id", sid, {"slate": f"story:{sid.lower()}"})
+            setting("STORY_ON", "TRUE"); monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True)
+    return Road()
+
+def _opens(channel, old="UC-old"): PUB.FAKE_FAULTS["youtube"] = {"channel": channel, "channel_old": old, "channel_name": "Our films"}
+
+def test_a8_with_no_mark_and_no_key_of_its_own_a_story_waits_on_every_platform_with_one_card(road, monkeypatch, setting):
+    road("SHA8"); _opens("UC-old")
+    for k in range(1, 4): REL.settle(road.T + k * H)
+    r = road.recs("SHA8"); assert road.n == {"youtube": 0, "instagram": 0, "facebook": 0} and r["youtube"]["state"] == REL.RETRY and int(r["youtube"]["tries"]) == 0 and str(r["youtube"]["note"]).startswith("waiting: ")
+    assert road.row("SHA8")["status"].startswith("UPLOAD_WAITING (") and REL.shut_out(road.T + 3 * H) == ["SHA8"]      # it counts among the films YouTube does not take: with two of them nothing new is paid for
+    c, = cards("pipeline_stop"); assert "old channel" in c["text"] and "Google Sign-in (one time)" in c["text"] and "G_REFRESH_YT" in c["text"] and NT.stand(c)[1] == "Films wait to go up"
+    monkeypatch.setenv("G_REFRESH_YT", "new"); setting("YT_CHANNEL_OURS", "UC-new"); _opens("UC-new"); REL.settle(road.T + 4 * H)      # his step is done: marked by the first film itself, and it goes
+    assert road.row("SHA8")["yt_id"] and road.n["youtube"] == 1 and core.S("YT_CHANNEL_MARK") and not [x for x in NT.open_rows() if x["kind"] == "pipeline_stop"]
+
+def test_a8_a_key_that_is_not_proven_sends_the_story_nowhere_too(road, monkeypatch):
+    """Instagram and Facebook went out while YouTube waited for the proof."""
+    road("SHA8B"); monkeypatch.setenv("G_REFRESH_YT", "new"); _opens("UC-third"); REL.settle(road.T + H); assert set(road.n.values()) == {0} and len(cards("pipeline_stop")) == 1 and "Our films" in cards("pipeline_stop")[0]["text"]
+
+@pytest.mark.parametrize("story, on", [(False, "TRUE"), (True, "FALSE")])
+def test_a8_a_film_of_the_older_kind_and_a_pipeline_without_stories_go_as_before(road, setting, story, on):
+    road("SHA8C", story); setting("STORY_ON", on); _opens("UC-old"); REL.settle(road.T + H); assert road.row("SHA8C")["yt_id"] and road.n["youtube"] == 1 and not cards("pipeline_stop")
+
+def test_a8_a_marked_channel_gets_its_story(road, setting): road("SHA8D"); _opens("UC-one"); setting("YT_CHANNEL_MARK", PUB.channel_print()); REL.settle(road.T + H); assert road.row("SHA8D")["yt_id"]

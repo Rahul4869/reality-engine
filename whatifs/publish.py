@@ -445,6 +445,18 @@ def _right_channel():
     NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet, write this id into the cell YT_CHANNEL_OURS and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
 
+def story_waits():
+    """24 Dec 2026: while the stories are on, a story goes to the channel Setup marked and nowhere else. Why it waits, "" = it may go. No mark and no key of the channel's own: that key opens the OLD channel, so nothing
+    is sent and ONE card names the step that is missing. A key of its own and no mark: the guard marks it now or tells what it opens. Asked by release._release before any platform is sent."""
+    from whatifs import drift as DR, notify as NT
+    if not S("STORY_ON", bool) or str(S("YT_CHANNEL_MARK") or "").strip(): return ""
+    if env("G_REFRESH_YT"):
+        try: _right_channel(); return ""
+        except DR.QuotaHeld: return "it is not proven yet that our key opens the new channel"
+    NT.send("pipeline_stop", "A finished Short waits: the key of our new YouTube channel is missing, so nothing is posted anywhere, and nothing goes to the old channel. The step that is missing: on GitHub, tab Actions, run 'Google Sign-in (one time)' with "
+            "the word channel, pick the new channel, save the key you get by mail as the secret G_REFRESH_YT, then run Setup. The Short goes out by itself after that.", default="the Shorts wait; nothing goes to the old channel", dedupe_key="pipeline_stop|channel_unmarked")
+    return "the key of our new channel is missing"
+
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
