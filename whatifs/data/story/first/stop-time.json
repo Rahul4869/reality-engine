@@ -39,6 +39,7 @@
   "hold your breath"
  ],
  "send_to": "a mother to her son: hold this one",
+ "ask_line": {"beat": 9, "say": "Quick, subscribe. You're purple again.", "tone": "amused"},
  "own_question": "Which moment would you hold your breath for?",
  "openings": [
   {

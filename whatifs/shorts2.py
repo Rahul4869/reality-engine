@@ -177,6 +177,7 @@ def posted_by_hand(now=None):
     """A made film of the story road was posted by hand (the trial film; row B2, 24 Dec 2026: any other one too): its address stands in the yt_id cell of its row. Once YouTube shows it public it is a posted Short, counted from the minute
     YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_KEPT, row B22) is also found by its title, and goes on to Instagram and Facebook. One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
     from whatifs import ladder as LAD, notify as NT, publish as PUB, shown as SHOWN, storyshort as STY
+    from whatifs.core import set_setting
     n = 0
     for r in _rows():
         s = str(r.get("status") or ""); m = re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", str(r.get("yt_id") or "").strip() or (_found(r) if s == HAND_KEPT else ""))
@@ -187,6 +188,7 @@ def posted_by_hand(now=None):
         if (x.get("status") or {}).get("privacyStatus") != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
         at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now or now_utc()) if at else now
         store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); LAD.went_public(r["id"], vid, t); NT.close_key(f"special|{r['id']}", "it was posted by hand"); n += 1
+        if at and (not (t0 := parse_iso(S("JUDGE_FROM"))) or at < t0): set_setting("JUDGE_FROM", iso(at))      # posted before his Resume: it is this channel's all the same, and its numbers count
         if s == HAND_KEPT: from whatifs import release as REL; REL.put_up(r["id"], vid, t or now_utc())
         log(f"Short {r['id']}: it was posted by hand; its numbers are read from now on", "INFO", r["id"])
     return n
@@ -232,6 +234,8 @@ def story_no(r):
     if _made(r): return bool(m := re.fullmatch(r"(?:FILE_)?HELD \((.*)\)", s)) and all(x.strip() in STORY_NO for x in m[1].split(","))
     return s.startswith("HELD")
 
+def tells(r): return _followup(r) or bool(str(r.get("follow_of") or ""))      # a film that follows a hit: an extra one, or a planned one
+
 def _refused(r):
     """PART O O3: a made Short he stopped with Don't publish (kept - it costs the month no Short - but never counted as a held run for the breaker)."""
     return str(r.get("status") or "").startswith("HELD (his word")
@@ -244,17 +248,17 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
+NEXT_DAYS = 14
+def next_day(now=None):
+    """The India day (a time in it) of the next try of a Short as the cadence stands now; None = none in NEXT_DAYS days. The cadence itself is asked, at the last minute of each day; nothing is written."""
+    from whatifs.notify import IST
+    from whatifs.org import repairs as RP
+    now = now or now_utc(); end = now.astimezone(IST).replace(hour=23, minute=59, second=0, microsecond=0).astimezone(dt.timezone.utc)
+    with RP.ahead(): return next((t for t in (end + dt.timedelta(days=k) for k in range(NEXT_DAYS)) if cadence(t)[0]), None)
+
 def follow_ups_today(now):
     from whatifs.notify import IST
-    ts = (parse_iso(r.get("ts")) for r in _rows() if _followup(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
-
-def _day_has_its_story(now):
-    """While every Short is a story one film a day is made: does this India day have it already?"""
-    from whatifs import makeup as MU, storyshort as STY
-    from whatifs.notify import IST
-    if not STY.on(): return False
-    made = (parse_iso(r.get("ts")) for r in _rows() if not _followup(r) and not _unmade(r) and not _kept(r))
-    return follow_ups_today(now) + sum(1 for t in made if t and t.astimezone(IST).date() == now.astimezone(IST).date()) >= MU.day_most(now)
+    ts = (parse_iso(r.get("ts")) for r in _rows() if tells(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
 
 def cadence(now=None, skip_wait=False, ahead=False):
     """(due, why): is a Short of the cadence due? While every Short is a story: one an India day at most, spread over the month as its money pays, no count (makeup.no_count). The older road: fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
@@ -284,12 +288,12 @@ def cadence(now=None, skip_wait=False, ahead=False):
     from whatifs import storyshort as STY
     even = STY.on() and not ahead                            # the stories: evenly over what is left of the month (MU.story_gap); no week's rate, no catching up by several a day
     if week >= per_w and not even: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
-    if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
+    beside = sum(1 for t, h, r in mine if not h and tells(r) and t.strftime("%Y-%m") == mk) if STY.on() else 0      # a hit's follow-ups stand beside the films of the day: the days of the month are no lid for them
+    if month - beside >= per_m: return False, f"{month - beside} of {per_m} Shorts were made this month"
     if MU.on() or STY.on():                                  # P1 (G24): at most OWED_DAY_MAX Shorts an India day
         from whatifs.notify import IST
-        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now)
-        if STY.on(): today += follow_ups_today(now)          # a winner's follow-up is the film of its day
-        if today >= most: return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
+        today = sum(1 for t, h, r in mine if not h and not (STY.on() and tells(r)) and t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now)      # the desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day and is not counted ...
+        if today >= most and not (STY.on() and ahead): return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
         one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
         if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
@@ -303,10 +307,11 @@ def cadence(now=None, skip_wait=False, ahead=False):
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
             per_m = min(per_m, sp["fit"])
+    pace = [t for t, h, r in mine if not h and not tells(r)] if even else made      # the film of the day keeps a pace of its own: a hit's follow-up never takes its place
     if even:
-        apart = MU.story_gap(now, per_m - month, made)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
+        apart = MU.story_gap(now, per_m - month + beside, pace)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
         if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
-    if made and not skip_wait and now < (MU.due_from(max(made), apart) if even else max(made) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
+    if pace and not skip_wait and now < (MU.due_from(max(pace), apart) if even else max(pace) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(pace)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r)
     held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
@@ -470,10 +475,10 @@ def order_due(now=None):
         return q
     return None
 
-HIT_SLACK_DAYS = 2                      # the hit join: a day on which a hit got no follow-up is caught up by a PLANNED Short inside this many days more (seven in 7 to 9 days)
+HIT_SLACK_DAYS = 2                      # a day of a hit's first PUSH_WINNER_DAYS on which it got no follow-up is caught up by a planned Short that comes early (hit_ahead) inside this many days more
 
 def hit_made(q, rows=None):
-    """THE HIT JOIN (the desk's ruling, 22 Dec 2026; his item 640: one follow-up a day for 7 days, SEVEN in all): how many follow-ups this hit has since its
+    """THE HIT JOIN (the desk's ruling, 22 Dec 2026): how many follow-ups this hit has since its
     order, made or in the making, over the turn of a month - the extra ones (BRK, PSH) and the planned Shorts that tell its follow-up (Specials
     "follow_of"). A try held or failed is none, nor is a planned one that was kept (nobody saw it, its place is owed and made up); a kept extra one was
     paid for (LIST D D4) and counts. An extra one with no mark (made before the column) counts for every hit open then: never one too many."""
@@ -481,36 +486,29 @@ def hit_made(q, rows=None):
     its = lambda r: str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or ""))
     return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("ts") or "") >= t0 and its(r) and not _held(r) and not _failed(r) and (_followup(r) or not _kept(r)))
 
-def follow_on(q, now, rows):
-    """List 2, row 8 (ruling 4, 23 Dec 2026): may this hit's follow-ups go on after its PUSH_WINNER_DAYS days? In PLANNED Shorts only, at most to day FOLLOW_ON_DAYS, while the last three
-    follow-ups with a 48-hour number have a median of FOLLOW_ON_X times the channel's ordinary median (the hit and its own follow-ups left out) and one of them passed WINNER_FLOOR_VIEWS.
-    Asked again at every new 48-hour number since the last extra day: the first no ends it for good, whatever comes after."""
-    import statistics
+def hit_over(q, rows=None):
+    """The desk, 24 Dec 2026: a hit goes on, one follow-up a day, while it pulls and the month's money carries it: no number of follow-ups, no last day. It is over for good once two of its
+    follow-ups IN A ROW, in the order they went public, stayed under lifetime.STEP_PASSED views at 48 hours (tab Monitor48); one without that number yet says neither. An order from before
+    JUDGE_FROM is the old channel's: over."""
     from whatifs import lifetime as LIFE
-    key, t0, most = str(q.get("video_key") or ""), parse_iso(q.get("ts")), S("FOLLOW_ON_DAYS", float); end = t0 + dt.timedelta(days=S("PUSH_WINNER_DAYS", float)) if t0 else None
-    if not t0 or not end <= now < t0 + dt.timedelta(days=most) or hit_made(q, rows) >= most: return False
-    v48 = {str(m.get("video_key") or ""): m for m in store().rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "")}
-    mine = [r for r in rows if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= str(q.get("ts")))]
-    usual = [float(v48[str(r["id"])]["v48"]) for r in rows if str(r.get("id")) in v48 and str(r.get("id")) != key and r not in mine and LIFE.judged(v48[str(r["id"])]["v48"], v48[str(r["id"])].get("published")) != "old"]
-    if not usual: return False
-    line = S("FOLLOW_ON_X", float) * statistics.median(usual)
-    seen = sorted((parse_iso(m.get("published")) + dt.timedelta(hours=48), float(m["v48"])) for r in mine if (m := v48.get(str(r.get("id")))) and parse_iso(m.get("published")))
-    asks = [k for k in range(len(seen) + 1) if k == len(seen) or seen[k][0] > end]      # what was known when the extra days ended, and after every number since
-    return all(k >= 3 and statistics.median([v for _t, v in seen[k - 3:k]]) >= line and max(v for _t, v in seen[k - 3:k]) >= S("WINNER_FLOOR_VIEWS", float) for k in asks)
+    key, t0 = str(q.get("video_key") or ""), str(q.get("ts") or "")
+    if LIFE.old(t0): return True
+    ids = {str(r.get("id")) for r in (_rows() if rows is None else rows) if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= t0)}
+    seen = [float(m["v48"]) for m in sorted(store().rows("Monitor48"), key=lambda m: str(m.get("published"))) if ids and str(m.get("video_key") or "") in ids and m.get("v48") not in (None, "")]
+    return any(a < LIFE.STEP_PASSED and b < LIFE.STEP_PASSED for a, b in zip(seen, seen[1:]))
 
 def open_hit(now=None):
-    """The hit join: the newest hit whose days still run - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
-    push follows the same row), no Stop of his on it, not held twice, fewer than PUSH_WINNER_DAYS follow-ups. Its order's row, or None."""
+    """The hit join: the newest hit that is not over - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
+    push follows the same row), no Stop of his on it, not held twice, still pulling (hit_over). Its order's row, or None."""
     from whatifs import ladder as LAD
-    now = now or now_utc(); days = S("PUSH_WINNER_DAYS", float); qs = store().rows(LAD.QUEUE)
+    now = now or now_utc(); qs = store().rows(LAD.QUEUE)
     if not qs: return None
     rows = _rows(); ours = {str(r.get("id")) for r in rows}; _m, dropped = _spent_premises(); off = {q.get("video_key") for q in qs if q.get("status") == "DECLINED"}
     for q in reversed(qs):
         t = parse_iso(q.get("ts"))
         if q.get("video_key") in off or str(q.get("video_key") or "") not in ours or not str(q.get("plan") or "1 ").startswith("1 "): continue
         if given_up(q) or str(_order_premise(q)).strip().lower() in dropped: continue
-        if not t or not 0 <= (now - t).total_seconds() < (days + HIT_SLACK_DAYS) * 86400 or hit_made(q, rows) >= days:
-            if not t or not follow_on(q, now, rows): continue
+        if not t or t > now or hit_over(q, rows): continue
         return q
     return None
 
@@ -534,11 +532,12 @@ def planned_today(now=None):
     return cadence(end if end.date() == now.astimezone(dt.timezone.utc).date() else now)[0] and room_for_one(now)
 
 def hit_ahead(now=None):
-    """Item 640 (23 Dec 2026): in a month of 12 Shorts a hit got five follow-ups, not seven - the pace held three planned Shorts in its days and the winner's part paid the rest at an old price.
-    So on a day of an open hit with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
+    """The desk (23 Dec 2026): in a month of 12 Shorts a hit got five follow-ups in its first seven days - the pace held three planned Shorts in them and the winner's part paid the rest at an old price.
+    So on a day of an open hit's first PUSH_WINNER_DAYS (later on it goes on with the planned Shorts as they fall due and the extra ones the money pays: a month of 12 taken early at one a day would then be silent for weeks) with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
     from whatifs import push as PU
     now = now or now_utc(); q = planned_follow(now) if S("HIT_DAILY_ON", bool) else None
-    if not q or PU.winner_left(now) >= est_inr(_order_form(q)) or planned_today(now): return False
+    if not q or hit_made(q) >= S("PUSH_WINNER_DAYS", int) or (now - parse_iso(q["ts"])).total_seconds() >= (S("PUSH_WINNER_DAYS", float) + HIT_SLACK_DAYS) * 86400: return False
+    if PU.winner_left(now) >= est_inr(_order_form(q)) or planned_today(now): return False
     return cadence(now, ahead=True)[0]
 
 def _order_form(q):
@@ -551,7 +550,8 @@ def extra_due(now=None):
     no planned Short due only: that one tells the follow-up and is paid as the planned Short it is. An order on a long video goes as before."""
     from whatifs import push as PU
     now = now or now_utc(); q = order_due(now)
-    if _day_has_its_story(now): return None                                         # one film a day: the follow-up is tomorrow's
+    from whatifs import storyshort as STY
+    if STY.on() and follow_ups_today(now): return None                              # one follow-up a day, beside the film of the day
     if q and not any(str(r.get("id")) == str(q.get("video_key")) for r in _rows()): return q
     if (q or open_hit(now)) and planned_today(now): return None
     if q and PU.winner_left(now) < est_inr(_order_form(q)): return q                   # the winner's part pays an extra one FIRST (the ruling); the ladder's own door (the breakout pocket, then the room the planned Shorts live on) only when it cannot pay a whole one
@@ -3623,7 +3623,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
         from whatifs import storyshort as STY
         if STY.told(rec) and wait is not None:                  # a story that passed goes out at its next posting slot, not a day later; until then his two buttons work as ever
-            from whatifs import storyrun as STR; to = STR.slot_h(now); wait = wait if to is None else min(wait, to)
+            from whatifs import storyrun as STR; to = STR.slot_h(now, tells(rec)); wait = wait if to is None else min(wait, to)
         st.update("Specials", "id", ep, {"checks": "pass"})      # HANGS 1 (22 Dec): on record BEFORE the card goes out, as on the road below - a tick that ran while it was sent closed the card and kept the Short (specials._close_unchecked)
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)

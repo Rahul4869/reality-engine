@@ -385,6 +385,7 @@ def mark_channel():
     got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
     if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return "mute"
     if not got: status(step, False, "the account of our YouTube key has no channel"); return "none"
+    if want and got == want and not S("YT_CHANNEL_WAS"): set_setting("YT_CHANNEL_WAS", got)      # marked before that cell was there
     if want: status(step, got == want, "films go to the channel Setup marked" if got == want else "our key opens ANOTHER channel than the marked one: no film is sent. If the move is meant, empty the cell YT_CHANNEL_MARK and run Setup again"); return "" if got == want else "other"
     old = channel_print(old=True) if env("G_REFRESH_YT") else ""
     if old is None: status(step, False, "YouTube did not say which channel the old key opens, so it is not proven that the new one opens another: run Setup again"); return "mute"
@@ -392,8 +393,27 @@ def mark_channel():
     ours_ = str(S("YT_CHANNEL_OURS") or "").strip(); who = channel_who()
     if not ours_ or hashlib.sha256(ours_.encode()).hexdigest()[:16] != got:
         status(step, False, f"our YouTube key opens {who}. Nothing is marked: " + ("another id stands in the cell YT_CHANNEL_OURS" if ours_ else "no id of our channel stands in the cell YT_CHANNEL_OURS yet")); return "stranger" if ours_ else "unnamed"
-    set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
+    _moved(got); set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
     _key_is_good(); return ""
+
+OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "OWN_FILMS_FIRST")      # cells that speak of the channel our numbers were read on
+
+def _moved(got):
+    """24 Dec 2026: the channel `got` is about to be marked. Is it another than the one this Sheet's numbers speak of (YT_CHANNEL_WAS; none written yet: a key of its own, which mark_channel proved to open another channel
+    than the old one)? Then those cells are emptied, every row of tab Lifetime is closed as the old channel's (none is deleted), and our films count from now (JUDGE_FROM). What stood there goes to the log."""
+    from whatifs import lifetime as LIFE
+    from whatifs.core import set_setting
+    was = str(S("YT_CHANNEL_WAS") or "").strip()
+    if (was and was != got) or (not was and env("G_REFRESH_YT")):
+        now = iso(); st = store(); had = [f"{k} was '{S(k)}'" for k in (*OF_THE_CHANNEL, "JUDGE_FROM")]; n = 0
+        for r in st.rows(LIFE.TAB):
+            if not str(r.get("verdict") or "").startswith(OLD_CHANNEL): st.update(LIFE.TAB, "yt_id", r["yt_id"], {"closed": r.get("closed") or now, "verdict": f"{OLD_CHANNEL}{r.get('verdict') or ''}"}); n += 1
+        log(f"a new YouTube channel is marked: the cells that spoke of the old one are emptied ({'; '.join(had)}), {n} rows of tab Lifetime are closed as the old channel's, our films count from {now}")
+        for k in OF_THE_CHANNEL: set_setting(k, "")
+        set_setting("JUDGE_FROM", now)
+    set_setting("YT_CHANNEL_WAS", got)
+
+OLD_CHANNEL = "Of the old channel. "
 
 def _key_is_good():
     """24 Dec 2026: YouTube named our channel, so every open card about its key is over (the ended sign-in's and the other channel's stood for ever)."""
@@ -448,6 +468,18 @@ def _right_channel():
         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
     NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet, write this id into the cell YT_CHANNEL_OURS and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
+
+def story_waits():
+    """24 Dec 2026: while the stories are on, a story goes to the channel Setup marked and nowhere else. Why it waits, "" = it may go. No mark and no key of the channel's own: that key opens the OLD channel, so nothing
+    is sent and ONE card names the step that is missing. A key of its own and no mark: the guard marks it now or tells what it opens. Asked by release._release before any platform is sent."""
+    from whatifs import drift as DR, notify as NT
+    if not S("STORY_ON", bool) or str(S("YT_CHANNEL_MARK") or "").strip(): return ""
+    if env("G_REFRESH_YT"):
+        try: _right_channel(); return ""
+        except DR.QuotaHeld: return "it is not proven yet that our key opens the new channel"
+    NT.send("pipeline_stop", "A finished Short waits: the key of our new YouTube channel is missing, so nothing is posted anywhere, and nothing goes to the old channel. The step that is missing: on GitHub, tab Actions, run 'Google Sign-in (one time)' with "
+            "the word channel, pick the new channel, save the key you get by mail as the secret G_REFRESH_YT, then run Setup. The Short goes out by itself after that.", default="the Shorts wait; nothing goes to the old channel", dedupe_key="pipeline_stop|channel_unmarked")
+    return "the key of our new channel is missing"
 
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.

@@ -229,6 +229,9 @@ def read(raw):
     st["send_to"] = _t(raw.get("send_to"), 160) if isinstance(raw.get("send_to"), str) else ""
     st["other_title"] = _t(raw.get("other_title"), 100) if isinstance(raw.get("other_title"), str) else ""      # the plain title beside the fresh one: storycold tries it first, storyrun.topic_line takes it when the title is too long for the picture
     st["own_question"] = own_question(raw.get("own_question"), st)
+    a = raw.get("ask_line") if isinstance(raw.get("ask_line"), dict) else {}; from whatifs.storycold import ASK_WORDS
+    if 0 < _words(a.get("say")) <= ASK_WORDS and str(a.get("beat")).isdigit(): st["ask_line"] = {"beat": int(a["beat"]), "say": _t(a["say"], 80), "tone": a["tone"] if a.get("tone") in TONES else TONES[0]}      # said only in the films of the trial (storycold.asked)
+    if c := _from(raw.get("from_comment")): st["from_comment"] = c
     if raw.get("built") in ("rule", "chain", "wishes"): st["built"] = raw["built"]      # the mix of the book's section 4 is counted by it (_mix)
     if 0 < _words(raw.get("first_frame")) <= SCREEN_WORDS + 3: st["first_frame"] = " ".join(_t(raw["first_frame"], 80).replace("/", " ").split())      # a paper of the desk's: the words of the first frame (storyrun.topic_line) and the cover (storyrun.cover_of)
     if isinstance(t := raw.get("thumb"), dict) and t.get("shot") in range(1, shots + 1): st["thumb"] = {"shot": t["shot"], "words": _t(t.get("words"), 40)}
@@ -509,6 +512,8 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "other_title": "a second title for the same film, the plainest way people type this question, with one of the topic_words in it; at most 60 letters (What If You Could Stop Time?)",
  "first_frame": "the words that stand small over the first picture: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
  "thumb": {"shot": <the shot whose picture is the cover: its number, counted through the whole film from 1; the power and what it does in one look, a near calm or grinning face, nothing of the end>, "words": "THE COVER'S RULE: one number or two words standing IN the scene, as on a sign or a stamp, never a sentence, never the title; they are put in later, so no start names them; empty when the picture says it alone"},
+ "from_comment": "when the story came from ONE of the lines after 'a viewer wrote' above: that line, copied word for word; else empty",
+ "ask_line": <leave it out unless ONE ASK is asked for above; then {"beat": <the beat at whose end it is said>, "say": "the line", "tone": "one of the tones"}>,
  "openings": [{"say": "the first spoken line", "screen": "at most six words that stand on the screen with it, or empty", "picture": "the first picture, written as a shot's start is"}, FIVE of them],
  "figures": [{"id": "ONE WORD IN CAPITALS", "who": "the young man", "voice": "empty when he or she never speaks, else the ONE word in capitals of these: @@VOICES@@", "animal": <true for an animal, else leave it out>, "words": "The young man: age, build, face, hair, and ONE big mark in one strong colour he always wears; at most 350 characters, nothing about mood or action"}],
  "places": [{"id": "CAFE", "words": "what this place looks like in light and colour, at most 200 characters"}, ONE place in which something keeps changing (right when the trouble grows at every step: who is caught by the power, what is at stake, how big it is), or as many as the story needs: your choice],
@@ -612,6 +617,13 @@ def _clean(comment):
     t = _t(comment, 160)
     return "" if not t or triage(t) == "spam_risk" or BAD.search(t) or PII.search(t) or _ORDER.search(t) else t.replace('"', "'")
 
+_WROTE = {}      # the viewers' words the writer was shown in this process, each with the name it stood under
+
+def _from(v):
+    """The viewer's comment a story came from, {said, by}: the writer copies the words and code adds the name (ladder._thanks looks at it). Words no viewer wrote are nothing; a kept story read again keeps its own."""
+    if isinstance(v, dict): return {"said": _t(v.get("said"), 160), "by": _t(v.get("by"), 60)} if _t(v.get("said")) else None
+    said = _t(v, 170).strip('"').strip() if isinstance(v, str) else ""; return {"said": said, "by": _WROTE[said]} if said in _WROTE else None
+
 def views():
     """{a Short's id: (its YouTube id, the most public views known of it or None, whether that count is the one of its 48-hour mark)}: from its row of tab Specials, the 48-hour monitor and tab Lifetime. The ladder's own
     row is asked last: it is brought up to date only on the road of the long videos (ladder.read), so a story's row there may stay as it was before the film was public."""
@@ -671,9 +683,9 @@ def came_back(now=None):
         except Exception as e: log(f"story road: where viewers left was not read: {scrub(e)[:100]}", "WARN")
         if heard < READ_SHORTS:
             heard += 1
-            try: said = sorted((c for c in COM.fetch_comments(yt) if _clean(c.get("text"))), key=lambda c: -int(c.get("likes") or 0))[:LIKES_N]
+            try: said = sorted((c for c in COM.fetch_comments(yt) if not c.get("mine") and _clean(c.get("text"))), key=lambda c: -int(c.get("likes") or 0))[:LIKES_N]
             except Exception as e: log(f"story road: the comments were not read: {scrub(e)[:100]}", "WARN"); said = []
-            part += [f"  a viewer wrote: \"{_clean(c['text'])}\"" for c in said]
+            part += [f"  a viewer wrote: \"{_clean(c['text'])}\"" for c in said]; _WROTE.update({_clean(c["text"]): str(c.get("author") or "") for c in said})
         out.append("\n".join(part))
         if len(out) >= BACK_N: break
     return "\n".join(out + [x for x in [_counts(seen)] if x])
@@ -772,7 +784,7 @@ def ask_words(order=None, now=None):
          + "\n".join(map(_shape, shown))) if shown else "",
         outside(now),
         follow or (f"THIS TIME begin with the well {well}: a story from it was watched by very many people. A new one, never the same." if well else ""),
-        cold["say"], _mix(order),
+        cold["say"], COLD.ASK_SAY if COLD.ask() == "TRUE" else "", _mix(order),
         "Find the story and write it now. Do sections 1, 2 and 6 and the five questions for yourself in silence; hand in the JSON object alone.") if x)
 
 
@@ -934,7 +946,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
                              + "\nHand in the whole JSON object again" + (", without the field openings." if not k else "."), ep)
         if two and k and two["openings"]: st["openings"][k - 1] = _reworded(st["openings"][k - 1], two["openings"][0], two["topic_words"] or st["topic_words"])
         if two: two.update(openings=st["openings"], opened=st["opened"], shape=st["shape"] or (two["shape"] if cold["left"] else "")); _shaped(two, shown, none); two = opened(two, k, why, told) if k else two      # the reader's choice stands after the rewrite too
-        if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({q: st[q] for q in ("retold", "dream") if st.get(q)})
+        if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({q: st[q] for q in ("retold", "dream", "from_comment", "ask_line") if st.get(q)})
         return two, faults(two, told) + COLD.missed(two, cold) if two else found2
     hold = HOLD_HEAVY if S("STORY_HOLD_HEAVY_ON", bool) else {}
     two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea and what grips; where a note would make the film duller, leave it.")

@@ -457,20 +457,27 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     try:
         from whatifs import notify as NT, publicdoor as DOOR, push as PU, shorts2 as SH
         shut = DOOR.felt_lock()      # 23 Dec 2026: no Short of any kind before he felt a scene - then the card promises none
-        days = S("PUSH_WINNER_DAYS", int) if short else 0; last = days + SH.HIT_SLACK_DAYS if days else 0
         pot = "the push's winner part, the breakout fund or the reserve" if short and PU.on(now) else "the breakout fund or the reserve"
         pays = ("a planned Short due that day tells it and costs nothing extra, else an extra one is " if short else "") + "paid from " + pot
-        daily = "" if not days else f", then one a day for {days} days in all, as far as the month's money pays the extra ones" if PU.on(now) else f", then the planned Shorts of its {days} days tell new subjects for these viewers too"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
+        daily = "" if not short else ", then one a day while they pull, as far as the month's money pays the extra ones" if PU.on(now) else ", then the planned Shorts tell new subjects for these viewers too, while they pull"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
         NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: it is at {rel} after {age}. ONE follow-up Short in the same format with a new subject is "
                 + ("ordered, but no Short is made before a joined ten-second scene made you feel it (then the cell SCENE_FELT_OK on your Sheet is TRUE). " if shut else f"being made within {int(hours)} hours ({pays}){daily}. Nothing to do; ")
-                + f"Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
+                + f"Stop it {'on any day ends them' if short else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
-                tier="now", urgent=True, default="it waits for that scene" if shut else "the follow-up is made", expires_h=max(hours, 24.0 * last), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
+                tier="now", urgent=True, default="it waits for that scene" if shut else "the follow-up is made", expires_h=max(hours, 24.0 * HIT_CARD_DAYS if short else 0), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     if short: _older_hits(key, now)
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
+
+HIT_CARD_DAYS = 60      # his Stop stays on the screen while a hit goes on; hits_over takes the card away when it is over
+def hits_over(now=None):
+    """The tick (breakout.monitor), 24 Dec 2026: the card of a hit whose follow-ups no longer pull (shorts2.hit_over) leaves by itself: nothing is left to stop. No message. Returns how many left."""
+    from whatifs import notify as NT, shorts2 as SH
+    yt = {str(r.get("id")): str(r.get("yt_id") or "") for r in store().rows("Specials")}; cards = {c.get("dedupe_key") for c in NT.open_rows()}
+    over = [y for q in store().rows(QUEUE) if (y := yt.get(str(q.get("video_key")))) and f"breakout|{y}" in cards and SH.hit_over(q)]
+    return sum(NT.close_key(f"breakout|{y}", "its follow-ups ended: two in a row stayed under the line for passed") for y in dict.fromkeys(over))
 
 def _hit_name(r): return str(r.get("title") or r.get("premise") or r.get("id") or "a Short")
 
@@ -649,14 +656,29 @@ def own_done():
     try: return {str(a.get("short")) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("cid")}      # R11: a refused try is no comment
     except (TypeError, ValueError): return set()
 
+INVITE = "Or tell me your own what-if: the best one becomes a film."
+
+def _thanks(sid):
+    """The last words under a story that came from a viewer's comment (from_comment, kept with the story), with the name that viewer chose when it is one clean word: no link, no address, nothing foul. "" = it came from none."""
+    from whatifs import community as COM, storyshort as ST
+    from whatifs.insights import PII
+    r = next((r for r in reversed(ST.rows()) if sid and str(r.get("short_id")) == str(sid)), None)
+    try: got = json.loads((r or {}).get("json") or "{}").get("from_comment")
+    except (ValueError, AttributeError): got = None
+    if not isinstance(got, dict): return ""
+    name = str(got.get("by") or "").strip(); word = name.lstrip("@")
+    ok = re.fullmatch(r"[^\W_][\w.-]{1,29}", word) and not any(x.search(word) for x in (COM.BAD, COM.LINK, COM.LEAVE, PII))
+    return chr(10) * 2 + f"This one came from a comment{' by ' + name if ok else ''}. Thank you!"
+
 def own_text(r, link=""):
     """One plain question from the Short's own premise, by rule (no model call; no ask for likes, subscribers or shares): 'If <the what-if>, what
     would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title.
-    A story's own question, written with it (storyshort.own_question), stands in the rule's place."""
+    A story's own question, written with it (storyshort.own_question), stands in the rule's place. Under a story INVITE follows it, but only while the writer is asked to name the comment
+    a story came from: before that nobody could tell that one ever became a film."""
     more = chr(10) * 2 + "Full story: " + link if link else ""
     if r.get("hook") == "story":
         from whatifs import storyshort as ST
-        q = ST.question_of(r.get("id"))
+        more = (chr(10) + INVITE if '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()

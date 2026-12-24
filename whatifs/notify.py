@@ -1283,6 +1283,17 @@ def digest_at():
         except Exception: return None
     return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
 
+def _films(now=None):
+    """The Shorts of the last seven days for the evening message, each by its title and what became of it: those that are public (by the time they went out), then those that are finished and wait or are kept. A try that made no film is no video."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); posted = LAD.posted_at(); out = []; new = lambda t: bool(t) and dt.timedelta(0) <= now - t < dt.timedelta(days=7)
+    for r in store().rows("Specials"):
+        s, made = str(r.get("status") or "").upper(), when(r.get("made"))
+        if r.get("kind") != "short" or not made: continue
+        out_ = s.startswith("POSTED"); t = (when(posted.get(r.get("id"))) or made) if out_ else made
+        if new(t): out.append((not out_, t, f"{str(r.get('title') or r.get('id'))[:50]} [{'public' if out_ else 'finished, kept: a check said no' if 'HELD' in s else 'finished, waits to go out'}]"))
+    return [x[2] for x in sorted(out)]
+
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
@@ -1311,7 +1322,10 @@ def digest(now=None, force=False):
         from whatifs import allin as AI
         lines.append("<p>" + "<br>".join(AI.month_lines(now)) + "</p>")
     except Exception as e: log(f"digest: the month's whole money was not listed: {scrub(e)[:120]}", "WARN")
-    lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent) or "no videos yet") + "</p>")
+    films = [f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent]
+    try: films += _films(now)                                                              # 24 Dec 2026: the Shorts stand on a tab of their own; without them a week of six films read "no videos yet"
+    except Exception as e: log(f"digest: the week's Shorts were not read: {scrub(e)[:120]}", "WARN"); films += ["the week's Shorts could not be read"]
+    lines.append("<p><b>This week:</b> " + (", ".join(films) or "no videos yet").replace("&", "&amp;").replace("<", "&lt;") + "</p>")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:
             from html import escape as _esc

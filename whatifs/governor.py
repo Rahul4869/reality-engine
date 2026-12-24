@@ -297,7 +297,7 @@ def extras_allowed(est_inr, kind="extra", ref=None):
     if kind == "push":                                                                        # ROLES B5 (item 639): the push's daily Short on a winner - its part pays it first
         left = _push_winner_left()
         if est_inr <= left: return True, "the push's winner part"
-        more = _push_more_inr()                                                               # ruling 7.3 (item 640: 7 daily Shorts on a winner): then the free room after the plan, then the breakout pocket
+        more = _push_more_inr()                                                               # ruling 7.3 (the desk: a daily Short on a winner): then the free room after the plan, then the breakout pocket
         if est_inr <= left + more:
             ok, why = _production_kept(est_inr - left)                                       # past its own part it spends production's surplus: production is never squeezed
             return (True, "the push's winner part, the month's free room after its plan and the breakout pocket") if ok else (False, why)
