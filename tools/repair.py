@@ -212,6 +212,9 @@ def main():
     protected = rel.replace("\\", "/") in PROTECTED
     if auto and not risky and not protected:
         if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"], check=False).returncode: _tell_owner(rel, "GitHub did not take the merge", url if url.startswith("https://") else "")      # it waits for him after all
+        elif re.search(r"/pull/\d+$", url):      # 24 Dec 2026: he is told after, with the way back
+            try: from whatifs.builds import told_live; told_live(url.rsplit("/", 1)[-1])
+            except Exception as e: print("he was not told:", str(e)[:120])
     else:
         why = ("the fix adds new network/key/shell code: " + ", ".join(risky)) if risky else ("this file guards money, quality or publishing, so it is never merged automatically" if protected else "AUTO_MERGE_REPAIRS is FALSE")
         print("not auto-merged:", why)

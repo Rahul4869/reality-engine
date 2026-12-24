@@ -161,13 +161,13 @@ def _decided():
 
 def _decided_two(now=None):
     """v12 B-OWNER (PART 6, R17): "Decided for you" - the open STANDING_KINDS rows whose group is "decided" (strategy, decided_post: each with its Undo or
-    "Take it down") and every row of any kind DEFAULTED in the last 48 hours ("ran by default": his silence decided it; a closed row has no button left).
+    "Take it down"), a repair that went live by itself (repair_back: "Take it back") and every row of any kind DEFAULTED in the last 48 hours ("ran by default": his silence decided it; a closed row has no button left).
     A desk or idea row is under his inputs, never here."""
     from whatifs import notify as NT
     since = ((now or now_utc()) - dt.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M:%SZ"); out = []
     for r in store().rows("Owner_Actions"):
         k = r.get("kind")
-        if r.get("status") in ("OPEN", "QUEUED") and k in NT.STANDING_KINDS and NT.group(k) == "decided" and not NT.stale(r, now): ran = False      # DASH1 B2: never one past CARD_OLD_DAYS
+        if r.get("status") in ("OPEN", "QUEUED") and (k in NT.STANDING_KINDS and NT.group(k) == "decided" or k == "repair_back") and not NT.stale(r, now): ran = False      # DASH1 B2: never one past CARD_OLD_DAYS
         elif r.get("status") == "DEFAULTED" and str(r.get("answered_at") or "") >= since: ran = True
         elif r.get("status") == "ANSWERED" and r.get("channel") == "self" and str(r.get("answered_at") or "") >= since: ran = True      # PK1: closed by itself, 48 hours
         else: continue

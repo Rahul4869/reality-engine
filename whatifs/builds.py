@@ -416,10 +416,10 @@ def pr_settled(n):
     return "its change is already in main" if any(rx.search(m.split("\n", 1)[0]) for m in msgs) else ""
 
 def sweep():
-    """K12: at every tick each open Merge card asks GitHub once: a pull request merged or closed on GitHub by any route closes its card with one plain
+    """The repairs his yes lets in go first (repairs_in). K12: at every tick each open Merge card asks GitHub once: a pull request merged or closed on GitHub by any route closes its card with one plain
     line; an open one keeps it. JOB 23: when the full read fails (a token that may not read check runs: 403) it reads the pull request's own record
     (`pr_settled`), and main when even that is refused; GitHub unread = the card stays (could not look). Free: one or two GitHub reads per open pull request. Returns cards closed."""
-    seen, n_ = {}, 0
+    repairs_in(); seen, n_ = {}, 0
     for r in _cards_all():
         n = str(r.get("text_ref") or "").strip() or _pr_of(r)
         if not n: continue
@@ -455,6 +455,93 @@ def _guarded(files):
     from tools.repair import PROTECTED
     names = [str((f or {}).get("filename") or "").replace("\\", "/") for f in files or []]
     return [p for p in names if p.startswith((".github/", "tools/")) or p in PROTECTED]
+
+# ------------------------------------------------------------------ HIS YES ON REPAIRS (24 Dec 2026): cell AUTO_MERGE_REPAIRS TRUE. A repair of the Repair Bot waits here for its checks, not on a card of his
+REPAIR_WAIT_H, REPAIR_AGAIN_H = 24, 24      # checks not done, or a GitHub that does not answer, after so many hours: it becomes a Merge card; one fault has one try in so many hours
+
+def _live():
+    """Cell REPAIRS_LIVE: {"waits": {pull request: since when}, "went": {the fault's tag: [when it was tried, pull request]}, "back": {repair he took back: since when}}."""
+    try: d = json.loads(S("REPAIRS_LIVE") or "{}")
+    except ValueError: d = {}
+    return {k: dict((d.get(k) if isinstance(d, dict) else None) or {}) for k in ("waits", "went", "back")}
+
+def _live_put(d): set_setting("REPAIRS_LIVE", json.dumps(dict(d, went=dict(list(d["went"].items())[-20:])), separators=(",", ":")))
+
+def _fault_of(n):
+    """The tag of the fault that pull request n mends, "" = it is no repair of the bot: made on a repair's own branch (claude-build.yml), and its tag stands in the bot's own row of tab Run_Log (tools/repair.py ATTEMPT).
+    A change he ordered, a new feature and a build started by hand have no such row."""
+    from tools.repair import ATTEMPT
+    p = _pull(n)
+    if not str((p.get("head") or {}).get("ref") or "").startswith("claude/repair-"): return ""
+    asked = {m[len(ATTEMPT):].split(" ")[0] for m in (str(r.get("message") or "") for r in store().rows("Run_Log")) if m.startswith(ATTEMPT)}
+    return next((s for s in re.findall(r"\bsig[0-9a-f]{10}\b", str(p.get("body") or "")) if s in asked), "")
+
+def _bots(n):
+    """Is it a repair of the bot, as far as can be read now? One he ordered gets its card at once; GitHub silent = it is asked again before it goes in (_repair_look)."""
+    try: return bool(_fault_of(n))
+    except Exception as e: log(f"repair #{n} was not read yet: {scrub(e)[:120]}", "WARN"); return True
+
+def _repair_held(files):
+    """Why a repair with this diff waits for his tap although he said yes to repairs, "" = it may go in."""
+    from tools.repair import _new_risky
+    held = _guarded(files)
+    if held: return f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file)"
+    for f in files:
+        p = str(f.get("filename") or ""); rows = str(f.get("patch") or "").split("\n"); was, new = ("\n".join(x[1:] for x in rows if x.startswith(c)) for c in "-+")
+        if f.get("status") not in ("added", "modified"): return f"it removes or renames {p}"
+        if p.startswith("tests/") and (p.endswith("conftest.py") or f.get("deletions")): return f"it changes what an older test asks ({p}), so green tests prove less"
+        if p.endswith(".py") and not p.startswith("tests/") and (not f.get("patch") or _new_risky(was, new)): return f"it adds new network, key or shell code, or cannot be read ({p})"
+    return ""
+
+def _repair_look(n, went, now):
+    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet) or "go"."""
+    from whatifs.core import parse_iso
+    if not S("AUTO_MERGE_REPAIRS", bool): return "card", "", ""      # he took his yes back
+    st = pr_state(n)
+    if st.get("merged"): return ("told" if any(str(v[1]) == str(n) for v in went.values()) else "gone"), "", ""
+    if str(st.get("state") or "").lower() == "closed": return "gone", "", ""
+    if st.get("cross"): return "card", "its branch lives in another repository (a fork)", ""
+    if st.get("checks") == "red": return "card", "a check failed", ""
+    if st.get("checks") != "green": return "wait", "its checks did not finish", ""
+    sig = _fault_of(n)
+    if not sig: return "card", "it does not name a fault the Repair Bot was called for", ""
+    t = parse_iso(went[sig][0]) if sig in went else None
+    if t and (now - t).total_seconds() < REPAIR_AGAIN_H * 3600: return "card", "this fault had its one try of the day", ""
+    files = pr_files(n)
+    if not files: return "wait", "GitHub did not give its whole diff", ""
+    why = _repair_held(files); return ("card", why, "") if why else ("go", "", sig)
+
+def told_live(n):
+    """His one line after a repair went in without his tap, with the way back."""
+    from whatifs import notify as NT
+    return NT.send("repair_back", f"A job of the pipeline had stopped. Its repair is live by itself as change #{n}, all tests were green. If you do not want it, tap Take it back; otherwise you need do nothing.",
+                   [("Take it back", f"TAKEBACK #{n}")], tier="week", default="it stays", expires_h=24 * 7, dedupe_key=f"repair_live|{n}")
+
+def repairs_in(now=None):
+    """The tick: each repair that waits for its checks goes in once, when all of _repair_look holds, and he is told after; what it does not hold for becomes the Merge card of every other change. Never in his pause. Never raises."""
+    from whatifs.core import parse_iso
+    from whatifs.manage import paused
+    now = now or now_utc(); d = _live(); done = []
+    if not d["waits"] or paused(): return done
+    for n, since in list(d["waits"].items()):
+        try: do, why, sig = _repair_look(n, d["went"], now)
+        except Exception as e: log(f"repair #{n} was not looked at: {scrub(e)[:120]}", "WARN"); do, why, sig = "wait", "GitHub did not answer", ""
+        if do == "wait" and (now - (parse_iso(since) or now)).total_seconds() >= REPAIR_WAIT_H * 3600: do = "card"
+        if do == "wait": continue
+        try:
+            if do == "go":
+                d["went"].pop(sig, None); d["went"][sig] = [iso(now), n]; _live_put(d)      # written down before it is tried: whatever happens now, this fault has no second try today
+                ok, msg = merge_pr(n, "his yes on repairs: every check is green"); do, why = ("told", "") if ok else ("card", _plain(msg))
+            if do == "told": told_live(n); done.append(n)
+            if do == "card": _merge_card(n, "repair", f"It did not go in by itself: {why}." if why else "")
+            d["waits"].pop(n); _live_put(d)
+        except Exception as e: log(f"repair #{n} was not finished: {scrub(e)[:120]}", "WARN")
+    return done
+
+def _on_take_back(row, choice):
+    """His tap Take it back on that line (told_live): the repair's files go back as they were (takeback.ask)."""
+    from whatifs import takeback as TB
+    m = re.match(r"TAKEBACK #(\d+)$", str(choice).strip().upper()); return TB.ask(m[1]) if m else "recorded"
 
 MERGE_CARD_DAYS = 7          # TO2 (REVIEW1 area 3 #4, Duet job 16 M8): a change he has not answered lives this long - then it is closed on GitHub and its card with it
 
@@ -506,14 +593,19 @@ def _on_default(row):
 def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""):
     """Called by claude-build.yml once the pull request exists: one owner message with Merge / Reject (notify, 'now' tier). A build the organisation
     asked for by ticket (request) is handed to the Execution Engine instead: it follows the checks, merges inside its narrow scope by itself and asks
-    the owner only for what is outside it (then with `note` = why)."""
-    from whatifs import notify as NT
+    the owner only for what is outside it (then with `note` = why). A repair, with his yes in cell AUTO_MERGE_REPAIRS, waits for its checks without a card (repairs_in)."""
     if request:
         from whatifs.org import execute as EXE
         if EXE.build_opened(request, pr, branch, **({"minutes": minutes, "stopped": stopped} if str(minutes).strip() else {})): return f"pull request #{pr} belongs to build request {request}: the Execution Engine follows it"
+    if kind == "repair" and not note and S("AUTO_MERGE_REPAIRS", bool) and _bots(pr):
+        d = _live(); d["waits"][str(pr)] = iso(); _live_put(d); return f"repair #{pr} waits for its checks; the tick puts it in when all of them are green"
+    return _merge_card(pr, kind, note)
+
+def _merge_card(pr, kind, note=""):
+    from whatifs import notify as NT
     NT.register("build_ready", on_answer=_on_answer, on_default=_on_default)
     tweak = kind == "tweak" and S("AUTO_MERGE_TWEAKS_ON", bool) and not note
-    text = f"Change #{pr} ({kind}) is built and its checks are running. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")
+    text = f"Change #{pr} ({kind}) is built{'' if kind == 'repair' and note else ' and its checks are running'}. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")
     return NT.send("build_ready", text, [("Merge", f"MERGE #{pr}"), ("Reject", f"REJECT #{pr}")], tier="now", urgent=False,
                    default="auto-merge after 24 h green" if tweak else "waits; expires after 7 days", expires_h=24 if tweak else 24 * 7, dedupe_key=f"build|{pr}")
 
@@ -522,4 +614,4 @@ def ensure_registered():
     global NT_REGISTERED
     if not NT_REGISTERED:
         from whatifs import notify as NT
-        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT_REGISTERED = True
+        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT.register("repair_back", on_answer=_on_take_back); NT_REGISTERED = True
