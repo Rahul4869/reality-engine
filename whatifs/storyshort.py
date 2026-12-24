@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "11b8b421ccb63d8f5682975bb1c3784ba48d6b4340a5710d9a95d1a36e99caa8",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "f833e8a78c4606614d73c2ceb134bbf1fac89d1eba82c3fd7a4b087f036592bf",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order
@@ -842,6 +842,19 @@ Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb 
 "opening": <the number of the ONE under OPENINGS that would stop your thumb at once and gives nothing of the end away; 0 when none are listed>, "opening_why": "why that one, one short sentence", "dream": "the film is over: what do you picture for YOURSELF now, your own case with this power, one short sentence; empty when you picture nothing", "one_change": "the ONE change that would make you watch it to the end and again, one sentence"}
 At most three entries in each list, the worst first; an empty list when there is nothing. Below is a reading of another story: be as exact as that, name the beat and the reason, never the taste."""
 MOST_TOKENS = 16000
+SIDES = {      # the same 33 questions, one side of the story a call (cell STORY_JUDGE_SPLIT_ON). OFF: six stories with 15 planted faults read blind both ways (24 Dec 2026): 15 found by the one prompt, 15 by the five; the five noted less that was not planted
+    "idea": ("what it is about: is it worth a stranger's half minute", ("so_what", "no_more", "no_one_question", "told_before", "cheap", "unsafe", "dream")),
+    "logic": ("whether each thing follows from the one before and from the power's own rule", ("nowhere", "made_up", "untrue", "plant", "late_care", "hero_gone")),
+    "pace": ("its words and its pace: where nothing new comes", ("leave", "same_question", "same_reaction", "list", "twice", "old_joke", "all_well", "swipe_at", "best", "new_situation")),
+    "pictures": ("its pictures: what is seen, and what the body feels", ("one_sense", "unfelt", "nothing_changes", "opening", "opening_why")),
+    "ending": ("its end, and whether one would watch it again", ("last_line", "guessed", "after_peak", "end", "one_change"))}
+
+def side(name):
+    """The judge's prompt for one of SIDES: its questions word for word as they stand in JUDGE."""
+    what, mine = SIDES[name]; end = JUDGE.index("}\nAt most three"); at = sorted((JUDGE.index(f'"{k}": '), k) for _w, ks in SIDES.values() for k in ks)
+    asks = {k: JUDGE[a:b].strip().rstrip(",") for (a, k), b in zip(at, [a for a, _k in at[1:]] + [end])}
+    return (JUDGE[:JUDGE.index("Answer ONLY")].strip() + f" This time you look at ONE side of it alone: {what}.\nAnswer ONLY with this JSON: {{" + ",\n".join(asks[k] for k in mine)
+            + "}\nAt most three entries in each list, the worst first; an empty list when there is nothing. Be exact: name the beat and the reason, never the taste.")
 
 def seen(x):
     """A shot as the viewer sees it: how it begins -> how it ends; one that runs backwards begins with its end."""
@@ -898,7 +911,11 @@ HOLD_HEAVY = {"unsafe": "something a sixteen-year-old should not see or copy"}  
 def judge(st, ep, told=(), role="jury"):
     """The judging call; role "story_reader" = the second reader, of another maker, who gets the rewrite without its openings (write): (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; None = it did not answer (`story` keeps the draft and asks it again at the next tick)."""
     from whatifs.models import ask
-    try: r = ask(role, JUDGE + "\n\n" + _file("CRITIQUE.md").strip(), "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n" + _plain(st) + ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] and role == "jury" else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") and role == "jury" else ""), max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
+    before = "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n"; after = ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] and role == "jury" else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") and role == "jury" else "")
+    call = lambda system, user: ask(role, system, user, max_tokens=3600, temperature=0.3, episode=ep, fake_key="story_judge")
+    try:
+        if role == "jury" and S("STORY_JUDGE_SPLIT_ON", bool): r = {k: v for name in SIDES for k, v in dict(call(side(name), (before if name == "idea" else "") + _plain(st) + (after if name == "pictures" else ""))).items()}
+        else: r = call(JUDGE + "\n\n" + _file("CRITIQUE.md").strip(), before + _plain(st) + after)
     except Exception as e: log(f"Short {ep}: the story's {'judge' if role == 'jury' else 'second reader'} did not answer ({scrub(e)[:120]}): its notes are missing", "WARN", ep); return None
     if not isinstance(r, dict): return None
     n = len(st["beats"]); out = []
@@ -931,7 +948,7 @@ class Held(RuntimeError): pass
 class Unwritten(Held): """The writer gave nothing that can be read: no fault of a story."""
 
 class Unforgiven(Held):
-    """A new story in which a reader still finds one of HOLD_HEAVY after its last mend: `story` films one that lies ready in its place."""
+    """A new story in which a reader still finds one of HOLD_HEAVY after its last mend, or whose idea is still dull after IDEA_BACK others (undull): `story` films one that lies ready in its place."""
 
 JUDGE_WAITS = 3                 # row 22 (24 Dec 2026): so often a written story waits for a judge that does not answer, a tick each; then it goes on without one
 UNJUDGED = "its judge did not answer"      # ... on the row of that try (shorts2.cadence: no failed film, and the next tick may ask again)
@@ -969,6 +986,45 @@ def _dear(st, ep, notes, why, now=None):
     """To the shelf with a story that is only too dear, never to the bin (help desk 4, 25 Dec 2026). `whole`: it is not thinned later either. The shelf passes it over until its price fits (_late)."""
     keep(dict(st, whole=True), ep, [why, *notes], now, "ahead"); return Dear(f"{why}: it lies on the shelf until a month has room for it")
 
+IDEA = """You scroll through short films on your phone. You are told the bare idea of ONE of them and nothing else. Answer two plain questions about it; do not be polite.
+known: does nearly everybody know the thing it stands on from their own life (shoes, a phone, a boss, a lie, a dinner at the parents')? "no" when most people would first have to be told what it is.
+wait: is there a side of it that makes a stranger say "wait, what?", because it cannot be, or because nobody expects that of this thing? "no" when it is what the thing does anyway, a small convenience, or a mere change of size, number or time that nobody would tell a friend.
+Answer ONLY with this JSON: {"known": "yes|no", "wait": "yes|no", "why": "when one is no: what is missing, one short sentence; else empty"}"""
+IDEA_BACK = 2                   # so often a dull idea goes back to the writer, then the next story is taken
+
+def dull(st, ep):
+    """Why the bare idea of a new story is not worth a film, "" = it is; None = nobody could say. (Read blind, 24 Dec 2026: 6 of 6 planted dull ideas found, 17 of our 18 passed.)"""
+    from whatifs.models import ask
+    try: r = ask("story_reader", IDEA, f"TITLE: {st['title']}\nTHE POWER: {st['power']}\nITS RULE: {st['rule']}\nTHE MOMENT: {st['moment']}", max_tokens=1500, temperature=0.0, episode=ep, fake_key="story_idea"); got = [str(r[k]).strip().lower() for k in ("known", "wait")]
+    except Exception as e: log(f"Short {ep}: nobody asked whether its idea is dull ({scrub(e)[:120]}): nothing is held", "WARN", ep); return None
+    if not set(got) <= {"yes", "no"}: return None
+    return "; ".join([say for v, say in zip(got, ("not everybody knows this thing from their own life", "nobody says 'wait, what?'")) if v == "no"] + ([_t(r.get("why"), 200)] if "no" in got and _t(r.get("why")) else []))
+
+def _another_fits(ep, now):
+    """May the writer be paid for another idea: does a whole film, from its draft on, still fit under this film's ceiling, or a whole story into the credit's day (without either: the month)?"""
+    from whatifs import governor as G, storyrun as STR
+    from whatifs.org import finance as FIN
+    if FIN.is_wide({"episode_id": ep}): return FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: True, now)[0] == "ran"
+    have = G.trial_left_inr(making=True)
+    if have is None: return STR._pays(ep, S("STORY_AHEAD_EST_INR", float), now or now_utc())[0]
+    return have >= sum(x["inr"] for x in STR.lines([]) if x["key"] in (*STR.BEFORE, "pictures", "hero_clips"))
+
+def undull(st, found, ep, prompt, order, now):
+    """TWO QUESTIONS BEFORE A STORY IS PAID (the book's last section): (the story, its reading, notes). A dull idea goes back with the reason, IDEA_BACK times at most and only while the money of a whole film is there (_another_fits); then
+    Unforgiven. A topic he sent is written with a note instead, and the next film of a hit is not asked: its viewers have answered."""
+    if not S("STORY_IDEA_ON", bool) or (order or {}).get("after"): return st, found, []
+    his = (order or {}).get("wish")
+    for turn in range(IDEA_BACK + 1):
+        why = dull(st, ep)
+        if not why: return st, found, [] if why == "" else ["idea: nobody asked whether it is dull"]
+        if not his: _refused(st, ep, f"its idea is dull: {why}", now)
+        if turn == IDEA_BACK or not _another_fits(ep, now):
+            if his: return st, found, [f"idea: {why}"]
+            raise Unforgiven(f"the idea of a new story is dull: {why[:200]}")
+        new, bad = _draft(prompt + f"\n\nYOUR STORY '{st['title']}' ({st['power']}) CAME BACK before it was filmed: {why}. " + ("Keep what is his in it and find the side of it that everybody knows and nobody expects." if his else "Hand in ANOTHER idea: a thing everybody knows, with a side nobody expects.") + " The whole JSON object again.", ep)
+        if not new: raise Unwritten("the writer's next idea could not be read: " + bad[0][1][:160])
+        st, found = new, bad
+
 def write(ep, order=None, now=None, draft=None, patient=False):
     """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, a second reader of that rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN) or what a viewer does not forgive (HOLD_HEAVY).
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged."""
@@ -978,10 +1034,10 @@ def write(ep, order=None, now=None, draft=None, patient=False):
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
         if not st: raise Unwritten("the writer's answer could not be read twice: " + found[0][1][:160])
     if not draft and stuck() and (same := [say for c, say in faults(st, told) if c == "again"]): raise Held(_refused(st, ep, "; ".join(same)[:300], now))      # once more a story we have told: no reader, no judge and no rewrite is paid for it
-    seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
+    st, found, idea = (st, found, []) if draft else undull(st, found, ep, prompt, order, now); seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
     said = judge(st, ep, told)
     if said is None and patient: raise Unjudged(st)
-    alone = ["judge: nobody judged it, it did not answer"] if said is None else []; notes, k, why = said or ([], 0, ""); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
+    alone = idea + (["judge: nobody judged it, it did not answer"] if said is None else []); notes, k, why = said or ([], 0, ""); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
     _shaped(st, shown, none); found += COLD.missed(st, cold)
     def ends(st, found):
         st = DRAW.simpler(SW.better(st, ep), ep); return COLD.mark(st, cold), [f"{c}: {say}" for c, say in found + [("draw", t) for _k, _w, t in (DRAW.hard(st) if DRAW.on() else ())]] + alone      # its last words, then: can each picture be drawn at the first try?
@@ -1136,23 +1192,16 @@ def ahead_due(now=None):
     return on() and _room() > 0 and (FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran" or _stock_due(now))
 
 AHEAD_S = 3 * 3600               # one round of the hourly job (preprod.yml: 330 minutes)
-TRIES, PICK_EST_INR = 3, 8.0     # GAP A row 1: so often each order is written on the credit, and the allowance for the one reading that keeps the best
-PICK = """You are the strictest judge of "What if" Shorts. The films below were written from one order, and ONE of them is filmed. Which one would a stranger who scrolls watch to its last second, feel, and send to a friend? What decides: the first two seconds, a trouble that grows out of the power, what the body feels, the last picture. Never the beauty of the words, never the place in this list. Answer with one JSON object and nothing else: {"best": "its letter", "why": "one short line"}"""
+TRIES = 3                        # GAP A row 1: so often each order is written on the credit
 def _best(tries, now):
-    """The best of one order's tries [(story, notes, id)]: the judge reads them side by side, on the credit too; when it names none, the one with the fewest notes."""
-    from whatifs.models import ask
-    from whatifs.org import finance as FIN
-    least = min(tries, key=lambda x: len(x[1])); names = "ABC"[:len(tries)]
-    if len(tries) < 2: return least
-    def job():
-        try: return ask("jury", PICK, "\n\n".join(f"FILM {c}\n{_plain(x[0])}" for c, x in zip(names, tries)), max_tokens=600, temperature=0.3, episode=tries[-1][2], fake_key="story_judge")
-        except Exception as e: log(f"story road: nobody chose between {len(tries)} stories ({scrub(e)[:120]}): the one with the fewest notes is kept", "WARN"); return None      # no fault of the lane
-    status, r = FIN.wide_run("story", PICK_EST_INR, job, now); best = str(r.get("best") or "").strip().upper() if status == "ran" and isinstance(r, dict) else ""
-    return tries[names.index(best)] if len(best) == 1 and best in names else least
+    """Which of one order's tries [(story, notes, id)] is kept, by code alone: the fewest faults named in it, then the well of the last hit (lead), then the well told least of late, then the first written. A reader chose until 24 Dec 2026;
+    asked which of two real films had six times the views of the other he was right in 12 of 24, a coin: nobody's taste chooses between stories."""
+    well = lead(now); late = [q["well"] for q in past(True)[-MIX_N:]]
+    return min(tries, key=lambda x: (len(x[1]), x[0]["well"] != well, late.count(x[0]["well"])))
 
 def write_ahead(now=None):
     """ROW 30 (24 Dec 2026): stories are written ahead, one by one, while the free Claude credit has room for the day - through finance.wide_run alone, so never with his money and on Claude only, and in his pause too (finance.wide_why); his open
-    ideas first. Each order is written TRIES times and the best is kept (_best). Each passes what a story of the day passes (write) and waits on tab Stories, kind "ahead". Two refused in a row, or a silent judge, end the round."""
+    ideas first. Each order is written TRIES times and one is kept (_best). Each passes what a story of the day passes (write) and waits on tab Stories, kind "ahead". Two refused in a row, or a silent judge, end the round."""
     from whatifs import storydirect as DIR
     from whatifs.org import finance as FIN
     t0 = time.monotonic(); n = bad = k = 0; why = ""
