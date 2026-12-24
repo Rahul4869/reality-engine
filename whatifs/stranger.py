@@ -26,23 +26,24 @@ _VOICE = ('"voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|n
           '"odd_stress": "<a word said with an odd stress, or none>", "too_quiet": "<a line too quiet to hear, or none>", '
           '"person": "yes|no (does it sound like a person, not a machine)", "fits": "yes|no (does it fit what is told and the scene)", "why": "<one sentence>"}')      # the join (V6): the voice builder's questions, the same call
 
-def _form(picture=True, long=False):
+def _form(picture=True, long=False, story=False):
     """THE ONE FORM: the eye's (with the picture questions) and the ear's (without them) are the same fields, the same names."""
     keep = ("keep watching it" if long else "watch it to the end and again") if picture else "keep listening to the end"
     return ('{"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], '
             '"understood_at_s": <the second at which you understood what it is about; null if you never did>, '
+            + ('"wanted": "<what does the one it is about want; empty when you do not know>", "changed": "<what is different at the end from the beginning; empty when nothing>", "cost": "<what does he give up or risk for it; empty when nothing>", ' if story else "")      # storyview, 24 Dec 2026
             + ('"mismatch": [<the numbers of the scenes (1 = the first) whose picture does not show what the voice says>], ' if picture else "")
             + ('"defects": [<the numbers of the scenes that show a deformed or melted face or hand, or garbled or misspelled text>], ' if picture else "")      # THE ONE PR (13 Dec): the Shorts' defect reject, in the same call
             + _VOICE + ", "
             + ('"music": {"present": "yes|no", "effect": "fits|distracts|none", "why": "<one sentence>"}, ' if picture else "")
             + f'"watch": <1 to 10: would you {keep}>, "watch_why": "<the one reason>"}}')
 
-def system(picture=True, long=False):
+def system(picture=True, long=False, story=False):
     what = (("the OPENING of a video" if long else "ONE video") if picture else
             ("the OPENING of one video's narration, without its pictures" if long else "ONE voice recording (the narration of a short video, without its pictures)"))
     how = "Watch it with its sound" if picture else "Listen to it"
     return (f"You are a stranger scrolling a phone. You are given {what} and nothing else: no title, no description, no script. {how}, as it is, and answer "
-            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long))
+            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long, story))
 
 def inr(seconds, picture=True):
     """The most ONE stranger call costs, in rupees, from the price cells: the seconds at STRANGER_VIDEO_TOK_S tokens (a film: its frames at low
@@ -125,7 +126,7 @@ def _ask(kind, path, premise, title, ep):
     from whatifs import models as M
     pic = kind not in ("ear", "ear_long")
     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
-    return M.ask_video(system(pic, kind in ("long", "ear_long")), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
+    return M.ask_video(system(pic, kind in ("long", "ear_long"), kind == "story"), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
                        max_tokens=ANSWER, think=THINK)
 
 def _judge(kind, path, premise, title, ep, small=None):

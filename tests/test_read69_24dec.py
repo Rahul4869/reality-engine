@@ -36,6 +36,18 @@ def test_an_address_nobody_can_read_changes_nothing_and_the_tick_asks_even_while
     r, _s = trial; core.store().update("Specials", "id", r["id"], {"yt_id": "it is up"}); assert SH.posted_by_hand(TR.NOW) == 0 and row(r)["status"] == SH.TRIAL_KEPT
     asked = []; monkeypatch.setattr(SH, "posted_by_hand", lambda now=None: asked.append(1) or 0); monkeypatch.setattr(MG, "paused", lambda: True); MG.tick(); assert asked
 
+@pytest.mark.parametrize("says, told", [("pass", 0), ("fail", 1)])
+def test_the_film_judge_looks_at_the_trial_film_too_and_whatever_it_says_the_film_stays_what_it_is(trial, monkeypatch, says, told):
+    from whatifs import publicdoor as PD
+    r, sent = trial; n = len(sent); monkeypatch.setattr(PD, "judge_ready", lambda *a, **k: (True, "")); monkeypatch.setattr(PD, "_judge", lambda: lambda fid, kind, path: (says, {"digest": "d", "version": "v"}))
+    assert (r["id"], "short", None) in PD.waiting() and PD.sweep(TR.NOW, only=r["id"])["judged"] == [r["id"]] and PD.verdict(r["id"])[0] == says and row(r)["status"] == SH.TRIAL_KEPT
+    new = [t for _k, t, _b in sent[n:]]; assert len(new) == told and all("trial film" in t and "in its place" not in t for t in new) and PD.waiting() == []
+
+def test_a_trial_film_nobody_judges_is_never_lost(trial, monkeypatch, setting):
+    from whatifs import publicdoor as PD
+    r, sent = trial; n = len(sent); monkeypatch.setattr(PD, "judge_ready", lambda *a, **k: (True, "")); monkeypatch.setattr(PD, "_judge", lambda: lambda *a: ("void", {})); monkeypatch.setattr(PD, "_add_wait", lambda *a: 1e9)
+    assert PD.sweep(TR.NOW)["lost"] == [] and row(r)["status"] == SH.TRIAL_KEPT and len(sent) == n
+
 def test_what_was_paid_is_kept_after_the_pictures_and_after_the_clips_and_once_in_the_drive(shop, monkeypatch):
     st = first(); up, gone = [], []; real = SP.save; monkeypatch.setattr(PUB, "drive_delete", lambda f: gone.append(f) or True); clips = SP.StandIn.clips
     monkeypatch.setattr(SP, "save", lambda *a, **k: up.append(len(shop.clips)) or real(*a, **k)); shop(st)

@@ -38,6 +38,14 @@ def hard(st):
         if found and not ST.laid(st, k): out.append((k, found[0], f"shot {k}: its picture asks for {found[2]} ('{found[1][:60]}'); say it as a picture that needs none"))
     return out
 
+def put(st, k, start, end):
+    """Picture k told by these words, in the story itself; False = they break it, and it stays as it was."""
+    start, end = ST._t(start, 2 * MOST), ST._t(end, 2 * MOST); x = ST.shots(st)[k - 1]; was = dict(x); had = ST.faults(st)
+    if not _fits(st, k, start, end): return False
+    x.update(start=start, end=end); now = ST.faults(st)
+    if len(now) > len(had) or len(ST.broken(now)) > len(ST.broken(had)): x.clear(); x.update(was); return False      # words the story leans on went with it: put back
+    return True
+
 def _fits(st, k, start, end):
     """May these words take the place of picture k's: simpler, whole, the same people and marks, the same picture?"""
     old = ST.shots(st)[k - 1]["start"]; marks = lambda t: set(re.findall(r"\b[A-Z][A-Z-]{2,}\b", t))
@@ -52,10 +60,7 @@ def simpler(st, ep):
         say = "\n".join(f"SHOT {k}\n  START: {x['start']}\n  END: {x['end']}" for k in ST.pictures(st) if not ST.laid(st, k) for x in [ST.shots(st)[k - 1]])
         ans = ask("story_draw", DRAW, "THE PICTURES:\n" + say + ("\n\nFOUND ALREADY, these must become simpler:\n" + "\n".join(f"- {t}" for _k, _w, t in found) if found else ""), max_tokens=4000, temperature=0.2, episode=ep)
         for a in ans["shots"]:
-            k, start, end = int(a["shot"]), ST._t(a.get("start"), 2 * MOST), ST._t(a.get("end"), 2 * MOST)
-            if k not in ST.pictures(st) or ST.laid(st, k) or not _fits(st, k, start, end): continue
-            x = ST.shots(st)[k - 1]; was = dict(x); had = ST.faults(st); x.update(start=start, end=end); now = ST.faults(st)
-            if len(now) > len(had) or len(ST.broken(now)) > len(ST.broken(had)): x.clear(); x.update(was)      # words the story leans on went with it: put back
-            else: kept += 1
+            k = int(a["shot"])
+            if k in ST.pictures(st) and not ST.laid(st, k): kept += put(st, k, a.get("start"), a.get("end"))
     except Exception as e: log(f"Short {ep}: nobody asked whether its pictures can be drawn ({scrub(e)[:120]}): they stay as they are, nothing is held", "WARN", ep)
     return dict(st, simpler={"hard": len(found), "kept": kept}) if found or kept else st

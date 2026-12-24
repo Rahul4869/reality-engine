@@ -75,6 +75,10 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
   (6) It stops there, on a line of one to four words. No after-glow, no moral. 40 to 50 seconds.
   Test: tell it without the rule. If a story is left, the rule was only decoration. Then: what does he HIDE, and who will see it?
 - HIS ONE WEAKNESS, the same in every film: HE THINKS NOBODY COULD LIKE HIM AS HE IS. So he hides, polishes, saves, buys, tries again. The power of the day pulls the cover off, and it is the hidden, clumsy part that somebody loves. Never said aloud, never a moral. WHO finds him differs in each film (Maya, a street, a grandmother, his mother, a child, a boss), so the endings are never the same.
+- WHO HE IS, the same in every film: HE IS KIND, AND TRIES TO LOOK COOLER THAN HE IS. Every power makes that pretending impossible. SEEN in the first ten seconds (he grins that he is fine while his feet leave the floor), given up at the turn, never said aloud.
+- THE TURN IS HIS OWN CHOICE, and it costs him something he wants. What he gives up was seen to matter to him before he gives it up. If it only happens to him, or costs nothing, write the turn anew.
+- A SECOND QUESTION opens before second 3, while the first still stands (what lifted him off the chair? and he denies it and shoots higher: how does he ever get down?).
+- THE NARRATOR SAYS only what cannot be seen: the rule, a thought, a time. A line that names what the picture shows is cut.
 - THE LOST ORANGE SOCK lies or hangs somewhere once in every film, doing something a little impossible. The viewer sees it, he does not, and nobody speaks of it.
 
 ## 4. THE END is the best moment of the film, and it sends him back to the start

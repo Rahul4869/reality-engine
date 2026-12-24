@@ -515,7 +515,7 @@ def _paid_row(name, fid):
     was = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None)
     if was:
         store().update(ST.TAB, "id", f"{name}|{PAID}", {"short_id": fid})
-        if fid and was.get("short_id"): PUB.drive_delete(was["short_id"])      # the older archive of the same film: the newer one holds all of it
+        if fid and was.get("short_id") not in ("", None, fid): PUB.drive_delete(was["short_id"])      # the older archive of the same film: the newer one holds all of it
     elif fid: store().append(ST.TAB, [{"ts": iso(), "kind": PAID, "id": f"{name}|{PAID}", "short_id": fid, "note": "the pictures and clips of a film that was stopped, for its next try", "json": "{}"}])
 
 def spent(st):
@@ -546,6 +546,16 @@ def paid(st, secs, wd):
     for k, (n, said, words) in sorted((int(k), x) for k, x in d["pictures"].items()):
         if k in own and words == picture_words(st, k) and os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
     return pics, {k: (at(n), said) for k, (n, said, words, long) in ((int(k), x) for k, x in d["clips"].items()) if k in film and ST.base(st, k) in pics and words == clip_words(st, k) and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
+
+def once_more(st, secs, ep, wd):
+    """A finished film of which some pictures are told anew (storyview.anew): all the others come back from what was paid, and only the changed ones and what stands on them are open again. The month and the film's own ceiling are asked
+    for them first. False = they say no, or what was paid did not come back."""
+    from whatifs import storyrun as STR
+    back(st, wd); p, c_ = paid(st, secs, wd)
+    if not p: log(f"Short {ep}: what was paid for it did not come back: its weak pictures are not made anew", "WARN", ep); return False
+    need = rest_inr(st, {"picture": p, "clip": c_}); ok, why = STR.rest(ep, need)
+    if not ok: log(f"Short {ep}: its weak pictures would cost about Rs {need:.0f}, and the money says no ({str(why)[:80]})", "WARN", ep); return False
+    c = _count(ep); c.update(st=st, picture=dict(p), clip=dict(c_), most=c["spent"] + need, asked=True); c["tried"] = {t for t in c["tried"] if t[1] in c[t[0]]}; return True
 
 def _paid_by(wd):
     """(who made the clips that back() brought, were they made a second time already)."""

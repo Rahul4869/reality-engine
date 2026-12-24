@@ -62,7 +62,7 @@ def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, caps
     assert r["title"] == first()["title"] and r["slate"] == "story:whole-day" and r["format"] == "D" and r["checks"] == "pass" and r["voice"] == "eleven" and r["file"].startswith("drive:") and r["sha"], r
     assert {k: L[k]["status"] for k in (("short", "story_script"), ("short_file", "story_film"), ("short_file", "story_sound"), ("short_file", "short_stranger"))} == dict.fromkeys((("short", "story_script"), ("short_file", "story_film"), ("short_file", "story_sound"), ("short_file", "short_stranger")), "PASS"), L
     assert PD.verdict(r["id"])[0] == "pass" and PD._ev(PD._rows(r["id"], PD.VERDICT)[-1])["why"] == "no fault found, not compared" and len(looks) == FJ.LIVE_LOOKS and looks.pairs == []
-    assert "AWAITING" in r["status"] and not r["yt_id"] and json.loads(r["line_map"]) and steps["file"] == "1" and not SH._not_checked(({"rows": [L[("short", "story_script")]]}, {"rows": [L[("short_file", "story_film")]]}))
+    assert r["status"] == SH.TRIAL_KEPT and not r["yt_id"] and json.loads(r["line_map"]) and steps["file"] == "1" and not SH._not_checked(({"rows": [L[("short", "story_script")]]}, {"rows": [L[("short_file", "story_film")]]}))
     told = [x for x in core.store().rows("Stories") if x.get("short_id") == r["id"]]; assert len(told) == 1 and {"topic_words", "send_to", "title"} <= set(json.loads(told[0]["json"]))      # what the words under the film are built from
     assert SH.voice_waiting(core.now_utc()) is None
     assert len(covers) == 1 and covers[0][1] == "" and covers[0][0] == made[0]["pictures"][10]      # the picture of shot 11, no words

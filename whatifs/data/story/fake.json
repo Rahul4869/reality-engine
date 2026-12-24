@@ -18,6 +18,7 @@
    "second": "TENDER",
    "turn_beat": 5
   },
+  "core": {"want": "that his grandmother does not worry about him and never notices how unhappy he is", "choice": "he stops lying, drives home and tells her the truth", "cost": "he has to admit that his girlfriend left him and that he cries at night", "ending": "he sits in her kitchen with his head on her shoulder, and her tea is golden"},
   "plant": {
    "what": "the second tea cup",
    "first": "a second tea cup stands ready on the kitchen table before anybody is there",

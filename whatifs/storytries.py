@@ -68,7 +68,7 @@ def note(ep, v=None):
         s = ((v or {}).get("timeline") or {}).get("tts_stats") or {}; n = int(s.get("chunks") or 0); row["voice"][:2] = [n, max(0, n - int(s.get("line_by_line") or 0))]
         if not sum(row[w][0] for w in ("picture", "clip", "voice")) or any(r["id"] == f"{ep}|{KIND}" for r in ST.rows(KIND)): return
         row["says"] = [f"{what}|{kind}" for what, some in (c.get("says") or {}).items() for kind, _t in some]
-        store().append(ST.TAB, [{"ts": iso(), "kind": KIND, "id": f"{ep}|{KIND}", "short_id": ep, "note": "; ".join(f"{row[w][1]} of {row[w][0]} {w}s right at the first try" for w in ("picture", "clip", "voice") if row[w][0]), "json": json.dumps(row, separators=(",", ":"))}])
+        store().append(ST.TAB, [{"ts": iso(), "kind": KIND, "id": f"{ep}|{KIND}", "short_id": "", "note": "; ".join(f"{row[w][1]} of {row[w][0]} {w}s right at the first try" for w in ("picture", "clip", "voice") if row[w][0]), "json": json.dumps(row, separators=(",", ":"))}])
     except Exception as e: log(f"Short {ep}: what its orders came home with was not written down ({scrub(e)[:120]})", "WARN", ep)
 
 def line(now=None):

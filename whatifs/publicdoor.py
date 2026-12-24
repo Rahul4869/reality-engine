@@ -586,6 +586,11 @@ def _judge():
     return getattr(FJ, "film_verdict", None)
 
 
+def _trial(row):
+    """The trial film (shorts2.TRIAL_KEPT): it is judged like any other and its place in the month is no question."""
+    from whatifs import shorts2 as SH
+    return str((row or {}).get("status") or "") == SH.TRIAL_KEPT
+
 def waiting(now=None):
     """Made-not-public films with no verdict, never his refusals: Shorts that wait at the door or for his Approve, long videos held for want of a
     pass or waiting for his Approve. [(film id, kind, path or None)]."""
@@ -593,7 +598,7 @@ def waiting(now=None):
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
         if r.get("kind") != "short" or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
-        if (s == NO_VERDICT or s == "AWAITING_APPROVAL") and verdict(sid)[0] == "void": out.append((sid, "short", None))
+        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r)) and verdict(sid)[0] == "void": out.append((sid, "short", None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
         if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue
@@ -621,6 +626,7 @@ def _not_passed(sid, now):
     st = store()
     try:
         row = next((r for r in st.rows("Specials") if str(r.get("id") or "") == sid), {})
+        if _trial(row): NT.send("special_held", "The film judge did not pass the trial film. It stays where it is and is posted nowhere. Nothing for you to do.", (), episode=sid, dedupe_key=f"special|{sid}|judged"); return
         st.update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"})
         MU.lost_late(row, now)
         NT.close_key(f"special|{sid}", NOT_PASSED)
@@ -650,7 +656,7 @@ def sweep(now=None, paused=False, only=""):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
                 if status == "fail" and kind == "short": _not_passed(fid, now)
                 out["judged"].append(fid); continue
-        if _add_wait(fid, gap, now) >= most: _lose(fid, kind, now); out["lost"].append(fid)
+        if _add_wait(fid, gap, now) >= most and not (kind == "short" and _trial(next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid), {}))): _lose(fid, kind, now); out["lost"].append(fid)
     if out["lost"]:
         try: NT.send("slot_skipped", f"{len(out['lost'])} made film(s) waited {days} days with a ready film judge and no verdict: they are not posted, "
                      "and their places are owed this month if the money holds.", dedupe_key="doorlost|" + ",".join(sorted(out["lost"])))

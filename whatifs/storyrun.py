@@ -2,7 +2,7 @@
 # shorts2.run comes here while the cell STORY_ON is TRUE, after the questions every paid start is asked (the door, the voice cells, the upload check). Everything round the film is the Shorts' own: the cadence, a
 # winner's follow-up, the money door, the record, Drive, the ladder, his card, Publishing. New here: what a story costs, its plan and its film, and which of the old checks it is asked. Only a broken film is held.
 from __future__ import annotations
-import datetime as dt, json, os, re, subprocess
+import datetime as dt, json, os, re, shutil, subprocess
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import storyshort as ST, storysound as SS
 
@@ -10,7 +10,7 @@ FORM = "D"                              # a story is a KIND of form D (its film 
 MEAN = {"pictures": 8, "clips": 7, "people": 2, "seconds": 45.0}      # the size rule (storyshort.PICTURES, CLIPS): what a story is priced at before it is written
 AGAIN = 0.3                             # an ASSUMPTION until films are made: so many of its pictures and clips are made a second time
 SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
-WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500), (2600, 1300)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
+WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK, VIEW_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500), (2600, 1300), (1200, 120)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
 LOOK_INR = 1.0                          # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet (Flash's price cells at about 6,000 tokens in and 300 out)
 STILL_MOST = 60.0                       # per cent of the film in which nothing at all moves: over it the film is broken, not calm
 SOFTEST_LUFS = -22.0                    # softer than this a finished film is hardly heard on a phone: held
@@ -41,6 +41,7 @@ def lines(base, shots=None, seconds=None):
          *([ln("second_words", "a second version of the story's weakest lines, and a reader who picks old or new side by side", 1, p(SECOND_TOK, w["in"], w["out"]) + p(PICK_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_writer": 1, "text:story_words": 1})] if S("STORY_SECOND_WORDS_ON", bool) else []),
          *([ln("second_reader", "a second reader of another maker reads the rewrite before a picture is paid", 1, p(READ_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_reader": 1})] if S("STORY_SECOND_READER_ON", bool) else []),
          *([ln("story_draw", "can each new picture be drawn at the first try, and a simpler one where not", 1, p(DRAW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_draw": 1})] if S("STORY_DRAW_ON", bool) else []),
+         *([ln("story_view", "is the finished film understood: a stranger's answer set beside the story's own four lines", 1, p(VIEW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 1})] if S("STORY_VIEW_ON", bool) else []),
          *([ln("film_marks", "the finished film marked from its own stills, a note", 1, MK.film_inr(), "ai_writing", "", None, {"vision": 1})] if MK.on() else []),
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
@@ -162,12 +163,12 @@ def heard(made, units):
 
 def judged(made, st, v, pl, rec, ep, wd):
     """The finished file's gate of a story: its picture track, its sound, and the stranger who saw nothing but the film (stranger.look asks a story less: storyshort.told)."""
-    from whatifs import contract as CON, storymarks as MK, stranger as STRG
+    from whatifs import contract as CON, storymarks as MK, storyview as VIEW, stranger as STRG
     g = gate(ep, "short_file", [("story_film", *seen(made, rec["script"], ep), "a finished film that is whole: its length, its end, and it moves"), ("story_sound", *heard(made, v["timeline"]["units"]), "its voices are heard, its silences are silent")])
     if not g["ok"]: return g                                    # it is held already: no look is paid for
-    sg = STRG.look(made["path"], st["title"], st["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep); rec["stranger"] = MK.film(rec["stranger"], made["path"], st, v["timeline"]["units"], ep)      # notes, no gate
+    sg = VIEW.seen(st, made["path"], STRG.look(made["path"], st["title"], st["title"], ep, wd), ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep); rec["stranger"] = MK.film(rec["stranger"], made["path"], st, v["timeline"]["units"], ep)      # notes, no gate
     x = CON.run("short_file", {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"]["units"], "sound": made["sound"], "format": FORM, "plan": pl}, "stranger": sg}, ep, only=[CON.p_short_stranger])
-    return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"]}
+    return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"], "lost": sg if sg.get("lost") else None}
 
 
 # ------------------------------------------------------------------ the next posting slot
@@ -315,14 +316,32 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
         G.trial_clips_paid()
         try: made = film(st, v, pl, got, ep, wd)
         except Exception: PICS.save(st, ep, wd); raise
-        PICS.spent(st)
         CG.reconcile(ep, planned, "short story")
-        gf = judged(made, st, v, pl, rec, ep, wd); SH.step(ep, "file", "1" if gf["ok"] else "h")
+        gf = judged(made, st, v, pl, rec, ep, wd)
+        if gf.get("lost"): st, sc, made, gf = _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes)
+        PICS.spent(st); SH.step(ep, "file", "1" if gf["ok"] else "h")
         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now)
     except Exception as e:
         if rec.get("made") and any(r.get("id") == ep and SH._made(r) for r in SH._rows()): log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         try: return _ends(ep, key, now, f"the Short failed ({scrub(e)[:100]})", rec, "FAILED")
         except Exception: return {"ok": False, "why": scrub(e)[:200]}
+
+def _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes):
+    """Two viewers did not understand the finished film: its one or two weakest pictures are told anew and made once more, everything else of it stays, and it is judged again. Never twice. (the story, its script, the film, its gate) - those of
+    the first film when nobody has a better picture, or the money or the job's time says no."""
+    from whatifs import shorts2 as SH, storypics as PICS, storyview as VIEW, stranger as STRG
+    from whatifs.manage import paused
+    left = SH.time_left_min(); was = made["path"] + ".first"
+    if (left is not None and left < SH.MAKE_MIN) or (ep not in SH._TRIAL and paused()): log(f"Short {ep}: no time is left to make its weak pictures anew", "WARN", ep); return st, sc, made, gf
+    two = VIEW.anew(st, gf["lost"], ep)
+    if two is None or not PICS.once_more(two, v["secs"], ep, wd): return st, sc, made, gf
+    shutil.copyfile(made["path"], was)
+    try:
+        got = PICS.make(two, v["secs"], ep, wd); film2 = film(two, v, pl, got, ep, wd); SH._note_stood(ep, got.get("stood_in")); rec["stranger"] = STRG.record(rec.get("stranger"), "first_film", gf["lost"]); gf2 = judged(film2, two, v, pl, rec, ep, wd)
+    except Exception as e: log(f"Short {ep}: its weak pictures could not be made anew ({scrub(e)[:160]}): the first film stays held", "WARN", ep); os.replace(was, made["path"]); return st, sc, made, gf
+    for s, x in zip(pl["shots"], ST.shots(two)): s["picture"] = x["start"]
+    ST.reopened(two, ep, [*notes, "two viewers did not understand " + " and ".join(VIEW.POINTS[k] for k in gf["lost"]["lost"]) + ": its weakest pictures were made anew"])
+    return two, dict(ST.script(two), story_notes=notes, frame_zero=sc["frame_zero"]), film2, gf2
 
 def _title(key): return next((str(r.get("title") or "") for r in store().rows("Specials") if str(r.get("id")) == key), "")
 
@@ -366,7 +385,7 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
         rec["status"] = SH.TRIAL_KEPT; SH._put(rec); fid = str(rec.get("file") or "").replace("drive:", "")
         def card():
             from whatifs import notify as NT
-            NT.send("special_held", f"The trial film '{st['title']}' is made and passed its checks. The pipeline never posts it by itself, also not after your Resume. Nothing for you to do." + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=ep, dedupe_key=f"special|{ep}")
+            NT.send("special_held", f"The trial film '{st['title']}' is made and passed the checks of its file; the film judge looks at it next, and you hear of that only if it says no. The pipeline never posts it by itself, also not after your Resume. Nothing for you to do." + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=ep, dedupe_key=f"special|{ep}")
         try_("the line about the trial film was not sent", card)
     elif publish: rec.update(SH._hand_over(rec, sc, made["path"], made["cover"], reviewed, now, gates=(g, gf)))
     if key: LAD.order_done(key, ep, now, kept=str(rec.get("status")) if SH._kept(rec) else "")
