@@ -14,7 +14,7 @@ SW, SH = 1152, 2048             # a sheet, and a picture without a person
 CW, CH = 720, 1280              # a clip
 CLIP_MOST_S = 125 / 24          # the longest clip that was ever measured on the machine; a longer shot plays it a little slower
 ROUNDS = 2                      # tries with one maker: a make, and one more when a fault is found
-SPARED = 2                      # A MEND for a film that is paid already, never a way to make one: so many shots, never two in a row, may stay without a whole picture or clip of their own. No picture: the last frame of the clip before, closer, moved by code. No clip: their own picture, moved by code
+SPARED = 2                      # A MEND for a film that is paid already, never a way to make one: so many shots, never two in a row, may stay without a whole picture or clip of their own. No picture: the last frame of the clip before, closer, moved by code - never for the last shot or a hero shot. No clip: their own picture, moved by code
 MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
 STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
          "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
@@ -495,9 +495,9 @@ def _closer(src, out):
     from PIL import Image
     im = (frames(src, 2) if src.endswith(".mp4") else [Image.open(src)])[-1]; w, h = im.size; im.convert("RGB").crop((round(w * 0.12), round(h * 0.06), round(w * 0.88), round(h * 0.82))).save(out)
 
-def _spare(stood, why):
-    """Held when the shots of SPARED are too many for a film: the first one, one too many, or two in a row."""
-    if _many_spared(stood): raise _no(why)
+def _spare(stood, why, never=()):
+    """Held when the shots of SPARED are too many for a film: the first one, one too many, or two in a row; or when one of `never` is among them."""
+    if _many_spared(stood) or set(stood) & set(never): raise _no(why)
 
 def _many_spared(stood): return 1 in stood or len(stood) > SPARED or any(k + 1 in stood for k in stood)
 
@@ -846,7 +846,7 @@ def _dressed(st, k, clip, files, secs, still, wd, ep, tally, uncut):
 
 def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}}. secs = the seconds of each shot on the voice's own clock.
-    Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
+    Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip, or when the last shot or a hero shot has no whole picture."""
     from PIL import Image
     from whatifs import shorts2 as SH2, storycut as CUT, storygrade as GRADE, storylayer as LAY, storytake as TK
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
@@ -859,7 +859,7 @@ def make(st, secs, ep, wd):
         if other or 1 in gone and _the_same(st, ep): no = {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
         if [k for k in pics if k not in had] and save(st, ep, wd) is False: raise Held(f"{SH2.WAITS}: what was paid for it cannot be kept right now, so no clip is bought")      # paid: kept at once, a job that is cut off before its clips leaves them to the next try (24 Dec 2026)
         stood = [k for k in range(1, n + 1) if ST.base(st, k) in gone]
-        _spare(stood, gone); held = list(stood)
+        _spare(stood, gone, [k for k in range(1, n + 1) if k == n or shots[k - 1]["hero"]]); held = list(stood)      # the film's last picture and its great ones are never the shot before, nearer; without a clip alone they keep their own picture (below)
         files = []
         for k in range(1, n + 1):
             p = os.path.join(wd, f"f{k - 1}.png")
