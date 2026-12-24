@@ -173,7 +173,7 @@ def read(raw):
         for l in _list(b.get("lines"), f"{at}: lines", 0, 6):
             l = _dict(l, f"{at}: a line"); who = _id(l.get("who"), f"{at}: who speaks")
             if who != NARRATOR and who not in ids: raise Unread(f"{at}: {who} speaks and is no figure")
-            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {}), **({"heard": h} if (h := _pick(l.get("heard"), HEARD, f"{at}: from where a line is heard", "")) else {}), "shot": _i(l.get("shot") or 1, 1, 9, f"{at}: a line's shot")})
+            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {}), **({"heard": h} if (h := _pick(l.get("heard"), HEARD, f"{at}: from where a line is heard", "")) else {}), "shot": _i(l.get("shot") or 1, 1, 9, f"{at}: a line's shot"), **({"early": _f(l["early"], 0.0, 1.5, f"{at}: how early a line begins")} if l.get("early") else {})})
         got = []
         for x in _list(b.get("shots"), f"{at}: shots", 1, SHOTS_A_BEAT + 1):
             x = _dict(x, f"{at}: a shot"); shots += 1
@@ -218,6 +218,7 @@ def read(raw):
     st["topic_words"] = w if TOPIC_WORDS[0] <= len(w) <= TOPIC_WORDS[1] else []
     st["send_to"] = _t(raw.get("send_to"), 160) if isinstance(raw.get("send_to"), str) else ""
     st["other_title"] = _t(raw.get("other_title"), 100) if isinstance(raw.get("other_title"), str) else ""      # the plain title beside the fresh one: storycold tries it first, storyrun.topic_line takes it when the title is too long for the picture
+    if 0 < _words(raw.get("first_frame")) <= SCREEN_WORDS + 3: st["first_frame"] = " ".join(_t(raw["first_frame"], 80).replace("/", " ").split())      # a paper of the desk's: the words of the first frame (storyrun.topic_line) and the cover (storyrun.cover_of)
     st["own_question"] = own_question(raw.get("own_question"), st)
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")

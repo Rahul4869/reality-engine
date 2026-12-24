@@ -23,7 +23,7 @@ JOINED_AT = 0.6                 # ... they beat as one from this share of the be
 AWAY_LEAST = 0.12               # a heart one walks away from: how much of it is left at the end
 CAST = {      # a figure's own voice, by its kind (storyshort.VOICES): a name of eleven.LASTING, nothing to buy; chosen from the list, heard by nobody yet
     "HE": "Lawrence",
-    "SHE": "Jade",
+    "SHE": "Elara",
     "MAN": "Finley",
     "WOMAN": "Florence",
     "NARRATOR": "",      # the voice that tells the Shorts, whichever it is (storyvoice.voices)

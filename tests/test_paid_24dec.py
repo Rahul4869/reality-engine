@@ -53,3 +53,18 @@ def test_the_road_keeps_what_was_paid_and_the_same_story_goes_on_from_it(quick, 
     name = first()["id"]; monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(SP.Held("shot 3: a third arm"))); assert TR.go()["ok"] is False and kept == [name]
     monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(OSError("the line broke"))); monkeypatch.setattr(ST, "FIRST_TRIES", 9); TR.go(now=TR.NOW + TR.H(24)); assert kept == [name] * 2
     monkeypatch.setattr(SP, "make", make); r = TR.go(now=TR.NOW + TR.H(48)); assert r["ok"] and back == [name] * 3 and gone == [name] and kept == [name] * 2
+
+@pytest.mark.parametrize("how", ["broken", "gone", "no answer", "no list in it"])
+@pytest.mark.parametrize("trial", [True, False])
+def test_an_archive_that_cannot_be_read_ends_the_run_before_anything_is_paid(quick, monkeypatch, setting, how, trial):
+    """What was paid and approved is not bought a second time because Drive has a bad minute: the run is not started, no row, no try. A story with nothing paid starts as ever."""
+    from whatifs import publish as PUB
+    name = first()["id"]; asked = []; quick.clear(); setting("PAUSED", "TRUE" if trial else "FALSE")
+    core.store().append(ST.TAB, [{"ts": core.iso(TR.NOW), "kind": SP.PAID, "id": f"{name}|{SP.PAID}", "short_id": "SHOLD_paid.zip", "note": "kept", "json": "{}"}])
+    if how == "broken": open(os.path.join(PUB._fake_drive(), "SHOLD_paid.zip"), "wb").write(b"half an archive")
+    if how == "no list in it":
+        import zipfile
+        with zipfile.ZipFile(os.path.join(PUB._fake_drive(), "SHOLD_paid.zip"), "w") as z: z.writestr("paid_1.png", b"x")
+    if how == "no answer": monkeypatch.setattr(PUB, "drive_download", lambda fid, path: (_ for _ in ()).throw(OSError("503")))
+    r = TR.go(**({"rehearse": True} if trial else {})); assert r["ok"] is False and r["skipped"] == "paid_unread" and quick == [] and TR._shorts() == [] and not [x for x in ST.rows() if x["id"] == name]
+    core.store().update(ST.TAB, "id", f"{name}|{SP.PAID}", {"short_id": ""}); TR.go(**({"rehearse": True} if trial else {})); assert ("story", None) in quick and len(TR._shorts()) == 1

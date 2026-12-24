@@ -3,6 +3,7 @@
  "set": "set-one",
  "title": "What If Your Shoes Gave Away Your Crush?",
  "other_title": "What If Your Shoes Pointed At The One You Love?",
+ "first_frame": "YOUR SHOES POINT / AT YOUR CRUSH",
  "moment": "I want to know if she likes me, without having to ask.",
  "well": "LOVE",
  "power": "your shoes turn by themselves to the one you love",
@@ -42,7 +43,7 @@
   {
    "say": "Your shoes always point at the one you love.",
    "screen": "",
-   "picture": "Low over a shining pale blue-grey office floor under a long white meeting table, seen from the side. On the right, huge and near: a BROWN leather shoe and beside it a foot in a thick bright ORANGE knitted sock, the ends of two dark-grey trouser legs above them; both feet are twisted sideways on their heels, toes to the left, while the legs above them stay quite straight. On the left, large: two BLACK ankle boots under the hem of a COBALT-BLUE coat. Between them only bare shining floor."
+   "picture": "Low and near the floor, from the front, in a bright office doorway. In front, huge and near, side by side: a BROWN leather shoe lifted off the floor and a foot in a thick bright ORANGE knitted sock, both toes straight at us, both walking towards us. Behind them, smaller but whole and sharp: the young man in the green cardigan leans far back, away from his own feet, holds on to the white frame of the open door with one hand and stares down at his feet with wide eyes and an open mouth. At the lower left corner, large, from behind: the heel of one BLACK ankle boot and the hem of a COBALT-BLUE coat."
   }
  ],
  "figures": [
@@ -169,7 +170,7 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "smile",
+     "tone": "calm",
      "say": "And anyone can look down."
     },
     {
@@ -280,7 +281,7 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "stiff",
+     "tone": "calm",
      "say": "So you walk past Maya like this."
     },
     {
@@ -373,7 +374,7 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "whisper",
+     "tone": "soft",
      "say": "Then you look at Maya's."
     }
    ],
@@ -483,8 +484,9 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "They point at Tom."
+     "tone": "soft",
+     "say": "They point at... Tom.",
+     "early": 0.8
     },
     {
      "who": "NARRATOR",

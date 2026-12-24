@@ -36,7 +36,7 @@ ENDS = {old: new for new, (_id, old) in LASTING.items() if old != new}      # a 
 DEFAULT_VOICE = str(DEFAULTS["SHORT_VOICE_D"][0]).partition("|")[2]      # his pick for the Shorts, named in ONE place (core.py, cell SHORT_VOICE_D); any voice nobody knows falls to it
 DOC_VOICES = tuple(LASTING)                             # the voices known here when fal's live schema cannot be read
 SHORT_PICKS = ("Darian", "Sawyer", "Eldrin")            # his ear, 22 Dec 2026 (item 1057): who speaks a Short, in this order - a refused voice's place is taken by the next one
-CLOSEST = {"Eldrin": "Sawyer", "Sawyer": "Darian", "Darian": "Sawyer", "Finley": "Eldrin", "Caleb": "Eddie", "Lawrence": "Warren", "Alicia": "Elara", "Jade": "Talia", "Florence": "Alicia"}      # a long video's ONE stand-in
+CLOSEST = {"Eldrin": "Sawyer", "Sawyer": "Darian", "Darian": "Sawyer", "Finley": "Eldrin", "Caleb": "Eddie", "Lawrence": "Warren", "Alicia": "Elara", "Jade": "Talia", "Elara": "Jade", "Florence": "Alicia"}      # a long video's ONE stand-in
 TAGS_USED = ("[whispers]", "[sighs]", "[exhales]", "[curious]", "[excited]", "[laughs]")      # each one on ElevenLabs' v4 list
 MOOD = {"A": "Beat-led instrumental underscore for a short science story: a dry, tight pulse of drums, plucked notes and short bass notes that builds "
              "tension, then awe; minor key; no sustained pads, no held chords, no drones; steady and unobtrusive so a voice can speak over it; no vocals",
@@ -286,10 +286,10 @@ def word_list(ts):
     """The reply's timestamps as [(word, start, end)]: word items or character items (a list, or ElevenLabs' characters / *_times_seconds arrays);
     the audio tags taken out. [] when there are none."""
     if not ts: return []
-    if isinstance(ts, dict):
-        a = ts.get("alignment") if isinstance(ts.get("alignment"), dict) else ts
-        items = [{"text": c, "start": s, "end": e} for c, s, e in zip(a.get("characters") or [], a.get("character_start_times_seconds") or [], a.get("character_end_times_seconds") or [])]
-    else: items = [x for x in ts if isinstance(x, dict)]
+    parts = [x["alignment"] if isinstance(x.get("alignment"), dict) else x for x in ([ts] if isinstance(ts, dict) else ts) if isinstance(x, dict)]
+    if isinstance(ts, dict) or any("characters" in x for x in parts):      # the real reply is a LIST of such pieces, one text with times that run on (24 Dec 2026)
+        items = [{"text": c, "start": s, "end": e} for x in parts for c, s, e in zip(x.get("characters") or [], x.get("character_start_times_seconds") or [], x.get("character_end_times_seconds") or [])]
+    else: items = parts
     def get(x, *ks): return next((x[k] for k in ks if x.get(k) is not None), None)
     rows = []
     for x in items:
