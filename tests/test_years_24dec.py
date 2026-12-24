@@ -351,10 +351,10 @@ def test_29_ten_in_a_row_that_were_left_take_another_well_too(live):
     from whatifs import storycold as COLD, storyshort as ST
     from tests.test_follow1_cold import film
     for i in range(9): film(f"SH{i}", 300, i=i, well=("SAVING", "LOVE")[i % 2])
-    assert not COLD.plan()["well"] and not _turns(T29); film("SH9", 300, i=9, well="LOVE")
+    assert not COLD.plan()["well"] and _turns(T29) == ["form"]; film("SH9", 300, i=9, well="LOVE")
     p = COLD.plan(); assert p["left"] == 10 and p["opens"] and p["well"] in ST.WELLS and p["well"] not in ("SAVING", "LOVE") and p["wells"] == ("LOVE", "SAVING") and f"from the well {p['well']}" in ST.ask_words()
     assert not COLD.plan({"after": "SH3"})["well"], "a hit's follow-up keeps the hit's own feeling"
-    assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
+    assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn|well"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
 
 def _long(i, views, day=1):
     core.store().append("Lifetime", [{"yt_id": f"ytL{i}", "video_key": f"L{i}", "kind": "long", "published": _z(_jan(day)), "covered": 14, "days": "[]", "sources": "{}", "marks": json.dumps({"14": [14.1, views]})}])

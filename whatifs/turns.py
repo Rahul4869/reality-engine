@@ -23,13 +23,13 @@ def _tell(name, text, key):
     log(f"a turn of the plan ({name}): {text}"); NT.send("plan_turn", text, tier="week", dedupe_key=f"plan_turn|{name}|{key}"); return name
 
 def _form(now):
-    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B, once its text is there (storyshort.FORM_B)."""
+    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B (storyshort.FORM_B, read from data/story/form_b.md; without a text nothing turns)."""
     seen = {sid: n for _w, sid, n in COLD.films()}; rows = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}
     ids = [sid for sid, unshown in COLD._unshown() if not unshown][-TRIED_N:]; best = int(max([max(seen[i], LIFE.counted(rows[i])) for i in ids] or [0]))
     if str(S("STORY_FORM")).strip().upper() == "B" or len(ids) < TRIED_N or best >= LIFE.STEP_PASSED or set(ids) & set(_said().get("form") or []): return ""
     if not getattr(ST, "FORM_B", ""): log("five Shorts were tried and none passed, but the second form of a story has no text in this code: nothing is turned", "WARN"); return ""
     set_setting("STORY_FORM", "B"); _keep("form", ids)
-    return _tell("form", f"The last {TRIED_N} Shorts that strangers were shown did not pass, the best had {best:,} views. The next stories are told another way: one thing, one place, counted steps. You need do nothing.", ids[-1])
+    return _tell("form", f"The last {TRIED_N} Shorts that strangers were shown did not pass, the best had {best:,} views. The next stories are told another way: one thing, one place, one trouble after another, and they open on what has already happened. You need do nothing.", ids[-1])
 
 def _well(now):
     """T5, its end: LEFT_WELL_N in a row that were left. The stories take another well by themselves (storycold.plan); this says so, once a run."""

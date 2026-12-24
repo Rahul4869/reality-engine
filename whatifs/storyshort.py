@@ -536,9 +536,12 @@ A new picture is a clip when a person is seen in it for longer than a second, un
 COUNT BEFORE YOU HAND IT IN: @@LENGTH@@ seconds in all and @@WORDS@@ spoken words; 2.1 to 2.4 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that are clips of their own; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.5 to 4 seconds: ONE whole thing, large, with the deed of the title already going on in it; nothing cuts away before it ends. The pictures hold no writing. Write plain ASCII."""
 
+try: FORM_B = re.sub(r"<!--.*?-->", "", _file("form_b.md"), flags=re.S).strip()      # the second form's own words, laid after FORM while cell STORY_FORM says B; "" = there are none, and turns._form turns nothing
+except OSError: FORM_B = ""
+
 def form():
     from whatifs import storysound as SS
-    f = FORM
+    f = FORM + ("\n\n" + FORM_B if S("STORY_FORM").strip().upper() == "B" else "")
     for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("LIFTED", (LIFT.MOST,)), ("EFFECTS", FX.EFFECTS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (most_clips(),)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",)), ("LENGTH", (f"{AIM_S[0]} to {AIM_S[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 

@@ -127,8 +127,15 @@ def test_the_daily_job_itself_turns_the_form_after_five_that_were_left(live, for
     with at(_jan(n, 12) + 4 * D): MG.learn()
     assert core.S("STORY_FORM") == ("B" if n >= 5 else "A")
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="turns.py:29: storyshort.FORM_B, the second form's text, is not in the code (row 47, due 2 Jan 2027), so after five films that were left the daily job turns nothing and only logs it")
 def test_the_daily_job_turns_the_form_with_what_is_in_the_code(live):
     for i in range(1, 6): film(i, 400)
-    with at(_jan(9, 12)): MG.learn()
-    assert core.S("STORY_FORM") == "B"
+    with at(_jan(9, 12)): MG.learn(); MG.learn()
+    assert core.S("STORY_FORM") == "B"; r, = [r for r in _kind() if "did not pass" in r["text"]]; plain(r["text"]); assert "another way" in r["text"] and r["tier"] == "week"
+
+def test_the_writer_is_given_the_text_of_the_form_the_cell_names(setting, monkeypatch):
+    """The text itself is the desk's and is replaced: only what this form differs in is asked, never its sentences."""
+    from whatifs import storyshort as ST
+    a = ST.form(); setting("STORY_FORM", "B"); b = ST.form(); own = b[len(a):]; assert b.startswith(a) and own.strip() == ST.FORM_B and "@@" not in b and "<!--" not in b and b.isascii()
+    for what in ("CONSEQUENCE", "ONE PLACE", "ONE CHAIN OF TROUBLE", "RELIEF, THEN NEW TROUBLE", "NO NARRATOR IN THE FIRST TWO SECONDS"): assert what in own and what not in a
+    assert "to be replaced" in ST._file("form_b.md") and "to be replaced" not in own
+    setting("STORY_FORM", "A"); assert ST.form() == a
