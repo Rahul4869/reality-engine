@@ -35,8 +35,9 @@ def test_a_story_of_its_own_has_eight_sounds_on_their_action_and_the_writer_know
 def test_a_sound_nobody_has_is_told_in_the_film_s_note(monkeypatch, tmp_path):
     import numpy as np, soundfile as sf
     from whatifs import shortab as AB, storyrun as STR
-    for n in ("voice", "bed"): sf.write(str(tmp_path / f"{n}.wav"), np.full(48000, 0.1 if n == "voice" else 0.001), 48000)
-    monkeypatch.setattr(STR.subprocess, "run", lambda cmd, **k: sf.write(cmd[-1], np.full(48000, 0.1), 48000)); monkeypatch.setattr(AB, "loudness", lambda p: (-14.0, -1.0))
+    rng = np.random.default_rng(1); snd = {"voice": 0.1 * rng.standard_normal(48000), "bed": 0.001 * rng.standard_normal(48000)}      # sounds with a shape: a flat line is no voice, and the finished film is asked for its voice
+    for n in snd: sf.write(str(tmp_path / f"{n}.wav"), snd[n], 48000)
+    monkeypatch.setattr(STR.subprocess, "run", lambda cmd, **k: sf.write(cmd[-1], snd["voice"] + snd["bed"], 48000)); monkeypatch.setattr(AB, "loudness", lambda p: (-14.0, -1.0))
     made = {"path": str(tmp_path / "f.mp4"), "stems": {n: str(tmp_path / f"{n}.wav") for n in ("voice", "bed")}, "score": {"silences": []}, "left_out": ["cat_purr", "lift"]}
     bad, found = STR.heard(made, [{"start": 0.1, "end": 0.9, "text": "one"}]); assert not bad and "no recording of cat_purr, lift" in found
     assert "no recording" not in STR.heard(dict(made, left_out=[]), [{"start": 0.1, "end": 0.9, "text": "one"}])[1]
