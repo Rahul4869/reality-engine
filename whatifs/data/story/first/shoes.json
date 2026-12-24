@@ -24,7 +24,7 @@
  "plant": {
   "what": "the black boots under the blue coat",
   "first": "on the left of the first picture two black boots stand under a blue hem, and at the very end their toes begin to turn to him",
-  "pays": 7
+  "pays": 8
  },
  "topic_words": [
   "crush",
@@ -83,12 +83,12 @@
   {
    "what": "the young woman in the blue coat",
    "first_beat": 3,
-   "matters_beat": 8
+   "matters_beat": 9
   },
   {
-   "what": "the colleague under the white table",
+   "what": "the orange sock",
    "first_beat": 1,
-   "matters_beat": 2
+   "matters_beat": 6
   }
  ],
  "beats": [
@@ -121,6 +121,11 @@
       "what": "shoe_squeak",
       "shot": 1,
       "at": 0.35
+     },
+     {
+      "what": "shoe_squeak",
+      "shot": 1,
+      "at": 1.66
      }
     ]
    },
@@ -135,7 +140,7 @@
      "seconds": 4.0,
      "start": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor. On the left, large: two BLACK ankle boots under the hem of a COBALT-BLUE coat, toes to the right. At the lower right, as large: a BROWN leather shoe and a foot in a thick bright ORANGE knitted sock, the ends of two dark-grey trouser legs, both twisted on their heels a little to the left. Between them, in the middle, only bare shining floor.",
      "end": "The brown shoe and the orange sock point straight at the two black boots, and the toes of the boots have begun to turn to them.",
-     "act": "The brown shoe and the orange sock turn on their heels in two quick jerks to the black boots, first the shoe, then the sock, and stop. Last of all the toes of the black boots begin to turn to them.",
+     "act": "The brown shoe and the orange sock turn on their heels in two quick jerks to the black boots. He drags the orange sock back, trembling, and it snaps to the black boots again. Last of all the toes of the black boots begin to turn to them.",
      "camera": "steeply from above, a very slow push along the line",
      "hero": true,
      "figures": [],
@@ -154,9 +159,9 @@
         "t": 4.0,
         "at": [
          0.485,
-         0.52
+         0.54
         ],
-        "zoom": 1.06
+        "zoom": 1.05
        }
       ],
       "pieces": [
@@ -167,10 +172,10 @@
          {
           "t": 0,
           "at": [
-           0.1617,
-           0.2068
+           0.1631,
+           0.268
           ],
-          "w": 0.1407
+          "w": 0.1481
          }
         ]
        },
@@ -181,10 +186,10 @@
          {
           "t": 0,
           "at": [
-           0.1617,
-           0.3588
+           0.1631,
+           0.428
           ],
-          "w": 0.1407
+          "w": 0.1481
          }
         ]
        },
@@ -199,18 +204,18 @@
          {
           "t": 0,
           "at": [
-           0.1617,
-           0.2068
+           0.1631,
+           0.268
           ],
-          "w": 0.1797,
+          "w": 0.1892,
           "turn": 90
          },
          {
-          "t": 3.55,
+          "t": 3.5,
           "turn": 90
          },
          {
-          "t": 3.8,
+          "t": 3.74,
           "turn": 102
          }
         ]
@@ -226,18 +231,18 @@
          {
           "t": 0,
           "at": [
-           0.1617,
-           0.3588
+           0.1631,
+           0.428
           ],
-          "w": 0.181,
+          "w": 0.1905,
           "turn": 90
          },
          {
-          "t": 3.55,
+          "t": 3.5,
           "turn": 90
          },
          {
-          "t": 3.8,
+          "t": 3.74,
           "turn": 102
          }
         ]
@@ -253,10 +258,10 @@
          {
           "t": 0,
           "at": [
-           0.1617,
-           0.2068
+           0.1631,
+           0.268
           ],
-          "w": 0.3424,
+          "w": 0.3604,
           "turn": 90
          }
         ]
@@ -272,10 +277,10 @@
          {
           "t": 0,
           "at": [
-           0.1617,
-           0.3588
+           0.1631,
+           0.428
           ],
-          "w": 0.3387,
+          "w": 0.3565,
           "turn": 90
          }
         ]
@@ -287,10 +292,10 @@
          {
           "t": 0,
           "at": [
-           0.8799,
-           0.9443
+           0.8865,
+           0.9583
           ],
-          "w": 0.1323
+          "w": 0.1393
          }
         ]
        },
@@ -301,10 +306,10 @@
          {
           "t": 0,
           "at": [
-           0.6322,
-           0.9443
+           0.6257,
+           0.9583
           ],
-          "w": 0.1323
+          "w": 0.1393
          }
         ]
        },
@@ -319,11 +324,11 @@
          {
           "t": 0,
           "at": [
-           0.8799,
-           0.9443
+           0.8865,
+           0.9583
           ],
           "turn": 166,
-          "w": 0.196
+          "w": 0.2063
          },
          {
           "t": 0.03,
@@ -362,11 +367,11 @@
          {
           "t": 0,
           "at": [
-           0.6322,
-           0.9443
+           0.6257,
+           0.9583
           ],
           "turn": 170,
-          "w": 0.1891
+          "w": 0.1991
          },
          {
           "t": 0.11,
@@ -391,6 +396,54 @@
          {
           "t": 0.71,
           "turn": 145
+         },
+         {
+          "t": 1.1,
+          "turn": 145
+         },
+         {
+          "t": 1.24,
+          "turn": 156
+         },
+         {
+          "t": 1.29,
+          "turn": 153
+         },
+         {
+          "t": 1.38,
+          "turn": 164
+         },
+         {
+          "t": 1.43,
+          "turn": 161
+         },
+         {
+          "t": 1.5,
+          "turn": 170
+         },
+         {
+          "t": 1.56,
+          "turn": 168
+         },
+         {
+          "t": 1.62,
+          "turn": 171
+         },
+         {
+          "t": 1.68,
+          "turn": 170
+         },
+         {
+          "t": 1.76,
+          "turn": 140
+         },
+         {
+          "t": 1.82,
+          "turn": 147
+         },
+         {
+          "t": 1.88,
+          "turn": 145
          }
         ]
        },
@@ -405,11 +458,11 @@
          {
           "t": 0,
           "at": [
-           0.8799,
-           0.9443
+           0.8865,
+           0.9583
           ],
           "turn": 180,
-          "w": 0.2344
+          "w": 0.2467
          }
         ]
        },
@@ -424,11 +477,11 @@
          {
           "t": 0,
           "at": [
-           0.6322,
-           0.9443
+           0.6257,
+           0.9583
           ],
           "turn": 180,
-          "w": 0.2268
+          "w": 0.2388
          }
         ]
        }
@@ -454,6 +507,12 @@
      "tone": "wicked",
      "say": "His point at the boss.",
      "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "stiff",
+     "say": "The boss's point at his own picture.",
+     "shot": 3
     }
    ],
    "sound": {
@@ -476,9 +535,19 @@
       "at": 0.18
      },
      {
+      "what": "shoe_squeak_low",
+      "shot": 2,
+      "at": 0.64
+     },
+     {
       "what": "throat",
       "shot": 2,
       "at": 1.35
+     },
+     {
+      "what": "floor_creak",
+      "shot": 3,
+      "at": 0.35
      }
     ]
    },
@@ -502,7 +571,7 @@
     },
     {
      "seconds": 2.4,
-     "start": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor. On the left, very large: two big BLACK leather shoes with the ends of grey trouser legs, toes to the right. At the upper right, smaller: the two grey sneakers of the colleague, toes away from them.",
+     "start": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor. On the left, very large: two big BLACK leather shoes with the ends of grey trouser legs, toes to the right; from above the tip of a WINE-RED necktie with small yellow ducks hangs into the picture. At the upper right, smaller: the two grey sneakers of the colleague, toes away from them.",
      "end": "The grey sneakers point exactly at the big black shoes, and one black shoe has slid back by half its length.",
      "act": "The grey sneakers turn on their heels in two jerks to the big black shoes. Then one of the big black shoes draws back slowly.",
      "camera": "steeply from above, still",
@@ -558,6 +627,41 @@
            -0.0222,
            0.6771
           ]
+         }
+        ]
+       },
+       {
+        "file": "shoes/tie.png",
+        "pivot": [
+         0.5,
+         0.0
+        ],
+        "shadow": 0.22,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.1389,
+           -0.0287
+          ],
+          "w": 0.2176,
+          "turn": 2
+         },
+         {
+          "t": 0.6,
+          "turn": -1.5
+         },
+         {
+          "t": 1.35,
+          "turn": 1
+         },
+         {
+          "t": 1.8,
+          "turn": -5
+         },
+         {
+          "t": 2.3,
+          "turn": 2
          }
         ]
        },
@@ -713,6 +817,259 @@
        }
       ]
      }
+    },
+    {
+     "seconds": 2.6,
+     "start": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor. At the top the foot of a cream wall; against it leans a big GOLD picture frame with the portrait of the boss: bald, a big grey-brown moustache, a grey suit, a wine-red necktie with small yellow ducks. At the lower edge, very large: his two BLACK leather shoes, toes away from the frame, to the right.",
+     "end": "Both black shoes point exactly at the portrait, and a glint runs over the gold.",
+     "act": "The two big black shoes turn slowly, creaking, in three jerks to the portrait.",
+     "camera": "steeply from above, a very slow push to the frame",
+     "hero": false,
+     "figures": [],
+     "layers": {
+      "ground": "shoes/wall.jpg",
+      "view": [
+       {
+        "t": 0,
+        "at": [
+         0.5,
+         0.5
+        ],
+        "zoom": 1
+       },
+       {
+        "t": 2.6,
+        "at": [
+         0.5,
+         0.44
+        ],
+        "zoom": 1.06
+       }
+      ],
+      "pieces": [
+       {
+        "file": "shoes/portrait.png",
+        "pivot": [
+         0.5,
+         1.0
+        ],
+        "shadow": 0.34,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.5,
+           0.4714
+          ],
+          "w": 0.6296
+         }
+        ]
+       },
+       {
+        "file": "shoes/leather.png",
+        "shadow": 0,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.3194,
+           0.9635
+          ],
+          "w": 0.1765
+         }
+        ]
+       },
+       {
+        "file": "shoes/leather.png",
+        "shadow": 0,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.6898,
+           0.9635
+          ],
+          "w": 0.1765
+         }
+        ]
+       },
+       {
+        "file": "shoes/boss_shoe_far.png",
+        "pivot": [
+         0.1231,
+         0.5775
+        ],
+        "shadow": 0.36,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.3194,
+           0.9635
+          ],
+          "w": 0.5597,
+          "turn": -32
+         },
+         {
+          "t": 0.35,
+          "turn": -32
+         },
+         {
+          "t": 0.62,
+          "turn": -51.72
+         },
+         {
+          "t": 0.78,
+          "turn": -51.72
+         },
+         {
+          "t": 1.05,
+          "turn": -72.6
+         },
+         {
+          "t": 1.2,
+          "turn": -72.6
+         },
+         {
+          "t": 1.46,
+          "turn": -93
+         },
+         {
+          "t": 1.56,
+          "turn": -89
+         },
+         {
+          "t": 1.64,
+          "turn": -90
+         }
+        ]
+       },
+       {
+        "file": "shoes/boss_shoe_near.png",
+        "pivot": [
+         0.1727,
+         0.3609
+        ],
+        "shadow": 0.36,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.6898,
+           0.9635
+          ],
+          "w": 0.5933,
+          "turn": -32
+         },
+         {
+          "t": 0.42,
+          "turn": -32
+         },
+         {
+          "t": 0.69,
+          "turn": -51.72
+         },
+         {
+          "t": 0.8500000000000001,
+          "turn": -51.72
+         },
+         {
+          "t": 1.12,
+          "turn": -72.6
+         },
+         {
+          "t": 1.27,
+          "turn": -72.6
+         },
+         {
+          "t": 1.53,
+          "turn": -93
+         },
+         {
+          "t": 1.6300000000000001,
+          "turn": -89
+         },
+         {
+          "t": 1.71,
+          "turn": -90
+         }
+        ]
+       },
+       {
+        "file": "shoes/boss_leg_far.png",
+        "pivot": [
+         0.8687,
+         0.5775
+        ],
+        "shadow": 0.3,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.3194,
+           0.9635
+          ],
+          "w": 0.4263,
+          "turn": -90
+         }
+        ]
+       },
+       {
+        "file": "shoes/boss_leg_near.png",
+        "pivot": [
+         0.8793,
+         0.3609
+        ],
+        "shadow": 0.3,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.6898,
+           0.9635
+          ],
+          "w": 0.4211,
+          "turn": -90
+         }
+        ]
+       },
+       {
+        "file": "shoes/glint.png",
+        "shadow": 0,
+        "keys": [
+         {
+          "t": 0,
+          "at": [
+           0.7574,
+           0.0875
+          ],
+          "w": 0.01,
+          "turn": 0,
+          "show": false
+         },
+         {
+          "t": 1.75,
+          "w": 0.01,
+          "show": true
+         },
+         {
+          "t": 1.92,
+          "w": 0.15,
+          "turn": 25
+         },
+         {
+          "t": 2.18,
+          "w": 0.01,
+          "turn": 60
+         },
+         {
+          "t": 2.2,
+          "show": false
+         }
+        ]
+       }
+      ]
+     }
     }
    ]
   },
@@ -728,6 +1085,12 @@
      "who": "NARRATOR",
      "tone": "stiff",
      "say": "So you walk past Maya like this."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "You hide your foot in a bin.",
+     "shot": 2
     }
    ],
    "sound": {
@@ -760,14 +1123,14 @@
       "at": 2.0
      },
      {
-      "what": "sock_steps",
-      "shot": 1,
-      "at": 2.7
-     },
-     {
       "what": "icecream_fall",
       "shot": 1,
       "at": 3.2
+     },
+     {
+      "what": "boots_drag",
+      "shot": 2,
+      "at": 1.6
      }
     ]
    },
@@ -789,6 +1152,18 @@
       "YOU",
       "MAYA"
      ]
+    },
+    {
+     "seconds": 3.2,
+     "start": "Low, at the height of the floor. Very large, in the middle of the picture: a round shining METAL WASTE BIN on the pale blue-grey floor; in it stands one dark-grey trouser leg, beside it, on the floor, his BROWN leather shoe. Farther back, soft, in the sun: the young woman in the COBALT-BLUE coat on her chair at the end of the white desk, her two BLACK ankle boots on the open floor.",
+     "end": "The bin has turned half round, and over its edge looks the toe of the bright ORANGE knitted sock, straight at the young woman.",
+     "act": "The metal bin turns round by itself on the floor in small scraping jerks; then the toe of the orange sock pushes up over its edge and points at the young woman.",
+     "camera": "low, close, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
     }
    ]
   },
@@ -802,13 +1177,7 @@
     {
      "who": "NARRATOR",
      "tone": "whisper",
-     "say": "Then you do what nobody should do."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "You look at Maya's.",
-     "shot": 2
+     "say": "Then you look at Maya's."
     }
    ],
    "sound": {
@@ -823,12 +1192,12 @@
      {
       "what": "gulp",
       "shot": 1,
-      "at": 2.3
+      "at": 0.7
      },
      {
       "what": "breath_in",
       "shot": 2,
-      "at": 0.1
+      "at": 0.4
      }
     ]
    },
@@ -840,10 +1209,10 @@
    },
    "shots": [
     {
-     "seconds": 2.9,
+     "seconds": 1.2,
      "start": "The face of the young man fills the picture, seen from the front, morning light in his round glasses. His eyes look straight at us, wide and guilty, his eyebrows are up, his lips are pressed together.",
-     "end": "His eyes look down as far as they go behind his round glasses, and his chin is still up.",
-     "act": "Only his eyes move: they look down to the floor, jump up again as if nothing had happened, and then go slowly all the way down; his head keeps quite still.",
+     "end": "His eyes look straight down as far as they go, his chin has not moved, his ears are red.",
+     "act": "His eyes drop straight down in two small jerks, as far as they go; his chin does not move, his ears go red.",
      "camera": "close, from the front, still",
      "hero": false,
      "figures": [
@@ -851,7 +1220,7 @@
      ]
     },
     {
-     "seconds": 2.5,
+     "seconds": 1.8,
      "start": "Low over a shining pale blue-grey office floor, seen from the side. On the right, very large and sharp: two BLACK ankle boots side by side before the wheels of an office chair, the ends of slim black trousers and the hem of a COBALT-BLUE coat above them, toes to the left. Before the toes a long stretch of bare shining floor runs to the left edge, into bright morning sun.",
      "end": "The boots stand at the right edge, and the long bare floor before their toes fills the picture.",
      "act": "The two black boots stand quite still, only the blue hem sways a little, and the view glides along their toes out over the bare floor.",
@@ -863,7 +1232,7 @@
       "ground": "",
       "view": [
        {
-        "t": 0.1,
+        "t": 0.05,
         "at": [
          0.62,
          0.62
@@ -871,7 +1240,7 @@
         "zoom": 1.3
        },
        {
-        "t": 1.5,
+        "t": 1.1,
         "at": [
          0.39,
          0.62
@@ -1453,7 +1822,7 @@
      }
     ]
    },
-   "question": "What does her face say?",
+   "question": "Can she stop them?",
    "because": "BECAUSE he wants to be sure, he tries it out, first to one side, then to the other",
    "carry": {
     "kind": "object",
@@ -1478,37 +1847,37 @@
          {
           "t": 0,
           "at": [
-           0.3945,
-           0.124
+           0.3681,
+           0.0833
           ],
-          "w": 0.1114
+          "w": 0.1393
          },
          {
           "t": 0.05,
           "at": [
-           0.3945,
-           0.124
+           0.3681,
+           0.0833
           ]
          },
          {
           "t": 0.35,
           "at": [
-           0.1577,
-           0.1792
+           0.1161,
+           0.1432
           ]
          },
          {
           "t": 2.12,
           "at": [
-           0.1577,
-           0.1792
+           0.1161,
+           0.1432
           ]
          },
          {
           "t": 2.47,
           "at": [
-           0.6918,
-           0.1474
+           0.6704,
+           0.1036
           ]
          }
         ]
@@ -1520,37 +1889,37 @@
          {
           "t": 0,
           "at": [
-           0.6031,
-           0.124
+           0.6289,
+           0.0833
           ],
-          "w": 0.1114
+          "w": 0.1393
          },
          {
           "t": 0.21,
           "at": [
-           0.6031,
-           0.124
+           0.6289,
+           0.0833
           ]
          },
          {
           "t": 0.51,
           "at": [
-           0.3591,
-           0.1488
+           0.3679,
+           0.1053
           ]
          },
          {
           "t": 1.95,
           "at": [
-           0.3591,
-           0.1488
+           0.3679,
+           0.1053
           ]
          },
          {
           "t": 2.3,
           "at": [
-           0.8913,
-           0.1817
+           0.9197,
+           0.1465
           ]
          }
         ]
@@ -1566,41 +1935,41 @@
          {
           "t": 0,
           "at": [
-           0.3945,
-           0.124
+           0.3681,
+           0.0833
           ],
           "turn": 0,
-          "w": 0.1651
+          "w": 0.2063
          },
          {
           "t": 0.05,
           "at": [
-           0.3945,
-           0.124
+           0.3681,
+           0.0833
           ],
           "turn": 0
          },
          {
           "t": 0.35,
           "at": [
-           0.1577,
-           0.1792
+           0.1161,
+           0.1432
           ],
           "turn": -15
          },
          {
           "t": 2.12,
           "at": [
-           0.1577,
-           0.1792
+           0.1161,
+           0.1432
           ],
           "turn": -15
          },
          {
           "t": 2.47,
           "at": [
-           0.6918,
-           0.1474
+           0.6704,
+           0.1036
           ],
           "turn": 17
          }
@@ -1617,41 +1986,41 @@
          {
           "t": 0,
           "at": [
-           0.6031,
-           0.124
+           0.6289,
+           0.0833
           ],
           "turn": 0,
-          "w": 0.1593
+          "w": 0.1991
          },
          {
           "t": 0.21,
           "at": [
-           0.6031,
-           0.124
+           0.6289,
+           0.0833
           ],
           "turn": 0
          },
          {
           "t": 0.51,
           "at": [
-           0.3591,
-           0.1488
+           0.3679,
+           0.1053
           ],
           "turn": -15
          },
          {
           "t": 1.95,
           "at": [
-           0.3591,
-           0.1488
+           0.3679,
+           0.1053
           ],
           "turn": -15
          },
          {
           "t": 2.3,
           "at": [
-           0.8913,
-           0.1817
+           0.9197,
+           0.1465
           ],
           "turn": 17
          }
@@ -1668,41 +2037,41 @@
          {
           "t": 0,
           "at": [
-           0.3945,
-           0.124
+           0.3681,
+           0.0833
           ],
           "turn": 0,
-          "w": 0.1974
+          "w": 0.2467
          },
          {
           "t": 0.05,
           "at": [
-           0.3945,
-           0.124
+           0.3681,
+           0.0833
           ],
           "turn": 0
          },
          {
           "t": 0.35,
           "at": [
-           0.1577,
-           0.1792
+           0.1161,
+           0.1432
           ],
           "turn": -15
          },
          {
           "t": 2.12,
           "at": [
-           0.1577,
-           0.1792
+           0.1161,
+           0.1432
           ],
           "turn": -15
          },
          {
           "t": 2.47,
           "at": [
-           0.6918,
-           0.1474
+           0.6704,
+           0.1036
           ],
           "turn": 17
          }
@@ -1719,41 +2088,41 @@
          {
           "t": 0,
           "at": [
-           0.6031,
-           0.124
+           0.6289,
+           0.0833
           ],
           "turn": 0,
-          "w": 0.191
+          "w": 0.2388
          },
          {
           "t": 0.21,
           "at": [
-           0.6031,
-           0.124
+           0.6289,
+           0.0833
           ],
           "turn": 0
          },
          {
           "t": 0.51,
           "at": [
-           0.3591,
-           0.1488
+           0.3679,
+           0.1053
           ],
           "turn": -15
          },
          {
           "t": 1.95,
           "at": [
-           0.3591,
-           0.1488
+           0.3679,
+           0.1053
           ],
           "turn": -15
          },
          {
           "t": 2.3,
           "at": [
-           0.8913,
-           0.1817
+           0.9197,
+           0.1465
           ],
           "turn": 17
          }
@@ -1766,10 +2135,10 @@
          {
           "t": 0,
           "at": [
-           0.3677,
-           0.8309
+           0.3607,
+           0.8483
           ],
-          "w": 0.1407
+          "w": 0.1481
          }
         ]
        },
@@ -1780,10 +2149,10 @@
          {
           "t": 0,
           "at": [
-           0.6379,
-           0.8309
+           0.6452,
+           0.8483
           ],
-          "w": 0.1407
+          "w": 0.1481
          }
         ]
        },
@@ -1798,10 +2167,10 @@
          {
           "t": 0,
           "at": [
-           0.3677,
-           0.8309
+           0.3607,
+           0.8483
           ],
-          "w": 0.1797,
+          "w": 0.1892,
           "turn": 0
          },
          {
@@ -1841,10 +2210,10 @@
          {
           "t": 0,
           "at": [
-           0.6379,
-           0.8309
+           0.6452,
+           0.8483
           ],
-          "w": 0.181,
+          "w": 0.1905,
           "turn": 0
          },
          {
@@ -1884,10 +2253,10 @@
          {
           "t": 0,
           "at": [
-           0.3677,
-           0.8309
+           0.3607,
+           0.8483
           ],
-          "w": 0.3424,
+          "w": 0.3604,
           "turn": 0
          }
         ]
@@ -1903,16 +2272,92 @@
          {
           "t": 0,
           "at": [
-           0.6379,
-           0.8309
+           0.6452,
+           0.8483
           ],
-          "w": 0.3387,
+          "w": 0.3565,
           "turn": 0
          }
         ]
        }
       ]
      }
+    }
+   ]
+  },
+  {
+   "feeling": "dizzy with joy",
+   "place": "DESK",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "surprised",
+     "say": "Oh."
+    }
+   ],
+   "sound": {
+    "room": "a quiet office",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "sock_steps",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "sock_steps",
+      "shot": 1,
+      "at": 1.3
+     },
+     {
+      "what": "paper",
+      "shot": 1,
+      "at": 1.7
+     },
+     {
+      "what": "sock_steps",
+      "shot": 1,
+      "at": 2.3
+     },
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 2.6
+     }
+    ]
+   },
+   "question": "What does her face say?",
+   "because": "BECAUSE her boots go with him, he walks on and on round her, and the boots take her whole chair with them",
+   "carry": {
+    "kind": "object",
+    "what": "the black boots"
+   },
+   "shots": [
+    {
+     "seconds": 4.0,
+     "start": "In the middle, large: the young woman on a swivel chair at the end of the white desk, both hands clinging to the edge of the desk, her eyes wide, her two BLACK ankle boots off the floor, toes to the young man. He stands at the left beside her chair, whole from head to foot, his mouth open, the foot in the thick bright ORANGE sock already lifted to walk round her. Loose white sheets of paper lie on the desk.",
+     "end": "He stands at the right; her chair has spun round after him, her boots point at him, white sheets of paper fly through the air.",
+     "act": "The young man walks round the chair from the left to the right, his eyes on her boots; the boots follow him and spin her whole chair round, the young woman clings to the desk, white sheets of paper fly up.",
+     "camera": "from the front, whole figures, still",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
     }
    ]
   },
@@ -1959,9 +2404,9 @@
    "shots": [
     {
      "seconds": 2.8,
-     "start": "Seen from the front, a little from above, near: the young woman sits bent far forward on an office chair, large, both arms straight, and presses both hands down on her knees to hold her feet still. Her chin is low, and her large face looks straight up at us from under her clear eyebrows, her lips pressed together on a laugh, her shoulders up at her ears in the COBALT-BLUE coat. At the lower edge, large: the tips of her two BLACK ankle boots, toes to us, lifted off the pale floor as if something pulled them.",
-     "end": "Her lips are shut tight, the corners of her mouth twitch, her eyes beg, and the tips of the boots still point at us.",
-     "act": "She looks up at us, says one short word with a pleading little smile and presses both hands harder on her knees; the tips of the black boots pull up to us all the same.",
+     "start": "Seen from the front, a little from above, near: the young woman sits bent far forward on an office chair, large, both arms straight down, and GRIPS her two BLACK ankle boots with both hands and holds them to the pale floor, toes to us; one heel has already come up. Her large face looks up at us from under her clear eyebrows, red to the ears, her lips pressed together on a laugh, her shoulders in the COBALT-BLUE coat up at her ears.",
+     "end": "Her lips are shut tight, the corners of her mouth twitch, her eyes beg, both hands still hold her boots down.",
+     "act": "She looks up at us, says one short word with a pleading little smile and presses the two boots down harder with both hands; one heel comes up all the same.",
      "camera": "near, from the front, a little from above, still",
      "hero": false,
      "figures": [

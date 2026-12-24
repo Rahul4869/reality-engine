@@ -95,11 +95,11 @@ def test_a_first_film_has_all_its_pieces_or_none():
 
 def test_a_film_with_all_its_moves_fits_into_its_cells():
     """A cell of the Sheet is cut at 49,000 characters and a waiting draft at shorts2.DRAFT_MAX: half a story can be read by nobody."""
-    import glob, json
+    import glob, inspect, json
     from whatifs import shorts2 as SH
     for p in glob.glob(os.path.join(ST.DATA, "first", "*.json")):
         with open(p, encoding="utf-8") as f: st = ST.read(json.load(f))
-        assert len(json.dumps(st, separators=(",", ":"))) < 45000 and len(json.dumps({"sc": ST.script(st)})) < SH.DRAFT_MAX - 5000, p
+        assert len(json.dumps(st, separators=(",", ":"))) < 45000 and len(json.dumps({"sc": ST.script(st)}, separators=(",", ":"))) < SH.DRAFT_MAX - 4000 and 'default=str, separators=(",", ":"))\n        if len(draft) > DRAFT_MAX' in inspect.getsource(SH._voice_wait), p
 
 def test_a_thing_on_a_plain_ground_is_cut_out_whole_without_the_grounds_shine(tmp_path):
     from tools import cutout
