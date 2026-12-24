@@ -150,7 +150,8 @@ class World:
     # --- Google sign-in
     def oauth(self, t, job, m, p, q, h, b, hint):
         if self.f("google_dead"): return js({"error": "invalid_grant", "error_description": "Token has been expired or revoked."}, 400)
-        return js({"access_" + "to" + "ken": f"at{int(t)}", "expires_in": 3599, "scope": "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl "
+        own = "-yt" in unquote(b.decode("utf-8", "replace"))      # two keys, two channels (24 Dec 2026): the channel's own key (G_REFRESH_YT) opens ours, the older one the channel of before
+        return js({"access_" + "to" + "ken": f"{'yt' if own else 'at'}{int(t)}", "expires_in": 3599, "scope": "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl "
                    "https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/yt-analytics-monetary.readonly https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/drive.file", "token_type": "Bearer"})
 
     # --- Google Sheets
@@ -579,6 +580,7 @@ class World:
             if "paidProductPlacementDetails" in j: v["paid"] = j["paidProductPlacementDetails"]
             return js(self.item(j["id"], t))
         if p.endswith("/channels"):
+            if q.get("mine") and "Bearer yt" not in str(h.get("Authorization") or ""): return js({"items": [{"id": "UCold", "snippet": {"title": "the channel of before", "publishedAt": "2026-08-01T00:00:00Z"}, "status": {"privacyStatus": "public", "isLinked": True, "longUploadsStatus": "allowed", "madeForKids": False}, "statistics": {"viewCount": "900", "subscriberCount": "9", "videoCount": "6", "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UUold"}}}]})
             if q.get("mine") or q.get("id") == "UCours":
                 tot = sum(self.views_at(v, t) for v in self.videos.values()); return js({"items": [{"id": "UCours", "snippet": {"title": "ours", "publishedAt": "2026-10-01T00:00:00Z", "customUrl": "@ours"}, "status": {"privacyStatus": "public", "isLinked": True, "longUploadsStatus": "allowed", "madeForKids": False}, "statistics": {"viewCount": str(tot), "subscriberCount": str(10 + tot // 700), "videoCount": str(len(self.videos)), "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UUours"}}}]})
             ids = [x for x in (q.get("id") or q.get("forHandle") or "UCother").split(",") if x]; return js({"items": [{"id": i if i.startswith("UC") else "UC" + i.strip("@"), "snippet": {"title": i, "publishedAt": "2020-01-01T00:00:00Z"}, "statistics": {"viewCount": "90000000", "subscriberCount": str(int(1e5 + 2e6 * h01(i))), "videoCount": "200", "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UU" + i[2:]}}} for i in ids]})
