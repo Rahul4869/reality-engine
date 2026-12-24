@@ -3,7 +3,7 @@ import datetime as dt, hashlib, json, os, re
 import requests
 
 from whatifs import core
-from whatifs.core import FAKE, S, iso, log, now_utc, parse_iso, scrub, set_setting, store
+from whatifs.core import FAKE, S, channel_name, iso, log, now_utc, parse_iso, scrub, set_setting, store
 
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "seo", "typed.json")
 CATEGORY = "24"                 # Entertainment: a story is not Science & Technology (cell YT_CATEGORY stays the science Shorts')
@@ -103,9 +103,10 @@ def texts(row, title, hook, two):
             if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
         return have
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
+    how = f"Original story and characters by {channel_name()}.\n{REL.HOW}"
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
-    desc = "\n".join(x for x in (hook, said, two or None, "", REL.HOW, yt) if x is not None).strip()
+    desc = "\n".join(x for x in (hook, said, two or None, "", how, yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
     if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
@@ -116,8 +117,8 @@ def texts(row, title, hook, two):
             if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
                 yt_tags.append(t); seen.add(t.lower()); cost += add
     return {"youtube": {"title": title[:100], "description": desc, "tags": yt_tags, "category": CATEGORY},
-            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
-            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, how, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, how, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
 def under(row, text):
     """A caption with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
