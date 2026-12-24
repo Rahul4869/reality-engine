@@ -1267,7 +1267,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
 | What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
 | Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |
-| A rule is only written down now | bad_rule | card | needs | nothing changes; it is reported in the morning message |
+| A rule only noted now | bad_rule | card | needs | nothing changes; it is reported in the morning message |
 | The plan turns | plan_turn | inform | plan | nothing changes; it is reported in the morning message |
 | Half a year: your word | half_year | card | money | nothing changes; it is reported in the morning message |
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
