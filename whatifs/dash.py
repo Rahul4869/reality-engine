@@ -1228,7 +1228,7 @@ def _life(vid):
     except Exception as e: log(f"dashboard: a video's life was not read: {scrub(e)[:120]}", "WARN"); return ""
 
 def _videos():
-    from whatifs import governor as G
+    from whatifs import governor as G, freemotion as FM
     now = now_utc(); longs, shorts = _released_long(now), _released_shorts()
     eps = sorted([e for e in store().rows("Episodes") if parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) > now], key=lambda e: str(e.get("slot_et")))
     nxt = None
@@ -1249,7 +1249,7 @@ def _videos():
             "next": nxt, "recent": recent, "cost": {"long_inr": sp["long_inr"], "short_inr": sp["short_inr"], "src": "governor estimate"},
             "judge": _judge_line(),      # STAGE 1 D11: the film judge's line, under the month's two counts
             "passes": _pass_line(now),   # STAGE 1B J8: the month's pass rate per step
-            "figure": " ".join(x for x in (_felt_line(), _sheet_line()) if x)}     # why no Short is made: he has not felt a scene yet | JOB 30 E6: the figure's sheet, while it is not set - and why
+            "figure": " ".join(x for x in (_felt_line(), _sheet_line(), FM.line()) if x)}     # why no Short is made: he has not felt a scene yet | JOB 30 E6: the figure's sheet, while it is not set - and why; the free machines' own trouble, one line a month, gone when it is over
 
 def github_state(r):
     """JOB 23: the GitHub balance's word from what is left NOW (machine_time.reading `r`): EMPTY only when nothing is left or a job of his waits for

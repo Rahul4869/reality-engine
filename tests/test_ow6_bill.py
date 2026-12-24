@@ -53,20 +53,20 @@ def test_the_writers_brief_is_cached_and_not_a_word_of_it_changes(monkeypatch):
 
 
 def test_the_month_at_a_scripts_true_price_before_and_after_his_tap(setting, monkeypatch):
-    """What row 6 does to the plan (the older money tests keep the older price: tests/test_tools_partb_money.py:_shipped). Before his Rs 20,000 tap the shipped month needs Rs 9,320 and even the
-    floor of motion is Rs 1,637 short; after it December, January and February pay that plan with no clip cut."""
+    """What row 6 does to the plan (the older money tests keep the older price: tests/test_tools_partb_money.py:_shipped). Before his Rs 20,000 tap the shipped month needs Rs 9,280 (Rs 9,320 until
+    23 Dec 2026: nothing is translated, nor paid for it, before the first hit) and even the floor of motion is Rs 1,589 short; after it December, January and February pay that plan with no clip cut."""
     from tests.test_s1z_fit import _tap, _shipped, _fill, _clock, _forget, DEC, JAN, FEB
     from whatifs import governor as G
-    _shipped(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); _fill(); _clock(monkeypatch, DEC); _forget()
-    y = G.yields(DEC); assert G.cap_inr() == 6370 and G.month_need_inr() == 9320 and not y["fits"] and y["bridge"]["short_inr"] == pytest.approx(1637.28, abs=0.01) and G.split(DEC)["fit"] == 12, y
+    _shipped(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); setting("LOCALIZE_AFTER_HIT_ON", core.DEFAULTS["LOCALIZE_AFTER_HIT_ON"][0]); _fill(); _clock(monkeypatch, DEC); _forget()
+    y = G.yields(DEC); assert G.cap_inr() == 6370 and G.month_need_inr() == 9280 and not y["fits"] and y["bridge"]["short_inr"] == pytest.approx(1589.28, abs=0.01) and G.split(DEC)["fit"] == 12, y
     _tap(monkeypatch, DEC)
     for w in (DEC, JAN, FEB):
-        _clock(monkeypatch, w); _forget(); y = G.yields(w); assert G.month_need_inr() == 9320 and y["fits"] and y["bridge"] is None and G.split(w)["fit"] == 12, (w, y)
+        _clock(monkeypatch, w); _forget(); y = G.yields(w); assert G.month_need_inr() == 9280 and y["fits"] and y["bridge"] is None and G.split(w)["fit"] == 12, (w, y)
 
 
 def test_in_form_d_the_pushs_january_does_not_fit_after_his_tap(setting, monkeypatch):
-    """23 Shorts at a script's true price need Rs 18,020 (Rs 15,930 before row 6), over the cap: their clips shrink, none leaves the plan. December and February fit."""
+    """23 Shorts at a script's true price need Rs 17,930 (Rs 18,020 while every Short was translated, Rs 15,930 before row 6), over the cap: their clips shrink, none leaves the plan. December and February fit."""
     from tests.test_s1z_fit import _his, _tap, _clock, _forget, DEC, JAN, FEB
     from whatifs import governor as G
-    _his(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); setting("SHORT_MOTION_ON", "TRUE"); _clock(monkeypatch, DEC); _forget(); _tap(monkeypatch, DEC)
-    for w, need, fits in ((DEC, 12400, True), (JAN, 18020, False), (FEB, 11540, True)): _clock(monkeypatch, w); _forget(); assert (G.month_need_inr(), G.yields(w)["fits"]) == (need, fits), (w, G.month_need_inr())
+    _his(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); setting("LOCALIZE_AFTER_HIT_ON", core.DEFAULTS["LOCALIZE_AFTER_HIT_ON"][0]); setting("SHORT_MOTION_ON", "TRUE"); _clock(monkeypatch, DEC); _forget(); _tap(monkeypatch, DEC)
+    for w, need, fits in ((DEC, 12350, True), (JAN, 17930, False), (FEB, 11490, True)): _clock(monkeypatch, w); _forget(); assert (G.month_need_inr(), G.yields(w)["fits"]) == (need, fits), (w, G.month_need_inr())

@@ -29,13 +29,13 @@ def _real_clock_after():
 def _shipped(setting, monkeypatch, ab=True):
     """Every cell as it ships (tests/conftest.py pins older prices and switches the clips' own sound off), fal's key there (made up): every tool on.
     ab = his Sheet after Setup's JOB 3 switch (manage.j3_short_formats): formats A 50 / B 50.
-    ONE cell not as it ships: SHORT_SCRIPT_INR 0 - a Short's writing at the written allowance these figures were measured with (the open rows, row 6, 23 Dec 2026:
+    TWO cells not as they ship: LOCALIZE_AFTER_HIT_ON FALSE - these figures hold a translation for every Short (23 Dec 2026: none is bought before the first hit), and SHORT_SCRIPT_INR 0 - a Short's writing at the written allowance these figures were measured with (the open rows, row 6, 23 Dec 2026:
     the shipped price is the one real bill's). The month at the shipped price has its own test: tests/test_ow6_bill.py."""
     monkeypatch.setenv("FAL_KEY", MADE_UP)
     for k, (v, desc) in core.DEFAULTS.items():
         if str(desc).lower().startswith("auto"): continue
         if str(core.S(k)) != str(v): setting(k, v)
-    setting("SHORT_SCRIPT_INR", "0")
+    setting("SHORT_SCRIPT_INR", "0"); setting("LOCALIZE_AFTER_HIT_ON", "FALSE")
     if ab:
         for k, v in (("SHORT_SHARE_S1", "0"), ("SHORT_SHARE_S2", "0"), ("SHORT_SHARE_S3", "0"), ("SHORT_SHARE_A", "50"), ("SHORT_SHARE_B", "50")): setting(k, v)
     _forget()

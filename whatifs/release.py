@@ -20,6 +20,7 @@ SENDING = "SENDING"                                                             
 SENDING_H, JOB_H = 6, 6                 # hours a SENDING record is left alone (ONEPOST: never less than the longest job, 350 minutes); older = its run died: the upload is looked for on the platform first (_look_for, _ask_reel), only then sent again
 CLAIM_WAIT_S, CLAIM_LATE_S = 12, 8      # _claim: seconds between a run's mark and its reading back / the most its own reading and writing may take (always less than the wait)
 PRIVATE_LINE = "a private copy of this Short on Drive could not be cleared up: which one is in the Sheet's Run_Log"      # MEND 4: Actions' log is public, a Drive id is not for it
+FULL_W = 1080                           # 23 Dec 2026: a film goes to YouTube at its full 1080 x 1920; a smaller copy is shown in SD, and a file that is up cannot be changed
 YT_SHORT_MAX_S = 180                    # YouTube files an upright or square upload of at most three minutes as a Short (Help 15424877; no API field says so)
 PROMISE_FRAME_MS = 1000                 # the frame Instagram takes as the cover when no cover image could be handed over: the promise picture with its words
 POLL_S = 15                             # how often the upload job asks YouTube whether processing has finished
@@ -33,19 +34,21 @@ REFUSED_STOP = 2                        # v12 F302: when YouTube refused the new
 SHEET = (
     ("youtube", "file", "code", "file", "the master file, byte for byte - never a file fetched back from another platform"),
     ("youtube", "short", "code", "file", "upright and at most 180 seconds, so YouTube files it as a Short"),
+    ("youtube", "size", "code", "read", "1080 x 1920: the size of the file YouTube itself holds, read back once it has processed the video"),
     ("youtube", "title", "code", "read", "the Short's own title"),
     ("youtube", "description", "code", "read", "the hook, how it was made, at most 3 hashtags; no ask, no courtroom word, no link"),
     ("youtube", "tags", "code", "read", "the topic's own tags (never the trial's)"),
-    ("youtube", "category", "code", "read", "Science and Technology (YT_CATEGORY)"),
+    ("youtube", "category", "code", "read", "Science and Technology (YT_CATEGORY); a story: Entertainment (24)"),
     ("youtube", "language", "code", "read", "English, title and audio"),
     ("youtube", "kids", "code", "read", "not made for kids"),
     ("youtube", "ai", "code", "read", "the altered-content field, true to what the video is (AI_LABEL_DEFAULT)"),
     ("youtube", "paid", "code", "read", "paid placement declared: no - set by the upload (PAID_DECLARE_ON, YT_PAID_PLACEMENT), proven by the read-back"),
     ("youtube", "privacy", "code", "read", "public, set by us and read back: at once while HD_GATE_ON is off (the shipped value); with it on, private until YouTube shows it in HD (at most HD_SHORT_CAP_MIN minutes and the wait for the pipeline's next tick), then public"),      # v12 B-OWNER (PART 9, R22 (5), R22 (11): true of both states)
     ("youtube", "thumbnail", "code", "sent", "the Short's own cover, set only after YouTube has processed the video (SHORT_THUMB_ON)"),
-    ("youtube", "playlist", "code", "sent", "the playlist of its Short format"),
+    ("youtube", "playlist", "code", "sent", "the playlist of its Short format; a story: of its title's family"),
     ("youtube", "link", "hand", "", "the link from the Short to its long video (YouTube Studio; the one-minute release card, batch V3)"),
     ("youtube", "switches", "once", "", "phone verification (custom thumbnails need it), comments on, remixing on (the pilot sitting, batch V3)"),
+    ("youtube", "captions", "code", "sent", "our own caption file: the script's words at the voice's seconds"),
     ("youtube", "translations", "code", "read", "the title and description in the first SHORT_LOCALIZE_MAX languages of LOCALIZE_LANGS (SHORT_LOCALIZE_ON; one paid model call per Short, at most two)"),
     ("instagram", "file", "code", "file", "the master file, byte for byte"),
     ("instagram", "fit", "code", "file", "3 seconds to 15 minutes, 23 to 60 frames a second, at most 1,920 pixels wide"),
@@ -53,7 +56,7 @@ SHEET = (
     ("instagram", "caption", "code", "read", "the hook first, at most 5 hashtags; no ask, no courtroom word, no link"),
     ("instagram", "ai", "code", "read", "Meta's AI label (META_AI_LABEL_ON)"),
     ("instagram", "cover", "code", "read", "the Short's own cover, else its promise frame (SHORT_THUMB_ON)"),
-    ("instagram", "audio", "code", "sent", "the audio named after the series (IG_AUDIO_NAME)"),
+    ("instagram", "audio", "code", "sent", "the audio named after the series (IG_AUDIO_NAME); a story: after its question"),
     ("instagram", "trial", "code", "sent", "a Trial Reel: non-followers first, shared with everybody when it performs (IG_TRIAL_REELS_ON)"),
     ("facebook", "file", "code", "file", "the master file, byte for byte"),
     ("facebook", "fit", "code", "file", "3 to 90 seconds, upright, at least 540 x 960, 24 to 60 frames a second"),
@@ -97,6 +100,7 @@ def fit(platform, p, small=None):
     out = []
     if platform == "youtube":
         if h < w: out.append(f"{w} x {h} is wider than it is tall: YouTube would file it as a long video, not a Short")
+        if min(w, h) < FULL_W: out.append(f"{w} x {h} is a small copy: YouTube gets the full {FULL_W} x 1920")
         if sec > YT_SHORT_MAX_S: out.append(f"{sec:.0f} s is over the {YT_SHORT_MAX_S} s of a Short")
     elif platform == "instagram":
         if not 3 <= sec <= 900: out.append(f"{sec:.0f} s is outside Instagram's 3 s to 15 min")
@@ -192,6 +196,8 @@ def texts(row):
     title = " ".join(str(row.get("title") or "").split()); hook = _hook(row) or title
     def tags(p): return " ".join(hashtags(LIMITS[p]))
     two = _second(row) if _hook(row) else ""
+    from whatifs import seo as SEO
+    if SEO.is_story(row): return SEO.texts(row, title, hook, two)      # X_SEO items 1, 2: a story's own words; a science Short's stay below
     return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, two or None, "", PROMISE, HOW, " ".join(yt_hashtags(row))) if x is not None).strip(),
                         "tags": list(dict.fromkeys([t.lstrip("#") for t in hashtags(8)] + ["what if"] + search_phrases(row)))},      # UPDATE2 G15: + its search phrases
             "instagram": {"caption": "\n".join(x for x in (hook, "", title, HOW, tags("instagram")) if x is not None).strip()},
@@ -217,7 +223,7 @@ def _same(a, b): return " ".join(str(a or "").split()) == " ".join(str(b or "").
 # ------------------------------------------------------------------ the receipts (pure): what was wanted against what the platform answered
 def want_youtube(tx):
     from whatifs import publish as PUB
-    b = PUB.yt_body(tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], ai_label=S("AI_LABEL_DEFAULT", bool))
+    b = PUB.yt_body(tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], ai_label=S("AI_LABEL_DEFAULT", bool), category=tx["youtube"].get("category"))
     sn, stt = b["snippet"], b["status"]
     return b, {"title": sn["title"], "description": sn["description"], "tags": sn["tags"], "category": sn["categoryId"], "language": sn["defaultLanguage"],
                "kids": False, "ai": stt["containsSyntheticMedia"], "privacy": stt["privacyStatus"],
@@ -443,6 +449,7 @@ def _translations(vid, row, got, late, now):
     DOWN: YouTube could not be asked - the send returned nothing or raised - the translation was paid for; FALSE: a try that gave nothing; ERROR: the translation call RAISED - a try like FALSE, told as what it is, and at the cap DRIFT, never SKIPPED; a raise of the monthly budget cap is no try and leaves no row). Every paid call leaves a row (R1): a raise counts as one of the PAID_MAX tries."""
     from whatifs import hours as HR, publish as PUB
     got = got or {}; prior = None
+    if S("SHORT_LOCALIZE_ON", bool) and HR.waits(): return [OFF, f"English only until one Short of the channel has {S('HIT_VIEWS', float) or 20000:,.0f} views (LOCALIZE_AFTER_HIT_ON)"]      # 23 Dec 2026: nothing is asked or paid
     if S("SHORT_LOCALIZE_ON", bool):                    # v12 F314 (first acts; RULING_U3I C1, C2): only a Short with NO row of its yt_id yet can be held out - one that has any row (paid, tried, refused, held out) never is - and none is held out while no language is set
         n = S("SHORT_LOCALIZE_HOLDOUT", int)
         text = [OFF, f"held out: {f'one Short in {n}' if n > 0 else 'a Short in the lane'} stays in English so the gain of translation can be measured (SHORT_LOCALIZE_HOLDOUT)"]
@@ -492,16 +499,26 @@ def _translations(vid, row, got, late, now):
     if ok is False: return [REFUSED, "YouTube refused the translated title and description"]
     return _shown(sent, langs, PUB.yt_read(vid), late)
 
+def _size_receipt(vid, got, late):
+    """The size of the file YouTube holds, asked once it has processed the video. What YouTube never says is closed with those words, never called right."""
+    from whatifs import publish as PUB
+    size = PUB.yt_size(vid) if got.get("processed") else None
+    if not size: return [SKIPPED, "YouTube never said the size it holds"] if late else [WAITING, "YouTube has not said the size it holds yet"]
+    return [KEPT if min(size) >= FULL_W else DRIFT, f"{size[0]} x {size[1]}" if min(size) >= FULL_W else f"YouTube holds it at {size[0]} x {size[1]}, not {FULL_W} x 1920"]
+
 def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
     """The rows of YouTube that are calls of their own: the AI field repaired once, the thumbnail (only after processing), the playlist."""
-    from whatifs import publish as PUB, formats as FMT
+    from whatifs import publish as PUB, formats as FMT, seo as SEO
     if rc.get("ai", [""])[0] == DRIFT and got.get("ai") is False:                # YouTube dropped the label: set it again, once, and read it back
         fixed = PUB.yt_set_label(vid, True) and PUB.yt_read(vid).get("ai") is True
         rc["ai"] = [FIXED, "YouTube had dropped the AI field; set again and read back"] if fixed else [DRIFT, "YouTube shows no AI field and the repair did not hold"]
     rc = _paid_receipt(vid, rc, was_paid)
     t0 = parse_iso(row.get("made")); late = t0 and (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600 and not first      # v12 F302: lifted above the thumbnail and the translations
     if rc.get("thumbnail", [""])[0] not in (SENT, OFF, REFUSED):
-        if not cov: rc["thumbnail"] = [OFF, "no cover (SHORT_THUMB_ON is FALSE, or none was kept): YouTube picks a frame"]
+        if not S("SHORT_THUMB_ON", bool): rc["thumbnail"] = [OFF, "SHORT_THUMB_ON is FALSE: YouTube picks a frame"]
+        elif not cov:                                                              # 23 Dec 2026 (his item 1195): a cover that is not there is a missing part, never "good"
+            rc["thumbnail"] = ([WAITING, "its kept cover could not be fetched this pass"] if str(row.get("cover") or "").strip() and not late
+                               else [REFUSED, "it has no cover of its own: YouTube picks a frame"])
         else:
             left = 0 if FAKE else max(0.0, S("SHORT_THUMB_WAIT_S", float)) if first else 0
             while not got.get("processed") and left > 0:
@@ -511,9 +528,16 @@ def _extras_youtube(vid, rc, row, cov, got, first, now, was_paid=""):
             else:
                 rc["thumbnail"] = ([REFUSED, f"YouTube had not finished processing after {S('RELEASE_SETTLE_H')} hours: the thumbnail was never set"] if late
                                    else [WAITING, "YouTube is still processing the video: a thumbnail set now might be accepted and never shown"])
+    if rc.get("size", [""])[0] not in (KEPT, DRIFT, SKIPPED): rc["size"] = _size_receipt(vid, got, late)
     if rc.get("playlist", [""])[0] != SENT:
-        name = FMT.short_name(str(row.get("format") or "")) or "Shorts"
-        rc["playlist"] = [SENT, f"'{name}'"] if PUB.yt_playlist(vid, name) else [REFUSED, f"the Short could not be added to the playlist '{name}'"]
+        name, about = SEO.playlist(row) if SEO.is_story(row) else (FMT.short_name(str(row.get("format") or "")) or "Shorts", "")
+        rc["playlist"] = [SENT, f"'{name}'"] if PUB.yt_playlist(vid, name, about) else [REFUSED, f"the Short could not be added to the playlist '{name}'"]
+    if rc.get("captions", [""])[0] not in (SENT, OFF, REFUSED):                    # X_SEO item 5: our exact words, once (400 quota units)
+        try:
+            os.makedirs(WORK, exist_ok=True); srt = SEO.captions(row, os.path.join(WORK, f"{row['id']}.srt"))
+            if not srt: rc["captions"] = [REFUSED, "no timed lines that fit the script: YouTube's own captions stand"]
+            else: rc["captions"] = [SENT, "our own caption file"] if PUB.yt_captions(vid, srt) else [REFUSED, "YouTube refused the caption file"]
+        except Exception as e: log(f"release: {vid}: the caption file was not sent ({scrub(e)[:120]})", "WARN"); rc["captions"] = [REFUSED, "the caption file could not be sent"]
     if rc.get("translations", [""])[0] not in (KEPT, OFF, SKIPPED, REFUSED):      # v12 F302: the Short's words in its first languages; a Short whose last word was kept, off, skipped or refused is never asked again
         try: rc["translations"] = _translations(vid, row, got, late, now)
         except Exception as e: log(f"release: {vid}: the translation failed this pass ({scrub(e)[:120]})", "WARN"); rc["translations"] = [WAITING, "the translation could not be done this pass: tried again at the next"]
@@ -567,7 +591,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if first and not vid:
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
         vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=S("AI_LABEL_DEFAULT", bool), now=now,
-                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))))
+                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"))
         DOOR.record_sent(row["id"], digest, vid)                                     # T11 of job 26: the cut that went up, whatever its privacy
     if first:
         took = _gated(vid)                                                          # CG-1: one read serves this line and the next (None = HD_Wait unread)
@@ -606,6 +630,7 @@ def _instagram(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB
     opened = []; link = _linker(opened, row["id"], path); cap = tx["instagram"]["caption"]; curl = None
     trial = "SS_PERFORMANCE" if S("IG_TRIAL_REELS_ON", bool) else ""; audio = channel_text(str(S("IG_AUDIO_NAME") or "")).strip()
+    from whatifs import seo as SEO; audio = SEO.sound(row, audio)
     mid = str((rec or {}).get("native_id") or "")
     if mid: sent = _js((rec or {}).get("sent"), {}); curl = sent.get("cover_url")      # it is up already: a later pass only reads it back, it never posts a second Reel
     else:
@@ -844,6 +869,16 @@ def _tell_missing(sid, now):
     m = _missing_memo(sid)
     for _ in range(2 if m and missing(sid) else 0): MEM.escalate(m["id"], TOLD, now=now)
 
+PARTS = {"thumbnail": "its own cover", "captions": "our caption file", "size": "its full size"}
+
+def _tell_parts(sid):
+    """23 Dec 2026 (his item 1195: no step left out): a Short that is up without its cover, its caption file or its full size is told to him in one line, once. Nothing waits for him."""
+    from whatifs import notify as NT
+    r = next((x for x in records(sid) if x["platform"] == "youtube"), {}); rc = r.get("receipts") or {}; key = f"short_part|{sid}"
+    gone = [k for k in PARTS if r.get("state") == FLAWED and (rc.get(k) or [""])[0] in BAD]
+    if not gone or any(x.get("dedupe_key") == key for x in store().rows("Owner_Actions")): return
+    NT.send("short_part", f"\"{' '.join(str((_short_row(sid) or {}).get('title') or sid).split())[:80]}\" is on YouTube without {' and '.join(PARTS[k] for k in gone)}: {'; '.join(rc[k][1] for k in gone)[:240]}. It stays up; you need do nothing.", dedupe_key=key)
+
 def again(sid, now=None):
     """v12 B7c (issue 115): he kept a Short that never went up - every platform it is missing on gets ONE more try at the next pass, inside the
     sending window. Returns what he is told ('' = nothing is missing here)."""
@@ -907,6 +942,8 @@ def short(sid, path=None, cover_path=None, now=None):
     recs = records(sid)
     if recs and all(r.get("state") in FINAL for r in recs) and not all(str(r.get("checked") or "").strip() for r in recs): gate(sid, now)
     _tell_missing(sid, now)                                                         # v12 B7c (issue 115): a Short past its tries goes straight to his list
+    try: _tell_parts(sid)
+    except Exception as e: log(f"release: {sid}: a missing part was not told: {scrub(e)[:120]}", "WARN", sid)
     return out
 
 def report(sid, now=None):
@@ -1043,8 +1080,9 @@ def settle(now=None):
     processing is finished - only when YouTube says it is ready, or its time is up. Level-triggered: it reads state, so a dropped tick loses
     nothing. Returns the ids it worked on."""
     if not on(): return []
-    from whatifs import launch as LA, publish as PUB
+    from whatifs import launch as LA, publish as PUB, seo as SEO
     now = now or now_utc(); done = []; by = {}
+    SEO.weekly(now)                                                                  # X_SEO items 6, 8: once a week; never raises
     for r in records(): by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []
     try: made = {r["id"]: r for r in store().rows("Specials") if r.get("kind") == "short" and str(r.get("made") or "").strip()}

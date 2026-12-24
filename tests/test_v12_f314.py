@@ -23,7 +23,7 @@ def _lw(tag, k, arm="held out", minutes=12):
 def _holdout_rows(k): return [{"ts": core.iso(NOW), "episode_id": f"E{i}", "yt_id": f"YH{i}", "langs": "", "ok": "HOLDOUT"} for i in range(k)]
 
 def test_hindi_is_first_and_every_short_gets_it(setting):
-    assert HR._langs()[0] == "hi" and HR.short_langs()[:1] == ["hi"] and HR.short_langs() == ["hi", "es", "pt"]            # the shipped cell: the owner's order, three languages
+    assert HR._langs()[0] == "hi" and HR.short_langs()[:1] == ["hi"] and HR.short_langs() == ["hi", "es", "pt"]            # the ranking of before 23 Dec 2026 (conftest OLD_SHORTLEARN): three languages
     setting("SHORT_LOCALIZE_HOLDOUT", "0")
     assert all(HR.short_langs(f"SHX{k}")[:1] == ["hi"] for k in range(6))                                                   # whatever the Short's id: Hindi first
     setting("SHORT_LOCALIZE_MAX", "1"); assert HR.short_langs() == ["hi"] and HR.short_langs("SHX1") == ["hi"]

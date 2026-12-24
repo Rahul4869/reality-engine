@@ -319,7 +319,8 @@ def refill_bench(force=False, episode=None):
     from whatifs import topicroad as ROAD
     have = own_rows(bench_rows()); full = len(have) >= S("PREMISE_BENCH_MIN", int); have = ROAD.unrefused(have) if ROAD.on() else have      # a topic the proven judge refused is not ready, whatever its row says
     want = S("PREMISE_BENCH_TARGET", int) - len(have)      # SEED: seed rows never count toward the fill (the pipeline's own premises keep arriving)
-    cold = not force and full and (_cold_owed(have) or (len(have) < S("PREMISE_BENCH_MIN", int) and _cold_rested()))      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits; and a list full of refused ones asks at the same pace
+    from whatifs import storyshort as STY
+    cold = not force and full and not STY.on() and (_cold_owed(have) or (len(have) < S("PREMISE_BENCH_MIN", int) and _cold_rested()))      # UPDATE 1 U5: cold start asks for premises that answer the small channels' hits; and a list full of refused ones asks at the same pace | the story road: a story takes no topic from the list, the long videos' own need above stays
     if cold: want = max(want, ROAD_REFILL_N if S("TOPIC_ROAD_ON", bool) else COLD_REFILL_N)
     if not force and not cold and full: return 0
     if want <= 0: return 0

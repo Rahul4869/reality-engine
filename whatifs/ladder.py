@@ -41,7 +41,8 @@ def posted_at():
 # ------------------------------------------------------------------ a Short enters, and what it was made of is kept
 def keep(ep, wd, sc, pl, tl):
     """Keep what a Short was made of - every paid clip as made, every start picture, the script, the plan and the voice timeline - as ONE archive in
-    Drive: the opening of the long video its topic may earn. Returns the Drive id ('' when it could not be kept: a Short is never lost for that)."""
+    Drive: the opening of the long video its topic may earn. A story's archive also holds the sheet of every person drawn for it (storypics.sheets) and the whole
+    story: without them nobody can draw the same people again. Returns the Drive id ('' when it could not be kept: a Short is never lost for that)."""
     try:
         from whatifs import publish as PUB
         z = os.path.join(wd, f"{ep}_footage.zip"); clips = 0
@@ -51,7 +52,9 @@ def keep(ep, wd, sc, pl, tl):
                 for name in (f"c{s['i']}.mp4", f"f{s['i']}.png"):
                     p = os.path.join(wd, name)
                     if os.path.exists(p): f.write(p, name); clips += name.endswith(".mp4")
-            f.writestr("short.json", json.dumps({"id": ep, "script": {k: (sc or {}).get(k) for k in ("title", "promise", "beats")}, "plan": pl, "timeline": tl}, ensure_ascii=False, default=str))
+            for name in sorted(os.listdir(wd)):
+                if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", name): f.write(os.path.join(wd, name), name)
+            f.writestr("short.json", json.dumps({"id": ep, "script": {k: (sc or {}).get(k) for k in ("title", "promise", "beats") + (("story",) if (sc or {}).get("story") else ())}, "plan": pl, "timeline": tl}, ensure_ascii=False, default=str))
         if not clips: raise RuntimeError("no clip was found to keep")
         fid, _url = PUB.drive_upload(z, f"{ep}_footage.zip")
         return str(fid)
@@ -88,6 +91,15 @@ def _drop_footage(r):
     try:
         from whatifs import publish as PUB; PUB.drive_delete(fid)
     except Exception as e: log(f"kept footage {fid} not deleted: {scrub(e)[:80]}", "WARN")
+
+def _leaves(r, why, short):
+    """What is written on the row of a Short that leaves the ladder with the window: its kept footage goes - unless the long film of its set is still to be made from it (storyshort.set_waits); then it goes at the
+    first reading after that film. A tab Stories that cannot be read deletes nothing: {} = asked again at the next reading. Only a story is asked."""
+    from whatifs import storyshort as STY
+    try: stays = STY.told(short) and STY.set_waits(r["id"])
+    except Exception as e: log(f"Short {r['id']}: whether a set still needs its footage was not read ({scrub(e)[:80]}): nothing is deleted", "WARN", r["id"]); return {}
+    if stays: return {"state": "PASSED", "note": _note(r, why)}
+    _drop_footage(r); return {"state": "PASSED", "note": _note(r, why), "footage": ""}
 
 def drop_masters(now=None, st=None, limit=10):
     """v12 B10 (issue 114): the Drive does not fill. A Short's master and cover leave Drive only when ALL hold: the id is the one RECORDED on
@@ -128,6 +140,7 @@ def read(now=None):
     an = {r.get("yt_id"): r for r in st.rows("Analytics") if r.get("yt_id")}
     mon = {r.get("yt_id"): r for r in st.rows("Monitor48") if r.get("yt_id")}
     win = max(1, S("LADDER_WINDOW_DAYS", int))
+    from whatifs import storyshort as STY
     from whatifs import shorts2 as SH                                   # JOB 26 D11 (T21b): a made Short whose ladder step failed once takes it now
     have = {r.get("id") for r in st.rows(TAB)}
     for s0 in sp.values():
@@ -142,11 +155,11 @@ def read(now=None):
             else:                                                            # v12 V2c-b2: made and never public (never approved, uploads never opened): it leaves the ladder with the window
                 t = parse_iso((sp.get(r["id"]) or {}).get("made") or (sp.get(r["id"]) or {}).get("ts"))
                 if t and (now - t).days > win:
-                    upd.update(state="PASSED", note=_note(r, f"made on {t:%d %b} and never public: it left the {win}-day window")); _drop_footage(r); upd["footage"] = ""
+                    upd.update(_leaves(r, f"made on {t:%d %b} and never public: it left the {win}-day window", sp.get(r["id"])))
         if r.get("state") in CANDIDATE:
             t = parse_iso(r.get("posted"))
             if t and (now - t).days > win:
-                upd.update(state="PASSED", note=_note(r, f"left the {win}-day window without a long video")); _drop_footage(r); upd["footage"] = ""
+                upd.update(_leaves(r, f"left the {win}-day window without a long video", sp.get(r["id"])))
             else:
                 a = an.get(r.get("yt_id")); m = mon.get(r.get("yt_id")) or {}
                 if a and a.get("days") not in (None, "") and BR.reading_complete(a):
@@ -157,6 +170,10 @@ def read(now=None):
                 ev = upd.get("evidence") or r.get("evidence") or ""
                 if not ev and upd.get("v48", r.get("v48")) not in (None, ""): ev = upd["evidence"] = "public"
                 if ev or _n(r.get("multiple")) > 0: upd["state"] = "READ"
+        if r0.get("state") == "PASSED" and r0.get("footage") and STY.told(sp.get(r["id"])):      # it stayed for the long film of its set: that film is there now
+            try: over = bool(STY.set_of(r["id"])) and not STY.set_waits(r["id"])
+            except Exception as e: over = False; log(f"Short {r['id']}: its set was not read ({scrub(e)[:80]})", "WARN", r["id"])
+            if over: _drop_footage(r); upd["footage"] = ""
         changed = {k: v for k, v in upd.items() if str(r0.get(k, "") if r0.get(k) is not None else "") != str(v)}
         if changed: st.update(TAB, "id", r0["id"], dict(changed, read_at=iso(now))); n += 1
     try: drop_masters(now, st)

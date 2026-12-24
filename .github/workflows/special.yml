@@ -70,7 +70,7 @@ jobs:
     needs: due
     if: ${{ !cancelled() && (needs.due.result != 'success' || needs.due.outputs.due == 'yes') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     concurrency:                                  # FX-D (CR_MG_D 7): the month's compilation has its own queue - a newer pending reel run never cancels its one dispatch of the month
       group: special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}
       cancel-in-progress: false
@@ -129,11 +129,19 @@ jobs:
         run: |
           pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu
           pip install -q -r requirements.txt
+      - name: The free machines' client, in a folder of its own (a story's pictures and clips; not there = they are bought)
+        if: env.SPECIAL_KIND == 'short'
+        continue-on-error: true
+        timeout-minutes: 3
+        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
       - name: Make and post the reel (only on SPECIALS_DAYS unless started by hand)
         env:                              # finish-7dec 11: a card this step writes is on his dashboard in the same run (notify.show)
           CF_ACCOUNT_ID: ${{ secrets.CF_ACCOUNT_ID }}
           CF_KV_NAMESPACE_ID: ${{ secrets.CF_KV_NAMESPACE_ID }}
           CF_KV_TOKEN: ${{ secrets.CF_KV_TOKEN }}
+          # the free machines' two keys, on this step only; whatifs/freemotion.py hands them to the client's own process, never prints them
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
         run: |
           if [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_REHEARSE" = "true" ]; then python -m whatifs.cli special --kind short --rehearse
           elif [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait

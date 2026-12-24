@@ -1,0 +1,145 @@
+"""The words next to a story Short (X_SEO, 23 Dec 2026), every Short's caption file, the weekly typed search words and, off by default, the channel's own words. See docs/CURRENT/SYSTEM.md."""
+import datetime as dt, hashlib, json, os, re
+import requests
+
+from whatifs import core
+from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting, store
+
+STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "seo", "typed.json")
+CATEGORY = "24"                 # Entertainment: a story is not Science & Technology (cell YT_CATEGORY stays the science Shorts')
+NO_TOPIC = ("everything", "anything", "something", "nothing", "everyone", "someone", "anyone", "could", "would", "without")
+PLAYLISTS = (                   # first fit wins, the last takes the rest: (name, the title words that put a story there, its two sentences)
+    ("What if your girlfriend ...", r"\b(girlfriend|wife)\b", "What if stories about you and your girlfriend. One impossible thing happens, and you live it with her."),
+    ("What if your crush ...", r"\bcrush\b", "What if stories about the one you cannot stop thinking about. One impossible thing happens between you."),
+    ("What if you could bend time", r"\b(stop|freeze|rewind|pause)\w*\b.*\btime\b|\btime\b.*\b(stopped|froze)\b|\bback in time\b|\b(yesterday|tomorrow|future)\b", "What if stories where time does not behave. You get one moment the way nobody else can."),
+    ("What if you could read minds", r"\b(minds?|thoughts?)\b", "What if stories where nothing stays hidden in a head. You hear what was never said."),
+    ("What if you could", r"", "What if stories: one impossible thing happens to you. You find out what you would do with it."),
+)
+# The owner's own channel texts (23 Dec 2026), word for word: he also pastes the description by hand, so another text here would overwrite his page.
+OLD_DESCRIPTION = "Real physics & brutal biology"                  # how the old channel description begins: the one text written over
+CHANNEL_DESCRIPTION = """What if it happened to YOU? Powers, wishes, second chances, love: one impossible day, and you're inside it.
+
+What if you could read minds for one day?
+What if your dog could finally talk to you?
+What if you could go back and change one moment?
+What if your girlfriend could feel everything you feel?
+
+Animated "what if" stories that start with a question you've secretly asked yourself, then go further than you expected.
+
+If one of them makes you smile, subscribe and tell me in the comments: what's YOUR what if?"""
+CHANNEL_KEYWORDS = '"what if" "what if stories" "animated stories" superpowers "love story" "what would you do" animation "short stories"'
+TERMS_DAYS, EVERY_D = 28, 7
+
+def is_story(row):
+    """THE ONE PLACE that says whether a Short is a story: the story road (branch desk/storyroad-23dec) writes "story:<id>" in its row's column "slate"."""
+    return str((row or {}).get("slate") or "").startswith("story:")
+
+def _plain(t): return " ".join(re.sub(r"[^a-z0-9' ]", " ", str(t or "").lower()).split())
+
+def stock():
+    with open(STOCK, encoding="utf-8") as f: return json.load(f)["rows"]
+
+def twin(row):
+    """(the typed words, one true sentence that holds them) for this story's title - the first row of the stock that fits; ('', '') when none does.
+    The sentence is picked by the film's id, so a film keeps its own."""
+    title = _plain(row.get("title"))
+    for r in stock():
+        if re.search(r["match"], title):
+            return r["twin"], r["frames"][hashlib.sha1(str(row.get("id")).encode("utf-8")).digest()[0] % len(r["frames"])]
+    return "", ""
+
+def story_words(row):
+    """Up to 3 words that name the story, from its TITLE (its premise is a private moment, not the thing)."""
+    from whatifs import release as REL
+    return [w for w in REL.topic_words({"title": row.get("title")}, 9) if w not in NO_TOPIC][:3]
+
+def texts(row, title, hook, two):
+    """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
+    from whatifs import release as REL
+    words = story_words(row); typed, said = twin(row)
+    def marks(n):
+        have = [t for t in REL.hashtags(n) if t.lower() != "#science"]
+        for w in words if REL.hashtags(n) else ():               # his empty cell stays empty
+            if len(have) >= min(3, n): break
+            if "#" + w not in [x.lower() for x in have]: have.append("#" + w)
+        return have
+    if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
+    said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
+    tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
+    return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, said, two or None, "", REL.HOW, yt) if x is not None).strip(),
+                        "tags": list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX)), "category": CATEGORY},
+            "instagram": {"caption": "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip()},
+            "facebook": {"description": "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip()}}
+
+def playlist(row):
+    """(name, its two sentences) of a story's family."""
+    title = _plain(row.get("title"))
+    return next((name, about) for name, rx, about in PLAYLISTS if re.search(rx, title))
+
+def sound(row, name):
+    """The Reel's sound: a story's is named after its question; his blank cell (Instagram's 'Original audio') stays blank."""
+    return (" ".join(str(row.get("title") or "").split()) or name) if name and is_story(row) else name
+
+def captions(row, path):
+    """Our own caption file from the Short's record: its script's words, at the seconds its line map holds. None when the two do not fit."""
+    text = " ".join(str(row.get("script") or "").split()); cuts = []; at = 0
+    try:
+        for m in json.loads(row.get("line_map") or "[]"):
+            head = " ".join(str(m[5]).split()); i = text.find(head, at) if head else -1
+            if i < 0: return None
+            cuts.append((i, float(m[0]), float(m[1]))); at = i + len(head)
+    except (ValueError, TypeError, IndexError): return None
+    if not cuts or cuts[0][0] != 0: return None
+    from whatifs import render as RN
+    ends = [c[0] for c in cuts[1:]] + [len(text)]
+    return RN.srt({"units": [{"text": text[i:j].strip(), "start": a, "end": b} for (i, a, b), j in zip(cuts, ends)]}, path)
+
+def _ask_terms(now):
+    """The words typed into YouTube's search that led to our films, the last TERMS_DAYS days; None = no answer (offline: none is asked)."""
+    if core.FAKE: return None
+    from whatifs.publish import gheaders
+    p = {"ids": "channel==MINE", "startDate": (now - dt.timedelta(days=TERMS_DAYS)).strftime("%Y-%m-%d"), "endDate": now.strftime("%Y-%m-%d"),
+         "dimensions": "insightTrafficSourceDetail", "filters": "insightTrafficSourceType==YT_SEARCH", "metrics": "views,engagedViews", "sort": "-views", "maxResults": 25}
+    a = requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json()
+    if a.get("error"): log(f"search terms were not read: {scrub(a['error'])[:120]}", "WARN"); return None
+    return a
+
+def weekly(now=None):
+    """Once in EVERY_D days, from the tick: tab Search_Terms is written anew (so no figure of YouTube's is kept past 30 days) and the channel's words
+    are looked at. Never raises."""
+    now = now or now_utc()
+    try:
+        last = parse_iso(S("SEO_WEEK_AT"))
+        if last and (now - last).total_seconds() < EVERY_D * 86400: return
+        a = _ask_terms(now)
+        if a is None: return
+        since = (now - dt.timedelta(days=TERMS_DAYS)).strftime("%Y-%m-%d")
+        store().replace("Search_Terms", [{"ts": iso(now), "since": since, "term": str(t), "views": int(v), "engaged": int(e)} for t, v, e in a.get("rows") or []])
+        set_setting("SEO_WEEK_AT", iso(now))
+        channel_words()
+    except Exception as e: log(f"the weekly words were not done: {scrub(e)[:120]}", "WARN")
+
+def _mark(t): return hashlib.sha1(t.encode("utf-8")).hexdigest()[:16]
+
+def _norm(t): return str(t or "").replace("\r\n", "\n").strip()
+
+def channel_words():
+    """Item 8, OFF unless cell CHANNEL_WORDS_ON: the channel's description and keywords, everything else of its branding written back as read. Only an
+    empty description, the known old one or ours is written over; any other text is the owner's own: nothing is written and he is told once."""
+    if not S("CHANNEL_WORDS_ON", bool): return False
+    from whatifs import publish as PUB
+    it = requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
+    bs = it["brandingSettings"]; ch = bs.get("channel") or {}
+    cur = _norm(ch.get("description"))
+    if cur and cur != CHANNEL_DESCRIPTION and not cur.startswith(OLD_DESCRIPTION):
+        if str(S("CHANNEL_WORDS_OLD") or "") != _mark(cur):
+            from whatifs import notify as NT
+            NT.send("channel_text", "Your channel's description was changed by hand: the pipeline leaves it, and the search keywords, as they are.", dedupe_key=f"channel_text|{_mark(cur)}")
+            set_setting("CHANNEL_WORDS_OLD", _mark(cur))
+        return False
+    if cur == CHANNEL_DESCRIPTION and ch.get("keywords") == CHANNEL_KEYWORDS: return False
+    PUB._yt_count("main", "update")
+    r = PUB._yt_seen(requests.put(PUB.YT + "channels?part=brandingSettings", headers=PUB.gheaders(), timeout=30,
+                                  json={"id": it["id"], "brandingSettings": dict(bs, channel=dict(ch, description=CHANNEL_DESCRIPTION, keywords=CHANNEL_KEYWORDS))}))
+    if r.status_code >= 400: log(f"the channel's words were refused {r.status_code}: {r.text[:200]}", "WARN"); return False
+    return True

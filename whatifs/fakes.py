@@ -607,11 +607,18 @@ def _fake_council(prompt):
     return json.dumps({"answers": ans})
 
 
+def _fake_story():
+    """The story road: one whole story as the writer hands it in."""
+    import os
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "fake.json"), encoding="ascii") as f: return json.dumps(json.load(f)["story"])
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
+    if key == "story_writer": return _fake_story()
+    if key == "story_judge": return json.dumps({"leave": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
     if key == "owner_desk": return _fake_desk(prompt)
     if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,
                                                          "kind": "lever", "mitigation": "SHORTS_PER_WEEK"}]})      # v12 V4c step 12: one risk code can watch
@@ -821,6 +828,8 @@ def fake_reply(key, prompt):
         if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "Name the four corners of the largest flat" in prompt: return json.dumps({"ground": [[80, 950], [920, 950], [600, 500], [400, 500]]})      # row 20 (23 Dec 2026): the look at a drawn moment's ground offline
         if "pictures made for ONE short vertical video" in prompt: return json.dumps({"answers": {k: "yes" for k in re.findall(r"^(\w+) - ", prompt, re.M)}, "remake": []})      # STAGE 1B J4/J5: the look over all of a Short's pictures offline - one set unless a test drives it
+        if "You look for faults in one " in prompt: return json.dumps({"count": "all is whole", "faults": [], "appeal": 7, "draw": ""})      # the story road (whatifs/storypics.py): the look at one picture or clip offline
+        if "are tries of ONE person of an animated story" in prompt: return json.dumps({"best": 1})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})
     if key == "memo2":

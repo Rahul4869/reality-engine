@@ -9,7 +9,7 @@
 # on video and audio understanding, read 11 Dec 2026: a request is at most 20 MB in all; models.ask_video refuses a larger one).
 from __future__ import annotations
 import json, os, subprocess, time
-from whatifs.core import S, log, FAKE, scrub
+from whatifs.core import S, log, store, FAKE, scrub
 
 IN_TOK = 900                # the fixed form and its few words
 THINK = 8000                # REVIEW1 B1: the thinking room of the one call - the house's room for a look (org/floor.py THINK); was 1,800, and a Pro look that thought more was cut, paid, and read as could not look
@@ -105,6 +105,15 @@ def verdict(ans, premise, title, kind="short"):
     if fit in ("yes", "no"): head += " The voice fitted." if fit == "yes" else (f" The voice did not fit: {vwhy}." if vwhy else " The voice did not fit.")
     return ("fail" if p else "pass"), "; ".join(p), head + (f" It missed: {'; '.join(p)}." if p else "")
 
+def _story(ans, premise, title):
+    """What the stranger's answer means for a story (the story road): held only when it is broken for him - a deformed face or garbled text, a voice that is not clear, or a film he could neither name nor ever understood.
+    The rest of a Short's bars (a scene that shows more than the words say, understood late) is said on its line and holds nothing: a story's first seconds ask a question on purpose."""
+    st, why, line = verdict(ans, premise, title)
+    if st != "fail": return st, why, line
+    said = why.split("; "); bad = [p for p in said if "deformed face" in p or p == "the voice is not clear"]
+    if "it never understood the topic" in said and "it did not say what it is about" in said: bad.append("it never understood what it is about")
+    return ("fail" if bad else "pass"), "; ".join(bad), line
+
 def small_copy(path, out, seconds=None):
     """The small copy the stranger sees: SMALL_W wide, its sound kept (mono AAC), `seconds` from the start (None = the whole film). Nothing is uploaded."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path)] + (["-t", f"{float(seconds):.2f}"] if seconds else []) +
@@ -125,7 +134,7 @@ def _judge(kind, path, premise, title, ep, small=None):
         if small and not FAKE: path = small()
         ans = _ask(kind, path, premise, title, ep)
     except Exception as e: log(f"the stranger could not {'hear' if kind in ('ear', 'ear_long') else 'look at'} {ep}: {scrub(e)[:160]}", "WARN", ep)
-    st, why, line = verdict(ans, premise, title, kind)
+    st, why, line = _story(ans, premise, title) if kind == "story" else verdict(ans, premise, title, kind)
     log(f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st}" + (f" ({why})" if why else "") + (f": {line}" if line else ""), "INFO" if st == "pass" else "WARN", ep,
         public=f"{ep}: the stranger's {'ear' if kind in ('ear', 'ear_long') else 'eye'} - {st} (what it said is in the run log)")      # G2: its answer tells a film that is not out yet
     return {"status": st, "why": why, "line": line, "answer": ans if isinstance(ans, dict) else None}
@@ -138,6 +147,8 @@ def look(path, premise, title, ep, wd, kind="short", waits=RETRY_WAIT_S):
     matter by itself: it looks again after each of RETRY_WAIT_S - at most 2 more tries, each only when the money door lets the most it can cost
     (inr) through - before a Short is kept or a card is served. A copy too large to send is never sent again. STAGE 1B item 2: waits=() = one call
     (a later tick's look again of a kept Short: the tick is its try)."""
+    from whatifs import storyshort as STY
+    if kind == "short" and STY.told(next((r for r in store().rows("Specials") if str(r.get("id")) == str(ep)), {})): kind = "story"
     secs = S("LONG_STRANGER_S", float) if kind == "long" else None; small = os.path.join(wd, "stranger.mp4")
     res = _judge(kind, path, premise, title, ep, small=lambda: small_copy(path, small, secs))
     for n, w in enumerate(waits, 2):

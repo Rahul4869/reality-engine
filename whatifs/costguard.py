@@ -15,7 +15,7 @@ PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "psyche_g", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
-    "short_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
+    "short_writer", "story_writer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
 BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
@@ -308,7 +308,8 @@ def _org_lines():
         out.append(_line("premortem", "the monthly pre-mortem: why the channel failed, given facts only", RK.readings_this_month(), S("PREMORTEM_EST_INR", float), "ai_writing", "", None, {"text:premortem": 1}))
     if S("AUDITOR_ON", bool):                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
         out.append(_line("auditor", "the monthly independent audit: facts only, a model that is not the CEO's", S("AUDIT_TRIES_MONTH", int), S("AUDIT_EST_INR", float), "ai_writing", "", None, {"text:auditor": 1}))
-    if S("OPTIMIZER_ON", bool):                                                 # B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
+    from whatifs.org import learning as LRN
+    if S("OPTIMIZER_ON", bool) and not LRN._opt_waits(store()):                 # 23 Dec 2026 (help desk 4): nothing is set aside while it waits for its Shorts | B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
         out.append(_line("optimizer", "the optimizer: one reflective rewrite of a card text and its blind duel (a weekly run)", round(S("OPT_CARDS_PER_RUN", int) * 4.3, 2), S("OPT_ROUND_EST_INR", float), "ai_writing", "", None,
                          {"text:optimizer": 1, "text:short_writer": 2 * S("OPT_BRIEFS", int), "text:jury_claude": 2 * S("OPT_BRIEFS", int)}))      # RUL-GJ J12-2: what ONE round of the Short's real adapter buys (measured: tests/paid_calls.watch)
     if S("CARD_CALIB_ON", bool):                                                # FX-E (MG-E CR 3 / SF 6 / TG 2; DESIGN_F309 TO VERIFY (e) outcome 1): len(TEXT_OF) cards x CARD_CALIB_PAIRS pairs a case, a case every CARD_CALIB_DAYS days; ONE pair = the blind jury (room2.JURY), both orders
@@ -415,6 +416,9 @@ def lines(kind="long", kling=None, stills=None, living=None, table_read=None, fm
         from whatifs import topicroad as ROAD
         if ROAD.on() and ROAD.holds():                                   # list 2, row 4: the proven judge reads the topics kept for this Short (one judged before is never paid twice: at most this)
             _short_L.append(_line("topic_road", f"the topic judge reads {ROAD.ASKED} topics {TPG.RUNS} times each and one is made", ROAD.ASKED, TPG.EST_INR, "ai_writing", "", None, {"text:" + TPG.JUDGE_ROLE: ROAD.ASKED * TPG.RUNS}))
+        from whatifs import storyshort as STY
+        if STY.on():                                                     # THE STORY ROAD: every Short is a story now, and a story buys other things
+            from whatifs import storyrun as STR; return STR.lines(_short_L, shots, seconds)
         return _short_L + _challenger_line("short")                      # v12 V4b step 8b: the challenger's first line and its second jury (shown only when above 0)
     ladder = kind == "ladder"; full = G.TIERS[0]
     k = S("KLING_CLIPS", int) if kling is None else int(kling)

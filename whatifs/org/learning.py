@@ -235,15 +235,15 @@ def windows(st=None, now=None):
             if v["kind"] != "short" and name in ("7d", "28d"):              # RULINGS_U2m 4: a long video's ledger row names the window it asked for
                 try: _long_ledger(v, name, days, st, now)
                 except Exception as x: log(f"traffic ledger of a long video skipped: {scrub(x)}", "WARN")
+            if v["kind"] == "short" and name == "7d":       # v12 B8 step 11 R1 111 (iv), 23 Dec 2026: the curve of EVERY Short, once - near the usual, one of the first, or over the day's memos too
+                try: _short_teach(v, days, st, now)
+                except Exception as x: log(f"line marks of a Short skipped: {scrub(x)}", "WARN")
             usual, n = _usual(kind, name, st, rs)
             own = v["kind"] != "short" or (usual is not None and (m["views"] >= usual * X or m["views"] * X <= usual))
             if not own: digest[name] += [v]; continue
             if len(written) >= S("PERF_MEMOS_DAY", int): digest[name].append(v); continue
             y = v["yt_id"]; title = titles.get(y) or titles.get(v.get("video_key")) or str(v.get("video_key") or y)
             if _waits(v, name, days, pulled, now): waiting += 1; continue      # RULINGS_U2m 3 / U3e 7: a long video's 7 d memo waits for learn's one pull of its curve
-            if v["kind"] == "short" and name == "7d":       # v12 B8 step 11 R1 111 (iv): a Short's curve is pulled only for its own 7 d memo
-                try: _short_teach(v, days, st, now)
-                except Exception as x: log(f"line marks of a Short skipped: {scrub(x)}", "WARN")
             if v["kind"] == "short" and name == "28d":                      # v12 B8 step 12 R1 113 (i): a Short's OWN 28 d memo pulls its sources once (the ledger only)
                 try: _long_ledger(v, name, days, st, now)
                 except Exception as x: log(f"traffic ledger of a Short skipped: {scrub(x)}", "WARN")
@@ -743,9 +743,9 @@ SHOT_WORDS = {"still": "a still", "living": "a living still", "kling": "a moving
 
 
 def _short_teach(v, days, st, now):
-    """v12 B8 step 11 R1 111 (iv): a Short with its OWN 7 d memo has its watching curve pulled ONCE, here - manage._analytics, HEAD's own request
-    (own memos are at most PERF_MEMOS_DAY a day), from its public day to the window's last day - and taught against the line map shorts2 kept in
-    tab Specials. No line map, no length, or the Short already marked: no request (nothing to tie a curve to). Returns the rows written."""
+    """v12 B8 step 11 R1 111 (iv), 23 Dec 2026: EVERY Short whose 7 d window is read has its watching curve pulled ONCE, here - manage._analytics, HEAD's own
+    request, from its public day to the window's last day - and taught against the line map shorts2 kept in tab Specials. No line map, no length, or the Short
+    already marked: no request (nothing to tie a curve to). Under RETENTION_MIN_VIEWS views (lifetime.share_ok) its sources are kept and no line is taught. Returns the rows written."""
     from whatifs import manage as MG
     y = str(v.get("yt_id") or ""); key = str(v.get("video_key") or "")
     sp = next((r for r in st.rows("Specials") if str(r.get("id") or "") == key and r.get("kind") == "short"), None)
@@ -757,6 +757,8 @@ def _short_teach(v, days, st, now):
     a = MG._analytics(y, t, dur, end=t + dt.timedelta(days=days)) or {}
     try: ledger(y, "short", "7d", a.get("sources"), st, now)        # v12 B8 step 12 R1 113 (i): the same pull ledgers the Short's 7 d traffic sources (no request added)
     except Exception as x: log(f"traffic ledger of a Short skipped: {scrub(x)}", "WARN")
+    from whatifs import lifetime as LIFE
+    if a.get("views") is not None and not LIFE.share_ok(a["views"]): log(f"Short {y} not taught: {int(a['views'])} views in its first {days} days are too few to say where viewers leave"); return []      # TINY NUMBERS (item 1073)
     if not a.get("curve"): log(f"Short {y} not taught: its curve was not pulled", "WARN")      # RUL-MU2fix 16
     return teach({"episode_id": key, "yt_id": y}, a.get("curve"), {"duration_sec": dur, "line_map": lm}, st, now)
 
@@ -1395,6 +1397,14 @@ def _opt_round(card, st, now):
     return _opt_duel(card, old, new, now)
 
 
+def _opt_waits(st):
+    """23 Dec 2026: "" or why no round is paid yet: fewer than OPT_MIN_SHORTS of our Shorts have the views of YouTube's full first test (lifetime.STEP_TESTED) - a rule
+    text is not rewritten on films nobody was shown."""
+    from whatifs import lifetime as LIFE
+    need = S("OPT_MIN_SHORTS", int); n = len(LIFE.shorts_at(LIFE.STEP_TESTED, st)) if need > 0 else 0
+    return f"waits until {need} Shorts have passed {LIFE.STEP_TESTED} views ({n} so far)" if n < need else ""
+
+
 def optimize(now=None, st=None):
     """The weekly run: take OPT_CARDS_PER_RUN cards of `_opt_order`; before ANY call each passes three gates (its judge's exam, the round cap, the money), each a line of `summary`."""
     if not S("OPTIMIZER_ON", bool) or not on(): return []
@@ -1402,6 +1412,7 @@ def optimize(now=None, st=None):
     from whatifs import governor as GOV, models as MDL
     if MDL.learn_paused("the week's rewrite of a rule card"): return []
     st = st or store(); now = now or now_utc(); done = []; _sites()
+    if _opt_waits(st): return []
     for card in _opt_order(st, now):
         if len(done) >= S("OPT_CARDS_PER_RUN", int): break
         if not EX.passes(EXAM_OF.get(card, ""), now):      # RUL-GJ J12-1: a card whose judge has no exam rests with its reason; a skipped card never takes the week's slot
@@ -1420,6 +1431,8 @@ def optimize(now=None, st=None):
 
 def _opt_lines(st, now):
     """The optimizer's lines of the weekly report: each card's newest row of the last 7 days, and a card resting for want of a fresh contest."""
+    wait = _opt_waits(st)
+    if wait: return [f"optimizer: {wait}"]
     out = []; stale = []; _opt_order(st, now, stale)
     for c in sorted(stale): out.append(f"optimizer, {c}: no fresh contest - its gap is not known")
     seen = set()

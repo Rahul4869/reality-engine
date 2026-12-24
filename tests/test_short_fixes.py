@@ -353,7 +353,9 @@ def test_f4_skip_wait_leaves_out_the_two_time_questions_alone_and_every_other_do
     ok, why = SH.cadence(NOW4, skip_wait=True); assert not ok and "in a row were held or crashed" in why                     # the stop after three held
     src = __import__("inspect").getsource(SH.run)
     asks = [l.strip()[:90] for l in src.splitlines() if "skip_wait" in l]
-    assert len(asks) == 3 and "due(now, skip_wait)" in asks[1] and "cadence(now, skip_wait)[0]" in asks[2], asks          # run() passes it to the two door questions, nowhere else
+    assert len(asks) == 4 and "due(now, skip_wait)" in asks[1] and "STR.run(" in asks[2] and "cadence(now, skip_wait)[0]" in asks[3], asks          # run() passes it to the two door questions and hands it to the story road, nowhere else (a pin moved BY DESIGN, 23 Dec 2026)
+    from whatifs import storyrun as STR
+    asks = [l.strip()[:90] for l in __import__("inspect").getsource(STR.run).splitlines() if "skip_wait" in l]; assert len(asks) == 2 and "SH.cadence(now, skip_wait)[0]" in asks[1], asks          # there it reaches the same one question
 
 
 def test_f4_run_with_skip_wait_still_stops_at_the_upload_lock_and_the_long_slots_money(monkeypatch):

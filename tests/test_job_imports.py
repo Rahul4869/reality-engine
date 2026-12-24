@@ -30,6 +30,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("repair.yml", "repair"): ["plan_guard_imports", "repair_imports"], ("google_signin.yml", "signin"): ["signin_imports"],
              ("pipeline.yml", "release"): ["release"],          # LONG L7 (G4): the long video's release step under its own line (no ffmpeg, no torch)
              ("sample.yml", "gate"): ["gate"], ("sample.yml", "send"): ["send"], ("sample.yml", "book"): ["book"],      # M0: main's whatifs.samples on the test card and ledger
+             ("free_motion.yml", "proof"): ["free_proof"],      # FREE MOTION (22 Dec 2026): the hand-started proof over the stand-in of the free machine's client
              ("sample.yml", "buy"): ["buy"]}      # M0 v3 (T-D): BUY on main - GATE's copy of the test card bought through whatifs.samplekinds over a fake seller
 NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and the rehearsal themselves under this line: every test it runs is its proof",
            ("lookahead.yml", "ahead"): "it runs the unit suite itself under this line, on a day still to come: every test it runs is its proof",
@@ -168,6 +169,11 @@ for scenario in SCEN:
             spec.loader.exec_module(importlib.util.module_from_spec(spec))
         _record(scenario, go)
     elif scenario == "repair_imports": _record(scenario, lambda: importlib.import_module("tools.repair")._paused())      # the read of 22 Dec: + his pause (whatifs.manage)
+    elif scenario == "free_proof":                          # FREE MOTION: the client (a stand-in here) runs in a process of its own, with its own packages; everything else runs under the job's line
+        from whatifs import freemotion as FM
+        d = OUT + ".fm"; os.makedirs(d); real = FM._env; os.environ.update(MODAL_TOKEN_ID="made-up-id", MODAL_TOKEN_SECRET="made-up-secret"); FM._py = lambda: sys.executable
+        stand_in = {"PYTHONPATH": os.path.join(os.getcwd(), "tests", "fake_modal"), "FAKE_MODAL_LOG": os.path.join(d, "log"), "FREE_MOTION_WEIGHTS": d}
+        FM._env = lambda: dict(real(), **stand_in); os.chdir(d); _record(scenario, lambda: FM.main(["proof"])); results[-1]["action"] = core.S("FREE_MOTION_PROOF").split()[1]
     elif scenario == "signin_imports": _record(scenario, lambda: importlib.import_module("tools.google_signin"))
     elif scenario == "release":                             # LONG L7 (G4): a SCHEDULED long video that YouTube shows public is released (comment, carousel, LIVE);
         import subprocess as _sp                            # a program the release job does not install (ffmpeg, ffprobe, espeak) is red like a blocked import
@@ -294,6 +300,7 @@ def test_every_job_imports_only_its_own_pip_line(tmp_path):
             assert acts["look_armed_this_month"] == "this month" and acts["look_armed_next_month"] == "next month", (wf_job, acts)
         if wf_job == ("pipeline.yml", "release"):           # LONG L7: the release really ran to its end
             assert [r["action"] for r in results] == ["LIVE"], results
+        if wf_job[0] == "free_motion.yml": assert [r["action"] for r in results] == ["pass"], results      # the three clips really came home
         if wf_job[0] == "sample.yml":                       # M0: each sample job really ran to its end (gate.json written, one private file, four cost rows, three items paid)
             assert [r["action"] for r in results] == [{"gate": "True", "send": "1", "book": "4", "buy": "paid,paid,paid"}[wf_job[1]]], (wf_job, results)
         if wf_job == ("research.yml", "run"):               # finish-7dec 6: the new picture model's test really ran (drift._draw imports PIL)

@@ -1,0 +1,513 @@
+{
+ "note": "The offline stand-in's story (WI_FAKE=1): what the writer's model hands in at Rs 0.",
+ "story": {
+  "title": "What If Your Grandmother Could Taste Every Lie You Tell Her?",
+  "well": "SAVING",
+  "moment": "I tell my grandmother that all is well because I do not want her to worry.",
+  "power": "she tastes each of my lies in her tea",
+  "rule": "Only a lie he tells HER changes her tea, wherever he is; the truth turns it to gold.",
+  "one_question": {
+   "question": "What is he hiding from her?",
+   "asked": 1,
+   "answered": 7
+  },
+  "sign": "green steam that rises from her tea cup with each lie",
+  "mood": {
+   "main": "PLAYFUL",
+   "second": "TENDER",
+   "turn_beat": 5
+  },
+  "plant": {
+   "what": "the second tea cup",
+   "first": "a second tea cup stands ready on the kitchen table before anybody is there",
+   "pays": 8
+  },
+  "why_twice": "The second cup was ready before he rang: she knew he would come home.",
+  "figures": [
+   {
+    "id": "YOU",
+    "who": "the young man",
+    "voice": "HE",
+    "words": "The young man: a grown man of about twenty-eight, slim, light stubble, short messy wavy dark-brown hair, big dark-brown eyes, thick dark eyebrows, warm tan skin, a soft chunky-knit ORANGE sweater with ONE broad cream stripe across the chest, dark-blue jeans, white sneakers."
+   },
+   {
+    "id": "GRAN",
+    "who": "the grandmother",
+    "voice": "WOMAN",
+    "words": "The grandmother: about seventy-five, small and round, white hair in a bun, tiny gold glasses, a sky-blue knitted cardigan."
+   },
+   {
+    "id": "GIRL",
+    "who": "the small girl",
+    "voice": "",
+    "words": "The small girl: about six, two thick black plaits, big round dark eyes, a gap in her teeth, a bright red raincoat with a hood."
+   }
+  ],
+  "places": [
+   {
+    "id": "KITCHEN",
+    "words": "a small old kitchen in the evening, one warm lamp over a round table, rain on a dark window"
+   },
+   {
+    "id": "OFFICE",
+    "words": "an empty open office at night, one desk lamp, a cardboard box on a desk"
+   },
+   {
+    "id": "BUS",
+    "words": "the last night bus, yellow light, wet windows, nobody in it"
+   },
+   {
+    "id": "DOOR",
+    "words": "an old wooden front door on dark stairs, warm light from inside"
+   }
+  ],
+  "seeds": [
+   {
+    "what": "the small girl",
+    "first_beat": 1,
+    "matters_beat": 6
+   },
+   {
+    "what": "the cardboard box",
+    "first_beat": 1,
+    "matters_beat": 7
+   }
+  ],
+  "topic_words": ["grandmother", "lie"],
+  "send_to": "a granddaughter to her grandmother: you always knew, didn't you",
+  "openings": [
+   {
+    "say": "What if your grandmother could taste every lie?",
+    "screen": "SHE TASTES EVERY LIE",
+    "picture": "The grandmother spits out her tea in a wide spray, green steam over her cup, a telephone at her ear; a second tea cup stands on the kitchen table."
+   },
+   {
+    "say": "Grandmother, stop drinking. I lied.",
+    "screen": "",
+    "picture": "The grandmother holds a green steaming cup at her lips, a telephone at her ear; a second tea cup waits on the kitchen table."
+   },
+   {
+    "say": "My grandmother has not had one honest cup since Monday.",
+    "screen": "FIVE DAYS OF LIES",
+    "picture": "Seven cups of green tea stand around the grandmother; between them one empty second tea cup, clean and white."
+   },
+   {
+    "say": "I lied to my grandmother. Her tea turned green.",
+    "screen": "ONE LIE AND IT TURNS GREEN",
+    "picture": "Green steam rolls out of the grandmother's cup across the kitchen table and round a clean second tea cup; she looks at the telephone."
+   },
+   {
+    "say": "Why does my grandmother know I lost my job?",
+    "screen": "",
+    "picture": "The grandmother lowers the telephone, her mouth twisted, green steam before her face; a second tea cup stands ready on the kitchen table."
+   }
+  ],
+  "beats": [
+   {
+    "feeling": "caught",
+    "place": "KITCHEN",
+    "figures": [
+     "GRAN",
+     "GIRL"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "close",
+      "say": "What if your grandmother could taste every lie?"
+     },
+     {
+      "who": "YOU",
+      "tone": "quick",
+      "say": "I'm fine, really."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.6,
+      "start": "The grandmother spits out her tea in a wide spray, green steam over her cup, a telephone at her ear; a second tea cup stands on the kitchen table; the small girl looks over the edge of the table.",
+      "end": "She stares at the telephone through the green steam, tea dripping from her chin.",
+      "act": "She tastes his lie: her face twists, the tea flies out, she stares at the telephone",
+      "camera": "close, snaps to her face"
+     },
+     {
+      "seconds": 3.0,
+      "start": "The young man in the empty office, a telephone at his ear, a much too big smile, before him a cardboard box with his things.",
+      "end": "The smile holds, but one eye twitches.",
+      "act": "He is caught and smiles all the harder: he turns from the box, his eye twitches",
+      "camera": "close, still",
+      "figures": [
+       "YOU"
+      ],
+      "place": "OFFICE"
+     }
+    ],
+    "sound": {
+     "room": "rain",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "splash",
+       "shot": 1,
+       "at": 0.6
+      }
+     ]
+    },
+    "question": "What does a lie taste of?",
+    "because": "",
+    "carry": {
+     "kind": "",
+     "what": ""
+    }
+   },
+   {
+    "feeling": "amused",
+    "place": "KITCHEN",
+    "figures": [
+     "GRAN"
+    ],
+    "lines": [
+     {
+      "who": "GRAN",
+      "tone": "stiff",
+      "say": "Mustard. That one was mustard."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.2,
+      "start": "The grandmother holds her tea cup away from herself with two fingers, green steam curling out, the telephone between ear and shoulder.",
+      "end": "She has put three spoons of sugar into the cup and shakes her head.",
+      "act": "She knows this taste from his childhood: she sniffs, shudders, reaches for the sugar",
+      "camera": "close, slides sideways"
+     },
+     {
+      "seconds": 1.8,
+      "start": "The tea cup alone on the kitchen table, thick green steam over the sugar.",
+      "end": "The steam has taken the shape of a small green cloud.",
+      "act": "No sugar helps against a lie",
+      "camera": "very close, slow push in",
+      "figures": []
+     }
+    ],
+    "sound": {
+     "room": "rain",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "tick",
+       "shot": 1,
+       "at": 2.0
+      }
+     ]
+    },
+    "question": "What will he try next?",
+    "because": "his lie went straight into her tea",
+    "carry": {
+     "kind": "object",
+     "what": "the telephone"
+    }
+   },
+   {
+    "feeling": "daring",
+    "place": "OFFICE",
+    "figures": [
+     "YOU"
+    ],
+    "lines": [
+     {
+      "who": "YOU",
+      "tone": "smile",
+      "say": "Work is going great."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "amused",
+      "say": "Her spoon melts."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 4.8,
+      "start": "The young man, telephone at his ear, carries the cardboard box with a dying plant past dark desks of the empty office, one arm wide.",
+      "end": "The lamp behind him goes out.",
+      "act": "He tries a bigger one: he spreads his arm, the box slips, the lights go out",
+      "camera": "walks back before him"
+     }
+    ],
+    "sound": {
+     "room": "office",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "plop",
+       "shot": 1,
+       "at": 2.4
+      }
+     ]
+    },
+    "question": "How big is the real lie?",
+    "because": "she sweetened the first one, so he dares a second",
+    "carry": {
+     "kind": "object",
+     "what": "the telephone"
+    }
+   },
+   {
+    "feeling": "cornered",
+    "place": "BUS",
+    "figures": [
+     "YOU"
+    ],
+    "lines": [
+     {
+      "who": "GRAN",
+      "tone": "calm",
+      "say": "And her? Do you still see her?"
+     },
+     {
+      "who": "YOU",
+      "tone": "breaking",
+      "say": "Every day."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 5.6,
+      "start": "The young man alone in the last night bus, the cardboard box on his knees, the telephone at his ear, green steam on the window beside an empty seat.",
+      "end": "He has laid his hand on the empty seat and looks away.",
+      "act": "This is the one he cannot say: he looks at the empty seat, his thumb rubs the box, he says it to the window",
+      "camera": "slow push in to the seat"
+     }
+    ],
+    "sound": {
+     "room": "bus",
+     "inside_of": "",
+     "heart": [
+      80,
+      100
+     ],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": []
+    },
+    "question": "What does she taste now?",
+    "because": "the lamp went out and he had to go home",
+    "carry": {
+     "kind": "object",
+     "what": "the cardboard box"
+    }
+   },
+   {
+    "feeling": "hurt",
+    "place": "KITCHEN",
+    "figures": [
+     "GRAN"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "whisper",
+      "say": "No mustard. Just salt."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 6.4,
+      "start": "The grandmother's face very close, the telephone sinking from her ear, the steam gone clear, her eyes slowly filling.",
+      "end": "She has put down the cup and taken off her gold glasses.",
+      "act": "It tastes of all his nights: her lips close, her eyes fill, she puts the cup down without a sound",
+      "camera": "very close, no shake",
+      "hero": true
+     }
+    ],
+    "sound": {
+     "room": "",
+     "inside_of": "GRAN",
+     "heart": [
+      70,
+      96
+     ],
+     "event": "",
+     "breath": "GRAN",
+     "music": "heart",
+     "silence": 1,
+     "hits": []
+    },
+    "question": "Will she say it?",
+    "because": "she asked for the girl he lost",
+    "carry": {
+     "kind": "object",
+     "what": "the telephone"
+    }
+   },
+   {
+    "feeling": "shy hope",
+    "place": "KITCHEN",
+    "figures": [
+     "GIRL",
+     "GRAN"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "soft",
+      "say": "Then the smallest one tries it, too."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "smile",
+      "say": "She says: he cries at night."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 6.2,
+      "start": "The small girl kneels on her chair and drinks from the grandmother's big cup with both hands, golden steam on her nose.",
+      "end": "Golden steam fills the kitchen, the small girl points at the door.",
+      "act": "She wants to help him: she drinks, puts the cup down hard and says it out loud",
+      "camera": "close, then wide"
+     }
+    ],
+    "sound": {
+     "room": "rain",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "cup",
+       "shot": 1,
+       "at": 3.0
+      }
+     ]
+    },
+    "question": "What does the truth taste of?",
+    "because": "she sat beside the telephone and heard it all",
+    "carry": {
+     "kind": "object",
+     "what": "the big cup"
+    }
+   },
+   {
+    "feeling": "relief",
+    "place": "DOOR",
+    "figures": [
+     "YOU",
+     "GRAN"
+    ],
+    "lines": [],
+    "shots": [
+     {
+      "seconds": 6.2,
+      "start": "The front door opens: the young man, soaked, the cardboard box in his arms; the grandmother before him in golden steam and warm light.",
+      "end": "The box is on the floor, his head on her shoulder, he laughs, she has not let go.",
+      "act": "He does not have to hold it any longer: the box falls, his shoulders drop, he leans on her, she rocks him",
+      "camera": "slow circle around them",
+      "hero": true
+     }
+    ],
+    "sound": {
+     "room": "rain",
+     "inside_of": "",
+     "heart": [
+      90,
+      64
+     ],
+     "event": "join",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": []
+    },
+    "question": "Does anybody else know?",
+    "because": "the truth is out and it is golden, and he stands at her door",
+    "carry": {
+     "kind": "light",
+     "what": "the golden steam"
+    }
+   },
+   {
+    "feeling": "a last shiver",
+    "place": "KITCHEN",
+    "figures": [
+     "YOU",
+     "GRAN"
+    ],
+    "lines": [
+     {
+      "who": "YOU",
+      "tone": "soft",
+      "say": "How did you know I'd come?"
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "whisper",
+      "say": "She pours the second cup. For someone behind you."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.2,
+      "start": "The grandmother pours tea into the second tea cup on the kitchen table, golden steam, smiling at somebody behind the young man.",
+      "end": "The second cup is full, he has begun to turn round.",
+      "act": "Somebody has come in: her eyes go past him, she pours, he feels it and turns",
+      "camera": "close on the cup, then up"
+     },
+     {
+      "seconds": 3.0,
+      "start": "The young man's face close, eyes going wide, warm light from an open door on his cheek.",
+      "end": "He has spat out his own tea in a wide spray.",
+      "act": "He sees who stands there and says he is fine: the tea flies out of his own mouth",
+      "camera": "snaps to his face, as the film began",
+      "figures": [
+       "YOU"
+      ]
+     }
+    ],
+    "sound": {
+     "room": "rain",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "door",
+       "shot": 1,
+       "at": 1.4
+      }
+     ]
+    },
+    "question": "Who stands in the door?",
+    "because": "he asked how she knew",
+    "carry": {
+     "kind": "light",
+     "what": "the golden steam in the warm light"
+    }
+   }
+  ]
+ }
+}

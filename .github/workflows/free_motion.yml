@@ -1,0 +1,51 @@
+name: Free motion proof
+# FREE MOTION (22 Dec 2026): the one real proof, started by hand: three of our own pictures become clips on the free machine, with a stop of USD 1.50 of
+# its own inside the month's. It writes pass or fail and the USD into the cell FREE_MOTION_PROOF; it switches nothing on, makes no Short and posts nothing.
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: "clips = three clips of our own pictures (at most USD 1.50); felt = the felt film's machines once each: two scenes, one edit, a clip and one that goes on from it (at most USD 0.95)"
+        type: choice
+        options: [clips, felt]
+        default: clips
+permissions:
+  contents: read
+concurrency:
+  group: free-motion               # its own queue: a proof that waits never pushes a waiting Short out of special.yml's queue; both count on the one tab
+  cancel-in-progress: false
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: What the proof needs of ours
+        run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
+      - name: The free machine's client, in a folder of its own
+        run: python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
+      - name: The proof (stops itself at USD 1.50, the felt one at USD 0.95)
+        env:
+          WHAT: ${{ inputs.what }}
+          SHEET_ID: ${{ secrets.SHEET_ID }}
+          G_CLIENT_ID: ${{ secrets.G_CLIENT_ID }}
+          G_CLIENT_KEY: ${{ secrets.G_CLIENT_KEY }}
+          G_REFRESH: ${{ secrets.G_REFRESH }}
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+          # GEMINI_KEY: the look at each clip's picture (freemotion._unseen): without it no clip is asked for
+          GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
+        run: python -m whatifs.freemotion proof $([ "$WHAT" = felt ] && echo felt)
+      - name: What it made, to look at (our own made pictures; kept three days)
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: free-motion-proof
+          path: |
+            out/free_motion/*.mp4
+            out/free_motion/*.jpg
+          if-no-files-found: ignore
+          retention-days: 3

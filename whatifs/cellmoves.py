@@ -6,7 +6,7 @@ from whatifs.core import DEFAULTS, S, log, scrub, set_setting, settings, store
 
 # Every one-time move manage.learn calls, in its order (a test compares the two): each is stamped, so a second run of it changes nothing.
 MOVES = ("v810_upgrade", "v931_upgrade", "v94a_upgrade", "v10_upgrade", "v101_upgrade", "v102_upgrade", "v11_upgrade", "v12_upgrade", "v12b6a_upgrade", "v12b6b_upgrade", "v12v1_upgrade", "v12v2c_upgrade",
-         "beat_upgrade", "voice_upgrade", "clipprice_upgrade", "ladderprice_upgrade", "waprice_upgrade", "usdinr_upgrade", "stillscap_upgrade", "stillscap51_upgrade", "job56_upgrade", "v12drawn_upgrade", "v12drawnb_upgrade",
+         "beat_upgrade", "voice_upgrade", "clipprice_upgrade", "ladderprice_upgrade", "waprice_upgrade", "usdinr_upgrade", "stillscap_upgrade", "stillscap51_upgrade", "job56_upgrade", "makeupfrom_upgrade", "rndtopics_upgrade", "localize_upgrade", "v12drawn_upgrade", "v12drawnb_upgrade",
          "drift_upgrade", "m8_watch_upgrade", "j3_short_formats", "mix_c_move", "stage1_form_d", "observatory_off_move", "update1_move", "n3_price_rows", "roles_b2_upgrade", "opt_upgrade", "replay_upgrade",
          "v12v2cb_upgrade", "v12v2cb2_upgrade", "v12v2cb2b_upgrade", "v12v2d_upgrade", "v12v2db_upgrade", "retired_marks", "v12v2b_upgrade", "v12v4_upgrade")
 NOT_HERE = ("learn", "setup", "demo", "rehearsal", "prready", "build_ready")      # the first two do it themselves; the others run beside code that is not merged yet

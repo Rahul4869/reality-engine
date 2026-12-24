@@ -1,0 +1,15 @@
+{
+ "source": "Words and patterns chosen from petergyang/no-ai-slop (skills/no-ai-slop/SKILL.md, read 23 Dec 2026), for spoken lines only.",
+ "licence": "MIT License. Copyright (c) 2026 Peter Yang. Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions: The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software. THE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.",
+ "words": ["foster", "leverage", "utilize", "facilitate", "empower", "streamline", "robust", "cutting-edge", "paradigm", "beacon", "multifaceted", "meticulous", "paramount", "transformative", "elevate", "supercharge", "harness", "ever-evolving",
+           "at the end of the day", "when it comes to", "at its core", "the reality is", "the truth is", "let me be clear", "i'll be honest", "this changes everything", "this is huge", "stands as a testament", "pivotal moment", "vital role", "as you can see", "in other words", "the key point is", "studies show", "experts agree", "little did"],
+ "patterns": [
+  ["not only X but Y", "\\bnot (?:only|just|merely) [^.!?]{2,60}[,;] ?(?:but|it'?s)\\b"],
+  ["it is not X, it is Y", "\\b(?:it|this|that)(?:'s| is) not (?:about )?[^.!?,]{2,40}[,.;] (?:it|this|that)(?:'s| is) (?:about )?"],
+  ["the question isn't X", "\\bthe question (?:isn'?t|is not)\\b"],
+  ["a faux insight", "\\b(?:here'?s what (?:nobody|no one)|what (?:nobody|no one) tells you|the part (?:everyone|most people)|most people get wrong)\\b"],
+  ["a colon reveal", "\\bthe (?:best|worst|strangest|craziest) part:"],
+  ["a rhetorical set-up", "\\b(?:what if i told you|plot twist:|think about it:|spoiler)"],
+  ["a closing sermon", "\\b(?:the lesson|the moral|and that'?s when (?:you|he|she) (?:realised|realized|knew)|remember, )"]
+ ]
+}

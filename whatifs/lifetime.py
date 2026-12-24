@@ -115,6 +115,18 @@ def keep_from(now=None):
     at = iso(parse_iso(S("RESUMED_AT")) or now or now_utc()); core.set_setting("JUDGE_FROM", at)
     log(f"our own films count from {at}: one that was public before it is never called good or bad"); return at
 
+def shorts_at(line, st=None):
+    """[(video_key, yt_id)] of our Shorts with at least `line` public views, by what tab Lifetime holds: the highest public count at a mark, or the sum of the daily views when
+    that is more (the marks are days apart). One that was public before JUDGE_FROM is left out (judged). [] when the tab cannot be read."""
+    try: rows = (st or store()).rows(TAB)
+    except Exception as e: log(f"lifetime: the views of our Shorts were not read ({scrub(e)[:100]})", "WARN"); return []
+    out = []
+    for r in rows:
+        if r.get("kind") != "short": continue
+        n = max([_n(m[1]) for m in _js(r.get("marks")).values()] + [sum(_n(d[1]) for d in _js(r.get("days") or "[]"))])
+        if n >= line and judged(n, r.get("published")) != "old": out.append((str(r.get("video_key") or ""), str(r.get("yt_id") or "")))
+    return out
+
 def row_step(r, now=None):
     """LEARN: `step` of a row of tab Lifetime as it stands: 1, 2 or 3, "" while its 48 hours are not read."""
     t = parse_iso((r or {}).get("published"))
@@ -142,6 +154,10 @@ def _read(row, marks, t, now, rows):
     state, words = verdict(table, covered, push_line(row.get("kind"), rows, y), seen)
     s = step(marks, table, covered, (now - t).total_seconds() / 86400, row.get("kind"))      # JOB 56: the 48-hour step beside the verdict
     if s["words"]: words = f"{words}. {s['words']}"
+    if share_ok(sum(d[1] for d in table)):                                                   # 23 Dec 2026: who watched, beside the verdict - never a share of a handful of views
+        from whatifs import hours as HR
+        who = HR.who_words(HR.who(y, (t - dt.timedelta(hours=BR.PACIFIC_H)).strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d")))
+        if who: words = f"{words}. {who}"
     out.update(days=json.dumps(shape(table)), covered=covered, best=max([d[1] for d in table] or [0]), state=state, verdict=words, closed=iso(now) if end else "")
     if src is not None: out["sources"] = json.dumps({k: shape([d for d in v if 0 <= d[0] < LAST]) for k, v in src.items()})
     return out

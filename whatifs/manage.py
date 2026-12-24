@@ -618,6 +618,13 @@ def tick():
         from whatifs import hours as HR, orchestra as OR
         if OR.heavy_allowed(what="localizations"): HR.tick()
     except Exception as x: log(f"localizations skipped: {scrub(x)}", "WARN")
+    try:                                                        # 23 Dec 2026: a Short that became a hit gets its languages (nothing is translated before the first one)
+        from whatifs import hours as HRH, orchestra as ORH
+        if ORH.heavy_allowed(what="localizations"): HRH.hit_tick()
+    except Exception as x: log(f"the hit's languages skipped: {scrub(x)}", "WARN")
+    try:                                                        # 23 Dec 2026 (his item 1200): a film he put up by hand gets what is still empty on it, once (never while paused)
+        from whatifs import wholefilm as WFH; WFH.hand()
+    except Exception as x: log(f"a film put up by hand was not finished: {scrub(x)}", "WARN")
     try:                                                        # v12 F314: the language lane's reading - each Short's watch time by country, seven days on (once a UTC day, five Shorts at most)
         from whatifs import hours as HRW
         HRW.watch_tick()
@@ -1046,6 +1053,12 @@ def learn():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: makeupfrom_upgrade(st)                                  # 23 Dec 2026: what December did not make is not laid on January ("" -> 2027-01), once
+    except Exception as x: log(f"the make-up month's move skipped: {scrub(x)}", "WARN")
+    try: rndtopics_upgrade(st)                                   # 23 Dec 2026: R&D's fifth standing topic where the cell holds the four of before, once
+    except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
+    try: localize_upgrade(st)                                    # 23 Dec 2026: Spanish, Portuguese and German first where the cell holds the old ranking, once
+    except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1485,6 +1498,49 @@ def job56_upgrade(st):
         if k in done: set_setting(k, new)
     set_setting("JOB56_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("JOB 56: the 48-hour lines moved to YouTube's first test: " + ", ".join(done))
+    return done
+
+def rndtopics_upgrade(st):
+    """23 Dec 2026 (his item 1187), ONE time (as usdinr_upgrade moves a cell): his live RND_STANDING_TOPICS gains its fifth topic, what other creators find, only where the cell
+    still holds exactly the four of before. A cell changed by hand is left. Stamped (RNDTOPICS_FLIPS_DONE); never runs twice."""
+    if str(S("RNDTOPICS_FLIPS_DONE") or "").strip(): return []
+    from whatifs.core import DEFAULTS
+    new = DEFAULTS["RND_STANDING_TOPICS"][0]; have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = ["RND_STANDING_TOPICS"] if have.get("RND_STANDING_TOPICS") == new.rsplit(" | ", 1)[0] else []
+    if done: set_setting("RND_STANDING_TOPICS", new)
+    set_setting("RNDTOPICS_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("R&D asks a fifth question a month: what new ways other creators report, with their figures")
+    return done
+
+LOCALIZE_LANGS_OLD = ("es,pt,hi,de,fr,id", "hi,es,pt,de,fr,id")      # core.DEFAULTS["LOCALIZE_LANGS"] from 8 Nov and from 2 Dec 2026: the second never reached a Sheet that had its row
+
+def localize_upgrade(st):
+    """23 Dec 2026 (help desk 4), ONE time (as rndtopics_upgrade moves a cell): his live LOCALIZE_LANGS ranks Spanish, Portuguese and German first, only where the cell still holds
+    exactly one of the old defaults. A list changed by hand is left. Stamped (LOCALIZE_FLIPS_DONE); never runs twice."""
+    if str(S("LOCALIZE_FLIPS_DONE") or "").strip(): return []
+    from whatifs.core import DEFAULTS
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = ["LOCALIZE_LANGS"] if have.get("LOCALIZE_LANGS") in LOCALIZE_LANGS_OLD else []
+    if done: set_setting("LOCALIZE_LANGS", DEFAULTS["LOCALIZE_LANGS"][0])
+    set_setting("LOCALIZE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log("titles are translated into Spanish, Portuguese and German first")
+    return done
+
+MAKEUP_FROM_NEW = "2027-01"      # core.DEFAULTS["MAKEUP_FROM"]
+
+def makeupfrom_upgrade(st):
+    """23 Dec 2026 (the desk's ruling on his item 867), ONE time (as usdinr_upgrade moves a cell): his live MAKEUP_FROM moves from empty to 2027-01, only where the cell still
+    holds the old default; and where the first look of January was taken under the old rule, what it carried in from December is put to 0 and the line that promised it
+    is closed. A month typed there is left, with its carry. Stamped (MAKEUPFROM_FLIPS_DONE); never runs twice."""
+    if str(S("MAKEUPFROM_FLIPS_DONE") or "").strip(): return []
+    done = ["MAKEUP_FROM"] if {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}.get("MAKEUP_FROM") == "" else []
+    if done: set_setting("MAKEUP_FROM", MAKEUP_FROM_NEW)
+    from whatifs import makeup as MU, notify as NT
+    was = MU.carried(MAKEUP_FROM_NEW)
+    if any(was) and str(S("MAKEUP_FROM") or "").strip() == MAKEUP_FROM_NEW:
+        set_setting("MAKEUP_CARRY", f"{MAKEUP_FROM_NEW}:0:0"); NT.close_key(f"carry|{MAKEUP_FROM_NEW}", "January makes its own count", prefix=True)
+        log(f"make-up: January makes its own count; the {was[0]} Short(s) and {was[1]} long video(s) carried in from December are not laid on it")
+    set_setting("MAKEUPFROM_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
+    if done: log(f"make-up: MAKEUP_FROM moved from empty to {MAKEUP_FROM_NEW}: what December did not make is not laid on January")
     return done
 
 USDINR_OLD = 99.0            # the figure a Sheet seeded before 18 Dec 2026 holds
@@ -2552,6 +2608,12 @@ def setup():
     except Exception as x: log(f"the stills proof bound's second move skipped: {scrub(x)}", "WARN")
     try: job56_upgrade(st)                                       # JOB 56: the 48-hour lines at YouTube's first test (100 -> 900, 1000 -> 1500), once
     except Exception as x: log(f"the 48-hour lines' move skipped: {scrub(x)}", "WARN")
+    try: makeupfrom_upgrade(st)                                  # 23 Dec 2026: what December did not make is not laid on January ("" -> 2027-01), once
+    except Exception as x: log(f"the make-up month's move skipped: {scrub(x)}", "WARN")
+    try: rndtopics_upgrade(st)                                   # 23 Dec 2026: R&D's fifth standing topic where the cell holds the four of before, once
+    except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
+    try: localize_upgrade(st)                                    # 23 Dec 2026: Spanish, Portuguese and German first where the cell holds the old ranking, once
+    except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape

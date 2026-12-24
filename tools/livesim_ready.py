@@ -6,11 +6,11 @@ import hashlib, os, re, shutil, struct, subprocess, sys
 PASSED = ("short_moving", "short_open_move", "short_scenes", "short_bed", "short_sound", "short_variety", "short_type")      # the file checks that read pixels or samples of the finished film
 
 def standing(kit, sec):
-    """A real mp4 of `sec` seconds (720 x 1280, 30 a second, a bright picture, a tone), made once and kept."""
+    """A real mp4 of `sec` seconds (1080 x 1920, 30 a second, a bright picture, a tone), made once and kept."""
     sec = max(3, int(round(sec))); p = os.path.join(kit.d, f"film_{sec}.mp4")
     if not os.path.isfile(p):
         t = p + f".{os.getpid()}.mp4"
-        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=720x1280:r=1", "-f", "lavfi", "-i", "sine=f=220:r=44100", "-t", str(sec), "-r", "30", "-c:v", "libx264", "-preset", "ultrafast",
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=1080x1920:r=1", "-f", "lavfi", "-i", "sine=f=220:r=44100", "-t", str(sec), "-r", "30", "-c:v", "libx264", "-preset", "ultrafast",
                         "-crf", "40", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "32k", t], check=True)
         os.replace(t, p)
     return p
@@ -19,7 +19,7 @@ def install(life, job, clock, put):
     from whatifs import shorts2 as SH, filmjudge as FJ, shortab as AB, contract as CON, stranger as ST
     REC = {}                                                    # finished file -> its shots' starts and its length
     def small(img, out): shutil.copyfile(life.kit.small_clip(), out)
-    def assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0):
+    def assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
         with open(standing(life.kit, total), "rb") as f: data = f.read()
         ep = os.path.splitext(os.path.basename(out))[0]; note = (f"LIVESIM:{ep}:{float(total):.2f}:" + ",".join(f"{float(s['start']):.2f}" for s in shots) + f"|{grade[:12]}|{lift}|{len(clips)}").encode()
         with open(out, "wb") as f: f.write(data + struct.pack(">I", 8 + len(note)) + b"free" + note)

@@ -1183,7 +1183,8 @@ def film_verdict(film_id, kind, path=None):
     try: still = still_time(p)
     except Exception as e: still = None; log(f"film judge: the still time of {fid} was not read: {scrub(str(e))[:120]}", "WARN", fid)
     ev = {"form": form, "digest": digest, "version": v, "measures": dict(m, still_pct=still)}
-    bad = held_gates(m)                                           # list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
+    from whatifs import storyshort as STY; story = STY.told(row)
+    bad = [k for k in held_gates(m) if not story or k in STY.FILM_HOLDS]      # a story: its length and its end | list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
         return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))
@@ -1198,10 +1199,10 @@ def film_verdict(film_id, kind, path=None):
     if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
     try: tops = [address(t["id"]) for t in load_set()["tops"][:PUBLISH_TOPS]]
     except Exception as e: return void(f"the judge's set could not be read: {e}", digest=digest)
-    if len(tops) < PUBLISH_TOPS: return void(f"the judge's set names {len(tops)} tops: the publish gate needs {PUBLISH_TOPS}", digest=digest)
+    if len(tops) < PUBLISH_TOPS and not story: return void(f"the judge's set names {len(tops)} tops: the publish gate needs {PUBLISH_TOPS}", digest=digest)
     try:
         from whatifs import governor as G
-        most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + LIVE_PAIRS * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
+        most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + (0 if story else LIVE_PAIRS) * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
     figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, choice = [], None
@@ -1215,7 +1216,7 @@ def film_verdict(film_id, kind, path=None):
                 if looks[-1] is None: break          # a look not read settles nothing: the next is not bought
             if third_due(looks, fields): looks.append(look(small, m["length_s"], episode=fid))
             word, rows = publish_rows(looks, figure)
-            if word == "pass":          # the rows are settled: only now the pair looks are bought - top by top, ours shown first and then the top shown first
+            if word == "pass" and not story:          # the rows are settled: only now the pair looks are bought - top by top, ours shown first and then the top shown first
                 order = [x for t in tops for x in ((small, t, "second"), (t, small, "first"))]
                 choice = PD.choice_early(lambda i: _chose(pair_look(order[i][0], order[i][1], episode=fid), order[i][2]))          # JOB 45 item 4: no pair look once publish_choice's verdict is decided; a void one ends it
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest)
@@ -1232,6 +1233,9 @@ def film_verdict(film_id, kind, path=None):
     if word == "hold":
         if looks[-1] is None: return tried(_VOID["why"] or "unread", f"a look was void ({_VOID['why'] or 'unread'})")
         return tried("unsettled", f"its looks did not settle {', '.join(rows)}")
+    if story:          # THE STORY ROAD (the desk's ruling, 23 Dec 2026): no look beside the tops - in the judge's own proving they chose right in 7 of 14; it says only what was seen
+        log(f"film judge: {fid} passes (a story: every row a settled yes; no fault found, not compared)", "INFO", fid)
+        return "pass", dict(ev, why="no fault found, not compared")
     word, said, asked = choice; ev["chosen"] = said; ev["pair_looks"] = len(asked)
     if word == "hold": return tried(_VOID["why"] or "unread", f"a pair look was void ({_VOID['why'] or 'unread'}; {said} read)")
     if word == "fail":
