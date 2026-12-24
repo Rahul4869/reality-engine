@@ -79,6 +79,15 @@ def voice_usd(t, out):
     old = t < NEW_YEAR; return (out * (9.0 if old else 18.0) + 100 * (0.5 if old else 1.0)) / 1e6
 
 
+def letters(words, most=23):
+    """The times ElevenLabs gives with a voice (the bought film of 24 Dec 2026): not one entry a word but pieces of so many characters, cut wherever they fall, each character with its own start and end, the blanks too."""
+    ch = []
+    for w in words:
+        n = len(w["text"]); d = (w["end"] - w["start"]) / n; ch += [(" ", ch[-1][2], w["start"])] if ch else []
+        ch += [(c, round(w["start"] + i * d, 3), round(w["start"] + (i + 1) * d, 3)) for i, c in enumerate(w["text"])]
+    return [{"characters": [c for c, _s, _e in p], "character_start_times_seconds": [s for _c, s, _e in p], "character_end_times_seconds": [e for _c, _s, e in p]} for p in (ch[i:i + most] for i in range(0, len(ch), most))]
+
+
 def told(x):
     """The words of a request's body in their order, without its pictures, sounds and films."""
     if isinstance(x, str): return [x]
@@ -363,7 +372,7 @@ class World:
 
     # --- Google's models
     def gemini(self, t, job, m, p, q, h, b, hint):
-        g = self.f("gemini")
+        g = g_ = self.f("gemini")
         if g == "busy":      # every second call is refused, as on Google's crowded days (24 Dec 2026)
             self.busy = getattr(self, "busy", 0) + 1
             if self.busy % 2: return gerr(503, "The model is overloaded. Please try again later.", "", "UNAVAILABLE")
@@ -394,6 +403,7 @@ class World:
             cfg = json.loads(b).get("generationConfig") or {}; raw = b.decode("utf-8", "replace"); uris = re.findall(r'"fileUri": "([^"]+)"', raw)
             for x in uris:
                 if x.rsplit("=", 1)[-1] in self.f("gone", ()): return gerr(400, "Unable to process input video: the video is not available.", "", "INVALID_ARGUMENT")
+            if g_ == "blocked": return js({"promptFeedback": {"blockReason": "PROHIBITED_CONTENT"}, "usageMetadata": {"promptTokenCount": len(b) // 4, "totalTokenCount": len(b) // 4}, "modelVersion": mid})      # a refused question: code 200 and no candidate at all
             vids = len(uris) + raw.count('"mimeType": "video/mp4"'); pics = raw.count('"mimeType": "image/'); chars = len(re.sub(r'"data": "[^"]+"', "", raw))
             tin = chars // 4 + vids * 75 * 100 + pics * 300; think = min(int((cfg.get("thinkingConfig") or {}).get("thinkingBudget") or 700), 3600 if vids else 1200); txt = self._rubbish(self.judge(hint) or hint.get("text") or '{"ok": true}')
             out = len(txt) // 4; self.pay(t, "google", google_usd(t, mid, tin, out + think) * (2.0 if self.f("google_double") else 1.0), "a look at a film" if vids else "a look at pictures" if pics else "words", mid)
@@ -435,7 +445,7 @@ class World:
         f = f"https://v3.fal.media/files/{rid}"
         if J_["kind"] == "image": return js({"images": [{"url": f + ".png", "width": 720, "height": 1280, "content_type": "image/png"}], "seed": 1})
         if J_["kind"] in ("video", "foley"): return js({"video": {"url": f + ".mp4", "content_type": "video/mp4"}, "seed": 1})
-        if J_["kind"] == "voice": pcm, ts = self.kit.voice(str(J_["args"].get("text") or "")); J_["pcm"] = pcm; return js({"audio": {"url": f + ".pcm", "content_type": "audio/pcm"}, "timestamps": ts})
+        if J_["kind"] == "voice": pcm, ts = self.kit.voice(str(J_["args"].get("text") or "")); J_["pcm"] = pcm; return js({"audio": {"url": f + ".pcm", "content_type": "audio/pcm"}, "timestamps": letters(ts) if J_["args"].get("timestamps") else None})
         return js({"audio": {"url": f + ".wav", "content_type": "audio/wav"}})
     def falfile(self, t, job, m, p, q, h, b, hint):
         rid, ext = re.search(r"/files/(r\d+)\.(\w+)", p).groups(); J_ = self.jobs[rid]
@@ -724,6 +734,7 @@ class World:
             ids = [x for x in (q.get("id") or q.get("forHandle") or "UCother").split(",") if x]; return js({"items": [{"id": i if i.startswith("UC") else "UC" + i.strip("@"), "snippet": {"title": i, "publishedAt": "2020-01-01T00:00:00Z"}, "statistics": {"viewCount": "90000000", "subscriberCount": str(int(1e5 + 2e6 * h01(i))), "videoCount": "200", "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UU" + i[2:]}}} for i in ids]})
         if p.endswith("/playlistItems"):
             if m == "POST": return js({"id": "pi1"})
+            if q.get("playlistId") == "UUours" and not self.videos: return gerr(404, "The playlist identified with the request's playlistId parameter cannot be found.", "playlistNotFound", "NOT_FOUND")      # a channel without a film has no list of uploads yet (Google's tracker, issue 252506302)
             if q.get("playlistId") == "UUours":                              # our own uploads, newest first, each with its own title and time (invented titles once hid a film from the run that looked for it)
                 own = [(k, v["snippet"]["title"], dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")) for k, v in self.videos.items()][::-1]
                 return js({"items": [{"id": k, "snippet": {"title": n, "publishedAt": d, "resourceId": {"videoId": k}}, "contentDetails": {"videoId": k, "videoPublishedAt": d}} for k, n, d in own[:int(q.get("maxResults") or 5)]], "pageInfo": {"totalResults": len(own)}})
@@ -768,7 +779,7 @@ class World:
         out = [list(k) + [met(x, n, k) for x in ms] for k, n in rows.items()] if ds else ([[met(x, sum(rows.values())) for x in ms]] if rows else [])
         s = q.get("sort", ""); i = (ds + ms).index(s.lstrip("-")) if s.lstrip("-") in ds + ms else None
         if i is not None: out.sort(key=lambda r: r[i], reverse=s.startswith("-"))
-        return js({"kind": "youtubeAnalytics#resultTable", "columnHeaders": [{"name": x, "columnType": "DIMENSION" if x in ds else "METRIC"} for x in ds + ms], "rows": out[:int(q.get("maxResults") or 500)]})
+        return js({"kind": "youtubeAnalytics#resultTable", "columnHeaders": [{"name": x, "columnType": "DIMENSION" if x in ds else "METRIC"} for x in ds + ms], **({"rows": out[:int(q.get("maxResults") or 500)]} if out else {})})      # no data = the key is left out (YouTube's page of reports.query)
     def reporting(self, t, job, m, p, q, h, b, hint):
         if p.endswith("/jobs") and m == "POST": return js({"id": "j1", "reportTypeId": json.loads(b).get("reportTypeId"), "name": "x"})
         if p.endswith("/jobs"): return js({"jobs": [{"id": "j1", "reportTypeId": "channel_reach_basic_a1", "name": "x"}]})

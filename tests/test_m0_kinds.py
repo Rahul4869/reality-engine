@@ -87,7 +87,7 @@ def _step(kind, data): return {"steps": [{"type": "model_output", "content": [{"
 
 
 FAL_REPLY = {"png": {"images": [{"url": "https://v3.fal.media/files/a.png"}]}, "mp4": {"video": {"url": "https://v3.fal.media/files/a.mp4"}},
-             "wav": {"audio": {"url": "https://v3.fal.media/files/a.pcm"}, "timestamps": [{"word": "TEST", "start": 0.0, "end": 0.4}]}}
+             "wav": {"audio": {"url": "https://v3.fal.media/files/a.pcm"}, "timestamps": [{"characters": list("TEST"), "character_start_times_seconds": [0.0, 0.1, 0.2, 0.3], "character_end_times_seconds": [0.1, 0.2, 0.3, 0.4]}]}}
 ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768_5s": dict(start=START), "clip_h3max_768_3s": dict(start=START, refs=(REF1, REF2)),
         "clip_h3turbo_768_3s": dict(start=START), "clip_h3turbo_768_2s": dict(start=START), "clip_omni_720_3s": dict(start=START, refs=(REF1, REF2)),
         "voice_el_v4": dict(voice="Brian"), "voice_el_turbo": dict(voice="Brian"), "voice_google": dict(voice="Kore"), "music_1min": {}}
