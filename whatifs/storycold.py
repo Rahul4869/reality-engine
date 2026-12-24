@@ -89,6 +89,20 @@ def end_rest(row, choice):
     set_setting("STORY_COLD_TOLD", json.dumps(dict(_told(), rested=iso()), separators=(",", ":")))
     set_setting("POSTING_RESTS_UNTIL", ""); return "posting goes on again: the Shorts that wait go out one after the other"
 
+def after_rest():
+    """Does posting rest, or has no story of ours gone public since the last rest ended?"""
+    from whatifs import ladder as LAD
+    end = parse_iso(_told().get("rested"))
+    if not end: return False
+    ours = {str(r.get("id")) for r in safe_rows("Specials") if ST.told(r)}; return not any((parse_iso(at) or end) > end for sid, at in LAD.posted_at().items() if str(sid) in ours)
+
+def after_rest_title(row):
+    """The row of a finished story about to be sent: the first one after a rest goes out under the story's other title, when it has one (_other_title). Written on its row first, so that a second try sends the same."""
+    st = dict(_stories()).get(str(row.get("id"))) if after_rest() else None; was = str(row.get("title") or "")
+    new = _other_title(st, was) if st and was == str(st.get("title") or "") else ""
+    if not new: return row
+    store().update("Specials", "id", row["id"], {"title": new}); log(f"Short {row['id']}: the first after the rest, so it goes out as '{new}', not as '{was}'", "INFO", row["id"]); return dict(row, title=new)
+
 def register():
     from whatifs import notify as NT
     NT.register("posting_rest", on_answer=end_rest)
@@ -122,6 +136,9 @@ def plan(order=None):
     if r["kind"] == "passed" and n >= PASSED_N and not (order or {}).get("after"):      # a hit's follow-up keeps the hit's own feeling
         wells = tuple(dict.fromkeys(st["well"] for st in ours)); well = _turn([w for w in ST.WELLS if w not in wells] or list(ST.WELLS), [st["well"] for _s, st in told])
         return dict(NONE, well=well, wells=wells, say=f"THIS TIME take the story from the well {well}. The last {n} films ({', '.join(wells)}) passed their first test and none was carried further: write it as well as those were written, about something else that people secretly wish or dread.")
+    if after_rest():
+        opens = _turn(OPENS, [st.get("opens_as") for _s, st in told])
+        return dict(NONE, opens=opens, say=f"THE LAST {REST_N} FILMS WERE SHOWN TO ALMOST NOBODY. So this time beat 1 and all five openings are of this ONE kind: {opens}, in five different ways.")
     return NONE
 
 def missed(st, p):
@@ -131,8 +148,8 @@ def missed(st, p):
 
 def mark(st, p):
     """The story with what the plan changed on it: the next stories turn on by it, and its row says it."""
-    if not p["left"]: return st
-    return dict(st, opens_as=p["opens"], told_as=p["form"], followed=f"{st['followed']}; after {p['left']} films that were left it opens another way ({p['opens']})" + (f" and is {p['form']}" if p["form"] else ""))
+    if not p["opens"]: return st
+    return dict(st, opens_as=p["opens"], told_as=p["form"], followed=f"{st['followed']}; after {str(p['left']) + ' films that were left' if p['left'] else 'a rest'} it opens another way ({p['opens']})" + (f" and is {p['form']}" if p["form"] else ""))
 
 def _told():
     try: v = json.loads(S("STORY_COLD_TOLD") or "{}")

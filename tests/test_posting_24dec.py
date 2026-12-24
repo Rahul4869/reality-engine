@@ -124,3 +124,40 @@ def test_b6_another_move_years_later_does_it_again(sheet, setting): sheet("UC-ne
 def test_b6_a_first_mark_with_the_one_old_key_is_the_channel_we_always_had(sheet, monkeypatch): monkeypatch.delenv("G_REFRESH_YT"); assert sheet("UC-old") == "" and core.S("YT_CHANNEL_MARK") and _cells() == OLD and not core.S("JUDGE_FROM")
 
 def test_b6_a_channel_that_is_not_taken_empties_nothing(sheet, setting): setting("YT_CHANNEL_OURS", "UC-new"); _opens("UC-third"); assert PUB.mark_channel() == "stranger" and _cells() == OLD
+
+
+# ------------------------------------------------------------------ A7: three days of rest, and the first film after it goes out another way
+def _story(sid, status, cell="", slate="story:x"):
+    core.store().append("Specials", [{"id": sid, "kind": "short", "slate": slate, "title": f"Film {sid}", "status": status, "ts": z(NOW - 2 * D), "made": z(NOW - 2 * D), "yt_id": cell}]); core.store().append(LAD.TAB, [{"id": sid, "topic": sid, "state": "MADE"}])
+
+def _told_story(sid, **k):
+    import copy
+    from tests.test_follow1_cold import RAW
+    from whatifs import storyshort as ST
+    st = dict(ST.read(copy.deepcopy(RAW)), id=sid.lower(), topic_words=["shadow"], title="What if your shadow walked away?", other_title="Your shadow has a life of its own", **k); ST.keep(st, sid); core.store().update("Specials", "id", sid, {"title": st["title"]}); return st
+
+def _rested(end): core.set_setting("STORY_COLD_TOLD", json.dumps({"rest": ["A", "B", "C"], "rested": z(end)}))
+
+def test_a7_the_rest_is_three_days(setting):
+    assert core.DEFAULTS["STORY_REST_DAYS"][0] == "3"; setting("PAUSED", "FALSE")
+    for i in range(3):
+        core.store().append("Specials", [{"id": f"S{i}", "kind": "short", "slate": "story:x", "title": f"F{i}", "status": "POSTED", "made": z(NOW - 9 * D)}])
+        core.store().append("Lifetime", [{"yt_id": f"y{i}", "video_key": f"S{i}", "kind": "short", "published": z(NOW - (8 - i) * D), "covered": 4, "days": "[]", "sources": json.dumps({"SHORTS": [[0, 10, 0]]}), "marks": json.dumps({"3": [3.1, 12]})}])
+    assert COLD.rest(NOW) and core.S("POSTING_RESTS_UNTIL") == z(NOW + 3 * D)
+
+def test_a7_the_first_film_after_the_rest_has_its_other_title_and_the_second_its_own(road, setting):
+    road("SHA7A"); _opens("UC-one"); setting("YT_CHANNEL_MARK", PUB.channel_print()); st = _told_story("SHA7A"); _rested(road.T); REL.settle(road.T + H); vid = road.row("SHA7A")["yt_id"]
+    assert PUB.yt_read(vid)["title"] == st["other_title"] == road.row("SHA7A")["title"]
+    road("SHA7B", premise="What if rain fell upward?"); st = _told_story("SHA7B"); REL.settle(road.T + 26 * H); assert PUB.yt_read(road.row("SHA7B")["yt_id"])["title"] == st["title"]
+
+def test_a7_a_second_try_keeps_the_title_of_the_first_and_without_a_rest_nothing_changes(road):
+    road("SHA7C"); st = _told_story("SHA7C"); r = road.row("SHA7C"); assert COLD.after_rest_title(r)["title"] == st["title"]
+    _rested(road.T); new = COLD.after_rest_title(r); assert new["title"] == st["other_title"] == road.row("SHA7C")["title"] and COLD.after_rest_title(road.row("SHA7C"))["title"] == st["other_title"]
+
+def test_a7_a_story_with_no_second_title_goes_out_as_it_is(road): road("SHA7D"); st = _told_story("SHA7D", openings=[], own_question=""); core.store().replace("Stories", [dict(r, json=json.dumps(dict(json.loads(r["json"]), other_title=""))) for r in core.store().rows("Stories")]); _rested(road.T); assert COLD.after_rest_title(road.row("SHA7D"))["title"] == st["title"]
+
+def test_a7_a_story_written_in_the_rest_opens_another_way_until_one_is_out(setting):
+    from tests.test_follow1_cold import RAW
+    assert COLD.plan() == COLD.NONE; _rested(NOW + D); p = COLD.plan(); assert p["opens"] in COLD.OPENS and p["opens"] in p["say"] and not p["left"]
+    st = COLD.mark({"followed": "its own"}, p); assert st["opens_as"] == p["opens"] and "rest" in st["followed"] and COLD.missed({"shape": "", "well": "x"}, p) == []      # no shape is asked for and no story that lies ready is passed over
+    _story("SHOUT", "POSTED", "AbCdEfGh_-1"); core.store().update(LAD.TAB, "id", "SHOUT", {"posted": z(NOW + D + H), "state": "POSTED"}); assert COLD.plan() == COLD.NONE

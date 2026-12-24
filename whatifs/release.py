@@ -901,6 +901,7 @@ def _release(sid, path, cov, now):
             have = {r["platform"]: r for r in records(sid)}
     held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
     if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
+    if ST.told(row) and not any(map(_out, have.values())): row = COLD.after_rest_title(row)
     cov = cover(row, cov); pr = probe(path); tx = texts(row)
     mark, have = _claim(sid, digest, now)                                           # SENDING on record before the first upload: the other job (his tap, the tick) leaves it alone
     if mark is None: return _left_alone(sid, row)
