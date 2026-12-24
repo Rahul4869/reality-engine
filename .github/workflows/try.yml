@@ -1,0 +1,32 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_af_L7d.py tests/test_clipstart_22dec.py tests/test_dash1_yardstick.py tests/test_duet20_f4_one_ask_a_month.py tests/test_duet_resil_cost.py tests/test_face2.py tests/test_follow1_question.py tests/test_google_balance_22dec.py tests/test_job2b_quiet.py tests/test_job55_own_pair.py tests/test_lasting_voices_22dec.py tests/test_lost_short_15dec.py tests/test_m7_dead_ends.py tests/test_m_pause_paid.py tests/test_mend3_lapse_words.py tests/test_ow11_road.py tests/test_ow25_takeback.py tests/test_p1_credit.py tests/test_patch1_publish.py tests/test_paused_learn_22dec.py tests/test_rest_w3_protective_taps.py tests/test_roles_r.py tests/test_s1d_whole.py tests/test_s1f_google_credit.py tests/test_set_keep.py tests/test_stage1_fields.py tests/test_stage1_road.py tests/test_t3_george.py tests/test_thirty_days.py tests/test_update2_d3.py tests/test_update_notdone.py tests/test_v11_audit.py tests/test_v12_c18_f9.py tests/test_v12_craftbook_f309.py tests/test_v12_drawn.py tests/test_v12_floor_holds.py tests/test_v12_learn_14.py tests/test_v12_learn_b8b_rules.py tests/test_v12_pk3.py tests/test_v12_repairb_3.py tests/test_v12_u1fix_186.py tests/test_v12_u1fix_219.py tests/test_v12_u3fix_319.py tests/test_v12_v4c_4.py tests/test_v12_v5_7.py tests/test_v89.py tests/test_v93.py tests/test_whole_post_23dec.py "
+          - "tests/test_duet20_f1_clip_sound_paid.py tests/test_ow19_jobname.py tests/test_ow31_resumeday.py tests/test_sound_fake_apart.py tests/test_sound_frame_read.py tests/test_sound_one_per_clip.py tests/test_sound_stems.py tests/test_stage1_cast.py tests/test_stage1_fields.py tests/test_stage1_first.py tests/test_stage1_five.py tests/test_stage1_form.py tests/test_stage1_frame0.py tests/test_stage1_heard.py tests/test_stage1_life.py tests/test_stage1_lines7.py tests/test_stage1_miss.py tests/test_stage1_onebad.py tests/test_stage1_onemaker.py tests/test_stage1_outages.py tests/test_stage1_pace.py tests/test_stage1_reverse.py tests/test_stage1_road.py tests/test_stage1_set.py tests/test_stage1_shots.py tests/test_stage1_sounds.py tests/test_stage1_sounds.py tests/test_stage1_trial.py tests/test_story_sound.py tests/test_tools_clip_sound.py tests/test_update_sound.py tests/test_v12_launch.py "
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
