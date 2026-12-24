@@ -982,10 +982,10 @@ def drawer(now=None):
     except Exception as e: log(f"the drawer was not looked through ({scrub(e)[:120]})", "WARN")
 
 def _otherwise(st):
-    """A story whose film the judge refused is told with another of its openings: the film nobody saw is not made a second time as it was."""
+    """A story whose film the judge refused is told with another of its openings, when one may take the first one's place (storypics._ways): the film nobody saw is not made a second time as it was."""
     from whatifs import shorts2 as SH, storypics as PICS
     had = next((h for x, h in _films() if x["id"] == st.get("id")), [])
-    return (PICS._other(st, "the film that opened the first way was refused") if any(SH._row_no(r) for r in had) else None) or st
+    return (PICS._other(st, "the film that opened the first way was refused", PICS._ways(st)) if any(SH._row_no(r) for r in had) else None) or st
 
 def first(now=None):
     """The next story that lies ready, or None when all are told: the first list in its order, then the shelf (written ahead), each made once. One that is in the making is waited for by its own Short, one that

@@ -460,7 +460,7 @@ def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
     """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft
     faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
     from whatifs import samplekinds as SK, storytries as TRY
-    best, note, tried = {}, {}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else "clip_heygen_768_5s"); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
+    best, note, tried = {}, {k: said for (w, k), said in _count(ep).get("wrong", {}).items() if w == what}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else "clip_heygen_768_5s"); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS):
@@ -522,15 +522,15 @@ def _nearer(said, st):
     return len(ST.own(" ".join(str(v) for v in (said.get("answer") or {}).values())) & (ST.own(st["power"] + " " + st["rule"]) | ST.own(ST.shots(st)[0]["start"])))
 
 def frame_zero(st, ep, wd):
-    """THE FIRST PICTURE, before a word is spoken or anything else is drawn: looked at for faults, then shown to a stranger who knows nothing (stranger.first). One he does not understand, or that cannot be made whole, gives way to the
-    other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither, and the film goes on with the better of the two (24 Dec 2026: it holds nothing, its row says it).
+    """THE FIRST PICTURE, before a word is spoken or anything else is drawn: looked at for faults, then shown to a stranger who knows nothing (stranger.first). One he does not understand, or that cannot be made whole, is drawn once more
+    with what was missed in front (_the_same); a story we wrote on the way gives way to another opening with that one's own words instead, when the first act fits it (_ways), once. (the story as it opens now, the stranger's answer): "missed" = he understood neither, and the film goes on with the better of the two (24 Dec 2026: it holds nothing, its row says it).
     The picture waits in `wd` for make. Raises Held when none could be made whole."""
     from whatifs import stranger as STRG
-    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st; tried = []      # an earlier try of this film (back) had settled how it opens
+    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st, ways=_ways(st)); st = o if o and brought(o) else st; tried, same = [], False      # an earlier try of this film (back) had settled how it opens
     try:
         _count(ep)["old"] = _old(wd)
         for turn in (0, 1):
-            gone = {}; was = brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
+            gone = {}; was = None if same else brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
             if 1 in got:
                 with cost_mark(MARK): said = STRG.first(_laid(st, 1, wd, got[1][0]), st, ep)
                 p = os.path.join(wd, FIRST + ".png"); None if was else shutil.copyfile(got[1][0], p)
@@ -538,14 +538,15 @@ def frame_zero(st, ep, wd):
                 if said["status"] != "missed": return st, said
                 for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}.{x}"), os.path.join(wd, f"{FIRST}_{turn}.{x}"))
                 tried.append((_nearer(said, st), -turn, st, said))
-            other = None if turn else _other(st)
-            if not other: break
-            st = other
+            other = None if turn else _other(st, ways=_ways(st)); same = not (turn or other or was) and 1 in ST.pictures(st) and _the_same(st, ep)
+            if not other and not same: break
+            st = other or st
         if not tried: raise _no(gone)
         _n, turn, st, said = max(tried, key=lambda t: t[:2])
         for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}_{-turn}.{x}"), os.path.join(wd, f"{FIRST}.{x}"))
-        return st, dict(said, why=f"{said['why']}; " + (f"both openings were missed, the better one is used ({st.get('opened') or 'its own first beat'})" if len(tried) > 1 else "it has no other whole opening and goes on with this one"))
+        return st, dict(said, why=f"{said['why']}; " + (f"both {'drawings of it' if same or tried[0][2] is tried[-1][2] else 'openings'} were missed, the better one is used ({st.get('opened') or 'its own first beat'})" if len(tried) > 1 else "it has no other whole opening and goes on with this one"))
     finally:
+        _count(ep).pop("wrong", None)
         for m in by: m.close()
 
 # ------------------------------------------------------------------ what was paid for a film that was stopped (row 36, 24 Dec 2026)
@@ -739,16 +740,28 @@ def _waits(st, wd):
         p = os.path.join(wd, FIRST + ".png"); return (p, d["said"], d["tally"]) if d["start"] == ST.shots(st)[0]["start"] and os.path.exists(p) else None
     except (OSError, ValueError, KeyError): return None
 
-def _other(st, why="the first picture before it was not understood"):
-    """The story opened another way: the first of its openings with another picture, its own words with it, that does not break the story (storyshort.opened). None = it has none."""
+def _ways(st):
+    """The openings that may take the place of the first picture when the story is settled. An opening is a line and a picture, no more: the act, the end, the camera and the hits of the first shot stay those of the picture before (24 Dec 2026: feet under
+    a table, and the clip was ordered with "One hand slips off the frame"). So a story of the first list and a directed one have none, their first picture is a part of their film; for any other one all that those four take from the old picture has to be in the new one."""
+    if st.get("directed") or any(x["id"] == st.get("id") for x in ST.first_list()): return []
+    x = ST.shots(st)[0]; takes = ST.own(" ".join([x["act"], x["end"], x["camera"], *(h["what"].replace("_", " ") for h in st["beats"][0]["sound"]["hits"] if h["shot"] == 1)])) & ST.own(x["start"])
+    return [o for o in st.get("openings") or [] if takes and takes <= ST.own(o["picture"])]
+
+def _the_same(st, ep):
+    """The first picture is ordered once more, with what was missed in front of its words (_rounds, _again). False = the story has no other opening that could have been taken: it goes on as ever."""
+    if not (st.get("directed") or _other_opening(st)): return False
+    _count(ep)["wrong"] = {**_count(ep).get("wrong", {}), ("picture", 1): {"draw": f"Seen at the first look, large and clear: {_stop(st['power'])}", "faults": []}}; return True
+
+def _other(st, why="the first picture before it was not understood", ways=None):
+    """The story opened another way: the first of its openings (of `ways` alone, when they are given) with another picture, its own words with it, that does not break the story (storyshort.opened). None = it has none."""
     now = ST.own(ST.shots(st)[0]["start"])
     for k, o in enumerate(st.get("openings") or [], 1):
-        new = ST.opened(st, k, why) if ST.own(o["picture"]) != now else st
+        new = ST.opened(st, k, why) if ST.own(o["picture"]) != now and (ways is None or o in ways) else st
         if new is not st and new["opened"].startswith("opening "): return new
 
-def _other_opening(st):
+def _other_opening(st, ways=None):
     """The picture of another opening of the story, for its first shot; "" = it has none."""
-    now = ST.own(ST.shots(st)[0]["start"]); return next((o["picture"] for o in st.get("openings") or [] if ST.own(o["picture"]) != now), "")
+    now = ST.own(ST.shots(st)[0]["start"]); return next((o["picture"] for o in (st.get("openings") or [] if ways is None else ways) if ST.own(o["picture"]) != now), "")
 
 QUICK = 2.0                        # a clip that is longer than its shot is shown at most this much faster
 def _needs(st, k, secs):
@@ -834,9 +847,10 @@ def make(st, secs, ep, wd):
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
         gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again, old=_old(wd)); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
-        pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st) if 1 in gone else ""
+        pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st, _ways(st)) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
-            shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
+            shots[0]["start"], opens = other, [1]
+        if other or 1 in gone and _the_same(st, ep): no = {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
         if [k for k in pics if k not in had] and save(st, ep, wd) is False: raise Held(f"{SH2.WAITS}: what was paid for it cannot be kept right now, so no clip is bought")      # paid: kept at once, a job that is cut off before its clips leaves them to the next try (24 Dec 2026)
         stood = [k for k in range(1, n + 1) if ST.base(st, k) in gone]
         _spare(stood, gone); held = list(stood)
