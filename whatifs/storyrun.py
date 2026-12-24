@@ -2,7 +2,7 @@
 # shorts2.run comes here while the cell STORY_ON is TRUE, after the questions every paid start is asked (the door, the voice cells, the upload check). Everything round the film is the Shorts' own: the cadence, a
 # winner's follow-up, the money door, the record, Drive, the ladder, his card, Publishing. New here: what a story costs, its plan and its film, and which of the old checks it is asked. Only a broken film is held.
 from __future__ import annotations
-import datetime as dt, json, os, re, shutil, subprocess
+import datetime as dt, json, os, re, shutil, subprocess, tempfile
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import storylift as LIFT, storyshort as ST, storysound as SS
 
@@ -403,7 +403,7 @@ def remix(ep, wd=None):
     rec = next((r for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
     if not rec or not rec.get("made") or not step.get("footage"): return no("no such film with an archive")
     if any(str(rec.get(k) or "").strip() for k in ("yt_id", "ig", "fb")): return no("it is public: its file stays as people saw it")
-    wd = wd or os.path.join(WORK, ep + "_sound"); os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "kept.zip"); PUB.drive_download(step["footage"], z)
+    os.makedirs(WORK, exist_ok=True); wd = wd or tempfile.mkdtemp(prefix=ep + "_sound_", dir=WORK); os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "kept.zip"); PUB.drive_download(step["footage"], z)
     with zipfile.ZipFile(z) as f:
         for n in f.namelist():
             if re.fullmatch(r"c\d+(_laid)?\.mp4|f\d+\.png|voice\.wav|short\.json", n): f.extract(n, wd)
