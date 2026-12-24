@@ -49,6 +49,8 @@ def test_a_refused_figure_is_spoken_by_the_voice_closest_to_it_and_never_by_the_
     def call(mid, args):
         if args["voice"] == EL._voice_id(she): raise RuntimeError("fal result 422: voice not found")
         return real(mid, args)
+    from tests.test_lasting_voices_22dec import refused
+    refused(she)      # ONE VOICE (24 Dec 2026, BY DESIGN): only after three days of refusing (tests/test_steady2_24dec.py)
     monkeypatch.setattr(EL, "_call", call); v = SV.speak(st, "SHV2", str(tmp_path)); assert v["timeline"]["eleven_voices"]["SHE"] == EL.CLOSEST[she] and v["timeline"]["eleven_voices"]["NARRATOR"] == "Darian"
     card = [r for r in core.store().rows("Owner_Actions") if "voice_refused|figure" in str(r.get("dedupe_key"))]; assert len(card) == 1 and "a figure in your story Shorts" in json.dumps(card[0]) and "long videos" not in json.dumps(card[0])
     assert EL.stand_in(["Darian"], True) == "Sawyer" and EL.stand_in([she], "figure") == EL.CLOSEST[she] and EL.stand_in([she, EL.CLOSEST[she]], "figure") == ""

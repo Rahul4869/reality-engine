@@ -200,7 +200,10 @@ def _clip_row():
     """The kind an estimate prices a clip by: the cell's; a mistyped cell is counted at the dearest clip kind (the Short itself is not started)."""
     k = clip_kind(); return k if k in CLIP_KINDS else max(CLIP_KINDS, key=lambda x: float(SK.KINDS[x]["bound"]))
 
-def clip_usd(): return float(SK.KINDS[_clip_row()]["bound"])      # STAGE 1 D2: USD one clip is counted at before it is bought - its kind's bound
+def clip_usd():
+    """STAGE 1 D2: USD one clip is counted at before it is bought - its kind's bound, at today's price."""
+    from whatifs import sellers as SL
+    return SL.usd(_clip_row())
 
 def clip_s():
     """The seconds one clip of the cell's kind is booked with (sellers.SECONDS: what the kind's request buys)."""

@@ -109,7 +109,7 @@ def _docket():
         late = two and NT.overdue(r)                                          # DASH1 L (4): past its deadline - no live tap, never "in now": what happens, in words
         tap = "" if late else NT.tap_words(r)                                # DASH1 B1: what each tap changes and costs, and what no tap means
         cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
-                      "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
+                      "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": NT.deadline(r),
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
                       **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
     return cards if two and NT.cards_on() else cards + _own_cards(st, two)      # CARDS 1: the docket is "Needs you", row for row; the two cards the page builds itself are his optional taps (`_optional`)
@@ -440,10 +440,10 @@ def asks_him(r):
     return PL.changes(r) or (k in PL.BY_LINK and bool(_links(r)))
 
 def _need_row(r):
-    from whatifs import plain as PL
+    from whatifs import notify as NT, plain as PL
     kind = "merge" if r.get("kind") == "build_ready" else r.get("kind")
     w = PL.words(r)
-    return {"id": r["id"], "kind": kind, **w, "due": r.get("expires_at") or "", "created": r.get("created") or "", "verbs": _act_verbs(r), "links": _links(r), "text": _text(r)}
+    return {"id": r["id"], "kind": kind, **w, "due": NT.deadline(r), "created": r.get("created") or "", "verbs": _act_verbs(r), "links": _links(r), "text": _text(r)}
 
 def recharge_key(r):
     """The key a provider's balance goes by on both screens: "bal:<its id on the page>", of a "recharge" row or of a balance row."""
@@ -480,7 +480,7 @@ def _optional_list(two):
         if not NT.optional(r) or f"pick-{r.get('episode_id')}" in built and r.get("kind") == "title_pick" or faces and r.get("kind") == "sheets_review": continue      # their own card is drawn in their place
         ref, title = titles.get(str(r.get("episode_id") or ""), ("", ""))
         out.append({"id": r["id"], "kind": r.get("kind"), "of": ref, "title": title or NT.name(r.get("kind")), "name": NT.name(r.get("kind")), "text": _text(r, 300), "leave": str(r.get("default_action") or ""),
-                    "at": r.get("expires_at") or "", "verbs": _verbs(r), "links": _links(r)})
+                    "at": NT.deadline(r), "verbs": _verbs(r), "links": _links(r)})
     for c in own:
         out.append({"id": c["id"], "kind": c["kind"], "of": c["id"][len("pick-"):] if c["kind"] == "pick" else "", "title": c["title"], "name": c["title"], "text": c["why"], "leave": c["default_label"], "at": c["default_at"],
                     "verbs": c["verbs"] if c["kind"] == "sheets" else {}, "links": [], "card": c if c["kind"] == "pick" else None})

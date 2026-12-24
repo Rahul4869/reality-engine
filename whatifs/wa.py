@@ -212,7 +212,7 @@ def _decision(r):
     """A decision's list row: (CARD|<id>, its plain name, "<default> at <his time>") - India time; a hold waits for his tap. THIRD PR (Duet's F10):
     the time is always whole - a default too long for the row (LIST_DESC) is shortened at a word, with "...", never the time."""
     from whatifs import notify as NT
-    d = str(r.get("default_action") or "it waits for your tap"); at = _hhmm(r.get("expires_at"))
+    d = str(r.get("default_action") or "it waits for your tap"); at = _hhmm(NT.deadline(r))
     if NT.overdue(r): return (f"CARD|{r['id']}", NT.name(r.get("kind")), "Its time ended: " + d[:LIST_DESC - 16].rstrip(" ,;:-"))      # DASH1 L (4): never a past time as if it were ahead
     if not at: return (f"CARD|{r['id']}", NT.name(r.get("kind")), d)
     tail = f" at {at}"; room = LIST_DESC - len(tail)
@@ -284,7 +284,7 @@ def _push_list(kind, now, text):
         more = len(rows) - 10
         line = f"Needs you: {len(rows)} decision{'s' if len(rows) != 1 else ''}." + (f" And {more} more on the dashboard." if more > 0 else "")
         if in_window(now): return send_list(line, "Open", [_decision(r) for r in rows[:10]], kind="needs", now=now)
-        first = next((r for r in rows if not NT.overdue(r)), {})      # DASH1 L (4): "the first closes on" names a time still ahead
+        first = next((r for r in rows if not NT.overdue(r) and (NT.deadline(r) or not r.get("expires_at"))), {})      # DASH1 L (4): "the first closes on" names a time still ahead
         head = line + (f" The first closes on {_hhmm(first.get('expires_at'))}: {first.get('default_action')}." if first.get("expires_at") and first.get("default_action") else "")
         return send_open(OPEN_LABELS["needs"], head, "OPEN|needs", kind="needs", now=now)
     if in_window(now): return send_list(text or OPEN_LABELS["morning"], "Open", _menu_rows(), kind="morning", now=now)
@@ -355,8 +355,8 @@ def send_card(aid):
         from whatifs import dash as DS
         row = next((r for r in DS.low_rows() if r["id"] == aid), None)
     if not row: send_text("That message is no longer open."); return "(no such row)"
-    btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(row.get("expires_at"))
-    from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
+    from whatifs import notify as NT
+    btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(NT.deadline(row))      # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
     late = row.get("status") in ("OPEN", "QUEUED") and NT.overdue(row)      # DASH1 L (4): past its deadline - what happens in words, and no live tap
     tail = NT.overdue_words(row) if late else f"If you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else ""
     shut = late and NT.tap_gone(row)                                      # REST W3: a protective row keeps its taps while open

@@ -355,9 +355,18 @@ def channel_print(old=False):
         return None
     return hashlib.sha256(str(it[0]["id"]).encode()).hexdigest()[:16] if it else ""
 
+def channel_who():
+    """The channel our YouTube key opens, by its name and its id, for his card and his Sheet alone (never a log): one free read."""
+    try:
+        if FAKE: cid, name = _fault("youtube", "channel", "ours"), _fault("youtube", "channel_name", "our channel")
+        else: it = requests.get(YT + "channels?part=snippet&mine=true", headers=gheaders(), timeout=30).json()["items"][0]; cid, name = it["id"], it["snippet"]["title"]
+        return f"the channel '{str(name)[:80]}' (its id: {cid})"
+    except Exception as e: log(f"YouTube was not asked for the channel's name: {type(e).__name__}", "WARN"); return "a channel whose name YouTube did not say"
+
 def mark_channel():
-    """Setup, or the first film: keeps the fingerprint of the channel its key opens, once. A marked channel is never changed here: the move is meant only when the cell is emptied first. With a channel's own key the old one is
-    asked too, and while it is silent nothing is marked: the new key may open the old channel. "" = marked; else what is wrong: mute, none, same, other."""
+    """Setup, or the first film: keeps the fingerprint of the channel its key opens, once - only of the channel whose id was written into YT_CHANNEL_OURS beforehand (24 Dec 2026: the key of a third channel of his was taken for
+    ours). A marked channel is never changed here: the move is meant only when the cell is emptied first. With a channel's own key the old one is asked too, and while it is silent nothing is marked: the new key may open the old
+    channel. "" = marked; else what is wrong: mute, none, same, other, unnamed (no id written down), stranger (another id than the one written down)."""
     from whatifs.core import set_setting, status
     got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
     if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return "mute"
@@ -366,10 +375,23 @@ def mark_channel():
     old = channel_print(old=True) if env("G_REFRESH_YT") else ""
     if old is None: status(step, False, "YouTube did not say which channel the old key opens, so it is not proven that the new one opens another: run Setup again"); return "mute"
     if old == got: status(step, False, "the new key opens the same channel as the old one: make the new key again and pick the new channel at its sign-in"); return "same"
-    set_setting("YT_CHANNEL_MARK", got); status(step, True, "films go to the channel Setup marked"); return ""
+    ours_ = str(S("YT_CHANNEL_OURS") or "").strip(); who = channel_who()
+    if not ours_ or hashlib.sha256(ours_.encode()).hexdigest()[:16] != got:
+        status(step, False, f"our YouTube key opens {who}. Nothing is marked: " + ("another id stands in the cell YT_CHANNEL_OURS" if ours_ else "no id of our channel stands in the cell YT_CHANNEL_OURS yet")); return "stranger" if ours_ else "unnamed"
+    set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
+    from whatifs import notify as NT
+    NT.close_key("pipeline_stop|channel_", "the YouTube key opens our channel", prefix=True); return ""
 
-UNMARKED = {"same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
+ITS_ID = "write this id into the cell YT_CHANNEL_OURS of your Sheet, tab Settings, and run Setup"
+UNMARKED = {"unnamed": "The new YouTube key opens {who}. No film is sent before it is written down that this is our channel. If it is: " + ITS_ID + ". If not: make the YouTube key again and pick our channel at its sign-in.",
+            "stranger": "The new YouTube key opens {who}. That is not our channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in. If this one is meant to be ours from now on: " + ITS_ID + ".",
+            "same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
             "none": "The account of our YouTube key has no channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in."}
+
+def tell_channel(why):
+    """His one card about a key whose channel is not marked: what it opens, and what to do."""
+    from whatifs import notify as NT
+    if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why].replace("{who}", channel_who()), dedupe_key=f"pipeline_stop|channel_{why}")
 
 def ours():
     """Does our key open the channel Setup marked? Asked before anything is written on the channel itself (seo.py). One key and no mark yet = as before."""
@@ -393,7 +415,7 @@ def _right_channel():
     if not want and env("G_REFRESH_YT"):
         why = mark_channel()
         if not why: return
-        if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why], dedupe_key=f"pipeline_stop|channel_{why}")
+        tell_channel(why)
         raise DR.QuotaHeld("it is not proven yet that our YouTube key opens the new channel - the upload waits, nothing is sent")
     if not want:
         if not any(r.get("step") == "youtube_channel" for r in store().rows("Setup_Status")):
@@ -405,7 +427,7 @@ def _right_channel():
     if got is None:
         if not env("G_REFRESH_YT"): return
         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
-    NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
+    NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet, write this id into the cell YT_CHANNEL_OURS and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
 
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):

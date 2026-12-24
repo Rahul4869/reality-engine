@@ -65,6 +65,9 @@ def test_a_dead_new_key_is_told_as_itself_never_as_a_dead_sheet(google, monkeypa
 
 
 # ------------------------------------------------------------------ the guard
+@pytest.fixture(autouse=True)
+def written_down(setting): setting("YT_CHANNEL_OURS", "UC-one")      # 24 Dec 2026: the id of our channel is written down before Setup marks it (tests/test_steady2_24dec.py holds the rest)
+
 def _opens(monkeypatch, channel, old=None): monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"channel": channel, "channel_old": old or channel})
 
 def _film(tmp_path):
@@ -102,13 +105,13 @@ def test_a_key_of_another_channel_sends_nothing_and_he_is_told(monkeypatch, tmp_
 def test_a_later_setup_never_takes_another_channel_by_itself(monkeypatch):
     _opens(monkeypatch, "UC-one"); PUB.mark_channel(); m = core.S(CELL); _opens(monkeypatch, "UC-two"); PUB.mark_channel()
     assert core.S(CELL) == m and _row("youtube_channel")["status"] == "\u274c" and CELL in _row("youtube_channel")["detail"]
-    core.set_setting(CELL, ""); PUB.mark_channel(); assert core.S(CELL) not in ("", m)      # the cell emptied = the move is meant
+    core.set_setting(CELL, ""); core.set_setting("YT_CHANNEL_OURS", "UC-two"); PUB.mark_channel(); assert core.S(CELL) not in ("", m)      # the cell emptied and the new id written down = the move is meant
 
 
 def test_the_old_channel_picked_again_at_the_new_sign_in_is_not_taken(monkeypatch):
     monkeypatch.setenv("G_REFRESH_YT", "new"); _opens(monkeypatch, "UC-one", old="UC-one"); PUB.mark_channel()
     assert core.S(CELL) == "" and _row("youtube_channel")["status"] == "\u274c" and "same channel" in _row("youtube_channel")["detail"]
-    _opens(monkeypatch, "UC-two", old="UC-one"); PUB.mark_channel(); assert core.S(CELL) and _row("youtube_channel")["status"] == "\u2705"
+    core.set_setting("YT_CHANNEL_OURS", "UC-two"); _opens(monkeypatch, "UC-two", old="UC-one"); PUB.mark_channel(); assert core.S(CELL) and _row("youtube_channel")["status"] == "\u2705"
 
 
 def test_no_mark_yet_the_film_goes_and_it_is_said_once(monkeypatch, tmp_path):
