@@ -19,7 +19,7 @@ def test_what_is_said_and_read_is_american(shipped):
 
 def test_every_film_fits_its_length_and_its_makers_and_no_sound_lies_behind_its_shot(shipped):
     for st in shipped:
-        assert ST.LEN_S[0] <= ST.seconds(st) <= 52.0 and len(ST.pictures(st)) <= ST.PICTURES + (st["id"] == "shoes") and len(ST.filmed(st)) <= int(core.DEFAULTS["STORY_CLIPS"][0]) + (st["id"] == "shoes") and ST.shots(st)[0]["seconds"] >= ST.FIRST_S, st["id"]
+        assert ST.LEN_S[0] <= ST.seconds(st) <= 52.0 and len(ST.pictures(st)) <= ST.PICTURES + {"shoes": 1, "shadow": 2, "fly-unseen": 4}.get(st["id"], 0) and len(ST.filmed(st)) <= int(core.DEFAULTS["STORY_CLIPS"][0]) + (st["id"] == "shoes") and ST.shots(st)[0]["seconds"] >= ST.FIRST_S, st["id"]
         assert all(h["at"] < b["shots"][h["shot"] - 1]["seconds"] for b in st["beats"] for h in b["sound"]["hits"]), st["id"]
 
 

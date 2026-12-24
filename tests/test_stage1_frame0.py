@@ -79,7 +79,7 @@ def test_missed_twice_the_better_one_goes_on_and_is_the_picture_that_make_takes(
     assert ST.shots(got)[0]["start"] == st["openings"][k]["picture"] and json.load(open(os.path.join(wd, "first.json")))["start"] == st["openings"][k]["picture"]; by[0].asked.clear(); pics(got)[1](); assert 1 not in [n for w, v in by[0].asked if w == "pictures" for n, *_ in v]
 
 def test_missed_with_no_other_opening_it_says_so(pics, stranger, tmp_path):
-    stranger.asked.clear(); bare = dict(story(), openings=[]); got, said = SP.frame_zero(bare, "SHST", str(tmp_path / "wd2")); assert said["status"] == "missed" and len(stranger.asked) == 1 and "goes on with this one" in said["why"] and got is bare
+    pics(story()); bare = dict(story(), openings=[]); got, said = SP.frame_zero(bare, "SHST", str(tmp_path / "wd2")); assert said["status"] == "missed" and len(stranger.asked) == 1 and "goes on with this one" in said["why"] and got is bare
     knife = story(); knife["openings"][1]["picture"] = "A knife in her hand, blood on the table."; stranger.asked.clear(); got, said = SP.frame_zero(knife, "SHST", str(tmp_path / "wd3")); assert said["status"] == "missed" and len(stranger.asked) == 1      # an opening that would break the story (it is not safe) is none
 
 def test_a_picture_that_cannot_be_made_whole_opens_the_other_way_too_and_is_never_shown_to_him(pics, stranger, monkeypatch, tmp_path):
