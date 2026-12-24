@@ -372,6 +372,10 @@ def main():
         elif cmd == "preprod":                                           # v9.4a (WP2): the writers' room early, at half price
             from whatifs.preprod import run as _pp
             r = _pp(force="--force" in sys.argv, check_only="--check" in sys.argv); print(r)
+        elif cmd == "remix":                                             # 24 Dec 2026: another sound for a made film nobody can see yet, by hand, at no cost (special.yml: rehearse = "sound <its id>")
+            ep = sys.argv[2] if len(sys.argv) > 2 else ""
+            if not (ep.startswith("SH") and ep.isalnum() and len(ep) <= 26): print("refused: remix needs the id of one made film (SH...)"); return
+            from whatifs import storyrun as STR; r_ = STR.remix(ep); flush_log(); print(json.dumps({k: v for k, v in r_.items() if k != "path"}, default=str))
         elif cmd == "nativetest":                                        # v9.3.1 (L5): the owner runs YouTube's own Test & Compare; the rescue stands aside
             from whatifs.packaging import native_test; print(native_test(sys.argv[2]))
         elif cmd == "upload_check":                                      # v9.3.1 (L1): the ₹0 upload check (replaces the API audit)
