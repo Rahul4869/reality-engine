@@ -106,7 +106,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
-    "push_end": "Keep this pace of Shorts", "judge_small": "The film check needs you", "money_cell": "A sum cannot be read", "month_card": "What this month needs", "posting_rest": "Posting rests for now", "plan_turn": "The plan turns", "half_year": "Half a year: your word",
+    "push_end": "Keep this pace of Shorts", "judge_small": "The film check needs you", "money_cell": "A sum cannot be read", "month_card": "What this month needs", "posting_rest": "Posting rests for now", "bad_rule": "A rule is only written down now", "plan_turn": "The plan turns", "half_year": "Half a year: your word",
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
@@ -211,7 +211,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     # the month's money and machine time, inside his limits
     "budget_guard": "whatifs.governor:extras_allowed", "split": "whatifs.shorts2:cadence", "voice_month": "whatifs.eleven:door", "cost_overrun": "whatifs.costguard:ladder_mail", "cost_check": "whatifs.costguard:weekly_deviation_mail",
     "headroom": "whatifs.governor:kling4_proposal", "wa_cap": "whatifs.wa:send_open", "credit_window": "whatifs.org.finance:boost", "machine_time": "whatifs.machine_time:held", "part_quiet": "whatifs.org.earn:month_round",
-    "repair_back": "whatifs.takeback:look",
+    "repair_back": "whatifs.takeback:look", "bad_rule": "whatifs.badrule:stopped",      # JOB 62 part 6: the pipeline makes the rule a note itself; his I looked only makes it stop again
     "push_on": "whatifs.push:daily", "strategy": "whatifs.org.strategy:decide",
     # what is made and when it goes out
     "breakout": "whatifs.ladder:order_followup", "ladder": "whatifs.ladder:promote", "occasion": "whatifs.occasions:slot_for", "occasion_dates": "whatifs.occasions:refresh_lunar_dates", "replan": "whatifs.org.strategy:next_move",
