@@ -1,69 +1,34 @@
 {
- "card_id": "voice-act-shoelines-freer1",
+ "card_id": "voice-act-shoelines-t3",
  "step": "voices",
  "prev_runs": [],
  "items": [
   {
-   "key": "voice.el.shoes.a.low.freer1",
+   "key": "voice.el.shoes.oh.surprised.t1",
    "kind": "voice_el_v4",
-   "text": "[quietly] And anyone can look down.",
-   "voice": "gOupLcAkjEnguROwi4oS",
+   "text": "[surprised] Oh.",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
    "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.a.calm.freer1",
+   "key": "voice.el.shoes.oh.surprised.t2",
    "kind": "voice_el_v4",
-   "text": "[calmly] And anyone can look down.",
-   "voice": "gOupLcAkjEnguROwi4oS",
+   "text": "[surprised] Oh.",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
    "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.b.calm.freer1",
+   "key": "voice.el.shoes.myturn.whisper.t1",
    "kind": "voice_el_v4",
-   "text": "[calmly] So you walk past Maya like this.",
-   "voice": "gOupLcAkjEnguROwi4oS",
+   "text": "[whispers] My turn.",
+   "voice": "WQP7cQUF5aAS6Axh5yaa",
    "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.b.low.freer1",
+   "key": "voice.el.shoes.myturn.whisper.t2",
    "kind": "voice_el_v4",
-   "text": "[quietly] So you walk past Maya like this.",
-   "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.shoes.c.soft.freer1",
-   "kind": "voice_el_v4",
-   "text": "[softly] Then you look at Maya's.",
-   "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.shoes.c.warm.freer1",
-   "kind": "voice_el_v4",
-   "text": "[warmly] Then you look at Maya's.",
-   "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.shoes.c.close.freer1",
-   "kind": "voice_el_v4",
-   "text": "Then you look at Maya's.",
-   "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.shoes.d.soft.freer1",
-   "kind": "voice_el_v4",
-   "text": "[softly] They point at... Tom.",
-   "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.shoes.d.breaking.freer1",
-   "kind": "voice_el_v4",
-   "text": "[tearful] They point at... Tom.",
-   "voice": "gOupLcAkjEnguROwi4oS",
+   "text": "[whispers] My turn.",
+   "voice": "WQP7cQUF5aAS6Axh5yaa",
    "stability": 0.3
   }
  ]
