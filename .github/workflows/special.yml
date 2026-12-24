@@ -154,10 +154,10 @@ jobs:
           elif [ "$SPECIAL_KIND" = "short" ] && [ "${SPECIAL_REHEARSE#own }" != "$SPECIAL_REHEARSE" ]; then python -m whatifs.cli special --kind short --rehearse --own "${SPECIAL_REHEARSE#own }"
           elif [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
           elif [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
-      - name: A Short whose code crashed makes this job red (desk I1 - its row says FAILED and the maker ends quietly; the Repair Bot hears only a red job)
+      - name: No film though one was due, or a crash of the code, makes this job red (row 4, desk I1 - the maker ends quietly; the Repair Bot hears only a red job and buys nothing for "NO FILM")
         if: hashFiles('last_error.txt') != ''
         run: |
-          echo "::error title=The Short was not made::its code crashed; last_error.txt is kept for the Repair Bot"
+          why=$(sed -n "1s/^NO FILM: //p" last_error.txt); echo "::error title=The Short was not made::${why:-its code crashed; last_error.txt is kept for the Repair Bot}"
           exit 1
       - if: failure()                   # repair.yml downloads error-<run id>
         uses: actions/upload-artifact@v6

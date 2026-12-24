@@ -395,7 +395,20 @@ def aged(row, now=None):
     (0 = off): it closes as LAPSED with nothing done - the decision stays in force, the stuck
     item stays with its department (a later reminder is a new, current card)."""
     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
-    return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d))
+    return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d)) or unanswered(row, now) and row.get("kind") not in HIS_ONLY
+
+HIS_ONLY = ("budget_all", "google_credit", "duty", "ypp_tier")      # row 6a: never decided by silence (a money ceiling, his credit, a dated duty such as a key, the Partner Programme's door): the same card comes again, fresh
+
+def unanswered(row, now=None):
+    """Row 6a (help desk 4's rule of 24 Dec 2026): a question - a held film's card too - that he has not answered for CARD_ASK_DAYS days (0 = off). It closes by its own default (`aged`, `lapse`), one of HIS_ONLY comes again (`_afresh`)."""
+    d = S("CARD_ASK_DAYS", float); c = parse_iso(row.get("created")); k = row.get("kind")
+    return bool(d > 0 and c and klass(k) in (HOLD, CARD) and k not in (*AGE_KINDS, *PROTECTIVE) and (now or now_utc()) - c > dt.timedelta(days=d))
+
+def _afresh(row, now):
+    """Row 6a: the one card of HIS_ONLY again, on its own row (its old buttons still work): new day, said again as the first time."""
+    put = {"created": iso(now), "status": "OPEN", "delivered_at": ""}; store().update("Owner_Actions", "id", row["id"], put)
+    log(f"{row['id']} ({row.get('kind')}): not answered for {S('CARD_ASK_DAYS', float):g} days and only he can decide it: the same card comes again")
+    if row.get("tier") == "now": _deliver_now(dict(row, **put))
 
 def when(s):
     """MEND3 M6/M7: a time on record as a UTC datetime, or None - "...Z" with or without fractions, "+00:00" or no zone (UTC, as the Sheet keeps it)."""
@@ -468,7 +481,8 @@ def renew(row, now=None):
 def lapse_words(row, now=None):
     """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
     if not aged(row, now) and (stale(row, now) or not too_old(row, now)): return LAPSE_WORDS      # MEND3 M5: a card lapsed by its age alone (M1) is told so
-    d = S("CARD_OLD_DAYS", float)
+    if unanswered(row, now) and row.get("default_action") and row.get("kind") not in DEFAULTS: return f"closed after {S('CARD_ASK_DAYS', float):g} days: {row['default_action']}"
+    d = S("CARD_ASK_DAYS" if unanswered(row, now) else "CARD_OLD_DAYS", float)
     if row.get("kind") == "strategy": return f"closed after {d:g} days: the decision stays in force"
     return f"closed after {d:g} days with nothing done"
 
@@ -510,11 +524,13 @@ def lapse(rows, now=None, tell=True):
     """DASH1 L: close `rows` as LAPSED - their default handler does NOT run (nothing posted, merged or changed) and nothing is deleted: the row keeps its
     kind, text and episode, the made video and the branch stay where they are. `tell`: ONE closed row "Old items closed" (both screens show it 48 hours as
     a row closed by itself, the digest lists it once, then it leaves) - never a flood. Never raises; returns how many were closed."""
-    now = now or now_utc(); n = 0
+    now = now or now_utc(); n = asked = 0
     for r in rows:
-        try: store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": lapse_words(r, now)[:120], "channel": "lapse"}); n += 1
+        try:
+            store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": lapse_words(r, now)[:120], "channel": "lapse"}); n += 1
+            if unanswered(r, now): asked += 1; log(f"{r['id']} ({r.get('kind')}): no answer, {lapse_words(r, now)}")
         except Exception as e: log(f"the stale row {r.get('id')} was not closed: {scrub(e)[:120]}", "WARN")
-    if n: log(f"{n} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
+    if n > asked: log(f"{n - asked} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
     if n and tell:
         from whatifs.manage import paused
         late = any(not aged(r, now) and stale(r, now) for r in rows)    # DASH1 B2: a row closed by age alone was not "from before the pause" (MEND3: nor one of M1)
@@ -1125,6 +1141,10 @@ def expire_defaults(now=None):
     now = now or now_utc(); st = store(); n = 0; old = []
     for r in st.rows("Owner_Actions"):
         if r.get("status") not in ("OPEN", "QUEUED"): continue
+        if r.get("kind") in HIS_ONLY and unanswered(r, now):         # row 6a
+            try: _afresh(r, now)
+            except Exception as e: log(f"the card {r.get('id')} was not sent again: {scrub(e)[:120]}", "WARN")
+            continue
         if aged(r, now): old.append(r); continue                     # DASH1 B2: no clock of its own and older than CARD_OLD_DAYS - closed with nothing done
         t = parse_iso(r.get("expires_at"))
         if not t or now < t: continue
