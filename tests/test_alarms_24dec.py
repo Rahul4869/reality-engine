@@ -1,7 +1,7 @@
 """HE HEARS THE TRUTH, ONCE (24 Dec 2026, the first watched lives): a lost story film is never a green job, one matter is one card, what heals by itself is no push, and a Sheet put back from its backup pays and posts nothing twice. Offline stand-ins only."""
-import datetime as dt, json, os, re, subprocess, sys
+import copy, datetime as dt, json, os, re, subprocess, sys
 import pytest, requests
-from whatifs import cli, core, governor as G, notify as NT, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST, storyvoice as SV
+from whatifs import cli, core, governor as G, notify as NT, publish as PUB, release as REL, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST, storyvoice as SV
 from tests.test_story_run import NOW, go, quick, road      # noqa: F401 - fixtures
 
 H = lambda n: dt.timedelta(hours=n)
@@ -248,3 +248,58 @@ def test_a_finished_film_its_own_checks_or_the_judge_kept_is_said_too_and_what_w
     row("FILE", "FILE_HELD (length_s)"); assert line() == ["One film was held back by its checks, and another was made in its place."] or "One film" in line()[0]
     row("JUDGE", "FILE_HELD (film_verdict)", NOW - H(60)); assert len(line()) == 1 and "One film" in line()[0]      # made days ago: its own day counts
     DOOR._put("JUDGE", DOOR.VERDICT, "fail", {}); st.update_where("Feature_Ledger", {"episode_id": "JUDGE"}, {"ts": core.iso(NOW + H(2))}); assert line() and line()[0].startswith("2 films were held back by their checks"), line()
+
+
+# ------------------------------------------------------------------ 5: a Sheet put back to an older copy of itself pays and posts nothing twice
+def _copy(): return copy.deepcopy(core.store().d)
+def _put_back(old): st = core.store(); st.d = copy.deepcopy(old); st.save()
+
+@pytest.fixture
+def sent(monkeypatch, setting):
+    """What really leaves for a platform, counted. The offline platforms keep it, as the real ones do; the Sheet forgets."""
+    from tests.test_v12_release import _count, _shipped_cells
+    from whatifs import filmjudge as FJ, formats as FMT, publicdoor as DOOR, stillsproof as SPF
+    PUB.FAKE_FAULTS.clear(); setting("ANTI_MYTH_ON", "TRUE"); _shipped_cells(setting); monkeypatch.setattr(DOOR, "LEGACY", False)
+    for f in [x for x in FMT.SHORTS if x != "D"] + ["D"]:      # the judge is proven, as tests/test_m9_public_door.py proves it
+        DOOR._put("JUDGE-" + f, DOOR.CALIBRATED, "pass", {"form": "test", "version": DOOR._judge_version(), "mark": 1, "marks": [], "rupees": 0, "run": "t"})
+        DOOR._put(f"JUDGE-{f}-design", FJ.DESIGN_FEATURE, "pass", {"form": f, "door_version": DOOR._judge_version(), "design_version": FJ.design_version(), "marks": "test", "rupees": 0, "run": "t"})
+    DOOR._put(DOOR.STILLS_EP, DOOR.STILLS_PROOF, "pass", {"version": SPF.version(), "marks": "test", "rupees": 0, "run": "t"}); return _count(monkeypatch)
+
+ONCE = {"youtube": 1, "instagram": 1, "facebook": 1}
+
+def test_a_film_that_waited_when_the_copy_was_made_and_went_out_since_is_not_posted_again(monkeypatch, setting, sent):
+    from tests.test_fm1_one_sender import _clock, _recs, _row
+    from tests.test_m9_public_door import _made
+    from tests.test_v12_release import NOW as T
+    from whatifs import publicdoor as DOOR
+    DOOR.record("SHPUT1", "pass", {"marks": [5]}, _made(monkeypatch, setting, "SHPUT1"), "j1"); _clock(monkeypatch); REL.queue("SHPUT1", T); old = _copy()
+    REL.settle(_clock(monkeypatch, 5)); assert sent == ONCE and _row("SHPUT1")["status"] == "POSTED", (sent, _row("SHPUT1"))
+    up = _recs("SHPUT1")["youtube"]["native_id"]; _put_back(old); assert _row("SHPUT1")["status"] != "POSTED"
+    for m in (65, 130, 500, 1600): REL.settle(_clock(monkeypatch, m))
+    assert sent == ONCE, sent                                                                  # RED: two of each
+    r = _recs("SHPUT1"); assert r["youtube"]["native_id"] == up and r["youtube"]["state"] == REL.DONE and _row("SHPUT1")["status"] == "POSTED" and _row("SHPUT1")["yt_id"] == up, r
+    assert all(r[p]["state"] == REL.SKIPPED and "went out" in r[p]["note"] for p in ("instagram", "facebook")), r
+    assert not [c for c in CARDS() if "stays private" in c["text"]]                              # it is public: no word that it is not
+
+def test_when_the_channel_cannot_be_asked_a_film_waits_and_loses_no_try(monkeypatch, setting, sent):
+    from tests.test_fm1_one_sender import _clock, _recs
+    from tests.test_m9_public_door import _made
+    from tests.test_v12_release import NOW as T
+    from whatifs import publicdoor as DOOR
+    DOOR.record("SHPUT2", "pass", {"marks": [5]}, _made(monkeypatch, setting, "SHPUT2"), "j1"); REL.queue("SHPUT2", T); real = PUB.on_channel
+    monkeypatch.setattr(PUB, "on_channel", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("YouTube playlistItems 503")))
+    for m in (5, 65, 130, 200): REL.settle(_clock(monkeypatch, m))
+    assert sent == dict.fromkeys(ONCE, 0) and not int(float(_recs("SHPUT2")["youtube"].get("tries") or 0)) and _recs("SHPUT2")["youtube"]["state"] not in REL.FINAL
+    monkeypatch.setattr(PUB, "on_channel", real); REL.settle(_clock(monkeypatch, 260)); assert sent == ONCE
+
+def test_a_story_told_since_the_copy_was_made_is_not_paid_a_second_time_and_the_next_one_is_told(quick, monkeypatch):
+    old = _copy(); a, b = ST.first_list()[:2]; assert go()["title"] == a["title"]; paid = [d for d in quick if d[0] == "pictures"]
+    PUB._fake_put("youtube", "vPut", sent={"snippet": {"title": a["title"]}, "status": {"privacyStatus": "public"}}, at=core.iso(NOW + H(3)))      # it went out
+    _put_back(old); r = go(now=NOW + H(24)); assert r["ok"] and r["title"] == b["title"], r["title"]      # RED: the first story, paid and made again
+    assert len([d for d in quick if d[0] == "pictures"]) == len(paid) + 1 and [d[1] for d in quick if d[0] == "voice"] == [a["title"], b["title"]]
+    row = next(x for x in core.store().rows("Specials") if x["title"] == a["title"]); assert row["yt_id"] == "vPut" and row["status"] == "POSTED" and row["made"] == core.iso(NOW + H(3)) and row["slate"] == ST.MARK + a["id"]
+    assert len(CARDS("ledger_miss")) == 1 and "not made or posted again" in CARDS("ledger_miss")[0]["text"] and NT.klass("ledger_miss") == NT.INFORM
+    assert go(now=NOW + H(48))["title"] == ST.first_list()[2]["title"] and REL.settle(NOW + H(49)) is not None and len([x for x in core.store().rows("Specials") if x["title"] == a["title"]]) == 1
+
+def test_a_channel_that_cannot_be_read_stops_no_film(quick, monkeypatch):
+    monkeypatch.setattr(PUB, "uploads", lambda: (_ for _ in ()).throw(RuntimeError("YouTube channels 503"))); assert go()["title"] == ST.first_list()[0]["title"]

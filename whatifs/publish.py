@@ -191,28 +191,35 @@ def orphan(script_sha, kind="long", now=None):
 def _fake_uploads():
     d = os.path.join(WORK, "_platform"); fs = sorted(os.listdir(d)) if os.path.isdir(d) else []
     ids = [f[len("youtube_"):-len(".json")] for f in fs if f.startswith("youtube_") and f.endswith(".json")]
-    return [(v, ((_fake_get("youtube", v).get("sent") or {}).get("snippet") or {}).get("title"), "") for v in ids]
+    return [(v, ((_fake_get("youtube", v).get("sent") or {}).get("snippet") or {}).get("title"), _fake_get("youtube", v).get("at") or "") for v in ids]
 
 def on_channel(title, since=None):
     """The id of the newest of the channel's last 50 uploads with exactly this title that no record holds ("" = none): for a Short whose run died between the
     upload and every record of it (release._look_for). since = when that run began: an older upload is not it (ten minutes are allowed for the clocks).
     Two reads, two quota units; the channel's own sign-in also shows its private videos. A read that fails raises: never "not there" on a guess."""
+    return unheld(title, since)[0]
+
+def uploads():
+    """The channel's last 50 uploads, newest first: [(id, title, when it was published)]. Raises when they cannot be read."""
+    if FAKE: return _fake_uploads()
+    def ask(what, **q):
+        r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
+        if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
+        return r.json()["items"]
+    pl = ask("channels", part="contentDetails", mine="true")[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    return [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)]
+
+def unheld(title, since=None):
+    """`on_channel` with the time it was published: (id, time or None), ("", None) = none."""
     want = " ".join(str(title or "").split()); st = store()
-    if not want: return ""
-    if FAKE: ups = _fake_uploads()
-    else:
-        def ask(what, **q):
-            r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
-            if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
-            return r.json()["items"]
-        pl = ask("channels", part="contentDetails", mine="true")[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        ups = [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)]
+    if not want: return "", None
+    ups = uploads()
     from whatifs.core import parse_iso
     held = {str(r.get(k)) for tab, k in (("Episodes", "yt_id"), ("Specials", "yt_id"), ("Release_Sheet", "native_id")) for r in st.rows(tab) if r.get(k)}
     for vid, t, at in ups:                                          # newest first, as YouTube lists them
         at = parse_iso(at)
-        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): return vid
-    return ""
+        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): return vid, at
+    return "", None
 
 def _ask_unknown(st, mark):
     """PATCH2 P1: ask the session an unknown upload left (`mark` = its ledger row's yt_id, "upload_unknown <bytes> <session>"). It holds the whole
@@ -452,7 +459,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if why: raise RuntimeError(f"YouTube start 400: {why} (offline stand-in)")
         later = bool(_fault("youtube", "refuse_paid")) and body.pop("paidProductPlacementDetails", None) is not None      # v12 DRIFT S7: the stand-in refuses the insert field
         vid = "FAKE_" + os.path.basename(path); mark = _ledger_open("short" if short else "long", fsha, script_sha, os.path.getsize(path), FAKE_SESSION + vid, now) if led else ""
-        _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet)
+        _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, at=iso(now or now_utc()))
         if led: _ledger_done(mark, vid, "short" if short else "long", fsha, script_sha, now)
         if later and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246)
         if gate:
