@@ -1340,7 +1340,7 @@ def email_mime(to, subject, html):
     """Dashboard redesign (BRIEF, E-mails): every mail in ONE template. The inbox subject says what happened and whether he must act (the state word
     after the old "[Reality Engine] " prefix); the body is `email_html`. WHEN and WHETHER a mail goes is unchanged: only its look and words."""
     state = mail_state(subject, html); head = _mail_head(subject, html)
-    word = "" if head.upper().startswith("URGENT") else MAIL_STATES[state][2]
+    word = "" if head.upper().startswith(("URGENT", "NEEDS YOU:")) else MAIL_STATES[state][2]
     m = MIMEMultipart("alternative"); m["To"] = to; m["Subject"] = "[Reality Engine] " + word + head
     m.attach(MIMEText(email_html(subject, html), "html")); return m
 
@@ -1371,6 +1371,7 @@ def _mail_head(subject, html=""):
 def mail_state(subject, html):
     """act = something stopped or is urgent; ask = he is asked to tap, pick or recharge (an answer link in the mail always asks); info = nothing to do."""
     s = str(subject)
+    if s.startswith("Needs you: "): return "ask"      # notify.mail_subject: a brief that names the card that waits for him
     if _MAIL_ACT.search(s): return "act"
     if _ACT_LINK.search(str(html)) or _MAIL_ASK.search(s): return "ask"
     return "info"

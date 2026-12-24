@@ -106,6 +106,15 @@ def head(kind="daily", now=None):
     from whatifs import notify as NT, scoreboard as SB
     now = now or now_utc(); loc = now.astimezone(IST)
     lines = [f"{'Weekly' if kind == 'weekly' else 'Morning'} message, {loc:%a %d %b}"]
+    need = sorted(NT.waiting(), key=lambda r: str(r.get("expires_at") or "9999"))      # 24 Dec 2026: what waits for him stands first, by its name, before every figure
+    first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
+    lines.append(f"Needs you: {len(need)}" + (f" - first: {NT.first_card(now)}" if need else "") + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
+    for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r) and not NT.hushed(r)]:      # DASH1 L: one past its lapse is listed nowhere
+        lines.append("ALARM open: " + NT.whole((NT.headline(r) + ": " if NT.stand(r) else "") + str(r.get("text") or ""), 120))
+    try:                                                                              # 24 Dec 2026: a day on which a film was held is never passed over
+        from whatifs import remake as RMK
+        if (hl := RMK.morning(now)): lines.append(hl)
+    except Exception as e: log(f"the morning head's line about a held film was not built: {scrub(e)[:120]}", "WARN")
     try: sb = SB.line(now)
     except Exception as e: sb = ""; log(f"the morning head's scoreboard line was not built: {scrub(e)[:120]}", "WARN")
     if sb: lines.append(sb)
@@ -115,11 +124,6 @@ def head(kind="daily", now=None):
             wk = next((l[2:] for l in OV.render("numbers", OV.build()).splitlines() if l.startswith("- ")), "")
             if wk: lines.append("This week: " + wk)
         except Exception as e: log(f"the weekly head's numbers were not built: {scrub(e)[:120]}", "WARN")
-    for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]:      # DASH1 L: one past its lapse is listed nowhere
-        lines.append("ALARM open: " + NT.whole(r.get("text") or "", 120))
-    need = sorted(NT.waiting(), key=lambda r: str(r.get("expires_at") or "9999"))
-    first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
-    lines.append(f"Needs you: {len(need)}" + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     money = sorted([r for r in NT.open_rows() if r.get("kind") in ("topup", "expiry") and not NT.stale(r)], key=lambda r: str(r.get("created") or ""), reverse=True)      # FACE2 F2: the newest first,
     money = [r for i, r in enumerate(money) if r.get("kind") != "topup" or not any(x.get("kind") == "topup" for x in money[:i])]                   # one top-up line: the newest says today's state
     lines += [NT.whole(r.get("text") or "", 120) for r in money][:2]
@@ -192,7 +196,7 @@ def _send_new(kind="daily", now=None):
     did += own_lines(now) if kind == "weekly" else []
     try: text = top + ("\n\n*Done by itself this week*\n" + "\n".join("- " + x for x in did) if did else "") + "\n\n" + whole(now)
     except Exception as e: text = top; log(f"the {kind} message's groups were not built - the mail carries the head alone: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA2-12b, R1-101): a raise here left the day unstamped and re-sent the billed push at every tick
-    try: mailed = bool(PUB.email(f"Reality Engine {kind} brief", "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
+    try: mailed = bool(PUB.email(NT.mail_subject(f"{kind} brief", now), "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
     except Exception as e: log(f"{kind} message e-mail failed: {scrub(e)[:120]}", "WARN")
     if took or mailed:
         if kind == "weekly":                                                      # UPDATE 1 U11: a not-done line that WENT leaves; one the head's cut left out waits for next week
@@ -217,9 +221,9 @@ def _due_again(rows, now, day):
     said = {a: b for a, _e, b in (x.partition("=") for x in str(S("NEEDS_SAID") or "").split(",")) if parse_iso(f"{b}T00:00:00Z")}      # what cannot be read counts as not said
     rows = [x for r in rows for x in (r.get("rows") or [r])]; k = lambda r: f"{r.get('id')}:{r['kind']}" if str(r.get("id")).startswith("bal:") else str(r.get("id"))      # a balance that goes from low to empty is new
     def why(r):
-        last = said.get(k(r)); end = parse_iso(r.get("expires_at"))
-        if not last or (end and now <= end <= now + dt.timedelta(hours=24)): return True
-        return NT.stops(r) and (day - dt.date.fromisoformat(last)).days >= NT.AGAIN_DAYS
+        last = said.get(k(r)); end = parse_iso(r.get("expires_at")); alarm = NT.klass(r.get("kind")) == NT.ALARM      # an alarm is said by its own push and its own reminders, never a second time by this list
+        if not last and not alarm or (end and now <= end <= now + dt.timedelta(hours=24)): return True
+        return not alarm and NT.stops(r) and (day - dt.date.fromisoformat(last)).days >= NT.AGAIN_DAYS
     go = any([why(r) for r in rows])
     return go, ",".join(f"{k(r)}={day.isoformat() if go else said[k(r)]}" for r in rows if go or k(r) in said)
 

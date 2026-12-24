@@ -640,14 +640,15 @@ function healthState() {      // green ONLY when runs were read, the reading is 
 }
 const balRows = () => (((S.balances || {}).rows) || []).filter(b => b && typeof b === "object");
 function status() {           // ONE word for the whole business: PROBLEM, PAUSED, NEEDS YOU or RUNNING (colour + icon + word)
-  const e = S.engine || {}, hs = healthState(), al = S.alarms || [];
+  const e = S.engine || {}, hs = healthState(), al = (S.alarms || []).filter(a => !a.hushed), needs = Array.isArray(S.needs) ? S.needs.filter(x => !ruled[x.id]) : null;      // an alarm that mostly heals by itself is no PROBLEM on its first day: it stands under "For your information"
   const open = (S.docket || []).filter(c => !ruled[c.id]).length, empty = balRows().filter(b => b.state === "EMPTY"), low = balRows().filter(b => b.state === "LOW");
-  if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: plural(al.length, "alarm") + " open - read " + (al.length > 1 ? "them" : "it") + " below." };
+  if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: (al[0].name ? al[0].name + (al.length > 1 ? " and " + (al.length - 1) + " more" : "") : plural(al.length, "alarm") + " open") + " - read " + (al.length > 1 ? "them" : "it") + " below." };
   if (empty.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: `${empty[0].name} has no money left: new videos wait until you recharge it.` };
   if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. Health, under More, says which." };
   if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Nothing new is made or released until you resume." };
   if (!S.engine) return { k: "none", word: "NO DATA", icon: "dash", line: "The pipeline has not sent its state yet." };
-  const n = open + low.length;
+  if (needs && needs.length) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: "First: " + needs[0].title + (needs.length > 1 ? " (and " + (needs.length - 1) + " more below)" : "") };      // the same list as below, its first card by name
+  const n = needs ? 0 : open + low.length;
   if (n) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: (n === 1 ? "One thing waits" : n + " things wait") + " for you below. Each has a safe default." };
   return { k: "ok", word: "RUNNING", icon: "check", line: "Videos are being made and released on schedule." };
 }
@@ -668,7 +669,7 @@ function statusCard() {        // the status strip: pill and Pause on one row, h
   return `<div class="card status">
     <div class="head"><span class="pill ${st.k}" role="status">${ICON[st.icon]}${st.word}</span>
       ${S.engine ? `<button class="btn ${paused ? "good" : "ghost"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button>` : ""}</div>
-    ${st.k === "ok" || st.k === "needs" ? "" : `<p class="line">${esc(st.line)}</p>`}
+    ${st.k === "ok" || st.k === "needs" && !Array.isArray(S.needs) ? "" : `<p class="line">${esc(st.line)}</p>`}
     <p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>
     ${hs.note && hs.k !== "ok" ? `<p class="small muted" style="margin:0">${esc(hs.note)}</p>` : ""}
     <p class="fact muted">${nextLine}</p>
