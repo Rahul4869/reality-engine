@@ -81,8 +81,9 @@ MONEY = ("PUSH_MONEY", "PUSH_WROTE", "PUSH_SAVED", "MONTH_CAP_OVERRIDES", "BUDGE
 
 @pytest.fixture
 def his_cells(live, setting):
-    """The cells as they stand in his Sheet: the push on since December, his Rs 20,000 tap made, 12 a month in the plan's own cell, paused until his Resume."""
-    for k, v in (("PUSH_ON", "TRUE"), ("PUSH_OFFERED", "2026-12-14 A1"), ("PUSH_WROTE", "2026-12=6400,2027-01=9000"), ("PUSH_SAVED", ""), ("MONTH_CAP_OVERRIDES", "2026-12=15203"), ("BUDGET_ALL_IN_INR", "13500"), ("GITHUB_MONTH_MOST_INR", "250"),
+    """The cells as they stand in his Sheet: the push on since December, his Rs 20,000 tap made, 12 a month in the plan's own cell, paused until his Resume. The older road: while every Short is a story no count ends a month and
+    the card asks him nothing (board row 5: tests/test_monthcount_24dec.py)."""
+    for k, v in (("STORY_ON", "FALSE"), ("PUSH_ON", "TRUE"), ("PUSH_OFFERED", "2026-12-14 A1"), ("PUSH_WROTE", "2026-12=6400,2027-01=9000"), ("PUSH_SAVED", ""), ("MONTH_CAP_OVERRIDES", "2026-12=15203"), ("BUDGET_ALL_IN_INR", "13500"), ("GITHUB_MONTH_MOST_INR", "250"),
                  ("BUDGET_FLOOR_INR", "13250"), ("BUDGET_CEILING_INR", "13250"), ("BUDGET_ALL_TAP_AT", "2026-12-20T10:00:00Z 20000"), ("SPLIT_ON", "TRUE"), ("PAUSED", "TRUE")): setting(k, v)
 
 def _resume():

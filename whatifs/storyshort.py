@@ -476,6 +476,7 @@ def faults(st, past=()):
     elif unnamed(st): add("topic", f"the film's topic ({', '.join(repr(w) for w in st['topic_words'])}) is not named in {', '.join(unnamed(st))}: say one of these words there, plainly")
     a = again(st, past)
     if a: add("again", f"this is the story of '{a}' again")
+    from whatifs import storysame as SAME; out += SAME.faults(st, past)
     return out
 
 def broken(found): return [f"{say}" for code, say in found if code in BROKEN]

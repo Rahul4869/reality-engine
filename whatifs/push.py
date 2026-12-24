@@ -364,9 +364,10 @@ END_KEY, END_LAST_DAYS = "push|noend", 7
 def ask_end(now=None):
     """Row 28: ONE card at his Resume and, unanswered, once more in the push's last week: may the count go on after its last day? Only his tap writes the word; silence lets the date end it.
     His money limits are not touched by either answer."""
-    from whatifs import notify as NT
+    from whatifs import makeup as MU, notify as NT
     from whatifs.manage import paused
     now = now or now_utc()
+    if MU.no_count(): NT.close_key(END_KEY, "no count ends a month any more"); return None      # board row 5: the films go on as the money pays them, whatever he would answer
     if not on(now) or endless() or paused(): return None
     end = dt.date.fromisoformat(_until()); left = (end - dt.date.fromisoformat(_today(now))).days; asked = [r for r in store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith(END_KEY)]
     key = END_KEY + ("|last" if left <= END_LAST_DAYS else "")
