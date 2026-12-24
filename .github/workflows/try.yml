@@ -1,0 +1,33 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_shoes_24dec.py tests/test_storylayer_24dec.py tests/test_story_run.py tests/test_story_write.py tests/test_story_voice.py tests/test_s1j_calibrate.py tests/test_s1j_code_half.py tests/test_ow8_pace.py tests/test_beat_22dec.py"
+          - "tests/test_b1b_second_look.py tests/test_c2_long_stop.py tests/test_duet25_mends_t6t8.py tests/test_hitjoin_22dec.py tests/test_job45_stills_gate.py tests/test_job53_janfit.py tests/test_judge_here.py tests/test_k2_losses.py tests/test_lasting_voices_22dec.py tests/test_m5_voice_roads.py tests/test_m9_public_door.py tests/test_m_judge_ready.py tests/test_onepr_d.py tests/test_ow2_remake.py tests/test_ow8_pace.py tests/test_rehearse_22dec.py tests/test_s1d_joins.py tests/test_s1z_fit.py tests/test_slate_back_22dec.py tests/test_story_run.py tests/test_storylayer_24dec.py tests/test_t3_george.py tests/test_third_t9.py "
+          - "tests/test_stage1_five.py tests/test_stage1_form.py tests/test_stage1_first.py tests/test_stage1_road.py tests/test_stage1_life.py tests/test_pr68_mends_24dec.py tests/test_docs_current.py tests/test_v12_b0b.py tests/test_story_pics.py tests/test_story_sound.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
