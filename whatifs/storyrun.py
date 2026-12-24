@@ -2,7 +2,7 @@
 # shorts2.run comes here while the cell STORY_ON is TRUE, after the questions every paid start is asked (the door, the voice cells, the upload check). Everything round the film is the Shorts' own: the cadence, a
 # winner's follow-up, the money door, the record, Drive, the ladder, his card, Publishing. New here: what a story costs, its plan and its film, and which of the old checks it is asked. Only a broken film is held.
 from __future__ import annotations
-import datetime as dt, json, os, re, shutil, subprocess, tempfile
+import copy, datetime as dt, json, os, re, shutil, subprocess, tempfile
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
 
@@ -130,11 +130,11 @@ def cover_file(st, got, ep, wd):
         except Exception as e: log(f"the cover of Short {ep} was not drawn from {what} ({scrub(e)[:100]})", "WARN", ep)
     return ""
 
-def film(st, v, pl, got, ep, wd):
-    """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}."""
+def film(st, v, pl, got, ep, wd, under=0.0):
+    """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}. under = so many dB further below the voices than ever lies the rest (_mended)."""
     from whatifs import shorts2 as SH, shortab as AB, specials as SP
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
-    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); mst = AB.master(snd, units)
+    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); SS.loud(snd); mst = AB.master(snd, units)
     ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
@@ -223,7 +223,7 @@ def judged(made, st, v, pl, rec, ep, wd):
     if not g["ok"]: return g                                    # it is held already: no look is paid for
     sg = VIEW.seen(st, made["path"], STRG.look(made["path"], st["title"], st["title"], ep, wd), ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep); rec["stranger"] = MK.film(rec["stranger"], made["path"], st, v["timeline"]["units"], ep)      # notes, no gate
     x = CON.run("short_file", {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"]["units"], "sound": made["sound"], "format": FORM, "plan": pl}, "stranger": sg}, ep, only=[CON.p_short_stranger])
-    return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"], "lost": sg if sg.get("lost") else None}
+    return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"], "lost": sg if sg.get("lost") else None, "eye": "" if x["ok"] else str(sg.get("why") or "")}
 
 
 # ------------------------------------------------------------------ the next posting slot
@@ -409,7 +409,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         except Exception: PICS.save(st, ep, wd); raise
         CG.reconcile(ep, planned, "short story")
         gf = judged(made, st, v, pl, rec, ep, wd)
-        if gf.get("lost"): st, sc, made, gf = _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes)
+        if not gf["ok"]: st, sc, made, gf = _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes)
         PICS.spent(st); SH.step(ep, "file", "1" if gf["ok"] else "h")
         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now)
     except Exception as e:
@@ -417,22 +417,92 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         try: return _ends(ep, key, now, f"the Short failed ({scrub(e)[:100]})", rec, "FAILED", tell=say("story" if isinstance(e, ST.Held) else "money" if isinstance(e, G.NoRoom) else "outside"))
         except Exception: return {"ok": False, "why": scrub(e)[:200]}
 
-def _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes):
-    """Two viewers did not understand the finished film: its one or two weakest pictures are told anew and made once more, everything else of it stays, and it is judged again. Never twice. (the story, its script, the film, its gate) - those of
-    the first film when nobody has a better picture, or the money or the job's time says no."""
-    from whatifs import shorts2 as SH, storypics as PICS, storyview as VIEW, stranger as STRG
+DEEPER_DB = 6.0                         # a line that is drowned, a silence that is not silent: what lies under the voices goes down by so much, and no picture is made
+BRIGHT_END = {"draw": "The very last moment is bright and clear, and things still move in it.", "faults": []}
+
+def _wrong(gf, st, pl, made, ep, wd):
+    """The ONE thing that is wrong with a finished film and can be mended from what is paid: {"said", and "story": told anew | "wrong": {("picture" | "clip", shot): what to draw instead} | "under": dB}. None = it is more than one thing, or one that
+    nothing here mends (its length, its loudness, the whole of it)."""
+    from whatifs import remake as RMK, storyview as VIEW
+    if gf.get("lost"):
+        two = VIEW.anew(st, gf["lost"], ep); return {"story": two, "said": "two viewers did not understand " + " and ".join(VIEW.POINTS[k] for k in gf["lost"]["lost"]) + ": its weakest pictures were made anew"} if two else None
+    if not RMK.on() or len(gf["failed"]) != 1: return None
+    what, why = gf["failed"][0][0], str(gf["failed"][0][1]); said = why[:160] + ": that alone was made anew"
+    if what == "story_sound": return {"under": DEEPER_DB, "said": said} if re.search("are drowned|is not silent", why) and not re.search("LUFS loud|nothing is heard|could not be", why) else None
+    if what == "ends_clean" or what == "story_film" and why.startswith("it ends in a fade") and ";" not in why: x = VIEW.piece(st, pl, len(pl["shots"])); return {"wrong": {x: BRIGHT_END}, "said": said} if x else None
+    if what == "look_ok" or what == "short_stranger" and gf.get("eye") and all("deformed face" in p for p in gf["eye"].split("; ")): x = VIEW.where(st, pl, made["path"], why, ep, wd); return {"wrong": x, "said": said} if x else None
+    return None
+
+def _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes):
+    """ONE thing is wrong with the finished film (_wrong): that is made once more, everything else of it stays, and it is judged again. Never twice, and never for more than a third of a new film (storypics.once_more). (the story, its script, the film,
+    its gate) - those of the first film when nothing here mends it, or the money or the job's time says no."""
+    from whatifs import remake as RMK, shorts2 as SH, storypics as PICS, stranger as STRG
     from whatifs.manage import paused
-    left = SH.time_left_min(); was = made["path"] + ".first"
-    if (left is not None and left < SH.MAKE_MIN) or (ep not in SH._TRIAL and paused()): log(f"Short {ep}: no time is left to make its weak pictures anew", "WARN", ep); return st, sc, made, gf
-    two = VIEW.anew(st, gf["lost"], ep)
-    if two is None or not PICS.once_more(two, v["secs"], ep, wd): return st, sc, made, gf
-    shutil.copyfile(made["path"], was)
+    left = SH.time_left_min(); was = made["path"] + ".first"; first = st, sc, made, gf
+    if (left is not None and left < SH.MAKE_MIN) or (ep not in SH._TRIAL and paused()): log(f"Short {ep}: no time is left to mend it", "WARN", ep); return first
+    m = _wrong(gf, st, pl, made, ep, wd)
+    if not m: return first
+    two = m.get("story") or copy.deepcopy(st); low = {"under": m["under"]} if "under" in m else {}
+    if not low and not PICS.once_more(two, v["secs"], ep, wd, m.get("wrong")): return first
+    shutil.copyfile(made["path"], was); RMK.note(ep, m["said"])
     try:
-        got = PICS.make(two, v["secs"], ep, wd); film2 = film(two, v, pl, got, ep, wd); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut")); rec["stranger"] = STRG.record(rec.get("stranger"), "first_film", gf["lost"]); gf2 = judged(film2, two, v, pl, rec, ep, wd)
-    except Exception as e: log(f"Short {ep}: its weak pictures could not be made anew ({scrub(e)[:160]}): the first film stays held", "WARN", ep); os.replace(was, made["path"]); return st, sc, made, gf
+        if not low: got = PICS.make(two, v["secs"], ep, wd); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut"))
+        film2 = film(two, v, pl, got, ep, wd, **low)
+        if gf.get("lost"): rec["stranger"] = STRG.record(rec.get("stranger"), "first_film", gf["lost"])
+        gf2 = judged(film2, two, v, pl, rec, ep, wd)
+    except Exception as e: log(f"Short {ep}: it could not be mended ({scrub(e)[:160]}): the first film stays held", "WARN", ep); os.replace(was, made["path"]); return first
     for s, x in zip(pl["shots"], ST.shots(two)): s["picture"] = x["start"]
-    ST.reopened(two, ep, [*notes, "two viewers did not understand " + " and ".join(VIEW.POINTS[k] for k in gf["lost"]["lost"]) + ": its weakest pictures were made anew"])
-    return two, dict(ST.script(two), story_notes=notes, frame_zero=sc["frame_zero"]), film2, gf2
+    ST.reopened(two, ep, [*notes, m["said"]]); log(f"Short {ep}: {m['said']}; judged again: {'whole' if gf2['ok'] else 'still held'}", episode=ep)
+    return two, dict(ST.script(two), story_notes=notes, frame_zero=sc.get("frame_zero")), film2, gf2
+
+def again(ep, why):
+    """THE FILM JUDGE SAID NO (publicdoor.sweep) to a made story film nobody can see yet: when it is for ONE thing that can be mended, that is made once more from the film's own archives (_mended), out of the film's own money, and the new file takes the
+    place of the old one on its record. Its path, for the judge's second look, or "" - it is no such film, it was mended before, or it is not whole yet."""
+    from whatifs import governor as G, ladder as LAD, release as REL, remake as RMK, shorts2 as SH, storypics as PICS
+    no = re.findall(r"(\w+) is a no", str(why)); rec = next((dict(r) for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
+    if not rec or not ST.told(rec) or not RMK.on() or len(no) != 1 or no[0] not in ("look_ok", "ends_clean") or not step.get("footage") or any(str(rec.get(k) or "").strip() for k in ("yt_id", "ig", "fb")): return ""
+    steps = {**RMK._steps(rec), **(SH._STEPS_SEEN.get(ep) or {})}
+    if steps.get("remake"): log(f"Short {ep}: the film judge said no, and it was mended once already", "WARN", ep); return ""
+    SH._STEPS_SEEN[ep] = steps; os.makedirs(WORK, exist_ok=True); wd = tempfile.mkdtemp(prefix=ep + "_mend_", dir=WORK); G.film_starts([ep])
+    try:
+        st, pl, v = _archived(step["footage"], wd); path = os.path.join(wd, f"{ep}.mp4"); shutil.copyfile(REL.master(rec)[0], path)
+        if not PICS.brought(st, wd): return ""
+        RMK.note(ep, "begun: " + str(why)[:120]); SH._put({"id": ep})      # before anything is paid: a job that is cut off here does not mend it a second time
+        gf = {"ok": False, "failed": [(no[0], str(why))], "rows": []}; st, sc, made, gf2 = _mended(st, {}, {"path": path}, gf, v, pl, _parts(pl, wd), rec, ep, wd, [])
+        if gf2 is gf: SH._STEPS_SEEN[ep].pop("remake", None); SH._put({"id": ep}); return ""      # nothing was made: it was refused once, not twice (remake.week)
+        if not gf2["ok"]: return ""
+        new = {k: x for k, x in SH._keep_master(ep, made["path"], None, now_utc()).items() if k in ("file", "sha")}
+        if "file" not in new: return ""      # Drive took no copy: only the first film can be had tomorrow
+        SH._put({"id": ep, "stranger": rec.get("stranger") or "", **new}); _card_shows(ep, rec.get("file"), new["file"])
+        if foot := LAD.keep(ep, wd, sc, pl, v["timeline"]): store().update(LAD.TAB, "id", ep, {"footage": foot})
+        return made["path"]
+    finally: G.film_over()
+
+def _card_shows(ep, was, new):
+    """His open card links to the film that goes out, not to the one before it was mended."""
+    a, b = (str(x or "").replace("drive:", "") for x in (was, new))
+    try:
+        for r in store().rows("Owner_Actions"):
+            if a and r.get("status") == "OPEN" and str(r.get("episode_id")) == ep and a in str(r.get("text")): store().update("Owner_Actions", "id", r["id"], {"text": str(r["text"]).replace(a, b)})
+    except Exception as e: log(f"Short {ep}: his card still links to the film before it was mended ({scrub(e)[:100]})", "WARN", ep)
+
+def _archived(footage, wd):
+    """(the story, the plan, the voices) of a made film from its archive (ladder.keep), its files on this job's disk. ValueError with the reason when it cannot be put together from it."""
+    import zipfile
+    from whatifs import publish as PUB
+    os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "kept.zip"); PUB.drive_download(footage, z); p = lambda n: os.path.join(wd, n)
+    with zipfile.ZipFile(z) as f:
+        for n in f.namelist():
+            if re.fullmatch(r"c\d+(_laid)?\.mp4|f\d+\.png|voice\.wav|short\.json", n): f.extract(n, wd)
+    d = json.load(open(p("short.json"), encoding="utf-8")); st, pl = (d.get("script") or {}).get("story"), d["plan"]
+    if not st: raise ValueError("it is no story of the story road")
+    if not os.path.exists(p("voice.wav")): raise ValueError("its voices are not in its archive")
+    return st, pl, {"wav": p("voice.wav"), "timeline": d["timeline"], "seconds": pl["seconds"], "clock": [{"beat": s["beat"] + 1, "start": s["start"], "end": s["end"]} for s in pl["shots"]], "secs": [round(s["end"] - s["start"], 3) for s in pl["shots"]]}
+
+def _parts(pl, wd):
+    """The clips and pictures of a made film as storypics.make hands them over, from its archive."""
+    p = lambda n: os.path.join(wd, n)
+    return {"clips": [p(s.get("clip") or f"c{s['i']}.mp4") for s in pl["shots"]], "pictures": [p(f"f{s['i']}.png") for s in pl["shots"]], "by_code": [s["i"] + 1 for s in pl["shots"] if s.get("type") == "still"]}
 
 def _title(key): return next((str(r.get("title") or "") for r in store().rows("Specials") if str(r.get("id")) == key), "")
 
@@ -450,23 +520,17 @@ def _told(ep, why, brk):
 def remix(ep, wd=None):
     """THE SOUND ANEW, for nothing (24 Dec 2026), by hand: a made film nobody can see yet is put together once more from its archive (ladder.keep): its own clips, voices and captions, with the sound today's story, library and code give it.
     No model and no seller is asked. The new file takes the film's place on its record only when its sound is whole; the old one stays in Drive. {"ok", "path", "was"} or {"ok": False, "why"}."""
-    import zipfile
     from whatifs import ladder as LAD, publish as PUB, release as REL
     no = lambda why: (log(f"Short {ep} got no new sound: {why}", "WARN", ep), {"ok": False, "why": why})[1]
     rec = next((r for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
     if not rec or not rec.get("made") or not step.get("footage"): return no("no such film with an archive")
     if any(str(rec.get(k) or "").strip() for k in ("yt_id", "ig", "fb")): return no("it is public: its file stays as people saw it")
-    os.makedirs(WORK, exist_ok=True); wd = wd or tempfile.mkdtemp(prefix=ep + "_sound_", dir=WORK); os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "kept.zip"); PUB.drive_download(step["footage"], z)
-    with zipfile.ZipFile(z) as f:
-        for n in f.namelist():
-            if re.fullmatch(r"c\d+(_laid)?\.mp4|f\d+\.png|voice\.wav|short\.json", n): f.extract(n, wd)
-    p = lambda n: os.path.join(wd, n); d = json.load(open(p("short.json"), encoding="utf-8")); st, pl = (d.get("script") or {}).get("story"), d["plan"]
-    if not st: return no("it is no story of the story road")
-    if not os.path.exists(p("voice.wav")): return no("its voices are not in its archive")
+    os.makedirs(WORK, exist_ok=True); wd = wd or tempfile.mkdtemp(prefix=ep + "_sound_", dir=WORK)
+    try: st, pl, v = _archived(step["footage"], wd)
+    except ValueError as e: return no(str(e))
     today = next((x for x in ST.first_list() if x["id"] == st.get("id")), None)
     if today and len(today["beats"]) == len(st["beats"]): st = dict(st, beats=[dict(b, sound=t["sound"]) for b, t in zip(st["beats"], today["beats"])])
-    v = {"wav": p("voice.wav"), "timeline": d["timeline"], "seconds": pl["seconds"], "clock": [{"beat": s["beat"] + 1, "start": s["start"], "end": s["end"]} for s in pl["shots"]]}
-    made = film(st, v, pl, {"clips": [p(s.get("clip") or f"c{s['i']}.mp4") for s in pl["shots"]], "pictures": [p(f"f{s['i']}.png") for s in pl["shots"]], "by_code": [s["i"] + 1 for s in pl["shots"] if s.get("type") == "still"]}, ep, wd)
+    made = film(st, v, pl, _parts(pl, wd), ep, wd)
     bad, found = heard(made, v["timeline"]["units"])
     if bad: return no(bad)
     fid = str(PUB.drive_upload(made["path"], f"{ep}_sound.mp4", public=False)[0]); was = str(rec.get("file") or "")
