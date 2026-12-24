@@ -67,11 +67,13 @@ def test_a_story_says_how_it_is_built():
     assert ST.read(dict(raw(), built="rule"))["built"] == "rule" and ST.read(dict(raw(), built="chain"))["built"] == "chain" and "built" not in ST.read(dict(raw(), built="x")) and "built" not in ST.read(raw())
     assert '"built": ' in ST.form() and all(x.get("built") in ("rule", "chain") for x in _ready()) and any(x["built"] == "rule" for x in _ready())
 
-def test_four_rule_stories_among_the_last_nine_and_the_next_is_built_otherwise():
+def test_four_rule_stories_among_the_last_nine_and_the_next_is_built_otherwise(monkeypatch):
+    monkeypatch.setattr(ST, "first_list", lambda: [])      # what lies ready is counted too (GAP A row 2): here nothing does
     _told(3, built="rule"); assert "NOT THIS TIME" not in ST.ask_words(); _told(1, built="rule"); assert "NOT THIS TIME: 4 of our last 4 stories were built on a rule whose catch is the twist" in ST.ask_words()
     _told(6); assert "whose catch is the twist: tell" not in ST.ask_words()      # only three of the last nine are left
 
-def test_four_that_end_with_her_and_somebody_else_finds_him():
+def test_four_that_end_with_her_and_somebody_else_finds_him(monkeypatch):
+    monkeypatch.setattr(ST, "first_list", lambda: [])
     st = ST.read(copy.deepcopy(RAW)); st["figures"][0]["id"] = "MAYA"; st["beats"][-1]["figures"] = ["MAYA"]
     for i in range(4): ST.keep(dict(st, id=f"y{i}", title=f"y{i}"), f"Y{i}")
     assert "NOT THIS TIME: 4 of our last 4 stories end with him and MAYA" in ST.ask_words()

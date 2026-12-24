@@ -63,7 +63,7 @@ def test_an_untrue_line_a_long_calm_a_lost_hero_and_an_unfelt_body_are_mended_in
 
 @pytest.mark.parametrize("k, said", [("untrue", "his lies lift him"), ("all_well", "from second 20 to second 33"), ("hero_gone", "from second 12 to second 23")])
 def test_an_untrue_line_a_long_calm_and_a_lost_hero_are_heavy(asked, k, said):
-    asked.say.update(NOTE, story_writer=[told(1), told(2), told(3)], story_reader=[{k: NEW[k]}]); st, notes = ST.write("S1"); assert st["why_twice"] == "version 3" and notes == [] and said in asked.log[4][2]
+    asked.say.update(NOTE, story_writer=[told(1), told(2), told(3)], story_reader=[{k: NEW[k]}, {}]); st, notes = ST.write("S1"); assert st["why_twice"] == "version 3" and notes == [] and said in asked.log[4][2]
 
 def test_what_no_body_feels_or_one_sense_misses_is_a_note(asked):
     asked.say.update(NOTE, story_writer=[told(1), told(2)], story_reader=[{k: NEW[k] for k in ("unfelt", "one_sense")}]); ST.write("S1"); assert roles(asked) == ["story_writer", "jury", "story_writer", "story_reader"]      # not heavy: no third version is paid
