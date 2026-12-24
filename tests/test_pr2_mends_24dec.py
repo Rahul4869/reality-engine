@@ -22,3 +22,13 @@ def test_a_story_waits_for_the_next_day_of_another_short(monkeypatch, setting, h
 def test_a_long_video_and_a_short_of_another_kind_keep_the_hours_between_films_alone(monkeypatch, setting):
     monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: False); _short(monkeypatch, setting, "SHDAY5"); _long("SCHEDULED", 6); _story("SHDAY5"); assert REL._same_day("SHDAY5", NOW) is False      # the long video of a set and its day's Short
     core.store().update("Specials", "id", "SHDAY5", {"slate": ""}); _up("SHX", 6); assert REL._same_day("SHDAY5", NOW) is False
+
+# ------------------------------------------------------------------ row 51: a story the pipeline invents can have any everyday sound
+def test_the_library_is_large_free_to_use_and_every_file_is_the_one_its_line_names():
+    import hashlib, os
+    from whatifs import storysound as SS
+    lib = SS.library(); assert len(SS.placed()) >= 320 and sum(bool(x.get("place")) for x in lib.values()) >= 50
+    for n, x in lib.items():
+        with open(os.path.join(SS.RECORDED, n + ".ogg"), "rb") as f: assert hashlib.sha256(f.read()).hexdigest() == x["sha256"], n
+        assert x["licence"] == "CC0 1.0" and x["maker"] and x["from"].startswith("freesound.org sound "), n
+    assert {f[:-4] for f in os.listdir(SS.RECORDED) if f.endswith(".ogg")} == set(lib)
