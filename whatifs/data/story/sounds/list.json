@@ -1017,7 +1017,8 @@
    "maker": "RutgerMuller",
    "from": "freesound.org sound 104038",
    "licence": "CC0 1.0",
-   "sha256": "54d17e27050a5635b77f5fa8045fb0572422e55bc51bd79113d12989b76a4616"
+   "sha256": "54d17e27050a5635b77f5fa8045fb0572422e55bc51bd79113d12989b76a4616",
+   "level": 0.6
   },
   {
    "name": "lamp_chain",

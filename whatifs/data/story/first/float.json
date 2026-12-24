@@ -156,9 +156,9 @@
       "at": 2.1
      },
      {
-      "what": "chain",
+      "what": "lamp_chain",
       "shot": 1,
-      "at": 2.3
+      "at": 2.2
      }
     ]
    },
@@ -222,9 +222,14 @@
     "silence": 0,
     "hits": [
      {
-      "what": "flag",
+      "what": "hug_cloth",
       "shot": 1,
-      "at": 0.4
+      "at": 0.3
+     },
+     {
+      "what": "hug_cloth",
+      "shot": 1,
+      "at": 1.1
      },
      {
       "what": "chair_creak",
@@ -478,7 +483,7 @@
       "at": 0.5
      },
      {
-      "what": "rubble",
+      "what": "wood_break",
       "shot": 3,
       "at": 0.7
      },
@@ -551,11 +556,6 @@
       "what": "spoons",
       "shot": 2,
       "at": 0.2
-     },
-     {
-      "what": "sand",
-      "shot": 2,
-      "at": 0.7
      },
      {
       "what": "throat",
@@ -879,11 +879,6 @@
       "what": "cricket",
       "shot": 2,
       "at": 0.4
-     },
-     {
-      "what": "tiles_slide",
-      "shot": 2,
-      "at": 1.0
      },
      {
       "what": "cricket",

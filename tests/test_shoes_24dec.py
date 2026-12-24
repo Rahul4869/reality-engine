@@ -35,8 +35,6 @@ PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures
         ("GRANDMOTHER", "Forty-six!")]),
 }
 TWO = list(PAPER)
-WAITS = {"shoes": {"shoe_squeak", "snort_laugh", "yell_far", "steps_boots", "gulp", "glasses_toast"},      # real recordings that are on their way into the library: left out, never made, until they are there
-         "float": {"chain", "flag", "gulp", "floor_creak", "rubble", "sand", "hug_cloth", "tiles_slide"}}
 OTHER_ORANGE = re.compile(r"\b(?:amber|copper|ginger|rust\w*|peach|pumpkin|tangerine|carrot|apricot|terracotta|brick)\b", re.I)
 
 @pytest.fixture(autouse=True)
@@ -79,11 +77,11 @@ def test_it_has_two_titles_and_one_want_that_is_asked_early_and_answered_late(n)
     assert not re.search(r"neighbour|colour|\bgrey|favourite|whilst|\bmum\b|metre|cosy", " ".join([ST.text(st), st["title"], st["other_title"], st["own_question"], st["send_to"]]), re.I)      # American
 
 @pytest.mark.parametrize("n", TWO)
-def test_the_music_comes_in_once_and_a_sound_is_there_or_waits_for_the_library(n):
+def test_the_music_comes_in_once_and_every_sound_is_a_recording_of_the_library(n):
     st, f = tale(n), raw(n); by = [b["sound"]["music"] for b in st["beats"] for _x in b["shots"]]; a, z = PAPER[n][2]; assert {k for k, m in enumerate(by, 1) if m == "bed"} == set(range(a, z + 1)) and set(by) == {"out", "bed"}
     for b, r in zip(st["beats"], f["beats"]):
         assert len(r["sound"]["hits"]) <= 6 and all(0 <= h["at"] < b["shots"][h["shot"] - 1]["seconds"] for h in r["sound"]["hits"]) and [(h["what"], h["shot"], h["at"]) for h in b["sound"]["hits"]] == [(h["what"], h["shot"], h["at"]) for h in r["sound"]["hits"]]
-    gone = {h["what"] for b in st["beats"] for h in b["sound"]["hits"]} - set(SS.placed()); assert gone <= WAITS[n], gone
+    gone = {h["what"] for b in st["beats"] for h in b["sound"]["hits"]} - set(SS.placed()); assert not gone, gone
     rooms = [b["sound"]["room"] for b in f["beats"] if b["sound"]["room"]]; assert rooms and all(SS.library().get(SS.place(x), {}).get("place") for x in rooms)
 
 @pytest.mark.parametrize("n", TWO)
@@ -111,4 +109,4 @@ def test_the_other_sock_looks_out_of_the_handbag_in_the_last_picture_of_float():
 def test_in_shoes_the_line_is_one_picture_with_and_without_tom_and_the_last_squeak_is_alone():
     st = tale("shoes"); x = ST.shots(st); assert x[10]["same"] == 9 and ST.like(st, 12) == 9 and x[8]["start"] == x[10]["start"] and "CREAM" in x[8]["start"] and "CREAM" not in x[11]["start"] and ST.like(st, 15) == 14
     sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[15]["start"]; last = sc["hits"][-1]
-    assert last[1] == "shoe_squeak" and [h for h in sc["hits"] if h[0] >= begins] == [last] and sc["dead"] == [(pytest.approx(begins, abs=0.05), ST.seconds(st))] and all(b <= begins + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(begins, abs=0.05)
+    assert last[1] == "squeak_up" and [h for h in sc["hits"] if h[0] >= begins] == [last] and sc["dead"] == [(pytest.approx(begins, abs=0.05), ST.seconds(st))] and all(b <= begins + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(begins, abs=0.05)

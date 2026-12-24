@@ -38,10 +38,10 @@ def test_a_story_that_cannot_be_read_stops_only_itself_with_one_line(monkeypatch
     assert [said.count(f"the story {n} ") for n in ("a.json", "b.json", "c.json", "gone.json")] == [1, 0, 1, 1]
 
 def test_the_whole_set_is_told_in_its_order_and_every_sound_of_it_is_a_recording():
-    from whatifs import storysound as SS; from tests.test_shoes_24dec import WAITS      # the two of 24 Dec name sounds that are still on their way into the library
+    from whatifs import storysound as SS
     assert [st["id"] for st in first_list()] == ["shoes", "stop-time", "float", "take-back", "invisible", "hundred-feet-tall", "boss", "read-minds"]
     for st in first_list():
-        assert {h["what"] for b in st["beats"] for h in b["sound"]["hits"]} - set(SS.placed()) <= WAITS.get(st["id"], set()) and (st["id"] in WAITS or [say for c, say in ST.faults(st) if c == "sound"] == []), st["id"]; r = [b["sound"]["room"] for b in st["beats"] if b["sound"]["room"] not in ("", "bathroom")]; assert r and all(SS.library().get(SS.place(x), {}).get("place") for x in r), (st["id"], r)
+        assert [say for c, say in ST.faults(st) if c == "sound"] == []; r = [b["sound"]["room"] for b in st["beats"] if b["sound"]["room"] not in ("", "bathroom")]; assert r and all(SS.library().get(SS.place(x), {}).get("place") for x in r), (st["id"], r)
 
 def test_no_opening_says_the_line_of_the_beat_after_it():
     for st in first_list():

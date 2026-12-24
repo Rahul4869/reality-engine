@@ -156,7 +156,7 @@
       "at": 0.1
      },
      {
-      "what": "shoe_squeak",
+      "what": "boots_squeak",
       "shot": 1,
       "at": 0.8
      }
@@ -357,7 +357,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "yell_far",
+      "what": "boss_roar",
       "shot": 1,
       "at": 0.1
      },
@@ -372,14 +372,14 @@
       "at": 0.9
      },
      {
-      "what": "shoe_squeak",
+      "what": "shoe_squeak_low",
       "shot": 2,
       "at": 0.3
      },
      {
-      "what": "steps_boots",
-      "shot": 3,
-      "at": 0.0
+      "what": "boots_heavy",
+      "shot": 2,
+      "at": 1.0
      },
      {
       "what": "cup_saucer",
@@ -562,7 +562,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "glasses_toast",
+      "what": "ice_glass",
       "shot": 2,
       "at": 1.3
      },
@@ -687,7 +687,7 @@
       "at": 0.3
      },
      {
-      "what": "shoe_squeak",
+      "what": "boots_squeak",
       "shot": 1,
       "at": 1.2
      },
@@ -697,7 +697,7 @@
       "at": 0.3
      },
      {
-      "what": "shoe_squeak",
+      "what": "boots_squeak_back",
       "shot": 2,
       "at": 1.1
      }
@@ -764,7 +764,7 @@
       "at": 0.0
      },
      {
-      "what": "shoe_squeak",
+      "what": "squeak_up",
       "shot": 2,
       "at": 2.7
      }
