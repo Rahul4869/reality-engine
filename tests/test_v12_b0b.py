@@ -176,7 +176,7 @@ def test_sweep_refuses_a_work_folder_inside_the_repo_and_reports_a_dead_child(tm
 # Found by the first run with public annotations: GitHub's Checks installed OpenCV without bounds and got 5.0.0, while production (requirements.txt)
 # pins it below 5 - every "green on GitHub" had been measured on another major version than the one that renders the videos.
 import re, glob
-ONLY_IN_PRODUCTION = {"kokoro", "transformers"}          # the voice engine and its models: too heavy for a test machine, replaced by stand-ins in every test
+ONLY_IN_PRODUCTION = {"kokoro", "transformers", "onnxruntime", "onnx"}          # the voice engine and its models, and the cutter (storycut, whose file of 224 MB no test fetches): too heavy for a test machine, replaced by stand-ins in every test
 
 def _pins(path=None):
     out = {}

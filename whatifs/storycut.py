@@ -12,6 +12,7 @@ MARGIN, WIDER = 0.10, 0.5       # so much of the box is seen round it, for the c
 MOST_S = 240                    # one cut takes the machine about six seconds; past this it hangs
 LOOK_SIDE = 640                 # the longer side at which a cut is asked for its faults
 SIDES = ("left", "top", "right", "bottom")
+PATCH, STRANGE = (0.00005, 0.004), 10      # a patch that is no part of the thing: so small a share of it, and so far in color from everything in it (tidied)
 PART = 0.05                     # a second piece smaller than this beside the thing is no part of it: a crumb, a stranger's hand
 LEAST, MORE, OTHER, BESIDE, SOFT, RIM, LOOSE, HOLES, GHOST = 0.12, 1.2, 0.35, 0.035, 0.012, 3.4, 0.06, 0.012, 0.12      # where a cut is no longer clean (check): set on 23 pictures of ours looked at one by one, 24 Dec 2026
 
@@ -116,6 +117,22 @@ def whole(a, box=None):
     a = a * cv2.dilate(keep[lab], np.ones((9, 9), np.uint8)); full = _filled(np.uint8(a > 0.5)); r = max(3, round(max(a.shape) / 110)); core = cv2.erode(full, np.ones((2 * r + 1,) * 2, np.uint8)); spot = (core > 0) & (a > 0.04) & (a < 0.97)
     return np.where(spot & (a > 0.25), 1.0, a).astype(np.float32) if spot.sum() < SOFT * full.sum() else a
 
+def tidied(g, a):
+    """The mask without the small patches that stick out of its edge in a color found nowhere else in the thing: a child's pink shirt under a cheek, a red finger under a chin. A tiny true part of such a color (a pencil behind an ear) goes with them:
+    nobody misses it, and a crumb everybody sees."""
+    import cv2, numpy as np
+    on = np.uint8(a > 0.35); r = max(4, round(max(a.shape) / 70)); disc = lambda k: cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * k + 1,) * 2); body = cv2.morphologyEx(on, cv2.MORPH_OPEN, disc(r)); inner = cv2.erode(body, disc(max(1, r // 6))) > 0
+    if not inner.any(): return a
+    c = cv2.cvtColor(cv2.GaussianBlur(g, (0, 0), 1.5), cv2.COLOR_BGR2LAB).astype(np.float32); own = c[inner]; own = own[:: max(1, len(own) // 1500)]; strange = lambda q: np.concatenate([np.linalg.norm(v[:, None] - own[None], axis=2).min(1) for v in np.array_split(q, len(q) // 1500 + 1)]) > STRANGE; out = np.uint8((on > 0) & (cv2.dilate(body, disc(max(2, r // 5))) == 0)); n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(out, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))); a = a.copy()
+    for i in range(1, n):
+        x, y, w, h, area = st[i]
+        if not PATCH[0] * on.sum() < area < PATCH[1] * on.sum(): continue
+        k = 2 * r; box = np.s_[max(0, y - k):y + h + k, max(0, x - k):x + w + k]; m = lab[box] == i
+        heart = cv2.erode(np.uint8(m), np.ones((3, 3), np.uint8), borderValue=0) > 0      # its rim is half the old ground's color anyway
+        if heart.sum() < 10 or strange(c[box][heart]).mean() < 0.6: continue
+        near = (cv2.dilate(np.uint8(m), disc(r)) > 0) & (a[box] > 0.02); all_ = np.uint8(m); all_[near] |= np.uint8(strange(c[box][near])); all_ = cv2.morphologyEx(all_, cv2.MORPH_CLOSE, disc(3)); _n, parts = cv2.connectedComponents(all_); a[box] = np.minimum(a[box], 1 - np.minimum(1, 2 * cv2.GaussianBlur(np.float32(cv2.dilate(np.uint8(np.isin(parts, np.unique(parts[m]))), disc(2))), (0, 0), 1.0)))      # with it whatever of its color lies beside it, up to the thing itself
+    return a
+
 def bare(g, a):
     """The picture without the old ground's color in the thing's rim: each half-seen dot takes the color of the nearest one that is wholly the thing's."""
     import cv2, numpy as np
@@ -166,7 +183,7 @@ def cut(pic, box, out):
             x0, y0, x1, y1 = max(0, int((l - more["left"] * (r - l)) * W)), max(0, int((t - more["top"] * (b - t)) * H)), min(W, int((r + more["right"] * (r - l)) * W + 1)), min(H, int((b + more["bottom"] * (b - t)) * H + 1)); c = g[y0:y1, x0:x1]; crop, mask = out[:-4] + "_crop.png", out[:-4] + "_mask.png"
             if os.path.exists(mask): os.remove(mask)
             cv2.imwrite(crop, c); masked(crop, mask); at = (l * W - x0, t * H - y0, r * W - x0, b * H - y0) if box else None
-            a = whole(cv2.imread(mask, 0).astype(np.float32) / 255, at); d = measured(c, a, at); past = [s for s, end in zip(SIDES, (x0 == 0, y0 == 0, x1 == W, y1 == H)) if s in d["open"] and not end]
+            a = tidied(c, whole(cv2.imread(mask, 0).astype(np.float32) / 255, at)); d = measured(c, a, at); past = [s for s, end in zip(SIDES, (x0 == 0, y0 == 0, x1 == W, y1 == H)) if s in d["open"] and not end]
             if again or not past: break
             for s in past: more[s] = WIDER      # it goes on there: once more, with more of the picture
         if why := check(d): return no(why, d)

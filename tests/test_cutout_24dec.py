@@ -78,8 +78,8 @@ def last(**k):
 
 @pytest.fixture(autouse=True)
 def look(eye, monkeypatch):
-    """The look at the finished shot: what it answers, and what it was asked."""
-    s = type("S", (), {"says": {"whole": True, "clean": True, "right": True, "wrong": ""}, "asked": []})(); real = M.ask_vision
+    """The look at a cut beside its old place: what it answers, and what it was asked."""
+    s = type("S", (), {"says": {"old_place": False, "missing": False, "wrong": ""}, "asked": []})(); real = M.ask_vision
     def ask(system, text, images, **k): return (s.asked.append((text, len(images))), s.says)[1] if "minds every fault" in system else real(system, text, images, **k)
     monkeypatch.setattr(M, "ask_vision", ask); return s
 
@@ -112,7 +112,7 @@ def test_the_writer_is_told_of_both_and_of_the_rule():
     f = ST.form(); assert '"lifted"' in f and '"effect"' in f and "A LIFTED THING LIES ON ANOTHER PICTURE" in f and all(e in f for e in FX.EFFECTS) and "@@" not in f
 
 def test_the_looks_are_priced_before_the_film():
-    x = ST.shots(ST.read(last(lifted=[one(to="the table"), one(of=raw()["figures"][0]["id"])])))[-1]; assert LIFT.looks(x) == 3 and LIFT.looks({}) == 0      # the kettle, the table, the finished shot
+    x = ST.shots(ST.read(last(lifted=[one(to="the table"), one(of=raw()["figures"][0]["id"])])))[-1]; assert LIFT.looks(x) == 4 and LIFT.looks({}) == 0      # the kettle, the table, and each of the two cuts
     a, b = [{"src": "picture", "type": "still"}], [{"src": "picture", "type": "still", "lifted": 2}]; cost = lambda s: next(r for r in STR.priced(s) if r[0] == "story_looks") if hasattr(STR, "priced") else None; assert cost(a) is None or cost(b)[1] == cost(a)[1] + 2
 
 # ------------------------------------------------------------------ where it stands
@@ -153,7 +153,7 @@ def way(road, monkeypatch):
 def test_a_still_shot_shows_the_lifted_thing_and_the_shots_after_it_stand_on_the_bare_one(way, eye, monkeypatch, tmp_path):
     st = ST.read(last(lifted=[one()], take="picture")); n = len(ST.shots(st)); monkeypatch.setattr(TK, "found", lambda img, what, ep=None, **k: (0.3, 0.3, 0.6, 0.6)); did = []
     monkeypatch.setattr(CUT, "cut", lambda pic, box, out: did.append((os.path.basename(pic), box)) or {"file": kettle(out), "why": "", "open": [], "at": [0.3, 0.3, 0.6, 0.6], "numbers": {}})
-    _by, go = way(st); r = go(); assert did[-1] == ("f0.png", (0.3, 0.3, 0.6, 0.6)) and r["uncut"] == {} and r["clips"][n - 1].endswith(f"c{n - 1}_laid.mp4") and os.path.exists(r["clips"][n - 1].replace("_laid", "")) and red(r["clips"][n - 1]) > 0.05 and red(r["clips"][n - 1], 0.0) < 0.03 and red(r["clips"][n - 1].replace("_laid", "")) < 0.012
+    _by, go = way(st); r = go(); assert did[-1] == ("f0.png", [0.3, 0.3, 0.6, 0.6]) and r["uncut"] == {} and r["clips"][n - 1].endswith(f"c{n - 1}_laid.mp4") and os.path.exists(r["clips"][n - 1].replace("_laid", "")) and red(r["clips"][n - 1]) > 0.05 and red(r["clips"][n - 1], 0.0) < 0.03 and red(r["clips"][n - 1].replace("_laid", "")) < 0.012
 
 def test_a_cut_that_is_not_clean_is_never_shown_and_the_film_says_so(way, eye, monkeypatch):
     st = ST.read(last(lifted=[one()], take="picture")); n = len(ST.shots(st)); monkeypatch.setattr(TK, "found", lambda img, what, ep=None, **k: (0.3, 0.3, 0.6, 0.6)); monkeypatch.setattr(CUT, "cut", lambda pic, box, out: {"file": "", "why": "there are holes in it", "open": [], "at": [0, 0, 1, 1], "numbers": {}})
@@ -172,11 +172,34 @@ def test_a_thing_one_sees_through_is_never_cut_by_the_words_or_by_the_look(way, 
     pic = str(tmp_path / "x.png"); cv2.imwrite(pic, np.zeros((160, 90, 3), np.uint8)); assert real(pic, "the bowl") == (0.1, 0.1, 0.5, 0.5)
     with pytest.raises(TK.SeeThrough): real(pic, "the bowl", solid=True)
 
-def test_the_finished_shot_is_looked_at_once_and_a_no_brings_the_closer_picture(way, eye, look, monkeypatch):
-    st = ST.read(last(lifted=[one()], take="picture")); n = len(ST.shots(st)); monkeypatch.setattr(TK, "found", lambda img, what, ep=None, **k: (0.3, 0.3, 0.6, 0.6)); monkeypatch.setattr(CUT, "cut", lambda pic, box, out: {"file": kettle(out), "why": "", "open": ["bottom"], "at": [0.3, 0.3, 0.6, 0.6], "numbers": {}}); _by, go = way(ST.read(last(take="picture"))); base = go()["looked"]
-    _by, go = way(st); r = go(); assert r["uncut"] == {} and r["looked"] == base + 2 and len(look.asked) == 1 and look.asked[0][1] == 1 and "the red kettle (bottom)" in look.asked[0][0]
-    for bad, why in (({"whole": True, "clean": False, "right": True, "wrong": "a pink crumb on its left"}, "a pink crumb"), ({"whole": True}, "could not be looked at"), ({"whole": False, "clean": True, "right": True, "wrong": ""}, "not whole")):
-        look.says = bad; _by, go = way(st); r = go(); assert why in r["uncut"][n] and red(r["clips"][n - 1]) < 0.03 and TK.length(r["clips"][n - 1]) >= 2.0
+def test_a_cut_is_looked_at_once_beside_its_old_place_and_a_yes_brings_the_closer_picture(way, eye, look, monkeypatch):
+    st = ST.read(last(lifted=[one(hidden="below")], take="picture")); n = len(ST.shots(st)); monkeypatch.setattr(TK, "found", lambda img, what, ep=None, **k: (0.3, 0.3, 0.6, 0.6)); monkeypatch.setattr(CUT, "cut", lambda pic, box, out: {"file": kettle(out), "why": "", "open": [], "at": [0.3, 0.3, 0.6, 0.6], "numbers": {"share": 0.7}}); _by, go = way(ST.read(last(take="picture"))); base = go()["looked"]
+    _by, go = way(st); r = go(); assert r["uncut"] == {} and r["looked"] == base + 2 and len(look.asked) == 1 and look.asked[0][1] == 1 and "the red kettle, cut out of it, alone on a plain ground" in look.asked[0][0] and "ends below" in look.asked[0][0]
+    for bad, why in (({"old_place": True, "missing": False, "wrong": "a pink crumb on its left"}, "a pink crumb"), ({"old_place": False}, "could not be looked at"), ({"old_place": False, "missing": True, "wrong": ""}, "a piece of it is missing")):
+        look.says = bad; look.asked.clear(); _by, go = way(st); r = go(); assert why in r["uncut"][n] and len(look.asked) == 1 and red(r["clips"][n - 1]) < 0.03 and TK.length(r["clips"][n - 1]) >= 2.0
+
+def test_the_film_keeps_each_box_and_what_was_said_of_its_cut(way, eye, look, monkeypatch, tmp_path):
+    import zipfile
+    from whatifs import storyproof as PROOF
+    monkeypatch.setattr(SP, "_FILM", {}); st = ST.read(last(lifted=[one()], take="picture")); n = len(ST.shots(st)); monkeypatch.setattr(TK, "found", lambda img, what, ep=None, **k: (0.3, 0.3, 0.6, 0.6)); monkeypatch.setattr(CUT, "cut", lambda pic, box, out: {"file": kettle(out), "why": "", "open": [], "at": [0.3, 0.3, 0.6, 0.6], "numbers": {"share": 0.7}}); _by, go = way(st); go()
+    t = SP._count("SHST")["cuts"]; assert [(c["shot"], c["what"], c["of"], c["box"], c["check"], c["look"], c["numbers"]) for c in t] == [(n, "the red kettle", 1, [0.3, 0.3, 0.6, 0.6], "clean", "whole and clean", {"share": 0.7})] and os.path.exists(t[0]["picture"])
+    PROOF.keep("SHST", str(tmp_path / "wd"), st, {}, {"timeline": {}})
+    with zipfile.ZipFile(tmp_path / "wd" / "SHST_proof.zip") as z: d = json.loads(z.read("film.json")); assert d["cuts"][0]["box"] == [0.3, 0.3, 0.6, 0.6] and d["cuts"][0]["look"] == "whole and clean" and d["cuts"][0]["picture"] in z.namelist()
+    monkeypatch.setattr(TK, "found", lambda *a, **k: (_ for _ in ()).throw(ValueError("an empty box"))); go(); assert "not found" in SP._count("SHST")["cuts"][-1]["box"]
+
+def test_the_work_folder_may_be_named_from_where_the_job_stands(tmp_path, monkeypatch, look):
+    """BROKEN 24 Dec 2026, seen at the first real shots: the live job's work folder is "work", and storylayer reads a short name as one of its own kept pieces: every lifted shot would have shown the closer picture."""
+    monkeypatch.chdir(tmp_path); os.makedirs("work"); c = grey(tmp_path / "work" / "c.mp4", 1.5); cv2.imwrite("work/f.png", np.full((960, 540, 3), 128, np.uint8)); monkeypatch.setattr(TK, "found", lambda img, what, ep=None, **k: (0.3, 0.3, 0.6, 0.6)); monkeypatch.setattr(CUT, "cut", lambda p, b, o: {"file": kettle(o), "why": "", "open": [], "at": [0, 0, 1, 1], "numbers": {}})
+    LIFT.over({"lifted": [one()]}, "work/c.mp4", ["work/f.png"], {}, 1.0, False, "work/o.mp4"); assert red("work/o.mp4") > 0.05
+
+def test_a_thing_whose_end_is_hidden_there_keeps_that_end_outside_the_picture():
+    x = ST.shots(ST.read(last(lifted=[one(hidden="Below")])))[-1]["lifted"][0]; assert x["hidden"] == "below" and '"hidden"' in ST.form() and set(LIFT.SIDE.values()) == set(CUT.SIDES)
+    assert "that side must stay outside" in says(last(lifted=[one(hidden="below", how="spins")])) and "that side must stay outside" in says(last(lifted=[one(hidden="below", **{"from": "left", "to": "right"})])) and says(last(lifted=[one(hidden="below")])) == ""
+    with pytest.raises(ST.Unread, match="hidden"): ST.read(last(lifted=[one(hidden="behind")]))
+
+def test_a_small_patch_of_a_color_the_thing_has_nowhere_is_cleaned_off_its_edge_and_its_own_parts_stay(tmp_path):
+    p, a = scene(tmp_path); g = cv2.imread(p); g[300:309, 191:200] = (150, 60, 240); b = a.copy(); b[300:309, 191:200] = 1; t = CUT.tidied(g, b); assert t[302:307, 194:199].max() < 0.1 and np.abs(t - a)[:, :184].max() < 0.02      # a pink crumb goes
+    g = cv2.imread(p); g[300:309, 191:200] = (40, 90, 160); assert np.abs(CUT.tidied(g, b) - b).max() < 0.02      # a finger of its own color stays
 
 def test_the_job_keeps_the_cutters_file_in_githubs_cache_too():
     import yaml
