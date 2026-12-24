@@ -132,5 +132,6 @@ def vision(prompt, ep=""):
         from whatifs import storyshort as ST
         r = next((x for x in reversed(ST.rows()) if str(x.get("short_id")) == str(ep)), {}); return json.dumps({"about": "people in a town" if h01("frames", ep) < 0.2 else f"it is about {', '.join(json.loads(r.get('json') or '{}').get('topic_words') or ['nobody knows'])}"})
     if "You look for faults in one " not in p: return None
+    # HOW OFTEN: the first real film of the story road (SHOES, 24 Dec 2026, run 51550793957) had a fault in 5 of its 8 pictures and in 7 of its 7 clips at the first try, a grave one that stayed in 2 clips. One film, no average; before it this said one in four
     k = (str(ep), "clip" if "You look for faults in one clip" in p else "picture", (re.search(r'The scene: "(.*)"', p) or ["", ""])[1]); n = LOOKED[k] = LOOKED.get(k, 0) + 1; x = h01("story_look", *k, n)
-    return json.dumps({"count": "counted", "faults": [{"kind": "hand", "what": "the left hand has six fingers"}] if x < 0.125 else [{"kind": "scene", "what": "the cup is missing"}] if x < 0.25 else [], "appeal": 7, "draw": "the hand rests flat on the table" if x < 0.25 else ""})
+    return json.dumps({"count": "counted", "faults": [{"kind": "hand", "what": "the left hand has six fingers"}] if x < 0.3 else [{"kind": "scene", "what": "the cup is missing"}] if x < (0.9 if k[1] == "clip" else 0.6) else [], "appeal": 7, "draw": "the hand rests flat on the table" if x < 0.3 else ""})

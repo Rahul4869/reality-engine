@@ -229,7 +229,7 @@ class Machine:
 _FILM = {}      # {film: what is home of it and what was bought for it}: its own money stop (24 Dec 2026)
 _LOCK = threading.Lock()
 
-def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "gone": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, for the film's proof (storyproof); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
+def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "gone": set(), "grave": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, for the film's proof (storyproof); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
 
 def _counted(by, st, ep, pics=None, clips=None):
     """This film is `st`, and these pictures and clips of it are there: what the bought makers may cost it is counted from here."""
@@ -266,12 +266,14 @@ class StandIn:
         return SL.usd(kind) * S("USD_INR", float)
 
     def _may(self, kind, key):
-        """Its price, taken from the film's own money; None = the film has no more for it. A second try leaves the first try of every shot that has had none."""
+        """Its price, taken from the film's own money; None = the film has no more for it. A second try leaves the first try of every shot that has had none. A grave fault (HARD) would hold the film: past the plan's money its second
+        try is paid out of what the film's own ceiling still has (governor.film_starts); a small one never is."""
+        from whatifs import governor as G
         c = _count(self.ep); p = self._price(kind); what = "picture" if kind == "pic_google" else "clip"
         if c["st"] is None: return p
         with _LOCK:
             first = (what, key) not in c["tried"]; open_ = lambda w, ks, one: one * sum(1 for k in ks if k not in c[w] and (w, k) not in c["tried"]); owed = 0.0 if first else open_("picture", ST.pictures(c["st"]), self._price("pic_google")) + open_("clip", ST.filmed(c["st"]), self._price(c["by"] or self.order[0]))
-            if c["spent"] + p + owed > c["most"] + 0.01: return None
+            if c["spent"] + p + owed > c["most"] + 0.01 and not ((what, key) in c["grave"] and (G.trial_left_inr(making=True) or 0.0) - G._OUT["inr"] >= p + owed): return None
             c["spent"] += p; c["tried"].add((what, key)); return p
 
     def _buy(self, kind, key, words, ext, start=None, refs=()):
@@ -410,7 +412,7 @@ def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS):
-            open_ = [k for k in todo if not stands(k)]; _count(ep)[what].update({k: best[k] for k in todo if stands(k)})
+            grave = [k for k in todo if k in best and hard(best[k][1])]; open_ = grave + [k for k in todo if k not in grave and not stands(k)]; _count(ep)[what].update({k: best[k] for k in todo if stands(k)}); _count(ep)["grave"] = {(what, k) for k in grave}      # the grave ones are asked first
             got = make(m, [(k, _again(words(m, k), note.get(k))) for k in open_]) if open_ else {}
             if not got and m.name == "machine": break                                                       # nothing to do, or it is full or gone: its second try would hear the same
             flat = [(k, f) for k in open_ for f in got.get(k, [])]; said = dict(zip([f for _k, f in flat], _all(lambda kf: see(*kf), flat))); tally["looked"] += len(flat)
