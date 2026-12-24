@@ -49,7 +49,7 @@ def test_every_reader_of_googles_price_steps_at_the_same_moment(books, s, x):
 @pytest.mark.parametrize("s,x", DAYS)
 def test_a_the_estimate_before_a_film_steps_with_the_day(books, s, x):
     """Every line of a story Short that Google's Flash or voice makes; every other line stays as it is."""
-    dec, _ = month(BEFORE); now, _ = month(s); step = {"film_marks", "four_frames", "voice", "story_looks"}; assert step < set(now) == set(dec)
+    dec, _ = month(BEFORE); now, _ = month(s); step = {"film_marks", "four_frames", "voice", "story_looks", "leave_look"}; assert step < set(now) == set(dec)
     with at(BEFORE): look = STR.look_inr()
     for k in now: assert now[k]["inr"] == pytest.approx(dec[k]["inr"] * (x if k in step else 1) + (look * (x - 1) if k == "cover" else 0), abs=0.02), k      # its cover: a picture, and one look at it by Flash
     with at(s): assert SH.est_inr("D") == pytest.approx(sum(v["inr"] for v in now.values()), abs=0.06)      # what is said before anything is paid
