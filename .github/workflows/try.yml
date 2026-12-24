@@ -1,0 +1,36 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_hitjoin_22dec.py tests/test_g2b_hit_23dec.py tests/test_slate_back_22dec.py tests/test_google_balance_22dec.py tests/test_evenjan_23dec.py tests/test_p1_share.py tests/test_p1_credit.py "
+          - "tests/test_s1z_fit.py tests/test_tools_partb_money.py tests/test_joinb.py tests/test_s1e_hears.py tests/test_onepr_g.py tests/test_ow6_bill.py tests/test_format_c.py tests/test_s1e_checks.py tests/test_safety.py tests/test_stage1_five.py tests/test_outbook_24dec.py "
+          - "tests/test_v12_b10.py tests/test_v12_v5_9.py tests/test_v12_drawn_b.py tests/test_v12_money.py tests/test_v12_floor_his_word.py tests/test_v12_floor.py tests/test_v12_v4c_6.py tests/test_docs_current.py "
+          - "tests/test_v12_opening_e2e.py tests/test_v91_flaky_root.py tests/test_patch2_whole.py tests/test_patch2_shipped_s2.py tests/test_job_imports.py tests/test_rehearse_22dec.py tests/test_pr10_machine_time.py "
+          - "tests/test_m_allin_tap.py tests/test_m_allin_credit.py tests/test_livesim_watched_24dec.py tests/test_watched_24dec.py tests/test_codex1_24dec.py tests/test_duet_resil_cost.py tests/test_free_film.py tests/test_v12_release.py tests/test_v12_launch.py tests/test_v12_f302.py tests/test_steady_24dec.py tests/test_tabs_24dec.py "
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
