@@ -572,7 +572,7 @@ def daily_check(st=None, now=None):
     if paused(): return {"watchdog_age_h": age, "told": False}                       # DESK Q1 (22 Dec 2026): a paused tick returns before the watchdog - its silence is the pause, no fault
     try:
         from whatifs import notify as NT
-        NT.send("org_watchdog", f"The pipeline's own watchdog has not run for {age:.0f} hours: until it does, nothing looks after work inside the pipeline that is late. It runs again by itself with the pipeline's next hourly run. Nothing for you to do.",
+        NT.send("org_watchdog", f"The organisation's deadline watchdog has not run for {age:.0f} hours. Memo deadlines are not being enforced until the tick job works again.",
                 tier="now", urgent=True, dedupe_key=f"org_watchdog|{S('ORG_WATCHDOG_AT')}")      # DESK Q1: the matter is THIS stop (its last pass), not the day - was a new alarm every day
     except Exception as e: log(f"watchdog alarm not sent: {scrub(e)[:100]}", "WARN")
     return {"watchdog_age_h": age, "told": True}

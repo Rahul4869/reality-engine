@@ -410,9 +410,8 @@ def _alarms(two):
     rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]      # DASH1 L: one past its lapse is listed nowhere
     def said(r):                                                             # DASH1 L: a live alarm with taps says what each does and what no tap does, and when
         tap = "" if NT.tap_gone(r) else NT.tap_words(r); t = parse_iso(r.get("expires_at"))      # REST W3: a protective row keeps its taps while open
-        on = f" Meanwhile: {str(r['default_action']).rstrip('.')}." if NT.stand(r) and r.get("default_action") else ""      # 24 Dec 2026: a stop says what goes on
-        return on + ((" " + tap + (f" If you don't tap: {str(r.get('default_action')).rstrip('.')} {NT.his_time(t)}." if r.get("default_action") and t and not NT.overdue(r) else "")) if tap else "")
-    return [{"id": r["id"], "kind": r.get("kind"), "name": NT.headline(r), "hushed": NT.hushed(r), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else "") + said(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
+        return (" " + tap + (f" If you don't tap: {str(r.get('default_action')).rstrip('.')} {NT.his_time(t)}." if r.get("default_action") and t and not NT.overdue(r) else "")) if tap else ""
+    return [{"id": r["id"], "kind": r.get("kind"), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else "") + said(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
              "buttons": {} if NT.tap_gone(r) else {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
 

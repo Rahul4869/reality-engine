@@ -371,14 +371,12 @@ def _look_for(row, rec, now):
     from whatifs.org import audience as AUD
     sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = PUB.orphan(said, kind="short", now=now)
     if not vid:
-        vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
+        vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0])
         if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
     if not vid: return
-    out = (rec or {}).get("state") != SENDING and (PUB.yt_read(vid) or {}).get("privacy") == "public"      # everyone sees it already (a Sheet put back to an older copy): there is no door left to ask
-    if out: PUB.seen_public(vid, now)
-    else: _adopted(sid, vid, ai_answer(row))
+    _adopted(sid, vid, ai_answer(row))
     _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",
-          sent={"status": {"privacyStatus": "private" if S("HD_GATE_ON", bool) and not out else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
+          sent={"status": {"privacyStatus": "private" if S("HD_GATE_ON", bool) else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
 
 def _mark(sid, platform, now, rec):
     """ONEPOST: what the sender calls right BEFORE the call that makes a Reel public: its container (Instagram) or video (Facebook) and the try are on record, so
@@ -855,16 +853,6 @@ def _release(sid, path, cov, now):
         st.update("Specials", "id", sid, {"status": "UPLOAD_FAILED (the master file could not be used)"})
         log(f"release of {sid} refused: {scrub(e)[:200]}", "ERROR", sid)
         return {"id": sid, "states": {p: FAILED for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or ""), "receipts": {}}
-    if not any(map(_out, have.values())):                                           # 24 Dec 2026, A SHEET PUT BACK to an older copy of itself does not know what went out since: the channel is asked before the first send (two quota units a film)
-        try: _look_for(row, have.get("youtube") or {}, now)
-        except Exception as e:
-            log(f"Short {sid} waits: YouTube could not be asked whether it is on the channel already ({scrub(e)[:160]})", "WARN", sid)
-            return {"id": sid, "waiting": "YouTube could not be asked whether it is on the channel already; it is asked again by itself", "states": {}, "yt_id": str(row.get("yt_id") or "")}
-        have = {r["platform"]: r for r in records(sid)}
-        if _out(have.get("youtube")):
-            for p in PLATFORMS:
-                if not _out(have.get(p)): _save(sid, p, now, state=SKIPPED, note="its YouTube Short was found on the channel, so this one went out with it: it is not sent a second time")
-            have = {r["platform"]: r for r in records(sid)}
     held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
     if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
     cov = cover(row, cov); pr = probe(path); tx = texts(row)
