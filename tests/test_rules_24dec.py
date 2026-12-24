@@ -69,7 +69,7 @@ def _fits(p, c):
     """Would the road begin a film of so many new pictures and clips? The same sum as storyrun._run's, after its writing is paid."""
     from whatifs import costguard as CG, governor as G
     shots = [{"i": i, "src": "picture" if i < p else "same", "type": "kling" if i < c else "still", "start": i * 4, "end": i * 4 + 4} for i in range(max(p, c, 14))]; need = sum(x["inr"] for x in CG.lines("short", fmt=RUN.FORM, shots=shots, seconds=55) if x["stage"] == "visuals")
-    return need <= core.S("STORY_FILM_MAX_INR", float) - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in RUN.lines([]) if x["key"] in ("writing", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
+    return need <= core.S("STORY_FILM_MAX_INR", float) - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in RUN.lines([]) if x["key"] in ("writing", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
 
 def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
     f = " ".join(ST.form().split()); assert "@@" not in f and "THE PRICE TO PLAN WITH: 8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST 8" not in f and "Rs " in ST.prices()
@@ -103,7 +103,7 @@ def test_what_the_writer_asks_of_the_camera_stays_with_the_shot():
 
 def test_a_great_story_is_wide_and_every_first_picture_is_bright():
     for main, wide in (("PLAYFUL", False), ("TENDER", False), ("EPIC", True), ("MYSTERY", True)):
-        r = raw(); r["mood"] = {"main": main}; st = ST.read(r); k = next(i for i in ST.pictures(st) if i > 1 and ST.shots(st)[i - 1]["figures"] and not ST.shots(st)[i - 1].get("part")); w = SP.picture_words(st, k); assert ("sharp to the horizon" in w) is wide and ("softly blurred" in w) is not wide and SP.LIGHT[main] in w
+        r = raw(); r["mood"] = {"main": main}; st = ST.read(r); k = next(i for i in ST.pictures(st) if i > 1 and ST.shots(st)[i - 1]["figures"] and not ST.shots(st)[i - 1].get("part")); w = SP.picture_words(st, k); assert ("clear to the horizon" in w) is wide and ("softly blurred" in w) is not wide and SP.LIGHT[main] in w
         one = SP.picture_words(st, 1); assert "dusk" not in one and "long soft shadows" not in one and any(t in one.lower() for t in ("bright", "gold light"))
 
 def test_somebody_who_is_due_to_come_in_may_come_in():
