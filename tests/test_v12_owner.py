@@ -310,7 +310,7 @@ ROAD = [
     (5, "costguard.py ladder_mail", "cost_overrun", "Video finished with AI-side savings", "row", "overrun|EPROW5", {}, _r5),
     (6, "costguard.py weekly_deviation_mail", "cost_check", "Weekly cost check", "row", None, {}, _r6),
     (7, "costguard.py kids_check", "kids_flag", "URGENT: YouTube marked a video as made for kids", "row", "kids|vidROW7", {}, _r7),
-    (8, "episode.py _preflight_mail", "pipeline_stop", "Production paused: a health check failed", "row", "pipeline_stop|preflight|{utc_day}", {}, _r8),
+    (8, "episode.py _preflight_mail", "pipeline_stop", "Production paused: a health check failed", "row", "pipeline_stop|preflight|open", {}, _r8),
     (9, "episode.py _finish", "scheduled", "Video scheduled", "row", "scheduled|{ep}", {"level": "info"}, _r9),
     (10, "episode.py _hold", "contract_hold", "Video held: the final check failed", "copy", None, {}, _r10),
     (12, "launch.py lock_detected", "uploads_private", "URGENT: YouTube is keeping uploads private again", "row", "uploads_private", {}, _r12),
@@ -662,18 +662,20 @@ def test_a_flood_is_one_alarm(monkeypatch, setting):
     r = _row(first[0]); assert int(r["count"]) == 50 and r["last_text"] == "A video is stuck on Private (49)" and r["text"] == "A video is stuck on Private (0)", r
     assert len([x for x in core.store().rows("Owner_Actions") if x["kind"] in ("uploads_private", "risk_lock")]) == 2 and len(box) == 2
 
-def test_a_day_later_it_is_said_again(monkeypatch, setting):
-    """A repeat is pushed again only ALARM_REGROUP_H (24) hours after the push he was given, the count in its first words; the next 24 hours count from
+def test_three_days_later_it_is_said_again_and_then_once_a_week(monkeypatch, setting):
+    """A repeat is pushed again only when `_owed` says so (24 Dec 2026: ALARM_REGROUP_H, then ALARM_WEEK_H; it was every 24 hours), the count in its first words; the week counts from
     that push."""
     T = dt.datetime(2026, 11, 20, 5, 0, tzinfo=dt.timezone.utc)                                          # Fri 20 Nov, 10:30 India time
     setting("TWO_SCREENS_ON", "TRUE"); bodies = _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
     def at(h): monkeypatch.setattr(NT, "now_utc", lambda: T + dt.timedelta(hours=h))
     at(0); a = NT.send("money_stop", "Monthly budget reached", dedupe_key="money_stop|2026-11")
     at(1); NT.send("money_stop", "Monthly budget reached (again)", dedupe_key="money_stop|2026-11"); assert len(bodies) == 1
-    at(25); assert NT.send("money_stop", "Still at the month's cap", dedupe_key="money_stop|2026-11") == a and len(bodies) == 2
-    assert bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x3 since Fri 20 Nov, 10:30 am: Still at the month's cap"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words
-    assert [x["action_id"] for x in _alarms_told()] == [a, a] and _row(a)["delivered_at"] == core.iso(T + dt.timedelta(hours=25))
-    at(26); NT.send("money_stop", "Still at the cap", dedupe_key="money_stop|2026-11"); assert len(bodies) == 2 and int(_row(a)["count"]) == 4
+    at(25); assert NT.send("money_stop", "Still at the month's cap", dedupe_key="money_stop|2026-11") == a and len(bodies) == 1      # a day is no reason
+    at(73); assert NT.send("money_stop", "Still at the month's cap", dedupe_key="money_stop|2026-11") == a and len(bodies) == 2
+    assert bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x4 since Fri 20 Nov, 10:30 am: Still at the month's cap"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN): his India clock words
+    assert [x["action_id"] for x in _alarms_told()] == [a, a] and _row(a)["delivered_at"] == core.iso(T + dt.timedelta(hours=73))
+    at(150); NT.send("money_stop", "Still at the cap", dedupe_key="money_stop|2026-11"); assert len(bodies) == 2 and int(_row(a)["count"]) == 5
+    at(73 + 7 * 24); NT.send("money_stop", "Still at the cap", dedupe_key="money_stop|2026-11"); assert len(bodies) == 3
 
 EIGHT = ("TWO_SCREENS_ON", "WA_ON", "QUIET_HOURS_IST", "NOTIFY_NOW_MAX_PER_DAY", "DIGEST_DAILY_HOUR_IST", "NEEDS_HOUR_IST", "WA_MONTHLY_CAP_INR", "DASH_ON")
 MUTERS = {"in_quiet_hours", "now_room", "over_cap", "ask"}
@@ -1793,9 +1795,9 @@ def test_an_alarm_meta_refused_or_a_repeat_that_did_not_go_is_said_again(monkeyp
     assert NT.alarm_retry() == 1 and [x["action_id"] for x in _alarms_told()] == [a, b, a] and len(bodies) == 3, _alarms_told()       # a, refused, is said again; b is not
     assert NT.alarm_retry() == 0 and len(bodies) == 3                                                                                 # its new message stands: told
     monkeypatch.setattr(WA, "_wire", lambda body: "")                                                                                  # WhatsApp takes nothing
-    at(25); assert NT.send("kids_flag", "Still made for kids", dedupe_key="kids|CA316") == b and len(bodies) == 3                     # the day-later repeat: its push returned ''
+    at(73); assert NT.send("kids_flag", "Still made for kids", dedupe_key="kids|CA316") == b and len(bodies) == 3                     # the reminder of the third day: its push returned ''
     monkeypatch.setattr(WA, "_wire", lambda body: bodies.append(body) or f"wamid.T{len(bodies)}")
-    at(26); assert NT.alarm_retry() == 1 and bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x2 since Fri 20 Nov, 10:30 am: Still made for kids"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN)
+    at(74); assert NT.alarm_retry() == 1 and bodies[-1]["template"]["components"][0]["parameters"][1]["text"].startswith("x2 since Fri 20 Nov, 10:30 am: Still made for kids"), bodies[-1]      # TOOLS PART B W7 (moved BY DESIGN)
     assert NT.alarm_retry() == 0 and len(bodies) == 4                                                                                 # said: never a third push
     monkeypatch.setattr(NT, "now_utc", core.now_utc)                                     # R1-116's bound reads WA_Outbox's `ts`, written by `iso()`: one clock
     c = NT.send("risk_gone", "planted: Meta refuses it every time", dedupe_key="gone|CA316")

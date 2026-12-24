@@ -125,7 +125,7 @@ def test_new_videos_not_started_is_one_matter_whatever_the_figures_in_its_reason
     from whatifs import manage as MG, publicdoor as PD, episode as EP
     n = [100]; monkeypatch.setattr(PD, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(G, "can_start_episode", lambda *a, **k: (False, f"the reserve holds Rs {n[0]:,}")); monkeypatch.setattr(G, "start_reason", lambda why: "other")
     monkeypatch.setattr(MG, "audit_gate", lambda eps: (True, "")); src = open(MG.__file__, encoding="utf-8").read()
-    k = [m for m in re.findall(r'pipeline_stop\|start\|[^\n]+', src)]; assert k and "\\d" in k[0], k      # the figures leave the key before it is made
+    k = [m for m in re.findall(r'pipeline_stop\|start\|[^\n]+', src)]; assert k and "0-9" in k[0], k      # the figures leave the key before it is made
 
 SENDERS = lambda: {(os.path.basename(p), m) for p in __import__("glob").glob("whatifs/**/*.py", recursive=True) + ["tools/repair.py"]
                    for m in re.findall(r'dedupe_key=f?"((?:pipeline_stop\||norow\||upbad\||upunknown\|)[^"{]*)', open(p, encoding="utf-8").read())}
@@ -211,6 +211,12 @@ def test_what_heals_within_a_day_stands_on_the_dashboard_only(his, monkeypatch, 
     with at(24.5): NT.alarm_retry()
     assert len(his.pushes) == len(his.mails) == 1 and CARDS(k)[0]["delivered_at"], his.mails      # it still stands after a day: now he hears of it, once
     with at(25): NT.alarm_retry(); assert len(his.pushes) == len(his.mails) == 1
+
+def test_an_alarm_that_does_not_heal_is_never_left_off_his_list(his):
+    """Only a stop that mostly heals by itself waits a day in silence: an alarm of any other kind that came in quietly (tier "week") stands on his list at once."""
+    with at(0):
+        a = NT.send("risk_lock", "Uploads are locked.", [("Open the uploads", "RISK OPEN v1")], tier="week", dedupe_key="risk_lock|y"); NT.send("org_watchdog", "It has not run for 13 hours.", tier="week", dedupe_key="org_watchdog|y")
+        assert [r["id"] for r in NT.waiting()] == [a] and [NT.hushed(r) for r in core.store().rows("Owner_Actions")] == [False, True]
 
 def test_one_that_healed_never_reached_him(his):
     with at(0): NT.send("pipeline_stop", HEALS["GitHub is mute"][2], dedupe_key="pipeline_stop|github|special.yml")

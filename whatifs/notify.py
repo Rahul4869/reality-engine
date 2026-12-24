@@ -837,19 +837,19 @@ def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, 
     return aid
 
 
-ALARM_AGAIN_D = (3, 7)      # an alarm that lasts is said again once after so many days, then once in so many (24 Dec 2026; it was every 24 hours: one stop came 10 to 23 times)
+ALARM_REGROUP_H, ALARM_WEEK_H = 72, 168      # an alarm that lasts is said again once after so many hours, then once in so many (24 Dec 2026; it was every 24 hours: one stop came 10 to 23 times)
 HEAL_H = 24                 # what mostly heals by itself is said only when it still stands after so many hours
 STANDS = ("pipeline_stop", "org_watchdog")      # the alarms about a stop: his Seen on one holds for as long as the stop lasts
 
 def hushed(row):
     """An open alarm that is not said yet: the dashboard shows it, no push, no mail and no brief does (STAND; tier "week" until it is said)."""
-    return row.get("tier") == "week" and klass(row.get("kind")) == ALARM and not row.get("delivered_at")
+    return row.get("tier") == "week" and not row.get("delivered_at") and bool((stand(row) or [0] * 5)[4])
 
 def _owed(row, at):
-    """Is a reminder of this alarm due at `at`? ALARM_AGAIN_D, counted from the push he was given (two hours of play: a daily job never starts at the same second)."""
-    given, born = parse_iso(row.get("delivered_at")), parse_iso(row.get("created")); first = dt.timedelta(days=ALARM_AGAIN_D[0])
+    """Is a reminder of this alarm due at `at`? ALARM_REGROUP_H, then ALARM_WEEK_H, counted from the push he was given (two hours of play: a daily job never starts at the same second)."""
+    given, born = parse_iso(row.get("delivered_at")), parse_iso(row.get("created")); first = dt.timedelta(hours=ALARM_REGROUP_H)
     if not given or not at: return False
-    return at - given >= (dt.timedelta(days=ALARM_AGAIN_D[1]) if born and given - born >= first - dt.timedelta(hours=2) else first) - dt.timedelta(hours=2)
+    return at - given >= (dt.timedelta(hours=ALARM_WEEK_H) if born and given - born >= first - dt.timedelta(hours=2) else first) - dt.timedelta(hours=2)
 
 def _incident(kind, key, now):
     """The row this firing belongs to: the open one of its key; of a stop (STANDS) also the one he closed with Seen while it goes on being seen (fired in the last two days: every detector looks at least daily)."""
