@@ -191,6 +191,7 @@ def main():
             print("paused - nothing to do"); return
     except Exception:
         if rehearse: raise                                    # the pause could not be read: no trial
+    dead = False
     try:
         if cmd == "setup":
             if "--ask" in sys.argv:                                      # v12 B10 step 12 (d): the settings a buyer must give, asked one by one (or --answers <file>); a missing answer is named
@@ -416,16 +417,14 @@ def main():
             else:
                 from whatifs import notify as _nt; _nt.sheet_down()          # C1: a Sheet that cannot be read for six hours, for whatever reason, is told through GitHub
         except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")
-        flush_log()
-        if type(e).__name__ != "GoogleSignInDead": UNW.keep_spend(cmd)      # what a job that fell had paid is kept too
-        raise
+        flush_log(); dead = type(e).__name__ == "GoogleSignInDead"; raise
     finally:
+        if not dead: flush_log(); UNW.keep_spend(cmd)      # BOARD row 18: what this job paid is kept on every way out of it: to its end, left early (a Short's own return) or fallen
         if cmd != "tick" and "--check" not in sys.argv:      # BATTLE A1: his tap, a Short, a release, the learning run: the clock's next pass is a full one
             from whatifs import quietday as QD; QD.wake()
     try:
         from whatifs.core import flush_costs; flush_costs()
     except Exception: pass
-    UNW.keep_spend(cmd)
     flush_log()
 
 if __name__ == "__main__":
