@@ -94,7 +94,7 @@ def test_the_weekly_look_at_the_search_tool_waits_for_his_resume_and_is_never_ca
     assert DR.run(row["when"]) == [] and asked == [] and DR._state() == was      # nothing asked, nothing written: it is still due
     setting("PAUSED", "FALSE"); DR.run(row["when"]); assert len(asked) == 1 and row["id"] in DR._state()
 
-CLOCKS = {"learn.yml": [["learn"]], "trends.yml": [["trends"]], "brief.yml": [["brief"]], "pipeline.yml": [["tick"]], "preprod.yml": [["preprod", "--check"], ["preprod"]],
+CLOCKS = {"learn.yml": [["learn"]], "trends.yml": [["trends"]], "brief.yml": [["brief"]], "pipeline.yml": [["tick"]],
           "special.yml": [["special", "--kind", "special", "--if-due", "--check"], ["special", "--kind", "special", "--if-due"]]}      # what each job with a clock of its own AND a key runs (a job without a key can pay nothing)
 
 def _paid(monkeypatch):
@@ -135,7 +135,7 @@ def test_the_trend_scout_a_pause_held_is_started_once_by_the_first_tick_after_hi
     with time_machine.travel(mon + dt.timedelta(hours=1), tick=True): _job(monkeypatch, ["tick"]); assert "trends.yml" not in sent      # still paused: nothing starts
     setting("PAUSED", "FALSE")
     for h, want in ((2, "TRUE"), (3, ""), (4, "")):      # GitHub refuses the first start: asked again at the next tick, then never again
-        with time_machine.travel(mon + dt.timedelta(hours=h), tick=True): _job(monkeypatch, ["tick"]); assert str(core.S("TRENDS_OWED") or "") == want
+        with time_machine.travel(mon + dt.timedelta(hours=h), tick=True): _job(monkeypatch, ["tick"]); assert str(core.S("TRENDS_OWED") or "") == want, (h, sent)
     assert sent.count("trends.yml") == 2
     n = len(seen()); setting("TRENDS_OWED", "TRUE")
     with time_machine.travel(mon + dt.timedelta(hours=5), tick=True): _job(monkeypatch, ["trends"])

@@ -16,7 +16,7 @@ PERSONAL = ("Reality on Trial", "RealityOnTrial", "What If One Day")
 PERSONAL_BASELINE = {
     "CLAUDE.md": 1,
     "docs/CURRENT/CONCEPT.md": 1,
-    "docs/CURRENT/SYSTEM.md": 5,
+    "docs/CURRENT/SYSTEM.md": 3,
     "tests/test_docs_current.py": 1,
     "tests/test_v12_formats.py": 2,
     "tests/test_v12_release.py": 2,
@@ -28,7 +28,7 @@ PERSONAL_BASELINE = {
     "whatifs/show.py": 1,
     "whatifs/truth.py": 3,
 }
-PERSONAL_BASELINE_MAX = 24
+PERSONAL_BASELINE_MAX = 22
 # (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
 SCAN_BASELINE = {
     ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),

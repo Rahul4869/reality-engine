@@ -20,6 +20,7 @@ def _run_at(monkeypatch, setting, hh, mm):
     monkeypatch.setattr(core, "now_utc", lambda: T.astimezone(dt.timezone.utc))      # the clock the sweep reads to plant the next India day
     setting("TWO_SCREENS_ON", "TRUE"); bodies = _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
     NT.send("budget", "A decision of the run.", [("Pick A", "PICK A")], episode="EP234", default="A is used", expires_h=72, dedupe_key="run|EP234")
+    core.store().update("Owner_Actions", "dedupe_key", "run|EP234", {"delivered_at": ""})      # nothing told him of it yet: a card that had its own push today is not said again by the evening list (24 Dec 2026, digests._due_again)
     DG.tick(now=T); DG.needs_tick(now=T)
     return bodies
 
