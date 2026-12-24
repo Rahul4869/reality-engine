@@ -20,9 +20,9 @@ def test_the_evening_message_counts_the_weeks_shorts_and_not_the_tries_that_made
     short("SHA", "POSTED", now - 9 * D, posted=now - 2 * D, title="What if socks <could> talk?"); short("SHB", "UPLOAD_WAITING (one film a day)", now - D); short("SHC", "FILE_HELD (film_verdict)", now - 3 * D)
     short("SHD", "FAILED (x)", now - D, made=False); short("SHE", "POSTED", now - 20 * D, posted=now - 19 * D)
     assert NT.digest(force=True); body = str(box[-1])
-    assert "This week:</b> What if socks &lt;could> talk? [public], Film SHC [finished, kept: a check said no], Film SHB [finished, waits to go out]</p>" in body and "Film SHD" not in body and "Film SHE" not in body, body
+    assert "This week:</b> What if socks &lt;could> talk? (views not read yet)</p>" in body and all(f"Film {k}" not in body for k in ("SHB", "SHC", "SHD", "SHE")), body      # Job 64 part 1: the week's PUBLIC films alone (tests/test_job64_week.py)
 
-def test_a_week_without_any_still_says_so(monkeypatch): box = _mails(monkeypatch); assert NT.digest(force=True) and "no videos yet" in str(box[-1])
+def test_a_week_without_any_still_says_so(monkeypatch): box = _mails(monkeypatch); assert NT.digest(force=True) and "nothing went public this week: " in str(box[-1])      # Job 64 part 1: and why
 
 # ------------------------------------------------------------------ (5) three days without a new film
 @pytest.fixture
