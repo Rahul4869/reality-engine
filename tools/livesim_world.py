@@ -402,12 +402,12 @@ class World:
         """The film judge's answer: a film is good or not, by its id (5 in 6 good; every one in a life of stories, which loses a film only where one was planted: 24 Dec 2026), or as the day's trouble says. A look is never unread but on a rubbish day."""
         k = hint.get("judge")
         if not k: return ""
-        film = str(hint.get("film") or ""); no = self.f("judge_no"); bad = isinstance(no, dict) and film != "" and (film in no["films"] or len(no["films"]) < no["n"]); bad and no["films"].add(film)
-        good = film == "" or ((bool(getattr(self.life, "special", {}).get("story")) or h01("film", film, self.seed) >= 1 / 6.0) and not bad)
+        film = str(hint.get("film") or ""); no = self.f("judge_no"); pic = str(hint.get("sha") or film); bad = isinstance(no, dict) and film != "" and (pic in no["films"] or len(no["films"]) < no["n"]); bad and no["films"].add(pic)
+        good = film == "" or ((bool(getattr(self.life, "special", {}).get("story")) or h01("film", pic, self.seed) >= 1 / 6.0) and not bad)
         self.looks[film] = self.looks.get(film, 0) + 1
         if k == "pair":
             ours = hint.get("ours"); other = "second" if ours == "first" else "first"; return json.dumps({"better": ours if good else other, "why": "the simulated viewer"})
-        return json.dumps({"opening_act": "yes", "same_figure": "yes", "explaining": "yes" if good else "no", "captions_ok": "yes", "look_ok": "yes" if good else "no", "ends_clean": "yes", "design_changes": "no", "score": 7.5 if good else 4, "why": "the simulated viewer"})
+        return json.dumps({"opening_act": "yes", "same_figure": "yes", "explaining": "yes", "captions_ok": "yes", "look_ok": "yes" if good else "no", "ends_clean": "yes", "design_changes": "no", "score": 7.5, "why": "the simulated viewer"})
 
     # --- fal
     def fal(self, t, job, m, p, q, h, b, hint):

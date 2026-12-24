@@ -95,4 +95,4 @@ def test_finished_films_are_spread_when_the_money_is_out(life, month, setting, m
 
 def test_the_alarm_of_silence_goes_by_the_films_the_money_pays(life, month, monkeypatch):
     now = month.at("2027-02-01 09:00"); price = SH.est_inr("D"); monkeypatch.setattr(G, "production_room_inr", lambda: 4 * price + core.S("MONTH_RESERVE_INR", float)); assert SIL.limit_days(now) > 7      # four in a month: a week without one is the plan
-    monkeypatch.setattr(G, "production_room_inr", lambda: 60 * price); assert SIL.limit_days(now) == 4
+    monkeypatch.setattr(G, "production_room_inr", lambda: 60 * price); assert SIL.limit_days(now) == 3      # one film a day: three days (L4, 24 Dec 2026; was four)
