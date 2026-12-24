@@ -37,6 +37,18 @@ def words():
     if kind == "ask_watch": return (FK.fake_look(c["prompt"], c["views"]) if str(c.get("prompt")).startswith("FILMS: ") else FK.fake_watch(c["prompt"], c["views"], c.get("role"))), [], None
     return "", [], None
 
+FILM_ID = re.compile(r"[A-Z]{2,6}\d{8,}\w*$"); NAMES = ("ep", "episode", "sid", "fid", "film_id", "ep_id", "episode_id")
+def film_of(fr):
+    """The film a question is about: no request names it, so it is read from the variables of the pipeline's own functions that asked, the innermost first; else the job's own film."""
+    while fr is not None:
+        if str(fr.f_globals.get("__name__", "")).startswith("whatifs."):
+            v = fr.f_locals
+            for n in NAMES:
+                if isinstance(v.get(n), str) and FILM_ID.match(v[n]): return v[n]
+        fr = fr.f_back
+    from whatifs import core
+    return str(core.JOB.get("episode") or "")
+
 def hint(method, url, body):
     """What goes to the world with a request (asked before the wire's lock: the words may read the Sheet)."""
     u = urlsplit(url); h = u.hostname or ""; out = {}

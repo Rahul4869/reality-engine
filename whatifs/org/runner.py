@@ -560,10 +560,10 @@ def audit(st=None, now=None):
     return out
 
 def daily_check(st=None, now=None):
-    """Once a day (learning job): is the SLA watchdog alive? If it has not finished a pass for 6 hours the owner is told once, at once."""
+    """Once a day (learning job): is the SLA watchdog alive? If it has not finished a pass for memos.WATCHDOG_LATE_H hours the owner is told once, at once."""
     now = now or now_utc(); age = MEM.watchdog_age_h(now)
-    if not on() or age is None or age <= 6:
-        if on() and age is not None and age <= 6:                                    # PK1: the watchdog ran again - its own alarm closes itself
+    if not on() or age is None or age <= MEM.WATCHDOG_LATE_H:
+        if on() and age is not None and age <= MEM.WATCHDOG_LATE_H:                                    # PK1: the watchdog ran again - its own alarm closes itself
             try:
                 from whatifs import notify as NT; NT.cleared("org_watchdog|", "the watchdog ran again", now)
             except Exception as e: log(f"watchdog alarm not closed: {scrub(e)[:100]}", "WARN")

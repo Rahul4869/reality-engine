@@ -46,7 +46,7 @@ def open_slot(now=None):
 def limit_days(now=None):
     """SILENCE_DAYS, or the plan's own distance between two Shorts plus two days when the plan is slower than that."""
     from whatifs import shorts2 as SH2, governor as G, makeup as MU, storyshort as STY
-    now = now or now_utc(); gap = 30.0 / max(1, MU.month_count(now.strftime("%Y-%m"), now)) - 0.5 if STY.on() else SH2.gap_h() / 24.0      # the stories go evenly over the month (makeup.story_gap): twelve a month = four days is one film missed
+    now = now or now_utc(); gap = MU.story_gap(now, MU.month_count(now.strftime("%Y-%m"), now) - SH2.made_this_month(now), []) / 24.0 if STY.on() else SH2.gap_h() / 24.0      # the stories go evenly over what is LEFT of the month (24 Dec 2026: six in December's last six days were counted over thirty)
     try:
         sp = G.split(now) if S("SPLIT_ON", bool) else {"fits": True}
         if not sp["fits"]: gap = max(gap, min(14.0, float(sp["days_left"]) / max(1, sp["fit"] - SH2.made_this_month(now))))
