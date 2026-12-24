@@ -30,6 +30,12 @@ def test_a_film_a_person_posted_whole_under_another_title_gets_no_second_copy(re
     assert sent == [] and row(sid)["status"] == SH.HAND_WAITS and any(VID in str(c["text"]) for c in core.store().rows("Owner_Actions") if c["kind"] == "post_film")
     core.store().update("Specials", "id", sid, {"yt_id": f"https://youtu.be/{VID}"}); from whatifs import shown as SHOWN; assert (SHOWN._ask([VID]) or {}) and SH.posted_by_hand(WEEK + TR.H(25)) == 1 and row(sid)["status"] == "POSTED"
 
+def test_the_films_own_file_posted_public_under_another_title_is_the_film(ready):
+    """YouTube names the file it got (row L54): its own name proves it, public or private. Nothing is asked and no second copy goes up."""
+    sid, channel, sent = ready; name = SH.file_name(SH._hand_title(row(sid))); channel.append((VID, "Shoes that remember", core.iso(LATER))); LONG[VID] = float(row(sid)["sec"])
+    PUB._fake_put("youtube", VID, sent={"snippet": {"title": "Shoes that remember"}, "status": {"privacyStatus": "public"}}, file={"name": name})
+    SH.posted_by_hand(WEEK); REL.settle(WEEK); assert "yt_upload" not in sent and row(sid)["yt_id"] == VID and row(sid)["status"] == "POSTED"
+
 @pytest.mark.parametrize("sec", [0.0, None], ids=["not processed yet", "not read"])
 def test_a_file_whose_length_youtube_has_not_read_yet_is_waited_for(ready, sec):
     """Put up minutes before the pipeline's own turn: it was taken by its title alone, without a fingerprint, and the public door stayed shut for good."""
