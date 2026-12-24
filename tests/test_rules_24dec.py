@@ -63,8 +63,8 @@ def test_a_title_nearly_one_that_waits_goes_back_once_and_then_holds_and_one_pla
 
 # ------------------------------------------------------------------ what the writer is told
 def _ships(setting):
-    """The story road with every look and reader of it on and its ceiling, as it ships: tests/conftest.py gives the older tests neither."""
-    setting("STORY_ON", "TRUE"); [setting(k, "450" if k == "STORY_FILM_MAX_INR" else "TRUE") for k in CF.OLD_RETELL]
+    """The story road with every look and reader of it on and its ceiling, as they ship: tests/conftest.py gives the older tests neither."""
+    setting("STORY_ON", "TRUE"); [setting(k, core.DEFAULTS[k][0]) for k in (*CF.OLD_RETELL, *CF.OLD_SHORTLEARN)]      # with the older tests' translation from the first film on, Rs 3 a film, the writer is told one picture fewer
 
 def _dear(p, c):
     from whatifs import looks as LK, sellers as SL
