@@ -15,16 +15,20 @@ def _back(st, tmp_path):
     d = tmp_path / "again"; d.mkdir(exist_ok=True); SP.back(st, str(d)); return SP.paid(st, SEC(st), str(d)), str(d)
 
 @pytest.mark.parametrize("mood", ["TENDER", "EPIC", "MYSTERY"])
-def test_what_was_paid_under_the_older_light_is_found_again(pics, eye, tmp_path, monkeypatch, mood):
+def test_what_was_paid_under_the_older_light_is_found_again(pics, eye, tmp_path, mood):
     st = first(); st["mood"] = dict(st["mood"], main=mood, second="", turn_beat=0, back_beat=0); own = ST.pictures(st); gone = own[1:3]
-    with monkeypatch.context() as m: _older(m); was = {k: SP.picture_words(st, k) for k in own}; _stop(pics, eye, tmp_path, st, gone)
+    m = pytest.MonkeyPatch()
+    try: _older(m); was = {k: SP.picture_words(st, k) for k in own}; _stop(pics, eye, tmp_path, st, gone)
+    finally: m.undo()
     assert any(was[k] != SP.picture_words(st, k) for k in own if k not in gone)      # the words of the order are others now
     (had, _clips), wd = _back(st, tmp_path); assert set(had) >= {k for k in own if k not in gone and ST.like(st, k) not in gone} and 1 in had
     by, _go = pics(st); SP.make(st, SEC(st), "SHS2", wd); assert not set(had) & set(_asked(by, "pictures"))
 
-def test_a_clip_paid_before_somebody_was_allowed_to_come_in_is_found_again(pics, eye, tmp_path, monkeypatch):
+def test_a_clip_paid_before_somebody_was_allowed_to_come_in_is_found_again(pics, eye, tmp_path):
     st = first(); k = next(k for k in ST.filmed(st) if ST.shots(st)[k - 1]["figures"] and not ST.turned(st, k)); ST.shots(st)[k - 1]["act"] += ", a bus rolls into the picture"
-    with monkeypatch.context() as m: _older(m); by, go = pics(st); go(); SP.save(st, "SHST", str(tmp_path / "wd")); was = SP.clip_words(st, k)
+    m = pytest.MonkeyPatch()
+    try: _older(m); by, go = pics(st); go(); SP.save(st, "SHST", str(tmp_path / "wd")); was = SP.clip_words(st, k)
+    finally: m.undo()
     assert was != SP.clip_words(st, k); (had, clips), _wd = _back(st, tmp_path); assert k in clips
 
 def test_what_is_drawn_or_done_otherwise_is_not_taken_for_the_same(pics, eye, tmp_path):
