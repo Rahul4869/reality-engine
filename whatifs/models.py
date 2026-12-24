@@ -1200,7 +1200,7 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
     return None
 
 def vision_down():
-    """Why the last ask_vision of this thread brought nothing: the last model's error, "" = it was not refused by a provider."""
+    """Why the last ask_vision or ask_video of this thread brought nothing: the last model's error, "" = it was not refused by a provider."""
     return getattr(_CALL, "down", "")
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
@@ -1210,6 +1210,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
     K11 (MEND list, the stranger's eye): `youtube_url` may be a MADE FILE on this machine (a small copy with its sound, made by ffmpeg): it is sent
     INLINE (frames at 1 per second at LOW resolution, and the sound; a .wav / .mp3 / .m4a is a voice alone), never uploaded anywhere; over INLINE_MAX it is not sent (None). `role` =
     the model that watches (gem_pro: the strongest that takes a video with its sound); `fake` = the offline answer (a dict) in fake mode."""
+    _CALL.down = ""
     if learn_paused(): return None
     if FAKE:
         if fake is not None: return fake
@@ -1226,7 +1227,7 @@ def ask_video(system, prompt, youtube_url, seconds=60, episode=None, role="gem_f
             return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, parts=parts, think=think,
                                       video=(None, 0, "low")))      # the parts are sent; the third member asks LOW media resolution (whatifs.stranger prices its frames at it)
         return parse_json(_gemini(role, system, prompt, max_tokens, 0.2, False, True, episode=episode, video=(youtube_url, seconds)))
-    except Exception as e: log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
+    except Exception as e: _CALL.down = str(e)[:300]; log(f"video look failed: {str(e)[:160]}", "WARN", episode); return None
 
 def ask_sheet(system, prompt, youtube_url, seconds=60):
     """v12 V5 (the Observatory): Gemini Flash watches the first `seconds` of ONE public video at low resolution and answers the closed sheet.
