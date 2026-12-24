@@ -233,3 +233,85 @@ def test_the_sheet_says_when_the_lesson_blames_another_second_than_the_one_where
     row = lambda a, b, mark="lost": {"episode_id": SH, "yt_id": "f0", "ts": "2026-12-28T10:00:00Z", "start": a, "end": b, "mark": mark, "text": "the line"}; ok = v["leave"]
     for rows, fault in (([row(ok - 1, ok + 1)], False), ([row(ok - 9, ok - 6), row(ok - 1, ok + 1, "")], True), ([], False)):
         words = O.sheet(_memory(tmp_path, w, **({"Line_Marks": rows} if rows else {}))); assert ("FAULT: " + SH + ": the viewers left at" in words) is fault, rows
+
+
+# ------------------------------------------------------------------ row 4: another first day; what is lived and what is not
+def _life(tmp_path, monkeypatch, name="g", start="", days=12, **k):
+    """A life with its calendar and no job run: START, RESUME and the clock are the tool's own and are given back."""
+    from tools import livesim as L
+    for x in ("START", "RESUME"): monkeypatch.setattr(L, x, getattr(L, x))
+    monkeypatch.setattr(L, "CLOCK", L.Clock(L.START))
+    if start: L.begin_on(start)
+    life = L.Life(name, ROOT, days, keep=str(tmp_path / "life")); [setattr(life, a, b) for a, b in k.items()]; return L, life
+
+def _calendar(L, life):
+    life.plan(); return sorted((L.clock_of(t), a[0], a[1]) for t, _n, fn, a in life.heap if fn == life.start_run)
+
+def test_a_life_can_begin_on_another_day_and_sees_that_days_calendar(tmp_path, monkeypatch):
+    L, life = _life(tmp_path, monkeypatch, start="2028-02-20"); assert L.clock_of(L.START) == "2028-02-20 00:00" and L.clock_of(L.RESUME) == "2028-02-20 05:30" and L.clock_of(L.CLOCK.now()) == "2028-02-20 00:00" and L.clock_of(life.end) == "2028-03-03 00:00"
+    L.begin(life); assert min(t for t, *_x in life.heap) == L.at("2028-02-18T10:00") and life.t == L.at("2028-02-18T09:00")
+    C = _calendar(L, life); assert {x[0][:10] for x in C} == {f"2028-02-{d}" for d in range(20, 30)} | {"2028-03-01", "2028-03-02", "2028-03-03"}      # the 29th is there
+    assert [x[0][:10] for x in C if x[1] == "brief.yml"] == ["2028-03-01"] == [x[0][:10] for x in C if x[1] == "keepalive.yml"] and [x[0][:10] for x in C if x[1] == "lookahead.yml"] == ["2028-03-03"]
+
+def test_the_usual_life_begins_on_the_26th(tmp_path, monkeypatch):
+    L, life = _life(tmp_path, monkeypatch); L.begin(life); assert L.clock_of(L.START) == "2026-12-26 00:00" and min(t for t, *_x in life.heap) == L.at("2026-12-24T10:00")
+
+def test_keep_alive_keeps_the_public_codes_schedules_and_without_it_they_end(tmp_path, monkeypatch):
+    L, life = _life(tmp_path, monkeypatch); w = life.world; life.t = L.START + 6 * 86400; life.start_run("keepalive.yml", "schedule", {})
+    r = w.runs[-1]; assert (r["wf"], r["concl"]) == ("keepalive.yml", "success") and 5 <= r["end"] - r["start"] <= 60 and life.jobs_run["keepalive/keep"] == 1 and not life.seen.get("not_lived")
+    life.t = r["end"] + 59 * 86400; life.start_run("pipeline.yml", "schedule", {}); assert w.runs[-1]["wf"] == "pipeline.yml"; n = len(w.runs)
+    life.t = r["end"] + 61 * 86400; life.start_run("pipeline.yml", "schedule", {}); assert len(w.runs) == n and any("60 days" in b["what"] for b in life.breaks.values())      # GitHub's rule for a public repository
+    life.start_run("pipeline.yml", "repository_dispatch", {}); assert len(w.runs) == n + 1                                                                                          # the backup clock is no schedule
+    w.private_from = L.START; life.start_run("pipeline.yml", "schedule", {}); assert len(w.runs) == n + 2                                                                         # and the rule is for public code only
+
+@pytest.mark.parametrize("wf", ["repair.yml", "dash.yml", "lookahead.yml"])
+def test_a_job_that_is_not_lived_is_listed_and_never_a_success(tmp_path, monkeypatch, wf):
+    from tools import livesim_sheet as O
+    L, life = _life(tmp_path, monkeypatch); w = life.world; code, _h, _d, _w = w.handle(L.START, JOB, "POST", f"https://api.github.com/repos/o/r/actions/workflows/{wf}/dispatches", {}, b'{"ref": "main", "inputs": {"a": "1"}}', {}); assert code == 204
+    t, f, inputs, _j = w.dispatched.pop(); life.t = t; life.start_run(f, "workflow_dispatch", inputs); r = w.runs[-1]; assert r["concl"] == "skipped" and r["end"] and not life.jobs_run
+    code, _h, d, _w = w.handle(L.START + 900, JOB, "GET", f"https://api.github.com/repos/o/r/actions/workflows/{wf}/runs", {}, b"", {}); assert [x["conclusion"] for x in json.loads(d)["workflow_runs"]] == ["skipped"]
+    life.save(); assert f"NOT LIVED: {wf}" in O.sheet(life.dir)
+
+def test_a_red_job_calls_the_repair_bot_as_on_github(tmp_path, monkeypatch):
+    """repair.yml hears ten workflows; a red dashboard tap is not one of them, a red tick is."""
+    L, life = _life(tmp_path, monkeypatch); life.t = L.START + 60
+    for wf in ("pipeline.yml", "dash.yml"):
+        r = {"id": 5, "wf": wf, "event": "schedule", "inputs": {}, "at": life.t, "start": life.t, "end": None, "concl": None, "open": 1}; life.finish_run(L.Job(r, "tick", ["tick"]), "failure")
+    assert [(a[0], a[1]) for _t, _n, fn, a in life.heap if fn == life.start_run] == [("repair.yml", "workflow_run")]
+
+
+# ------------------------------------------------------------------ row 5: the private repository, and an address nobody wrote
+def test_an_unknown_host_is_answered_404_and_stands_on_the_sheet(tmp_path):
+    from tools import livesim_sheet as O
+    w = _world(tmp_path); ask = lambda u: w.handle(NOW, JOB, "GET", u, {}, b"", {})[0]
+    assert ask("https://api.nobody-wrote.example/v1/x") == 404 and ask("https://support.google.com/youtube/answer/1") == 200
+    assert w.unknown == {"GET api.nobody-wrote.example/v1/x": 1} and "UNKNOWN ADDRESS (answered 404): GET api.nobody-wrote.example/v1/x, 1 times" in O.sheet(_memory(tmp_path, w))
+
+def _ran(w, wf, name, t, sec, slim=False, concl="success"):
+    r = {"id": 5000000 + len(w.runs), "wf": wf, "title": {"pipeline.yml": "Pipeline", "special.yml": "Special reel"}[wf], "event": "schedule", "inputs": {}, "at": t, "start": t, "end": t + sec, "concl": concl, "open": 0}; w.runs.append(r)
+    j = w.machine_on(r, name, t, slim); w.machine_off(j, t + sec, concl)
+
+def test_private_code_pays_for_each_begun_minute_and_public_code_does_not(tmp_path):
+    D = 86400; w = _world(tmp_path); w.private_from = NOW; get = lambda t: json.loads(w.handle(t, JOB, "GET", "https://api.github.com/repos/o/r", {}, b"", {})[2])
+    assert (get(NOW - 1)["visibility"], get(NOW - 1)["private"]) == ("public", False) and (get(NOW)["visibility"], get(NOW)["private"]) == ("private", True)
+    _ran(w, "special.yml", "special", NOW - D, 3000); assert w.machine == {"2026-12": {"min": 0, "usd": 0.0, "free": 50, "shut": 0}}
+    _ran(w, "special.yml", "special", NOW + 60, 61); _ran(w, "pipeline.yml", "tick", NOW + 600, 20, True); m = w.machine["2026-12"]; assert m["min"] == 3 and m["usd"] == pytest.approx(2 * 0.006 + 0.002)
+    bill = lambda t: json.loads(w.handle(t, JOB, "GET", "https://api.github.com/users/o/settings/billing/usage?year=2026&month=12", {}, b"", {})[2])["usageItems"]
+    assert sum(x["netAmount"] for x in bill(NOW + D)) == 0 and not w.shut(NOW + D)
+    _ran(w, "special.yml", "special", NOW + D, 2000 * 60); assert w.shut(NOW + 3 * D) and not w.shut(NOW + 4 * D)      # the USD 12 of the plan are used; the 1st of January brings new ones
+
+def test_the_pipelines_own_count_of_machine_time_meets_the_worlds(tmp_path, monkeypatch):
+    """Its count reads GitHub's job lists: the simulated ones had no machine's name, so it counted 0 in every life."""
+    from whatifs import machine_time as MT
+    w = _world(tmp_path); w.private_from = NOW - 86400; c = _Clock(monkeypatch, w); monkeypatch.setattr(MT, "FAKE", False); monkeypatch.setattr(MT, "_VIS", []); monkeypatch.setenv("GH_REPO", "o/r"); monkeypatch.setenv("GH_ACTIONS_TOKEN", "stand-in")
+    _ran(w, "special.yml", "special", NOW + 60, 3000); _ran(w, "pipeline.yml", "tick", NOW + 7200, 50, True); _ran(w, "pipeline.yml", "tick", NOW + 9000, 70, True, "failure"); c.t = NOW + 10800
+    st = MT.count(core.parse_iso("2026-12-28T21:00:00Z")); assert sum(st["usd"].values()) == pytest.approx(w.machine["2026-12"]["usd"]) == pytest.approx(50 * 0.006 + 3 * 0.002) and st["usd"]["prod"] == pytest.approx(0.3)
+
+def test_when_the_included_minutes_are_used_github_starts_nothing(tmp_path, monkeypatch):
+    L, life = _life(tmp_path, monkeypatch); w = life.world; w.private_from = L.START; w.gh_budget = 0; _ran(w, "special.yml", "special", L.START, 2000 * 60); life.t = L.START + 2 * 86400
+    life.start_run("pipeline.yml", "schedule", {}); r = w.runs[-1]; assert r["concl"] == "failure" and r["end"] and not life.procs and w.machine["2026-12"]["shut"] == life.t and any("machine money" in b["what"] for b in life.breaks.values())
+    w.gh_budget = 5; life.start_run("pipeline.yml", "schedule", {}); assert w.runs[-1]["concl"] is None
+
+def test_every_schedule_of_the_repository_is_in_the_calendar_of_a_life(tmp_path, monkeypatch):
+    L, life = _life(tmp_path, monkeypatch, days=12); d = os.path.join(ROOT, ".github", "workflows")
+    clocked = {f for f in os.listdir(d) if f.endswith(".yml") and "cron:" in open(os.path.join(d, f), encoding="utf-8").read()}; assert clocked == {x[1] for x in _calendar(L, life)}

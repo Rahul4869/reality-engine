@@ -233,7 +233,7 @@ def _q14(w, F, out):
     for p in pay: day[dt.datetime.fromtimestamp(p["t"], dt.timezone.utc).strftime("%Y-%m-%d")][p["who"]] += p["usd"] * RUPEE
     for d in sorted(day): out.append(f"    {d}: Rs {sum(day[d].values()):.0f} ({per(day[d])})")
     for p in w.get("no_price") or {}: out.append(f"LOOK: the world has no price for {p}: billed at its guess")
-    for mk, m in sorted((w.get("machine") or {}).items()): out.append(f"GitHub's machines {mk}: {m['min']} billed minutes of the private code, USD {m['usd']:.2f} of the USD 12 the plan holds; {m['free']} minutes were free while it was public" + (f"; from {clock(m['shut'])} on GitHub started no job: the USD 12 were used" if m.get("shut") else ""))
+    for mk, m in sorted((w.get("machine") or {}).items()): out.append(f"GitHub's machines {mk}: {m['min']} billed minutes of the private code, USD {m['usd']:.2f} of the USD {12 + num(w.get('gh_budget')):.0f} it may use (12 in the plan, {num(w.get('gh_budget')):.0f} of his budget); {m['free']} minutes were free while it was public" + (f"; from {clock(m['shut'])} on GitHub started no job: they were used" if m.get("shut") else ""))
 
 def _q15(w, F, out):
     ok = {f["film"] for f in F if f["public"]}; pay = w.get("bill") or []; end = w.get("end") or 0; waits = {f["film"] for f in F if f["ready"] and not f["public"] and not _held(f)}

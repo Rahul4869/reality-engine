@@ -69,7 +69,7 @@ def day(life, d, pr):
         if str(r.get("status") or "").startswith(("AWAITING", "MAKING", "QUEUED", "VOICE", "UPLOAD", "WAIT", "PENDING")) and age > 5: life.brk("waits", f"a Short stays '{str(r['status'])[:40]}' for more than 5 days", why=str(r["id"])[:2])
     for r in w.rows("Owner_Actions"):
         if r.get("status") == "OPEN" and r.get("created") and (t1 - L.t_of(r["created"])) / 86400 > 15: life.brk("waits", f"a question to him of kind {r.get('kind')} stays open for more than 15 days")
-    if pr.get("paused") is True and D > "2026-12-26": life.brk("paused", "the channel is paused though nobody paused it")
+    if pr.get("paused") is True and D > L.day_of(L.START): life.brk("paused", "the channel is paused though nobody paused it")
     if pr.get("judge") is False: life.brk("judge", "the film judge is not proven: no Short may start", why=str(pr.get("judge_why"))[:200])
     if getattr(life, "special", {}).get("story"): story(life, sp, D)
     M = S_.setdefault("months", collections.OrderedDict()).setdefault(mk, {"made": 0, "held": 0, "public": 0, "failed": 0}); M["made"] += len(made); M["held"] += len([r for r in held if "HELD" in r["status"]]); M["failed"] += len([r for r in held if r["status"].startswith("FAILED")])
@@ -127,7 +127,7 @@ def table(life):
     from tools import livesim as L
     new = collections.Counter(b["day"] for b in life.breaks.values() if not b["own"]); T_ = collections.defaultdict(list)
     for at, name, how in life.seen.get("troubles", ()): T_[at[:10]].append(f"{name} ({how})")
-    out = [f"# LIVESIM life {life.name}: {life.special['said']}; money {life.money} his Rs 20,000 tap; {life.days} days from 26 Dec 2026; code {life.code}",
+    out = [f"# LIVESIM life {life.name}: {life.special['said']}; money {life.money} his Rs 20,000 tap; {life.days} days from {L.REAL['datetime'].fromtimestamp(L.START, L.UTC):%d %b %Y}; code {life.code}",
            f"Runs: {sum(life.jobs_run.values()) - life.jobs_run['observer/observer']}. Longest time without a public Short: {longest([t for t, _f in life.seen.get('public', [])], L.RESUME, life.end):.1f} days. Films the judge saw: {len([k for k in life.world.looks if k])}. A day's 'why' is the pipeline's own status word."]
     for mk, m in life.seen.get("months", {}).items(): out.append(f"- {mk}: planned {m.get('planned')}, made {m['made']}, held {m['held']}, failed {m['failed']}, public {m['public']}; Rs {m.get('spent')} booked (Rs {m.get('billed')} billed by the services) of a cap of Rs {m.get('cap'):.0f}")
     if "taps" in life.special: out.append(f"- Public films in the whole life: {len(life.seen.get('public', []))}. Waits for him and never ends by itself: {'; '.join(waits(life)) or 'nothing'}.")

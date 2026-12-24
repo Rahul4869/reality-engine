@@ -44,6 +44,12 @@ class Clock:
             x.t += s
             with self.lock: self.top = max(self.top, x.t)
 CLOCK = Clock(START)
+def begin_on(day):
+    """--start: the life's first day is another one (before a line of the pipeline is read): Setup, seed and his Resume lie round it as they do round 26 Dec."""
+    global START, RESUME
+    try: START = at(f"{day}T00:00")
+    except ValueError: raise SystemExit(f"--start {day}: a day, as 2028-02-20")
+    RESUME = START + 5 * 3600 + 1800; CLOCK.main = CLOCK.top = CLOCK.t0 = float(START)
 OWN_SLEEP = ("subprocess", "concurrent", "multiprocessing", "threading", "selectors")      # their waits are on real things
 
 class _Is(type):
@@ -83,6 +89,7 @@ SPECIALS = "2212 1847 1846 1914 1917 2219 1915 1948 1940 1840".split()      # cr
 LEARNS = "1923 1524 1508 1555 1600 1936 1530 1659 1717 1629".split()         # cron 09:41
 PREPRODS = "0123 0852 1856|0202 0852 1318 2222|0823 1821".split("|")          # cron every hour at :17
 WEEKLY, MONTHLY = "1307", "1315"                                             # trends (Mondays), brief (the 1st)
+KEEPS, AHEAD = {1: "2012", 15: "2226"}, "0940"                                # Keep Alive (cron 03:00: its hours of 1 and 15 Dec 2026), Look Ahead (cron 02:40 on the 3rd: it has not run yet, the hour is a guess)
 BACKUP_MIN = 50                                                              # --backup: the watchdog's repository_dispatch, every 50 minutes (29 a day on 21 Dec 2026)
 
 
@@ -178,7 +185,7 @@ class Life:
         self.workdir = os.path.join(self.dir, "base", "work"); os.makedirs(self.workdir, exist_ok=True)
         self.heap, self.seq, self.procs, self.busy, self.wait = [], 0, [], {}, {}; self.breaks = collections.OrderedDict(); self.lines = []; self.jobs_run = collections.Counter(); self.red = []; self.end = START + days * 86400
         self.busy_s = 0.0      # the jobs' real seconds since the last day was closed
-        self.special, self.stash = dict(LIVES[name[0]]), threading.local(); self.money = self.special.get("money", money); self.ymls = {}; self.t = at("2026-12-24T09:00"); self.seen = {}; self.profile = os.environ.get("LIVESIM_PROFILE") == "1"; self.trace_on = os.environ.get("LIVESIM_TRACE") == "1"
+        self.special, self.stash = dict(LIVES[name[0]]), threading.local(); self.money = self.special.get("money", money); self.ymls = {}; self.t = START - 39 * 3600; self.world.pushed = START; self.seen = {}; self.profile = os.environ.get("LIVESIM_PROFILE") == "1"; self.trace_on = os.environ.get("LIVESIM_TRACE") == "1"
 
     # --- views and troubles of this life
     def total(self, world, v, t): return self.special["views"](self, world, v, t)
@@ -200,6 +207,8 @@ class Life:
             for x in PREPRODS[d % len(PREPRODS)].split(): self.put(hm(x), self.start_run, "preprod.yml", "schedule", {})
             if D.weekday() == 0: self.put(hm(WEEKLY), self.start_run, "trends.yml", "schedule", {})
             if D.day == 1: self.put(hm(MONTHLY), self.start_run, "brief.yml", "schedule", {})
+            if D.day in KEEPS: self.put(hm(KEEPS[D.day]), self.start_run, "keepalive.yml", "schedule", {})
+            if D.day == 3: self.put(hm(AHEAD), self.start_run, "lookahead.yml", "schedule", {})
             self.put(t0 + 86399, self.close_day, d)
 
     def trouble(self, tr, on):
@@ -225,8 +234,18 @@ class Life:
         with open(os.path.join(self.dir, "life.log"), "a", encoding="utf-8") as f: f.write(f"{clock_of(self.t)} {s}\n")
 
     # --- runs of workflows, as GitHub starts them
+    def flow(self, wf):
+        """A workflow's own file, read once ({} = there is none)."""
+        if wf not in self.ymls:
+            try: self.ymls[wf] = yml(self.root, wf)
+            except OSError: self.ymls[wf] = {}
+        return self.ymls[wf]
     def start_run(self, wf, event, inputs):
-        W = self.world; r = {"id": 5000000 + len(W.runs), "wf": wf, "event": event, "inputs": inputs, "at": self.t, "start": None, "end": None, "concl": None, "open": 0, "labels": ["ubuntu-latest"]}; W.runs.append(r); T = self
+        W = self.world
+        if event == "schedule" and not W.private(self.t) and self.t - W.pushed > 60 * 86400: return self.brk("job", "GitHub switched every schedule off: nothing was pushed to the public repository for 60 days")
+        r = {"id": 5000000 + len(W.runs), "wf": wf, "event": event, "inputs": inputs, "at": self.t, "start": None, "end": None, "concl": None, "open": 0, "title": self.flow(wf).get("name") or wf}; W.runs.append(r); T = self
+        if W.shut(self.t):                                          # no payment method, no budget: GitHub fails each run at once, the repair bot's too
+            r.update(start=self.t, end=self.t + 5, concl="failure"); m = W.month(self.t); m["shut"] = m["shut"] or self.t; return self.brk("job", "GitHub started no job: the month's machine money for the private code is used up")
         add = lambda *a, **k: T.queue(Job(r, *a, **k))
         if wf == "pipeline.yml":
             def after(job, code, out):
@@ -246,8 +265,15 @@ class Life:
         elif wf == "preprod.yml":
             add("due", ["preprod", "--check"], "", 10, True, 25, lambda job, code, out: T.queue(Job(r, "preprod", ["preprod"], "preprod", 330, lead=150)) if code != 0 or self.last_line(job) == "yes" else None)
         elif wf in ("learn.yml", "trends.yml", "brief.yml"): add("run", [wf[:-4]], "sheet-heavy", 30 if wf == "trends.yml" else 60, False, 120)
-        else: r.update(start=self.t + 30, end=self.t + 600, concl="success"); self.note_dispatch(wf, inputs)
-    def note_dispatch(self, wf, inputs): self.seen.setdefault("dispatched", collections.Counter())[f"{wf} {json.dumps(inputs)[:80]}"] += 1
+        elif wf == "keepalive.yml" and not inputs.get("drill"): r.update(start=self.t + 8, end=self.t + 18, concl="success"); W.pushed = self.t; W.machine_off(W.machine_on(r, "keep", self.t + 8, False), self.t + 18, "success"); self.jobs_run["keepalive/keep"] += 1      # one commit and its push: all this job does
+        elif wf == "lookahead.yml" and self.special.get("ahead"):
+            s = self.t + 60; j = W.machine_on(r, "ahead", s, False); code = look_ahead(self); e = s + 17 * 60; r.update(start=s, end=e, concl="failure" if code else "success"); W.machine_off(j, e, r["concl"]); self.jobs_run["lookahead/ahead"] += 1      # 17 minutes: its file's own words
+            if code: self.brk("job", "lookahead.yml ahead ended red: a check of ours fails on a day still to come", why="see look_ahead.log"); self.repair(r)
+        else: r.update(start=self.t + 30, end=self.t + 60, concl="skipped"); self.seen.setdefault("not_lived", collections.Counter())[f"{wf} {json.dumps(inputs)[:80]}"] += 1      # nothing ran here, so nothing may be believed of it: never a success
+    def repair(self, r):
+        """repair.yml starts by itself behind a red run of the workflows it names."""
+        on = self.flow("repair.yml"); on = (on.get(True) or on.get("on") or {}).get("workflow_run") or {}
+        if r["concl"] == "failure" and self.flow(r["wf"]).get("name") in (on.get("workflows") or ()): self.put(self.t + 20, self.start_run, "repair.yml", "workflow_run", {"of": r["wf"]})
     def last_line(self, job):
         try:
             with open(job.log, encoding="utf-8", errors="replace") as f: return ([x.strip() for x in f if x.strip()] or [""])[-1]
@@ -272,7 +298,7 @@ class Life:
             for p in self.procs: p.conn.close()
             try: child(b, self, job, self.t, work, job.log, env)
             finally: os._exit(1)
-        b.close(); job.conn, job.pid, job.msg, job.killed = a, pid, None, False; job.real, job.asks, job.hosts, job.began = 0.0, 0, collections.Counter(), self.t; self.procs.append(job); self.jobs_run[f"{r['wf'].split('.')[0]}/{job.name}"] += 1; self.pull(job)
+        b.close(); job.conn, job.pid, job.msg, job.killed = a, pid, None, False; job.real, job.asks, job.hosts, job.began = 0.0, 0, collections.Counter(), self.t; self.procs.append(job); job.box = self.world.machine_on(r, job.name, job.t0, job.slim) if r["wf"].endswith(".yml") else None; self.jobs_run[f"{r['wf'].split('.')[0]}/{job.name}"] += 1; self.pull(job)
     def pull(self, job):
         r0 = REAL["time"]()
         try: job.msg = job.conn.recv()
@@ -308,6 +334,7 @@ class Life:
         if red and not job.killed: self.brk("job", f"{job.run['wf']} {job.name} ended red", job, why=self.why(job, crash))
         self.say_log(f"{job.run['wf']} {job.name} #{job.id}: {(self.t - job.began) / 60:.1f} min, exit {code}{' RED' if red else ''}, {job.asks} asks, {job.real:.1f} s real, {dict(job.hosts.most_common(6))}")
         shutil.rmtree(job.work, ignore_errors=True); g = job.group
+        if job.box: self.world.machine_off(job.box, self.t, "failure" if red else "success")
         if job.then: job.then(job, code, out)
         self.finish_run(job, "failure" if red else "success")
         if g and self.busy.get(g) is job:
@@ -315,7 +342,7 @@ class Life:
             if nx: nx.run["open"] -= 1; self.queue(nx)
     def finish_run(self, job, concl):
         r = job.run; r["open"] -= 1; r["concl"] = concl if r["concl"] in (None, "success") else r["concl"]
-        if r["open"] <= 0: r["end"] = self.t
+        if r["open"] <= 0: r["end"] = self.t; self.repair(r) if r["wf"].endswith(".yml") else None
         if concl == "cancelled": self.seen.setdefault("cancelled", collections.Counter())[f"{r['wf']} {job.name}"] += 1
     def why(self, job, crash):
         txt = ""
@@ -348,7 +375,7 @@ class Life:
         for r in w.runs: r.pop("then", None)
         w.closing(min(self.t, self.end))
         for v in w.videos.values(): v["job"] = getattr(v.get("job"), "id", v.get("job"))
-        keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles", "asks", "posts", "bill", "no_price")}
+        keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles", "asks", "posts", "bill", "no_price", "machine", "private_from", "gh_budget")}
         keep.update(breaks=self.breaks, lines=self.lines, jobs=self.jobs_run, seen=self.seen, name=self.name, said=self.special["said"], days=self.days, seed=self.seed, code=getattr(self, "code", "?"), resume=RESUME, end=min(self.t, self.end))
         with open(os.path.join(self.dir, "world.pkl"), "wb") as f: pickle.dump(keep, f)
     def run(self, until=None):
@@ -371,7 +398,7 @@ def steady(lo, hi):
     from tools import livesim_world as W
     return lambda life, w, v, t: int(lo + (hi - lo) * W.h01("views", v["sha"], life.seed))
 def _views_b(life, w, v, t):
-    if day_of(t) >= "2027-01-03" and not life.seen.get("hit"): life.seen["hit"] = v["film"] or v["sha"][:8]; v["hit"] = True; return 25000      # day 9 of the life: the first Short public on or after it
+    if t >= START + 8 * 86400 and not life.seen.get("hit"): life.seen["hit"] = v["film"] or v["sha"][:8]; v["hit"] = True; return 25000      # day 9 of the life: the first Short public on or after it
     return steady(200, 900)(life, w, v, t)
 SCRIPTS = {"cold": "15,3,0,11,15,850,1600", "early-hit": "400,25000/1,120", "late-hit": "300,300,300,300+12:25000,300"}      # the three viewers of the watched run 3: five films shown to nobody and then two that are; a hit at once and flops after it; a quiet film that is found on its day 12
 def scripted(words):
@@ -515,14 +542,28 @@ def his_days(life, put):
 def begin(life):
     """Setup, the seed, two learning runs without a clock (his Sheet has had December's monthly work), his Resume: in order, before the first scheduled minute counts."""
     mk = lambda t, wf, name, argv: life.put(t, lambda: (life.world.runs.append(r := {"id": 4000000 + len(life.world.runs), "wf": wf, "event": "workflow_dispatch", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}), life.queue(Job(r, name, argv, "", 600))))
-    mk(at("2026-12-24T10:00"), "setup.yml", "setup", ["setup"]); mk(at("2026-12-24T11:30"), "setup.yml", "seed", lambda: seed_sheet(life.money, life.special.get("cells", ()))); mk(at("2026-12-24T15:00"), "learn.yml", "warm-up", ["learn"]); mk(at("2026-12-25T15:00"), "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume); his_days(life, mk)
+    mk(START - 38 * 3600, "setup.yml", "setup", ["setup"]); mk(START - 73 * 1800, "setup.yml", "seed", lambda: seed_sheet(life.money, life.special.get("cells", ()))); mk(START - 33 * 3600, "learn.yml", "warm-up", ["learn"]); mk(START - 9 * 3600, "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume); his_days(life, mk)
     return life
 
 
-def one(name, days=70, money="after", ref="", out="", backup=False, keep="", seed="1", trouble="", day=9, cells=(), views=""):
+def look_ahead(life):
+    """Look Ahead's own two steps on the day it looks at (the last of next month, 19:00 UTC), as its file writes them: programs of their own under Ubuntu's libfaketime, about 17 real minutes. 0 = green."""
+    import glob; lib = (sorted(glob.glob("/usr/lib/*/faketime/libfaketimeMT.so.1")) or [""])[0]; D = REAL["datetime"].fromtimestamp(life.t, UTC); y, m = divmod(D.year * 12 + D.month + 1, 12); day = calendar.timegm((y, m + 1, 1, 0, 0, 0)) - 5 * 3600; log_ = os.path.join(life.dir, "look_ahead.log")
+    J_ = life.flow("lookahead.yml")["jobs"]["ahead"]; env = {"PATH": life.path, "HOME": life.dir, "LANG": "C.UTF-8", "PYTHONUTF8": "1", "LD_PRELOAD": lib, "FAKETIME": f"{day - REAL['time']():+.0f}", "FAKETIME_DONT_FAKE_MONOTONIC": "1", "NO_FAKE_STAT": "1", "FAKE_UTIME": "0", "WI_CRASH_FILE": os.path.join(life.dir, "ahead_error.txt")}
+    with open(log_, "a", encoding="utf-8") as f:
+        f.write(f"LOOK AHEAD from {day_of(life.t)} to {clock_of(day)}\n"); f.flush()
+        if not lib: f.write("libfaketime is not on this machine: nothing was looked at\n"); return 1
+        return max(subprocess.run([sys.executable, "-m", "pytest", *J_["env"]["BITTEN"].split(), "-q"], cwd=life.root, env=env, stdout=f, stderr=f).returncode,
+                   subprocess.run([sys.executable, "-m", "whatifs.cli", "rehearsal"], cwd=life.root, env=dict(env, WI_FAKE="1", WI_SMALL="1", WI_WORK=os.path.join(life.dir, "rh")), stdout=f, stderr=f).returncode)
+
+
+def one(name, days=70, money="after", ref="", out="", backup=False, keep="", seed="1", trouble="", day=9, cells=(), views="", start="", private="", budget=0.0, ahead=False):
     """One life from its first setup to its last day; returns it with its breaks, its lines and its world."""
     root = checkout(ref) if ref else ROOT; keep = keep or tempfile.mkdtemp(prefix=f"livesim_{name}_"); wd = os.path.join(keep, "base", "work"); os.makedirs(wd, exist_ok=True)
-    t0 = REAL["time"](); load(root, wd); life = Life(name, root, days, money, out, backup, keep, seed)
+    if start: begin_on(start)
+    t0 = REAL["time"](); load(root, wd); life = Life(name, root, days, money, out, backup, keep, seed); life.world.gh_budget = budget
+    if private: life.world.private_from = at(f"{private}T00:00"); life.special["said"] += f"; the code private from {private}"
+    if ahead: life.special["ahead"] = True
     life.code = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", ref or "HEAD"], capture_output=True, text=True).stdout.strip() or "?"
     if cells: life.special.update(cells=dict(life.special.get("cells", ()), **dict(x.split("=", 1) for x in cells)), said=f"{life.special['said']}; cells of this life alone: {', '.join(cells)}")
     if views: life.special.update(views=scripted(views), said=f"{life.special['said']}; views by the script {views}")
@@ -542,13 +583,13 @@ def show(life):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, e (he taps nothing), f (he taps nothing from day 10), g (the story road), h (the same with the free machines), 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
     ap.add_argument("--ref", default="", help="a git ref to live on (else the folder this tool lies in)"); ap.add_argument("--out", default="", help="the table's file ('all': a folder)"); ap.add_argument("--backup", action="store_true", help="the backup clock's tick every 50 minutes beside GitHub's own")
-    ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); ap.add_argument("--cell", action="append", default=[], metavar="KEY=VALUE", help="a cell of the Sheet that is set otherwise in this life (more than once: more cells)"); ap.add_argument("--views", default="", help="how many views each film gets: 1600,15,300+12:25000 (see scripted), or cold, early-hit, late-hit"); a = ap.parse_args(argv)
+    ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); ap.add_argument("--cell", action="append", default=[], metavar="KEY=VALUE", help="a cell of the Sheet that is set otherwise in this life (more than once: more cells)"); ap.add_argument("--views", default="", help="how many views each film gets: 1600,15,300+12:25000 (see scripted), or cold, early-hit, late-hit"); ap.add_argument("--start", default="", metavar="DAY", help="the life's first day (else 2026-12-26)"); ap.add_argument("--private-from", default="", metavar="DAY", help="from this day the repository is private and GitHub bills its machines"); ap.add_argument("--gh-budget", type=float, default=0.0, help="USD a month GitHub may bill beyond the 12 the plan holds (0 = no payment method: then no job starts)"); ap.add_argument("--ahead", action="store_true", help="Look Ahead runs its real tests on its day (17 real minutes each, Linux with faketime); without it it is listed as not lived"); a = ap.parse_args(argv)
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + (argv or sys.argv[1:]))
     a.days = a.days or (10 if a.life == "s" else 70)
     if a.life == "all":
-        base = [sys.executable, os.path.abspath(__file__), "--days", str(a.days), "--money", a.money, "--ref", a.ref, "--seed", a.seed] + ["--backup"] * a.backup + [y for x in a.cell for y in ("--cell", x)] + ["--views", a.views] * bool(a.views)
+        base = [sys.executable, os.path.abspath(__file__), "--days", str(a.days), "--money", a.money, "--ref", a.ref, "--seed", a.seed] + ["--backup"] * a.backup + [y for x in a.cell for y in ("--cell", x)] + ["--views", a.views] * bool(a.views) + ["--start", a.start] * bool(a.start) + ["--private-from", a.private_from] * bool(a.private_from) + ["--gh-budget", str(a.gh_budget)] + ["--ahead"] * a.ahead
         ps = [subprocess.Popen(base + ["--life", x] + (["--out", os.path.join(a.out, f"LIVESIM_{x}.md")] if a.out else [])) for x in "abcd"]; return sys.exit(max(p.wait() for p in ps))
-    show(one(a.life, a.days, a.money, a.ref, a.out, a.backup, a.keep, a.seed, a.trouble, a.day, a.cell, a.views))
+    show(one(a.life, a.days, a.money, a.ref, a.out, a.backup, a.keep, a.seed, a.trouble, a.day, a.cell, a.views, a.start, a.private_from, a.gh_budget, a.ahead))
 
 if __name__ == "__main__":
     sys.path.insert(0, ROOT); sys.modules["tools.livesim"] = sys.modules["__main__"]; main()
