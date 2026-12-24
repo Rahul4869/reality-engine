@@ -550,7 +550,7 @@ def frame_zero(st, ep, wd):
         if not tried: raise _no(gone)
         _n, turn, st, said = max(tried, key=lambda t: t[:2])
         for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}_{-turn}.{x}"), os.path.join(wd, f"{FIRST}.{x}"))
-        return st, dict(said, why=f"{said['why']}; " + (f"both {'drawings of it' if same or tried[0][2] is tried[-1][2] else 'openings'} were missed, the better one is used ({st.get('opened') or 'its own first beat'})" if len(tried) > 1 else "it has no other whole opening and goes on with this one"))
+        return st, dict(said, why=f"{said['why']}; " + (f"both {'drawings of it' if tried[0][2] is tried[-1][2] else 'openings'} were missed, the better one is used ({st.get('opened') or 'its own first beat'})" if len(tried) > 1 else "it has no other whole opening and goes on with this one"))
     finally:
         _count(ep).pop("wrong", None)
         for m in by: m.close()
@@ -747,7 +747,7 @@ def _waits(st, wd):
     except (OSError, ValueError, KeyError): return None
 
 def _ways(st):
-    """The openings that may take the place of the first picture when the story is settled. An opening is a line and a picture, no more: the act, the end, the camera and the hits of the first shot stay those of the picture before (24 Dec 2026: feet under
+    """The openings that may take the place of the first picture after the story is written. An opening is a line and a picture, no more: the act, the end, the camera and the hits of the first shot stay those of the picture before (24 Dec 2026: feet under
     a table, and the clip was ordered with "One hand slips off the frame"). So a story of the first list and a directed one have none, their first picture is a part of their film; for any other one all that those four take from the old picture has to be in the new one."""
     if st.get("directed") or any(x["id"] == st.get("id") for x in ST.first_list()): return []
     x = ST.shots(st)[0]; takes = ST.own(" ".join([x["act"], x["end"], x["camera"], *(h["what"].replace("_", " ") for h in st["beats"][0]["sound"]["hits"] if h["shot"] == 1)])) & ST.own(x["start"])
