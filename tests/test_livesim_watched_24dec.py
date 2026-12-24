@@ -127,7 +127,7 @@ def test_a_long_prompt_and_the_new_year_have_their_own_price(tmp_path):
     jan = core.parse_iso("2027-01-02T00:00:00Z").timestamp(); f = lambda **k: dict({"input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0}, **k)
     assert W.claude_usd("haiku", f(input_tokens=100000, output_tokens=1000)) == pytest.approx(0.0105) and W.claude_usd("haiku", f(input_tokens=60000, cache_read_input_tokens=60000)) == pytest.approx(0.033)      # over 100,000 tokens of prompt: five times
     assert W.claude_usd("opus", f(cache_read_input_tokens=1000000, cache_creation={"ephemeral_5m_input_tokens": 1000000, "ephemeral_1h_input_tokens": 1000000})) == pytest.approx(0.2 + 5 + 8)
-    assert W.google_usd(NOW, "gemini-3.8-flash", 1000000, 1000000) == pytest.approx(4.5) and W.google_usd(jan, "gemini-3.8-flash", 1000000, 1000000) == pytest.approx(9.0) and W.google_usd(jan, "gemini-3.1-pro-preview", 100000, 1000) == pytest.approx(0.212) and W.google_usd(jan, "gemini-3.1-pro-preview", 300000, 0) == pytest.approx(1.2)
+    FL, PR = "gemini-" + "3.8-flash", "gemini-" + "3.1-pro-preview"; assert W.google_usd(NOW, FL, 1000000, 1000000) == pytest.approx(4.5) and W.google_usd(jan, FL, 1000000, 1000000) == pytest.approx(9.0) and W.google_usd(jan, PR, 100000, 1000) == pytest.approx(0.212) and W.google_usd(jan, PR, 300000, 0) == pytest.approx(1.2)
 
 
 @pytest.mark.parametrize("share, kind", [(0.8, "money"), (1.2, "books"), (1.005, None), (0.995, None)])

@@ -1956,7 +1956,7 @@
    "sha256": "9735ff66aa8ae530809640428633a15b82a6e96b0f2667b8d111f147e19625ef"
   },
   {
-   "name": "cards",
+   "name": "shuffle",
    "what": "shuffling cards",
    "maker": "DavidFrbr",
    "from": "freesound.org sound 327515",
