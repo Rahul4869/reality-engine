@@ -152,7 +152,7 @@ def _file_held(r):
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
 UNSEEN_WAIT_H = 6
-WAITS = "waits for the free machine"      # ... of a film the free machine left half made while the month does not hold the bought rest (storypics): it keeps what it has, and that is no failed try
+WAITS = "waits for its maker"      # ... of a film its maker left half made (storypics): the free machine while the month does not hold the bought rest, or the maker of its clips, a day: it keeps what it has, and that is no failed try
 JUDGE_WAIT_H = 1                         # ... and one whose judge did not answer: the next tick (storyshort.UNJUDGED)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 

@@ -321,8 +321,9 @@ def _told(ep, why, brk):
     try:
         from whatifs import notify as NT, shorts2 as SH
         if why.startswith(SH.WAITS):
-            NT.send("slot_skipped", f"The free machine stopped in the middle of a film, and the month's money does not hold the bought rest ({why.split(': ', 1)[-1]}). The film keeps what it has and is tried again by itself. Nothing for you to do.",
-                    episode=ep, dedupe_key=f"special|waits|{now_utc():%Y-%m}"); return
+            half = "free machine" in why; NT.send("slot_skipped", f"The free machine stopped in the middle of a film, and the month's money does not hold the bought rest ({why.split(': ', 1)[-1]}). The film keeps what it has and is tried again by itself. Nothing for you to do." if half else
+                    "The seller of our moving pictures did not deliver all shots of a film today. The film keeps what it has and is finished tomorrow by itself, all of it by one maker, so that it looks the same from start to end. Nothing for you to do.",
+                    episode=ep, dedupe_key=f"special|waits{'' if half else '2'}|{now_utc():%Y-%m}"); return
         if why.startswith(SH.UNSEEN):
             name = next((str(r.get("id")) for r in ST.rows() if str(r.get("short_id")) == ep), ""); st = next((x for x in ST.first_list() if x["id"] == name), None)
             if st:
