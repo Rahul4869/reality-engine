@@ -224,7 +224,7 @@ def test_an_open_alarm_in_the_morning_line_is_never_cut_inside_a_word_and_never_
 def test_the_date_beside_the_first_card_is_that_cards_own_or_names_the_other(quiet_brief):
     with at(1): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); ASK("token_undated", tier="week", dedupe_key="a", expires_h=48)
     with at(2): top = quiet_brief.head("daily").splitlines()[1]
-    assert "first: Films wait to go up" in top and "(the first closes" not in top and "(A key has no end date closes on" in top, top
+    assert "first: Films wait to go up" in top and "(the first closes" not in top and '("A key has no end date" closes on' in top, top
     core.store().update("Owner_Actions", "id", CARDS("pipeline_stop")[0]["id"], {"status": "ANSWERED"})
     with at(3): top = quiet_brief.head("daily").splitlines()[1]; assert "first: A key has no end date (the first closes on" in top, top
 
