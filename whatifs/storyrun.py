@@ -45,6 +45,7 @@ def lines(base, shots=None, seconds=None):
          *([ln("second_reader", "a second reader of another maker reads the rewrite before a picture is paid", 1, p(READ_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_reader": 1})] if S("STORY_SECOND_READER_ON", bool) else []),
          *([ln("story_draw", "can each new picture be drawn at the first try, and a simpler one where not", 1, p(DRAW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_draw": 1})] if S("STORY_DRAW_ON", bool) else []),
          *([ln("story_view", "is the finished film understood: a stranger's answer set beside the story's own four lines", 1, p(VIEW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 1})] if S("STORY_VIEW_ON", bool) else []),
+         *([ln("ugly_film", "a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood", 1, look_inr() + p(VIEW_TOK, s["in"], s["out"]) + p(DRAW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"vision": 1, "text:story_view": 1, "text:story_draw": 1})] if S("STORY_UGLY_ON", bool) else []),
          *([ln("film_marks", "the finished film marked from its own stills, a note", 1, MK.film_inr(), "ai_writing", "", None, {"vision": 1})] if MK.on() else []),
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
@@ -321,6 +322,9 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         PICS.back(st, wd)      # what an earlier try of this story had paid for
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
+            if not os.path.exists(os.path.join(wd, PICS.BACK)):      # nothing of it is paid yet: its pictures may still be told anew
+                from whatifs import storyugly as UGLY
+                st, ugly = UGLY.before(st, ep); notes = notes + [f"ugly film: {ugly}"] if ugly else notes
             try: st, eye = PICS.frame_zero(st, ep, wd)
             except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])
             if eye["status"] == "missed": notes = [*notes, "first_picture: " + eye["why"]]; SH._note_missed(ep, notes)      # it holds nothing: the better opening is made, and its row says so
