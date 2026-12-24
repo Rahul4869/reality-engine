@@ -3721,6 +3721,9 @@ def relook(now=None):
             if "short_stranger" in todo:
                 ctx["stranger"] = STRG.look(path, str(r.get("premise") or r.get("title") or ""), str(r.get("title") or ""), ep, wd, waits=())      # one call: this tick is its try
                 st.update("Specials", "id", ep, {"stranger": STRG.record(r.get("stranger"), "eye", ctx["stranger"])})
+                from whatifs import drift as DR, models as MO
+                if ctx["stranger"].get("status") == "unread" and re.match(r"Gemini (?:429|5\d\d)\b", DR.away(MO.vision_down())):      # 24 Dec 2026: Google refused it, nothing was billed - no try, or an outage of a day keeps a finished film for ever
+                    steps["relook"]["tries"] = tries; st.update("Specials", "id", ep, {"steps": json.dumps(steps, separators=(",", ":"), sort_keys=True)}); log(f"Short {ep}: Google was away: it is looked at again in {RELOOK_GAP_H} hours, no try is counted", "WARN", ep); continue
             if "short_look" in todo:
                 from whatifs.org import runner as ORG, look as LOOK
                 ctx["look"] = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, path, wd, "short", again=True), measure=LOOK.m_run))      # JOB 54 item 1: asked again, past LOOK_MAX_VOID
