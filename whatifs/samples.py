@@ -18,7 +18,7 @@ STEPS = ("r1s1", "r1s2", "r2", "stills", "voices")       # in order: a card's pr
 FIRST = ("r1s1", "stills", "voices") # the steps a card may begin with. "stills" (the desk, 22 Dec 2026): the launch slate's first pictures - pictures only, a card of its own, seen by him before a Short is paid
 STILLS_MOST_INR = 70.0               # every "stills" run of every card together: its own stop, inside BOTH_MOST_INR (five pictures and one retake of each at their bounds)
 VOICES_MOST_INR = 30.0               # step "voices" (the desk, 22 Dec 2026): voice takes only, a card of its own, heard by him before a voice is changed - every "voices" run together, inside BOTH_MOST_INR
-VOICE_ACT, VOICE_ACT_MOST_INR = "voice-act-", 100.0      # the cards whose card_id begins so (the owner's word of 23 Dec 2026: "Voice test, max Rs 100"): a stop of their own over all of them, inside BOTH_MOST_INR; they are not counted in the 30
+VOICE_ACT, VOICE_ACT_MOST_INR = "voice-act-", 100.0      # the cards whose card_id begins so (the owner's word of 23 Dec 2026: "Voice test, max Rs 100"): a stop of their own over all of them, beside BOTH_MOST_INR (his other word, for the sample runs), inside the month's room; they are not counted in the 30
 KEPT = {"kept:sheet_B": "B"}         # a "stills" item's reference to the man's sheet kept in this repository (looks.SHEET_KEPT, its sha256 checked): the runs that bought it are gone from GitHub
 PAID = ("paid", "over")              # a row whose file was bought
 CARD_MOST_BYTES, MOST_ITEMS, TEXT_MOST, VOICE_TEXT_MOST, MOST_TRIES, WORKFLOW = 24000, 40, 900, 500, 3, "sample.yml"      # a voice's bound holds to 500 characters
@@ -220,12 +220,12 @@ def past_spend(api, sheet_rows, this_run):
 def ceiling(step, past, room, rate=USD_INR_FLOOR, card_id=""):
     """This run's ceiling: run 1 at most RUN1_MOST_INR less run 1 of every card (r1s1 also less the stage-2 reserve, R14 (4)), both runs at most
     BOTH_MOST_INR less all, never past the month's room; never below 0. "stills" and "voices": at most their own stop less every run of that step, inside the same total;
-    a card of the voice test (VOICE_ACT): at most VOICE_ACT_MOST_INR less every card of that test, and neither of the two counts in the other's stop."""
+    a voices card of the voice test (VOICE_ACT): at most VOICE_ACT_MOST_INR less every card of that test and the month's room, nothing else; it does not count in the 30 of the other voices, and still counts in the 500 of every other card."""
     every = sum(v["inr"] for v in past.values()); run1 = sum(v["inr"] for v in past.values() if v["step"] in RUN1)
     keep = R1S2_RESERVE_USD * rate if step == "r1s1" else 0.0
-    act = str(card_id).startswith(VOICE_ACT); own = VOICE_ACT_MOST_INR if step == "voices" and act else {"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR}.get(step)
+    act = step == "voices" and str(card_id).startswith(VOICE_ACT); own = VOICE_ACT_MOST_INR if act else {"stills": STILLS_MOST_INR, "voices": VOICES_MOST_INR}.get(step)
     mine = sum(v["inr"] for v in past.values() if v["step"] == step and (step != "voices" or str(v.get("card_id") or "").startswith(VOICE_ACT) == act))
-    return max(0.0, min([BOTH_MOST_INR - every, room] + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])
+    return max(0.0, min([room] + ([] if act else [BOTH_MOST_INR - every]) + ([RUN1_MOST_INR - run1 - keep] if step in RUN1 else [])
                         + ([own - mine] if own is not None else [])))
 
 
