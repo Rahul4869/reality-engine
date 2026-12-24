@@ -27,3 +27,26 @@ def test_shoes_keeps_its_recordings_and_float_has_others_and_none_twice():
     assert all(SS.recording(k, "shoes") == k for k in kin)      # its film was made with the first of each
     assert all(SS.recording(k, "float") == f"{k}_2" for k in kin) and all(SS.recording(k, "stop-time") == f"{k}_3" for k in kin)
     heard = {h["what"] for b in json.loads(ST._file("first/float.json"))["beats"] for h in b["sound"]["hits"]}; got = [SS.recording(n, "float") for n in sorted(heard)]; assert len(got) == len(set(got))
+
+
+# ------------------------------------------------------------------ 3: every mood of our stories has a recording; the tune made by code is heard in none
+def test_no_story_of_ours_reaches_the_tune_made_by_code(tmp_path, monkeypatch):
+    def tune(mood, n, rng): raise AssertionError(f"{mood}: the tune made by code")
+    monkeypatch.setattr(SS, "tune", tune); SS.pieces.cache_clear(); told = shipped(monkeypatch); assert len(told) == 18
+    for st in told:
+        for how in ("", "first beat", "turn"):      # whichever try its film falls on
+            x = dict(st, music_from=how) if how else st; ck = SS.plain_clock(x); SS.track(x, ck, ck[-1]["end"], "SHR", str(tmp_path / "t.wav"), music=lambda mood, n: SS.piece(mood, n, "SHR", st["id"]))
+
+@pytest.mark.parametrize("mood", ST.MOODS)
+def test_every_mood_has_a_recording_that_lasts_our_longest_film(mood):
+    SS.pieces.cache_clear(); assert all(SS.piece(mood, 60 * SS._SR, f"SH{k}") is not None and SS.choice(mood, f"SH{k}")["name"] for k in range(8))
+    if mood == "EPIC": assert {SS.choice(mood, f"SH{k}")["name"] for k in range(20)} == {"morning_mood", "vltava"}
+
+
+# ------------------------------------------------------------------ 5: his other orange sock lies hidden in one picture of each story
+SOCK = "the-reply repair double take-back deleted read-minds three-wishes photo-of-tomorrow one-day-back hundred-feet-tall invisible boss the-powers shadow fly-unseen".split()      # not float, stop-time, shoes: written anew elsewhere tonight
+
+@pytest.mark.parametrize("n", SOCK)
+def test_the_picture_that_hides_his_other_sock_says_so(n):
+    f = json.loads(ST._file(f"first/{n}.json")); flat = [s for b in f["beats"] for s in b["shots"]]; k = f["other_sock"]["shot"] - 1; assert "ORANGE sock" in flat[k]["start"] or n == "the-powers" and "orange light leaks from one of her boots" in flat[k]["start"]
+    assert sum(s["seconds"] for s in flat[:k]) >= 3.0 and flat[k]["seconds"] >= 1.5 or n == "fly-unseen"      # seen at 1.6 s there, as version 10 has it
