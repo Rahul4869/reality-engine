@@ -613,6 +613,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storysound.py | THE STORY ROAD, its sound (Rs 0, on the voice's real times): place, breath and every action are real recordings (CC0), each on the frame of its cause; heart, silence and the music that follows the heart by code. |
 | whatifs/storytake.py | THE STORY ROAD, a shot that buys nothing: an earlier picture or clip of the film taken again by code, from where it stopped, from its start, held, mirrored, nearer or at night. |
 | whatifs/storytries.py | The first-try book of the story road: what each order of a film came home with at its first try; what failed at the first try in several films puts its own sentence into every later order, until it stops helping. |
+| whatifs/storyugly.py | AN UGLY FILM BEFORE THE BEAUTIFUL ONE (24 Dec 2026, board S7). Before one picture of a new story is bought, code lays its shots as coloured shapes and stick figures at 270 x 480, on the clock of its lines, and one cheap |
 | whatifs/storyview.py | The story road: does a viewer who saw nothing but the finished film know what it told? Two viewers who miss the same two points hold it, and its weakest pictures are made once more. |
 | whatifs/storyvoice.py | THE STORY ROAD, its voices: the narrator and each figure in its own voice, each line in its tone, and the film's clock made from the words as they were really spoken. |
 | whatifs/storywords.py | The story road: a second version of a new story's weakest lines, and a reader who picks old or new side by side before a picture is paid; one round, it holds nothing. |
@@ -699,6 +700,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
+| tools/ugly_film.py | The ugly film of a story (whatifs/storyugly.py) as a silent film to watch: python -m tools.ugly_film <a story's file, or the id of a ready one> <out.mp4>. No key, no network, no money. |
 
 ## 10. Knowledge Palace (`whatifs/org/palace.py`)
 - One repository every department reads and writes. Index: tab `Palace_Items` (one row per item; enough to build a playbook in one read). Full bodies:
@@ -1095,6 +1097,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
 | the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
@@ -1104,7 +1107,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 419.58 |
+| one video | | | 423.45 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1115,6 +1118,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
 | the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
@@ -1124,7 +1128,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 419.7 |
+| one video | | | 423.57 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1135,6 +1139,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
 | is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+| a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
 | the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
@@ -1144,17 +1149,17 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 419.58 |
+| one video | | | 423.45 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 419.63 | 5455.16 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 423.5 | 5505.47 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
-| one month | | | 9673.01 |
+| one month | | | 9723.32 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
