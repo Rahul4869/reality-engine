@@ -221,9 +221,14 @@ def text_issues(platform, text):
 def _same(a, b): return " ".join(str(a or "").split()) == " ".join(str(b or "").split())
 
 # ------------------------------------------------------------------ the receipts (pure): what was wanted against what the platform answered
-def want_youtube(tx):
+def ai_answer(row):
+    """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a story of ours is stylised 3D, so no; every other film says what the cell says."""
+    from whatifs import storyshort as STY
+    return not STY.told(row) and S("AI_LABEL_DEFAULT", bool)
+
+def want_youtube(tx, ai=None):
     from whatifs import publish as PUB
-    b = PUB.yt_body(tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], ai_label=S("AI_LABEL_DEFAULT", bool), category=tx["youtube"].get("category"))
+    b = PUB.yt_body(tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], ai_label=S("AI_LABEL_DEFAULT", bool) if ai is None else ai, category=tx["youtube"].get("category"))
     sn, stt = b["snippet"], b["status"]
     return b, {"title": sn["title"], "description": sn["description"], "tags": sn["tags"], "category": sn["categoryId"], "language": sn["defaultLanguage"],
                "kids": False, "ai": stt["containsSyntheticMedia"], "privacy": stt["privacyStatus"],
@@ -248,6 +253,7 @@ def compare(platform, want, got):
             ok = got.get("language") == w and got.get("audio_language") in (w, None)
             out[row] = [KEPT, str(w)] if ok else [DRIFT, f"title language {got.get('language')}, audio language {got.get('audio_language')}, sent {w}"]
         elif g is None: out[row] = [SENT, "the platform's answer does not show this field"]
+        elif row == "ai" and g and not w: out[row] = [KEPT, "we answered no; YouTube shows a label of its own"]
         else: out[row] = [KEPT, str(g)] if g == w else [DRIFT, f"the platform shows {g}, wanted {w}"]
     return out
 
@@ -353,7 +359,7 @@ def _look_for(row, rec, now):
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0])
         if vid: PUB._ledger_add(vid, "short", str(rec.get("sha") or ""), said, now)
     if not vid: return
-    _adopted(sid, vid)
+    _adopted(sid, vid, ai_answer(row))
     _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",
           sent={"status": {"privacyStatus": "private" if S("HD_GATE_ON", bool) else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
 
@@ -577,20 +583,20 @@ def _gated(vid):
     try: return bool(HG.row(vid))
     except HG.Unread as e: log(f"release: {vid}: {e} - its privacy is not judged this pass", "WARN"); return None
 
-def _rebuild(vid, now):
+def _rebuild(vid, now, ai):
     """v12 B-OWNER CI-1 (OI-G1, R1-185): the gate took this Short private but tab HD_Wait has no row for it (its append after the upload failed): the row is
     written now - its cap counts from now: late, never early. True when it stands (his `hdrow|<vid>` alarm is answered); None when it still cannot be written
     (not judged this pass: never compared as public, never the lock, never uploaded again)."""
     from whatifs import hdgate as HG, notify as NT
     log(f"release: {vid}: the HD gate took it private but its row is missing - written now", "WARN")
-    if not HG.enter(vid, "short", now, ai=S("AI_LABEL_DEFAULT", bool)): return None
+    if not HG.enter(vid, "short", now, ai=ai): return None
     try:
         for r in NT.open_rows():
             if r.get("dedupe_key") == f"hdrow|{vid}": store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": "done: the HD gate wrote its row"})
     except Exception as e: log(f"release: {vid}: its alarm was not closed: {scrub(e)[:120]}", "WARN")
     return True
 
-def _adopted(sid, vid):
+def _adopted(sid, vid, ai):
     """PATCH2 M7 (the Short's half): the upload ledger holds `vid` for this Short's spoken script and no record holds it (a job cut between the upload and its
     record): it is taken, never uploaded again, and gets the read-back a first upload gets (the AI label, the made-for-kids card). K2: the cut that went up is
     recorded FIRST, from the ledger's own row (without it the HD gate's door refuses the video at every tick, for good); a read that fails raises and the next pass
@@ -598,28 +604,28 @@ def _adopted(sid, vid):
     from whatifs import publish as PUB, publicdoor as DOOR
     DOOR.record_adopted(sid, vid)
     log(f"release: {sid}: its upload {vid} went through on an earlier pass and no record held it - adopted, not uploaded again", "WARN", sid)
-    try: PUB.verify_upload(vid, "private", None, S("AI_LABEL_DEFAULT", bool))      # asked as private: the lock's alarm is never raised on a guess - the lines below judge its privacy
+    try: PUB.verify_upload(vid, "private", None, ai)      # asked as private: the lock's alarm is never raised on a guess - the lines below judge its privacy
     except Exception as e: log(f"release: {vid}: the adopted upload's read-back was skipped: {scrub(e)[:120]}", "WARN", sid)
 
 def _youtube(row, path, digest, cov, tx, rec, now):
     from whatifs import publish as PUB, hdgate as HG
     from whatifs.org import audience as AUD                                         # v12 V4b step 2: the Short's script_sha is the hash of the words a viewer hears
-    body, want = want_youtube(tx); vid = str((rec or {}).get("native_id") or ""); first = not vid
+    ai = ai_answer(row); body, want = want_youtube(tx, ai); vid = str((rec or {}).get("native_id") or ""); first = not vid
     if first:
         vid = PUB.orphan(PUB.spoken_sha(AUD.spoken(row.get("script"))), kind="short", now=now)      # PATCH2 M7 (the Short's half): an upload of this Short that went through and no record holds - adopted, never uploaded again (a read error raises: nothing is uploaded this pass)
-        if vid: _adopted(row["id"], vid)
+        if vid: _adopted(row["id"], vid, ai)
     if first and not vid:
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
-        vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=S("AI_LABEL_DEFAULT", bool), now=now,
+        vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=ai, now=now,
                             script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"))
         DOOR.record_sent(row["id"], digest, vid)                                     # T11 of job 26: the cut that went up, whatever its privacy
     if first:
         took = _gated(vid)                                                          # CG-1: one read serves this line and the next (None = HD_Wait unread)
-        if took is False and S("HD_GATE_ON", bool): took = _rebuild(vid, now)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
+        if took is False and S("HD_GATE_ON", bool): took = _rebuild(vid, now, ai)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
         if took or (took is None and S("HD_GATE_ON", bool)): body["status"]["privacyStatus"] = "private"      # v12 B-OWNER (R18 (4 b)): what was really sent - the gate took it up private (unread: this pass's switch decided the upload, publish.py 86)
         _save(row["id"], "youtube", now, native_id=vid, state=OPEN, sha=digest, sent=body)      # on record AT ONCE: a job cut off after this line must never upload the Short a second time
     gated = took if first else _gated(vid)                                          # R18 (4 a): gated = it has a row on HD_Wait, never what the switch says at this pass; None = not judged (CG-1)
-    if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now)      # CI-1: its record says the gate took it, its row is missing
+    if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
