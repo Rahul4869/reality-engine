@@ -150,7 +150,7 @@ def test_thirteen_films_are_told_set_one_first_then_dreams_then_the_six():
 
 @pytest.mark.parametrize("n", SEVEN)
 def test_it_reads_whole_and_nothing_in_it_is_broken(n):
-    f, st = raw(n), tale(n); assert st["id"] == n and "set" not in f and ST.broken(ST.faults(st)) == [] and ST.shots(st)[0]["hero"] and SP._other_opening(st) and st["own_question"] == f["own_question"] and len(st["openings"]) == 2
+    f, st = raw(n), tale(n); assert st["id"] == n and f["set"] == "set-two" and ST.broken(ST.faults(st)) == [] and ST.shots(st)[0]["hero"] and SP._other_opening(st) and st["own_question"] == f["own_question"] and len(st["openings"]) == 2
     a, b = ST.shots(st), [{"place": y["place"], **x} for y in f["beats"] for x in y["shots"]]; assert len(a) == len(b) and all(x[k] == y[k] for x, y in zip(a, b) for k in ("start", "act", "end", "place", "figures", "seconds")) and all(x.get(k) == y[k] for x, y in zip(a, b) for k in ("bubble", "crowd", "part", "wears", "like") if y.get(k))
     assert [x["id"] for x in st["figures"]] == [x["id"] for x in f["figures"]] and [x["words"] for x in st["places"]] == [x["words"] for x in f["places"]] and {x["place"] for x in a} == {x["id"] for x in st["places"]}
     assert st["openings"][0]["say"] == ST.spoken(st)[0]["say"] and st["openings"][0]["picture"] == a[0]["start"] and st["openings"][1]["picture"] != a[0]["start"]

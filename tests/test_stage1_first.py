@@ -18,7 +18,7 @@ def names(): return json.loads(ST._file("first.json"))["stories"]
 def test_every_story_of_the_list_can_be_read_and_nothing_in_it_is_broken():
     assert names() and [n[:-5] for n in names()] == [st["id"] for st in first_list()] and "invisible.json" in names()
     for st in first_list():
-        assert ST.broken(ST.faults(st)) == [], (st["id"], ST.faults(st)); assert bool(st.get("set")) is (st["id"] in SIX) and ST.shots(st)[0]["hero"]      # the seven of 24 Dec name no set
+        assert ST.broken(ST.faults(st)) == [], (st["id"], ST.faults(st)); assert st.get("set") == ("set-one" if st["id"] in SIX else "set-two") and ST.shots(st)[0]["hero"]
         assert SP._other_opening(st), st["id"]      # its first shot has a second way to open the film (row 15)
 
 def test_its_people_are_the_kept_ones_and_no_sheet_is_bought(road, tmp_path):
