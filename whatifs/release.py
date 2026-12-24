@@ -450,10 +450,13 @@ def master(row, path=None):
     sid = row["id"]; ref = str(row.get("file") or ""); here = bool(path and os.path.exists(path))
     if not here and ref.startswith("deleted:"): raise RuntimeError(f"the master of {sid} left Drive on {ref[len('deleted:'):]}: this Short cannot be sent again")
     from whatifs import publish as PUB
-    try: p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
+    want = str(row.get("sha") or ""); mine = os.path.join(WORK, sid, f"{sid}.mp4")
+    try:
+        if not here and want and os.path.exists(mine) and sha(mine) != want: os.remove(mine)      # the file of before a mend: the right one is fetched (24 Dec 2026)
+        p = path if here else _fetch(ref, mine)
     except PUB.DriveGone: raise
     except Exception as e: raise Unread(f"Google Drive could not be read: {scrub(e)[:160]}") from e
-    have, want = sha(p), str(row.get("sha") or "")
+    have = sha(p)
     if not want or have != want: raise RuntimeError(f"the file at hand is not the master of {sid} (its hash is {have[:12]}, the record says {want[:12] or 'nothing'})")
     return p, have
 
