@@ -11,7 +11,7 @@ import functools, math, os, re
 W, H = 1080, 1920
 PIECES, KEYS = 12, 40           # the most pieces of a shot, the most keys of a piece
 SHADOW = 0.3                    # how dark a piece lies on its ground when its file says nothing
-_NAME = re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.png")
+_NAME, _GROUND = re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.png"), re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.(?:png|jpg)")
 
 def file(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
 
@@ -20,15 +20,16 @@ def file(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 def read(raw, at):
     """The field "layers" of a shot, every number asked for; None when one of its files is not there. Raises storyshort.Unread with the first thing that is wrong."""
     from whatifs import storyshort as ST
-    raw = ST._dict(raw, f"{at}: layers"); two = lambda v, name, lo, hi: [ST._f(x, lo, hi, name) for x in ST._list(v, name, 2, 2)]
+    num = lambda *a: ST._f(*a, digits=4)      # a tenth of a dot: read to a hundredth, a leg stood five dots beside its man
+    raw = ST._dict(raw, f"{at}: layers"); two = lambda v, name, lo, hi: [num(x, lo, hi, name) for x in ST._list(v, name, 2, 2)]
     def name(v, may=False):
         v = str(v or "").strip()
-        if (may and not v) or _NAME.fullmatch(v): return v
+        if (may and not v) or (_GROUND if may else _NAME).fullmatch(v): return v
         raise ST.Unread(f"{at}: '{v[:60]}' is no file of a piece")
     def keys(v, one, first):
         out = []
         for x in ST._list(v, f"{at}: keys", 1, KEYS):
-            x = ST._dict(x, f"{at}: a key"); y = {"t": ST._f(x.get("t") or 0, 0.0, 12.0, f"{at}: a key's t"), **one(x)}
+            x = ST._dict(x, f"{at}: a key"); y = {"t": num(x.get("t") or 0, 0.0, 12.0, f"{at}: a key's t"), **one(x)}
             if out and y["t"] < out[-1]["t"]: raise ST.Unread(f"{at}: a key comes before the one in front of it")
             out.append(y)
         if set(first) - set(out[0]): raise ST.Unread(f"{at}: the first key does not say {', '.join(sorted(set(first) - set(out[0])))}")
@@ -36,14 +37,14 @@ def read(raw, at):
     def moved(x):
         y = {}
         if x.get("at") is not None: y["at"] = two(x["at"], f"{at}: a key's at", -1.0, 2.0)
-        if x.get("w") is not None: y["w"] = ST._f(x["w"], 0.01, 3.0, f"{at}: a key's w")
-        if x.get("turn") is not None: y["turn"] = ST._f(x["turn"], -720.0, 720.0, f"{at}: a key's turn")
+        if x.get("w") is not None: y["w"] = num(x["w"], 0.01, 3.0, f"{at}: a key's w")
+        if x.get("turn") is not None: y["turn"] = num(x["turn"], -720.0, 720.0, f"{at}: a key's turn")
         if x.get("show") is not None: y["show"] = x["show"] is True
         return y
     def piece(v): v[0] = {"turn": 0.0, "show": True, **v[0]}; return v      # upright and seen from the first, when its file says nothing
-    seen = lambda x: {"at": two(x.get("at"), f"{at}: a view's at", 0.0, 1.0), "zoom": ST._f(x.get("zoom") or 1, 1.0, 4.0, f"{at}: a view's zoom")}
+    seen = lambda x: {"at": two(x.get("at"), f"{at}: a view's at", 0.0, 1.0), "zoom": num(x.get("zoom") or 1, 1.0, 4.0, f"{at}: a view's zoom")}
     out = {"ground": name(raw.get("ground"), True), "view": keys(raw["view"], seen, ()) if raw.get("view") else [],
-           "pieces": [{"file": name(ST._dict(p, f"{at}: a piece").get("file")), "pivot": two(p.get("pivot") or [0.5, 0.5], f"{at}: a pivot", 0.0, 1.0), "shadow": ST._f(SHADOW if p.get("shadow") is None else p["shadow"], 0.0, 1.0, f"{at}: a shadow"),
+           "pieces": [{"file": name(ST._dict(p, f"{at}: a piece").get("file")), "pivot": two(p.get("pivot") or [0.5, 0.5], f"{at}: a pivot", -1.0, 2.0), "shadow": num(SHADOW if p.get("shadow") is None else p["shadow"], 0.0, 1.0, f"{at}: a shadow"),
                        "keys": piece(keys(p.get("keys"), moved, ("at", "w")))} for p in ST._list(raw.get("pieces"), f"{at}: pieces", 0, PIECES)]}
     if not out["pieces"] and not out["view"]: raise ST.Unread(f"{at}: layers hold neither a piece nor a view")
     return out if all(os.path.isfile(file(n)) for n in [out["ground"]] * bool(out["ground"]) + [p["file"] for p in out["pieces"]]) else None
@@ -95,9 +96,12 @@ def frame(lay, base, t):
         if not n["show"]: continue
         im = _piece(p["file"], round(W * zoom * max(k["w"] for k in p["keys"] if "w" in k))); ph, pw = im.shape[0] - 4, im.shape[1] - 4; s = n["w"] * W / pw; r = math.radians(n["turn"]); c, d = s * math.cos(r), s * math.sin(r); px, py = 2 + p["pivot"][0] * pw, 2 + p["pivot"][1] * ph
         put = np.float64([[c, -d, n["at"][0] * W - c * px + d * py], [d, c, n["at"][1] * H - d * px - c * py], [0, 0, 1]])
-        q = cv2.warpAffine(im, _px(see @ put), (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
-        if p["shadow"]: a = cv2.GaussianBlur(cv2.warpAffine(q[:, :, 3], np.float32([[1, 0, 0], [0, 1, 0.006 * H * z]]), (W, H)), (0, 0), 0.012 * W * z); out *= 1 - p["shadow"] * a[:, :, None]
-        out = out * (1 - q[:, :, 3:]) + q[:, :, :3]
+        m = _px(see @ put); sigma, down = 0.012 * W * z, 0.006 * H * z; reach = math.ceil(4 * sigma + down) + 3; ends = m @ np.float64([[0, im.shape[1], 0, im.shape[1]], [0, 0, im.shape[0], im.shape[0]], [1, 1, 1, 1]])
+        x0, y0 = (max(0, math.floor(e.min()) - reach) for e in ends); x1, y1 = (min(most, math.ceil(e.max()) + reach) for e, most in zip(ends, (W, H)))      # only where the piece and its shadow lie: eight times as fast as the whole picture
+        if x1 <= x0 or y1 <= y0: continue
+        m[:, 2] -= (x0, y0); size = (x1 - x0, y1 - y0); q = cv2.warpAffine(im, m, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0)); here = out[y0:y1, x0:x1]
+        if p["shadow"]: a = cv2.GaussianBlur(cv2.warpAffine(q[:, :, 3], np.float32([[1, 0, 0], [0, 1, down]]), size), (0, 0), sigma); here *= 1 - p["shadow"] * a[:, :, None]
+        here *= 1 - q[:, :, 3:]; here += q[:, :, :3]
     return np.clip(out, 0, 255).astype(np.uint8)
 
 def still(lay, base, out, t=0.0):
