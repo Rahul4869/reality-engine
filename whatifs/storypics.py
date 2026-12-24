@@ -232,9 +232,15 @@ def look(path, st, k, sheet, ep):
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
             except (TypeError, ValueError): appeal = 0.0
             return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160], **({"cover": said} if cov and (said := COVER.answer(r.get("cover"))) else {})}
-    raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for")
+    from whatifs import drift as DR, models as MO
+    raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for" + (f" ({said[:120]})" if (said := DR.away(MO.vision_down())) else ""))
 
 FIRST_AGAIN = HARD + ("sign",)                                                                                                                  # looked at a second time, and made again before every small one
+
+def _off(ep, ext, keys):
+    """" (what it said)" when a provider's weather is why the bought maker brought one of these pieces last, else "": the film's row says whose fault it was (storyrun._run)."""
+    from whatifs import drift as DR
+    return next((f" ({said[:120]})" for k in keys if (said := DR.away(_count(ep).get("why", {}).get((ext, k), "")))), "")
 
 def hard(said): return [f for f in said["faults"] if f[0] in HARD]
 def _early(said): return [f for f in said["faults"] if f[0] in FIRST_AGAIN]
@@ -335,6 +341,7 @@ class StandIn:
         try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
         except Exception as e:
             with _LOCK:
+                _count(self.ep).setdefault("why", {})[ext, key] = scrub(e)
                 if isinstance(e, SL.Unsettled) or SL.booked_inr() is not None: _count(self.ep)["gone"].add((ext, kind, key))
                 else: _count(self.ep)["spent"] -= p; _count(self.ep)["tried"].discard(("picture" if ext == "png" else "clip", key))      # nothing billed
             log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
@@ -424,7 +431,7 @@ def sheets(st, ep, wd, by):
             out[i] = files[0] if len(files) == 1 else files[_pick_sheet(files, next(f for f in new if f["id"] == i), ep)]; m.booked("image")
             with Image.open(out[i]) as im: im.convert("RGB").save(os.path.join(wd, f"sheet_{i}.png")); out[i] = os.path.join(wd, f"sheet_{i}.png")
     lack = [f["who"] for f in new if f["id"] not in out]
-    if lack: raise Held(f"nobody could draw {_and(lack)}: held before any picture")
+    if lack: raise Held(f"nobody could draw {_and(lack)}: held before any picture" + _off(ep, "png", [f["id"] for f in new if f["id"] not in out]))
     return out
 
 def kept(footage, wd):
@@ -482,7 +489,7 @@ def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
                 i = _best([said[f] for f in files]); s = said[files[i]]; tally["again"] += k in note; tried[k] = tried.get(k, 0) + 1; note[k] = s; m.booked("image" if what == "picture" else "hero_clip")
                 if k not in best or _best([best[k][1], s]) == 1: best[k] = (files[i], s)
     _count(ep)[what].update({k: best[k] for k in todo if k in best and not hard(best[k][1])}); lost = [k for k in todo if k not in best]; bad = [k for k in todo if k in best and hard(best[k][1])]
-    why = {**{k: f"no maker gave a {what} for shot {k}" for k in lost}, **{k: f"a fault stays in the {what} of shot {k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad}}
+    why = {**{k: f"no maker gave a {what} for shot {k}" + _off(ep, "png" if what == "picture" else "mp4", [k]) for k in lost}, **{k: f"a fault stays in the {what} of shot {k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad}}
     if gone is not None: gone.update(why)
     elif must and why: raise _no(why)
     return {k: best[k] for k in todo if k in best and not hard(best[k][1])}
@@ -607,6 +614,10 @@ def save(st, ep, wd, shelf=True, first=True):
         return True
     except Exception as e: log(f"Short {ep}: what was paid for the stopped film was not kept ({scrub(e)[:120]}): its next try pays for it again", "WARN", ep); return False
 
+def unkept(ep):
+    """Why Drive took nothing (keeps), in its own words; "" = not known."""
+    return str(_count(ep).get("why", {}).get(("drive", "")) or "")
+
 def keeps(ep, wd):
     """Can anything be kept right now? One tiny file goes into Drive and out again, before a picture is paid for (storyrun): in an hour in which it cannot, everything a film buys is paid twice (24 Dec 2026)."""
     from whatifs import publish as PUB
@@ -614,7 +625,7 @@ def keeps(ep, wd):
     try:
         with open(p, "w") as f: f.write(ep)
         PUB.drive_delete(PUB.drive_upload(p, f"keeps_{ep}.txt")[0]); os.remove(p); return True
-    except Exception as e: log(f"Short {ep}: Drive takes nothing right now ({scrub(e)[:120]})", "WARN", ep); return False
+    except Exception as e: _count(ep).setdefault("why", {})["drive", ""] = scrub(e); log(f"Short {ep}: Drive takes nothing right now ({scrub(e)[:120]})", "WARN", ep); return False
 
 def _archive(name): return f"{PAID}_{re.sub(r'[^A-Za-z0-9_-]', '-', name)}.zip"      # named after its story: found again when the Sheet lost its row (row 19, 24 Dec 2026)
 

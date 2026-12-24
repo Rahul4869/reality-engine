@@ -61,7 +61,7 @@ def _send_old(kind="daily", demo=False, now=None):
             if chart: WA.send_image(chart, "Numbers" + (" (DEMO)" if demo else ""))
             WA.send_buttons("Open a section:", [("Menu", "MENU|menu"), ("Numbers", "MENU|numbers"), ("What to post", "MENU|recommendations")]); sent = "whatsapp" if took else "whatsapp_failed"      # V4's finish C15: stamped only when WhatsApp took the text
         else:
-            WA.send_template(f"Your {kind} brief is ready ({text.splitlines()[0].strip('*')}).", ["Menu", "Numbers", "Pause"], ["MENU|menu", "MENU|numbers", "PAUSE"]); sent = "template"
+            took = WA.send_template(f"Your {kind} brief is ready ({text.splitlines()[0].strip('*')}).", ["Menu", "Numbers", "Pause"], ["MENU|menu", "MENU|numbers", "PAUSE"]); sent = "template" if took else "whatsapp_failed"
     mailed = False
     try: mailed = bool(PUB.email(f"Reality Engine {kind} brief", "<pre style='font-family:inherit;white-space:pre-wrap'>" + text.replace("<", "&lt;") + "</pre>"))
     except Exception as e: log(f"{kind} brief e-mail failed: {scrub(e)[:120]}", "WARN")

@@ -920,9 +920,21 @@ def _tell_together(rows, now):
     return len(rows)
 
 
+ALARM_REFUSED, ALARM_REST_H = 3, 6      # after so many alarms Meta refused inside 24 hours, one try in so many hours (24 Dec 2026: an account it had blocked was asked again at every tick, for days)
+
+def wa_rests(out, now):
+    """How many alarms Meta refused in the last 24 hours with none that went since, while the pause after them lasts; 0 = an alarm may be sent."""
+    no = []
+    for x in out:
+        if x.get("kind") != "alarm": continue
+        if x.get("wamid"): no = []
+        elif str(x.get("status")) in ("refused_send", "refused_template"): no.append(parse_iso(x.get("ts")))
+    no = [t for t in no if t and dt.timedelta(0) <= now - t < dt.timedelta(days=1)]
+    return len(no) if len(no) >= ALARM_REFUSED and now - max(no) < dt.timedelta(hours=ALARM_REST_H) else 0
+
 def alarm_retry(now=None):
     """R17 (5 a): AN ALARM WHATSAPP DID NOT TAKE IS SENT AGAIN. An alarm is TOLD when its LAST WA_Outbox row with a message id is not marked "failed" by Meta and no reminder is owed (CA3-16, `_owed`); every
-    open alarm not yet told is pushed again at every tick - no cap, no quiet hours. Where WhatsApp is not set up there is nothing to retry (R17 ADDS (F)).
+    open alarm not yet told is pushed again at every tick - no cap, no quiet hours; after ALARM_REFUSED refusals of Meta once in ALARM_REST_H hours (wa_rests). Where WhatsApp is not set up there is nothing to retry (R17 ADDS (F)).
     The switch TWO_SCREENS_ON FALSE: nothing (the older path). DESK Q1 (22 Dec 2026; his items 570, 638): an alarm whose matter is settled is not said
     again (settle.settled), and several owed in one tick go as ONE message. Returns how many were told now."""
     if not _on(): return 0
@@ -931,7 +943,9 @@ def alarm_retry(now=None):
     for r in open_rows():                                              # 24 Dec 2026: what mostly heals by itself and still stands after a day is said now
         if hushed(r) and now - (parse_iso(r.get("created")) or now) >= dt.timedelta(hours=HEAL_H) and not SETTLE.settled(r): _first_word(dict(r, text=r.get("last_text") or r.get("text")), now)
     if not (WA.configured() or FAKE): return 0
-    for x in store().rows("WA_Outbox"):                                # FINISHED BY FABLE (CA3-16, R1-109): TOLD = the LAST message id Meta has not marked "failed" (the status webhook, wa.py 337)
+    out = store().rows("WA_Outbox")
+    if (no := wa_rests(out, now)): log(f"WhatsApp refused the last {no} alarms: the next try comes {ALARM_REST_H} hours after the last one; the e-mail and the dashboard carry them", "WARN"); return 0
+    for x in out:                                                      # FINISHED BY FABLE (CA3-16, R1-109): TOLD = the LAST message id Meta has not marked "failed" (the status webhook, wa.py 337)
         if not x.get("wamid"): continue
         last[x.get("action_id")] = x; t = parse_iso(x.get("ts"))
         if t and (now - t).total_seconds() < 86400: recent[x.get("action_id")] = recent.get(x.get("action_id"), 0) + 1      # R1-116: its pushes that went (each a Cost_Log row) in 24 h

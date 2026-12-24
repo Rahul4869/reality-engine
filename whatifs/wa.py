@@ -23,6 +23,8 @@ def _post(body, kind="reply", now=None):
     if wamid and _on(): _bill(body, kind)
     elif _on() and body.get("type") == "template":                    # U3Q-319 (R1-109, CR-4-2): Meta refused the one template - said on the dashboard (dash._health)
         _outbox("", "", kind, "refused_template"); log(f"WhatsApp: Meta refused the template ({kind}) - outside the 24-hour window WhatsApp is silent; the e-mail and the dashboard carry every alarm", "WARN")
+    elif _on() and (configured() or FAKE) and not wamid:              # 24 Dec 2026: any other message Meta refused (an account it blocked, error 131042) is a row too: said on the dashboard, counted by notify.alarm_retry
+        _outbox("", "", kind, "refused_send"); log(f"WhatsApp: Meta refused a {kind} message; the e-mail and the dashboard carry every alarm", "WARN")
     return wamid
 
 def _wire(body):

@@ -1,6 +1,6 @@
 """Outside-provider drift: the book of live checks, text-model candidates, prices by model id, the canary and the roll-back. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import atexit, collections, contextlib, datetime as dt, json, os, re, shutil, tempfile, time
+import atexit, collections, contextlib, datetime as dt, json, os, re, shutil, subprocess, tempfile, time
 from whatifs.core import S, set_setting, now_utc, scrub, env, store, iso, log
 from whatifs import notify as NT, core
 
@@ -1172,13 +1172,30 @@ def roll_back(role, why):
 
 WEATHER = (401, 403, 408, 409, 429)       # step 14 (memo 320-321): + any 5xx, a time-out, a connection error - they say nothing about the MODEL
 
+# how each provider's refusal reads where our code words it: models.py, tts_gemini.py, anim.py, samplekinds.py (pictures and clips), media.py and eleven.py (fal), the Sheet, Drive, the sign-in (24 Dec 2026)
+_CODE = re.compile(r"(Claude|Gemini TTS|Gemini|batch create|Google image|Google refused the request|Google answered|fal submit answered|fal submit|fal refused the job|fal result|Sheets|Google (?:Drive |YouTube )?sign-in failed) \(?([1-5]\d\d)\b|\b([45]\d\d) (?:Server|Client) Error")
+_LINE = re.compile(r"(?:(?:Google|fal)(?: submit| result)?:? )?(?:no connection|unanswered)|submit unread|fal timeout|no finished result|timed out|connection aborted|connection reset|connection broken|max retries exceeded|remote end closed|failed to resolve", re.I)
+
 def weather(err):
-    """Step 14: True for a failure that is the provider's weather, not the model's drift: the HTTP codes of WEATHER and any 5xx as models.py
-    raises them ("Claude 529: ...", "Gemini 503: ..."), a time-out or a connection error. report_failure counts none of them; a closing look's
-    mechanical row that met one is VOID (RULINGS_U3a K2)."""
-    if isinstance(err, (TimeoutError, ConnectionError)) or any(w in type(err).__name__ for w in ("Timeout", "ConnectionError", "NoRoom")): return True      # NoRoom (24 Dec 2026): our own money stopped the order
-    m = re.match(r"(?:Claude|Gemini) ([1-5]\d\d)\b", str(err))
-    return bool(m) and (int(m.group(1)) in WEATHER or 500 <= int(m.group(1)) <= 599)
+    """Step 14: True for a failure that is the provider's weather, not the model's drift: the HTTP codes of WEATHER and any 5xx as our code
+    words them (_CODE, also inside a longer sentence: "all models failed for jury: Gemini 503: ..."), a time-out or a lost line. report_failure counts none of them; a closing look's
+    mechanical row that met one is VOID (RULINGS_U3a K2). An error that was raised from another one is weather when that one is; a tool of ours that ran out of its time (ffmpeg) never is."""
+    if isinstance(err, subprocess.SubprocessError): return False
+    if isinstance(err, (TimeoutError, ConnectionError)) or any(w in type(err).__name__ for w in ("Timeout", "ConnectionError", "NoRoom", "SSLError", "ProxyError", "ChunkedEncodingError")): return True      # NoRoom (24 Dec 2026): our own money stopped the order
+    m = _CODE.search(str(err))
+    if m: return int(m[2] or m[3]) in WEATHER or 500 <= int(m[2] or m[3]) <= 599
+    return bool(_LINE.search(str(err))) and not str(err).startswith("Command ") or getattr(err, "__cause__", None) is not None and weather(err.__cause__)
+
+def away(err):
+    """What a provider's weather said when that is what stopped a film (an error, or its words), else "": weather, without our own money's stop."""
+    while isinstance(err, BaseException) and err.__cause__ is not None and not (_CODE.search(str(err)) or _LINE.search(str(err))): err = err.__cause__
+    if not err or "NoRoom" in type(err).__name__ or not weather(err): return ""
+    t = scrub(err); m = _CODE.search(t) or _LINE.search(t); t = " ".join(t[m.start():].split()) if m else f"{type(err).__name__}: {t}"
+    return t[:-1] if t.endswith(")") and t.count(")") > t.count("(") else t      # the bracket it stood in
+
+def whose(said):
+    """The provider that `away`'s words name, as the owner knows it."""
+    return next((n for w, n in (("Claude", "Anthropic (Claude)"), ("batch create", "Anthropic (Claude)"), ("fal", "fal"), ("Sheets", "Google Sheets"), ("G", "Google")) if str(said).startswith(w)), "a service it needs")
 
 def report_failure(role, err):
     """Step 14 (models.ask, every failed call of a chain role): weather counts nothing and Declined is never counted (a refused topic is not

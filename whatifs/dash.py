@@ -390,6 +390,8 @@ def _health():
         ref = [r for r in store().rows("WA_Outbox") if r.get("status") == "refused_template" and str(r.get("ts") or "") >= since]
         if ref: out["wa_refused"] = (f"WhatsApp: Meta refused the message template {len(ref)} time{'s' if len(ref) != 1 else ''} in 48 hours, the last at "
                                      f"{_his_time(ref[-1].get('ts'))}. Outside the 24-hour window WhatsApp is silent - the e-mail and this dashboard carry every alarm.")
+        ref = [r for r in store().rows("WA_Outbox") if r.get("status") == "refused_send" and str(r.get("ts") or "") >= since]
+        if ref: out["wa_refused"] = " ".join(x for x in (out["wa_refused"], f"WhatsApp: Meta refused {len(ref)} message{'s' if len(ref) != 1 else ''} in 48 hours, the last at {_his_time(ref[-1].get('ts'))}. The e-mail and this dashboard carry every alarm.") if x)
     except Exception as e: log(f"dashboard health: the WhatsApp outbox could not be read ({type(e).__name__})", "WARN")
     return out
 
