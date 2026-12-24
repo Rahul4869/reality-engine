@@ -8,7 +8,7 @@ NOW = dt.datetime(2027, 1, 20, 12, 0, tzinfo=dt.timezone.utc)
 AWAY = RuntimeError("away")
 def roles(asked): return [r for r, _s, _p in asked.log]
 @pytest.fixture(autouse=True)
-def nothing_ready(monkeypatch): monkeypatch.setattr(ST, "first_list", lambda: []); monkeypatch.setattr(ST, "ideas", lambda: [])
+def nothing_ready(monkeypatch): monkeypatch.setattr(ST, "HITS_LEAST", 5); monkeypatch.setattr(ST, "first_list", lambda: []); monkeypatch.setattr(ST, "ideas", lambda: [])
 
 def test_a_silent_judge_is_asked_again_and_the_writer_is_not_paid_twice(asked):
     asked.say["jury"] = [AWAY]
