@@ -1109,14 +1109,13 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
-| one cheap look a clip that is longer than its shot: where its deed begins and ends, so the cut follows it | 9 | 0.48 | 4.32 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
-| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 2.56 | 2.56 |
+| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.77 | 1.77 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 430.33 |
+| one video | | | 425.22 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1132,14 +1131,13 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
-| one cheap look a clip that is longer than its shot: where its deed begins and ends, so the cut follows it | 9 | 0.48 | 4.32 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
-| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 2.56 | 2.56 |
+| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.77 | 1.77 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 430.45 |
+| one video | | | 425.34 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1155,24 +1153,23 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
-| one cheap look a clip that is longer than its shot: where its deed begins and ends, so the cut follows it | 9 | 0.48 | 4.32 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
-| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 2.56 | 2.56 |
+| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.77 | 1.77 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 430.33 |
+| one video | | | 425.22 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 430.38 | 5594.91 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 425.27 | 5528.48 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
-| one month | | | 9812.76 |
+| one month | | | 9746.33 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
@@ -1270,6 +1267,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
 | What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
 | Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |
+| A rule is only written down now | bad_rule | card | needs | nothing changes; it is reported in the morning message |
 | The plan turns | plan_turn | inform | plan | nothing changes; it is reported in the morning message |
 | Half a year: your word | half_year | card | money | nothing changes; it is reported in the morning message |
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
