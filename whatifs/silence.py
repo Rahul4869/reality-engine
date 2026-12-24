@@ -1,6 +1,6 @@
 """The alarm of silence: the pipeline runs and nothing goes public - one urgent card with the last true reason. See docs/CURRENT/SYSTEM.md."""
 import datetime as dt, os
-from whatifs.core import FAULTS, S, crash_file, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
+from whatifs.core import FAULTS, S, crash_file, hushed, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
 
 KEY = "pipeline_stop|silence"                       # an alarm of the kind "Production stopped": his mail, his WhatsApp and the dashboard at once
 MEND = "Send this message to the pipeline on WhatsApp, ask it to find the cause and mend it, and tap Build it on its answer."      # he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
@@ -12,6 +12,9 @@ STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own w
     "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your panel; new ones are looked for by themselves too."),
     "voice": ("the last Short waits for its voice: the voice could not speak", "Check that your ElevenLabs plan is paid and has credits left.")}
 QUIET_STOPS = ("not due", "paused")                 # no stop at all: nothing is written
+NO_FILM = "NO FILM: "                               # row 4 (24 Dec 2026): how the record of a job begins that made no film though one was due: no fault of the code, tools/repair.py buys nothing for it and tells him nothing
+BUSY = "another job holds"                          # storyrun: the last of the month's money is held by a job that runs
+BARE = {"trial_money": "the money set aside for the trial is used by an earlier try", "upload_lock": "YouTube keeps every video of ours private (its upload lock is on)"}      # a stop that gives no reason with its word
 
 
 def _day(t):
@@ -62,6 +65,24 @@ def note_stop(out, now=None):
             if S("SILENCE_STOP"): set_setting("SILENCE_STOP", "")
         elif code and code not in QUIET_STOPS: set_setting("SILENCE_STOP", f"{iso(now)}|{code}|{scrub(str(out.get('why') or ''))[:160]}")
     except Exception as x: log(f"what stopped the Short's job was not noted: {scrub(x)[:100]}", "WARN")
+
+
+def no_film(out, now=None, asked=False):
+    """Row 4 (24 Dec 2026): why the job that was to make a Short made none, in plain words; "" = one was made (a judge's no is a verdict), none was due, or it waits its turn. Asked BEFORE note_stop: the tick
+    starts the job again every hour while a door is shut, and the same shut door is said once a day; a film that was begun, or asked for by hand (asked), each time."""
+    from whatifs import storyshort as STY
+    out = out or {}; code = str(out.get("skipped") or ""); why = " ".join(str(out.get("why") or "").split())
+    if not out or out.get("ok") or code in (*QUIET_STOPS, "trial_made") or why.startswith((STY.UNJUDGED, BUSY)): return ""
+    if code and not asked and not out.get("id") and [str(S("SILENCE_STOP") or "")[:10], *str(S("SILENCE_STOP") or "").split("|")[1:2]] == [iso(now)[:10], code]: return ""
+    return hushed(scrub(why.removeprefix("held: ") or STOPS.get(code, ("",))[0] or BARE.get(code) or code or "it gave no reason")).replace("_", " ")[:300]
+
+
+def leave(why):
+    """That reason as the record special.yml looks for: the job ends red with it. A crash's own record stays. Never raises."""
+    try:
+        if not why or not os.environ.get("WI_CRASH_FILE", "").strip() or os.path.exists(crash_file()): return
+        with open(crash_file(), "w", encoding="utf-8") as f: f.write(f"{NO_FILM}{why}\n")
+    except Exception as x: log(f"why no film was made was not left for the job: {scrub(x)[:100]}", "WARN")
 
 
 def _doors(now, start):

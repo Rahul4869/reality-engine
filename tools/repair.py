@@ -142,6 +142,8 @@ def main():
     from whatifs.core import scrub, machine_fault
     err = scrub(err)
     if os.environ.get("WF_NAME") == "Look Ahead": _ahead(err); return 0
+    from whatifs.silence import NO_FILM
+    if err.startswith(NO_FILM): print("no repair is bought, and he has his line:", err[:300]); return 0          # row 4 (24 Dec 2026): no film was made, and no fault of the code made it so
     ff = machine_fault(err)          # MEND 5: a failure of ffmpeg (a time-out, a kill, a broken file) is no fault of the code: the job stays red, nothing is bought
     if ff:
         if _red_before(): main_failed(f"this job stopped twice in a row, and the last time {ff}, which no repair of the code mends", key=os.environ.get("WF_NAME", ""))
