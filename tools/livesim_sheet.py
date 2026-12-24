@@ -159,7 +159,7 @@ def _q8(w, F, out):
         s, st = v["snippet"], v["status"]; ti, de = str(s.get("title") or ""), str(s.get("description") or ""); f = row.get(v["film"]); bad = []
         if not 0 < len(ti) <= 100: bad.append(f"a title of {len(ti)} letters")
         if not de.strip(): bad.append("no text")
-        if s.get("channelId") not in (None, "", "UCours"): bad.append("another channel")
+        if v.get("ch", "UCours") != "UCours": bad.append("it went to the channel of before")
         if f and f["public"] and st.get("privacyStatus") != "public": bad.append(f"it was public and is {st.get('privacyStatus')}")
         out.append(f"{k} {v['film']} | {st.get('privacyStatus')} | {ti} | {cut(de, 110)} | made by AI: {st.get('containsSyntheticMedia', 'not said')} | for children: {st.get('selfDeclaredMadeForKids', 'not said')}")
         if bad: out.append(f"FAULT: {k}: {'; '.join(bad)}")

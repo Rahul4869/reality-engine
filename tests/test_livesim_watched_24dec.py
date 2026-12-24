@@ -144,3 +144,15 @@ def test_the_banks_answer_the_worlds_own_rate(tmp_path, monkeypatch):
     w = _world(tmp_path); monkeypatch.setattr(DL, "FAKE", False); class_ = types.SimpleNamespace
     def get(url, timeout=0): _c, _h, d, _w = w.handle(NOW, JOB, "GET", url, {}, b"", {}); return class_(text=d.decode(), json=lambda: json.loads(d))
     monkeypatch.setattr(DL.requests, "get", get); assert DL._ecb() == pytest.approx(W.BANK, abs=0.01) and DL._second() == W.BANK and W.RUPEE == 117.0 and not w.unknown
+
+
+# ------------------------------------------------------------------ two keys, two channels: since 24 Dec 2026 (71e7d152) no film goes out while the channel's own key opens the old channel
+def test_the_channels_own_key_opens_another_channel_than_the_old_one(tmp_path, monkeypatch):
+    """The world gave both keys one channel: in the first lives on that code every film was made and none became public (run 51512834408: "The new YouTube key opens the same channel as the old one")."""
+    from whatifs import publish as PUB
+    w = _world(tmp_path); monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(core, "FAKE", False); H = types.SimpleNamespace
+    def ask(m, url, headers=None, data=b"", **k):
+        b = data if isinstance(data, bytes) else "&".join(f"{a}={v}" for a, v in dict(data or {}).items()).encode(); c, _h, d, _w = w.handle(NOW, JOB, m, url, headers or {}, b, {}); return H(status_code=c, json=lambda: json.loads(d), text=d.decode(), headers={})
+    monkeypatch.setattr(PUB.requests, "get", lambda url, **k: ask("GET", url, **k)); monkeypatch.setattr(core.requests, "post", lambda url, **k: ask("POST", url, **k)); monkeypatch.setattr(core, "_gtok", {k: {"v": "", "exp": 0} for k in core._gtok})
+    for k in ("G_REFRESH", "G_REFRESH_YT", "G_CLIENT_ID", "G_CLIENT_KEY"): monkeypatch.setenv(k, "stand-in-" + k.lower().replace("_", "-"))
+    new, old = PUB.channel_print(), PUB.channel_print(old=True); assert new and old and new != old

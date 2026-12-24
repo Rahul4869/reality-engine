@@ -209,7 +209,8 @@ class World:
     # --- Google sign-in
     def oauth(self, t, job, m, p, q, h, b, hint):
         if self.f("google_dead"): return js({"error": "invalid_grant", "error_description": "Token has been expired or revoked."}, 400)
-        return js({"access_" + "to" + "ken": f"at{int(t)}", "expires_in": 3599, "scope": "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl "
+        own = "-yt" in unquote(b.decode("utf-8", "replace"))      # two keys, two channels: the channel's own key (G_REFRESH_YT) opens ours, the older one the channel of before
+        return js({"access_" + "to" + "ken": f"{'yt' if own else 'at'}{int(t)}", "expires_in": 3599, "scope": "https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload https://www.googleapis.com/auth/youtube.force-ssl "
                    "https://www.googleapis.com/auth/yt-analytics.readonly https://www.googleapis.com/auth/yt-analytics-monetary.readonly https://www.googleapis.com/auth/spreadsheets https://www.googleapis.com/auth/gmail.send https://www.googleapis.com/auth/drive.file", "token_type": "Bearer"})
 
     # --- Google Sheets
@@ -567,6 +568,8 @@ class World:
         F = self.drive.get(q.get("id")); return (200, {"Content-Type": "application/octet-stream"}, F["data"], 1.5) if F else gerr(404, "not found", "notFound")
 
     # --- YouTube
+    @staticmethod
+    def channel(h): return "UCours" if "Bearer yt" in str(h.get("Authorization") or "") else "UCold"      # the channel the asking key opens
     def views_at(self, v, t):
         """The public count of our video at `t`: nothing before it is public, half its total in two days, 90 percent in ten."""
         if not v.get("public_at") or t < v["public_at"]: return 0
@@ -623,7 +626,7 @@ class World:
                 if self.f("cut"): self.faults.pop("cut"); S_["got"] = (e - a) // 2; raise Wire("ConnectionError", "the upload was cut")
                 S_["got"] = e + 1
                 if e + 1 < n: return 308, {"Range": f"bytes=0-{e}"}, b"", wait
-                self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "sec": hint.get("sec") or 50, "sent": S_["at"]}; self.landed = k
+                self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"; B = S_["body"]; S_["vid"] = k; st = dict(B["status"]); self.videos[k] = {"snippet": dict(B["snippet"]), "status": st, "paid": B.get("paidProductPlacementDetails"), "at": t, "sha": hashlib.sha256(b).hexdigest(), "job": job, "bytes": n, "film": hint.get("film") or "", "ch": self.channel(h), "sec": hint.get("sec") or 50, "sent": S_["at"]}; self.landed = k
                 if st.get("privacyStatus") == "public": self.went_public(k, t)
                 return js({"id": k, "status": st, "snippet": B["snippet"]}, 200, wait)
             s = f"s{len(self.uploads) + 1}"; self.uploads[s] = {"body": json.loads(b), "got": 0, "at": t}; return 200, {"Location": f"https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&session={s}"}, b"", 0.8
@@ -645,6 +648,7 @@ class World:
             if "paidProductPlacementDetails" in j: v["paid"] = j["paidProductPlacementDetails"]
             return js(self.item(j["id"], t))
         if p.endswith("/channels"):
+            if q.get("mine") and self.channel(h) == "UCold": return js({"items": [{"id": "UCold", "snippet": {"title": "the channel of before", "publishedAt": "2026-08-01T00:00:00Z"}, "status": {"privacyStatus": "public", "isLinked": True, "longUploadsStatus": "allowed"}, "statistics": {"viewCount": "900", "subscriberCount": "9", "videoCount": "6", "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UUold"}}}]})
             if q.get("mine") or q.get("id") == "UCours":
                 tot = sum(self.views_at(v, t) for v in self.videos.values()); return js({"items": [{"id": "UCours", "snippet": {"title": "ours", "publishedAt": "2026-10-01T00:00:00Z", "customUrl": "@ours"}, "status": {"privacyStatus": "public", "isLinked": True, "longUploadsStatus": "allowed", "madeForKids": False}, "statistics": {"viewCount": str(tot), "subscriberCount": str(10 + tot // 700), "videoCount": str(len(self.videos)), "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UUours"}}}]})
             ids = [x for x in (q.get("id") or q.get("forHandle") or "UCother").split(",") if x]; return js({"items": [{"id": i if i.startswith("UC") else "UC" + i.strip("@"), "snippet": {"title": i, "publishedAt": "2020-01-01T00:00:00Z"}, "statistics": {"viewCount": "90000000", "subscriberCount": str(int(1e5 + 2e6 * h01(i))), "videoCount": "200", "hiddenSubscriberCount": False}, "contentDetails": {"relatedPlaylists": {"uploads": "UU" + i[2:]}}} for i in ids]})
