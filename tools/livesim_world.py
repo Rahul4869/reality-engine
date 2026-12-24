@@ -29,10 +29,44 @@ def h01(*k):
     return int(hashlib.sha256("|".join(map(str, k)).encode()).hexdigest()[:12], 16) / float(16 ** 12)
 
 
+# ------------------------------------------------------------------ the sellers' OWN price list, read on their pages on 24 Dec 2026 and typed here by hand. Nothing of it is read from the pipeline (its cells, its tables): only so a wrong price there can be seen
+NEW_YEAR = 1798761600                       # 1 January 2027, 00:00 UTC: Google's Flash and Flash voice double
+BANK, RUPEE = 92.2, 117.0                   # rupees for a dollar: what the bank says, and what his card pays with its fee and both taxes. Both stand still in this world
+CLAUDE = {"opus": (4.0, 20.0, 0.05), "sonnet": (2.0, 10.0, 0.05), "haiku": (0.10, 0.50, 0.10), "fable": (10.0, 50.0, 0.025)}      # the newest of each family: USD a million tokens in and out, a cache read as a share of in; a write is 1.25 of in for 5 minutes, 2 for an hour; a batch is half
+SEARCH = 0.01                               # one web search of Claude's
+CLIPS = [("heygen/heygen-video/", {480: 0.02, 768: 0.035, 1080: 0.075}, 5), ("minimax/h3-max-turbo/", {480: 0.025, 768: 0.04, 1080: 0.08}, 0), ("minimax/h3-max/", {480: 0.05, 768: 0.08, 1080: 0.16}, 0), ("minimax/h3/", {480: 0.05, 768: 0.06, 1080: 0.13}, 0)]      # fal's pages: USD a second by the picture's size; the least seconds billed
+REF_FREE, REF_TOK, REF = 4096, 1824, 0.02 / 1000      # H3 Max with references: so many of their tokens free, so many a 9:16 picture (the start frame counts), USD a token above
+OMNI_S = 0.07                               # Google's clip maker, a second at 720p (12 dollars a million tokens of film)
+
+def claude_usd(fam, u):
+    """What Anthropic's page asks for one reply, by the usage it states."""
+    pin, pout, read = CLAUDE[fam]; w = u.get("cache_creation") or {}; w5, w1 = w.get("ephemeral_5m_input_tokens", 0), w.get("ephemeral_1h_input_tokens", 0)
+    if fam == "haiku" and u["input_tokens"] + u["cache_read_input_tokens"] + w5 + w1 > 100000: pin, pout = 0.50, 2.50      # a prompt over 100,000 tokens
+    return ((u["input_tokens"] + u["cache_read_input_tokens"] * read + w5 * 1.25 + w1 * 2) * pin + u["output_tokens"] * pout) / 1e6 + SEARCH * (u.get("server_tool_use") or {}).get("web_search_requests", 0)
+def google_usd(t, mid, tin, tout):
+    """What Google's page asks for one answer in words: tokens in and out (its thinking is out)."""
+    new = t >= NEW_YEAR
+    pin, pout = ((2.0, 12.0) if tin <= 200000 else (4.0, 18.0)) if "pro" in mid else (0.25, 1.50) if "lite" in mid else (0.50, 3.00) if "3.0" in mid else (1.50, 7.50) if new else (0.75, 3.75)
+    return (tin * pin + tout * pout) / 1e6
+def picture_usd(size, tin, tout):
+    """One picture of Google's: 1,120 tokens of its answer are a 1K picture (1,680 a 2K one) at 30 dollars a million, the rest of the answer is words and thinking at 7.50."""
+    pic = 1680 if size == "2K" else 1120; return (tin * 1.5 + pic * 30.0 + max(0, tout - pic) * 7.5) / 1e6
+def fal_usd(mid, args, sec):
+    """What fal's page of this model asks for one order; None = this list has no price for it."""
+    chars = len(str(args.get("text") or "")); size = args.get("image_size") if isinstance(args.get("image_size"), dict) else {}; mp = max(1, -(-int(size.get("width") or 720) * int(size.get("height") or 1280) // 1000000))
+    for name, rate, least in CLIPS:
+        if mid.startswith(name):
+            r = int((re.search(r"\d+", str(args.get("resolution") or "768")) or ["768"])[0]); refs = args.get("reference_image_urls") or []
+            return max(sec, least) * rate[480 if r <= 480 else 768 if r <= 768 else 1080] + (max(0, (len(refs) + 1) * REF_TOK - REF_FREE) * REF if refs else 0.0)
+    for name, usd in (("elevenlabs/tts/eleven-v4-turbo", chars * 0.04 / 1000), ("elevenlabs/tts/eleven-v4", chars * 0.08 / 1000), ("elevenlabs/music/", 0.60 * -(-int(args.get("music_length_ms") or 60000) // 60000)),
+                      ("elevenlabs/sound-effects/", 0.002 * float(args.get("duration_seconds") or 10)), ("fal-ai/mmaudio", 0.001 * sec), ("fal-ai/flux/schnell", 0.003 * mp), ("fal-ai/flux-pro/v1.1", 0.04 * mp)):
+        if mid.startswith(name): return usd
+    return None
+
 def voice_usd(t, out):
     """What Google's page asks for one voice reply (flash): the tokens of its sound, 25 a second, and 100 of text. Both rates double on 1 January 2027. (Until 24 Dec 2026 this was 2 cents a call, and Rs 129 of a December
     seemed billed and not booked: the pipeline's books were right.)"""
-    old = t < 1798761600; return (out * (9.0 if old else 18.0) + 100 * (0.5 if old else 1.0)) / 1e6
+    old = t < NEW_YEAR; return (out * (9.0 if old else 18.0) + 100 * (0.5 if old else 1.0)) / 1e6
 
 
 def told(x):
@@ -114,6 +148,7 @@ class World:
         self.videos, self.uploads, self.drive, self.files, self.jobs, self.batches = {}, {}, {}, {}, {}, {}
         self.mails, self.wa, self.dispatched, self.issues, self.vars, self.kv, self.unknown, self.playlists = [], [], [], [], {}, {}, {}, {}
         self.paid = {}; self.calls = {}; self.faults = {}; self.n = 0; self.runs = []; self.looks = {}; self.down = {}; self.cache = None; self.public_log = []; self.retired = set(); self.trace = []
+        self.bill, self.no_price = [], {}                       # every payment, one line each (pay); the makers this world has no price for
         self.posts = []                                         # every Reel that went out on Instagram and Facebook
         self.asks, self.kept, self.asker = [], set(), (None, {})      # every question to a model with its answer (note), the texts already on the disk, who asks now
         self.roles = {}; self.ids = {}; self.born = self.aired = 0; self.young = {}; self.hot = {}
@@ -142,7 +177,7 @@ class World:
               "queue.fal.run": self.fal, "fal.ai": self.falpage, "v3.fal.media": self.falfile, "api.fal.ai": self.falapi, "api.github.com": self.github, "gmail.googleapis.com": self.gmail,
               "youtubeanalytics.googleapis.com": self.analytics, "youtubereporting.googleapis.com": self.reporting, "drive.usercontent.google.com": self.drivefile,
               "graph.facebook.com": self.meta, "rupload.facebook.com": self.meta, "api.cloudflare.com": self.cloudflare, "trends.google.com": self.trends,
-              "images-api.nasa.gov": self.nasa, "api.pexels.com": self.pexels, "artificialanalysis.ai": self.none, "api.stackexchange.com": self.none}.get(host)
+              "images-api.nasa.gov": self.nasa, "api.pexels.com": self.pexels, "www.ecb.europa.eu": self.ecb, "api.frankfurter.dev": self.rate, "artificialanalysis.ai": self.none, "api.stackexchange.com": self.none}.get(host)
         if fn is None and host == "www.googleapis.com": fn = self.drives if "/drive/" in path else self.youtube
         if fn is None: fn = self.page
         try: r = fn(t, job, method, path, q, headers, body, hint)
@@ -153,20 +188,10 @@ class World:
             k = f"{method} {host}{re.sub(r'[A-Za-z0-9_-]{16,}', '*', path)[:90]}"; self.unknown[k] = self.unknown.get(k, 0) + 1; r = gerr(404, "Not Found")
         return r
 
-    @staticmethod
-    def price(cell):
-        """The seller's list price: the figure the pipeline's own cell holds (each was read on the seller's page, its note says the day)."""
-        from whatifs.core import DEFAULTS
-        return float(DEFAULTS[cell][0])
-    def clip_usd_s(self, mid):
-        from whatifs import samplekinds as SK
-        for k, v in SK.KINDS.items():
-            n = re.search(r"_(\d)s$", k)
-            if v["model"] == mid and n: return v["bound"] / int(n.group(1))
-        return 0.05
-    def pay(self, t, who, usd):
-        """What the world really charges (USD), by UTC month and seller: held against the pipeline's own book."""
+    def pay(self, t, who, usd, what, model=""):
+        """What the world really charges (USD), by UTC month and seller: held against the pipeline's own book. One line a payment beside it: what was bought, of whom, for which film, in which job."""
         m = dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m"); self.paid.setdefault(m, {}); self.paid[m][who] = self.paid[m].get(who, 0.0) + usd
+        job, hint = self.asker; self.bill.append({"t": t, "who": who, "usd": usd, "what": what, "role": hint.get("role") or what, "model": str(model), "ep": hint.get("ep") or hint.get("film") or "", "job": getattr(job, "id", 0), "wf": (getattr(job, "run", None) or {}).get("wf", ""), "at": hint.get("at", "")})
 
     def text(self, s):
         """A text by its short hash; the words themselves stand once in the life's folder (texts.jsonl): the same book goes out a hundred times."""
@@ -316,8 +341,8 @@ class World:
         if body.get("max_tokens"):
             out = min(int(body["max_tokens"]), len(txt) // 4 + self._think(eff)); j["usage"]["output_tokens"] = out; j["content"] = (hint.get("blocks") or []) + [{"type": "text", "text": txt}]
             if len(txt) // 4 >= int(body["max_tokens"]): j["stop_reason"] = "max_tokens"
-        fam = next((f for f in ("opus", "sonnet", "haiku", "fable") if f in mid), "sonnet"); K = lambda x: self.price(f"PRICE_{fam.upper()}_{x}"); pin, pout = K("IN"), K("OUT"); u = j["usage"]
-        usd = (u["input_tokens"] * pin + u["cache_read_input_tokens"] * pin * K("CACHE_READ") + (u.get("cache_creation") or {}).get("ephemeral_5m_input_tokens", 0) * pin * K("CACHE_W5") + (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0) * pin * K("CACHE_W1H") + u["output_tokens"] * pout) / 1e6; self.pay(t, "claude", usd * (0.5 if half else 1.0))
+        if hint.get("blocks") and body.get("max_tokens"): j["usage"]["server_tool_use"] = {"web_search_requests": 1}      # a search is billed by itself, and the reply says so
+        self.pay(t, "claude", claude_usd(next((f for f in CLAUDE if f in mid), "opus"), j["usage"]) * (0.5 if half else 1.0), "words", mid)
         if body.get("max_tokens"): self.note("claude", mid, "\n".join(told(body.get("messages"))), txt, "\n".join(told(body.get("system"))))
         return {"type": "succeeded", "message": j}
     def _rubbish(self, txt):
@@ -339,12 +364,12 @@ class World:
             if self.f("picture404") or not any(x["name"].endswith("/" + str(mid)) for x in self.google_models()): return gerr(404, f"models/{mid} is not found for API version v1beta, or is not supported", "", "NOT_FOUND")
             key = hashlib.sha256(b + str(self.n).encode()).hexdigest(); double = 2.0 if self.f("google_double") else 1.0
             if img == "image":
-                self.pay(t, "google", 0.0503 * double); self.note("google", mid, "\n".join(told(body)), "(a picture)", role="picture")
+                self.pay(t, "google", picture_usd((body.get("response_format") or {}).get("image_size"), 1500, 1520 + 80) * double, "picture", mid); self.note("google", mid, "\n".join(told(body)), "(a picture)", role="picture")
                 return js({"id": f"int_{self.n}", "steps": [{"type": "model_output", "content": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(self.kit.picture(key)).decode()}]}],
                            "usage": {"total_input_tokens": 1500, "total_output_tokens": 1520, "total_thought_tokens": 80}}, 200, 14 + 10 * h01(key))
             if img == "video":
-                self.pay(t, "google", 0.2 * double); self.note("google", mid, "\n".join(told(body)), "(a clip)", role="clip"); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
-            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920)); self.note("google", mid, "\n".join(told(body)), "(a voice)", role="voice")
+                self.pay(t, "google", 3 * OMNI_S * double, "clip", mid); self.note("google", mid, "\n".join(told(body)), "(a clip)", role="clip"); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
+            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920), "voice", mid); self.note("google", mid, "\n".join(told(body)), "(a voice)", role="voice")
             return js({"steps": [{"type": "model_output", "content": [{"type": "audio", "mime_type": "audio/L16;rate=24000", "data": base64.b64encode(pcm).decode()}]}], "usage": {"total_input_tokens": 100, "total_output_tokens": len(pcm) // 1920}}, 200, 15)
         g = re.match(r"/v1beta/models/([^:]+):(\w+)$", p)
         if g and m == "POST":
@@ -356,7 +381,7 @@ class World:
                 if x.rsplit("=", 1)[-1] in self.f("gone", ()): return gerr(400, "Unable to process input video: the video is not available.", "", "INVALID_ARGUMENT")
             vids = len(uris) + raw.count('"mimeType": "video/mp4"'); pics = raw.count('"mimeType": "image/'); chars = len(re.sub(r'"data": "[^"]+"', "", raw))
             tin = chars // 4 + vids * 75 * 100 + pics * 300; think = min(int((cfg.get("thinkingConfig") or {}).get("thinkingBudget") or 700), 3600 if vids else 1200); txt = self._rubbish(self.judge(hint) or hint.get("text") or '{"ok": true}')
-            out = len(txt) // 4; pro = "pro" in mid; pin, pout = (2.0, 12.0) if pro else (0.75, 3.75) if t < 1798761600 else (1.5, 7.5); pay = (tin * pin + (out + think) * pout) / 1e6; self.pay(t, "google", pay * (2.0 if self.f("google_double") else 1.0))
+            out = len(txt) // 4; self.pay(t, "google", google_usd(t, mid, tin, out + think) * (2.0 if self.f("google_double") else 1.0), "a look at a film" if vids else "a look at pictures" if pics else "words", mid)
             said = json.loads(b); self.note("google", mid, "\n".join(told(said.get("contents")) + uris), txt, "\n".join(told(said.get("systemInstruction") or said.get("system_instruction"))))
             return js({"candidates": [dict({"content": {"parts": [{"text": txt}], "role": "model"}, "finishReason": "STOP"}, **({"groundingMetadata": hint["ground"]} if hint.get("ground") else {}))], "modelVersion": mid,
                        "usageMetadata": {"promptTokenCount": tin, "candidatesTokenCount": out, "thoughtsTokenCount": think, "totalTokenCount": tin + out + think}}, 200, 13.0 if vids else 5.0 + think / 200.0)
@@ -383,9 +408,10 @@ class World:
             if kind == "foley" and int(args.get("seed") or 0) > 65535: return js({"detail": [{"loc": ["body", "seed"], "msg": "Input should be less than or equal to 65535", "type": "less_than_equal"}]}, 422)
             sec = float(str(args.get("duration") or 5).rstrip("s") or 5); lat = {"video": 60 + 80 * h01(key), "voice": 5 + 6 * h01(key), "music": 25, "image": 3, "foley": 14}[kind]
             bad = kind in ("video", "image") and h01("fail", rid, self.seed) < 1 / 200.0
-            usd = 0.0 if bad else {"video": self.clip_usd_s(mid) * sec, "voice": len(str(args.get("text") or "")) / 1000 * 0.08, "music": 0.6 if "music" in mid else 0.02, "image": 0.003, "foley": 0.001 * sec}[kind]
-            self.jobs[rid] = {"mid": mid, "args": {k: v for k, v in args.items() if k not in ("image_url", "reference_image_urls", "start_image_url")}, "at": t, "lat": lat, "kind": kind, "key": key, "sec": sec, "bad": bad}; self.pay(t, "fal", usd)
-            self.note("fal", mid, str(args.get("prompt") or args.get("text") or ""), "(it failed)" if bad else f"(a {FAL_SAY[kind]})", role=FAL_SAY[kind])
+            usd = fal_usd(mid, args, sec); say = "sound" if "sound" in mid else FAL_SAY[kind]
+            if usd is None: self.no_price[mid] = self.no_price.get(mid, 0) + 1; usd = 0.05 * sec if kind == "video" else 0.05      # a guess, and said on the sheet
+            self.jobs[rid] = {"mid": mid, "args": {k: v for k, v in args.items() if k not in ("image_url", "reference_image_urls", "start_image_url")}, "at": t, "lat": lat, "kind": kind, "key": key, "sec": sec, "bad": bad}; self.pay(t, "fal", 0.0 if bad else usd, say, mid)
+            self.note("fal", mid, str(args.get("prompt") or args.get("text") or ""), "(it failed)" if bad else f"(a {say})", role=say)
             base = f"https://queue.fal.run/{mid}/requests/{rid}"; return js({"request_id": rid, "status": "IN_QUEUE", "status_url": base + "/status", "response_url": base}, 200, 0.8)
         rid = re.search(r"/requests/(r\d+)", p).group(1); J_ = self.jobs[rid]; done = t - J_["at"] >= J_["lat"]
         if p.endswith("/status"): return js({"status": "COMPLETED" if done else "IN_PROGRESS", "request_id": rid})
@@ -505,6 +531,8 @@ class World:
     def nasa(self, *a): return js({"collection": {"items": []}})
     def pexels(self, *a): return js({"videos": [], "total_results": 0})
     def none(self, *a): return js({"items": [], "data": [], "has_more": False})
+    def ecb(self, *a): return 200, {"Content-Type": "text/xml"}, f"<Cube><Cube currency='USD' rate='1.0500'/><Cube currency='INR' rate='{1.05 * BANK:.4f}'/></Cube>".encode(), 0.5
+    def rate(self, *a): return js({"base": "USD", "rates": {"INR": BANK}})
     def page(self, t, job, m, p, q, h, b, hint): return 200, {"Content-Type": "text/html"}, b"<html><body><p>A page that says the same every day.</p></body></html>", 0.6
 
     # --- Drive

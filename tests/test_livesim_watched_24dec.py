@@ -83,13 +83,13 @@ def test_the_sheet_says_five_things_of_every_made_film_and_names_an_empty_one(tm
 
 
 class _Life:
-    """A life with no jobs, for the checks of one day (tools/livesim_checks.day): what it finds comes back in .breaks."""
-    def __init__(self, w, **k): self.world, self.seen, self.lines, self.breaks, self.special, self.busy_s = w, {}, [], {}, {}, 12.0; self.__dict__.update(k)
-    def brk(self, kind, what, job=None, why="", own=False): self.breaks.setdefault(kind, []).append(what)
+    """A life with no jobs, for the checks of one day (tools/livesim_checks.day): what it finds comes back in .found."""
+    def __init__(self, w, **k): self.world, self.seen, self.lines, self.breaks, self.found, self.special, self.busy_s = w, {}, [], {}, {}, {}, 12.0; self.__dict__.update(k)
+    def brk(self, kind, what, job=None, why="", own=False): self.found.setdefault(kind, []).append(what)
 
 def _day(f, d=0, **pr):
     from tools import livesim_checks as C
-    C.day(f, d, dict(dict(cap=20000, planned=1, usd=117.0, judge=True), **pr)); return f.breaks
+    C.day(f, d, dict(dict(cap=20000, planned=1, usd=117.0, judge=True), **pr)); return f.found
 
 def test_a_day_keeps_the_cells_that_changed_the_rows_and_the_work_of_the_day(tmp_path):
     w = _world(tmp_path); f = _Life(w); w.tabs["Settings"] = [["key", "value", "note"], ["POSTING_RESTS_UNTIL", "", ""], ["SOME_STATE", '{"a": 1}', ""]]; _day(f, 0)
@@ -102,3 +102,45 @@ def test_every_reel_that_goes_out_is_on_the_list(tmp_path):
     w = _world(tmp_path); g = "https://graph.facebook.com/v23.0/"; i = _post(w, g + "2/media", {"media_type": "REELS", "video_url": "https://x.invalid/v.mp4", "caption": "He reads minds"}, {})["id"]; _post(w, g + "2/media_publish", {"creation_id": i}, {})
     v = _post(w, g + "1/video_reels", {"upload_phase": "start"}, {})["video_id"]; assert [p["to"] for p in w.posts] == ["Instagram"]; _post(w, g + "1/video_reels", {"upload_phase": "finish", "video_id": v, "video_state": "PUBLISHED", "description": "He reads minds"}, {})
     assert [(p["to"], p["text"]) for p in w.posts] == [("Instagram", "He reads minds"), ("Facebook", "He reads minds")]
+
+
+# ------------------------------------------------------------------ row 2: one line a payment, by the world's OWN price list; a price that is a fifth wrong is seen
+def _fal(w, mid, **args): return _post(w, "https://queue.fal.run/" + mid, args, {"ep": SH})
+
+def test_the_world_bills_each_order_by_its_own_price_list(tmp_path, monkeypatch):
+    """The sellers' pages of 24 Dec 2026, worked out by hand; the pipeline's own cells and tables are spoiled first: they change nothing."""
+    from whatifs import samplekinds as SK
+    for k in [k for k in core.DEFAULTS if k.startswith("PRICE_")]: monkeypatch.setitem(core.DEFAULTS, k, ("77",) + tuple(core.DEFAULTS[k][1:]))
+    for k in SK.KINDS: monkeypatch.setitem(SK.KINDS[k], "bound", 9.0)
+    w = _world(tmp_path); _clip(w, "he looks up"); _picture(w, "a boy")
+    _fal(w, "minimax/h3-max-turbo/image-to-video", prompt="x", duration=3.0, resolution="768P"); _fal(w, "minimax/h3-max/reference-to-video", prompt="x", duration=3.0, resolution="768P", reference_image_urls=["a", "b"]); _fal(w, "elevenlabs/tts/eleven-v4", text="x" * 500); _fal(w, "elevenlabs/tts/eleven-v4-turbo", text="x" * 500)
+    _fal(w, "elevenlabs/music/v2.5", prompt="x", music_length_ms=61000); _fal(w, "fal-ai/flux/schnell", prompt="x", image_size={"width": 1080, "height": 1920}); _fal(w, "fal-ai/mmaudio-v2", prompt="x", duration=5, seed=1); _fal(w, "elevenlabs/sound-effects/v3", text="a door", duration_seconds=4)
+    got = [round(p["usd"], 6) for p in w.bill]; assert got == pytest.approx([5 * 0.035, 1500 * 1.5e-6 + 1120 * 30e-6 + 480 * 7.5e-6, 3 * 0.04, 3 * 0.08 + (3 * 1824 - 4096) * 0.02 / 1000, 0.04, 0.02, 1.2, 3 * 0.003, 0.005, 0.008], abs=1e-6)
+    assert {(p["ep"], p["job"], p["wf"]) for p in w.bill} == {(SH, 7, "special.yml")} and [p["what"] for p in w.bill[:2]] == ["clip", "picture"] and not w.no_price and sum(got) == pytest.approx(sum(w.paid["2026-12"].values()), abs=1e-5)
+    n = len(w.bill); _claude(w, "", "x" * 4000, "y" * 400); u = w.bill[n]; assert u["usd"] == pytest.approx((1000 * 4 + (100 + 900) * 20) / 1e6, rel=0.02)      # Opus: 4 dollars a million in, 20 out; about four letters a token, 900 of thought
+    _fal(w, "somebody/new-maker/image-to-video", prompt="x", duration=5); assert list(w.no_price) == ["somebody/new-maker/image-to-video"]      # a maker with no price here is said, never billed in silence
+    src = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert "DEFAULTS" not in src and "samplekinds" not in src
+
+
+def test_a_long_prompt_and_the_new_year_have_their_own_price(tmp_path):
+    from tools import livesim_world as W
+    jan = core.parse_iso("2027-01-02T00:00:00Z").timestamp(); f = lambda **k: dict({"input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 0}, **k)
+    assert W.claude_usd("haiku", f(input_tokens=100000, output_tokens=1000)) == pytest.approx(0.0105) and W.claude_usd("haiku", f(input_tokens=60000, cache_read_input_tokens=60000)) == pytest.approx(0.033)      # over 100,000 tokens of prompt: five times
+    assert W.claude_usd("opus", f(cache_read_input_tokens=1000000, cache_creation={"ephemeral_5m_input_tokens": 1000000, "ephemeral_1h_input_tokens": 1000000})) == pytest.approx(0.2 + 5 + 8)
+    assert W.google_usd(NOW, "gemini-3.8-flash", 1000000, 1000000) == pytest.approx(4.5) and W.google_usd(jan, "gemini-3.8-flash", 1000000, 1000000) == pytest.approx(9.0) and W.google_usd(jan, "gemini-3.1-pro-preview", 100000, 1000) == pytest.approx(0.212) and W.google_usd(jan, "gemini-3.1-pro-preview", 300000, 0) == pytest.approx(1.2)
+
+
+@pytest.mark.parametrize("share, kind", [(0.8, "money"), (1.2, "books"), (1.005, None), (0.995, None)])
+def test_a_price_that_is_a_fifth_wrong_turns_the_day_red(tmp_path, share, kind):
+    """The bill is turned into rupees by the world's own card rate: a wrong dollar in the pipeline would be seen as well."""
+    w = _world(tmp_path); w.paid = {"2026-12": {"claude": 20.0, "fal": 10.0}}; w.tabs["Cost_Log"] = [["ts", "episode_id", "item", "provider", "inr", "basis"], ["2026-12-26T09:00:00Z", SH, "x", "anthropic", str(30 * 117 * share), ""]]
+    got = _day(_Life(w), 0, usd=140.0); assert set(got) == ({kind} if kind else set()), got
+    if kind: assert "Rs 3510 billed" in got[kind][0]
+
+
+def test_the_banks_answer_the_worlds_own_rate(tmp_path, monkeypatch):
+    from whatifs import dollar as DL
+    from tools import livesim_world as W
+    w = _world(tmp_path); monkeypatch.setattr(DL, "FAKE", False); class_ = types.SimpleNamespace
+    def get(url, timeout=0): _c, _h, d, _w = w.handle(NOW, JOB, "GET", url, {}, b"", {}); return class_(text=d.decode(), json=lambda: json.loads(d))
+    monkeypatch.setattr(DL.requests, "get", get); assert DL._ecb() == pytest.approx(W.BANK, abs=0.01) and DL._second() == W.BANK and W.RUPEE == 117.0 and not w.unknown

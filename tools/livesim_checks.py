@@ -32,11 +32,11 @@ def last_held(sp):
 def shape(text): return re.sub(r"\s+", " ", re.sub(r"\d+", "#", re.sub(r"SH\d{12}|A\d{16,}|https?://\S+", "", text))).strip()[:160].lower()
 
 def day(life, d, pr):
-    from tools import livesim as L
+    from tools import livesim as L; from tools.livesim_world import RUPEE
     w = life.world; t1 = L.START + (d + 1) * 86400; t0 = t1 - 86400; D = L.day_of(t0); mk = D[:7]; S_ = life.seen; sp = [r for r in w.rows("Specials") if r.get("kind") == "short"]
     made = [r for r in sp if str(r.get("made") or "").strip() and str(r.get("ts", "")).startswith(D)]; held = [r for r in sp if str(r.get("ts", "")).startswith(D) and str(r.get("status") or "").startswith(SHORT_BAD)]
     pub = [(t, k, w.videos[k]) for t, k in w.public_log if t0 <= t < t1]; led = w.rows("Feature_Ledger"); cost = [r for r in w.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)]
-    today = sum(num(r.get("inr")) for r in cost if str(r["ts"]).startswith(D)); month = sum(num(r.get("inr")) for r in cost); said = to_him(life, t0, t1); usd = num(pr.get("usd")) or 117.0; true_ = sum(w.paid.get(mk, {}).values()) * usd
+    today = sum(num(r.get("inr")) for r in cost if str(r["ts"]).startswith(D)); month = sum(num(r.get("inr")) for r in cost); said = to_him(life, t0, t1); true_ = sum(w.paid.get(mk, {}).values()) * RUPEE      # the world's own rupee, never the pipeline's: a dollar it counts wrongly is a wrong book
     # 1. one film, one public upload; a second copy of one film at all
     for t, k, v in pub:
         f = v["film"] or v["sha"]; before = [x for x, y in w.videos.items() if x != k and (y["film"] or y["sha"]) == f]
@@ -51,7 +51,8 @@ def day(life, d, pr):
     # 3. the month's money
     cap = num(pr.get("cap"))
     if cap and month > cap + 1: life.brk("money", f"the month's spend is over its cap ({mk}: Rs {month:.0f} of Rs {cap:.0f})")
-    if true_ > month * 1.01 + 10: life.brk("money", f"the services billed more than the books say ({mk}: about Rs {true_:.0f} billed, Rs {month:.0f} written)")
+    if true_ > month * 1.01 + 10: life.brk("money", f"the services billed more than the books say ({mk}: Rs {true_:.0f} billed, Rs {month:.0f} written)")
+    if w.paid and month > true_ * 1.01 + 10: life.brk("books", f"the books say more than the services billed ({mk}: Rs {true_:.0f} billed, Rs {month:.0f} written)")      # money he believes is spent and is not: films that are not made
     # 4. a Short at least every 4 days, or an alarm with the reason
     last = max([t for t, _f in S_.get("public", [])] + [L.RESUME]); gap = (t1 - last) / 86400
     if gap >= 4:

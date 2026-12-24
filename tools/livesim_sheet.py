@@ -4,7 +4,10 @@
 from __future__ import annotations
 import argparse, calendar, collections, datetime as dt, json, os, pickle, re, sys
 
-DAY = 86400.0; RUPEE = 117.0                # rupees his card pays for a dollar in the simulated world
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+from tools.livesim_world import RUPEE       # rupees his card pays for a dollar in the simulated world
+
+DAY = 86400.0
 FIVE = ("what", "cost", "maker", "judge", "asked")      # what must be known of every made film: which story, what it cost by seller, who drew and spoke it, the judge's word on that very file, what was asked for it
 ORDERS = ("picture", "clip", "voice", "music", "sound", "clip sound")      # orders of a thing; every other role is a question
 HELD = ("HELD", "FILE_HELD", "FAILED"); BOOKED = {"anthropic": "claude"}      # Cost_Log's name of a seller -> the world's
@@ -345,4 +348,4 @@ def main(argv=None):
     else: sys.stdout.write(s.encode("ascii", "replace").decode() + "\n")
 
 if __name__ == "__main__":
-    sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__)))); main()
+    main()
