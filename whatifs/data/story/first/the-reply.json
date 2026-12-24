@@ -230,14 +230,19 @@
       "at": 2.2
      },
      {
+      "what": "phone_ring_old",
+      "shot": 2,
+      "at": 0.0
+     },
+     {
       "what": "phone_vibrate",
       "shot": 2,
       "at": 0.4
      },
      {
-      "what": "phone_ring_old",
+      "what": "chair_creak",
       "shot": 2,
-      "at": 1.8
+      "at": 1.3
      }
     ]
    },

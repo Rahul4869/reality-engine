@@ -25,8 +25,9 @@ def live(setting, monkeypatch):
 T24 = _utc(2026, 12, 29, 6)
 
 @pytest.fixture
-def record(monkeypatch, tmp_path):
-    f = tmp_path / "last_error.txt"; monkeypatch.setenv("WI_CRASH_FILE", str(f)); return f
+def record(monkeypatch, tmp_path, setting):
+    setting("SHORTS_PER_MONTH", "23"); f = tmp_path / "last_error.txt";      # January aims at 23: a film nearly every day, so four days of nothing are a stop
+    monkeypatch.setenv("WI_CRASH_FILE", str(f)); return f
 
 def _quiet_days(hours, record):
     """Whole ticks at these hours after his Resume; returns the hours at which the tick's job turned red (the record is there; each job starts without one)."""
@@ -260,7 +261,7 @@ def test_26_three_in_a_row_rest_the_posting_with_one_card_and_it_goes_on_by_itse
     with _at(T26 + 14 * D + H): assert not COLD.resting() and not COLD.rest() and not cards("posting_rest", "OPEN") and not core.S("POSTING_RESTS_UNTIL"), "over, and the same three films rest it no second time"
     for i in (35, 36, 37): _seen(i, 10)      # sent after it (3 to 5 February)
     with _at(T26 + 20 * D): assert COLD.rest()
-    c, = cards("posting_rest", "OPEN"); t = c["text"]; plain(t.replace("G_REFRESH_YT", "").replace("YT_CHANNEL_MARK", ""))
+    c, = cards("posting_rest", "OPEN"); t = c["text"]; plain(t.replace("G_REFRESH_YT", "").replace("YT_CHANNEL_MARK", "").replace("YT_CHANNEL_OURS", ""))
     assert "Recommended: a fresh channel" in t and "20 minutes" in t and "Google Sign-in (one time)" in t and "if you do nothing, posting goes on" in t and len(t) <= 1500, t
 
 @pytest.mark.parametrize("feeds", [(40, 40), (40, 40, 100), (40, 1600, 40, 40), (40, 40, None)])
@@ -295,7 +296,7 @@ def test_26_the_silent_stop_says_nothing_of_a_rest_and_the_makers_go_on(live, se
 
 def test_26_who_stayed_is_read_once_a_share_may_be_read_and_is_named_a_stand_in(live, monkeypatch):
     from whatifs import brain as BR, digests as DG, lifetime as LIFE
-    asked = []; monkeypatch.setattr(LIFE, "_second3", lambda y, t, sec, now: asked.append((y, sec)) or 71.4)
+    asked = []; monkeypatch.setattr(LIFE, "_points", lambda y, t, sec, turn, now: asked.append((y, sec)) or {"3": 71.4})
     monkeypatch.setattr(BR, "_short_days", lambda y, t, now: [{"i": 0, "views": 500 if y == "yt11" else 40, "engaged": 310 if y == "yt11" else 30, "avp": 80, "shares": 0, "subs": 0}])
     for i in (11, 12): _seen(i, 0); core.store().update("Lifetime", "yt_id", f"yt{i}", {"covered": "", "sources": "", "marks": "{}"})
     for r in core.store().rows("Lifetime"): core.store().update("Lifetime", "yt_id", r["yt_id"], LIFE._read(r, {}, core.parse_iso(r["published"]), _jan(15), core.store().rows("Lifetime")))
@@ -308,8 +309,8 @@ def test_26_the_curve_is_asked_of_youtube_itself_and_read_at_second_three(monkey
     from whatifs import lifetime as LIFE, publish as PUB
     monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {}); sent = []; ans = {"rows": [[0.01, 1.2], [0.05, 1.0], [0.1, 0.9], [0.5, 0.4]]}
     monkeypatch.setattr(requests, "get", lambda url, **kw: sent.append(kw["params"]) or type("R", (), {"json": lambda s: ans})())
-    assert LIFE._second3("v", _jan(1), 30.0, _jan(9)) == 75.0 and sent[0]["metrics"] == "audienceWatchRatio" and sent[0]["dimensions"] == "elapsedVideoTimeRatio" and sent[0]["filters"] == "video==v"
-    ans = {"error": {}}; assert LIFE._second3("v", _jan(1), 30.0, _jan(9)) is None; ans = {"rows": []}; assert LIFE._second3("v", _jan(1), 30.0, _jan(9)) is None and LIFE._second3("v", _jan(1), 0.0, _jan(9)) is None
+    assert LIFE._points("v", _jan(1), 30.0, 0, _jan(9))["3"] == 75.0 and sent[0]["metrics"] == "audienceWatchRatio" and sent[0]["dimensions"] == "elapsedVideoTimeRatio" and sent[0]["filters"] == "video==v"
+    ans = {"error": {}}; assert LIFE._points("v", _jan(1), 30.0, 0, _jan(9)) == {}; ans = {"rows": []}; assert LIFE._points("v", _jan(1), 30.0, 0, _jan(9)) == {} == LIFE._points("v", _jan(1), 0.0, 0, _jan(9))
 
 def test_26_the_tick_asks_it_after_the_numbers_and_before_his_line():
     import inspect

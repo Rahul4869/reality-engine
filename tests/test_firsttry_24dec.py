@@ -61,9 +61,12 @@ def test_an_untrue_line_a_long_calm_a_lost_hero_and_an_unfelt_body_are_mended_in
     asked.say["jury"] = [NEW]; ST.write("S1"); system, again = asked.log[1][1], asked.log[2][2]; assert all(f'"{k}"' in system for k in (*NEW, "dream"))
     assert all(w in again for w in ("Every lie weighs a ton", "his lies lift him", "from second 20 to second 33", "from second 12 to second 23", "hears or sees that it is cold", "with the sound off nobody knows"))
 
-def test_an_untrue_line_is_heavy_the_rhythm_is_a_note(asked):
-    asked.say.update(NOTE, story_writer=[told(1), told(2), told(3)], story_reader=[{"untrue": NEW["untrue"]}]); st, notes = ST.write("S1"); assert st["why_twice"] == "version 3" and notes == [] and "his lies lift him" in asked.log[4][2]
-    asked.log.clear(); asked.say.update(NOTE, story_writer=[told(1), told(2)], story_reader=[{k: v for k, v in NEW.items() if k != "untrue"}]); ST.write("S2"); assert roles(asked) == ["story_writer", "jury", "story_writer", "story_reader"]      # not heavy: no third version is paid
+@pytest.mark.parametrize("k, said", [("untrue", "his lies lift him"), ("all_well", "from second 20 to second 33"), ("hero_gone", "from second 12 to second 23")])
+def test_an_untrue_line_a_long_calm_and_a_lost_hero_are_heavy(asked, k, said):
+    asked.say.update(NOTE, story_writer=[told(1), told(2), told(3)], story_reader=[{k: NEW[k]}]); st, notes = ST.write("S1"); assert st["why_twice"] == "version 3" and notes == [] and said in asked.log[4][2]
+
+def test_what_no_body_feels_or_one_sense_misses_is_a_note(asked):
+    asked.say.update(NOTE, story_writer=[told(1), told(2)], story_reader=[{k: NEW[k] for k in ("unfelt", "one_sense")}]); ST.write("S1"); assert roles(asked) == ["story_writer", "jury", "story_writer", "story_reader"]      # not heavy: no third version is paid
 
 def test_what_a_viewer_pictures_for_himself_is_kept_as_a_note_and_never_pays_a_rewrite(asked):
     asked.say["jury"] = [{"dream": "I stop time and pull my own dog off the road"}]; st, notes = ST.write("S1"); assert roles(asked) == ["story_writer", "jury"] and notes == [] and "pull my own dog off the road" in ST._note(st, notes)

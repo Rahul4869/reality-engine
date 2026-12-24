@@ -1017,6 +1017,7 @@ def canary_verdict(rows):
     if rows and all(r.get("kind") == "mech" and r.get("only") for r in rows): return "PASS" if all(r.get("ok") is True for r in rows) else "FAIL"      # step 16: voice / picture
     planted_ok = [r.get("named") for r in rows if r.get("kind") == "planted"] == ["whole"]
     if not planted_ok: return "VOID"
+    if any(r.get("kind") == "mech" and r.get("weather") and r.get("ok") is not True for r in rows): return "VOID"      # 24 Dec 2026: a call the weather or our own money stopped says nothing about the model; it is tested again
     mrows = [r for r in rows if r.get("kind") == "mech"]; mech = bool(mrows) and all(r.get("ok") is True for r in mrows)
     lk = [r for r in rows if r.get("kind") == "look"]; wins = sum(1 for r in lk if r.get("named") in ("cand", "same"))
     n = 2 * len([r for r in mrows if not r.get("watch")])        # RULINGS_U2c 4.5 (U2h 4.5: only tasks that HAVE looks): the bar of a role with fewer than six looks comes from its MECHANICAL rows, never from the look rows present
@@ -1123,7 +1124,7 @@ def reject(role, cand, rows):
     if v == "VOID":
         tries = int(s.get("tries") or 0) + 1; _put(role, tries=tries, state="canary" if tries < 2 else "void")
         if tries >= 2:
-            NT.send("watch_blind", f"The shadow test of {cand} for {role} could not judge twice: its judge missed the planted reply. {role} keeps "
+            NT.send("watch_blind", f"The shadow test of {cand} for {role} could not judge twice: an answer did not come, or its judge missed the planted reply. {role} keeps "
                     f"{s.get('cur') or 'its model'}; a newer model starts a new test.", default=f"{role} keeps its model", dedupe_key=f"drift|void|{role}|{cand}")
         return v
     _put(role, state="rejected", rejected=sorted(set(s.get("rejected") or []) | {cand}))
@@ -1175,7 +1176,7 @@ def weather(err):
     """Step 14: True for a failure that is the provider's weather, not the model's drift: the HTTP codes of WEATHER and any 5xx as models.py
     raises them ("Claude 529: ...", "Gemini 503: ..."), a time-out or a connection error. report_failure counts none of them; a closing look's
     mechanical row that met one is VOID (RULINGS_U3a K2)."""
-    if isinstance(err, (TimeoutError, ConnectionError)) or any(w in type(err).__name__ for w in ("Timeout", "ConnectionError")): return True
+    if isinstance(err, (TimeoutError, ConnectionError)) or any(w in type(err).__name__ for w in ("Timeout", "ConnectionError", "NoRoom")): return True      # NoRoom (24 Dec 2026): our own money stopped the order
     m = re.match(r"(?:Claude|Gemini) ([1-5]\d\d)\b", str(err))
     return bool(m) and (int(m.group(1)) in WEATHER or 500 <= int(m.group(1)) <= 599)
 

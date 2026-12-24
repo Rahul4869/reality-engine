@@ -10,7 +10,7 @@ def spoken_for(st, wps=2.75): return [(k, l["who"], len(l["say"].split()) / wps)
 @pytest.fixture
 def seller(monkeypatch, setting):
     monkeypatch.setenv("FAL_KEY", "made-up"); EL._GONE.clear(); asked = []; real = EL._call
-    def call(mid, args): asked.append(args); return real(mid, args)
+    def call(mid, args, usd=0.0): asked.append(args); return real(mid, args)
     monkeypatch.setattr(EL, "_call", call); return asked
 
 
@@ -46,7 +46,7 @@ def test_every_tone_has_its_mark_and_each_mark_is_one_word():
 
 def test_a_refused_figure_is_spoken_by_the_voice_closest_to_it_and_never_by_the_narrator(seller, tmp_path, monkeypatch):
     st = first(); she = SS.CAST["SHE"]; real = EL._call
-    def call(mid, args):
+    def call(mid, args, usd=0.0):
         if args["voice"] == EL._voice_id(she): raise RuntimeError("fal result 422: voice not found")
         return real(mid, args)
     from tests.test_lasting_voices_22dec import refused

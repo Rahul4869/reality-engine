@@ -266,9 +266,19 @@
     "silence": 0,
     "hits": [
      {
+      "what": "hands_rub",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
       "what": "burner",
       "shot": 1,
       "at": 0.4
+     },
+     {
+      "what": "sigh",
+      "shot": 1,
+      "at": 1.2
      },
      {
       "what": "burner_sputter",
@@ -581,6 +591,11 @@
       "what": "whooping",
       "shot": 2,
       "at": 0.4
+     },
+     {
+      "what": "blow",
+      "shot": 2,
+      "at": 1.3
      }
     ]
    },

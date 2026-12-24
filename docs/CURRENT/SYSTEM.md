@@ -417,6 +417,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Release_Sheet | 14 | ts, id, platform, kind, native_id, state ... |  |
 | Ladder | 29 | id, topic, premise, title, format, hook ... |  |
 | Stories | 12 | ts, kind, id, short_id, title, well ... |  |
+| Orders_Out | 9 | cid, ts, episode_id, item, provider, inr ... |  |
 | Free_Motion | 12 | run, month, ts, ep, state, asked ... |  |
 | Floor_Log | 13 | ts, session_id, episode_id, sha, family, role ... |  |
 | Look_Log | 15 | ts, session_id, episode_id, sha, kind, role ... |  |
@@ -426,7 +427,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Scoreboard | 7 | date, subs, hours, shorts_90, src, views_28 ... |  |
 | Docket | 19 | id, kind, ref, claim, metric, direction ... |  |
 | Snapshots | 6 | ts, yt_id, video_key, kind, age_min, views |  |
-| Lifetime | 14 | yt_id, video_key, kind, published, marks, days ... |  |
+| Lifetime | 15 | yt_id, video_key, kind, published, marks, days ... |  |
 | Line_Marks | 12 | episode_id, yt_id, ts, start, end, units ... |  |
 | Traffic | 7 | yt_id, kind, window, source, views, share ... |  |
 | Decisions | 18 | id, ts, rule, key, old, new ... |  |
@@ -534,6 +535,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/occasions.py | Calendar-aware special reels: the special-reel slots go first to the month's best-loved occasions. |
 | whatifs/opening.py | The opening (Visual Production, D6): a long video about a promoted Short opens on that Short's kept footage - fetched from its archive, laid by code under the first sentences, shown through one window whose width follows the clip's real sharpness, and proven on the shot list and on the finished film. |
 | whatifs/orchestra.py | Time-window rule so heavy optional jobs never run inside a release window or a production run. |
+| whatifs/outbook.py | A paid order stands in the tab Orders_Out at its highest price before it leaves, until its answer is on the books; a film stands there too while it is made. |
 | whatifs/outlier_lab.py | Outlier Lab: daily, videos doing unusually well in the wider space are analysed and their techniques stored for the writers. |
 | whatifs/overlay.py | The speaker tag: a small code-drawn chip with level bars shown while a recurring role speaks. |
 | whatifs/owner_brief.py | Owner Brief: the owner proposes a topic on WhatsApp, the Showrunner refines it with him, and 'lock' makes it the forced premise. |
@@ -1077,55 +1079,70 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 ### short S1
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
-| the start picture of each beat | 15 | 0.702 | 10.53 |
-| 3 scripts, the blind jury, one fix | 1 | 124.0 | 124.0 |
-| the guide's voice, by the second | 1 | 2.9826 | 2.98 |
-| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
-| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+| the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+| the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
+| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
+| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
+| is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+| the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
+| a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+| one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
+| the guide's voice, by the second | 1 | 4.8807 | 4.88 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.0 | 24.0 |
+| one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.93 | 3.93 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
-| the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 181.41 |
+| the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+| one video | | | 404.69 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 5 s | 4.095 | 20.48 |
-| the start picture of each beat | 19 | 0.702 | 13.34 |
-| 3 scripts, the blind jury, one fix | 1 | 124.0 | 124.0 |
-| the guide's voice, by the second | 1 | 3.5249 | 3.52 |
-| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
-| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+| the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+| the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
+| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
+| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
+| is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+| the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
+| a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+| one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
+| the guide's voice, by the second | 1 | 4.8807 | 4.88 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.0 | 24.0 |
+| one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.96 | 3.96 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 5 s | 0.117 | 0.59 |
-| the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 184.91 |
+| the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+| one video | | | 404.81 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
-| every second of the Short but the loop's: clips of the hero model | 7 s | 4.095 | 28.67 |
-| the start picture of each beat | 1 | 0.702 | 0.7 |
-| 3 scripts, the blind jury, one fix | 1 | 124.0 | 124.0 |
-| the guide's voice, by the second | 1 | 2.9826 | 2.98 |
-| the look bar: one strong judge answers eight questions about the film's pictures beside the owner's reference sheets | 1 | 13.0 | 13.0 |
-| the psyche tags: one drive for the premise, the title, the thumbnail, the hook and each beat (one call; a second only when a drive led 2 of the last 4) | 1 | 1.0 | 1.0 |
+| the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
+| the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
+| the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+| a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
+| a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
+| can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
+| is the finished film understood: a stranger's answer set beside the story's own four lines | 1 | 0.4212 | 0.42 |
+| the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
+| a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+| one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
+| the guide's voice, by the second | 1 | 4.8807 | 4.88 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.0 | 24.0 |
+| one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
-| the same stranger hears only the voice take, before any picture is paid: one call | 1 | 3.93 | 3.93 |
-| the clips' own sounds: each second of a moving clip heard once by the video-to-audio model | 7 s | 0.117 | 0.82 |
-| the first line scored by the hook lab's judge before any spend | 1 | 0.5353 | 0.54 |
-| one video | | | 180.0 |
+| the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
+| one video | | | 404.69 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 182.53 | 2372.86 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 404.74 | 5261.59 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
-| one month | | | 6590.71 |
+| one month | | | 9479.44 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

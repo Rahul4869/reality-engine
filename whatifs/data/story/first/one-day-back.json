@@ -302,6 +302,11 @@
       "what": "drip",
       "shot": 1,
       "at": 1.6
+     },
+     {
+      "what": "joint_crack",
+      "shot": 1,
+      "at": 2.6
      }
     ]
    },
@@ -679,7 +684,7 @@
       "at": 0.4
      },
      {
-      "what": "laugh_short",
+      "what": "man_laugh",
       "shot": 1,
       "at": 1.8
      }

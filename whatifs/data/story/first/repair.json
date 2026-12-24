@@ -854,6 +854,11 @@
     "silence": 0,
     "hits": [
      {
+      "what": "breathe_out",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
       "what": "applause_big",
       "shot": 1,
       "at": 1.4

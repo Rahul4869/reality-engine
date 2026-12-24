@@ -44,8 +44,16 @@ def library():
     with open(os.path.join(RECORDED, "list.json"), encoding="utf-8") as f: return {x["name"]: x for x in json.load(f)["sounds"]}
 
 def placed():
-    """The names a script may place on a frame: what we have a recording of, and the two marks."""
-    return sorted(n for n, x in library().items() if not x.get("place") and n not in BODY) + [STOP, GO]
+    """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own."""
+    return sorted(n for n, x in library().items() if not x.get("place") and not x.get("of") and n not in BODY) + [STOP, GO]
+
+def recording(what, sid):
+    """Which recording this story hears for that name: a breath or a laugh of which we have several is another one in the next film, and one and the same in one film."""
+    kin = [what] + [n for n, x in library().items() if x.get("of") == what]
+    if len(kin) == 1: return what
+    from whatifs import storyshort as ST
+    told = json.loads(ST._file("first.json"))["stories"]; k = told.index(f"{sid}.json") if f"{sid}.json" in told else int(hashlib.md5(f"{sid}|{what}".encode()).hexdigest()[:8], 16)
+    return kin[k % len(kin)]
 
 @functools.lru_cache(maxsize=None)
 def _rec(name):
@@ -109,7 +117,7 @@ def score(st, clock, total):
         else: q.append(m)
         for h in s["hits"]:
             c = own[h["shot"] - 1]; planned = b["shots"][h["shot"] - 1]["seconds"]; real = float(c["end"]) - float(c["start"])
-            (marks if h["what"] in (STOP, GO) else out["backwards" if h.get("backwards") else "hits"]).append((frame(float(c["start"]) + min(real - 0.05, h["at"] * real / max(0.1, planned))), h["what"]))
+            (marks if h["what"] in (STOP, GO) else out["backwards" if h.get("backwards") else "hits"]).append((frame(float(c["start"]) + min(real - 0.05, h["at"] * real / max(0.1, planned))), recording(h["what"], st.get("id") or "")))
         if s["breath"]:
             rate = (s["heart"] or [72, 72]); t = a + 0.5
             while t < e - 0.6: p = (t - a) / max(0.1, e - a); out["breaths"].append((round(t, 3), 0.5 + 0.5 * p)); t += 60.0 / (rate[0] + (rate[1] - rate[0]) * p) * 3.5

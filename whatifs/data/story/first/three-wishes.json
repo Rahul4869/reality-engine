@@ -391,6 +391,11 @@
       "at": 0.4
      },
      {
+      "what": "dog_lick",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
       "what": "fizz",
       "shot": 1,
       "at": 1.4
@@ -544,7 +549,7 @@
       "at": 1.4
      },
      {
-      "what": "latch",
+      "what": "breath_out",
       "shot": 2,
       "at": 0.3
      },

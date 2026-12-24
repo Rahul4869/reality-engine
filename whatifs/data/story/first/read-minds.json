@@ -302,12 +302,12 @@
     "silence": 0,
     "hits": [
      {
-      "what": "cat_meow",
+      "what": "kitten_mew",
       "shot": 2,
       "at": 0.4
      },
      {
-      "what": "cat_meow",
+      "what": "kitten_mew",
       "shot": 2,
       "at": 1.6
      }

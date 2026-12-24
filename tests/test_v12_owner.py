@@ -399,7 +399,7 @@ def test_every_row_of_the_table_with_the_one_rule_on(site, monkeypatch, setting)
 
 # ------------------------------------------------------------------ step 2b: THE MAIL SCAN and THE CARD SCAN (the build refuses what the run time would only repair)
 MAIL_FILES = ("whatifs/notify.py", "whatifs/digests.py", "whatifs/publish.py")      # the copy of the morning message and of a row, and the definition
-MAIL_ALLOWED = {"tools/google_signin.py": "a one-time key: never a screen"}          # row 40 of PART 2's table, the named exception
+MAIL_ALLOWED = {"tools/google_signin.py": "a one-time key: never a screen", "whatifs/caretaker.py": "the outside clock calls him when nothing here runs any more: there is no screen then (24 Dec 2026)"}          # row 40 of PART 2's table, the named exception
 
 def _py_files():
     for top in ("whatifs", "tools"):
@@ -424,6 +424,7 @@ def test_no_mail_outside_notify():
     """PART 2 (item 149: e-mail is only the copy): outside notify, digests and publish's own definition nothing sends mail - every mail to him
     goes through `notify.mail`, so it is also a row both screens carry. PLANTED: a direct `PUB.email` in a copy of whatifs/slop.py is found."""
     files = list(_py_files()); assert len(files) > 100 and _mails_outside(files) == [], _mails_outside(files)
+    care = next(src for rel, src in files if rel == "whatifs/caretaker.py"); assert [x.split(": ")[1] for x in _mails_outside([("x.py", care)])] == ["Gmail", ".email_mime("], "caretaker writes the outside clock's letter and sends nothing itself"
     slop = next(src for rel, src in files if rel == "whatifs/slop.py")
     assert _mails_outside([("whatifs/slop.py", slop + '\nPUB.email("x", "y")\n')]) == ["whatifs/slop.py:" + str(slop.count("\n") + 2) + ": .email("]
     assert _mails_outside([("tools/x.py", "from whatifs.publish import email\n")]) and _mails_outside([("tools/x.py", "U = 'https://gmail.googleapis.com/gmail/v1/users/me/messages/send'\n")])
