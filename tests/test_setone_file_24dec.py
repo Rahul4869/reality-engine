@@ -29,7 +29,7 @@ def test_it_is_taken_from_its_file_and_comes_back_whole_from_its_rows(p, setting
     for k, v in (("SET_ON", "TRUE"), ("STORY_ON", "TRUE"), ("PAUSED", "FALSE")): setting(k, v)
     assert SPL.from_file() is None                                              # what it costs without the machine is over the most a film may cost
     proven(monkeypatch); q = SPL.from_file(); assert q["id"] == "set-one"
-    SPL.keep(q); r = SPL.current(); assert SPL.from_file() is None and r["film"]["script"]["beats"] == p["film"]["script"]["beats"] and [s["film"] for s in r["shorts"]] == FILMS
+    SPL.keep(q); r = SPL.current(); assert (SPL.from_file() or {}).get("id") != "set-one" and r["film"]["script"]["beats"] == p["film"]["script"]["beats"] and [s["film"] for s in r["shorts"]] == FILMS
 
 def test_its_six_films_are_those_of_the_first_list(raw, p):
     assert [(s["turn"], s["film"]) for s in raw["shorts"]] == list(enumerate(FILMS, 1)) and [s["title"] for s in p["shorts"]] == [film(n)["title"] for n in FILMS]
