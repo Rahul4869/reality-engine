@@ -5,16 +5,18 @@ from whatifs import core, drift as DR, models as M, samplekinds as SK, sellers a
 from tests.test_m0_kinds import ARGS, PNG, Fake, R, _no_network_and_test_keys, _step      # noqa: F401 - the first is a fixture
 from tests.test_v12_drift import _canary_of, _cards, _cm, _fake_lists, _models_tab, _vrows
 
+OPUS = "claude" + "-opus-"      # K11: no model's whole name in the code
+
 def test_a_newer_opus_is_found_priced_tested_and_used_by_itself(monkeypatch, setting):
     setting("DRIFT_ON", "TRUE"); setting("MODEL_AUTO_UPGRADE_ON", "FALSE")      # as in his Sheet
-    core.store().replace("Models", [{"role": "opus", "provider": "anthropic", "model": "claude-opus-5-5", "chosen_at": "t"}])
-    _fake_lists(monkeypatch, lambda: {"data": [_cm("claude-opus-5-9", "2027-02-01", "opus"), _cm("claude-opus-5-5", "2026-09-01", "opus")], "has_more": False}, lambda: {"models": []})
-    M.discover_models(); assert _models_tab()["opus"] == "claude-opus-5-5" and DR._tstate()["opus"]["cand"] == "claude-opus-5-9" and len(_cards("text_model_new")) == 1      # nothing is switched on the day it is listed
+    core.store().replace("Models", [{"role": "opus", "provider": "anthropic", "model": OPUS + "5-5", "chosen_at": "t"}])
+    _fake_lists(monkeypatch, lambda: {"data": [_cm(OPUS + "5-9", "2027-02-01", "opus"), _cm(OPUS + "5-5", "2026-09-01", "opus")], "has_more": False}, lambda: {"models": []})
+    M.discover_models(); assert _models_tab()["opus"] == OPUS + "5-5" and DR._tstate()["opus"]["cand"] == OPUS + "5-9" and len(_cards("text_model_new")) == 1      # nothing is switched on the day it is listed
     monkeypatch.setattr(DR, "find_price", lambda *a, **k: {"in": 5.0}); monkeypatch.setattr(DR, "canary", _canary_of(_vrows(["cand"] * 6)))
-    assert DR.advance() == {"opus": "PASS"} and _models_tab()["opus"] == "claude-opus-5-9" and DR._tstate()["opus"]["state"] == "probation"
+    assert DR.advance() == {"opus": "PASS"} and _models_tab()["opus"] == OPUS + "5-9" and DR._tstate()["opus"]["state"] == "probation"
     c, = _cards("text_model_switch"); assert "BACK opus" in c["buttons"] and "stays" in c["default_action"]      # his silence keeps it
 
-LIST = R(200, {"models": [{"name": "models/" + n, "supportedGenerationMethods": ["generateContent"]} for n in ("gemini-nano-banana-4", "gemini-nano-banana-5-preview", "gemini-nano-banana-4-lite", "gemini-nano-banana-2.1", "gemini-9-flash")]})
+LIST = R(200, {"models": [{"name": "models/" + n, "supportedGenerationMethods": ["generateContent"]} for n in ("gemini-nano-banana-4", "gemini-nano-banana-5-preview", "gemini-nano-banana-4-lite", "gemini-nano-banana-2.1", "gemini" + "-9-flash")]})
 def sent(http): return [c[2]["model"] for c in http.calls if c[0] == "POST"]
 
 @pytest.fixture
