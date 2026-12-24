@@ -196,6 +196,23 @@ def test_the_evening_list_is_not_a_second_push_of_an_alarm(his):
     assert len(his.pushes) == n
 
 
+def _youtube_says(monkeypatch, code, cid="UC-ours"):
+    monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {})
+    monkeypatch.setattr(PUB.requests, "get", lambda *a, **k: type("R", (), {"status_code": code, "json": staticmethod(lambda: {"items": [{"id": cid}]})})())
+
+@pytest.mark.parametrize("key,code,cid", [("yt_signin", 401, "UC-ours"), ("wrong_channel", 200, "UC-other")])
+def test_a_key_that_youtube_refuses_is_told_at_once_and_its_card_closes_by_itself_once_our_channel_answers(his, monkeypatch, setting, key, code, cid):
+    """Refused is not mute: a 401 heals only by his hand. Both cards stayed open for ever after he had made the key again."""
+    import hashlib
+    monkeypatch.setenv("G_REFRESH_YT", "new"); setting("YT_CHANNEL_MARK", hashlib.sha256(b"UC-ours").hexdigest()[:16]); monkeypatch.setattr(REL, "shut_out", lambda now=None: ["SH1"]); monkeypatch.setattr(PUB, "channel_who", lambda: "another channel")
+    with at(0): _youtube_says(monkeypatch, code, cid); PUB.channel_check(); assert [c["dedupe_key"] for c in CARDS("pipeline_stop")] == ["pipeline_stop|" + key] and len(his.pushes) == len(his.mails) == 1, CARDS()
+    with at(24): PUB.channel_check(); assert len(his.pushes) == 1 and len(NT.waiting()) == 1
+    with at(48): _youtube_says(monkeypatch, 200); PUB.channel_check(); assert CARDS("pipeline_stop")[0]["status"] == "ANSWERED" and NT.waiting() == [] and len(his.pushes) == 1
+
+def test_a_youtube_that_gives_no_answer_waits_a_day_on_the_dashboard(his, monkeypatch, setting):
+    monkeypatch.setenv("G_REFRESH_YT", "new"); setting("YT_CHANNEL_MARK", "x" * 16); monkeypatch.setattr(REL, "shut_out", lambda now=None: ["SH1"])
+    with at(0): _youtube_says(monkeypatch, 503); PUB.channel_check(); assert [c["dedupe_key"] for c in CARDS("pipeline_stop")] == ["pipeline_stop|channel_mute"] and his.pushes == his.mails == []
+
 # seen in the first life with these rules (14 days, 24 Dec 2026): one ask came five times on one day - its own mail, the morning, the evening's push, its mail and the digest
 EVE = lambda d: 10.5 + 24 * d      # 20:00 in India
 ASK = lambda kind, **k: NT.send(kind, "Two keys have no end date on record. Look them up.", [("Done", "OK")], default="it is asked once, never again", **k)

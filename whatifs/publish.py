@@ -345,6 +345,8 @@ def _no_notice(short):
 class WrongChannel(RuntimeError):
     """23 Dec 2026: the YouTube key opens another channel than the one Setup marked. Nothing was sent; release.py counts no try."""
 
+_REFUSED = [False]      # YouTube's last answer to channel_print was a 401: it refuses our sign-in, which is no silence
+
 def channel_print(old=False):
     """A fingerprint of the channel our YouTube key opens (old = the one G_REFRESH opens), ONE free read. None = YouTube did not say, "" = the account has
     no channel. Never the id itself: the repo and the logs are public."""
@@ -353,6 +355,7 @@ def channel_print(old=False):
         return None if v == "mute" else hashlib.sha256(str(v).encode()).hexdigest()[:16]
     try:
         r = requests.get(YT + "channels?part=id&mine=true", headers={"Authorization": "Bearer " + google_access()} if old else gheaders(), timeout=30)
+        _REFUSED[0] = r.status_code == 401
         if r.status_code != 200: return None
         it = r.json().get("items") or []
     except Exception as e:
@@ -386,8 +389,12 @@ def mark_channel():
     if not ours_ or hashlib.sha256(ours_.encode()).hexdigest()[:16] != got:
         status(step, False, f"our YouTube key opens {who}. Nothing is marked: " + ("another id stands in the cell YT_CHANNEL_OURS" if ours_ else "no id of our channel stands in the cell YT_CHANNEL_OURS yet")); return "stranger" if ours_ else "unnamed"
     set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
+    _key_is_good(); return ""
+
+def _key_is_good():
+    """24 Dec 2026: YouTube named our channel, so every open card about its key is over (the ended sign-in's and the other channel's stood for ever)."""
     from whatifs import notify as NT
-    NT.close_key("pipeline_stop|channel_", "the YouTube key opens our channel", prefix=True); return ""
+    for k in ("channel_", "wrong_channel", "yt_signin"): NT.close_key("pipeline_stop|" + k, "the YouTube key opens our channel", prefix=True)
 
 ITS_ID = "write this id into the cell YT_CHANNEL_OURS of your Sheet, tab Settings, and run Setup"
 UNMARKED = {"unnamed": "The new YouTube key opens {who}. No film is sent before it is written down that this is our channel. If it is: " + ITS_ID + ". If not: make the YouTube key again and pick our channel at its sign-in.",
@@ -406,12 +413,13 @@ def ours():
 
 def channel_check():
     """The job of the day (manage.money_check): a dead key or another channel is told the same day, not at the next film; a key that gives no answer only when a finished film waits for it. Never raises."""
-    from whatifs import drift as DR, notify as NT, release as REL
+    from whatifs import core as C, drift as DR, notify as NT, preflight as PF, release as REL
     if not env("G_REFRESH_YT") and not str(S("YT_CHANNEL_MARK") or "").strip(): return
     try: _right_channel()
     except WrongChannel: pass                            # he was told
     except DR.QuotaHeld as e:
-        if REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
+        if REL.shut_out() and _REFUSED[0]: e = C.GoogleSignInDead("YouTube answers 401"); e.kind = "yt"; PF.signin_dead(e)      # only he can end that: told at once
+        elif REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
     except Exception as e: log(f"the channel of our YouTube key was not checked today: {scrub(e)[:120]}", "WARN")
 
 def _right_channel():
@@ -430,7 +438,7 @@ def _right_channel():
             status("youtube_channel", False, "no channel is marked yet: run Setup once"); log("no YouTube channel is marked yet, films go up unchecked: run Setup once", "WARN")
         return
     got = channel_print()
-    if got == want: return
+    if got == want: _key_is_good(); return
     if got is None:
         if not env("G_REFRESH_YT"): return
         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
