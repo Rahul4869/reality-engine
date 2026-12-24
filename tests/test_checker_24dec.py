@@ -41,7 +41,7 @@ def shop(monkeypatch, tmp_path, looks, setting):
         monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SP, "makers", lambda ep_, wd_: [SP.StandIn(ep, str(wd))]); SP.back(st, str(wd))
         try: return SP.make(st, [2.0] * len(ST.shots(st)), ep, str(wd))
         except SP.Held: SP.save(st, ep, str(wd)); raise
-    go.gone = set(); return go
+    go.gone = set(); go.disk = disk; return go
 
 def grave(kind="leg", what="an extra leg comes out of the bin", moment=9): return fine(faults=[{"kind": kind, "what": what, "moment": moment}])
 NO, YES = {"broken": False, "seen": False, "wanted": True, "why": "his own foot"}, {"broken": True, "seen": True, "wanted": False, "why": "a third leg"}
