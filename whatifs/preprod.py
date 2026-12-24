@@ -26,10 +26,10 @@ PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 mi
 
 def run(force=False, check_only=False):
     """python -m whatifs.cli preprod [--check] [--force]: the next long video's draft, else stories written ahead on the free credit (storyshort.write_ahead). --check prints yes/no and spends nothing."""
-    from whatifs import storyshort as ST
-    got = _draft(force, check_only)
-    if check_only: return "yes" if got == "yes" or ST.ahead_due() else "no"
-    return dict(got, ahead=ST.write_ahead()) if got.get("due") is False and ST.ahead_due() else got      # one of the two an hour: the long video's draft may use the whole job
+    from whatifs import governor as G, storyshort as ST
+    got = _draft(force, check_only); ahead = lambda: G.opus_allowed() and ST.ahead_due()      # row 17a (24 Dec 2026): no money for the story's writer = nothing is due (it asks no smaller model, and the job ended red every hour)
+    if check_only: return "yes" if got == "yes" or ahead() else "no"
+    return dict(got, ahead=ST.write_ahead()) if got.get("due") is False and ahead() else got      # one of the two an hour: the long video's draft may use the whole job
 
 def _draft(force, check_only):
     """The next long video's script, when it is due."""

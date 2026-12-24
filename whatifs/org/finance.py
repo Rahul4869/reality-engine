@@ -389,8 +389,10 @@ def _month_needs(now):
         if b["state"] == "UNTRACKED":
             if b["id"] == "google" or "not told yet" in str(b.get("note") or ""): out.append((f"say what {name}'s page shows", f"{name}: open {b['url']} and type the balance it shows on your dashboard's Money tab, under I have recharged."))
         elif b["state"] in ("LOW", "EMPTY") or until and until < end:
-            pace = b["v"] / max(1, (until - now.date()).days) if until and b["v"] else 0; add = math.ceil(max(5.0, pace * 30 - (b["v"] or 0)))
-            out.append((f"recharge {name}", f"{name}: " + ("the count says it is empty" if b["state"] == "EMPTY" else f"USD {b['v']:.0f} left" + (f", enough to about {day(until)}" if until else "")) + f"; add about USD {add}: {b['url']}"))
+            pace = b["v"] / max(1, (until - now.date()).days) if until and b["v"] else 0; v = b["v"] or 0; free = lane(now) if b["id"] == "claude" else None
+            if free: v = max(0.0, v - free["left_inr"] / (S("USD_INR", float) or 117.0)); pace = _burn_usd_day("anthropic")      # row 17a: the free credit ends, what it leaves over pays nothing after it
+            add = math.ceil(max(5.0, pace * 30 - v)); ends = _day(free["until"]) if free else None
+            out.append((f"recharge {name}", f"{name}: " + ("the count says it is empty" if b["state"] == "EMPTY" else f"USD {b['v']:.0f} left" + (f", but its free credit ends on {day(ends)}" if ends else f", enough to about {day(until)}" if until else "")) + f"; add about USD {add}: {b['url']}"))
     for k in CT.expiring() or []:
         d = _day(k.get("date"))
         if d and now.date() <= d < end: out.append((f"renew {k['name']}", f"{k['name']} ends on {day(d)}: renew it on its own page before then."))
