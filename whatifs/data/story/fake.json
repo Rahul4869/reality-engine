@@ -74,7 +74,10 @@
     "matters_beat": 7
    }
   ],
-  "topic_words": ["grandmother", "lie"],
+  "topic_words": [
+   "grandmother",
+   "lie"
+  ],
   "send_to": "a granddaughter to her grandmother: you always knew, didn't you",
   "openings": [
    {
@@ -140,7 +143,8 @@
       "figures": [
        "YOU"
       ],
-      "place": "OFFICE"
+      "place": "OFFICE",
+      "take": "picture"
      }
     ],
     "sound": {
@@ -185,7 +189,10 @@
       "start": "The grandmother holds her tea cup away from herself with two fingers, green steam curling out, the telephone between ear and shoulder.",
       "end": "She has put three spoons of sugar into the cup and shakes her head.",
       "act": "She knows this taste from his childhood: she sniffs, shudders, reaches for the sugar",
-      "camera": "close, slides sideways"
+      "camera": "close, slides sideways",
+      "same": 1,
+      "take": "again",
+      "near": "the grandmother and her cup"
      },
      {
       "seconds": 1.8,
@@ -193,7 +200,10 @@
       "end": "The steam has taken the shape of a small green cloud.",
       "act": "No sugar helps against a lie",
       "camera": "very close, slow push in",
-      "figures": []
+      "figures": [],
+      "same": 1,
+      "take": "picture",
+      "near": "the tea cup"
      }
     ],
     "sound": {
@@ -483,7 +493,10 @@
       "camera": "snaps to his face, as the film began",
       "figures": [
        "YOU"
-      ]
+      ],
+      "same": 9,
+      "take": "held",
+      "near": "the young man's face"
      }
     ],
     "sound": {

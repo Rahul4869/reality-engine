@@ -21,7 +21,7 @@ def test_the_first_shot_stands_two_seconds_at_least_and_a_shorter_one_is_a_note(
     x["seconds"] = 1.9; st = ST.read(r); assert not [say for say in ST.broken(ST.faults(st)) if "first shot" in say] and "first_shot" not in ST.BROKEN
 
 def test_a_film_lasts_42_to_59_seconds_at_the_pace_of_the_niche(monkeypatch):
-    f = " ".join(ST.form().split()); assert "42 to 59 seconds in all, never more" in f and "2.5 to 2.6 words a second over the whole film" in f and "about 3 words a second while somebody speaks" in f and "45 seconds" not in f and ST.WPS == 3.0
+    f = " ".join(ST.form().split()); assert "43 to 48 seconds in all and 100 to 110 spoken words" in f and "2.5 to 2.6 words a second over the whole film" in f and "about 3 words a second while somebody speaks" in f and "45 seconds" not in f and ST.WPS == 3.0
     st = ST.read(raw())
     for want, code in ((42.2, []), (40.0, []), (39.9, ["length"])):
         monkeypatch.setattr(ST, "seconds", lambda st: want); found = ST.faults(st); assert [c for c, _s in found if c in ("length", "long")] == code and any("must run 42 to 59.5" in say for say in ST.broken(found)) is bool(code), want

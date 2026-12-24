@@ -921,6 +921,8 @@ def _held(prov, r=None):
     now = time.monotonic()
     return any(now < _REFUSED.get(k, 0.0) for k in (prov, (prov, r)))
 
+OPUS_ALONE = ("story_writer",)      # the roles that ask no smaller model and no other maker when Opus does not answer
+
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
     v8.11: role may be a writers'-room task (ROUTES: model + effort chosen by capability) or a chain key as before; system may be a prompts.Packed."""
@@ -953,6 +955,9 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     if monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS):
         raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
     chain = chain_for(role, episode)                                          # v12 V4c (step 2): a credit-only call walks Claude models only
+    if task in OPUS_ALONE:                                                    # THE STEADY RECIPE (24 Dec 2026): a story of a smaller model is a worse film; no answer = a ready one is made (storyshort.story)
+        chain = [x for x in chain if x[1] == "opus"]
+        if not opus_allowed(): raise RuntimeError(f"no Opus today for {task}: its door is shut")
     if chain_key in ("opus", "fable") and not opus_allowed(): chain = [x for x in chain if x[1] not in ("opus", "fable")] or chain
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
     last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort_for(task, ecls)

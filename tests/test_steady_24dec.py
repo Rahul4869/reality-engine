@@ -102,3 +102,41 @@ def test_a_story_that_waited_twice_lets_the_others_go_first(quick, monkeypatch, 
     monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(SP.Held(f"{SH.WAITS}: its clips did not all come"))); names = [title(TR.go(now=TR.NOW + TR.H(24 * i))) for i in range(3)]
     assert names[0] == names[1] == first()["title"] and names[2] == first(1)["title"]
     monkeypatch.setattr(SP, "make", make); done = [title(TR.go(now=TR.NOW + TR.H(24 * i))) for i in range(3, 3 + len(ST.first_list()))]; assert first()["title"] in done      # it is made after them, never dropped
+
+
+# ------------------------------------------------------------------ f. THE WRITER NEVER FALLS
+from whatifs import models as M, storycold as COLD      # noqa: E402
+
+def test_the_story_writer_asks_opus_and_no_smaller_model_and_no_other_maker(monkeypatch):
+    tried = []
+    def away(r, *a, **k): tried.append(r); raise RuntimeError("529 overloaded")
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_claude", away); monkeypatch.setattr(M, "_gemini", away); monkeypatch.setattr(M.time, "sleep", lambda s: None)
+    for n in ("claude_allowed", "opus_allowed"): monkeypatch.setattr(G, n, lambda *a, **k: True)
+    with pytest.raises(RuntimeError, match="story_writer"): M.ask("story_writer", "s", "p", episode="SHW")
+    assert set(tried) == {"opus"}
+    tried.clear(); monkeypatch.setattr(G, "opus_allowed", lambda *a, **k: False)
+    with pytest.raises(RuntimeError, match="story_writer"): M.ask("story_writer", "s", "p", episode="SHW")
+    assert tried == []; tried.clear()
+    with pytest.raises(RuntimeError): M.ask("short_writer", "s", "p", episode="SHW")
+    assert set(tried) - {"opus"}      # every other role keeps its chain
+
+def test_when_the_writer_does_not_answer_a_ready_story_is_made_and_with_none_the_film_is_held(monkeypatch):
+    monkeypatch.setattr(COLD, "plan", lambda *a, **k: {"left": True, "well": ""}); monkeypatch.setattr(COLD, "missed", lambda *a: []); monkeypatch.setattr(ST, "write", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("all models failed for story_writer: 529")))
+    sc = ST.story("SHW"); assert sc["story"]["title"] == first()["title"] and any("did not answer" in n for n in sc["story_notes"])
+    monkeypatch.setattr(ST, "first", lambda now=None: None)
+    with pytest.raises(ST.Held, match="did not answer"): ST.story("SHX")
+    monkeypatch.setattr(ST, "write", lambda *a, **k: (_ for _ in ()).throw(KeyError("a fault of ours")))
+    with pytest.raises(KeyError): ST.story("SHY")      # a fault in the code is no silent writer
+
+def test_fewer_than_three_ready_stories_are_filled_up_with_the_months_money_one_a_day(monkeypatch, setting):
+    from whatifs import manage as MG
+    from whatifs.org import finance as FIN
+    from tests.test_story_write import raw
+    setting("STORY_ON", "TRUE"); paid = []; one = ST.read(raw()); monkeypatch.setattr(FIN, "wide_run", lambda *a, **k: ("shut", "the credit has ended")); monkeypatch.setattr(ST, "write", lambda ep, *a, **k: paid.append(ep) or (dict(one, id=f"new-{len(paid)}", title=f"New {len(paid)}"), []))
+    assert not ST.ahead_due(TR.NOW)                               # five wait: nothing is paid
+    monkeypatch.setattr(ST, "first_list", lambda: []); assert ST.ready_n() == 0 and ST.ahead_due(TR.NOW)
+    assert ST.write_ahead(TR.NOW)["written"] == 1 and len(paid) == 1 and not paid[0].startswith(FIN.WIDE_PREFIX); assert not ST.ahead_due(TR.NOW) and ST.write_ahead(TR.NOW)["written"] == 0      # one a day
+    for i in (1, 2, 3): ST.write_ahead(TR.NOW + TR.H(24 * i))
+    assert ST.ready_n() == 3 == len(paid)
+    monkeypatch.setattr(ST, "ready_n", lambda now=None: 0); monkeypatch.setattr(MG, "paused", lambda: True); assert not ST.ahead_due(TR.NOW + TR.H(240)); monkeypatch.setattr(MG, "paused", lambda: False)
+    monkeypatch.setattr(STR, "_pays", lambda *a: (False, "the month is full")); assert not ST.ahead_due(TR.NOW + TR.H(240))

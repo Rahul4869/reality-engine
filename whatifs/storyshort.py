@@ -35,7 +35,12 @@ BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
 SHOTS_A_BEAT = 3
 HEROES = 4                      # the most pictures a story may mark "hero" (the writer is asked for one or two; a hand-written story has more)
-PICTURES = 30                   # the most NEW pictures a story asks for; a further shot starts from an earlier one's picture (its "same")
+PICTURES, CLIPS = 8, 7          # THE SIZE RULE (24 Dec 2026): so many NEW pictures and so many clips a film, the same in every month and at one price; every other shot stands on an earlier one (its "same", storytake). The cell STORY_CLIPS can only lower it
+SIZE_OVER = (2, 1)              # ... so many more of each still make a film; past that it is never filmed (the fault "size")
+WORDS_S = (100, 110, 115)       # the spoken words of a film: asked for from .. to, and past the last it goes back; one that says less is no fault: a quiet film lets its pictures speak
+CLIP_S, FROZEN_S = 5.6, 4.5     # a clip lasts 5 seconds and may play a little slower: a shot and those that go "on" with it share them; a person in a picture that only the camera moves is looked at for so long at most
+TAKES, LIGHTS = ("on", "again", "back", "held", "picture"), ("night", "pale")
+SIZE = ("size", "pictures", "clips", "wordy", "take")      # the faults for which a draft goes back before its judge is paid
 ALONE_S = 1.0                   # a shot that shows a person for longer is a real clip (code moves only the camera, light and things); the most of them: cell STORY_CLIPS
 STRETCH_S = (5.0, 18.0)         # BUILD THE FEELING: the book's 6 to 12 s; the coffee date's runs 17 s
 FIGURES, SPEAKERS, CHANGES = 4, 3, 4
@@ -45,7 +50,7 @@ OPENINGS, SCREEN_WORDS = 5, 6   # so many ways into beat 1 the writer hands in w
 FIRST_S = 2.0                  # nothing cuts away before this second; a shorter first shot is a note
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 FACT_KEYS = ("title", "moment", "well", "power", "rule", "sign", "why_twice")
-BROKEN = ("json", "unsafe", "again", "no_plant", "length", "one_room")      # what holds a story after its one rewrite; every other fault is written on its row
+BROKEN = ("json", "unsafe", "again", "no_plant", "length", "one_room", "size")      # what holds a story after its one rewrite; every other fault is written on its row
 UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab\w*|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
 _STOP = set("the and you your yours she her hers him his they them their has had have was were are its for from with into onto over under out off this that these those one two who whom what when where why how "
             "not but all any own very again still now then than there here only more most same another other others some every each both beside behind before after across around through down about".split())
@@ -193,6 +198,11 @@ def read(raw):
             if x.get("reverse") is not None:
                 if not isinstance(x["reverse"], bool): raise Unread(f"{at}: a shot's reverse is neither true nor false")
                 y.update({"reverse": True} if x["reverse"] else {})      # its finished clip runs backwards (storypics._back)
+            take = _pick(x.get("take"), (*TAKES, ""), f"{at}: take", ""); y.update({"near": _t(x["near"], 80)} if _t(x.get("near")) else {}); y.update({"flip": True} if x.get("flip") is True else {})
+            if light := _pick(x.get("light"), (*LIGHTS, ""), f"{at}: light", ""): y["light"] = light
+            if take and take != "picture" and not y.get("same"): raise Unread(f"{at}: shot {shots} takes '{take}' and stands on no earlier shot (same)")
+            if take == "back": y["reverse"] = True
+            elif take or (y.get("same") and not y.get("reverse") and {"near", "flip", "light"} & set(y)): y["take"] = take or "picture"      # taken again by code, nothing is bought (storytake)
             if x.get("layers"):
                 from whatifs import storylayer as LAY
                 if lay := LAY.read(x["layers"], at): y["layers"] = lay      # laid together and moved by code (storylayer); a file that is not there = drawn and filmed as its words say
@@ -247,9 +257,21 @@ def turned(st, k):
     """The number of the earlier shot whose own clip shot k shows run the other way (its "same" and "reverse" together: what fell flies up again without a seam), else 0. It is no new picture and no new clip."""
     x = shots(st)[k - 1]; m = x.get("same") or 0; return m if m and x.get("reverse") and not shots(st)[m - 1].get("reverse") else 0
 
+def owner(st, k):
+    """The shot whose own clip (or picture moved by code) shot k is taken from: the end of its chain of takes."""
+    ln = shots(st)
+    while ln[k - 1].get("take") in ("on", "again", "held"): k = ln[k - 1]["same"]
+    return k
+
+def used(st, k, secs=None):
+    """The seconds the clip of shot k is asked for: its own, and those of the shots that go on with it."""
+    ln = shots(st); s = lambda j: (secs or [x["seconds"] for x in ln])[j - 1]; return s(k) + sum(s(j) for j in range(k + 1, len(ln) + 1) if ln[j - 1].get("take") == "on" and owner(st, j) == k)
+
+def most_clips(): return min(CLIPS, S("STORY_CLIPS", int))
+
 def filmed(st):
     """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S, or they are marked "hero", with or without a person."""
-    return [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k) and not x.get("layers")]
+    return [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k) and not x.get("layers") and not x.get("take")]
 
 def trip(st):
     """The places in the order we are in them, each stay once."""
@@ -392,7 +414,15 @@ def faults(st, past=()):
     if all(b["lines"] for b in beats) and not any(beat_s(b) - beat_words(b) / WPS >= 1.5 for b in beats): add("wordless", "no moment stands without words; the biggest one should")
     xs = shots(st); still = [i for i in range(1, len(xs)) if not xs[i - 1]["figures"] and not xs[i]["figures"]]
     if still: add("quiet", f"shots {still[0]} and {still[0] + 1} both show nobody: never two quiet shots in a row")
-    if len(pictures(st)) > PICTURES: add("pictures", f"{len(pictures(st))} different pictures; at most {PICTURES}: let a shot start from an earlier one's picture (same)")
+    np, nc, nw = len(pictures(st)), len(filmed(st)), sum(beat_words(b) for b in beats)
+    if np > PICTURES: add("pictures", f"{np} new pictures; at most {PICTURES}: let shots stand on an earlier one (same, with take, near or flip)")
+    if np > PICTURES + SIZE_OVER[0] or nc > most_clips() + SIZE_OVER[1]: add("size", f"{np} new pictures and {nc} clips: a film is made of {PICTURES} new pictures and {most_clips()} clips")
+    if nw > WORDS_S[2]: add("wordy", f"{nw} spoken words; {WORDS_S[0]} to {WORDS_S[1]} are right")
+    for k, x in enumerate(xs, 1):
+        if (x.get("take") in ("on", "again") or turned(st, k)) and owner(st, turned(st, k) or k) not in filmed(st): add("take", f"shot {k} takes the clip of shot {owner(st, turned(st, k) or k)}, which is no clip")
+        if x.get("take") in ("held", "picture") and x["figures"] and x["seconds"] > FROZEN_S: add("frozen", f"shot {k} shows somebody who does not move for {x['seconds']:g} s; {FROZEN_S:g} at most")
+    for k in filmed(st):
+        if used(st, k) > max(CLIP_S, xs[k - 1]["seconds"]): add("take", f"the clip of shot {k} is to last {used(st, k):g} s with the shots that go on with it; a clip lasts 5 seconds: take one of them again or held")
     q = st["one_question"]
     if q["asked"] > 3 or q["answered"] < n - 2: add("one_question", f"the one question of the film ('{q['question']}') is asked in beat {q['asked']} and answered in beat {q['answered']}: it must be there from the first seconds (beats 1 to 3) and stay open until the last three beats")
     if sum(beats[k]["feeling"].lower() != beats[k - 1]["feeling"].lower() for k in range(1, n)) < CHANGES: add("feeling", f"the feeling changes less than {CHANGES} times")
@@ -402,7 +432,7 @@ def faults(st, past=()):
     elif spots < 3: add("one_room", f"the whole film plays in {spots} place{'s' * (spots > 1)}: show the power from every side, {SITUATIONS} to 8 different situations in {PLACES[0]} to {PLACES[1]} places")
     elif not PLACES[0] <= spots <= PLACES[1]: add("places", f"{spots} places; {PLACES[0]} to {PLACES[1]} is right")
     if spots >= 3 and len(where) < SITUATIONS and S("STORY_FORM").strip().upper() != "B": add("situations", f"only {len(where)} situations; {SITUATIONS} to 8 different ones are right, each with its own fun, danger or feeling")
-    if len(filmed(st)) > S("STORY_CLIPS", int): add("clips", f"{len(filmed(st))} shots show a person for longer than a second; at most {S('STORY_CLIPS', int)}: join two that stand in one place, or show a thing or the place instead (figures [])")
+    if nc > most_clips(): add("clips", f"{nc} shots are clips of their own; at most {most_clips()}: let one take an earlier clip (take: on, again, back, held), be a picture the camera moves (take: picture), or show a thing (figures [])")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     if len(who) > SPEAKERS: add("speakers", f"{len(who)} voices ({', '.join(who)}); at most {SPEAKERS} with the narrator")
     if mute: add("voice", f"{', '.join(mute)} speaks and has no voice of his or her own")
@@ -458,6 +488,8 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
               "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out; "TWO bubbles: in hers ..., in his ..." when two people have one>, "wears": <only when the ONE person in it is dressed otherwise than in figures: what he or she wears here, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>,
+              "take": <only with "same", what this shot shows of that earlier one, nothing is filmed anew: "on" (its clip goes on where it stopped), "again" (its clip from the start), "back" (its clip runs backwards), "held" (its last moment stands still, the camera moves), "picture" (its picture, the camera moves); "picture" may also stand without "same": this new picture is moved by the camera alone>,
+              "near": "<only to go close: ONE thing or ONE face that stands in that picture, in a few words (her hands on the cup); else leave it out>", "flip": <true only when it is seen mirrored>, "light": <only "night" or "pale" (a memory), when an earlier picture comes back so>,
               "like": <only when this NEW picture must show the same thing as an EARLIER shot's picture, the same size and shape (one giant, one room with one change): that shot's number; never together with "same", else leave it out>,
               "reverse": <true only when the finished clip runs BACKWARDS (what fell flies up again): start, act and end then say how it is filmed, and the viewer sees the end first; together with "same": that earlier shot's own clip runs back, so what fell there flies up again without a cut; else leave it out>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
@@ -475,13 +507,16 @@ WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; 
 WHAT A PICTURE MAKER CAN HOLD: somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
 expects, said as a friend says it aloud ("He eats the trophy during the photo", never "This would have many consequences"). And A SMILE: one thing at least in each third of the film, out of the power's own rule, but where the story is meant to be tender.
-COUNT BEFORE YOU HAND IT IN: 42 to 59 seconds in all, never more (a longer film may be blocked); 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
+THE FILM IS MADE OF AT MOST @@PICTURES@@ NEW PICTURES AND AT MOST @@CLIPS@@ CLIPS, and still has 14 to 17 shots. Choose those pictures FIRST, each one rich enough to be used twice: a whole place with everybody in it, of which another shot shows one face near. The other shots stand on them ("same" with "take", "near", "flip", "light"):
+what fell flies up again (back), what was funny comes back at the worst moment (again), a look goes on after the word (on), a breath stops (held), a face alone in the same picture (picture, near). Such a shot must MEAN something new where it stands, never fill. A clip lasts 5 seconds: a shot and those that go "on" with it share them.
+A new picture is a clip when a person is seen in it for longer than a second, unless it says take "picture"; nobody stands still in a picture for more than 4 seconds.
+COUNT BEFORE YOU HAND IT IN: 43 to 48 seconds in all and @@WORDS@@ spoken words; 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that are clips of their own; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.0 to 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
 
 def form():
     from whatifs import storysound as SS
     f = FORM
-    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (S("STORY_CLIPS", int),)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
+    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (most_clips(),)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 
 def cast():
@@ -813,6 +848,9 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
         if not st: raise Held("the writer's answer could not be read twice: " + found[0][1][:160])
+    if not draft and (large := [x for x in faults(st, told) if x[0] in SIZE]):      # RIGHT FIRST TIME, row 5: the size is counted by code, and mended before a reader or a judge is paid
+        two, _why = _draft(prompt + "\n\nYOUR DRAFT:\n" + json.dumps(st, separators=(",", ":")) + "\n\nIT IS TOO LARGE TO BE FILMED. Keep the idea, the plant, the turn and the end, and make it with fewer new pictures and clips. Mend exactly this:\n" + "\n".join(f"- {x}" for _c, x in large) + "\nHand in the whole JSON object again.", ep)
+        if two and sum(c in SIZE for c, _x in faults(two, told)) < len(large): st = two
     seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
     said = judge(st, ep, told)
     if said is None and patient: raise Unjudged(st)
@@ -884,10 +922,20 @@ def _room():
     """How many stories the shelf still takes: STORY_AHEAD_N less those that wait."""
     told = {str(r.get("id")) for r in rows()}; return S("STORY_AHEAD_N", int) - sum(str(r.get("id")) not in told for r in rows("ahead"))
 
+STOCK_LEAST = 3                 # so many ready stories always wait (24 Dec 2026): what is filmed on a day the writer does not answer
+def ready_n(now=None):
+    """How many stories lie ready and are not told yet: the first list's and the shelf's."""
+    told = {str(r.get("id")) for r in rows()}; return sum(st["id"] not in told for st in first_list() + shelf(now))
+
+def _stock_due(now=None):
+    """Fewer than STOCK_LEAST stories lie ready and no credit writes one: the month's money may, one a day, never while paused. What is written now is not paid on the day it is filmed."""
+    from whatifs import manage as MG, storyrun as STR
+    t = now or now_utc(); return on() and _room() > 0 and not MG.paused() and ready_n(t) < STOCK_LEAST and not any(str(r.get("ts"))[:10] == iso(t)[:10] for r in rows("ahead")) and bool(STR._pays(f"SHA{t:%Y%m%d}", S("STORY_AHEAD_EST_INR", float), t)[0])
+
 def ahead_due(now=None):
-    """Is there a story to write ahead: the shelf has room and the credit that would lapse has some today (finance.wide_run's own doors)? Asks nobody, pays nothing."""
+    """Is there a story to write ahead: the shelf has room and the credit that would lapse has some today (finance.wide_run's own doors), or fewer than STOCK_LEAST wait? Asks nobody, pays nothing."""
     from whatifs.org import finance as FIN
-    return on() and _room() > 0 and FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran"
+    return on() and _room() > 0 and (FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran" or _stock_due(now))
 
 AHEAD_S = 3 * 3600               # one round of the hourly job (preprod.yml: 330 minutes)
 def write_ahead(now=None):
@@ -901,7 +949,12 @@ def write_ahead(now=None):
             try: return write(ep, his, t, patient=True)
             except Held as e: return None, e      # no fault of the lane (a fault shuts it until tomorrow): this story alone is not kept
         status, got = FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), job, t)
-        if status != "ran": why = f"{status}: {got}"; break
+        if status != "ran":
+            why = f"{status}: {got}"
+            if n or not _stock_due(t): break
+            ep = f"SHA{t:%Y%m%d}"; got = job()      # the least stock, from the month's money
+            if got[0] is None: why = f"the month's own story was not kept: {got[1]}"; break
+            quiet(got[0]); keep(got[0], ep, got[1], t, "ahead"); n += 1; break
         st, notes = got
         if isinstance(notes, Unjudged): why = "the judge did not answer"; break
         if st is None:
@@ -948,6 +1001,11 @@ def story(ep, order=None, now=None):
             row = {"ts": iso(now or now_utc()), "kind": "unjudged", "id": key, "short_id": ep, "title": e.draft["title"], "note": n + 1, "json": json.dumps(e.draft, separators=(",", ":"))}
             if not draft or not store().update_where(TAB, {"kind": "unjudged", "id": key}, row): store().append(TAB, [row])
             raise
+        except RuntimeError as e:
+            if isinstance(e, Held) or "all models failed" not in str(e) and "no Opus" not in str(e): raise
+            st = None if order else first(now)      # THE WRITER NEVER FALLS to a smaller model (24 Dec 2026): a story that lies ready is filmed instead
+            if st is None: raise Held(f"the writer did not answer, and no story lies ready ({scrub(e)[:120]})")
+            log(f"Short {ep}: the writer did not answer ({scrub(e)[:120]}): a story that lies ready is made", "WARN", ep); his = draft = None; notes = ["writer: it did not answer; this story lay ready"] + [f"{c}: {say}" for c, say in faults(st)]
         except Held as e:
             _judged(key, draft)
             if his: store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "idea", "id": his["id"], "short_id": ep, "note": f"could not be written: {_t(e, 300)}", "json": "{}"}])
