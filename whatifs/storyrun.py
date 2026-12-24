@@ -160,6 +160,25 @@ def seen(made, script, ep):
     bad += [f"nothing moves in {m['still_pct']:g} per cent of it"] if m["still_pct"] > STILL_MOST else []
     return "; ".join(bad), f"{m['length_s']:g} s, {m['cuts']} cuts, usual shot {m['median_shot_s']:g} s, still {m['still_pct']:g} per cent"
 
+INSIDE, INSIDE_HZ, INSIDE_LATE_S = 0.25, 8000, 0.12      # how alike a line (or what lies between the lines) is in the finished film and on its own track, 1 = the same; at how many dots a second; how far a file's coder may move it
+def inside(film, voice, bed, units):
+    """(what is not in the finished film, how alike the least alike line is, how alike what lies between the lines is). The checks of the separate tracks said nothing about the film itself: one whose sound was
+    a constant tone passed them all (24 Dec 2026). Each track = (its sound, its dots a second); None = there was nothing to compare."""
+    import numpy as np
+    n = int(min(len(x) / r for x, r in (film, voice, bed)) * INSIDE_HZ); grid = np.arange(n + 1) / INSIDE_HZ; far = int(INSIDE_LATE_S * INSIDE_HZ)
+    def thin(x, r): c = np.concatenate([[0.0], np.cumsum(x)]); return np.diff(np.interp(grid * r, np.arange(len(c)), c)) * INSIDE_HZ / r
+    f, v, b = (thin(x, r) for x, r in (film, voice, bed)); f0 = np.pad(f, far); lines, late = [], 0
+    for u in units:
+        a, z = max(0, int(u["start"] * INSIDE_HZ)), min(n, int(u["end"] * INSIDE_HZ)); y = v[a:z]; e = float(y @ y)
+        if len(y) < INSIDE_HZ // 10 or e < 1e-6 * len(y): continue
+        x = f0[a:z + 2 * far]; q = np.concatenate([[0.0], np.cumsum(x * x)]); like = np.correlate(x, y, "valid") / np.sqrt(e * np.maximum(q[len(y):] - q[:-len(y)], 1e-12)); k = int(like.argmax()); lines.append((float(like[k]), k - far, u["text"]))
+    if lines: late = max(lines)[1]
+    lost = [t for s, _k, t in lines if s < INSIDE]; no = [f"its voices are not in the finished film ({len(lost)} of {len(lines)} lines: '{lost[0][:60]}')"] if lost and (len(lost) > len(lines) // 8 or lines[0][0] < INSIDE) else []
+    near = lambda x: np.sqrt(np.convolve(x * x, np.ones(400) / 400, "same")); g = np.roll(f, -late); at = (near(v) < 1e-3) & (near(b) > 1e-3); under = None
+    if at.sum() >= 0.4 * INSIDE_HZ: x, y = g[at], b[at]; under = float(x @ y / np.sqrt(max(1e-12, float((x @ x) * (y @ y)))))
+    if under is not None and under < INSIDE: no.append("what lies under its voices is not in the finished film")
+    return no, min((s for s, _k, _t in lines), default=None), under
+
 def heard(made, units):
     """(what is broken in its sound, what was found): every line is heard over what lies under it, a silence is silent, and the film can be heard at all.
     Its loudness outside the Shorts' own band is written down and holds nothing, as at every other Short (contract.p_short_sound)."""
@@ -171,12 +190,13 @@ def heard(made, units):
         def db(x, r, a, b): y = x[int(a * r):int(b * r)]; return 20 * np.log10(np.sqrt(np.mean(y ** 2)) + 1e-9) if len(y) else -180.0
         (v, r1), (bed, r2), (all_, r3) = track(made["stems"]["voice"]), track(made["stems"]["bed"]), track(wav)
         over = [(db(v, r1, u["start"], u["end"]) - db(bed, r2, u["start"], u["end"]), u["text"]) for u in units]; level = float(np.median([db(all_, r3, u["start"], u["end"]) for u in units]))
-        quiet_ = [level - db(all_, r3, a + 0.1, b - 0.1) for a, b in made["score"]["silences"] if b - a > 0.3]
+        quiet_ = [level - db(all_, r3, a + 0.1, b - 0.1) for a, b in made["score"]["silences"] if b - a > 0.3]; lack, words, under = inside((all_, r3), (v, r1), (bed, r2), units)
     except Exception as e: log(f"a Short's sound could not be measured ({scrub(e)[:120]})", "WARN"); return f"its sound could not be measured ({scrub(e)[:120]})", ""
     lost = [t for d, t in over if d < 0]; bad = [f"{len(lost)} of its {len(over)} lines are drowned: '{lost[0][:60]}'"] if len(lost) > len(over) // 8 or (over and over[0][0] < 0) else []
+    bad = [*lack, *bad]
     bad += [f"a silence of the story is not silent ({min(quiet_):.0f} dB under the voices)"] if quiet_ and min(quiet_) < QUIET_DB else []
     if lu is None or lu < SOFTEST_LUFS: bad.append("nothing is heard in it" if lu is None else f"it is {lu:.1f} LUFS loud: hardly to be heard")
-    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(quiet_)} silences" + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
+    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(quiet_)} silences" + ("" if words is None else f"; its voices are in the finished film ({words:.2f})") + ("" if under is None else f", what lies under them too ({under:.2f})") + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
 
 def judged(made, st, v, pl, rec, ep, wd):
     """The finished file's gate of a story: its picture track, its sound, and the stranger who saw nothing but the film (stranger.look asks a story less: storyshort.told)."""

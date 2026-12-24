@@ -133,7 +133,7 @@ def test_the_trend_scout_a_pause_held_is_started_once_by_the_first_tick_after_hi
     with time_machine.travel(mon, tick=True): _job(monkeypatch, ["trends"]); assert seen() == [] and core.S("TRENDS_OWED") == "TRUE"
     assert not [r for r in core.store().rows("Sessions") if r.get("trigger") == "trends"]      # a pause is no failed run of the department
     with time_machine.travel(mon + dt.timedelta(hours=1), tick=True): _job(monkeypatch, ["tick"]); assert "trends.yml" not in sent      # still paused: nothing starts
-    setting("PAUSED", "FALSE")
+    setting("PAUSED", "FALSE"); __import__("whatifs.quietday", fromlist=["wake"]).wake()      # as his Resume tap does: the next pass of the clock is a full one
     for h, want in ((2, "TRUE"), (3, ""), (4, "")):      # GitHub refuses the first start: asked again at the next tick, then never again
         with time_machine.travel(mon + dt.timedelta(hours=h), tick=True): _job(monkeypatch, ["tick"]); assert str(core.S("TRENDS_OWED") or "") == want, (h, sent)
     assert sent.count("trends.yml") == 2
