@@ -145,7 +145,18 @@
       "at": 0.6
      },
      {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
       "what": "splat",
+      "shot": 2,
+      "at": 1.4,
+      "backwards": true
+     },
+     {
+      "what": "thud_soft",
       "shot": 2,
       "at": 1.4,
       "backwards": true
@@ -367,6 +378,11 @@
     "silence": 0,
     "hits": [
      {
+      "what": "net",
+      "shot": 1,
+      "at": 0.95
+     },
+     {
       "what": "kids_scream",
       "shot": 2,
       "at": 0.2
@@ -449,9 +465,14 @@
       "at": 1.6
      },
      {
-      "what": "voice_crack",
+      "what": "gasp_man",
       "shot": 2,
-      "at": 1.4
+      "at": 1.3
+     },
+     {
+      "what": "mum_giggle",
+      "shot": 2,
+      "at": 2.0
      }
     ]
    },
@@ -498,6 +519,12 @@
     "music": "out",
     "silence": 0,
     "hits": [
+     {
+      "what": "mum_giggle",
+      "shot": 1,
+      "at": 1.0,
+      "backwards": true
+     },
      {
       "what": "latch",
       "shot": 1,
@@ -685,12 +712,17 @@
     "silence": 0,
     "hits": [
      {
-      "what": "voice_crack",
+      "what": "gasp_man",
       "shot": 1,
       "at": 0.3
      },
      {
       "what": "splat",
+      "shot": 1,
+      "at": 1.3
+     },
+     {
+      "what": "thud_soft",
       "shot": 1,
       "at": 1.3
      }
@@ -737,7 +769,13 @@
     "breath": "",
     "music": "bed",
     "silence": 0,
-    "hits": []
+    "hits": [
+     {
+      "what": "mum_laugh",
+      "shot": 1,
+      "at": 0.1
+     }
+    ]
    },
    "question": "And now, take it back?",
    "because": "BECAUSE he squeaked and dropped the cake on her mat",

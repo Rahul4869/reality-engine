@@ -52,7 +52,7 @@ def test_every_word_that_goes_to_a_maker_passes_its_door(n):
 
 def test_every_take_back_is_a_clip_that_runs_backwards_and_so_is_its_sound():
     f = json.loads(ST._file(os.path.join("first", "take-back.json"))); st = tale("take-back"); assert [k for k, x in enumerate(ST.shots(st), 1) if x.get("reverse")] == [2, 4, 6, 11] and not any(x.get("reverse") for n in FIVE[:4] for x in ST.shots(tale(n)))
-    back = [(b["shots"][h["shot"] - 1].get("reverse"), h["what"]) for b in f["beats"] for h in b["sound"]["hits"] if h.get("backwards")]; assert back and all(r for r, _w in back) and {w for _r, w in back} == {"splat", "window_break", "ball_leaves", "latch"}
+    back = [(b["shots"][h["shot"] - 1].get("reverse"), h["what"]) for b in f["beats"] for h in b["sound"]["hits"] if h.get("backwards")]; assert back and all(r for r, _w in back) and {w for _r, w in back} == {"splat", "thud_soft", "window_break", "ball_leaves", "latch", "mum_giggle"}
 
 def test_the_street_is_cut_dead_on_every_breath_in_and_back_on_every_breath_out():
     st = tale("stop-time"); h = [x["what"] for b in st["beats"] for x in b["sound"]["hits"] if x["what"] in ("stop", "go", "breath_in", "breath_in_deep", "gasp_out")]

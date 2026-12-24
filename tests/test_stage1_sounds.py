@@ -7,7 +7,7 @@ from tests.test_story_sound import level, made, story, third
 from tests.test_story_write import raw
 
 SR = SS._SR
-FIRST = ("brushing", "tap_drip", "sock_steps", "busdoor", "seat_springs", "shriek", "run_off", "hat_drop", "pigeons", "wing_flap", "wings", "pencil", "wade", "paper_drip", "drip", "run_gravel", "umbrella_drop", "puddle_step")      # INVISIBLE's
+FIRST = ("brushing", "tap_drip", "sock_steps", "busdoor", "shriek", "panic", "run_off", "pigeons", "wing_flap", "wings", "pencil", "wade", "paper_drip", "drip", "run_gravel", "umbrella_drop", "puddle_step")      # INVISIBLE's
 
 def have(monkeypatch, places=(), **sounds):
     """A library of our own: places of steady noise, and each sound as it is given."""
@@ -80,3 +80,17 @@ def test_a_sound_nobody_has_buys_no_rewrite(monkeypatch):
     raw = json.loads(ST._file("fake.json"))["story"]; raw["beats"][1]["sound"]["hits"] = [{"what": "a dragon", "shot": 1, "at": 0.5}]; asked = []
     monkeypatch.setattr(M, "ask", lambda role, *a, **k: asked.append(role) or json.loads(json.dumps(raw if role == "story_writer" else {})))
     st, notes = ST.write("SHSND"); assert asked.count("story_writer") == 1 and [n for n in notes if n.startswith("sound: ") and "a_dragon" in n] == notes and len(notes) == 1
+
+def test_every_placed_sound_begins_at_once():
+    """A recording is laid with its first sample on the frame of its cause: a quiet lead-in (the sneeze that was handed over began after 1.2 s) would be heard late."""
+    late = {}
+    for n in SS.placed():
+        if n in (SS.STOP, SS.GO): continue
+        x = SS._rec(n); k = SR // 100; e = np.sqrt((x[:len(x) // k * k].reshape(-1, k) ** 2).mean(1)); t = int(np.argmax(e > e.max() / 16)) / 100
+        if t > 0.15: late[n] = t
+    assert late == {}
+
+def test_the_films_ask_only_for_what_is_there_and_the_office_is_heard():
+    for f in ("invisible", "hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back"):
+        st = ST.read(json.loads(ST._file(os.path.join("first", f + ".json")))); assert {h["what"] for b in st["beats"] for h in b["sound"]["hits"]} <= set(SS.placed()), f
+    st = ST.read(json.loads(ST._file(os.path.join("first", "boss.json")))); assert [SS.place(b["sound"]["room"]) for b in st["beats"][:2]] == ["office"] * 2 and st["beats"][4]["sound"]["room"] == ""      # nobody is there when the phones ring

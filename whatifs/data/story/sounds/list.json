@@ -178,11 +178,11 @@
   },
   {
    "name": "wing_flap",
-   "what": "pigeon wing flap",
-   "maker": "zouzmusic",
-   "from": "freesound.org sound 414671",
+   "what": "a pigeon flapping its wings",
+   "maker": "Kamyarbb",
+   "from": "freesound.org sound 146328",
    "licence": "CC0 1.0",
-   "sha256": "f1dfa48147603e43e9291ebd6b67717557490269e7f807877eb462221bba8134"
+   "sha256": "11cec3382197da580c0cf07f1120067d8f121608e4fa7c020d851c9ee6578b44"
   },
   {
    "name": "pencil",
@@ -236,11 +236,11 @@
   {
    "name": "fair",
    "place": true,
-   "what": "large crowd far away",
-   "maker": "eguobyte",
-   "from": "freesound.org sound 360702",
+   "what": "a happy crowd with children, outdoors",
+   "maker": "Adam_N",
+   "from": "freesound.org sound 346689",
    "licence": "CC0 1.0",
-   "sha256": "3cf2706bb07147a9229cd7a73b3ca4e01a6e0eedb133db82d8ce64caeaa86420"
+   "sha256": "d3ca71b3544b782717da0118c1de221cbd5209bab3b6d06d4a6a82b8dbf54bed"
   },
   {
    "name": "sea",
@@ -294,11 +294,11 @@
   },
   {
    "name": "burner_sputter",
-   "what": "three short gas bursts",
-   "maker": "shastrocks",
-   "from": "freesound.org sound 182121",
+   "what": "a gas flame going unsteadily",
+   "maker": "aglinder",
+   "from": "freesound.org sound 265581",
    "licence": "CC0 1.0",
-   "sha256": "5c71dcf71d07a01b7bb96ef3bfb62c136b9fe89c6f2e648f870f659fd1aa814f"
+   "sha256": "858e9699618809abbe212b746116b585443bc4636d2607f0252d3de3bf5f96a2"
   },
   {
    "name": "sniff",
@@ -310,27 +310,27 @@
   },
   {
    "name": "sneeze",
-   "what": "a man's sneeze",
-   "maker": "deleted_user_7146007",
-   "from": "freesound.org sound 383785",
+   "what": "a huge sneeze",
+   "maker": "robiso32",
+   "from": "freesound.org sound 339414",
    "licence": "CC0 1.0",
-   "sha256": "dea49f653e44876ecab3db8c8e57329728c3613fec2cfce562a52dd520285ba1"
+   "sha256": "2659e8d5cf62a5b420ca6e057b476b085d37bcdb0d2ee5f1b8cb0f1753c7ea0d"
   },
   {
    "name": "rope_snap",
-   "what": "rope parting under a cut",
+   "what": "a rope tearing and parting",
    "maker": "simonjeffery13",
    "from": "freesound.org sound 349847",
    "licence": "CC0 1.0",
-   "sha256": "8e49d51326f34a03ee7123cb63545029b8c35db4ea223b571d2c4fb97387d607"
+   "sha256": "8480bc2bf20e95cc561f537869bc487dbcc3f6f1ff229ad34ab1263b5c7df4b6"
   },
   {
    "name": "cars_clatter",
-   "what": "real car crash",
-   "maker": "PauliusI",
-   "from": "freesound.org sound 346299",
+   "what": "things crash, break and fall",
+   "maker": "smmassuda",
+   "from": "freesound.org sound 136629",
    "licence": "CC0 1.0",
-   "sha256": "2b7d0a9aeb53dfd2c35ade8f8a57462105fd7c4f982635b2814ed2ce447ee33b"
+   "sha256": "669a198e68195fe2c5a66fa81d603992217d6e46ce45909cf85665fbb542de79"
   },
   {
    "name": "wade_heavy",
@@ -342,11 +342,11 @@
   },
   {
    "name": "wicker",
-   "what": "basket drawer pulled",
-   "maker": "LamaMakesMusic",
-   "from": "freesound.org sound 403543",
+   "what": "creaking, as of a basket",
+   "maker": "laura222",
+   "from": "freesound.org sound 260219",
    "licence": "CC0 1.0",
-   "sha256": "8faa1cbafc7972c8a51a935fbb4ab60b8c216099e9fc340ddde31d2b0f0fc26a"
+   "sha256": "4be67cf20a6c041b643f0e28ad17616b099c14d96196be269c32fc5b4411df94"
   },
   {
    "name": "cricket",
@@ -446,11 +446,11 @@
   },
   {
    "name": "laugh_nose",
-   "what": "snorting laugh",
-   "maker": "RutgerMuller",
-   "from": "freesound.org sound 50917",
+   "what": "a woman snickering",
+   "maker": "rdneubauer",
+   "from": "freesound.org sound 93775",
    "licence": "CC0 1.0",
-   "sha256": "854099e81a1307a41d833feb079c647b336ef1521061c3dfc6b20206a2b2af48"
+   "sha256": "60d9fca76d5fe71130ff5d7b313fd89d6dd4780ba49aea829f61cadf7a6b5e07"
   },
   {
    "name": "cup_saucer",
@@ -537,11 +537,11 @@
   },
   {
    "name": "snore",
-   "what": "a sleeper's snore",
-   "maker": "ondondvo",
-   "from": "freesound.org sound 195794",
+   "what": "a man snoring",
+   "maker": "hmsschoolwork2",
+   "from": "freesound.org sound 376316",
    "licence": "CC0 1.0",
-   "sha256": "f128a94673dad20f7278801ceb7292076153301ed6f4564467bfb592dc79148f"
+   "sha256": "f26fad02397d3a91b9b106fe7593efd5b46f479ac5c0b235cbfca46220526364"
   },
   {
    "name": "light_switch",
@@ -658,19 +658,19 @@
   },
   {
    "name": "splat",
-   "what": "water splashing onto cement",
-   "maker": "martinimeniscus",
-   "from": "freesound.org sound 199452",
+   "what": "a heavy wet splat",
+   "maker": "qubodup",
+   "from": "freesound.org sound 166535",
    "licence": "CC0 1.0",
-   "sha256": "cbb2143206dd7412c74198e3589fa53bb10c9f8ea68a05e5df8175879676c32e"
+   "sha256": "c1047aad9befe88f008965d9e09f6b5e7a6e3436adf0e8f9a9d5df0d1aba91e8"
   },
   {
    "name": "man_laugh",
-   "what": "a man's quiet laugh",
-   "maker": "Adam_N",
-   "from": "freesound.org sound 166141",
+   "what": "a young man laughing",
+   "maker": "Noscainum",
+   "from": "freesound.org sound 127032",
    "licence": "CC0 1.0",
-   "sha256": "fc2f6968ab1ecc3d6d2d1cf9092524167db596c01f27d57fcdd236462e0d785e"
+   "sha256": "fad66b75edc64e0617c6e0e8ab3da9837f761e51fcc652355be2875721866baf"
   },
   {
    "name": "wood_break",
@@ -706,11 +706,11 @@
   },
   {
    "name": "boots_drag",
-   "what": "feet dragging through leaves",
-   "maker": "thesecretmachine",
-   "from": "freesound.org sound 62303",
+   "what": "boots scraping over ground",
+   "maker": "Vortichez",
+   "from": "freesound.org sound 432686",
    "licence": "CC0 1.0",
-   "sha256": "9c5704b170728bb5023486a69891c433bdc90067ad1ca7cd926282962859ee53"
+   "sha256": "ceef8d9f2826d8f5ce2fa6884515c491711a24134c4353f5e910e682c60ccdc7"
   },
   {
    "name": "splash_bus",
@@ -793,14 +793,6 @@
    "sha256": "7affa1c7f37450240bbf5e7ef0c6a4a16ab22b91b933ea5d4a88a4c81986eb27"
   },
   {
-   "name": "voice_crack",
-   "what": "a startled voice squeak",
-   "maker": "Reitanna",
-   "from": "freesound.org sound 343970",
-   "licence": "CC0 1.0",
-   "sha256": "eba26817f3b83d181a3efaff5355687c4bcc7872df2f03d2061f73136b03fec1"
-  },
-  {
    "name": "throat",
    "what": "a throat being cleared",
    "maker": "carroll27",
@@ -826,12 +818,11 @@
   },
   {
    "name": "wings",
-   "level": 0.5,
-   "what": "several birds flap away",
-   "maker": "Godowan",
-   "from": "freesound.org sound 240476",
+   "what": "a flock of pigeons taking off",
+   "maker": "AMTR",
+   "from": "freesound.org sound 138029",
    "licence": "CC0 1.0",
-   "sha256": "46f0b04422191a5e7069dd6ee00da069eac40f15ad4490c7eac3fc919227d0f0"
+   "sha256": "e2e0e8ed9e802ebff00cb10d765591569fb56747b9f55a0364e2c099d4b23e7a"
   },
   {
    "name": "run_gravel",
@@ -850,24 +841,6 @@
    "sha256": "0d09c49d47b3ff2ddf918e76258890a50db628dc54ef4c570b4122d428ad6342"
   },
   {
-   "name": "seat_springs",
-   "level": 0.5,
-   "what": "a seat gives way (stand-in)",
-   "maker": "Mickael_Leroi",
-   "from": "freesound.org sound 402146",
-   "licence": "CC0 1.0",
-   "sha256": "5d9be6f68e4693b3c26c323561bdd93df4298e95012350393e7f13b5eb8874c6"
-  },
-  {
-   "name": "hat_drop",
-   "level": 0.5,
-   "what": "a soft light thing falls (stand-in)",
-   "maker": "SpliceSound",
-   "from": "freesound.org sound 148796",
-   "licence": "CC0 1.0",
-   "sha256": "40f38b9f2a40edc9a4f6dd15009610767a55464a39be403fa410a21d4d60958c"
-  },
-  {
    "name": "umbrella_drop",
    "level": 0.5,
    "what": "an umbrella falls (stand-in)",
@@ -875,6 +848,96 @@
    "from": "freesound.org sound 197472",
    "licence": "CC0 1.0",
    "sha256": "15060d86746334905481b2ec3c2cb8699fd30b3c709adef542413dba8c384e2a"
+  },
+  {
+   "name": "bus_horn",
+   "what": "a bus horn",
+   "maker": "Iamgiorgio",
+   "from": "freesound.org sound 371833",
+   "licence": "CC0 1.0",
+   "sha256": "cf8092671a0c6017b054f735c2c7dfa55daad19ccf67c5889e5ac05b814f333d"
+  },
+  {
+   "name": "ladder_hit",
+   "what": "a hard metal hit that rings",
+   "maker": "petebuchwald",
+   "from": "freesound.org sound 351312",
+   "licence": "CC0 1.0",
+   "sha256": "e9d648e8e633dcf7dcfff50cda3fb129041d81a5588f01cb4cd04bfabd73d65a"
+  },
+  {
+   "name": "trolley",
+   "what": "small wheels rolling over rough ground",
+   "maker": "14FPanskaBubik_Lukas",
+   "from": "freesound.org sound 418542",
+   "licence": "CC0 1.0",
+   "sha256": "688510dd1267d3515247b6e82bac0401d5c5e092b23082c4a4222cc226ce1594"
+  },
+  {
+   "name": "net",
+   "what": "a ball through a basketball net",
+   "maker": "fattirewhitey",
+   "from": "freesound.org sound 381410",
+   "licence": "CC0 1.0",
+   "sha256": "6dbea0f3fc019a24c3efd2b135813fb4fd97a1b60e4eb50f5523f7ae2f1a605d"
+  },
+  {
+   "name": "panic",
+   "what": "a group screaming",
+   "maker": "SAMAMM101",
+   "from": "freesound.org sound 328813",
+   "licence": "CC0 1.0",
+   "sha256": "17d6c9c3c627d2f64ef7a5fab4b1d95530feeab7d693065719ab5f0217acf519",
+   "level": 0.6
+  },
+  {
+   "name": "gasp_man",
+   "what": "a man gasps",
+   "maker": "ckvoiceover",
+   "from": "freesound.org sound 401333",
+   "licence": "CC0 1.0",
+   "sha256": "7ec0c8c674f27c8829f6474a83dc35208af88ced2b00a1c4161e6fe2c06079be"
+  },
+  {
+   "name": "mum_laugh",
+   "what": "an old woman laughs long and warmly",
+   "maker": "justiningo",
+   "from": "freesound.org sound 570614",
+   "licence": "CC0 1.0",
+   "sha256": "2bfb03cffb657d1b8ec243eea4d4a04b9b3ebeba108e3c7a452c0ca362ad875c"
+  },
+  {
+   "name": "chant",
+   "what": "a small group cheering",
+   "maker": "neilraouf",
+   "from": "freesound.org sound 484513",
+   "licence": "CC0 1.0",
+   "sha256": "429cbb1fe3d3bad76e17dd8bce8f25bfcf1cf06299b39541a5d8d44f262ca1dd"
+  },
+  {
+   "name": "chair_fall",
+   "what": "a wooden chair falls over",
+   "maker": "craigsmith",
+   "from": "freesound.org sound 438322",
+   "licence": "CC0 1.0",
+   "sha256": "0805946c9751ff7c5cac55233da09d815550faee5f46dca6cf10ce4a4de1d479"
+  },
+  {
+   "name": "mum_giggle",
+   "what": "an old woman laughs, short",
+   "maker": "justiningo",
+   "from": "freesound.org sound 570614",
+   "licence": "CC0 1.0",
+   "sha256": "21ef7e4527fc6e8b93fb9c8ac74d7bcea0c4a031cf1e30b3c7d358d288849605"
+  },
+  {
+   "name": "office",
+   "place": true,
+   "what": "an office with voices far off",
+   "maker": "Chelly01",
+   "from": "freesound.org sound 541117",
+   "licence": "CC0 1.0",
+   "sha256": "edfd598438dd4fe75bd0a64d1488303e97d664884ad3af0a145fde4a9d19ac5d"
   }
  ]
 }

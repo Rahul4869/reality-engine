@@ -338,24 +338,19 @@
     "silence": 0,
     "hits": [
      {
-      "what": "seat_springs",
-      "shot": 1,
-      "at": 0.4
-     },
-     {
       "what": "shriek",
       "shot": 1,
       "at": 1.5
      },
      {
+      "what": "panic",
+      "shot": 2,
+      "at": 0.0
+     },
+     {
       "what": "run_off",
       "shot": 2,
       "at": 0.1
-     },
-     {
-      "what": "hat_drop",
-      "shot": 2,
-      "at": 1.1
      }
     ]
    },
