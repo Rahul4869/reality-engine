@@ -301,6 +301,15 @@ def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     if not ok: MT.held(what, why, None if (kind == "repair" or request) else inputs); return False      # a repair is asked again by the next failure, a ticket build by its ticket; an order of his is kept and started by the tick
     return dispatch("claude-build.yml", inputs)
 
+def fault_sig(err):
+    """The sign by which the Repair Bot knows a fault again (tools/repair.py makes the same one: it must also run when this package cannot be read; tests/test_day_25dec.py holds the two together)."""
+    import hashlib
+    return "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
+
+def had_repair(err):
+    """Was a repair of this very fault started before? The bot starts none a second time."""
+    return any(str(r.get("message") or "").startswith(f"repair attempt {fault_sig(err)}") for r in store().rows("Run_Log"))
+
 def repair_shut(films=False):
     """Why a repair of a fault of the code would not start now: (why, what he can do, does it wait for the 1st and start by itself), ("", "", False) = it starts. The doors of tools/repair.py and of _priced, asked before they are met.
     films: the fault stops the films, so the month's own room may pay for it (_month_room)."""
