@@ -77,6 +77,20 @@ def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
     assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing, or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
     assert not any(w in f for w in ("100 to 110", "2.5 to 4 seconds", "TOO LARGE", "4 to 8 of them")) and "tells" not in ST.JUDGE and '"twice"' in ST.JUDGE
 
+def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_never_a_story_that_is_written(setting, monkeypatch):
+    assert ST.planned() == (8, 7); setting("STORY_ON", "TRUE"); assert ST.planned() == (8, 7); full = _dear(8, 7)      # no ceiling, and today's prices
+    for less, size in ((1, (7, 7)), (8, (6, 7)), (16, (8, 6)), (23, (7, 6))):
+        monkeypatch.setattr(RUN, "carried", lambda: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
+        assert f"THE PRICE TO PLAN WITH: {size[0]} NEW PICTURES AND {size[1]} CLIPS" in " ".join(ST.form().split())
+    st = ST.read(raw()); n = len(ST.pictures(st)); monkeypatch.setattr(ST, "planned", lambda: (n - 1, 7)); say = dict(ST.faults(st)); assert f"{n} new pictures; {n - 1} are planned for" in say["pictures"] and ST.broken(ST.faults(st)) == []
+
+def test_every_cost_line_of_a_story_film_is_kept_back_somewhere_so_the_writers_number_is_true(setting):
+    from whatifs import governor as G
+    for k in ("STORY_ON", "SHORT_ANSWERS_ON", "STORY_FRAMES_ON"): setting(k, "TRUE")
+    keys = {x["key"] for x in RUN.lines([])}; assert {"pictures", "hero_clips", "answers", "four_frames"} <= keys
+    lost = keys - {"pictures", "hero_clips"} - set(RUN.BEFORE) - set(G.TRIAL_AFTER); assert not lost, f"{sorted(lost)}: a new cost line belongs into storyrun.BEFORE (paid before the film is whole) or governor.TRIAL_AFTER (paid after it)"
+    assert not set(RUN.BEFORE) & set(G.TRIAL_AFTER)
+
 def test_the_book_is_shorter_has_its_rules_first_and_its_hints_marked():
     b = ST._file("STORY_BRAIN.md"); rules, hints = b.split("## 3. RULES THAT HOLD")[1].split("## 4. HINTS")[0], b.split("## 4. HINTS")[1].split("## 5.")[0]
     assert len(b) < 15000 and all(w in rules for w in ("EACH PHRASE HAS ITS OWN PICTURE", "QUICK MOTION AND ACTION", "CONCRETE WORDS", "REAL SOUNDS", "A WISH EVERYBODY HAS", "A SMILE")) and "none is a must" in hints and all(w in hints for w in ("BUT NOW", "ONE PROMISE, SEVERAL WISHES", "ONE PLACE", "OUR MAN"))

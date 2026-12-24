@@ -65,13 +65,15 @@ def lines(base, shots=None, seconds=None):
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 
 
+BEFORE = ("writing", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
+
 def carried():
     """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people
     too. None = no ceiling. The writer is told: a story past it is written and spoken, and then not begun."""
     from whatifs import governor as G, looks as LK
     most = S("STORY_FILM_MAX_INR", float)
     if most <= 0: return None
-    have = most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in ("writing", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks"))
+    have = most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in BEFORE)
     return max(0.0, have / (1 + AGAIN) - MEAN["people"] * LK.plan_usd() * S("USD_INR", float))
 
 

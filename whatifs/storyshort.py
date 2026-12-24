@@ -268,6 +268,13 @@ def used(st, k, secs=None):
 
 def most_clips(): return min(CLIPS, S("STORY_CLIPS", int))
 
+def planned():
+    """So many new pictures and clips the writer plans a film with: the size rule, and less when the money of one film no longer carries it (a new cost line, a dearer maker): first a picture fewer, at most two, then a clip fewer. A story too dear for its film would be refused after it was written."""
+    from whatifs import looks as LK, sellers as SL, storyrun as RUN
+    p, c, most, u = PICTURES, most_clips(), RUN.carried(), S("USD_INR", float)
+    if most is None: return p, c
+    a, b = LK.plan_usd() * u, SL.usd("clip_heygen_768_5s") * u; return next(((x, y) for y in range(c, 0, -1) for x in (p, p - 1, p - 2) if x * a + y * b <= most), (p - 2, 1))
+
 def prices():
     """What one picture and one clip more cost, in the writer's words: a price to plan with, and where the money of one film ends."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
@@ -428,8 +435,8 @@ def faults(st, past=()):
     if quiet_ and all(b["lines"] for b in beats) and not any(beat_s(b) - beat_words(b) / WPS >= 1.5 for b in beats): add("wordless", "no moment stands without words; the biggest one may")
     xs = shots(st); still = [i for i in range(1, len(xs)) if not xs[i - 1]["figures"] and not xs[i]["figures"]]
     if still: add("quiet", f"shots {still[0]} and {still[0] + 1} both show nobody: never two quiet shots in a row")
-    np, nc = len(pictures(st)), len(filmed(st))
-    if np > PICTURES: add("pictures", f"{np} new pictures; {PICTURES} are planned for ({prices()}): keep each one that makes the film better, let the others stand on an earlier one (same, with take, near or flip)")
+    np, nc, (p_, c_) = len(pictures(st)), len(filmed(st)), planned()
+    if np > p_: add("pictures", f"{np} new pictures; {p_} are planned for ({prices()}): keep each one that makes the film better, let the others stand on an earlier one (same, with take, near or flip)")
     for k, x in enumerate(xs, 1):
         if (x.get("take") in ("on", "again") or turned(st, k)) and owner(st, turned(st, k) or k) not in filmed(st): add("take", f"shot {k} takes the clip of shot {owner(st, turned(st, k) or k)}, which is no clip")
         if x.get("take") in ("held", "picture") and x["figures"] and x["seconds"] > FROZEN_S: add("frozen", f"shot {k} shows somebody who does not move for {x['seconds']:g} s; {FROZEN_S:g} at most")
@@ -442,7 +449,7 @@ def faults(st, past=()):
     if sum(beats[k]["feeling"].lower() != beats[k - 1]["feeling"].lower() for k in range(1, n)) < CHANGES: add("feeling", f"the feeling changes less than {CHANGES} times")
     act = [f["id"] for f in st["figures"] if any(l["who"] == f["id"] for l in spoken(st)) or sum(f["id"] in b["figures"] for b in beats) > 1]      # who only passes by does not count
     if len(act) > FIGURES: add("figures", f"{len(act)} figures act; {FIGURES} are easier to follow")
-    if nc > most_clips(): add("clips", f"{nc} shots are clips of their own; {most_clips()} are planned for ({prices()}): keep each one that makes the film better, and else let one take an earlier clip (take: on, again, back, held), be a picture the camera moves (take: picture), or show a thing (figures [])")
+    if nc > c_: add("clips", f"{nc} shots are clips of their own; {c_} are planned for ({prices()}): keep each one that makes the film better, and else let one take an earlier clip (take: on, again, back, held), be a picture the camera moves (take: picture), or show a thing (figures [])")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     if len(who) > SPEAKERS: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator are easier to tell apart")
     if mute: add("voice", f"{', '.join(mute)} speaks and has no voice of his or her own")
@@ -537,8 +544,9 @@ except OSError: FORM_B = ""
 
 def form():
     from whatifs import storysound as SS
-    f = FORM + ("\n\n" + FORM_B if S("STORY_FORM").strip().upper() == "B" else "")
-    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("LIFTED", (LIFT.MOST,)), ("EFFECTS", FX.EFFECTS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (most_clips(),)), ("PACE", (f"{PACE[0]:g} to {PACE[1]:g}",)), ("PRICE", (prices(),)), ("LENGTH", (f"{AIM_S[0]} to {AIM_S[1]}",)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
+    f = FORM + ("\n\n" + FORM_B if S("STORY_FORM").strip().upper() == "B" else ""); p, c = planned()
+    if (p, c) != (PICTURES, most_clips()): log(f"the money of one film no longer carries {PICTURES} pictures and {most_clips()} clips: the writer is told {p} and {c}", "WARN")
+    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("LIFTED", (LIFT.MOST,)), ("EFFECTS", FX.EFFECTS), ("CARRIES", CARRIES), ("PICTURES", (p,)), ("CLIPS", (c,)), ("PACE", (f"{PACE[0]:g} to {PACE[1]:g}",)), ("PRICE", (prices(),)), ("LENGTH", (f"{AIM_S[0]} to {AIM_S[1]}",)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 
 def cast():
