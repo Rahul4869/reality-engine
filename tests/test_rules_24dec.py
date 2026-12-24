@@ -4,6 +4,7 @@ import json
 import pytest
 from whatifs import core, shorts2 as SH, storypics as SP, storyrun as RUN, storyshort as ST, storysound as SS, storyview as VIEW
 from whatifs.storyshort import first_list as SHIPPED      # as they ship: tests/conftest.py gives the older tests the older stories
+from tests import conftest as CF
 from tests.test_story_write import FAULTS, asked, codes, raw      # noqa: F401 - fixture
 
 @pytest.fixture(autouse=True)
@@ -61,6 +62,10 @@ def test_a_title_nearly_one_that_waits_goes_back_once_and_then_holds_and_one_pla
 
 
 # ------------------------------------------------------------------ what the writer is told
+def _ships(setting):
+    """The story road with every look and reader of it on and its ceiling, as it ships: tests/conftest.py gives the older tests neither."""
+    setting("STORY_ON", "TRUE"); [setting(k, "450" if k == "STORY_FILM_MAX_INR" else "TRUE") for k in CF.OLD_RETELL]
+
 def _dear(p, c):
     from whatifs import looks as LK, sellers as SL
     return (p * LK.plan_usd() + c * SL.usd("clip_heygen_768_5s")) * core.S("USD_INR", float)
@@ -73,12 +78,12 @@ def _fits(p, c):
 
 def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
     f = " ".join(ST.form().split()); assert "@@" not in f and "THE PRICE TO PLAN WITH: 8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST 8" not in f and "Rs " in ST.prices()
-    assert RUN.carried() is None and "together" not in ST.prices(); setting("STORY_ON", "TRUE"); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(8, 7) and _dear(8, 7) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
+    assert RUN.carried() is None and "together" not in ST.prices(); _ships(setting); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(8, 7) and _dear(8, 7) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
     assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing, or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
     assert not any(w in f for w in ("100 to 110", "2.5 to 4 seconds", "TOO LARGE", "4 to 8 of them")) and "tells" not in ST.JUDGE and '"twice"' in ST.JUDGE
 
 def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_never_a_story_that_is_written(setting, monkeypatch):
-    assert ST.planned() == (8, 7); setting("STORY_ON", "TRUE"); assert ST.planned() == (8, 7); full = _dear(8, 7)      # no ceiling, and today's prices
+    assert ST.planned() == (8, 7); _ships(setting); assert ST.planned() == (8, 7); full = _dear(8, 7)      # no ceiling, and today's prices
     for less, size in ((1, (7, 7)), (8, (6, 7)), (16, (8, 6)), (23, (7, 6))):
         monkeypatch.setattr(RUN, "carried", lambda: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
         assert f"THE PRICE TO PLAN WITH: {size[0]} NEW PICTURES AND {size[1]} CLIPS" in " ".join(ST.form().split())
@@ -86,9 +91,9 @@ def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_
 
 def test_every_cost_line_of_a_story_film_is_kept_back_somewhere_so_the_writers_number_is_true(setting):
     from whatifs import governor as G
-    for k in ("STORY_ON", "SHORT_ANSWERS_ON", "STORY_FRAMES_ON"): setting(k, "TRUE")
-    keys = {x["key"] for x in RUN.lines([])}; assert {"pictures", "hero_clips", "answers", "four_frames"} <= keys
-    lost = keys - {"pictures", "hero_clips"} - set(RUN.BEFORE) - set(G.TRIAL_AFTER); assert not lost, f"{sorted(lost)}: a new cost line belongs into storyrun.BEFORE (paid before the film is whole) or governor.TRIAL_AFTER (paid after it)"
+    _ships(setting); [setting(k, "TRUE") for k in ("SHORT_ANSWERS_ON", "STORY_FRAMES_ON")]
+    keys = {x["key"] for x in RUN.lines([]) if x["stage"] != "visuals"}; assert {"writing", "voice", "answers", "four_frames", "ugly_film", "film_marks"} <= keys      # what is bought from a maker is asked for by itself (storyrun._run)
+    lost = keys - set(RUN.BEFORE) - set(G.TRIAL_AFTER); assert not lost, f"{sorted(lost)}: a new cost line belongs into storyrun.BEFORE (paid before the film is whole) or governor.TRIAL_AFTER (paid after it)"
     assert not set(RUN.BEFORE) & set(G.TRIAL_AFTER)
 
 def test_the_book_is_shorter_has_its_rules_first_and_its_hints_marked():

@@ -432,7 +432,7 @@ def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
 
 def test_the_writer_is_told_the_length_and_what_the_cut_film_taught():
     f = ST.form(); assert "32 to 46 seconds in all; what does not change anything is cut" in f and "mostly 65 to 112" in f and "45 to 70 seconds" not in f + ST.book() and "as long as the story holds, 32 to 46 seconds" in ST.book()
-    for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "never two shots in a row that show nobody", "where each hand is", '"shot":'): assert say in f, say
+    for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "A shot that shows nobody", "never two in a row", "where each hand is", '"shot":'): assert say in f, say
 
 def test_a_figure_that_only_one_shot_names_is_in_no_other_picture_of_its_beat():
     st = ST.first_list()[0]; a, b, c = st["beats"][0]["shots"]; assert (a["figures"], b["figures"], c["figures"]) == (["SHE"], ["YOU"], ["SHE", "DAD"]) and st["beats"][0]["figures"] == ["SHE", "DAD", "YOU"]
