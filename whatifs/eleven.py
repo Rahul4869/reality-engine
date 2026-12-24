@@ -576,13 +576,13 @@ def _slow():
     job, so a slow service costs a video one wait, never one a request (Google's voice and the code-made bed are the stand-bys, whole)."""
     return _SLOW["at"] is not None and _SLOW["of"] is store()      # this job's store: never another job's (or another test's) mark
 
-def _call(mid, args):
+def _call(mid, args, usd=0.0):
     """fal_run (the pipeline's one fal client, FAL_KEY), or the offline stand-in shaped like the schema's reply. A time-out marks the job slow."""
     from whatifs.media import FalUnsettled
     try:
         if FAKE: return _fake(mid, args)
-        from whatifs.media import fal_run
-        return fal_run(mid, args, timeout=WAIT_S)
+        from whatifs.media import fal_buy
+        return fal_buy(usd, mid, args, timeout=WAIT_S)
     except FalUnsettled:
         _SLOW.update(at=iso(), of=store()); raise
 
@@ -635,6 +635,7 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
     every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept). only=True (a Short,
     item 874): its own voice - a listing that does not name it is not believed, and no failure but a refusal gives it to another voice."""
     from whatifs.media import FalUnsettled
+    from whatifs.governor import NoRoom
     voice = spoken(voice_name(voice) if only else resolve(voice, mid, notes))
     stab = S("ELEVEN_STABILITY", float)
     hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
@@ -649,7 +650,8 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             if (a or out) and purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
             if purse.sent >= purse.cap: raise ElevenFailed(f"the narration reached its bound of {purse.cap} ElevenLabs requests")
             purse.sending()
-        try: j = _call(mid, args)
+        try: j = _call(mid, args, usd)
+        except NoRoom as e: raise ElevenRefused(str(e))
         except FalUnsettled as e:
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
         except Exception as e:
@@ -847,7 +849,7 @@ def _buy(kind, mood, bucket, seed, sr):
     args = ({"prompt": MOOD[mood], "music_length_ms": int(bucket * 1000), "force_instrumental": True, "output_format": "pcm_48000"} if kind == "music"
             else {"text": SOUND[kind], "duration_seconds": float(bucket), "prompt_influence": 0.5, "output_format": "pcm_48000"})
     item = "eleven_sound_music" if kind == "music" else "eleven_sound_sfx"
-    try: j = _call(mid, args)
+    try: j = _call(mid, args, usd)
     except FalUnsettled as e: cost(item, "fal", bucket, usd, seed, model=mid, basis="unsettled"); log(f"the {kind} was not fetched ({scrub(e)[:120]})", "WARN"); return None
     except Exception as e: log(f"the {kind} was not bought ({scrub(e)[:160]})", "WARN"); return None
     cost(item, "fal", bucket, usd, seed, model=mid, basis="minutes" if kind == "music" else "seconds")

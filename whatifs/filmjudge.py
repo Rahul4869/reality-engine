@@ -310,7 +310,7 @@ def _asked(src, question, road, fake, clean, episode=None):
     answer; clean = the reading. None = void (no call, a call that failed, an answer that cannot be read - its shape then stays in the private run log);
     _VOID["why"] says why. episode: the film the call's cost row is booked on (the live judge names its Short; the proving run names none)."""
     from whatifs import models as M
-    from whatifs.governor import monthly_cap_reached
+    from whatifs.governor import monthly_cap_reached, NoRoom
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
     def void(code, why, shape=""):          # the film, its road (W2) and the shape (F2) go into the PRIVATE line only: the public one carries the short code and nothing more
         _VOID["why"] = code
@@ -324,6 +324,7 @@ def _asked(src, question, road, fake, clean, episode=None):
     all_ = src if isinstance(src, tuple) else (src,); files = [str(x) for x in all_ if os.path.isfile(str(x))]
     if files and sum(os.path.getsize(x) for x in files) + len(SYSTEM) + len(question) > M.INLINE_MAX * 3 // 4: return void("large", f"{' and '.join(os.path.basename(x) for x in files)} is too large to send inline")
     try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, question, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **(dict(road(), episode=str(episode)) if episode else road())))
+    except NoRoom as e: return void("cap", e)
     except Exception as e: return void(_transport(e) or ("denied" if _denied(e, len(files) < len(all_)) else "error"), e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
@@ -401,6 +402,12 @@ def _worst_inr(seconds):
 def _look_inr():
     """What ONE look is priced at when the set is sized: proving run 3's measured price (LOOK_USD), in the day's rupees a dollar."""
     return LOOK_USD * S("USD_INR", float)
+
+def dearest_inr():
+    """The most ONE look can be booked at (a lost answer is booked so: models._gemini): two films in, its whole room out. The door before a look and the money a film keeps for its looks count it."""
+    from whatifs import models as M
+    pin, pout, _pro = M._gem_prices(LOOK_ROLE, _model())
+    return (M._gem_in_most(SYSTEM, PAIR_QUESTION, images=[("video/mp4", "")] * 2) * float(pin) + (ANSWER_TOK + THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
 
 def _pair_inr():
     """What ONE pair look is priced at: ESTIMATED (none is measured yet) - one look, and one more film of video in: SECONDS seconds at LOW at the price the call

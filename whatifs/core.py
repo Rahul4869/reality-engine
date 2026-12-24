@@ -2349,7 +2349,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
                               job=paid_by(), cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
         _session[provider] = _session.get(provider, 0) + inr
-        due = len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45
+        due = sum(float(r["inr"]) for r in _cost_buf) >= 1.0 or len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45      # 24 Dec 2026: never more than a rupee unwritten when a job is killed
     for _fn in COST_TAPS:
         try: _fn(inr, provider, item)
         except Exception: pass

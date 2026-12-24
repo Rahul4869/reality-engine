@@ -226,7 +226,7 @@ class Machine:
 _FILM = {}      # {film: what is home of it and what was bought for it}: its own money stop (24 Dec 2026)
 _LOCK = threading.Lock()
 
-def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, for the film's proof (storyproof); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
+def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "gone": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, for the film's proof (storyproof); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
 
 def _counted(by, st, ep, pics=None, clips=None):
     """This film is `st`, and these pictures and clips of it are there: what the bought makers may cost it is counted from here."""
@@ -258,8 +258,9 @@ class StandIn:
         c["asked"] = True
 
     def _price(self, kind):
-        from whatifs import looks as LK, samplekinds as SK
-        return (LK.plan_usd() if kind == "pic_google" else SK.KINDS[kind]["bound"]) * S("USD_INR", float)
+        """The most one piece can be booked at: held until its answer says what it cost (_buy), so the film's own money is never crossed."""
+        from whatifs import sellers as SL
+        return SL.usd(kind) * S("USD_INR", float)
 
     def _may(self, kind, key):
         """Its price, taken from the film's own money; None = the film has no more for it. A second try leaves the first try of every shot that has had none."""
@@ -272,14 +273,18 @@ class StandIn:
 
     def _buy(self, kind, key, words, ext, start=None, refs=()):
         from whatifs import looks as LK, samplekinds as SK, sellers as SL
+        if (ext, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run
         p = self._may(kind, key)
         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
         n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}")
         try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
         except Exception as e:
-            if not isinstance(e, SL.Unsettled):      # nothing billed
-                with _LOCK: _count(self.ep)["spent"] -= p
+            with _LOCK:
+                if isinstance(e, SL.Unsettled): _count(self.ep)["gone"].add((ext, key))
+                else: _count(self.ep)["spent"] -= p      # nothing billed
             log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
+        if SL.booked_inr() is not None:
+            with _LOCK: _count(self.ep)["spent"] += SL.booked_inr() - p
         self.bought.append(path); return path
 
     def _all(self, one, want):

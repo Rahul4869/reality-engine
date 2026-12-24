@@ -12,6 +12,11 @@ def FH(): return {"Authorization": "Key " + env("FAL_KEY"), "Content-Type": "app
 class FalUnsettled(RuntimeError):
     """PATCH1 A1 (M4): fal took the job and may bill it; we hold no result (a timeout with the job still queued, or a finished job whose result cannot be fetched)."""
 
+def fal_buy(usd, model_id, args, **k):
+    """fal_run for an order of at most `usd`: it leaves only when that still fits (governor.holding)."""
+    from whatifs import governor as G
+    with G.holding_usd(usd): return fal_run(model_id, args, **k)
+
 def fal_run(model_id, args, timeout=900):
     try: r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
     except requests.exceptions.RequestException as e:                  # PATCH2 P2: the buyer writes its row, marked unsettled; 24 Dec 2026: a line cut after the order left as well (core.lost)
@@ -237,9 +242,10 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     else: args["safety_tolerance"] = "2"
     if seed is not None: args["seed"] = int(hashlib.md5(str(seed).encode()).hexdigest()[:7], 16)
     def _run(m):                                             # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
-        try: return fal_run(m, args)
+        usd = S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)
+        try: return fal_buy(usd, m, args)
         except FalUnsettled as u:
-            cost("image_premium" if premium else "image", "fal", 1, (S("PRICE_THUMB_USD", float) if premium else still_usd(w, h)), episode, basis="unsettled")
+            cost("image_premium" if premium else "image", "fal", 1, usd, episode, basis="unsettled")
             def _settle(u=u):                                # JOB 19 (4): the same job, asked again - its picture fetched, nothing bought (its row is the one above; u is bound now: the except's name is gone after it)
                 o = fal_settle(u)
                 if not o: return None
@@ -358,7 +364,7 @@ def _fal_video(model, image_url, image_path, prompt, path, episode, hero, price_
         n = int(CL.OLD_CLIP_S); args = video_args(model, image_url, prompt, hero)
         usd = price_usd if price_usd is not None else (S("PRICE_KLING_USD", float) if hero else S("PRICE_LIVING_USD", float))
     units = n if (hero or (market and r is not None and CL.usd_s(r) is not None)) else 1
-    try: out = fal_run(model, args, timeout=1500)
+    try: out = fal_buy(usd, model, args, timeout=1500)
     except FalUnsettled as u:                                        # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
         cost("hero_clip" if hero else "living_clip", "fal", units, usd, episode, basis="unsettled")
         def _settle(u=u):                                            # JOB 19 (4): the same job, asked again - its clip fetched, nothing bought (u bound now)
@@ -400,7 +406,7 @@ def restyle(video_path, prompt, path, episode, seconds):
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", video_path, "-vf", "scale=-2:720", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "23", small],
                            check=True, timeout=300)
             url = "data:video/mp4;base64," + base64.b64encode(open(small, "rb").read()).decode()
-            try: out = fal_run(r["id"], CL.args(r, url, prompt, n), timeout=1500)
+            try: out = fal_buy(CL.usd_s(r) * n, r["id"], CL.args(r, url, prompt, n), timeout=1500)
             except FalUnsettled:                                      # PATCH1 A1 (M4): a job fal took and may bill leaves its row (marked unsettled), then the error goes on
                 cost("restyle_clip", "fal", n, CL.usd_s(r) * n, episode, basis="unsettled"); raise
             cost("restyle_clip", "fal", n, CL.usd_s(r) * n, episode)      # logged before the download, in seconds

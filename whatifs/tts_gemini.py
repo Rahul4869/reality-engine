@@ -335,11 +335,13 @@ def synth(turns, voices, episode=None, model=None):
         try:
             if FAKE: j = _fake_reply(body)
             else:
-                try: r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
+                from whatifs import governor as G
+                in_e = _in_estimate(turns); sec = sum(len(str(t[1] or "").split()) for t in turns) / SLOWEST_WPS; dear = (in_e * price_in(mid) + sec * TOK_PER_SEC * price_out(mid)) / 1e6      # the most it can cost
+                try:
+                    with G.holding_usd(dear): r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
                 except requests.exceptions.RequestException as e:           # PATCH1 A2 (M5): the request was sent - it is on record (units 0)
                     if not lost(e): raise
-                    in_e = _in_estimate(turns); sec = sum(len(str(t[1] or "").split()) for t in turns) / SLOWEST_WPS
-                    cost("gemini_tts", "google", 0, (in_e * price_in(mid) + sec * TOK_PER_SEC * price_out(mid)) / 1e6, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); last = e; break
+                    cost("gemini_tts", "google", 0, dear, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); last = e; break
                 if r.status_code in (429, 500, 502, 503, 504):
                     ra = r.headers.get("Retry-After"); wait = float(ra) if ra and ra.replace(".", "", 1).isdigit() else 8 * (2 ** a)
                     last = RuntimeError(f"Gemini TTS {r.status_code}: {r.text[:200]}"); log(f"TTS busy ({r.status_code}), waiting {wait:.0f}s (try {a + 1})", "WARN", episode)

@@ -279,3 +279,85 @@ def test_a_start_that_got_no_answer_is_told_at_the_second_and_closes_when_one_is
     card, = _stopped(); assert "Shorts" in card["text"] and "did not answer" in card["text"]
     state["down"] = False; assert BLD.dispatch("special.yml", {"kind": "short"}) is True and _stopped() == []
     state["down"] = True; BLD.dispatch("special.yml", {"kind": "short"}); assert _stopped() == []             # counted anew
+
+# ------------------------------------------------------------------ 6. an order leaves only when its highest price still fits
+from whatifs import governor as G, sellers as SL, samplekinds as SK, storypics as SP, filmjudge as FJ
+RATE = lambda: core.S("USD_INR", float)
+@pytest.fixture
+def purse(monkeypatch):
+    """The month with this much left (rupees); what is booked in the test goes off it."""
+    def left(inr): was = core.month_spend(); monkeypatch.setattr(G, "remaining_inr", lambda: inr - (core.month_spend() - was)); monkeypatch.setattr(G, "production_room_inr", lambda: G.remaining_inr())
+    return left
+
+def test_a_text_order_that_could_cross_the_month_does_not_leave_and_a_cheaper_model_that_fits_answers(brain, monkeypatch, purse):
+    net = K.install(monkeypatch, lambda m, u, kw: GEM_OK); K.waits(monkeypatch); dear = M.claude_usd("opus", {"input_tokens": 0, "output_tokens": 12000}, "m-opus")[0] * RATE(); purse(dear / 2)
+    monkeypatch.setattr(G, "opus_allowed", lambda: True)
+    assert M.ask("opus", "You are a test.", "Say ok.", want_json=True, max_tokens=12000, episode="EPM1") == {"ok": 1} and not net.count("anthropic") and net.count("google")
+    net.calls.clear(); purse(0.02)
+    with pytest.raises(RuntimeError, match="budget cap"): M.ask("opus", "You are a test.", "Say ok.", want_json=True, max_tokens=12000, episode="EPM1")
+    assert net.calls == []
+
+def test_a_picture_a_line_and_a_seller_ask_the_same_question(monkeypatch, setting, purse, tmp_path):
+    K.real(monkeypatch, MD, EL, SL); monkeypatch.setattr(TG, "FAKE", False); monkeypatch.setattr(TG, "_pace", lambda: None); monkeypatch.setattr(TG, "tts_model", lambda: "fake-tts")
+    for k in ("FAL_KEY", "GEMINI_KEY"): monkeypatch.setenv(k, "k-test")
+    monkeypatch.setattr(G, "_left_ok", lambda p: True); net = K.install(monkeypatch, _fails(LOST[0])); K.waits(monkeypatch); purse(0.2); setting("TTS_CACHE_ON", "FALSE"); monkeypatch.setattr(EL, "door", lambda *a, **k: (True, ""))
+    for go in (lambda: MD.still("a quiet harbour", str(tmp_path / "a.jpg"), "EPM2", seed="s"), lambda: EL.speak("You wake up in the sky and the whole town looks up at you. " * 5, "Darian", EL.TTS["v4"], 7, "EPM2", only=True),
+               lambda: TG.synth([("A", " ".join(["slowly"] * 200), "")], {"A": "Kore"}, episode="EPM2"), lambda: SL.buy("clip_heygen_768_5s", "he turns", "EPM2", str(tmp_path / "c.mp4"), start=(b"x", "image/png"))):
+        with pytest.raises(Exception): go()
+    assert net.calls == [] and K.cost_rows() == []
+
+def test_orders_that_are_out_at_the_same_time_are_counted_together(purse):
+    purse(50)
+    with G.holding(30):
+        assert G.fits(19) and not G.fits(21)
+        with pytest.raises(G.NoRoom), G.holding(21): pass
+    assert G.fits(50) and not G.fits(50.1)
+
+def test_a_films_own_ceiling_is_asked_too(monkeypatch, setting, purse):
+    purse(9000); setting("STORY_FILM_MAX_INR", "450"); G.film_starts(); core.cost("image", "fal", 1, 440 / RATE(), "SHM3")
+    try: assert G.fits(9) and not G.fits(11)
+    finally: G.film_over()
+
+# ------------------------------------------------------------------ 7. the looks at the finished film always have their room
+def test_a_look_that_could_cross_the_trials_limit_does_not_leave(brain, monkeypatch, tmp_path, purse):
+    monkeypatch.setattr(FJ, "FAKE", False); net = K.install(monkeypatch, lambda m, u, kw: GEM_OK); K.waits(monkeypatch); purse(9000); f = tmp_path / "film.mp4"; f.write_bytes(b"x" * 99)
+    pin, pout, _pro = M._gem_prices("gem_pro", "m-gem_pro"); one = (M._gem_in_most(FJ.SYSTEM, FJ.QUESTION, images=[("video/mp4", "")]) * pin + (FJ.ANSWER_TOK + FJ.THINK_TOK) * pout) / 1e6 * RATE(); assert FJ._look_inr() < one <= FJ.dearest_inr()
+    monkeypatch.setattr(G, "trial_most", lambda: 600.0); G._TRIAL.update({"from": core.month_spend() - 600 + one - 1, "after": 0.0}); assert G.trial_left_inr() > 0
+    assert FJ.look(str(f), episode="SHM4") is None and net.calls == [] and FJ._VOID["why"] == "cap"
+    G._TRIAL["from"] += 2; FJ.look(str(f), episode="SHM4"); assert len(net.calls) == 1
+
+def test_the_makers_leave_room_for_the_dearest_look(monkeypatch, setting):
+    from whatifs import costguard as CG
+    mean = sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in G.TRIAL_AFTER); setting("STORY_FILM_MAX_INR", "450"); G.film_starts()
+    try: assert FJ.dearest_inr() > FJ._look_inr() and G._TRIAL["after"] == pytest.approx(mean + FJ.dearest_inr() - FJ._look_inr(), abs=0.01)
+    finally: G.film_over()
+
+# ------------------------------------------------------------------ 9. a film's allowance is held at the highest price; a lost answer is not ordered again
+def _maker(monkeypatch, tmp_path, most, real, lost=()):
+    bought = []
+    def call(kind, text, **k):
+        bought.append(text); return {"state": "unsettled", "why": "no answer", "usd": 0} if text in lost else {"state": "paid", "data": b"x", "usd": real}
+    monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(SK, "call", call); monkeypatch.setattr(SL, "door", lambda kind: (True, "")); m = SP.StandIn("SHM5", str(tmp_path)); st = {"id": "x"}
+    monkeypatch.setattr(SP.ST, "pictures", lambda s: list(range(1, 9))); monkeypatch.setattr(SP.ST, "filmed", lambda s: []); SP._FILM.clear(); SP._counted([m], st, "SHM5"); SP._count("SHM5").update(asked=True, most=most); return m, bought
+
+def test_a_films_pictures_never_cost_more_than_its_allowance(monkeypatch, tmp_path):
+    dear = SL.usd("pic_google"); most = 13 * 0.0503 * RATE(); m, bought = _maker(monkeypatch, tmp_path, most, dear)
+    for _ in range(4): m.pictures(SP._count("SHM5")["st"], [(k, f"shot {k}") for k in range(1, 9)], {})
+    booked = sum(float(r["inr"]) for r in K.cost_rows()); assert 8 <= len(bought) and booked <= most + 0.05
+
+def test_what_a_picture_really_cost_goes_off_the_allowance(monkeypatch, tmp_path):
+    m, bought = _maker(monkeypatch, tmp_path, 10 * 0.0503 * RATE(), 0.0336)
+    for _ in range(4): m.pictures(SP._count("SHM5")["st"], [(k, f"shot {k}") for k in range(1, 9)], {})
+    assert len(bought) >= 13 and SP._count("SHM5")["spent"] == pytest.approx(len(bought) * 0.0336 * RATE(), abs=0.2)
+
+def test_a_picture_whose_answer_was_lost_is_not_ordered_again_for_this_film(monkeypatch, tmp_path):
+    m, bought = _maker(monkeypatch, tmp_path, 9000, 0.0336, lost={"shot 3"})
+    for _ in range(3): got = m.pictures(SP._count("SHM5")["st"], [(k, f"shot {k}") for k in (3, 4)], {}); assert set(got) == {4}
+    assert bought.count("shot 3") == 1 and bought.count("shot 4") == 3
+
+# ------------------------------------------------------------------ 10. a paid order is in the books before anything else happens
+def test_a_paid_order_is_written_at_once_and_small_change_waits_until_it_is_a_rupee(monkeypatch):
+    monkeypatch.setattr(core, "_last_cost_flush", [__import__("time").time() + 999]); have = lambda: len(core.store().rows("Cost_Log")); n = have()
+    core.cost("image", "fal", 1, 3 / RATE(), "EPM6"); assert have() == n + 1
+    for _ in range(3): core.cost("gemini_flash", "google", 1, 0.3 / RATE(), "EPM6")
+    assert have() == n + 1; core.cost("gemini_flash", "google", 1, 0.3 / RATE(), "EPM6"); assert have() == n + 5

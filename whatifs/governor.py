@@ -1,5 +1,5 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
-import datetime as dt, re, threading
+import contextlib, datetime as dt, re, threading
 from whatifs.core import S, store, month_spend, lifetime_spend_usd, now_utc, set_setting, log
 
 def month_key(s):
@@ -610,11 +610,9 @@ def trial_starts():
     """THE TRIAL SHORT's own stop (called by its run in shorts2, before its first paid call): from here every paid door of this job is shut once the trial
     has used trial_most() less TRIAL_END_INR - and the makers' door (pictures, clips, voice, sounds) sooner, by what the looks at the finished film may cost.
     What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts."""
-    from whatifs import costguard as CG
     st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r)}
     past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids)
-    after = sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER)
-    _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after})
+    after = _after_inr(); _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after})
     return trial_left_inr(making=True)
 
 def _film_of(r): return str(r.get("episode_id")).split("|")[0]      # a Short's voice is booked as "<its id>|short"
@@ -627,10 +625,10 @@ def _film_tap(inr, *_a):
 def film_starts(ids=()):
     """ONE CEILING A FILM (24 Dec 2026, cell STORY_FILM_MAX_INR), by the trial's own stop: from here every paid door of this job is shut once the story has used it, and the makers' door sooner, by what the looks at the finished film may
     cost. Called when a story is begun and once more when it is known which one: ids = the tries of it before this job, whose cost counts too. What other jobs pay meanwhile does not count. A trial keeps the stop it has."""
-    from whatifs import core, costguard as CG
+    from whatifs import core
     most = S("STORY_FILM_MAX_INR", float)
     if most <= 0 or ("from" in _TRIAL and "film" not in _TRIAL): return
-    if "film" not in _TRIAL: _TRIAL.clear(); _TRIAL.update({"from": 0.0, "film": most, "past": 0.0, "mine": 0.0, "ids": set(), "after": sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER)})
+    if "film" not in _TRIAL: _TRIAL.clear(); _TRIAL.update({"from": 0.0, "film": most, "past": 0.0, "mine": 0.0, "ids": set(), "after": _after_inr()})
     if _film_tap not in core.COST_TAPS: core.COST_TAPS.append(_film_tap)
     new = {str(i) for i in ids} - _TRIAL["ids"]; _TRIAL["past"] += _paid_for(new); _TRIAL["ids"] |= new
 
@@ -663,6 +661,34 @@ def makers_shut():
     if left is None or left > 0: return False
     if not _TRIAL.get("told_makers"): _TRIAL["told_makers"] = True; log(f"{_whose()}: what is left of its Rs {film_most():.0f} is for the looks at its finished film; no new picture, clip or voice is ordered", "WARN")
     return True
+
+class NoRoom(RuntimeError):
+    """An order whose highest price does not fit any more: it was not sent, nothing is billed."""
+_OUT = {"inr": 0.0}; _OUT_LOCK = threading.RLock()      # what the orders that are out now may cost at the most
+
+def fits(inr):
+    """THE ONE QUESTION BEFORE A PAID ORDER (24 Dec 2026): does its HIGHEST price still fit, with every order that is out counted at its own highest? Under the month's cap itself (the reserve below it is for exactly the
+    last orders) and, for a trial or a film under its ceiling, under that figure. The doors above only ask whether anything is left; the last order could then cross the line."""
+    left, film = remaining_inr(), trial_left_inr()
+    return min(left, left if film is None else film + TRIAL_END_INR) - _OUT["inr"] >= float(inr or 0) - 0.005
+
+@contextlib.contextmanager
+def holding(inr):
+    """One order goes out and holds its highest price until its answer is back; NoRoom when that does not fit."""
+    inr = float(inr or 0)
+    with _OUT_LOCK:
+        if not fits(inr): raise NoRoom(f"monthly budget cap reached for an order of up to Rs {inr:.0f}; it is not sent" if trial_left_inr() is None else f"{_whose()}'s Rs {film_most():.0f} or the monthly budget cap leave no room for an order of up to Rs {inr:.0f}; it is not sent")
+        _OUT["inr"] += inr
+    try: yield
+    finally:
+        with _OUT_LOCK: _OUT["inr"] = max(0.0, _OUT["inr"] - inr)
+
+def holding_usd(usd): return holding(float(usd or 0) * S("USD_INR", float))
+
+def _after_inr():
+    """What a film must keep for the looks at it once it is made: their counted price, and the difference to the dearest look, so the last one still fits."""
+    from whatifs import costguard as CG, filmjudge as FJ
+    return sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER) + max(0.0, FJ.dearest_inr() - FJ._look_inr())
 
 def monthly_cap_reached(maintenance=False):
     """Stop starting new paid generations once logged/active-session costs hit the monthly cap.

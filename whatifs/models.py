@@ -572,12 +572,14 @@ def _reply_text(j):
 def _claude(role, system, prompt, max_tokens, temperature, search, episode, effort="", fanout=False, task="", content=None, think=None):
     body, headers, info, room, mid, eff = _claude_body(role, system, prompt, max_tokens, temperature, search, effort, fanout, content=content, think=think)
     started = time.time()
+    from whatifs import governor as G
+    est = (len(str(system)) + len(str(prompt or ""))) // 4 + 1600 * sum(1 for b in content or [] if isinstance(b, dict) and b.get("type") == "image")
+    dear = lambda: claude_usd(_family(role), {"input_tokens": est, "output_tokens": body["max_tokens"]}, mid)[0]      # the most this request can cost
     def post():
-        try: return _post(body, headers)
+        try:
+            with G.holding_usd(0 if FAKE else dear()): return _post(body, headers)
         except Exception as e:                                             # PATCH1 A2 (M5): the request was sent - it is on record before the error goes on
-            if lost(e):
-                est = (len(str(system)) + len(str(prompt or ""))) // 4
-                _unread_row(f"claude_{role}", "anthropic", lambda: claude_usd(_family(role), {"input_tokens": est, "output_tokens": body["max_tokens"]}, mid)[0], episode, mid, est)
+            if lost(e): _unread_row(f"claude_{role}", "anthropic", dear, episode, mid, est)
             raise
     _t0 = time.time()
     r = post()
@@ -714,12 +716,13 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     if search: body["tools"] = [{"google_search": {}}]
     elif want_json: body["generationConfig"]["responseMimeType"] = "application/json"
     if video and len(video) > 2 and video[2] in MEDIA_ROADS: body["generationConfig"]["mediaResolution"] = MEDIA_ROADS[video[2]]      # v12 V5 (the Observatory): the blind watch asks for low resolution; JOB 51: the stills proof asks for high
+    from whatifs import governor as G
+    est = _gem_in_most(system, prompt, images, video, parts); pin, pout, pro = _gem_prices(answered, mid); dear = (est * float(pin) + body["generationConfig"]["maxOutputTokens"] * float(pout)) / 1e6      # the most this request can cost
     _t0 = time.time()
-    try: r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
+    try:
+        with G.holding_usd(dear): r = requests.post(GEM + f"models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")}, json=body, timeout=600)
     except Exception as e:                                                 # PATCH1 A2 (M5): the request was sent - it is on record before the error goes on
-        if lost(e):
-            est = _gem_in_most(system, prompt, images, video, parts); pin, pout, pro = _gem_prices(answered, mid)
-            _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: (est * float(pin) + body["generationConfig"]["maxOutputTokens"] * float(pout)) / 1e6, episode, mid, est)
+        if lost(e): _unread_row("gemini_" + ("pro" if pro else "flash"), "google", lambda: dear, episode, mid, est)
         raise
     _ms = int((time.time() - _t0) * 1000)                                  # v11: latency per call, for the cost/latency log
     if r.status_code != 200: raise RuntimeError(f"Gemini {r.status_code}: {r.text[:300]}")
@@ -963,7 +966,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
     if _due:                                                                 # v12 V4b step 9 (P-7): an overhead call nobody waits for, at half price; `_direct` is honoured above, so the batch's fall-back cannot loop
         return ask_batch(role, system, prompt, want_json=want_json, max_tokens=max_tokens, episode=episode, fake_key=fake_key, temperature=temperature,
                          force=True, max_wait_min=S("ORG_BATCH_WAIT_MIN", float))
-    from whatifs.governor import claude_allowed, opus_allowed, monthly_cap_reached
+    from whatifs.governor import claude_allowed, opus_allowed, monthly_cap_reached, NoRoom
     if monthly_cap_reached(maintenance=JOB.get("name") in MAINTENANCE_JOBS):
         raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
     chain = chain_for(role, episode)                                          # v12 V4c (step 2): a credit-only call walks Claude models only
@@ -1006,6 +1009,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 last = e; parse_fails += 1; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 if parse_fails >= 3: raise RuntimeError(f"all models failed for {task}: {last}")
                 time.sleep(3 + 5 * attempt)
+            except NoRoom as e: last = e; log(f"{task} via {r}: {e} - a cheaper model may still fit", "WARN", episode); break
             except Exception as e:
                 last = e; _drift_report(r, e); log(f"{task} via {r} failed: {e}", "WARN", episode)
                 from whatifs import steward as STW; STW.tell_account("claude" if prov == "c" else "google", e)      # JOB 19 (1): a provider's balance ran out - one recharge card
@@ -1080,10 +1084,11 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         if j.get("stop_reason") in ("max_tokens", "refusal"): raise RuntimeError(f"batch stop {j.get('stop_reason')}")
         _note_call("claude", fam, mid, usd)      # CR-2C F3: last_call() names the model that answered a batch too (the audit's K2 reads it)
         return (_rtap(role, parse_json(txt)) if REPLY_TAPS else parse_json(txt)) if want_json else txt
+    dear = lambda: claude_usd(fam, {"input_tokens": est_tokens(str(system) + str(prompt)), "output_tokens": room}, mid)[0] * S("PRICE_BATCH_DISCOUNT", float)      # the most this order can cost
     def _open(why):                                                         # nobody knows whether it is answered: on the books at the most it can cost, once
         nonlocal known
         if not known:
-            known = claude_usd(fam, {"input_tokens": est_tokens(str(system) + str(prompt)), "output_tokens": room}, mid)[0] * S("PRICE_BATCH_DISCOUNT", float)
+            known = dear()
             cost(f"claude_{fam}", "anthropic", 0, known, episode, role=_cost_role(role), model=mid, basis="batch_unread")
             if bid: _batch_mark(bid, usd=round(known, 5))
         return BatchOpen(f"{role}: {why}; it may still be billed, so it is not bought again (Rs {known * S('USD_INR', float):.2f} booked)" + (", the next run reads it" if bid else ""))
@@ -1096,6 +1101,8 @@ def ask_batch(role, system, prompt, want_json=True, max_tokens=6000, episode=Non
         if left: bid = str(left["batch_id"]); known = float(left.get("usd") or 0); log(f"batch {bid} for {role}: an earlier run ordered it and did not read it - it is read now", "INFO", episode)
         else:
             _batches_old(headers)
+            from whatifs import governor as G
+            if not FAKE and not G.fits(dear() * S("USD_INR", float)): raise G.NoRoom("monthly budget cap reached for a half-price order; it is not sent")
             try: r = requests.post(ANTH + "messages/batches", headers=headers, json={"requests": [{"custom_id": "r1", "params": body}]}, timeout=60)
             except Exception as e:
                 if lost(e): raise _open("the half-price order was sent and its answer lost") from None
