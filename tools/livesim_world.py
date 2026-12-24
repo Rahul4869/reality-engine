@@ -741,6 +741,7 @@ class World:
             if m == "POST": n = json.loads(b)["snippet"]["title"]; self.playlists[n] = f"PL{len(self.playlists)}"; return js({"id": self.playlists[n]})
             return js({"items": [{"id": i, "snippet": {"title": n}, "contentDetails": {"itemCount": 1}} for n, i in self.playlists.items()]})
         if p.endswith("/search"):
+            if q.get("forMine") == "true": return js({"items": [{"id": {"kind": "youtube#video", "videoId": k}, "snippet": {"title": v["snippet"]["title"], "publishedAt": dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")}} for k, v in list(self.videos.items())[::-1]]})      # the signed-in channel's own films, the private ones too
             return js({"items": self.found(q, t), "pageInfo": {"totalResults": 10}})
         if p.endswith("/commentThreads") or p.endswith("/comments"):
             if m == "POST": return js({"id": f"cm{self.n}", "snippet": {"topLevelComment": {"id": f"cm{self.n}"}}})
