@@ -26,7 +26,8 @@ LATE = dt.datetime(2027, 1, 29, 6, 0, tzinfo=dt.timezone.utc)
 @pytest.fixture
 def ultra(setting, monkeypatch, pics, eye):
     """29 January 2027, Google AI Ultra on, claimed and seen on Google's bill: Rs 4,680, of which Rs 1,000 are used and no film of the month waits. bought = what the bought picture maker was asked."""
-    for k, v in (("STORY_ON", "TRUE"), ("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"), ("GOOGLE_CREDIT_PAUSED", ""), ("USD_INR", "117")): setting(k, v)
+    assert core.S("ULTRA_AHEAD_ON", bool) is False, "it ships off"
+    for k, v in (("ULTRA_AHEAD_ON", "TRUE"), ("STORY_ON", "TRUE"), ("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"), ("GOOGLE_CREDIT_PAUSED", ""), ("USD_INR", "117")): setting(k, v)
     core.store().append("Cost_Log", [{"ts": "2027-01-10T08:00:00Z", "episode_id": "SH1", "item": "image", "provider": "google", "inr": 1000, "cid": "g1"}]); _next_job()
     monkeypatch.setattr(G, "_shorts_owed", lambda now, made, count=None: owed[0]); monkeypatch.setattr(PP, "_draft", lambda force, check: "no" if check else {"ok": True, "due": False}); monkeypatch.setattr(ST, "ahead_due", lambda now=None: False)
     owed, bought = [0], []
