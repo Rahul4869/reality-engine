@@ -54,14 +54,14 @@ def test_a_cut_with_a_wrong_pair_is_not_read(play, why):
     with pytest.raises(ST.Unread, match=why): CUT.read({"clip": ["x"], "play": play}, "x")
 
 def test_another_clip_than_the_one_that_was_looked_at_is_shown_whole_and_the_log_says_so(tmp_path, monkeypatch):
-    said, fitted = [], []; monkeypatch.setattr(CUT, "log", lambda m, *a: said.append(m)); monkeypatch.setattr(SP, "_fit", lambda src, out, secs: fitted.append((src, secs)) or out); p = tmp_path / "new.mp4"; p.write_bytes(b"another clip"); st = tale()
+    said, fitted = [], []; monkeypatch.setattr(CUT, "log", lambda m, *a: said.append(m)); monkeypatch.setattr(SP, "_fit", lambda src, out, secs, *_most: fitted.append((src, secs)) or out); p = tmp_path / "new.mp4"; p.write_bytes(b"another clip"); st = tale()
     assert CUT.shown(st, 6, str(p), 2.6, 2.6, "o.mp4") == "o.mp4" and fitted == [(str(p), 2.6)] and "another clip" in said[0]
     assert CUT.shown(st, 5, str(p), 3.2, 3.2, "o.mp4") == "o.mp4" and len(fitted) == 2 and len(said) == 1      # no cut of it: nothing to tell
     monkeypatch.setattr(CUT, "print_of", lambda path: CUT.read(json.load(open(LAY.cuts("shoes"), encoding="utf-8"))["6"], "x")["clip"][0]); assert CUT.shown(st, 6, str(p), 2.6, 2.6, "o.mp4") == "o.mp4" and len(fitted) == 3 and "is not cut by its deed" in said[1]      # a clip that cannot be read never stops a film
 
 def test_the_road_cuts_a_bought_clip_by_its_deed():
     import inspect
-    s = inspect.getsource(SP.make); assert "CUT.shown(st, k, done[k][0], secs[k - 1], shots[k - 1][\"seconds\"], p)" in s and s.index("CUT.shown") < s.index("GRADE.film(") and "_fit(" not in s
+    s = inspect.getsource(SP.make); assert "CUT.shown(st, k, done[k][0], secs[k - 1], shots[k - 1][\"seconds\"], p, _needs(st, k, secs)" in s and s.index("CUT.shown") < s.index("GRADE.film(") and "_fit(" not in s
 
 def test_every_cut_of_shoes_fits_its_clip_and_its_shot():
     st = tale(); raw = json.load(open(LAY.cuts("shoes"), encoding="utf-8")); mine = [int(k) for k, x in raw.items() if "clip" in x]; assert mine == [2, 6, 7, 12, 14, 15] and set(mine) < set(ST.filmed(st)) and {int(k) for k in raw} - set(mine) == {k for k in range(1, 18) if "moves" in (ST.laid(st, k) or {})}

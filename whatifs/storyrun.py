@@ -364,7 +364,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
                 st, ugly = UGLY.before(st, ep); notes = notes + [f"ugly film: {ugly}"] if ugly else notes
             try: st, eye = PICS.frame_zero(st, ep, wd)
             except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])
-            if eye["status"] == "missed": notes = [*notes, "first_picture: " + eye["why"]]; SH._note_missed(ep, notes)      # it holds nothing: the better opening is made, and its row says so
+            if eye["status"] == "missed": notes = ["first_picture: " + eye["why"], *notes]; SH._note_missed(ep, notes)      # it holds nothing: the better opening is made, and its row says so, first of all its notes (a long row of them is cut at its end)
             if st is not sc["story"] or eye["status"] == "missed": ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])

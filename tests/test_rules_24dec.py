@@ -73,7 +73,7 @@ def _fits(p, c):
 
 def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
     f = " ".join(ST.form().split()); assert "@@" not in f and "THE PRICE TO PLAN WITH: 8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST 8" not in f and "Rs " in ST.prices()
-    assert RUN.carried() is None and "together" not in ST.prices(); setting("STORY_FILM_MAX_INR", "455"); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(8, 7) and _dear(8, 7) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
+    assert RUN.carried() is None and "together" not in ST.prices(); setting("STORY_ON", "TRUE"); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(8, 7) and _dear(8, 7) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
     assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing, or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
     assert not any(w in f for w in ("100 to 110", "2.5 to 4 seconds", "TOO LARGE", "4 to 8 of them")) and "tells" not in ST.JUDGE and '"twice"' in ST.JUDGE
 
@@ -109,6 +109,8 @@ def test_a_great_story_is_wide_and_every_first_picture_is_bright():
 def test_somebody_who_is_due_to_come_in_may_come_in():
     st = ST.read(raw()); k = next(i for i in ST.filmed(st) if ST.shots(st)[i - 1]["figures"]); x = ST.shots(st)[k - 1]; x["act"] = "She lifts the cup."; x["end"] = "The cup is at her lips."; assert "nothing comes in from the edges" in SP.clip_words(st, k)
     x["act"] = "A goat bursts in through the door."; assert "comes in from the edges" not in SP.clip_words(st, k)
+    x["act"] = "His huge hand comes up and waves."; assert "comes in from the edges" not in SP.clip_words(st, k)
+    for act in ("One heel comes up all the same.", "White sheets of paper fly up.", "White sheets of paper fly through the air.", "Coffee jumps out of the cup."): x["act"] = act; assert "nothing comes in from the edges" in SP.clip_words(st, k), act      # it was in the picture already; the shoe film's paid clips 14 and 15 keep their words
 
 
 # ------------------------------------------------------------------ the music, tried both ways

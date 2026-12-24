@@ -5,7 +5,7 @@ from whatifs import core, models as M, storypics as SP, storyrun as STR, storysh
 from whatifs.storyshort import first_list      # the sixteen that are made; the tests' own list holds the five old ones
 from tests.test_story_pics import first
 from tools.ugly_film import film
-from tests.test_story_run import road as whole      # noqa: F401 - fixture: the real run offline
+from tests.test_story_run import road      # noqa: F401 - fixture: the real run offline
 
 SIXTEEN = first_list(); SAID = {"moved": "A cake falls.", "cause": "unclear", "wanted": "He wants his mother to laugh.", "changed": "She laughs.", "cost": "The cake."}
 def tale(n, id_="new-one"): return dict(copy.deepcopy(next(s for s in SIXTEEN if s["id"] == n)), id=id_)
@@ -74,7 +74,7 @@ def test_the_public_log_never_says_what_the_look_said(eye, monkeypatch):
 
 
 # ------------------------------------------------------------------ in the run, and its price
-def test_the_run_looks_at_it_before_its_first_picture_and_never_once_something_is_paid(whole, monkeypatch, setting):
+def test_the_run_looks_at_it_before_its_first_picture_and_never_once_something_is_paid(road, monkeypatch, setting):
     setting("STORY_UGLY_ON", "TRUE"); order = []; monkeypatch.setattr(U, "before", lambda st, ep: order.append("ugly") or (dict(st, ugly=True), "the ugly film did not show what he wanted"))
     def zero(st, ep, wd): order.append(("picture", st.get("ugly"))); raise SP.Held("stop here")
     monkeypatch.setattr(SP, "frame_zero", zero); STR.run(force=True, publish=False); assert order == ["ugly", ("picture", True)]

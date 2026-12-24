@@ -59,7 +59,7 @@ def test_a_wrong_answer_is_refused_with_its_reason(break_it, says):
 def _start(r, k, text): r["beats"][k]["shots"][0].update(start=text)
 FAULTS = {
     "length": lambda r: [x.update(seconds=9.0) for b in r["beats"] for x in b["shots"]],
-    "short": lambda r: [x.update(seconds=1.0, ) or b.update(lines=[]) for b in r["beats"] for x in b["shots"]],
+    "short": lambda r: [x.update(seconds=round((ST.LEN_S[0] - 1) / sum(len(q["shots"]) for q in r["beats"]), 2)) or b.update(lines=[]) for b in r["beats"] for x in b["shots"]],
     "words": lambda r: r["beats"][1]["lines"][0].update(say="Mustard " * 30),
     "dead": lambda r: r["beats"][1]["shots"][0].update(end=r["beats"][1]["shots"][0]["start"]),
     "question": lambda r: r["beats"][3].update(question=r["beats"][1]["question"]),

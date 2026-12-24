@@ -335,6 +335,15 @@ def test_the_shelf_takes_its_higher_number_in_the_last_days_and_gets_its_own_bac
     setting("STORY_AHEAD_N", "30"); _end(END); setting("STORY_AHEAD_N", "45"); _end(END + DAY); assert core.S("STORY_AHEAD_N") == "45", "a number typed meanwhile stays"
 
 
+def test_the_end_of_the_free_credit_is_one_thing_on_his_screens_never_two(line, monkeypatch):
+    """Row 17a counts the balance to the credit's last day, so in its last days it is LOW: beside the card that asks for the same money it is not said again."""
+    monkeypatch.setattr(D, "low_rows", lambda: [{"id": "bal:claude", "kind": "balance_low", "status": "OPEN", "dedupe_key": "bal:claude", "text": "Claude is low.", "buttons": "[]"}, {"id": "bal:fal", "kind": "balance_low", "status": "OPEN", "dedupe_key": "bal:fal", "text": "fal is low.", "buttons": "[]"}])
+    money = lambda: sorted(r["dedupe_key"].split("|2")[0] for r in NT.waiting() if r["kind"] in ("recharge", "balance_low"))
+    with _at(END - 5 * DAY): assert money() == ["bal:claude", "bal:fal"]
+    _end(END - 5 * DAY)
+    with _at(END - 5 * DAY): assert money() == ["bal:fal", "recharge|claude_end"]
+
+
 def test_one_recharge_card_from_ten_days_before_says_how_much_a_month_needs_and_why(line):
     _end(END - 11 * DAY); assert not _cards("recharge")
     for d in (-10, -5, 1): _end(END + d * DAY)

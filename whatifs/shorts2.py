@@ -185,7 +185,7 @@ def even_out(now, outs):
 
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 STALLED_WAIT_H = 6                      # ... while every Short is a story, after a fault of the machine, a seller or the money (help desk 4, 24 Dec 2026). A fault that lies in one story (story_no) makes nobody wait:
-STORY_NOS_DAY, STORY_NOS_ROW = 2, 5     # the next one starts at once - but a judge that says no to everything never spends the month: so many refused films an India day, and so many in a row stop the Shorts as three broken jobs do
+STORY_NOS_DAY, STORY_NOS_ROW = 2, 5     # the next one starts at once - but a judge that says no to everything never spends the month: so many refused films an India day, and after so many in a row ONE a day until one passes (a silent channel costs more than one refused film a day)
 WAITS = "waits for its maker"      # ... of a film its maker left half made (storypics): the free machine while the month does not hold the bought rest, or the maker of its clips, a day: it keeps what it has, and that is no failed try
 JUDGE_WAIT_H = 1                         # ... and one whose judge did not answer: the next tick (storyshort.UNJUDGED)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
@@ -284,14 +284,16 @@ def cadence(now=None, skip_wait=False, ahead=False):
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     nos = sum(1 for t, r in run_rows if t in run_ and own(r))
-    if RP.on() and (len(run_) - nos >= S("SHORT_STOP_AFTER", int) or nos >= STORY_NOS_ROW):
+    if RP.on() and len(run_) - nos >= S("SHORT_STOP_AFTER", int):
         RP.short_stop(len(run_), now)
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600:
             rows = [r for t, r in run_rows if t in run_]; _breaker(rows) or _stop_told(rows, max(run_))      # K2: told inside the wait only - after it the words would be untrue
             return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
+    if nos >= STORY_NOS_ROW: _nos_told([r for t, r in run_rows if t in run_ and own(r)], now)
     if not skip_wait:
         from whatifs.notify import IST
-        nos = sum(1 for t, h, r in mine if h and (not fresh or t > fresh) and own(r) and t.astimezone(IST).date() == now.astimezone(IST).date())
+        row_, nos = nos, sum(1 for t, h, r in mine if h and (not fresh or t > fresh) and own(r) and t.astimezone(IST).date() == now.astimezone(IST).date())
+        if row_ >= STORY_NOS_ROW and nos: return False, f"{row_} films in a row did not pass their checks: one a day is tried until one passes, the next one tomorrow (India time)"
         if nos >= STORY_NOS_DAY: return False, f"{nos} films of stories were refused today (India time): the next one comes tomorrow"
     till = lambda t, w: t + dt.timedelta(hours=w)
     waits = [(t, w) for t, w in held if now < till(t, w) and (not made or t > max(made))]
@@ -351,6 +353,18 @@ def _breaker(rows):
                        default="the Shorts stay kept; the next one is tried when the stop's wait ends", expires_h=S("SHORT_STOP_WAIT_H", float),      # REVIEW1 S11: it leaves his list when the stop's wait ends
                        dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
     except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None
+
+def _nos_told(rows, now):
+    """STORY_NOS_ROW films of stories in a row were refused: the repair loop's memo, and ONE line to him for the run (its key: the run's first film), open or closed. Never raises."""
+    from whatifs.org import repairs as RP
+    if RP.on(): RP.short_stop(len(rows), now)
+    try:
+        from whatifs import notify as NT
+        key = f"shortnos|{rows[0].get('id')}"
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
+        return NT.send("slot_skipped", f"{len(rows)} films in a row did not pass their checks, so none of them was posted. Until one passes, one a day is made, not two: so the channel does not stand still and little money goes into the same fault. "
+                       "Nothing for you to do.", tier="now", dedupe_key=key)
+    except Exception as e: log(f"the line about the refused films was not sent: {scrub(e)[:120]}", "WARN"); return None
 
 def _stop_told(rows, last):
     """K2 (D1): the stop fell and no card of kept Shorts tells it (`_breaker`): ONE line to him for each stop (its key: the newest Short of the run), open or
