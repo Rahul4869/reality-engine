@@ -57,4 +57,4 @@ def test_a_story_may_name_its_own_piece(shelf):
     assert {pitch(SS.piece("PLAYFUL", SR, f"SH-{k}", "shoes")) for k in range(12)} == {400} and SS.choice("PLAYFUL", "SH-1", "shoes")["name"] == "two"
 
 def test_the_box_holds_what_was_heard_and_picked():
-    SS.pieces.cache_clear(); assert SS.choice("PLAYFUL", "SHX", "shoes")["name"] == "parlor_guitar" and SS.choice("TENDER", "SHX")["name"] == "warm_guitar" and SS.choice("EPIC", "SHX") is None and all("CC0" in x["licence"] for x in SS.pieces())
+    SS.pieces.cache_clear(); assert SS.choice("PLAYFUL", "SHX", "shoes")["name"] == "parlor_guitar" and SS.choice("TENDER", "SHX")["name"] == "warm_guitar" and SS.choice("MYSTERY", "SHX")["name"] == "warm_guitar" and SS.choice("EPIC", "SHX")["name"] in ("morning_mood", "vltava") and all("public domain" in x["licence"] for x in SS.pieces())

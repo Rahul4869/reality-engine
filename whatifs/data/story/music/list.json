@@ -1,5 +1,5 @@
 {
- "what": "pieces of music in the public domain, 80 seconds each, played from their beginning where a story's music comes in; picked by a machine's ear without names, heard by no person yet (24 Dec 2026)",
+ "what": "pieces of music in the public domain, about 80 seconds each, played from their beginning where a story's music comes in; picked by a machine's ear without names, heard by no person yet (24 Dec 2026)",
  "pieces": [
   {
    "name": "parlor_guitar",
@@ -36,9 +36,34 @@
    "from": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
    "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
    "moods": [
-    "TENDER"
+    "TENDER",
+    "MYSTERY"
    ],
    "sha256": "e171e4a4cb191ac1b96ddc95f84722187d935101df87fa72a6b7a0dfb8f05bc0"
+  },
+  {
+   "name": "morning_mood",
+   "file": "morning_mood.ogg",
+   "title": "Morning Mood (Grieg)",
+   "maker": "Czech National Symphony Orchestra (Musopen)",
+   "from": "https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg",
+   "licence": "public domain: released into the public domain by its author, Musopen, worldwide; free for any use, no credit asked",
+   "moods": [
+    "EPIC"
+   ],
+   "sha256": "9fc87b4876c0f3d7efd463458dd563e9425f912b1213b74bedf6f66f5f912fb4"
+  },
+  {
+   "name": "vltava",
+   "file": "vltava.ogg",
+   "title": "Vltava (Smetana)",
+   "maker": "Czech National Symphony Orchestra (Musopen)",
+   "from": "https://archive.org/details/MusopenCollectionAsFlac",
+   "licence": "Public Domain Mark 1.0 (public domain): free for any use, no credit asked",
+   "moods": [
+    "EPIC"
+   ],
+   "sha256": "1e98f8b1da1f579ed0a435c7ca2b109e1837600f63c11caaace971f57a12b866"
   }
  ]
 }
