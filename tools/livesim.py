@@ -268,7 +268,7 @@ class Life:
         elif wf == "keepalive.yml" and not inputs.get("drill"): r.update(start=self.t + 8, end=self.t + 18, concl="success"); W.pushed = self.t; W.machine_off(W.machine_on(r, "keep", self.t + 8, False), self.t + 18, "success"); self.jobs_run["keepalive/keep"] += 1      # one commit and its push: all this job does
         elif wf == "lookahead.yml" and self.special.get("ahead"):
             s = self.t + 60; j = W.machine_on(r, "ahead", s, False); code = look_ahead(self); e = s + 17 * 60; r.update(start=s, end=e, concl="failure" if code else "success"); W.machine_off(j, e, r["concl"]); self.jobs_run["lookahead/ahead"] += 1      # 17 minutes: its file's own words
-            if code: self.brk("job", "lookahead.yml ahead ended red: a check of ours fails on a day still to come", why="see look_ahead.log"); self.repair(r)
+            if code: self.brk("job", "lookahead.yml ahead ended red: a check of ours fails on a day still to come", why=self.seen.get("ahead", "")); self.repair(r)
         else: r.update(start=self.t + 30, end=self.t + 60, concl="skipped"); self.seen.setdefault("not_lived", collections.Counter())[f"{wf} {json.dumps(inputs)[:80]}"] += 1      # nothing ran here, so nothing may be believed of it: never a success
     def repair(self, r):
         """repair.yml starts by itself behind a red run of the workflows it names."""
@@ -546,15 +546,22 @@ def begin(life):
     return life
 
 
+def ahead_says(log):
+    """The checks that were red, by name, and the rehearsal's last word: what somebody needs who never sees the log."""
+    red = re.findall(r"^(?:FAILED|ERROR) (\S+)", log, re.M); last = (log.strip().splitlines() or [""])[-1][:200]; done = re.split(r"^\d+ (?:passed|failed).* in .*$", log, maxsplit=1, flags=re.M)
+    return "; ".join(red[:12] + ([f"the free rehearsal ended with: {last}"] if len(done) > 1 and done[1].strip() else [] if red else [last]))
+
 def look_ahead(life):
     """Look Ahead's own two steps on the day it looks at (the last of next month, 19:00 UTC), as its file writes them: programs of their own under Ubuntu's libfaketime, about 17 real minutes. 0 = green."""
     import glob; lib = (sorted(glob.glob("/usr/lib/*/faketime/libfaketimeMT.so.1")) or [""])[0]; D = REAL["datetime"].fromtimestamp(life.t, UTC); y, m = divmod(D.year * 12 + D.month + 1, 12); day = calendar.timegm((y, m + 1, 1, 0, 0, 0)) - 5 * 3600; log_ = os.path.join(life.dir, "look_ahead.log")
     J_ = life.flow("lookahead.yml")["jobs"]["ahead"]; env = {"PATH": life.path, "HOME": life.dir, "LANG": "C.UTF-8", "PYTHONUTF8": "1", "LD_PRELOAD": lib, "FAKETIME": f"{day - REAL['time']():+.0f}", "FAKETIME_DONT_FAKE_MONOTONIC": "1", "NO_FAKE_STAT": "1", "FAKE_UTIME": "0", "WI_CRASH_FILE": os.path.join(life.dir, "ahead_error.txt")}
     with open(log_, "a", encoding="utf-8") as f:
         f.write(f"LOOK AHEAD from {day_of(life.t)} to {clock_of(day)}\n"); f.flush()
-        if not lib: f.write("libfaketime is not on this machine: nothing was looked at\n"); return 1
-        return max(subprocess.run([sys.executable, "-m", "pytest", *J_["env"]["BITTEN"].split(), "-q"], cwd=life.root, env=env, stdout=f, stderr=f).returncode,
+        if not lib: life.seen["ahead"] = "libfaketime is not on this machine: nothing was looked at"; f.write(life.seen["ahead"] + "\n"); return 1
+        code = max(subprocess.run([sys.executable, "-m", "pytest", *J_["env"]["BITTEN"].split(), "-q"], cwd=life.root, env=env, stdout=f, stderr=f).returncode,
                    subprocess.run([sys.executable, "-m", "whatifs.cli", "rehearsal"], cwd=life.root, env=dict(env, WI_FAKE="1", WI_SMALL="1", WI_WORK=os.path.join(life.dir, "rh")), stdout=f, stderr=f).returncode)
+    with open(log_, encoding="utf-8", errors="replace") as f: life.seen["ahead"] = ahead_says(f.read())
+    return code
 
 
 def one(name, days=70, money="after", ref="", out="", backup=False, keep="", seed="1", trouble="", day=9, cells=(), views="", start="", private="", budget=0.0, ahead=False):

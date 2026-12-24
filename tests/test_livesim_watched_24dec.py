@@ -375,3 +375,19 @@ def test_a_days_figures_are_asked_before_its_midnight(monkeypatch, capsys):
     monkeypatch.setattr(G, "cap_inr", lambda: (L.CLOCK.go(20), now().strftime("%Y-%m"))[1]); monkeypatch.setattr(M, "paused", lambda: False)
     for o, k in ((G, "own_spend_inr"), (MU, "month_count"), (D, "_shorts_public"), (MU, "short_made"), (MU, "carried"), (D, "judge_ready"), (D, "may_start")): monkeypatch.setattr(o, k, lambda *a: [L.CLOCK.go(20), 1])
     C.probe(); out = json.loads(capsys.readouterr().out.split("PROBE ")[1]); assert out["mk"] == "2026-12" and out["cap"] == "2026-12" and now().day == 31
+
+def test_every_source_the_simulated_research_names_has_a_page(tmp_path):
+    """whatifs/fakes.py hands the pipeline its own made-up sources and the pipeline looks whether they are there: 404 would throw good research away (life s of run 51516935668)."""
+    import re
+    from tools import livesim_world as W
+    from whatifs import drift, fakes
+    with open(fakes.__file__, encoding="utf-8") as f: named = set(re.findall(r"https://([A-Za-z0-9.-]+)/", f.read()))
+    w = _world(tmp_path); assert {"arxiv.org", "www.creator-retention-notes.com"} <= named <= set(drift.NOT_A_DEPENDENCY) | W.PAGES
+    for h in named: assert w.handle(NOW, JOB, "HEAD", f"https://{h}/a", {}, b"", {})[0] == 200, h
+    assert not w.unknown
+
+
+def test_a_red_look_ahead_says_which_check_fails():
+    from tools import livesim as L
+    log = "LOOK AHEAD from 2027-01-03 to 2027-02-28 19:00\n....F\nE   assert 1 == 2\nFAILED tests/test_docs_current.py::test_a - assert 1 == 2\nERROR tests/test_x.py - ImportError\n2 failed, 90 passed in 3s\n"
+    assert L.ahead_says(log + "rehearsal ok\n") == "tests/test_docs_current.py::test_a; tests/test_x.py; the free rehearsal ended with: rehearsal ok" and L.ahead_says("libfaketime is not on this machine: nothing was looked at\n") == "libfaketime is not on this machine: nothing was looked at"
