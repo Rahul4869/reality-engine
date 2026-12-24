@@ -10,7 +10,7 @@ def test_every_way_out_of_a_job_keeps_what_it_paid_outside_the_sheet(monkeypatch
     def tick(*a, **k):
         core.cost("clip", "fal", 1, 0.2)
         if how == "crashed": raise RuntimeError("the line broke")
-        return {}
+        return {"action": "none"}
     monkeypatch.setattr(MG, "tick", tick)
     if how == "left early":
         core.cost("clip", "fal", 1, 0.2); monkeypatch.setattr(sys, "argv", ["cli", "remix", "SH1; rm"]); cli.main(); assert kept == [("remix", 1)]
