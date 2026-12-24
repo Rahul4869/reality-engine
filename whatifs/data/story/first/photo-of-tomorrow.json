@@ -447,14 +447,24 @@
       "at": 2.4
      },
      {
-      "what": "drip",
+      "what": "sniff",
       "shot": 1,
-      "at": 1.2
+      "at": 3.0
      },
      {
       "what": "applause_small",
       "shot": 2,
       "at": 0.4
+     },
+     {
+      "what": "camera_shutter",
+      "shot": 2,
+      "at": 2.6
+     },
+     {
+      "what": "sigh",
+      "shot": 2,
+      "at": 3.4
      }
     ]
    },

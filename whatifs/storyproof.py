@@ -15,7 +15,7 @@ def _small(path, out):
 
 def _sounds(st):
     from whatifs import storysound as SS
-    used = {h["what"] for b in st["beats"] for h in b["sound"]["hits"]} | {SS.place(b["sound"]["room"]) for b in st["beats"] if b["sound"]["room"]}
+    used = {SS.recording(h["what"], st.get("id") or "") for b in st["beats"] for h in b["sound"]["hits"]} | {SS.place(b["sound"]["room"]) for b in st["beats"] if b["sound"]["room"]}
     return [{"name": n, **{k: x.get(k) for k in ("maker", "from", "licence")}} for n, x in SS.library().items() if n in used]
 
 def _music(st, ep):

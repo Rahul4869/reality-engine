@@ -252,6 +252,11 @@
       "what": "thud_soft",
       "shot": 2,
       "at": 1.9
+     },
+     {
+      "what": "breath_out",
+      "shot": 2,
+      "at": 2.3
      }
     ]
    },
@@ -566,6 +571,11 @@
     "music": "bed",
     "silence": 0,
     "hits": [
+     {
+      "what": "laugh_nose",
+      "shot": 1,
+      "at": 1.6
+     },
      {
       "what": "drip",
       "shot": 2,

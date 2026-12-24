@@ -175,14 +175,15 @@ def test_resume_held_never_reschedules_without_a_pass(monkeypatch):
     now = core.now_utc(); _ep("EPH1", status="HELD", slot=now + 30 * H, at=now)      # THE CALENDAR: held since this very moment, never since a fixed day - a hold older than 14 days stays private (manage._held_young)
     sched = _spy(monkeypatch, "yt_schedule", True)
     MG.resume_held(); assert sched == [] and _erow("EPH1")["status"] == "HELD"
-    DOOR.record_sent("EPH1", "f" * 64); DOOR.record("EPH1", "pass", {}, "f" * 64, "j1")
+    DOOR.record_sent("EPH1", "f" * 64, "VEPH1")      # a sent cut names its video (24 Dec 2026), as every sender does
+    DOOR.record("EPH1", "pass", {}, "f" * 64, "j1")
     MG.resume_held(); assert len(sched) == 1 and _erow("EPH1")["status"] == "SCHEDULED"
 
 
 def test_his_approve_gives_a_clock_only_to_a_passed_film(monkeypatch):
     _ep("EPA1", status="AWAITING_APPROVAL"); sched = _spy(monkeypatch, "yt_schedule", True)
     assert CON.approve("EPA1").startswith("held: EPA1 stays private") and sched == []
-    DOOR.record_sent("EPA1", "g" * 64); DOOR.record("EPA1", "pass", {}, "g" * 64, "j1")
+    DOOR.record_sent("EPA1", "g" * 64, "VEPA1"); DOOR.record("EPA1", "pass", {}, "g" * 64, "j1")
     assert CON.approve("EPA1").startswith("approved: EPA1") and len(sched) == 1
 
 
@@ -192,7 +193,7 @@ def test_the_hd_gate_asks_the_door_before_it_reads_or_sets(monkeypatch):
     priv = _spy(monkeypatch, "yt_set_privacy", True)
     ok, why = HG.go_public("VEPG1", NOW); assert not ok and why == "held: the HD gate: no film verdict" and read == [] and priv == []
     ok, why = HG.go_public("VNOBODY", NOW); assert not ok and "no film holds this video" in why
-    DOOR.record_sent("EPG1", "h" * 64); DOOR.record("EPG1", "pass", {}, "h" * 64, "j1")
+    DOOR.record_sent("EPG1", "h" * 64, "VEPG1"); DOOR.record("EPG1", "pass", {}, "h" * 64, "j1")
     HG.go_public("VEPG1", NOW); assert priv and priv[0] == ("VEPG1", "public")
 
 

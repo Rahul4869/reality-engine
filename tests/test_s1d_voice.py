@@ -53,7 +53,7 @@ def test_d_voice_cell_picks_engine_model_and_name(monkeypatch, tmp_path, setting
 
 def test_the_body_equals_the_samples_body(monkeypatch, setting):
     sent = []
-    monkeypatch.setattr(EL, "_call", lambda mid, args: (sent.append((mid, dict(args))), EL._fake(mid, args))[1])
+    monkeypatch.setattr(EL, "_call", lambda mid, args, usd=0.0: (sent.append((mid, dict(args))), EL._fake(mid, args))[1])
     text = "If a tornado is coming, never hide under a bridge."
     for n, kind in enumerate(("voice_el_v4", "voice_el_turbo")):
         setting("SHORT_VOICE_D", kind + "|Brian"); del sent[:]

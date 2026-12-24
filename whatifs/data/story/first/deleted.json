@@ -683,6 +683,11 @@
       "at": 0.7
      },
      {
+      "what": "hug_cloth",
+      "shot": 1,
+      "at": 1.9
+     },
+     {
       "what": "paper",
       "shot": 1,
       "at": 2.4

@@ -1,4 +1,4 @@
-"""SET TWO (24 Dec 2026): dreams and she-feels-it, told no more, each in its own file of whatifs/data/story/first/. The paper's spoken lines stand frozen here, row by row: a film says them word for word. The films that are told: tests/test_v10_24dec.py."""
+"""SET TWO (24 Dec 2026): dreams and she-feels-it, told no more, each in its own file of whatifs/data/story/first/. They were written before a film had its size (8 new pictures, 7 clips): that is the one rule they break, and why they lie aside. The paper's spoken lines stand frozen here, row by row: a film says them word for word. The films that are told: tests/test_v10_24dec.py."""
 import json, os, re
 import pytest
 from whatifs import core, freemotion as FM, samplekinds as SK, storycold as COLD, storypics as SP, storyrun as STR, storyshort as ST, storysound as SS
@@ -67,7 +67,7 @@ def test_dreams_and_she_feels_it_are_in_no_list():
 
 @pytest.mark.parametrize("n", SEVEN)
 def test_it_reads_whole_and_nothing_in_it_is_broken(n):
-    f, st = raw(n), tale(n); assert st["id"] == n and f["set"] == "set-two" and ST.broken(ST.faults(st)) == [] and ST.shots(st)[0]["hero"] and SP._other_opening(st) and st["own_question"] == f["own_question"] and len(st["openings"]) == 2
+    f, st = raw(n), tale(n); assert st["id"] == n and f["set"] == "set-two" and [w for w in ST.broken(ST.faults(st)) if "new pictures and" not in w] == [] and ST.shots(st)[0]["hero"] and SP._other_opening(st) and st["own_question"] == f["own_question"] and len(st["openings"]) == 2
     a, b = ST.shots(st), [{"place": y["place"], **x} for y in f["beats"] for x in y["shots"]]; assert len(a) == len(b) and all(x[k] == y[k] for x, y in zip(a, b) for k in ("start", "act", "end", "place", "figures", "seconds")) and all(x.get(k) == y[k] for x, y in zip(a, b) for k in ("bubble", "crowd", "part", "wears", "like") if y.get(k))
     assert [x["id"] for x in st["figures"]] == [x["id"] for x in f["figures"]] and [x["words"] for x in st["places"]] == [x["words"] for x in f["places"]] and {x["place"] for x in a} == {x["id"] for x in st["places"]}
     assert st["openings"][0]["say"] == ST.spoken(st)[0]["say"] and st["openings"][0]["picture"] == a[0]["start"] and st["openings"][1]["picture"] != a[0]["start"]
@@ -76,7 +76,7 @@ def test_it_reads_whole_and_nothing_in_it_is_broken(n):
 def test_every_line_is_the_papers_word_for_word_and_the_film_has_its_length(n):
     title, size, _enters, _line, rows = PAPER[n]; st = tale(n); said = ST.spoken(st); assert " ".join(l["say"] for l in said) == " ".join(rows) and (st["title"], st["other_title"]) == title and [l["say"] for l in said] == [l["say"] for b in raw(n)["beats"] for l in b["lines"]]
     words, seconds, shots = (sum(ST._words(l["say"]) for l in said), ST.seconds(st), len(ST.shots(st))); assert (words, seconds, shots) == size and 42 <= seconds <= 49 and 2.3 <= words / seconds <= 2.8 and 14 <= shots <= 19 and max(x["seconds"] for x in ST.shots(st)) < 4.5
-    assert len(ST.pictures(st)) == len(ST.filmed(st)) == shots <= min(ST.PICTURES, int(core.DEFAULTS["STORY_CLIPS"][0])) and ST.shots(st)[0]["seconds"] >= ST.FIRST_S      # every shot is a picture and a clip of its own
+    assert len(ST.pictures(st)) == len(ST.filmed(st)) == shots and ST.shots(st)[0]["seconds"] >= ST.FIRST_S      # every shot is a picture and a clip of its own
 
 @pytest.mark.parametrize("n", SEVEN)
 def test_it_has_two_titles_and_one_want_that_is_asked_early_and_answered_late(n):
@@ -105,7 +105,7 @@ def test_its_people_are_the_kept_ones_and_only_a_new_one_is_drawn(n, road, tmp_p
 def test_every_word_that_goes_to_a_maker_passes_its_door(n):
     st = tale(n)
     for k, x in enumerate(ST.shots(st), 1):
-        w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k); assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.TEXT_MOST and x["act"].rstrip(".") in c, (n, k)
+        w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k); assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.text_most("pic_google") and x["act"].rstrip(".") in c, (n, k)
         assert FM._words({"words": w}, "edit")[1] == "" and FM._words({"words": c}, "clip")[1] == "", (n, k)
     pl = STR.plan(st, spoken(st)); assert STR.topic_line(st) == PAPER[n][3] and STR.cover_of(st)[0] in ST.pictures(st) and len(pl["shots"]) == len(ST.shots(st))
 

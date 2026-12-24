@@ -161,6 +161,17 @@ def _file_held(r):
     is not one: his own tap can still post it."""
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
+def stock(now=None):
+    """How many finished stories wait for their day: made, nothing of them out, none that will never be shown."""
+    from whatifs import storyshort as STY
+    return sum(1 for r in _rows() if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith("UPLOAD_WAITING"))
+
+def even_out(now, outs):
+    """The hours between two stories going public: evenly over the month, counting what waits and what the money still pays."""
+    from whatifs import governor as G, makeup as MU
+    mk = now.strftime("%Y-%m"); left = MU.month_count(mk, now) - sum(1 for t in outs if t.strftime("%Y-%m") == mk); sh = G.share_now(now)
+    return MU.story_gap(now, min(left, stock(now) + sh["pays"]) if sh and sh["pays"] > 0 else left, outs)
+
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
 UNSEEN_WAIT_H = 6
@@ -245,6 +256,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
         from whatifs import governor as G
         left, sh = per_m - month, G.share_now(now); left = min(left, sh["pays"]) if sh and sh["pays"] > 0 else left      # 24 Dec 2026: spread the films the money pays, not all that are owed - in the simulated January the last film came on the 27th
         apart = MU.story_gap(now, left, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
+        if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT"))
     held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume

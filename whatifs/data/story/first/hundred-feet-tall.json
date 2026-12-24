@@ -478,6 +478,11 @@
     "silence": 0,
     "hits": [
      {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
       "what": "car_horn",
       "shot": 1,
       "at": 1.6

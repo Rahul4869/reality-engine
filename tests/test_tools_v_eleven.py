@@ -93,7 +93,7 @@ def test_v1_no_new_secret_workflow_line_plan_or_sign_up_words():
                     t = open(os.path.join(dp, f), encoding="utf-8", errors="replace").read()
                     assert "ELEVENLABS_KEY" not in t and "ELEVEN_PLAN" not in t, os.path.join(dp, f)
     src = open(os.path.join(root, "whatifs", "eleven.py"), encoding="utf-8").read()
-    assert "fal_run(mid, args" in src and "api.elevenlabs.io" not in src and "sign up" not in src.lower() and "subscription" not in src.lower()
+    assert "fal_buy(usd, mid, args" in src and "api.elevenlabs.io" not in src and "sign up" not in src.lower() and "subscription" not in src.lower()
     assert not any(k.startswith("ELEVENLABS") for k in core._SECRET_ENVS) if hasattr(core, "_SECRET_ENVS") else True
 
 

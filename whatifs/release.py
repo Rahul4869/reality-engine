@@ -816,7 +816,14 @@ DAY_H = 20      # a day between two stories: a little less, so that tomorrow's h
 def _same_day(sid, now):
     """24 Dec 2026, one film a day: a story of which nothing is out yet waits while another Short of ours went public less than DAY_H hours ago or will within them. After a rest the waiting ones go out day by day."""
     from whatifs import storyshort as ST
-    try: return str((_short_row(sid) or {}).get("slate") or "").startswith(ST.MARK) and any(abs((now - t).total_seconds()) < DAY_H * 3600 for t in public_times(sid, long=False))
+    try:
+        row = _short_row(sid) or {}
+        if not str(row.get("slate") or "").startswith(ST.MARK): return False
+        outs = public_times(sid, long=False); h = DAY_H
+        if S("STORY_FILMS_AHEAD", int) > 0 and not str(row.get("follow_of") or ""):      # with a stock the films wait here and not at the maker: evenly over the month; the next film of a hit is its day's
+            from whatifs import shorts2 as SH2
+            h = max(h, SH2.even_out(now, outs))
+        return any(abs((now - t).total_seconds()) < h * 3600 for t in outs)
     except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
 
 # ------------------------------------------------------------------ D9's run: one Short, three native uploads, a receipt for every row

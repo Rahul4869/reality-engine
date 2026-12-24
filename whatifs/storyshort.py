@@ -613,6 +613,15 @@ def _counts(seen):
     got = sorted(((k, v) for k, v in by.items() if len(v) >= COUNT_LEAST), key=lambda x: -mid(x[1]))
     return f"COUNTED OVER ALL our films with {COUNT_VIEWS} views or more (a hint, never a rule): " + "; ".join(f"{k}: {len(v)} films, middle views {mid(v):,}" for k, v in got) if got else ""
 
+def turn_at(st):
+    """Where in the film the story turns, as a share of its length: the beat at which its second mood begins, else the one in which the planted thing is understood."""
+    k = st["mood"]["turn_beat"] or st["plant"]["pays"]; return round(sum(x["seconds"] for b in st["beats"][:k - 1] for x in b["shots"]) / (seconds(st) or 1), 4)
+
+def turn_of(sid):
+    """turn_at of the story a Short tells, 0 = it tells none, or its row cannot be read."""
+    try: return turn_at(json.loads(next(r.get("json") or "{}" for r in rows() if str(r.get("short_id")) == str(sid))))
+    except (StopIteration, ValueError, KeyError, TypeError, IndexError): return 0
+
 def came_back(now=None):
     """Section 9 of the book, filled in: for each of the last stories that is public its moment, power, plant, ending, its views, where viewers left and
     stayed, and the most liked comments. "" while nothing is public. Reading only; whatever cannot be read is left out and logged."""
@@ -627,6 +636,7 @@ def came_back(now=None):
         if s is not None and (of or 0) >= 900: word += f", {1000 * s / of:.1f} new subscribers per 1,000 views"
         stay = LIFE.standin(life[yt]) if yt in life and (n or 0) >= STAY_VIEWS else {}
         if stay: word += f", of 100 viewers {stay['glance']} watched past the first moment" + (f", {stay['at3']} were there at second 3" if stay["at3"] != "" else "")
+        if yt in life and (more := LIFE.points_said(life[yt])): word += "; " + more
         part = [f"- '{r.get('title')}' | well {r.get('well')} | moment: {r.get('moment')} | power: {r.get('power')} | plant: {r.get('plant')} | end: {r.get('end')} | {word}"]
         try: part += ["  viewers " + _t(x, 200) for x in LRN.teach_lines(yt, st) if x.startswith(("lost", "held"))]
         except Exception as e: log(f"story road: where viewers left was not read: {scrub(e)[:100]}", "WARN")
@@ -797,7 +807,7 @@ def retell(st, ep):
     if not out: log(f"Short {ep}: nobody told the story back from its pictures ({why}): the judge reads it without that, nothing is held", "WARN", ep)
     return out
 
-HEAVY = ("nowhere", "made_up", "untrue", "no_one_question", "plant", "last_line", "told_before", "cheap", "unsafe")      # what a viewer would not follow or not forgive; every other note is a matter of taste
+HEAVY = ("nowhere", "made_up", "untrue", "all_well", "hero_gone", "no_one_question", "plant", "last_line", "told_before", "cheap", "unsafe")      # what a viewer would not follow or not forgive; every other note is a matter of taste
 
 def judge(st, ep, told=(), role="jury"):
     """The judging call; role "story_reader" = the second reader, of another maker, who gets the rewrite without its openings (write): (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; None = it did not answer (`story` keeps the draft and asks it again at the next tick)."""

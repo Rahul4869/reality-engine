@@ -39,7 +39,7 @@ def test_darian_speaks_and_elevenlabs_own_word_timings_are_kept(monkeypatch, tmp
     """The voice job of a form-D Short speaks as Darian on ElevenLabs, and every line's word times are the service's OWN (none measured again)."""
     monkeypatch.setattr(EL, "env", lambda name: "set" if name == "FAL_KEY" else "")      # the paid engine in use (its offline stand-in answers)
     sent = []; call = EL._call
-    monkeypatch.setattr(EL, "_call", lambda mid, args: (sent.append(dict(args)), call(mid, args))[1])
+    monkeypatch.setattr(EL, "_call", lambda mid, args, usd=0.0: (sent.append(dict(args)), call(mid, args))[1])
     wd = str(tmp_path / "g"); os.makedirs(wd)
     with FMT.short_using("D"): v = SH.voice(SC, "SHE5G", wd)
     assert sent and {a["voice"] for a in sent} == {EL._voice_id("Darian")}, {a.get("voice") for a in sent}

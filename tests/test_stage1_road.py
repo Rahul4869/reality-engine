@@ -8,4 +8,4 @@ def test_the_first_story_goes_the_whole_road_offline_to_his_card(road, monkeypat
     """Every maker its own offline stand-in, the film judge's looks stood in; he is paused, nothing goes out."""
     monkeypatch.setattr(ST, "cast", cast); monkeypatch.setattr(ST, "first_list", first_list)
     _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE"); SH.run(force=True, rehearse=True); r, = _shorts()
-    assert r["slate"] == ST.MARK + first_list()[0]["id"] and r["checks"] == "pass" and "AWAITING" in r["status"] and r["file"].startswith("drive:") and not r["yt_id"], r
+    assert r["slate"] == ST.MARK + first_list()[0]["id"] and r["checks"] == "pass" and r["status"] == SH.TRIAL_KEPT and r["file"].startswith("drive:") and not r["yt_id"], r

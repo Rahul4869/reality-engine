@@ -15,7 +15,9 @@ def _batch(monkeypatch, deadline_after_s, wait_min=30):
         def post(self, url, headers=None, json=None, timeout=None):
             seen.append(("post", url, clk[0])); return _Rsp({"id": "b1"})
         def get(self, url, headers=None, timeout=None):
-            seen.append(("get", url, clk[0])); return _Rsp({"processing_status": "in_progress"})
+            seen.append(("get", url, clk[0])); shut = next((t for k, u, t in seen if k == "post" and u.endswith("/cancel")), None)
+            if url == "res": return _Rsp(text='{"result": {"type": "canceled"}}')
+            return _Rsp({"processing_status": "ended", "results_url": "res"} if shut and clk[0] >= shut + (M.BATCH_CLOSE_LOOKS - 1) * M.BATCH_CLOSE_GAP_S else {"processing_status": "in_progress"})      # 24 Dec 2026: only a batch that has ended without an answer is bought again (models.BatchOpen): here at the last look
     monkeypatch.setattr(M.time, "time", lambda: clk[0]); monkeypatch.setattr(M.time, "sleep", lambda s: clk.__setitem__(0, clk[0] + s))
     monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "requests", Net())
     monkeypatch.setattr(M, "env", lambda k, *a, **kw: "test-key"); monkeypatch.setattr(M, "model", lambda role, *a, **k: "claude-test-1")

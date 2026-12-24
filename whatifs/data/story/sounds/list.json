@@ -3158,6 +3158,227 @@
    "from": "freesound.org sound 406089",
    "licence": "CC0 1.0",
    "sha256": "fe5795893c949f78ac59ee2cf549444086df928332e4b3fa784044776cdaa1ba"
+  },
+  {
+   "name": "gasp_2",
+   "of": "gasp",
+   "what": "a shocked gasp",
+   "maker": "GentlemanWalrus",
+   "from": "freesound.org sound 180005",
+   "licence": "CC0 1.0",
+   "sha256": "6818003f4085be9b4921dae10dfd84004c448f3972d86a8e76631230c4a5143c"
+  },
+  {
+   "name": "gasp_3",
+   "of": "gasp",
+   "what": "a surprised gasp",
+   "maker": "Reitanna",
+   "from": "freesound.org sound 232472",
+   "licence": "CC0 1.0",
+   "sha256": "813c033745afa015105421be809f8af1709a6700a00234fea213c76e19e2ff8b"
+  },
+  {
+   "name": "gasp_4",
+   "of": "gasp",
+   "what": "a gasp of surprise",
+   "maker": "esperar",
+   "from": "freesound.org sound 171942",
+   "licence": "CC0 1.0",
+   "sha256": "f8271ae6bd7cbee4d53ecda4b08461d3178e591adf0d913d6c6622de4376ab1c"
+  },
+  {
+   "name": "gasp_5",
+   "of": "gasp",
+   "what": "a gasp of wonder",
+   "maker": "Anaguilar",
+   "from": "freesound.org sound 364251",
+   "licence": "CC0 1.0",
+   "sha256": "bcf51ba16f6f4d48dc979a76c8c45430615d6353b780a2b88d0b99f46281bfc9"
+  },
+  {
+   "name": "breath_in_2",
+   "of": "breath_in",
+   "what": "breathing in",
+   "maker": "carroll27",
+   "from": "freesound.org sound 151919",
+   "licence": "CC0 1.0",
+   "sha256": "4dfa09ab6618b34a085c2cba44cc948e9b81582f7c0ddbd452cd8d1d41118de6"
+  },
+  {
+   "name": "breath_in_3",
+   "of": "breath_in",
+   "what": "a man who held his breath gasps for air",
+   "maker": "morganveilleux",
+   "from": "freesound.org sound 389996",
+   "licence": "CC0 1.0",
+   "sha256": "b87388fa544d00bea7e5ed42a481f5c9e6fd8e8947fd2db4b1997a90a0f1a40b"
+  },
+  {
+   "name": "breath_in_4",
+   "of": "breath_in",
+   "what": "a gasp for air",
+   "maker": "Dvideoguy",
+   "from": "freesound.org sound 207779",
+   "licence": "CC0 1.0",
+   "sha256": "6be2bffb5b843299cdc395d62d346c5956b4c1bc850715bcc312f2be621c2a8a"
+  },
+  {
+   "name": "breath_out_2",
+   "of": "breath_out",
+   "what": "out of breath",
+   "maker": "CarloVan19",
+   "from": "freesound.org sound 367321",
+   "licence": "CC0 1.0",
+   "sha256": "9e94138df430170d60b25390ffe5a4ece25e4e42b2798ecfb35e5de02165ee94"
+  },
+  {
+   "name": "breath_out_3",
+   "of": "breath_out",
+   "what": "agitated breathing",
+   "maker": "las98",
+   "from": "freesound.org sound 409743",
+   "licence": "CC0 1.0",
+   "sha256": "c96d70d1fdfedcf42b6ca95385188dffe8da015edd6d44da4609a0299a4df5bc"
+  },
+  {
+   "name": "sigh_2",
+   "of": "sigh",
+   "what": "a sigh with a groan",
+   "maker": "bernd666",
+   "from": "freesound.org sound 114725",
+   "licence": "CC0 1.0",
+   "sha256": "0fddf0e01193aa9462ac1c18d8b52219013e5ebcfdc495c772794eee2b28d078"
+  },
+  {
+   "name": "sigh_3",
+   "of": "sigh",
+   "what": "a sigh",
+   "maker": "tgfcoder",
+   "from": "freesound.org sound 146769",
+   "licence": "CC0 1.0",
+   "sha256": "2c433bc1b8b117f29f1e4f0e6f75a7da5f27aa98c58f75557828025fc7024d40"
+  },
+  {
+   "name": "sigh_4",
+   "of": "sigh",
+   "what": "a short sigh",
+   "maker": "manimato2",
+   "from": "freesound.org sound 429995",
+   "licence": "CC0 1.0",
+   "sha256": "f82966082ea48162d61b3583ee8cf2c9d82c16cf3742848c7ca4b48f1d6e5866"
+  },
+  {
+   "name": "sigh_5",
+   "of": "sigh",
+   "what": "a soft sigh",
+   "maker": "nekomimi07",
+   "from": "freesound.org sound 411022",
+   "licence": "CC0 1.0",
+   "sha256": "71b75078e2bce6395a741b5256f1ae10e9e8f77b1e86308198c3e65001342d29"
+  },
+  {
+   "name": "blow",
+   "what": "blowing out a candle",
+   "maker": "tlcolbe",
+   "from": "freesound.org sound 406646",
+   "licence": "CC0 1.0",
+   "sha256": "5586055e33c0b393091d41088e20c2fb90304cab44a6f3a449d864844d4ea823"
+  },
+  {
+   "name": "dog_lick",
+   "what": "a small dog licking",
+   "maker": "kijjaz",
+   "from": "freesound.org sound 393569",
+   "licence": "CC0 1.0",
+   "sha256": "102dea7f38e5a43e00840474fb0acd16453bac460706cdcb13e17443f3ad809b"
+  },
+  {
+   "name": "camera_shutter",
+   "what": "one click of a camera",
+   "maker": "hmilleo",
+   "from": "freesound.org sound 404846",
+   "licence": "CC0 1.0",
+   "sha256": "ba5fee4cb0ff99773b434e07b19b4241dc14662290606b18767e146cd9dd01d8"
+  },
+  {
+   "name": "hands_rub",
+   "what": "two hands rubbed together",
+   "maker": "mr101986",
+   "from": "freesound.org sound 94714",
+   "licence": "CC0 1.0",
+   "sha256": "07f5ef760e118ce20c38c4b0add5d801efeaf8f2f9b1c40e5f51d8f9e7b422b0"
+  },
+  {
+   "name": "glass_chime",
+   "what": "glasses clinking on a string",
+   "maker": "13GPanska_Novakova_Klara",
+   "from": "freesound.org sound 379138",
+   "licence": "CC0 1.0",
+   "sha256": "cb0efa1f01fe8f6db2b2b2bf71535534629b8c41c616d82f6a5d0abdd15cdbd6"
+  },
+  {
+   "name": "joint_crack",
+   "what": "knuckles cracking",
+   "maker": "kemcdonald11",
+   "from": "freesound.org sound 325316",
+   "licence": "CC0 1.0",
+   "sha256": "21c2b19d2770344c78c21efe16bb9a7398b5fe60d9f36e5d8689fcd607e28c29"
+  },
+  {
+   "name": "cloth_rip",
+   "what": "cloth ripped, short",
+   "maker": "sampson021",
+   "from": "freesound.org sound 262583",
+   "licence": "CC0 1.0",
+   "sha256": "5c82834ff099cd88c168a7dcf6e38172920c55aa091c713ce382887e1691b802"
+  },
+  {
+   "name": "cloth_flap",
+   "what": "cloth flapping",
+   "maker": "memuse",
+   "from": "freesound.org sound 280205",
+   "licence": "CC0 1.0",
+   "sha256": "485f9b794a045e47baa8845865feb2040f082dfbf32214a34f4e322f92fa9ce5"
+  },
+  {
+   "name": "puppy_growl",
+   "what": "a dog growling in play",
+   "maker": "salsaaqua",
+   "from": "freesound.org sound 319392",
+   "licence": "CC0 1.0",
+   "sha256": "b8ca8debed9231e793b5fbec4da7582b3846064b2be4de101826028ca55f9d8b"
+  },
+  {
+   "name": "humming",
+   "what": "somebody humming a lullaby",
+   "maker": "AlucardsBride",
+   "from": "freesound.org sound 179928",
+   "licence": "CC0 1.0",
+   "sha256": "638145bb1b82311687c0dea62c002559447ccdb517c53a8718c494eb74e6f9ec"
+  },
+  {
+   "name": "fanfare",
+   "what": "a short trumpet fanfare",
+   "maker": "joepayne",
+   "from": "freesound.org sound 413209",
+   "licence": "CC0 1.0",
+   "sha256": "2340489e95194e5272eae93b3f2e34a89d212841e9b4cd655b38badbffef90aa"
+  },
+  {
+   "name": "crowd_gasp",
+   "what": "a crowd gasps",
+   "maker": "Adam_N",
+   "from": "freesound.org sound 324895",
+   "licence": "CC0 1.0",
+   "sha256": "83e32d26d841c9191614dc8f81b0e54042d8bca980d038cfbe9f615a388383c7"
+  },
+  {
+   "name": "kitten_mew",
+   "what": "a kitten mewing",
+   "maker": "peridactyloptrix",
+   "from": "freesound.org sound 214759",
+   "licence": "CC0 1.0",
+   "sha256": "78abfa0a0999caf421cab1ae44c9e5fab57a704ca7d744993e4ec4905f6ed6b3"
   }
  ]
 }

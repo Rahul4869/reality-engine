@@ -166,9 +166,9 @@
     "silence": 0,
     "hits": [
      {
-      "what": "clock_tick",
+      "what": "gulp",
       "shot": 1,
-      "at": 0.0
+      "at": 0.1
      },
      {
       "what": "chair_scrape",
@@ -391,6 +391,16 @@
       "what": "spoons",
       "shot": 1,
       "at": 1.8
+     },
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "sigh",
+      "shot": 1,
+      "at": 2.4
      },
      {
       "what": "thud",
@@ -769,7 +779,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "chair_creak",
+      "what": "chair_scrape",
       "shot": 1,
       "at": 0.5
      },
