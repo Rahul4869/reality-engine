@@ -313,8 +313,10 @@ def due(now=None):
     if not p: return "plan" if SPL.may_plan(now) else ""
     how = [x[0] for x in SPL.standing(p).values()]; least = S("SET_SHORTS_MIN", int)
     if len(how) - how.count("lost") < least: return "end"
+    st = SPL.standing(p); ok, _why = SPL.go(p, st, now)
+    if not ok and SPL.numbers(p, st) is not None: return "end"      # its first Shorts have their numbers and did not pass
     if SJ.proof_due(p["id"], now): return "prove"      # its judge is proven on the set's own Shorts before anything of the long film is paid
-    if "open" in how or "making" in how or len(SJ.finished(p["id"])) < least or not SPL.go(p, SPL.standing(p), now)[0]: return ""
+    if "open" in how or "making" in how or len(SJ.finished(p["id"])) < least or not ok or SPL.filmed(f"{now:%Y%m}") >= S("SET_FILMS_MONTH", int): return ""
     after = parse_iso(p["film"].get("after"))
     if not SJ.may_start(now)[0] or (after and now < after): return ""
     return "film" if p["film"]["script"] else "write"
@@ -327,7 +329,7 @@ def run(now=None):
         if what == "send": return {"ok": True, "did": what, "sent": [send(r).get("status") for r in unsent()[:1]]}
         if what == "plan": q = SPL.plan(ep, now); return {"ok": bool(q), "did": what}
         if what == "prove": r = SJ.prove(p["id"]); return {"ok": r["status"] == "pass", "did": what, "proof": r["status"]}
-        if what == "end": return _none(p, f"fewer than {S('SET_SHORTS_MIN', int)} of its Shorts could be made", now)
+        if what == "end": st = SPL.standing(p); return _none(p, f"fewer than {S('SET_SHORTS_MIN', int)} of its Shorts could be made" if SPL.go(p, st, now)[0] or SPL.numbers(p, st) is None else SPL.go(p, st, now)[1], now)
         if what == "write":
             if SPL.write_film(p, ep, now): return {"ok": True, "did": what}
             return _none(p, f"its script was not good enough after {SPL.SCRIPT_TRIES} tries", now) if p["film"]["tries"] >= SPL.SCRIPT_TRIES else {"ok": False, "did": what}

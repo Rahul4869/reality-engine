@@ -943,7 +943,7 @@ def _films(now=None):
     for r in rows(): mine.setdefault(str(r.get("id")), []).append(by.get(str(r.get("short_id"))))
     return [(st, [r for r in mine.get(st["id"], []) if r]) for st in first_list() + shelf(now)]
 
-def _used_up(had):
+def used_up(had):
     """Are the tries of a story used up: FIRST_TRIES films that were refused or could not be made?"""
     from whatifs import shorts2 as SH
     return sum(SH.WAITS not in str(r.get("status")) for r in had) >= FIRST_TRIES
@@ -954,7 +954,7 @@ def drawer(now=None):
     try:
         lies = {r["id"] for r in rows("drawer")}
         for st, had in _films(now):
-            if st["id"] in lies or not _used_up(had) or any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had): continue
+            if st["id"] in lies or not used_up(had) or any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had): continue
             store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "drawer", "id": st["id"], "short_id": str(had[-1].get("id")), "note": f"{len(had)} tries, none good enough: it is not made again", "json": "{}"}])
             NT.send("slot_skipped", f"The story '{st['title']}' lies in the drawer: {len(had)} tries of it were not good enough, and nothing of them was posted. The next story is made. Nothing for you to do.", dedupe_key=f"drawer|{st['id']}")
     except Exception as e: log(f"the drawer was not looked through ({scrub(e)[:120]})", "WARN")
@@ -971,7 +971,7 @@ def first(now=None):
     from whatifs import shorts2 as SH
     behind = None; laid = shelf(now); told = past() if laid else []
     for st, had in _films(now):
-        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or _used_up(had): continue
+        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or used_up(had): continue
         if st["id"] in {x["id"] for x in laid} and _late(st, told): continue
         w = sum(SH.WAITS in str(r.get("status")) for r in had)      # one that waited twice for its maker lets the others go first (24 Dec 2026)
         if w < 2: return st
@@ -1114,9 +1114,10 @@ def story(ep, order=None, now=None, own=False):
     from whatifs import storycold as COLD
     his = None if order or own else wish(now); got = None; drawer(now)
     if not (order or his or own) and S("SET_ON", bool): from whatifs import setplan as SPL; got = SPL.next_story(ep, now)      # a set's Short that is due goes before the first list
-    st = got[0] if got else None if order or his or own else untold(now); notes = got[1] if got else []
+    st = got[0] if got else None if order or his or own else untold(now); notes = []
     if st is not None and not got and not st.get("set") and COLD.plan()["left"]: st = None
-    if st is not None and not got: st = _otherwise(st); notes = [f"{c}: {say}" for c, say in faults(st)]
+    if got: notes = got[1]
+    elif st is not None: st = _otherwise(st); notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
         his = None if order or own else his or open_idea(); key = str((order or {}).get("after") or (his or {}).get("id") or "own"); n, draft = _unjudged(key)
         try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS)
