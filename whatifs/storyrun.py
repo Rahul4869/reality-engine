@@ -221,9 +221,10 @@ def heard(made, units):
                 cs = [xcorr(bs[i:j], at(rm, i - w, j + w), w)[0] for (i, j), rv in zip(spans, rms) if rv >= 0.25 * top]      # active 2 s chunks keep a single loud effect from hiding the whole bed
                 bed_c = float(np.percentile(cs, 75)) if cs else 0.0
     except Exception as e: log(f"a Short's sound could not be measured ({scrub(e)[:120]})", "WARN"); return f"its sound could not be measured ({scrub(e)[:120]})", ""
-    lost = [t for d, t in over if d < 0]; bad = [f"{len(lost)} of its {len(over)} lines are drowned: '{lost[0][:60]}'"] if len(lost) > len(over) // 8 or (over and over[0][0] < 0) else []
-    miss = [t for c, _lag, t in found if c < HEARD_MIN]
-    if len(miss) > len(found) // 8 or (found and found[0][0] < HEARD_MIN): bad.append(f"{len(miss)} of its {len(found)} lines are missing from the finished file: '{miss[0][:60]}'")
+    key = lambda i, t: i in (0, len(units) - 1) or len(t.split()) <= 3      # the first line, the last one and every line of up to three words carry the film: not one of them may be lost
+    lost = [t for d, t in over if d < 0]; main = [t for i, (d, t) in enumerate(over) if d < 0 and key(i, t)]; bad = [f"{len(lost)} of its {len(over)} lines are drowned: '{(main or lost)[0][:60]}'"] if len(lost) > len(over) // 8 or main else []
+    miss = [t for c, _lag, t in found if c < HEARD_MIN]; main = [t for i, (c, _lag, t) in enumerate(found) if c < HEARD_MIN and key(i, t)]
+    if len(miss) > len(found) // 8 or main: bad.append(f"{len(miss)} of its {len(found)} lines are missing from the finished file: '{(main or miss)[0][:60]}'")
     if bed_c is not None and bed_c < BED_MIN: bad.append("its music bed is missing from the finished file")
     bad += [f"a silence of the story is not silent ({min(quiet_):.0f} dB under the voices)"] if quiet_ and min(quiet_) < QUIET_DB else []
     if lu is None or lu < SOFTEST_LUFS: bad.append("nothing is heard in it" if lu is None else f"it is {lu:.1f} LUFS loud: hardly to be heard")
