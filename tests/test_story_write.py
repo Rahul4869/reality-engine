@@ -29,8 +29,8 @@ def asked(monkeypatch):
 
 
 # ---------------------------------------------------------------- what is shipped
-def test_the_road_ships_off_and_its_book_is_word_for_word():
-    assert core.DEFAULTS["STORY_ON"][0] == "FALSE" and ST.on() is False
+def test_the_road_ships_on_and_its_book_is_word_for_word():
+    assert core.DEFAULTS["STORY_ON"][0] == "TRUE"      # 24 Dec 2026: a new or restored Sheet never brings the older road back
     for name, sha in ST.BOOKS.items(): assert hashlib.sha256(open(os.path.join(HERE, name), "rb").read()).hexdigest() == sha, name
     assert "NOTHING COMES OUT OF NOWHERE" in ST.book().upper() and "PLAYFUL" in ST.book()
 

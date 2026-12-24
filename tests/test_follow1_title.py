@@ -17,8 +17,8 @@ def film(sid="SH1", feed=None, total=7, hours=72, **st):
     core.store().append("Specials", [{"id": sid, "kind": "short", "slate": "story:x", "title": RAW["title"], "status": "POSTED"}]); ST.keep(dict(ST.read(copy.deepcopy(RAW)), **st), sid)
     core.store().append("Lifetime", [{"yt_id": "yt" + sid, "video_key": sid, "kind": "short", "published": core.iso(NOW - dt.timedelta(hours=hours)), "covered": 3, "days": "[]", "sources": json.dumps({} if feed is None else {"SHORTS": [[0, feed, 0]]}), "marks": json.dumps({"2": [2.1, total]})}])
 
-def test_it_ships_off(yt, setting):
-    film(); assert core.DEFAULTS["STORY_NEW_TITLE_ON"][0] == "FALSE"; setting("STORY_NEW_TITLE_ON", "FALSE"); assert COLD.new_title(NOW) == "" and yt.sent == []
+def test_it_ships_on_and_its_cell_stops_it(yt, setting):
+    film(); assert core.DEFAULTS["STORY_NEW_TITLE_ON"][0] == "TRUE"; setting("STORY_NEW_TITLE_ON", "FALSE"); assert COLD.new_title(NOW) == "" and yt.sent == []
 
 def test_a_film_nobody_was_shown_gets_one_other_title_of_its_own_and_both_are_written_down(yt):
     film(); t = COLD.new_title(NOW); assert t and yt.sent == [("ytSH1", t)] and t != RAW["title"] and ST.says(RAW["topic_words"], t) and len(t) <= 60 and t in [o["say"].rstrip(".") for o in RAW["openings"]] + [RAW["own_question"]]
