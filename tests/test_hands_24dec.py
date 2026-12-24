@@ -104,3 +104,12 @@ def test_one_lost_line_that_carries_the_film_holds_it(tmp_path, at, text):
 def test_one_lost_line_of_four_words_in_the_middle_passes_as_ever_and_a_short_one_is_named_before_it(tmp_path):
     lines = [*LONG[:6], "One of four words", *LONG[7:]]; assert _heard(tmp_path, lines, quiet=(6,)) == "" and _heard(tmp_path, lines, gone=(6,)) == ""
     lines[8] = "No."; assert "2 of its 12 lines are drowned: 'No.'" in _heard(tmp_path, lines, quiet=(6, 8))
+
+
+# ------------------------------------------------------------------ row 11: a line from far or from somebody unseen stays so when it gets better words
+from tests.test_words_24dec import asked, fresh, other      # noqa: E402,F401 - fixture
+
+@pytest.mark.parametrize("how", ["unseen", "far"])
+def test_a_reworded_line_keeps_from_where_it_is_heard(asked, setting, how):
+    from whatifs import storywords as SW
+    setting("STORY_SECOND_WORDS_ON", "TRUE"); st = fresh(); ST.spoken(st)[2]["heard"] = how; l = ST.spoken(SW.better(st, "S1"))[2]; assert l["say"] == other(3) and l["heard"] == how
