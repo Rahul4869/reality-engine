@@ -36,6 +36,12 @@ def test_the_first_picture_of_the_earlier_try_is_shown_again_and_not_bought_agai
     monkeypatch.setattr(STRG, "first", lambda path, st, ep: {"status": "pass", "why": ""}); st = first(); wd = str(tmp_path / "wd"); by, _go = pics(st); SP.frame_zero(st, "SHST", wd); assert _asked(by, "pictures") == [1]
     _stop(pics, eye, tmp_path, st, ST.pictures(st)[1:4]); new = tmp_path / "wd2"; new.mkdir(); SP.back(st, str(new)); by, _go = pics(st); same, said = SP.frame_zero(st, "SHS2", str(new)); assert _asked(by, "pictures") == [] and same is st and said["status"] == "pass"
 
+def test_a_first_picture_that_no_archive_brought_is_drawn_anew(pics, eye, tmp_path, monkeypatch):
+    from whatifs import stranger as STRG
+    monkeypatch.setattr(STRG, "first", lambda path, st, ep: {"status": "pass", "why": ""}); st = first(); by, _go = pics(st)
+    for _k in (1, 2): SP.frame_zero(st, "SHST", str(tmp_path / "wd"))
+    assert _asked(by, "pictures") == [1, 1]
+
 def test_what_is_there_is_not_counted_again(setting):
     setting("STORY_ON", "TRUE"); setting("FREE_MOTION_PROOF", "")      # every picture is bought
     st = first(); pl = STR.plan(st, spoken(st)); key = lambda shots: {x["key"]: x["inr"] for x in CG.lines("short", fmt="D", shots=shots, seconds=48)}; full = key(pl["shots"])
