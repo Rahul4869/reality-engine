@@ -1,0 +1,29 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0,1,2,3,4,5]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get install -y -q ffmpeg > /dev/null && pip install -q torch==2.4.1 --index-url https://download.pytorch.org/whl/cpu && pip install -q "transformers==4.46.3" "librosa==0.10.2.post1" "numpy<2" soundfile
+      - run: python lib/music.py ${{ matrix.shard }} 6 out
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mus-${{ matrix.shard }}
+          retention-days: 5
+          path: out
