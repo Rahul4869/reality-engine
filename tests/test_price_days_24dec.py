@@ -48,14 +48,13 @@ def test_every_reader_of_googles_price_steps_at_the_same_moment(books, s, x):
 
 @pytest.mark.parametrize("s,x", DAYS)
 def test_a_the_estimate_before_a_film_steps_with_the_day(books, s, x):
-    """Every line of a story Short that Google's Flash or voice makes, but the looks at its pictures (below); every other line stays as it is."""
-    dec, _ = month(BEFORE); now, _ = month(s); step = {"film_marks", "four_frames", "voice"}; assert step < set(now) == set(dec)
+    """Every line of a story Short that Google's Flash or voice makes; every other line stays as it is."""
+    dec, _ = month(BEFORE); now, _ = month(s); step = {"film_marks", "four_frames", "voice", "story_looks"}; assert step < set(now) == set(dec)
     for k in now: assert now[k]["inr"] == pytest.approx(dec[k]["inr"] * (x if k in step else 1), abs=0.02), k
     with at(s): assert SH.est_inr("D") == pytest.approx(sum(v["inr"] for v in now.values()), abs=0.06)      # what is said before anything is paid
 
-@pytest.mark.xfail(strict=True, reason="storyrun.py:14 LOOK_INR is typed (1.0, December's Flash rounded up): from 1 January one look is billed about Rs 1.32, so every story Short is planned about Rs 8 too cheap")
 def test_a_the_looks_at_its_pictures_are_planned_at_no_less_than_they_are_billed(books, monkeypatch):
-    billed = flash_call(monkeypatch, AFTER, "SHLOOK", 6000, 300)      # the tokens storyrun.py:14 itself names for one look
+    billed = flash_call(monkeypatch, AFTER, "SHLOOK", 6000, 300)      # the tokens storyrun.LOOK_TOK itself names for one look
     assert month(AFTER)[0]["story_looks"]["unit_inr"] >= billed
 
 def test_a_the_looks_are_planned_high_enough_until_the_last_second_of_december(books, monkeypatch):
