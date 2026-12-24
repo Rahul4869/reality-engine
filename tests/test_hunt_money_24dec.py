@@ -326,7 +326,7 @@ def test_13_failed_first_try_does_not_reduce_ready_n_or_free_shelf_room(setting,
     assert ST.ready_n(NOW) == before
     assert ST._room() == 0
 
-# 14. [D / A] storyrun._understood() replaces a film that passed story_film/story_sound with a failing film2
+# 14. [D / A] storyrun._mended() replaces a film that passed story_film/story_sound with a failing film2
 def test_14_understood_does_not_replace_passing_film_with_one_that_fails_film_or_sound(setting, monkeypatch, tmp_path):
     _shipped_story(setting)
     from whatifs import storyview as VIEW
@@ -346,11 +346,12 @@ def test_14_understood_does_not_replace_passing_film_with_one_that_fails_film_or
     monkeypatch.setattr(VIEW, "anew", lambda *a, **k: two)
     monkeypatch.setattr(SP, "once_more", lambda *a, **k: True)
     monkeypatch.setattr(SP, "make", lambda *a, **k: {"clips": [], "pictures": [], "stood_in": [], "uncut": {}})
-    monkeypatch.setattr(STR, "film", lambda *a, **k: dict(made1, path=str(p1), tag="film2"))
+    setting("PAUSED", "FALSE"); films = []
+    monkeypatch.setattr(STR, "film", lambda *a, **k: (films.append("film2"), dict(made1, path=str(p1), tag="film2"))[1])
     monkeypatch.setattr(STR, "judged", lambda *a, **k: gf2)
     monkeypatch.setattr(ST, "reopened", lambda *a, **k: None)
     sc = dict(ST.script(st), frame_zero={"status": "pass"})
-    _st, _sc, out_made, out_gf = STR._understood(st, sc, made1, gf1, v, pl, rec, "SHU01", str(wd), [])
+    _st, _sc, out_made, out_gf = STR._mended(st, sc, made1, gf1, v, pl, {}, rec, "SHU01", str(wd), []); assert films == ["film2"]      # the second film was really made
     assert ("story_sound", "its music bed is missing from the finished file") not in out_gf["failed"]
 
 # 15. [A / E] storyrun.py:383-384 + storypics.py:568: VOICE_WAITING saves first.png/first.json without back.json["pictures"], so PICS.paid() omits shot 1 and est2/need double-count it
@@ -382,7 +383,7 @@ def test_15_voice_waiting_resume_does_not_double_count_saved_first_picture(setti
 
 # --- Suspected items S1-S7 ---
 
-# 16. [S1 / A] storyrun.py:407: CG.reconcile runs before _understood() and COVER.finish(), omitting their visual costs
+# 16. [S1 / A] storyrun.py:407: CG.reconcile runs before _mended() and COVER.finish(), omitting their visual costs
 def test_16_reconcile_runs_after_understood_and_cover_finish(setting, monkeypatch, tmp_path):
     from whatifs import storycover as COVER
     _shipped_story(setting)
@@ -403,8 +404,8 @@ def test_16_reconcile_runs_after_understood_and_cover_finish(setting, monkeypatc
     monkeypatch.setattr(SP, "make", lambda *a, **k: {"clips": [], "pictures": [], "by_code": [], "looked": 0, "again": 0, "soft": {}, "stood_in": [], "uncut": {}})
     monkeypatch.setattr(SP, "spent", lambda *a, **k: None)
     monkeypatch.setattr(STR, "film", lambda *a, **k: dict(made))
-    monkeypatch.setattr(STR, "judged", lambda *a, **k: {"ok": True, "failed": [], "rows": [], "lost": {"status": "fail", "lost": ["happened"], "answer": {}}})
-    monkeypatch.setattr(STR, "_understood", lambda *a, **k: (order.append("understood"), (a[0], a[1], a[2], {"ok": True, "failed": [], "rows": [], "lost": None}))[1])
+    monkeypatch.setattr(STR, "judged", lambda *a, **k: {"ok": False, "failed": [("short_stranger", "missed")], "rows": [], "lost": {"status": "fail", "lost": ["happened"], "answer": {}}})
+    monkeypatch.setattr(STR, "_mended", lambda *a, **k: (order.append("understood"), (a[0], a[1], a[2], {"ok": True, "failed": [], "rows": [], "lost": None}))[1])
     monkeypatch.setattr(COVER, "finish", lambda *a, **k: (order.append("cover"), (c1, None))[1])
     monkeypatch.setattr(CG, "reconcile", lambda *a, **k: order.append("reconcile"))
     monkeypatch.setattr(SH, "_keep_master", lambda *a, **k: {"file": "drive:x", "sha": "abc"})
@@ -417,7 +418,7 @@ def test_16_reconcile_runs_after_understood_and_cover_finish(setting, monkeypatc
     assert order.index("reconcile") > order.index("understood") and order.index("reconcile") > order.index("cover"), order
 
 
-# 18. [S3 / D] storyrun.py:422,429: _understood() backs up only ep.mp4, leaving overwritten cover/stems on revert
+# 18. [S3 / D] storyrun.py:422,429: _mended() backs up only ep.mp4, leaving overwritten cover/stems on revert
 def test_18_understood_restores_cover_and_stems_when_film2_fails(setting, monkeypatch, tmp_path):
     _shipped_story(setting)
     from whatifs import storyview as VIEW
@@ -438,7 +439,9 @@ def test_18_understood_restores_cover_and_stems_when_film2_fails(setting, monkey
     pl = {"shots": [{"i": i, "picture": ""} for i in range(len(ST.shots(st)))], "seconds": 40.0}
     rec = {"id": "SHU02", "stranger": ""}
 
+    setting("PAUSED", "FALSE"); films = []
     def fail_film2(*a, **k):
+        films.append("film2")
         cov.write_bytes(b"COVER_V2")
         bed.write_bytes(b"BED_V2")
         raise RuntimeError("film2 crashed")
@@ -448,7 +451,7 @@ def test_18_understood_restores_cover_and_stems_when_film2_fails(setting, monkey
     monkeypatch.setattr(SP, "make", lambda *a, **k: {"clips": [], "pictures": [], "stood_in": [], "uncut": {}})
     monkeypatch.setattr(STR, "film", fail_film2)
     sc = dict(ST.script(st), frame_zero={"status": "pass"})
-    STR._understood(st, sc, made1, gf1, v, pl, rec, "SHU02", str(wd), [])
+    STR._mended(st, sc, made1, gf1, v, pl, {}, rec, "SHU02", str(wd), []); assert films == ["film2"]
     assert cov.read_bytes() == b"COVER_V1" and bed.read_bytes() == b"BED_V1"
 
 
