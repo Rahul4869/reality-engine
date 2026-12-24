@@ -84,3 +84,8 @@ The one JSON object the form asks for. MOOD: PLAYFUL, EPIC, TENDER or MYSTERY (N
 ## 9. WHAT COMES BACK FROM THE VIEWERS (filled in by the pipeline, read by you every time)
 For each of our Shorts: private moment, power, ending; the share that stayed past the first seconds; the second where most left and the beat that stood there; views at 48 hours (under 900 not fully tried, 1,500 passed, 20,000 pushed on); the three comments with most likes.
 Use it so: One film is a hint, never a rule. Avoid a way of building a beat only when viewers left at it in two or more of our films with 900 views or more. A private moment that passed 1,500 gets a NEW story from the same well within days, and one that passed 20,000 gets one a day for a week. Never the same story again.
+
+## TWO QUESTIONS BEFORE A STORY IS PAID (24 Dec, from 45 channels that broke out: A5_DEEP_RESEARCH_24DEC.md)
+1. Does everybody already know this thing (shoes, a phone, a dinner at the parents')? 2. Is there a side of it that makes them say "wait, what?" One no = the idea is changed first, not the pictures.
+Then the first picture with the sound off: can a stranger say what is going on and why it is strange? If not, it is drawn anew.
+The format stays the same from film to film (what if, for one day, our 3D look, understood in one second); the idea is what changes.

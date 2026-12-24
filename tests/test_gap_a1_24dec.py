@@ -1,5 +1,5 @@
 """GAP A, row 1 (24 Dec 2026): the free Claude credit ends on a day of its own, so the stories are written ahead on it in his pause too - the lane "story" alone, never his money, never past the day's room; each order is written three times
-and the judge keeps the best one. Fake mode, a fixed clock, no keys."""
+and the one with the fewest faults is kept. Fake mode, a fixed clock, no keys."""
 import json, re, sys
 import pytest
 from whatifs import cli, core, models as M, preprod as PP, storyshort as ST
@@ -75,17 +75,9 @@ def _tries(road, monkeypatch, *stories):
         return dict(ST.read(other(x[0]))), ["a note"] * x[1]
     monkeypatch.setattr(ST, "write", write); return left
 
-def _best(road, says): road.say["jury"] = [says] if not callable(says) else [{}]; return road
-
-def test_each_order_is_written_three_times_and_the_judge_keeps_the_best(road, setting, monkeypatch):
-    setting("STORY_AHEAD_N", "1"); left = _tries(road, monkeypatch, (1, 0), (2, 5), (3, 5)); asks = []
-    def ask(role, system, prompt, **k): asks.append((role, prompt, k["episode"])); return {"best": next(c for c in "ABC" if title(2) in prompt.split(f"FILM {c}")[1].split("FILM ")[0]), "why": "the end"}
-    monkeypatch.setattr(M, "ask", ask); got = ST.write_ahead(NOW); assert got["written"] == 1 and left == [] and [r["title"] for r in ST.rows("ahead")] == [title(2)]
-    assert len(asks) == 1 and asks[0][0] == "jury" and asks[0][2].startswith("CRD-story-") and all(title(i) in asks[0][1] for i in (1, 2, 3)) and "a note" not in asks[0][1]
-
-@pytest.mark.parametrize("says", [{}, {"best": ""}, {"best": "Z"}, None, "B", RuntimeError("away")])
-def test_a_judge_that_names_none_leaves_the_one_with_the_fewest_notes(road, setting, monkeypatch, says):
-    setting("STORY_AHEAD_N", "1"); _tries(road, monkeypatch, (1, 2), (2, 0), (3, 1)); road.say["jury"] = [says]; ST.write_ahead(NOW); assert [r["title"] for r in ST.rows("ahead")] == [title(2)]
+def test_each_order_is_written_three_times_and_the_one_with_the_fewest_faults_is_kept_with_nobody_asked(road, setting, monkeypatch):
+    setting("STORY_AHEAD_N", "1"); left = _tries(road, monkeypatch, (1, 2), (2, 0), (3, 1)); monkeypatch.setattr(M, "ask", lambda *a, **k: pytest.fail("nobody chooses between stories")); got = ST.write_ahead(NOW)
+    assert got["written"] == 1 and left == [] and [r["title"] for r in ST.rows("ahead")] == [title(2)]
 
 def test_one_order_is_one_story_also_when_a_try_is_refused_or_the_room_ends(road, setting, monkeypatch):
     setting("STORY_AHEAD_N", "1"); _tries(road, monkeypatch, ST.Held("again"), (2, 0), (3, 0)); assert ST.write_ahead(NOW)["written"] == 1 and len(ST.rows("ahead")) == 1
