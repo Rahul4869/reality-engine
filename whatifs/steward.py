@@ -56,7 +56,9 @@ def tell_account(provider, err):
     try:
         if provider == "google":                                   # ruling 9 (b): a Google billing or quota error pauses his Google credit at once (one line)
             from whatifs.org import finance as FIN
-            if FIN.google_pause(err): _ANSWERED.discard(provider)
+            paused = FIN.google_pause(err)
+            if paused: _ANSWERED.discard(provider)
+            if paused or account_fault(err) == "money": set_setting("GOOGLE_REFUSED_AT", iso())      # row 27: Google's own word, which a balance nobody told waits for (publicdoor.google_short)
         if account_fault(err) != "money": return False
         from whatifs import notify as NT
         from whatifs.dash import RECHARGE, recharge_urls
@@ -78,6 +80,7 @@ def account_ok(provider):
     Owner_Actions tab is read once a process for a provider, and again only after `tell_account` sent its card. Returns the cards closed; never raises."""
     if provider in _ANSWERED: return 0
     _ANSWERED.add(provider)
+    if provider == "google" and S("GOOGLE_REFUSED_AT"): set_setting("GOOGLE_REFUSED_AT", "")
     if provider == "google" and _google_short(): return 0          # G2: one answer of a cheap model does not make the balance hold a Short: the card stays while it is true
     if provider == "google":                                       # ruling 9 (b): a Google call works - the prepaid is above 0 and the credit counts again
         try:

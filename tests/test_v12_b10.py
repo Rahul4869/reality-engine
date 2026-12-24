@@ -382,7 +382,8 @@ def test_the_cost_table_names_every_line_and_the_shipped_month_fits():
         "RESEARCH_EST_INR": "rupees one research question is assumed to cost before any is measured",
         "DOCTOR_EST_INR": "v12 V4c (step 2; step 4's): the allowance for one doctor reading of a long video's script",
         "GOLD_PAIR_EST_INR": "v12 V4c (step 2; step 3's): the allowance for one gold pair (the lane's line of the cost model)",
-        "EXAM_CALL_EST_INR": "v12 V4c (step 2; step 3's): the allowance for one exam call (the lane's line of the cost model)"}
+        "EXAM_CALL_EST_INR": "v12 V4c (step 2; step 3's): the allowance for one exam call (the lane's line of the cost model)",
+        "STORY_AHEAD_EST_INR": "Written ahead: the allowance for one story on the credit"}
     from whatifs import costguard as CG
     unpriced = sorted(k for k in D if k.endswith("_EST_INR") and k not in inspect.getsource(CG))
     assert unpriced == sorted(NOT_A_VIDEO_LINE) and all(NOT_A_VIDEO_LINE.values()), (unpriced, sorted(NOT_A_VIDEO_LINE))

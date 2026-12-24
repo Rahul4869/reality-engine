@@ -1,0 +1,70 @@
+"""The story road: does a viewer who saw nothing but the finished film know what it told? Two viewers who miss the same two points hold it, and its weakest pictures are made once more. See docs/CURRENT/SYSTEM.md."""
+# THE NET FOR A FILM THAT IS WHOLE AND MEANS NOTHING (24 Dec 2026). The viewer is the stranger every finished Short has (stranger.look), asked three things more in that same call; one short question sets his answer beside the story's
+# own four lines (its field core). He says whether a film is UNDERSTOOD, never whether it wins: no exam against views has proven him, so one viewer alone holds nothing.
+import copy, json
+
+from whatifs.core import S, log, scrub
+from whatifs import storyshort as ST
+
+POINTS = {"happened": "what happened", "wanted": "what he wanted", "changed": "what is different at the end", "cost": "what it cost him"}
+WRONG, SHOTS = 2, 2             # so many points missed by two viewers hold the film; so many of its pictures are told anew, once
+
+SAME = """Two people speak about ONE short film. THE MAKER says what it tells. A VIEWER saw it once, on a phone, and says what he saw; he never read a word about it.
+For each point: does the viewer's answer hold the heart of what the maker says? "yes" also when it is shorter, vaguer, in other words, or found in another of his answers. "no" only when he says something else there, or nothing.
+Answer ONLY with this JSON: {"happened": "yes|no", "wanted": "yes|no", "changed": "yes|no", "cost": "yes|no"}"""
+
+ANEW = f"""A short stylised 3D film is finished, its words are spoken, its length stands. Viewers who saw it once did not understand part of it, because a picture does not SHOW it. Choose the ONE or at most {SHOTS} pictures that would make it understood without a word, and write them anew.
+For each: START = what stands in the picture when the shot begins (at most {{}} letters, complete in itself), END = what stands there when it ends. The same people in the same clothes with their colours in the same capitals, the same place, light and camera; what the missed point needs stands large and is understood at one look: a face that wants, a thing that is given up, a place that is empty now. No writing, no numbers, nothing new that the story does not have, never the end given away earlier than now.
+Answer ONLY with this JSON, an empty list when no picture could help: {{{{"shots": [{{{{"shot": 7, "start": "...", "end": "..."}}}}]}}}}"""
+
+
+def on(): return S("STORY_VIEW_ON", bool)
+
+def lines(st):
+    """The story's own four lines, or {} for a story that was written before it had them."""
+    c = st.get("core") or {}
+    return {"happened": f"{st['power']}; {c['choice']}", "wanted": c["want"], "changed": c["ending"], "cost": c["cost"]} if all(c.get(k) for k in ST.CORE) else {}
+
+def _said(a):
+    a = a if isinstance(a, dict) else {}; hap = a.get("happens") if isinstance(a.get("happens"), list) else []
+    return {"happened": "; ".join([str(a.get("about") or "")] + [str(x) for x in hap])[:700], **{k: str(a.get(k) or "")[:300] for k in ("wanted", "changed", "cost")}}
+
+def _beside(st, a, only=POINTS): return "\n".join(f"{POINTS[k].upper()}\n  THE MAKER: {lines(st)[k]}\n  THE VIEWER: {_said(a)[k] or '(nothing)'}" for k in only)
+
+def missed(st, a, ep):
+    """The points of the story this viewer did not get, in their order; None = nobody could say."""
+    from whatifs.models import ask
+    try: r = ask("story_view", SAME, _beside(st, a), max_tokens=300, temperature=0.0, episode=ep); got = {k: str(r[k]).strip().lower() for k in POINTS}
+    except Exception as e: log(f"Short {ep}: the viewer's answer was not set beside the story ({scrub(e)[:120]}): it holds nothing", "WARN", ep); return None
+    return [k for k in POINTS if got[k] == "no"] if set(got.values()) <= {"yes", "no"} else None
+
+def holds():
+    """May he hold a film? Only once the feed has said something of one story Short of ours (storycold.feed): until then nobody knows whether his word goes with views, and he only reports."""
+    from whatifs import storycold as COLD
+    try: return any(what for what, _sid, _n in COLD.films())
+    except Exception as e: log(f"the feed's answers were not read ({scrub(e)[:100]}): the cold viewer only reports", "WARN"); return False
+
+def seen(st, path, sg, ep, wd):
+    """The stranger's answer `sg` to the finished film, held ("fail", with the field lost) when he and a second viewer both miss the same WRONG points of the story."""
+    from whatifs import stranger as STRG
+    if not on() or sg.get("status") != "pass" or not lines(st): return sg
+    one = missed(st, sg.get("answer"), ep)
+    if one is None or len(one) < WRONG: return sg
+    two = STRG.look(path, st["title"], st["title"], ep, wd, waits=()); both = [k for k in one if k in ((missed(st, two["answer"], ep) if two.get("answer") else None) or [])]
+    log(f"Short {ep}: two viewers saw the finished film; missed by both: {len(both)} of {len(POINTS)} points", "WARN", ep)
+    if len(both) < WRONG: return sg
+    line = f"{sg.get('line') or 'A stranger who saw only the film.'} It missed: {'; '.join(POINTS[k] for k in both)}."
+    if not holds(): return dict(sg, line=line + " This is only noted: no story of ours has its first answer from the feed yet.")
+    return dict(sg, status="fail", why="two viewers did not understand " + " and ".join(POINTS[k] for k in both), line=line, lost=both)
+
+def anew(st, sg, ep):
+    """The story with one or two of its pictures told so that what was missed is SEEN; its words, its length and its first picture stay. None = nobody has a better one."""
+    from whatifs import storydraw as DRAW
+    from whatifs.models import ask
+    can = [k for k in ST.pictures(st) if k > 1 and not ST.laid(st, k)]; two = copy.deepcopy(st); n = 0
+    try:
+        ans = ask("story_draw", ANEW.format(DRAW.MOST), "WHAT WAS MISSED\n" + _beside(st, sg.get("answer"), sg["lost"]) + "\n\nTHE STORY\n" + ST._plain(st) + "\n\nTHE PICTURES THAT CAN BE MADE ANEW\n" + "\n".join(f"SHOT {k}\n  START: {ST.shots(st)[k - 1]['start']}\n  END: {ST.shots(st)[k - 1]['end']}" for k in can), max_tokens=3000, temperature=0.4, episode=ep)
+        for a in ans["shots"]:
+            if n < SHOTS and int(a["shot"]) in can: n += DRAW.put(two, int(a["shot"]), a.get("start"), a.get("end"))
+    except Exception as e: log(f"Short {ep}: nobody told its weak pictures anew ({scrub(e)[:120]})", "WARN", ep); return None
+    return two if n else None

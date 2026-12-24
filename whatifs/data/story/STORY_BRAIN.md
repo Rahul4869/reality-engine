@@ -36,6 +36,7 @@ And in one line: WHO WANTS WHAT, and what stands in the way? That want, shown fa
 - nobody can be won or lost.
 - it is pain for its own sake, or a lesson.
 - one drawing without sound cannot make a stranger ask what happens next; or any other film could have the same scenes; or you know nobody you would send it to.
+- the viewer would have to READ a phone or a slip of paper to understand it: let the message fly as a thing, or be spoken. And first the joy of the power, then its price.
 Keep the five that make YOU want to know what happens. Then keep the one you would tell a friend tonight.
 
 ## 3. BUILD
@@ -43,6 +44,8 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - The one the story is about is in the film before second 10, even if only from behind.
 - Two people who matter to each other, a third who upsets it. MANY SITUATIONS, ONE POWER (his item 1169): the power is shown from every side, 5 to 8 different situations and places, each with its own fun, danger or feeling; one room for a whole film was "not too engaging". Something carries us from each to the next (see NOTHING COMES OUT OF NOWHERE). Real time inside a scene.
 - EACH WAY OUT MAKES THE NEXT TROUBLE. This is the engine that holds him: BUT NOW (trouble) - SO YOU (what he does about it) - and just that opens the next BUT NOW, five to eight times, bigger each time. Situations side by side are a list; a list can be left. Test: take one beat out. If the next still makes sense, the chain is broken: rewrite. (Seen in a new channel whose second film reached 9.5 million: every cure for the giant animal breaks something else.)
+- THE BODY FEELS IT, THEN THE BODY IS SOOTHED (his hunch, item 1296; seen in all four animal films of a channel whose elephant passed 9 million in days). Each trouble lands on a body we like and in a way everybody knows from his own: knees that shake, a foot too heavy, too hot, thirsty, out of breath, a heart too loud, a blush. It is SEEN in that body and HEARD in its own sound, one or two seconds. Then the way out; then ONE TO THREE SECONDS in which the same body ENJOYS it (it walks as softly as a cat, it drinks, it breathes out, it laughs). While it still enjoys it the next trouble is already in the picture. Never pain without relief, never relief without a new question. No blood, no cruelty: it hurts like a stubbed toe or a lump in the throat.
+- THE PICTURE IS THE ANSWER, THE SOUND IS THE DEED (item 1297). Muscle and bone are shown because the question is about the body; for a wish or a secret it is the face, the hand, the thing that gives it away. Two tests for each beat: SOUND OFF: is the trouble understood from the picture alone? PICTURE OFF: does the sound say what happens and how it feels? If a picture is beautiful but could stand in any other story, it is the wrong one.
 - YOU are the one who does it, from the first word: "You wake up...", never "Kevin wakes up...".
 - FIRST SENTENCE = what somebody DOES this second, never a mood ("a chilling silence fell..."). FIRST PICTURE = one whole thing, bright, read at one glance, with the event in it. The same story with the same words kept 55 of 100 with such a picture and 13 with a dark, puzzling one.
 - THE TITLE QUESTION comes back in the middle, at the worst moment ("So why doesn't it...?").
@@ -74,6 +77,11 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
   (6) It stops there, on a line of one to four words. No after-glow, no moral. 40 to 50 seconds.
   Test: tell it without the rule. If a story is left, the rule was only decoration. Then: what does he HIDE, and who will see it?
 - HIS ONE WEAKNESS, the same in every film: HE THINKS NOBODY COULD LIKE HIM AS HE IS. So he hides, polishes, saves, buys, tries again. The power of the day pulls the cover off, and it is the hidden, clumsy part that somebody loves. Never said aloud, never a moral. WHO finds him differs in each film (Maya, a street, a grandmother, his mother, a child, a boss), so the endings are never the same.
+- WHO HE IS, the same in every film: HE IS KIND, AND TRIES TO LOOK COOLER THAN HE IS. Every power makes that pretending impossible. SEEN in the first ten seconds (he grins that he is fine while his feet leave the floor), given up at the turn, never said aloud.
+- THE TURN IS HIS OWN CHOICE, and it costs him something he wants. What he gives up was seen to matter to him before he gives it up. If it only happens to him, or costs nothing, write the turn anew.
+- A SECOND QUESTION opens before second 3, while the first still stands (what lifted him off the chair? and he denies it and shoots higher: how does he ever get down?).
+- THE NARRATOR SAYS only what cannot be seen: the rule, a thought, a time. A line that names what the picture shows is cut.
+- THE LOST ORANGE SOCK lies or hangs somewhere once in every film, doing something a little impossible. The viewer sees it, he does not, and nobody speaks of it.
 
 ## 4. THE END is the best moment of the film, and it sends him back to the start
 - The last line changes what the first picture meant. Plant it in the first second in plain sight, unmentioned. A viewer who goes back must find it there.
@@ -82,6 +90,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - After the turn one last short deed or laugh, then stop at once.
 
 - ONE LAST LINE, the same in every film of a set, short, true, and good to say back. It is what people write under the film and send on.
+- HE DREAMS ON (item 1137). When a film about a power or a wish stops, the viewer is already inside his own version: what would I do with it, and for whom? So at least once the power does good for somebody else in a case everybody could have himself (a dog on the road, a grandmother's stairs), and he is thanked for it; the end leaves room for the viewer's own case and never tells him what to think.
 
 ## 5. WORDS
 "You", present tense, short sentences a tired stranger gets at once. About 3 words a second while he speaks (counted: hits 3.0, flops 2.45), never faster; the silences are placed on purpose. Over the whole film that comes to 2 to 2.5. Leave the biggest moment, and the breath before it, without words. One line people will quote, and it is not a lesson.
@@ -100,4 +109,4 @@ PRIVATE MOMENT (one line). TITLE (no "for one day", no "24 hours"). THE PLANT (w
 
 ## 9. WHAT COMES BACK FROM THE VIEWERS (filled in by the pipeline, read by you every time)
 For each of our Shorts: private moment, power, plant, ending; the share that stayed past the first seconds; the second where most left and the beat that stood there; views at 48 hours (under 900 not fully tried, 1,500 passed, 20,000 pushed on); the three comments with most likes.
-Use it so: a beat where many left is never built that way again. A private moment that passed 1,500 gets a NEW story from the same well within days, and one that passed 20,000 gets one a day for a week. Never the same story again.
+Use it so: One film is a hint, never a rule. Avoid a way of building a beat only when viewers left at it in two or more of our films with 900 views or more. A private moment that passed 1,500 gets a NEW story from the same well within days, and one that passed 20,000 gets one a day for a week. Never the same story again.

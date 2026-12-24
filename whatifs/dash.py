@@ -109,7 +109,7 @@ def _docket():
         late = two and NT.overdue(r)                                          # DASH1 L (4): past its deadline - no live tap, never "in now": what happens, in words
         tap = "" if late else NT.tap_words(r)                                # DASH1 B1: what each tap changes and costs, and what no tap means
         cards.append({"id": r["id"], "kind": kind, "title": txt[:90], "why": (txt if r.get("kind") == "idea" or two else txt[:400]) + (" " + tap if tap else ""),      # TOOLS PART B W2: `_text` cut it already, never half a sentence
-                      "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": r.get("expires_at") or "",
+                      "default_label": NT.overdue_words(r) if late else r.get("default_action") or "Nothing happens", "default_at": NT.deadline(r),
                       "window_h": round((exp - created).total_seconds() / 3600) if exp and created else 0, "verbs": {} if late else verbs,
                       **({"links": _links(r)} if two else {}), **({"overdue": True} if late else {})})
     return cards if two and NT.cards_on() else cards + _own_cards(st, two)      # CARDS 1: the docket is "Needs you", row for row; the two cards the page builds itself are his optional taps (`_optional`)
@@ -316,6 +316,11 @@ def _whole_line():
     if n >= m: return f"Whole-story Shorts this month: the money carries all {m}." + ws9
     return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}." if x > 0 else "") + ws9
 
+def _first_try():
+    from whatifs import storytries as TRY
+    try: return TRY.line()
+    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN"); return ""
+
 def _money():
     from whatifs import governor as G
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
@@ -347,6 +352,7 @@ def _money():
             "read_line": whole.get("read", ""),
             "reserve_line": res_line,
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
+            "first_try": _first_try(),
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
             "modes": _modes()}
 
@@ -404,8 +410,9 @@ def _alarms(two):
     rows = [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r)]      # DASH1 L: one past its lapse is listed nowhere
     def said(r):                                                             # DASH1 L: a live alarm with taps says what each does and what no tap does, and when
         tap = "" if NT.tap_gone(r) else NT.tap_words(r); t = parse_iso(r.get("expires_at"))      # REST W3: a protective row keeps its taps while open
-        return (" " + tap + (f" If you don't tap: {str(r.get('default_action')).rstrip('.')} {NT.his_time(t)}." if r.get("default_action") and t and not NT.overdue(r) else "")) if tap else ""
-    return [{"id": r["id"], "kind": r.get("kind"), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else "") + said(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
+        on = f" Meanwhile: {str(r['default_action']).rstrip('.')}." if NT.stand(r) and r.get("default_action") else ""      # 24 Dec 2026: a stop says what goes on
+        return on + ((" " + tap + (f" If you don't tap: {str(r.get('default_action')).rstrip('.')} {NT.his_time(t)}." if r.get("default_action") and t and not NT.overdue(r) else "")) if tap else "")
+    return [{"id": r["id"], "kind": r.get("kind"), "name": NT.headline(r), "hushed": NT.hushed(r), "title": _text(r, 90), "text": _text(r) + (" " + NT.overdue_words(r) if NT.overdue(r) else "") + said(r), "count": int(_f(r.get("count"), 1) or 1), "last_at": r.get("last_at") or r.get("created") or "", "links": _links(r),
              "buttons": {} if NT.tap_gone(r) else {str(lbl)[:24]: f"ACT|{r['id']}|{i}" for i, (lbl, _v) in enumerate(json.loads(r.get("buttons") or "[]"))}}
             for r in sorted(rows, key=lambda x: str(x.get("created") or ""), reverse=True)]
 
@@ -434,10 +441,10 @@ def asks_him(r):
     return PL.changes(r) or (k in PL.BY_LINK and bool(_links(r)))
 
 def _need_row(r):
-    from whatifs import plain as PL
+    from whatifs import notify as NT, plain as PL
     kind = "merge" if r.get("kind") == "build_ready" else r.get("kind")
     w = PL.words(r)
-    return {"id": r["id"], "kind": kind, **w, "due": r.get("expires_at") or "", "created": r.get("created") or "", "verbs": _act_verbs(r), "links": _links(r), "text": _text(r)}
+    return {"id": r["id"], "kind": kind, **w, "due": NT.deadline(r), "created": r.get("created") or "", "verbs": _act_verbs(r), "links": _links(r), "text": _text(r)}
 
 def recharge_key(r):
     """The key a provider's balance goes by on both screens: "bal:<its id on the page>", of a "recharge" row or of a balance row."""
@@ -474,7 +481,7 @@ def _optional_list(two):
         if not NT.optional(r) or f"pick-{r.get('episode_id')}" in built and r.get("kind") == "title_pick" or faces and r.get("kind") == "sheets_review": continue      # their own card is drawn in their place
         ref, title = titles.get(str(r.get("episode_id") or ""), ("", ""))
         out.append({"id": r["id"], "kind": r.get("kind"), "of": ref, "title": title or NT.name(r.get("kind")), "name": NT.name(r.get("kind")), "text": _text(r, 300), "leave": str(r.get("default_action") or ""),
-                    "at": r.get("expires_at") or "", "verbs": _verbs(r), "links": _links(r)})
+                    "at": NT.deadline(r), "verbs": _verbs(r), "links": _links(r)})
     for c in own:
         out.append({"id": c["id"], "kind": c["kind"], "of": c["id"][len("pick-"):] if c["kind"] == "pick" else "", "title": c["title"], "name": c["title"], "text": c["why"], "leave": c["default_label"], "at": c["default_at"],
                     "verbs": c["verbs"] if c["kind"] == "sheets" else {}, "links": [], "card": c if c["kind"] == "pick" else None})
@@ -641,8 +648,7 @@ def _plain_plan(now=None):
     out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f} for AI and services. {AI.month_tile(now)}")
     if PU.on(now):
         w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
-        end = dt.date.fromisoformat(PU._until())
-        out.append(f"The push runs until {end.day} {end:%b}: {w} Shorts a week, a winner followed daily.")
+        out.append(f"The push runs {PU.till()}: {w} Shorts a week, a winner followed daily.")
     y = _yardstick(now)                                                          # DASH1 Y: his 15-day yardstick, one line while it stands
     if y: out.append(y)
     return [l.replace("*", "") for l in out][:6]
@@ -831,6 +837,13 @@ def alarm_on_top(row, kv=None):
     return _put_snapshot(kv, snap)
 
 # ------------------------------------------------------------------ taps
+def encrypt(obj, key_b64=None):
+    """As worker.js reads it (its decrypt): the relay key both sides hold."""
+    import os
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    iv = os.urandom(12); ct = AESGCM(base64.b64decode(key_b64 or env("WA_RELAY_KEY"))).encrypt(iv, json.dumps(obj).encode(), None)
+    return {"c": base64.b64encode(ct).decode(), "n": base64.b64encode(iv).decode()}
+
 def decrypt(payload, key_b64=None):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     key = base64.b64decode(key_b64 or env("WA_RELAY_KEY"))
@@ -1163,10 +1176,13 @@ def _released_shorts():
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
             for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
 
-def _verdict(v, peers):
-    """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet."""
+def _verdict(v, peers, kind=""):
+    """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet. A Short under YouTube's first test is neither good nor bad, and no measure for others."""
+    from whatifs.lifetime import STEP_TESTED
     if v is None: return "Waiting"
-    read = [p for p in peers if p is not None]
+    low = STEP_TESTED if kind == "short" else 0
+    if v < low: return "Not tested yet"
+    read = [p for p in peers if p is not None and p >= low]
     if len(read) < 3: return ""
     med = statistics.median(read)
     if med <= 0: return ""
@@ -1242,7 +1258,7 @@ def _videos():
     from whatifs import owner_view as OV
     if not nxt and OV.next_story(now): nxt = {"episode": "", "title": OV.next_story(now)[:90], "kind": "short", "slot": "", "steps": []}      # while every Short is a story: the next one, without an hour that nobody has promised
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), life=_life(x["id"]),
+    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)

@@ -109,7 +109,7 @@ def watchdog_settled(row):
     from whatifs.org import memos as MEM
     if paused(): return "the pipeline is paused and its watchdog rests with it"
     age = MEM.watchdog_age_h()
-    return "the watchdog ran again" if age is not None and age <= 6 else ""
+    return "the watchdog ran again" if age is not None and age <= MEM.WATCHDOG_LATE_H else ""
 
 def currency_settled(row):
     """22 Dec 2026: the WhatsApp account's currency (wa.currency_watch, read every day) is the rupee now."""

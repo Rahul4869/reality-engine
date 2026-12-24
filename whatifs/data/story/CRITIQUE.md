@@ -10,3 +10,4 @@
 - 13 not guessed too early; rather not understood: two rings in ten seconds, his first shown at the very end. And she had felt all day that he loves her, so why was she scared? Now she has felt him doubt.
 - The machine's voice: "And in the middle of her meeting, she gets your butterflies", "But your brain makes a whole movie", "She's as scared as you are. Because she has one too" (tells what the picture shows).
 - Without sound: 1, 5, 8, 9, 13 were clear; 7 (twice), 11 and 12 were not. In version 2 the captions are still needed for 7 and 10.
+- Worst of all, name it at once: facts read over pictures while nothing happens to YOU; a gag with a borrowed warning; two comparisons in one line; a sight nobody can picture.

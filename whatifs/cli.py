@@ -161,12 +161,17 @@ def main():
     if cmd == "special" and _special_kind(sys.argv) not in SPECIAL_KINDS:      # M0: an unknown kind is refused before the pause, an import or a key is read
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
+    try: own = float(sys.argv[sys.argv.index("--own") + 1]) if "--own" in sys.argv else 0.0      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
+    except (ValueError, IndexError): own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
     from whatifs import cellmoves as CELLS; CELLS.first_job(cmd)      # the open rows, row 15 (23 Dec 2026): the new settings of a Merge reach his Sheet before the first job works with them, paused or not
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if rehearse and not (trial and _paused()):
             print("refused: --rehearse makes one trial Short (special --kind short) and only while the pipeline is paused - nothing was made, nothing was paid"); return
+        if "--own" in sys.argv:
+            from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
+            if not (trial and 0 < own <= MOST): print(f"refused: --own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f} - nothing was made, nothing was paid"); return
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
             from whatifs.publicdoor import felt_lock; why_t = felt_lock()
             if why_t: print(f"refused: {why_t} - nothing was made, nothing was paid"); return
@@ -324,10 +329,11 @@ def main():
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
-                from whatifs import judgejob as JJ; print(json.dumps(JJ.here())); flush_log(); return
+                from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
-                out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}))
+                out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}), **({"own": own} if trial and own > 0 else {}))
+                if not trial: from whatifs import silence as SIL; SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
                 from whatifs import judgejob as JJ; JJ.here(str(out_s.get("id") or "") if trial and out_s.get("made") else "")            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting

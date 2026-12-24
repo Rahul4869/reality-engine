@@ -130,7 +130,7 @@ def test_a_batch_answer_names_its_model(monkeypatch):
     ended = types.SimpleNamespace(json=lambda: {"processing_status": "ended", "results_url": "u"})
     result = types.SimpleNamespace(text=json.dumps({"result": {"type": "succeeded", "message": {"content": [{"type": "text", "text": json.dumps({"findings": []})}], "usage": {}, "stop_reason": "end_turn"}}}))
     gets = [ended, result]; monkeypatch.setattr(M.requests, "get", lambda *a, **k: gets.pop(0))
-    monkeypatch.setattr(M, "claude_usd", lambda fam, u: (0.0, 0.0, {"in": 0, "read": 0, "w5": 0, "w1h": 0, "out": 0}))
+    monkeypatch.setattr(M, "claude_usd", lambda fam, u, *a: (0.0, 0.0, {"in": 0, "read": 0, "w5": 0, "w1h": 0, "out": 0}))
     monkeypatch.setattr(M, "cost", lambda *a, **k: None); monkeypatch.setattr(M.CACHE, "record", lambda *a, **k: None); monkeypatch.setattr(M.time, "sleep", lambda s: None)
     M.ask_batch("auditor", "s", "p"); assert M.last_call()["role"] == "opus"          # CR-2C F3: the K2 void check reads this
 

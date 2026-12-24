@@ -23,7 +23,8 @@ def dispatch(workflow, inputs, ref="main"):
     if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
     else:
         import requests
-        r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
+        try: r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
+        except requests.RequestException as e: log(f"dispatch {workflow}: no answer ({type(e).__name__})", "WARN"); _unanswered(workflow); return False
         ok = r.status_code < 300
         if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _refused(workflow, r.status_code)
     if ok: _accepted(workflow)
@@ -35,14 +36,28 @@ REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials",
                 "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "checks.yml": "the checks of a merged change"}
 REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
 
+def _starts(workflow, n):
+    """Cell STARTS_UNANSWERED: how many starts of this job in a row got no answer (n = None: one more; 0: it was answered)."""
+    try: d = json.loads(S("STARTS_UNANSWERED") or "{}")
+    except ValueError: d = {}
+    was = int(d.get(workflow) or 0); d[workflow] = was + 1 if n is None else n
+    if d[workflow] != was: set_setting("STARTS_UNANSWERED", json.dumps({k: v for k, v in d.items() if v}))
+    return d[workflow]
+
+def _unanswered(workflow):
+    """24 Dec 2026 (51 Shorts in a row were not started, a WARN line each): one dropped line is no fault, the second in a row is told like a refusal."""
+    if _starts(workflow, None) >= 2: _refused(workflow, None)
+
 def _refused(workflow, code):
-    """A start GitHub refused (an answer of 300 or more): ONE alarm a workflow says what does not run and why, in plain words - never only a WARN line.
+    """A start GitHub refused (an answer of 300 or more; None: it did not answer): ONE alarm a workflow says what does not run and why, in plain words - never only a WARN line.
     The tick tries again at its next run; the alarm stays one row (its key) and leaves by itself when a start is accepted (_accepted). Never raises."""
     try:
         from whatifs import notify as NT
         what = REFUSED_WHAT.get(workflow, f"the job {workflow}")
-        NT.send("pipeline_stop", f"GitHub refused to start {what} (it answered {int(code)}). Until GitHub accepts, it does not run; the pipeline asks again at every run. "
-                "The usual cause is the pipeline's GitHub key: expired, or missing a right. This message leaves by itself once GitHub accepts.",
+        NT.send("pipeline_stop", (f"GitHub did not answer when it was asked to start {what}, more than once in a row. Until it answers, that job does not run; the pipeline asks again at every run. "
+                "This is nearly always a fault at GitHub that passes. This message leaves by itself once a start is taken." if code is None else
+                f"GitHub refused to start {what} (it answered {int(code)}). Until GitHub accepts, it does not run; the pipeline asks again at every run. "
+                "The usual cause is the pipeline's GitHub key: expired, or missing a right. This message leaves by itself once GitHub accepts."),
                 tier="now", urgent=True, dedupe_key=REFUSED_KEY + workflow)
     except Exception as x: log(f"the refused start of {workflow} was not told: {scrub(x)[:120]}", "WARN")
 
@@ -50,6 +65,7 @@ def _accepted(workflow):
     """A start GitHub accepted closes the alarm of an earlier refusal of the same workflow (FACE2 F5: the point that saw the cause gone closes it)."""
     try:
         from whatifs import notify as NT
+        _starts(workflow, 0)
         if any(r.get("dedupe_key") == REFUSED_KEY + workflow for r in NT.open_rows()): NT.close_key(REFUSED_KEY + workflow, "GitHub accepted the start")
     except Exception as x: log(f"the refusal alarm of {workflow} was not closed: {scrub(x)[:120]}", "WARN")
 

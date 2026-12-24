@@ -7,6 +7,8 @@ from whatifs import checkpoint as CK
 # never read from strategy.text_of, so a text_of that drops or garbles the sentence fails the rehearsal and tests/test_v12_u1fix_256.py
 STRATEGY_TOLD_TAIL = ". It should move the Shorts views that count: the views a Short holds in its first days up. Nothing to do - tap Undo to take it back."
 
+OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE"}      # NAMED test settings (24 Dec 2026): the story road is what ships; the rehearsal, the demo, the sweep and the simulator's older lives walk the older road beside it (tests/test_ships_24dec.py)
+
 class ToneVoice:
     SR = 24000
     def __init__(self): self.packs = {"NARRATOR": 150}; self.pack = 150
@@ -221,6 +223,7 @@ def run(ep_id=None):
         from whatifs.voice_lab import main as voices
         replay.enter_context(replaying(ep_id))                               # U1 J 202: a past id is judged as made on this Sheet (nothing for a new id)
         MG.setup(); print("setup ok")
+        for k, v in OLD_ROAD.items(): set_setting(k, v)
         from whatifs import publicdoor as PD81; assert PD81.felt_lock(), "a new Sheet lets a Short be paid before he felt a scene"
         set_setting("SCENE_FELT_OK", "TRUE"); assert not PD81.felt_lock()      # his own act (item 1081): the rehearsal's owner felt one, or it would make no Short
         DOOR_REAL[0] = stand_in_judge(replay); print("stand-in film judge ok")             # JOB 26 T11/T12: no start without a calibrated judge, nothing public without its pass

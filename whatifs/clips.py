@@ -263,8 +263,9 @@ def review(now=None):
     if rr:
         was = json.dumps(rr, sort_keys=True); nr = refresh(rows=rr, save=False)
         if json.dumps(nr, sort_keys=True) != was: set_setting("RESTYLE_MODELS", json.dumps(nr))
+    from whatifs import scout as SC
     for r in rows:
-        if not r.get("stale"): continue
+        if not r.get("stale") or r["id"] in SC._listed().get("models", {}): continue      # a price that is followed every day (scout.prices) is told there, in its own words
         try:
             from whatifs import notify as NT
             NT.send("clip_price", f"The price list of {r.get('name') or r['id']} changed ({r['stale']}). The estimates keep the price read on {r.get('read')} "

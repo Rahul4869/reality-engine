@@ -1,7 +1,7 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import csv, datetime as dt, html, io, json, os, re, statistics, zipfile
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
+import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics, zipfile
+from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
 EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
@@ -36,7 +36,11 @@ def _policy_answer(row, choice):
     if c == "RESUME":
         from whatifs.manage import paused
         if paused(): set_setting("RESUMED_AT", now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"))      # K2: only a Resume that ends a pause (a late tap on an old card forgives nothing)
-        set_setting("PAUSED_UNTIL", ""); set_setting("PAUSED", "FALSE"); return "resumed"
+        set_setting("PAUSED_UNTIL", ""); set_setting("PAUSED", "FALSE")
+        try:                                                              # row 28: the one question about the count after the push's last day comes with his Resume
+            from whatifs import push as PU; PU.ask_end()
+        except Exception as x: log(f"the card about the push's end was not sent: {scrub(x)[:120]}", "WARN")
+        return "resumed"
     if c == "PAUSE":                                                      # U3Q-320: the untold finding's card on a running channel - his tap holds it 7 days, as guardian would have
         from whatifs.manage import hold_scheduled
         set_setting("PAUSED_UNTIL", (now_utc() + dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")); return f"paused 7 days ({hold_scheduled('policy watch')} scheduled video(s) held)"
@@ -62,7 +66,7 @@ def retired(item):
     """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS): it is skipped everywhere."""
     return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS
 
-READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
+READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH", "G_REFRESH_YT")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
 _ROW_KEY = re.compile(r"\(([A-Z][A-Z0-9_]+)")
 
 def row_key(item):
@@ -118,6 +122,50 @@ def expiry_check(now=None):
                 break
     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
     return sent + und
+
+RELAY = "Relay key (GH_DISPATCH_TOKEN, Cloudflare)"
+CLOCK_SILENT_H = 1.0      # it looks every ten minutes
+CALLS = {"refused": "Your pipeline stands still: GitHub does not take its starts, so no film is made or posted now. Often GitHub has a fault that passes by itself; the outside clock tries again every 10 minutes. "
+                    "Only if this message comes again tomorrow: look on github.com under Settings, Billing whether a payment is open; else the pipeline's GitHub key has ended: ",
+         "silent": "Your pipeline stands still: for 3 hours none of its runs has ended well, so no film is made or posted now. The outside clock starts it again by itself. "
+                   "Only if this message comes again tomorrow: open the pipeline on github.com, page Actions; the newest red line says why."}
+
+def clock_letter(kv):
+    """What the outside clock calls him with when nothing here runs any more (worker.js, callHim): finished words for both cases and the roads, WhatsApp and e-mail. It is encrypted with the relay key both sides hold, and written
+    only when a word or a key changed. What lies there can be read by whoever gets into the clock's account, so it holds only keys that send a message: WhatsApp's, and G_REFRESH_MAIL, which sends mail and does nothing
+    else. Without that key there is no mail road: G_REFRESH opens his channel and his Sheet and is never put in (help desk 4, 24 Dec 2026)."""
+    from whatifs import dash as DS, publish as PUB, wa as WA
+    from whatifs.core import TK, google_form, S
+    if not env("WA_RELAY_KEY"): return
+    how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)
+    say = {"refused": CALLS["refused"] + how.rstrip(".") + ".", "silent": CALLS["silent"]}; to = S("OPERATOR_EMAIL"); roads = {}
+    if WA.configured(): roads["wa"] = {"url": f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/messages", "auth": env("WA_TOKEN")}
+    if to and env("G_REFRESH_MAIL"): roads["mail"] = {"at": f"https://oauth2.googleapis.com/{TK}", "form": google_form(env("G_REFRESH_MAIL")), "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"}
+    sha = hashlib.sha256(json.dumps([say, roads, to, env("OWNER_WA"), env("WA_RELAY_KEY")], sort_keys=True).encode()).hexdigest()[:16]
+    if not roads or S("CLOCK_LETTER_SHA") == sha: return
+    letter = dict(roads, **{k: {"wa": {"messaging_product": "whatsapp", "to": env("OWNER_WA"), **WA.open_body(WA.OPEN_LABELS["alarm"], t, "OPEN|alarms")},
+                                "raw": base64.urlsafe_b64encode(PUB.email_mime(to, "URGENT: your pipeline stands still", f"<p>{t}</p>").as_bytes()).decode()} for k, t in say.items()})
+    if kv.put("wd_letter", json.dumps(DS.encrypt(letter))) < 300: set_setting("CLOCK_LETTER_SHA", sha)
+
+def clock_check():
+    """Row 35 (24 Dec 2026): the outside clock (mission_control/worker.js) starts the jobs GitHub starts late and carries his taps, both with one
+    GitHub key whose end cannot be read. When GitHub refuses that key as ended (401) the clock writes it in its own store and tells nobody: read
+    here at every tick, told on one card, which leaves by itself once the key works again. EACH CLOCK WATCHES THE OTHER (24 Dec 2026): the outside clock
+    that has not looked for CLOCK_SILENT_H is told here; that no run of ours ends well is told by the outside clock, with the letter left for it here."""
+    from whatifs import dash as DS, notify as NT
+    kv = DS._kv(); was = json.loads((kv.get("wd_status") if kv else "") or "{}"); seen = str(was.get("seen") or ""); key = f"expiry|{RELAY}|ended"
+    if kv: clock_letter(kv)
+    at = parse_iso(re.sub(r"\.\d+Z$", "Z", str(was.get("at") or ""))); quiet = (now_utc() - at).total_seconds() / 3600 if at else 0.0
+    if at and quiet <= CLOCK_SILENT_H: NT.close_key("pipeline_stop|clock_silent", "the outside clock looks again")
+    elif at:
+        NT.send("pipeline_stop", f"The outside clock, which starts the pipeline on time, has stood still for {quiet:.0f} hour{'s' if round(quiet) != 1 else ''}. GitHub's own clock goes on, but often hours late, so Shorts may go out late. "
+                "It lives in your free Cloudflare account: open Cloudflare, Workers, re-relay, Settings, Triggers: the Cron Trigger that runs every 10 minutes must stand there; if it is gone, add it again.",
+                default="GitHub's own clock goes on", dedupe_key="pipeline_stop|clock_silent")
+    if seen in ("runs", "none"): NT.close_key(key, "the key works again")
+    if seen != "http 401": return
+    how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)
+    NT.send("expiry", f"The key that lets your taps start a job has ended: your taps on the dashboard and on WhatsApp wait, and Shorts may go out late. How to renew: {how}", [("Done", "RENEWED")], tier="now", urgent=True,
+            default="your taps wait until it is renewed", expires_h=72, dedupe_key=key)
 
 def renewed(r):
     """FACE2 F6: True when his Done ("RENEWED") was given for the date this calendar row holds now (tag renewed:<date>); a new date typed in its

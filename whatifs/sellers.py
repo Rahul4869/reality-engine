@@ -1,6 +1,6 @@
 """STAGE 1 D4: the ONE door a form-D Short buys a picture or a clip through - the sample-maker's kinds, the money door first, the Cost_Log row by its state. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, os
+import hashlib, os, threading
 from whatifs.core import FAKE, cost, scrub
 from whatifs import samplekinds as SK
 
@@ -20,6 +20,15 @@ def item(kind):
     return ITEMS.get(k["ext"]) or ("eleven_sound" if kind == "music_1min" else "gemini_tts" if k["provider"] == "google" else "eleven_tts")
 
 def units(kind): return SECONDS.get(kind, 1)
+
+def _today(kind):
+    """What the seller asks today against the day our price was typed (scout.moved: fal's own list, read once a day)."""
+    from whatifs import scout as SC
+    return SC.moved(SK.KINDS[kind]["model"]) if SK.KINDS[kind]["provider"] == "fal" else 1.0
+
+def usd(kind):
+    """USD one piece of the kind is counted at before it is bought: its bound, at today's price."""
+    return float(SK.KINDS[kind]["bound"]) * _today(kind)
 
 def door(kind):
     """(ok, why) BEFORE the seller is asked - the door media's own calls ask: fal's (the month's cap, fal's balance) for a kind fal sells, the
@@ -54,22 +63,26 @@ def _stand_in(kind, text, path, start, seed):
         for p in (first, path + ".src.jpg"):
             if os.path.exists(p): os.remove(p)
 
+_BOOKED = threading.local()      # .inr: what the last buy of this thread put on the books
+def booked_inr(): return getattr(_BOOKED, "inr", None)
+
 def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     """ONE buy of a sample-maker kind (samplekinds.KINDS) for the Short `ep`: the file is written to `path`, which is returned. Order: the money
     door (a shut door raises, nothing is sent), then samplekinds.call (it never books), then the Cost_Log row by its state - paid: what it cost;
     unsettled (it may be billed, no file came): the kind's bound, marked unsettled, and Unsettled is raised; failed (nothing billed): no row, and
     it raises. start and each of refs = a picture file (or its (bytes, mime)). Offline (WI_FAKE): a stand-in, the row at Rs 0, no call."""
     if kind not in SK.KINDS: raise ValueError(f"{kind!r} is not a kind of the sellers' table")
-    k = SK.KINDS[kind]
+    k = SK.KINDS[kind]; _BOOKED.inr = None
     if FAKE:
         _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
-    r = SK.call(kind, text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    from whatifs import governor as G, outbook as OB
+    with G.holding_usd(usd(kind), item(kind), k["provider"], ep): r = SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     if r["state"] != "paid" or not r.get("data"):
-        cost(item(kind), k["provider"], units(kind), k["bound"], ep, model=r.get("model") or k["model"], basis="unsettled")
-        raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {k['bound']:g}")
-    cost(item(kind), k["provider"], units(kind), float(r["usd"]), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
+        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
+        raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
+    _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
     with open(path, "wb") as f: f.write(r["data"])
     return path

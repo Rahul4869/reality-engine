@@ -3,7 +3,7 @@ import datetime as dt, os
 import pytest
 from whatifs import core, drift as DR, governor as G, notify as NT, publish as PUB, release as REL, sellers as SL, seo as SEO, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST
 from tests import test_story_pics as TP, test_story_run as TR
-from tests.test_second_channel_key import CELL, _film, _opens, _went_up
+from tests.test_second_channel_key import CELL, _film, _opens, _went_up, written_down      # noqa: F401 - fixture
 from tests.test_story_pics import Maker, eye, first, scene, bad      # noqa: F401 - fixture
 from tests.test_story_run import NOW, H, quick, road      # noqa: F401 - fixture
 
@@ -35,7 +35,7 @@ def test_while_either_key_is_silent_nothing_is_marked_and_nothing_goes(monkeypat
     assert said == [] and core.S(CELL) == ""
 
 def test_a_key_that_opens_another_channel_than_the_old_one_is_marked_by_the_first_film_itself(monkeypatch, tmp_path, said, newkey):
-    _opens(monkeypatch, "UC-two", old="UC-one"); assert core.S(CELL) == "" and _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"] and core.S(CELL) and said == []
+    core.set_setting("YT_CHANNEL_OURS", "UC-two"); _opens(monkeypatch, "UC-two", old="UC-one"); assert core.S(CELL) == "" and _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"] and core.S(CELL) and said == []
 
 def test_the_word_about_another_channel_names_both_cases(monkeypatch, tmp_path, said):
     _opens(monkeypatch, "UC-one"); PUB.mark_channel(); _opens(monkeypatch, "UC-two")
@@ -131,12 +131,12 @@ def test_one_film_never_passes_the_bought_films_own_price_and_every_shot_gets_it
 
 def test_inside_the_trial_its_own_stop_is_asked_too(monkeypatch):
     monkeypatch.setattr(STR, "_pays", lambda *a: (True, "")); monkeypatch.setattr(SH, "_TRIAL", {"SHT"}); monkeypatch.setattr(G, "trial_left_inr", lambda making=False: 300.0)
-    assert STR.rest("SHT", 299.0)[0] is True and STR.rest("SHT", 301.0)[0] is False and STR.rest("SHX", 301.0)[0] is True
+    assert STR.rest("SHT", 299.0)[0] is True and STR.rest("SHT", 301.0)[0] is False; monkeypatch.setattr(G, "trial_left_inr", lambda making=False: None); assert STR.rest("SHX", 301.0)[0] is True
 
 def test_a_film_that_waits_for_the_machine_loses_no_try_and_he_is_told_once_a_month(quick, monkeypatch, said):
-    monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(SP.Held(f"{SH.WAITS}: Rs 600 for the rest, Rs 90 left"))); monkeypatch.setattr(SP, "save", lambda *a: None); names = set()
-    for i in range(ST.FIRST_TRIES + 2): r = TR.go(now=NOW + H(24 * i)); assert r["ok"] is False and r.get("held"); names.add(next(x["title"] for x in core.store().rows("Specials") if x["id"] == r["id"]))
-    assert names == {first()["title"]}; mine = [k for k, _t in said if "waits" in k]; assert len(set(mine)) <= 2 and mine
+    monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(SP.Held(f"{SH.WAITS}: Rs 600 for the rest, Rs 90 left"))); monkeypatch.setattr(SP, "save", lambda *a: None); names = []
+    for i in range(4): r = TR.go(now=NOW + H(24 * i)); assert r["ok"] is False and r.get("held"); names.append(next(x["title"] for x in core.store().rows("Specials") if x["id"] == r["id"]))
+    assert names == [first()["title"]] * 2 + [first(1)["title"]] * 2; mine = [k for k, _t in said if "waits" in k]; assert len(set(mine)) <= 2 and mine
 
 
 def _one(monkeypatch, tmp_path):

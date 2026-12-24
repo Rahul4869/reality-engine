@@ -101,7 +101,7 @@ def _preflight_mail(why):
     day = now_utc().strftime("%Y-%m-%d")
     if S("PREFLIGHT_MAIL_DAY") != day:
         set_setting("PREFLIGHT_MAIL_DAY", day)
-        NT.mail("pipeline_stop", "Production paused: a health check failed", dedupe_key=f"pipeline_stop|preflight|{day}", html=f"<p>Nothing was spent. A free pre-flight check found: {why}.</p><p>It is checked again every half hour and production starts by itself once it is green. "
+        NT.mail("pipeline_stop", "Production paused: a health check failed", dedupe_key="pipeline_stop|preflight|open", html=f"<p>Nothing was spent. A free pre-flight check found: {why}.</p><p>It is checked again every half hour and production starts by itself once it is green. "
                   "If it says a key is missing, add it under Settings > Secrets and variables > Actions on GitHub.</p>")
 
 def _resumable(slot_iso):
@@ -814,6 +814,8 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if LA.due_check(): LA.upload_check()
         if LA.lock_state() == "on" and not fix:
             log("upload lock is on: not starting (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
+        if not fix and not LA.uploads_open():                                  # 24 Dec 2026: as shorts2.run - the check could not run, so nobody knows that the film could be shown
+            log("the upload check could not run yet: not starting (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_check_unread"}
     except Exception as e: log(f"upload check skipped: {e}", "WARN")
     pf_ok = False                                                              # PK1 (F4): True only when a health check RAN and passed
     if not fix and S("OWNER_VERDICT_ON", bool) and not str(S("OWNER_VERDICT_SINCE") or "").strip():      # v12 B10 (issue 212): the first tick comes first

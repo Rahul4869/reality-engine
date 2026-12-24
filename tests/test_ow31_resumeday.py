@@ -44,9 +44,9 @@ def _wire(monkeypatch, takes_s):
     class Net:
         def post(self, url, headers=None, json=None, timeout=None):
             if url.endswith("messages/batches"): sent.append(url); box["at"] = clock[0]
-            return _Rsp({"id": "b1"})
+            return _Rsp({"id": f"b{len(sent)}"})      # each order its own number, as the seller gives it: the tab Text_Batches knows an order by it
         def get(self, url, headers=None, timeout=None):
-            if url.endswith("/b1"): return _Rsp({"processing_status": "ended" if clock[0] - box["at"] >= takes_s else "in_progress", "results_url": "https://results.example/out"})
+            if "messages/batches/" in url: return _Rsp({"processing_status": "ended" if clock[0] - box["at"] >= takes_s else "in_progress", "results_url": "https://results.example/out"})
             return _Rsp(text=json.dumps({"result": {"type": "succeeded", "message": msg}}))
     monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "requests", Net()); monkeypatch.setattr(M.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)); monkeypatch.setattr(M.time, "time", lambda: clock[0])
     monkeypatch.setattr(M, "env", lambda k, *a, **kw: "test-key"); monkeypatch.setattr(M, "model", lambda role, *a, **k: "claude-test-1")

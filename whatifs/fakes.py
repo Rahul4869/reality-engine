@@ -619,6 +619,10 @@ def fake_reply(key, prompt):
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
     if key == "story_writer": return _fake_story()
     if key == "story_retell": return "A young man lies to his grandmother on the telephone. Her tea turns green with each lie. She is angry. He comes home and tells her the truth. I did not understand why there were two cups."
+    if key == "story_second": return json.dumps({"lines": [{"n": 3, "say": "You say it."}]})
+    if key == "story_view": return json.dumps({k: "yes" for k in ("happened", "wanted", "changed", "cost")})
+    if key == "story_draw": return json.dumps({"shots": []})
+    if key == "story_words": return json.dumps({"picks": [{"n": 3, "pick": "A", "why": "offline"}]})
     if key == "story_judge": return json.dumps({"leave": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
     if key == "owner_desk": return _fake_desk(prompt)
     if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,

@@ -30,6 +30,7 @@ def eye(monkeypatch):
 
 class Maker:
     """A stand-in for one of the two makers: what it was asked, and what it does not bring home."""
+    CLIPS = ()
     def __init__(self, name, wd, gone=(), tries=False): self.name, self.wd, self.gone, self.tries, self.asked, self.rows, self.bought, self.closed, self.n = name, str(wd), set(gone), tries, [], [], [], 0, 0; self.film = type("F", (), {"told": 1.25})()
     def _file(self, key, ext):
         self.n += 1; p = os.path.join(self.wd, f"{self.name}_{key}_{self.n}.{ext}".replace("-", ""))
@@ -39,6 +40,7 @@ class Maker:
     def sheets(self, figs): self.asked.append(("sheets", [f["id"] for f in figs])); return {} if "sheets" in self.gone else {f["id"]: [self._file(f["id"], "png") for _ in range(3)] for f in figs}
     def pictures(self, st, want, refs): self.asked.append(("pictures", want)); return {k: [self._file(k, "png") for _ in range(n if self.tries else 1)] for k, _w, n in want if ("p", k) not in self.gone and "pictures" not in self.gone}
     def clips(self, want, pics): self.asked.append(("clips", want)); return {k: [self._file(k, "mp4")] for k, _w, _s in want if ("c", k) not in self.gone and "clips" not in self.gone}
+    def anew(self): self.asked.append(("anew", []))      # every clip of the film from this one (storypics.StandIn.anew)
     def booked(self, item): self.rows.append(item)
     def close(self): self.closed += 1
 
@@ -181,10 +183,10 @@ def test_a_second_try_that_is_worse_does_not_replace_the_first(road, eye):
     st = first(); k = ST.pictures(st)[1]; eye.says(f'The scene: "{scene(st, k)}"\n', bad("melted"), fine(faults=[{"kind": "melted", "what": "a"}, {"kind": "style", "what": "b"}])); by, go = road(st); r = go()
     mine = [p for p in by[0].bought if f"machine_{k}_" in p and p.endswith(".png")]; assert len(mine) == 2 and np.array_equal(np.asarray(Image.open(r["pictures"][k - 1])), np.asarray(Image.open(mine[0])))
 
-def test_a_faulty_clip_of_the_machine_never_goes_in_a_person_is_bought_a_thing_is_moved_by_code(road, eye):
+def test_a_faulty_clip_of_the_machine_never_goes_in_and_one_or_two_are_moved_by_code_never_bought_from_another_maker(road, eye):
     st = first(); who = ST.filmed(st)[2]; thing = next(k for k in range(1, len(ST.shots(st)) + 1) if k not in ST.filmed(st)); x = lambda k: ST.shots(st)[k - 1]
     for k in (who, thing): eye.says(f'{x(k)["start"]} -> {x(k)["end"]}'.replace('"', "'"), bad("hand"), bad("hand"), fine())
-    by, go = road(st); r = go(); assert [[w[0] for w in a[1]] for a in by[1].asked if a[0] == "clips"] == [[who]] and r["by_code"] == [thing]
+    by, go = road(st); r = go(); assert not [a for a in by[1].asked if a[0] == "clips"] and sorted(r["by_code"]) == sorted([who, thing]) and r["stood_in"] == [who]      # one clip maker a film (24 Dec 2026)
 
 
 # ------------------------------------------------------------------ who moves what
@@ -270,3 +272,14 @@ def test_the_paid_machine_ships_off_and_goes_no_further_than_the_months_budget(s
 def test_the_first_paid_dollars_are_only_what_the_credit_does_not_carry(setting):
     setting("FREE_MOTION_PAID_ON", "TRUE"); FM.book("A", 27.5); FM.book("B", 2.0); core.flush_costs(); r = [x for x in core.store().rows("Cost_Log") if x["provider"] == "modal"]
     assert len(r) == 1 and float(r[0]["inr"]) == pytest.approx(1.5 * core.S("USD_INR", float), abs=0.01)
+
+def test_a_mistake_of_our_own_code_in_the_middle_of_the_clips_keeps_what_was_paid_too(road, eye, monkeypatch):
+    """24 Dec 2026: only a film that was HELD wrote down its whole clips; one that broke on an error of ours lost them all."""
+    st = first(); by, go = road(st, machine=False); real, n = SP._rounds, []
+    def rounds(what, *a, **k):
+        out = real(what, *a, **k)
+        if what == "clip": n.append(len(out)); raise ZeroDivisionError("ours")
+        return out
+    monkeypatch.setattr(SP, "_rounds", rounds)
+    with pytest.raises(ZeroDivisionError): go()
+    d = json.load(open(os.path.join(by[0].wd, "wd", SP.PAID + ".json"))); assert len(d["pictures"]) == len(ST.pictures(st)) and len(d["clips"]) == n[0] == len(ST.filmed(st))

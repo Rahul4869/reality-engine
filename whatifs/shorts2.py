@@ -44,7 +44,7 @@ MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE 
 MAKING_STALE_MIN = 90                   # special.yml's timeout-minutes: a MAKING row older than this was left by a job its time limit cut off - a crash
 
 VOICE_WAITING = "VOICE_WAITING"         # THIRD PR T9 (TV-b, ruling A): the Shorts' voice could not speak it - script kept, voiced again after its wait
-VOICE_WAIT_H = (1, 3, 6, 12, 24)        # item 874 (no other voice speaks a Short): hours before the 2nd, 3rd ... try of its voice; after the last one it is set aside
+VOICE_WAIT_H = (1, 3, 6, 12, 24, 27)    # item 874 (no other voice speaks a Short): hours before the 2nd, 3rd ... try of its voice; the last one comes after the three days a refused voice is waited for (eleven.REFUSED_D); then it is set aside
 _TRIAL = set()                          # THE TRIAL SHORT (his item 1021): the one Short of this job his pause lets be made (run(rehearse=True)); never read by anything that sends a film
 
 def _voice_tries(r):
@@ -129,6 +129,10 @@ def _note_stood(ep, shots):
     """STAGE 1 row 15 (24 Dec 2026): the shots of a story whose fault stayed (storypics.SPARED) - on its row (column steps, key "stood_in"), so that how often it happens is seen."""
     if shots: _STEPS_SEEN.setdefault(str(ep), {})["stood_in"] = list(shots)
 
+def _note_uncut(ep, why):
+    """24 Dec 2026: the shots of a story that go without a thing that was to be cut out and laid on them (storypics._dressed), and why - on its row (column steps, key "uncut")."""
+    if why: _STEPS_SEEN.setdefault(str(ep), {})["uncut"] = {str(k): v for k, v in why.items()}
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
@@ -136,6 +140,18 @@ def _put(rec):
     if not st.update("Specials", "id", rec["id"], rec): st.append("Specials", [rec])
 
 def _unmade(r): return not _made(r)
+
+TRIAL_KEPT = "HELD (the trial film: the pipeline never posts it)"      # READ_69 (24 Dec 2026): whole and shown, posted by hand or not at all; its story counts as told
+
+def posted_by_hand(now=None):
+    """The trial film was posted by hand: its address stands in the yt_id cell of its row. It is a posted Short from here: its numbers are read like any other's. Returns how many. Asked by the tick, paused or not."""
+    from whatifs import ladder as LAD
+    n = 0
+    for r in _rows():
+        if str(r.get("status")) != TRIAL_KEPT or not (m := re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", str(r.get("yt_id") or "").strip())): continue
+        store().update("Specials", "id", r["id"], {"yt_id": m.group(1), "status": "POSTED"}); LAD.went_public(r["id"], m.group(1), now); n += 1
+        log(f"Short {r['id']}: the trial film was posted by hand; its numbers are read from now on", "INFO", r["id"])
+    return n
 
 def _kept(r):
     """K1/K3 (MEND list): a Short that was MADE and is KEPT - by the release rule ('HELD (<checks>)', specials.kept_status) or by the gate of its file
@@ -149,10 +165,22 @@ def _file_held(r):
     is not one: his own tap can still post it."""
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
+def stock(now=None):
+    """How many finished stories wait for their day: made, nothing of them out, none that will never be shown."""
+    from whatifs import storyshort as STY
+    return sum(1 for r in _rows() if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith("UPLOAD_WAITING"))
+
+def even_out(now, outs):
+    """The hours between two stories going public: evenly over the month, counting what waits and what the money still pays."""
+    from whatifs import governor as G, makeup as MU
+    mk = now.strftime("%Y-%m"); left = MU.month_count(mk, now) - sum(1 for t in outs if t.strftime("%Y-%m") == mk); sh = G.share_now(now)
+    return MU.story_gap(now, min(left, stock(now) + sh["pays"]) if sh and sh["pays"] > 0 else left, outs)
+
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
 UNSEEN_WAIT_H = 6
-WAITS = "waits for the free machine"      # ... of a film the free machine left half made while the month does not hold the bought rest (storypics): it keeps what it has, and that is no failed try
+WAITS = "waits for its maker"      # ... of a film its maker left half made (storypics): the free machine while the month does not hold the bought rest, or the maker of its clips, a day: it keeps what it has, and that is no failed try
+JUDGE_WAIT_H = 1                         # ... and one whose judge did not answer: the next tick (storyshort.UNJUDGED)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
 def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      # ROLES B5: PSH = the push's daily Short on a winner (outside the cadence too)
@@ -232,12 +260,13 @@ def cadence(now=None, skip_wait=False, ahead=False):
         from whatifs import governor as G
         left, sh = per_m - month, G.share_now(now); left = min(left, sh["pays"]) if sh and sh["pays"] > 0 else left      # 24 Dec 2026: spread the films the money pays, not all that are owed - in the simulated January the last film came on the 27th
         apart = MU.story_gap(now, left, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
+        if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT"))
-    held = [(t, UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
+    held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
-    run_rows = [(t, r) for t, r in run_rows if r.get("status") != MAKING or _cut(r, now)]      # 24 Dec 2026: a film that is being made at this moment is no failed one
+    run_rows = [(t, r) for t, r in run_rows if STY.UNJUDGED not in str(r.get("status")) and (r.get("status") != MAKING or _cut(r, now))]      # row 22: a judge that is away is no failed film; nor is a film that is being made at this moment
     if any(STY.missed(r) for _, r in run_rows): ready = STY.ready_ids(); run_rows = [(t, r) for t, r in run_rows if not (STY.missed(r) and str(r.get("slate") or "")[len(STY.MARK):] in ready)]      # 24 Dec 2026: two such misses and one refusal stood the road still for eight days
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
@@ -299,7 +328,7 @@ def _breaker(rows):
                           if ("film_verdict" in str(last.get("status") or "") or "no film verdict" in str(last.get("status") or "")) else
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
-                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
+                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now" if post else "week", episode=sid,      # 24 Dec 2026: one that asks nothing of him is no mail - the morning line says that a film was held
                        default="the Shorts stay kept; the next one is tried when the stop's wait ends", expires_h=S("SHORT_STOP_WAIT_H", float),      # REVIEW1 S11: it leaves his list when the stop's wait ends
                        dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
     except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None
@@ -2821,7 +2850,7 @@ def _judged_form(fmt):
     if to: log(f"Shorts: form {fmt} is refused ({why}) - this Short is made in form {to}; the cell that names {fmt} (SHORT_SHARE_{fmt}, SHORT_FORMAT_FORCE) makes none until its judge is proven", "WARN")
     return to or fmt
 
-def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
+def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False, own=0.0):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
     the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute.
@@ -2844,6 +2873,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
             if LA.due_check() and not rehearse: LA.upload_check()      # a trial sends nothing to YouTube, the test clip included; the lock still stops it
             if LA.lock_state() == "on": log("upload lock is on: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
+            if not rehearse and not LA.uploads_open():                            # 24 Dec 2026: a check that could not run says so in words and raises nothing (launch.upload_check): nothing is paid until YouTube is proven open
+                log("the upload check could not run yet: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_check_unread"}
         except Exception as e:                                                    # PATCH1 B5 (MED8): a check that could not run never lets an unproven lock through to the paid work
             try: open_ = bool(LA.uploads_open())                                  # the door the upload itself asks (release.py)
             except Exception: open_ = False
@@ -2851,11 +2882,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    one = next((r for r in _rows() if G.trial_row(r) and _made(r) and not _kept(r)), None) if rehearse else None
+    one = next((r for r in _rows() if G.trial_row(r, bool(own)) and _made(r) and (not _kept(r) or r.get("status") == TRIAL_KEPT)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     from whatifs import storyshort as STY
     if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road
-        from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse)
+        from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse, **({"own": own} if own else {}))
     wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
     order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
     #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)

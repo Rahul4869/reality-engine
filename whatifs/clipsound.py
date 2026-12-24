@@ -160,7 +160,7 @@ def _by_url(clip, a, sec, text, seed, ep):
     from whatifs import media as MD
     u = MD.kept_url(clip)
     if not u or a > 0.01 or float(sec) > MAX_S or abs(float(sec) - _probe(clip)) > 0.05: return None
-    try: out = MD.fal_run(model(), args(u, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
+    try: out = MD.fal_buy(usd(sec), model(), args(u, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
     except MD.FalUnsettled as e:
         cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
     except Exception as e:
@@ -188,7 +188,7 @@ def _buy(clip, a, sec, text, seed, ep, tmp):
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{float(sec):.3f}", "-i", clip, "-vf", f"scale=-2:{SIDE}", "-an", "-c:v", "libx264",
                             "-preset", "veryfast", "-crf", "23", small], check=True, timeout=300)
             with open(small, "rb") as f: url = "data:video/mp4;base64," + base64.b64encode(f.read()).decode("ascii")      # a file we hold, as the client hands one (media.restyle)
-            try: out = MD.fal_run(model(), args(url, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
+            try: out = MD.fal_buy(usd(sec), model(), args(url, text, sec, seed), timeout=max(30, S("CLIP_SOUND_WAIT_S", int)))
             except MD.FalUnsettled as e:                                  # fal took the job and may bill it: its row, marked unsettled, then the clip keeps the code-made sound
                 cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep, basis="unsettled"); raise Billed(f"unsettled: {scrub(e)[:120]}") from e
             cost("clip_sound", "fal", int(math.ceil(float(sec) - 1e-6)), usd(sec), ep); rowed = True      # logged before the download (it is billed)

@@ -45,9 +45,9 @@ def turned(monkeypatch):
     got = []; monkeypatch.setattr(SH, "_reverse", lambda src, out, sec: got.append(src) or open(out, "wb").write(b"back:" + open(src, "rb").read()) and out); return got
 
 def test_only_its_own_clip_is_turned_and_what_is_looked_at_is_what_goes_into_the_film(road, eye, turned, monkeypatch):
-    st = first(); k = ST.filmed(st)[2]; _turned(st, k); seen = []; real = SP.look; monkeypatch.setattr(SP, "look", lambda path, s, n, sheet, ep: seen.append((n, path)) or (bad("hand") | {"faults": [("hand", "x")]} if n == k and path.endswith(".mp4") and len([1 for a, p in seen if a == k and p.endswith(".mp4")]) < 3 else real(path, s, n, sheet, ep)))
+    st = first(); k = ST.filmed(st)[2]; _turned(st, k); seen = []; real = SP.look; monkeypatch.setattr(SP, "look", lambda path, s, n, sheet, ep: seen.append((n, path)) or (bad("hand") | {"faults": [("hand", "x")]} if n == k and path.endswith(".mp4") and len([1 for a, p in seen if a == k and p.endswith(".mp4")]) < 2 else real(path, s, n, sheet, ep)))
     by, go = road(st); r = go(); clips = [open(p, "rb").read() for p in r["clips"]]; assert [i for i, b in enumerate(clips, 1) if b.startswith(b"back:")] == [k]
-    mine = [p for n, p in seen if n == k and p.endswith(".mp4")]; assert len(turned) == len(mine) == 3 and all("back" in os.path.basename(p) for p in mine) and "standin" in mine[-1]      # both tries of the machine and the bought one
+    mine = [p for n, p in seen if n == k and p.endswith(".mp4")]; assert len(turned) == len(mine) == 2 and all("back" in os.path.basename(p) for p in mine) and "machine" in mine[-1]      # both tries of the film's one maker
 
 def test_a_picture_moved_by_code_is_not_turned(road, turned):
     st = first(); k = next(k for k in range(2, len(ST.shots(st)) + 1) if k not in ST.filmed(st)); _turned(st, k); by, go = road(st, free={"gone": {("c", k)}}); r = go(); assert k in r["by_code"] and turned == [] and open(r["clips"][k - 1], "rb").read() == b"code"

@@ -118,3 +118,6 @@ Owner / setup chat, one time (about 3 minutes):
    Contents: Read and write) → Save. Without Actions: Read the watchdog still works in "blind" mode (one tick at most every 60 minutes).
 4. Optional variables: `WATCHDOG_STALE_MIN` (default 45), `WATCHDOG_BLIND_MIN` (default 60).
 5. Check: the dashboard KV key `wd_status` shows the last check time, what was seen and whether a tick was sent.
+6. 24 Dec 2026: the clock also looks when a run last ended WELL. None for 3 hours, or two starts in a row that GitHub did not take: it calls the owner itself, by WhatsApp and by e-mail,
+   once a day while it lasts. The words and the roads are the encrypted KV key `wd_letter`, written by the pipeline (caretaker.clock_letter): no new secret in the Worker. The other way
+   round the pipeline tells him when `wd_status` is older than an hour. The new `worker.js` must be pasted and deployed once (step 1).

@@ -62,7 +62,7 @@ def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, caps
     assert r["title"] == first()["title"] and r["slate"] == "story:whole-day" and r["format"] == "D" and r["checks"] == "pass" and r["voice"] == "eleven" and r["file"].startswith("drive:") and r["sha"], r
     assert {k: L[k]["status"] for k in (("short", "story_script"), ("short_file", "story_film"), ("short_file", "story_sound"), ("short_file", "short_stranger"))} == dict.fromkeys((("short", "story_script"), ("short_file", "story_film"), ("short_file", "story_sound"), ("short_file", "short_stranger")), "PASS"), L
     assert PD.verdict(r["id"])[0] == "pass" and PD._ev(PD._rows(r["id"], PD.VERDICT)[-1])["why"] == "no fault found, not compared" and len(looks) == FJ.LIVE_LOOKS and looks.pairs == []
-    assert "AWAITING" in r["status"] and not r["yt_id"] and json.loads(r["line_map"]) and steps["file"] == "1" and not SH._not_checked(({"rows": [L[("short", "story_script")]]}, {"rows": [L[("short_file", "story_film")]]}))
+    assert r["status"] == SH.TRIAL_KEPT and not r["yt_id"] and json.loads(r["line_map"]) and steps["file"] == "1" and not SH._not_checked(({"rows": [L[("short", "story_script")]]}, {"rows": [L[("short_file", "story_film")]]}))
     told = [x for x in core.store().rows("Stories") if x.get("short_id") == r["id"]]; assert len(told) == 1 and {"topic_words", "send_to", "title"} <= set(json.loads(told[0]["json"]))      # what the words under the film are built from
     assert SH.voice_waiting(core.now_utc()) is None
     assert len(covers) == 1 and covers[0][1] == "" and covers[0][0] == made[0]["pictures"][10]      # the picture of shot 11, no words
@@ -159,7 +159,7 @@ def test_a_hits_follow_up_is_a_new_story_and_its_order_is_closed(quick, monkeypa
     key = "SHHIT1"; core.store().append("Specials", [{"id": key, "kind": "short", "format": "D", "title": "What If Rain Fell Upwards?", "ts": core.iso(NOW - H(90)), "status": "posted", "file": "drive:x", "made": core.iso(NOW - H(90)), "sha": "x"}])
     tried, done = [], []; monkeypatch.setattr(SH, "extra_due", lambda now=None: {"video_key": key}); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     monkeypatch.setattr(LAD, "order_tried", lambda k, why, now=None: tried.append(k)); monkeypatch.setattr(LAD, "order_done", lambda k, ep, now=None, kept="": done.append((k, ep)))
-    monkeypatch.setattr(ST, "write", lambda ep, order=None, now=None: (dict(first(1), title="What If The Rain Knew Your Name?"), [])); r = go()
+    monkeypatch.setattr(ST, "write", lambda ep, order=None, now=None, *a, **k: (dict(first(1), title="What If The Rain Knew Your Name?"), [])); r = go()
     assert quick[0] == ("story", {"after": key, "title": "What If Rain Fell Upwards?"}) and r["ok"] and r["follow_of"] == key and r["id"].startswith("BRK") and tried == [key] and done == [(key, r["id"])]
     assert ST._follow({"after": key, "title": "What If Rain Fell Upwards?"}).count("What If Rain Fell Upwards?") == 1 and "NEW story" in ST._follow({"after": key, "title": "What If Rain Fell Upwards?"})
 

@@ -18,6 +18,7 @@
    "second": "TENDER",
    "turn_beat": 5
   },
+  "core": {"want": "that his grandmother does not worry about him and never notices how unhappy he is", "choice": "he stops lying, drives home and tells her the truth", "cost": "he has to admit that his girlfriend left him and that he cries at night", "ending": "he sits in her kitchen with his head on her shoulder, and her tea is golden"},
   "plant": {
    "what": "the second tea cup",
    "first": "a second tea cup stands ready on the kitchen table before anybody is there",
@@ -74,7 +75,10 @@
     "matters_beat": 7
    }
   ],
-  "topic_words": ["grandmother", "lie"],
+  "topic_words": [
+   "grandmother",
+   "lie"
+  ],
   "send_to": "a granddaughter to her grandmother: you always knew, didn't you",
   "openings": [
    {
@@ -140,7 +144,8 @@
       "figures": [
        "YOU"
       ],
-      "place": "OFFICE"
+      "place": "OFFICE",
+      "take": "picture"
      }
     ],
     "sound": {
@@ -185,7 +190,10 @@
       "start": "The grandmother holds her tea cup away from herself with two fingers, green steam curling out, the telephone between ear and shoulder.",
       "end": "She has put three spoons of sugar into the cup and shakes her head.",
       "act": "She knows this taste from his childhood: she sniffs, shudders, reaches for the sugar",
-      "camera": "close, slides sideways"
+      "camera": "close, slides sideways",
+      "same": 1,
+      "take": "again",
+      "near": "the grandmother and her cup"
      },
      {
       "seconds": 1.8,
@@ -193,7 +201,10 @@
       "end": "The steam has taken the shape of a small green cloud.",
       "act": "No sugar helps against a lie",
       "camera": "very close, slow push in",
-      "figures": []
+      "figures": [],
+      "same": 1,
+      "take": "picture",
+      "near": "the tea cup"
      }
     ],
     "sound": {
@@ -483,7 +494,10 @@
       "camera": "snaps to his face, as the film began",
       "figures": [
        "YOU"
-      ]
+      ],
+      "same": 9,
+      "take": "held",
+      "near": "the young man's face"
      }
     ],
     "sound": {

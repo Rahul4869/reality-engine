@@ -14,9 +14,9 @@ def _armed(cloud):
 
 
 # ------------------------------------------------------------------ 2. the switch
-def test_the_switch_ships_true_and_nothing_runs_before_a_passed_proof(cloud, monkeypatch, tmp_path):
-    assert core.DEFAULTS["FREE_MOTION_ON"][0] == "TRUE" and core.DEFAULTS["FREE_MOTION_PROOF"][0] == ""
-    assert core.S("FREE_MOTION_ON", bool) and not FM.on()                                               # TRUE, and no pass: off
+def test_the_switch_ships_off_and_nothing_runs_before_a_passed_proof(cloud, monkeypatch, tmp_path):
+    assert core.DEFAULTS["FREE_MOTION_ON"][0] == "FALSE" and core.DEFAULTS["FREE_MOTION_PROOF"][0] == ""
+    assert core.S("FREE_MOTION_ON", bool) and not FM.on()                                               # TRUE (conftest.OLD_ROADS), and no pass: off
     _armed(cloud); jobs = cloud.jobs("the wind", "the dust")
     def no(*a, **k): raise AssertionError("reached before a passed proof")
     for p in ("", "2026-12-23T10:00:00Z fail USD 0.60 busy", "pass"):                                    # no proof, a failed one, a word that is no proof's line
