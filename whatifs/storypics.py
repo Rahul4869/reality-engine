@@ -656,7 +656,7 @@ def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED]}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
     from PIL import Image
-    from whatifs import storylayer as LAY
+    from whatifs import storycut as CUT, storygrade as GRADE, storylayer as LAY
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
@@ -682,10 +682,11 @@ def make(st, secs, ep, wd):
             p = os.path.join(wd, f"c{k - 1}.mp4")
             if k in held: _closer(out[-1] if k - 1 in done else files[k - 2], files[k - 1])
             if ST.turned(st, k): _replay(out[ST.turned(st, k) - 1], p, secs[ST.turned(st, k) - 1], secs[k - 1])
-            elif k in done: _fit(done[k][0], p, secs[k - 1])
+            elif k in done: CUT.shown(st, k, done[k][0], secs[k - 1], shots[k - 1]["seconds"], p)
             elif ST.laid(st, k) and k not in held: LAY.film(ST.laid(st, k), LAY.file(ST.laid(st, k)["ground"]) if ST.laid(st, k)["ground"] else pics[ST.base(st, k)][0], secs[k - 1] + 0.1, shots[k - 1]["seconds"] * (secs[k - 1] + 0.1) / secs[k - 1], p); code.append(k)
             else: moved(files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
             out.append(p)
+        ours = [k for k in range(1, n + 1) if not (ST.laid(st, k) or {}).get("ground")]; GRADE.film([out[k - 1] for k in ours], [files[k - 1] for k in ours], wd)      # what lies on a ground of the desk's own has its colours already
         bought = len(by[-1].bought)
         soft = {k: said for k in range(1, n + 1) if (said := [a for got in (pics, done) if k in got for a, _b in got[k][1]["faults"]])}
     except Held:
