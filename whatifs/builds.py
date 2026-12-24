@@ -330,7 +330,7 @@ def pr_state(n):
     sha = (pr.get("head") or {}).get("sha", "")
     cross = str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower()
     return {"mergeable": pr.get("mergeable"), "checks": commit_state(sha), "merged": bool(pr.get("merged")), "head": sha, "state": str(pr.get("state") or ""),
-            "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else "", "cross": cross}
+            "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else "", "cross": cross, "files": pr.get("changed_files")}
 
 def _read(r, what, need=""):
     """TO2 (REVIEW1 area 3 #7, Duet job 16 M1): GitHub's answer to a read, as a dict - an answer of 300 or more (a token that may not read: 401, 403,
@@ -345,14 +345,16 @@ def _read(r, what, need=""):
 
 def merge_pr(n, why="owner"):
     """Squash-merge pull request n when every check is green. Returns (ok, message)."""
+    pin = _PIN.pop(str(n), "")
     try: st = pr_state(n)
     except Exception as e: return False, f"#{n} not merged: {scrub(e)[:160]}"      # TO2: a read GitHub refused (_read) is said, never a fork or pending
     if st.get("merged"): return True, f"#{n} was already merged"
     if st.get("cross"): return False, f"#{n} not merged: its branch lives in another repository (a fork); open it and read it yourself"      # AF-L7a (audit M2)
     if st.get("checks") != "green": return False, f"#{n} not merged: checks are {st.get('checks')}"
+    if pin and str(st.get("head") or "") != pin: return False, f"#{n} not merged: its code changed after its checks went green"      # Job 63
     if FAKE: log(f"FAKE merge #{n} ({why})"); return True, f"merged #{n} (fake)"
     import requests
-    r = requests.put(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/merge", headers=_h(), json={"merge_method": "squash"}, timeout=30)
+    r = requests.put(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/merge", headers=_h(), json=dict({"merge_method": "squash"}, **({"sha": pin} if pin else {})), timeout=30)      # GitHub refuses it when the head moved
     if r.status_code >= 300: return False, f"#{n} not merged: GitHub said {r.status_code} {r.text[:120]}"
     log(f"merged #{n} ({why}); the next Pipeline run uses the new code"); return True, f"merged #{n}"
 
@@ -475,11 +477,12 @@ def _pr_of(row):
 
 def _guarded(files):
     """AF-L7a (audit M1 b): the changed files that never merge by themselves - anything under .github/ or tools/, and every file on tools/repair.py's PROTECTED list."""
-    from tools.repair import PROTECTED
+    from tools.repair import PROTECTED, guards
     names = [str((f or {}).get("filename") or "").replace("\\", "/") for f in files or []]
-    return [p for p in names if p.startswith((".github/", "tools/")) or p in PROTECTED]
+    return [p for p in names if p.startswith((".github/", "tools/")) or p in PROTECTED or guards(p)]      # Job 63: and a file whose own source pays, listed or not
 
 # ------------------------------------------------------------------ HIS YES ON REPAIRS (24 Dec 2026): cell AUTO_MERGE_REPAIRS TRUE. A repair of the Repair Bot waits here for its checks, not on a card of his
+_PIN = {}          # Job 63: pull request -> the commit whose checks were green and whose diff was read; merge_pr merges that commit or nothing
 REPAIR_WAIT_H, REPAIR_AGAIN_H = 24, 24      # checks not done, or a GitHub that does not answer, after so many hours: it becomes a Merge card; one fault has one try in so many hours
 
 def _live():
@@ -504,16 +507,108 @@ def _bots(n):
     try: return bool(_fault_of(n))
     except Exception as e: log(f"repair #{n} was not read yet: {scrub(e)[:120]}", "WARN"); return True
 
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Job 63 (24 Dec 2026): for years nobody looks - what a green check does not prove waits for his tap
+TEST_TRICK = re.compile(r"\bskip\w*|\bxfail\b|importorskip|deselect|\bautouse\b|collect_ignore|pytestmark|\bpytest_\w+|sys\.modules|\bbuiltins\b|os\.environ|__\w+__\s*=(?!=)")
+TOP_MUTATE = re.compile(r"\bsetattr\(|\bdelattr\(|__dict__|\w\.\w+\s*[-+*]?=(?!=)|\.(?:update|pop|clear|append|extend|insert|setdefault)\(|\bexec\(|\beval\(")
+THRESHOLD = re.compile(r"^\s*[A-Z][A-Z0-9_]*(?:\s*,\s*[A-Z][A-Z0-9_]*)*\s*=(?!=)|(?:<=|>=|<|>|==|!=)\s*[-+]?\.?\d|\d\s*(?:<=|>=|<|>)|\bS\(\s*['\"]|\b_setting\(|\bDEFAULTS\b|\bset_setting\(|\benv\(")
+CELL_WRITE = re.compile(r"\bset_setting\(|\bDEFAULTS\b")
+TOP_NAME = re.compile(r"^(?:async\s+def|def|class)\s+(\w+)|^([A-Za-z_]\w*)\s*(?::[^=]*)?=(?!=)")
+TEST_FILE = re.compile(r"tests/(?:[\w-]+/)*test_\w+\.py")
+
+def _disk(p):
+    """A file of the code that runs now (main), None = not there or unreadable."""
+    try: return open(os.path.join(_ROOT, p), encoding="utf-8").read()
+    except (OSError, ValueError): return None
+
+def _mod_path(mod):
+    base = mod.replace(".", "/")
+    return next((x for x in (base + ".py", base + "/__init__.py") if _disk(x) is not None), base + ".py")
+
+def _bindings(src, path):
+    """{name: (module path, function or "")} for every whatifs module or function the code imports."""
+    pkg = path.rsplit("/", 1)[0].replace("/", ".") if "/" in path else ""
+    out = {}
+    for m in re.finditer(r"^[ \t]*(?:from\s+([\w.]+)\s+import\s+\(?([\w\s,]+?)\)?[ \t]*(?:#.*)?$|import\s+([\w.]+)(?:\s+as\s+(\w+))?)", src or "", re.M):
+        if m[3]:
+            if m[3].startswith("whatifs."): out[m[4] or m[3].split(".")[0]] = (_mod_path(m[3]) if m[4] else "whatifs/__init__.py", "")
+            continue
+        base = m[1]
+        if base.startswith("."): base = (pkg.rsplit(".", len(base) - len(base.lstrip(".")) - 1)[0] if pkg else "") + ("." + base.lstrip(".") if base.lstrip(".") else "")
+        if not base.startswith("whatifs"): continue
+        for part in m[2].split(","):
+            w = part.split();
+            if not w: continue
+            name, alias = w[0], (w[2] if len(w) >= 3 and w[1] == "as" else w[0])
+            sub = _mod_path(base + "." + name)
+            out[alias] = (sub, "") if _disk(sub) is not None else (_mod_path(base), name)
+    return out
+
+def _fn_pays(path, fn, depth=3):
+    """What calling `fn` of module `path` can do ([] = nothing of PAYS): its own body, and the whatifs functions that body calls, `depth` deep."""
+    import ast
+    from tools.repair import pays, guards
+    src = _disk(path)
+    if src is None: return ["cannot be read"]
+    if not fn: return pays(src)
+    try: node = next((x for x in ast.parse(src).body if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and x.name == fn), None)
+    except SyntaxError: node = None
+    if node is None: return pays(src) if guards(path, src) else []
+    body = ast.get_source_segment(src, node) or ""
+    kinds = pays(body)
+    if kinds or depth <= 0: return kinds
+    return _calls_that_pay(body, _bindings(src, path), depth - 1)
+
+def _calls_that_pay(text, binds, depth=3):
+    for name, (path, fn) in binds.items():
+        if fn and re.search(rf"\b{re.escape(name)}\s*\(", text): got = _fn_pays(path, fn, depth)
+        elif not fn and re.search(rf"\bgetattr\(\s*{re.escape(name)}\b", text): got = ["is reached by a name made at run time"]
+        else: got = [k for f in dict.fromkeys(re.findall(rf"\b{re.escape(name)}\.(\w+)\s*\(", text)) for k in _fn_pays(path, f, depth)] if not fn else []
+        if got: return [f"{path}: {got[0]}"]
+    return []
+
 def _repair_held(files):
-    """Why a repair with this diff waits for his tap although he said yes to repairs, "" = it may go in."""
-    from tools.repair import _new_risky
+    """Why a repair with this diff waits for his tap although he said yes to repairs, "" = it may go in. Job 63: only plain mends of a file that does not pay,
+    and new tests that change nothing of the old ones, go in by themselves; anything a green check does not prove waits."""
+    from tools.repair import _new_risky, pays, REACH, guards
     held = _guarded(files)
     if held: return f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file)"
     for f in files:
-        p = str(f.get("filename") or ""); rows = str(f.get("patch") or "").split("\n"); was, new = ("\n".join(x[1:] for x in rows if x.startswith(c)) for c in "-+")
-        if f.get("status") not in ("added", "modified"): return f"it removes or renames {p}"
-        if p.startswith("tests/") and (p.endswith("conftest.py") or f.get("deletions")): return f"it changes what an older test asks ({p}), so green tests prove less"
-        if p.endswith(".py") and not p.startswith("tests/") and (not f.get("patch") or _new_risky(was, new)): return f"it adds new network, key or shell code, or cannot be read ({p})"
+        p = str((f or {}).get("filename") or "").replace("\\", "/"); patch = (f or {}).get("patch")
+        if not p or not isinstance(patch, str) or not patch.strip(): return f"GitHub did not show what changed in {p or 'a file'}"
+        rows = patch.split("\n"); was, new = ("\n".join(x[1:] for x in rows if x.startswith(c) and not x.startswith(c * 3 + " ")) for c in "-+")
+        st = f.get("status"); disk = _disk(p)
+        if st not in ("added", "modified") or f.get("previous_filename"): return f"it removes, moves or renames {p}"
+        if p.startswith("tests/"):
+            if p.endswith("conftest.py") or not TEST_FILE.fullmatch(p): return f"it changes what older tests use ({p}: a helper, a golden file or the test setup), so green tests prove less"
+            if st == "modified" and (f.get("deletions") or was.strip()): return f"it changes a line of an existing test ({p}), so green tests prove less"
+            if st == "modified" and disk is None: return f"it adds to a test that could not be read ({p})"
+            if st == "added" and disk is not None: return f"it writes over the test {p}"
+            old_tests = set(re.findall(r"^\s*(?:async\s+)?def\s+(test_\w+)", disk or "", re.M))
+            twice = [t for t in re.findall(r"^\s*(?:async\s+)?def\s+(test_\w+)", new, re.M) if t in old_tests]
+            if twice: return f"it replaces the existing test {twice[0]} in {p}, so green tests prove less"
+            if TEST_TRICK.search(new): return f"it skips, marks or reshapes other tests ({p}), so green tests prove less"
+            if any(TOP_MUTATE.search(x) for x in new.split("\n") if x and not x[0].isspace() and not x.startswith(("def ", "class ", "@", "#"))):
+                return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            continue
+        if not p.endswith(".py"): return f"it changes {p}, which is not code (a setting, a golden file or a document), so green tests prove less"
+        if st == "added": return f"it adds a new file of code ({p})"
+        if not p.startswith("whatifs/"): return f"it changes code outside the pipeline's own folder ({p})"
+        if disk is None: disk = "\n".join(x[1:] for x in rows if x[:1] in (" ", "-", "+"))      # not in the code that runs now: judged by all of the diff GitHub shows
+        if guards(p, disk): return f"it changes {p}, which buys, holds a price, publishes, deletes, judges or reads a key"
+        if _new_risky(was, new): return f"it adds new network, key or shell code ({p})"
+        more = [k for k, rx in __import__("tools.repair", fromlist=["PAYS"]).PAYS.items() if len(re.findall(rx, new)) > len(re.findall(rx, was))]
+        if more: return f"it starts to do something that {more[0]} ({p})"
+        if len(re.findall(REACH, new)) > len(re.findall(REACH, was)): return f"it reaches into other code or files in a new way ({p})"
+        kept = {x.strip() for x in new.split("\n")}
+        if any(THRESHOLD.search(x) and x.strip() not in kept for x in was.split("\n")): return f"it changes a limit, a threshold or a setting's default in {p}"
+        if CELL_WRITE.search(new): return f"it writes a setting in {p}"
+        tops = {(m[1] or m[2]) for m in (TOP_NAME.match(x) for x in (disk or "").split("\n")) if m}
+        gone = {(m[1] or m[2]) for m in (TOP_NAME.match(x) for x in was.split("\n")) if m}
+        twice = [n for n in ((m[1] or m[2]) for m in (TOP_NAME.match(x) for x in new.split("\n")) if m) if n in tops and n not in gone]
+        if twice: return f"it defines {twice[0]} a second time in {p}"
+        calls = _calls_that_pay(new, _bindings((disk or "") + "\n" + new, p))
+        if calls: return f"it starts to call code that pays ({calls[0]}) from {p}"
     return ""
 
 def _repair_look(n, went, now):
@@ -532,7 +627,12 @@ def _repair_look(n, went, now):
     if t and (now - t).total_seconds() < REPAIR_AGAIN_H * 3600: return "card", "this fault had its one try of the day", ""
     files = pr_files(n)
     if not files: return "wait", "GitHub did not give its whole diff", ""
-    why = _repair_held(files); return ("card", why, "") if why else ("go", "", sig)
+    if str(st.get("files") or "").isdigit() and int(st["files"]) != len(files): return "wait", "GitHub did not give its whole diff", ""      # Job 63: a list cut short is no diff
+    why = _repair_held(files)
+    if why: return "card", why, ""
+    again = pr_state(n)                                                                                       # Job 63: a commit pushed while the diff was read
+    if again.get("head") != st.get("head") or again.get("checks") != "green": return "wait", "its code changed after its checks went green", ""
+    _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
 
 def told_live(n):
     """His one line after a repair went in without his tap, with the way back."""
