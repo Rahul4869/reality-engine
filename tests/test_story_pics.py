@@ -169,7 +169,7 @@ def test_the_near_half_of_a_sheet_is_the_face_and_not_the_edges_or_the_feet(tmp_
     assert near.shape[:2] == (120, 78) and not (near[..., 0] > 0).any()
 
 def test_a_look_that_fails_once_is_asked_once_more(eye, tmp_path):
-    eye.says("You look for faults", None, bad("arm")); assert SP.look(_pic(tmp_path / "a.png"), first(), 1, None, "SHST")["faults"] == [("arm", "left")] and len(eye.asked) == 2
+    eye.says("You look for faults", None, bad("arm")); assert SP.look(_pic(tmp_path / "a.png"), first(), 1, None, "SHST")["faults"] == [("arm", "left")] and [("Is it really broken" in q) for q, _n in eye.asked] == [False, False, True]      # and a grave fault is looked at a second time
 
 def test_a_kept_person_in_other_clothes_is_drawn_anew(road, tmp_path):
     st = first(); st["figures"][1]["words"] += " Tonight a red silk dress."; by, _go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); assert "SHE" in by[0].asked[0][1] and "cast" not in sh["SHE"] and "cast" in sh["YOU"]
