@@ -191,7 +191,7 @@ TABS = {
  # v12 V2c-b2 (the release sheet, whatifs/release.py): one row per Short and platform - the id the platform gave, the hash of the file it was sent, what was
  # sent, what the platform answered and a receipt for every row of the sheet (kept, fixed, drift, sent only, waiting, refused, skipped)
  "Search_Terms":    ["ts", "since", "term", "views", "engaged"],      # seo.weekly: the typed words of YouTube's search that led to our films, written anew each week
- "Release_Sheet":   ["ts", "id", "platform", "kind", "native_id", "state", "sha", "sent", "got", "receipts", "tries", "checked", "note"],
+ "Release_Sheet":   ["ts", "id", "platform", "kind", "native_id", "state", "sha", "sent", "got", "receipts", "tries", "checked", "note", "plays"],      # row 49 (24 Dec 2026): + plays (an Instagram row: {"24", "48": the plays at that age, "now", "at", "why": why they are not known}) AT THE END
  "Ladder":          ["id", "topic", "premise", "title", "format", "hook", "yt_id", "posted", "state", "evidence", "days", "views", "engaged", "watched", "shares", "subs", "first",
                      "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line", "votes"],      # v12 V2b: the Short's spoken first line (issue 129); PR11 G5: the viewers' votes for its topic (FIRST_COMMENT_ON)
  "Stories":         ["ts", "kind", "id", "short_id", "title", "well", "moment", "power", "plant", "end", "note", "json"],      # the story road (whatifs/storyshort.py): one row a story told
@@ -211,7 +211,7 @@ TABS = {
  "Scoreboard":      ["date", "subs", "hours", "shorts_90", "src", "views_28", "views_days"],
  "Docket":          ["id", "kind", "ref", "claim", "metric", "direction", "reading", "min_n", "filed", "due", "extended", "verdict", "heard", "n", "value", "base", "why", "moved", "tries"],      # v12 B8: the learning loop's cases - filed before their numbers, heard once on their day
  "Snapshots":       ["ts", "yt_id", "video_key", "kind", "age_min", "views"],      # v12 B8 step 9 (miss 310): breakout.monitor writes a video's TRUE age in minutes and its public views at every tick under 48 h; learning.early reads it
- "Lifetime":        ["yt_id", "video_key", "kind", "published", "marks", "days", "sources", "covered", "best", "state", "verdict", "read_at", "closed"],      # desk M1 (22 Dec 2026): one row a video - its public views at widening ages, its daily series and sources, its verdict (lifetime.tick writes, lifetime.life reads)
+ "Lifetime":        ["yt_id", "video_key", "kind", "published", "marks", "days", "sources", "covered", "best", "state", "verdict", "read_at", "closed", "at3"],      # desk M1 (22 Dec 2026): one row a video - its public views at widening ages, its daily series and sources, its verdict (lifetime.tick writes, lifetime.life reads)
  "Line_Marks":      ["episode_id", "yt_id", "ts", "start", "end", "units", "rate", "x", "mark", "shot", "sound", "text"],      # v12 B8 step 11 (miss 311): learning.teach ties the watching curve to script lines, once a video; _read_marks reads it
  "Traffic":         ["yt_id", "kind", "window", "source", "views", "share", "ts"],      # v12 B8 step 12 (miss 311): every traffic source of a video's 7 d / 28 d window, one row a source (learning.ledger; an unknown source keeps its own name)
  # v12 V4 (Strategy's loop, whatifs/org/strategy.py): one row per decision, judgement, hand or watch - written and moved by strategy.py alone; `briefed` is
@@ -1598,9 +1598,18 @@ DEFAULTS = {
  "CHANNEL_PAGE_FILMS": ("{}", "auto - seo.channel_film: the film that stands on the channel page, those that were tried (each once), what stood there before, and the day of the last look"),
  "NOTIFY_FROM_SUBS": ("100", "A Short is uploaded without a notice to the subscribers while the channel has fewer than this (23 Dec 2026; the number of tab Scoreboard, read every day; not read = YouTube's own default, they are told). A long video always tells them. 0 = every Short tells them"),
  "STORY_FRAMES_ON": ("TRUE", "Four stills (23 Dec 2026): one cheap look at four evenly spaced stills of a finished story Short, no sound, no title: what is this film about? An answer that misses the title's topic is a note on the Short's row (column stranger, frames); it holds nothing"),
+ "STORY_AHEAD_N": ("30", "Written ahead (24 Dec 2026): so many stories may wait on the shelf (tab Stories, kind 'ahead'); the hourly job writes them, only while the free Claude credit has room for the day and never with your money, never while paused. They are told after the first list, oldest first. 0 = none is written ahead"),
+ "STORY_AHEAD_EST_INR": ("45", "Written ahead: the allowance for one story on the credit (a draft, its judge, one rewrite, a second version of its weakest lines), read before each one starts"),
+ "STORY_SECOND_WORDS_ON": ("TRUE", "Second words (24 Dec 2026): when a NEW story is written, the writer hands in a second version of its weakest lines, the words alone, and a reader who never saw the story hears old and new side by side and keeps the better one, before a picture is paid. One round; it holds nothing. FALSE = the story keeps its first words"),
+ "STORY_MARKS_ON": ("TRUE", "The finished film's marks (24 Dec 2026): from one still a phrase, the sound off, each spoken phrase gets 0 to 10 for 'its own exact picture' and for 'concrete, said as a friend says it', and the thirds with a smile are named. A note beside the film; it holds and changes nothing. FALSE = no marks"),
  "STORY_RETELL_ON": ("TRUE", "The retelling (23 Dec 2026): before a picture of a NEW story is paid, one cheap call gets its picture column alone and tells it back; the judge the story has anyway names the beats a stranger got wrong, and they go into the one rewrite. It says whether a film is understood, never whether it will win. FALSE = the judge reads the story alone"),
  "STORY_NEVER_UNDER": ("20", "The stories' cold start (23 Dec 2026): a story Short with no views from the Shorts feed counts as shown to nobody only while its public count is under this, too; from here on YouTube has only not said where the views came from. Nothing is learned from a film nobody was shown. 0 = never said"),
  "STORY_COLD_TOLD": ("{}", "auto - the stories' cold start (storycold.tell): the Shorts he was told nobody was shown, and whether he was told that the stories are told another way"),
+ "STORY_FORM": ("A", "How a new story is told (24 Dec 2026): A = one hero through many places; B = one thing, one place, counted steps, no second figure. The pipeline writes B by itself after five Shorts that strangers were shown and of which none passed 1,500 views; write A to go back"),
+ "STORY_TURNS": ("{}", "auto - the plan's turning points (turns.daily): which films already turned something, so that the same ones turn it once"),
+ "STORY_UNSHOWN_UNDER": ("100", "When posting rests (24 Dec 2026): a story Short with fewer views than this from the Shorts feed after its first two days was shown to almost nobody. Three in a row rest the posting (the next cell)"),
+ "STORY_REST_DAYS": ("14", "When posting rests (24 Dec 2026): how many days no Short goes out after three in a row that YouTube showed to almost nobody. The films are still made and wait, one card tells you, and posting goes on by itself. 0 = posting never rests"),
+ "POSTING_RESTS_UNTIL": ("", "auto - the day on which posting goes on by itself; empty = it does not rest. Your tap Post again now empties it"),
  "FREE_MOTION_ON": ("TRUE", "The free machines (22 Dec 2026): TRUE = a story's pictures and clips are made by two open models on Modal's monthly free credit, and what they do not bring home is bought from the stand-in makers. It works only when FREE_MOTION_PROOF says pass and the two keys are on GitHub: until then no key is read and no machine started. FALSE = every picture and clip is bought"),
  "FREE_MOTION_WAIT_MIN": ("", "The free machines: how many minutes a rented machine waits for the film's next order before it leaves; empty = each as long as its own loading takes (50 s for pictures, 100 s for clips), because waiting costs what loading costs"),
  "FREE_MOTION_USD_MONTH": ("28", "The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
@@ -2056,7 +2065,10 @@ DEFAULTS = {
  "MAKEUP_LAPSED": ("", "The open rows, row 9 (23 Dec 2026): written once a month by code - 'YYYY-MM:Shorts': the Shorts carried once that the month's money did not reach and that are no longer made (makeup.turn); the weekly mail says it in one line in that month's first week"),
  "OWED_MONEY_TAPS": ("", "P1 of job 26 (D-P1): written only by a tap on the owed money card of before (none is sent any more: the open rows, row 9) - 'YYYY-MM=rupees': the month's cap he set for the Shorts owed; the all-in limit yields to it (allin.limit)"),
  "PUSH_ON": ("FALSE", "ROLES B5 (his item 639): the push to PUSH_UNTIL - only his tap on Start (the one card) sets it TRUE; after the date or his Stop it goes back to FALSE by itself and the month caps it wrote go back. FALSE = the old bytes"),
- "PUSH_UNTIL": ("2027-01-31", "ROLES B5: the push's last day (his India date); the day after, it ends by itself"),
+ "GOOGLE_REFUSED_AT": ("", "Row 27: when Google itself last said that its balance ran out (written by the pipeline, emptied by the next Google call that works); it holds a new Short for a day, then one is tried again"),
+ "GOOGLE_SHORT_SINCE": ("", "Row 27: since when the count of Google's balance does not hold one Short (written by the pipeline); after two days without your answer the Shorts go on until Google itself refuses"),
+ "SMALL_PROOF_AT": ("", "Row 25: when the last small proof of a judge whose model was replaced was started, and for which model (written by the pipeline; one start a day)"),
+ "PUSH_UNTIL": ("2027-01-31", "ROLES B5: the push's last day (his India date); the day after, it ends by itself. The words no end instead of a date let it go on, month after month, inside each month's own money (written only by his tap No end date); an empty cell switches the push off"),
  "PUSH_SHORTS_PER_WEEK": ("5", "ROLES B5: the Shorts a week while the push runs (the month's count follows: this rate over the month's days); every gate and the money door unchanged"),
  "PUSH_MONTH_SHORTS": ('{"2026-12": 18}', "His word (item 800, 18 Dec): a month's Shorts count while the push runs, by month (YYYY-MM: count); a month with an entry counts it (never below SHORTS_PER_MONTH), a month without one follows PUSH_SHORTS_PER_WEEK over the month's days as before"),
  "PUSH_WEEK_SHORTS": ('{"2027-01": 6}', "The desk's P4 (18 Dec): the push's Shorts a week by month (YYYY-MM: rate) while PUSH_SHORTS_PER_WEEK still holds its default; a rate he typed in that cell wins over every month here"),
@@ -2100,6 +2112,10 @@ DEFAULTS = {
  "CARD_CALIB_DAYS": ("90", "v12 F-309 step 4: the days a replay case runs before it is heard (a starting value)"),
  "CARD_CALIB_ERROR": ("", "auto - the last card pass's error, empty after a good pass"),
  "HYPE_ASK_ON": ("FALSE", "v12 B9 (miss 312): his switch for asking viewers for Hype, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),
+ "SILENCE_DAYS": ("4", "FOREVER 1 (22 Dec 2026): days the pipeline may run with nothing going public before ONE urgent card tells him so with the reason, again weekly while it lasts (whatifs/silence.py). Counted from his Resume or the last public video, never in a pause, never while the plan has no slot; a plan slower than two days a Short waits its own distance + 2 days. 0 = off"),
+ "SILENCE_SINCE": ("", "auto - FOREVER 1: the first running tick with a slot in the plan (the silence is counted from here); empty in a pause and while the month is all out"),
+ "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
+ "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
@@ -2171,20 +2187,27 @@ def crash_file():
     return os.path.join(d, "last_error.txt")
 
 SWALLOWED = " failed (nothing posted): "      # desk I1: the words with which a maker closes a crash it keeps to itself (shorts2.run, specials.run) - its row says FAILED and its job ends green
+FAULTS = []          # row 24 (24 Dec 2026): [(the line, the traceback)] of the faults of the code that this tick's wrapped steps kept to themselves - silence.py hands them to the Repair Bot
+def _code_fault():
+    """The traceback of the exception being handled now when it is a fault of the code, else "": the FIRST cause is no `raise` of ours (a check's answer, a seller's refusal) and no network failure."""
+    import sys, traceback
+    e = c = sys.exc_info()[1]
+    if e is None: return ""
+    while c.__cause__ is not None: c = c.__cause__
+    end = (traceback.extract_tb(c.__traceback__) or [None])[-1]
+    if end is None or type(c).__module__.split(".")[0] in ("requests", "urllib3"): return ""
+    if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return ""
+    return scrub("".join(traceback.format_exception(type(e), e, e.__traceback__)))
+
 def _swallowed():
     """desk I1: such a crash leaves its traceback where cli leaves its own (crash_file), so the job can turn red and the Repair Bot has a file to read - only
     in a job that asks for the record (WI_CRASH_FILE), and only for a fault of the code: when the FIRST cause is our own `raise` (a check's answer, a
     seller's refusal) or a network failure there is nothing to repair, and the job stays green as before. Never raises."""
-    import sys, traceback
-    e = sys.exc_info()[1]
-    if e is None or not os.environ.get("WI_CRASH_FILE", "").strip(): return
+    if not os.environ.get("WI_CRASH_FILE", "").strip(): return
     try:
-        c = e
-        while c.__cause__ is not None: c = c.__cause__
-        end = traceback.extract_tb(c.__traceback__)[-1]
-        if type(c).__module__.split(".")[0] in ("requests", "urllib3"): return
-        if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return
-        with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub("".join(traceback.format_exception(type(e), e, e.__traceback__))))
+        said = _code_fault()
+        if not said: return
+        with open(crash_file(), "w", encoding="utf-8") as f: f.write(said)
     except Exception as x: print("crash record not written:", scrub(x)[:120], flush=True)
 
 _FF_END = re.compile(r"Command '\['(?:[^' ]*[/\\])?ff(?:mpeg|probe)(?:\.exe)?'|ffmpeg pipe failed for |\(ffmpeg -?\d+\)|^BrokenPipeError\b")      # how a failure of ffmpeg / ffprobe ends a traceback (render._pipe: a dead ffmpeg closes the pipe we feed)
@@ -2240,6 +2263,10 @@ def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
     if SWALLOWED in msg: _swallowed()
+    if level == "WARN" and JOB["name"] == "tick" and len(FAULTS) < 20:
+        try: said = _code_fault()
+        except Exception: said = ""
+        if said: FAULTS.append((msg, said))
     shown = hushed(scrub(public) if public is not None else msg)
     line = f"[{level}] {JOB['name']} {episode or JOB['episode']}: {shown}"
     print(line, flush=True)

@@ -428,6 +428,8 @@ def proofs_on(role):
         if r.get("stage") == DOOR.STAGE and r.get("feature") == DOOR.CALIBRATED: last[str(r.get("episode_id") or "")] = r      # the newest row of each form
     good = [r for r in last.values() if ver and str(DOOR._ev(r).get("version") or "") == ver
             and (str(r.get("status") or "").strip().lower() == "pass" or FJ.door_minus_design(DOOR._ev(r)))]                # as publicdoor.judge_ready reads it
+    from whatifs import smallproof as SMP
+    good = good or [r for r in SMP._exams(role) if SMP.counts(role, r)]      # row 25: a small proof stands on it, so no newer model moves it for nothing
     return [{"proof": "film_judge", "version": ver}] if good else []
 
 def _proof_inr(role):
@@ -458,8 +460,8 @@ def _fell(role, old, new, proofs):
     a later job that starts the new proof by itself will read - and the plain words his one card carries. "" = no proof fell."""
     if not proofs or old == new: return ""
     for p in proofs: log_change(role, old, new, "proof_fell", f"the proof of {PROOFS[role][1]} was made on {old}; on {new} it must be made again", json.dumps(p, sort_keys=True))
-    return (f" What it means: {PROOFS[role][1]} was proven on {old}, so no Short or video is made until it is proven on {new}. That is one run of 'Calibrate the film judge' "
-            f"on GitHub (Actions; form D, mode {PROOFS[role][2]}), at most Rs {_proof_inr(role):.0f}; the pipeline does not start it by itself yet.")
+    return (f" What it means: {PROOFS[role][1]} was proven on {old}, so no Short or video is made until it is proven on {new}. The pipeline does that by itself within a day: "
+            "the new model must catch two planted faults, at most Rs 60. You are told how it went.")
 
 def propose(role, old, new, found=None):
     """A newer model for a role is a CANDIDATE, never a switch (step 7): TEXT_MODEL_STATE[role] starts its walk price -> canary -> probation ->

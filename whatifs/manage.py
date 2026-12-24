@@ -5,7 +5,7 @@ import requests
 from zoneinfo import ZoneInfo
 import hashlib
 import html as _html          # AF-L7c (RULING_AUDIT_2 H3, M9): the model's words in a card or mail are escaped (a bare `html` is a local name in one function below)
-from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S
+from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
@@ -415,7 +415,7 @@ TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk
 
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
-    JOB["name"] = "tick"
+    JOB["name"] = "tick"; FAULTS.clear()
     try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
     kill_check()
@@ -435,6 +435,9 @@ def tick():
         except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
     if paused():
         n = hold_scheduled("paused")
+        try:                                                           # FOREVER 1 (22 Dec 2026): a pause ends the count of quiet days and closes its card
+            from whatifs import silence as SIL; SIL.tick(paused=True)
+        except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try:                                                       # and the "Needs you" list, an alarm WhatsApp did not take, the dashboard; no default runs
                 from whatifs.org import desk as DESK; DESK.run()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
@@ -608,6 +611,7 @@ def tick():
             CT.ensure_expiry_seed(); CT.expiry_check()
             from whatifs import steward as STWD; STWD.apply_planned()               # v10.1 (K150): announced model switches whose date has come
             set_setting("EXPIRY_CHECK_DAY", now_utc().strftime("%Y-%m-%d"))
+            CT.clock_check()                                                            # row 35: last, so a store that cannot be reached holds nothing above it
     except Exception as x: log(f"expiry check skipped: {scrub(x)}", "WARN")
     try:                                                        # v10 (K136): the heads-up card 3 days before an occasion special (once)
         from whatifs import occasions as OC
@@ -648,7 +652,7 @@ def tick():
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
     try:                                                        # 23 Dec 2026: the stories' cold start, right after the numbers it reads: what he is told of it (a story reads the rest itself)
-        from whatifs import storycold as COLDS; COLDS.tell(); COLDS.new_title()      # the second ships OFF
+        from whatifs import storycold as COLDS; COLDS.rest(); COLDS.tell(); COLDS.new_title()      # row 26: rest first (one card, not two); the last ships OFF
     except Exception as x: log(f"the stories' cold start was not told: {scrub(x)}", "WARN")
     try:                                                        # 23 Dec 2026: the channel page shows a new visitor our strongest film
         from whatifs import seo as SEOF; SEOF.channel_film()
@@ -656,6 +660,9 @@ def tick():
     try:                                                        # TINY NUMBERS: from when our own films count - written once, at the first tick after his first Resume
         from whatifs import lifetime as LIFE; LIFE.keep_from(now_utc())
     except Exception as x: log(f"the day our films count from was not written: {scrub(x)}", "WARN")
+    try:                                                        # FOREVER 1 and row 24: running and nothing public for SILENCE_DAYS days = one urgent card with the reason, and a red job with what the steps above swallowed (so it stands after them)
+        from whatifs import silence as SIL; SIL.tick()
+    except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
     money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS
@@ -1115,8 +1122,11 @@ def learn():
         from whatifs import allin as AI; AI.card()
     except Exception as x: log(f"the Rs 20,000 card was not sent: {scrub(x)}", "WARN")
     try:                                                         # ruling 9 (a): his Google credit's claim card, once, from January
-        from whatifs.org import finance as FIN9; FIN9.google_card(); FIN9.google_proof_card()      # P1 B: ... and whether Google's own bill shows it, a month
+        from whatifs.org import finance as FIN9; FIN9.google_card(); FIN9.month_card(); FIN9.google_proof_card()      # P1 B: ... and whether Google's own bill shows it, a month
     except Exception as x: log(f"the Google credit card was not sent: {scrub(x)}", "WARN")
+    try:                                                         # row 29 (24 Dec 2026): the plan's turning points T5, T6 and T7, from the numbers the ticks have read
+        from whatifs import turns as TURN; TURN.daily()
+    except Exception as x: log(f"the plan's turning points were not read: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
@@ -1174,6 +1184,7 @@ def learn():
             if e9.get("yt_id") and t9 and now_utc() - t9 < dt.timedelta(days=7) and " True" not in str(e9.get("kids_check")):
                 k9 = CG.kids_check(e9["yt_id"], e9["episode_id"])
                 if k9 is not None: st.update("Episodes", "episode_id", e9["episode_id"], {"kids_check": f"{iso()} {k9}"})
+        CG.kids_shorts()
     except Exception as x: log(f"made-for-kids re-check skipped: {scrub(x)}", "WARN")
     try:                                                        # v9: the character bible reaches older Sheets by itself (idempotent)
         from whatifs import show as SHOW

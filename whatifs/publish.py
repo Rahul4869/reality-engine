@@ -1162,6 +1162,17 @@ def ig_read(mid):
         return {"product": r.get("media_product_type"), "caption": r.get("caption"), "ai": r.get("is_ai_generated"), "cover": bool(r.get("thumbnail_url")), "permalink": r.get("permalink") or ""}
     except Exception as e: log(f"read-back of Instagram {mid} failed: {e}", "WARN"); return {}
 
+NOT_YET = "not counted yet"
+def ig_plays(mid):
+    """Row 49 (24 Dec 2026): (how often one Reel of ours was played on Instagram, "") or (None, why). Meta's media insights, metric `views` (up to 48 hours behind; an empty answer = not there yet).
+    Its Page key needs the right instagram_manage_insights; without it Meta answers with an error, and that is the why."""
+    if FAKE or not mid: n = _fault("instagram", "plays"); return (n, "") if n is not None else (None, NOT_YET)
+    try: r = requests.get(gv() + f"{mid}/insights", headers=MH(), params={"metric": "views"}, timeout=30).json()
+    except Exception as e: return None, f"Instagram did not answer: {scrub(e)[:120]}"
+    if r.get("error"): return None, f"Instagram refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}"
+    try: return int(next(x for x in r.get("data") or [] if x.get("name") == "views")["values"][0]["value"]), ""
+    except (StopIteration, KeyError, IndexError, TypeError, ValueError): return None, NOT_YET
+
 def fb_reel_finish(description, vid, ai=None):
     """v12 V2c-b2: the parameters of the call that publishes a Facebook Reel, built WITHOUT a network call (ai = Meta's AI self-disclosure; None = the
     Settings cell META_AI_LABEL_ON)."""
