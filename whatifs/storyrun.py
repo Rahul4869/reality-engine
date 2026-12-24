@@ -246,6 +246,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     try: return _run(force, publish, now, episode_id, skip_wait, rehearse, own)
     finally: G.film_over()
 
+def stopped_tries(name, ep):
+    """The tries of this story that were stopped before a film was there: their pictures are taken over, so what they cost counts into this film's ceiling. A film that was MADE and refused is paid and over: the next one is another film
+    with a ceiling of its own (two simulated lives of 14 days, 24 Dec 2026: each second try stopped at what the first had cost, and its story was lost). FIRST_TRIES bounds the films of one story."""
+    made = {str(r.get("id")) for r in store().rows("Specials") if r.get("made")}
+    return {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name} - made - {ep, ""}
+
 def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
     from whatifs import governor as G, ladder as LAD, preflight as PF, publicdoor as DOOR, push as PU, shorts2 as SH, voice as VO
     from whatifs import release as REL
@@ -284,7 +290,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
         except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
-        G.film_starts({str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == ST._name(st, ep)} - {ep, ""})      # what its earlier tries cost counts
+        G.film_starts(stopped_tries(ST._name(st, ep), ep))
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
         g = gate(ep, "short", [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")])
