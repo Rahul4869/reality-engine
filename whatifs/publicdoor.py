@@ -150,9 +150,9 @@ def record_adopted(film_id, vid):
             f"opens nothing it cannot check. You can look at it in YouTube Studio: https://studio.youtube.com/video/{vid}/edit", episode=film_id, tier="now", dedupe_key=key)
 
 
-def record_hand(film_id, vid):
-    """Row L36: the video under which a person put this film's file up, as private; the release queue takes it instead of an upload."""
-    _put(film_id, "by_hand", "in", {"vid": str(vid)})
+def record_hand(film_id, vid, own=False):
+    """Row L36: the ONE private video that is this film on the channel; the release queue takes it instead of an upload. A person put it up, or (own) the pipeline did after its days were over."""
+    _put(film_id, "by_hand", "own" if own else "in", {"vid": str(vid)})
 
 
 def hand_vid(film_id):

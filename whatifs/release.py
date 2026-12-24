@@ -387,17 +387,18 @@ def _look_for(row, rec, now):
     read that fails raises: nothing is sent this pass."""
     from whatifs import publish as PUB
     from whatifs.org import audience as AUD
-    from whatifs import publicdoor as DOOR, shorts2 as SH
+    from whatifs import publicdoor as DOOR, shorts2 as SH, storyshort as ST
     sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if S("POST_BY_HAND_ON", bool) else "") or PUB.orphan(said, kind="short", now=now)      # row L36: a person put its file up
     if not vid:
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
         if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
     if not vid: return
     out = (rec or {}).get("state") != SENDING and (PUB.yt_read(vid) or {}).get("privacy") == "public"      # everyone sees it already (a Sheet put back to an older copy): there is no door left to ask
+    if not out and S("POST_BY_HAND_ON", bool) and ST.told(row) and not DOOR.hand_vid(sid): DOOR.record_hand(sid, vid, own=True)      # the late upload of a job that died: hand_late has just looked, no other one is there
     if out: PUB.seen_public(vid, now)
     else: _adopted(sid, vid, ai_answer(row))
     _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",
-          sent={"status": {"privacyStatus": "private" if S("HD_GATE_ON", bool) and not out else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
+          sent={"status": {"privacyStatus": "private" if (S("HD_GATE_ON", bool) or DOOR.hand_vid(sid)) and not out else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
 
 def _mark(sid, platform, now, rec):
     """ONEPOST: what the sender calls right BEFORE the call that makes a Reel public: its container (Instagram) or video (Facebook) and the try are on record, so
@@ -653,20 +654,22 @@ def _youtube(row, path, digest, cov, tx, rec, now):
         vid = PUB.orphan(PUB.spoken_sha(AUD.spoken(row.get("script"))), kind="short", now=now)      # PATCH2 M7 (the Short's half): an upload of this Short that went through and no record holds - adopted, never uploaded again (a read error raises: nothing is uploaded this pass)
         if vid: _adopted(row["id"], vid, ai)
     if first and not vid:
+        from whatifs import shorts2 as SH, storyshort as ST; late = S("POST_BY_HAND_ON", bool) and ST.told(row)      # row L36: nobody put its file up in time
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
         vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=ai, now=now,
-                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"))
+                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"), **({"privacy": "private"} if late and not S("HD_GATE_ON", bool) else {}))
         DOOR.record_sent(row["id"], digest, vid)                                     # T11 of job 26: the cut that went up, whatever its privacy
+        if late and (one := SH.one_of_two(row, vid, now)) != vid: vid = one; _adopted(row["id"], vid, ai)      # no film twice: the one that will be opened
+    from whatifs import publicdoor as DOOR; closed = S("HD_GATE_ON", bool) or DOOR.hand_vid(row["id"]) == vid      # a file put up as private is opened by the HD gate, whatever its cell says
     if first:
         took = _gated(vid)                                                          # CG-1: one read serves this line and the next (None = HD_Wait unread)
-        if took is False and S("HD_GATE_ON", bool): took = _rebuild(vid, now, ai)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
-        if took or (took is None and S("HD_GATE_ON", bool)): body["status"]["privacyStatus"] = "private"      # v12 B-OWNER (R18 (4 b)): what was really sent - the gate took it up private (unread: this pass's switch decided the upload, publish.py 86)
+        if took is False and closed: took = _rebuild(vid, now, ai)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
+        if took or (took is None and closed): body["status"]["privacyStatus"] = "private"      # v12 B-OWNER (R18 (4 b)): what was really sent - the gate took it up private (unread: this pass's switch decided the upload, publish.py 86)
         _save(row["id"], "youtube", now, native_id=vid, state=OPEN, sha=digest, sent=body)      # on record AT ONCE: a job cut off after this line must never upload the Short a second time
     gated = took if first else _gated(vid)                                          # R18 (4 a): gated = it has a row on HD_Wait, never what the switch says at this pass; None = not judged (CG-1)
     if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
-    from whatifs import publicdoor as DOOR
     if not (rec or {}).get("receipts") and DOOR.hand_vid(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})

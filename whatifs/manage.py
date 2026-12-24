@@ -432,7 +432,7 @@ def tick():
         from whatifs import shorts2 as SH2; SH2.posted_by_hand(); SH2.hand_cards()      # row B22: the card of a film a person posts
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
     try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
-        from whatifs import shown as SHOWN; SHOWN.look()
+        from whatifs import shown as SHOWN; SHOWN.look(); SHOWN.copies()
     except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -

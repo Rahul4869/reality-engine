@@ -183,6 +183,59 @@ def test_five_put_up_together_open_one_after_the_other(ready):
             if x not in seen and PUB.yt_read(vids[x])["privacy"] == "public": seen[x] = h
     at = [seen.get(x) for x in ids]; assert None not in at and at == sorted(at) and all(b - a >= 20 for a, b in zip(at, at[1:])) and "yt_upload" not in sent, at
 
+# ------------------------------------------------------------------ no film is ever on YouTube twice (help desk 4, 24 Dec 2026: YouTube holds copies back, by channel)
+WEEK = TR.NOW + TR.H(169)
+def public(channel): return [v for v, *_ in channel if PUB.yt_read(v)["privacy"] == "public"]
+def copies(): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key")).endswith("|copy")]
+
+@pytest.fixture
+def both(ready, monkeypatch):
+    """After seven days the pipeline uploads the film itself, and in those very minutes a person puts the file up."""
+    sid, channel, sent = ready; real = PUB.yt_upload
+    def up(*a, **k): vid = real(*a, **k); channel.append((vid, title(sid), core.iso(WEEK))); private(channel, title(sid)); LONG.update({vid: float(row(sid)["sec"]), VID: float(row(sid)["sec"])}); return vid
+    monkeypatch.setattr(PUB, "yt_upload", up); return ready
+
+@pytest.mark.parametrize("book", ["TRUE", "FALSE"])      # the upload ledger, on and off
+@pytest.mark.parametrize("gate", ["TRUE", "FALSE"])
+def test_a_person_and_the_pipeline_put_it_up_in_the_same_minutes_and_one_opens(both, setting, monkeypatch, gate, book):
+    sid, channel, sent = both; setting("ANTI_MYTH_ON", book); setting("HD_GATE_ON", gate); gone = []; monkeypatch.setattr(PUB, "yt_delete", lambda v: gone.append(v)); SH.posted_by_hand(WEEK); REL.settle(WEEK); own = next(v for v, *_ in channel if v != VID)
+    assert sent.count("yt_upload") == 1 and public(channel) == [VID] and row(sid)["yt_id"] == VID and gone == []      # the person's is the one that opens, the other stays private: nothing is deleted without a card
+    for h in range(1, 60, 6): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h)); SHOWN.copies(WEEK + TR.H(h))
+    assert public(channel) == [VID] and sent.count("yt_upload") == 1 and [own in c["text"] for c in copies()] == [True] and gone == []
+
+@pytest.mark.parametrize("gate", ["TRUE", "FALSE"])
+def test_the_pipelines_own_late_upload_opens_whatever_the_hd_cell_says(ready, setting, gate):
+    sid, _c, sent = ready; setting("HD_GATE_ON", gate); SH.posted_by_hand(WEEK); REL.settle(WEEK); assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and PUB.yt_read(row(sid)["yt_id"])["privacy"] == "public"
+
+def test_a_file_put_up_as_private_opens_with_the_hd_cell_off_too(ready, setting):
+    sid, channel, sent = ready; setting("HD_GATE_ON", "FALSE"); private(channel, title(sid)); SH.posted_by_hand(LATER); REL.settle(LATER); assert public(channel) == [VID] and row(sid)["status"] == "POSTED" and core.S("UPLOAD_LOCK") == "off" and "yt_upload" not in sent
+
+@pytest.mark.parametrize("book", ["TRUE", "FALSE"])
+@pytest.mark.parametrize("gate", ["TRUE", "FALSE"])
+def test_a_job_that_dies_right_after_its_late_upload_opens_that_one_and_sends_no_other(ready, monkeypatch, setting, gate, book):
+    sid, channel, sent = ready; setting("HD_GATE_ON", gate); setting("ANTI_MYTH_ON", book); real = SH.one_of_two; monkeypatch.setattr(SH, "one_of_two", lambda *a: (_ for _ in ()).throw(KeyboardInterrupt())); SH.posted_by_hand(WEEK)
+    with pytest.raises(KeyboardInterrupt): REL.settle(WEEK)
+    monkeypatch.setattr(SH, "one_of_two", real); own = "FAKE_" + sid + ".mp4"; channel.append((own, title(sid), core.iso(WEEK))); LONG[own] = float(row(sid)["sec"])
+    for h in (3, 4, 5): REL.settle(WEEK + TR.H(h))
+    assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and PUB.yt_read(row(sid)["yt_id"])["privacy"] == "public"
+
+def test_a_copy_put_up_after_the_film_is_out_is_told_once_and_never_taken_for_another_film(ready):
+    sid, channel, sent = ready; more(sid, 1, h=1); core.store().update("Specials", "id", "SHX1", {"sec": row(sid)["sec"]}); private(channel, title(sid)); SH.posted_by_hand(LATER); REL.settle(LATER); assert row(sid)["status"] == "POSTED"
+    private(channel, SH.file_name(title(sid))[:-4], vid="Second_1234"); LONG["Second_1234"] = float(row(sid)["sec"]); at = LATER + TR.H(9)
+    for h in range(0, 30, 5): SH.posted_by_hand(at + TR.H(h)); REL.settle(at + TR.H(h)); SHOWN.copies(at + TR.H(h))
+    assert public(channel) == [VID] and row("SHX1")["status"] == SH.HAND_WAITS and len(copies()) == 1 and "Second_1234" in copies()[0]["text"] and "delete" in copies()[0]["text"].lower()
+    channel.pop(); SHOWN.copies(at + TR.H(40)); assert copies()[0]["status"] != "OPEN"      # deleted: its card leaves by itself
+
+@pytest.mark.parametrize("status", [SH.TRIAL_KEPT, "FILE_HELD (film_verdict)"], ids=["the trial film", "refused by the judge"])
+def test_the_trial_film_and_a_refused_one_reach_no_channel_ever(ready, status):
+    sid, channel, sent = ready; core.store().update("Specials", "id", sid, {"status": status}); PD.record(sid, "fail", {}, row(sid)["sha"], "v"); REL.approved(sid); SPC.approve(sid)
+    for h in (1, 100, 169, 300): SH.posted_by_hand(TR.NOW + TR.H(h)); REL.settle(TR.NOW + TR.H(h))
+    assert sent == [] and row(sid)["status"] == status
+
+def test_a_film_whose_file_is_on_the_channel_gets_no_other_file(ready):
+    from whatifs import storyrun as STR
+    sid, channel, _s = ready; private(channel, title(sid)); SH.posted_by_hand(LATER); core.store().update("Ladder", "id", sid, {"footage": "drive:x"}); was = row(sid); r = STR.remix(sid); assert not r["ok"] and "channel" in r["why"] and row(sid) == was and STR.again(sid, "the rows: look_ok is a no") == "" and row(sid) == was
+
 # ------------------------------------------------------------------ a film a person posted whole is never written to (help desk 4, 24 Dec 2026: film 1 is posted without any touch of the API, film 2 the new way, and their first days are laid side by side)
 WRITES = {"yt_set_paid": (True,), "yt_set_label": (True,), "yt_thumbnail": ("c.jpg",), "yt_captions": ("c.srt",), "yt_playlist": ("What if",), "yt_finish": ({"tags": ["a"]},), "yt_comment": ("Which door?",), "yt_set_title": ("Another title",), "yt_set_description": ("Another text",)}
 

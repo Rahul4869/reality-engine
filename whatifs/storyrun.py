@@ -490,7 +490,7 @@ def again(ep, why):
     place of the old one on its record. Its path, for the judge's second look, or "" - it is no such film, it was mended before, or it is not whole yet."""
     from whatifs import governor as G, ladder as LAD, release as REL, remake as RMK, shorts2 as SH, storypics as PICS
     no = re.findall(r"(\w+) is a no", str(why)); rec = next((dict(r) for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
-    if not rec or not ST.told(rec) or not RMK.on() or len(no) != 1 or no[0] not in ("look_ok", "ends_clean") or not step.get("footage") or any(str(rec.get(k) or "").strip() for k in ("yt_id", "ig", "fb")): return ""
+    if not rec or not ST.told(rec) or not RMK.on() or len(no) != 1 or no[0] not in ("look_ok", "ends_clean") or not step.get("footage") or SH.on_youtube(rec): return ""
     steps = {**RMK._steps(rec), **(SH._STEPS_SEEN.get(ep) or {})}
     if steps.get("remake"): log(f"Short {ep}: the film judge said no, and it was mended once already", "WARN", ep); return ""
     SH._STEPS_SEEN[ep] = steps; os.makedirs(WORK, exist_ok=True); wd = tempfile.mkdtemp(prefix=ep + "_mend_", dir=WORK); G.film_starts([ep])
@@ -550,11 +550,12 @@ def _told(ep, why, brk):
 def remix(ep, wd=None):
     """THE SOUND ANEW, for nothing (24 Dec 2026), by hand: a made film nobody can see yet is put together once more from its archive (ladder.keep): its own clips, voices and captions, with the sound today's story, library and code give it.
     No model and no seller is asked. The new file takes the film's place on its record only when its sound is whole; the old one stays in Drive. {"ok", "path", "was"} or {"ok": False, "why"}."""
-    from whatifs import ladder as LAD, publish as PUB, release as REL
+    from whatifs import ladder as LAD, publish as PUB, release as REL, shorts2 as SH
     no = lambda why: (log(f"Short {ep} got no new sound: {why}", "WARN", ep), {"ok": False, "why": why})[1]
     rec = next((r for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
-    if not rec or not rec.get("made") or not step.get("footage"): return no("no such film with an archive")
-    if any(str(rec.get(k) or "").strip() for k in ("yt_id", "ig", "fb")): return no("it is public: its file stays as people saw it")
+    if not rec or not rec.get("made"): return no("no such film with an archive")
+    if SH.on_youtube(rec): return no("it is public or on the channel already: its file stays as it is there")
+    if not step.get("footage"): return no("no such film with an archive")
     os.makedirs(WORK, exist_ok=True); wd = wd or tempfile.mkdtemp(prefix=ep + "_sound_", dir=WORK)
     try: st, pl, v = _archived(step["footage"], wd)
     except ValueError as e: return no(str(e))
@@ -564,7 +565,7 @@ def remix(ep, wd=None):
     bad, found = heard(made, v["timeline"]["units"])
     if bad: return no(bad)
     fid = str(PUB.drive_upload(made["path"], f"{ep}_sound.mp4", public=False)[0]); was = str(rec.get("file") or "")
-    store().update("Specials", "id", ep, {"file": "drive:" + fid, "sha": REL.sha(made["path"])}); log(f"Short {ep} has a new sound ({found}): {fid} takes the place of {was}, which stays in Drive", episode=ep)
+    store().update("Specials", "id", ep, {"file": "drive:" + fid, "sha": REL.sha(made["path"])}); _card_shows(ep, was, "drive:" + fid); log(f"Short {ep} has a new sound ({found}): {fid} takes the place of {was}, which stays in Drive", episode=ep)
     return {"ok": True, "path": made["path"], "was": was}
 
 def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, planned=None):

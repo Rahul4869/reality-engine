@@ -151,6 +151,30 @@ def look(now=None):
         if say != was.get("say"): log(f"shown: {f[0]}, public for {(now - f[2]).total_seconds() / 3600:.0f} h: {say}, {_views(x or {})} views", "INFO", f[0])
     _keep(told); return len(due)
 
+COPIES_H = 6      # hours between two looks for a second copy (two units each)
+def copies(now=None):
+    """NO FILM TWICE (24 Dec 2026): YouTube holds copies back. A video on the channel that no record knows and that bears the title of a film of ours that is up already, or two of them while it is on its way, is ONE card a video;
+    nothing here opens or deletes one, and its card leaves once it is gone. Returns how many stand there. Asked by the tick, paused or not."""
+    if not S("SHOWN_LOOK_ON", bool) or not S("POST_BY_HAND_ON", bool): return 0
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, release as REL, shorts2 as SH, storyshort as STY
+    now = now or now_utc(); told = _told(); last = parse_iso(told.get("copies"))
+    if last and now - last < dt.timedelta(hours=COPIES_H): return 0
+    told["copies"] = iso(now); _keep(told)
+    try: new = PUB.unheld_new(parse_iso(S("JUDGE_FROM")))
+    except Exception as e: log(f"shown: the channel's own list was not read for second copies ({scrub(e)[:100]})", "WARN"); return 0
+    found = {}; recs = [r for r in safe_rows(REL.TAB) if r.get("platform") == "youtube"]
+    for r in safe_rows("Specials") if new else ():
+        if not r.get("made") or not STY.told(r) or r.get("status") == SH.HAND_WAITS: continue
+        mine = [x for x in recs if str(x.get("id")) == str(r["id"])]; one = DOOR.hand_vid(r["id"]); names = {PUB.plain(SH._hand_title(r))} | {PUB.plain((REL._js(x.get("sent"), {}).get("snippet") or {}).get("title") or "") for x in mine}
+        ids = [(v, t) for v, t, _at in new if v != one and PUB.plain(t) and PUB.plain(t) in names]
+        if ids and (one or r.get("yt_id") or any(x.get("native_id") for x in mine) or len(ids) > 1): found.update({v: (r["id"], t) for v, t in ids})
+    for v, (sid, t) in found.items():
+        _card((sid, v), {"snippet": {"title": t}}, "film_changed", f"film_changed|{v}|copy", f"another copy of this film lies on the channel, and YouTube shows a film that is there twice to fewer people. The pipeline neither opens nor deletes it. Delete it in Studio: {STUDIO.format(v)}", now)
+    for c in safe_rows("Owner_Actions"):
+        k = str(c.get("dedupe_key") or "")
+        if k.endswith("|copy") and c.get("status") in ("OPEN", "QUEUED") and k.split("|")[1] not in found: NT.close_key(k, "the copy is gone")
+    return len(found)
+
 # ------------------------------------------------------------------ the first films of a new channel
 def may_follow(now=None):
     """(may the next film go out, why not). Asked by release._release for a story of which nothing is out yet: after each of the first FIRST_N films of this channel the next one waits until YouTube showed the one before to
