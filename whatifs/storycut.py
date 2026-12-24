@@ -78,7 +78,7 @@ def shown(st, k, clip, secs, planned, out, need=None, most=None):
     try:
         if (need or secs) <= secs and (cut := of(st, k, clip)): return film(cut, clip, secs + 0.1, planned * (secs + 0.1) / secs, out)
     except Exception as e: log(f"shot {k} is not cut by its deed, it is shown whole ({type(e).__name__}: {scrub(e)[:120]})", "WARN")
-    return SP._fit(clip, out, need or secs, most or SP.QUICK, _words(st, k))      # JOB 62 part 5: the shot's own words, for the one look at its deed
+    with SP.shot_words(_words(st, k)): return SP._fit(clip, out, need or secs, most or SP.QUICK)      # JOB 62 part 5: the shot's own words, for the one look at its deed
 
 def _words(st, k):
     """JOB 62 part 5: what shot k shows in its own words, for the one look at where its deed lies in the clip."""
