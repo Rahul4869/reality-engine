@@ -182,3 +182,30 @@ def test_the_card_of_the_silence_sends_him_to_his_dashboard():
     from whatifs import silence as SIL
     src = open("whatifs/silence.py", encoding="utf-8").read(); said = " ".join(x for p in SIL.STOPS.values() for x in p) + SIL.MEND
     assert "On your dashboard" in SIL.MEND and "Build it" in SIL.MEND and "WhatsApp" not in said and "Or s\"" not in src
+
+
+# ------------------------------------------------------------------ C19: what no code can see in Studio
+def _public(sid, t):
+    core.store().append("Specials", [{"ts": _z(t), "id": sid, "kind": "short", "title": "What if you stopped time?", "format": "D", "yt_id": f"V{sid}", "status": "POSTED", "made": _z(t)}])
+    core.store().append("Ladder", [{"ts": _z(t), "id": sid, "yt_id": f"V{sid}", "posted": _z(t), "state": "POSTED"}])
+
+
+def test_once_a_week_one_card_asks_him_to_look_into_studio(setting):
+    from whatifs.org import duties as DUT
+    setting("TWO_SCREENS_ON", "TRUE"); setting("DUTIES_ON", "TRUE")
+    look = lambda status=("OPEN",): [r for r in _cards("duty", status) if r["dedupe_key"] == DUT.STUDIO_KEY]
+    with _at(T0): DUT.sweep()
+    assert not look(), "no film is public: nothing to claim"
+    _public("SH202702010600", T0)
+    for h in (1, 2, 24 * 9):                                                    # he does not answer for nine days: still the one card
+        with _at(T0 + h * H): DUT.sweep()
+    r, = look(); assert "any warning, claim or message?" in r["text"] and "https://studio.youtube.com" in r["text"] and NT.asks_him(r)
+    with _at(T0 + 9 * DAY + H): NT.answer(r["id"], "DONE")
+    for d in (10, 15):
+        with _at(T0 + d * DAY): DUT.sweep()
+    assert not look(), "not twice within a week of his Done"
+    with _at(T0 + 17 * DAY): DUT.sweep(); DUT.sweep()
+    assert len(look()) == 1 and len(look(("OPEN", "ANSWERED"))) == 2
+    setting("DUTIES_ON", "FALSE"); NT.answer(look()[0]["id"], "DONE")
+    with _at(T0 + 40 * DAY): DUT.sweep()
+    assert not look()
