@@ -1,0 +1,35 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_ask15_24dec.py tests/test_byhand_24dec.py tests/test_clipend_24dec.py tests/test_codex1_24dec.py tests/test_cutout_24dec.py tests/test_firsttry_24dec.py tests/test_gap_a2_24dec.py tests/test_gravest_24dec.py tests/test_kin_24dec.py tests/test_livesim_watched_24dec.py tests/test_merge_day_24dec.py tests/test_newmodel_24dec.py tests/test_nolostday_24dec.py tests/test_paid_24dec.py tests/test_posting_24dec.py tests/test_price_days_24dec.py tests/test_refused_24dec.py tests/test_row18_24dec.py tests/test_row22_24dec.py tests/test_row32_24dec.py tests/test_row49_24dec.py tests/test_rules_24dec.py tests/test_ships_24dec.py tests/test_size_24dec.py tests/test_steady_24dec.py tests/test_story_run.py tests/test_story_write.py tests/test_storysame_24dec.py tests/test_trybook_24dec.py tests/test_view_24dec.py tests/test_words_24dec.py"
+          - "tests/test_ai_answer_24dec.py tests/test_b_years2_24dec.py tests/test_checker_24dec.py tests/test_clock_24dec.py tests/test_covers_24dec.py tests/test_draw_24dec.py tests/test_gap_a15_24dec.py tests/test_gap_a3_24dec.py tests/test_hunt_money_24dec.py tests/test_lessons_24dec.py tests/test_looks_24dec.py tests/test_monthcount_24dec.py tests/test_newvoice_24dec.py tests/test_orders_out_24dec.py tests/test_paper_24dec.py tests/test_pr2_mends_24dec.py tests/test_private_24dec.py tests/test_repair_money_24dec.py tests/test_row20_24dec.py tests/test_row23_24dec.py tests/test_row34_24dec.py tests/test_row5b_24dec.py tests/test_seo_terms_24dec.py tests/test_shoes_24dec.py tests/test_sound_anew_24dec.py tests/test_stock_24dec.py tests/test_story_sound.py tests/test_storylayer_24dec.py tests/test_tabs_24dec.py tests/test_ugly_24dec.py tests/test_voicein_24dec.py tests/test_years_24dec.py"
+          - "tests/test_alarms_24dec.py tests/test_b_years_24dec.py tests/test_claude_end_24dec.py tests/test_closed_24dec.py tests/test_cut_24dec.py tests/test_film_switches_24dec.py tests/test_gap_a1_24dec.py tests/test_gap_a4_24dec.py tests/test_joined_24dec.py tests/test_life4_24dec.py tests/test_lostpaid_24dec.py tests/test_new_channel_24dec.py tests/test_nofilm_24dec.py tests/test_ownfilm_24dec.py tests/test_points_24dec.py tests/test_pr68_mends_24dec.py tests/test_read69_24dec.py tests/test_repair_yes_24dec.py tests/test_row21_24dec.py tests/test_row30_24dec.py tests/test_row35_24dec.py tests/test_row8_24dec.py tests/test_settwo_24dec.py tests/test_shown_24dec.py tests/test_steady2_24dec.py tests/test_story_pics.py tests/test_story_voice.py tests/test_storyproof_24dec.py tests/test_tail_24dec.py tests/test_v10_24dec.py tests/test_watched_24dec.py"
+          - "tests/test_af_L1.py tests/test_audit_15dec_partc.py tests/test_battle_a_22dec.py tests/test_duet20_f3_judged_word.py tests/test_duet25_mends_t9.py tests/test_fm1_one_sender.py tests/test_fm4_public_log.py tests/test_follow1_question.py tests/test_follow2_gap.py tests/test_follow2_parts.py tests/test_format_c.py tests/test_full_size_23dec.py tests/test_g2b_mends_23dec.py tests/test_hangs_22dec.py tests/test_judge_here.py tests/test_k2_losses.py tests/test_m3_thirteenth.py tests/test_m7_dead_ends.py tests/test_m9_public_door.py tests/test_m_rc_lost_late.py tests/test_mend_11dec.py tests/test_onepost.py tests/test_ow8_pace.py tests/test_partb_d_contract.py tests/test_partb_d_release.py tests/test_partb_to.py tests/test_patch2_runs.py tests/test_paused_learn_22dec.py tests/test_public_log_22dec.py tests/test_rehearse_22dec.py tests/test_review1_s.py tests/test_s1d_joins.py tests/test_s1d_sellers.py tests/test_second_channel_key.py tests/test_seo_words.py tests/test_short_fixes.py tests/test_short_parts_23dec.py tests/test_shortlearn_23dec.py tests/test_slate_back_22dec.py tests/test_stage1_life.py tests/test_stage1_miss.py tests/test_update2_g15.py tests/test_update2_g8.py tests/test_v12_b10.py tests/test_v12_drift.py tests/test_v12_f302.py tests/test_v12_f314.py tests/test_v12_floor.py tests/test_v12_floor_report.py tests/test_v12_hdgate.py tests/test_v12_ladder.py tests/test_v12_launch.py tests/test_v12_look.py tests/test_v12_money.py tests/test_v12_motion.py tests/test_v12_opening.py tests/test_v12_owner.py tests/test_v12_release.py tests/test_v12_repairc_2.py tests/test_v12_u1fix_187.py tests/test_youtube_refuses_22dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
