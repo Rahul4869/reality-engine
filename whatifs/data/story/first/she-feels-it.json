@@ -1,0 +1,925 @@
+{
+ "id": "she-feels-it",
+ "title": "What If She Felt Your Heart Race Before You Proposed?",
+ "other_title": "What If She Could Feel Everything You Feel?",
+ "moment": "She'd know how much I love her, and I wouldn't have to find the words.",
+ "well": "LOVE",
+ "power": "for one evening she feels in her own chest everything he feels in his",
+ "rule": "Whatever he feels lights up as a heart in his chest and at the same moment as the same heart in hers; he cannot hide it, and he cannot lie.",
+ "sign": "a heart of light in his chest that changes its color with what he feels, and the same one in hers",
+ "why_twice": "The red box lies on his knee from the first second, and every light in her chest after that is a clue she was given.",
+ "never": "",
+ "one_question": {
+  "question": "Will his own heart give the ring away before he can ask?",
+  "asked": 2,
+  "answered": 12
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "",
+  "turn_beat": 0,
+  "back_beat": 0
+ },
+ "plant": {
+  "what": "the small red box with the ring",
+  "first": "it lies in his hand on his knee, under the cafe table",
+  "pays": 12
+ },
+ "topic_words": [
+  "feel",
+  "heart"
+ ],
+ "send_to": "a young man to his girlfriend: this is what you do to me",
+ "own_question": "What would your heart give away first?",
+ "openings": [
+  {
+   "say": "She walks in. Your heart jumps. So does hers.",
+   "screen": "",
+   "picture": "The terrace of a small cafe in the sun. On the left, large and near, seen from the side, the young man sits at a round table; a heart of soft GOLD light, as large as an open hand, shines from inside his chest through his cream T-shirt, and his hand on his knee under the table holds a small RED box. On the right, in the open cafe door, seen from the front, the young woman has stopped in the middle of a step, her mouth open, and the same heart of GOLD light shines from inside her chest through her black turtleneck."
+  },
+  {
+   "say": "Your heart jumps. Across the cafe, her heart jumps too.",
+   "screen": "",
+   "picture": "The open door of a small cafe in the sun, seen from the terrace: very large and near in the middle stands the young woman, seen from the front, and looks down with wide eyes at her own chest, where a heart of soft GOLD light, as large as an open hand, shines from inside through her black turtleneck. In front on the left, seen from the side, the young man sits at a round table, the same heart of GOLD light in his chest, a small RED box in his hand on his knee."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "MAYA",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
+  }
+ ],
+ "places": [
+  {
+   "id": "CAFE",
+   "words": "the terrace of a small cafe in a quiet street, round tables, a wide red and white striped awning, warm late sun"
+  },
+  {
+   "id": "MARKET",
+   "words": "a flower market in a narrow old street, stalls full of tulips and roses under white cloth roofs, warm late sun"
+  },
+  {
+   "id": "SUNFLOWERS",
+   "words": "the end of a flower market, thick rows of yellow sunflowers taller than a man, warm late sun"
+  },
+  {
+   "id": "BRIDGE",
+   "words": "a small wooden bridge over a wide calm river at sunset, gold light on the water, a huge gold sky"
+  }
+ ],
+ "seeds": [
+  {
+   "what": "the small red box",
+   "first_beat": 1,
+   "matters_beat": 9
+  }
+ ],
+ "beats": [
+  {
+   "feeling": "thrilled",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "She walks in. Your heart jumps. So does hers."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.2,
+     "start": "The terrace of a small cafe in the sun. On the left, large and near, seen from the side, the young man sits at a round table; a heart of soft GOLD light, as large as an open hand, shines from inside his chest through his cream T-shirt, and his hand on his knee under the table holds a small RED box. On the right, in the open cafe door, seen from the front, the young woman has stopped in the middle of a step, her mouth open, and the same heart of GOLD light shines from inside her chest through her black turtleneck.",
+     "end": "Both hearts of gold light shine brighter, and she has lifted her eyes from her chest to him.",
+     "act": "Both hearts of gold light swell and shrink at the same moment, twice; she looks down at the light in her chest, and he sits quite stiff.",
+     "camera": "from the side, whole figures, still",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "bell",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "heartbeat",
+      "shot": 1,
+      "at": 0.5
+     }
+    ]
+   },
+   "question": "Why does she have the same light?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "in danger",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Today, she feels everything you feel."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "And there's a ring in your pocket.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.2,
+     "start": "At a round cafe table in the sun, seen from the side, near: the young man on the left and the young woman on the right sit opposite each other, and in each of the two chests shines a heart of soft GOLD light, as large as an open hand, his through a cream T-shirt, hers through a black turtleneck. All four hands lie on the table. She looks down at her light.",
+     "end": "Her eyes are on his chest, her eyebrows are high, and he has stopped breathing, his lips pressed together.",
+     "act": "She lifts her eyes from the light in her own chest to the light in his, and both her eyebrows go up.",
+     "camera": "from the side, near, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 2.3,
+     "start": "Very large and near: the pocket of a chunky-knit MOSS-GREEN cardigan, held open by one hand, and in the pocket a small RED box with its lid open, a gold ring on white silk in it. From above, soft gold light falls on the red box.",
+     "end": "The small red box is shut, and the hand lies flat over the pocket.",
+     "act": "The gold ring glints, and the hand slowly pushes the lid of the red box shut.",
+     "camera": "very close, from the front, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "part": "the pocket of the moss-green cardigan and one hand"
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "heartbeat",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "cup_saucer",
+      "shot": 1,
+      "at": 1.5
+     },
+     {
+      "what": "ring_box",
+      "shot": 2,
+      "at": 1.5
+     }
+    ]
+   },
+   "question": "Can he keep it from her?",
+   "because": "BECAUSE both hearts jumped at once, she looks at the two lights",
+   "carry": {
+    "kind": "light",
+    "what": "the gold light in both chests"
+   }
+  },
+  {
+   "feeling": "shy, then careless",
+   "place": "CAFE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "You say: nice coffee. She feels the rest."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "A red dress. In your head, you're dancing.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "At a round cafe table in the sun, seen from the front, near: the young man holds his cup before his mouth with both hands and looks deep into it, his shoulders pulled up to his ears; a heart of soft PINK light shines in his chest. A little way off on the right the young woman sits on her chair, her chin on one hand, the same heart of PINK light in her chest, and looks at him with a knowing smile.",
+     "end": "Her shoulder leans on his, both pink hearts of light shine side by side, and he still looks into his cup.",
+     "act": "She slides her chair over to him until their shoulders touch; he keeps his eyes in his cup.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 2.7,
+     "start": "The terrace of a small cafe in the sun. In front, large, the young man sits at his table with his cup, a heart of PINK light in his chest, and his head is turned far round after a tall woman in a long RED dress, who walks away behind him, seen from behind. Over his head hangs one large soft thought bubble.",
+     "end": "He has turned as far as his neck goes, a dreamy smile on his face, and the bubble has bobbed higher.",
+     "act": "The woman in the red dress walks on, his eyes go with her, and the bubble over his head bobs up and down.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "bubble": "the young man himself, a red rose between his teeth, dances with the woman in the long red dress"
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chair",
+      "shot": 1,
+      "at": 0.7
+     },
+     {
+      "what": "steps_heels",
+      "shot": 2,
+      "at": 0.1
+     }
+    ]
+   },
+   "question": "What does she feel now?",
+   "because": "BECAUSE he hides behind his cup, she reads his heart instead",
+   "carry": {
+    "kind": "object",
+    "what": "the cup"
+   }
+  },
+  {
+   "feeling": "flattered, then not",
+   "place": "CAFE",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "One flutter. She thinks it's for her."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Then she sees where you're looking.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.5,
+     "start": "At a round cafe table in the sun, near, seen from the front: the young woman sits with her eyes shut and a blissful smile, her chin on one hand, and in her chest a heart of PINK light trembles and shines through her black turtleneck.",
+     "end": "The pink light shines up to her chin, and she smiles with her whole face.",
+     "act": "The pink heart of light in her chest trembles quickly like a small bird, and her smile grows wider, her eyes still shut.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 2.1,
+     "start": "Very near: the face of the young woman at the cafe table, seen from the front. Her eyes are open and turned hard to the side, one eyebrow is up, and the smile still hangs on one half of her mouth. At the edge of the picture a strip of a long RED dress goes by. Her one hand holds a white cup.",
+     "end": "The cup stands on the table, her lips are pressed together, and her eyes look straight at us.",
+     "act": "Her eyes come slowly back from the red dress to us, the smile goes out, and she sets the cup down hard.",
+     "camera": "very close, from the front, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "heartbeat_fast",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "steps_heels",
+      "shot": 2,
+      "at": 0.0
+     },
+     {
+      "what": "cup",
+      "shot": 2,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "What will she do?",
+   "because": "BECAUSE he dances with the red dress in his head, his heart flutters, and hers with it",
+   "carry": {
+    "kind": "object",
+    "what": "the red dress"
+   }
+  },
+  {
+   "feeling": "sick with guilt",
+   "place": "CAFE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Her cup's still spinning. You feel sick."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.4,
+     "start": "The terrace of a small cafe in the sun: very near in front, on the round table, a white cup spins on its saucer. Behind the table, large, seen from the front, the young man sits alone, both hands flat on the table, his cheeks blown out as if he were sick, his eyes on the cup, a heart of dull GREY-GREEN light in his chest. Beside him stands an empty chair, tipped on two legs.",
+     "end": "The cup turns slowly, the empty chair stands still, and he looks at it with wide eyes.",
+     "act": "The white cup turns round and round on its saucer, the empty chair falls back on its four legs, and he swallows.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "steps_back",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "cup_rattle",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "chair",
+      "shot": 1,
+      "at": 1.2
+     }
+    ]
+   },
+   "question": "Where has she gone?",
+   "because": "BECAUSE she saw the red dress in his eyes, she has got up and gone",
+   "carry": {
+    "kind": "object",
+    "what": "the white cup"
+   }
+  },
+  {
+   "feeling": "furious",
+   "place": "MARKET",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "She feels that, too.",
+     "spare": true
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.7,
+     "start": "Between the stalls of a flower market the young woman marches straight towards us, large, whole from head to foot, her jaw set, both fists at her sides, her blue coat flying, a heart of dull GREY-GREEN light in her chest. Right before her black boots stands a tin bucket full of red tulips.",
+     "end": "The tin bucket lies on its side, tulips lie round her boots, and she looks down at them.",
+     "act": "She marches on without looking, her boot knocks over the tin bucket, and red tulips slide over the stones.",
+     "camera": "from the front, whole figure, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the flower market",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "road_steps",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "bucket",
+      "shot": 1,
+      "at": 0.8
+     }
+    ]
+   },
+   "question": "Will he find her?",
+   "because": "BECAUSE he feels sick, she feels sick, however far she walks",
+   "carry": {
+    "kind": "light",
+    "what": "the grey-green light in the chest"
+   }
+  },
+  {
+   "feeling": "scared",
+   "place": "SUNFLOWERS",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "breathless",
+     "say": "You lose her in the sunflowers. Now you're scared."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "She feels it. No red dress ever did that.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "Among thick rows of yellow sunflowers that stand taller than he does, the young man stands alone, whole, in the middle of the picture, both arms a little out, his eyes wide, his mouth open; a heart of icy BLUE light shines in his chest and on the leaves round him.",
+     "end": "He stands with his back half to us and looks up along the sunflowers, and the blue light shakes on the leaves.",
+     "act": "He turns round to the left and then to the right and looks between the tall stalks, and the blue light in his chest trembles.",
+     "camera": "from the front, whole figure, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 3.0,
+     "start": "Very near, between thick green stalks and big yellow sunflower heads: the young woman hides there, seen from the front, both hands held left and right of a large heart of icy BLUE light that shines from inside her chest up on her face. Her eyes are wide, her lips a little open.",
+     "end": "The blue light fills the space between the stalks, and she looks to the side, where he must be, with soft eyes.",
+     "act": "The blue heart of light grows between her two hands, and her stern face goes soft.",
+     "camera": "very close, from the front, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the flower market, far away",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "gasp_man",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "ball_leaves",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "heartbeat_fast",
+      "shot": 2,
+      "at": 0.2
+     }
+    ]
+   },
+   "question": "Will she come out?",
+   "because": "BECAUSE she has walked away into the flowers, he cannot see her any more",
+   "carry": {
+    "kind": "object",
+    "what": "the flowers of the market"
+   }
+  },
+  {
+   "feeling": "relieved",
+   "place": "SUNFLOWERS",
+   "figures": [
+    "MAYA",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "So she lets you find her."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.1,
+     "start": "At the edge of the yellow sunflowers: the young woman steps out between two tall stalks, large, seen from the front, her arms crossed, half a smile on her face. Near in front of her, seen from behind, the curls and the shoulders of the young man, who stands stock-still.",
+     "end": "She stands right before him, her head tilted, the smile on both sides of her mouth now.",
+     "act": "She takes one step out of the sunflowers and tilts her head, her arms stay crossed; his shoulders sink with one long breath.",
+     "camera": "from behind his shoulder, near, still",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the flower market, far away",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "grass_steps",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "breathe_out",
+      "shot": 1,
+      "at": 1.1
+     }
+    ]
+   },
+   "question": "Does he dare to ask her now?",
+   "because": "BECAUSE his fear is greater than any flutter, she comes out",
+   "carry": {
+    "kind": "object",
+    "what": "the tall sunflowers"
+   }
+  },
+  {
+   "feeling": "resolved",
+   "place": "BRIDGE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "On the bridge, your hand finds the box."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.7,
+     "start": "On a small wooden bridge at sunset, seen from behind, near, from the knees up: the young man on the right and the young woman on the left walk side by side towards a huge gold sky, one of the yellow sunflowers in her hand. Behind his back, large in the middle of the picture, his one hand holds a small RED box, and she does not see it.",
+     "end": "His hand is a fist round the red box behind his back, and she still looks out over the gold river.",
+     "act": "The two walk on slowly, and behind his back his hand closes tight round the small red box.",
+     "camera": "from behind, near, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the river",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "steps_wood",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "stop",
+      "shot": 1,
+      "at": 2.3
+     }
+    ]
+   },
+   "question": "Does she know?",
+   "because": "BECAUSE she has let him find her, they walk on together, over the bridge",
+   "carry": {
+    "kind": "object",
+    "what": "the yellow sunflowers"
+   }
+  },
+  {
+   "feeling": "bare",
+   "place": "BRIDGE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "Everything goes quiet. She hears your heart."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.1,
+     "start": "On a small wooden bridge against a wide gold river and a huge gold sky, seen from the side, large: the young man on the left and the young woman on the right stand face to face, their arms at their sides. In each of the two chests shines a big bright heart of GOLD light, and thin round rings of gold light hang in the air between the two chests.",
+     "end": "The rings of light have reached her, both hearts shine as one bright light, and her eyes are on his face.",
+     "act": "Ring after ring of gold light glides through the air from his chest to hers, and her blue coat stirs in it.",
+     "camera": "from the side, a slow push in",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "heartbeat",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "heartbeat_fast",
+      "shot": 1,
+      "at": 1.7
+     }
+    ]
+   },
+   "question": "What does she hear in it?",
+   "because": "BECAUSE his hand has closed round the box, his heart gives him away",
+   "carry": {
+    "kind": "figure",
+    "what": "the two on the wooden bridge"
+   }
+  },
+  {
+   "feeling": "teased",
+   "place": "BRIDGE",
+   "figures": [
+    "MAYA",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "She knows. She takes her time."
+    },
+    {
+     "who": "MAYA",
+     "tone": "wicked",
+     "say": "Did you practice this?"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "laughing",
+     "say": "You say never. Your heart says eleven times.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.6,
+     "start": "Very near, against the gold evening sky: the face of the young woman, seen from the front, her head a little tilted, a small wicked smile in one corner of her mouth, gold light from below on her chin and her cheeks.",
+     "end": "Her eyebrow is still up, her lips are shut again, and she waits with laughing eyes.",
+     "act": "One of her eyebrows slowly goes up, and then she says a few words with a wicked smile, her eyes on us.",
+     "camera": "very close, from the front, still",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 2.8,
+     "start": "Near, on the wooden bridge against the gold evening sky: the young man, seen from the front from the waist up, his shoulders up to his ears, his lips pressed together, his eyes wide behind his round glasses. In his chest shines a big heart of GOLD light, and small round gold rings hang in the air before it.",
+     "end": "A whole cloud of small gold rings hangs before his chest, and he looks down at them.",
+     "act": "He shakes his head quickly, his lips stay shut, and one small gold ring after the other pops out of the heart of light like a bubble.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "heartbeat_fast",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "heartbeat_fast",
+      "shot": 2,
+      "at": 0.0
+     }
+    ]
+   },
+   "question": "Will he get it out at all?",
+   "because": "BECAUSE she has heard his heart, she asks what he cannot deny",
+   "carry": {
+    "kind": "light",
+    "what": "the rings of gold light"
+   }
+  },
+  {
+   "feeling": "overjoyed",
+   "place": "BRIDGE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "You kneel. She says yes before you ask."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "On a small wooden bridge against a wide gold river, seen from the side, whole figures: on the left the young man kneels on one knee and holds up a small RED box in one hand, still shut, his mouth open. On the right the young woman stands bent over to him, both hands stretched out, her whole face beaming, a big heart of GOLD light in each of the two chests.",
+     "end": "Both her hands lie round his hand with the red box, she still nods, and he begins to laugh.",
+     "act": "She nods quickly, again and again, with both hands stretched out to him; he looks up at her and holds the shut red box quite still.",
+     "camera": "from the side, whole figures, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the river",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "go",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "laugh_short",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "What else beats in his chest?",
+   "because": "BECAUSE his heart has said it eleven times, she does not need the question",
+   "carry": {
+    "kind": "light",
+    "what": "the gold light in his chest"
+   }
+  },
+  {
+   "feeling": "whole",
+   "place": "BRIDGE",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "Then you feel a second heart. Hers. It's faster."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.6,
+     "start": "Near, against the huge gold evening sky, seen from the front: the young woman leans on the young man's shoulder, her eyes shut, a wide smile, and one of her hands lies on his chest. Above her hand, large in the middle of the picture, TWO hearts of light shine side by side through his cream T-shirt: a big GOLD one and a smaller bright PINK one. He looks down at them, his mouth a little open.",
+     "end": "Both lights shine on the two faces, and he leans his cheek on her hair.",
+     "act": "The small pink heart of light beats twice as fast as the gold one beside it; he lifts his eyes from the two lights to her and begins to smile.",
+     "camera": "from the front, near, a slow push in",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the river",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "heartbeat",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "heartbeat_fast",
+      "shot": 1,
+      "at": 1.5
+     }
+    ]
+   },
+   "question": "Whose heart was faster all the time?",
+   "because": "BECAUSE she has said yes, it goes the other way round too",
+   "carry": {
+    "kind": "light",
+    "what": "the hearts of light"
+   }
+  }
+ ]
+}
