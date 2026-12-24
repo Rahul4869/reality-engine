@@ -431,6 +431,9 @@ def tick():
     try:                                                               # READ_69 (24 Dec 2026): the trial film the desk posted by hand, paused or not
         from whatifs import shorts2 as SH2; SH2.posted_by_hand()
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
+    try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
+        from whatifs import shown as SHOWN; SHOWN.look()
+    except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
