@@ -215,12 +215,12 @@
      "who": "NARRATOR",
      "tone": "amused",
      "say": "First, the bus. Socks ride free.",
-     "shot": 2
+     "shot": 3
     }
    ],
    "shots": [
     {
-     "seconds": 4.6,
+     "seconds": 2.5,
      "start": "Very large and near in a sunny street in the morning: the empty orange sock stands on its toes on the pavement, and above it there is only air. In that empty air hangs one big soft white thought bubble, and inside the bubble, small and whole, the young woman sits on a brown wooden park bench with a small sketchbook on her knees.",
      "end": "The thought bubble is larger and fills the upper half of the picture, and in it the young woman looks up and smiles.",
      "act": "The thought bubble swells softly in the air above the orange sock, the sock rocks on its toes, and in the bubble the young woman looks up and smiles.",
@@ -229,6 +229,19 @@
      "figures": [
       "MAYA"
      ]
+    },
+    {
+     "seconds": 2.1,
+     "start": "Seen from the front, large and near: a bare young tree in a sunny park, its trunk as thin as a broomstick. Bolt upright right behind it, squeezed as thin as he can be, stands the young man, and most of him sticks out on both sides: the thin trunk hides only his nose. One enormous round frightened eye looks out on each side of it, his cheeks are full of held breath, his ears are bright red, and his orange sock is seen in the grass. On the right, behind him on the path, the young woman walks away with a small sketchbook in her hand, a little smile on her face.",
+     "end": "The young woman is nearly out of the picture on the right, his eyes have followed her, and his face is redder.",
+     "act": "The young woman walks on to the right; behind the thin trunk only the young man's eyes follow her, and his cheeks swell a little more.",
+     "camera": "from the front, near, whole figure",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "place": "PARK"
     },
     {
      "seconds": 2.2,
@@ -257,12 +270,12 @@
      },
      {
       "what": "busdoor",
-      "shot": 2,
+      "shot": 3,
       "at": 0.1
      },
      {
       "what": "sock_steps",
-      "shot": 2,
+      "shot": 3,
       "at": 1.0
      }
     ]

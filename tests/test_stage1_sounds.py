@@ -61,7 +61,7 @@ def test_a_sound_played_backwards_ends_on_its_frame(tmp_path, monkeypatch):
 
 def test_invisible_s_music_comes_at_the_turn_and_leaves_one_hole_where_he_is_missed():
     st = ST.read(json.loads(ST._file(os.path.join("first", "invisible.json"))))
-    how = [b["sound"]["music"] for b in st["beats"]]; assert how == ["out"] * 10 + ["bed", "out", "bed", "bed"] and st["beats"][10]["lines"][0]["say"].startswith("She doesn't") and ST.seconds(st) == pytest.approx(49.1)
+    how = [b["sound"]["music"] for b in st["beats"]]; assert how == ["out"] * 10 + ["bed", "out", "bed", "bed"] and st["beats"][10]["lines"][0]["say"].startswith("She doesn't") and ST.seconds(st) == pytest.approx(49.4)
     assert all(h["what"] in FIRST for b in st["beats"] for h in b["sound"]["hits"]) and {b["sound"]["room"] for b in st["beats"]} == {"bathroom", "street", "bus", "park", "wind in leaves", "rain", "rain on an umbrella"}
 
 def test_all_the_first_film_places_is_there_but_a_quiet_bathroom():

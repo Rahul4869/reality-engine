@@ -97,7 +97,7 @@ def tale(monkeypatch):
     st = story(); monkeypatch.setattr(ST, "first_list", lambda: [copy.deepcopy(dict(st, id="whole-day"))]); return copy.deepcopy(st)
 
 def test_a_dark_card_is_refused_before_anything_is_spoken(quick, tale, stranger, told):
-    r = go(); row = _shorts()[0]; assert r["held"] and [d[0] for d in quick] == ["story"] and row["status"].startswith("HELD (held: ") and "stranger" in row["status"] and told == ["slot_skipped"]
+    r = go(); row = _shorts()[0]; assert r["held"] and [d[0] for d in quick] == ["story"] and row["status"].startswith("HELD (held: ") and "stranger" in row["status"] and told == []      # it is tried again by itself: he hears of it when the story steps back (test_stage1_miss)
     assert json.loads(row["stranger"])["frame_zero"]["status"] == "missed" and len(stranger.asked) == 2
 
 def test_what_he_named_stands_on_the_films_row_and_the_words_of_that_opening_are_spoken(quick, tale, stranger, monkeypatch):

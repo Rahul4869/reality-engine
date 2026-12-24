@@ -1,6 +1,6 @@
 """SET ONE, VERSION 7 (24 Dec 2026): what is said and read is American, every film still fits its length and its makers, and a thing can fall and fly up again in ONE clip: a shot with "same" and "reverse" shows the earlier shot's own clip
 run the other way, so nothing is bought and no seam is seen. The words of a story live in its file alone: nothing here repeats one. Fake mode, no keys."""
-import os, re, subprocess
+import json, os, re, subprocess
 import pytest
 from whatifs import core, storypics as SP, storyshort as ST
 from tests.test_story_pics import eye, first, road      # noqa: F401 - fixtures
@@ -49,3 +49,8 @@ def test_whoever_reads_the_story_is_told_what_is_in_a_bubble_far_behind_and_worn
     st = first(); x = ST.shots(st)[1]; assert ST.in_words(x) == ST.seen(x) or any(x.get(c) for c in ("bubble", "crowd", "wears")); x.update(bubble="a dog as a king", crowd="ten small dancers", wears="a yellow raincoat")
     line = ST.in_words(x); assert line.startswith(ST.seen(x)) and all(w in line for w in ("in the thought bubble: a dog as a king", "far behind, small: ten small dancers", "worn here: a yellow raincoat"))
     assert line in ST._plain(st); got = []; setting("STORY_RETELL_ON", "TRUE"); monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: got.append(prompt) or "five sentences"); ST.retell(st, "SHST"); assert line in got[0]
+
+def test_the_invisible_man_is_seen_once_behind_a_thin_tree_while_we_hear_what_he_never_dared():
+    st = ST.read(json.loads(ST._file("first/invisible.json"))); seen = [k for k, x in enumerate(ST.shots(st), 1) if "YOU" in x["figures"]]; x = ST.shots(st)[3]
+    assert seen == [4] and x["place"] == "PARK" and "broomstick" in x["start"] and x["figures"] == ["YOU", "MAYA"] and 4 in ST.filmed(st)
+    b = st["beats"][2]; words = b["lines"][0]["say"].split(); before = words[:words.index("you", 2)]; assert len(before) / len(words) == pytest.approx(b["shots"][0]["seconds"] / sum(y["seconds"] for y in b["shots"][:2]), abs=0.06) and b["lines"][1]["shot"] == 3
