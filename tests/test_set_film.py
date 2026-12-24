@@ -21,8 +21,8 @@ def small():
 def made(road, monkeypatch, tmp_path, setting):
     """The set is planned, its six Shorts are made and passed, it was let go on, its judge is proven; the voices, the pictures and the clips are the offline stand-ins, and every look finds nothing."""
     for k, v in (("SET_ON", "TRUE"), ("SET_FILM_MIN_S", "20"), ("SET_FILM_MAX_S", "80"), ("PAUSED", "FALSE"), ("SET_GO", "set-lantern"), ("SET_COST_MAX_INR", "3000")): setting(k, v)
+    p = SPL.read(small()); p["film"].update(tries=0); SPL.keep(p); monkeypatch.setattr(SPL, "TRY_FILMS", 0); monkeypatch.setattr(ST, "first_list", list)      # past the four tries, and no story of ours waits any more
     monkeypatch.setattr(SF, "WORK", str(tmp_path / "job1")); monkeypatch.setattr(PICS, "look", lambda *a, **k: copy.deepcopy(CLEAN)); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, "")); monkeypatch.setattr(SJ, "may_start", lambda now=None: (True, "")); told = []; monkeypatch.setattr(NT, "send", lambda k, t, **kw: told.append(t))
-    p = SPL.read(small()); p["film"].update(tries=0); SPL.keep(p)
     for i, s in enumerate(p["shorts"]):
         sid = f"SH{i}"; ST.keep(dict(s["story"], id=f"x{i}", set=p["id"], set_n=s["n"]), sid); core.store().append("Specials", [{"id": sid, "kind": "short", "status": "POSTED", "made": core.iso(), "sha": "x", "file": f"drive:{sid}.mp4", "yt_id": f"yt{i}"}]); DOOR.record(sid, "pass", {}, "x", "j")
     return told
