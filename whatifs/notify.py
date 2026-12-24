@@ -600,6 +600,32 @@ def his_time(t, day=True):
 
 # NO HOUR WHILE PAUSED (24 Dec 2026): in a pause nothing goes public, so an hour at which a film would is untrue on every screen. YouTube's own schedule (a film "goes public by itself at ...") asks no pause: its hour stays
 GOES_OUT = ("special_ready", "creative_review", "floor_eye", "prepublic")      # the cards whose silence lets a film go public
+READY_KINDS = GOES_OUT + ("special_review",)      # Job 64 part 2: the cards that say a film is ready and wait for his tap before it goes out
+
+def gone(row):
+    """Job 64 part 2: why a ready card (READY_KINDS) no longer waits - its film is public, or it was dropped (killed, failed, refused: publicdoor.his_refusal); "" = it still waits.
+    A film kept by its checks is no drop: his tap may still send it out. Never raises."""
+    if row.get("kind") not in READY_KINDS or not str(row.get("episode_id") or "").strip(): return ""
+    try:
+        from whatifs import dash as DS, publicdoor as DOOR, settle as SET
+        tab, r = SET._video(row["episode_id"])
+        if not r: return ""
+        out = (when(r.get("public_at")) or now_utc() + dt.timedelta(days=1)) <= now_utc() or str(r.get("status") or "").upper() in DS.PUBLIC_LONG if tab == "Episodes" else SET._public(tab, r)      # a long video's public_at may be a time still to come (hdgate)
+        if out: return "the video is public"
+        s = str(r.get("status") or "")
+        return "the video was dropped" if s.upper().split(" (")[0] in (*SET.DEAD, "HELD_BY_OWNER") or DOOR.his_refusal(r.get("id") or r.get("episode_id"), s) else ""
+    except Exception as e: log(f"a ready card's film was not looked up ({row.get('id')}): {scrub(e)[:100]}", "WARN"); return ""
+
+def close_ready():
+    """Every tick (Job 64 part 2): a ready card closes itself once its film is public or dropped (gone), whatever SETTLE_ON says. Returns how many closed."""
+    from whatifs import settle as SET
+    n = 0
+    for r in open_rows():
+        why = gone(r)
+        if not why: continue
+        try: store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": (SET.PREFIX + why)[:120], "channel": "self"}); n += 1
+        except Exception as e: log(f"the ready card {r.get('id')} was not closed: {scrub(e)[:100]}", "WARN")
+    return n
 _OUT_AT = re.compile(r"\b([Gg]oes (?:public|live))(?:(?: at| on)(?: its slot,| the next free slot,)?)? [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [ap]m(?: \(India time\))?")
 
 def no_hour(text):
@@ -680,6 +706,8 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if phone_on() and kind in TECH_KINDS:                         # JOB 4 (a): a technical note that needs no act of his never reaches him - the desk reads it in the log
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
+    if kind in READY_KINDS and episode and gone({"kind": kind, "episode_id": episode}) == "the video is public":      # Job 64 part 2: a public film is never announced as ready
+        log(f"not sent: {kind} for {episode}, which is public already", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
     st = store(); key = dedupe_key or f"{kind}|{episode or ''}"; text = no_hour(text)
@@ -1410,7 +1438,7 @@ def tick():
     except Exception: pass
     out = {}
     from whatifs import settle as SETTLE                               # JOB 23: a card settled by another route leaves before any default runs
-    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
+    for name, fn in (("alarms", alarm_retry), ("old", close_old), ("settled", SETTLE.run), ("ready", close_ready), ("flushed", flush), ("defaulted", expire_defaults), ("digest", digest)):
         try: out[name] = fn()
         except Exception as e: log(f"notify {name} failed: {scrub(e)[:120]}", "WARN")
     return out
