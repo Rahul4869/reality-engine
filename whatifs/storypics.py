@@ -678,8 +678,7 @@ def _unpacked(fid, wd):
     z = os.path.join(wd, "back.zip")
     try:
         PUB.drive_download(fid, z)
-        with zipfile.ZipFile(z) as f: f.extractall(wd)
-        with open(os.path.join(wd, BACK)) as f: json.load(f)
+        with zipfile.ZipFile(z) as f: json.loads(f.read(BACK)); f.extractall(wd)      # its OWN list: one that lies in the folder from another archive says nothing of this one (25 Dec 2026)
         return True
     except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]})", "WARN"); return False
     finally:
