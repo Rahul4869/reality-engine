@@ -106,3 +106,10 @@ def test_a_thing_on_a_plain_ground_is_cut_out_whole_without_the_grounds_shine(tm
     im = np.full((400, 300, 3), (60, 200, 70), np.uint8); cv2.ellipse(im, (150, 200), (60, 120), 0, 0, 360, (30, 60, 120), -1); im = cv2.GaussianBlur(im, (0, 0), 1.2); got, share, parts = cutout.cut(im)
     assert parts == 1 and abs(share - np.pi * 60 * 120 / 120000) < 0.01 and abs(got.shape[0] - 241) <= 6 and abs(got.shape[1] - 121) <= 6 and got[0, 0, 3] == 0 and got[120, 60, 3] == 255
     rim = got[(got[:, :, 3] > 120) & (got[:, :, 3] < 250)][:, :3].astype(int); assert len(rim) and np.abs(rim - (30, 60, 120)).max(axis=1).mean() < 25      # brown to the edge, no green
+
+def test_a_laid_first_shot_that_moves_is_shown_as_it_stands_a_second_later_when_its_first_picture_says_nothing(box, road, monkeypatch, tmp_path):
+    """SHOES, 24 Dec 2026: the feet had not turned yet in the picture the stranger was shown, and the film opened with its second, bought, weaker opening."""
+    from whatifs import stranger as STRG
+    seen = []; say = ["missed", "named"]; monkeypatch.setattr(STRG, "first", lambda p, st, ep: seen.append(cv2.imread(p).tobytes()) or {"status": say[len(seen) - 1], "why": ""}); st = _story(box); by, _go = road(st)
+    same, said = SP.frame_zero(st, "SHST", str(tmp_path / "wd")); assert len(seen) == 2 and seen[0] != seen[1] and same is st and said["status"] == "named" and by[0].asked == []
+    seen.clear(); say[:] = ["missed"] * 9; plain = ST.read(first()); by, _go = road(plain); SP.frame_zero(dict(plain, openings=[]), "SHST", str(tmp_path / "wd2")); assert len(seen) == 1      # a picture that was drawn is one picture
