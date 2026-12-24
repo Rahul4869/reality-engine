@@ -191,7 +191,7 @@ TABS = {
  # v12 V2c-b2 (the release sheet, whatifs/release.py): one row per Short and platform - the id the platform gave, the hash of the file it was sent, what was
  # sent, what the platform answered and a receipt for every row of the sheet (kept, fixed, drift, sent only, waiting, refused, skipped)
  "Search_Terms":    ["ts", "since", "term", "views", "engaged"],      # seo.weekly: the typed words of YouTube's search that led to our films, written anew each week
- "Release_Sheet":   ["ts", "id", "platform", "kind", "native_id", "state", "sha", "sent", "got", "receipts", "tries", "checked", "note"],
+ "Release_Sheet":   ["ts", "id", "platform", "kind", "native_id", "state", "sha", "sent", "got", "receipts", "tries", "checked", "note", "plays"],      # row 49 (24 Dec 2026): + plays (an Instagram row: {"24", "48": the plays at that age, "now", "at", "why": why they are not known}) AT THE END
  "Ladder":          ["id", "topic", "premise", "title", "format", "hook", "yt_id", "posted", "state", "evidence", "days", "views", "engaged", "watched", "shares", "subs", "first",
                      "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line", "votes"],      # v12 V2b: the Short's spoken first line (issue 129); PR11 G5: the viewers' votes for its topic (FIRST_COMMENT_ON)
  "Stories":         ["ts", "kind", "id", "short_id", "title", "well", "moment", "power", "plant", "end", "note", "json"],      # the story road (whatifs/storyshort.py): one row a story told

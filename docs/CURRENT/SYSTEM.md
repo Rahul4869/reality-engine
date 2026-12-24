@@ -414,7 +414,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Board_Log | 12 | ts, session_id, memo_ref, label, canary, judge ... |  |
 | Council_Log | 16 | ts, session_id, kind, item_ref, label, form ... |  |
 | Search_Terms | 5 | ts, since, term, views, engaged |  |
-| Release_Sheet | 13 | ts, id, platform, kind, native_id, state ... |  |
+| Release_Sheet | 14 | ts, id, platform, kind, native_id, state ... |  |
 | Ladder | 29 | id, topic, premise, title, format, hook ... |  |
 | Stories | 12 | ts, kind, id, short_id, title, well ... |  |
 | Free_Motion | 12 | run, month, ts, ep, state, asked ... |  |
