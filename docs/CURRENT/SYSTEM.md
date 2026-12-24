@@ -606,14 +606,14 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storymarks.py | The story road: the finished film marked phrase by phrase from its own stills, as a note: has every phrase its picture, is it concrete, where does one smile; it holds nothing and orders nothing. |
 | whatifs/storypics.py | THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. |
 | whatifs/storyproof.py | 24 Dec 2026: the small dated file each story leaves behind that shows how it was made by us. |
-| whatifs/storyready.py | PICTURES THAT ARE ABOUT TO MOVE (24 Dec 2026, board S6), and a light that sets people off from their room (the same day: laid blind among frames of six cartoon channels' best Shorts, our people in a pale, evenly lit |
+| whatifs/storyready.py | The story road: a picture that is about to move, lit so that its people stand out from their room; the words that join each order, and a free look by code. |
 | whatifs/storyrun.py | THE STORY ROAD, one story made into a Short: what is due, its money, its voices, its pictures and clips, the film, its checks and the hand-over. |
 | whatifs/storysame.py | The same thing by another name, for the story checks: a title that is nearly the one of a story told or waiting, and one place that a story calls by two names. Counted by code, Rs 0. |
 | whatifs/storyshort.py | THE STORY ROAD: a Short that is a story between people - found, written, checked and planned by the pipeline itself. |
 | whatifs/storysound.py | THE STORY ROAD, its sound (Rs 0, on the voice's real times): place, breath and every action are real recordings (CC0), each on the frame of its cause; heart, silence and the music that follows the heart by code. |
 | whatifs/storytake.py | THE STORY ROAD, a shot that buys nothing: an earlier picture or clip of the film taken again by code, from where it stopped, from its start, held, mirrored, nearer or at night. |
 | whatifs/storytries.py | The first-try book of the story road: what each order of a film came home with at its first try; what failed at the first try in several films puts its own sentence into every later order, until it stops helping. |
-| whatifs/storyugly.py | AN UGLY FILM BEFORE THE BEAUTIFUL ONE (24 Dec 2026, board S7). Before one picture of a new story is bought, code lays its shots as coloured shapes and stick figures at 270 x 480, on the clock of its lines, and one cheap |
+| whatifs/storyugly.py | The story road: an ugly film of shapes and stick figures before the beautiful one; one cheap look says whether a new story is understood, before a picture is paid. |
 | whatifs/storyview.py | The story road: does a viewer who saw nothing but the finished film know what it told? Two viewers who both do not know what happened hold it, and its weakest pictures are made once more. |
 | whatifs/storyvoice.py | THE STORY ROAD, its voices: the narrator and each figure in its own voice, each line in its tone, and the film's clock made from the words as they were really spoken. |
 | whatifs/storywords.py | The story road: a second version of a new story's weakest lines, and a reader who picks old or new side by side before a picture is paid; one round, it holds nothing. |
@@ -700,7 +700,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/repair.py | Repair bot: on a crashed job, sends the traceback and the failing file to the model, checks the fixed file with Plan Guard and the offline rehearsal, and opens a pull request. |
 | tools/sweep.py | Episode-id sweep: runs the whole fake pipeline once per FIXED episode id (the fake pipeline is seeded by the id) and writes one RESULT line per id; every hold, crash or warning class it shows is a fault to trace. |
 | tools/tree_seen.py | Tree seen: answers whether a successful Checks run already tested this commit's exact tree, so a commit on main is not tested twice. |
-| tools/ugly_film.py | The ugly film of a story (whatifs/storyugly.py) as a silent film to watch: python -m tools.ugly_film <a story's file, or the id of a ready one> <out.mp4>. No key, no network, no money. |
+| tools/ugly_film.py | The ugly film of a story as a silent film to watch. |
 
 ## 10. Knowledge Palace (`whatifs/org/palace.py`)
 - One repository every department reads and writes. Index: tab `Palace_Items` (one row per item; enough to build a playbook in one read). Full bodies:

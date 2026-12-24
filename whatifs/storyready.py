@@ -1,9 +1,10 @@
-"""PICTURES THAT ARE ABOUT TO MOVE (24 Dec 2026, board S6), and a light that sets people off from their room (the same day: laid blind among frames of six cartoon channels' best Shorts, our people in a pale, evenly lit
-office were among the worst five; our picture of feet on a plain floor among the best five).
-with_(): what every order of a picture hears on top of the story's own words, added when the order goes out (as storytries.with_ does). storypics.picture_words stays as it is: what an earlier try paid for is known by those
-words (storypics.paid), and film 1's archive hangs on them.
-noted(): a free look by code at a picture that came home: does the large thing in it stand out, does it lie where the app covers nothing, are the eyes of a close-up large enough. It buys nothing and holds nothing: its words
-only join a second try that is made anyway."""
+"""The story road: a picture that is about to move, lit so that its people stand out from their room; the words that join each order, and a free look by code. See docs/CURRENT/SYSTEM.md."""
+# PICTURES THAT ARE ABOUT TO MOVE (24 Dec 2026, board S6), and a light that sets people off from their room (the same day: laid blind among frames of six cartoon channels' best Shorts, our people in a pale, evenly lit
+# office were among the worst five; our picture of feet on a plain floor among the best five).
+# with_(): what every order of a picture hears on top of the story's own words, added when the order goes out (as storytries.with_ does). storypics.picture_words stays as it is: what an earlier try paid for is known by those
+# words (storypics.paid), and film 1's archive hangs on them.
+# noted(): a free look by code at a picture that came home: does the large thing in it stand out, does it lie where the app covers nothing, are the eyes of a close-up large enough. It buys nothing and holds nothing: its words
+# only join a second try that is made anyway.
 from __future__ import annotations
 import re, threading, zlib
 from whatifs.core import log, scrub
