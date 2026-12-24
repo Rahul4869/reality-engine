@@ -1267,7 +1267,8 @@ def settle(now=None):
     except Exception: return []
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
-    for sid, recs in by.items():
+    from whatifs import shorts2 as SH
+    for sid, recs in sorted(by.items(), key=lambda x: not SH.tells(made.get(x[0]) or {})):      # a hit's next film first: the hours between two films then hold the older one
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))

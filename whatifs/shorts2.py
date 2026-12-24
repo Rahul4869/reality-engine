@@ -143,11 +143,31 @@ def _unmade(r): return not _made(r)
 
 TRIAL_KEPT = "HELD (the trial film: the pipeline never posts it)"      # READ_69 (24 Dec 2026): whole and shown, posted by hand or not at all; its story counts as told
 HAND_WAITS = "UPLOAD_WAITING (a person puts its file up)"      # rows B22, L36 (24 Dec 2026): a finished story film whose file a person puts on the channel (cell POST_BY_HAND_ON); a made film like every other that waits for its upload
-HAND_MOST = 5      # so many may wait before no other film is started
+HAND_MOST, HAND_HITS, FIRST_MOST = 5, 2, 2      # so many may wait for a person before no other film is started; so many follow-ups of a hit beyond them; so many finished films of any kind of waiting before the first push
+_NO_48 = set()      # said once a job
 
-def hand_full():
-    """HAND_MOST finished films wait for a person, while the cell POST_BY_HAND_ON is TRUE: no other film is started until one is up (publicdoor.may_start)."""
-    return S("POST_BY_HAND_ON", bool) and sum(r.get("status") == HAND_WAITS for r in _rows()) >= HAND_MOST
+def first_push():
+    """Had one film of this channel lifetime.STEP_TESTED public views at 48 hours (tab Monitor48)? Until then nobody knows whether YouTube shows this channel to anybody. A number that is not there or cannot be read is a no."""
+    from whatifs import lifetime as LIFE
+    try: ms = [m for m in store().rows("Monitor48") if m.get("kind") == "short" and str(m.get("v48") or "").strip() and not LIFE.old(m.get("published"))]
+    except Exception as e:
+        if not _NO_48: _NO_48.add(1); log(f"the views at 48 hours could not be read ({scrub(e)[:100]}): until they can, two finished films may wait, no more", "WARN")
+        return False
+    for m in ms:
+        try:
+            if float(m["v48"]) >= LIFE.STEP_TESTED: return True
+        except (TypeError, ValueError): log(f"the views at 48 hours of {m.get('video_key')} are no number: they count as none", "WARN") if m.get("video_key") not in _NO_48 else None; _NO_48.add(m.get("video_key"))
+    return False
+
+def hand_full(follow=False):
+    """Why no other film is started now, "" = one may be (publicdoor.may_start), while the cell POST_BY_HAND_ON is TRUE (help desk 4, 24 Dec 2026). HAND_MOST films wait for a person: only a hit's next film (`follow`) still starts, HAND_HITS beyond them.
+    Before the first push FIRST_MOST finished films may wait, for a person or for their hour: no money for films of a channel that YouTube may be showing to nobody."""
+    from whatifs import publicdoor as DOOR, storyshort as STY
+    if not S("POST_BY_HAND_ON", bool): return ""
+    rows = _rows()
+    if sum(r.get("status") == HAND_WAITS for r in rows) >= HAND_MOST + (HAND_HITS if follow else 0): return DOOR.BY_HAND_WHY
+    wait = sum(1 for r in rows if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith(("UPLOAD_WAITING", "APPROVED")))
+    return DOOR.FIRST_PUSH_WHY if not follow and wait >= FIRST_MOST and not first_push() else ""
 
 def file_name(title):
     """The film's file under its own title, for Studio makes its title of the file's name; without the signs no Windows file may bear."""
@@ -3015,8 +3035,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
-    from whatifs import publicdoor as DOOR
-    ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
+    from whatifs import publicdoor as DOOR, storyshort as STY_
+    ok_j, why_j = DOOR.may_start("short", now, follow=STY_.on())                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too; whether a story follows a hit is known in storyrun._run, which asks again before a rupee is spent
     if not ok_j: return {"ok": False, "skipped": "scene_not_felt" if why_j == DOOR.felt_lock() else DOOR.skipped(why_j), "why": why_j}
     try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
     except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")

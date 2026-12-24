@@ -42,7 +42,7 @@ def test_the_card_is_short_and_the_file_bears_the_films_title(film, monkeypatch)
     assert len(named) == 1 and named[0][0] == "FILM1" and named[0][1].endswith(".mp4") and not re.search(r'[\\/:*?"<>|]', named[0][1]) and PUB.plain(named[0][1][:-4]) == PUB.plain(title(sid))
 
 def test_up_to_five_films_may_wait_before_no_other_is_started(film, quick):      # noqa: F811
-    sid, *_ = film; assert PD.may_start("short", LATER, form="D")[0]; more = [dict(row(sid), id=f"SHX{i}") for i in (1, 2, 3, 4)]; core.store().append("Specials", more[:3]); assert PD.may_start("short", LATER, form="D")[0]
+    sid, *_ = film; seen(900); assert PD.may_start("short", LATER, form="D")[0]; more = [dict(row(sid), id=f"SHX{i}") for i in (1, 2, 3, 4)]; core.store().append("Specials", more[:3]); assert PD.may_start("short", LATER, form="D")[0]
     core.store().append("Specials", more[3:]); n = len(quick); spent = len(core.store().rows("Cost_Log")); r = TR.go(now=TR.NOW + TR.H(24)); assert not r["ok"] and r["skipped"] == "by_hand" and len(quick) == n and len(core.store().rows("Cost_Log")) == spent
     ok, why = PD.may_start("long", LATER); assert not ok and "by hand" in why
 
@@ -235,6 +235,43 @@ def test_the_trial_film_and_a_refused_one_reach_no_channel_ever(ready, status):
 def test_a_film_whose_file_is_on_the_channel_gets_no_other_file(ready):
     from whatifs import storyrun as STR
     sid, channel, _s = ready; private(channel, title(sid)); SH.posted_by_hand(LATER); core.store().update("Ladder", "id", sid, {"footage": "drive:x"}); was = row(sid); r = STR.remix(sid); assert not r["ok"] and "channel" in r["why"] and row(sid) == was and STR.again(sid, "the rows: look_ok is a no") == "" and row(sid) == was
+
+# ------------------------------------------------------------------ how many may wait (help desk 4, 24 Dec 2026): two until one film had YouTube's first test, then five, and a hit's follow-up two more
+def seen(v48, sid="SHOLD", at=None):
+    """A film of this channel that has been out for days, and its public views at 48 hours."""
+    t = core.iso(at or TR.NOW - TR.H(24 * 4)); core.store().append("Specials", [{"ts": t, "id": sid, "kind": "short", "format": "D", "slate": ST.MARK + sid, "title": sid, "made": t, "status": "POSTED", "yt_id": "y" + sid}]); core.store().append("Monitor48", [{"yt_id": "y" + sid, "kind": "short", "video_key": sid, "published": t, "v48": v48}])
+def waiting(sid, n, **k): core.store().append("Specials", [dict(row(sid), id=f"SHW{i}", **k) for i in range(n)])
+def may(): return PD.may_start("short", LATER, form="D")
+def hit(v48=9000):
+    seen(v48); core.store().append("Breakout_Queue", [{"ts": core.iso(TR.NOW - TR.H(24)), "video_key": "SHOLD", "status": "APPROVED", "plan": "1 more", "premise": "What if the win?"}])
+
+@pytest.mark.parametrize("status", [SH.HAND_WAITS, "UPLOAD_WAITING (another film of ours went public less than 20 h ago)"], ids=["for a person", "for its hour"])
+def test_on_a_channel_nobody_was_shown_two_finished_films_wait_and_no_third_is_paid(film, status):
+    sid, *_ = film; assert may()[0]; waiting(sid, 1, status=status); ok, why = may(); assert not ok and "900" in why and PD.skipped(why) == "by_hand"
+    seen(120); assert not may()[0]; seen(899, "SHB"); assert not may()[0]
+    seen(900, "SHC"); assert may()[0]; waiting(sid, 4); ok, why = may(); assert not ok and "by hand" in why      # the first film that passed 900: from now on up to five
+
+@pytest.mark.parametrize("v48", ["", "a lot"], ids=["no number", "no number one can read"])
+def test_views_nobody_can_read_have_not_passed(film, v48):
+    sid, *_ = film; waiting(sid, 1); seen(v48); assert not may()[0]
+
+def test_a_film_of_the_old_channel_counts_for_nothing(film, setting):
+    sid, *_ = film; waiting(sid, 1); setting("JUDGE_FROM", core.iso(TR.NOW - TR.H(24))); seen(50000); assert not may()[0]
+
+def test_a_table_that_cannot_be_read_is_no_yes_and_is_said_once(film, monkeypatch):
+    sid, *_ = film; waiting(sid, 1); real = type(core.store()).rows; said = []; monkeypatch.setattr(SH, "log", lambda m, *a, **k: said.append(m)); SH._NO_48.clear()
+    monkeypatch.setattr(type(core.store()), "rows", lambda self, tab, *a, **k: (_ for _ in ()).throw(OSError("no line")) if tab == "Monitor48" else real(self, tab, *a, **k)); assert not may()[0] and not may()[0] and len([m for m in said if "48 hours" in m]) == 1
+
+def test_a_hits_follow_up_starts_while_five_wait_and_two_at_most(film, quick, setting):      # noqa: F811
+    from whatifs import push as PU
+    sid, *_ = film; setting("HIT_DAILY_ON", "TRUE"); setting("SCENE_FELT_OK", "TRUE"); hit(); waiting(sid, 4); assert not may()[0]; r = TR.go(now=TR.NOW + TR.H(24)); assert r["ok"] and row(r["id"])["follow_of"] == "SHOLD" and row(r["id"])["status"] == SH.HAND_WAITS, r
+    assert PD.may_start("short", LATER, form="D", follow=True)[0]; core.store().append("Specials", [dict(row(r["id"]), id="SHF2")]); n = len(quick); r3 = TR.go(now=TR.NOW + TR.H(72)); assert not r3["ok"] and r3["skipped"] == "by_hand" and len(quick) == n      # five and two: nothing starts
+
+def test_a_follow_up_opens_before_an_older_film_that_is_ready_the_same_day(ready, setting):
+    sid, channel, _s = ready; setting("PUBLIC_GAP_H", "20"); seen(9000); x, = more(sid, 1, h=2); core.store().update("Specials", "id", x, {"follow_of": "SHOLD"}); private(channel, title(sid)); private(channel, title(x), vid="Second_1234"); LONG.update({VID: float(row(sid)["sec"]), "Second_1234": 33.0})
+    at = TR.NOW + TR.H(8); SH.posted_by_hand(at); REL.settle(at); assert public(channel) == ["Second_1234"]
+    for h in range(12, 60, 4): REL.settle(TR.NOW + TR.H(h))
+    assert sorted(public(channel)) == sorted([VID, "Second_1234"])
 
 # ------------------------------------------------------------------ a film a person posted whole is never written to (help desk 4, 24 Dec 2026: film 1 is posted without any touch of the API, film 2 the new way, and their first days are laid side by side)
 WRITES = {"yt_set_paid": (True,), "yt_set_label": (True,), "yt_thumbnail": ("c.jpg",), "yt_captions": ("c.srt",), "yt_playlist": ("What if",), "yt_finish": ({"tags": ["a"]},), "yt_comment": ("Which door?",), "yt_set_title": ("Another title",), "yt_set_description": ("Another text",)}

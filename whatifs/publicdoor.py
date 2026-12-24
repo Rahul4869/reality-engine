@@ -465,10 +465,11 @@ def youtube_refuses():
 
 
 BY_HAND_WHY = "finished films wait to be put up by hand"
+FIRST_PUSH_WHY = "two finished films wait, and none of this channel had 900 views at 48 hours yet"
 
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
-    if why == BY_HAND_WHY: return "by_hand"
+    if why in (BY_HAND_WHY, FIRST_PUSH_WHY): return "by_hand"
     if why == felt_lock(): return "scene_not_felt"
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith((YOUTUBE_WHY, YOUTUBE_MUTE)) else "judge_void"
 
@@ -492,19 +493,21 @@ def tick_start(kind):
     return ok, why
 
 
-def may_start(kind, now=None, form=None):
+def may_start(kind, now=None, form=None, follow=False):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
     first question's yes never closes it and its words stay true of a Short.
     C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
     wait (one line for ever, open or closed), and that line closes when "long" is in the list.
+    follow = the start is the next film of a hit (shorts2.hand_full).
     HIS RULE (item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
     from whatifs import shorts2 as SH
-    if SH.hand_full(): return False, BY_HAND_WHY      # row B22: no card, the film's own card stands
+    full = SH.hand_full(follow)
+    if full: return False, full      # row B22: no card, the films' own cards stand
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == "short":

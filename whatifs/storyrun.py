@@ -337,7 +337,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
     if wait: quiet(draft, wait.get("title"))
     for why, word in ((_voice_cell(), "form_d"), ("" if PF.drive_room() else "his Google Drive is full", "drive")):
         if why: log(f"Shorts: a story is not started, nothing spent ({why})", "WARN"); return {"ok": False, "skipped": word, "why": why}
-    ok_j, why_j = DOOR.may_start("short", now, form=FORM)
+    ok_j, why_j = DOOR.may_start("short", now, form=FORM, follow=bool(key))
     if not ok_j: return {"ok": False, "skipped": DOOR.skipped(why_j), "why": why_j}
     est = SH.est_inr(FORM); ok, why = _pays(ep, est, now)
     if not ok:
