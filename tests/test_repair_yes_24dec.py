@@ -19,7 +19,7 @@ class Hub:
 
 @pytest.fixture
 def hub(setting, monkeypatch):
-    h = Hub(); setting("TWO_SCREENS_ON", "TRUE"); setting("AUTO_MERGE_REPAIRS", "TRUE"); real = BLD.merge_pr
+    h = Hub(); setting("QUIET_HOURS_IST", "00:00-00:00"); setting("TWO_SCREENS_ON", "TRUE"); setting("AUTO_MERGE_REPAIRS", "TRUE"); real = BLD.merge_pr
     monkeypatch.setattr(BLD, "pr_state", h.state); monkeypatch.setattr(BLD, "pr_files", lambda n: h.files); monkeypatch.setitem(BLD.FAKE_GH, "pulls", h.pulls)
     def merge(n, why="owner"):
         ok, msg = real(n, why)
