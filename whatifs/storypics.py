@@ -560,10 +560,12 @@ def save(st, ep, wd, shelf=True, first=True):
                 p = next((x for x in (t["path"], os.path.join(wd, f"c{t['shot'] - 1}.mp4") if t["what"] == "clip" else "") if x and os.path.exists(x)), "")
                 if p: d["tries"].append({"what": t["what"], "shot": t["shot"], "faults": t["faults"], "file": f"try_{n}_{t['what']}_{t['shot']}{os.path.splitext(p)[1]}"}); f.write(p, d["tries"][-1]["file"])
             f.writestr(BACK, json.dumps(d))
-        fid = str(PUB.drive_upload(z, os.path.basename(z))[0]); _paid_row(name, fid)
+        fid = str(PUB.drive_upload(z, _archive(name))[0]); _paid_row(name, fid)
         if shelf and not any(x["id"] == name for x in ST.first_list() + ST.shelf()): ST.keep(dict(st, id=name), "", kind="ahead")
         log(f"Short {ep}: {len(d['pictures'])} pictures and {len(d['clips'])} clips of the stopped film are kept for its next try, and all {len(d['tries'])} files it paid for", "INFO", ep)
     except Exception as e: log(f"Short {ep}: what was paid for the stopped film was not kept ({scrub(e)[:120]}): its next try pays for it again", "WARN", ep)
+
+def _archive(name): return f"{PAID}_{re.sub(r'[^A-Za-z0-9_-]', '-', name)}.zip"      # named after its story: found again when the Sheet lost its row (row 19, 24 Dec 2026)
 
 def _paid_row(name, fid):
     from whatifs import publish as PUB
@@ -580,16 +582,24 @@ def spent(st):
     except Exception as e: log(f"the paid pictures' row was not closed ({scrub(e)[:120]})", "WARN")
 
 def back(st, wd):
-    """What an earlier try of this story paid for, on this job's disk; nothing when there is none."""
+    """What an earlier try of this story paid for, on this job's disk; nothing when there is none. No row of it, or one whose archive is gone - the Sheet was put back to an older copy of itself: Drive is asked for the archive by its name."""
+    from whatifs import storycut as CUT
+    name = ST._name(st, ""); row = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None); fid = (row or {}).get("short_id") or ""
+    if row and (not fid or _unpacked(fid, wd)): return      # its film was made, or here it is
+    try: new = next((f for f in CUT._in_store(_archive(name)) if f != fid), "")
+    except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); return
+    if new and _unpacked(new, wd): _paid_row(name, new); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
+
+def _unpacked(fid, wd):
+    """The archive `fid` on this job's disk: True when it is."""
     import zipfile
     from whatifs import publish as PUB
-    fid = next((r["short_id"] for r in ST.rows(PAID) if r["id"] == f"{ST._name(st, '')}|{PAID}" and r.get("short_id")), "")
-    if not fid: return
     z = os.path.join(wd, "back.zip")
     try:
         PUB.drive_download(fid, z)
         with zipfile.ZipFile(z) as f: f.extractall(wd)
-    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]}): it is made anew", "WARN")
+        return True
+    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]}): it is made anew", "WARN"); return False
     finally:
         if os.path.exists(z): os.remove(z)
 

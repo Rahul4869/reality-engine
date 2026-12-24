@@ -61,12 +61,12 @@ def _right(path):
         for b in iter(lambda: f.read(1 << 20), b""): h.update(b)
     return h.hexdigest() == WEIGHTS["sha256"]
 
-def _in_store():
-    """The files of the cutter's name in the pipeline's Drive folder, newest first."""
+def _in_store(name=WEIGHTS["name"]):
+    """The files of this name (the cutter's) in the pipeline's Drive folder, newest first."""
     from whatifs import core, publish as PUB
-    if core.FAKE: return [WEIGHTS["name"]] if os.path.exists(os.path.join(PUB._fake_drive(), WEIGHTS["name"])) else []
+    if core.FAKE: return [name] if os.path.exists(os.path.join(PUB._fake_drive(), name)) else []
     import requests
-    home = core.S("DRIVE_FOLDER_ID"); r = requests.get("https://www.googleapis.com/drive/v3/files", headers=core.gdrive_headers(), params={"q": f"name = '{WEIGHTS['name']}' and trashed = false" + (f" and '{home}' in parents" if home else ""), "fields": "files(id)", "orderBy": "createdTime desc", "pageSize": 3}, timeout=30); r.raise_for_status(); return [f["id"] for f in r.json().get("files") or []]
+    home = core.S("DRIVE_FOLDER_ID"); r = requests.get("https://www.googleapis.com/drive/v3/files", headers=core.gdrive_headers(), params={"q": f"name = '{name}' and trashed = false" + (f" and '{home}' in parents" if home else ""), "fields": "files(id)", "orderBy": "createdTime desc", "pageSize": 3}, timeout=30); r.raise_for_status(); return [f["id"] for f in r.json().get("files") or []]
 
 def _fetched(path):
     """Once, from its makers' own release page."""
