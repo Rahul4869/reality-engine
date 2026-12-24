@@ -605,10 +605,10 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storydraw.py | The story road: is every new picture one that a picture maker draws right at the first try? A hard one is turned into a simpler one that tells the same, once, before it is paid; it holds nothing. |
 | whatifs/storyfx.py | THE STORY ROAD, one soft effect laid over a finished shot by code: a flash, a light that changes, rain, snow, sparks, a shiver, a pulse. |
 | whatifs/storygrade.py | THE STORY ROAD, its colour: a pale film gets stronger colours and quieter rooms, skin protected; a strong one is not touched. |
-| whatifs/storymask.py | THE STORY ROAD, a figure or a thing cut out of one of the film's own pictures, clean enough to lie on another of them. |
 | whatifs/storylayer.py | THE STORY ROAD, a picture laid together by code: cut-outs on a ground, each turned, slid, sized or swapped on its own second, and a camera that glides over it. |
 | whatifs/storylift.py | THE STORY ROAD, the lifted things of a shot: cut out of an earlier picture, laid on this one, each coming in from its side and moving its own way. |
 | whatifs/storymarks.py | The story road: the finished film marked phrase by phrase from its own stills, as a note: has every phrase its picture, is it concrete, where does one smile; it holds nothing and orders nothing. |
+| whatifs/storymask.py | THE STORY ROAD, a figure or a thing cut out of one of the film's own pictures, clean enough to lie on another of them. |
 | whatifs/storypics.py | THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. |
 | whatifs/storyproof.py | 24 Dec 2026: the small dated file each story leaves behind that shows how it was made by us. |
 | whatifs/storyready.py | The story road: a picture that is about to move, lit so that its people stand out from their room; the words that join each order, and a free look by code. |

@@ -74,7 +74,7 @@ PLANTS = {
     "alike": lambda r: r["shorts"][2]["story"]["beats"][0]["lines"][0].update(say=LINES[1]),
     "hero": lambda r: r["shorts"].__setitem__(3, dict(r["shorts"][3], story=ST.first_list()[3])),
     "people": lambda r: r["shorts"][3]["story"]["figures"][0].update(words="The girl: twelve, tall, red curls, a green scarf"),
-    "story": lambda r: r["shorts"][3]["story"]["plant"].update(what="a wooden giraffe on the shelf"),
+    "story": lambda r: [x.update(seconds=9.0) for b in r["shorts"][3]["story"]["beats"] for x in b["shots"]],      # far over 59.5 seconds: since items 1312 and 1313 a missing plant is a note
     "from": lambda r: _shot(r, 18).update({"from": "1.15"}),
     "new": lambda r: [s.update({"from": "1.2"}) for k in range(1, 121) for s in [_shot(r, k)] if "same" not in s and "from" not in s and k > 30],
     "stale": lambda r: [s.update(same=1, clip=False) for k in range(4, 14) for s in [_shot(r, k)]],
@@ -110,7 +110,7 @@ def test_where_two_moments_do_not_stand_side_by_side(raw, k, how):
 
 def test_todays_prices_refuse_ninety_nine_pictures_and_carry_eighty_five(raw, setting):
     """The desk's figure: 85 pictures and 22 clips at USD 3.6 of the free machine. At 510 s that is one picture every 6.0 s."""
-    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > 976 >= SF.price(85, 22, 510, 178)["inr"] and SF.room(22, 510) == 85
+    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > 976 >= SF.price(85, 22, 510, 178)["inr"] and SF.room(22, 510) >= int(core.DEFAULTS["SET_PICTURES_MOST"][0]) == 85      # 90 since a look at a picture costs what it costs (look_inr)
     for k in range(1, 121):
         x = _shot(raw, k)
         if x.get("same") and not x.get("clip"): x.pop("same"); x.update({"from": "1.2", "start": raw["shorts"][0]["story"]["beats"][1]["shots"][0]["start"]})

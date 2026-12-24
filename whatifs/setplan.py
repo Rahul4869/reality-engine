@@ -356,7 +356,7 @@ def from_file():
 def may_plan(now):
     """Is a new set planned now? A set in a file is taken at once. The writer plans one only when no hand-written story waits any more; a plan of his that did not hold is paid for all the same, so it is tried once in REST_H."""
     if from_file() is not None: return True
-    if ST.first(now, True): return False
+    if (ST.first(now) or {}).get("id") in {x["id"] for x in ST.first_list()}: return False      # the first list goes before the shelf, so a story of the shelf means that no hand-written one is left
     last = max((r["ts"] for r in ST.rows(TRY)), default=""); last = parse_iso(last); return not last or (now - last).total_seconds() >= REST_H * 3600
 
 def _gate(p, ep):

@@ -30,10 +30,11 @@ Branch: update 2 at b2abcb43 plus the seven commits of the sets' long film. Line
 - A test first, seen failing, then the least code. Files are ASCII with LF line ends. Never change filmjudge.GATES, the text inside a judge's version, or a cell that holds money.
 - Checked for this branch: every file compiles. The tests of the sets on this joined code: see the section below.
 
-## The tests of the sets on this joined code (24 Dec, 13:15 UTC)
-- First run: 292 passed, 59 failed. All but three failed because setfilm.py read a price by a name that is gone (LOOK_INR, now look_inr()); mended in this commit. The second run is still in GitHub's queue: its result comes as the next commit here.
-- Three failures are KNOWN and stay until the files are written anew: set-one.json and set-two.json were written from the older texts of their Shorts.
-  1. tests/test_setone_file_24dec.py, its_people_are_letter_for_letter (MUM)
-  2. tests/test_setone_file_24dec.py, a_moment_of_a_short_is_a_beat (shot 7)
-  3. tests/test_settwo_file_24dec.py, a_moment_of_a_short_is_a_beat (IndexError)
+## The tests of the sets on this joined code (24 Dec, 13:45 UTC)
+- First run: 292 passed, 59 failed (setfilm.py read a price by a name that is gone; mended). Second run (GitHub 51591336174, six files): 129 passed, 14 failed.
+- One real fault in it, mended in this commit: setplan.may_plan asked storyshort.first() for something it no longer takes, so the planner would have stopped at once (6 of the 14). It now asks whether the next story is one of the first list.
+- Two old expectations, mended in the tests: a missing plant is a note now, no fault; Rs 976 carry 90 pictures at today's price of a look, and the cell SET_PICTURES_MOST still holds a film at 85.
+- SEVEN FAILURES STAY until the files are written anew, all for one reason: set-one.json and set-two.json were written from older texts of their Shorts, so a borrowed moment is not there any more and MUM is described in other words. The code refuses both files (seen: "the file set-one.json is not used"), so until then no long film is made from them.
+  tests/test_setone_file_24dec.py: the_file_is_read_and_only_the_money_holds_it, it_is_taken_from_its_file, its_people_are_letter_for_letter, a_moment_of_a_short_is_a_beat
+  tests/test_settwo_file_24dec.py: the_file_is_read_and_only_the_money_holds_it, the_files_give_set_one_first, a_moment_of_a_short_is_a_beat
   The new text for film one is BRIEFS/LONG_ONE_V2.md. Do not weaken these tests: write the files so that they pass.
