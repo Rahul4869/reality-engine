@@ -46,6 +46,16 @@ def test_the_same_404_on_a_channel_that_has_films_is_no_empty_list(wire, monkeyp
     monkeypatch.setattr(PUB.requests, "get", get)
     with pytest.raises(RuntimeError, match="could not be read"): PUB.uploads()
 
+def test_a_private_film_on_a_channel_that_shows_none_is_seen(wire, monkeypatch):
+    """The channel's own count holds public films only (YouTube's page of channels), so "0" is no proof: a private copy a person put up is asked for by name before the channel is called empty."""
+    wire.videos["OUR001xxxxx"] = {"snippet": {"title": "What if nobody lied?"}, "status": {"privacyStatus": "private"}, "at": T0 - 60}; real = PUB.requests.get
+    def get(url, **k):
+        if "playlistItems" in url: return Answer((404, {}, b'{"error": {"errors": [{"reason": "playlistNotFound"}]}}'))
+        r = real(url, **k)
+        if url.endswith("channels"): j = r.json(); j["items"][0]["statistics"]["videoCount"] = "0"; r.text = json.dumps(j)
+        return r
+    monkeypatch.setattr(PUB.requests, "get", get); assert [v[:2] for v in PUB.uploads()] == [("OUR001xxxxx", "What if nobody lied?")]
+
 @pytest.mark.parametrize("answer", [{"promptFeedback": {"blockReason": "SAFETY"}, "usageMetadata": {"promptTokenCount": 900}},
                                     {"candidates": [{"finishReason": "PROHIBITED_CONTENT", "index": 0}], "usageMetadata": {"promptTokenCount": 900}},
                                     {"candidates": [{"finishReason": "RECITATION", "content": {"parts": [{"text": "It begins and"}]}}], "usageMetadata": {"promptTokenCount": 900}}], ids=["the question", "the answer", "half an answer"])
