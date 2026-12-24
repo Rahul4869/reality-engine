@@ -52,7 +52,7 @@ def test_a_moment_of_a_short_is_a_beat_that_shows_the_same_people(p):
 
 def test_it_draws_and_films_no_more_than_it_may(raw, p):
     fs = p["film"]["script"]; every = [x for q in raw["film"]["parts"] for b in q["beats"] for x in b["shots"]]
-    assert len(SPL.drawn(fs)) == 45 and len(SPL.clips(fs)) == 12 and all(len(x["figures"]) <= 3 for x in every)      # THE RECIPE (Job 61, part 2): 45 pictures and 12 clips are bought, never more
+    assert len(SPL.drawn(fs)) == 43 and len(SPL.clips(fs)) == 12 and all(len(x["figures"]) <= 3 for x in every)      # THE RECIPE (Job 61, part 2): 45 pictures and 12 clips at most; set one buys 43, so it stays inside Rs 976 at January's prices
     for x, y in zip(every, shots(p), strict=True):      # nothing of a picture is cut off when the file is read
         assert all((x.get(c) or "") == (y.get(c) or "") for c in ("start", "end", "act", "camera", "part", "crowd", "bubble", "wears", "same", "back", "near", "light")), x["start"][:60]
         assert bool(x.get("flip")) == bool(y.get("flip")) and (x.get("take") or "") in ("", y.get("take") or "") and "reverse" not in x and "like" not in x      # the wide film knows "back" alone

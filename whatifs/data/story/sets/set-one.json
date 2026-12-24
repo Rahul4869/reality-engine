@@ -4013,10 +4013,10 @@
      },
      {
       "feeling": "breathless",
-      "place": "BANK",
+      "place": "BRIDGE",
       "figures": [
-       "YOU",
-       "MAYA"
+       "MAYA",
+       "LILY"
       ],
       "lines": [
        {
@@ -4029,16 +4029,19 @@
        {
         "seconds": 5.4,
         "act": "The camera goes from her smile through the glass to him, and stays 1.2 s without a word.",
-        "start": "From inside the bus, past the young woman's smiling cheek large on the left: through the window, on the bank on the right, the young man alone, cheeks blown round, looking back over his own shoulder at an empty meadow.",
+        "start": "Close along the slanting bus, from its back end high on the left to its nose low on the right: window after window with stopped, screaming children; at the middle one the young woman in the blue coat, a hand on the pole, turned to the glass, smiling; at the very last window, just over the water, the little sister Lily in the yellow coat.",
         "figures": [
-         "YOU",
-         "MAYA"
+         "MAYA",
+         "LILY"
         ],
-        "place": "BANK",
+        "place": "BRIDGE",
+        "crowd": "stopped screaming children at the windows",
+        "same": 88,
         "view": [
          "left",
          "right"
         ],
+        "near": "the young woman's smiling face at one bus window",
         "camera": "wide, the camera from left to right",
         "end": "Nobody in it has moved."
        }
@@ -5261,17 +5264,18 @@
        {
         "seconds": 4.4,
         "act": "The camera goes over his shoulder in to her face.",
-        "start": "Over his shoulder on the left: the yellow door wide open on the right, warm light; the young woman in it, blue cardigan, black boots unlaced, hair down, looking straight at him, not surprised.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
         "figures": [
          "YOU",
          "MAYA"
         ],
         "place": "YELLOWDOOR",
-        "part": "of the young man only his shoulder",
+        "same": 74,
         "view": [
          "left",
          "right"
         ],
+        "near": "the young man's shoulder",
         "camera": "wide, the camera from left to right",
         "end": "Nobody in it has moved."
        }
@@ -5343,14 +5347,13 @@
        {
         "seconds": 2.2,
         "act": "No words. The second after hello. The camera stands on her face, which gives nothing away.",
-        "start": "Over his shoulder on the left: the yellow door wide open on the right, warm light; the young woman in it, blue cardigan, black boots unlaced, hair down, looking straight at him, not surprised.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
         "figures": [
          "YOU",
          "MAYA"
         ],
         "place": "YELLOWDOOR",
-        "part": "of the young man only his shoulder",
-        "same": 115,
+        "same": 74,
         "view": [
          "right",
          "right"

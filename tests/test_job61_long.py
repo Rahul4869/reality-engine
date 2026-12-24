@@ -49,11 +49,19 @@ def test_a_written_film_with_no_ask_or_two_asks_is_refused_and_its_writer_is_tol
     assert "ask" in {c for c, _s in SPL.faults(none)} and "ask" in {c for c, _s in SPL.faults(two)} and "ask" in {c for c, _s in SPL.faults(late)}
     assert "ONE ASK: exactly one line of the NARRATOR" in SPL._fill(SPL.SCRIPT) and "ask" not in SPL.SOFT
 
-def test_the_price_is_45_pictures_and_12_clips_inside_rs_976_by_its_own_lines(p, capsys):
-    fs = p["film"]["script"]; sec = SPL.planned(fs)[-1]["end"]; got = SF.price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, SF._shown(p, sec), writing=False)
-    assert SPL.RECIPE == (45, 12) and len(SPL.drawn(fs)) == 45 and len(SPL.clips(fs)) == 12 and got["machine_usd"] == 0.0 and got["inr"] <= 976.0 == float(SF.S("SET_COST_MAX_INR", float))
-    assert round(sum(got["lines"].values()), 1) == got["inr"] and set(got["lines"]) == {"pictures", "clips", "looks at them", "voices", "judge", "script"}
-    with capsys.disabled(): print("\nset one, its price by line:", ", ".join(f"{k} Rs {v:.1f}" for k, v in got["lines"].items()), f"= Rs {got['inr']:.1f}")
+def test_the_price_is_at_most_45_pictures_and_12_clips_inside_rs_976_by_its_own_lines_with_the_real_voice_and_januarys_prices(p, capsys, monkeypatch):
+    """Priced as it will be made: with the Shorts' paid voice (ElevenLabs through fal: FAL_KEY) and on and after 1 Jan 2027, when Google's Flash price steps up (models._flash_cells). At 45 pictures it would be Rs 980:
+    so it buys 43 (two shots stand on an earlier picture), never more than the recipe."""
+    import datetime as dt, time_machine
+    monkeypatch.setenv("FAL_KEY", "made-up"); fs = p["film"]["script"]; sec = SPL.planned(fs)[-1]["end"]; lines = []
+    for when in (dt.datetime(2026, 12, 26, 10, tzinfo=dt.timezone.utc), dt.datetime(2027, 1, 2, 10, tzinfo=dt.timezone.utc)):
+        with time_machine.travel(when, tick=False):
+            got = SF.price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, SF._shown(p, sec), writing=False); lines.append((when.date(), got))
+            assert got["machine_usd"] == 0.0 and got["inr"] <= 976.0 == float(SF.S("SET_COST_MAX_INR", float)) and "money" not in {c for c, _s in SPL.faults(p)}, got
+            assert abs(sum(got["lines"].values()) - got["inr"]) < 0.15 and set(got["lines"]) == {"pictures", "clips", "looks at them", "voices", "judge", "script"}
+    assert SPL.RECIPE == (45, 12) and len(SPL.drawn(fs)) <= 45 and len(SPL.clips(fs)) == 12
+    with capsys.disabled():
+        for d, got in lines: print(f"\nset one on {d}, its price by line:", ", ".join(f"{k} Rs {v:.1f}" for k, v in got["lines"].items()), f"= Rs {got['inr']:.1f}")
 
 def test_its_12_clips_are_where_a_face_or_a_body_must_act(p):
     fs = p["film"]["script"]; xs = ST.shots(fs)
@@ -69,6 +77,7 @@ def test_every_shot_that_is_not_bought_stands_on_a_bought_picture_or_on_two_shor
     assert sum(1 for x in xs if x["beside"]) == 7 and sum(1 for x in xs if x.get("take") or x.get("near") or x.get("flip") or x.get("light")) >= 25
 
 def test_a_written_film_over_the_recipe_is_refused(p):
-    fs = p["film"]["script"]; xs = [dict(x) for x in ST.shots(fs)]; i = next(k for k, x in enumerate(xs) if x.get("same") and not x.get("take") and not x["back"] and not x["clip"]); xs[i].pop("same")
+    fs = p["film"]["script"]; xs = [dict(x) for x in ST.shots(fs)]; more_n = 46 - len(SPL.drawn(fs))      # so many more pictures make it one over the recipe
+    for i in [k for k, x in enumerate(xs) if x.get("same") and not x.get("take") and not x["back"] and not x["clip"]][:more_n]: xs[i].pop("same")
     it = iter(xs); more = dict(fs, beats=[dict(b, shots=[next(it) for _x in b["shots"]]) for b in fs["beats"]])
     assert "recipe" in {c for c, _s in SPL.faults(dict(p, film=dict(p["film"], tries=1, script=more)))} and "recipe" not in {c for c, _s in SPL.faults(dict(p, film=dict(p["film"], tries=1)))}
