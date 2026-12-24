@@ -7,7 +7,7 @@ from tools.repair import ATTEMPT
 from tests.test_ow25_takeback import GitHub
 
 SIG, REF = "sig" + "ab12cd34ef", "claude/repair-9001"
-def _file(name="whatifs/plainmod.py", patch="@@ -1 +1 @@\n-    return 41\n+    return 42", status="modified", deletions=1): return {"filename": name, "status": status, "additions": 1, "deletions": deletions, "patch": patch}
+def _file(name="whatifs/plainmod.py", patch="@@ -1 +1 @@\n-    return was\n+    return now", status="modified", deletions=1): return {"filename": name, "status": status, "additions": 1, "deletions": deletions, "patch": patch}
 def _rows(kind): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == kind]
 def _cards(): return [r for r in _rows("build_ready") if r["status"] == "OPEN"]
 def _in(hours): return core.now_utc() + dt.timedelta(hours=hours)

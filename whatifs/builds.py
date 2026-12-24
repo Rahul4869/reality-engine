@@ -475,11 +475,18 @@ def _pr_of(row):
     import re
     m = re.search(r"#(\d+)", str(row.get("text") or "")); return m.group(1) if m else ""
 
+def _norm_path(raw):
+    import posixpath
+    s = str(raw or "").replace("\\", "/")
+    if not s: return ""
+    n = posixpath.normpath(s)
+    return "" if n.startswith(("/", "..")) or n == "." else n
+
 def _guarded(files):
     """AF-L7a (audit M1 b): the changed files that never merge by themselves - anything under .github/ or tools/, and every file on tools/repair.py's PROTECTED list."""
     from tools.repair import PROTECTED, guards
-    names = [str((f or {}).get("filename") or "").replace("\\", "/") for f in files or []]
-    return [p for p in names if p.startswith((".github/", "tools/")) or p in PROTECTED or guards(p)]      # Job 63: and a file whose own source pays, listed or not
+    names = [_norm_path((f or {}).get("filename")) for f in files or []]
+    return [p for p in names if p and (p.startswith((".github/", "tools/")) or p in PROTECTED or guards(p))]      # Job 63: and a file whose own source pays, listed or not
 
 # ------------------------------------------------------------------ HIS YES ON REPAIRS (24 Dec 2026): cell AUTO_MERGE_REPAIRS TRUE. A repair of the Repair Bot waits here for its checks, not on a card of his
 _PIN = {}          # Job 63: pull request -> the commit whose checks were green and whose diff was read; merge_pr merges that commit or nothing
@@ -525,24 +532,93 @@ def _mod_path(mod):
     base = mod.replace(".", "/")
     return next((x for x in (base + ".py", base + "/__init__.py") if _disk(x) is not None), base + ".py")
 
+def _parse_stmts(src):
+    """Parse Python source or diff fragments into AST nodes, tolerating indented or partial snippets."""
+    import ast, textwrap
+    nodes = []
+    text = src or ""
+    for candidate in (text, textwrap.dedent(text)):
+        try: return list(ast.walk(ast.parse(candidate)))
+        except SyntaxError: pass
+    for raw in text.split("\n"):
+        s = raw.strip()
+        if not s or s.startswith("#"): continue
+        for cand in (s, f"if True:\n    {s}"):
+            try: nodes.extend(ast.walk(ast.parse(cand))); break
+            except SyntaxError: pass
+        else:
+            if ":" in s:
+                tail = s.split(":", 1)[1].strip()
+                if tail:
+                    try: nodes.extend(ast.walk(ast.parse(tail)))
+                    except SyntaxError: pass
+    return nodes
+
 def _bindings(src, path):
     """{name: (module path, function or "")} for every whatifs module or function the code imports."""
+    import ast
     pkg = path.rsplit("/", 1)[0].replace("/", ".") if "/" in path else ""
     out = {}
-    for m in re.finditer(r"^[ \t]*(?:from\s+([\w.]+)\s+import\s+\(?([\w\s,]+?)\)?[ \t]*(?:#.*)?$|import\s+([\w.]+)(?:\s+as\s+(\w+))?)", src or "", re.M):
-        if m[3]:
-            if m[3].startswith("whatifs."): out[m[4] or m[3].split(".")[0]] = (_mod_path(m[3]) if m[4] else "whatifs/__init__.py", "")
-            continue
-        base = m[1]
-        if base.startswith("."): base = (pkg.rsplit(".", len(base) - len(base.lstrip(".")) - 1)[0] if pkg else "") + ("." + base.lstrip(".") if base.lstrip(".") else "")
-        if not base.startswith("whatifs"): continue
-        for part in m[2].split(","):
-            w = part.split();
-            if not w: continue
-            name, alias = w[0], (w[2] if len(w) >= 3 and w[1] == "as" else w[0])
-            sub = _mod_path(base + "." + name)
-            out[alias] = (sub, "") if _disk(sub) is not None else (_mod_path(base), name)
+    for node in _parse_stmts(src):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name == "whatifs" or a.name.startswith("whatifs."):
+                    out[a.asname or a.name] = (_mod_path(a.name), "")
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = pkg.split(".") if pkg else []
+                up = parts[:max(0, len(parts) - (node.level - 1))]
+                base = ".".join(up + ([base] if base else []))
+            if not (base == "whatifs" or base.startswith("whatifs.")): continue
+            for a in node.names:
+                if a.name == "*": out["*:" + base] = (_mod_path(base), ""); continue
+                sub = _mod_path(base + "." + a.name)
+                out[a.asname or a.name] = (sub, "") if _disk(sub) is not None else (_mod_path(base), a.name)
     return out
+
+_EXTRA_REACH = re.compile(r"\b__builtins__\b|\bbuiltins\b|\b__globals__\b|\b__subclasses__\b|\bvars\(|\bos\.popen\b|\bfrom\s+sys\s+import\b[^#\n]*\bmodules\b|\bfrom\s+os\s+import\b[^#\n]*\b(?:environ|getenv|system|popen|remove|unlink|rmdir|rename|replace|chmod|link|symlink)\b|\bfrom\s+shutil\s+import\b[^#\n]*\b(?:rmtree|move|copy)\b")
+
+def _norm_code(text):
+    """Normalize NFKC identifiers, join backslash line continuations, and collapse spaces around dots and before call parens."""
+    import unicodedata
+    s = unicodedata.normalize("NFKC", text or "")
+    s = re.sub(r"\\[ \t]*\r?\n", " ", s)
+    s = re.sub(r"\s*\.\s*", ".", s)
+    s = re.sub(r"(\w)\s+\(", r"\1(", s)
+    return s
+
+def _nums_chunk(text):
+    import ast, collections, io, keyword, tokenize
+    out = collections.Counter()
+    prev_minus = False
+    prev_type, prev_str = None, ""
+    for t in tokenize.generate_tokens(io.StringIO(text or "").readline):
+        if t.type == tokenize.OP and t.string == "-":
+            unary = (prev_type not in (tokenize.NAME, tokenize.NUMBER, tokenize.STRING) and prev_str not in (")", "]", "}")) or (prev_type == tokenize.NAME and keyword.iskeyword(prev_str))
+            prev_minus = unary
+            prev_type, prev_str = t.type, t.string
+            continue
+        if t.type == tokenize.NUMBER:
+            try: v = ast.literal_eval(t.string)
+            except (ValueError, SyntaxError): v = t.string
+            if isinstance(v, (int, float)) and prev_minus: v = -v
+            if v not in (0, 1): out[v] += 1
+        if t.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.COMMENT):
+            prev_minus = False
+            prev_type, prev_str = t.type, t.string
+    return out
+
+def _nums(text):
+    """Counter of numeric literals other than 0 and 1 in code (comments and strings ignored; falls back line-by-line on unclosed docstring boundaries)."""
+    import collections, tokenize
+    try: return _nums_chunk(text)
+    except (tokenize.TokenError, IndentationError):
+        out = collections.Counter()
+        for line in (text or "").split("\n"):
+            try: out.update(_nums_chunk(line))
+            except (tokenize.TokenError, IndentationError): pass
+        return out
 
 def _fn_pays(path, fn, depth=3):
     """What calling `fn` of module `path` can do ([] = nothing of PAYS): its own body, and the whatifs functions that body calls, `depth` deep."""
@@ -560,12 +636,251 @@ def _fn_pays(path, fn, depth=3):
     return _calls_that_pay(body, _bindings(src, path), depth - 1)
 
 def _calls_that_pay(text, binds, depth=3):
+    from tools.repair import guards
+    norm = _norm_code(text)
     for name, (path, fn) in binds.items():
-        if fn and re.search(rf"\b{re.escape(name)}\s*\(", text): got = _fn_pays(path, fn, depth)
-        elif not fn and re.search(rf"\bgetattr\(\s*{re.escape(name)}\b", text): got = ["is reached by a name made at run time"]
-        else: got = [k for f in dict.fromkeys(re.findall(rf"\b{re.escape(name)}\.(\w+)\s*\(", text)) for k in _fn_pays(path, f, depth)] if not fn else []
+        if fn and re.search(rf"\b{re.escape(name)}\(", norm): got = _fn_pays(path, fn, depth)
+        elif not fn and re.search(rf"\bgetattr\(\s*{re.escape(name)}\b", norm): got = ["is reached by a name made at run time"]
+        elif not fn:
+            got = [k for f in dict.fromkeys(re.findall(rf"\b{re.escape(name)}\.(\w+)\(", norm)) for k in _fn_pays(path, f, depth)]
+            if not got and path.endswith("/__init__.py"):
+                pkg_prefix = path[:-len("/__init__.py")].replace("/", ".")
+                for chain in dict.fromkeys(re.findall(rf"\b{re.escape(name)}\.((?:\w+\.)+\w+)\(", norm)):
+                    mod_parts, attr = chain.rsplit(".", 1)
+                    sub = _mod_path(pkg_prefix + "." + mod_parts)
+                    if guards(sub): return [f"{sub}: guarded module"]
+                    sub_got = _fn_pays(sub, attr, depth)
+                    if sub_got: return [f"{sub}: {sub_got[0]}"]
+        else: got = []
         if got: return [f"{path}: {got[0]}"]
     return []
+
+
+_AST_CACHE = {}
+
+def _ast_file(rel):
+    """Cached (mtime_ns, size) -> (defs_dict, binds_dict, stars_set) for a repo .py file."""
+    import ast
+    full = os.path.join(_ROOT, rel)
+    try: st = os.stat(full)
+    except OSError: return {}, {}, set()
+    key = (rel, st.st_mtime_ns, st.st_size)
+    if key in _AST_CACHE: return _AST_CACHE[key]
+    try: tree = ast.parse(open(full, encoding="utf-8").read())
+    except (OSError, SyntaxError, ValueError): return {}, {}, set()
+    defs = {}
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            defs[n.name] = n
+        elif isinstance(n, ast.Assign):
+            for t in n.targets:
+                for sub in ast.walk(t):
+                    if isinstance(sub, ast.Name): defs[sub.id] = n
+        elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+            defs[n.target.id] = n
+    pkg = rel.rsplit("/", 1)[0].replace("/", ".") if "/" in rel else ""
+    binds, stars = {}, set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name == "whatifs" or a.name.startswith("whatifs."):
+                    mp = _mod_path(a.name)
+                    if _disk(mp) is not None: binds[a.asname or a.name] = (mp, None)
+        elif isinstance(n, ast.ImportFrom):
+            base = n.module or ""
+            if n.level:
+                parts = pkg.split(".") if pkg else []
+                up = parts[:max(0, len(parts) - (n.level - 1))]
+                base = ".".join(up + ([base] if base else []))
+            if not (base == "whatifs" or base.startswith("whatifs.")): continue
+            for a in n.names:
+                if a.name == "*":
+                    mp = _mod_path(base)
+                    if _disk(mp) is not None: stars.add(mp)
+                    continue
+                sub = _mod_path(base + "." + a.name)
+                if _disk(sub) is not None: binds[a.asname or a.name] = (sub, None)
+                else:
+                    mp = _mod_path(base)
+                    if _disk(mp) is not None: binds[a.asname or a.name] = (mp, a.name)
+    res = (defs, binds, stars)
+    _AST_CACHE[key] = res
+    return res
+
+def _dotted(node):
+    import ast
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr); node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id); return ".".join(reversed(parts))
+    return None
+
+def _node_uses(node, binds, stars, own_rel=None, own_defs=None):
+    import ast
+    used = {(mp, "*") for mp in stars}
+    for local, (mp, attr) in binds.items():
+        if attr is not None: used.add((mp, attr))
+    for n in ast.walk(node):
+        if isinstance(n, ast.Attribute):
+            dn = _dotted(n)
+            if dn:
+                for local, (mp, attr) in binds.items():
+                    if attr is None and dn.startswith(local + "."):
+                        used.add((mp, dn[len(local) + 1:].split(".")[0]))
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr" and n.args:
+            dn = _dotted(n.args[0])
+            if dn in binds and binds[dn][1] is None: used.add((binds[dn][0], "*"))
+        elif own_rel and own_defs and isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in own_defs:
+            used.add((own_rel, n.id))
+    return used
+
+_USES_CACHE = {}
+
+def _guarded_uses():
+    """{(rel_path, top_level_name)} in whatifs/ that a guarded file itself uses (read from the source with ast). Not what those use in turn: with that, 653 of 661 functions waited for a person
+    and no repair went in by itself (help desk 4, 25 Dec 2026); a repair further out has green tests, the money ceilings and one try a day behind it."""
+    import ast, pathlib
+    from tools.repair import guards
+    root = pathlib.Path(_ROOT)
+    whatifs_files = sorted(str(p.relative_to(root)).replace("\\", "/") for p in (root / "whatifs").rglob("*.py"))
+    tools_files = sorted(str(p.relative_to(root)).replace("\\", "/") for p in (root / "tools").rglob("*.py")) if (root / "tools").exists() else []
+    all_files = whatifs_files + tools_files
+    sig = (_ROOT, tuple((rel, os.stat(os.path.join(_ROOT, rel)).st_mtime_ns) for rel in all_files if os.path.exists(os.path.join(_ROOT, rel))))
+    if sig in _USES_CACHE: return _USES_CACHE[sig]
+    guarded = [p for p in whatifs_files if guards(p)] + tools_files
+    used = set()
+    for g in guarded:
+        try: tree = ast.parse(_disk(g) or "")
+        except SyntaxError: continue
+        _, binds, stars = _ast_file(g)
+        for mp, name in _node_uses(tree, binds, stars): used.update({(mp, d) for d in _ast_file(mp)[0]} if name == "*" else {(mp, name)})
+    _USES_CACHE.clear(); _USES_CACHE[sig] = used
+    return used
+
+def _changed_defs(disk, patch):
+    """Top-level function, class or assigned names in disk whose lines are touched by unified diff patch."""
+    import ast
+    try: tree = ast.parse(disk or "")
+    except SyntaxError: return None
+    spans = []
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            start = min([n.lineno] + [d.lineno for d in n.decorator_list])
+            spans.append((start, n.end_lineno or n.lineno, n.name, True))
+        elif isinstance(n, ast.Assign):
+            end = n.end_lineno or n.lineno
+            for t in n.targets:
+                for sub in ast.walk(t):
+                    if isinstance(sub, ast.Name): spans.append((n.lineno, end, sub.id, False))
+        elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+            spans.append((n.lineno, n.end_lineno or n.lineno, n.target.id, False))
+    touched = []
+    old_ln = 0
+    for row in (patch or "").split("\n"):
+        m = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", row)
+        if m:
+            old_ln = int(m.group(1))
+            continue
+        if row.startswith("---") or row.startswith("+++") or row.startswith("\\"): continue
+        if row.startswith(" "):
+            old_ln += 1
+        elif row.startswith("-"):
+            touched.append((old_ln, False))
+            old_ln += 1
+        elif row.startswith("+"):
+            touched.append((old_ln, len(row) > 1 and row[1].isspace()))
+    hit = []
+    for ln, indented_add in touched:
+        for start, end, name, is_block in spans:
+            if start <= ln <= end or (indented_add and is_block and start <= ln - 1 <= end):
+                if name not in hit: hit.append(name)
+    return hit
+
+
+_MUT_METHODS = {"clear", "update", "pop", "append", "extend", "insert", "setdefault", "remove", "discard"}
+
+def _new_top_touches(new_src):
+    """(redefs, muts) of names assigned, defined, deleted or mutated at module top-level (including inside top-level if/for/try blocks)."""
+    import ast, unicodedata
+    redefs, muts = set(), set()
+    src = unicodedata.normalize("NFKC", new_src or "")
+    try: body = ast.parse(src).body
+    except SyntaxError:
+        body = []
+        for raw in src.split("\n"):
+            if raw and not raw[0].isspace() and not raw.startswith("#"):
+                try: body.extend(ast.parse(raw).body)
+                except SyntaxError: pass
+    def _walk_stmts(stmts):
+        for n in stmts:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                redefs.add(n.name)
+            elif isinstance(n, ast.Assign):
+                for t in n.targets:
+                    if isinstance(t, (ast.Subscript, ast.Attribute)) and isinstance(t.value, ast.Name): muts.add(t.value.id)
+                    else:
+                        for sub in ast.walk(t):
+                            if isinstance(sub, ast.Name): redefs.add(sub.id)
+            elif isinstance(n, (ast.AnnAssign, ast.AugAssign)):
+                t = n.target
+                if isinstance(t, ast.Name): redefs.add(t.id)
+                elif isinstance(t, (ast.Subscript, ast.Attribute)) and isinstance(t.value, ast.Name): muts.add(t.value.id)
+            elif isinstance(n, ast.Delete):
+                for t in n.targets:
+                    if isinstance(t, ast.Name): redefs.add(t.id)
+                    elif isinstance(t, (ast.Subscript, ast.Attribute)) and isinstance(t.value, ast.Name): muts.add(t.value.id)
+            elif isinstance(n, ast.Expr) and isinstance(n.value, ast.Call):
+                fn = n.value.func
+                if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.attr in _MUT_METHODS:
+                    muts.add(fn.value.id)
+            elif isinstance(n, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith)):
+                _walk_stmts(n.body); _walk_stmts(getattr(n, "orelse", ()))
+            elif isinstance(n, ast.Try):
+                _walk_stmts(n.body); _walk_stmts(n.orelse); _walk_stmts(n.finalbody)
+                for h in n.handlers: _walk_stmts(h.body)
+    _walk_stmts(body)
+    return redefs, muts
+
+def _bad_test_add(new_src, old_tests, p):
+    """Check added lines of a tests/ file for import-time execution, decorator/class mutation, or non-def overwrite of existing tests."""
+    import ast, unicodedata
+    src = unicodedata.normalize("NFKC", new_src or "")
+    try: body = ast.parse(src).body
+    except SyntaxError: return f"its new test is not standalone top-level test code ({p}), so green tests prove less"
+    for n in body:
+        if isinstance(n, (ast.Import, ast.ImportFrom)): continue
+        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str): continue
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if n.name in old_tests: return f"it replaces the existing test {n.name} in {p}, so green tests prove less"
+            for d in n.decorator_list:
+                seg = ast.get_source_segment(src, d) or ""
+                if TOP_MUTATE.search(_norm_code(seg)): return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+                if isinstance(d, ast.Call):
+                    dn = _dotted(d.func) or ""
+                    if not (dn.startswith("pytest.mark.") or dn == "pytest.fixture"):
+                        return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            continue
+        if isinstance(n, ast.ClassDef):
+            if n.name in old_tests: return f"it replaces the existing test {n.name} in {p}, so green tests prove less"
+            for item in n.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Pass)): continue
+                if isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant) and isinstance(item.value.value, str): continue
+                return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            continue
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            for t in targets:
+                if isinstance(t, (ast.Attribute, ast.Subscript)): return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+                for sub in ast.walk(t):
+                    if isinstance(sub, ast.Name) and sub.id in old_tests:
+                        return f"it replaces the existing test {sub.id} in {p}, so green tests prove less"
+            if any(isinstance(x, ast.Call) for x in ast.walk(n.value)) if n.value else False:
+                seg = ast.get_source_segment(src, n) or ""
+                if TOP_MUTATE.search(_norm_code(seg)): return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            continue
+        return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+    return ""
 
 def _repair_held(files):
     """Why a repair with this diff waits for his tap although he said yes to repairs, "" = it may go in. Job 63: only plain mends of a file that does not pay,
@@ -574,9 +889,13 @@ def _repair_held(files):
     held = _guarded(files)
     if held: return f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file)"
     for f in files:
-        p = str((f or {}).get("filename") or "").replace("\\", "/"); patch = (f or {}).get("patch")
-        if not p or not isinstance(patch, str) or not patch.strip(): return f"GitHub did not show what changed in {p or 'a file'}"
+        raw_p = str((f or {}).get("filename") or "").replace("\\", "/")
+        p = _norm_path(raw_p); patch = (f or {}).get("patch")
+        if not p or raw_p != p: return f"it uses a non-canonical path ({raw_p or 'a file'})"
+        if not isinstance(patch, str) or not patch.strip(): return f"GitHub did not show what changed in {p or 'a file'}"
+        if not re.search(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", patch, re.M): return f"GitHub did not show where the change sits in {p}"
         rows = patch.split("\n"); was, new = ("\n".join(x[1:] for x in rows if x.startswith(c) and not x.startswith(c * 3 + " ")) for c in "-+")
+        was_n, new_n = _norm_code(was), _norm_code(new)
         st = f.get("status"); disk = _disk(p)
         if st not in ("added", "modified") or f.get("previous_filename"): return f"it removes, moves or renames {p}"
         if p.startswith("tests/"):
@@ -585,30 +904,50 @@ def _repair_held(files):
             if st == "modified" and disk is None: return f"it adds to a test that could not be read ({p})"
             if st == "added" and disk is not None: return f"it writes over the test {p}"
             old_tests = set(re.findall(r"^\s*(?:async\s+)?def\s+(test_\w+)", disk or "", re.M))
-            twice = [t for t in re.findall(r"^\s*(?:async\s+)?def\s+(test_\w+)", new, re.M) if t in old_tests]
+            twice = [t for t in re.findall(r"^\s*(?:async\s+)?def\s+(test_\w+)", new_n, re.M) if t in old_tests]
             if twice: return f"it replaces the existing test {twice[0]} in {p}, so green tests prove less"
-            if TEST_TRICK.search(new): return f"it skips, marks or reshapes other tests ({p}), so green tests prove less"
-            if any(TOP_MUTATE.search(x) for x in new.split("\n") if x and not x[0].isspace() and not x.startswith(("def ", "class ", "@", "#"))):
+            if TEST_TRICK.search(new_n): return f"it skips, marks or reshapes other tests ({p}), so green tests prove less"
+            if any(TOP_MUTATE.search(x) for x in new_n.split("\n") if x and not x[0].isspace() and not x.startswith(("def ", "class ", "@", "#"))):
                 return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            bad_t = _bad_test_add(new, old_tests, p)
+            if bad_t: return bad_t
             continue
         if not p.endswith(".py"): return f"it changes {p}, which is not code (a setting, a golden file or a document), so green tests prove less"
         if st == "added": return f"it adds a new file of code ({p})"
         if not p.startswith("whatifs/"): return f"it changes code outside the pipeline's own folder ({p})"
+        if p.endswith("/__init__.py"): return f"it changes package init {p}, which runs whenever any module in it is imported"
         if disk is None: disk = "\n".join(x[1:] for x in rows if x[:1] in (" ", "-", "+"))      # not in the code that runs now: judged by all of the diff GitHub shows
         if guards(p, disk): return f"it changes {p}, which buys, holds a price, publishes, deletes, judges or reads a key"
-        if _new_risky(was, new): return f"it adds new network, key or shell code ({p})"
-        more = [k for k, rx in __import__("tools.repair", fromlist=["PAYS"]).PAYS.items() if len(re.findall(rx, new)) > len(re.findall(rx, was))]
+        if _new_risky(was_n, new_n): return f"it adds new network, key or shell code ({p})"
+        more = [k for k, rx in __import__("tools.repair", fromlist=["PAYS"]).PAYS.items() if len(re.findall(rx, new_n)) > len(re.findall(rx, was_n))]
         if more: return f"it starts to do something that {more[0]} ({p})"
-        if len(re.findall(REACH, new)) > len(re.findall(REACH, was)): return f"it reaches into other code or files in a new way ({p})"
-        kept = {x.strip() for x in new.split("\n")}
-        if any(THRESHOLD.search(x) and x.strip() not in kept for x in was.split("\n")): return f"it changes a limit, a threshold or a setting's default in {p}"
-        if CELL_WRITE.search(new): return f"it writes a setting in {p}"
+        if len(re.findall(REACH, new_n)) > len(re.findall(REACH, was_n)) or len(re.findall(_EXTRA_REACH, new_n)) > len(re.findall(_EXTRA_REACH, was_n)):
+            return f"it reaches into other code or files in a new way ({p})"
+        kept = {x.rstrip() for x in new.split("\n")}
+        if any(THRESHOLD.search(x) and x.rstrip() not in kept for x in was.split("\n")): return f"it changes a limit, a threshold or a setting's default in {p}"
+        if _nums(was) != _nums(new): return f"it changes a number in {p}"
+        if CELL_WRITE.search(new_n): return f"it writes a setting in {p}"
         tops = {(m[1] or m[2]) for m in (TOP_NAME.match(x) for x in (disk or "").split("\n")) if m}
         gone = {(m[1] or m[2]) for m in (TOP_NAME.match(x) for x in was.split("\n")) if m}
         twice = [n for n in ((m[1] or m[2]) for m in (TOP_NAME.match(x) for x in new.split("\n")) if m) if n in tops and n not in gone]
         if twice: return f"it defines {twice[0]} a second time in {p}"
+        was_binds = set(_bindings(was, p).values())
+        for mp, fn in _bindings(new, p).values():
+            if (mp, fn) not in was_binds and (guards(mp) or _fn_pays(mp, fn)): return f"it starts to import guarded code ({mp}) in {p}"
         calls = _calls_that_pay(new, _bindings((disk or "") + "\n" + new, p))
         if calls: return f"it starts to call code that pays ({calls[0]}) from {p}"
+        used = _guarded_uses()
+        redefs, muts = _new_top_touches(new)
+        redef_hit = [n for n in redefs if n in tops and n not in gone]
+        if redef_hit: return f"it defines {redef_hit[0]} a second time in {p}"
+        used_hit = [n for n in (redefs | muts) if (p, n) in used]
+        if used_hit: return f"it changes {used_hit[0]} in {p}, which a guarded file uses"
+        const_hit = [n for n in (redefs | muts) if n in tops and re.fullmatch(r"[A-Z][A-Z0-9_]+", n)]
+        if const_hit: return f"it changes a limit or constant ({const_hit[0]}) in {p}"
+        changed = _changed_defs(disk, patch)
+        if changed is None and any(mp == p for mp, _ in used): return f"it changes {p}, which a guarded file uses and could not be parsed"
+        hit = [n for n in (changed or ()) if (p, n) in used]
+        if hit: return f"it changes {hit[0]} in {p}, which a guarded file uses"
     return ""
 
 def _repair_look(n, went, now):
