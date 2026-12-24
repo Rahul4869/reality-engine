@@ -35,13 +35,13 @@ class GoogleSignInDead(RuntimeError):
     in Testing ran out. A RuntimeError, so every existing handler still works; pre-flight sends the alarm that needs no Google (notify.out_of_band)."""
     kind = "main"                                    # "yt" = the channel's own key (G_REFRESH_YT): the Sheet and the mail still work
 
+def google_form(rt) -> dict: return {"client_id": env("G_CLIENT_ID"), f"client_{SC}": env("G_CLIENT_KEY"), f"refresh_{TK}": rt, "grant_type": f"refresh_{TK}"}
+
 def google_access(kind: str = "main") -> str:
     t = _gtok[kind]
     if t["v"] and time.time() < t["exp"] - 120: return t["v"]
     rt = (env("G_REFRESH_DRIVE") or env("G_REFRESH")) if kind == "drive" else env("G_REFRESH_YT") if kind == "yt" else env("G_REFRESH")
-    data = {"client_id": env("G_CLIENT_ID"), f"client_{SC}": env("G_CLIENT_KEY"),
-            f"refresh_{TK}": rt, "grant_type": f"refresh_{TK}"}
-    r = requests.post(f"https://oauth2.googleapis.com/{TK}", data=data, timeout=30)
+    r = requests.post(f"https://oauth2.googleapis.com/{TK}", data=google_form(rt), timeout=30)
     if r.status_code != 200:
         msg = f"Google {'Drive ' if kind == 'drive' else 'YouTube ' if kind == 'yt' else ''}sign-in failed ({r.status_code}): {r.text[:300]}"
         try: err = (r.json() or {}).get("error", "")
@@ -1052,6 +1052,8 @@ DEFAULTS = {
  "SHORT_WRITE_REST_INR": ("31", "The open rows, row 6: rupees of the rest of one Short's writing beside its scripts, from the same bill: the one rewrite 23, the blind jury and the small checks 8"),
  "SHORTS_VARIANTS": ("3", "v11: script variants per Short (judged blind by Gemini)"),
  "SHORTS_REVIEW_FIRST_N": ("3", "v11: the first N standalone Shorts wait for the owner's Approve"),
+ "CLOCK_LETTER_SHA": ("", "auto - 24 Dec 2026: which letter the outside clock holds (the finished words and the roads, encrypted, it calls him with when the pipeline stands still); written anew when a word or a key changes"),
+ "STARTS_UNANSWERED": ("", "auto - 24 Dec 2026: how many starts in a row of each job got no answer from GitHub; the second one is told"),
  "SHORTS_LAST_DISPATCH": ("", "auto"),
  "DOOR_NO_ANSWER": ("0", "auto - group 2b (23 Dec 2026): how often in a row a check before a Short's start gave no answer (publicdoor.tick_start); he is told at the second, an answer sets it back to 0"),
  "SHORTS_NEED_MASTERS": ("FALSE", "v12 V2c: a Short shows no character (one guide voice, the viewer's own eyes), so it no longer waits for the character masters [TRUE = Shorts wait until every character master is LOCKED]"),

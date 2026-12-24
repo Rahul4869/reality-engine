@@ -413,6 +413,12 @@ TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk
              "Packaging_Tests", "Sound_Library", "Feature_Ledger")      # JOB 26 T12 follow-up: Feature_Ledger, read by the door's judge_ready and sweep in every tick; JOB 2B N1: the 27 tabs every idle tick reads (tests/test_job2b_tick.py); JOIN4 J2: Packaging_Tests, read alone by PK.ab_ready (a461974) in every tick;
 #                                                         JOINB (the desk's word, 12 Dec): Sound_Library, read alone in every tick by governor's yield memo key (0bdf990 h7)
 
+def clocks():
+    """Every tick, in a pause too: the outside clock is looked at, and it holds the letter it calls him with when nothing here runs (caretaker.clock_check)."""
+    try:
+        from whatifs import caretaker as CT; CT.clock_check()
+    except Exception as x: log(f"the outside clock was not looked at: {scrub(x)}", "WARN")
+
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
     JOB["name"] = "tick"; FAULTS.clear()
@@ -441,6 +447,7 @@ def tick():
         try:                                                           # FOREVER 1 (22 Dec 2026): a pause ends the count of quiet days and closes its card
             from whatifs import silence as SIL; SIL.tick(paused=True)
         except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
+        clocks()
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try: NT.pause_words()                                      # ... never an hour at which something goes public (24 Dec 2026)
             except Exception as x: log(f"the hours on the open cards were not taken out: {scrub(x)}", "WARN")
@@ -621,8 +628,8 @@ def tick():
             CT.ensure_expiry_seed(); CT.expiry_check()
             from whatifs import steward as STWD; STWD.apply_planned()               # v10.1 (K150): announced model switches whose date has come
             set_setting("EXPIRY_CHECK_DAY", now_utc().strftime("%Y-%m-%d"))
-            CT.clock_check()                                                            # row 35: last, so a store that cannot be reached holds nothing above it
     except Exception as x: log(f"expiry check skipped: {scrub(x)}", "WARN")
+    clocks()
     try:                                                        # v10 (K136): the heads-up card 3 days before an occasion special (once)
         from whatifs import occasions as OC
         if now_utc().hour >= 9 and S("OCCASION_DAY") != now_utc().strftime("%Y-%m-%d"):         # v12 B-OWNER (R22 (12)): at the FIRST tick at or after 09:00 UTC, once a UTC day

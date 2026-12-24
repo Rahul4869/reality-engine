@@ -1,7 +1,7 @@
 """Keeps the channel safe and the owner informed without noise (policy rescue and related watch duties). See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import csv, datetime as dt, html, io, json, os, re, statistics, zipfile
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
+import base64, csv, datetime as dt, hashlib, html, io, json, os, re, statistics, zipfile
+from whatifs.core import S, env, log, store, iso, now_utc, parse_iso, TABS, FAKE, scrub, set_setting
 
 EXPIRY_SEED = [("Anthropic key balance check", "2026-12-10", "Check the pipeline's Anthropic key still has a prepaid balance"),      # item 630 (TOOLS I3): was a row named after a Claude plan
                ("Google AI Pro (Jio)", "2028-03-13", "Keep the Jio plan active; renew AI Pro or remove GEMINI_CREDIT_USD_MONTH"),
@@ -124,13 +124,42 @@ def expiry_check(now=None):
     return sent + und
 
 RELAY = "Relay key (GH_DISPATCH_TOKEN, Cloudflare)"
+CLOCK_SILENT_H = 1.0      # it looks every ten minutes
+CALLS = {"refused": "Your pipeline stands still: GitHub does not take its starts, so no film is made or posted now. Often GitHub has a fault that passes by itself; the outside clock tries again every 10 minutes. "
+                    "Only if this message comes again tomorrow: look on github.com under Settings, Billing whether a payment is open; else the pipeline's GitHub key has ended: ",
+         "silent": "Your pipeline stands still: for 3 hours none of its runs has ended well, so no film is made or posted now. The outside clock starts it again by itself. "
+                   "Only if this message comes again tomorrow: open the pipeline on github.com, page Actions; the newest red line says why."}
+
+def clock_letter(kv):
+    """What the outside clock calls him with when nothing here runs any more (worker.js, callHim): finished words for both cases and the roads, WhatsApp and e-mail. It is encrypted with the relay key both sides hold, and written
+    only when a word or a key changed. The clock's own store already holds the GitHub key that can start everything here, so nothing is opened by it that was shut."""
+    from whatifs import dash as DS, publish as PUB, wa as WA
+    from whatifs.core import TK, google_form, S
+    if not env("WA_RELAY_KEY"): return
+    how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)
+    say = {"refused": CALLS["refused"] + how.rstrip(".") + ".", "silent": CALLS["silent"]}; to = S("OPERATOR_EMAIL"); roads = {}
+    if WA.configured(): roads["wa"] = {"url": f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/messages", "auth": env("WA_TOKEN")}
+    if to and env("G_REFRESH"): roads["mail"] = {"at": f"https://oauth2.googleapis.com/{TK}", "form": google_form(env("G_REFRESH")), "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"}
+    sha = hashlib.sha256(json.dumps([say, roads, to, env("OWNER_WA"), env("WA_RELAY_KEY")], sort_keys=True).encode()).hexdigest()[:16]
+    if not roads or S("CLOCK_LETTER_SHA") == sha: return
+    letter = dict(roads, **{k: {"wa": {"messaging_product": "whatsapp", "to": env("OWNER_WA"), **WA.open_body(WA.OPEN_LABELS["alarm"], t, "OPEN|alarms")},
+                                "raw": base64.urlsafe_b64encode(PUB.email_mime(to, "URGENT: your pipeline stands still", f"<p>{t}</p>").as_bytes()).decode()} for k, t in say.items()})
+    if kv.put("wd_letter", json.dumps(DS.encrypt(letter))) < 300: set_setting("CLOCK_LETTER_SHA", sha)
 
 def clock_check():
     """Row 35 (24 Dec 2026): the outside clock (mission_control/worker.js) starts the jobs GitHub starts late and carries his taps, both with one
     GitHub key whose end cannot be read. When GitHub refuses that key as ended (401) the clock writes it in its own store and tells nobody: read
-    here once a day, told on one card, which leaves by itself once the key works again."""
+    here at every tick, told on one card, which leaves by itself once the key works again. EACH CLOCK WATCHES THE OTHER (24 Dec 2026): the outside clock
+    that has not looked for CLOCK_SILENT_H is told here; that no run of ours ends well is told by the outside clock, with the letter left for it here."""
     from whatifs import dash as DS, notify as NT
-    kv = DS._kv(); seen = str(json.loads((kv.get("wd_status") if kv else "") or "{}").get("seen") or ""); key = f"expiry|{RELAY}|ended"
+    kv = DS._kv(); was = json.loads((kv.get("wd_status") if kv else "") or "{}"); seen = str(was.get("seen") or ""); key = f"expiry|{RELAY}|ended"
+    if kv: clock_letter(kv)
+    at = parse_iso(re.sub(r"\.\d+Z$", "Z", str(was.get("at") or ""))); quiet = (now_utc() - at).total_seconds() / 3600 if at else 0.0
+    if at and quiet <= CLOCK_SILENT_H: NT.close_key("pipeline_stop|clock_silent", "the outside clock looks again")
+    elif at:
+        NT.send("pipeline_stop", f"The outside clock, which starts the pipeline on time, has stood still for {quiet:.0f} hour{'s' if round(quiet) != 1 else ''}. GitHub's own clock goes on, but often hours late, so Shorts may go out late. "
+                "It lives in your free Cloudflare account: open Cloudflare, Workers, re-relay, Settings, Triggers: the Cron Trigger that runs every 10 minutes must stand there; if it is gone, add it again.",
+                default="GitHub's own clock goes on", dedupe_key="pipeline_stop|clock_silent")
     if seen in ("runs", "none"): NT.close_key(key, "the key works again")
     if seen != "http 401": return
     how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)

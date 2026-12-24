@@ -229,3 +229,53 @@ def test_a_broken_trial_counts_its_voice_when_it_starts_again(monkeypatch, setti
     core.cost("eleven_tts", "fal", 500, 0.2, "SH1|short"); core.cost("image", "fal", 1, 0.1, "SH1"); core.cost("image", "fal", 1, 0.1, "SH10"); core.flush_costs(); core.refresh_spend()
     assert fresh - G.trial_starts() == pytest.approx(0.3 * core.S("USD_INR", float), abs=0.05)
     assert G._paid_for({"SH1"}) == pytest.approx(0.3 * core.S("USD_INR", float), abs=0.05)
+
+# ------------------------------------------------------------------ 11. a clock that stops is told, by the other one
+from whatifs import caretaker as CT, dash as DS, notify as NT, builds as BLD, manage as MG
+class _KV:
+    def __init__(s, **v): s.v = {"wd_status": json.dumps(v)} if v else {}; s.puts = []
+    def get(s, key): return s.v.get(key)
+    def put(s, key, data, ctype=""): s.puts.append(key); s.v[key] = data; return 200
+def _stopped(): return [r for r in NT.open_rows() if r.get("kind") == "pipeline_stop"]
+def _ago(h): return core.iso(core.now_utc() - dt.timedelta(hours=h))
+
+def test_an_outside_clock_that_stands_still_is_told_once_and_the_card_leaves(monkeypatch):
+    kv = _KV(at=_ago(0.2), seen="runs"); monkeypatch.setattr(DS, "_kv", lambda: kv); CT.clock_check(); assert _stopped() == []
+    kv.v["wd_status"] = json.dumps({"at": _ago(2), "seen": "runs"}); CT.clock_check(); CT.clock_check(); card, = _stopped()
+    assert "outside clock" in card["text"] and "Cloudflare" in card["text"] and "wd_status" not in card["text"]
+    kv.v["wd_status"] = json.dumps({"at": _ago(0.1), "seen": "runs"}); CT.clock_check(); assert _stopped() == []
+
+def test_the_outside_clock_holds_a_finished_letter_for_both_cases_and_nobody_can_read_it(monkeypatch, setting):
+    import base64
+    from email import message_from_bytes
+    key = base64.b64encode(bytes(range(32))).decode()
+    for k, v in {"WA_RELAY_KEY": key, "WA_PHONE_ID": "1", "WA_TOKEN": "wa-secret-1", "OWNER_WA": "2", "G_CLIENT_ID": "cid", "G_CLIENT_KEY": "ckey-secret", "G_REFRESH": "rt-secret-1"}.items(): monkeypatch.setenv(k, v)
+    setting("OPERATOR_EMAIL", "him@example.com"); kv = _KV(at=_ago(0.1), seen="runs"); monkeypatch.setattr(DS, "_kv", lambda: kv)
+    CT.clock_check(); CT.clock_check(); assert kv.puts == ["wd_letter"]                        # written once, not at every tick
+    kept = kv.v["wd_letter"]; assert "secret" not in kept and "him@" not in kept
+    l = DS.decrypt(json.loads(kept), key); assert l["wa"]["url"].startswith("https://graph.facebook.com/") and l["mail"]["form"]["grant_type"].startswith("refresh")
+    for why, word in (("refused", "GitHub"), ("silent", "3 hours")):
+        body = l[why]["wa"]; assert body["to"] == "2" and body["type"] == "template" and word in json.dumps(body)
+        m = message_from_bytes(base64.urlsafe_b64decode(l[why]["raw"])); assert m["To"] == "him@example.com" and word in m.get_payload(0).get_payload(decode=True).decode()
+    monkeypatch.setenv("WA_TOKEN", "wa-secret-2"); CT.clock_check(); assert len(kv.puts) == 2          # a new key: a new letter
+
+def test_a_letter_needs_only_one_road(monkeypatch, setting):
+    monkeypatch.setenv("WA_RELAY_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="); setting("OPERATOR_EMAIL", "him@example.com")
+    for k in ("WA_TOKEN", "WA_PHONE_ID"): monkeypatch.delenv(k, raising=False)
+    for k in ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH"): monkeypatch.setenv(k, "x" * 9)
+    kv = _KV(at=_ago(0.1), seen="runs"); monkeypatch.setattr(DS, "_kv", lambda: kv); CT.clock_check()
+    l = DS.decrypt(json.loads(kv.v["wd_letter"])); assert not l.get("wa") and l["silent"]["raw"]
+
+def test_the_clock_is_read_at_every_tick_in_a_pause_too(monkeypatch, setting):
+    n = []; monkeypatch.setattr(CT, "clock_check", lambda: n.append(1)); setting("PAUSED", "TRUE"); MG.tick(); assert len(n) == 1
+    setting("PAUSED", "FALSE"); setting("EXPIRY_CHECK_DAY", core.now_utc().strftime("%Y-%m-%d")); MG.tick(); assert len(n) == 2
+
+# ------------------------------------------------------------------ 12. a start GitHub never answered
+def test_a_start_that_got_no_answer_is_told_at_the_second_and_closes_when_one_is_taken(monkeypatch):
+    monkeypatch.setattr(BLD, "FAKE", False); monkeypatch.setenv("GH_REPO", "o/r"); state = {"down": True}
+    K.install(monkeypatch, lambda m, u, kw: K.cut() if state["down"] else K.Resp(204))
+    assert BLD.dispatch("special.yml", {"kind": "short"}) is False and _stopped() == []                  # one dropped line is no fault
+    for _ in range(4): assert BLD.dispatch("special.yml", {"kind": "short"}) is False
+    card, = _stopped(); assert "Shorts" in card["text"] and "did not answer" in card["text"]
+    state["down"] = False; assert BLD.dispatch("special.yml", {"kind": "short"}) is True and _stopped() == []
+    state["down"] = True; BLD.dispatch("special.yml", {"kind": "short"}); assert _stopped() == []             # counted anew

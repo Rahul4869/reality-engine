@@ -195,14 +195,18 @@ def open_template():
             "components": [{"type": "BODY", "text": OPEN_BODY, "example": {"body_text": [["Needs you", "2 decisions wait; the first closes at 18:30 (A goes out)."]]}},
                            {"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": "Open"}]}]}
 
-def send_open(label, line, payload, kind="reply", now=None):
-    """THE ONE TEMPLATE outside the 24-hour window: {{1}} = the label, {{2}} = one line (an alarm's whole text, cut at 700 characters); the quick reply
-    "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>, OPEN|alarms). His tap is a message of his: it opens the window, and the list comes as a reply."""
+def open_body(label, line, payload):
+    """What send_open sends: the one template, filled in."""
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): the template's line never holds half an address
     # TOOLS PART B W1: one line (_one_line, never glued); its 700 cut stays R1-55's `whole` - an address whole or not there (test_a_groups_line_...)
     comps = [{"type": "body", "parameters": [{"type": "text", "text": _one_line(label)[:60]}, {"type": "text", "text": NT.whole(_one_line(line), 700) or "-"}]},
              {"type": "button", "sub_type": "quick_reply", "index": "0", "parameters": [{"type": "payload", "payload": str(payload)[:256]}]}]
-    return _post({"type": "template", "template": {"name": S("WA_OPEN_TEMPLATE"), "language": {"code": S("WA_TEMPLATE_LANG")}, "components": comps}}, kind=kind, now=now)
+    return {"type": "template", "template": {"name": S("WA_OPEN_TEMPLATE"), "language": {"code": S("WA_TEMPLATE_LANG")}, "components": comps}}
+
+def send_open(label, line, payload, kind="reply", now=None):
+    """THE ONE TEMPLATE outside the 24-hour window: {{1}} = the label, {{2}} = one line (an alarm's whole text, cut at 700 characters); the quick reply
+    "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>, OPEN|alarms). His tap is a message of his: it opens the window, and the list comes as a reply."""
+    return _post(open_body(label, line, payload), kind=kind, now=now)
 
 def _hhmm(ts):
     from whatifs import notify as NT                                     # TOOLS PART B W7: his India clock words ("Sat 12 Dec, 9:58 am"), never a bare "09:58"

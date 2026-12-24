@@ -270,3 +270,49 @@ test("PATCH1-M7a: deleting pin_hash ends every session at once; the next login s
   const s = "k".repeat(32), t = await signSession(s, 1, "abc");
   assert.ok(await verifySession(s, t, "abc")); assert.ok(!(await verifySession(s, t, "abd"))); assert.ok(await verifySession(s, t));
 });
+
+// 24 Dec 2026: both clocks stopped and nobody told him - the outside clock looks when a run last ended WELL and calls him itself
+const H1 = 3600e3;
+async function clockAt({ okH = 0, newestMin = 20, take = 204, roads = [200, 200, 200], letter = true }) {
+  const e = env(), out = [], real = globalThis.fetch; let now = Date.UTC(2026, 11, 24, 12); const okAt = now - okH * H1;
+  if (letter) await e.RE_KV.put("wd_letter", JSON.stringify(await encrypt(KEY, {
+    wa: { url: "https://graph.facebook.com/v1/1/messages", auth: "wa-key" }, mail: { at: "https://oauth2.googleapis.com/x", form: { grant_type: "r" }, url: "https://gmail.googleapis.com/send" },
+    refused: { wa: { say: "refused" }, raw: "cmVmdXNlZA" }, silent: { wa: { say: "silent" }, raw: "c2lsZW50" } })));
+  globalThis.fetch = async (url, opt = {}) => {
+    url = String(url);
+    if (url.includes("/dispatches")) { if (take === "cut") throw new TypeError("network"); return new Response(null, { status: take }); }
+    if (url.includes("status=success")) return new Response(JSON.stringify({ workflow_runs: [{ created_at: new Date(okAt).toISOString(), updated_at: new Date(okAt).toISOString() }] }));
+    if (url.includes("/actions/workflows/")) return new Response(JSON.stringify({ workflow_runs: [{ created_at: new Date(now - newestMin * 60e3).toISOString() }] }));
+    out.push([url, opt.body]);
+    if (url.includes("graph.facebook")) return new Response("{}", { status: roads[0] });
+    if (url.includes("oauth2")) return new Response(JSON.stringify({ access_token: "t" }), { status: roads[1] });
+    return new Response("{}", { status: roads[2] });
+  };
+  const status = async () => JSON.parse(await e.RE_KV.get("wd_status"));
+  return { e, out, status, look: async (min = 10) => { const r = await watchdog(e, now); now += min * 60e3; return r; }, done: () => { globalThis.fetch = real; } };
+}
+test("no run ended well for three hours: he is called by WhatsApp and by e-mail, once a day", async () => {
+  const c = await clockAt({ okH: 3.1 });
+  try {
+    await c.look(); assert.deepEqual(c.out.map(x => new URL(x[0]).host), ["graph.facebook.com", "oauth2.googleapis.com", "gmail.googleapis.com"]);
+    assert.match(c.out[0][1], /silent/); assert.match(c.out[2][1], /c2lsZW50/);
+    for (let i = 0; i < 30; i++) await c.look(); assert.equal(c.out.length, 3);
+    for (let i = 0; i < 24; i++) await c.look(60); assert.ok(c.out.length >= 6 && c.out.length <= 9);
+  } finally { c.done(); }
+});
+test("runs that end well: nobody is called, and the last good hour is on record", async () => {
+  const c = await clockAt({ okH: 1 });
+  try { for (let i = 0; i < 5; i++) await c.look(); assert.equal(c.out.length, 0); assert.equal((await c.status()).ok, "2026-12-24T11:00:00.000Z"); } finally { c.done(); }
+});
+for (const take of [401, 500, "cut"]) test(`GitHub does not take two starts in a row (${take}): he is called, not at the first`, async () => {
+  const c = await clockAt({ okH: 1, newestMin: 70, take });
+  try { await c.look(); assert.equal(c.out.length, 0); await c.look(); assert.equal(c.out.length, 3); assert.match(c.out[0][1], /refused/); assert.equal((await c.status()).refused, 2); } finally { c.done(); }
+});
+test("a road that is shut hides no other; with every road shut the next look tries again", async () => {
+  let c = await clockAt({ okH: 4, roads: [400, 200, 200] });
+  try { await c.look(); await c.look(); assert.equal(c.out.length, 3); } finally { c.done(); }
+  c = await clockAt({ okH: 4, roads: [400, 400, 200] });
+  try { await c.look(); await c.look(); assert.equal(c.out.length, 4); assert.equal((await c.status()).told, null); } finally { c.done(); }
+  c = await clockAt({ okH: 4, letter: false });
+  try { await c.look(); assert.equal(c.out.length, 0); assert.equal((await c.status()).ok, "2026-12-24T08:00:00.000Z"); } finally { c.done(); }
+});

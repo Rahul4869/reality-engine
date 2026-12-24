@@ -836,6 +836,13 @@ def alarm_on_top(row, kv=None):
     return _put_snapshot(kv, snap)
 
 # ------------------------------------------------------------------ taps
+def encrypt(obj, key_b64=None):
+    """As worker.js reads it (its decrypt): the relay key both sides hold."""
+    import os
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    iv = os.urandom(12); ct = AESGCM(base64.b64decode(key_b64 or env("WA_RELAY_KEY"))).encrypt(iv, json.dumps(obj).encode(), None)
+    return {"c": base64.b64encode(ct).decode(), "n": base64.b64encode(iv).decode()}
+
 def decrypt(payload, key_b64=None):
     from cryptography.hazmat.primitives.ciphers.aead import AESGCM
     key = base64.b64decode(key_b64 or env("WA_RELAY_KEY"))
