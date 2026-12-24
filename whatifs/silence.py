@@ -163,12 +163,16 @@ def text(now, start, resumed):
     return f"Nothing has gone public {since}: {why}. {do} The pipeline is running; this card closes by itself when a video goes out."
 
 
+FILM_STEPS = ("Shorts dispatch", "release settle", "HD gate", "the public door's sweep", "a film put up by hand", "Compilation dispatch", "Case Files dispatch")      # Job 64 part 5: the tick's steps that start or send out a film (manage.tick's own words); a fault elsewhere stopped no film
+
+
 def red(said):
-    """Row 24 (24 Dec 2026): the silent stop turns the tick's job red, once a message - the record pipeline.yml looks for and the Repair Bot reads. It holds what this tick's steps swallowed;
-    the Shorts' own step last, for the bot mends the file named last. Without a fault of the code no file is named, and no repair is bought. Never raises."""
+    """Row 24 (24 Dec 2026): the silent stop turns the tick's job red, once a message - the record pipeline.yml looks for and the Repair Bot reads. It holds what this tick's steps swallowed
+    of those that start or send out a film (FILM_STEPS; Job 64: a seller's price that could not be read stopped none), the Shorts' own step last, for the bot mends the file named last.
+    Without such a fault no file is named, and no repair is bought. Never raises."""
     if not os.environ.get("WI_CRASH_FILE", "").strip(): return
     try:
-        kept = sorted(FAULTS, key=lambda f: f[0].startswith("Shorts dispatch"))[-3:]
+        kept = sorted((f for f in FAULTS if f[0].startswith(FILM_STEPS)), key=lambda f: f[0].startswith("Shorts dispatch"))[-3:]
         with open(crash_file(), "w", encoding="utf-8") as f: f.write("\n".join([f"The pipeline runs and nothing went public for days. {said}"] + [t for _line, t in kept]))
     except Exception as x: log(f"the record of the silent stop was not written: {scrub(x)[:120]}", "WARN")
 
