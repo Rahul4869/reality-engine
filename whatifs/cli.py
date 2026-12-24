@@ -170,6 +170,7 @@ def main():
     except (ValueError, IndexError): own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
     from whatifs import cellmoves as CELLS; CELLS.first_job(cmd)      # the open rows, row 15 (23 Dec 2026): the new settings of a Merge reach his Sheet before the first job works with them, paused or not
+    from whatifs import unwatched as UNW; UNW.check_spend(cmd)      # BOARD row 18 (24 Dec 2026): a Sheet restored from a backup never makes the month's spent money look unspent
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if rehearse and not (trial and _paused()):
@@ -409,13 +410,16 @@ def main():
             else:
                 from whatifs import notify as _nt; _nt.sheet_down()          # C1: a Sheet that cannot be read for six hours, for whatever reason, is told through GitHub
         except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")
-        flush_log(); raise
+        flush_log()
+        if type(e).__name__ != "GoogleSignInDead": UNW.keep_spend(cmd)      # what a job that fell had paid is kept too
+        raise
     finally:
         if cmd != "tick" and "--check" not in sys.argv:      # BATTLE A1: his tap, a Short, a release, the learning run: the clock's next pass is a full one
             from whatifs import quietday as QD; QD.wake()
     try:
         from whatifs.core import flush_costs; flush_costs()
     except Exception: pass
+    UNW.keep_spend(cmd)
     flush_log()
 
 if __name__ == "__main__":

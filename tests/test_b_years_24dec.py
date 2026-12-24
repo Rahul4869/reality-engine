@@ -209,3 +209,64 @@ def test_once_a_week_one_card_asks_him_to_look_into_studio(setting):
     setting("DUTIES_ON", "FALSE"); NT.answer(look()[0]["id"], "DONE")
     with _at(T0 + 40 * DAY): DUT.sweep()
     assert not look()
+
+
+# ------------------------------------------------------------------ BOARD row 18: a restored Sheet does not make spent money look unspent
+@pytest.fixture
+def job(monkeypatch, tmp_path):
+    """One job of ours from its start to its end (cli.main), on a machine of its own; `pays` = what it buys. The dashboard's store outlives the Sheet."""
+    kv = _FakeKV({"alarms": []}); monkeypatch.setattr(D, "_kv", lambda: kv); monkeypatch.setenv("GITHUB_OUTPUT", str(tmp_path / "out.txt")); room = []
+    def run(at, **pays):
+        with core._clock: core._cost_buf.clear(); core._session.clear()
+        core._base["v"] = None; core._settings_cache = None
+        def tick():
+            from whatifs import governor as G
+            room.append((round(core.month_spend(), 2), G.remaining_inr() > 0, G.monthly_cap_reached()))
+            for p, inr in pays.items(): core.cost("clip", p, 1, inr / core.S("USD_INR", float))
+            return {"action": "none"}
+        monkeypatch.setattr(MG, "tick", tick); monkeypatch.setattr(sys, "argv", ["cli", "tick"])
+        with _at(at): cli.main()
+        return room[-1]
+    run.kv = kv; return run
+
+
+def _copy_of_the_sheet(): return json.dumps(core.store().d)
+def _restore(copy): core.store().d = json.loads(copy); core.store().save(); core._settings_cache = None
+
+
+def _restored(): return [r for r in core.store().rows("Cost_Log") if r.get("basis") == "restored"]
+
+
+def test_a_sheet_from_a_backup_gets_its_lost_cost_rows_back_once(job, setting):
+    setting("BUDGET_FLOOR_INR", "1000"); setting("BUDGET_CEILING_INR", "1000")
+    job(T0, fal=100); backup = _copy_of_the_sheet()
+    job(T0 + 3 * DAY, fal=300, google=50); assert job(T0 + 4 * DAY)[0] == pytest.approx(450, abs=1)
+    _restore(backup)
+    assert job(T0 + 5 * DAY)[0] == pytest.approx(450, abs=1), "the rows of three days were lost with the old copy"
+    assert {r["provider"]: round(float(r["inr"])) for r in _restored()} == {"fal": 300, "google": 50} and {r["ts"] for r in _restored()} == {_z(T0 + 3 * DAY)}, "each on its own day"
+    assert job(T0 + 6 * DAY)[0] == pytest.approx(450, abs=1) and len(_restored()) == 2 and not _cards(), "counted once, and he is asked nothing"
+    assert job(T0 + 30 * DAY)[0] == 0 and len(_restored()) == 2                # March starts at nothing
+
+
+def test_a_cost_row_he_made_smaller_stays_so_is_told_once_and_the_stop_goes_by_the_larger(job, setting):
+    setting("BUDGET_FLOOR_INR", "1000"); setting("BUDGET_CEILING_INR", "1000"); setting("TWO_SCREENS_ON", "TRUE")
+    job(T0, fal=990); (row,) = [r for r in core.store().rows("Cost_Log") if r["provider"] == "fal"]
+    def his(inr): core.store().update("Cost_Log", "cid", row["cid"], {"inr": inr})
+    his(90)
+    for d in (1, 2): spent, open_, shut = job(T0 + d * DAY); assert spent == pytest.approx(90, abs=1) and shut, "his figure stands; the stop goes by what was paid"
+    assert not _restored() and float(next(r for r in core.store().rows("Cost_Log") if r["cid"] == row["cid"])["inr"]) == 90
+    c, = _cards("advice"); assert "smaller by Rs 900" in c["text"] and c["text"].isascii()
+    his(990); job(T0 + 3 * DAY); assert core.S("SPEND_LOWERED") == ""
+
+
+def test_with_nothing_outside_to_compare_with_the_work_goes_on_and_it_is_said_once(job, setting):
+    setting("BUDGET_FLOOR_INR", "1000"); setting("BUDGET_CEILING_INR", "1000"); setting("TWO_SCREENS_ON", "TRUE")
+    job(T0, fal=100); backup = _copy_of_the_sheet(); job(T0 + 3 * DAY, fal=300); _restore(backup); job.kv.d.clear()
+    assert job(T0 + 4 * DAY)[1:] == (True, False)
+    job.kv.d.clear(); setting("SPEND_MARK_AT", _z(T0)); assert job(T0 + 5 * DAY)[1:] == (True, False)
+    c, = _cards("advice"); assert "older copy" in c["text"] and "goes on" in c["text"]
+
+
+def test_a_store_that_does_not_answer_says_nothing_while_the_sheet_is_fresh(job, setting):
+    setting("TWO_SCREENS_ON", "TRUE"); job(T0, fal=100); job.kv.get = lambda key: None
+    assert job(T0 + H)[1] and job(T0 + 20 * H)[1] and not _cards() and not _restored()

@@ -626,6 +626,8 @@ DEFAULTS = {
  "BUDGET_SAFETY_MARGIN": ("1.10", "an episode starts only if the remaining monthly budget covers its estimated cost times this margin"),
  "BUDGET_MAINT_RESERVE_INR": ("100", "v8.7: kept INSIDE the cap. Production stops this many rupees BELOW the cap; only maintenance jobs (weekly trend scout / policy watch / playbook research, learning, monthly brief) and an in-flight overshoot may use the last part. The month never totals more than the cap"),
  "BUDGET_MAIL_MONTH": ("", "auto - month for which the budget-reached email was sent"),
+ "SPEND_MARK_AT": ("", "auto - 24 Dec 2026: when a job last ended; the month's paid rows are kept outside this Sheet as well. A Sheet whose hour here is two days old is an old copy"),
+ "SPEND_LOWERED": ("", "auto - 24 Dec 2026: month|rupees by which cost rows of this month were made smaller by hand: the month's stop goes by the larger sum. Leaves by itself"),
  "PRICE_GEM_PRO_IN": ("2", "USD per million input tokens, Gemini Pro class (Gemini 3.1 Pro list price; verify on Google's price page, it changes; logged to Cost_Log)"), "PRICE_GEM_PRO_OUT": ("12", "USD per million output tokens (thinking tokens count as output)"),
  "PRICE_GEM_FLASH_IN": ("0.75", "USD per million input tokens, Gemini Flash class (the Flash price is listed to rise on 1 Jan 2027: re-check then)"), "PRICE_GEM_FLASH_OUT": ("3.75", "USD per million output tokens"),
  "PRICE_GEM_FLASH_IN_2027": ("1.5", "PR11 G3: the Flash text input price from 1 Jan 2027, USD a million tokens (Google's price page read 6 Dec 2026); the code switches by itself on that date, as the voice does (PRICE_GEM_TTS_OUT_2027); empty = no step"),
