@@ -29,7 +29,7 @@ def test_its_people_are_the_kept_ones_and_no_sheet_is_bought(road, tmp_path):
 def test_every_word_that_goes_to_a_maker_passes_its_door():
     for st in first_list():
         for k, x in enumerate(ST.shots(st), 1):
-            w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k); assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.TEXT_MOST, (st["id"], k)
+            w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k); assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.text_most("pic_google"), (st["id"], k)
             assert FM._words({"words": w}, "edit")[1] == "" and FM._words({"words": c}, "clip")[1] == "", (st["id"], k)
 
 def test_a_story_that_cannot_be_read_stops_only_itself_with_one_line(monkeypatch, capsys):
