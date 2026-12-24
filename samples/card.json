@@ -1,70 +1,70 @@
 {
- "card_id": "voice-act-shoelines-t2",
+ "card_id": "voice-act-shoelines-freer1",
  "step": "voices",
  "prev_runs": [],
  "items": [
   {
-   "key": "voice.el.shoes.a.low.t2",
+   "key": "voice.el.shoes.a.low.freer1",
    "kind": "voice_el_v4",
    "text": "[quietly] And anyone can look down.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.a.calm.t2",
+   "key": "voice.el.shoes.a.calm.freer1",
    "kind": "voice_el_v4",
    "text": "[calmly] And anyone can look down.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.b.calm.t2",
+   "key": "voice.el.shoes.b.calm.freer1",
    "kind": "voice_el_v4",
    "text": "[calmly] So you walk past Maya like this.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.b.low.t2",
+   "key": "voice.el.shoes.b.low.freer1",
    "kind": "voice_el_v4",
    "text": "[quietly] So you walk past Maya like this.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.c.soft.t2",
+   "key": "voice.el.shoes.c.soft.freer1",
    "kind": "voice_el_v4",
    "text": "[softly] Then you look at Maya's.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.c.warm.t2",
+   "key": "voice.el.shoes.c.warm.freer1",
    "kind": "voice_el_v4",
    "text": "[warmly] Then you look at Maya's.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.c.close.t2",
+   "key": "voice.el.shoes.c.close.freer1",
    "kind": "voice_el_v4",
    "text": "Then you look at Maya's.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.d.soft.t2",
+   "key": "voice.el.shoes.d.soft.freer1",
    "kind": "voice_el_v4",
    "text": "[softly] They point at... Tom.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   },
   {
-   "key": "voice.el.shoes.d.breaking.t2",
+   "key": "voice.el.shoes.d.breaking.freer1",
    "kind": "voice_el_v4",
    "text": "[tearful] They point at... Tom.",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.5
+   "stability": 0.3
   }
  ]
 }
