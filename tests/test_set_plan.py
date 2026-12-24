@@ -51,8 +51,8 @@ def codes(p, before=()): return [c for c, _s in SPL.faults(p, before) if c not i
 
 
 # ------------------------------------------------------------------ the form and its checks
-def test_it_ships_off_and_the_place_for_a_written_set_is_there_and_empty():
-    assert core.DEFAULTS["SET_ON"][0] == "FALSE" and [x for x in os.listdir(SPL.DOOR) if x.endswith(".json")] == [] and os.path.exists(os.path.join(SPL.DOOR, "README.md"))
+def test_it_ships_off_and_the_place_for_a_written_set_holds_the_first_one():
+    assert core.DEFAULTS["SET_ON"][0] == "FALSE" and [x for x in os.listdir(SPL.DOOR) if x.endswith(".json")] == ["set-one.json"] and os.path.exists(os.path.join(SPL.DOOR, "README.md"))
     assert [core.DEFAULTS[k][0] for k in ("SET_FILM_MIN_S", "SET_FILM_MAX_S", "SET_SHORTS_MIN", "SET_PARTS_MIN", "SET_PICTURES_MOST", "SET_CLIPS_MOST", "SET_COST_MAX_INR", "SET_GO")] == ["490", "720", "5", "5", "85", "22", "976", ""]
     assert core.DEFAULTS["COMPILATION_MIN_S"][0] == "1800" and core.DEFAULTS["COMPILATION_CASES_MIN"][0] == "4"      # the monthly compilation's own cells stay what they were
 
