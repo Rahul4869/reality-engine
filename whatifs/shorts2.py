@@ -201,6 +201,8 @@ def story_no(r):
     if _made(r): return bool(m := re.fullmatch(r"(?:FILE_)?HELD \((.*)\)", s)) and all(x.strip() in STORY_NO for x in m[1].split(","))
     return s.startswith("HELD")
 
+def tells(r): return _followup(r) or bool(str(r.get("follow_of") or ""))      # a film that follows a hit: an extra one, or a planned one
+
 def _refused(r):
     """PART O O3: a made Short he stopped with Don't publish (kept - it costs the month no Short - but never counted as a held run for the breaker)."""
     return str(r.get("status") or "").startswith("HELD (his word")
@@ -215,15 +217,7 @@ def gap_h():
 
 def follow_ups_today(now):
     from whatifs.notify import IST
-    ts = (parse_iso(r.get("ts")) for r in _rows() if _followup(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
-
-def _day_has_its_story(now):
-    """While every Short is a story one film a day is made: does this India day have it already?"""
-    from whatifs import makeup as MU, storyshort as STY
-    from whatifs.notify import IST
-    if not STY.on(): return False
-    made = (parse_iso(r.get("ts")) for r in _rows() if not _followup(r) and not _unmade(r) and not _kept(r))
-    return follow_ups_today(now) + sum(1 for t in made if t and t.astimezone(IST).date() == now.astimezone(IST).date()) >= MU.day_most(now)
+    ts = (parse_iso(r.get("ts")) for r in _rows() if tells(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
 
 def cadence(now=None, skip_wait=False, ahead=False):
     """(due, why): is a Short of the cadence due? While every Short is a story: one an India day at most, spread over the month as its money pays, no count (makeup.no_count). The older road: fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
@@ -253,12 +247,12 @@ def cadence(now=None, skip_wait=False, ahead=False):
     from whatifs import storyshort as STY
     even = STY.on() and not ahead                            # the stories: evenly over what is left of the month (MU.story_gap); no week's rate, no catching up by several a day
     if week >= per_w and not even: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
-    if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
+    beside = sum(1 for t, h, r in mine if not h and tells(r) and t.strftime("%Y-%m") == mk) if STY.on() else 0      # a hit's follow-ups stand beside the films of the day: the days of the month are no lid for them
+    if month - beside >= per_m: return False, f"{month - beside} of {per_m} Shorts were made this month"
     if MU.on() or STY.on():                                  # P1 (G24): at most OWED_DAY_MAX Shorts an India day
         from whatifs.notify import IST
-        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now)
-        if STY.on(): today += follow_ups_today(now)          # a winner's follow-up is the film of its day
-        if today >= most: return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
+        today = sum(1 for t, h, r in mine if not h and not (STY.on() and tells(r)) and t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now)      # the desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day and is not counted ...
+        if today >= most and not (STY.on() and ahead): return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
         one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
         if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
@@ -272,10 +266,11 @@ def cadence(now=None, skip_wait=False, ahead=False):
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
             per_m = min(per_m, sp["fit"])
+    pace = [t for t, h, r in mine if not h and not tells(r)] if even else made      # the film of the day keeps a pace of its own: a hit's follow-up never takes its place
     if even:
-        apart = MU.story_gap(now, per_m - month, made)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
+        apart = MU.story_gap(now, per_m - month + beside, pace)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
         if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
-    if made and not skip_wait and now < (MU.due_from(max(made), apart) if even else max(made) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
+    if pace and not skip_wait and now < (MU.due_from(max(pace), apart) if even else max(pace) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(pace)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r)
     held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
@@ -500,7 +495,8 @@ def extra_due(now=None):
     no planned Short due only: that one tells the follow-up and is paid as the planned Short it is. An order on a long video goes as before."""
     from whatifs import push as PU
     now = now or now_utc(); q = order_due(now)
-    if _day_has_its_story(now): return None                                         # one film a day: the follow-up is tomorrow's
+    from whatifs import storyshort as STY
+    if STY.on() and follow_ups_today(now): return None                              # one follow-up a day, beside the film of the day
     if q and not any(str(r.get("id")) == str(q.get("video_key")) for r in _rows()): return q
     if (q or open_hit(now)) and planned_today(now): return None
     if q and PU.winner_left(now) < est_inr(_order_form(q)): return q                   # the winner's part pays an extra one FIRST (the ruling); the ladder's own door (the breakout pocket, then the room the planned Shorts live on) only when it cannot pay a whole one
@@ -3572,7 +3568,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
         from whatifs import storyshort as STY
         if STY.told(rec) and wait is not None:                  # a story that passed goes out at its next posting slot, not a day later; until then his two buttons work as ever
-            from whatifs import storyrun as STR; to = STR.slot_h(now); wait = wait if to is None else min(wait, to)
+            from whatifs import storyrun as STR; to = STR.slot_h(now, tells(rec)); wait = wait if to is None else min(wait, to)
         st.update("Specials", "id", ep, {"checks": "pass"})      # HANGS 1 (22 Dec): on record BEFORE the card goes out, as on the road below - a tick that ran while it was sent closed the card and kept the Short (specials._close_unchecked)
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)

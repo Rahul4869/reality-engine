@@ -227,8 +227,8 @@ def judged(made, st, v, pl, rec, ep, wd):
 
 
 # ------------------------------------------------------------------ the next posting slot
-def slot(now=None):
-    """The next hour of the cell STORY_SLOTS_ET (hours of the day in New York, where most of our viewers are) that is at least SLOT_AHEAD_H away and PUBLIC_GAP_H from every other film of ours, out or promised on an open card (release keeps them
+def slot(now=None, hit=False):
+    """The next hour of the cell STORY_SLOTS_ET (hours of the day in New York, where most of our viewers are) that is at least SLOT_AHEAD_H away and PUBLIC_GAP_H from every other film of ours (release.gap_to; hit = it follows a hit and stands beside the film of the day), out or promised on an open card (release keeps them
     apart at the door: a second film of the same hour went out in the night). None = the cell is empty or unreadable, or no hour is free: his card waits as long as any Short's."""
     from zoneinfo import ZoneInfo
     from whatifs import release as REL
@@ -236,14 +236,13 @@ def slot(now=None):
     try: hours = sorted({int(x) % 24 for x in str(S("STORY_SLOTS_ET") or "").split(",") if x.strip()})
     except ValueError: return None
     here = now.astimezone(ny); all_ = [dt.datetime(d.year, d.month, d.day, h, tzinfo=ny) for k in (0, 1, 2) for d in [here.date() + dt.timedelta(days=k)] for h in hours]
-    try: taken = [t for t in [*REL.public_times(), *(parse_iso(r.get("expires_at")) for r in store().rows("Owner_Actions") if r.get("kind") == "special_ready" and r.get("status") == "OPEN")] if t]
+    try: gap = REL.gap_to(hit); taken = [(t, gap(i)) for i, t in [*REL.outs(), *((str(r.get("episode_id") or ""), parse_iso(r.get("expires_at"))) for r in store().rows("Owner_Actions") if r.get("kind") == "special_ready" and r.get("status") == "OPEN")] if t]
     except Exception as e: log(f"the hours of our other films were not read ({scrub(e)[:120]}): the next hour is taken", "WARN"); taken = []
-    apart = S("PUBLIC_GAP_H", float) * 3600
-    return next((t.astimezone(dt.timezone.utc) for t in all_ if t >= now + dt.timedelta(hours=SLOT_AHEAD_H) and all(abs((t - x).total_seconds()) >= apart for x in taken)), None)
+    return next((t.astimezone(dt.timezone.utc) for t in all_ if t >= now + dt.timedelta(hours=SLOT_AHEAD_H) and all(abs((t - x).total_seconds()) >= apart * 3600 for x, apart in taken)), None)
 
-def slot_h(now=None):
+def slot_h(now=None, hit=False):
     """Hours until the next slot, or None."""
-    now = now or now_utc(); t = slot(now); return None if t is None else round((t - now).total_seconds() / 3600, 2)
+    now = now or now_utc(); t = slot(now, hit); return None if t is None else round((t - now).total_seconds() / 3600, 2)
 
 
 # ------------------------------------------------------------------ one story, from the question what is due to his card

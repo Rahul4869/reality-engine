@@ -87,7 +87,7 @@ def test_b10_a_story_waits_a_day_after_a_film_that_was_put_up_by_hand(road, sett
 def test_b10_it_counts_once_and_never_against_itself(road):
     """The month's even spread counts these times: a film with a record on the release sheet and a step on the ladder is one film."""
     t = road.T - 3 * H; _by_hand("SHA", t); _by_hand("SHB", t - D); REL._save("SHB", "youtube", t - D, state=REL.DONE, native_id="ytSHB")
-    assert sorted(REL.public_times()) == [t - D, t] and REL.public_times("SHA") == [t - D] and REL.public_times("SHB") == [t]
+    outs = lambda *a: sorted(at for _id, at in REL.outs(*a)); assert outs() == [t - D, t] and outs("SHA") == [t - D] and outs("SHB") == [t]
 
 
 # ------------------------------------------------------------------ B6: a new channel is marked, and what the Sheet kept of the old one goes by itself
@@ -190,3 +190,56 @@ def test_b20_the_viewer_is_thanked_by_the_name_he_chose_when_it_is_a_clean_word(
 
 @pytest.mark.parametrize("cell", ["", "Bo", ["Bo"], 7])
 def test_b20_a_story_from_no_comment_thanks_nobody(named, cell): _q, r = _asked_story("SH20", from_comment=cell); assert "Thank you" not in LAD.own_text(r)
+
+
+# ------------------------------------------------------------------ the desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day
+@pytest.fixture
+def day(setting):
+    """A month of 12, every Short a story; film(id, hours ago) = one that was made."""
+    for k, v in (("STORY_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("PUSH_ON", "FALSE"), ("HIT_DAILY_ON", "TRUE"), ("LAST_MONTH_CAP", "13250"), ("JUDGE_FROM", z(NOW - 15 * D))): setting(k, v)
+    def film(sid, hours, **kw): t = z(NOW - hours * H); core.store().append("Specials", [dict({"ts": t, "made": t, "id": sid, "kind": "short", "slate": f"story:{sid.lower()}", "status": "POSTED", "yt_id": "y" + sid, "premise": sid, "title": sid}, **kw)])
+    film("SHWIN", 80); core.store().append(LAD.QUEUE, [{"ts": z(NOW - 2 * H), "video_key": "SHWIN", "status": "ORDERED", "plan": "1 follow-up Short", "premise": "SHWIN"}]); return film
+
+def test_beside_the_follow_up_is_made_on_the_day_that_has_its_film_and_one_a_day(day, monkeypatch):
+    monkeypatch.setattr(SH, "planned_today", lambda now=None: False); day("SHDAY", 5)
+    assert not SH.cadence(NOW)[0] and SH.cadence(NOW, ahead=True)[0] and SH.extra_due(NOW)["video_key"] == "SHWIN" and SH.hit_ahead(NOW)      # it was tomorrow's
+    day("SHF", 1, follow_of="SHWIN"); assert SH.extra_due(NOW) is None and not SH.hit_ahead(NOW)      # never a second one that day
+
+def test_beside_a_follow_up_is_not_the_film_of_its_day(day, setting):
+    setting("STORY_FILMS_AHEAD", "0"); day("SHF", 5, follow_of="SHWIN"); assert "a day" not in SH.cadence(NOW)[1]      # what holds the next one is the even pace of the month, not the day
+    day("SHDAY", 5); assert "at most 1 a day" in SH.cadence(NOW)[1]
+
+@pytest.mark.parametrize("sid, other, hours, near, later", [("SHF", "SHDAY", 3, True, False), ("SHF", "SHDAY", 5, False, False), ("SHDAY", "SHF", 5, False, False), ("SHF", "BRKF", 5, True, True), ("SHDAY", "SHDAY2", 5, True, True)])
+def test_beside_the_two_go_public_four_hours_apart_and_each_kind_a_day(day, setting, sid, other, hours, near, later):
+    setting("PUBLIC_GAP_H", "20")
+    for s in (sid, other): day(s, 9, status="UPLOAD_WAITING", yt_id="", **({"follow_of": "SHWIN"} if s.endswith("F") else {}))
+    REL._save(other, "youtube", NOW, state=REL.DONE, native_id="y" + other); core.store().append(LAD.TAB, [{"id": other, "yt_id": "y" + other, "state": "POSTED", "posted": z(NOW - hours * H)}])
+    assert REL._near(sid, NOW) is near and REL._same_day(sid, NOW) is later
+
+def test_beside_its_posting_hour_is_the_next_one_four_hours_away(day, setting):
+    from whatifs import storyrun as STR
+    setting("PUBLIC_GAP_H", "20"); setting("STORY_SLOTS_ET", "9,13,18"); day("SHF", 9, follow_of="SHWIN", yt_id=""); core.store().append(LAD.TAB, [{"id": "SHDAY", "yt_id": "ySHDAY", "state": "POSTED", "posted": z(NOW - H)}])
+    ny = lambda d, h: dt.datetime(2027, 1, d, h + 5, tzinfo=dt.timezone.utc); assert STR.slot(NOW, hit=True) == ny(20, 13) and STR.slot(NOW) == ny(21, 9)
+
+def test_beside_never_a_third_film_in_one_india_day(day, setting, monkeypatch):
+    """Made: one film of the day and one follow-up. Public: 20 hours between two films of the day still leave room for two of them in one India day, with a follow-up between them that would be three."""
+    monkeypatch.setattr(SH, "planned_today", lambda now=None: False); day("SHDAY", 5); day("SHF", 1, follow_of="SHWIN"); assert not SH.cadence(NOW)[0] and SH.extra_due(NOW) is None and not SH.hit_ahead(NOW)
+    setting("PUBLIC_GAP_H", "20"); day("SHNEW", 2, status="UPLOAD_WAITING", yt_id="")
+    for sid, hours in (("SHDAY", 17), ("SHF", 5)): core.store().append(LAD.TAB, [{"id": sid, "yt_id": "y" + sid, "state": "POSTED", "posted": z(NOW - hours * H)}])      # 00:30 and 12:30 in India
+    assert not REL._near("SHNEW", NOW + 6 * H) and REL._same_day("SHNEW", NOW + 6 * H) and not REL._same_day("SHNEW", NOW + 7 * H)      # 23:30, and half past midnight
+
+@pytest.mark.parametrize("extra", [True, False])
+def test_beside_ten_days_of_a_hit_walked_have_a_film_of_the_day_and_a_follow_up_and_never_a_third(day, monkeypatch, extra):
+    """Every three hours what storyrun asks: an extra follow-up, a planned Short that is due, or one that comes early for the hit; made at once. extra = the money has room for extra ones too."""
+    from collections import Counter
+    from whatifs import governor as G, makeup as MU, push as PU
+    monkeypatch.setattr(PU, "on", lambda now=None: extra); monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (extra, "planted")); monkeypatch.setattr(SH, "room_for_one", lambda now=None: True); monkeypatch.setattr(MU, "_paid_for", lambda now: 40)
+    india = lambda t: (t + 5.5 * H).date(); own, hits = Counter(), Counter()
+    for k in range(80):
+        t = NOW + 3 * k * H; q = SH.extra_due(t); order = bool(q)
+        if not q and not SH.cadence(t)[0] and not SH.hit_ahead(t): continue
+        q = q or SH.planned_follow(t); sid = f"{'BRK' if order else 'SH'}{k:03d}"; (hits if q else own)[india(t)] += 1
+        core.store().append("Specials", [dict({"ts": z(t), "made": z(t), "id": sid, "kind": "short", "slate": f"story:{k}", "status": "POSTED", "yt_id": "y" + sid, "premise": sid, "title": sid}, **({"follow_of": q["video_key"]} if q else {}))])
+        if q: LAD.order_done(q["video_key"], sid, t)
+    whole = [india(NOW) + k * D for k in range(1, 10)]; assert set(own.values()) == {1} == set(hits.values()), (own, hits)
+    assert [own[d] for d in whole] == [1] * 9 and [hits[d] for d in whole[:6]] == [1] * 6, (own, hits)
