@@ -787,8 +787,7 @@ def _ways(st):
     return [o for o in st.get("openings") or [] if takes and takes <= ST.own(o["picture"])]
 
 def _the_same(st, ep):
-    """The first picture is ordered once more, with what was missed in front of its words (_rounds, _again). False = the story has no other opening that could have been taken: it goes on as ever."""
-    if not (st.get("directed") or _other_opening(st)): return False
+    """The first picture is ordered once more, with what was missed in front of its words (_rounds, _again), whether the story has another opening or not (24 Dec 2026)."""
     _count(ep)["wrong"] = {**_count(ep).get("wrong", {}), ("picture", 1): {"draw": f"Seen at the first look, large and clear: {_stop(st['power'])}", "faults": []}}; return True
 
 def _other(st, why="the first picture before it was not understood", ways=None):
