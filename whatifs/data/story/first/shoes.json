@@ -8,7 +8,7 @@
  "power": "your shoes turn by themselves to the one you love",
  "rule": "It holds for everybody: whatever the face pretends, the shoes point at the one he loves, and anyone can look down.",
  "sign": "the feet point one way, and all the rest of him pretends to look another",
- "why_twice": "In the first picture the black boots have already begun to turn to him, and Tom only stood in the line.",
+ "why_twice": "In the first picture his feet already drag him to a black boot under a blue hem, and Tom only stood in the line.",
  "never": "",
  "one_question": {
   "question": "Do her shoes point at him?",
@@ -24,7 +24,7 @@
  "core": {"want": "to know whether Maya likes him, without having to ask her", "choice": "he stops hiding his foot, stands there in the open and takes a step aside to see whether her boots follow", "cost": "his cool face: she and everybody can see that his sock points at her", "ending": "her boots follow him wherever he steps, and now she is the one who is caught"},
  "plant": {
   "what": "the black boots under the blue coat",
-  "first": "on the left of the first picture two black boots stand under a blue hem, and at the very end their toes begin to turn to him",
+  "first": "at the lower left of the first picture stands the heel of one black boot under a blue hem, and his own feet drag him to it",
   "pays": 8
  },
  "topic_words": [
@@ -38,7 +38,7 @@
   {
    "say": "Your shoes always point at the one you love.",
    "screen": "",
-   "picture": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor. On the left, large: two BLACK ankle boots under the hem of a COBALT-BLUE coat, toes to the right. At the lower right, as large: a BROWN leather shoe and a foot in a thick bright ORANGE knitted sock, the ends of two dark-grey trouser legs, both twisted on their heels a little to the left. Between them, in the middle, only bare shining floor."
+   "picture": "Low and near the floor, from the front, in a bright office doorway. Huge and very near: a BROWN leather shoe and a foot in a thick bright ORANGE knitted sock, toes straight at us, marching out of the picture. Above and behind them the young man leans back the other way with his whole weight, both hands round the white frame of the open door, his green cardigan stretched long, his mouth wide open. At the lower left corner, large, from behind: the heel of one BLACK ankle boot and the hem of a COBALT-BLUE coat."
   },
   {
    "say": "Your shoes always point at the one you love.",
@@ -51,7 +51,8 @@
    "id": "YOU",
    "who": "the young man",
    "voice": "HE",
-   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock.",
+   "sign": "his left foot has no shoe, only a thick bright ORANGE knitted sock; his right foot has a BROWN leather shoe"
   },
   {
    "id": "MAYA",
@@ -78,6 +79,10 @@
   {
    "id": "DESK",
    "words": "the end of a white desk on thin white legs, beside it a wide stretch of polished pale blue-grey floor in morning sun, cream walls"
+  },
+  {
+   "id": "DOOR",
+   "words": "the open doorway of a bright modern office in morning sun, a white door frame, a polished pale blue-grey floor that mirrors a little, cream walls"
   }
  ],
  "seeds": [
@@ -114,9 +119,9 @@
     "silence": 0,
     "hits": [
      {
-      "what": "shoe_squeak",
+      "what": "shoes_scuff",
       "shot": 1,
-      "at": 0.03
+      "at": 0.1
      },
      {
       "what": "shoe_squeak",
@@ -126,7 +131,7 @@
      {
       "what": "shoe_squeak",
       "shot": 1,
-      "at": 1.66
+      "at": 2.2
      }
     ]
    },
@@ -139,355 +144,15 @@
    "shots": [
     {
      "seconds": 4.0,
-     "start": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor. On the left, large: two BLACK ankle boots under the hem of a COBALT-BLUE coat, toes to the right. At the lower right, as large: a BROWN leather shoe and a foot in a thick bright ORANGE knitted sock, the ends of two dark-grey trouser legs, both twisted on their heels a little to the left. Between them, in the middle, only bare shining floor.",
-     "end": "The brown shoe and the orange sock point straight at the two black boots, and the toes of the boots have begun to turn to them.",
-     "act": "The brown shoe and the orange sock turn on their heels in two quick jerks to the black boots. He drags the orange sock back, trembling, and it snaps to the black boots again. Last of all the toes of the black boots begin to turn to them.",
-     "camera": "steeply from above, a very slow push along the line",
+     "start": "Low and near the floor, from the front, in a bright office doorway. Huge and very near: a BROWN leather shoe and a foot in a thick bright ORANGE knitted sock, toes straight at us, marching out of the picture. Above and behind them the young man leans back the other way with his whole weight, both hands round the white frame of the open door, his green cardigan stretched long, his mouth wide open. At the lower left corner, large, from behind: the heel of one BLACK ankle boot and the hem of a COBALT-BLUE coat.",
+     "end": "The orange sock is so near that it fills the lower half of the picture; he hangs on the door frame by his fingertips.",
+     "act": "His own two feet drag him forward: shoe and sock slide one step to us, his arms stretch, one hand slips off the frame and catches it again; the feet pull once more, harder.",
+     "camera": "low, near the floor, from the front, still",
      "hero": true,
-     "figures": [],
-     "layers": {
-      "ground": "shoes/floor.jpg",
-      "view": [
-       {
-        "t": 0,
-        "at": [
-         0.5,
-         0.5
-        ],
-        "zoom": 1
-       },
-       {
-        "t": 4.0,
-        "at": [
-         0.485,
-         0.54
-        ],
-        "zoom": 1.05
-       }
-      ],
-      "pieces": [
-       {
-        "file": "shoes/leather.png",
-        "shadow": 0,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.1631,
-           0.268
-          ],
-          "w": 0.1481
-         }
-        ]
-       },
-       {
-        "file": "shoes/leather.png",
-        "shadow": 0,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.1631,
-           0.428
-          ],
-          "w": 0.1481
-         }
-        ]
-       },
-       {
-        "file": "shoes/boot_left.png",
-        "pivot": [
-         0.4941,
-         0.9295
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.1631,
-           0.268
-          ],
-          "w": 0.1892,
-          "turn": 90
-         },
-         {
-          "t": 3.5,
-          "turn": 90
-         },
-         {
-          "t": 3.74,
-          "turn": 102
-         }
-        ]
-       },
-       {
-        "file": "shoes/boot_right.png",
-        "pivot": [
-         0.5326,
-         0.9295
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.1631,
-           0.428
-          ],
-          "w": 0.1905,
-          "turn": 90
-         },
-         {
-          "t": 3.5,
-          "turn": 90
-         },
-         {
-          "t": 3.74,
-          "turn": 102
-         }
-        ]
-       },
-       {
-        "file": "shoes/boot_left_leg.png",
-        "pivot": [
-         0.7896,
-         -0.0209
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.1631,
-           0.268
-          ],
-          "w": 0.3604,
-          "turn": 90
-         }
-        ]
-       },
-       {
-        "file": "shoes/boot_right_leg.png",
-        "pivot": [
-         0.2178,
-         -0.0209
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.1631,
-           0.428
-          ],
-          "w": 0.3565,
-          "turn": 90
-         }
-        ]
-       },
-       {
-        "file": "shoes/skin.png",
-        "shadow": 0,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.8865,
-           0.9583
-          ],
-          "w": 0.1393
-         }
-        ]
-       },
-       {
-        "file": "shoes/wool.png",
-        "shadow": 0,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.6257,
-           0.9583
-          ],
-          "w": 0.1393
-         }
-        ]
-       },
-       {
-        "file": "shoes/shoe.png",
-        "pivot": [
-         0.5882,
-         0.051
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.8865,
-           0.9583
-          ],
-          "turn": 166,
-          "w": 0.2063
-         },
-         {
-          "t": 0.03,
-          "turn": 166
-         },
-         {
-          "t": 0.16,
-          "turn": 153.4
-         },
-         {
-          "t": 0.35,
-          "turn": 153.4
-         },
-         {
-          "t": 0.49,
-          "turn": 136.4
-         },
-         {
-          "t": 0.56,
-          "turn": 138.96
-         },
-         {
-          "t": 0.63,
-          "turn": 138
-         }
-        ]
-       },
-       {
-        "file": "shoes/sock.png",
-        "pivot": [
-         0.4112,
-         0.0783
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.6257,
-           0.9583
-          ],
-          "turn": 170,
-          "w": 0.1991
-         },
-         {
-          "t": 0.11,
-          "turn": 170
-         },
-         {
-          "t": 0.24,
-          "turn": 158.75
-         },
-         {
-          "t": 0.43,
-          "turn": 158.75
-         },
-         {
-          "t": 0.57,
-          "turn": 143.4
-         },
-         {
-          "t": 0.64,
-          "turn": 145.96
-         },
-         {
-          "t": 0.71,
-          "turn": 145
-         },
-         {
-          "t": 1.1,
-          "turn": 145
-         },
-         {
-          "t": 1.24,
-          "turn": 156
-         },
-         {
-          "t": 1.29,
-          "turn": 153
-         },
-         {
-          "t": 1.38,
-          "turn": 164
-         },
-         {
-          "t": 1.43,
-          "turn": 161
-         },
-         {
-          "t": 1.5,
-          "turn": 170
-         },
-         {
-          "t": 1.56,
-          "turn": 168
-         },
-         {
-          "t": 1.62,
-          "turn": 171
-         },
-         {
-          "t": 1.68,
-          "turn": 170
-         },
-         {
-          "t": 1.76,
-          "turn": 140
-         },
-         {
-          "t": 1.82,
-          "turn": 147
-         },
-         {
-          "t": 1.88,
-          "turn": 145
-         }
-        ]
-       },
-       {
-        "file": "shoes/shoe_leg.png",
-        "pivot": [
-         0.6448,
-         0.9187
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.8865,
-           0.9583
-          ],
-          "turn": 180,
-          "w": 0.2467
-         }
-        ]
-       },
-       {
-        "file": "shoes/sock_leg.png",
-        "pivot": [
-         0.3511,
-         0.9117
-        ],
-        "shadow": 0.34,
-        "keys": [
-         {
-          "t": 0,
-          "at": [
-           0.6257,
-           0.9583
-          ],
-          "turn": 180,
-          "w": 0.2388
-         }
-        ]
-       }
-      ]
-     }
+     "figures": [
+      "YOU"
+     ],
+     "place": "DOOR"
     }
    ]
   },
@@ -1144,7 +809,7 @@
    "shots": [
     {
      "seconds": 4.0,
-     "start": "In front at the lower edge, seen from behind, large and a little soft: the short dark hair and the COBALT-BLUE shoulders of the young woman, who sits at her desk. Beyond her on the left the young man, whole from head to foot, his chest and his face to us, a stiff polite smile, a full white cup in his right hand, walks sideways across the bright floor: one leg crosses over the other, the knee high, and both his feet, the BROWN shoe and the thick bright ORANGE sock, point straight at us.",
+     "start": "In front at the lower edge, seen from behind, large and a little soft: the short dark hair and the COBALT-BLUE shoulders of the young woman, who sits at her desk. Beyond her on the left the young man, whole from head to foot, his chest and his face to us, a stiff polite smile, a full white cup in his right hand, walks sideways across the bright floor: one leg crosses over the other, the knee high, and both his feet, the BROWN shoe and the thick bright ORANGE sock, point straight at us. His left foot has NO shoe: only the bright ORANGE knitted sock; his right foot has the BROWN shoe.",
      "end": "He stands at the right edge with the same smile, both feet still to us, the cup hangs upside down and empty from his hand, and a trail of dark coffee lies on the floor behind him.",
      "act": "The young man walks sideways from the left to the right, one leg across the other, his smile frozen, his chest and both his feet always to us, and at each step dark coffee slops out of the cup; the young woman does not move.",
      "camera": "from behind her shoulder, whole figure, still",

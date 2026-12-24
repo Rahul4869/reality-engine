@@ -969,23 +969,23 @@
    "maker": "Caboosey1186",
    "from": "freesound.org sound 218537",
    "licence": "CC0 1.0",
-   "sha256": "78a213d5cb2ca6adb2b37ef5bd880e9b32a436f5da9b6dbef1fb007fdcbe4332"
+   "sha256": "656f662b23b19674457f564d664d429ff1dbc58d80f502ae5ce34e7bfa056090"
   },
   {
    "name": "squeak_up",
    "what": "one small squeak that goes up like a question",
-   "maker": "Caboosey1186",
-   "from": "freesound.org sound 218537",
+   "maker": "cognito perceptu",
+   "from": "freesound.org sound 103650",
    "licence": "CC0 1.0",
-   "sha256": "39dba7689d74eee1d58499c2c5ec9f6fc63800a7d4f2c8abad12e6129ebdb586"
+   "sha256": "60e1b2f516c9aae13b89db380a54a5dc7aa629b12becfbbfcae376ad87735dd5"
   },
   {
    "name": "ice_glass",
    "what": "an ice cube clinks in a glass",
-   "maker": "ftpalad",
-   "from": "freesound.org sound 119917",
+   "maker": "philberts",
+   "from": "freesound.org sound 71510",
    "licence": "CC0 1.0",
-   "sha256": "040b339013a3297dc29d08677eb18eba0ea385c0c599c9518982ae4f7f055a20"
+   "sha256": "5c193ef5882b24cacc24182c6b8ac08a24f763f8d64cff2633ead9ca9c28578a"
   },
   {
    "name": "gulp",
@@ -998,10 +998,10 @@
   {
    "name": "snort_laugh",
    "what": "a laugh that bursts out through the nose",
-   "maker": "RutgerMuller",
-   "from": "freesound.org sound 50917",
+   "maker": "rdneubauer",
+   "from": "freesound.org sound 93775",
    "licence": "CC0 1.0",
-   "sha256": "22b70625180b8c0d4a18c14823bca28a6f67aafa66eabdf383c8dc69ad4882ca"
+   "sha256": "86c6d6b567a18fddb8e786ae296fd6fdecd784e8ed24ee606b42b9b126e2ff9b"
   },
   {
    "name": "boots_heavy",

@@ -166,7 +166,7 @@ def read(raw):
     q = _dict(raw.get("one_question"), "one_question"); st["one_question"] = {"question": _need(q.get("question"), "one_question.question", 200), "asked": _i(q.get("asked"), 1, n, "one_question.asked"), "answered": _i(q.get("answered"), 1, n, "one_question.answered")}
     st["figures"] = []
     for f in _list(raw.get("figures"), "figures", 1, 8):
-        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), (*VOICES, ""), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 700), **({"animal": True} if f.get("animal") is True else {})})
+        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), (*VOICES, ""), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 700), **({"animal": True} if f.get("animal") is True else {}), **({"sign": s} if (s := _t(f.get("sign"), 200)) else {})})      # sign: what of him is the same in every picture, asked for by name (storypics._sign)
     ids = [f["id"] for f in st["figures"]]
     if len(set(ids)) != len(ids): raise Unread("two figures have one id")
     st["places"] = [{"id": _id(_dict(x, "a place").get("id"), "a place's id"), "words": _need(x.get("words"), "a place's words", 260)} for x in _list(raw.get("places"), "places", 1, 12)]

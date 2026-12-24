@@ -49,7 +49,7 @@ def test_what_is_there_is_not_counted_again(setting):
     none = key(pl["shots"]); assert none["pictures"] < full["pictures"] / 4 and none["hero_clips"] == 0 < full["hero_clips"] and {k: x for k, x in none.items() if k not in ("pictures", "hero_clips", "story_looks")} == {k: x for k, x in full.items() if k not in ("pictures", "hero_clips", "story_looks")}
 
 def test_the_road_keeps_what_was_paid_and_the_same_story_goes_on_from_it(quick, monkeypatch):
-    kept, back, gone = [], [], []; make = SP.make; monkeypatch.setattr(SP, "save", lambda st, ep, wd: kept.append(ST._name(st, ep))); monkeypatch.setattr(SP, "back", lambda st, wd: back.append(ST._name(st, ""))); monkeypatch.setattr(SP, "spent", lambda st: gone.append(ST._name(st, "")))
+    kept, back, gone = [], [], []; make = SP.make; monkeypatch.setattr(SP, "save", lambda st, ep, wd, **k: kept.append(ST._name(st, ep))); monkeypatch.setattr(SP, "back", lambda st, wd: back.append(ST._name(st, ""))); monkeypatch.setattr(SP, "spent", lambda st: gone.append(ST._name(st, "")))
     name = first()["id"]; monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(SP.Held("shot 3: a third arm"))); assert TR.go()["ok"] is False and kept == [name]
     monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(OSError("the line broke"))); monkeypatch.setattr(ST, "FIRST_TRIES", 9); TR.go(now=TR.NOW + TR.H(24)); assert kept == [name] * 2
     monkeypatch.setattr(SP, "make", make); r = TR.go(now=TR.NOW + TR.H(48)); assert r["ok"] and back == [name] * 3 and gone == [name] and kept == [name] * 2

@@ -56,8 +56,8 @@ def test_it_is_long_enough_to_be_let_out_and_no_second_of_it_is_too_full(n):
     assert len(ST.filmed(st)) <= int(core.DEFAULTS["STORY_CLIPS"][0]) and len(ST.pictures(st)) <= ST.PICTURES
 
 def test_the_first_film_pays_for_people_only_and_its_feet_are_moved_by_code():
-    """Eight pictures and seven clips: what no maker holds (feet that turn on the frame of the squeak, three things on one line) is laid together from drawn pieces (storylayer) and costs nothing."""
-    st = tale("shoes"); laid = [k for k in range(1, 17) if ST.laid(st, k)]; assert laid == [1, 3, 4, 8, 9, 10, 11, 13, 16] and ST.pictures(st) == [2, 5, 6, 7, 8, 12, 14, 15] and ST.filmed(st) == [2, 5, 6, 7, 12, 14, 15] and all(ST.shots(st)[k - 1]["figures"] for k in ST.filmed(st))
+    """Nine pictures and eight clips (the new opening is one more of each, help desk 4, 24 Dec): what no maker holds (feet that turn on the frame of the squeak, three things on one line) is laid together from drawn pieces (storylayer) and costs nothing."""
+    st = tale("shoes"); laid = [k for k in range(1, 17) if ST.laid(st, k)]; assert laid == [3, 4, 8, 9, 10, 11, 13, 16] and ST.pictures(st) == [1, 2, 5, 6, 7, 8, 12, 14, 15] and ST.filmed(st) == [1, 2, 5, 6, 7, 12, 14, 15] and all(ST.shots(st)[k - 1]["figures"] for k in ST.filmed(st))
 
 def test_a_finished_story_may_be_as_short_as_its_paper_and_every_other_short_keeps_the_judges_line(monkeypatch, tmp_path):
     """The writer may go down to 42 s and the paper check down to 40: the finished film was held under 45, paid for and never shown (LESSONS_IN_CODE_24DEC.md, 3)."""
@@ -117,7 +117,12 @@ def test_in_shoes_every_squeak_falls_on_the_turn_that_makes_it():
             if not lay or lay["ground"] == "" or not re.search("squeak|creak", h["what"]): continue
             seen += 1; starts = {a["t"] for p in lay["pieces"] for said in ([y for y in p["keys"] if "turn" in y],) for a, z in zip(said, said[1:]) if a["turn"] != z["turn"]}; assert any(abs(s - h["at"]) <= 0.1 for s in starts), (k + h["shot"], h["what"], h["at"], sorted(starts))
         k += len(b["shots"])
-    assert seen == 9
+    assert seen == 6
+
+def test_the_shoes_drag_him_in_the_first_picture_and_the_sock_is_named_where_it_was_lost():
+    """RESCUE.md (help desk 4, 24 Dec): nobody understood two pairs of feet in one second; and in shot 5 the maker had put both his shoes on."""
+    x = ST.shots(tale("shoes")); assert x[0]["figures"] == ["YOU"] and x[0]["hero"] and x[0]["seconds"] == 4.0 and "marching out of the picture" in x[0]["start"] and "drag him forward" in x[0]["act"] and "fills the lower half" in x[0]["end"]
+    assert x[4]["start"].endswith("His left foot has NO shoe: only the bright ORANGE knitted sock; his right foot has the BROWN shoe.")
 
 def test_in_shoes_the_last_squeak_is_alone():
     st = tale("shoes"); sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[15]["start"]; dont = SS.plain_clock(st)[14]["start"]; last = sc["hits"][-1]
