@@ -73,3 +73,59 @@ def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
         v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", "scale=1080:1920:flags=lanczos", *flat]
     _run("-ss", f"{t0:.3f}", "-t", f"{min(secs + 0.1, had - t0):.3f}", "-i", clip, "-vf", ",".join([*flat, "fps=30"]), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", part); os.replace(part, out)
     return out
+
+
+# ------------------------------------------------------------------ A STORY THAT COSTS MORE THAN ONE FILM MAY IS THINNED, NEVER THROWN AWAY (help desk 4, 25 Dec 2026: in a practice life 79 of 92 written stories were lost to a number)
+CARRIED = re.compile(r"\b(?:shak|jolt|judder|trembl|push|pop|slid|glid|sink|ris|star|look|stand|sit|wait|listen|smil|hold|read|see|notic|frown|blink)\w*", re.I)      # a deed that a picture can carry when the camera moves: nobody has to be seen walking, falling or throwing
+SHAKES, SLIDES = re.compile(r"\b(?:shak|jolt|judder|trembl|bang|slam|crash)\w*", re.I), re.compile(r"\b(?:slid|glid|walk|run|roll|driv|pass)\w*", re.I)
+
+def _kept(st):
+    """The shots nobody touches: the first, the last, those of the turn and of the answer, those marked hero, the first one that shows whom the last beat needs, and what all of these stand on."""
+    from whatifs import storyshort as ST
+    xs = ST.shots(st); turn = {st["mood"].get("turn_beat") or 0, st["one_question"]["answered"]}; at = [k for k, b in enumerate(st["beats"], 1) for _x in b["shots"]]
+    keep = {1, len(xs)} | {k for k, x in enumerate(xs, 1) if x["hero"] or at[k - 1] in turn} | {next(k for k, x in enumerate(xs, 1) if f in x["figures"]) for x in st["beats"][-1]["shots"] for f in x["figures"]}
+    return keep | {ST.base(st, k) for k in keep} | {ST.owner(st, k) for k in keep}
+
+def _copy(st):
+    import json
+    return json.loads(json.dumps(st))
+
+def _still(st, k):
+    """Shot k as a picture that the camera moves, no clip: (the story, what was done)."""
+    from whatifs import storyshort as ST
+    two = _copy(st); x = ST.shots(two)[k - 1]; x["take"] = "picture"; way = moves(x["camera"], NEAR_NONE, x["seconds"])
+    if way[0]["at"] == way[-1]["at"] and way[0]["zoom"] == way[-1]["zoom"] and len(way) < 3: x["camera"] = "the picture shakes" if SHAKES.search(x["act"]) else "slides along" if SLIDES.search(x["act"]) else "a quick push in"      # it names no way of its own: a picture nobody moves is no shot
+    return two, f"shot {k} is a picture the camera moves"
+
+def _nearer(st, k):
+    """Shot k as a closer cut of an earlier picture of the same room that shows the same people: (the story, what was done), or None when there is none."""
+    from whatifs import storyshort as ST
+    two = _copy(st); xs = ST.shots(two); x = xs[k - 1]
+    j = next((j for j in range(k - 1, 0, -1) if xs[j - 1]["place"] == x["place"] and x["figures"] and set(x["figures"]) <= set(xs[j - 1]["figures"]) and not xs[j - 1].get("layers") and not xs[j - 1].get("near")), 0)
+    if not j or x.get("layers") or x.get("lifted"): return None
+    who = "the face of " + next(f["who"] for f in two["figures"] if f["id"] == x["figures"][0])
+    for c in ("like", "part", "crowd", "bubble", "move", "effect"): x.pop(c, None)
+    x.update(same=j, take="picture", near=who[:80], camera="a quick push in", start=f"Nearer in the picture of shot {j}: {who[:80]}, large", act=f"We come closer: {who[:80]}", end=f"{who[:80]} fills all of the frame"); return two, f"shot {k} is a closer cut of shot {j}"
+
+def _leant_on(st, k):
+    """Does another shot stand on the picture of shot k, or take something out of it?"""
+    from whatifs import storyshort as ST
+    return any(k in (x.get("same"), x.get("like"), *(v["of"] for v in x.get("lifted") or [])) for x in ST.shots(st))
+
+def thinned(st, words=True):
+    """(the story inside what one film may cost, [what was done]): itself and [] when it fits, (None, [..]) when it cannot be brought there. First a clip becomes a picture that the camera moves, those first whose deed that carries; then, with words, a picture
+    becomes a closer cut of its neighbour, and its words say so. _kept is never touched, no line is changed, and nothing new may be wrong with the story (storyshort.faults). It stops as soon as the price fits. No model is asked."""
+    from collections import Counter
+    from whatifs import storyrun as RUN, storyshort as ST
+    cost = lambda s: RUN.dear(len(ST.pictures(s)), len(ST.filmed(s))); wrong = lambda s: Counter(c for c, _say in ST.faults(s) if c not in ("price", "pictures", "clips"))
+    if not cost(st): return st, []
+    keep, was, did = _kept(st), wrong(st), []
+    def rank(s, k):
+        xs = ST.shots(s); x = xs[k - 1]; return (not CARRIED.search(x["act"]), any(0 < j <= len(xs) and xs[j - 1].get("take") in ("picture", "held") for j in (k - 1, k + 1)), x["seconds"])      # never two moved pictures side by side while another may be taken
+    for of, way in ((ST.filmed, _still), *(((ST.pictures, _nearer),) if words else ())):
+        while cost(st):
+            for k in sorted((k for k in of(st) if k not in keep and not (way is _nearer and _leant_on(st, k))), key=lambda k: rank(st, k)):
+                got = way(st, k)
+                if got and cost(got[0]) < cost(st) and not wrong(got[0]) - was: st = got[0]; did.append(got[1]); break
+            else: break
+    return (None if cost(st) else st), did

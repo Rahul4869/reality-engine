@@ -924,6 +924,13 @@ def _refused(st, ep, why, now=None):
     except Exception as e: log(f"story road: the refused story {ep} could not be noted ({scrub(e)[:120]})", "WARN")
     return why
 
+class Dear(Unforgiven):
+    """A story that costs more than one film may and could not be thinned: it lies on the shelf, whole, for a month with room."""
+
+def _dear(st, ep, notes, why, now=None):
+    """To the shelf with a story that is only too dear, never to the bin (help desk 4, 25 Dec 2026). `whole`: it is not thinned later either. The shelf passes it over until its price fits (_late)."""
+    keep(dict(st, whole=True), ep, [why, *notes], now, "ahead"); return Dear(f"{why}: it lies on the shelf until a month has room for it")
+
 def write(ep, order=None, now=None, draft=None, patient=False):
     """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, a second reader of that rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN) or what a viewer does not forgive (HOLD_HEAVY).
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged."""
@@ -953,13 +960,22 @@ def write(ep, order=None, now=None, draft=None, patient=False):
         return two, faults(two, told) + COLD.missed(two, cold) if two else found2
     hold = HOLD_HEAVY if S("STORY_HOLD_HEAVY_ON", bool) else {}
     two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea and what grips; where a note would make the film duller, leave it.")
-    if two and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes)):      # the judge's notes went into the rewrite: they do not count against it
-        st, found, notes = two, found2, []
+    again = bool(two) and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes))      # the judge's notes went into the rewrite: they do not count against it
+    if again: st, found, notes = two, found2, []
+    whole, wide, did = st, found, []
+    if {c for c, _say in found if c in BROKEN} == {"price"}:      # only too dear: thinned by code, then read once more as it will be filmed
+        from whatifs import storytake as TAKE
+        less, did = TAKE.thinned(st)
+        if less is None: raise _dear(st, ep, [f"{c}: {say}" for c, say in found], "too dear for one film, and thinned as far as it goes it still is", now)
+        st = less; found = faults(st, told) + COLD.missed(st, cold); alone = alone + [f"thinned: {x}" for x in did]
+        if not S("STORY_SECOND_READER_ON", bool): notes = notes + [x for x in (judge(st, ep, told) or ([],))[0] if x[0] in HEAVY]
+    if again or did:
         if S("STORY_SECOND_READER_ON", bool) and not broken(found):      # RIGHT FIRST TIME, row 1 (24 Dec 2026): the version that is filmed is read too, by a reader of another maker; a hole it finds is mended once more before a picture is paid
-            read_by = lambda st, codes: [x for x in (judge(st, ep, told, "story_reader") or ([],))[0] if x[0] in codes]; notes = read_by(st, HEAVY)
+            read_by = lambda st, codes: [x for x in (judge(st, ep, told, "story_reader") or ([],))[0] if x[0] in codes]; notes = (notes if did and not again else []) + read_by(st, HEAVY)
             if notes:
                 three, found3 = mended(st, found + notes, "THIS IS YOUR REWRITE, AND A NEW READER FOUND A HOLE IN IT. Every beat that is not named here stays word for word as it is.")
                 if three and (len(broken(found3)), len(found3)) <= (len(broken(found)), len(found) + len(notes)): st, found, notes = three, found3, read_by(three, hold) if any(c in hold for c, _x in notes) else []      # is it still there? one more reading, only when it was one that holds
+    if did and [c for c, _say in notes if c in HEAVY]: raise _dear(whole, ep, [f"{c}: {say}" for c, say in wide], "too dear for one film, and its reader does not follow it thinned", now)
     if broken(found): raise Held(_refused(st, ep, "; ".join(broken(found))[:300], now))
     if still := [say for c, say in hold.items() if c in [n for n, _x in notes]]: raise Unforgiven(_refused(st, ep, f"after its last mend a reader still finds in it {', '.join(still)}: it is not filmed", now))
     return ends(st, found + notes)
@@ -1009,7 +1025,9 @@ def first(now=None):
     behind = None; laid = shelf(now); told = past() if laid else []
     for st, had in _films(now):
         if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or _used_up(had): continue
-        if st["id"] in {x["id"] for x in laid} and _late(st, told): continue
+        if st["id"] in {x["id"] for x in laid}:
+            st = _carried(st)
+            if _late(st, told): continue
         w = sum(SH.WAITS in str(r.get("status")) or SH._failed(r) for r in had)      # one that waited twice for its maker, or was stopped twice from outside, lets the others go first (24 Dec 2026)
         if w < 2: return st
         behind = behind or st
@@ -1042,6 +1060,12 @@ def shelf(now=None):
         except (ValueError, TypeError, KeyError): log("a story that was written ahead cannot be read and is passed over", "WARN")
     well = lead(now) if out else ""; paid = {str(r["id"]) for r in rows("paid") if r.get("short_id")}; return sorted(out, key=lambda st: (f"{st['id']}|paid" not in paid, st.get("well") != well))      # one whose pictures are paid (storypics.save) before all
 
+def _carried(st):
+    """A story of the shelf that the money of one film no longer carries, with a clip fewer: its camera alone moves there and no word of it changes. One that lies there whole on purpose (_dear), or whose pictures are begun, stays as it is."""
+    from whatifs import storytake as TAKE
+    try: return st if st.get("whole") or any(str(r["id"]) == f"{st['id']}|paid" and r.get("short_id") for r in rows("paid")) else TAKE.thinned(st, words=False)[0] or st
+    except Exception as e: log(f"a story of the shelf could not be thinned ({type(e).__name__})", "WARN"); return st
+
 def _late(st, told):
     """May a story of the shelf not be told any more: something like it was told since, or a rule came that it breaks. It stays where it lies. Its price holds it only while nothing of it is paid: the run knows what is still to buy (storyrun._run)."""
     try: begun = any(str(r["id"]) == f"{st['id']}|paid" and r.get("short_id") for r in rows("paid")); return bool(broken([x for x in faults(st, [q for q in told if q["id"] != st["id"]]) if not (begun and x[0] == "price")]))
@@ -1054,13 +1078,13 @@ def _told_ids():
     return {str(r.get("id")) for r in rows() if str(r.get("short_id") or "") in done}
 
 def _room():
-    """How many stories the shelf still takes: STORY_AHEAD_N less those that wait."""
-    told = _told_ids(); return S("STORY_AHEAD_N", int) - sum(str(r.get("id")) not in told for r in rows("ahead"))
+    """How many stories the shelf still takes: STORY_AHEAD_N less those that wait; one that waits for a month with room (_dear) takes no place."""
+    told = _told_ids(); return S("STORY_AHEAD_N", int) - sum(str(r.get("id")) not in told and '"whole":true' not in str(r.get("json")) for r in rows("ahead"))
 
 STOCK_LEAST = 3                 # so many ready stories always wait (24 Dec 2026): what is filmed on a day the writer does not answer
 def ready_n(now=None):
     """How many stories lie ready and are not told yet: the first list's and the shelf's."""
-    told = _told_ids(); return sum(st["id"] not in told for st in first_list() + shelf(now))
+    told = _told_ids(); return sum(st["id"] not in told and not st.get("whole") for st in first_list() + shelf(now))
 
 def _stock_due(now=None):
     """Fewer than STOCK_LEAST stories lie ready and no credit writes one: the month's money may, one TRY a day whatever becomes of it (write_ahead notes it before it pays), never while paused. What is written now is not paid on the day it is filmed."""
