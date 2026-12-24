@@ -193,6 +193,7 @@ ROUTES = {
     "story_writer": ("script", "creative"),          # the story road: a story is found, written and rewritten once by the model that writes the other scripts (whatifs/storyshort.py; priced in storyrun.lines)
     "viewer_answer": ("sonnet", "edit"),          # 23 Dec 2026 (ships OFF): the answers to viewers under a Short of its first two days (community.answer_viewers)
     "story_words": ("sonnet", "judge"),          # 24 Dec 2026: a fresh reader picks the better of two versions of a line, side by side (storywords.better); never the writer's own model
+    "story_reader": ("sonnet", "judge"),          # 24 Dec 2026: the second reader, of another maker than the story's judge (jury): it reads the rewrite that would be filmed (storyshort.write)
     "story_retell": ("haiku", "chore"),          # 23 Dec 2026: a stranger tells a new story back from its picture column alone (storyshort.retell); the judge of the story compares
     "drift_price": ("sonnet", "edit"),          # v12 DRIFT S3: a candidate's price read from the provider's own page (one search call; the class of rnd_research)
     "drift_probe": ("sonnet", "edit"),          # v12 DRIFT S4 (review 7 (b)): the weekly probe's one call (the chain and class of rnd_research)

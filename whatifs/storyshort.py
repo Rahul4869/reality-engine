@@ -696,6 +696,7 @@ Answer ONLY with this JSON: {"leave": [{"beat": <number>, "why": "why the thumb 
 "no_one_question": "empty when ONE question runs from the first seconds through every situation to the end; else what makes it a row of sketches", "made_up": [{"beat": <number>, "what": "what is made up on the spot there and does not follow from the power's own rule"}],
 "same_reaction": [<beats that show a reaction we have already seen>], "list": [<beats that can be taken out while the next one still makes sense>], "last_line": "empty when the last spoken line answers the first one (the same words turned, or what they left open); else what it speaks of instead", "tells": [{"beat": <number>, "line": "the words that only tell what the picture shows"}], "old_joke": [{"beat": <number>, "what": "the oldest joke there is, without a turn of its own"}], "plant": "empty when the thing planted in the first picture is seen there and understood only at the end; else what is wrong with it",
 "told_before": "the title of the earlier story this is, or empty", "cheap": "what in it is cheap, or makes fun of somebody, or empty", "unsafe": "what a sixteen-year-old should not see or copy, or empty", "best": <the number of the best beat>,
+"swipe_at": {"second": <the ONE second of the film at which the first of a hundred viewers would swipe away>, "why": "why there, one short sentence"}, "new_situation": {"beat": <the weakest beat>, "what": "a better situation to take its place: it follows from the same rule of the power, nobody expects it, and it is understood in one picture"}, "end": "empty when the last picture is the strongest of the film; else a stronger last picture out of the same story",
 "opening": <the number of the ONE under OPENINGS that would stop your thumb at once and gives nothing of the end away; 0 when none are listed>, "opening_why": "why that one, one short sentence", "one_change": "the ONE change that would make you watch it to the end and again, one sentence"}
 At most three entries in each list, the worst first; an empty list when there is nothing. Below is a reading of another story: be as exact as that, name the beat and the reason, never the taste."""
 MOST_TOKENS = 16000
@@ -749,11 +750,13 @@ def retell(st, ep):
     if not out: log(f"Short {ep}: nobody told the story back from its pictures ({why}): the judge reads it without that, nothing is held", "WARN", ep)
     return out
 
-def judge(st, ep, told=()):
-    """The one judging call: (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; None = it did not answer (`story` keeps the draft and asks it again at the next tick)."""
+HEAVY = ("nowhere", "made_up", "no_one_question", "plant", "last_line", "told_before", "cheap", "unsafe")      # what a viewer would not follow or not forgive; every other note is a matter of taste
+
+def judge(st, ep, told=(), role="jury"):
+    """The judging call; role "story_reader" = the second reader, of another maker, who gets the rewrite without its openings (write): (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; None = it did not answer (`story` keeps the draft and asks it again at the next tick)."""
     from whatifs.models import ask
-    try: r = ask("jury", JUDGE + "\n\n" + _file("CRITIQUE.md").strip(), "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n" + _plain(st) + ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") else ""), max_tokens=3000, temperature=0.3, episode=ep, fake_key="story_judge")
-    except Exception as e: log(f"Short {ep}: the story's judge did not answer ({scrub(e)[:120]}): its notes are missing", "WARN", ep); return None
+    try: r = ask(role, JUDGE + "\n\n" + _file("CRITIQUE.md").strip(), "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n" + _plain(st) + ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] and role == "jury" else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") and role == "jury" else ""), max_tokens=3000, temperature=0.3, episode=ep, fake_key="story_judge")
+    except Exception as e: log(f"Short {ep}: the story's {'judge' if role == 'jury' else 'second reader'} did not answer ({scrub(e)[:120]}): its notes are missing", "WARN", ep); return None
     if not isinstance(r, dict): return None
     n = len(st["beats"]); out = []
     ok = lambda v: str(v).strip().isdigit() and 1 <= int(v) <= n
@@ -770,6 +773,10 @@ def judge(st, ep, told=()):
     for k, w in (("no_one_question", "no one question runs through it: "), ("plant", "the plant: "), ("last_line", "the last line does not answer the first: "), ("told_before", "it reads like an earlier story: "), ("cheap", "it is cheap: "), ("unsafe", "not fit for a sixteen-year-old: ")):
         v = _t(r.get(k), 160)
         if v and v.lower() not in ("none", "no", "empty", "n/a", "-"): out.append((k, w + v))
+    sw, sit, end = r.get("swipe_at"), r.get("new_situation"), r.get("end")      # the desk's own three questions (24 Dec 2026): wishes, they go along with a fault and pay for no rewrite of their own
+    if out and isinstance(sw, dict) and str(sw.get("second")).strip().isdigit() and _t(sw.get("why")): out.append(("swipe_at", f"at second {int(sw['second'])} the first viewers swipe away: {_t(sw['why'], 200)}"))
+    if out and isinstance(sit, dict) and ok(sit.get("beat")) and _t(sit.get("what")): out.append(("new_situation", f"beat {int(sit['beat'])} is the weakest; a situation that could take its place, when it is better: {_t(sit['what'], 220)}"))
+    if out and isinstance(end, str) and _t(end) and _t(end).lower() not in ("none", "no", "empty", "n/a", "-"): out.append(("end", "a stronger last picture: " + _t(end, 200)))
     if out and _t(r.get("one_change")): out.append(("one_change", "the one change that would help most: " + _t(r["one_change"], 220)))
     k = str(r.get("opening")).strip(); return out, int(k) if k.isdigit() and 1 <= int(k) <= len(st["openings"]) else 0, _t(r.get("opening_why"), 200)
 
@@ -799,7 +806,7 @@ def _shaped(st, shown, none):
     st["shape"] = st["shape"] if st["shape"] in [x["id"] for x in shown] else ""; st["followed"] = f"follows the shape {st['shape']}" if st["shape"] else f"no shape: {none or 'the writer named none of those it was shown'}"
 
 def write(ep, order=None, now=None, draft=None, patient=False):
-    """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN).
+    """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, a second reader of that rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN).
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged."""
     from whatifs import storycold as COLD, storywords as SW
     told = _kin(past(True), order); cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
@@ -812,16 +819,25 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     alone = ["judge: nobody judged it, it did not answer"] if said is None else []; notes, k, why = said or ([], 0, ""); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
     _shaped(st, shown, none); found += COLD.missed(st, cold)
     if not notes and all(c == "sound" for c, _say in found): return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found] + alone      # a sound nobody has is left out of the film: no rewrite is paid for it
-    before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold")}, separators=(",", ":"))
-    two, found2 = _draft(prompt + "\n\n" + before + "\n\nREWRITE IT ONCE. Keep the idea, the plant and what grips. Mend exactly this:\n" + "\n".join(f"- {say}" for _c, say in found + notes) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
-                            + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
-                            + " In the field openings hand in this ONE alone, as it stands then: " + json.dumps(st["openings"][k - 1]) if k else "")
-                         + "\nHand in the whole JSON object again" + (", without the field openings." if not k else "."), ep)
-    if two and k and two["openings"]: st["openings"][k - 1] = _reworded(st["openings"][k - 1], two["openings"][0], two["topic_words"] or st["topic_words"])
-    if two: two.update(openings=st["openings"], opened=st["opened"], shape=st["shape"] or (two["shape"] if cold["left"] else "")); _shaped(two, shown, none); two = opened(two, k, why, told) if k else two      # the reader's choice stands after the rewrite too
-    if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({"retold": st["retold"]} if st.get("retold") else {})
-    if two: found2 = faults(two, told) + COLD.missed(two, cold)
-    if two and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes)): st, found, notes = two, found2, []      # the judge's notes went into the rewrite: they do not count against it
+    def mended(st, say, how):
+        """One more version of st with what `say` names mended: (story, its faults), or (None, [why it could not be read])."""
+        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold")}, separators=(",", ":"))
+        two, found2 = _draft(prompt + "\n\n" + before + "\n\n" + how + " Mend exactly this:\n" + "\n".join(f"- {x}" for _c, x in say) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
+                                + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
+                                + " In the field openings hand in this ONE alone, as it stands then: " + json.dumps(st["openings"][k - 1]) if k else "")
+                             + "\nHand in the whole JSON object again" + (", without the field openings." if not k else "."), ep)
+        if two and k and two["openings"]: st["openings"][k - 1] = _reworded(st["openings"][k - 1], two["openings"][0], two["topic_words"] or st["topic_words"])
+        if two: two.update(openings=st["openings"], opened=st["opened"], shape=st["shape"] or (two["shape"] if cold["left"] else "")); _shaped(two, shown, none); two = opened(two, k, why, told) if k else two      # the reader's choice stands after the rewrite too
+        if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({"retold": st["retold"]} if st.get("retold") else {})
+        return two, faults(two, told) + COLD.missed(two, cold) if two else found2
+    two, found2 = mended(st, found + notes, "REWRITE IT ONCE. Keep the idea, the plant and what grips.")
+    if two and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes)):      # the judge's notes went into the rewrite: they do not count against it
+        st, found, notes = two, found2, []
+        if S("STORY_SECOND_READER_ON", bool) and not broken(found):      # RIGHT FIRST TIME, row 1 (24 Dec 2026): the version that is filmed is read too, by a reader of another maker; a hole it finds is mended once more before a picture is paid
+            notes = [x for x in (judge(st, ep, told, "story_reader") or ([],))[0] if x[0] in HEAVY]
+            if notes:
+                three, found3 = mended(st, found + notes, "THIS IS YOUR REWRITE, AND A NEW READER FOUND A HOLE IN IT. Every beat that is not named here stays word for word as it is.")
+                if three and (len(broken(found3)), len(found3)) <= (len(broken(found)) + len(notes), len(found) + len(notes)): st, found, notes = three, found3, []
     if broken(found): raise Held("; ".join(broken(found))[:300])
     return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found + notes] + alone
 
