@@ -161,6 +161,50 @@ def test_the_sign_in_page_offers_the_channel_link_only_when_asked(monkeypatch, c
     from tools import google_signin as GS
     for k in ("G_CLIENT_ID", "G_CLIENT_KEY"): monkeypatch.setenv(k, "x")
     GS.link(); a = capsys.readouterr().out; assert "LINK 1 of 2" in a and "LINK 2 of 2" in a and "channel" not in a.lower().replace("youtube", "")
-    GS.main(["channel"]); b = capsys.readouterr().out; assert b.count("https://accounts.google.com") == 1 and "gmail" not in b and "spreadsheets" not in b and "youtube.upload" in b and "select_account" in b
+    GS.main(["channel"]); b = capsys.readouterr().out; links = re.findall(r"https://accounts\.google\.com\S+", b); assert len(links) == 2      # one run shows him both keys he still makes: the channel's, and the one that only sends mail
+    assert "youtube.upload" in links[0] and "select_account" in links[0] and "gmail" not in links[0] and "spreadsheets" not in links[0]
+    assert "gmail.send" in links[1] and not any(w in links[1] for w in ("youtube", "yt-analytics", "spreadsheets", "drive")) and "include_granted_scopes=false" in links[1]
     assert GS.key_name("https://www.googleapis.com/auth/youtube https://www.googleapis.com/auth/youtube.upload") == "G_REFRESH_YT"
-    assert GS.key_name(" ".join(GS.SC)) == "G_REFRESH" and GS.key_name(" ".join(GS.SC_DRIVE)) == "G_REFRESH_DRIVE"
+    assert GS.key_name(" ".join(GS.SC)) == "G_REFRESH" and GS.key_name(" ".join(GS.SC_DRIVE)) == "G_REFRESH_DRIVE" and GS.key_name(" ".join(GS.SC_MAIL)) == "G_REFRESH_MAIL"
+
+
+# ------------------------------------------------------------------ 24 Dec 2026: the key that only sends mail
+def _swap(monkeypatch, granted):
+    """The sign-in's second run with Google as a stand-in: the mails it sent, as (the pass it used, the text)."""
+    import base64
+    from tools import google_signin as GS
+    for k, v in {"G_CLIENT_ID": "x", "G_CLIENT_KEY": "x", "OWNER_EMAIL": "owner@example.com", "G_REFRESH": "main-key"}.items(): monkeypatch.setenv(k, v)
+    out = []
+    def post(url, data=None, headers=None, json=None, **k):
+        if "gmail" in url: out.append((headers["Authorization"], base64.urlsafe_b64decode(json["raw"]).decode())); return _A({"id": "m"})
+        return _A({"access_" + GS.K: "pass-of-main"}) if data["grant_type"].startswith("refresh") else _A({"access_" + GS.K: "pass-of-new", "refresh_" + GS.K: "NEW-LONG-KEY", "scope": granted})
+    monkeypatch.setattr(GS.requests, "post", post); GS.main(["http://localhost/?state=x&code=4%2FCODE-OF-HIS&scope=" + granted.replace(" ", "+")]); return out
+
+
+def test_the_mail_key_has_its_own_name_and_never_takes_the_main_ones_place(monkeypatch, capsys):
+    """Before this day such a key was called G_REFRESH: saved under that name it would have shut the Sheet and the channel."""
+    from tools import google_signin as GS
+    (by, text), = _swap(monkeypatch, GS.SC_MAIL[0]); assert "named G_REFRESH_MAIL." in text and by == "Bearer pass-of-new"      # sent with the new key itself: that mail in his box is the proof that it works
+    said = capsys.readouterr().out; assert "NEW-LONG-KEY" not in said and "CODE-OF-HIS" not in said and "LINK 2" not in said
+
+
+@pytest.mark.parametrize("which", ["SC_YT", "SC_DRIVE", "SC"])
+def test_neither_a_new_key_nor_the_pasted_address_is_ever_printed(monkeypatch, capsys, which):
+    from tools import google_signin as GS
+    (_by, text), = _swap(monkeypatch, " ".join(getattr(GS, which))); said = capsys.readouterr().out; assert "NEW-LONG-KEY" in text and "NEW-LONG-KEY" not in said and "CODE-OF-HIS" not in said and "SUCCESS" in said
+
+
+def test_the_mail_key_goes_to_the_tick_alone_and_is_hidden_everywhere(monkeypatch):
+    from tools import package as PK, repair as RP
+    n = {}
+    for p in glob.glob(os.path.join(ROOT, ".github", "workflows", "*.yml")):
+        c = open(p, encoding="utf-8").read().count("G_REFRESH_MAIL: ${{ secrets.G_REFRESH_MAIL }}")
+        if c: n[os.path.basename(p)] = c
+    t = open(os.path.join(ROOT, ".github", "workflows", "pipeline.yml"), encoding="utf-8").read(); assert n == {"pipeline.yml": 1} and t.index("cli tick") > t.index("G_REFRESH_MAIL") > t.index("  tick:")
+    monkeypatch.setenv("G_REFRESH_MAIL", "a-long-value-of-a-key"); assert "a-long-value" not in core.scrub("x a-long-value-of-a-key y") and "G_REFRESH_MAIL" in PK.SECRET_NAMES and "G_REFRESH_MAIL" in RP.SECRET_ENVS
+
+
+def test_the_tick_can_write_the_clocks_letter_at_all():
+    """24 Dec 2026: it had neither the relay key nor the package that encrypts, so on the live machine the letter was never written, while every test was green."""
+    t = open(os.path.join(ROOT, ".github", "workflows", "pipeline.yml"), encoding="utf-8").read(); tick = t[t.index("\n  tick:"):t.index("\n  owner_inbox:")]
+    assert "WA_RELAY_KEY: ${{ secrets.WA_RELAY_KEY }}" in tick and re.search(r'pip install.*"cryptography', tick) and all(f"{k}: ${{{{ secrets.{k} }}}}" in tick for k in ("WA_TOKEN", "WA_PHONE_ID", "OWNER_WA", "G_CLIENT_ID", "G_CLIENT_KEY", "CF_KV_TOKEN"))

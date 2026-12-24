@@ -28,7 +28,7 @@ TEXT_EXT = (".py", ".md", ".yml", ".yaml", ".json", ".js", ".mjs", ".html", ".tx
 
 # THE SECRETS THE WORKFLOWS READ (git grep -o "secrets\.[A-Z0-9_]+" -- .github/workflows) and the known shapes of their values.
 SECRET_NAMES = ("AA_API_KEY", "ANTHROPIC_KEY", "CC_OAUTH_TOKEN", "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "FAL_KEY", "GEMINI_KEY",
-                "GH_MERGE_TOKEN", "G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "META_PAGE_KEY", "OWNER_EMAIL", "OWNER_WA",
+                "GH_MERGE_TOKEN", "G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "G_REFRESH_MAIL", "META_PAGE_KEY", "OWNER_EMAIL", "OWNER_WA",
                 "PEXELS_KEY", "SHEET_ID", "WA_PHONE_ID", "WA_RELAY_KEY", "WA_TOKEN", "WA_WABA_ID")
 KEY_PREFIXES = ("sk-ant-", "AIza", "GOCSPX-", "1//", "ghp_", "github_pat_", "gho_", "ghs_", "EAA")
 OK_MAIL_DOMAINS = ("users.noreply.github.com", "example.com", "example.org")

@@ -2186,7 +2186,7 @@ def set_setting(key, value):
 # ---------------- logging ----------------
 _logbuf, _lock = [], threading.Lock()
 JOB = {"name": "job", "episode": ""}
-_SECRET_ENVS = ("G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY", "G_CLIENT_ID", "SHEET_ID",
+_SECRET_ENVS = ("G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "G_REFRESH_MAIL", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY", "G_CLIENT_ID", "SHEET_ID",
                 "WA_TOKEN", "WA_PHONE_ID", "WA_WABA_ID", "OWNER_WA", "OWNER_EMAIL", "GH_MERGE_TOKEN", "GH_TOKEN", "WA_RELAY_KEY",
                 "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "AA_API_KEY", "CC_OAUTH_TOKEN", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")      # AF-L7b (M6): every key the workflows hold
 def scrub(text):

@@ -132,14 +132,15 @@ CALLS = {"refused": "Your pipeline stands still: GitHub does not take its starts
 
 def clock_letter(kv):
     """What the outside clock calls him with when nothing here runs any more (worker.js, callHim): finished words for both cases and the roads, WhatsApp and e-mail. It is encrypted with the relay key both sides hold, and written
-    only when a word or a key changed. The clock's own store already holds the GitHub key that can start everything here, so nothing is opened by it that was shut."""
+    only when a word or a key changed. What lies there can be read by whoever gets into the clock's account, so it holds only keys that send a message: WhatsApp's, and G_REFRESH_MAIL, which sends mail and does nothing
+    else. Without that key there is no mail road: G_REFRESH opens his channel and his Sheet and is never put in (help desk 4, 24 Dec 2026)."""
     from whatifs import dash as DS, publish as PUB, wa as WA
     from whatifs.core import TK, google_form, S
     if not env("WA_RELAY_KEY"): return
     how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)
     say = {"refused": CALLS["refused"] + how.rstrip(".") + ".", "silent": CALLS["silent"]}; to = S("OPERATOR_EMAIL"); roads = {}
     if WA.configured(): roads["wa"] = {"url": f"https://graph.facebook.com/{S('WA_GRAPH_VERSION')}/{env('WA_PHONE_ID')}/messages", "auth": env("WA_TOKEN")}
-    if to and env("G_REFRESH"): roads["mail"] = {"at": f"https://oauth2.googleapis.com/{TK}", "form": google_form(env("G_REFRESH")), "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"}
+    if to and env("G_REFRESH_MAIL"): roads["mail"] = {"at": f"https://oauth2.googleapis.com/{TK}", "form": google_form(env("G_REFRESH_MAIL")), "url": "https://gmail.googleapis.com/gmail/v1/users/me/messages/send"}
     sha = hashlib.sha256(json.dumps([say, roads, to, env("OWNER_WA"), env("WA_RELAY_KEY")], sort_keys=True).encode()).hexdigest()[:16]
     if not roads or S("CLOCK_LETTER_SHA") == sha: return
     letter = dict(roads, **{k: {"wa": {"messaging_product": "whatsapp", "to": env("OWNER_WA"), **WA.open_body(WA.OPEN_LABELS["alarm"], t, "OPEN|alarms")},

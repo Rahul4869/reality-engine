@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import prompts as P
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try
 
-SECRET_ENVS = ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY",
+SECRET_ENVS = ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "G_REFRESH_MAIL", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY",
                "SHEET_ID", "GH_TOKEN", "GITHUB_TOKEN", "OWNER_EMAIL",
                "WA_TOKEN", "WA_PHONE_ID", "WA_WABA_ID", "OWNER_WA", "GH_MERGE_TOKEN", "WA_RELAY_KEY", "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN",
                "AA_API_KEY", "CC_OAUTH_TOKEN")      # AF-L7b (M6): every key the workflows hold stays out of the model-written code's tests

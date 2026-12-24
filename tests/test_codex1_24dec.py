@@ -249,7 +249,7 @@ def test_the_outside_clock_holds_a_finished_letter_for_both_cases_and_nobody_can
     import base64
     from email import message_from_bytes
     key = base64.b64encode(bytes(range(32))).decode()
-    for k, v in {"WA_RELAY_KEY": key, "WA_PHONE_ID": "1", "WA_TOKEN": "wa-secret-1", "OWNER_WA": "2", "G_CLIENT_ID": "cid", "G_CLIENT_KEY": "ckey-secret", "G_REFRESH": "rt-secret-1"}.items(): monkeypatch.setenv(k, v)
+    for k, v in {"WA_RELAY_KEY": key, "WA_PHONE_ID": "1", "WA_TOKEN": "wa-secret-1", "OWNER_WA": "2", "G_CLIENT_ID": "cid", "G_CLIENT_KEY": "ckey-secret", "G_REFRESH_MAIL": "rt-secret-1"}.items(): monkeypatch.setenv(k, v)
     setting("OPERATOR_EMAIL", "him@example.com"); kv = _KV(at=_ago(0.1), seen="runs"); monkeypatch.setattr(DS, "_kv", lambda: kv)
     CT.clock_check(); CT.clock_check(); assert kv.puts == ["wd_letter"]                        # written once, not at every tick
     kept = kv.v["wd_letter"]; assert "secret" not in kept and "him@" not in kept
@@ -262,9 +262,20 @@ def test_the_outside_clock_holds_a_finished_letter_for_both_cases_and_nobody_can
 def test_a_letter_needs_only_one_road(monkeypatch, setting):
     monkeypatch.setenv("WA_RELAY_KEY", "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="); setting("OPERATOR_EMAIL", "him@example.com")
     for k in ("WA_TOKEN", "WA_PHONE_ID"): monkeypatch.delenv(k, raising=False)
-    for k in ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH"): monkeypatch.setenv(k, "x" * 9)
+    for k in ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH_MAIL"): monkeypatch.setenv(k, "x" * 9)
     kv = _KV(at=_ago(0.1), seen="runs"); monkeypatch.setattr(DS, "_kv", lambda: kv); CT.clock_check()
     l = DS.decrypt(json.loads(kv.v["wd_letter"])); assert not l.get("wa") and l["silent"]["raw"]
+
+def test_the_letter_never_holds_a_key_that_opens_his_channel_or_his_sheet(monkeypatch, setting):
+    """Help desk 4, 24 Dec 2026: the outside account could start jobs; with the main Google key in the letter, whoever gets into it would own the channel and the Sheet. The mail road has a key that sends mail and does nothing else."""
+    relay = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8="; setting("OPERATOR_EMAIL", "him@example.com"); wide = {"G_REFRESH": "main-key-0001", "G_REFRESH_YT": "channel-key-0002", "G_REFRESH_DRIVE": "drive-key-0003"}
+    for k, v in {"WA_RELAY_KEY": relay, "WA_PHONE_ID": "1", "WA_TOKEN": "wa-1", "OWNER_WA": "2", "G_CLIENT_ID": "cid", "G_CLIENT_KEY": "ck", **wide}.items(): monkeypatch.setenv(k, v)
+    monkeypatch.delenv("G_REFRESH_MAIL", raising=False); kv = _KV(at=_ago(0.1), seen="runs"); monkeypatch.setattr(DS, "_kv", lambda: kv); CT.clock_check(); l = DS.decrypt(json.loads(kv.v["wd_letter"]))
+    assert l["wa"] and not l.get("mail") and not any(v in json.dumps(l) for v in wide.values())
+    monkeypatch.setenv("G_REFRESH_MAIL", "mail-key-0004"); CT.clock_check(); l = DS.decrypt(json.loads(kv.v["wd_letter"]))      # the key is there now: a new letter
+    assert "mail-key-0004" in json.dumps(l["mail"]) and not any(v in json.dumps(l) for v in wide.values())
+    for k in ("WA_TOKEN", "WA_PHONE_ID", "G_REFRESH_MAIL"): monkeypatch.delenv(k)
+    kv = _KV(at=_ago(0.1), seen="runs"); core.set_setting("CLOCK_LETTER_SHA", ""); monkeypatch.setattr(DS, "_kv", lambda: kv); CT.clock_check(); assert kv.puts == []      # no road at all: no letter
 
 def test_the_clock_is_read_at_every_tick_in_a_pause_too(monkeypatch, setting):
     n = []; monkeypatch.setattr(CT, "clock_check", lambda: n.append(1)); setting("PAUSED", "TRUE"); MG.tick(); assert len(n) == 1

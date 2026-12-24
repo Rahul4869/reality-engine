@@ -430,3 +430,13 @@ def test_the_money_page_draws_the_credit_field_one_row_per_open_line_and_nothing
     assert "<script" not in money.lower() and "&lt;script&gt;" in money
     snap["money"]["credit"] = {}
     assert "Claude credit until" not in _render(snap, tmp_path, "nocredit")["money"]
+
+def test_a_reading_of_hours_ago_never_says_the_videos_are_being_made(monkeypatch, setting, tmp_path):
+    """24 Dec 2026: with nothing left that runs, the page kept its last reading and its word RUNNING. It says itself that the pipeline stands still, and since when; it needs no key and no message for it."""
+    import datetime as _dt
+    s = _full(monkeypatch, setting); s["alarms"] = []; s["docket"] = []; s["balances"] = {"rows": []}; s["engine"] = dict(s.get("engine") or {}, status="running")
+    for r in (s.get("health") or {}).get("last_runs") or []: r["ok"] = True
+    now = dict(s, generated_at=core.iso()); old = dict(s, generated_at=(core.now_utc() - _dt.timedelta(hours=7)).strftime("%Y-%m-%dT%H:%M:%SZ")); held = dict(old, engine=dict(s["engine"], status="paused"))
+    assert "Your pipeline stands still" not in _render(now, tmp_path, "now")["home"]
+    for k, x in (("old", old), ("held", held)):
+        h = _render(x, tmp_path, k)["home"]; assert "Your pipeline stands still" in h and "7 h ago" in h and "Videos are being made and released on schedule" not in h, k
