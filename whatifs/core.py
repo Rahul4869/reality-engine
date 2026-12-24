@@ -2209,13 +2209,13 @@ def crash_file():
 SWALLOWED = " failed (nothing posted): "      # desk I1: the words with which a maker closes a crash it keeps to itself (shorts2.run, specials.run) - its row says FAILED and its job ends green
 FAULTS = []          # row 24 (24 Dec 2026): [(the line, the traceback)] of the faults of the code that this tick's wrapped steps kept to themselves - silence.py hands them to the Repair Bot
 def _code_fault():
-    """The traceback of the exception being handled now when it is a fault of the code, else "": the FIRST cause is no `raise` of ours (a check's answer, a seller's refusal) and no network failure."""
+    """The traceback of the exception being handled now when it is a fault of the code, else "": the FIRST cause is no `raise` of ours (a check's answer, a seller's refusal; an error class of our own is only ever that) and no network failure."""
     import sys, traceback
     e = c = sys.exc_info()[1]
     if e is None: return ""
     while c.__cause__ is not None: c = c.__cause__
     end = (traceback.extract_tb(c.__traceback__) or [None])[-1]
-    if end is None or type(c).__module__.split(".")[0] in ("requests", "urllib3"): return ""
+    if end is None or type(c).__module__.split(".")[0] in ("requests", "urllib3", "whatifs"): return ""
     if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return ""
     return scrub("".join(traceback.format_exception(type(e), e, e.__traceback__)))
 
