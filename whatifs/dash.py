@@ -641,8 +641,7 @@ def _plain_plan(now=None):
     out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f} for AI and services. {AI.month_tile(now)}")
     if PU.on(now):
         w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
-        end = dt.date.fromisoformat(PU._until())
-        out.append(f"The push runs until {end.day} {end:%b}: {w} Shorts a week, a winner followed daily.")
+        out.append(f"The push runs {PU.till()}: {w} Shorts a week, a winner followed daily.")
     y = _yardstick(now)                                                          # DASH1 Y: his 15-day yardstick, one line while it stands
     if y: out.append(y)
     return [l.replace("*", "") for l in out][:6]

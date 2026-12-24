@@ -106,6 +106,7 @@ TABLE = {
     "voice_gone": (DEADLINE, "A cast voice is gone", "{labels}", FREE, "{default}"),
     "clip_family_new": (DEADLINE, "A new clip model family", "{labels}", FREE, "{default}"),
     "push": (DEADLINE, "Push for more Shorts", "Start makes more Shorts this month; Keep present plan changes nothing", "the push's own money, shown on the card", "{default}"),
+    "push_end": (DEADLINE, "Keep this pace of Shorts", "No end date keeps it; the other button lets it end on its day", "nothing more: the month's money limit stays as it is", "{default}"),
     "old_private": (DEADLINE, "An old video is kept private", "{labels}", FREE, "{default}"),
     "cold_start": (DEADLINE, "Shorts are not shown yet", "{labels}", FREE, "{default}"),
     # the dashboard's own cards (dash.py builds them, not a sender)
