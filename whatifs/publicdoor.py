@@ -351,11 +351,11 @@ VOID_LINE = ("No Short or video is made or paid for meanwhile: the film judge ca
              "What is not made is owed afterwards within the month's number.")
 VOID_FORM_LINE = ("No Short is made or paid for meanwhile: the film judge cannot pass a Short of the kind now made yet ({why}). "
                   "What is not made is owed afterwards within the month's number.")      # STAGE 1 D12: a Short asked the judge of its own form
-JUDGED_KINDS = ("short",)                  # C2 (desk, 22 Dec): THE kinds filmjudge.film_verdict can pass; no other kind is started (may_start), for its film could never go public. The
+SETFILM = "setfilm"                        # the long film of a set (whatifs/setjudge.py KIND), and a joined film of our Shorts too (its row's format "joined"): a kind of its own, not one of OLD_LONGS
+JUDGED_KINDS = ("short", SETFILM)          # C2 (desk, 22 Dec): THE kinds filmjudge.film_verdict can pass; no other kind is started (may_start), for its film could never go public. Job 61: the story road's long films (setjudge). The
 #                                          long-video judge, when it is built, opens "long" by this one change (tests/test_c2_long_stop.py ties the list to film_verdict)
 OLD_LONGS = ("long", "compilation", "casefiles")      # STAGE 1b row 13: these three rest while the story road is on, judged or not; the long film of a set of stories is another road
 OLD_LONGS_REST = "the old long videos rest while the story road makes the films (STORY_ON)"
-SETFILM = "setfilm"                        # the long film of a set (whatifs/setjudge.py KIND): a kind of its own, not in the list above
 LONG_KEY = f"{VOID_KEY}|long"
 LONG_LINE = ("Long videos (the month's compilation too) wait until the film judge is proven on them: none is made or paid for meanwhile. "
              "This does not stop the Shorts.")
@@ -665,9 +665,10 @@ def _set_failed(sid):
     except Exception as x: log(f"set film {sid}: the judge said no, but its row or its line was not written ({scrub(x)[:120]})", "WARN", sid)
 
 
-def _mended(sid, ev):
-    """The new file of a story film whose one fault was mended after the judge's no (storyrun.again); "" for every other film. Never raises: the no stands then."""
+def _mended(sid, ev, kind="short"):
+    """The new file of a story film whose one fault was mended after the judge's no (storyrun.again; a set's long film: setfilm.again); "" for every other film. Never raises: the no stands then."""
     try:
+        if kind == SETFILM: from whatifs import setfilm as SF; return SF.again(sid, (ev or {}).get("why") or "")
         from whatifs import storyrun as STR
         return STR.again(sid, (ev or {}).get("why") or "")
     except Exception as x: log(f"Short {sid} was not mended after the judge's no ({scrub(x)[:160]})", "WARN", sid); return ""
@@ -692,7 +693,7 @@ def sweep(now=None, paused=False, only=""):
         if fn:
             try: status, ev = fn(fid, kind, path)
             except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
-            if status == "fail" and kind == "short" and (new := _mended(fid, ev)):      # the desk, 24 Dec 2026: one thing that can be mended is mended once and judged again, before a paid film is given up
+            if status == "fail" and kind in ("short", SETFILM) and (new := _mended(fid, ev, kind)):      # the desk, 24 Dec 2026: one thing that can be mended is mended once and judged again, before a paid film is given up
                 first = str((ev or {}).get("why") or "")
                 try: status, ev = fn(fid, kind, new)
                 except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}

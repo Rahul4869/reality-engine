@@ -266,7 +266,7 @@ def test_a_film_that_waited_too_long_is_held_on_its_own_row(film, setting):
 @pytest.mark.parametrize("on", ["FALSE", "TRUE"])
 def test_every_other_long_film_is_refused_in_todays_words(monkeypatch, capsys, setting, on):
     """R1: the word "long" would open four roads to the old long video. The set's judge proven and switched on opens none of them, nor the compilation, nor Case Files."""
-    _ready(); prove(); setting("SET_ON", on); monkeypatch.setattr(MG, "audit_gate", lambda eps: (True, "")); assert DOOR.JUDGED_KINDS == ("short",)
+    _ready(); prove(); setting("SET_ON", on); monkeypatch.setattr(MG, "audit_gate", lambda eps: (True, "")); assert DOOR.JUDGED_KINDS == ("short", DOOR.SETFILM) and "long" not in DOOR.JUDGED_KINDS      # Job 61: the set's kind is judged by its own judge
     with swap() as m: ran = _plant_cli(m); m.setattr(sys, "argv", ["whatifs.cli", "produce", "2026-12-26T15:00:00Z"]); cli.main()
     assert ran == [] and json.loads(capsys.readouterr().out.strip().splitlines()[-1]) == {"ok": False, "skipped": "judge_void"}      # cli
     r = EP.produce((core.now_utc() + dt.timedelta(hours=30)).strftime("%Y-%m-%dT%H:%M:%SZ"))
