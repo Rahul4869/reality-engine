@@ -151,8 +151,9 @@ def record_adopted(film_id, vid):
 
 
 def sent_digest(film_id, vid=""):
-    """The digest of the newest cut sent; with `vid`, no row that names ANOTHER video is read (K2: Instagram's and Facebook's own rows never vouch for what is on YouTube)."""
-    rs = [r for r in _rows(film_id, SENT) if not vid or str(_ev(r).get("vid") or "") in ("", str(vid))]
+    """The digest of the newest cut sent; with `vid`, only a row of that very video is read (K2: Instagram's and Facebook's own rows never vouch for what is on
+    YouTube; 24 Dec 2026: nor does a row that names none)."""
+    rs = [r for r in _rows(film_id, SENT) if not vid or str(_ev(r).get("vid") or "") == str(vid)]
     return str(_ev(rs[-1]).get("digest") or "") if rs else ""
 
 

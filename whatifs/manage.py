@@ -182,7 +182,7 @@ def resume_held():
                         if s.strftime("%Y-%m-%dT%H:%M:%SZ") not in taken), None)
         if not new: continue
         from whatifs import publicdoor as DOOR
-        ok, why = DOOR.may_go_public(e["episode_id"], "R7", None, "long")      # T11 of job 26 (R7): a held film is never re-scheduled without the judge's pass
+        ok, why = DOOR.may_go_public(e["episode_id"], "R7", None, "long", vid=e["yt_id"])      # T11 of job 26 (R7): a held film is never re-scheduled without the judge's pass
         if not ok: log(f"{e['episode_id']} stays held and private: {why}", "WARN"); continue
         try:
             PUB.yt_schedule(e["yt_id"], new); taken.add(new)

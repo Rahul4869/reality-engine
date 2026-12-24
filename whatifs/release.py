@@ -350,14 +350,14 @@ def _left_alone(sid, row):
 def _look_for(row, rec, now):
     """The run that was sending this Short died (its SENDING record is older than SENDING_H). BEFORE any rule is asked and anything is sent again its upload is
     looked for: on the upload ledger (publish.orphan), then among the channel's own newest uploads by its title (publish.on_channel - a job cut off before
-    the ledger's row; that row is written now, with the file the dead run was sending). Found = adopted on its record; the pass then only finishes it. A
+    the ledger's row; that row is written now, WITHOUT a fingerprint: it may be another film of that name). Found = adopted on its record; the pass then only finishes it. A
     read that fails raises: nothing is sent this pass."""
     from whatifs import publish as PUB
     from whatifs.org import audience as AUD
     sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = PUB.orphan(said, kind="short", now=now)
     if not vid:
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0])
-        if vid: PUB._ledger_add(vid, "short", str(rec.get("sha") or ""), said, now)
+        if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
     if not vid: return
     _adopted(sid, vid, ai_answer(row))
     _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",

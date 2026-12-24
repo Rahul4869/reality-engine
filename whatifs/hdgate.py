@@ -269,7 +269,7 @@ def long_tick(now=None):
                 continue
             act, target = long_step(slot, parse_iso(e.get("public_at")) or slot, got, now)
             from whatifs import publicdoor as DOOR
-            if act in ("push", "pull") and not DOOR.may_go_public(e["episode_id"], "R8", None, "long", now)[0]: continue      # T11 of job 26 (R8): no new time without the judge's pass
+            if act in ("push", "pull") and not DOOR.may_go_public(e["episode_id"], "R8", None, "long", now, vid=e["yt_id"])[0]: continue      # T11 of job 26 (R8): no new time without the judge's pass
             if act in ("push", "pull") and PUB.yt_schedule(e["yt_id"], iso(target)):
                 store().update("Episodes", "episode_id", e["episode_id"], {"public_at": iso(target), "updated": iso()}); moved.append(e["episode_id"])
                 log(f"HD gate: {e['episode_id']} {'moved later' if act == 'push' else 'moved back'} to {iso(target)} ({'in HD' if ready(got) else 'not in HD yet'})")
