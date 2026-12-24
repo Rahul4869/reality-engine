@@ -129,7 +129,7 @@ def test_the_answer_is_given_in_no_short_and_not_early(raw):
     raw["film"]["parts"][2]["beats"][0]["lines"].append({"who": "NARRATOR", "tone": "calm", "say": "Her grandfather is in the lantern."}); assert any("already at" in s for c, s in SPL.faults(SPL.read(raw)) if c == "answer")
 
 def test_the_limits_of_pictures_and_of_money_hold_the_plan(raw, setting):
-    p = SPL.read(raw); setting("SET_PICTURES_MOST", "64"); assert codes(p) == []; setting("SET_PICTURES_MOST", "63"); assert codes(p) == ["pictures"] and "at most 63 pictures in all" in SPL._fill(SPL.FORM); setting("SET_PICTURES_MOST", "85")      # new ones and those that a Short shows too, together
+    p = SPL.read(raw); setting("SET_PICTURES_MOST", "64"); assert codes(p) == []; setting("SET_PICTURES_MOST", "63"); assert codes(p) == ["pictures"] and f"at most {min(63, SPL.RECIPE[0])} pictures in all" in SPL._fill(SPL.FORM); setting("SET_PICTURES_MOST", "85")      # Job 61: the writer is told the cell or the one recipe, the smaller      # new ones and those that a Short shows too, together
     setting("SET_COST_MAX_INR", "300"); said = [s for c, s in SPL.faults(p) if c == "money"]; assert len(said) == 1 and "Rs 300 is the most" in said[0] and f"at most {SF.room(22, 504)} pictures" in said[0]
 
 @pytest.mark.parametrize("how,say", [(lambda r: _shot(r, 2).update(back=True, same=3), "same"), (lambda r: _shot(r, 119).update(back=True, same=118), "backwards"), (lambda r: _shot(r, 18).update({"from": "9.2"}), "from"), (lambda r: _shot(r, 2).update(view=["up"]), "view"),
@@ -192,7 +192,7 @@ def _answers(monkeypatch, *said):
 
 def test_the_writer_plans_all_seven_at_once_with_the_limits_before_it(raw, monkeypatch, setting):
     good = outline(raw); bad = copy.deepcopy(good); bad["film"]["parts"][-1]["what"] = "She goes home"; setting("SET_COST_MAX_INR", "976"); asked = _answers(monkeypatch, bad, good); p = SPL.plan("SF1"); assert p["id"] == "set-lantern" and SPL.current()["id"] == p["id"] and len(asked) == 2
-    role, system, prompt = asked[0]; assert role == "story_writer" and "has at most 22 clips" in system and f"at most {SF.room(22, 530)} pictures in all" in system and "@@" not in system and "500 to 560 seconds" in system and ST.book() in system
+    role, system, prompt = asked[0]; assert role == "story_writer" and f"has at most {min(22, SPL.RECIPE[1])} clips" in system and f"at most {min(SPL.RECIPE[0], SF.room(min(22, SPL.RECIPE[1]), 530))} pictures in all" in system and "@@" not in system and "500 to 560 seconds" in system and ST.book() in system
     assert "does not answer its question" in asked[1][2] and "REWRITE IT ONCE" in asked[1][2] and SPL.plan.__doc__
 
 def test_two_bad_plans_or_no_money_make_no_set(raw, monkeypatch):
@@ -210,6 +210,8 @@ def test_a_set_from_a_file_goes_through_the_same_checks_and_is_taken_once(raw, m
     (tmp_path / "a.json").write_text(json.dumps(bad)); (tmp_path / "b.json").write_text("{"); (tmp_path / "c.json").write_text(json.dumps(raw)); assert SPL.plan("SF1")["id"] == "set-lantern" and asked == [] and SPL.current()["film"]["script"]["beats"]; assert SPL.from_file() is None
 
 def test_the_long_film_is_written_in_three_calls_and_only_a_faulty_part_once_more(raw, monkeypatch):
+    monkeypatch.setattr(SPL, "RECIPE", (64, 22))      # Job 61: this test's film is older than the one recipe (45 and 12): its own size stands for it here
+    raw["film"]["parts"][3]["beats"][0]["lines"][0]["say"] += " Subscribe, if you want to know."      # ... and a written film asks the viewer for one thing, once, a third to a half in
     r = outline(raw); r["shorts"] = copy.deepcopy(raw["shorts"]); p = SPL.read(r); p["film"]["tries"] = 0; SPL.keep(p); parts = [{"beats": x["beats"]} for x in raw["film"]["parts"]]; poor = copy.deepcopy(parts[3:6]); poor[1]["beats"][1]["shots"][0]["start"] = "Mira holds a gun"; poor[1]["beats"][1]["shots"][1].update(view=["left"]); poor[1]["beats"][1]["shots"][2] = dict(poor[1]["beats"][1]["shots"][1], view=["left"])
     asked = _answers(monkeypatch, {"parts": parts[:3]}, {"parts": poor}, {"parts": parts[6:]}, *[{"parts": x} for x in (parts[:3], parts[3:6], parts[6:])]); assert SPL.write_film(p, "SF1") and len(asked) in (4, 6)
     assert "WRITE parts 4 to 6 of 8" in asked[1][2] and "Your first shot is shot 46" in asked[1][2] and "SHORT 6, its beats" in asked[0][2] and "@@" not in asked[0][1] and '"from": "3.7"' in asked[0][1] and SPL.current()["film"]["script"] == SPL.read(raw)["film"]["script"]

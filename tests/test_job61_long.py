@@ -49,7 +49,7 @@ def test_a_written_film_with_no_ask_or_two_asks_is_refused_and_its_writer_is_tol
     assert "ask" in {c for c, _s in SPL.faults(none)} and "ask" in {c for c, _s in SPL.faults(two)} and "ask" in {c for c, _s in SPL.faults(late)}
     assert "ONE ASK: exactly one line of the NARRATOR" in SPL._fill(SPL.SCRIPT) and "ask" not in SPL.SOFT
 
-def test_the_price_is_at_most_45_pictures_and_12_clips_inside_rs_976_by_its_own_lines_with_the_real_voice_and_januarys_prices(p, capsys, monkeypatch):
+def test_the_price_is_at_most_45_pictures_and_12_clips_inside_rs_976_by_its_own_lines_with_the_real_voice_and_januarys_prices(p, monkeypatch):
     """Priced as it will be made: with the Shorts' paid voice (ElevenLabs through fal: FAL_KEY) and on and after 1 Jan 2027, when Google's Flash price steps up (models._flash_cells). At 45 pictures it would be Rs 980:
     so it buys 43 (two shots stand on an earlier picture), never more than the recipe."""
     import datetime as dt, time_machine
@@ -60,8 +60,7 @@ def test_the_price_is_at_most_45_pictures_and_12_clips_inside_rs_976_by_its_own_
             assert got["machine_usd"] == 0.0 and got["inr"] <= 976.0 == float(SF.S("SET_COST_MAX_INR", float)) and "money" not in {c for c, _s in SPL.faults(p)}, got
             assert abs(sum(got["lines"].values()) - got["inr"]) < 0.15 and set(got["lines"]) == {"pictures", "clips", "looks at them", "voices", "judge", "script"}
     assert SPL.RECIPE == (45, 12) and len(SPL.drawn(fs)) <= 45 and len(SPL.clips(fs)) == 12
-    with capsys.disabled():
-        for d, got in lines: print(f"\nset one on {d}, its price by line:", ", ".join(f"{k} Rs {v:.1f}" for k, v in got["lines"].items()), f"= Rs {got['inr']:.1f}")
+    for d, got in lines: print(f"\nset one on {d}, its price by line:", ", ".join(f"{k} Rs {v:.1f}" for k, v in got["lines"].items()), f"= Rs {got['inr']:.1f}")
 
 def test_its_12_clips_are_where_a_face_or_a_body_must_act(p):
     fs = p["film"]["script"]; xs = ST.shots(fs)

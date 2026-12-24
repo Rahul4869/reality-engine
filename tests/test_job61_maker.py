@@ -67,7 +67,7 @@ def test_the_month_holds_the_films_money_before_anything_is_bought_and_lets_it_g
     import whatifs.publicdoor as DOOR; monkeypatch.setattr(DOOR, "may_start", lambda kind, now: (True, ""))
     monkeypatch.setattr(SPL, "keep", lambda *a, **k: None); monkeypatch.setattr(SPL, "current", lambda: dict(p, film=dict(p["film"])))
     got = SF._film(dict(p, film=dict(p["film"])), SF.now_utc()); fs = p["film"]["script"]; sec = SPL.planned(fs)[-1]["end"]
-    assert got["waits"].startswith("money") and asked and asked[0][1] == pytest.approx(SF.price(45, 12, sec, SF._shown(p, sec), writing=False, ep=asked[0][0])["inr"]) and over == [1]
+    assert got["waits"].startswith("money") and asked and asked[0][1] == pytest.approx(SF.price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, SF._shown(p, sec), writing=False, ep=asked[0][0])["inr"]) and over == [1]
 
 def test_the_voices_are_checked_in_the_finished_file_mixed_once_more_then_held(monkeypatch):
     said = iter([("2 of its 90 lines are missing from the finished file", ""), ("", "ok")]); made = {"path": "x"}; calls = []
