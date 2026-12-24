@@ -71,7 +71,7 @@
    "evidence": [{"source": "owner, build chat (handoff 02, A.1)", "date": "2026-11-09", "type": "owner decision", "finding": "We can change the plans of posting mid month also depending upon findings or ideas and all, still managing within the remaining budget"}],
    "applied_in": ["whatifs/replan.py"]},
   {"key": "owner.concept", "priority": 3, "departments": ["D1", "D2", "D4", "D5", "D6", "D7", "C"], "title": "The show is What If One Day - one person, one impossible power",
-   "summary": "The channel is What If One Day (brand Reality Engine): short animated what-if stories in a warm, stylised 3D look, never realistic. Somebody like the viewer wakes up with one impossible power and it changes a day with the people close to them: relatable, empowering, never mundane. The courtroom show is over.",
+   "summary": "The channel is What If One Day (brand Reality Engine): animated what-if stories in warm, stylised 3D, never realistic. Somebody like the viewer gets one impossible power, and it changes a day with the people close to them. Never mundane. The older show is over.",
    "topic_tags": ["concept", "show"],
    "evidence": [{"source": "owner, build chat (his items 1132-1135, 1145, 1168, 1233, 1244)", "date": "2026-12-23", "type": "owner decision", "finding": "a new channel: one kind, one public, our own stories only, in warm stylised 3D (the desk's words for his orders)"}],
    "applied_in": ["whatifs/core.py:channel_is", "whatifs/storyshort.py"]},
