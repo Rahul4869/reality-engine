@@ -454,8 +454,11 @@ def youtube_refuses():
     return PUB.yt_account(unknown=YOUTUBE_MUTE)
 
 
+BY_HAND_WHY = "a finished film waits to be posted by hand"
+
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
+    if why == BY_HAND_WHY: return "by_hand"
     if why == felt_lock(): return "scene_not_felt"
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith((YOUTUBE_WHY, YOUTUBE_MUTE)) else "judge_void"
 
@@ -490,6 +493,8 @@ def may_start(kind, now=None, form=None):
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
+    from whatifs import shorts2 as SH
+    if SH.hand_waiting(): return False, BY_HAND_WHY      # row B22: no card, the film's own card stands
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == "short":
@@ -598,11 +603,12 @@ def _trial(row):
 def waiting(now=None):
     """Made-not-public films with no verdict, never his refusals: Shorts that wait at the door or for his Approve, long videos held for want of a
     pass or waiting for his Approve. [(film id, kind, path or None)]."""
+    from whatifs import shorts2 as SH
     st = store(); out = []
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
         if r.get("kind") != "short" or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
-        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r)) and verdict(sid)[0] == "void": out.append((sid, "short", None))
+        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r) or s == SH.HAND_KEPT) and verdict(sid)[0] == "void": out.append((sid, "short", None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
         if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue

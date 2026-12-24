@@ -211,15 +211,19 @@ def uploads():
 
 def unheld(title, since=None):
     """`on_channel` with the time it was published: (id, time or None), ("", None) = none."""
+    return next(iter(unheld_all(title, since)), ("", None))
+
+def unheld_all(title, since=None):
+    """Every video of our channel with exactly this title that no record of ours knows, newest first: [(id, time or None)]."""
     want = " ".join(str(title or "").split()); st = store()
-    if not want: return "", None
-    ups = uploads()
+    if not want: return []
+    ups = uploads(); out = []
     from whatifs.core import parse_iso
     held = {str(r.get(k)) for tab, k in (("Episodes", "yt_id"), ("Specials", "yt_id"), ("Release_Sheet", "native_id")) for r in st.rows(tab) if r.get(k)}
     for vid, t, at in ups:                                          # newest first, as YouTube lists them
         at = parse_iso(at)
-        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): return vid, at
-    return "", None
+        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): out.append((vid, at))
+    return out
 
 def _ask_unknown(st, mark):
     """PATCH2 P1: ask the session an unknown upload left (`mark` = its ledger row's yt_id, "upload_unknown <bytes> <session>"). It holds the whole

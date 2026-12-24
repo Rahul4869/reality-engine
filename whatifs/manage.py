@@ -429,7 +429,7 @@ def tick():
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
     except Exception as x: log(f"the public door's sweep did not run: {scrub(x)[:160]}", "WARN")
     try:                                                               # READ_69 (24 Dec 2026): the trial film the desk posted by hand, paused or not
-        from whatifs import shorts2 as SH2; SH2.posted_by_hand()
+        from whatifs import shorts2 as SH2; SH2.posted_by_hand(); SH2.hand_cards()      # row B22: the card of a film a person posts
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
     try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
         from whatifs import shown as SHOWN; SHOWN.look()

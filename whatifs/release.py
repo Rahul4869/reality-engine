@@ -1083,6 +1083,7 @@ def report(sid, now=None):
     for p in PLATFORMS:
         r = recs.get(p)
         if not r: bad.append(f"{NAMES[p]}: no record"); continue
+        if r.get("note") == PUT_UP: parts.append(f"{NAMES[p]}: {PUT_UP}"); continue
         stt = r.get("state"); rc = r.get("receipts") or {}
         if stt == OFF and p != "youtube": parts.append(f"{NAMES[p]}: not connected"); continue          # Instagram and Facebook are optional; YouTube is the product
         if stt == SKIPPED and p != "youtube": parts.append(f"{NAMES[p]}: not sent ({str(r.get('note'))[:80]})"); continue
@@ -1129,6 +1130,14 @@ def _by_hand(row):
     """Row B2 (24 Dec 2026): a posted Short with no native upload record of its own: a person put it up (shorts2.posted_by_hand)."""
     return row.get("status") == "POSTED" and bool(str(row.get("yt_id") or "").strip()) and not any(str(r.get("native_id") or "").strip() for r in records(row.get("id")))
 
+PUT_UP = "posted by hand"      # the note of a film's YouTube record that a person made (row B22)
+
+def put_up(sid, vid, at):
+    """A film a person posted on YouTube: its record there is finished, Instagram and Facebook are queued and go out like every other film's (settle)."""
+    _save(sid, "youtube", at, native_id=vid, state=DONE, checked=iso(at), note=PUT_UP)
+    for p in PLATFORMS:
+        if p != "youtube": _save(sid, p, at, state=QUEUED)
+
 def rule(sid, word=False):
     """LIST D (D1, D2; K13): THE RELEASE RULE, read fresh AT THE MOMENT a Short is sent, by every path that sends one (his Good or Approve, his silence,
     ready_sweep, his Post it, settle, the hand-over: all reach `_release`). '' = it may go out now; else why not, in plain words. A Short goes out
@@ -1144,6 +1153,7 @@ def rule(sid, word=False):
     try: hand = _by_hand(row)
     except Exception as e: log(f"release: Release_Sheet could not be read for {sid} ({scrub(e)[:120]})", "WARN", sid); return "the release records could not be read"
     if hand: return "it was posted by hand already"
+    if row.get("status") == SH.HAND_KEPT: return "a person posts it"
     if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
@@ -1178,7 +1188,7 @@ def _refuse(sid, why, now, word=False):
         if not str(r.get("native_id") or "").strip(): _save(sid, r["platform"], now, state=SKIPPED, checked=iso(now), note=f"not sent: {why}"[:300])
     log(f"Short {sid} is not sent: {why} (the release rule, asked at the moment of sending)", "WARN", sid)
     row = _short_row(sid) or {}; s = str(row.get("status") or "")
-    if word or s.startswith(("HELD", "FILE_HELD")): return
+    if word or s == "POSTED" or s.startswith(("HELD", "FILE_HELD")): return      # POSTED: a person put it up while it was queued here; it stays what it is
     try:
         upd = SP.keep_short(None, sid, why, fid=str(row.get("file") or "").replace("drive:", "")); upd.pop("file", None)
         store().update("Specials", "id", sid, upd)
@@ -1194,7 +1204,7 @@ def approved(sid, kept_ok=False):
     if not row: return f"{sid} not found"
     if _busy(records(sid)): return f"{sid} is approved and waits: {_left_alone(sid, row)['waiting']}"      # a tick is sending it at this moment: his tap changes nothing on its records
     from whatifs import shorts2 as SH
-    if row.get("status") == SH.TRIAL_KEPT or _by_hand(row): return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
+    if row.get("status") in (SH.TRIAL_KEPT, SH.HAND_KEPT) or _by_hand(row): return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
     now = now_utc(); why = rule(sid, word=kept_ok)
     if why:
         log(f"Short {sid} is not posted on a tap: {why} (the release rule, K13)", "WARN", sid)
