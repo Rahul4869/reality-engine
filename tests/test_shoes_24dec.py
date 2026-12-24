@@ -53,7 +53,7 @@ def test_every_line_is_the_papers_word_for_word_in_its_own_voice(n):
 def test_it_is_long_enough_to_be_let_out_and_no_second_of_it_is_too_full(n):
     st = tale(n); sec = ST.seconds(st); assert (sum(ST._words(l["say"]) for l in ST.spoken(st)), sec, len(ST.shots(st))) == PAPER[n][1]
     assert ST.LEN_S[0] + 0.3 <= sec <= 49 and sec == round(sum(x["seconds"] for x in ST.shots(st)), 1) and ST.shots(st)[0]["seconds"] >= ST.FIRST_S and max(x["seconds"] for x in ST.shots(st)) < 4.5      # a finished film under storyshort.HOLD_S[0] is held (storyshort.held); the words fit into the planned time
-    assert len(ST.filmed(st)) <= int(core.DEFAULTS["STORY_CLIPS"][0]) and len(ST.pictures(st)) <= ST.PICTURES
+    assert not ST.broken(ST.faults(st)) and (len(ST.filmed(st)), len(ST.pictures(st))) == {"shoes": (8, 9)}[n]      # two more than the price plans with (storyshort.PICTURES, STORY_CLIPS): a price holds no film (items 1312 and 1313)
 
 def test_the_first_film_pays_for_people_only_and_its_feet_are_moved_by_code():
     """Nine pictures and eight clips (the new opening is one more of each, help desk 4, 24 Dec): what no maker holds (feet that turn on the frame of the squeak, three things on one line) is laid together from drawn pieces (storylayer) and costs nothing."""
