@@ -657,6 +657,24 @@ def _old(wd):
         with open(os.path.join(wd, BACK)) as f: return not json.load(f).get("rooms")
     except (OSError, ValueError): return False
 
+def ahead_inr(st):
+    """The most the pictures of a story cost when all are bought, each looked at (ahead); its clips are left out."""
+    from whatifs import looks as LK, storyrun as STR
+    return rest_inr(st, {"clip": ST.filmed(st)}) * (1 + STR.look_inr() / (LK.plan_usd() * S("USD_INR", float)))
+
+def ahead(st, ep, wd):
+    """A16 (24 Dec 2026): the pictures of a story that waits for its turn, made now by the bought maker of pictures alone, looked at as in its film and kept where that film looks first (back, paid). Its first picture, and what is
+    drawn after it, stays the film's own: it is shown to a stranger (frame_zero). Returns how many are new; whatever stops it, what is whole is kept."""
+    os.makedirs(wd, exist_ok=True); back(st, wd); secs = [x["seconds"] for x in ST.shots(st)]; by = [StandIn(ep, wd)]; had, clips = paid(st, secs, wd); had.update(_whole(st, wd))
+    _counted(by, st, ep, had, dict.fromkeys(ST.filmed(st))); c = _count(ep)      # its clips are not this job's: their money is no part of what it may spend (rest_inr, StandIn._may)
+    after = lambda k: k == 1 or bool(ST.like(st, k)) and after(ST.like(st, k)); ks = [k for k in ST.pictures(st) if k not in had and not after(k)]
+    try:
+        if ks: _drawn(st, ks, ep, by, _pages(st, ep, wd, by, ks), {"looked": 0, "again": 0}, {}, had)
+    finally:
+        if new := set(c["picture"]) - set(had): _note_paid(st, wd, c["picture"], clips, secs, _paid_by(wd)); save(st, ep, wd)
+        for m in by: m.close()
+    return len(new)
+
 def _paid_by(wd):
     """(who made the clips that back() brought, were they made a second time already)."""
     try:

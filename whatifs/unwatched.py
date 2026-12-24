@@ -175,3 +175,45 @@ def hit_cards(live=()):
         NT.send("linkpack", f"'{name}' is a hit. One minute sends its viewers on to a second film: open https://studio.youtube.com/video/{yt}/edit , tap Related video, choose '{two[0]}' ({two[1]}) and save. Then tap Done.",
                 [("Done", "LINKED")], tier="now", default="the hit goes on without a second film under it", expires_h=24 * 7, dedupe_key=HIT_KEY + yt); out.append(yt)
     return out
+
+
+# ------------------------------------------------------------------ A16: the USD 40 a month of Google AI Ultra, used in full
+ULTRA_LAST_D = 4                # the days of a month in which what is left of the credit is known well enough
+
+def _ultra_left(now):
+    """Rupees of this month's Google credit that none of its films still needs. A film's part is the plan's, or the larger one that this month's films really took."""
+    from whatifs import governor as G, shorts2 as SH
+    from whatifs.org import finance as FIN
+    have = FIN.google_credit_inr(now); used = FIN.google_cover(now)
+    if have <= used: return 0.0
+    short, long_ = G.google_parts(); made = SH.made_this_month(now)
+    return have - used - G._shorts_owed(now, made) * max(short, used / made if made else 0.0) - G.long_kept(now) * long_
+
+def _to_draw(now):
+    """The first story that lies ready, was never begun and has no paid pictures - not the very next one: its own film may be in the making this hour."""
+    from whatifs import storyshort as ST
+    nxt = ST.first(now); had_ = {str(r.get("id")) for r in ST.rows("paid")}; laid = {x["id"] for x in ST.shelf(now)}; told = ST.past()
+    return next((st for st, had in ST._films(now) if nxt and st["id"] != nxt["id"] and not had and f"{st['id']}|paid" not in had_ and not (st["id"] in laid and ST._late(st, told))), None)
+
+def pictures_due(now=None):
+    """Has the month's Google credit room for the pictures of one more story? Only in its last ULTRA_LAST_D days, only while the credit counts (finance.google_credit_inr: his claim, his Yes of this month, no pause) and the month's
+    door is open, only for a story that lies ready: nothing is made to use it up. A try that brought nothing shuts it until tomorrow. Pays nothing."""
+    import calendar
+    from whatifs import sellers as SL, storypics as PICS, storyshort as ST
+    now = now or now_utc()
+    if not S("ULTRA_AHEAD_ON", bool) or calendar.monthrange(now.year, now.month)[1] - now.day >= ULTRA_LAST_D or str(S("ULTRA_AHEAD_SHUT") or "") == f"{now:%Y-%m-%d}" or not ST.on(): return False
+    room = _ultra_left(now)
+    if room <= 0 or not SL.door("pic_google")[0]: return False
+    st = _to_draw(now); return st is not None and room >= PICS.ahead_inr(st)
+
+def pictures_ahead(now=None):
+    """One story's pictures out of that room (storypics.ahead); the next look, an hour later, asks again with what they really cost. Never raises."""
+    import os
+    from whatifs import storypics as PICS
+    now = now or now_utc()
+    if not pictures_due(now): return 0
+    st = _to_draw(now); ep = f"AHEAD{now:%Y%m%d%H%M}"; n = 0
+    try: n = PICS.ahead(st, ep, os.path.join(core.WORK, ep))
+    except Exception as e: log(f"the pictures of a story ahead were not all made ({scrub(e)[:160]}): its film makes them", "WARN")
+    if not n: set_setting("ULTRA_AHEAD_SHUT", f"{now:%Y-%m-%d}")
+    log(f"{n} pictures of a story that waits were made from what was left of the month's Google credit"); return n
