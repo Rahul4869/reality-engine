@@ -1,6 +1,6 @@
 """Rows B22 and L36 (24 Dec 2026): a story film's FILE is put on the channel by a person, as private, for uploads by code get no first tries in the Shorts feed of a small channel. The pipeline makes and judges it, one short card carries its link, the pipeline
-finds the video, writes title, text, tags, cover and captions, opens it at its hour and sends it to Instagram and Facebook. Up to three films may wait; after POST_BY_HAND_H hours the pipeline uploads a film itself. Offline."""
-import re
+finds the video, writes title, text, tags, cover and captions, opens it at its hour and sends it to Instagram and Facebook. Up to five films may wait; after POST_BY_HAND_H hours the pipeline uploads the oldest one itself. A film a person posted whole is never written to. Offline."""
+import inspect, re
 import pytest
 from PIL import Image
 from whatifs import core, ladder as LAD, notify as NT, publicdoor as PD, publish as PUB, release as REL, shorts2 as SH, shown as SHOWN, specials as SPC, storyshort as ST
@@ -23,14 +23,14 @@ def judge(monkeypatch):
 @pytest.fixture
 def film(quick, judge, monkeypatch, setting):      # noqa: F811
     """A finished film of a day on which a person posts, and the channel as YouTube shows it: channel = [(id, title, when)]."""
-    setting("POST_BY_HAND_ON", "TRUE"); channel = []; monkeypatch.setattr(PUB, "uploads", lambda *a, **k: list(channel)); sent = []; monkeypatch.setattr(PUB, "yt_duration_s", lambda v: LONG.get(v, float(next(iter(rows_()))["sec"] or 0)))
+    setting("POST_BY_HAND_ON", "TRUE"); channel = []; monkeypatch.setattr(PUB, "uploads", lambda *a, **k: list(channel)); sent = []; monkeypatch.setattr(PUB, "yt_duration_s", lambda v: LONG[v] if v in LONG else float(next(iter(rows_()))["sec"] or 0))
     monkeypatch.setattr(SHOWN, "_ask", lambda ids: {v: {"status": {"privacyStatus": (PUB._fake_get("youtube", v).get("sent") or {}).get("status", {}).get("privacyStatus", "public")}, "snippet": {"publishedAt": core.iso(UP)}} for v in ids if v in [c[0] for c in channel]})
     for name in ("yt_upload", "ig_reel", "fb_reel"): monkeypatch.setattr(PUB, name, lambda *a, _n=name, _r=getattr(PUB, name), **k: sent.append(_n) or _r(*a, **k))
     r = TR.go(); assert r["ok"], r
     return r["id"], channel, sent
 
 def test_it_ships_switched_on_and_switched_off_nothing_of_it_is_seen(quick, judge):
-    assert core.DEFAULTS["POST_BY_HAND_ON"][0] == "TRUE" and core.DEFAULTS["POST_BY_HAND_H"][0] == "48"; r = TR.go(); assert r["status"].startswith("AWAITING") and SH.hand_cards(LATER) == 0 and cards() == [] and PD.may_start("short", LATER, form="D")[0]
+    assert core.DEFAULTS["POST_BY_HAND_ON"][0] == "TRUE" and core.DEFAULTS["POST_BY_HAND_H"][0] == "168"; r = TR.go(); assert r["status"].startswith("AWAITING") and SH.hand_cards(LATER) == 0 and cards() == [] and PD.may_start("short", LATER, form="D")[0]
 
 def test_the_card_comes_only_after_the_film_judges_yes_and_once(film):
     sid, _c, sent = film; assert row(sid)["status"] == SH.HAND_WAITS and SH.hand_cards(TR.NOW) == 0 and cards() == []      # nobody is asked to post a film the judge has not seen
@@ -41,9 +41,9 @@ def test_the_card_is_short_and_the_file_bears_the_films_title(film, monkeypatch)
     assert "drive.google.com/file/d/FILM1/view" in t and "PRIVATE" in t and len(t) < 420 and len(t.splitlines()) <= 3 and cards(sid)[0]["status"] == "OPEN"
     assert len(named) == 1 and named[0][0] == "FILM1" and named[0][1].endswith(".mp4") and not re.search(r'[\\/:*?"<>|]', named[0][1]) and PUB.plain(named[0][1][:-4]) == PUB.plain(title(sid))
 
-def test_up_to_three_films_may_wait_before_no_other_is_started(film, quick):      # noqa: F811
-    sid, *_ = film; assert PD.may_start("short", LATER, form="D")[0]; more = [dict(row(sid), id=f"SHX{i}") for i in (1, 2)]; core.store().append("Specials", more[:1]); assert PD.may_start("short", LATER, form="D")[0]
-    core.store().append("Specials", more[1:]); n = len(quick); spent = len(core.store().rows("Cost_Log")); r = TR.go(now=TR.NOW + TR.H(24)); assert not r["ok"] and r["skipped"] == "by_hand" and len(quick) == n and len(core.store().rows("Cost_Log")) == spent
+def test_up_to_five_films_may_wait_before_no_other_is_started(film, quick):      # noqa: F811
+    sid, *_ = film; assert PD.may_start("short", LATER, form="D")[0]; more = [dict(row(sid), id=f"SHX{i}") for i in (1, 2, 3, 4)]; core.store().append("Specials", more[:3]); assert PD.may_start("short", LATER, form="D")[0]
+    core.store().append("Specials", more[3:]); n = len(quick); spent = len(core.store().rows("Cost_Log")); r = TR.go(now=TR.NOW + TR.H(24)); assert not r["ok"] and r["skipped"] == "by_hand" and len(quick) == n and len(core.store().rows("Cost_Log")) == spent
     ok, why = PD.may_start("long", LATER); assert not ok and "by hand" in why
 
 def test_a_film_that_waits_for_a_person_is_a_made_film_everywhere(film):
@@ -126,12 +126,85 @@ def test_two_waiting_films_are_told_apart_and_none_is_taken_twice(ready):
     sid, channel, _s = ready; two = dict(row(sid), id="SHX1", title="What if you had one wish left"); core.store().append("Specials", [two]); private(channel, "VID 1"); assert SH.posted_by_hand(LATER) == 0      # both are as long: nobody knows which it is
     private(channel, title(sid), vid="Second_1234"); assert SH.posted_by_hand(LATER) == 1 and row(sid)["status"] != SH.HAND_WAITS and row("SHX1")["status"] == SH.HAND_WAITS
 
-def test_after_two_days_the_pipeline_uploads_it_itself(ready):
-    sid, _c, sent = ready; assert SH.posted_by_hand(TR.NOW + TR.H(47)) == 0 and row(sid)["status"] == SH.HAND_WAITS; SH.posted_by_hand(TR.NOW + TR.H(49)); assert row(sid)["status"] != SH.HAND_WAITS and cards(sid)[0]["status"] != "OPEN"
-    REL.settle(TR.NOW + TR.H(49)); assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED"
+def test_after_seven_days_the_pipeline_uploads_it_itself(ready):
+    sid, _c, sent = ready; assert SH.posted_by_hand(TR.NOW + TR.H(167)) == 0 and row(sid)["status"] == SH.HAND_WAITS; SH.posted_by_hand(TR.NOW + TR.H(169)); assert row(sid)["status"] != SH.HAND_WAITS and cards(sid)[0]["status"] != "OPEN"
+    REL.settle(TR.NOW + TR.H(169)); assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED"
 
 def test_a_file_put_up_just_before_that_is_found_and_not_sent_again(ready):
-    sid, channel, sent = ready; SH.posted_by_hand(TR.NOW + TR.H(49)); private(channel, SH.file_name(title(sid))[:-4]); REL.settle(TR.NOW + TR.H(49)); assert "yt_upload" not in sent and row(sid)["yt_id"] == VID
+    sid, channel, sent = ready; SH.posted_by_hand(TR.NOW + TR.H(169)); private(channel, SH.file_name(title(sid))[:-4]); LONG[VID] = float(row(sid)["sec"]); REL.settle(TR.NOW + TR.H(169)); assert "yt_upload" not in sent and row(sid)["yt_id"] == VID
 
-def test_in_a_pause_the_two_days_do_not_run_out(ready, setting):
-    sid, _c, sent = ready; setting("PAUSED", "TRUE"); SH.posted_by_hand(TR.NOW + TR.H(99)); assert row(sid)["status"] == SH.HAND_WAITS and cards(sid)[0]["status"] == "OPEN" and sent == []
+def test_in_a_pause_the_seven_days_do_not_run_out(ready, setting):
+    sid, _c, sent = ready; setting("PAUSED", "TRUE"); SH.posted_by_hand(TR.NOW + TR.H(199)); assert row(sid)["status"] == SH.HAND_WAITS and cards(sid)[0]["status"] == "OPEN" and sent == []
+
+def more(sid, n, h=24):
+    """n further finished films, one made every h hours after the first, each judged, with its card and its own title and length."""
+    out = []
+    for i in range(1, n + 1):
+        t = core.iso(TR.NOW + TR.H(h * i)); x = dict(row(sid), id=f"SHX{i}", ts=t, made=t, title=f"What if number {i} came to your door", sec=30.0 + 3 * i, script=f"The words of film {i}."); core.store().append("Specials", [x]); core.store().append("Ladder", [dict(LAD.row(sid), id=x["id"])]); PD.record(x["id"], "pass", {}, x["sha"], "v"); out.append(x["id"])
+    SH.hand_cards(TR.NOW)
+    for i, x in enumerate(out, 1): core.store().update("Owner_Actions", "id", cards(x)[0]["id"], {"created": core.iso(TR.NOW + TR.H(h * i))})
+    return out
+
+def test_only_the_oldest_goes_up_by_the_pipeline_and_the_others_wait_on(ready):
+    sid, *_ = ready; more(sid, 2); late = TR.NOW + TR.H(168 + 49); SH.posted_by_hand(late); assert [r["id"] for r in rows_()] == ["SHX1", "SHX2"]
+    SH.posted_by_hand(late + TR.H(1)); assert [r["id"] for r in rows_()] == ["SHX1", "SHX2"]      # while it is on its way no second one is sent: a person may still put them up
+    core.store().update("Specials", "id", sid, {"status": "POSTED"}); SH.posted_by_hand(late + TR.H(2)); assert [r["id"] for r in rows_()] == ["SHX2"]
+
+def test_two_reminders_a_film_and_never_two_messages_a_day(ready, monkeypatch, setting):
+    sid, *_ = ready; more(sid, 1, h=2); told = []; monkeypatch.setattr(NT, "_deliver_now", lambda r: told.append(r["episode_id"]) or True); at = lambda h: SH.hand_cards(TR.NOW + TR.H(h))
+    at(23); assert told == []
+    at(25); at(25.5); assert told == [sid]; at(27); assert told == [sid]      # the second film's day came two hours later: one message a day speaks for both
+    at(95); assert told == [sid]; at(97); at(99); at(130); at(160); assert told == [sid, sid]
+    setting("PAUSED", "TRUE"); core.store().update("Owner_Actions", "id", cards(sid)[0]["id"], {"count": "", "last_at": ""}); at(161); assert told == [sid, sid]      # nobody is pressed in a pause
+
+def test_two_videos_that_may_be_it_stand_on_its_card_and_nothing_is_written_or_sent(ready):
+    sid, channel, sent = ready; private(channel, "VID 1"); private(channel, "VID 2", vid="Second_1234"); first = cards(sid)[0]["text"]; assert SH.posted_by_hand(LATER) == 0
+    t = cards(sid)[0]["text"]; assert t.startswith(first) and len(t.splitlines()) == len(first.splitlines()) + 1 and VID in t and "Second_1234" in t
+    SH.posted_by_hand(TR.NOW + TR.H(169)); REL.settle(TR.NOW + TR.H(169)); assert row(sid)["status"] == SH.HAND_WAITS and sent == [] and PUB.yt_read(VID)["description"] == ""      # also after seven days: one of them is this film, a third copy would be a double
+    channel.pop(); assert SH.posted_by_hand(LATER) == 1 and not rows_()
+
+def test_one_video_that_may_be_two_films_is_told_on_both_cards(ready):
+    sid, channel, _s = ready; more(sid, 1, h=1); core.store().update("Specials", "id", "SHX1", {"sec": row(sid)["sec"]}); private(channel, "VID 1"); assert SH.posted_by_hand(LATER) == 0
+    assert all(VID in cards(x)[0]["text"] for x in (sid, "SHX1")) and title("SHX1") in cards(sid)[0]["text"]
+
+@pytest.mark.parametrize("when", ["at the seven days", "right before the upload"])
+def test_a_channel_that_cannot_be_read_is_never_sent_a_copy(ready, monkeypatch, when):
+    sid, channel, sent = ready; late = TR.NOW + TR.H(169)
+    if when.startswith("right"): SH.posted_by_hand(late)
+    monkeypatch.setattr(PUB, "uploads", lambda *a, **k: (_ for _ in ()).throw(OSError("no line"))); SH.posted_by_hand(late); REL.settle(late); assert "yt_upload" not in sent and row(sid)["status"] != "POSTED"
+
+def test_five_put_up_together_open_one_after_the_other(ready):
+    sid, channel, sent = ready; ids = [sid] + more(sid, 4, h=0.5); vids = {}
+    for i, x in enumerate(ids): vids[x] = f"Video_{i}_abc"; private(channel, title(x), vid=vids[x]); LONG[vids[x]] = float(row(x)["sec"])
+    seen = {}
+    for h in range(8, 24 * 6, 4):
+        now = TR.NOW + TR.H(h); SH.posted_by_hand(now); REL.settle(now)
+        for x in ids:
+            if x not in seen and PUB.yt_read(vids[x])["privacy"] == "public": seen[x] = h
+    at = [seen.get(x) for x in ids]; assert None not in at and at == sorted(at) and all(b - a >= 20 for a, b in zip(at, at[1:])) and "yt_upload" not in sent, at
+
+# ------------------------------------------------------------------ a film a person posted whole is never written to (help desk 4, 24 Dec 2026: film 1 is posted without any touch of the API, film 2 the new way, and their first days are laid side by side)
+WRITES = {"yt_set_paid": (True,), "yt_set_label": (True,), "yt_thumbnail": ("c.jpg",), "yt_captions": ("c.srt",), "yt_playlist": ("What if",), "yt_finish": ({"tags": ["a"]},), "yt_comment": ("Which door?",), "yt_set_title": ("Another title",), "yt_set_description": ("Another text",)}
+
+@pytest.fixture
+def whole(film):
+    """The film as a person posted it: public, with everything on it."""
+    sid, channel, sent = film; PD.sweep(TR.NOW, only=sid); channel.append((VID, title(sid), core.iso(UP))); PUB._fake_put("youtube", VID, sent={"snippet": {"title": title(sid), "description": "his text", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "public"}}); SH.posted_by_hand(LATER); return sid
+
+@pytest.mark.parametrize("name", sorted(WRITES))
+def test_nothing_writes_to_a_film_a_person_posted_whole(whole, monkeypatch, name):
+    put = []; monkeypatch.setattr(PUB, "_fake_put", lambda *a, **k: put.append(a)); assert not getattr(PUB, name)(VID, *WRITES[name]) and put == []
+    core.store().replace("Release_Sheet", []); assert not getattr(PUB, name)(VID, *WRITES[name]) and put == []      # the trial film: posted by hand, no record of a release
+
+def test_a_film_the_pipeline_opened_is_written_to_as_before(ready):
+    sid, channel, _s = ready; private(channel, title(sid)); SH.posted_by_hand(LATER); REL.settle(LATER); assert row(sid)["status"] == "POSTED" and PUB.yt_set_label(VID, True) and PUB.yt_set_title(VID, "Another title") and PUB.yt_comment(VID, "Which door?")
+
+def test_the_days_after_it_leave_the_whole_film_as_it_is(whole, monkeypatch, setting):
+    monkeypatch.setattr(REL, "probe", lambda p: {"w": 360, "h": 640, "sec": 40.0, "fps": 30.0}); setting("PAUSED", "FALSE"); setting("SHORT_OWN_COMMENT_ON", "TRUE"); put = []; real = PUB._fake_put; monkeypatch.setattr(PUB, "_fake_put", lambda p, v, **k: put.append((v, k)) or real(p, v, **k))
+    for h in (1, 5, 24, 30): REL.settle(LATER + TR.H(h)); SH.posted_by_hand(LATER + TR.H(h)); LAD.own_comment(LATER + TR.H(h))
+    assert [x for x in put if x[0] == VID] == [] and row(whole)["status"] == "POSTED"
+
+def test_every_function_that_changes_a_video_asks_first():
+    """A new one must ask too. Not asked: what takes a film back or deletes it, and the first words of a private one."""
+    free = {"yt_upload", "yt_delete", "yt_dress", "yt_set_privacy", "yt_schedule", "yt_reply"}; found = {n for n, f in vars(PUB).items() if n.startswith("yt_") and callable(f) and re.search(r"requests\.(put|post|delete)\(", inspect.getsource(f))}
+    assert found - free == set(WRITES) and all(hasattr(getattr(PUB, n), "__wrapped__") for n in WRITES)

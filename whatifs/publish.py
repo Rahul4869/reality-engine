@@ -1,6 +1,6 @@
 """Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, re, json, time, base64, hashlib
+import os, re, json, time, base64, functools, hashlib
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
@@ -14,6 +14,23 @@ def graph_version():
 def gv(): return f"https://graph.facebook.com/{graph_version()}/"
 
 # ---------------- YouTube ----------------
+def by_person(vid):
+    """Did a person post this film whole, as public (shorts2.posted_by_hand)? Then nothing of ours is written to it, ever. One a person put up as private is the pipeline's to finish."""
+    from whatifs import release as REL, storyshort as STY
+    recs = [r for r in store().rows(REL.TAB) if str(r.get("native_id") or "") == str(vid)]
+    if recs: return any(r.get("note") == REL.PUT_UP for r in recs)
+    return any(str(r.get("yt_id") or "") == str(vid) and r.get("status") == "POSTED" and STY.told(r) for r in store().rows("Specials"))
+
+def _hands_off(no):
+    """Help desk 4, 24 Dec 2026: every function that changes a video asks by_person first; a film posted whole stays as it was posted, and the caller gets `no`, its word for "not done"."""
+    def wrap(f):
+        @functools.wraps(f)
+        def ask(vid, *a, **k):
+            if by_person(vid): log(f"{vid}: a person posted this film whole: {f.__name__} writes nothing to it"); return no
+            return f(vid, *a, **k)
+        return ask
+    return wrap
+
 def clean_meta(title, description, tags):
     """v8.3: YouTube rejects '<' and '>' and over-long fields with a 400 AFTER all the money is spent (and a retry with the same plan fails the same way). Clean them first."""
     t = re.sub(r"\s+", " ", re.sub(r"[<>]", "", str(title or ""))).strip()[:100] or "Untitled simulation"
@@ -664,6 +681,7 @@ def yt_parts(body):
     """v12 DRIFT S7 step 20: the parts an upload body really carries, in this order - YouTube ignores a field whose part the request does not name."""
     return ",".join(p for p in ("snippet", "status", "paidProductPlacementDetails") if p in body)
 
+@_hands_off(False)
 def yt_set_paid(vid, on=None):
     """v12 DRIFT S7 step 20: set paidProductPlacementDetails on an uploaded video - videos.update with ONLY that part (about 50 quota units): the
     insert's fall-back and the release sheet's one repair. on = YT_PAID_PLACEMENT. True when set. Offline the faults refuse / ignore "paid" act as
@@ -681,6 +699,7 @@ def yt_set_paid(vid, on=None):
         return True
     except Exception as e: log(f"paid-placement update failed: {e}", "WARN"); return False
 
+@_hands_off(False)
 def yt_set_label(vid, on=True):
     """v9.3.1: set status.containsSyntheticMedia on an uploaded video (videos.update, about 50 quota units). True when set."""
     if FAKE:
@@ -804,6 +823,7 @@ def _thumb_fit(path):
         return out
     except Exception as e: log(f"thumbnail size not checked: {e}", "WARN"); return path
 
+@_hands_off(False)
 def yt_thumbnail(vid, path):
     """True = YouTube took the cover; False = it refused this one; None = this channel may not set covers yet (24 Dec 2026: a young channel before its phone check)."""
     path = _thumb_fit(path)                                                       # JOB 24 part C: never over YouTube's 2 MB, real or offline
@@ -821,6 +841,7 @@ def yt_thumbnail(vid, path):
     if r.status_code >= 400: log(f"thumbnail failed {r.status_code}: {r.text[:300]} (is the channel phone-verified?)", "WARN"); return None if r.status_code == 403 and "quota" not in r.text.lower() else False
     return True
 
+@_hands_off(False)
 def yt_captions(vid, srt_path):
     if FAKE:
         ok = "captions" not in (_fault("youtube", "refuse") or ())
@@ -837,6 +858,7 @@ def yt_captions(vid, srt_path):
     if r.status_code >= 400: log(f"captions failed {r.status_code}: {r.text[:300]}", "WARN"); return False
     return True
 
+@_hands_off(False)
 def yt_playlist(vid, name, description=""):
     if FAKE:
         ok = "playlist" not in (_fault("youtube", "refuse") or ())
@@ -893,6 +915,7 @@ def finish_fields(got, want):
     if tags and not got.get("tags"): out["tags"] = tags
     return {**out, **{k: "en" for k in ("language", "audio_language") if not got.get(k)}}
 
+@_hands_off(None)
 def yt_finish(vid, want):
     """23 Dec 2026 (his item 1200): fill in what a film on the channel still lacks (finish_fields) with ONE videos.update (50 quota units) of its snippet; the rest of it, its title included, goes back
     exactly as YouTube returned it. Returns the names set, [] = nothing was empty, None = not read or not taken."""
@@ -925,6 +948,7 @@ def yt_dress(vid, body):
     r = requests.put(YT + f"videos?part={parts}", headers=gheaders(), json={"id": vid, **body}, timeout=30); _yt_seen(r)
     if r.status_code >= 400: raise RuntimeError(f"YouTube did not take the words of {vid} ({r.status_code}: {r.text[:160]})")
 
+@_hands_off(None)
 def yt_comment(vid, text):
     """v12 V4b step 5 (memo 3.5, P23): what YouTube KEPT - the new comment's id (real: its answer's `id` on a 2xx), else None: refused, failed, or an
     empty text (nothing is posted; no caller may record a comment without an id). Offline the stand-in appends {"id", "text"} to the record's
@@ -1010,6 +1034,7 @@ def yt_views(vid):
         return int(c)
     except Exception as e: log(f"view count failed for {vid}: {e}", "WARN"); return None
 
+@_hands_off(False)
 def yt_set_title(vid, title):
     """v8.5: change ONLY the title of a published video (the packaging rescue). The rest of the snippet is sent back exactly as YouTube returned it."""
     if FAKE:                                                                    # JOB 24 part C: the stand-in sends what the real call sends and refuses as YouTube does
@@ -1054,6 +1079,7 @@ def yt_stats(ids):
         except Exception as e: log(f"stats read failed: {e}", "WARN")
     return out
 
+@_hands_off(False)
 def yt_set_description(vid, text):
     """v12 V4b step 5 (memo 3.5): change ONLY the description of a video - the `yt_set_title` pattern: the rest of the snippet, its title included, is
     sent back exactly as YouTube returned it. True when YouTube took it. Offline the stand-in records it (merged); the fault refuse "description"

@@ -128,7 +128,7 @@ def reason(now=None, start=None):
                  and not (r.get("status") == SH2.MAKING and (now - parse_iso(r["ts"])).total_seconds() < 3 * 3600)]      # one that is being made right now is no failure
         last = str(tries[-1].get("status") or "") if tries else ""
         if last.startswith("VOICE_WAITING"): return STOPS["voice"]
-        if last == SH2.HAND_WAITS: return "a finished film waits for a person to put its file on the channel", "Put its file up as private: the card of the film has the link. After two days the pipeline does it itself."
+        if last == SH2.HAND_WAITS: return "a finished film waits for a person to put its file on the channel", "Put its file up as private: the card of the film has the link. After seven days the pipeline does it itself."
         if last.startswith("UPLOAD_WAITING"): return "a finished Short could not be uploaded yet", ITSELF
         if last.startswith("POSTED"): return "a finished Short is uploaded and still waits for its last check before it may be seen", ITSELF
         bad = [r for r in tries if str(r.get("status") or "").startswith(("HELD", "FILE_HELD", "FAILED", SH2.MAKING))]
