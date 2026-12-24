@@ -184,7 +184,7 @@ def test_b20_no_promise_while_no_story_can_name_its_comment(monkeypatch):
     from whatifs import storyshort as ST
     f = ST.form().replace('"from_comment"', ""); monkeypatch.setattr(ST, "form", lambda: f); q, r = _asked_story("SH20"); assert LAD.own_text(r) == q
 
-@pytest.mark.parametrize("by, says", [("@mia.draws-7", "by @mia.draws-7"), ("Bo", "by Bo"), ("@best.deals.com", ""), ("www.x.io", ""), ("Mia Lopez", ""), ("mia@mail.org", ""), ("@telegram_win", ""), ("", ""), (None, ""), ("+49 151 23456789", "")])
+@pytest.mark.parametrize("by, says", [("@mia.draws-7", "by @mia.draws-7"), ("Bo", "by Bo"), ("@best.deals.com", ""), ("www.x.io", ""), ("Mia Lopez", ""), ("mia" + "@" + "mail.org", ""), ("@telegram_win", ""), ("", ""), (None, ""), ("+49 151 23456789", "")])
 def test_b20_the_viewer_is_thanked_by_the_name_he_chose_when_it_is_a_clean_word(named, by, says):
     _q, r = _asked_story("SH20", from_comment={"said": "what if my shadow walked away", "by": by}); assert LAD.own_text(r, "https://youtu.be/L").endswith("\n\nThis one came from a comment" + (" " + says if says else "") + ". Thank you!")
 

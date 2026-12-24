@@ -3,6 +3,10 @@ import copy, datetime as dt, json, os, shutil
 import cv2, numpy as np, pytest
 from whatifs import core, contract as CON, ladder as LAD, sellers as SL, shorts2 as SH, storycut as CUT, storylayer as LAY, storypics as SP, storyrun as STR, storyshort as ST, storyvoice as SV
 from tests.test_story_run import NOW, _ledger, _shorts, road, spoken      # noqa: F401 - fixture
+@pytest.fixture(autouse=True)
+def nothing_is_left_behind():
+    """What was read from the broken copies is forgotten: the next test of this process reads the shipped files."""
+    yield; LAY._moves.cache_clear(); LAY._piece.cache_clear()
 def _copy_shoes(tmp_path, monkeypatch):
     """A self-contained copy of shoes's story, cuts and pieces under tmp_path so tests can remove or break files."""
     src_pieces = os.path.join(os.path.dirname(LAY.file("shoes/floor.jpg")), "..")
