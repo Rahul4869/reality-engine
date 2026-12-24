@@ -35,8 +35,10 @@ def test_the_first_list_makes_them_and_the_set_knows_each_by_its_number(raw):
     assert SPL.next_story("SH9") is None and SPL.standing(p)[4] == ("made", "SH1") and SPL.standing(p)[1] == ("open", "")
     ST.keep(film("invisible"), "SH2"); _short("SH2", made="", status="FAILED (x)"); ST.keep(film("take-back"), "SH3"); _short("SH3", made="", status="")
     assert SPL.standing(p)[1] == ("open", "") and SPL.standing(p)[6] == ("making", "SH3")
-    for i in range(4, 4 + ST.FIRST_TRIES): ST.keep(film("invisible"), f"SH{i}"); _short(f"SH{i}", made="", status="FAILED (x)")
-    assert SPL.standing(p)[1] == ("lost", "")                                                               # the first list has passed it over: the long film no longer waits for it
+    for i in range(4, 3 + ST.FIRST_TRIES): ST.keep(film("invisible"), f"SH{i}"); _short(f"SH{i}", made="", status="FAILED (x)")
+    assert SPL.standing(p)[1] == ("open", "")                                                               # update 2 (storyshort.used_up): a film stopped from outside is no fault of the story
+    for i in range(3 + ST.FIRST_TRIES, 3 + ST.MOST_TRIES): ST.keep(film("invisible"), f"SH{i}"); _short(f"SH{i}", made="", status="FAILED (x)")
+    assert SPL.standing(p)[1] == ("lost", "")                                                               # MOST_TRIES films that ended for any reason: the first list has passed it over, the long film no longer waits for it
 
 def test_a_file_is_taken_although_its_first_film_was_told_before(raw, monkeypatch, tmp_path):
     ST.keep(film("boss"), "SH1"); monkeypatch.setattr(SPL, "DOOR", str(tmp_path)); (tmp_path / "one.json").write_text(json.dumps(of_films(raw))); monkeypatch.setattr(SPL, "faults", lambda p, before=(): [])

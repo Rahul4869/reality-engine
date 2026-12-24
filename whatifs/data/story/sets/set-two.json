@@ -48,7 +48,7 @@
   {
    "id": "MUM",
    "who": "his mother",
-   "voice": "",
+   "voice": "WOMAN",
    "words": "His mother: a small, round woman of about sixty-five, grey hair in a bun, warm light-brown skin, big dark-brown eyes with many laughter lines, thick grey eyebrows, small gold earrings, a SUNFLOWER-YELLOW knitted cardigan over a white blouse, a long dark-blue skirt, soft brown house shoes."
   },
   {
@@ -1260,7 +1260,7 @@
          "GRUBB"
         ],
         "place": "HALL",
-        "from": "6.11"
+        "from": "6.8"
        }
       ],
       "sound": {
@@ -1472,7 +1472,7 @@
          "YOU"
         ],
         "place": "BEDROOM",
-        "from": "6.13"
+        "from": "6.9"
        }
       ],
       "sound": {
@@ -1778,7 +1778,7 @@
          "YOU"
         ],
         "place": "FOUNTAIN",
-        "from": "4.9"
+        "from": "4.7"
        }
       ],
       "sound": {
@@ -2053,7 +2053,7 @@
          "YOU"
         ],
         "place": "SEAP",
-        "from": "7.4"
+        "from": "7.3"
        }
       ],
       "sound": {
@@ -2139,7 +2139,7 @@
          "YOU"
         ],
         "place": "TOWN",
-        "from": "7.9",
+        "from": "7.6",
         "clip": true
        }
       ],
@@ -2190,7 +2190,7 @@
          "MAYA"
         ],
         "place": "BALCONY",
-        "from": "7.12"
+        "from": "7.8"
        }
       ],
       "sound": {
@@ -2427,7 +2427,7 @@
          "MAYA"
         ],
         "place": "CINEMA",
-        "from": "3.6",
+        "from": "3.4",
         "clip": true
        }
       ],
@@ -2469,7 +2469,7 @@
          "YOU"
         ],
         "place": "WARD",
-        "from": "3.7"
+        "from": "3.4"
        }
       ],
       "sound": {
@@ -2715,7 +2715,7 @@
          "BISCUIT"
         ],
         "place": "YELLOWDOOR",
-        "from": "3.11"
+        "from": "3.8"
        }
       ],
       "sound": {
@@ -2774,7 +2774,7 @@
          "BISCUIT"
         ],
         "place": "YELLOWDOOR",
-        "from": "3.11",
+        "from": "3.8",
         "same": 51
        }
       ],
@@ -3200,7 +3200,7 @@
          "BISCUIT"
         ],
         "place": "BENCH",
-        "from": "5.11"
+        "from": "5.8"
        }
       ],
       "sound": {
@@ -3368,7 +3368,7 @@
          "BISCUIT"
         ],
         "place": "KITCHEN",
-        "from": "5.12",
+        "from": "5.9",
         "clip": true
        }
       ],

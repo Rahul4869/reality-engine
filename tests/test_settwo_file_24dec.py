@@ -28,8 +28,8 @@ def test_the_file_is_read_and_only_the_money_holds_it_until_the_machine_is_prove
 
 def test_the_files_give_set_one_first_and_set_two_after_it(p, setting, monkeypatch):
     for k, v in (("SET_ON", "TRUE"), ("STORY_ON", "TRUE"), ("PAUSED", "FALSE")): setting(k, v)
-    assert SPL.from_file() is None                                              # what they cost without the machine is over the most a film may cost
-    proven(monkeypatch); q = SPL.from_file(); assert q["id"] == "set-one"; SPL.keep(q)
+    q = SPL.from_file(); assert q["id"] == "set-one"; SPL.keep(q); assert SPL.from_file() is None      # set one is the recipe (Job 61) and needs no machine; set two costs more than the most a film may without it
+    proven(monkeypatch)
     q = SPL.from_file(); assert q["id"] == "set-two"; SPL.keep(q); r = SPL.current(); assert SPL.from_file() is None
     assert r["id"] in ("set-one", "set-two") and (r["id"] != "set-two" or r["film"]["script"]["beats"] == p["film"]["script"]["beats"])
 

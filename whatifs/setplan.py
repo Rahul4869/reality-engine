@@ -18,6 +18,10 @@ TRY_FILMS, PASSED_V = 4, 1500   # the first so many long films are tries, made w
 ANSWER_S = 120.0                # the one question is answered in the long film's last so many seconds, and nowhere before
 AIM_S = (500.0, 560.0)          # the length to write for; the cells SET_FILM_MIN_S and SET_FILM_MAX_S hold
 STAND_S = 6.0                   # one picture may stand so long before a cut or a camera that goes to another part of it
+RECIPE = (45, 12)               # THE ONE RECIPE (the desk, 24 Dec 2026): a long film buys 45 new pictures and 12 clips, the same price every month; every other shot moves by our own code (storytake, storylayer, storycut)
+ASK_AT = (1 / 3, 1 / 2)         # ONE ASK (item 1309): exactly one line of a long film asks the viewer for something, written into the story, between a third and a half of the way in
+OLD_SHOW = re.compile(r"\b(?:reality on trial|realityontrial|court(?:room|house)?s?|trials?|verdicts?|jur(?:y|ies|ors?)|judges?|gavels?|defendants?|prosecutors?|witness stand|objection|overruled|case files?|case closed|guilty|plaintiffs?|lawsuits?|the accused)\b", re.I)      # NO OLD SHOW (Job 61): no word of the court show the channel was before, in any text a viewer reads of a long film
+TAKEN = ("take", "near", "flip", "light")      # a shot's fields that take an earlier picture or clip again by code: read here, beside "same", for the wide film (_more)
 VIEWS = ("whole", "left", "middle", "right")      # where the camera stands in a picture that is not filmed: from the first to the second
 ALIKE = 0.5                     # two openings, heroes or circles that share so much of their telling words are one
 TRIES = 2 * ST.FIRST_TRIES      # a Short of the set: its own story so often as any story of ours, then another story in its place as often; then the set does without it
@@ -62,6 +66,8 @@ def read(raw):
     p["film"] = dict({k: ST._need(f.get(k), f"film.{k}", 240) for k in ST.FACT_KEYS}, topic_words=[str(w).lower() for w in ST._list(f.get("topic_words"), "film.topic_words", *ST.TOPIC_WORDS)], script=None,
                      parts=[{"name": ST._need(x.get("name"), f"part {k}: name", 60), "eyes": ST._need(x.get("eyes"), f"part {k}: eyes", 80), "because": ST._t(x.get("because"), 300), "what": ST._need(x.get("what"), f"part {k}: what", 900), "left_out": ST._t(x.get("left_out"), 300),
                              "mood": ST._pick(x.get("mood"), ST.MOODS, f"part {k}: mood"), **({} if any(whole) else {"seconds": ST._f(x.get("seconds"), 10, 200, f"part {k}: seconds"), "fresh": ST._f(x.get("fresh"), 0, 200, f"part {k}: fresh")})} for k, x in enumerate(parts, 1)])
+    t = f.get("thumb") if isinstance(f.get("thumb"), dict) else {}; words = " ".join(str(t.get("words") or "").split()[:3])
+    if isinstance(t.get("shot"), int) and t["shot"] >= 1 and words: p["film"]["thumb"] = {"shot": t["shot"], "words": ST._t(words, 40)}      # THE PLANNER'S THUMBNAIL: which shot's picture, which two or three words (setfilm.thumb)
     if any(whole): p["film"]["script"] = script(p, whole)
     else: p["film"].update({k: ST._need(f.get(k), f"film.{k}", 600) for k in ("line", "picture")})
     return p
@@ -78,7 +84,7 @@ def script(p, parts):
     h = head(p); ids = lambda some, *keys: {ST._id(v, "a name") for _k, b in some for x in [b, *[s for s in b.get("shots") or [] if isinstance(s, dict)]] for key in keys for v in (x.get(key) if isinstance(x.get(key), list) else [x.get(key)]) if v}
     for i in range(m):
         a, z = i * n // m, (i + 1) * n // m; some = flat[a:z]; who = ids(some, "figures") | {ST._id(l["who"], "who speaks") for _k, b in some for l in b.get("lines") or [] if isinstance(l, dict) and l.get("who")}; where = ids(some, "place")
-        bare = [dict(b, shots=[{k: v for k, v in s.items() if k != "same"} if isinstance(s, dict) else s for s in b.get("shots") or []]) for _k, b in some]
+        bare = [dict(b, shots=[{k: v for k, v in s.items() if k not in ("same", *TAKEN)} if isinstance(s, dict) else s for s in b.get("shots") or []]) for _k, b in some]
         try: got = ST.read(dict(h, figures=[f for f in p["figures"] if f["id"] in who] or p["figures"][:1], places=[x for x in p["places"] if x["id"] in where] or p["places"][:1], beats=bare))
         except ST.Unread as e: raise ST.Unread(f"the long film, its beats {a + 1} to {z}: {e}")
         for (k, b), y in zip(some, got["beats"]):
@@ -94,6 +100,9 @@ def _more(s, x, k):
     frm = ST._t(s.get("from"), 8); view = s.get("view") or ["whole"]; view = [view] if isinstance(view, str) else ST._list(view, f"shot {k}: view", 1, 2); at = f"the long film, shot {k}"
     if frm and not re.fullmatch(rf"[1-{SHORTS_MOST}]\.[1-9]\d?", frm): raise ST.Unread(f"{at}: from is '{frm}'; it is a Short and its beat, as 3.7, or empty")
     if s.get("same") not in (None, "", 0, False): x["same"] = ST._i(s["same"], 1, max(1, k - 1), f"{at}: same")
+    took = {"take": ST._pick(s.get("take"), (*ST.TAKES, ""), f"{at}: take", ""), "near": ST._t(s.get("near"), 80), "flip": s.get("flip") is True, "light": ST._pick(s.get("light"), (*ST.LIGHTS, ""), f"{at}: light", "")}      # taken again by code (storytake): only on a shot that stands on an earlier one
+    if any(took.values()) and not x.get("same"): raise ST.Unread(f"{at}: it takes an earlier picture again by code ({', '.join(c for c, v in took.items() if v)}) and names no earlier shot (same)")
+    if any(took.values()): x.update({c: v for c, v in took.items() if v}, take=took["take"] or "picture")
     x.update({"from": frm, "back": s.get("back") is True, "clip": s.get("clip") is True and s.get("back") is not True, "view": [ST._pick(v, VIEWS, f"{at}: view") for v in (view * 2)[:2]]})
     x["beside"] = ST._t(s.get("beside"), 8)
     if x["beside"] and (not re.fullmatch(rf"[1-{SHORTS_MOST}]\.[1-9]\d?", x["beside"]) or not frm or x["clip"] or x.get("same")): raise ST.Unread(f"{at}: beside is '{x['beside']}'; it is a second Short and its beat, as 2.4, on a shot that has from and no clip and no same")
@@ -120,6 +129,20 @@ def record(p, clock=None, made=None):
         out.append([round(c["start"], 2), round(c["end"], 2), f if f and (made is None or int(f.split(".")[0]) in made) else "", b])
         if len(ch) < part: ch.append([round(c["start"], 2), p["film"]["parts"][part - 1]["name"]])
     return {"shots": out, "chapters": ch}
+
+def old_show(*texts):
+    """The words of the old court show in these texts, [] = none."""
+    return sorted({m.group(0).lower() for t in texts for m in OLD_SHOW.finditer(str(t or ""))})
+
+def shown_texts(p):
+    """Every text a viewer reads or hears of a set's long film: its title, its question, its chapters, its spoken lines, the words of its thumbnail."""
+    f = p["film"]; fs = f.get("script") or {"beats": []}
+    return [p["title"], f["title"], p["question"]["ask"], f.get("line") or "", *(x["name"] for x in f["parts"]), *(l["say"] for b in fs["beats"] for l in b["lines"]), (f.get("thumb") or {}).get("words") or ""]
+
+def asks(fs, clock=None):
+    """[(the second it begins, the beat from 1, its words)] of every line that asks the viewer for something (storyshort.NO_ASK: subscribe, like, share, comment...)."""
+    clock = clock or planned(fs); at = {c["beat"]: c["start"] for c in reversed(clock)}
+    return [(at[k], k, l["say"]) for k, b in enumerate(fs["beats"], 1) for l in b["lines"] if ST.NO_ASK.search(l["say"])]
 
 def drawn(fs): return [k for k in ST.pictures(fs) if not ST.shots(fs)[k - 1]["beside"]]      # every picture that has to be made: one that a Short shows too is drawn again, wide, unless two of them stand side by side
 def clips(fs): return [k for k, x in enumerate(ST.shots(fs), 1) if x["clip"]]
@@ -189,12 +212,19 @@ def faults(p, before=()):
     for k, (x, c) in enumerate(zip(xs, clock), 1):      # one picture, one view: how long nothing new is to be seen
         now = None if x["clip"] or x["back"] or x["view"][0] != x["view"][1] else (ST.base(fs, k), x["view"][0]); run = c["end"] - c["start"] + (run if now and now == was else 0.0); was = now
         if now and run > STAND_S: add("stands", f"shot {k} stands still for {run:.0f} s; after {STAND_S:.0f} s there is a cut, a clip, or a camera that goes to another part of the picture (view)")
-    film = clips(fs)
+    film = clips(fs); asked = asks(fs, clock); written = bool(p["film"].get("tries"))      # what the long writer wrote, not a file of the desk's
+    if len(asked) > 1 or written and len(asked) != 1: add("ask", f"the long film asks the viewer {len(asked)} times; exactly once, written into the story" + (": " + "; ".join(f"'{w}' at {t:.0f} s" for t, _k, w in asked) if asked else ""))
+    for t, _k, w in asked[:1]:
+        if not ASK_AT[0] * sec <= t <= ASK_AT[1] * sec: add("ask", f"its one ask ('{w}') comes at {t:.0f} s; between {ASK_AT[0] * sec:.0f} and {ASK_AT[1] * sec:.0f} s (a third to a half of the film)")
+    if written and (len(drawn(fs)) > RECIPE[0] or len(film) > RECIPE[1]): add("recipe", f"{len(drawn(fs))} pictures and {len(film)} clips; the recipe of every long film is {RECIPE[0]} and {RECIPE[1]}: let a shot stand on an earlier picture (same, take) or put two moments of the Shorts side by side (beside)")
+    t = f.get("thumb") or {}
+    if t and not 1 <= t["shot"] <= len(xs): add("thumb", f"its thumbnail is shot {t['shot']}, and the film has {len(xs)} shots")
     if len(drawn(fs)) > S("SET_PICTURES_MOST", int): add("pictures", f"{len(drawn(fs))} pictures are drawn; at most {S('SET_PICTURES_MOST', int)}: let a shot take an earlier one's picture (same)")
     if len(film) > S("SET_CLIPS_MOST", int): add("clips", f"{len(film)} clips; at most {S('SET_CLIPS_MOST', int)}: keep them for the opening, the heroes and the turns")
     cost = SF.price(len(drawn(fs)), len(film), sec, SJ.shown_s(SJ.pieces(rec["chapters"], sec)), writing=bool(p["film"].get("tries")))["inr"]
     if cost > S("SET_COST_MAX_INR", float): add("money", f"its {len(drawn(fs))} pictures and {len(film)} clips make it cost Rs {cost:.0f}; Rs {S('SET_COST_MAX_INR', float):.0f} is the most: at most {SF.room(len(film), sec)} pictures. First put moments of the Shorts side by side (beside)")
     for u in ST.unsafe(fs): add("unsafe", f"the long film: {u}")
+    if bad := old_show(*shown_texts(p)): add("oldshow", f"the long film says {', '.join(repr(w) for w in bad)}: no word of the old court show, in no title, chapter, line or thumbnail")
     bad = ST.slop(ST.text(fs))
     if bad: add("slop", "the long film sounds like a machine: " + ", ".join(f"'{x}'" for x in dict.fromkeys(bad)))
     return out
@@ -263,6 +293,11 @@ def filmed(month=""):
     """How many long films of sets were made, in all or in a month ("202701")."""
     return sum(str(r.get("short_id") or "").startswith("SF" + month) for r in ST.rows(KIND))
 
+def month_room(now=None):
+    """How many more long films of sets this calendar month may still have: the cell SET_FILMS_MONTH and what the month's money and rules carry (governor.max_long_videos), less those made. Asked before a set is planned and before its film is made."""
+    from whatifs import governor as G
+    now = now or now_utc(); return max(0, min(S("SET_FILMS_MONTH", int), G.max_long_videos()) - filmed(f"{now:%Y%m}"))
+
 def go(p, state, now=None):
     """(may the second wave and the long film be made, why): by hand (the set's id in the cell SET_GO), as one of the first TRY_FILMS, else by rule() once the first wave's 48-hour numbers are in. Nobody is asked."""
     if p["id"] in [x.strip() for x in str(S("SET_GO") or "").split(",")]: return True, "let go on by hand"
@@ -307,18 +342,20 @@ THE LONG FILM is no row of the Shorts: it is the one story behind them, seen fro
 EACH SHORT is whole without the others: somebody who sees only this one laughs, aches or shivers and has an ending. It never says the answer, and never asks anybody to watch the long film. The six are DIFFERENT: another wish or dread, another place, another opening line and first picture, another mood.
 WHAT IT MAY COST: the long film has at most @@CLIPS@@ clips, and at most @@ALL@@ pictures in all, new ones and those that come back from a Short together. Plan it so.
 Write plain ASCII."""
-SCRIPT = """HAND IN one JSON object and nothing else: {"parts": [{@@BEAT@@}, one for each part you are asked for, in their order]}.
+SCRIPT = """HAND IN one JSON object and nothing else: {"parts": [{@@BEAT@@}, one for each part you are asked for, in their order], "thumb": {"shot": <the shot whose picture is the thumbnail: one idea, a face very large, no third thing>, "words": "TWO OR THREE WORDS on it"}}.
 Each part's beats are a story's beats, as above. A shot says besides:
  "from": "3.7" when beat 7 of Short 3 shows this very moment too (take the scene, seen from this film's side), else leave it out. "clip": true when it is filmed; everything else is a picture in which only the camera moves, and nobody in it is moved, so write it as a moment that can stand.
  "beside": "2.4" (with from) when beat 4 of Short 2 stands beside it, half the frame each, as those Shorts show them: it costs no picture. At most 6 seconds, never in the first minute, in the last one, within 8 seconds of a part's beginning, and never beat 1 of a Short. Write the shot out all the same.
  "view": ["whole", "left"] where the camera begins and ends in a picture that is not filmed: whole, left, middle, right. A picture that stands on one view for more than 6 seconds is dead. "same": <the number of an EARLIER shot of this film whose picture is taken again, counted through the whole film from 1>. "back": true (with same) when that shot's clip is played backwards.
-CLIPS go to the opening first, then to the heroes and to the turns. A new picture comes at least every 20 seconds. The whole film has at most @@ALL@@ pictures; shots with beside or same are none. The film is WIDE: write pictures for a wide frame, with somebody on the left and something on the right to go to.
+CLIPS go to the opening first, then to the shots where a face or a body must act. A new picture comes at least every 20 seconds. The whole film has at most @@ALL@@ pictures; shots with beside or same are none.
+ A shot with same may also say "take": "again" (that earlier shot's clip from its start), "held" (its last frame, the camera alone moves), "near": "one thing or face in it to go close to", "flip": true (its mirror), "light": "night" or "pale": all of it costs nothing.
+ONE ASK: exactly one line of the NARRATOR, between a third and a half of the film, asks the viewer to subscribe, as a joke of THIS story that could stand in no other film. No other line asks for anything, and nothing is written on a picture. The film is WIDE: write pictures for a wide frame, with somebody on the left and something on the right to go to.
 A voice tells it as one tells a friend: about 2.5 words a second, never more than 3, and in every part a moment without words. The narrator never says what the picture shows."""
 
 def _fill(t, p=None):
     from whatifs import setfilm as SF
     f = ST.form(); beat = f[f.index('"beats": ['):f.index("}]}\nTHE FORM OF THE FILM")] + "}]"; n = S("SET_CLIPS_MOST", int)
-    for k, v in (("BEAT", beat), ("HERO", HERO), ("VOICES", ", ".join(ST.VOICES)), ("WELLS", ", ".join(ST.WELLS)), ("MOODS", ", ".join(ST.MOODS)), ("AIM", f"{AIM_S[0]:.0f} to {AIM_S[1]:.0f}"), ("NEW", f"{100 * S('SET_NEW_MIN', float) + 15:.0f}"), ("CLIPS", n), ("ALL", min(S("SET_PICTURES_MOST", int), SF.room(n, sum(AIM_S) / 2)))): t = t.replace(f"@@{k}@@", str(v))
+    for k, v in (("BEAT", beat), ("HERO", HERO), ("VOICES", ", ".join(ST.VOICES)), ("WELLS", ", ".join(ST.WELLS)), ("MOODS", ", ".join(ST.MOODS)), ("AIM", f"{AIM_S[0]:.0f} to {AIM_S[1]:.0f}"), ("NEW", f"{100 * S('SET_NEW_MIN', float) + 15:.0f}"), ("CLIPS", min(n, RECIPE[1])), ("ALL", min(S("SET_PICTURES_MOST", int), RECIPE[0], SF.room(min(n, RECIPE[1]), sum(AIM_S) / 2)))): t = t.replace(f"@@{k}@@", str(v))
     return t
 
 def _order(p, s, old=None):
@@ -355,6 +392,7 @@ def from_file():
 
 def may_plan(now):
     """Is a new set planned now? A set in a file is taken at once. The writer plans one only when no hand-written story waits any more; a plan of his that did not hold is paid for all the same, so it is tried once in REST_H."""
+    if month_room(now) <= 0: return False      # the month carries no more long films (governor.max_long_videos): no set is planned whose film could not be made
     if from_file() is not None: return True
     if (ST.first(now) or {}).get("id") in {x["id"] for x in ST.first_list()}: return False      # the first list goes before the shelf, so a story of the shelf means that no hand-written one is left
     last = max((r["ts"] for r in ST.rows(TRY)), default=""); last = parse_iso(last); return not last or (now - last).total_seconds() >= REST_H * 3600
@@ -401,7 +439,9 @@ def write_film(p, ep, now=None):
             n = sum(len(b.get("shots") or []) for k in range(1, g[0]) for b in got.get(k, [])); before = got.get(g[0] - 1)
             ask = (f"THE SET'S PLAN:\n{plan_}\n\n{shorts}\n\n" + (f"THE PART BEFORE YOURS:\n{_js(before)}\n\n" if before else "") + f"WRITE parts {g[0]} to {g[-1]} of {len(parts)} now, each as long as the plan says. Your first shot is shot {n + 1} of the film."
                    + ((" YOUR LAST DRAFT:\n" + _js([{"beats": got[k]} for k in g if k in got]) + "\nWrite these parts once more and mend exactly this:\n" + "\n".join(f"- {x}" for x in mine)) if again else ""))
-            try: r = ST._list(ST._dict(_ask(form, ask, ep), "the answer").get("parts"), "parts", len(g), len(g)); got.update({k: ST._list(ST._dict(x, f"part {k}").get("beats"), f"part {k}: beats", 1, 16) for k, x in zip(g, r)})
+            try:
+                a = ST._dict(_ask(form, ask, ep), "the answer"); r = ST._list(a.get("parts"), "parts", len(g), len(g)); got.update({k: ST._list(ST._dict(x, f"part {k}").get("beats"), f"part {k}: beats", 1, 16) for k, x in zip(g, r)})
+                if isinstance(a.get("thumb"), dict) and isinstance(a["thumb"].get("shot"), int) and str(a["thumb"].get("words") or "").strip(): p["film"]["thumb"] = {"shot": a["thumb"]["shot"], "words": " ".join(str(a["thumb"]["words"]).split()[:3])}
             except (ST.Unread, ValueError) as e: log(f"set {p['id']}: parts {g[0]} to {g[-1]} could not be read: {scrub(str(e))[:160]}", "WARN", ep)
         try: q = dict(p, film=dict(p["film"], script=script(p, [got.get(k) for k in range(1, len(parts) + 1)]))); bad = _named(q, faults(q))
         except ST.Unread as e: bad = [str(e)]
