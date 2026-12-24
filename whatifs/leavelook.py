@@ -6,6 +6,7 @@
 from __future__ import annotations
 import datetime as dt, json, os, tempfile
 from whatifs.core import FAKE, S, iso, log, now_utc, parse_iso, scrub, store
+from whatifs import hitshape as HS
 
 LINE = "leave_look"              # the cost line's key
 MOMENT = "leave"                 # its place on the Short's record (column stranger)
@@ -13,7 +14,7 @@ LAST_N = 5                       # the answers the next story's writer reads
 IN_TOK, OUT_TOK, THINK = 600, 400, 1500      # an ESTIMATE: the question in, the answer and the thinking out (the film's seconds are priced on top: STRANGER_VIDEO_TOK_S)
 SYSTEM = ("You are a bored stranger scrolling short videos on a phone, thumb on the screen. You are given ONE video and nothing else: no title, no description, no script. "
           "Watch it with its sound, as it is. Answer ONLY from what you saw and heard. Return JSON only, exactly this form: "
-          '{"leave_s": <the ONE second at which you would swipe away; null when you would watch it to the end>, "why": "<why there, one short sentence>"}')
+          '{"leave_s": <the ONE second at which you would swipe away; null when you would watch it to the end>, "why": "<why there, one short sentence>", ' + HS.FORM + "}")      # JOB 62 part 2: the four answers a hit gets
 ASK = "The video is attached: at which second do you swipe away, and why?"
 FAKE_ANSWER = {"leave_s": None, "why": "Offline: nobody looked."}
 
@@ -54,7 +55,9 @@ def read(ans, secs=None):
         try: at = round(max(0.0, float(v)), 1)
         except (TypeError, ValueError): return {"status": "unread", "why": "its second could not be read", "answer": None}
         if secs and at > float(secs) + 1: return {"status": "unread", "why": "its second lies past the film's end", "answer": None}
-    return {"status": "read", "why": "", "answer": {"leave_s": at, "why": " ".join(str(ans.get("why") or "").split())[:160]}}
+    out = {"leave_s": at, "why": " ".join(str(ans.get("why") or "").split())[:160]}
+    if secs and (shape := HS.read(ans, secs)): out["shape"] = shape      # JOB 62 part 2: our film beside the week's hits
+    return {"status": "read", "why": "", "answer": out}
 
 def after_pass(sid, path=None, now=None):
     """ONE look at a story film the judge passed: the answer on its record, or None when it was not asked (no story, off, asked before, no money). Never raises, holds nothing."""
