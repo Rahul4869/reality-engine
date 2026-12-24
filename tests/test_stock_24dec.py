@@ -29,5 +29,6 @@ def test_a_film_is_made_every_day_until_four_wait(january, setting):
 def test_what_waits_goes_out_evenly_and_not_one_a_day(monkeypatch, setting, ahead, hours, waits):
     monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: False); _short(monkeypatch, setting, "SHST1"); core.store().update("Specials", "id", "SHST1", {"slate": f"{ST.MARK}shst1"})
     for k, v in (("STORY_FILMS_AHEAD", ahead), ("SHORTS_PER_MONTH", "12"), ("PUSH_ON", "FALSE"), ("STORY_ON", "TRUE"), ("LAST_MONTH_CAP", "13250")): setting(k, v)
+    from whatifs import makeup as MU; monkeypatch.setattr(MU, "_paid_for", lambda now: 8)      # money for eight more in the sixteen days left: no count ends a month (board row 5)
     _up("SHX", hours); assert REL._same_day("SHST1", NOW) is waits
     if waits: core.store().update("Specials", "id", "SHST1", {"follow_of": "SHX"}); assert REL._same_day("SHST1", NOW) is False      # the next film of a hit is that day's film
