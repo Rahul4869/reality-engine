@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "30b58b56d2349a7bf2f0a62dd98e6f3a1c8ffc786fd9cfc458c141b0fcb83a66",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "f73b9130292c4dcbbcad5cc93c72456ffab18245717d46b8c2fb1d83cf953529",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order
@@ -30,6 +30,7 @@ CARRIES = ("feeling", "sound", "object", "light", "figure", "place_in_frame")
 WPS = 3.0                       # the book's pace: about three words a second while somebody speaks, never faster
 ANYBODY = {"friends", "friend", "anyone", "anybody", "everyone", "everybody", "people", "someone", "somebody", "viewers", "viewer", "family", "others", "the", "a", "an", "my", "your", "his", "her", "their", "to", "all", "who", "likes", "it", "this", "and", "or", "of", "with"}      # words that name nobody in particular: a film is sent to ONE person (ruling 14)
 LEN_S = (42.0, 59.5)            # a story is never a minute long: a Short over one minute with a claimed song in it is blocked everywhere (YouTube Help 15424877); the finished film is HELD above it (storyvoice.speak, storyrun.seen)
+AIM_S = (45, 48)                # the ONE length the writer is asked for, in the book and in the form: that of our own sixteen (43 to 48 s), never under 45 (24 Dec 2026)
 HOLD_S = (40.0, 66.0)           # ... on paper: what runs longer than this cannot be spoken inside LEN_S by shorter pauses (storyvoice.PRESS); a finished film under its least is held (held)
 BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories of the first list have 11 to 13
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
@@ -398,7 +399,7 @@ def faults(st, past=()):
     from whatifs import storysound as SS
     from whatifs.org import shortseat as SEAT
     out = []; add = lambda code, say: out.append((code, say)); beats = st["beats"]; n = len(beats); sec = seconds(st); p = st["plant"]
-    if not HOLD_S[0] <= sec <= HOLD_S[1]: add("length", f"the story runs {sec:g} s; it must run {LEN_S[0]:g} to {LEN_S[1]:g}")
+    if not HOLD_S[0] <= sec <= HOLD_S[1]: add("length", f"the story runs {sec:g} s; it must run {AIM_S[0]} to {AIM_S[1]}")
     elif sec > LEN_S[1]: add("long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")
     if beats[0]["shots"][0]["seconds"] < FIRST_S: add("first_shot", f"the first shot lasts {beats[0]['shots'][0]['seconds']:g} s; 2.5 to 4 is right: one whole thing with the deed in it, and nothing cuts away before it ends")
@@ -531,13 +532,13 @@ THE FILM IS MADE OF AT MOST @@PICTURES@@ NEW PICTURES AND AT MOST @@CLIPS@@ CLIP
 what fell flies up again (back), what was funny comes back at the worst moment (again), a look goes on after the word (on), a breath stops (held), a face alone in the same picture (picture, near). Such a shot must MEAN something new where it stands, never fill. A clip lasts 5 seconds: a shot and those that go "on" with it share them.
 A LIFTED THING LIES ON ANOTHER PICTURE than the one it was cut from, or on its own old place, where it only shakes: else one sees it twice. It is one solid thing or one person, free of all others there: no smoke, water, glass, light or crowd, nothing one sees through. It costs nothing.
 A new picture is a clip when a person is seen in it for longer than a second, unless it says take "picture"; nobody stands still in a picture for more than 4 seconds.
-COUNT BEFORE YOU HAND IT IN: 43 to 48 seconds in all and @@WORDS@@ spoken words; 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that are clips of their own; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
+COUNT BEFORE YOU HAND IT IN: @@LENGTH@@ seconds in all and @@WORDS@@ spoken words; 2.1 to 2.4 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that are clips of their own; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.5 to 4 seconds: ONE whole thing, large, with the deed of the title already going on in it; nothing cuts away before it ends. The pictures hold no writing. Write plain ASCII."""
 
 def form():
     from whatifs import storysound as SS
     f = FORM
-    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("LIFTED", (LIFT.MOST,)), ("EFFECTS", FX.EFFECTS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (most_clips(),)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
+    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("LIFTED", (LIFT.MOST,)), ("EFFECTS", FX.EFFECTS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (most_clips(),)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",)), ("LENGTH", (f"{AIM_S[0]} to {AIM_S[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 
 def cast():

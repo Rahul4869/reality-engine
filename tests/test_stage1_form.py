@@ -8,7 +8,7 @@ from tests.test_story_write import asked, codes, raw      # noqa: F401 - fixture
 
 def test_the_book_is_the_paper_with_its_newest_rules():
     b = " ".join(ST.book().split()); assert all(t in b for t in ("BUT NOW (trouble) - SO YOU (what he does about it)", "YOU are the one who does it, from the first word", "FIRST SENTENCE = what somebody DOES this second", "THE TITLE QUESTION comes back in the middle"))
-    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "30b58b56d2349a7bf2f0a62dd98e6f3a1c8ffc786fd9cfc458c141b0fcb83a66"
+    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "f73b9130292c4dcbbcad5cc93c72456ffab18245717d46b8c2fb1d83cf953529"
 
 def test_the_form_is_one_narrator_a_chain_and_a_last_line_that_answers_the_first_and_it_wins_over_the_book():
     f = " ".join(ST.form().split()); at = f.index("THE FORM OF THE FILM"); t = f[at:at + 900]
@@ -21,10 +21,10 @@ def test_the_first_shot_stands_two_and_a_half_seconds_at_least_and_a_shorter_one
     x["seconds"] = 1.9; st = ST.read(r); assert not [say for say in ST.broken(ST.faults(st)) if "first shot" in say] and "first_shot" not in ST.BROKEN
 
 def test_a_film_lasts_42_to_59_seconds_at_the_pace_of_the_niche(monkeypatch):
-    f = " ".join(ST.form().split()); assert "43 to 48 seconds in all and 100 to 110 spoken words" in f and "2.5 to 2.6 words a second over the whole film" in f and "about 3 words a second while somebody speaks" in f and "45 seconds" not in f and ST.WPS == 3.0
+    f = " ".join(ST.form().split()); assert "45 to 48 seconds in all and 100 to 110 spoken words" in f and "2.1 to 2.4 words a second over the whole film" in f and "about 3 words a second while somebody speaks" in f and "45 seconds" not in f and ST.WPS == 3.0
     st = ST.read(raw())
     for want, code in ((42.2, []), (40.0, []), (39.9, ["length"])):
-        monkeypatch.setattr(ST, "seconds", lambda st: want); found = ST.faults(st); assert [c for c, _s in found if c in ("length", "long")] == code and any("must run 42 to 59.5" in say for say in ST.broken(found)) is bool(code), want
+        monkeypatch.setattr(ST, "seconds", lambda st: want); found = ST.faults(st); assert [c for c, _s in found if c in ("length", "long")] == code and any("must run 45 to 48" in say for say in ST.broken(found)) is bool(code), want
 
 
 # ------------------------------------------------------------------ the chain and the last line

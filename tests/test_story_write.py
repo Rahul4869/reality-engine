@@ -405,7 +405,7 @@ def test_the_general_answer_is_asked_again_in_the_one_rewrite_and_never_holds(as
     assert all(s["send_to"].count(":") == 1 and "send_to" not in codes(s) for s in ST.first_list())
 
 def test_the_pace_is_the_books_about_three_words_a_second(monkeypatch):
-    assert ST.WPS == 3.0 and "about 3 words a second" in ST.form() and "2.5 to 2.6 words a second over the whole film" in ST.form() and "About 3 words a second while he speaks" in ST.book() and "2.6" not in ST.book() and "2.6" not in ST._file("CRITIQUE.md")
+    assert ST.WPS == 3.0 and "about 3 words a second" in ST.form() and "2.1 to 2.4 words a second over the whole film" in ST.form() and "About 3 words a second while he speaks" in ST.book() and "2.6" not in ST.book() and "2.6" not in ST._file("CRITIQUE.md")
     r = raw(); s = sum(x["seconds"] for x in r["beats"][4]["shots"]); fits = int(3.0 * s); r["beats"][4]["lines"] = [dict(r["beats"][4]["lines"][0], say="word " * fits)]; assert "words" not in codes(ST.read(r))
     r["beats"][4]["lines"][0]["say"] = "word " * (fits + 3); assert "words" in codes(ST.read(r))
 
@@ -427,7 +427,7 @@ def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
     with pytest.raises(ST.Unread, match="begins on shot 5"): ST.read(raw)
 
 def test_the_writer_is_told_the_length_and_what_the_cut_film_taught():
-    f = ST.form(); assert "43 to 48 seconds in all and 100 to 110 spoken words" in f and "45 to 70 seconds" not in f + ST.book() and "never longer than 59.5" in ST.book()
+    f = ST.form(); assert "45 to 48 seconds in all and 100 to 110 spoken words" in f and "45 to 70 seconds" not in f + ST.book() and "Shorts of 45 to 48 seconds, never shorter" in ST.book()
     for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "never two shots in a row that show nobody", "where each hand is", '"shot":'): assert say in f, say
 
 def test_a_figure_that_only_one_shot_names_is_in_no_other_picture_of_its_beat():

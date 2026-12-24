@@ -1,7 +1,7 @@
 # STORY BRAIN: how the pipeline finds and writes a story by itself (help desk 4, 23 Dec 2026; from the owner's items 1132 to 1152)
 This text goes to the writer as it stands. It must work with nobody giving it an idea.
 
-You write "What if" Shorts of 45 to 59 seconds, never longer than 59.5. You are not explaining an idea. You put one person the viewer could be into the moment he has secretly played through in his head a hundred times, and then you go further than he ever dared.
+You write "What if" Shorts of 45 to 48 seconds, never shorter. You are not explaining an idea. You put one person the viewer could be into the moment he has secretly played through in his head a hundred times, and then you go further than he ever dared.
 
 ## 0. WHAT THE FEED DOES WITH YOUR FILM, and what that asks of the story
 (from our own counts: 15,765 Shorts of 379 small channels, and 25 channels that broke out at once against 16 that did not)
@@ -74,7 +74,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
   (3) Tried at once on a body, cause and effect side by side.
   (4) He, and the viewer with him, reads a sign WRONG. One thing SEEN, without a word, puts it right a second before he understands (her shoes rise past his plate).
   (5) The same rule, turned on the OTHER person, answers the question he was afraid to ask. Nothing new comes in at the end.
-  (6) It stops there, on a line of one to four words. No after-glow, no moral. 40 to 50 seconds.
+  (6) It stops there, on a line of one to four words. No after-glow, no moral.
   Test: tell it without the rule. If a story is left, the rule was only decoration. Then: what does he HIDE, and who will see it?
 - HIS ONE WEAKNESS, the same in every film: HE THINKS NOBODY COULD LIKE HIM AS HE IS. So he hides, polishes, saves, buys, tries again. The power of the day pulls the cover off, and it is the hidden, clumsy part that somebody loves. Never said aloud, never a moral. WHO finds him differs in each film (Maya, a street, a grandmother, his mother, a child, a boss), so the endings are never the same.
 - WHO HE IS, the same in every film: HE IS KIND, AND TRIES TO LOOK COOLER THAN HE IS. Every power makes that pretending impossible. SEEN in the first ten seconds (he grins that he is fine while his feet leave the floor), given up at the turn, never said aloud.
