@@ -443,6 +443,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     if any(q.get("video_key") == key for q in st.rows(QUEUE)): return None
     hours = max(1.0, min(FOLLOWUP_MOST_H, S("FOLLOWUP_WITHIN_H", float))); due = now + dt.timedelta(hours=hours)
     st.append(QUEUE, [{"ts": iso(now), "video_key": key, "status": "ORDERED", "plan": "1 follow-up Short", "left": 1, "due": iso(due), "done": ""}])
+    age = f"{int(mark)} hours" if mark <= 74 else f"{round(mark / 24)} days"      # row 21 (24 Dec 2026): a late hit is told in days
     rel = f"{views / base:.1f} times the usual {int(base)}" if base else f"{int(views)} views (no history yet; the line is {int(line)})"
     try:
         from whatifs.org import runner as ORG, memos as MEM
@@ -451,7 +452,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
                        "body": {"window": "breakout", "video": str(key)[:60], "metrics": {"views": int(views), "usual": int(base or 0), "multiple": mult, "mark_h": int(mark)},
                                 "changes": [f"one follow-up Short is due by {iso(due)}"]},
                        "dedupe_key": f"ladder|winner|{key}",
-                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}" if int(mark) in (24, 48) else f"Snapshots:{yt_id}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
+                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}" if int(mark) in (24, 48) else f"{'Snapshots' if mark <= 74 else 'Lifetime'}:{yt_id}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import notify as NT, publicdoor as DOOR, push as PU, shorts2 as SH
@@ -461,7 +462,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
         pays = ("a planned Short due that day tells it and costs nothing extra, else an extra one is " if short else "") + "paid from " + pot
         daily = "" if not days else f", then one a day for {days} days in all, as far as the month's money pays the extra ones" if PU.on(now) else f", then the planned Shorts of its {days} days tell new subjects for these viewers too"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is "
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {age}. ONE follow-up Short in the same format with a new subject is "
                 + ("ordered, but no Short is made before a joined ten-second scene made you feel it (then the cell SCENE_FELT_OK on your Sheet is TRUE). " if shut else f"being made within {int(hours)} hours ({pays}){daily}. Nothing to do; ")
                 + f"Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],

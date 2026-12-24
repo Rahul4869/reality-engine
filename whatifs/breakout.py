@@ -184,6 +184,17 @@ def hits(vids, views, now):
         if LAD.order_followup(key, y, float(views[y]), base, max(1, int((now - parse_iso(pub)).total_seconds() // 3600)), now): out.append(key)
     return out
 
+LATE_DAYS = 30                 # row 21 (24 Dec 2026): a Short may take off weeks after it went up; to this age it is followed like one that did at once
+
+def late_hits(now):
+    """hits() for our Shorts that are older than the monitor's window, to LATE_DAYS, by the counts tab Lifetime holds (no call): the seven days run from the order. Returns the ids ordered."""
+    from whatifs import lifetime as LIFE
+    line = S("HIT_VIEWS", float); far = {y for _k, y in LIFE.shorts_at(line)} if line > 0 else set(); vids, views = [], {}
+    for r in store().rows(LIFE.TAB) if far else []:
+        t = parse_iso(r.get("published")); y = str(r.get("yt_id") or "")
+        if y in far and t and S("BREAKOUT_WINDOW_H", float) + 26 < (now - t).total_seconds() / 3600 <= LATE_DAYS * 24: vids.append((str(r.get("video_key") or ""), y, r["published"], "short")); views[y] = LIFE.counted(r)
+    return hits(vids, views, now)
+
 def monitor(now=None):
     """Called by the tick. Records the public views at the 24-hour and the 48-hour mark (real-time: YouTube's own numbers are 48 to 72 hours late).
     A LONG video at BREAKOUT_MULT times the usual 48-hour views gets ONE card with follow-ups to approve. A standalone SHORT that is a winner at
@@ -192,6 +203,8 @@ def monitor(now=None):
     if not S("BREAKOUT_MONITOR_ON", bool): return []
     now = now or now_utc(); st = store()
     rows = {r.get("yt_id"): r for r in st.rows("Monitor48")}
+    try: late_hits(now)
+    except Exception as e: log(f"the older films were not looked at for a late hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     vids = _recent_videos(now)
     if not vids: return []
     views = _views([v[1] for v in vids])
