@@ -433,3 +433,19 @@ def test_the_tick_sends_the_card_of_a_hit(films, setting, monkeypatch):
     monkeypatch.setattr(BR, "_recent_videos", lambda now: [("SH1", "AAAAAAAAAAA", _z(T0 - DAY), "short")]); monkeypatch.setattr(BR, "_views", lambda ids: {"AAAAAAAAAAA": 21000}); monkeypatch.setattr(BR, "hits", lambda *a: [])
     with _at(T0): BR.monitor(T0)
     assert [r["dedupe_key"] for r in _cards("linkpack")] == ["linkpack|hit|AAAAAAAAAAA"]
+
+
+# ------------------------------------------------------------------ GAP_B 13 and 19: a restored Sheet does not bring the old channel back
+def test_the_shipped_values_are_the_new_channels():
+    from whatifs import truth
+    off = ("JURY_COMMENT_ON", "CTA_JURY_ON", "VIEWER_QUESTIONS_ON", "MAKER_LINE_ON", "WEEK_PICK_ON", "IG_TRIAL_REELS_ON", "VOICE_TRIAL_ON")
+    assert {k: core.DEFAULTS[k][0] for k in off} == dict.fromkeys(off, "FALSE") and core.DEFAULTS["STORY_ON"][0] == "TRUE"
+    assert core.DEFAULTS["CHANNEL_NAME"][0] == truth.PERSONAL[-1] and "Trial" not in core.DEFAULTS["CHANNEL_NAME"][0]
+
+
+def test_what_the_departments_remember_is_the_new_kind_of_film():
+    d = json.load(open("whatifs/org/seed/owner.json", encoding="utf-8")); rows = {r["key"]: r for r in (d["items"] if isinstance(d, dict) else d)}
+    c = rows["owner.concept"]; said = c["title"] + c["summary"]; assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
+    assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
+    from whatifs.org import palace as PAL
+    assert PAL.seed_issues() == [], "an item its own check refuses reaches no department"

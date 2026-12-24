@@ -12,7 +12,7 @@ REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENF
 # name and any private word are read at build time from a file outside the tree (tools/package.py build(private=...)). The baseline is the counted places that
 # still hold the name: INTERNAL ones (a comment, a docstring, the docs checker's own data, a test that pins the show) - every place that SHOWS the name reads
 # the cell CHANNEL_NAME. It may only shrink: an entry above the real count fails, and so does a sum above the ceiling.
-PERSONAL = ("Reality on Trial", "RealityOnTrial")
+PERSONAL = ("Reality on Trial", "RealityOnTrial", "What If One Day")
 PERSONAL_BASELINE = {
     "CLAUDE.md": 1,
     "docs/CURRENT/CONCEPT.md": 1,
@@ -26,9 +26,9 @@ PERSONAL_BASELINE = {
     "whatifs/__init__.py": 1,
     "whatifs/core.py": 3,
     "whatifs/show.py": 1,
-    "whatifs/truth.py": 4,
+    "whatifs/truth.py": 3,
 }
-PERSONAL_BASELINE_MAX = 25
+PERSONAL_BASELINE_MAX = 24
 # (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
 SCAN_BASELINE = {
     ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),
@@ -48,7 +48,7 @@ I = re.I
 # Later batches append here (a concept the Council retires is banned everywhere on the next run). Never delete a rule: retired stays retired.
 RETIRED = [
     {"id": "brand_what_ifs", "pattern": r"\bWhat[ -]Ifs\b|\bWhatIfs\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
-     "truth": "the brand is Reality Engine and the show is Reality on Trial"},
+     "truth": "the brand is Reality Engine; the show's name is the cell CHANNEL_NAME"},
     {"id": "old_month_cap", "pattern": r"(?:₹|\bRs\.?|\bINR)\s?4,?[07]00\b", "flags": 0, "unless": r"top-up|approved|rest of (the month|November)", "scopes": ("docs", "prompts"),
      "truth": "the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Google AI Ultra's Rs 6,500 inside it from January 2027 (his items 814 and 830, 18 Dec 2026), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226"},
     {"id": "kling_v3_path", "pattern": r"kling-video/v3/standard", "flags": I, "unless": None, "scopes": ("docs", "prompts"),
@@ -62,7 +62,7 @@ RETIRED = [
     {"id": "technique_library_core", "pattern": r"Technique_Library", "flags": 0, "unless": r"outlier", "scopes": ("docs",),
      "truth": "Technique_Library is the outlier-video library; the learning core uses Technique_Evidence"},
     {"id": "case_file_you", "pattern": r"CASE FILE:? YOU", "flags": I, "unless": r"parked|not adopted|not current|R&D proposal", "scopes": ("docs", "prompts"),
-     "truth": "the concept is Reality on Trial; CASE FILE: YOU is parked and may return only as an R&D proposal that wins in the Council"},
+     "truth": "CASE FILE: YOU is parked and may return only as an R&D proposal that wins in the Council"},
     {"id": "master_build_plans", "pattern": r"MASTER_BUILD|\bv9_2\b", "flags": 0, "unless": None, "scopes": ("docs", "prompts"),
      "truth": "the plan is the v12 Organisation build (BUILD_STATE.md of the build folder)"},
     {"id": "history_pointer", "pattern": r"KERNEL\.md|CHANGES\.md|DECISIONS\.md|PROMPT_LAPTOP_CHANGE|OWNER_LAPTOP_CHANGES", "flags": 0, "unless": r"ARCHIVE|HISTORICAL|history", "scopes": ("docs", "prompts"),

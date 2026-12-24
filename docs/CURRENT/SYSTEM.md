@@ -37,14 +37,14 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Follow only `docs/CURRENT/` and `CLAUDE.md`. `docs/ARCHIVE/` is history: never follow it.
 - Version labels and rule numbers inside code comments are history labels, not instructions.
 - Retired concepts (18 rules). Naming one in a current doc, a module docstring or a prompt fails Plan Guard, the tests and check `docs_current`:
-  - `brand_what_ifs`: the brand is Reality Engine and the show is Reality on Trial.
+  - `brand_what_ifs`: the brand is Reality Engine; the show's name is the cell CHANNEL_NAME.
   - `old_month_cap`: the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Google AI Ultra's Rs 6,500 inside it from January 2027 (his items 814 and 830, 18 Dec 2026), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226.
   - `kling_v3_path`: the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists.
   - `kling_25_hero`: the hero clip model is picked by value from the table CLIP_MODELS (whatifs/clips.py): the best-ranked model the month's plan can pay; older Kling models exist only as fallback rungs of MODEL_LADDERS.
   - `table_read_room`: the writers' room is v2 (diverse drafts + blind cross-family jury + one checklist revision); the table read belongs to the optional room v1.
   - `life_layer_active`: the breathing warp is OFF (measured ineffective); the world particle layer replaced it.
   - `technique_library_core`: Technique_Library is the outlier-video library; the learning core uses Technique_Evidence.
-  - `case_file_you`: the concept is Reality on Trial; CASE FILE: YOU is parked and may return only as an R&D proposal that wins in the Council.
+  - `case_file_you`: CASE FILE: YOU is parked and may return only as an R&D proposal that wins in the Council.
   - `master_build_plans`: the plan is the v12 Organisation build (BUILD_STATE.md of the build folder).
   - `history_pointer`: the only docs to follow are in docs/CURRENT (start at docs/CURRENT/SYSTEM.md).
   - `kernel_rule_number`: the numbered kernel rules are history; current rules are the checks listed in docs/CURRENT/ENFORCEMENT_MATRIX.md.
