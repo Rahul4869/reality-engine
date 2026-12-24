@@ -149,6 +149,15 @@ def test_v1_timestamps_of_both_documented_shapes_and_the_audio_tags_taken_out():
     assert EL.map_units([("x", 0, 1)] * 5, [["The", "Moon", "falls"], ["far", "away", "now", "here"]]) is None      # timings that do not fit: not used
 
 
+def test_the_real_replys_word_times_come_in_pieces_and_are_read_as_one():
+    """24 Dec 2026: a real reply of elevenlabs/tts/eleven-v4 through fal, as it came (every one of 29 kept since 22 Dec has this shape): a LIST of pieces, each with its characters and their times. Not one word was read from it: the lines of a
+    narration were cut at its pauses, 24 of 103 of them in the wrong place (a line's last words went to the next line)."""
+    ts = [{"characters": list("[tearful] They point at"), "character_start_times_seconds": [0.0, 0.069, 0.086, 0.103, 0.12, 0.137, 0.149, 0.16, 0.171, 0.206, 0.24, 0.28, 0.32, 0.36, 0.4, 0.48, 0.528, 0.576, 0.624, 0.672, 0.72, 0.8, 0.92], "character_end_times_seconds": [0.069, 0.086, 0.103, 0.12, 0.137, 0.149, 0.16, 0.171, 0.206, 0.24, 0.28, 0.32, 0.36, 0.4, 0.48, 0.528, 0.576, 0.624, 0.672, 0.72, 0.8, 0.92, 1.04]},
+        {"characters": list("... Tom"), "character_start_times_seconds": [1.04, 1.227, 1.413, 1.6, 1.6800000000000002, 1.8130000000000002, 1.947], "character_end_times_seconds": [1.227, 1.413, 1.6, 1.6800000000000002, 1.8130000000000002, 1.947, 2.08]},
+        {"characters": list("."), "character_start_times_seconds": [2.08], "character_end_times_seconds": [2.4]}]
+    w = EL.word_list(ts); assert [x[0] for x in w] == ["They", "point", "at...", "Tom."] and w[0][1] == 0.24 and all(a[2] <= b[1] + 0.05 for a, b in zip(w, w[1:]))
+    assert [[x[0] for x in l] for l in EL.map_units(w, [["They", "point", "at..."], ["Tom."]])] == [["They", "point", "at..."], ["Tom."]] and EL.word_list([{"alignment": x} for x in ts]) == w
+
 def test_v1_no_timestamps_still_cuts_the_lines_and_keeps_elevenlabs(tmp_path, fal, monkeypatch):
     real = EL._fake
     monkeypatch.setattr(EL, "_fake", lambda mid, args: dict(real(mid, args), timestamps=None))
