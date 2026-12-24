@@ -46,7 +46,7 @@ def whole(): return raw_set()
 @pytest.fixture
 def raw(whole): return copy.deepcopy(whole)
 @pytest.fixture(autouse=True)
-def _on(setting): setting("SET_ON", "TRUE"); setting("STORY_ON", "TRUE"); setting("PAUSED", "FALSE"); setting("SET_COST_MAX_INR", "5000")      # what a film costs is asked in its own test
+def _on(setting, monkeypatch): monkeypatch.setattr(SPL, "HERO", "MIRA"); monkeypatch.setattr(SPL, "TRY_FILMS", 0); setting("SET_ON", "TRUE"); setting("STORY_ON", "TRUE"); setting("PAUSED", "FALSE"); setting("SET_COST_MAX_INR", "5000")      # what a film costs is asked in its own test
 def codes(p, before=()): return [c for c, _s in SPL.faults(p, before) if c not in SPL.SOFT]
 
 
@@ -99,12 +99,12 @@ def test_two_moments_of_the_shorts_side_by_side_cost_no_picture(raw):
     """The desk, 23 Dec: the film keeps to what USD 3.6 of the free machine and Rs 976 carry; what the Shorts own already is shown two at a time before anything else is left out."""
     a = SPL.read(raw); n = _pairs(raw); p = SPL.read(raw); assert n == 14 and codes(p) == [] and len(SPL.drawn(p["film"]["script"])) == len(SPL.drawn(a["film"]["script"])) - 14 and SJ.share_new(SPL.record(p)["shots"], 504) == SJ.share_new(SPL.record(a)["shots"], 504)
 
-@pytest.mark.parametrize("k,how", [(5, {}), (30, {"beside": "2.1"}), (30, {"from": "1.1"}), (30, {"seconds": 7.0}), (47, {}), (117, {}), (30, {"beside": "7.2"}), (31, {})])
+@pytest.mark.parametrize("k,how", [(5, {}), (30, {"beside": "2.1"}), (30, {"from": "1.1"}), (30, {"seconds": 7.0}), (47, {}), (117, {}), (30, {"beside": "8.2"}), (31, {})])
 def test_where_two_moments_do_not_stand_side_by_side(raw, k, how):
     """Never in the first minute, at a join or in the last minute, never the opening of a Short, never long, never a moment that is not there or a picture that comes back."""
     x = _shot(raw, 30 if k == 31 else k); x.pop("same", None); x.update({"from": "1.3", "beside": "2.4", "clip": False, "start": raw["shorts"][0]["story"]["beats"][2]["shots"][0]["start"]}, **how)
     if k == 31: _shot(raw, 32).update(same=30, clip=False)
-    if how.get("beside") == "7.2":
+    if how.get("beside") == "8.2":
         with pytest.raises(ST.Unread, match="beside"): SPL.read(raw)
     else: assert "beside" in codes(SPL.read(raw))
 
@@ -132,11 +132,6 @@ def test_the_limits_of_pictures_and_of_money_hold_the_plan(raw, setting):
     p = SPL.read(raw); setting("SET_PICTURES_MOST", "64"); assert codes(p) == []; setting("SET_PICTURES_MOST", "63"); assert codes(p) == ["pictures"] and "at most 63 pictures in all" in SPL._fill(SPL.FORM); setting("SET_PICTURES_MOST", "85")      # new ones and those that a Short shows too, together
     setting("SET_COST_MAX_INR", "300"); said = [s for c, s in SPL.faults(p) if c == "money"]; assert len(said) == 1 and "Rs 300 is the most" in said[0] and f"at most {SF.room(22, 504)} pictures" in said[0]
 
-def test_a_set_with_the_hero_or_the_circle_of_an_earlier_one_is_not_made(raw):
-    """His item 1202: every set has another hero and other people round him."""
-    p = SPL.read(raw); assert codes(p, [p]) == ["again", "again"]
-    q = copy.deepcopy(p); q["figures"][0].update(who="the old baker", words="The old baker: sixty, round, white beard, a blue apron"); q["circle"] = "A baker, his three daughters and the thief next door"; assert codes(p, [q]) == []
-
 @pytest.mark.parametrize("how,say", [(lambda r: _shot(r, 2).update(back=True, same=3), "same"), (lambda r: _shot(r, 119).update(back=True, same=118), "backwards"), (lambda r: _shot(r, 18).update({"from": "9.2"}), "from"), (lambda r: _shot(r, 2).update(view=["up"]), "view"),
                                      (lambda r: r.update(hero="NOBODY"), "hero"), (lambda r: r["film"]["parts"][2].pop("beats"), "beats"), (lambda r: r["shorts"][1].pop("leaves"), "leaves")])
 def test_a_form_that_is_not_kept_is_refused_with_its_place(raw, how, say):
@@ -158,10 +153,9 @@ def _hand_out(i, **kw):
 
 def test_the_first_wave_goes_out_and_the_second_waits_for_a_word(raw, setting, monkeypatch):
     from whatifs import notify as NT
-    told = []; monkeypatch.setattr(NT, "send", lambda k, t, **kw: told.append((k, t, kw["dedupe_key"]))); p = SPL.read(raw); SPL.keep(p); got = [_hand_out(i) for i in range(3)]
+    told = []; monkeypatch.setattr(NT, "send", lambda k, t, **kw: told.append(k)); p = SPL.read(raw); SPL.keep(p); got = [_hand_out(i) for i in range(3)]
     assert [s["set_n"] for s in got] == [2, 3, 5] and all(s["set"] == "set-lantern" for s in got) and ST.set_of("SH1") == "set-lantern" and ST.set_waits("SH1") and SPL.next_story("SH9") is None and told == []      # the numbers are not in
-    core.store().append("Ladder", [{"id": f"SH{i}", "v48": v} for i, v in enumerate((1200, 40, 900))]); assert SPL.next_story("SH9") is None and told[0][0] == "plan" and "1,200, 40, 900 views" in told[0][1] and "SET_GO" in told[0][1]
-    assert SPL.rule({"a": 9 ** 9})[0] is False                                                                       # the place for the rule is there; the rule is not
+    core.store().append("Ladder", [{"id": f"SH{i}", "v48": v} for i, v in enumerate((1200, 40, 900))]); assert SPL.next_story("SH9") is None and told == []      # nobody is asked
     setting("SET_GO", "set-other, set-lantern"); assert [_hand_out(i)["set_n"] for i in (3, 4, 5)] == [1, 4, 6] and SPL.next_story("SH9") is None
 
 def test_a_set_may_be_made_in_another_order_than_its_numbers(raw):
@@ -169,7 +163,7 @@ def test_a_set_may_be_made_in_another_order_than_its_numbers(raw):
     for s, turn in zip(raw["shorts"], (3, 2, 6, 5, 1, 4)): s.update(wave=1, turn=turn)
     SPL.keep(SPL.read(raw)); assert [_hand_out(i)["set_n"] for i in range(6)] == [5, 2, 1, 6, 4, 3]
 
-def test_the_rule_lets_a_set_go_on_the_day_it_is_written(raw, monkeypatch):
+def test_the_rule_lets_a_set_go_on(raw, monkeypatch):
     p = SPL.read(raw); SPL.keep(p); [_hand_out(i) for i in range(3)]; core.store().append("Ladder", [{"id": f"SH{i}", "v48": 5000} for i in range(3)]); seen = []
     monkeypatch.setattr(SPL, "rule", lambda v: (seen.append(v) or True, "they passed")); assert SPL.next_story("SH9")[0]["set_n"] == 1 and seen == [{"SH0": 5000, "SH1": 5000, "SH2": 5000}]
 
@@ -189,7 +183,7 @@ def test_a_story_that_gives_the_answer_away_is_not_made(raw, monkeypatch):
 def test_the_story_road_takes_the_sets_short_and_only_with_the_cell_on(raw, setting):
     """R9: with SET_ON off, a set on its rows changes nothing: the road tells its first list as before. A winner's order goes before a set."""
     SPL.keep(SPL.read(raw)); setting("SET_ON", "FALSE"); a = ST.story("SHa"); assert a["title"] == ST.first_list()[0]["title"] and "set" not in a["story"] and ST.set_of("SHa") == ""
-    setting("SET_ON", "TRUE"); b = ST.story("SHb"); assert b["story"]["set_n"] == 2 and b["title"] == _story(1)["title"] and ST.set_of("SHb") == "set-lantern"
+    setting("SET_ON", "TRUE"); b = ST.story("SHb"); assert b["story"]["set_n"] == 2 and b["title"] == raw["shorts"][1]["story"]["title"] and ST.set_of("SHb") == "set-lantern"
 
 
 # ------------------------------------------------------------------ the writer
@@ -202,7 +196,7 @@ def test_the_writer_plans_all_seven_at_once_with_the_limits_before_it(raw, monke
     assert "does not answer its question" in asked[1][2] and "REWRITE IT ONCE" in asked[1][2] and SPL.plan.__doc__
 
 def test_two_bad_plans_or_no_money_make_no_set(raw, monkeypatch):
-    bad = outline(raw); bad["shorts"][0]["about"] = "The lantern is her grandfather"; asked = _answers(monkeypatch, bad, "nonsense"); assert SPL.plan("SF1", NOW) is None and ST.rows(SPL.KIND) == [] and len(asked) == 2 and not SPL.may_plan(NOW + dt.timedelta(hours=23)) and SPL.may_plan(NOW + dt.timedelta(hours=25)) and SF.due(NOW) == ""      # a bad plan is paid for: once a day
+    monkeypatch.setattr(ST, "first_list", list); bad = outline(raw); bad["shorts"][0]["about"] = "The lantern is her grandfather"; asked = _answers(monkeypatch, bad, "nonsense"); assert SPL.plan("SF1", NOW) is None and ST.rows(SPL.KIND) == [] and len(asked) == 2 and not SPL.may_plan(NOW + dt.timedelta(hours=23)) and SPL.may_plan(NOW + dt.timedelta(hours=25)) and SF.due(NOW) == ""      # a bad plan is paid for: once a day
     monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (False, "the month is full")); assert SPL.plan("SF1") is None and len(asked) == 2
 
 def test_the_topic_gate_is_asked_for_all_seven_before_any_story_is_written(raw, monkeypatch, tmp_path):

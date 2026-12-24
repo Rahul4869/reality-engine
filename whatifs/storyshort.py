@@ -793,20 +793,24 @@ def first_list():
         except Exception as e: log(f"the story {name} of the first list cannot be read and is passed over ({type(e).__name__}: {scrub(e)[:160]})", "WARN")
     return out
 
-def first(now=None):
+def over(had):
+    """Has the first list passed this story over, from its rows of Specials that were not made: failed FIRST_TRIES times, or not understood at its first picture too often?"""
+    return sum(not missed(r) for r in had) >= FIRST_TRIES or sum(missed(r) for r in had) >= 2 * FIRST_MISSES
+
+def first(now=None, by_hand=False):
     """The next story that lies ready, or None when all are told: the first list in its order, then the shelf (written ahead), each made once. One that is in the making is waited for by its own Short, one that
-    could not be made FIRST_TRIES times is passed over. A first picture nobody understood is no such try: FIRST_MISSES of them and the others go first, twice as many and it is passed over."""
+    could not be made FIRST_TRIES times is passed over. A first picture nobody understood is no such try: FIRST_MISSES of them and the others go first, twice as many and it is passed over. by_hand = the first list alone."""
     from whatifs import shorts2 as SH
     by = {str(r.get("id")): r for r in store().rows("Specials")}; mine = {}
     for r in rows(): mine.setdefault(str(r.get("id")), []).append(by.get(str(r.get("short_id"))))
-    behind = None; laid = shelf(now); told = past() if laid else []
+    behind = None; laid = [] if by_hand else shelf(now); told = past() if laid else []
     for st in first_list() + laid:
         had = [r for r in mine.get(st["id"], []) if r]
-        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or sum(not missed(r) for r in had) >= FIRST_TRIES: continue
+        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or over(had): continue
         if any(st is x for x in laid) and _late(st, told): continue
         m = sum(missed(r) for r in had)
         if m < FIRST_MISSES: return st
-        if m < 2 * FIRST_MISSES: behind = behind or st
+        behind = behind or st
     return behind
 
 def shelf(now=None):
