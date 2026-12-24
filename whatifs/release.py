@@ -959,12 +959,12 @@ ON_ROW = "its line here was gone; the film's own row names it"
 def _off_the_row(row, now):
     """24 Dec 2026: what is out stands on the film's own row too (yt_id, ig, fb). A line of this tab that was wiped by hand is written again and that platform is never sent a second time. A video no upload of ours made
     (a person typed its address) is not public yet, else shorts2.posted_by_hand had taken it: nothing is sent beside it. Returns why the film waits, "" = go on."""
-    from whatifs import publish as PUB
+    from whatifs import publish as PUB, publicdoor as DOOR
     recs = {r["platform"]: r for r in records(row["id"])}
     for p, k in (("youtube", "yt_id"), ("instagram", "ig"), ("facebook", "fb")):
         nid = str(row.get(k) or "").strip()
         if not nid or _out(recs.get(p)): continue
-        if p == "youtube" and not any(str(r.get("yt_id")) == nid for r in store().rows(PUB.LEDGER)): return "its row names a video of a person's, which is not public yet"
+        if p == "youtube" and DOOR.hand_vid(row["id"]) != nid and not any(str(r.get("yt_id")) == nid for r in store().rows(PUB.LEDGER)): return "its row names a video of a person's, which is not public yet"
         up = p != "youtube" or (PUB.yt_read(nid) or {}).get("privacy") == "public"      # ours and still private: the pass goes on with it and opens it
         _save(row["id"], p, now, native_id=nid, note=ON_ROW, **(dict(state=DONE, checked=iso(now)) if up else dict(state=OPEN, sent={"status": {"privacyStatus": "private"}}))); log(f"Short {row['id']}: {NAMES[p]}: {ON_ROW}: not sent again", "WARN", row["id"])
     return ""

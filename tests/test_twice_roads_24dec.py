@@ -60,7 +60,13 @@ def test_a_release_record_wiped_by_hand_is_not_a_film_that_never_went_out(ready)
 def test_an_address_typed_into_the_row_stops_the_upload_before_it_is_public(ready):
     sid, channel, sent = ready; SH.posted_by_hand(WEEK); core.store().update("Specials", "id", sid, {"yt_id": f"https://youtu.be/{VID}"}); REL.settle(WEEK); assert sent == [] and VID in row(sid)["yt_id"]
 
-def test_a_wiped_record_of_a_film_that_is_still_private_is_opened_and_not_called_finished(ready):
-    sid, channel, sent = ready; private(channel, title(sid)); SH.posted_by_hand(LATER); PUB._ledger_add(VID, "short", "", "x", LATER); core.store().update("Specials", "id", sid, {"yt_id": VID}); core.store().replace(REL.TAB, [])
-    assert REL._off_the_row(row(sid), LATER) == "" and next(r for r in REL.records(sid) if r["platform"] == "youtube")["state"] == REL.OPEN and public(channel) == []
-    REL.settle(LATER + TR.H(1)); REL.settle(LATER + TR.H(3)); assert public(channel) == [VID] and "yt_upload" not in sent      # one tick to see it, one when its HD copy has had its time
+@pytest.mark.parametrize("by_hand", [True, False], ids=["put up by a person", "put up by the pipeline"])
+def test_a_wiped_record_of_a_film_that_is_still_private_is_opened_and_not_called_finished(ready, monkeypatch, by_hand):
+    """YouTube did not take the change to public yet, and then the film's line was wiped: it is opened later, never sent again and never called finished while nobody sees it."""
+    from whatifs import hdgate as HG
+    sid, channel, sent = ready; t = LATER if by_hand else WEEK; opens = HG.go_public
+    if by_hand: private(channel, title(sid))
+    SH.posted_by_hand(t); monkeypatch.setattr(HG, "go_public", lambda *a, **k: (False, "not set")); REL.settle(t); vid = row(sid)["yt_id"]; n = sent.count("yt_upload"); assert vid and n == (0 if by_hand else 1) and PUB.yt_read(vid)["privacy"] == "private"
+    if not by_hand: channel.append((vid, title(sid), core.iso(t))); LONG[vid] = float(row(sid)["sec"])
+    core.store().replace(REL.TAB, [r for r in core.store().rows(REL.TAB) if r["platform"] != "youtube"]); core.store().update("Specials", "id", sid, {"status": "APPROVED"}); REL.queue(sid, t); monkeypatch.setattr(HG, "go_public", opens)
+    REL.short(sid, now=t + TR.H(1)); y = next(r for r in REL.records(sid) if r["platform"] == "youtube"); assert y["native_id"] == vid and y["state"] != REL.DONE; HG.tick(t + TR.H(3)); REL.settle(t + TR.H(4)); assert PUB.yt_read(vid)["privacy"] == "public" and sent.count("yt_upload") == n and row(sid)["yt_id"] == vid and (sent.count("ig_reel"), sent.count("fb_reel")) == (1, 1)
