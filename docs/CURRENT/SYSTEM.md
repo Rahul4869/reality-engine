@@ -582,6 +582,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/silence.py | The alarm of silence: the pipeline runs and nothing goes public - one urgent card with the last true reason. |
 | whatifs/similarity.py | Script similarity guard: a MinHash fingerprint of every final script, compared with the last 10. |
 | whatifs/slop.py | Slop Guard: one 0-100 'AI slop' risk score per video from existing measurements. |
+| whatifs/smallproof.py | The small proof of a judge whose model was retired: the new one answers and catches two planted faults, by itself, before films go on. |
 | whatifs/smallwatch.py | The small channels' daily watch: their Shorts of 20,000 views or more, filed as proof of demand. |
 | whatifs/sound.py | Sound design: code-generated textures under the shots, per-world beds, story events and a music bed that moves. |
 | whatifs/specials.py | Specials: short cast reels that are not episode cut-downs (cast intro, occasion reels). |
@@ -1208,6 +1209,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A new clip model family | clip_family_new | card | plan | nothing changes; it is reported in the morning message |
 | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
 | Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
+| The film check needs you | judge_small | card | money | nothing changes; it is reported in the morning message |
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |

@@ -75,7 +75,8 @@ def stills_proven():
         from whatifs import stillsproof as SPF
         cur = SPF.version()
     except Exception: return False, "the stills look's version could not be read"
-    if str(_ev(rs[-1]).get("version") or "") != cur: return False, "the stills look changed since its proof"
+    from whatifs import smallproof as SMP
+    if str(_ev(rs[-1]).get("version") or "") != cur and not SMP.counts("gem_flash", rs[-1]): return False, "the stills look changed since its proof"      # row 25: its model alone was retired, and the new one passed the small proof
     return True, f"the stills look is proven ({cur})"
 
 
@@ -372,7 +373,8 @@ def judge_ready(form=None):
         minus = FJ.door_minus_design(_ev(r))      # a row that fails on M4's design part ALONE passes everything the door now reads from it
     except Exception: minus = False
     if str(r.get("status") or "").strip().lower() != "pass" and not minus: return False, "the film judge's newest calibration did not pass"
-    if cur and v != cur: return False, "the film judge changed since its last calibration"      # a pass counts for the judge's CURRENT version only
+    from whatifs import smallproof as SMP
+    if cur and v != cur and not SMP.counts("gem_pro", r): return False, "the film judge changed since its last calibration"      # a pass counts for the judge's CURRENT version only | row 25: or its model alone was retired, and the new one passed the small proof
     ok_s, why_s = stills_proven()
     if not ok_s: return False, why_s
     return True, f"the film judge is calibrated ({v or 'no version named'}) and the {why_s[4:]}"
@@ -496,7 +498,7 @@ def may_start(kind, now=None, form=None):
         if kind == "long":
             try: NT.close_key(LONG_KEY, "the film judge is proven on long videos")
             except Exception: pass
-        if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
+        if kind in TOPIC_KINDS and not STY.on():                        # (row 25: a story never asks the topic gate, so its judge's retired model holds none) JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
             from whatifs import topicgate as TPG
             if TPG.proven():
                 ok_t, why_t = TPG.ready()

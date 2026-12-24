@@ -117,3 +117,72 @@ def test_28_he_may_let_it_end_and_is_not_asked_again_and_a_stop_ends_a_push_with
     with _at(_utc(2027, 1, 26, 6)): PU.daily(); assert len(cards("push|noend")) == 1 and core.S("PUSH_UNTIL") == "2027-01-31"
     setting("PUSH_UNTIL", "no end")
     with _at(FEB1): PU.stop("his Stop"); assert not PU.on() and PU.offer(FEB1) is None and not core.S("PUSH_ON", bool)
+
+
+# ------------------------------------------------------------------ row 25: a judge's model is retired and nobody is there: one small proof, and films go on
+JAN20 = _utc(2027, 1, 20, 6)
+_READY = DOOR.judge_ready      # the door's own question (the fixture `live` answers it for the other rows)
+
+@pytest.fixture
+def judges(live, monkeypatch, tmp_path):
+    """Both judges proven by their paid exams on the models in use; the door's own question is asked, not a stand-in. set_model moves one role to another model, as drift does."""
+    from whatifs import filmjudge as FJ, models as M, stillsproof as SPF, judgejob as JJ, builds as BLD, stranger as ST
+    monkeypatch.setattr(DOOR, "judge_ready", _READY)
+    ids = {"gem_pro": "pro-a", "gem_flash": "flash-a"}; monkeypatch.setattr(M, "model", lambda role: ids.get(role))
+    FJ.write_row("D", "pass", 6.5, {}, 0.0); SPF.write_row("pass", {}, 0.0)
+    sent, seen = [], []; monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": sent.append((wf, inputs)) or True); monkeypatch.setattr(JJ, "can_look", lambda: False); monkeypatch.setattr(MG, "_gh", lambda path: {"workflow_runs": []})
+    monkeypatch.setattr(ST, "small_copy", lambda p, out, seconds=None: open(out, "wb").write(b"x") and out); monkeypatch.setattr(FJ, "plant", lambda p, kind, out: open(out, "wb").write(b"x") and out); monkeypatch.setattr(FJ, "_duration", lambda p: 8.0)
+    blind = set()
+    def look(src, seconds=75, episode=None):
+        core.cost("gem_pro", "gemini", 1, 0.02, episode); name = os.path.basename(str(src)); seen.append(name)
+        return {"captions_ok": "text" not in name or "text" in blind, "ends_clean": "slate" not in name or "slate" in blind}
+    def eyes(src, ep=""):
+        bad = [os.path.basename(p) for p in src if "cheap" in p or "tee" in p]; seen.append(bad[0] if bad else "same"); no = bool(bad) and "stills" not in blind
+        from whatifs import shorts2 as SH; return {"answers": {k: ("no" if no and k == "figure" else "yes") for k in SH.stills_asked()}, "remake": [], "inserts": []}
+    monkeypatch.setattr(FJ, "look", look); monkeypatch.setattr(SPF, "look_of", eyes)
+    return type("J", (), {"ids": ids, "sent": sent, "seen": seen, "blind": blind})
+
+def _job():
+    from whatifs import cli, smallproof as SMP
+    SMP.run()
+
+@pytest.mark.parametrize("role, new, looks", [("gem_pro", "pro-b", 3), ("gem_flash", "flash-b", 3)])
+def test_25_a_model_swapped_gives_one_small_proof_and_the_door_opens(judges, role, new, looks):
+    from whatifs import judgejob as JJ, drift as DR
+    with _at(JAN20):
+        assert DOOR.judge_ready("D")[0] and not JJ.start() and not judges.sent, "nothing is proven again while the paid exam stands"
+        judges.ids[role] = new; ok, why = DOOR.judge_ready("D"); assert not ok and "changed" in why
+        assert JJ.start() and judges.sent == [("special.yml", {"kind": "judge"})] and not JJ.start(), "one job, by the tick"
+        _job(); assert len(judges.seen) == looks and DOOR.judge_ready("D")[0] and DOOR.judge_ready()[0]
+        r, = [r for r in core.store().rows("Feature_Ledger") if r["feature"] == "small_proof"]; ev = json.loads(r["evidence"]); assert r["status"] == "pass" and ev["model"] == new and ev["rupees"] <= 60
+        told, = [c for c in cards("judge_small")]; plain(told["text"]); assert "Nothing to do" in told["text"] and DR.proofs_on(role), "and no newer model moves it for nothing"
+    with _at(JAN20 + 2 * D): assert not JJ.start(); _job(); assert len(judges.seen) == looks and len(judges.sent) == 1, "one proof a version"
+
+def test_25_a_judge_that_misses_a_planted_fault_twice_stays_shut_and_he_gets_one_card(judges, setting):
+    from whatifs import judgejob as JJ
+    judges.ids["gem_pro"] = "pro-b"; judges.blind.add("slate")
+    with _at(JAN20): assert JJ.start(); _job(); assert not DOOR.judge_ready("D")[0] and not cards("judge_small")
+    with _at(JAN20 + H): assert not JJ.start()                                      # its second try is a day later: never the same hour
+    with _at(JAN20 + 25 * H):
+        assert JJ.start(); _job(); c, = cards("judge_small"); plain(c["text"]); assert json.loads(c["buttons"]) == [["Run the full check", "JUDGE FULL"]] and "600" in c["text"] and not DOOR.judge_ready("D")[0]
+    with _at(JAN20 + 50 * H):
+        assert not JJ.start(); judges.sent.clear(); NT.answer(c["id"], "JUDGE FULL"); assert judges.sent == [("calibrate.yml", {"form": "D", "mode": "door"})]
+        judges.ids["gem_pro"] = "pro-c"; judges.blind.clear(); assert JJ.start(); _job(); assert DOOR.judge_ready("D")[0]      # the next model Google brings is tried by itself
+
+def test_25_the_small_proof_never_stands_for_a_judge_whose_questions_changed_or_that_failed_its_exam(judges, monkeypatch, setting):
+    from whatifs import filmjudge as FJ, judgejob as JJ, smallproof as SMP
+    judges.ids["gem_pro"] = "pro-b"; _job(); assert DOOR.judge_ready("D")[0]
+    was = FJ.QUESTION; monkeypatch.setattr(FJ, "QUESTION", was + " "); assert not DOOR.judge_ready("D")[0] and SMP.owed() == [] and not JJ.start()      # an engineer's change is his exam
+    monkeypatch.setattr(FJ, "QUESTION", was); assert DOOR.judge_ready("D")[0]
+    FJ.write_row("D", "fail", 0.0, {}, 0.0, "it chose wrong"); assert not DOOR.judge_ready("D")[0] and SMP.owed() == []                        # the paid exam always outranks it
+    setting("PAUSED", "TRUE"); judges.ids["gem_flash"] = "flash-b"; assert not JJ.start(); n = len(judges.seen); _job(); assert len(judges.seen) == n, "nothing in a pause"
+
+def test_25_never_past_rs_60_a_version_and_a_look_not_read_is_no_miss(judges, monkeypatch):
+    from whatifs import filmjudge as FJ, smallproof as SMP
+    judges.ids["gem_pro"] = "pro-b"; monkeypatch.setattr(FJ, "look", lambda *a, **k: None); _job(); assert SMP.owed() == ["gem_pro"] and SMP.tries("gem_pro")[-1]["status"] == "void"
+    n = len(judges.seen); monkeypatch.setattr(FJ, "_worst_inr", lambda s: 61.0); _job(); assert len(judges.seen) == n and not DOOR.judge_ready("D")[0]
+
+def test_25_a_story_is_not_held_by_the_topic_judge_it_never_asks(judges, monkeypatch, setting):
+    from whatifs import topicgate as TPG
+    monkeypatch.setattr(TPG, "proven", lambda: True); monkeypatch.setattr(TPG, "ready", lambda: (False, "the topic gate changed since its last calibration")); monkeypatch.setattr(DOOR, "google_short", lambda form=None: ""); monkeypatch.setattr(DOOR, "youtube_refuses", lambda: "")
+    assert DOOR.may_start("short")[0]; setting("STORY_ON", "FALSE"); setting("SCENE_FELT_OK", "TRUE"); assert not DOOR.may_start("short")[0]
