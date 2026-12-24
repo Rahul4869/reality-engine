@@ -449,9 +449,9 @@ def frame_zero(st, ep, wd):
     os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st      # an earlier try of this film (back) had settled how it opens
     try:
         for turn in (0, 1):
-            gone = {}; was = brought(st); got = {1: was[:2]} if was else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
+            gone = {}; was = brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
             if 1 in got:
-                with cost_mark(MARK): said = STRG.first(got[1][0], st, ep)
+                with cost_mark(MARK): said = STRG.first(_laid(st, 1, wd, got[1][0]), st, ep)
                 p = os.path.join(wd, FIRST + ".png"); None if was else shutil.copyfile(got[1][0], p)
                 with open(os.path.join(wd, FIRST + ".json"), "w") as f: json.dump({"start": ST.shots(st)[0]["start"], "said": got[1][1], "tally": tally}, f)
                 if said["status"] != "missed": return st, said
@@ -530,6 +530,15 @@ def paid(st, secs, wd):
         if k in own and words == picture_words(st, k) and os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
     return pics, {k: (at(n), said) for k, (n, said, words, long) in ((int(k), x) for k, x in d["clips"].items()) if k in film and ST.base(st, k) in pics and words == clip_words(st, k) and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
 
+def _laid(st, k, wd, drawn=""):
+    """The picture shot k opens with when code lays it together (storylayer): on the desk's own ground, or on its own picture `drawn`; `drawn` itself when it is no such shot."""
+    from whatifs import storylayer as LAY
+    lay = ST.laid(st, k); return LAY.still(lay, LAY.file(lay["ground"]) if lay["ground"] else drawn, os.path.join(wd, f"laid_{k}.png")) if lay else drawn
+
+def _whole(st, wd):
+    """{shot: (its picture, no fault)} of the shots that lie on a ground of the desk's own: nothing of them is drawn or looked at here."""
+    return {k: (_laid(st, k, wd), {"faults": [], "appeal": 8.0, "draw": ""}) for k in range(1, len(ST.shots(st)) + 1) if (ST.laid(st, k) or {}).get("ground")}
+
 def _waits(st, wd):
     """What frame_zero left for make: (the first picture, what was said of it, its looks), or None."""
     try:
@@ -584,10 +593,11 @@ def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED]}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
     from PIL import Image
+    from whatifs import storylayer as LAY
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
-        gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); _counted(by, st, ep, had, shot); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
+        gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
         pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs); other = _other_opening(st) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
@@ -598,8 +608,8 @@ def make(st, secs, ep, wd):
             p = os.path.join(wd, f"f{k - 1}.png")
             files.append(p)
             if k in held: continue      # it goes on from the shot before it, below
-            with Image.open(pics[ST.base(st, k)][0]) as im: im.convert("RGB").save(p)
-        must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood and not ST.turned(st, k)]; say = lambda m, k: clip_words(st, k)
+            with Image.open(_laid(st, k, wd, pics[ST.base(st, k)][0])) as im: im.convert("RGB").save(p)
+        must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood and not ST.turned(st, k) and not ST.laid(st, k)]; say = lambda m, k: clip_words(st, k)
         film = lambda m, want: {k: _back(v, secs[k - 1], ep) if shots[k - 1].get("reverse") else v for k, v in m.clips([(k, w, min(CLIP_MOST_S, secs[k - 1] + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want}).items()}
         done = {k: v for k, v in shot.items() if k not in stood}; done.update(_rounds("clip", [k for k in must + rest if k not in done], by[:-1], film, say, see, ep, tally, must=False))      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
         no = {}; done.update(_rounds("clip", [k for k in must if k not in done], by[-1:], film, say, see, ep, tally, gone=no)); _note_paid(st, wd, pics, done, secs); stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
@@ -610,6 +620,7 @@ def make(st, secs, ep, wd):
             if k in held: _closer(out[-1] if k - 1 in done else files[k - 2], files[k - 1])
             if ST.turned(st, k): _replay(out[ST.turned(st, k) - 1], p, secs[ST.turned(st, k) - 1], secs[k - 1])
             elif k in done: os.replace(done[k][0], p)
+            elif ST.laid(st, k) and k not in held: LAY.film(ST.laid(st, k), LAY.file(ST.laid(st, k)["ground"]) if ST.laid(st, k)["ground"] else pics[ST.base(st, k)][0], secs[k - 1] + 0.1, shots[k - 1]["seconds"] * (secs[k - 1] + 0.1) / secs[k - 1], p); code.append(k)
             else: moved(files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
             out.append(p)
         bought = len(by[-1].bought)

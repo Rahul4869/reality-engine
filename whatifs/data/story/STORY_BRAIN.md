@@ -65,6 +65,16 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - A famous figure may be named in the title when his powers are the wish; on the screen it is always our own man with our own light, never the figure, his costume, cry or music.
 - Clean: the cheeky thought happens in the viewer's head, never in the picture.
 
+- THE RULE IS THE TWIST (his item 1244; seen in eight Shorts of one channel, 0.7 to 12 million views). AT MOST FOUR of any ten films in a row are built so, at most four end with him and Maya, and two neighbours never share build, question, place and kind of ending (YouTube pays no channel whose characters are "put in the same situation over and over again with the same outcome"). The stories built so:
+  (1) One sentence, whole, by second 5 at the latest, WITH ITS CATCH: "Every lie lifts you off the floor. Only the truth brings you down." At most 15 words; the first second already shows it happen.
+  (2) It holds for EVERYBODY. The power is no tool that obeys him: it gives away what he wants to hide, and others can use it, too.
+  (3) Tried at once on a body, cause and effect side by side.
+  (4) He, and the viewer with him, reads a sign WRONG. One thing SEEN, without a word, puts it right a second before he understands (her shoes rise past his plate).
+  (5) The same rule, turned on the OTHER person, answers the question he was afraid to ask. Nothing new comes in at the end.
+  (6) It stops there, on a line of one to four words. No after-glow, no moral. 40 to 50 seconds.
+  Test: tell it without the rule. If a story is left, the rule was only decoration. Then: what does he HIDE, and who will see it?
+- HIS ONE WEAKNESS, the same in every film: HE THINKS NOBODY COULD LIKE HIM AS HE IS. So he hides, polishes, saves, buys, tries again. The power of the day pulls the cover off, and it is the hidden, clumsy part that somebody loves. Never said aloud, never a moral. WHO finds him differs in each film (Maya, a street, a grandmother, his mother, a child, a boss), so the endings are never the same.
+
 ## 4. THE END is the best moment of the film, and it sends him back to the start
 - The last line changes what the first picture meant. Plant it in the first second in plain sight, unmentioned. A viewer who goes back must find it there.
 - It gives more than the title promised: the question was about him, the end is about both of them.

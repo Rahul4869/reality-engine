@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "c847cc664764611c5dcc46be789e5dfc4119644c279d4c56b729c08c1d0391e2",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "3cd73d23846c75d7a0763bad083997e1fa398cb65160cef286e9695b43b1c5e0",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order
@@ -187,6 +187,9 @@ def read(raw):
             if x.get("reverse") is not None:
                 if not isinstance(x["reverse"], bool): raise Unread(f"{at}: a shot's reverse is neither true nor false")
                 y.update({"reverse": True} if x["reverse"] else {})      # its finished clip runs backwards (storypics._back)
+            if x.get("layers"):
+                from whatifs import storylayer as LAY
+                if lay := LAY.read(x["layers"], at): y["layers"] = lay      # laid together and moved by code (storylayer); a file that is not there = drawn and filmed as its words say
             got.append(y)
         for l in lines:
             if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
@@ -225,7 +228,9 @@ def base(st, k):
     while ln[k - 1].get("same"): k = ln[k - 1]["same"]
     return k
 
-def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k]
+def laid(st, k): return shots(st)[k - 1].get("layers")      # is shot k laid together by code?
+
+def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k and not (laid(st, k) or {}).get("ground")]      # the shots whose picture is drawn; one that is laid on a ground of the desk's own is not
 
 def like(st, k):
     """The number of the earlier shot whose picture is a second reference of shot k's own ("like"), else 0."""
@@ -237,7 +242,7 @@ def turned(st, k):
 
 def filmed(st):
     """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S, or they are marked "hero", with or without a person."""
-    return [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k)]
+    return [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k) and not x.get("layers")]
 
 def trip(st):
     """The places in the order we are in them, each stay once."""
