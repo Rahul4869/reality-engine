@@ -56,8 +56,8 @@ def shot(path, cube, out):
 
 def film(clips, pictures, wd):
     """The shots of one film, in place: one table for all of them. Never a reason to stop a film: what cannot be done stays pale, and the log says so. Returns how many times stronger, 1.0 = not touched."""
-    if not clips: return 1.0
-    try: g, has = gain(clips)
+    if not clips and not pictures: return 1.0
+    try: g, has = gain(clips or pictures)      # a film without one bought clip is pale all the same
     except Exception as e: log(f"the film's colour could not be measured, it stays as it is ({type(e).__name__}: {scrub(e)[:120]})", "WARN"); return 1.0
     if g < 1.05: return 1.0
     cube = table(g, os.path.join(wd, "grade.cube")); bad = []
