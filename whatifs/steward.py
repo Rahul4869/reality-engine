@@ -63,6 +63,7 @@ def tell_account(provider, err):
         from whatifs import notify as NT
         from whatifs.dash import RECHARGE, recharge_urls
         name = RECHARGE[provider][0]
+        if provider == "claude" and any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in NT.open_rows()): return True      # C11 (24 Dec 2026): the card of the free credit's end asks for it already
         with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {_EFFECT.get(provider, '')} Recharge {name}: {recharge_urls()[provider]}",
                                [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
                                expires_h=72, dedupe_key=f"recharge|{provider}")

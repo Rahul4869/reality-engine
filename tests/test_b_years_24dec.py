@@ -304,3 +304,86 @@ def test_a_balance_more_than_a_tenth_away_from_fals_own_is_told_once(fal):
 @pytest.mark.parametrize("answer", [(RuntimeError("403 authorization_error"), "USD"), (30.0, "EUR"), (float("nan"), "USD"), (None, "USD")])
 def test_an_answer_that_is_no_balance_says_nothing(fal, answer):
     fal[0][:] = answer; _look(0); assert len(fal[1]) == 1 and not _cards()
+
+
+# ------------------------------------------------------------------ GAP_C C11: the free Claude credit ends by its own date
+END = dt.datetime(2027, 1, 10, 6, 0, tzinfo=dt.timezone.utc)
+
+@pytest.fixture
+def line(setting):
+    """USD 200 of free Claude credit from 13 December to 10 January; spent(usd, day) = what Claude cost on a day."""
+    from whatifs.org import finance as FIN
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("STRATEGY_ON", "TRUE"), ("STORY_ON", "TRUE"), ("USD_INR", "100"), ("SHORTS_PER_MONTH", "20"), ("STORY_AHEAD_N", "30"), ("STORY_AHEAD_LAST_N", "60"),
+                 ("CLAUDE_CREDIT_LINES", json.dumps([{"usd": 200, "from": "2026-12-13", "until": "2027-01-10"}]))): setting(k, v)
+    def spent(usd, day):
+        core.store().append("Cost_Log", [{"ts": f"{day}T06:00:00Z", "item": "claude", "provider": "anthropic", "units": 1, "inr": usd * 100, "basis": "measured", "cid": f"{day}-{usd}"}]); core._base["v"] = None; FIN.forget()
+    FIN.forget(); return spent
+
+
+def _end(at):
+    from whatifs import unwatched as UNW
+    from whatifs.org import finance as FIN
+    FIN.forget()
+    with _at(at): UNW.credit_end()
+
+
+def test_the_shelf_takes_its_higher_number_in_the_last_days_and_gets_its_own_back(line, setting):
+    seen = {}
+    for d in (-9, -3, -2, 0, 1): _end(END + d * DAY); seen[d] = core.S("STORY_AHEAD_N", int)
+    assert seen == {-9: 30, -3: 30, -2: 60, 0: 60, 1: 30} and core.S("STORY_AHEAD_WAS") == ""
+    setting("STORY_AHEAD_N", "0"); _end(END); assert core.S("STORY_AHEAD_N") == "0", "0 = he wants none"
+    setting("STORY_AHEAD_N", "30"); _end(END); setting("STORY_AHEAD_N", "45"); _end(END + DAY); assert core.S("STORY_AHEAD_N") == "45", "a number typed meanwhile stays"
+
+
+def test_one_recharge_card_from_ten_days_before_says_how_much_a_month_needs_and_why(line):
+    _end(END - 11 * DAY); assert not _cards("recharge")
+    for d in (-10, -5, 1): _end(END + d * DAY)
+    c, = _cards("recharge"); need = int(re.search(r"Recharge Claude: USD (\d+) ", c["text"])[1])
+    assert need >= 5 and "for a month" in c["text"] and "10 January" in c["text"] and "20 films" in c["text"] and "not on top" in c["text"] and c["text"].isascii() and not _cards("card_rule")
+    with _at(END + DAY): D.funded("claude", str(need))
+    _end(END + DAY); assert not _cards("recharge"), "he bought: the card leaves"
+
+
+@pytest.mark.parametrize("paused", ["TRUE", "FALSE"])
+def test_the_tick_itself_looks_at_the_end_in_a_pause_too(line, setting, monkeypatch, paused):
+    setting("PAUSED", paused)
+    with _at(END - 5 * DAY): MG.tick()
+    assert [r["dedupe_key"] for r in _cards("recharge") if "claude_end" in r["dedupe_key"]] == ["recharge|claude_end|2027-01-10"]
+
+
+def test_a_film_that_needs_claude_waits_with_the_card_and_a_story_that_lies_ready_is_filmed(line, monkeypatch):
+    from whatifs import publicdoor as DOOR, storyshort as STY, unwatched as UNW
+    from whatifs.org import finance as FIN
+    ready = [0]; monkeypatch.setattr(STY, "ready_n", lambda now=None: ready[0]); monkeypatch.setattr(DOOR, "felt_lock", lambda: ""); monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "ready"))
+    with _at(END): assert DOOR.may_start("short")[0], "the free credit still pays"
+    FIN.forget()
+    with _at(END + DAY):
+        ok, why = DOOR.may_start("short"); assert not ok and "Claude's credit is used up" in why and len(_cards("recharge")) == 1
+        ready[0] = 1; assert DOOR.may_start("short")[0]
+        ready[0] = 0; D.funded("claude", "25"); assert DOOR.may_start("short")[0] and UNW.claude_waits() == ""
+
+
+def test_what_he_buys_while_the_free_credit_pays_is_not_used_up_by_it(line):
+    from whatifs import governor as G, unwatched as UNW
+    line(40, "2026-12-20")
+    with _at(END - 5 * DAY): D.funded("claude", "50"); assert UNW.bought_usd() == pytest.approx(50)
+    line(60, "2027-01-06")
+    with _at(END - 3 * DAY): assert UNW.bought_usd() == pytest.approx(50) and G._balance("anthropic") == pytest.approx(50 + 100)
+    line(10, "2027-01-12")
+    with _at(END + 3 * DAY): assert G._balance("anthropic") == pytest.approx(40), "after the end his own pays"
+
+
+def test_a_recharge_told_before_this_change_keeps_its_old_reckoning_until_the_next_one(line, setting):
+    from whatifs import governor as G
+    line(40, "2026-12-20"); setting("ANTHROPIC_FUNDED_USD", "90"); line(10, "2027-01-06")      # written as "spent so far, the free credit's too, and 50"
+    with _at(END + 3 * DAY):
+        assert G._balance("anthropic") == pytest.approx(90 - 50), "not 90: that would be money nobody has"
+        D.funded("claude", "70"); assert G._balance("anthropic") == pytest.approx(70)
+        setting("ANTHROPIC_FUNDED_USD", "95"); assert G._balance("anthropic") == pytest.approx(95 - 50), "a figure typed by hand is counted as always"
+
+
+def test_the_seller_that_refuses_sends_no_second_card_beside_it(line):
+    from whatifs import steward as SW
+    _end(END + DAY)
+    with _at(END + DAY): assert SW.tell_account("claude", RuntimeError("claude 400: Your credit balance is too low to access the Anthropic API"))
+    assert len(_cards("recharge")) == 1

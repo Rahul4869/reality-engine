@@ -585,6 +585,18 @@ def fund_told(cell):
     empty or 0: not told - S() would read core.DEFAULTS (10 and 25 USD), an amount nobody loaded."""
     return any(r.get("key") == cell and str(r.get("value") or "").strip() for r in store().rows("Settings")) and S(cell, float) > 0
 
+def free_credit_apart():
+    """C11: was the recharge that ANTHROPIC_FUNDED_USD holds told since 24 Dec 2026, when a recharge began to be written without what the free lines paid (dash.funded: ANTHROPIC_FUNDED_AT = its hour|the cell)?
+    An older one, or a figure typed by hand, was written with it and keeps its old reckoning."""
+    try: return float(str(S("ANTHROPIC_FUNDED_AT") or "").partition("|")[2]) == S("ANTHROPIC_FUNDED_USD", float)
+    except ValueError: return False
+
+def claude_credit_paid_usd(now=None):
+    """C11 (24 Dec 2026): the dollars of Claude's bills the free credit lines paid, at most each line's own amount: they never came out of what he bought (as finance.google_credit_paid_usd for Google)."""
+    from whatifs.org import finance as FIN
+    if not FIN.on(): return 0.0
+    L, spent, _before = FIN._spend(now or now_utc()); return sum(min(s, l["amount_inr"]) for l, s in zip(L, spent)) / (S("USD_INR", float) or 117.0)
+
 def _balance(provider):
     """USD left with the provider: his recorded recharges minus its Cost_Log spending (plus the open Claude credit line). REVIEW1 A2: None when no
     recharge is told (`fund_told`) and no line is open - never a balance built from a shipped default; the provider's own page is then the word."""
@@ -593,6 +605,7 @@ def _balance(provider):
     if provider == "anthropic":                                                               # v12 V4: the router knows the Claude credit while its lane is open
         from whatifs.org import finance as FIN
         c = FIN.lane()
+        if bal is not None and free_credit_apart(): bal += claude_credit_paid_usd()      # C11: a recharge made while the free line pays is not used up by it
         if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 117.0)
     return bal
 TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one trial Short costs at most this, all sellers together

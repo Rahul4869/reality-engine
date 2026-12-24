@@ -468,6 +468,7 @@ def tick():
             try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
                 from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
             except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+            from whatifs import unwatched as UNWP; UNWP.credit_end()      # C11 (24 Dec 2026): the free Claude credit's end is in the code; never raises
             try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
                 from whatifs import builds as BDS; BDS.sweep()
             except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
@@ -664,6 +665,7 @@ def tick():
     try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
         from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
     except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+    from whatifs import unwatched as UNWE; UNWE.credit_end()      # C11 (24 Dec 2026): the free Claude credit's end is in the code; never raises
     try:                                                        # UPDATE 1 U18: the channel's own first comment under each new Short (never while paused)
         if S("SHORT_OWN_COMMENT_ON", bool): from whatifs import ladder as LADO; LADO.own_comment()
     except Exception as x: log(f"own comment skipped: {scrub(x)}", "WARN")

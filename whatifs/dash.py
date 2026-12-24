@@ -1395,6 +1395,7 @@ def funded(svc, amount):
     if svc == "google":
         from whatifs.org import finance as FIN
         old -= FIN.google_credit_paid_usd()      # group 2b, f: gemini_left_usd leaves out what his Ultra credit paid, so what is left stays what he typed
+    if svc == "claude": from whatifs import governor as GOVC; old -= GOVC.claude_credit_paid_usd(); set_setting("ANTHROPIC_FUNDED_AT", f"{iso()}|{old + usd:.2f}")      # C11: governor._balance leaves out what the free lines paid
     set_setting(cell, f"{old + usd:.2f}")
     if svc != "github": _close_topups(svc)
     else:

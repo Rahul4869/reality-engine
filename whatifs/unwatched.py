@@ -86,3 +86,63 @@ def balances(now=None):
     if any(str(r.get("dedupe_key") or "") == key for r in store().rows("Owner_Actions")): return ""
     return NT.send("advice", f"fal's own account says USD {theirs:,.2f} is left; the pipeline counted USD {max(0.0, ours):,.2f}. To set the count right: your dashboard, tab Money, fal, tap I have recharged and type {theirs:.2f}. No money moves by that.",
                    tier="now", default="the pipeline goes on with its own count", dedupe_key=key)
+
+
+# ------------------------------------------------------------------ GAP_C C11: the end of a free Claude credit, by its own date
+LAST_DAYS = 2                   # the end's day and the two before it: the shelf takes its higher number then
+CARD_DAYS = 10                  # so long before the end he is asked for what the next month needs
+CLAUDE_KEY = "claude_end"       # its own key: the seller still answers while the credit lasts, and that would close "recharge|anthropic"
+BOUGHT_USD = 5.0                # from here on he has bought: the card leaves, the balance's own rows say when it runs low
+EMPTY_USD = 0.4                 # governor._left_ok's line
+
+def _end(l): return dt.date.fromisoformat(l["until"])
+
+def bought_usd():
+    """What is left of the Claude credit HE bought: the count without the free line; 0 where no recharge is told."""
+    from whatifs import governor as G
+    from whatifs.org import finance as FIN
+    lane = FIN.lane(); b = G._balance("anthropic") if G.fund_told("ANTHROPIC_FUNDED_USD") else None
+    return 0.0 if b is None else b - (lane["left_inr"] / (S("USD_INR", float) or 117.0) if lane else 0.0)
+
+def shelf_rises(now=None):
+    """In a free line's last days the shelf of stories written ahead (STORY_AHEAD_N) takes STORY_AHEAD_LAST_N by itself, so what would lapse is written; after the end it gets its own number back. 0 = he wants none: it stays."""
+    from whatifs.org import finance as FIN
+    today = (now or now_utc()).date(); last = any(0 <= (_end(l) - today).days <= LAST_DAYS and l["open"] for l in FIN.line_state(now)); n, most, was = S("STORY_AHEAD_N", int), S("STORY_AHEAD_LAST_N", int), str(S("STORY_AHEAD_WAS") or "")
+    if last and not was and 0 < n < most: set_setting("STORY_AHEAD_WAS", str(n)); set_setting("STORY_AHEAD_N", str(most)); log(f"the free Claude credit ends in days: {most} stories may be written ahead, not {n}")
+    elif was and not last:
+        if n == most: set_setting("STORY_AHEAD_N", was)
+        set_setting("STORY_AHEAD_WAS", "")
+
+def month_need_usd():
+    """What a month asks of Claude: each planned film's own Claude lines of the one cost model, and one repair. In whole five dollars."""
+    from whatifs import costguard as CG, models as MDL, storyrun as STR
+    mine = lambda l: any(MDL.CHAINS.get(MDL.route(k[5:])[0], [("",)])[0][0] == "c" for k in l["calls"] if k.startswith("text:"))
+    inr = max(1, S("SHORTS_PER_MONTH", int)) * sum(l["inr"] for l in CG.lines("short", fmt=STR.FORM) if mine(l)) + CG.total(CG.lines("build"))
+    return int(5 * -(-inr / (S("USD_INR", float) or 117.0) // 5))
+
+def claude_card(now=None):
+    """ONE card from CARD_DAYS days before the last free line ends, until he bought credit: how much a month needs, and why. It asks for no more money: it is a part of the month's own."""
+    from whatifs import dash as D, notify as NT
+    from whatifs.org import finance as FIN
+    now = now or now_utc(); L = FIN.lines(now)
+    if not L: return ""
+    end = max(map(_end, L)); left = (end - now.date()).days
+    if left > CARD_DAYS: return ""
+    if S("AUTO_RELOAD_ON", bool) or bought_usd() >= BOUGHT_USD: NT.close_key(f"recharge|{CLAUDE_KEY}|", "Claude credit is bought", prefix=True); return ""
+    need = month_need_usd(); day = f"{end.day} {end:%B}"
+    return NT.send("recharge", f"Recharge Claude: USD {need} (about Rs {need * (S('USD_INR', float) or 117.0):,.0f}) for a month. The free credit {'ends on' if left >= 0 else 'ended on'} {day}; then Claude, who writes your stories and repairs the pipeline, works only on "
+                   f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. The sum is {S('SHORTS_PER_MONTH', int)} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
+                   "type only what you bought.", [("Seen", "SEEN")], tier="now", default="the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
+
+def claude_waits(now=None):
+    """The reason why no Short may start, or "": the free line is over, no credit is bought and no written story lies ready, so the film would stop at its writer. A story that lies ready is filmed: the others' work has a stand-in."""
+    from whatifs import storyshort as STY
+    from whatifs.org import finance as FIN
+    if not STY.on() or S("AUTO_RELOAD_ON", bool) or FIN.lane(now) or not FIN.lines(now) or bought_usd() > EMPTY_USD or STY.ready_n(now) > 0: return ""
+    claude_card(now); return "Claude's credit is used up and no written story lies ready"
+
+def credit_end(now=None):
+    """The tick, in a pause too."""
+    for f in (shelf_rises, claude_card):
+        try: f(now)
+        except Exception as e: log(f"the end of the free Claude credit: {f.__name__} did not run: {scrub(e)[:160]}", "WARN")

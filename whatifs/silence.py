@@ -87,9 +87,11 @@ def leave(why):
 
 def _doors(now, start):
     """The doors that are shut NOW, the first one first, each as (why, what he can do)."""
-    from whatifs import launch as LA, publicdoor as DOOR, shorts2 as SH2, looks as LK, topicgate as TG, machine_time as MT, governor as G, notify as NT, premise as PRM, formats as FMT, storyshort as STY
+    from whatifs import launch as LA, publicdoor as DOOR, shorts2 as SH2, looks as LK, topicgate as TG, machine_time as MT, governor as G, notify as NT, premise as PRM, formats as FMT, storyshort as STY, unwatched as UNW
     if S("CHANNEL_SHUT_AT"): yield "YouTube says that our channel is closed", "Open YouTube Studio with the channel's own account and read what YouTube asks there."
     if LA.lock_state() == "on": yield "YouTube keeps every video of ours private (its upload lock is on)", "Open YouTube Studio on your phone and read the messages from YouTube there. The lock is checked again by itself."
+    why = UNW.claude_waits(now)
+    if why: yield why, "Recharge Claude on the page its card names, then tap 'I have recharged' on your dashboard's Money tab."
     ok, why = DOOR.judge_ready()
     d = "D" in FMT.short_shares()
     if ok and d: ok, why = DOOR.judge_ready("D")

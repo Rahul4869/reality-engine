@@ -558,6 +558,7 @@ DEFAULTS = {
  "PRICE_SONNET_IN": ("2", "USD per million input (Sonnet 5.5 list price, Oct 2026; verify)"), "PRICE_SONNET_OUT": ("10", "USD per million output"),
  "FAL_FUNDED_USD": ("10", "add here when you top up (not needed if auto-reload is on)"),
  "ANTHROPIC_FUNDED_USD": ("25", "same"),
+ "ANTHROPIC_FUNDED_AT": ("", "auto - 24 Dec 2026: when \"I have recharged\" last wrote the cell above, and its figure: since then what a free Claude credit pays is not taken from what you bought"),
  "AUTO_RELOAD_ON": ("FALSE", "TRUE once auto-reload is switched on in both consoles"),
  "REFILL_WARN_DAYS": ("15", ""),
  # voice
@@ -1638,6 +1639,8 @@ DEFAULTS = {
  "STORY_FRAMES_ON": ("TRUE", "Four stills (23 Dec 2026): one cheap look at four evenly spaced stills of a finished story Short, no sound, no title: what is this film about? An answer that misses the title's topic is a note on the Short's row (column stranger, frames); it holds nothing"),
  "STORY_FILMS_AHEAD": ("0", "Finished films in stock (24 Dec 2026): so many finished stories may wait for their day. While fewer wait, one is made every day; they go public evenly over the month, so a refused film leaves no hole. 0 = none: each film is made for its own day and knows the numbers of all before it."),
  "STORY_AHEAD_N": ("30", "Written ahead (24 Dec 2026): so many stories may wait on the shelf (tab Stories, kind 'ahead'); the hourly job writes them, only while the free Claude credit has room for the day and never with your money; in a pause only with STORY_AHEAD_IN_PAUSE_ON. They are told after the first list, oldest first. 0 = none is written ahead"),
+ "STORY_AHEAD_LAST_N": ("60", "Written ahead (24 Dec 2026): in the last three days of a free Claude credit STORY_AHEAD_N takes this number by itself, so the credit is written and not lost, and gets its own number back afterwards"),
+ "STORY_AHEAD_WAS": ("", "auto - 24 Dec 2026: the number STORY_AHEAD_N goes back to after a free credit's last days"),
  "STORY_AHEAD_IN_PAUSE_ON": ("TRUE", "GAP A row 1 (24 Dec 2026): TRUE = stories are written ahead while the pipeline is paused too, on the free Claude credit alone (a credit line with an end date; it lapses on that day, paused or not), never with your money; everything else stays paused. FALSE = the pause stops them too"),
  "STORY_AHEAD_EST_INR": ("115", "Written ahead: the allowance for one story on the credit (one try: a draft, its judge, one rewrite, a second mend, its readers, a second version of its weakest lines), read before each one starts, so that the day's room is not passed. Each order is written three times"),
  "STORY_SECOND_WORDS_ON": ("TRUE", "Second words (24 Dec 2026): when a NEW story is written, the writer hands in a second version of its weakest lines, the words alone, and a reader who never saw the story hears old and new side by side and keeps the better one, before a picture is paid. One round; it holds nothing. FALSE = the story keeps its first words"),
