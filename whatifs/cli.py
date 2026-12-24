@@ -17,6 +17,11 @@ def _on_stop(signum, frame):
     finally:
         os._exit(143)
 
+def _refuse(why):
+    """A trial film he asked for that is not begun: said, and the job ends red (silence.leave)."""
+    from whatifs import silence as SIL
+    print(f"refused: {why} - nothing was made, nothing was paid"); SIL.leave(why)
+
 def research_round():
     """v12 B5: the first part of the daily learning job - R&D's daily run (the free collectors and the research agenda), its weekly deep research when
     due (paid, inside the R&D cap; an owner question makes it P0), then the Review Board whenever a research memo waits. A failure here is recorded
@@ -168,13 +173,13 @@ def main():
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
         if rehearse and not (trial and _paused()):
-            print("refused: --rehearse makes one trial Short (special --kind short) and only while the pipeline is paused - nothing was made, nothing was paid"); return
+            _refuse("--rehearse makes one trial Short (special --kind short) and only while the pipeline is paused"); return
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
-            if not (trial and 0 < own <= MOST): print(f"refused: --own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f} - nothing was made, nothing was paid"); return
+            if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
             from whatifs.publicdoor import felt_lock; why_t = felt_lock()
-            if why_t: print(f"refused: {why_t} - nothing was made, nothing was paid"); return
+            if why_t: _refuse(why_t); return
         if _paused() and not trial and (cmd == "preprod" or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
@@ -333,7 +338,8 @@ def main():
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
                 out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}), **({"own": own} if trial and own > 0 else {}))
-                if not trial: from whatifs import silence as SIL; SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
+                from whatifs import silence as SIL; none_ = SIL.no_film(out_s, asked=trial or "--force" in sys.argv or "--skip-wait" in sys.argv)      # row 4 (24 Dec 2026): a job that made no film though one was due ends red
+                if not trial: SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
                 from whatifs import judgejob as JJ; JJ.here(str(out_s.get("id") or "") if trial and out_s.get("made") else "")            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
@@ -345,7 +351,7 @@ def main():
                     if (out_s or {}).get("ok"):                  # tools V5: the budget card of the new voice and sound, once, after a Short was made with the tools live
                         try: from whatifs import eleven as EL11; EL11.budget_card()
                         except Exception as x: log(f"the budget card was not made: {str(x)[:160]}", "WARN")
-                print(json.dumps(_shown(out_s), default=str)); flush_log(); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
+                print(json.dumps(_shown(out_s), default=str)); flush_log(); SIL.leave(none_); return      # PR 0: the looks' cost rows and lines reach the Sheet. SHORT_FIXES F4: --skip-wait (kind short only) leaves out the cadence's two time waits
             if "--if-due" in sys.argv and not SP.due(): print("not due")
             else: from whatifs.org import runner as ORG10; res10 = []; ORG10.work("D14", "special", "", lambda b: (res10.append(SP.run(kind=kind, force=kind == "cast_intro")), res10[-1])[1], measure=SP.m_reel); print(_shown(res10[-1]))
         elif cmd == "wa_inbound":                                        # v9.4b: WhatsApp messages / button taps / delivery statuses (encrypted)
