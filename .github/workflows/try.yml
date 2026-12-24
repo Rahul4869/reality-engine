@@ -1,0 +1,33 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_af_L7a.py tests/test_alarms_24dec.py tests/test_audit_15dec.py tests/test_audit_15dec_makeup.py tests/test_b1b_second_look.py tests/test_b_years2_24dec.py tests/test_b_years_24dec.py tests/test_batch2_join_22dec.py tests/test_beat_22dec.py tests/test_brought_24dec.py tests/test_checker_24dec.py tests/test_clipend_24dec.py tests/test_closed_24dec.py tests/test_codex1_24dec.py tests/test_company_short.py tests/test_covers_24dec.py tests/test_cut_24dec.py tests/test_cutout_24dec.py tests/test_director_24dec.py tests/test_duet20_f3_judged_word.py tests/test_duet25_mends_t6t8.py tests/test_follow1_frames.py tests/test_follow1_retell.py tests/test_google_balance_22dec.py tests/test_hands_24dec.py tests/test_hunt_money_24dec.py tests/test_job3_short_formats.py tests/test_job54_short_mends.py tests/test_job63_repairs.py tests/test_join6_originality.py tests/test_join_11dec.py tests/test_joinb.py tests/test_judge_24dec.py tests/test_layers_there_24dec.py tests/test_life4_24dec.py tests/test_livesim_watched_24dec.py tests/test_looks_24dec.py tests/test_lost_short_15dec.py tests/test_lostpaid_24dec.py tests/test_m4_design_look.py tests/test_m5_voice_roads.py tests/test_mend2_11dec.py tests/test_mend_11dec.py tests/test_mendonce_24dec.py tests/test_nolostday_24dec.py tests/test_oldlight_24dec.py tests/test_onepr_d.py tests/test_onepr_g.py tests/test_ow18_ear.py tests/test_ow3_watch.py tests/test_paid_24dec.py tests/test_partb_d_paid_again.py tests/test_partb_d_release.py tests/test_partb_d_reorder.py tests/test_posting_24dec.py tests/test_pr68_mends_24dec.py tests/test_public_log_22dec.py"
+          - "tests/test_qc_mend_15dec.py tests/test_read69_24dec.py tests/test_repair_hears_shorts.py tests/test_review1_b.py tests/test_review1_s.py tests/test_row22_24dec.py tests/test_row5b_24dec.py tests/test_rules_24dec.py tests/test_rulings_22dec.py tests/test_s1d_joins.py tests/test_s1d_sellers.py tests/test_s1f_google_credit.py tests/test_s1j_calibrate.py tests/test_s1j_model_half.py tests/test_set_keep.py tests/test_settwo_24dec.py tests/test_shoes_24dec.py tests/test_shortlearn_23dec.py tests/test_size_24dec.py tests/test_stage1_cast.py tests/test_stage1_fields.py tests/test_stage1_first.py tests/test_stage1_five.py tests/test_stage1_frame0.py tests/test_stage1_lines7.py tests/test_stage1_onebad.py tests/test_stage1_onemaker.py tests/test_stage1_outages.py tests/test_stage1_reverse.py tests/test_stage1_shots.py tests/test_stage1b.py tests/test_steady2_24dec.py tests/test_steady_24dec.py tests/test_story_pics.py tests/test_story_run.py tests/test_storylayer_24dec.py tests/test_storyproof_24dec.py tests/test_third_t8.py tests/test_tries_24dec.py tests/test_trybook_24dec.py tests/test_ugly_24dec.py tests/test_v10_24dec.py tests/test_v12_b10.py tests/test_v12_cutdowns.py tests/test_v12_exec.py tests/test_v12_learn_14b.py tests/test_v12_look.py tests/test_v12_money.py tests/test_v12_motion.py tests/test_v12_palace.py tests/test_v12_release.py tests/test_v12_short.py tests/test_v12_strategy.py tests/test_v89.py tests/test_view_24dec.py tests/test_years_24dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
