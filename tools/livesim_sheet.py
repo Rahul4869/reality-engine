@@ -193,7 +193,7 @@ def _q11(w, F, out):
     m = collections.Counter(r.get("episode_id") for r in rows(w, "Line_Marks")); out.append(f"lines of films marked by the watching curve: {per(m) or 'none'}")
     for _t, k, v in public(w):      # the world knows the second where most viewers went; the pipeline has to find it from the curve
         mine = [r for r in rows(w, "Line_Marks") if r.get("yt_id") == k]; lost = [r for r in mine if r.get("mark") == "lost"]; x = num(v.get("leave"))
-        if not mine or not x or not any(num(r["start"]) <= x <= num(r["end"]) for r in mine): continue
+        if not mine or not x or not any(num(r["start"]) - 0.2 <= x <= num(r["end"]) + 0.2 for r in mine): continue
         if not any(num(r["start"]) - 1.5 <= x <= num(r["end"]) + 1.5 for r in lost): out.append(f"FAULT: {v['film']}: the viewers left at {x:.0f} s and the lesson blames {', '.join(str(r['start']) + '-' + str(r['end']) + ' s' for r in lost) or 'no line'}")
         else: out.append(f"{v['film']}: the viewers left at {x:.0f} s, and the lesson says so: '{cut(next((r['text'] for r in lost if num(r['start']) - 1.5 <= x <= num(r['end']) + 1.5), ''), 80)}'")
     for k, x in list((w["seen"].get("cells") or {}).items()):

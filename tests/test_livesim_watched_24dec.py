@@ -250,6 +250,7 @@ def test_the_sheet_says_when_the_lesson_blames_another_second_than_the_one_where
     row = lambda a, b, mark="lost": {"episode_id": SH, "yt_id": "f0", "ts": "2026-12-28T10:00:00Z", "start": a, "end": b, "mark": mark, "text": "the line"}; ok = v["leave"]
     for rows, fault in (([row(ok - 1, ok + 1)], False), ([row(ok - 9, ok - 6), row(ok - 1, ok + 1, "")], True), ([], False)):
         words = O.sheet(_memory(tmp_path, w, **({"Line_Marks": rows} if rows else {}))); assert ("FAULT: " + SH + ": the viewers left at" in words) is fault, rows
+    assert "and the lesson says so: 'the line'" in O.sheet(_memory(tmp_path, w, Line_Marks=[row(ok + 0.02, ok + 2)]))      # the world's second is rounded: 16.1 for a line from 16.12 on was passed over in silence (life g of run 51516935668)
 
 
 # ------------------------------------------------------------------ row 4: another first day; what is lived and what is not
