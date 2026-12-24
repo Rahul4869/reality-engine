@@ -227,3 +227,16 @@ def setting():
     def _set(key, value): core.set_setting(key, value)
     return _set
 
+
+
+import pytest as _pp, glob as _gg
+@_pp.fixture(autouse=True)
+def _probe(request):
+    from whatifs import core
+    look = lambda: {os.path.relpath(p, core.WORK).replace(os.sep, "/") for p in _gg.glob(os.path.join(core.WORK, "SH*", "*")) + _gg.glob(os.path.join(core.WORK, "_drive", "*")) if os.path.basename(p) in ("back.json", "paid.json") or "_drive" in p}
+    a = look(); yield; b = look()
+    if a != b or "cannot_be_read_ends" in request.node.name or "two_such" in request.node.name: open(os.path.join(os.path.dirname(__file__), "probe.log"), "a").write(f"PROBE {request.node.name} BEFORE {sorted(a)[:9]} NEW {sorted(b - a)[:9]}\n")
+
+def pytest_sessionfinish(session, exitstatus):
+    p = os.path.join(os.path.dirname(__file__), "probe.log")
+    if os.path.exists(p): print("\n" + open(p).read())
