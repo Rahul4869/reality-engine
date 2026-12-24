@@ -2,7 +2,7 @@
 from whatifs import storypics as SP, storyshort as ST
 from tests.test_lostpaid_24dec import _back, eye, pics, stopped      # noqa: F401 - fixtures
 
-# ------------------------------------------------------------------ a MADE film that is refused for one thing (storypics.brought, asked by storyview before its mend)
+# ------------------------------------------------------------------ a MADE film that is refused for one thing (storypics.brought, asked by storyrun.again before its mend)
 def test_what_a_made_film_was_paid_as_is_really_found_in_drive_for_its_mend(stopped, tmp_path):
     st = stopped; had = set(_back(st, tmp_path, 2)[0]); SP.spent(st); d = tmp_path / "mend"; d.mkdir()      # its film is made: the row is closed, the archive still lies there
     assert SP.brought(st, str(d)) is True and set(SP.paid(st, [2.0] * len(ST.shots(st)), str(d))[0]) == had
