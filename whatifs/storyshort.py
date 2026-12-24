@@ -799,6 +799,7 @@ def stuck():
     for r in reversed(store().rows(TAB)):
         if r.get("kind") in ("story", "ahead"): break
         if r.get("kind") != "refused": continue
+        if str(r.get("note")).startswith(DULL): continue      # a dull idea says nothing about whether he finds new ones
         if not AGAIN.search(str(r.get("note"))): break
         out.append(r)
     return out if len(out) >= AGAIN_ROW else []
@@ -990,6 +991,7 @@ IDEA = """You scroll through short films on your phone. You are told the bare id
 known: does nearly everybody know the thing it stands on from their own life (shoes, a phone, a boss, a lie, a dinner at the parents')? "no" when most people would first have to be told what it is.
 wait: is there a side of it that makes a stranger say "wait, what?", because it cannot be, or because nobody expects that of this thing? "no" when it is what the thing does anyway, a small convenience, or a mere change of size, number or time that nobody would tell a friend.
 Answer ONLY with this JSON: {"known": "yes|no", "wait": "yes|no", "why": "when one is no: what is missing, one short sentence; else empty"}"""
+DULL = "its idea is dull: "
 IDEA_BACK = 2                   # so often a dull idea goes back to the writer, then the next story is taken
 
 def dull(st, ep):
@@ -1009,15 +1011,20 @@ def _another_fits(ep, now):
     if have is None: return STR._pays(ep, S("STORY_AHEAD_EST_INR", float), now or now_utc())[0]
     return have >= sum(x["inr"] for x in STR.lines([]) if x["key"] in (*STR.BEFORE, "pictures", "hero_clips"))
 
-def undull(st, found, ep, prompt, order, now):
+def _told_already(st, told, ep, now):
+    """Once more a story we have told, from a writer that is stuck: no reader, no judge and no rewrite is paid for it."""
+    if stuck() and (same := [say for c, say in faults(st, told) if c == "again"]): raise Held(_refused(st, ep, "; ".join(same)[:300], now))
+
+def undull(st, found, ep, prompt, order, now, told=()):
     """TWO QUESTIONS BEFORE A STORY IS PAID (the book's last section): (the story, its reading, notes). A dull idea goes back with the reason, IDEA_BACK times at most and only while the money of a whole film is there (_another_fits); then
     Unforgiven. A topic he sent is written with a note instead, and the next film of a hit is not asked: its viewers have answered."""
     if not S("STORY_IDEA_ON", bool) or (order or {}).get("after"): return st, found, []
     his = (order or {}).get("wish")
     for turn in range(IDEA_BACK + 1):
+        if turn: _told_already(st, told, ep, now)
         why = dull(st, ep)
         if not why: return st, found, [] if why == "" else ["idea: nobody asked whether it is dull"]
-        if not his: _refused(st, ep, f"its idea is dull: {why}", now)
+        if not his: _refused(st, ep, f"{DULL}{why}", now)
         new, bad = (None, []) if turn == IDEA_BACK or not _another_fits(ep, now) else _draft(prompt + f"\n\nYOUR STORY '{st['title']}' ({st['power']}) CAME BACK before it was filmed: {why}. " + ("Keep what is his in it and find the side of it that everybody knows and nobody expects." if his else "Hand in ANOTHER idea: a thing everybody knows, with a side nobody expects.") + " The whole JSON object again.", ep)
         if not new and his: return st, found, [f"idea: {why}"]
         if not new: raise Unforgiven(f"the idea of a new story is dull: {why[:200]}")      # the last one, no money for another, or an answer nobody can read
@@ -1031,8 +1038,8 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
         if not st: raise Unwritten("the writer's answer could not be read twice: " + found[0][1][:160])
-    if not draft and stuck() and (same := [say for c, say in faults(st, told) if c == "again"]): raise Held(_refused(st, ep, "; ".join(same)[:300], now))      # once more a story we have told: no reader, no judge and no rewrite is paid for it
-    st, found, idea = (st, found, []) if draft else undull(st, found, ep, prompt, order, now); seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
+    if not draft: _told_already(st, told, ep, now)
+    st, found, idea = (st, found, []) if draft else undull(st, found, ep, prompt, order, now, told); seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
     said = judge(st, ep, told)
     if said is None and patient: raise Unjudged(st)
     alone = idea + (["judge: nobody judged it, it did not answer"] if said is None else []); notes, k, why = said or ([], 0, ""); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
