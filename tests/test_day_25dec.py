@@ -55,3 +55,8 @@ def test_a_long_film_in_our_drawn_look_answers_no(setting):
     assert core.DEFAULTS["ART_STYLE"][0] == "toybox_noir" and REL.ai_answer({"kind": "long"}) is False; setting("ART_STYLE", "photoreal"); assert REL.ai_answer({"kind": "long"}) is True
 
 def test_the_voice_ships_as_it_speaks_today(): assert core.DEFAULTS["ELEVEN_STABILITY"][0] == "0.3"
+
+def test_the_look_holds_whoever_is_seen_in_part_against_the_sheet():
+    """The shoe film's first shot showed a stranger from the waist down where Maya stands."""
+    from whatifs import storypics as SP
+    assert "skin, clothes and shoes of every person seen, also in part, as on the sheet" in SP.LOOK and "not_the_same" in SP.HARD
