@@ -41,19 +41,19 @@ def posted_at():
 # ------------------------------------------------------------------ a Short enters, and what it was made of is kept
 def keep(ep, wd, sc, pl, tl):
     """Keep what a Short was made of - every paid clip as made, every start picture, the script, the plan and the voice timeline - as ONE archive in
-    Drive: the opening of the long video its topic may earn. A story's archive also holds the sheet of every person drawn for it (storypics.sheets) and the whole
-    story: without them nobody can draw the same people again. Returns the Drive id ('' when it could not be kept: a Short is never lost for that)."""
+    Drive: the opening of the long video its topic may earn. A story's archive also holds the sheet of every person drawn for it (storypics.sheets), its voices and the
+    whole story: without them nobody can draw the same people again, or give the film another sound. Returns the Drive id ('' when it could not be kept: a Short is never lost for that)."""
     try:
         from whatifs import publish as PUB
         z = os.path.join(wd, f"{ep}_footage.zip"); clips = 0
         with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as f:
             for s in (pl or {}).get("shots") or []:
                 if s.get("src") == "loop": continue                      # the loop shot is the first clip played backwards: nothing new to keep
-                for name in (f"c{s['i']}.mp4", f"f{s['i']}.png"):
+                for name in dict.fromkeys((f"c{s['i']}.mp4", f"f{s['i']}.png", s.get("clip") or f"c{s['i']}.mp4")):      # "clip" = the file a story's film shows there (storyrun.film): the clip with what was laid on it
                     p = os.path.join(wd, name)
                     if os.path.exists(p): f.write(p, name); clips += name.endswith(".mp4")
             for name in sorted(os.listdir(wd)):
-                if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", name): f.write(os.path.join(wd, name), name)
+                if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", name) or (name == "voice.wav" and (sc or {}).get("story")): f.write(os.path.join(wd, name), name)      # its voices: storyrun.remix gives the film another sound without them being read again
             f.writestr("short.json", json.dumps({"id": ep, "script": {k: (sc or {}).get(k) for k in ("title", "promise", "beats") + (("story",) if (sc or {}).get("story") else ())}, "plan": pl, "timeline": tl}, ensure_ascii=False, default=str))
         if not clips: raise RuntimeError("no clip was found to keep")
         fid, _url = PUB.drive_upload(z, f"{ep}_footage.zip")

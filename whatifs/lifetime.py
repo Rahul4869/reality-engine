@@ -108,16 +108,13 @@ def step(marks, days, covered, age, kind="short"):
     return {"step": n, "views": v, "from": frm, "words": said}
 
 # ------------------------------------------------------------------ TINY NUMBERS (22 Dec 2026, his item 1073): the ONE question every rule about our own films asks first
-def old(published):
-    """Was a film of ours public before cell JUDGE_FROM, the first hour of the channel we post on now? An hour nobody can read, or an empty cell: no."""
-    t0 = parse_iso(S("JUDGE_FROM")); t = published if isinstance(published, dt.datetime) else parse_iso(published); return bool(t0 and t and t < t0)
-
 def judged(views, published, kind="short", tested=None, passed=None):
     """"old", "untested", "tested" or "passed" - what `views` (public views) of a film public at `published` may be used for. "old": public before cell JUDGE_FROM. "untested": under
     STEP_TESTED - YouTube has not tested it: never good, never bad, never in a usual or an example. "passed": STEP_PASSED or more. A long video has no researched line: its shares are
     read from RETENTION_MIN_VIEWS and it has passed at BREAKOUT_MIN_VIEWS. `tested`, `passed` = other lines (the niche's own). Cell JUDGED_ON FALSE: every number counts, as before."""
     if not S("JUDGED_ON", bool): return "passed"
-    if old(published): return "old"
+    t0 = parse_iso(S("JUDGE_FROM")); t = published if isinstance(published, dt.datetime) else parse_iso(published)
+    if t0 and t and t < t0: return "old"
     lo, hi = (STEP_TESTED, STEP_PASSED) if kind == "short" else (S("RETENTION_MIN_VIEWS", float), S("BREAKOUT_MIN_VIEWS", float)); v = _n(views)
     return "untested" if v < (lo if tested is None else tested) else "tested" if v < (hi if passed is None else passed) else "passed"
 

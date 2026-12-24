@@ -16,13 +16,10 @@ def _js(v, d):
 
 # ------------------------------------------------------------------ platform_flag (D9): what YouTube's own record says of our newest uploads
 def _uploads(st, n):
-    """[(yt_id, title, when)] of the newest n uploads: Episodes rows at LIVE and Specials rows with a yt_id. Row B7 (24 Dec 2026): only what went public on the channel we post on now (lifetime.old): a film somebody
-    deletes on an earlier channel of ours says nothing about this one."""
-    from whatifs import ladder as LAD, lifetime as LIFE
-    went = LAD.posted_at()
+    """[(yt_id, title, when)] of the newest n uploads: Episodes rows at LIVE and Specials rows with a yt_id."""
     out = [(e["yt_id"], str(e.get("title") or e.get("episode_id") or ""), str(e.get("slot_et") or "")) for e in st.rows("Episodes") if e.get("status") == "LIVE" and e.get("yt_id")]
-    out += [(r["yt_id"], str(r.get("title") or r.get("id") or ""), str(went.get(r.get("id")) or r.get("made") or r.get("ts") or "")) for r in st.rows("Specials") if r.get("yt_id")]
-    return sorted((x for x in out if not LIFE.old(x[2])), key=lambda x: x[2])[-n:]
+    out += [(r["yt_id"], str(r.get("title") or r.get("id") or ""), str(r.get("made") or r.get("ts") or "")) for r in st.rows("Specials") if r.get("yt_id")]
+    return sorted(out, key=lambda x: x[2])[-n:]
 
 def _video_states(ids):
     """{id: {upload, reason, rating, blocked, privacy}} from ONE free videos.list (part status,contentDetails); None when the request fails (never a flag)."""

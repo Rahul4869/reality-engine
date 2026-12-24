@@ -348,9 +348,16 @@ class SheetStore:
         have = {s["properties"]["title"] for s in meta.get("sheets", [])}
         add = [{"addSheet": {"properties": {"title": t, "gridProperties": {"columnCount": grid_columns(len(TABS[t]))}}}} for t in TABS if t not in have]      # v8.9.1: wide enough (the default grid is A-Z = 26 columns)
         if add: self._req("POST", self.API + self.id + ":batchUpdate", json={"requests": add})
+        # BATTLE A1: row 1 of every tab in ONE read and the widths from the read above (two reads a tab were 245 reads: five minutes of a paid machine at every learning run)
+        wide = {s["properties"]["title"]: int((s["properties"].get("gridProperties") or {}).get("columnCount") or 26) for s in meta.get("sheets", [])}
+        one = lambda t: self._req("GET", self.API + self.id + f"/values/{t}!1:1").get("values", [])
+        try: vrs = (self._req("GET", self.API + self.id + "/values:batchGet", params={"ranges": [f"'{t}'!1:1" for t in TABS], "majorDimension": "ROWS"}) or {}).get("valueRanges") or []
+        except Exception as x: log("setup", f"row 1 of every tab in one read failed ({str(x)[:80]}): the tabs are read one by one", "WARN"); vrs = []
+        row1 = {t: (vr or {}).get("values", []) for t, vr in zip(TABS, vrs)} if len(vrs) == len(TABS) else {}      # one answer too few: no tab may be read as its neighbour
         for t in TABS:
-            v = self._req("GET", self.API + self.id + f"/values/{t}!1:1").get("values", [])
-            self.widen(t, len(v[0]) + len([c for c in TABS[t] if c not in v[0]]) if v else len(TABS[t]))      # v8.9.1: older tabs grow before a wider header is written
+            v = row1.get(t) or one(t)      # an empty row 1 is asked once more by itself before a header is written over it
+            need = len(v[0]) + len([c for c in TABS[t] if c not in v[0]]) if v else len(TABS[t])
+            if wide.get(t, grid_columns(len(TABS[t]))) < grid_columns(need): self.widen(t, need)      # v8.9.1: older tabs grow before a wider header is written
             if not v:
                 self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW", json={"values": [TABS[t]]})
             else:
@@ -1307,8 +1314,6 @@ DEFAULTS = {
  "CREDIT_TAPER_DAYS": ("7", "v12 V4 (rule CREDIT): the boost steps down to 0 when the Claude credit ends within this many days"),
  "RISK_UPLOADS_N": ("20", "v12 V4 (the watch book, platform_flag): how many of the newest uploads YouTube's own record is read for (one free videos.list)"),
  "OWN_FILMS_FIRST": ("", "auto - 23 Dec 2026: when all our films were looked at for the first time (OWN_FILMS_LOOK_ON). What was gone, private or limited before that is written on tab Decisions and closes nothing; empty = the next look is the first"),
- "SHOWN_LOOK_ON": ("TRUE", "Shown to nobody (24 Dec 2026): TRUE = two hours after a film went public YouTube is asked, free, whether it is public, processed, not restricted, a Short and no copy, and how many saw it; what the pipeline can mend it mends, the rest is one card. After each of the first three films of a new channel the next one waits until that film has 20 views, 48 hours at most. FALSE = neither"),
- "SHOWN_LOOKED": ("{}", "auto - shown.look: when YouTube was asked last, the calls of the day, and what it said of each of our newest films"),
  "OWN_FILMS_LOOK_ON": ("TRUE", "The open rows, row 11 (23 Dec 2026): TRUE = the daily job reads YouTube's own record of our public films and of the channel (free), paused or not: a film refused, gone, private, blocked or for adults only = one card; a closed channel = nothing paid is started and an alarm that needs no Google. A copyright claim that blocks nothing cannot be read by any free call. FALSE = only the strategy review looks, as before"),
  "CHANNEL_SHUT_AT": ("", "auto - row 11: written by code when YouTube says that our channel is closed or suspended, 'when|what it said|the last alarm'; while it is set nothing paid is started. It empties by itself at the first daily look that finds the channel again"),
  "RISK_GONE_WAIT_H": ("12", "v12 V4 (platform_flag): a video gone from YouTube that he does not say he deleted closes the uploads after this many hours (silence is the safe thing)"),
@@ -1388,6 +1393,10 @@ DEFAULTS = {
  "GITHUB_BILL": ("", "auto - GitHub's own bill of the month for its machines (JSON: month, USD, when it was read), read once a day where a token may (account permission Plan: read); empty = the pipeline's count is shown, marked counted. Shown only"),
  "MACHINE_TIME_STATE": ("", "auto - the machine-time count (JSON)"),
  "MACHINE_HELD_BUILDS": ("", "auto - changes he ordered that wait for machine time (JSON list)"),
+ "TICK_LIGHT_ON": ("TRUE", "BATTLE A1: a pass of the half-hourly clock that comes while nothing can be due does only what may never wait (his KILL, what he gave) and bills one minute of machine time, not two. FALSE = every pass is a full one"),
+ "TICK_QUIET_MIN": ("105", "BATTLE A1: with nothing due the clock's next full pass comes at most this many minutes after the last one began (150 at most; with something alive every pass is a full one)"),
+ "TICK_QUIET_UNTIL": ("", "auto: until when nothing is due, written by the clock's full pass; every other job of the pipeline clears it"),
+ "PREPROD_ASKED_AT": ("", "auto: when the clock last started pre-production (its hourly look is part of the clock's full pass)"),
  "CLAUDE_CREDIT_PENDING": ("", "PR11 G0 (his cell): Claude credit lines he expects, JSON [{\"usd\": 200, \"from\": \"YYYY-MM-DD\", \"until\": \"YYYY-MM-DD\"}]; on a line's first day he is asked once (again on day 3 and day 7); only his tap 'It has arrived' moves it into CLAUDE_CREDIT_LINES; empty = nobody is asked"),
  "SHORTS_GUARD_ON": ("TRUE", "PR11 G1: TRUE = a growth extra is allowed only while the Shorts the month's money still pays stay paid, as the long slots already are; FALSE = only the long slots are protected, as before"),
  "IMAGE_FAMILIES": ("nano-banana", "PR11 G2: words that name Google's picture models whose id holds neither 'image' nor 'flash' (gemini-nano-banana-2.1, read 6 Dec 2026); a model of a family is only a CANDIDATE for role gem_image: the canary and the vision judge decide; empty = the older name rule"),
@@ -2380,6 +2389,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
         except Exception: pass
     if due: flush_costs()        # v8.3: spend reaches the Sheet within seconds, so a killed or timed-out job cannot lose it
     return inr
+COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
 _cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again
 def flush_costs():
     with _clock:
@@ -2395,7 +2405,7 @@ def flush_costs():
             print("cost flush failed:", scrub(e))
             with _clock: _cost_buf[:0] = rows; _cost_unsure.update(r.get("cid") for r in rows if r.get("cid"))
             return
-    from whatifs import outbook as OB; OB.close()      # 24 Dec 2026: only now, when the cost rows stand, are the orders' own rows closed
+    for _fn in list(COSTS_STAND): _fn()      # 24 Dec 2026: only now, when the cost rows stand, are the orders' own rows closed
 def refresh_spend():
     """v8.3: re-read Cost_Log so spend made by OTHER jobs (research, learning, a parallel run) is counted before the next paid stage.
     Everything this job spent is flushed first, so nothing is counted twice."""
