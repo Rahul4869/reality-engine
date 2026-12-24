@@ -181,6 +181,9 @@ def read(raw):
             if x.get("same") not in (None, "", 0, False):
                 y["same"] = _i(x["same"], 1, 99, f"{at}: a shot's same")
                 if y["same"] >= shots: raise Unread(f"{at}: shot {shots} starts from the picture of shot {y['same']}, which does not come before it")
+            if x.get("like") not in (None, "", 0, False) and not y.get("same"):
+                y["like"] = _i(x["like"], 1, 99, f"{at}: a shot's like")      # its own new picture is drawn from that earlier one too (storypics._drawn)
+                if y["like"] >= shots: raise Unread(f"{at}: shot {shots} is drawn like the picture of shot {y['like']}, which does not come before it")
             y.update({c: _t(x[c], 160) for c in ("part", "crowd", "bubble", "wears") if isinstance(x.get(c), str) and _t(x[c])})      # what of a person is seen, the small people far behind, who is seen inside a thought bubble, other clothes than on the sheet
             if x.get("reverse") is not None:
                 if not isinstance(x["reverse"], bool): raise Unread(f"{at}: a shot's reverse is neither true nor false")
@@ -224,6 +227,10 @@ def base(st, k):
     return k
 
 def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k]
+
+def like(st, k):
+    """The number of the earlier shot whose picture is a second reference of shot k's own ("like"), else 0."""
+    m = shots(st)[k - 1].get("like") or 0; return base(st, m) if m and base(st, k) == k else 0
 
 def turned(st, k):
     """The number of the earlier shot whose own clip shot k shows run the other way (its "same" and "reverse" together: what fell flies up again without a seam), else 0. It is no new picture and no new clip."""
@@ -438,6 +445,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
               "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
               "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out; "TWO bubbles: in hers ..., in his ..." when two people have one>, "wears": <only when the ONE person in it is dressed otherwise than in figures: what he or she wears here, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>,
+              "like": <only when this NEW picture must show the same thing as an EARLIER shot's picture, the same size and shape (one giant, one room with one change): that shot's number; never together with "same", else leave it out>,
               "reverse": <true only when the finished clip runs BACKWARDS (what fell flies up again): start, act and end then say how it is filmed, and the viewer sees the end first; together with "same": that earlier shot's own clip runs back, so what fell there flies up again without a cut; else leave it out>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
              "event": "empty, or one of join (two hearts fall into one), apart (two out of step), miss (one beat is missing), away (fainter and slower)", "breath": "an id or empty", "music": "out, bed, or heart (notes on the heart's own beats)",

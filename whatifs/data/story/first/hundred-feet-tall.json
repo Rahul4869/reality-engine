@@ -454,7 +454,8 @@
      "figures": [
       "YOU"
      ],
-     "place": "STREET"
+     "place": "STREET",
+     "like": 2
     }
    ],
    "sound": {
@@ -667,7 +668,8 @@
      "figures": [
       "YOU"
      ],
-     "crowd": "people in the street and at the windows, who look up at him"
+     "crowd": "people in the street and at the windows, who look up at him",
+     "like": 10
     }
    ],
    "sound": {
@@ -754,7 +756,8 @@
      "hero": false,
      "figures": [
       "YOU"
-     ]
+     ],
+     "like": 1
     }
    ],
    "sound": {
