@@ -14,6 +14,7 @@ ALONE = 0.55                    # ... and where the music is out: there the plac
 UNDER_DB = 4.5                  # where nobody speaks the music lies this far under the voice (shortab.mix's under_db for a story): the finished coffee date's own balance, whose quiet half seconds are music and heart
 TAIL_S, TAIL_LEFT, TAIL_NEAR_S = 0.25, 0.15, 0.3      # a sound that outlasts its own picture falls to this share, in this time, when somebody speaks then; one that begins so near the cut belongs to the next picture
 DUCK_DB, DUCK_HITS = 10.5, 0.62 # ... and under every word the music goes this much lower, heart and hits by this share of it (measured in the hand-made film's mix)
+OVER_DB, OVER_EDGE_S, OVER_MOST_DB = 3.1, 0.08, 20.0      # a drowned line: what lies under it goes down there until the line stands 3 dB over it (a hair more, for the rounding), with edges of 80 ms, and never by more: a hit is softer, not gone
 RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "sounds")      # real recordings, CC0 (list.json: name, what, maker, source, licence; "place": true = it goes round as a room): the ONLY sounds
 # of places, things and bodies. A sound made by code is none: of nine, a blind ear named one (24 Dec 2026). A new recording is a file and its line in list.json ("level": how loud, 1 = as the others; a stand-in lies lower), no code
 BODY = ("heart", "breath")      # recordings a script never places: the heart and breath columns do
@@ -333,18 +334,47 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
     sf.write(path, np.stack([out, out], 1).astype(np.float32), _SR, subtype="FLOAT")
     return {"path": path, "kind": "story", "score": sc, "curve": curve(sc, n), "left_out": sorted(none)}
 
-def loud(path):
+def db(x, r, a, b):
+    """How loud a sound is from a to b, in dB."""
+    y = x[int(a * r):int(b * r)]; return 20 * np.log10(np.sqrt(np.mean(y ** 2)) + 1e-9) if len(y) else -180.0
+
+def over(v, r1, bed, r2, units):
+    """[(how many dB the line stands over what lies under it, its words)] of every spoken line."""
+    return [(db(v, r1, u["start"], u["end"]) - db(bed, r2, u["start"], u["end"]), u["text"]) for u in units]
+
+def softer(snd, units):
+    """A DROWNED LINE COSTS NO FILM (24 Dec 2026). (what lies under the voices, sample by sample: 1 = as it was; the lines it goes down for; the file of the mix that has it so) of a fresh mix, from its stems; (None, [], "") when
+    every line is heard. Everything under such a line goes down together, in that line and its edges only; an edge never reaches into another line."""
+    import soundfile as sf
+    from whatifs.shortab import stem_paths
+    st = stem_paths(snd); (v, r), (b, rb) = sf.read(st["voice"], dtype="float64"), sf.read(st["bed"], dtype="float64"); g, said = np.ones(len(b)), []
+    for u, (d, text) in zip(units, over(v, r, b, rb, units)):
+        if d >= 0: continue
+        a, e = float(u["start"]), float(u["end"]); up = min([OVER_EDGE_S] + [a - x["end"] for x in units if x["end"] <= a and x is not u]); down = min([OVER_EDGE_S] + [x["start"] - e for x in units if x["start"] >= e and x is not u])
+        g = np.minimum(g, 1.0 - (1.0 - 10 ** (-min(OVER_MOST_DB, OVER_DB - d) / 20.0)) * _gate(len(b), [(a, e)], max(0.004, up), max(0.004, down))); said.append(text)
+    if not said: return None, [], ""
+    twin = os.path.splitext(snd)[0] + "_soft.wav"; sf.write(twin, (v + b * g).astype(np.float32), r, subtype="FLOAT"); return g, said, twin
+
+def laid(snd, g, twin):
+    """The softer places laid into the finished mix, and into its bed's stem: every sample outside them stays the very number it was."""
+    import soundfile as sf
+    from whatifs.shortab import stem_paths
+    y, r = sf.read(snd, dtype="int16"); z = np.clip(np.round(sf.read(twin, dtype="float64")[0] * 32768), -32768, 32767).astype(np.int16); m = g < 1.0; y[m] = z[m, None]; sf.write(snd, y, r)
+    bed = stem_paths(snd)["bed"]; b, r = sf.read(bed, dtype="float32"); b[m] *= g[m].astype(np.float32); sf.write(bed, b, r, subtype="FLOAT")
+
+def loud(path, twin=""):
     """A story's finished mix brought to the Short's loudness, in place: one gain, and what stands over half of full scale is bent, not cut (a heart as loud as a voice would else keep the
-    whole film quiet: MEASURED -17.3 LUFS with gain alone, 23 Dec 2026). shortab.master makes the last fraction. Returns the loudness it came to, None = left as it was."""
+    whole film quiet: MEASURED -17.3 LUFS with gain alone, 23 Dec 2026). shortab.master makes the last fraction. twin = a second mix (softer) that gets the very same gain and bend. Returns the loudness it came to, None = left as it was."""
     import soundfile as sf
     from whatifs.core import S
     from whatifs.shortab import loudness
     want = S("SHORT_LUFS", float); lu = loudness(path)[0] if want < 0 else None
     if lu is None or lu >= want: return lu
-    y, r = sf.read(path, dtype="float64"); g = 1.0
+    y, r = sf.read(path, dtype="float64"); g = 1.0; bend = lambda z: np.where(np.abs(z) > 0.5, np.sign(z) * (0.5 + 0.35 * np.tanh((np.abs(z) - 0.5) / 0.35)), z)
     for _k in (0, 1, 2):
-        g *= 10 ** (min(9.0, want - lu) / 20.0); z = y * g; a = np.abs(z); z = np.where(a > 0.5, np.sign(z) * (0.5 + 0.35 * np.tanh((a - 0.5) / 0.35)), z); sf.write(path, z.astype(np.float32), r); lu = loudness(path)[0]
+        g *= 10 ** (min(9.0, want - lu) / 20.0); z = bend(y * g); sf.write(path, z.astype(np.float32), r); lu = loudness(path)[0]
         if lu is None or want - lu < 0.3: break
+    if twin: sf.write(twin, bend(sf.read(twin, dtype="float64")[0] * g).astype(np.float32), r, subtype="FLOAT")
     return lu
 
 def plain_clock(st):
