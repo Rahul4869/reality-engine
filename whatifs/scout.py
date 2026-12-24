@@ -12,7 +12,9 @@ def used_endpoints():
 
 def _get(url, params=None, headers=None):
     import requests
-    r = requests.get(url, params=params, headers=headers or {}, timeout=30); r.raise_for_status(); return r.json()
+    r = requests.get(url, params=params, headers=headers or {}, timeout=30)
+    if r.status_code in (401, 403) and headers and url.startswith(FAL): r = requests.get(url, params=params, timeout=30)      # row 25 (24 Dec 2026): fal refused its list to our key; the list is open without one
+    r.raise_for_status(); return r.json()
 
 def fal_catalog(category="image-to-video"):
     if FAKE:
