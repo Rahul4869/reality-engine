@@ -8,7 +8,7 @@ NOW = dt.datetime(2027, 1, 20, 12, 0, tzinfo=dt.timezone.utc)
 AWAY = RuntimeError("away")
 def roles(asked): return [r for r, _s, _p in asked.log]
 @pytest.fixture(autouse=True)
-def nothing_ready(monkeypatch): monkeypatch.setattr(ST, "first_list", lambda: []); monkeypatch.setattr(ST, "ideas", lambda: [])
+def nothing_ready(monkeypatch): monkeypatch.setattr(ST, "HITS_LEAST", 5); monkeypatch.setattr(ST, "first_list", lambda: []); monkeypatch.setattr(ST, "ideas", lambda: [])
 
 def test_a_silent_judge_is_asked_again_and_the_writer_is_not_paid_twice(asked):
     asked.say["jury"] = [AWAY]
@@ -53,7 +53,7 @@ def _held(sid, why, hours): core.store().append("Specials", [{"ts": core.iso(NOW
 
 def test_the_next_tick_may_ask_again_and_three_silences_never_stop_the_shorts(setting):
     setting("STORY_ON", "TRUE"); setting("RESUMED_AT", ""); [_held(f"SH{i}", ST.UNJUDGED + ": asked again", h) for i, h in enumerate((14, 8, 2))]; assert SH.cadence(NOW)[0], SH.cadence(NOW)
-    _held("SHX", "held: it is broken", 2); assert not SH.cadence(NOW)[0]
+    core.store().append("Specials", [{"ts": core.iso(NOW - dt.timedelta(hours=2)), "id": "SHX", "kind": "short", "status": "FAILED (it broke)", "slate": "story:new", "made": ""}]); assert not SH.cadence(NOW)[0]
 
 def test_the_road_ends_there_with_its_row_and_nothing_is_drawn(monkeypatch, setting):
     from whatifs import storypics as SP, ladder as LAD

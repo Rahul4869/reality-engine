@@ -99,6 +99,7 @@ def _stays(name, b):
             except OSError: pass
             time.sleep(0.1)
     threading.Thread(target=beat, daemon=True).start(); fn = getattr(sys.modules["__main__"], name).fn
+    time.sleep(0.1)      # a real one needs half a minute to load; here a quick PC was up in no measurable time and was called warm
     call = 0
     def send(x):
         try: b.send((call, *x))

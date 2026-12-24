@@ -565,7 +565,7 @@ def test_the_scans_find_each_shape_and_the_baseline_only_shrinks():
         assert len(slack({f: name + "\n"})) == 1                                                                   # one hit only: the entry is stale
         assert len(PK.personal_hits({"other.md": name + "\n"})) == 1                                               # a file outside the baseline: every hit
     finally: TRU.PERSONAL_BASELINE.clear(); TRU.PERSONAL_BASELINE.update(base)
-    assert len(TRU.PERSONAL) == 2 and all(isinstance(w, str) and w for w in TRU.PERSONAL)                        # ONLY the channel's name and handle
+    assert len(TRU.PERSONAL) == 3 and all(isinstance(w, str) and w for w in TRU.PERSONAL)                        # ONLY the channel's name, the older show's name and its handle
     assert sum(TRU.PERSONAL_BASELINE.values()) == TRU.PERSONAL_BASELINE_MAX <= 25                                  # the ceiling: lower it with every place moved, never raise it
     assert all(isinstance(v, tuple) and v[0] > 0 and v[1] for v in TRU.SCAN_BASELINE.values())                   # each named line carries its reason
 
@@ -612,7 +612,7 @@ def test_the_unpacked_package_stands_alone(tmp_path):
 
 def test_the_channel_name_is_one_cell_and_the_shown_places_read_it(setting, monkeypatch):
     from whatifs import show as SHW, specials as SP
-    assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and core.channel_text("a " + core.CHANNEL_TOKEN + " b") == "a " + core.channel_name() + " b"
+    setting("CHANNEL_NAME", core.DEFAULTS["CHANNEL_NAME"][0]); assert core.channel_name() == core.DEFAULTS["CHANNEL_NAME"][0] and core.channel_text("a " + core.CHANNEL_TOKEN + " b") == "a " + core.channel_name() + " b"
     setting("CHANNEL_NAME", "Other Show"); assert core.channel_name() == "Other Show"
     assert core.channel_text("of '" + core.CHANNEL_TOKEN + "'") == "of 'Other Show'"
     assert "SHOW FORMAT 'OTHER SHOW'" in SHW.prompt_block()

@@ -1,4 +1,5 @@
-"""24 Dec 2026, THE STEADY RECIPE, rule 2: a story is at most 8 new pictures and 7 clips, counted by code before its judge is paid; every other shot stands on them, taken again by code (storytake). No key, no network, no money."""
+"""24 Dec 2026, THE STEADY RECIPE, rule 2: 8 new pictures and 7 clips are the price a story is planned with; every other shot stands on them, taken again by code (storytake). More of them is a note and holds nothing (RULES_CHECK_FILMS, row 2): the
+money of one film is the wall. No key, no network, no money."""
 import copy, os, subprocess
 import pytest
 from whatifs import core, models as M, storypics as SP, storyrun as STR, storyshort as ST, storytake as TK
@@ -14,27 +15,26 @@ def big(n=3):
     return r
 
 # ------------------------------------------------------------------ the count
-def test_the_size_is_eight_pictures_and_seven_clips_and_no_cell_makes_it_more(setting):
+def test_the_price_is_eight_pictures_and_seven_clips_and_no_cell_makes_it_more(setting):
     assert ST.PICTURES == 8 and ST.CLIPS == 7 and STR.MEAN["pictures"] == 8 and STR.MEAN["clips"] == 7
-    setting("STORY_CLIPS", "20"); assert ST.most_clips() == 7; f = ST.form(); assert "at most 8 " in f and "at most 7 " in f and "100 to 110" in f; setting("STORY_CLIPS", "5"); assert ST.most_clips() == 5      # a Sheet that learned the older 20 keeps no film big
+    setting("STORY_CLIPS", "20"); assert ST.most_clips() == 7; f = ST.form(); assert "8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST" not in f and "100 to 110" not in f; setting("STORY_CLIPS", "5"); assert ST.most_clips() == 5      # a Sheet that learned the older 20 keeps no film big
 
 def test_the_sample_story_and_the_first_film_have_the_size():
-    for st in (ST.read(raw()), next(x for x in shipped() if x["id"] == "shoes")): assert len(ST.pictures(st)) <= 8 and len(ST.filmed(st)) <= 7 and not set(ST.SIZE) & set(codes(st)), st["title"]
+    for st in (ST.read(raw()), next(x for x in shipped() if x["id"] == "shoes")): assert len(ST.pictures(st)) <= 8 and len(ST.filmed(st)) <= 7 and not {"pictures", "clips", "take", "lifted"} & set(codes(st)), st["title"]
 
-def test_a_story_with_too_many_new_pictures_goes_back_before_the_judge_is_paid(asked):
-    asked.say["story_writer"] = [big(), raw()]; st, _notes = ST.write("SHW"); roles = [r for r, _s, _p in asked.log]
-    assert roles[:3] == ["story_writer", "story_writer", "story_judge"] or roles[:3] == ["story_writer", "story_writer", "jury"], roles
-    assert "new pictures; at most 8" in asked.log[1][2] and len(ST.pictures(st)) <= 8
+def test_more_new_pictures_than_planned_are_said_once_to_the_rewrite_with_their_price(asked):
+    asked.say["story_writer"] = [big(), raw()]; st, _notes = ST.write("SHW"); assert [r for r, _s, _p in asked.log][:3] == ["story_writer", "jury", "story_writer"]      # no call of its own for it
+    assert "new pictures; 8 are planned for (one more costs about Rs " in asked.log[2][2] and len(ST.pictures(st)) <= 8
 
-def test_one_that_is_far_too_big_at_the_end_is_never_filmed(asked):
-    r = big(9); asked.say["story_writer"] = [r]; n = len(ST.pictures(ST.read(r))); assert n > 10 and "size" in codes(ST.read(r)) and "size" in ST.BROKEN
-    with pytest.raises(ST.Held, match="new pictures"): ST.write("SHW")
+def test_one_that_stays_big_is_filmed_with_a_note(asked):
+    r = big(9); asked.say["story_writer"] = [r]; n = len(ST.pictures(ST.read(r))); assert n > 10 and "size" not in ST.BROKEN
+    st, notes = ST.write("SHW"); assert len(ST.pictures(st)) == n and any(x.startswith(f"pictures: {n} new pictures") for x in notes)
 
-def test_too_many_words_go_back_too_and_few_words_are_no_fault():
-    r = raw(); assert "wordy" not in codes(ST.read(r))
+def test_many_words_are_no_fault_only_a_beat_that_is_spoken_too_fast_is():
+    r = raw(); assert "words" not in codes(ST.read(r))
     for b in r["beats"]:
         for l in b["lines"]: l["say"] += " and so it goes on and on for you tonight"
-    assert "wordy" in codes(ST.read(r)) and "wordy" in ST.SIZE
+    c = codes(ST.read(r)); assert "wordy" not in c and "words" in c and ST.PACE == (2.8, 3.2)
 
 # ------------------------------------------------------------------ a shot that stands on an earlier one
 def two(**k):

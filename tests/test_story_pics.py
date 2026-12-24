@@ -47,8 +47,8 @@ class Maker:
 
 @pytest.fixture
 def road(monkeypatch, tmp_path, eye):
-    """make() of a story with two stand-in makers; the frames of a stand-in clip are three small pictures."""
-    monkeypatch.setattr(SP, "frames", lambda path, n=5: [Image.new("RGB", (9, 16), (i, i, i)) for i in range(n)]); monkeypatch.setattr(SP, "moved", lambda img, out, secs, k, fps=30: open(out, "wb").write(b"code") and out)
+    """make() of a story with two stand-in makers; the frames of a stand-in clip are three small pictures. No test sees what another one's film of the same name had made."""
+    monkeypatch.setattr(SP, "_FILM", {}); monkeypatch.setattr(SP, "frames", lambda path, n=5: [Image.new("RGB", (9, 16), (i, i, i)) for i in range(n)]); monkeypatch.setattr(SP, "moved", lambda img, out, secs, k, fps=30: open(out, "wb").write(b"code") and out)
     def go(st, machine=True, **k):
         by = ([Maker("machine", tmp_path, **k.pop("free", {}))] if machine else []) + [Maker("stand-in", tmp_path, **k.pop("paid", {}))]
         monkeypatch.setattr(SP, "makers", lambda ep, wd: by); return by, lambda: SP.make(st, [2.0] * len(ST.shots(st)), "SHST", str(tmp_path / "wd"))
@@ -61,7 +61,7 @@ def test_every_word_that_goes_out_is_plain_fits_and_passes_the_makers_own_door()
         for k, x in enumerate(ST.shots(st), 1):
             w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k)
             assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.text_most("pic_google") and s.startswith(x["start"][:60])
-            assert SP.LIGHT[SP._mood(st, k)] in s and s.count(". ") >= w.count(". ") - 2 and st["never"] in s, (st["id"], k)      # 24 Dec 2026: the bought maker hears the light and the whole look too, nothing is cut off
+            assert SP.light(st, k) in s and s.count(". ") >= w.count(". ") - 2 and st["never"] in s, (st["id"], k)      # 24 Dec 2026: the bought maker hears the light and the whole look too, nothing is cut off
             assert FM._words({"words": w}, "edit")[1] == "" and FM._words({"words": c}, "clip")[1] == "", (st["id"], k)
 
 def test_the_picture_names_its_people_in_the_order_of_the_sheet_and_says_nobody_is_drawn_twice():
@@ -171,7 +171,7 @@ def test_the_near_half_of_a_sheet_is_the_face_and_not_the_edges_or_the_feet(tmp_
     assert near.shape[:2] == (120, 78) and not (near[..., 0] > 0).any()
 
 def test_a_look_that_fails_once_is_asked_once_more(eye, tmp_path):
-    eye.says("You look for faults", None, bad("arm")); assert SP.look(_pic(tmp_path / "a.png"), first(), 1, None, "SHST")["faults"] == [("arm", "left")] and len(eye.asked) == 2
+    eye.says("You look for faults", None, bad("arm")); assert SP.look(_pic(tmp_path / "a.png"), first(), 1, None, "SHST")["faults"] == [("arm", "left")] and [("Is it really broken" in q) for q, _n in eye.asked] == [False, False, True]      # and a grave fault is looked at a second time
 
 def test_a_kept_person_in_other_clothes_is_drawn_anew(road, tmp_path):
     st = first(); st["figures"][1]["words"] += " Tonight a red silk dress."; by, _go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); assert "SHE" in by[0].asked[0][1] and "cast" not in sh["SHE"] and "cast" in sh["YOU"]

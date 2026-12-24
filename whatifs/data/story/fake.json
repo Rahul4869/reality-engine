@@ -361,7 +361,13 @@
      "breath": "GRAN",
      "music": "heart",
      "silence": 1,
-     "hits": []
+     "hits": [
+      {
+       "what": "cup_down",
+       "shot": 1,
+       "at": 4.6
+      }
+     ]
     },
     "question": "Will she say it?",
     "because": "she asked for the girl he lost",
@@ -450,7 +456,13 @@
      "breath": "",
      "music": "bed",
      "silence": 0,
-     "hits": []
+     "hits": [
+      {
+       "what": "box_down",
+       "shot": 1,
+       "at": 1.6
+      }
+     ]
     },
     "question": "Does anybody else know?",
     "because": "the truth is out and it is golden, and he stands at her door",
@@ -513,6 +525,11 @@
        "what": "door",
        "shot": 1,
        "at": 1.4
+      },
+      {
+       "what": "splash",
+       "shot": 2,
+       "at": 1.8
       }
      ]
     },

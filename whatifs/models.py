@@ -884,7 +884,7 @@ def _wide_door(episode, batch=False):
     lanes are on, a credit line is open and he has confirmed his true zero; and it is always direct (a batch is refused). True = a credit-only call."""
     from whatifs.org import finance as FIN
     if not str(episode or "").startswith(FIN.WIDE_PREFIX): return False
-    why = FIN.wide_why()
+    why = FIN.wide_why(lane=FIN.lane_of(episode))
     if why: raise LaneClosed("the credit's wide lanes are closed: " + why)
     if batch: raise LaneClosed("a credit-only call is always direct: ask, never ask_batch")
     return True

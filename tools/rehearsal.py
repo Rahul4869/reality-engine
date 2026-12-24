@@ -7,7 +7,7 @@ from whatifs import checkpoint as CK
 # never read from strategy.text_of, so a text_of that drops or garbles the sentence fails the rehearsal and tests/test_v12_u1fix_256.py
 STRATEGY_TOLD_TAIL = ". It should move the Shorts views that count: the views a Short holds in its first days up. Nothing to do - tap Undo to take it back."
 
-OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE"}      # NAMED test settings (24 Dec 2026): the story road is what ships; the rehearsal, the demo, the sweep and the simulator's older lives walk the older road beside it (tests/test_ships_24dec.py)
+OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # NAMED test settings (24 Dec 2026): the story road is what ships; the rehearsal, the demo, the sweep and the simulator's older lives walk the older road beside it (tests/test_ships_24dec.py)
 
 class ToneVoice:
     SR = 24000
@@ -161,7 +161,7 @@ def observatory_week():
     try:
         core._store = core.LocalStore(path); core._store.ensure_tabs(); core._settings_cache = None
         st = core.store(); PAL.maintain(st); ORG.install(st)
-        for k, v in (("STRATEGY_ON", "TRUE"), ("ARM_STAND_IN_ON", "TRUE"), ("PLAYBOOK_ON", "TRUE"), ("SHORT_FORMAT_FORCE", ""), ("SHORT_SHARE_S2", "40"),
+        for k, v in (*OLD_ROAD.items(), ("STRATEGY_ON", "TRUE"), ("ARM_STAND_IN_ON", "TRUE"), ("PLAYBOOK_ON", "TRUE"), ("SHORT_FORMAT_FORCE", ""), ("SHORT_SHARE_S2", "40"),
                      ("OBSERVATORY_ON", "TRUE"), ("OBS_WATCHLIST", "lane:UCobs01,lane:UCobs02,near:UCobs03,near:UCobs04,far:UCobs05,far:UCobs06,far:UCobs07"),
                      ("OBS_PAIRS_PER_WEEK", "12")): core.set_setting(k, v)
         url = "https://support.google.com/youtube/answer/1311392"

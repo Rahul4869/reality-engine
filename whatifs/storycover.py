@@ -151,13 +151,13 @@ def _may(ep):
     left = SH.time_left_min()
     if left is not None and left < TIME_MIN: raise _No(f"the job has {left:.0f} minutes left")
     if ep not in SH._TRIAL and paused(): raise _No("the engine was paused")
-    need = SL.usd("pic_google") * S("USD_INR", float); ok, why = STR.rest(ep, need + STR.LOOK_INR)
+    need = SL.usd("pic_google") * S("USD_INR", float); ok, why = STR.rest(ep, need + STR.look_inr())
     if not ok: raise _No(f"the money says no ({str(why)[:80]})")
     c = PICS._count(ep); c.update(most=c["spent"] + need, asked=True); c["tried"].discard(("picture", KEY))
 
 def _draw(one, ep, wd, said=None):
     """(the picture, the page of its people): one try of the film's own picture maker. ("", None) = it gave none. Raises _No when there is no room for it."""
-    from whatifs import storypics as PICS
+    from whatifs import samplekinds as SK, storypics as PICS, storyready as READY
     _may(ep); by = PICS.makers(ep, wd); hint = dict(said, draw=said["cover"]["draw"] or said["draw"]) if said else None
     try:
         page = PICS._pages(one, ep, wd, [], [1]).get(1)      # its people have their sheets from the film: none is drawn, or paid, for a cover

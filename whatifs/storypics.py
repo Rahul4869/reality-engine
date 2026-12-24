@@ -7,6 +7,7 @@ import base64, hashlib, io, itertools, json, math, os, re, shutil, threading, zl
 from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import S, cost, cost_mark, iso, log, scrub
 from whatifs import storycover as COVER, storyshort as ST
+from whatifs import storyready as READY
 
 W, H = 768, 1360                # a picture with people, as the edit model makes it (the hand-made film's size)
 SW, SH = 1152, 2048             # a sheet, and a picture without a person
@@ -17,6 +18,7 @@ SPARED = 2                      # A MEND for a film that is paid already, never 
 MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
 STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
          "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
+WIDE = {"Simple softly blurred background, few props, 35 mm lens.": "A wide, deep picture, sharp to the horizon, few props."}      # a great or a strange story shows its world; a blurred background made it small (24 Dec 2026)
 NOBODY = " Nobody else is in the picture."
 THING = ("Warm stylised 3D animated-feature look, vertical 9:16, soft rounded shapes, matte surfaces. ONE thing, very large, near the camera, in the middle third of the picture; behind it the whole place, simple and clear, few things in it."
          + NOBODY + " Nothing in it is written: no text, no letters.")      # the pictures made by hand on 23 Dec 2026: a thing small before a blurred place loses both
@@ -25,6 +27,7 @@ FRAMED = re.compile(r"\b(?:close|near|wide|low|high|above|below|front|side|behin
 UNWRITTEN = re.compile(r"Nothing in (?:the picture|it) is written: no text, no letters\.")      # ... but for a word that stands on a thing in the cover's picture (storycover.word)
 LIGHT = {"PLAYFUL": "Honey-coloured light, bright clear colours, one warm and one cool colour.", "EPIC": "Huge sky, gold light against deep teal, wind in hair and cloth.",
          "TENDER": "Blue dusk against one warm lamp, soft edges, floating dust in the light.", "MYSTERY": "Violet and deep blue evening, never black, one strange coloured light, long soft shadows."}
+FIRST_LIGHT = {"TENDER": "Golden late sun, bright and clear, one warm lamp, soft edges.", "MYSTERY": "Bright clear evening, violet and gold, one strange coloured light, the whole figure well lit."}      # a phone shows a dark first picture as a black tile: picture 1 is bright in every mood (24 Dec 2026)
 SHEET = ("Character reference picture, one single figure, whole body from head to shoes, standing, seen from the front, large in the picture. {words} Arms a little away from the body, both open hands visible. " + STYLE.split(" One clear")[0]
          + " Plain cream studio background, nothing else in the picture, no text.")
 STYLE_A = STYLE.replace("slightly large heads and hands", "slightly large heads").replace("the people large", "the animal large")      # an animal has no hands: no word of them goes out for one, else the maker draws them
@@ -35,6 +38,7 @@ NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, 
 STILL_CAMERA, WHOLE = "The camera stays still.", "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move"
 CLIP_ALWAYS = (f"Character animation of a modern animated feature film, movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
                f"{WHOLE}; nobody and nothing comes in from the edges.")
+ENTERS = re.compile(r"\b(?:enter|arriv|appear|join)\w*|\b(?:com|walk|run|step|fl(?:y|i)|burst|storm|rush|jump|roll|slid|crash|swing|climb|fall|lean|reach|press|pour)\w* (?:in|into|through|down|up|out of)\b", re.I)      # somebody or something comes in, and the clip is not told that nothing may
 CLIP_ANIMAL = CLIP_ALWAYS.replace("faces, hair, clothes, hands and the place", "face, fur and the place").replace(WHOLE, "the animal keeps its four legs, its ears and its tail")
 THING_ALWAYS = "A shot of a modern animated feature film, movement from the very first frame. One continuous shot, no cut, nobody comes in, nothing is written."
 CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I), "a jolt in the chest"),      # words that made a clip draw what nobody asked for (seen on the machine, 23 Dec 2026): white lines and hearts on the chest,
@@ -43,6 +47,7 @@ CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re
 TILE_W, A_SECOND = 512, 4       # a clip is looked at in this many moments a second, six on one picture: a hand that comes in for a moment is not between two looks
 
 class Held(RuntimeError): pass
+class Spoilt(Held): """A picture or clip kept its fault: that lies in this one story, and the next story is not stopped by it (shorts2.story_no)."""
 
 
 # ------------------------------------------------------------------ the people: one sheet each
@@ -88,6 +93,15 @@ def _present(text, st, figs):
     parts = [p for p in re.split(r"(?<=[,;:.!?])\s+", str(text or "")) if not any(rx.search(p) for rx in away)]
     return " ".join(parts).rstrip(" ,;:")
 
+def light(st, k):
+    """The light of picture k: its mood's, and the first one's bright in every mood."""
+    m = _mood(st, k); return (FIRST_LIGHT.get(m) if k == 1 else None) or LIGHT[m]
+
+def _look(words, mood):
+    """The look for this mood: the great and the strange ones wide and sharp, the others near with a soft background."""
+    for near, wide in WIDE.items(): words = words.replace(near, wide) if mood in ("EPIC", "MYSTERY") else words
+    return words
+
 def picture_words(st, k, short=False):
     """The words of shot k's picture. short = for the bought maker: the same words, the scene first, inside the length of its request."""
     x = ST.shots(st)[k - 1]; figs = x["figures"]; place = next(p["words"] for p in st["places"] if p["id"] == x["place"]); who = _who(st, figs); beasts = animals(st, figs)
@@ -100,12 +114,12 @@ def picture_words(st, k, short=False):
     if figs and x.get("part"): same = f"Only {x['part']} of {_and(who)} is seen, exactly as in the reference picture: same skin, same clothes; all the rest is outside the picture."
     if x.get("bubble"): same = " ".join(t for t in (same.replace("ONE time in the new picture", "ONE time beside the bubble"), _stop(x["bubble"]) if x["bubble"].startswith("TWO ") else f"Inside ONE large thought bubble: {_stop(x['bubble'])}") if t)
     if x.get("crowd"): same = " ".join(t for t in (same, f"Far behind, small: {_stop(x['crowd'])}") if t)
-    never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = (STYLE_A if len(beasts) == len(figs) else STYLE) if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
+    never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = _look(STYLE_A if len(beasts) == len(figs) else STYLE, _mood(st, k)) if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
     if on := COVER.word(st, k): style = UNWRITTEN.sub(f"One thing alone is written in it: {on}, spelled exactly so, in large thick clear letters, painted on the thing it belongs to and lit with it. No other letters.", style)
     if short:
         from whatifs import looks as LK, samplekinds as SK
-        return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, never, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)]) if t)), SK.text_most("pic_google"))
-    return " ".join(t for t in (ref, "Draw a new picture." if ref else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)], never) if t)
+        return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, never, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, light(st, k)) if t)), SK.text_most("pic_google"))
+    return " ".join(t for t in (ref, "Draw a new picture." if ref else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, light(st, k), never) if t)
 
 def clip_words(st, k):
     """The words of shot k's clip: the cause and what the body does, how it ends, and what stays the same. Nobody who is not in the picture is named."""
@@ -113,6 +127,7 @@ def clip_words(st, k):
     moves = ", ".join(p for p in re.split(r"\s*[,;]\s*", x["camera"]) if MOVES.search(p)) if x["hero"] or not x["figures"] else ""; cam = f"The camera: {_stop(moves)}" if moves else ""
     beasts = animals(st, x["figures"]); body = CLIP_ANIMAL if beasts and len(beasts) == len(x["figures"]) else CLIP_ALWAYS.replace(WHOLE, WHOLE.replace("everybody", "every person") + "; the animal keeps its four legs") if beasts else CLIP_ALWAYS
     always = body.replace(STILL_CAMERA, cam or STILL_CAMERA) if x["figures"] else " ".join(t for t in (cam, THING_ALWAYS) if t)
+    if ENTERS.search(act + " " + end): always = always.replace("; nobody and nothing comes in from the edges", "").replace(", nobody comes in", "")
     if x.get("part"): always = always.replace(WHOLE, f"only {x['part']} is seen, all through the shot")
     if x.get("crowd"): always += f" Far behind, small: {_stop(x['crowd'])}"
     w = " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", always) if t)
@@ -122,15 +137,21 @@ def clip_words(st, k):
 
 # ------------------------------------------------------------------ the look at every picture and every clip
 HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person", "missing_person", "not_the_same", "known_figure", "unseen")      # a film with one of these is never posted
-SOFT = ("scene", "text", "melted", "still")                                                                                                    # made again once, then kept
+SOFT = ("sign", "scene", "text", "melted", "still")                                                                                            # made again once, then kept
+CAMERA = "frame"                                                                                                                               # the scene is right, only the camera stands otherwise: said, and nothing is made again
 NO_FAULT = {"part": ("missing_person",), "crowd": ("extra_person",), "bubble": ("double", "extra_person")}      # what is no fault in such a shot: it is not asked, and not counted when it is said all the same
 ASIDE = {"part": "Of a person only this is seen, and that is right: {}. Whatever else of the body is missing lies outside the picture.", "crowd": "Small people far behind are a crowd and right: {}. Their number, hands and faces are not looked at.",
          "bubble": "Inside the thought bubble is a thought: {}. Who is seen in it is no second person.", "wears": "The clothes are others than on the sheet, and that is right: {}. Only the face and the hair are held against the sheet."}
 LOOK = """You look for faults in one {what} of an animated story before it goes into a film. {shows}
 Do not judge by the first impression: go through {count}
 In it must be seen: {who}. The scene: "{scene}"
-{aside}Answer ONLY with this JSON: {{"count": "one line: {counted}", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"}}
-The kinds: {limbs} = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
+{aside}Answer ONLY with this JSON: {{"count": "one line: {counted}", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"{moment}}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"}}
+The kinds: {limbs} = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. frame = the scene is right and only the camera stands nearer, higher or more to a side than the words say, or somebody is cut otherwise.{sign} text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
+
+SIGN = "THE SIGN of this film: {}: {}. Look for it by name. Where that part is in the picture it must be exactly so; where it is hidden or outside the picture nothing is wrong."
+SURE = """{shows} Somebody who looked at it says: "{fault}". What the scene wants: "{scene}"
+{aside}Go to that very place. Is it really broken, and would somebody see it at normal speed on a phone? Or is it what the scene wants, or simply right: a part hidden behind a thing or outside the picture, the leg of somebody else or of a chair, eyes that look down or close, a light on glasses, a simple cartoon hand? Answer ONLY with this JSON:
+{{"broken": true or false, "seen": true or false, "wanted": true or false, "why": "what is really there, short"}}"""
 
 COUNT = ("every person in front one by one and COUNT the hands, arms, legs, ears and the fingers you can see. An animated look is right: large heads, large eyes and simple rounded hands with four or five fingers are no fault, and neither is a hand that is hidden.",
          "each person in front with the hands, arms and ears you counted", "hand, finger, arm, leg, ear, face")
@@ -163,18 +184,37 @@ def side_by_side(ims):
         for j, im in enumerate(some): sheet.paste(im.resize((TILE_W, h)), (TILE_W * (j % 3), h * (j // 3)))
     return out
 
+def _sign(st, k):
+    """What of the people of shot k has to be the same all through the film (a figure's "sign"), as the look is asked for it; "" = nothing."""
+    x = ST.shots(st)[k - 1]; return "" if x.get("wears") else " ".join(SIGN.format(f["who"], _stop(f["sign"])[:-1]) for f in st["figures"] if f.get("sign") and f["id"] in x["figures"])
+
+def _sure(fault, moment, ims, send, sheet, st, k, ep):
+    """(does this grave fault stand, what the second look says). It sees the named moment large, the one before and the one after it (all of them when none was named), and knows what the scene wants. Only a plain no takes the first look back."""
+    from whatifs.models import ask_vision
+    x = ST.shots(st)[k - 1]; near = ims[max(0, moment - 2):moment + 1] if 1 <= moment <= len(ims) else []; clip = len(ims) > 1; pics = [_b64(im, 1080) for im in near] if near else send
+    shows = "You see one picture of an animated story, large." if not clip else f"You see {len(near)} moments of a clip of an animated story, large, a quarter of a second apart." if near else "You see the moments of a clip of an animated story in their order."
+    if near and sheet: pics.append(sheet); shows += " The last picture is the sheet of how its people look."
+    ask = SURE.format(shows=shows, fault=f"{fault[0]}: {fault[1]}".replace('"', "'"), scene=" ".join(_stop(x[w]) for w in ("start", "act", "end")).replace('"', "'"), aside=f"{s}\n" if (s := _sign(st, k)) else "")
+    try:
+        with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. You are fair: you neither excuse a fault nor invent one. Answer with JSON only.", ask, pics, episode=ep)
+    except Exception as e: return True, f"the second look failed ({scrub(e)[:80]})"
+    r = r if isinstance(r, dict) else {}; no = r.get("broken") is False or r.get("wanted") is True or r.get("seen") is False
+    return not no, f"{'no' if no else 'yes'}: {' '.join(str(r.get('why') or 'no answer').split())[:120]}"
+
 def look(path, st, k, sheet, ep):
     """What is wrong with shot k's picture or clip: {faults: [(kind, what)], appeal, draw}, and in the same call what the film's cover is like when it is cut from this picture (cover: storycover.answer). A look that gives no answer is asked once more; then it raises Held: nothing is made again, nor bought, for a look that is out."""
     from PIL import Image
     from whatifs.models import ask_vision
     x = ST.shots(st)[k - 1]; clip = path.endswith(".mp4"); ims = frames(path) if clip else [Image.open(path)]
     if not ims: return {"faults": [("unseen", "it could not be read")], "appeal": 0, "draw": ""}
-    m = len(ims); ims = side_by_side(ims) if clip else ims; n = len(ims); beasts = animals(st, x["figures"]); alone = bool(beasts) and len(beasts) == len(x["figures"]); how = COUNT_A if alone else COUNT; held = "" if alone else "a hand, a finger or "
+    m = len(ims); every, ims = ims, side_by_side(ims) if clip else ims; n = len(ims); sign = _sign(st, k); beasts = animals(st, x["figures"]); alone = bool(beasts) and len(beasts) == len(x["figures"]); how = COUNT_A if alone else COUNT; held = "" if alone else "a hand, a finger or "
     shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: {held}a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
     off = {k for c, ks in NO_FAULT.items() if x.get(c) for k in ks} | ({"hand", "finger", "arm"} if alone else set())
-    aside = (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
+    off |= set() if sign else {"sign"}
+    aside = (f"{sign}\n" if sign else "") + (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
     ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
-                      kinds=", ".join(i for i in HARD + SOFT if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
+                      moment=', "moment": <the number of the moment where it is seen best>' if clip else "", sign=" sign = the sign of the film is missing or otherwise." if sign else "",
+                      kinds=", ".join(i for i in HARD + SOFT + (CAMERA,) if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
     send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
     if cov := None if clip else COVER.asked(st, k, Image.open(path), len(send) + 1): ask += cov[0]; send.append(_b64(cov[1]))
     for _try in (0, 1):
@@ -182,15 +222,24 @@ def look(path, st, k, sheet, ep):
             with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", ask, send, episode=ep)
         except Exception as e: log(f"Short {ep}: a look at shot {k} failed ({scrub(e)[:100]})", "WARN", ep); r = None
         if isinstance(r, dict) and isinstance(r.get("faults"), list):
-            bad = [(str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]) for f in r["faults"] if isinstance(f, dict) and str(f.get("kind")) in HARD + SOFT and str(f.get("kind")) not in off]
+            bad, told = [], []
+            for f in r["faults"]:
+                if not isinstance(f, dict) or str(f.get("kind")) not in HARD + SOFT + (CAMERA,) or str(f.get("kind")) in off: continue
+                f, at = (str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]), 1 if not clip else int(f["moment"]) if str(f.get("moment")).isdigit() else 0
+                stands, why = _sure(f, at, every, send, send[-1] if sheet else None, st, k, ep) if f[0] in FIRST_AGAIN else (f[0] != CAMERA, "")
+                bad += [f] if stands else []; told.append(f"{f[0]}: {f[1]}" + (f" (looked at again: {why})" if why else ""))
+            log(f"Short {ep}: the look at the {'clip' if clip else 'picture'} of shot {k}: {'; '.join(told) or 'whole'}", "INFO", ep)      # every word of a look is kept: what it was wrong about is learned from here
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
             except (TypeError, ValueError): appeal = 0.0
             return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160], **({"cover": said} if cov and (said := COVER.answer(r.get("cover"))) else {})}
     raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for")
 
-def hard(said): return [f for f in said["faults"] if f[0] in HARD]
+FIRST_AGAIN = HARD + ("sign",)                                                                                                                  # looked at a second time, and made again before every small one
 
-def _best(said): return min(range(len(said)), key=lambda i: (len(hard(said[i])), len(said[i]["faults"]), -said[i]["appeal"]))      # fewest faults first, then the most appealing
+def hard(said): return [f for f in said["faults"] if f[0] in HARD]
+def _early(said): return [f for f in said["faults"] if f[0] in FIRST_AGAIN]
+
+def _best(said): return min(range(len(said)), key=lambda i: (len(hard(said[i])), len(_early(said[i])), len(said[i]["faults"]), -said[i]["appeal"]))      # fewest faults first, then the most appealing
 
 
 # ------------------------------------------------------------------ the makers
@@ -233,7 +282,7 @@ class Machine:
 _FILM = {}      # {film: what is home of it and what was bought for it}: its own money stop (24 Dec 2026)
 _LOCK = threading.Lock()
 
-def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "gone": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, for the film's proof (storyproof); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
+def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "gone": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, whole or not, with what its looks said, for the film's proof (storyproof) and for a stopped film's archive (save); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
 
 def _counted(by, st, ep, pics=None, clips=None):
     """This film is `st`, and these pictures and clips of it are there: what the bought makers may cost it is counted from here."""
@@ -278,10 +327,9 @@ class StandIn:
             if c["spent"] + p + owed > c["most"] + 0.01: return None
             c["spent"] += p; c["tried"].add((what, key)); return p
 
-    def _buy(self, kind, key, words, ext, start=None, refs=()):
+    def _buy(self, kind, key, words, ext, start=None, refs=(), p=None):
         from whatifs import looks as LK, samplekinds as SK, sellers as SL
-        if (ext, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run
-        p = self._may(kind, key)
+        if (ext, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run (_all asked no money for it)
         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
         n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}")
         try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
@@ -294,18 +342,19 @@ class StandIn:
             with _LOCK: _count(self.ep)["spent"] += SL.booked_inr() - p
         self.bought.append(path); return path
 
-    def _all(self, one, want):
-        """{key: [file]}: several at a time, a clip takes its seller minutes."""
+    def _all(self, kind, one, want):
+        """{key: [file]}: several at a time, a clip takes its seller minutes. The money is asked one after the other, in their order: a grave fault comes before a small one."""
         if want: self._let()
-        got = _all(one, want); return {w[0]: [p] for w, p in zip(want, got) if p}
+        ext = "mp4" if kind in self.CLIPS else "png"; got = _all(lambda w: one(*w), list(zip(want, [None if (ext, w[0]) in _count(self.ep)["gone"] else self._may(kind, w[0]) for w in want]))); return {w[0]: [p] for w, p in zip(want, got) if p}
 
-    def sheets(self, figs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png"), [(f["id"], sheet_words(f)) for f in figs])
-    def pictures(self, st, want, refs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png", refs=_many(refs.get(x[0]))), want)
+    def sheets(self, figs): return self._all("pic_google", lambda x, p: self._buy("pic_google", x[0], x[1], "png", p=p), [(f["id"], sheet_words(f)) for f in figs])
+    def pictures(self, st, want, refs): return self._all("pic_google", lambda x, p: self._buy("pic_google", x[0], x[1], "png", refs=_many(refs.get(x[0])), p=p), want)
     def clips(self, want, pics):
         """ONE CLIP MAKER A FILM (24 Dec 2026): who brings the first of its clips makes all of them. The second is asked only while the film has none (the first is away), or for every shot of it (anew)."""
         c = _count(self.ep)
         for kind in [c["by"]] if c["by"] else self.order:
-            got = self._all(lambda x: self._buy(kind, x[0], x[1], "mp4", start=pics[x[0]]), want)
+            long = int(kind.rsplit("_", 1)[1][:-1]); by = lambda s: f" The whole action is done by second {QUICK * (s - 0.2):.1f}." if QUICK * (s - 0.2) < long - 0.3 else ""      # of a much longer clip the film can show only so much (_fit)
+            got = self._all(kind, lambda x, p: self._buy(kind, x[0], x[1] + by(x[2]), "mp4", start=pics[x[0]], p=p), want)
             if got: c["by"] = kind; return got
         return {}
     def anew(self):
@@ -414,23 +463,25 @@ def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS):
-            open_ = [k for k in todo if not stands(k)]; _count(ep)[what].update({k: best[k] for k in todo if stands(k)})
+            open_ = sorted((k for k in todo if not stands(k)), key=lambda k: k in best and not _early(best[k][1])); _count(ep)[what].update({k: best[k] for k in todo if stands(k)})
             got = make(m, [(k, _again(words(m, k), note.get(k))) for k in open_]) if open_ else {}
             if not got and m.name == "machine": break                                                       # nothing to do, or it is full or gone: its second try would hear the same
-            flat = [(k, f) for k in open_ for f in got.get(k, [])]; said = dict(zip([f for _k, f in flat], _all(lambda kf: see(*kf), flat))); tally["looked"] += len(flat)
-            _count(ep)["tries"] += [{"what": what, "shot": k, "by": m.name, "path": f, "words": _again(words(m, k), note.get(k)), "faults": said[f]["faults"]} for k, f in flat]
+            flat = [(k, f) for k in open_ for f in got.get(k, [])]; paid_ = [{"what": what, "shot": k, "by": m.name, "path": f, "words": _again(words(m, k), note.get(k)), "faults": None} for k, f in flat]; _count(ep)["tries"] += paid_
+            said = dict(zip([f for _k, f in flat], _all(lambda kf: see(*kf), flat))); tally["looked"] += len(flat)
+            for t in paid_: t["faults"] = said[t["path"]]["faults"]
             for k in open_:
                 files = got.get(k)
                 if not files: continue
                 i = _best([said[f] for f in files]); s = said[files[i]]; tally["again"] += k in note; tried[k] = tried.get(k, 0) + 1; note[k] = s; m.booked("image" if what == "picture" else "hero_clip")
                 if k not in best or _best([best[k][1], s]) == 1: best[k] = (files[i], s)
-    _count(ep)[what].update({k: best[k] for k in todo if stands(k)}); lost = [k for k in todo if k not in best]; bad = [k for k in todo if k in best and hard(best[k][1])]
+    _count(ep)[what].update({k: best[k] for k in todo if k in best and not hard(best[k][1])}); lost = [k for k in todo if k not in best]; bad = [k for k in todo if k in best and hard(best[k][1])]
     why = {**{k: f"no maker gave a {what} for shot {k}" for k in lost}, **{k: f"a fault stays in the {what} of shot {k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad}}
     if gone is not None: gone.update(why)
-    elif must and why: raise Held(_whys(why))
+    elif must and why: raise _no(why)
     return {k: best[k] for k in todo if k in best and not hard(best[k][1])}
 
 def _whys(why): return "; ".join(why[k] for k in sorted(why))[:400]
+def _no(why): return (Spoilt if all(x.startswith("a fault stays") for x in why.values()) else Held)(_whys(why))      # one piece nobody made = the seller's
 
 def _closer(src, out):
     """The last frame of a clip (or a picture), nearer: what the next shot stands on when its own picture could not be made whole. Nobody jumps back in time."""
@@ -439,7 +490,7 @@ def _closer(src, out):
 
 def _spare(stood, why):
     """Held when the shots of SPARED are too many for a film: the first one, one too many, or two in a row."""
-    if _many_spared(stood): raise Held(_whys(why))
+    if _many_spared(stood): raise _no(why)
 
 def _many_spared(stood): return 1 in stood or len(stood) > SPARED or any(k + 1 in stood for k in stood)
 
@@ -458,17 +509,25 @@ def _drawn(st, ks, ep, by, refs, tally, gone, had=None):
     return {k: v for k, v in out.items() if k in ks}
 
 def _draw(st, ks, ep, by, refs, tally, gone):
+    from whatifs import samplekinds as SK
+    order = lambda m, k: picture_words(st, k, short=m.name != "machine"); see = lambda k, f: look(f, st, k, _many(refs.get(k))[0] if shots[k - 1]["figures"] and refs.get(k) else None, ep)
     shots = ST.shots(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in ks}
-    return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), lambda k, f: look(f, st, k, _many(refs.get(k))[0] if shots[k - 1]["figures"] and refs.get(k) else None, ep), ep, tally, gone=gone)
+    return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), order, see, ep, tally, gone=gone)
 
 FIRST = "first"                    # the files of the first picture that waits for make: itself, and what was said of it
 
+def _nearer(said, st):
+    """How many telling words of what a stranger said of a first picture belong to that picture or to the story's power: which of two that nobody fully understood is the better one."""
+    return len(ST.own(" ".join(str(v) for v in (said.get("answer") or {}).values())) & (ST.own(st["power"] + " " + st["rule"]) | ST.own(ST.shots(st)[0]["start"])))
+
 def frame_zero(st, ep, wd):
     """THE FIRST PICTURE, before a word is spoken or anything else is drawn: looked at for faults, then shown to a stranger who knows nothing (stranger.first). One he does not understand, or that cannot be made whole, gives way to the
-    other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither. The picture waits in `wd` for make. Raises Held when none could be made whole."""
+    other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither, and the film goes on with the better of the two (24 Dec 2026: it holds nothing, its row says it).
+    The picture waits in `wd` for make. Raises Held when none could be made whole."""
     from whatifs import stranger as STRG
-    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st      # an earlier try of this film (back) had settled how it opens
+    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st; tried = []      # an earlier try of this film (back) had settled how it opens
     try:
+        _count(ep)["old"] = _old(wd)
         for turn in (0, 1):
             gone = {}; was = brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
             if 1 in got:
@@ -476,11 +535,15 @@ def frame_zero(st, ep, wd):
                 p = os.path.join(wd, FIRST + ".png"); None if was else shutil.copyfile(got[1][0], p)
                 with open(os.path.join(wd, FIRST + ".json"), "w") as f: json.dump({"start": ST.shots(st)[0]["start"], "said": got[1][1], "tally": tally}, f)
                 if said["status"] != "missed": return st, said
+                for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}.{x}"), os.path.join(wd, f"{FIRST}_{turn}.{x}"))
+                tried.append((_nearer(said, st), -turn, st, said))
             other = None if turn else _other(st)
-            if not other:
-                if gone: raise Held(_whys(gone))
-                return st, said
+            if not other: break
             st = other
+        if not tried: raise _no(gone)
+        _n, turn, st, said = max(tried, key=lambda t: t[:2])
+        for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}_{-turn}.{x}"), os.path.join(wd, f"{FIRST}.{x}"))
+        return st, dict(said, why=f"{said['why']}; " + (f"both openings were missed, the better one is used ({st.get('opened') or 'its own first beat'})" if len(tried) > 1 else "it has no other whole opening and goes on with this one"))
     finally:
         for m in by: m.close()
 
@@ -494,18 +557,23 @@ def _note_paid(st, wd, pics, done, secs, by=("", False)):
     with open(os.path.join(wd, PAID + ".json"), "w") as f:
         json.dump({"pictures": {k: [os.path.abspath(p), said, picture_words(st, k)] for k, (p, said) in pics.items()}, "clips": {k: [os.path.abspath(p), said, clip_words(st, k), secs[k - 1]] for k, (p, said) in done.items() if not ST.shots(st)[k - 1].get("reverse")}, "by": by[0], "anew": by[1]}, f)
 
-def save(st, ep, wd, shelf=True):
-    """A film was stopped after its pictures were paid: they and its clips go into one archive in Drive, and the next try of the same story starts from them (back, paid). A story that stands on no list goes onto the shelf for that.
-    A film that stopped before make (its voice, the money, the time) keeps its first picture alone, unless what an earlier try brought already holds it."""
+def save(st, ep, wd, shelf=True, first=True):
+    """A film was stopped after its pictures were paid: they and its clips go into one archive in Drive, and the next try of the same story starts from them (back, paid). What an earlier try had left is in it too, but never clips of two makers. A story
+    that stands on no list goes onto the shelf for that. first=False: its first picture was refused, so the next try draws another one."""
     import zipfile
     from whatifs import publish as PUB
     name = ST._name(st, ep)
     try:
-        d = {"pictures": {}, "clips": {}}; there = lambda n: os.path.exists(os.path.join(wd, n + ".json"))
-        if there(PAID):
-            with open(os.path.join(wd, PAID + ".json")) as f: d = json.load(f)
-        elif os.path.exists(os.path.join(wd, BACK)): return
-        if not d["pictures"] and not there(FIRST): return
+        d, tries = {"pictures": {}, "clips": {}, "by": "", "anew": False, "rooms": not _old(wd)}, [dict(t) for t in _count(ep)["tries"]]; mine = os.path.join(wd, PAID + ".json"); older = []
+        if not tries and not os.path.exists(mine) and (os.path.exists(os.path.join(wd, BACK)) or not (first and os.path.exists(os.path.join(wd, FIRST + ".json")))): return      # a first picture that was understood is kept alone too, unless what an earlier try brought already holds it
+        for p in (os.path.join(wd, BACK), mine):
+            if not os.path.exists(p): continue
+            with open(p) as f: was = json.load(f)
+            who = (was.get("by") or "", bool(was.get("anew")))
+            if who[0] and who != (d["by"], d["anew"]): d["clips"] = {}      # one clip maker a film: every clip was made once more by another one
+            if who[0]: d["by"], d["anew"] = who
+            for what in ("pictures", "clips"): d[what].update({k: [os.path.join(wd, x), *rest] for k, (x, *rest) in was[what].items()})
+            older += [dict(t, path=os.path.join(wd, t["file"])) for t in was.get("tries") or []]
         z = os.path.join(wd, f"{ep}_paid.zip")
         with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as f:
             for what, ext in (("pictures", "png"), ("clips", "mp4")):
@@ -513,13 +581,19 @@ def save(st, ep, wd, shelf=True):
                     p = next((x for x in (p, os.path.join(wd, f"c{int(k) - 1}.mp4") if ext == "mp4" else p) if os.path.exists(x)), "")      # a clip that has its place in the film already lies there
                     if p: d[what][k] = [f"{PAID}_{k}.{ext}", *rest]; f.write(p, d[what][k][0])
                     else: del d[what][k]
-            for n in (FIRST + ".png", FIRST + ".json", *sorted(n for n in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", n))):      # the sheets of its new people too: drawn a second time they would look like somebody else
+            for n in (*((FIRST + ".png", FIRST + ".json") if first else ()), *sorted(x for x in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", x))):      # and who was drawn once for this film (sheets)
                 if os.path.exists(os.path.join(wd, n)): f.write(os.path.join(wd, n), n)
+            d["tries"] = []
+            for n, t in enumerate(older + tries, 1):      # every file that was paid, whole or not, for an eye to look at: what a look was wrong about is not lost
+                p = next((x for x in (t["path"], os.path.join(wd, f"c{t['shot'] - 1}.mp4") if t["what"] == "clip" else "") if x and os.path.exists(x)), "")
+                if p: d["tries"].append({"what": t["what"], "shot": t["shot"], "faults": t["faults"], "file": f"try_{n}_{t['what']}_{t['shot']}{os.path.splitext(p)[1]}"}); f.write(p, d["tries"][-1]["file"])
             f.writestr(BACK, json.dumps(d))
-        fid = str(PUB.drive_upload(z, os.path.basename(z))[0]); _paid_row(name, fid)
+        fid = str(PUB.drive_upload(z, _archive(name))[0]); _paid_row(name, fid)
         if shelf and not any(x["id"] == name for x in ST.first_list() + ST.shelf()): ST.keep(dict(st, id=name), "", kind="ahead")
-        log(f"Short {ep}: {len(d['pictures']) or 'the first of its'} pictures and {len(d['clips'])} clips of the stopped film are kept for its next try", "INFO", ep)
+        log(f"Short {ep}: {len(d['pictures'])} pictures and {len(d['clips'])} clips of the stopped film are kept for its next try, and all {len(d['tries'])} files it paid for", "INFO", ep)
     except Exception as e: log(f"Short {ep}: what was paid for the stopped film was not kept ({scrub(e)[:120]}): its next try pays for it again", "WARN", ep)
+
+def _archive(name): return f"{PAID}_{re.sub(r'[^A-Za-z0-9_-]', '-', name)}.zip"      # named after its story: found again when the Sheet lost its row (row 19, 24 Dec 2026)
 
 def _paid_row(name, fid):
     from whatifs import publish as PUB
@@ -536,16 +610,24 @@ def spent(st):
     except Exception as e: log(f"the paid pictures' row was not closed ({scrub(e)[:120]})", "WARN")
 
 def back(st, wd):
-    """What an earlier try of this story paid for, on this job's disk; nothing when there is none."""
+    """What an earlier try of this story paid for, on this job's disk; nothing when there is none. No row of it, or one whose archive is gone - the Sheet was put back to an older copy of itself: Drive is asked for the archive by its name."""
+    from whatifs import storymask as MASK
+    name = ST._name(st, ""); row = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None); fid = (row or {}).get("short_id") or ""
+    if row and (not fid or _unpacked(fid, wd)): return      # its film was made, or here it is
+    try: new = next((f for f in MASK._in_store(_archive(name)) if f != fid), "")
+    except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); return
+    if new and _unpacked(new, wd): _paid_row(name, new); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
+
+def _unpacked(fid, wd):
+    """The archive `fid` on this job's disk: True when it is."""
     import zipfile
     from whatifs import publish as PUB
-    fid = next((r["short_id"] for r in ST.rows(PAID) if r["id"] == f"{ST._name(st, '')}|{PAID}" and r.get("short_id")), "")
-    if not fid: return
     z = os.path.join(wd, "back.zip")
     try:
         PUB.drive_download(fid, z)
         with zipfile.ZipFile(z) as f: f.extractall(wd)
-    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]}): it is made anew", "WARN")
+        return True
+    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]}): it is made anew", "WARN"); return False
     finally:
         if os.path.exists(z): os.remove(z)
 
@@ -569,6 +651,30 @@ def once_more(st, secs, ep, wd):
     if not ok: log(f"Short {ep}: its weak pictures would cost about Rs {need:.0f}, and the money says no ({str(why)[:80]})", "WARN", ep); return False
     c = _count(ep); c.update(st=st, picture=dict(p), clip=dict(c_), most=c["spent"] + need, asked=True); c["tried"] = {t for t in c["tried"] if t[1] in c[t[0]]}; return True
 
+def _old(wd):
+    """Were this film's first pictures paid for before a room was given a colour of its own (storyready.wall)? Then the pictures that are still to come keep the walls as they are."""
+    try:
+        with open(os.path.join(wd, BACK)) as f: return not json.load(f).get("rooms")
+    except (OSError, ValueError): return False
+
+def ahead_inr(st):
+    """The most the pictures of a story cost when all are bought, each looked at (ahead); its clips are left out."""
+    from whatifs import looks as LK, storyrun as STR
+    return rest_inr(st, {"clip": ST.filmed(st)}) * (1 + STR.look_inr() / (LK.plan_usd() * S("USD_INR", float)))
+
+def ahead(st, ep, wd):
+    """A16 (24 Dec 2026): the pictures of a story that waits for its turn, made now by the bought maker of pictures alone, looked at as in its film and kept where that film looks first (back, paid). Its first picture, and what is
+    drawn after it, stays the film's own: it is shown to a stranger (frame_zero). Returns how many are new; whatever stops it, what is whole is kept."""
+    os.makedirs(wd, exist_ok=True); back(st, wd); secs = [x["seconds"] for x in ST.shots(st)]; by = [StandIn(ep, wd)]; had, clips = paid(st, secs, wd); had.update(_whole(st, wd))
+    _counted(by, st, ep, had, dict.fromkeys(ST.filmed(st))); c = _count(ep)      # its clips are not this job's: their money is no part of what it may spend (rest_inr, StandIn._may)
+    after = lambda k: k == 1 or bool(ST.like(st, k)) and after(ST.like(st, k)); ks = [k for k in ST.pictures(st) if k not in had and not after(k)]
+    try:
+        if ks: _drawn(st, ks, ep, by, _pages(st, ep, wd, by, ks), {"looked": 0, "again": 0}, {}, had)
+    finally:
+        if new := set(c["picture"]) - set(had): _note_paid(st, wd, c["picture"], clips, secs, _paid_by(wd)); save(st, ep, wd)
+        for m in by: m.close()
+    return len(new)
+
 def _paid_by(wd):
     """(who made the clips that back() brought, were they made a second time already)."""
     try:
@@ -591,23 +697,49 @@ def _waits(st, wd):
         p = os.path.join(wd, FIRST + ".png"); return (p, d["said"], d["tally"]) if d["start"] == ST.shots(st)[0]["start"] and os.path.exists(p) else None
     except (OSError, ValueError, KeyError): return None
 
-def _other(st):
+def _other(st, why="the first picture before it was not understood"):
     """The story opened another way: the first of its openings with another picture, its own words with it, that does not break the story (storyshort.opened). None = it has none."""
     now = ST.own(ST.shots(st)[0]["start"])
     for k, o in enumerate(st.get("openings") or [], 1):
-        new = ST.opened(st, k, "the first picture before it was not understood") if ST.own(o["picture"]) != now else st
+        new = ST.opened(st, k, why) if ST.own(o["picture"]) != now else st
         if new is not st and new["opened"].startswith("opening "): return new
 
 def _other_opening(st):
     """The picture of another opening of the story, for its first shot; "" = it has none."""
     now = ST.own(ST.shots(st)[0]["start"]); return next((o["picture"] for o in st.get("openings") or [] if ST.own(o["picture"]) != now), "")
 
+QUICK = 2.0                        # a clip that is longer than its shot is shown at most this much faster
+def _needs(st, k, secs):
+    """The seconds of its clip the film shows of shot k: its own (half of them when it runs slowly), those of the shots that go on with it, and as many as the longest shot that takes it again from its start."""
+    ln = ST.shots(st); own = secs[k - 1] / 2 if ln[k - 1].get("effect") == "slow" else 0.0
+    return max([ST.used(st, k, secs) - own] + [secs[j - 1] for j, x in enumerate(ln, 1) if x.get("take") == "again" and ST.owner(st, x["same"]) == k])
+
+def _fit(src, out, secs, most=QUICK):
+    """The clip as its shot shows it, written to `out`; `src` stays. A bought clip is always about five seconds and spreads its deed over all of them (SHOES, 24 Dec 2026: the film showed the first seconds of each, and the deed was cut off): the
+    whole clip is played faster, `most` times at most; what is still too long is left out where the least moves, and with equal movement its last seconds stay. A clip about as long as its shot is not touched."""
+    import subprocess
+    from whatifs import shorts2 as SH2, storyrun as STR
+    try:
+        long, need = STR._long(src), secs + 0.1
+        if long > secs + 0.25:
+            quick = min(most, long / need); keep = need * quick; at = _moves_at(src, keep) if keep < long - 0.1 else 0.0
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
+    except Exception as e: log(f"a clip could not be fitted to its shot, its first {secs:.1f} s are shown ({scrub(e)[:120]})", "WARN")
+    shutil.copyfile(src, out); return out
+
+def _moves_at(src, keep):
+    """The second at which the `keep` seconds of this clip begin that hold its movement: the latest ones that have nine tenths of the most."""
+    import numpy as np, subprocess
+    raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", src, "-vf", "fps=12,scale=54:96", "-pix_fmt", "gray", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=120).stdout
+    a = np.frombuffer(raw, np.uint8).reshape(-1, 96, 54).astype(np.float32); d = np.abs(np.diff(a, axis=0)).mean((1, 2)); n = int(round(keep * 12))
+    has = [float(d[i:i + n].sum()) for i in range(max(1, len(d) - n + 1))]; return max(i for i, x in enumerate(has) if x >= 0.9 * max(has)) / 12
+
 def _back(files, secs, ep):
-    """The finished clips of a shot that runs backwards, turned by ffmpeg, free: of each the `secs` the film shows, so that it ends on its own picture. One that cannot be turned was not brought."""
+    """The finished clips of a shot that runs backwards, turned by ffmpeg, free: of each what the film can show of it (_fit), so that it ends on its own picture. One that cannot be turned was not brought."""
     from whatifs import shorts2 as SH2
     out = []
     for f in files:
-        try: out.append(SH2._reverse(f, f[:-4] + "_back.mp4", secs))
+        try: out.append(SH2._reverse(f, f[:-4] + "_back.mp4", QUICK * (secs + 0.1)))
         except Exception as e: log(f"Short {ep}: a clip could not be turned backwards ({scrub(e)[:120]})", "WARN", ep)
     return out
 
@@ -655,11 +787,11 @@ def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
     from PIL import Image
-    from whatifs import storylayer as LAY, storytake as TK
+    from whatifs import storycut as CUT, storygrade as GRADE, storylayer as LAY, storytake as TK
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
-        gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
+        gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again, old=_old(wd)); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
         pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
@@ -673,7 +805,7 @@ def make(st, secs, ep, wd):
             if k in held: continue      # it goes on from the shot before it, below
             with Image.open(_laid(st, k, wd, pics[ST.base(st, k)][0])) as im: im.convert("RGB").save(p)
         must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood and not ST.turned(st, k) and not ST.laid(st, k) and not shots[k - 1].get("take")]; say = lambda m, k: clip_words(st, k)
-        film = lambda m, want: {k: _back(v, secs[k - 1], ep) if shots[k - 1].get("reverse") else v for k, v in m.clips([(k, w, min(CLIP_MOST_S, ST.used(st, k, secs) + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want}).items()}
+        film = lambda m, want: {k: _back(v, ST.used(st, k, secs), ep) if shots[k - 1].get("reverse") else v for k, v in m.clips([(k, w, min(CLIP_MOST_S, ST.used(st, k, secs) + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want}).items()}
         done = {k: v for k, v in shot.items() if k not in stood}; no = {}; lack = lambda: [k for k in must if k not in done]; none = lambda: [k for k in lack() if "no maker gave" in no.get(k, "")]
         if by[:-1] and c["by"] in ("", by[0].name):      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
             done.update(_rounds("clip", [k for k in must + rest if k not in done], by[:-1], film, say, see, ep, tally, must=False)); c["by"] = by[0].name if done else ""
@@ -700,11 +832,12 @@ def make(st, secs, ep, wd):
                 x = shots[k - 1]; sec = secs[k - 1] / (2 if x.get("effect") == "slow" else 1); m = ST.owner(st, x["same"]) if x["take"] != "picture" else 0; src = out[m - 1] if m else None
                 TK.taken(x, src, files[k - 1], p, sec, end=ends.get(x.get("same"), 0.0), k=k, ep=ep); code.append(k)
                 ends[k] = ends.get(x["same"], 0.0) if x["take"] == "held" else (TK.begins(x["take"], sec, TK.length(src), ends.get(x["same"], 0.0)) if m else 0.0) + sec
-            elif k in done: os.replace(done[k][0], p)
+            elif k in done: CUT.shown(st, k, done[k][0], secs[k - 1], shots[k - 1]["seconds"], p, _needs(st, k, secs), 1.0 if shots[k - 1].get("effect") == "slow" else QUICK)      # a slow one is not played faster first
             elif ST.laid(st, k) and k not in held: LAY.film(ST.laid(st, k), LAY.file(ST.laid(st, k)["ground"]) if ST.laid(st, k)["ground"] else pics[ST.base(st, k)][0], secs[k - 1] + 0.1, shots[k - 1]["seconds"] * (secs[k - 1] + 0.1) / secs[k - 1], p); code.append(k)
             else: moved(files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
             if (k in done or ST.turned(st, k)) and {"near", "flip", "light"} & set(shots[k - 1]): TK.taken(dict(shots[k - 1], take="again"), p, None, p, max(secs[k - 1], ST.used(st, k, secs)), k=k, ep=ep)      # its own clip, seen nearer, mirrored or in another light
             ends.setdefault(k, secs[k - 1]); out.append(p); show[k] = _dressed(st, k, p, files, secs[k - 1], k in code and shots[k - 1].get("take") not in ("on", "again"), wd, ep, tally, uncut) if k not in held else p
+        ours = [k for k in range(1, n + 1) if not (ST.laid(st, k) or {}).get("ground")]; GRADE.film([show[k] for k in ours], [files[k - 1] for k in ours], wd)      # what lies on a ground of the desk's own has its colours already
         bought = len(by[-1].bought)
         soft = {k: said for k in range(1, n + 1) if (said := [a for got in (pics, done) if k in got for a, _b in got[k][1]["faults"]])}
     except Exception:

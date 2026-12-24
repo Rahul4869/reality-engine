@@ -367,7 +367,7 @@ def _render():
     _org(A)
     _exec(A)
     _council(A)
-    old14 = core._settings_cache; core._settings_cache = {k: v[0] for k, v in D.items()}   # v12 B10: the table is computed from the SHIPPED cells, whatever the Sheet holds
+    old14, read14, ship14 = core._settings_cache, core.settings, {k: v[0] for k, v in D.items()}; core.settings = lambda refresh=False: ship14   # v12 B10: the table is computed from the SHIPPED cells, whatever the Sheet holds and whoever reads it again meanwhile (24 Dec 2026: the first price of a writer writes its base model down, and that emptied the cells)
     try:
         from whatifs import costguard as CG, governor as G
         A(""); A("## 14. What a video and a month cost (computed by `whatifs/costguard.py` from the shipped price cells; the live Sheet wins)")
@@ -390,7 +390,7 @@ def _render():
         A(f"| the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | {obs14} |")
         A(f"| the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | {org14} |")
         A(f"| one month | | | {month14} |"); A(f"| the ceiling (`BUDGET_CEILING_INR`) | | | {val('BUDGET_CEILING_INR')} |")
-    finally: core._settings_cache = old14
+    finally: core._settings_cache, core.settings = old14, read14
     A(""); _cards(A)
     return "\n".join(L)
 

@@ -1,5 +1,5 @@
 """STAGE 1 (24 Dec 2026, help desk 4's ruling on the simulated days): while every Short is a story ONE film a day at most, bought or free, spread evenly over what is left of the month; six in three days and then nothing is
-the opposite of what he ordered. A second one only in a month that counts more films than days, and those lie evenly too. The old road keeps its own pace."""
+the opposite of what he ordered. The old road keeps its own pace."""
 import calendar, datetime as dt
 from collections import Counter
 import pytest
@@ -26,7 +26,7 @@ def days(ts): return Counter(t.astimezone(IST).date() for t in ts)
 def longest(ts): return max((b - a).total_seconds() / 3600 for a, b in zip(ts, ts[1:]))
 
 
-def test_a_month_of_23_is_one_a_day_at_most_and_has_no_silent_stretch(month):
+def test_a_month_that_aims_at_23_is_one_a_day_at_most_and_has_no_silent_stretch(month):
     ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 23); assert len(ts) in (22, 23) and max(days(ts).values()) == 1 and longest(ts) <= 60 and ts[-1].day >= 29      # to the month's very end
 
 def test_a_start_in_its_last_days_is_one_a_day_however_many_are_owed(month):
@@ -35,9 +35,8 @@ def test_a_start_in_its_last_days_is_one_a_day_however_many_are_owed(month):
 def test_what_the_money_pays_is_spread_as_well(month):
     ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 23, pays=12); assert len(ts) in (11, 12) and longest(ts) <= 24 * 3.2 and ts[-1].day >= 27
 
-def test_more_films_than_days_are_seconds_on_days_that_lie_apart(month):
-    ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 40); d = days(ts); two = sorted(k for k, n in d.items() if n == 2); assert max(d.values()) == 2 and len(ts) >= 38
-    assert two[0].day <= 8 and two[-1].day >= 22      # not all of them at once
+def test_a_cell_that_counts_more_films_than_days_is_still_one_a_day(month):
+    ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 40); assert set(days(ts).values()) == {1} and len(ts) >= 29      # board row 5: no count of films speaks any more, one a day does
 
 def test_a_winners_follow_up_is_the_film_of_its_day(month, setting):
     t = dt.datetime(2027, 1, 5, 6, tzinfo=U); setting("SHORTS_PER_MONTH", "31"); core.store().append("Specials", [{"id": "BRK1", "kind": "short", "ts": core.iso(t), "status": "POSTED", "made": core.iso(t), "slate": "story:x"}])

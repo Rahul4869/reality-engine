@@ -381,10 +381,14 @@ def own_spend_inr(now=None):
     from whatifs.org import finance as FIN
     return month_spend() - FIN.cover(now) - FIN.wide_cover(now) - FIN.google_cover(now)
 
+def lowered_inr():
+    """BOARD row 18 (24 Dec 2026): by how much this month's cost rows were made smaller by hand (unwatched.check_spend): the stop goes by what was paid."""
+    mk, _bar, inr = str(S("SPEND_LOWERED") or "").partition("|"); return float(inr) if mk == now_utc().strftime("%Y-%m") and inr.replace(".", "", 1).isdigit() else 0.0
+
 def remaining_inr():
     """What the month still has. Near its end, less what other jobs hold for orders that are out and films they are making (outbook, 24 Dec 2026)."""
     from whatifs import outbook as OB
-    left = cap_inr() - own_spend_inr(); return left - OB.others_inr() if left < OB.NEAR_INR else left
+    left = cap_inr() - own_spend_inr() - lowered_inr(); return left - OB.others_inr() if left < OB.NEAR_INR else left
 
 # item 630 (TOOLS I2, AMENDMENT 1): A BUILD IS A MAINTENANCE JOB AND NEVER TAKES MONEY A VIDEO NEEDS
 BUILD_ITEM = "build_claude"          # the Cost_Log item (and role) of a build (builds.dispatch writes it)
@@ -581,6 +585,18 @@ def fund_told(cell):
     empty or 0: not told - S() would read core.DEFAULTS (10 and 25 USD), an amount nobody loaded."""
     return any(r.get("key") == cell and str(r.get("value") or "").strip() for r in store().rows("Settings")) and S(cell, float) > 0
 
+def free_credit_apart():
+    """C11: was the recharge that ANTHROPIC_FUNDED_USD holds told since 24 Dec 2026, when a recharge began to be written without what the free lines paid (dash.funded: ANTHROPIC_FUNDED_AT = its hour|the cell)?
+    An older one, or a figure typed by hand, was written with it and keeps its old reckoning."""
+    try: return float(str(S("ANTHROPIC_FUNDED_AT") or "").partition("|")[2]) == S("ANTHROPIC_FUNDED_USD", float)
+    except ValueError: return False
+
+def claude_credit_paid_usd(now=None):
+    """C11 (24 Dec 2026): the dollars of Claude's bills the free credit lines paid, at most each line's own amount: they never came out of what he bought (as finance.google_credit_paid_usd for Google)."""
+    from whatifs.org import finance as FIN
+    if not FIN.on(): return 0.0
+    L, spent, _before = FIN._spend(now or now_utc()); return sum(min(s, l["amount_inr"]) for l, s in zip(L, spent)) / (S("USD_INR", float) or 117.0)
+
 def _balance(provider):
     """USD left with the provider: his recorded recharges minus its Cost_Log spending (plus the open Claude credit line). REVIEW1 A2: None when no
     recharge is told (`fund_told`) and no line is open - never a balance built from a shipped default; the provider's own page is then the word."""
@@ -589,6 +605,7 @@ def _balance(provider):
     if provider == "anthropic":                                                               # v12 V4: the router knows the Claude credit while its lane is open
         from whatifs.org import finance as FIN
         c = FIN.lane()
+        if bal is not None and free_credit_apart(): bal += claude_credit_paid_usd()      # C11: a recharge made while the free line pays is not used up by it
         if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 117.0)
     return bal
 TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one trial Short costs at most this, all sellers together
@@ -1409,7 +1426,10 @@ def opus_allowed(): return claude_allowed() and production_room_inr() > 150
 def runway_days(provider):
     if provider == "anthropic":                                                               # v12 V4: no top-up mail while free Claude credit is left
         from whatifs.org import finance as FIN
-        if FIN.lane(): return 999
+        c = FIN.lane()
+        if c:                                                                                 # row 17a (24 Dec 2026): ... until its end is REFILL_WARN_DAYS away: then to its last day, and as far as his own money goes after it
+            left = (dt.date.fromisoformat(max(l["until"] for l in FIN.lines())) - now_utc().date()).days; own = _balance(provider) - c["left_inr"] / (S("USD_INR", float) or 117.0); burn = FIN._burn_usd_day(provider)
+            return 999 if left > S("REFILL_WARN_DAYS", int) else left + (max(0.0, own) / burn if burn > 0 else 0.0)
     usd = lifetime_spend_usd(provider)
     rows = [r for r in store().rows("Cost_Log") if r.get("provider") == provider]
     if not rows: return 999

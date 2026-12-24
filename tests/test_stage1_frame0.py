@@ -1,5 +1,5 @@
 """STAGE 1b, row 6 (24 Dec 2026): FRAME ZERO. The first picture is drawn and shown to a stranger who knows nothing, before a voice, another picture or a clip is paid. He does not see what is odd in it: the other opening, with its own
-words, once. He misses that too: held, nothing spoken. Stand-in makers, eyes and voices only: no key, no network, no money."""
+words, once. He misses that too: the better of the two goes on, and the film's row says it (RULES_CHECK_FILMS, row 21). Stand-in makers, eyes and voices only: no key, no network, no money."""
 import copy, json, os
 import pytest
 from PIL import Image
@@ -72,10 +72,15 @@ def test_a_miss_opens_it_the_other_way_with_its_own_words(pics, stranger, tmp_pa
     assert said["status"] == "named" and st == keep and ST.shots(got)[0]["start"] == o["picture"] and ST.spoken(got)[0]["say"] == o["say"] and got["screen"] == o["screen"] and got["opened"].startswith("opening 2 of 2")
     assert [o["picture"][:30] in v[0][1] for w, v in by[0].asked if w == "pictures"] == [False, True]
 
-def test_missed_twice_or_with_no_other_opening_it_says_so(pics, stranger, tmp_path):
-    st = story(); by, _make = pics(st); got, said = SP.frame_zero(st, "SHST", str(tmp_path / "wd")); assert said["status"] == "missed" and len(stranger.asked) == 2
-    stranger.asked.clear(); bare = dict(story(), openings=[]); got, said = SP.frame_zero(bare, "SHST", str(tmp_path / "wd2")); assert said["status"] == "missed" and len(stranger.asked) == 1
-    knife = story(); knife["openings"][1]["picture"] = "A dark empty street."; stranger.asked.clear(); got, said = SP.frame_zero(knife, "SHST", str(tmp_path / "wd3")); assert said["status"] == "missed" and len(stranger.asked) == 1      # an opening that would break the story (the plant is not in it) is none
+@pytest.mark.parametrize("first_, second, k", [({"can": "", "odd": "a bag, all alone"}, DARK, 0), (DARK, {"can": "", "odd": "something with a cheek"}, 1), (DARK, DARK, 0)])
+def test_missed_twice_the_better_one_goes_on_and_is_the_picture_that_make_takes(pics, stranger, tmp_path, first_, second, k):
+    st = story(); ST.shots(st)[0]["start"] = "The open bag of the young woman, a small ring box in it."; st["openings"][0]["picture"] = ST.shots(st)[0]["start"]; st["plant"]["what"] = ""; wd = str(tmp_path / "wd"); stranger.say = [first_, second]; by, make = pics(st)
+    got, said = SP.frame_zero(st, "SHST", wd); assert said["status"] == "missed" and len(stranger.asked) == 2 and said["answer"] == (first_, second)[k] and "the better one is used" in said["why"]
+    assert ST.shots(got)[0]["start"] == st["openings"][k]["picture"] and json.load(open(os.path.join(wd, "first.json")))["start"] == st["openings"][k]["picture"]; by[0].asked.clear(); pics(got)[1](); assert 1 not in [n for w, v in by[0].asked if w == "pictures" for n, *_ in v]
+
+def test_missed_with_no_other_opening_it_says_so(pics, stranger, tmp_path):
+    stranger.asked.clear(); bare = dict(story(), openings=[]); got, said = SP.frame_zero(bare, "SHST", str(tmp_path / "wd2")); assert said["status"] == "missed" and len(stranger.asked) == 1 and "goes on with this one" in said["why"] and got is bare
+    knife = story(); knife["openings"][1]["picture"] = "A knife in her hand, blood on the table."; stranger.asked.clear(); got, said = SP.frame_zero(knife, "SHST", str(tmp_path / "wd3")); assert said["status"] == "missed" and len(stranger.asked) == 1      # an opening that would break the story (it is not safe) is none
 
 def test_a_picture_that_cannot_be_made_whole_opens_the_other_way_too_and_is_never_shown_to_him(pics, stranger, monkeypatch, tmp_path):
     st = story(); real = SP.look; monkeypatch.setattr(SP, "look", lambda p, s, k, sh, ep: {"faults": [("hand", "six")], "appeal": 1.0, "draw": ""} if ST.shots(s)[0]["start"] == ST.shots(st)[0]["start"] else real(p, s, k, sh, ep)); stranger.say = [{"can": "she can feel it", "odd": ""}]
@@ -96,9 +101,9 @@ def tale(monkeypatch):
     monkeypatch.setattr(SH, "_TRIAL", set())      # a trial Short of an earlier test has the same id, and a pause lets a trial through
     st = story(); monkeypatch.setattr(ST, "first_list", lambda: [copy.deepcopy(dict(st, id="whole-day"))]); return copy.deepcopy(st)
 
-def test_a_dark_card_is_refused_before_anything_is_spoken(quick, tale, stranger, told):
-    r = go(); row = _shorts()[0]; assert r["held"] and [d[0] for d in quick] == ["story"] and row["status"].startswith("HELD (held: ") and "stranger" in row["status"] and told == []      # it is tried again by itself: he hears of it when the story steps back (test_stage1_miss)
-    assert json.loads(row["stranger"])["frame_zero"]["status"] == "missed" and len(stranger.asked) == 2
+def test_a_first_picture_nobody_understood_holds_no_film_and_its_row_says_so(quick, tale, stranger, told):
+    r = go(); row = _shorts()[0]; assert r["ok"] and [d[0] for d in quick] == ["story", "voice", "pictures", "film", "judged"] and json.loads(row["stranger"])["frame_zero"]["status"] == "missed" and len(stranger.asked) == 2
+    assert "first_picture: " in next(x["note"] for x in core.store().rows("Stories") if x["short_id"] == r["id"]) and not any("understood" in str(k) for k in told)
 
 def test_what_he_named_stands_on_the_films_row_and_the_words_of_that_opening_are_spoken(quick, tale, stranger, monkeypatch):
     from whatifs import storyvoice as SV

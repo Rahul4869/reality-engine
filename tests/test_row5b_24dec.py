@@ -51,7 +51,7 @@ def test_the_words_say_what_the_second_reference_is_for():
 def test_both_makers_hand_every_reference_on(monkeypatch, tmp_path):
     st = first(); got = {}; m = SP.Machine.__new__(SP.Machine); m.ep = "SHX"; m._ask = lambda what, jobs: got.update({what: jobs}) or {}; m.pictures(st, [(1, "words", 1), (2, "words", 1), (3, "words", 1)], {1: "sheet.jpg", 2: ["sheet.jpg", "one.png"]})
     assert [j["refs"] for j in got["edit"]] == [["sheet.jpg"], ["sheet.jpg", "one.png"]] and got["scene"][0]["refs"] == []
-    b = SP.StandIn("SHX", str(tmp_path)); seen = {}; monkeypatch.setattr(b, "_buy", lambda kind, key, words, ext, start=None, refs=(): seen.update({key: list(refs)})); b.pictures(st, [(1, "w", 1), (2, "w", 1), (3, "w", 1)], {1: "sheet.jpg", 2: ["sheet.jpg", "one.png"]}); assert seen == {1: ["sheet.jpg"], 2: ["sheet.jpg", "one.png"], 3: []}
+    b = SP.StandIn("SHX", str(tmp_path)); seen = {}; monkeypatch.setattr(b, "_buy", lambda kind, key, words, ext, start=None, refs=(), p=None: seen.update({key: list(refs)})); b.pictures(st, [(1, "w", 1), (2, "w", 1), (3, "w", 1)], {1: "sheet.jpg", 2: ["sheet.jpg", "one.png"]}); assert seen == {1: ["sheet.jpg"], 2: ["sheet.jpg", "one.png"], 3: []}
 
 def test_a_scripts_like_must_point_back_and_never_stands_beside_same():
     raw = first(); x = raw["beats"][2]["shots"][0]; n = sum(len(b["shots"]) for b in raw["beats"][:2]) + 1; x.pop("same", None)

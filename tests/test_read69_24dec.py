@@ -11,6 +11,7 @@ from tests.test_story_run import quick, road      # noqa: F401 - fixture
 def trial(quick, monkeypatch, setting):
     """The first story made as the trial film while he is paused; its record, and every message sent."""
     setting("STORY_ON", "TRUE"); sent = []; real = NT.send
+    from whatifs import shown as SHOWN; monkeypatch.setattr(SHOWN, "_ask", lambda ids: {v: {"status": {"privacyStatus": "public"}} for v in ids})      # YouTube shows the film (row B2)
     monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: sent.append((kind, text, buttons)) or 1); monkeypatch.setattr(SH, "_slate_topic", lambda *a, **k: {})
     old = ST.first_list; monkeypatch.setattr(ST, "first_list", lambda: [x for x in shipped() if x["id"] == "shoes"] + old())      # a film of the size rule: it fits the trial's money
     r = SH.run(force=True, rehearse=True, now=TR.NOW); assert r["ok"], r

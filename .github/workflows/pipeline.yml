@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: read
       actions: write    # v11.1: ONLY the tick may start the Shorts / Case Files jobs (least privilege)
-      issues: read      # PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
+      issues: write     # C1 (24 Dec 2026): the alarm that needs neither Google nor WhatsApp (notify.by_github). PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
       pull-requests: read   # TOOLS PART B TO2 (Duet M2): builds.pr_state - GET /repos/{repo}/pulls/{n} - when builds._h() falls back to this job's own token
       checks: read      # TOOLS PART B TO2 (Duet M2): builds.commit_state - GET /repos/{repo}/commits/{sha}/check-runs (GitHub's permission table: Checks, read)
     concurrency:
@@ -28,8 +28,9 @@ jobs:
       G_REFRESH: ${{ secrets.G_REFRESH }}
       G_REFRESH_YT: ${{ secrets.G_REFRESH_YT }}
       G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
-      G_REFRESH_MAIL: ${{ secrets.G_REFRESH_MAIL }}      # 24 Dec 2026: sends mail and does nothing else; this job alone puts it into the outside clock's letter (caretaker.clock_letter)
-      WA_RELAY_KEY: ${{ secrets.WA_RELAY_KEY }}      # ... and encrypts the letter with this one
+      # 24 Dec 2026: the next one sends mail and does nothing else; this job alone puts it into the outside clock's letter (caretaker.clock_letter), and the relay key encrypts that letter
+      G_REFRESH_MAIL: ${{ secrets.G_REFRESH_MAIL }}
+      WA_RELAY_KEY: ${{ secrets.WA_RELAY_KEY }}
       ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       FAL_KEY: ${{ secrets.FAL_KEY }}

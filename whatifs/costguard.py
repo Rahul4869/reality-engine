@@ -294,8 +294,9 @@ def credit_line(now=None):
     try:
         from whatifs.org import finance as FIN
         why = FIN.wide_why(now)                                   # the lanes run only while open (finance.wide_why): a closed lane pays nothing today
-    except Exception as e: why = f"their state could not be read ({str(e)[:80]})"
-    if why: line += f" Today they are closed ({why}): nothing is paid for them until they open."
+        ahead = ", but the stories written ahead are." if why and FIN.ahead_in_pause(now) else "."
+    except Exception as e: why, ahead = f"their state could not be read ({str(e)[:80]})", "."
+    if why: line += f" Today they are closed ({why}): nothing is paid for them until they open{ahead}"
     return {"date": day, "inr": inr, "line": line, "src": "the cost model's credit lines (Settings: the wide lanes' cells)"}
 
 def _org_lines():

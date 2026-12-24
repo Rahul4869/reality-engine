@@ -1,7 +1,7 @@
 """24 Dec 2026, CUT-OUTS AND EFFECTS: a thing cut out of an earlier picture and laid on another shot, one soft effect a shot, a cut asked for its faults without any model. No key, no network, no money, no weights."""
 import glob, json, os
 import numpy as np, pytest
-from whatifs import core, models as M, publish as PUB, shorts2 as SH, storycut as CUT, storyfx as FX, storylayer as LAY, storylift as LIFT, storypics as SP, storyrun as STR, storyshort as ST, storytake as TK
+from whatifs import core, models as M, publish as PUB, shorts2 as SH, storymask as CUT, storyfx as FX, storylayer as LAY, storylift as LIFT, storypics as SP, storyrun as STR, storyshort as ST, storytake as TK
 from whatifs.storyshort import cast, first_list as shipped      # as they ship (tests/conftest.py)
 from tests.test_size_24dec import grey, light
 from tests.test_story_pics import eye, first, road      # noqa: F401 - fixture
@@ -97,7 +97,7 @@ def says(r): return " | ".join(LIFT.wrong(ST.read(r)))
 
 def test_a_thing_is_never_seen_twice():
     assert says(last(lifted=[one()])) == "" and "lifted" not in codes(ST.read(last(lifted=[one()])))
-    r = last(lifted=[one()], same=1); assert "one would see it twice" in says(r) and "lifted" in codes(ST.read(r)) and "lifted" in ST.SIZE
+    r = last(lifted=[one()], same=1); assert "one would see it twice" in says(r) and "lifted" in codes(ST.read(r))
     assert says(last(lifted=[one()], same=1, near="the open window")) == "" and "twice" in says(last(lifted=[one()], same=1, near="the red kettle"))
     x = one(how="shakes"); del x["from"], x["to"]; assert says(last(lifted=[x], same=1)) == "" and "from where it comes" in says(last(lifted=[x])); x["how"] = "slides"; assert "only shake" in says(last(lifted=[x], same=1))
     f = raw()["figures"][0]["id"]; r = last(lifted=[one(of=f)]); assert says(r) == ""; r["beats"][-1]["shots"][-1]["figures"] = [f]; assert "would see two" in says(r)

@@ -1,4 +1,5 @@
-# A GOOD READING (of a draft of "What If Your Girlfriend Could Feel Everything You Feel?", beat by beat). "Now" says what the mended story does.
+# TWO GOOD READINGS, of two kinds of story. They show how exact to be, never what to like.
+# THE FIRST (of a draft of "What If Your Girlfriend Could Feel Everything You Feel?", beat by beat). "Now" says what the mended story does.
 - 1 good first second. 2 fine but soft: a man smiling at a phone. 3 = beat 1 again (she giggles in the meeting, twice): the thumb moves at about 9 s.
 - 4 the red dress and the turned head are the oldest joke on the internet; four sentences and a wedding bubble make it 8 s long: second place where the thumb moves, about 17 s.
 - 5 HOLE: she just got butterflies for herself; how does she know these are for another woman? Now his guilt tells her.
@@ -11,3 +12,11 @@
 - The machine's voice: "And in the middle of her meeting, she gets your butterflies", "But your brain makes a whole movie", "She's as scared as you are. Because she has one too" (tells what the picture shows).
 - Without sound: 1, 5, 8, 9, 13 were clear; 7 (twice), 11 and 12 were not. In version 2 the captions are still needed for 7 and 10.
 - Worst of all, name it at once: facts read over pictures while nothing happens to YOU; a gag with a borrowed warning; two comparisons in one line; a sight nobody can picture.
+# THE SECOND (of a made-up draft, a great and funny one: "What If You Could Blow Out the Sun Like a Candle?", beat by beat)
+- 1 he blows, the street goes dark: the best first second there is, seen at once and without a word. 2 he is afraid and lights a match: true, but small; the thumb moves at about 7 s. Better: a whole stadium behind him gasps.
+- 3 to 5 cold, colder, coldest: one thing three times. Let each picture bring something else: the sea stops in the middle of a wave, a plane glides without a sound, the owls come out to work.
+- 6 the funniest line ("Who turned that off?") is spoken by nobody we see. Give it to the old woman at her window.
+- 7 HOLE: suddenly he owns a rocket. He can only blow; let him blow somewhere else.
+- 8 the greatest picture of the film, the whole world holding its breath with him, lasts one second. Give it three.
+- The end: it is light again. One had guessed it at 7. More exciting: he sneezes, and the Moon goes out.
+- Nobody is in love here and nobody is hurt, and nothing is missing: the joy of the power carries it.

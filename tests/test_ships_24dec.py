@@ -5,7 +5,7 @@ import pytest
 from whatifs import core, manage as MG
 from tools import demo as DM, livesim as L, rehearsal as RH, sweep as SW
 
-SHIPS = {"STORY_ON": "TRUE", "STORY_NEW_TITLE_ON": "TRUE", "FREE_MOTION_ON": "FALSE"}
+SHIPS = {"STORY_ON": "TRUE", "STORY_NEW_TITLE_ON": "TRUE", "FREE_MOTION_ON": "FALSE", "MAKER_LINE_ON": "FALSE"}
 
 def test_the_older_road_has_one_name_and_is_the_other_side_of_what_ships():
     assert set(RH.OLD_ROAD) == set(SHIPS) and all(core.DEFAULTS[k][0] == v != RH.OLD_ROAD[k] for k, v in SHIPS.items())
