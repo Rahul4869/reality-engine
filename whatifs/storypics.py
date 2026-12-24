@@ -537,7 +537,7 @@ def save(st, ep, wd, shelf=True, first=True):
     name = ST._name(st, ep)
     try:
         d, tries = {"pictures": {}, "clips": {}, "by": "", "anew": False}, [dict(t) for t in _count(ep)["tries"]]; mine = os.path.join(wd, PAID + ".json"); older = []
-        if not tries and not os.path.exists(mine): return
+        if not tries and not os.path.exists(mine) and (os.path.exists(os.path.join(wd, BACK)) or not (first and os.path.exists(os.path.join(wd, FIRST + ".json")))): return      # a first picture that was understood is kept alone too, unless what an earlier try brought already holds it
         for p in (os.path.join(wd, BACK), mine):
             if not os.path.exists(p): continue
             with open(p) as f: was = json.load(f)

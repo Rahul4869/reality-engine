@@ -65,7 +65,7 @@ def test_no_message_to_him_names_claude_as_a_helper():
                 t = open(os.path.join(ROOT, name, f), encoding="utf-8").read(); assert not re.search(r"(?i)(open|ask|paste it to) claude\b(?! (code|credit))", t), f
 
 def test_the_alarm_names_the_road_that_stays():
-    says = [do for _why, do in SIL.STOPS.values()] + [SIL.MEND]; assert all("WhatsApp" in x and "tap Build it" in x for x in says if "mend" in x) and sum("mend" in x for x in says) >= 4
+    says = [do for _why, do in SIL.STOPS.values()] + [SIL.MEND]; assert all("On your dashboard" in x.replace("on your", "On your") and "tap Build it" in x for x in says if "mend" in x) and sum("mend" in x for x in says) >= 4
     plain(SIL.MEND)
 
 

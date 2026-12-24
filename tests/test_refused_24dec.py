@@ -2,7 +2,7 @@
 import json
 from whatifs import core, publicdoor as PD, shorts2 as SH, storyshort as ST
 from tests import test_story_run as TR
-from tests.test_story_run import quick      # noqa: F401 - fixture
+from tests.test_story_run import quick, road      # noqa: F401 - fixtures
 
 def _refuse(sid): core.store().update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"}); PD._put(sid, "film_verdict", "fail", {})
 def _told(sid): return json.loads(next(r["json"] for r in ST.rows() if r["short_id"] == sid))
