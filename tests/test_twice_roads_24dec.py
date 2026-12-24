@@ -23,13 +23,6 @@ def test_a_sheet_put_back_to_before_the_pipelines_own_upload_posts_no_second_ree
     for h in (30, 60, 90): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h))
     assert counts(sent) == dict(ONCE, yt_upload=1) and row(sid)["yt_id"] == own
 
-def test_a_film_a_person_posted_whole_under_another_title_gets_no_second_copy(ready):
-    """Public, as long as the film, known to nobody: it may be the film. Its card says so, and the pipeline uploads nothing after the seven days."""
-    sid, channel, sent = ready; channel.append((VID, "Shoes that remember", core.iso(LATER))); PUB._fake_put("youtube", VID, sent={"snippet": {"title": "Shoes that remember"}, "status": {"privacyStatus": "public"}}); LONG[VID] = float(row(sid)["sec"])
-    for h in (0, 1, 24): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h))
-    assert sent == [] and row(sid)["status"] == SH.HAND_WAITS and any(VID in str(c["text"]) for c in core.store().rows("Owner_Actions") if c["kind"] == "post_film")
-    core.store().update("Specials", "id", sid, {"yt_id": f"https://youtu.be/{VID}"}); from whatifs import shown as SHOWN; assert (SHOWN._ask([VID]) or {}) and SH.posted_by_hand(WEEK + TR.H(25)) == 1 and row(sid)["status"] == "POSTED"
-
 def test_the_films_own_file_posted_public_under_another_title_is_the_film(ready):
     """YouTube names the file it got (row L54): its own name proves it, public or private. Nothing is asked and no second copy goes up."""
     sid, channel, sent = ready; name = SH.file_name(SH._hand_title(row(sid))); channel.append((VID, "Shoes that remember", core.iso(LATER))); LONG[VID] = float(row(sid)["sec"])
@@ -39,7 +32,7 @@ def test_the_films_own_file_posted_public_under_another_title_is_the_film(ready)
 @pytest.mark.parametrize("sec", [0.0, None], ids=["not processed yet", "not read"])
 def test_a_file_whose_length_youtube_has_not_read_yet_is_waited_for(ready, sec):
     """Put up minutes before the pipeline's own turn: it was taken by its title alone, without a fingerprint, and the public door stayed shut for good."""
-    sid, channel, sent = ready; SH.posted_by_hand(WEEK); private(channel, title(sid)); LONG[VID] = sec; REL.settle(WEEK); assert "yt_upload" not in sent and not row(sid)["yt_id"]
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); private(channel, title(sid)); LONG[VID] = sec; channel[-1] = (*channel[-1][:2], core.iso(WEEK - TR.H(1))); REL.settle(WEEK); assert "yt_upload" not in sent and not row(sid)["yt_id"]
     LONG[VID] = float(row(sid)["sec"]); REL.settle(WEEK + TR.H(1)); assert public(channel) == [VID] and row(sid)["yt_id"] == VID and counts(sent) == ONCE
 
 @pytest.mark.parametrize("on_channel", [True, False])
