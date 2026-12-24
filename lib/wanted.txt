@@ -1,0 +1,442 @@
+# name|text the listener is asked for. PLACE = a bed of 8 s or more, no understandable speech; all others = one event of up to 4 s. 24 Dec 2026, help desk 4
+# PLACES
+place_bedroom|PLACE quiet bedroom at night
+place_kitchen|PLACE kitchen with a humming fridge
+place_bathroom|PLACE small tiled bathroom
+place_living_room|PLACE quiet living room with a ticking clock
+place_stairwell|PLACE echoing stairwell
+place_cafe|PLACE cafe with cups and people murmuring
+place_restaurant|PLACE busy restaurant
+place_office|PLACE office with typing and phones
+place_classroom|PLACE classroom full of children
+place_school_yard|PLACE school playground at break
+place_corridor|PLACE school corridor
+place_library|PLACE quiet library
+place_gym|PLACE gym with weights
+place_hospital|PLACE hospital ward with a heart monitor
+place_shop|PLACE supermarket with tills beeping
+place_mall|PLACE shopping mall
+place_market|PLACE street market
+place_station|PLACE railway station hall
+place_airport|PLACE airport hall
+place_train|PLACE inside a moving train
+place_metro|PLACE inside an underground train
+place_bus|PLACE inside a driving bus
+place_car|PLACE inside a driving car
+place_plane|PLACE inside an aeroplane
+place_boat|PLACE small boat on water
+place_harbour|PLACE harbour with gulls
+place_beach|PLACE gentle waves on a beach
+place_storm_sea|PLACE stormy sea
+place_river|PLACE flowing river
+place_brook|PLACE small brook
+place_waterfall|PLACE waterfall
+place_lake_night|PLACE lake at night with frogs
+place_forest|PLACE forest with birds
+place_forest_night|PLACE forest at night with an owl
+place_jungle|PLACE jungle with insects and birds
+place_meadow|PLACE summer meadow with crickets and bees
+place_farm|PLACE farm with hens and cows
+place_desert_wind|PLACE dry desert wind
+place_mountain_wind|PLACE strong wind on a mountain
+place_winter_wind|PLACE howling winter wind
+place_rain_street|PLACE rain on a street
+place_rain_window|PLACE rain against a window
+place_rain_roof|PLACE rain on a tin roof
+place_thunderstorm|PLACE thunderstorm with rain
+place_street_day|PLACE city street by day
+place_street_night|PLACE quiet city street at night
+place_motorway|PLACE motorway
+place_park|PLACE city park with birds and children far away
+place_garden|PLACE garden with birds
+place_playground|PLACE playground with swings and children
+place_fair|PLACE funfair with rides and a happy crowd
+place_stadium|PLACE football stadium crowd
+place_concert|PLACE concert crowd waiting
+place_theatre|PLACE theatre audience before the show
+place_cinema|PLACE people murmuring in a cinema
+place_party|PLACE party with people talking and laughing
+place_wedding|PLACE wedding guests outdoors
+place_church|PLACE inside a large church
+place_museum|PLACE echoing museum hall
+place_pool|PLACE indoor swimming pool
+place_workshop|PLACE workshop with tools
+place_factory|PLACE factory hall with machines
+place_building_site|PLACE building site
+place_server_room|PLACE server room hum
+place_cave|PLACE cave with dripping water
+place_underwater|PLACE under water with bubbles
+place_campfire|PLACE crackling campfire at night
+place_fireplace|PLACE fireplace crackling
+place_zoo|PLACE zoo with animals calling
+place_jail|PLACE prison corridor with doors
+# PEOPLE
+man_laugh|a young man laughing
+woman_laugh|a young woman laughing
+old_woman_laugh|an old woman laughing warmly
+old_man_laugh|an old man chuckling
+child_laugh|a small child laughing
+baby_laugh|a baby giggling
+group_laugh|a group of people laughing
+snort_laugh|someone snorting with laughter
+giggle|a girl giggling
+man_scream|a man screaming in fright
+woman_scream|a woman screaming in fright
+child_scream_joy|children screaming with joy
+crowd_scream|a crowd of people screaming
+yell_far|someone shouting far away
+whoop|a person whooping with joy
+crowd_cheer|a crowd cheering
+crowd_aah|a crowd saying aah in wonder
+crowd_ooh|a crowd gasping
+crowd_boo|a crowd booing
+applause_big|a large audience applauding
+applause_small|a few people clapping
+clap_one|one person clapping slowly
+finger_snap|finger snap
+whistle_fingers|a loud whistle with two fingers
+whistle_tune|a man whistling a tune
+humming|a woman humming softly
+sneeze|a huge loud sneeze
+cough|a man coughing
+throat_clear|a man clearing his throat
+hiccup|a hiccup
+burp|a loud burp
+yawn|a long yawn
+sigh|a deep sigh
+gasp|a short gasp of surprise
+breath_in|a deep breath in
+breath_out|breathing out heavily
+panting_man|a man out of breath
+snore|a man snoring
+sob|a woman crying quietly
+baby_cry|a baby crying
+sniffle|someone sniffling
+gulp|someone swallowing loudly
+slurp|slurping a drink
+chew|chewing crunchy food
+bite_apple|biting into an apple
+kiss|a kiss on the cheek
+stomach_growl|a stomach growling
+heartbeat|a slow heartbeat
+heartbeat_fast|a fast heartbeat
+teeth_chatter|teeth chattering
+brush_teeth|brushing teeth
+gargle|gargling water
+spit|spitting out water
+shiver|a person shivering
+grunt_effort|a man grunting with effort
+snoring_old|an old man snoring
+slap|a slap on skin
+high_five|a high five
+hug_cloth|clothes rustling in a hug
+# STEPS
+steps_wood|footsteps on a wooden floor
+steps_stone|footsteps on stone
+steps_gravel|footsteps on gravel
+steps_grass|footsteps on grass
+steps_snow|footsteps in snow
+steps_leaves|footsteps in dry leaves
+steps_mud|footsteps in mud
+steps_puddle|footsteps through puddles
+steps_metal|footsteps on metal stairs
+steps_stairs_up|running up stairs
+steps_stairs_down|running down stairs
+steps_run|a person running on a street
+steps_run_many|many people running
+steps_tiptoe|creeping quietly on a creaking floor
+steps_heels|high heels on a hard floor
+steps_boots|heavy boots marching
+steps_barefoot|bare feet on tiles
+steps_slippers|slippers shuffling
+steps_giant|huge heavy footsteps of a giant
+shoe_squeak|sneakers squeaking on a gym floor
+skid_shoes|shoes skidding to a stop
+jump_land|someone jumping and landing
+fall_body|a body falling on the floor
+stumble|someone stumbling and falling
+# DOORS HOUSE
+door_open|a door opening
+door_close|a door closing softly
+door_slam|a door slamming
+door_creak|a door creaking open slowly
+door_knock|knocking on a door
+door_knock_hard|pounding on a door
+door_lock|a key turning in a lock
+door_handle|rattling a door handle
+doorbell|a doorbell ringing
+gate_creak|an iron gate creaking
+sliding_door|a sliding door
+car_door|a car door closing
+garage_door|a garage door rolling up
+window_open|a window opening
+window_break|a window breaking
+window_rattle|a window rattling
+curtain|drawing a curtain
+light_switch|a light switch
+lamp_buzz|a fluorescent lamp buzzing
+stairs_creak|a wooden stair creaking
+floor_creak|floorboards creaking
+bed_creak|a bed creaking
+bed_springs|old bed springs squeaking
+blanket|a blanket being pulled away
+pillow_hit|a pillow hitting something
+drawer|a drawer opening
+cupboard|a cupboard door closing
+chair_scrape|a chair scraping over the floor
+chair_fall|a chair falling over
+table_bang|a fist banging on a table
+clock_tick|a wall clock ticking
+clock_alarm|an alarm clock ringing
+clock_beep|a digital alarm clock beeping
+clock_strike|a grandfather clock striking
+cuckoo|a cuckoo clock
+shower|a running shower
+bath_fill|a bathtub filling
+tap_run|a running tap
+tap_drip|a dripping tap
+toilet_flush|a toilet flushing
+hair_dryer|a hair dryer
+razor|an electric razor
+vacuum|a vacuum cleaner
+washing_machine|a washing machine spinning
+fan|an electric fan
+broom|sweeping with a broom
+spray|a spray can
+scissors|scissors cutting paper
+zip|a zipper
+velcro|velcro ripping
+button_click|a button being clicked
+# KITCHEN
+kettle_boil|a kettle boiling and whistling
+coffee_machine|an espresso machine
+coffee_pour|coffee poured into a cup
+water_pour|water poured into a glass
+fizz|a fizzy drink opened and poured
+cork_pop|a cork popping
+can_open|a drink can opened
+bottle_clink|bottles clinking
+glasses_toast|two glasses clinking in a toast
+glass_break|a glass shattering on the floor
+plate_break|a plate breaking
+cup_down|a cup set down on a saucer
+cutlery|cutlery on a plate
+cutlery_drop|a spoon dropped on the floor
+pan_hit|a frying pan being hit
+pots_fall|pots and pans falling
+frying|food frying in a pan
+popcorn|popcorn popping
+egg_crack|an egg being cracked
+chop|chopping vegetables
+knife_sharpen|sharpening a knife
+toaster|a toaster popping up
+microwave|a microwave beeping
+fridge_open|a fridge door opening
+oven_door|an oven door closing
+blender|a kitchen blender
+stir_cup|a spoon stirring a cup
+crisps|a crisp packet rustling
+match|a match being struck
+candle_blow|blowing out candles
+lighter|a cigarette lighter
+splat|a wet splat
+# PAPER THINGS
+paper_rustle|paper rustling
+paper_tear|tearing paper
+paper_crumple|crumpling paper
+page_turn|turning a page
+book_close|a heavy book closing
+book_drop|a book dropped on the floor
+pencil_write|writing with a pencil
+marker|a marker on a whiteboard
+chalk|chalk on a blackboard
+stamp|a rubber stamp
+tape|tape pulled off a roll
+envelope|opening an envelope
+letterbox|a letterbox flap
+box_open|opening a cardboard box
+box_drop|a heavy box dropped
+coins|coins jingling
+coin_spin|a coin spinning on a table
+coin_drop|a coin dropped on stone
+cash_register|a cash register
+keys_jingle|keys jingling
+keys_drop|keys dropped on a table
+bag_plastic|a plastic bag rustling
+bag_zip|a bag being zipped
+camera|a camera shutter
+typewriter|a typewriter
+dice|dice rolled on a table
+cards|shuffling cards
+ball_bounce|a ball bouncing
+ball_kick|kicking a football
+basketball_net|a basketball going through the net
+tennis|hitting a tennis ball
+bowling|a bowling ball hitting pins
+pool_balls|billiard balls hitting
+skateboard|a skateboard rolling
+bicycle_bell|a bicycle bell
+bicycle|a bicycle freewheeling
+swing_creak|a playground swing creaking
+balloon_pop|a balloon popping
+balloon_squeak|a balloon squeaking
+toy_squeak|a rubber toy squeaking
+music_box|a music box
+party_horn|a party blower
+firework|fireworks exploding
+sparkler|a sparkler
+umbrella|an umbrella opening
+ring_box|a small box snapping shut
+rope_creak|a rope creaking under load
+rope_snap|a rope snapping
+chain|a chain rattling
+hammer|hammering a nail
+saw|sawing wood
+drill|an electric drill
+wood_crack|wood cracking and breaking
+wood_drop|a wooden plank dropped
+metal_clang|a metal clang
+metal_scrape|metal scraping
+metal_drop|a metal pipe dropped
+ladder|a metal ladder rattling
+bucket|a metal bucket set down
+bricks_fall|bricks falling
+tiles_slide|roof tiles sliding
+rubble|stones and rubble falling
+sand|sand pouring
+dig|digging with a shovel
+explosion_far|an explosion far away
+electric_spark|electric sparks
+magnet_hum|a low electric hum
+robot_servo|a small robot motor
+# PHONES
+phone_vibrate|a phone vibrating on a table
+phone_ring_old|an old telephone ringing
+phone_ring_office|an office phone ringing
+phone_dial|dialling an old telephone
+phone_down|a telephone receiver put down
+phone_busy|a busy tone
+message_ping|a message notification
+keyboard|typing on a keyboard
+mouse_click|a computer mouse clicking
+beep|a single electronic beep
+error_beep|an error buzzer
+radio_static|radio static
+tv_static|television static
+printer|a printer printing
+# STREET
+car_pass|a car driving past
+car_start|a car engine starting
+car_fail|a car engine that will not start
+car_brake|tyres squealing
+car_crash|a car crash
+car_horn|a car horn
+car_horns_many|many car horns in traffic
+car_alarm|a car alarm
+truck_pass|a truck driving past
+truck_horn|a truck horn
+truck_reverse|a truck reversing with beeps
+bus_stop|a bus stopping with an air hiss
+bus_door|bus doors opening
+tram_bell|a tram bell
+train_pass|a train rushing past
+train_horn|a train horn
+steam_train|a steam train
+motorbike|a motorbike driving away
+scooter|a scooter engine
+siren_police|a police siren
+siren_ambulance|an ambulance siren
+helicopter|a helicopter flying over
+plane_over|an aeroplane flying over
+jet|a jet flying over
+rocket|a rocket launch
+ship_horn|a ship horn
+boat_motor|a small motor boat
+rowing|rowing a boat
+lift_ding|a lift bell and doors
+lift_ride|a lift moving
+escalator|an escalator
+turnstile|a turnstile
+bell_shop|a shop door bell
+bell_school|a school bell
+bell_bike|a bicycle bell ringing twice
+church_bells|church bells ringing
+bell_small|a small hand bell
+gong|a gong
+trolley|a trolley rolling over cobblestones
+suitcase|suitcase wheels on pavement
+# WATER WEATHER
+splash_big|a big splash in water
+splash_small|a small splash
+splash_many|children splashing in water
+dive|someone diving into a pool
+wade|wading through water
+drip_cave|water drops echoing in a cave
+bubbles|bubbles under water
+stone_in_water|a stone thrown into water
+rain_start|rain starting to fall
+rain_umbrella|rain on an umbrella
+thunder|a thunderclap
+thunder_far|distant thunder
+wind_gust|a gust of wind
+wind_whistle|wind whistling through a gap
+hail|hail falling
+ice_crack|ice cracking
+snowball|a snowball hitting
+leaves_wind|leaves rustling in the wind
+tree_fall|a tree falling
+branch_snap|a branch snapping
+fire_whoosh|a flame bursting up
+gas_burner|a gas burner roaring
+steam|steam hissing
+flag|a flag flapping in the wind
+sail|a sail flapping
+# ANIMALS
+dog_bark|a dog barking
+dog_bark_big|a big dog barking
+dog_yap|a small dog yapping
+dog_pant|a dog panting
+dog_whine|a dog whining
+dog_growl|a dog growling
+dog_howl|a dog howling
+dog_drink|a dog drinking water
+dog_shake|a wet dog shaking itself
+dog_paws|a dog running on a wooden floor
+cat_meow|a cat meowing
+cat_purr|a cat purring
+cat_hiss|a cat hissing
+bird_song|a bird singing
+birds_dawn|many birds at dawn
+bird_wings|a bird flapping its wings
+birds_take_off|a flock of birds taking off
+pigeon_coo|a pigeon cooing
+crow|a crow cawing
+gulls|seagulls calling
+owl|an owl hooting
+duck|a duck quacking
+goose|geese honking
+hen|a hen clucking
+rooster|a rooster crowing
+parrot|a parrot squawking
+horse_neigh|a horse neighing
+horse_gallop|a horse galloping
+horse_walk|a horse walking on a road
+cow|a cow mooing
+sheep|a sheep bleating
+goat|a goat bleating
+pig|a pig grunting
+donkey|a donkey braying
+lion|a lion roaring
+elephant|an elephant trumpeting
+monkey|a monkey screeching
+wolf|a wolf howling
+bear|a bear growling
+mouse|a mouse squeaking
+frog|a frog croaking
+cricket|a cricket chirping
+bee|a bee buzzing
+fly|a fly buzzing around
+mosquito|a mosquito whining
+snake|a snake hissing
+whale|a whale singing
+dolphin|a dolphin clicking
