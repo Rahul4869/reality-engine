@@ -56,9 +56,6 @@ def test_a_release_record_wiped_by_hand_is_not_a_film_that_never_went_out(ready)
     for h in (30, 60): REL.settle(LATER + TR.H(h))
     assert counts(sent) == ONCE and row(sid)["yt_id"] == VID and row(sid)["ig"] and row(sid)["fb"]
 
-def test_an_address_typed_into_the_row_stops_the_upload_before_it_is_public(ready):
-    sid, channel, sent = ready; SH.posted_by_hand(WEEK); core.store().update("Specials", "id", sid, {"yt_id": f"https://youtu.be/{VID}"}); REL.settle(WEEK); assert sent == [] and VID in row(sid)["yt_id"]
-
 @pytest.mark.parametrize("by_hand", [True, False], ids=["put up by a person", "put up by the pipeline"])
 def test_a_wiped_record_of_a_film_that_is_still_private_is_opened_and_not_called_finished(ready, monkeypatch, by_hand):
     """YouTube did not take the change to public yet, and then the film's line was wiped: it is opened later, never sent again and never called finished while nobody sees it."""
@@ -69,3 +66,67 @@ def test_a_wiped_record_of_a_film_that_is_still_private_is_opened_and_not_called
     if not by_hand: channel.append((vid, title(sid), core.iso(t))); LONG[vid] = float(row(sid)["sec"])
     core.store().replace(REL.TAB, [r for r in core.store().rows(REL.TAB) if r["platform"] != "youtube"]); core.store().update("Specials", "id", sid, {"status": "APPROVED"}); REL.queue(sid, t); monkeypatch.setattr(HG, "go_public", opens)
     REL.short(sid, now=t + TR.H(1)); y = next(r for r in REL.records(sid) if r["platform"] == "youtube"); assert y["native_id"] == vid and y["state"] != REL.DONE; HG.tick(t + TR.H(3)); REL.settle(t + TR.H(4)); assert PUB.yt_read(vid)["privacy"] == "public" and sent.count("yt_upload") == n and row(sid)["yt_id"] == vid and (sent.count("ig_reel"), sent.count("fb_reel")) == (1, 1)
+
+# ------------------------------------------------------------------ his reader's two gaps (25 Dec 2026)
+def _public(channel, sid):
+    channel.append((VID, title(sid), core.iso(WEEK))); PUB._fake_put("youtube", VID, sent={"snippet": {"title": title(sid)}, "status": {"privacyStatus": "public"}}); LONG[VID] = float(row(sid)["sec"])
+
+def test_a_film_a_person_posts_public_after_its_card_ran_out_still_gets_its_reels(ready):
+    """Its days were over and it stood in the queue (APPROVED): found public, it looked like an older Sheet, and Instagram and Facebook were left out for good. They are asked, and they have none."""
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); assert row(sid)["status"] == "APPROVED"; _public(channel, sid); core.set_setting("IG_TRIAL_REELS_ON", "FALSE")      # as shipped
+    for h in (0, 1): REL.settle(WEEK + TR.H(h))
+    r = row(sid); assert counts(sent) == ONCE and (r["status"], r["yt_id"]) == ("POSTED", VID) and r["ig"] and r["fb"]
+
+@pytest.mark.parametrize("answers", [True, False], ids=["it answers later", "it never answers"])
+def test_a_platform_that_does_not_say_whether_the_reel_is_there_is_asked_for_a_day(ready, monkeypatch, answers):
+    """No answer sends nothing; the question ends after a day, for a second Reel is worse than a missing one. Facebook, which answers, has its Reel at once."""
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); _public(channel, sid); core.set_setting("IG_TRIAL_REELS_ON", "FALSE"); monkeypatch.setitem(PUB.FAKE_FAULTS, "instagram", {"list": True})
+    for h in (0, 1, 23): REL.settle(WEEK + TR.H(h)); assert counts(sent) == dict(ONCE, ig_reel=0) and REL._fresh(sid)["instagram"]["state"] == REL.RETRY
+    if answers: monkeypatch.setitem(PUB.FAKE_FAULTS, "instagram", {})
+    for h in (23.5, 25, 40): REL.settle(WEEK + TR.H(h))
+    assert counts(sent) == dict(ONCE, ig_reel=int(answers)) and REL._fresh(sid)["instagram"]["state"] == (REL.DONE if answers else REL.SKIPPED) and row(sid)["status"] == "POSTED"
+
+def test_a_reel_is_known_by_its_words_and_an_error_or_a_full_page_is_no_no(monkeypatch):
+    """Meta's own lists: GET <account>/media (caption) and GET <page>/video_reels (description), each from the hour the film was made."""
+    import types
+    core.set_setting("IG_TRIAL_REELS_ON", "FALSE"); got = {}; asked = []; monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "MH", lambda: {}); monkeypatch.setattr(PUB.requests, "get", lambda url, headers=None, params=None, timeout=0: asked.append((url, params)) or types.SimpleNamespace(json=lambda: got["now"]))
+    got["now"] = {"data": [{"id": "1", "caption": "Another film"}, {"id": "2", "caption": "The  shoes\nremember "}, {"id": "3", "description": "The shoes remember"}, {"id": "4"}]}; at = core.parse_iso("2026-12-20T10:00:00Z")
+    assert PUB.reel_there("instagram", ["x", "The shoes remember"], at) == "2" and PUB.reel_there("facebook", ["The shoes remember"], at) == "3" and PUB.reel_there("facebook", ["Rain"], at) == ""
+    assert asked[0][0].endswith("/media") and asked[1][0].endswith("/video_reels") and all(q["since"] == int(at.timestamp()) - 3600 for _u, q in asked)
+    for bad in ({"error": {"code": 190}}, {"data": [{"id": str(i), "caption": "x"} for i in range(50)]}):
+        got["now"] = bad
+        with pytest.raises(PUB.Unsure): PUB.reel_there("instagram", ["Rain"], at)
+    got["now"] = {"data": []}; core.set_setting("IG_TRIAL_REELS_ON", "TRUE")      # Meta does not say whether a Trial Reel is on the list: not being there is no proof
+    with pytest.raises(PUB.Unsure): PUB.reel_there("instagram", ["Rain"], at)
+
+@pytest.mark.parametrize("typed", ["https://youtu.be/AbCdEfGh_-Z", "wrong address", VID], ids=["no such video", "no address at all", "hidden and of another length"])
+def test_an_address_that_is_surely_not_the_film_holds_nothing_up(ready, typed):
+    """A typing mistake in the row of a film that stood in the queue held it until its window was over, and nobody was told."""
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); private(channel, "VID 1"); LONG[VID] = 12.0; core.store().update("Specials", "id", sid, {"yt_id": typed}); REL.settle(WEEK)
+    r = row(sid); assert counts(sent) == dict(ONCE, yt_upload=1) and r["status"] == "POSTED" and r["yt_id"] not in ("", typed) and PUB.yt_read(VID)["privacy"] == "private"
+
+def test_a_public_video_whose_address_was_typed_is_the_film(ready):
+    """As the hand road takes it: a person says it is the film."""
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); private(channel, "VID 1", how="public"); core.store().update("Specials", "id", sid, {"yt_id": VID}); REL.settle(WEEK)
+    assert counts(sent) == ONCE and (row(sid)["status"], row(sid)["yt_id"]) == ("POSTED", VID)
+
+def test_a_reel_that_went_out_under_the_storys_other_title_is_known(ready, monkeypatch):
+    """After a rest the film goes out under its other title; an older Sheet names the first one."""
+    from whatifs import storycold as COLD
+    sid, channel, sent = ready; asked = []; own = title(sid); monkeypatch.setattr(COLD, "_stories", lambda: [(sid, {"title": own})]); monkeypatch.setattr(COLD, "_other_title", lambda st, t: "The other title")
+    monkeypatch.setattr(PUB, "reel_there", lambda p, words, since: asked.append(words) or "R1"); core.store().update("Specials", "id", sid, {"title": "The other title"})
+    r = row(sid); have = {p: {"state": REL.RETRY, "sent": '{"asked_since": "2026-12-30T14:30:00Z"}'} for p in ("instagram", "facebook")}; assert REL._there(r, have, WEEK) == {}
+    assert len(asked) == 2 and all(any(own in w for w in ws) and any("The other title" in w for w in ws) for ws in asked)
+
+def test_a_hidden_video_as_long_as_the_film_whose_address_was_typed_is_the_film(ready):
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); private(channel, "VID 1"); core.store().update("Specials", "id", sid, {"yt_id": f"https://youtu.be/{VID}"}); REL.settle(WEEK)
+    assert counts(sent) == ONCE and public(channel) == [VID] and (row(sid)["status"], row(sid)["yt_id"]) == ("POSTED", VID) and PD.hand_vid(sid) == VID
+
+@pytest.mark.parametrize("what", ["the video", "its length"])
+def test_an_address_youtube_does_not_answer_about_waits_and_a_length_never_read_ends_after_a_day(ready, monkeypatch, what):
+    from whatifs import shown as SHOWN
+    sid, channel, sent = ready; SH.posted_by_hand(WEEK); private(channel, "VID 1"); core.store().update("Specials", "id", sid, {"yt_id": VID}); real = SHOWN._ask
+    if what == "the video": monkeypatch.setattr(SHOWN, "_ask", lambda ids: None)
+    else: LONG[VID] = 0.0
+    for h in (0, 23): REL.settle(WEEK + TR.H(h)); assert sent == [] and row(sid)["status"].startswith("UPLOAD_WAITING") and row(sid)["yt_id"] == VID
+    monkeypatch.setattr(SHOWN, "_ask", real); REL.settle(WEEK + TR.H(25)); assert counts(sent) == dict(ONCE, yt_upload=int(what == "its length")) and row(sid)["status"] == "POSTED"

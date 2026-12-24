@@ -298,6 +298,7 @@ def _too_late(clear, now):
     return r if t and (now - t).total_seconds() > h * 3600 else None
 
 HIDDEN = ("private", "unlisted")      # put up and not public yet
+def _its_id(s): return re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", s)
 def _may_be(r, m):
     """May the address typed in its row be this film? Public: a person says so. Hidden: when it is as long. No answer: perhaps."""
     from whatifs import shown as SHOWN
@@ -312,14 +313,14 @@ def posted_by_hand(now=None):
     writes its words and opens it at its hour; not put up in time, the queue uploads the oldest one (_too_late). One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
     from whatifs import ladder as LAD, notify as NT, publicdoor as DOOR, publish as PUB, shown as SHOWN, storyshort as STY
     from whatifs.core import set_setting
-    now = now or now_utc(); n = 0; clear = set(); its_id = lambda s: re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", s)
+    now = now or now_utc(); n = 0; clear = set()
     for r in _rows():
         s = str(r.get("status") or ""); at_ = str(r.get("yt_id") or "").strip()
-        if s == HAND_WAITS and at_ and not _may_be(r, its_id(at_)): at_ = ""      # an address that is not the film would hold it for good
+        if s == HAND_WAITS and at_ and not _may_be(r, _its_id(at_)): at_ = ""      # an address that is not the film would hold it for good
         if s == HAND_WAITS and not at_:
             at_, doubt = _look(r, now); _say_doubt(r, doubt)
             if not at_ and doubt is not None: clear.add(r["id"])
-        m = its_id(at_)
+        m = _its_id(at_)
         if not m or s == "POSTED" or not _made(r) or not str(r.get("slate") or "").startswith(STY.MARK) or (LAD.row(r["id"]) or {}).get("state") != "MADE": continue
         vid = m.group(1)
         if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue

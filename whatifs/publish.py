@@ -1269,6 +1269,26 @@ def reel_out(platform, box):
     if no: return ""
     raise Unsure(f"{platform.capitalize()} has not said yet whether the Reel went out ({said}): it is asked again, not sent again")
 
+def reel_there(platform, words, since):
+    """25 Dec 2026: is a Reel with one of these captions on our account since then, whoever or whatever sent it? Its id, "" = surely not, Unsure = no answer, or one that does not say. The account's own list: GET <account>/media,
+    GET <page>/video_reels (Meta's Reels publishing guide). A full page may hide an older one, and Meta does not say whether a Trial Reel is on the list."""
+    from whatifs.release import _same
+    key = {"instagram": "caption", "facebook": "description"}[platform]; words = [str(w or "")[:2100 if platform == "instagram" else 2000] for w in words]; why = "its list is longer than one page"
+    try:
+        if FAKE:
+            if _fault(platform, "list"): raise RuntimeError("offline fault")
+            d = os.path.join(WORK, "_platform"); ids = [f[len(platform) + 1:-len(".json")] for f in (os.listdir(d) if os.path.isdir(d) else []) if f.startswith(platform + "_") and f.endswith(".json")]
+            got = [dict(_fake_get(platform, i).get("sent") or {}, id=i) for i in ids]
+        else:
+            what = f"{S('IG_USER_ID')}/media" if platform == "instagram" else f"{S('FB_PAGE_ID')}/video_reels"
+            got = requests.get(gv() + what, headers=MH(), params={"fields": f"id,{key}", "limit": 50, **({"since": int(since.timestamp()) - 3600} if since else {})}, timeout=30).json()["data"]
+        mid = next((str(m["id"]) for m in got if any(w and _same(m.get(key), w) for w in words)), "")
+        trial = platform == "instagram" and S("IG_TRIAL_REELS_ON", bool)
+        if mid or len(got) < 50 and not trial: return mid
+        if trial: why = "Trial Reels are on, and one may not be on its list"
+    except Exception as e: why = type(e).__name__                # never its words, as in reel_out
+    raise Unsure(f"{platform.capitalize()} has not said whether this film's Reel is there already ({why})")
+
 def _ig_finish(ig, cid, base=None, before=None):
     for _ in range(60):
         s = requests.get(gv() + cid, headers=MH(), params={"fields": "status_code,status"}, timeout=30).json()

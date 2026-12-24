@@ -61,3 +61,11 @@ def test_the_practice_google_can_refuse_too(wire, monkeypatch):
 
 def test_no_figures_yet_is_a_reply_without_rows(world):
     r = Answer(world.handle(T0, "test", "GET", "https://youtubeanalytics.googleapis.com/v2/reports?ids=channel%3D%3DMINE&startDate=2026-12-01&endDate=2026-12-20&metrics=views&dimensions=day", {"Authorization": "Bearer yt"}, b"", {})).json(); assert "columnHeaders" in r and "rows" not in r
+
+def test_the_practice_meta_lists_the_reels_that_went_out(wire, monkeypatch):
+    """It answered "no Reel" for ever; the real lists name each with its words (GET <account>/media, GET <page>/video_reels), from `since` on."""
+    monkeypatch.setattr(PUB, "MH", lambda: {}); core.set_setting("IG_TRIAL_REELS_ON", "FALSE"); at = core.dt.datetime.fromtimestamp(T0, core.dt.timezone.utc)
+    for to, p in (("Instagram", "instagram"), ("Facebook", "facebook")):
+        assert PUB.reel_there(p, ["The shoes"], at) == ""
+        wire.posts.append({"t": T0, "to": to, "id": "77", "text": "The shoes"}); assert PUB.reel_there(p, ["The shoes"], at) == "77" and PUB.reel_there(p, ["Rain"], at) == ""
+        assert PUB.reel_there(p, ["The shoes"], at + core.dt.timedelta(hours=2)) == ""
