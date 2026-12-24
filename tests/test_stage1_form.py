@@ -8,7 +8,7 @@ from tests.test_story_write import asked, codes, raw      # noqa: F401 - fixture
 
 def test_the_book_is_the_paper_with_its_newest_rules():
     b = " ".join(ST.book().split()); assert all(t in b for t in ("BUT NOW (trouble) - SO YOU (what he does about it)", "YOU are the one who does it, from the first word", "What somebody DOES, what a thing IS, never a mood", "the title question again at the worst moment"))
-    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "de2d2e5254eddde69f091447565213bc2e8d09bfc5f10edc3e74cfe893391e90"
+    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "11b8b421ccb63d8f5682975bb1c3784ba48d6b4340a5710d9a95d1a36e99caa8"
 
 def test_the_form_is_one_narrator_a_chain_and_a_last_line_that_answers_the_first_and_it_wins_over_the_book():
     f = " ".join(ST.form().split()); at = f.index("THE FORM OF THE FILM"); t = f[at:at + 1100]
