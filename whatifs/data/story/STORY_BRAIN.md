@@ -40,27 +40,28 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 ## 3. RULES THAT HOLD
 - EACH PHRASE HAS ITS OWN PICTURE, and the picture shows what the words mean, whole and beautiful: he jumps, he rises, the city falls away, the clouds, the sun. Never told only, never cut off before the best part, never a face standing about while the voice explains. If a beat begins and ends with the same picture, it is dead.
 - QUICK MOTION AND ACTION. Something is happening from the first frame, and he answers at once: he runs, grabs, falls, jumps. One thing in the light at a time, so that quick is still clear.
-- THE DEED ITSELF IS SECOND 0: ONE whole thing, bright, read at one glance, with or without a face. No set-up, no place shown first.
+- THE DEED ITSELF IS SECOND 0: ONE whole thing, bright, read at one glance, with or without a face. No set-up, no place shown first. A cut after one second is right when the next picture goes on with the same deed.
 - CONCRETE WORDS. What somebody DOES, what a thing IS, never a mood ("a chilling silence fell...").
 - REAL SOUNDS of the place and of each deed: the door, the steps, the wind, the thing that breaks. The picture is the answer, the sound is the deed.
 - A WISH EVERYBODY HAS stands in the middle, and he dreams on: when the film is over the viewer thinks of what HE would do with it.
 - A SMILE: something funny out of the power's own rule in each third, but where the story is meant to be tender.
 - YOU are the one who does it, from the first word: "You wake up...", never "Kevin wakes up...".
-- EVERY BEAT BRINGS SOMETHING NEW: another place, another use, another trouble, another feeling. A thing may grow from beat to beat, when each step does something new to HIM.
+- EVERY BEAT BRINGS SOMETHING NEW: another use, another trouble, another feeling, another place. A thing may grow from beat to beat, when each step does something new to HIM.
 - Nothing cheap, no blood, no cruelty; the cheeky thought happens in the viewer's head, never in the picture. Nothing a sixteen-year-old should not see or copy.
 - A famous figure may be named in the title when his powers are the wish; on the screen it is always our own man with our own light, never the figure, his costume, cry or music.
 
 ## 4. HINTS (none is a must; too many of them make the same film ten times)
-- HOW IT CAN BE BUILT, choose what fits: (a) A CHAIN: BUT NOW (trouble) - SO YOU (what he does about it) - and just that opens the next BUT NOW. (b) ONE PROMISE, SEVERAL WISHES: one power, many sights side by side, each a joy of its own, the greatest last. (c) ONE PLACE in which something keeps changing. (d) THE RULE IS THE TWIST: one sentence with its catch, early ("Every lie lifts you off the floor. Only the truth brings you down."), it holds for EVERYBODY, he reads a sign wrong, and the same rule turned on the OTHER person is the end. At most four of ten films are built like (d), and two neighbours never share build, question, place and kind of ending.
+- HOW IT CAN BE BUILT, choose what fits: (a) A CHAIN: BUT NOW (trouble) - SO YOU (what he does about it) - and just that opens the next BUT NOW. (b) ONE PROMISE, SEVERAL WISHES: one power, many sights side by side, each a joy of its own, the greatest last. (c) ONE PLACE, right when the trouble grows at every step: who is caught by the power, what is at stake, how big it is (a family dinner is enough). (d) THE RULE IS THE TWIST: one sentence with its catch, early ("Every lie lifts you off the floor. Only the truth brings you down."), it holds for EVERYBODY, he reads a sign wrong, and the same rule turned on the OTHER person is the end. At most four of ten films are built like (d), and two neighbours never share build, question, place and kind of ending.
 - He wants something, and one sees it fail before it works. A turn that is his OWN CHOICE grips more than one that happens to him.
 - One person can carry a wish film. Two who matter to each other, or a third who upsets it, are good for love and jealousy.
 - THE BODY FEELS IT, THEN THE BODY IS SOOTHED (not at each trouble): a body one likes with knees that shake, too heavy, too hot; then one to three seconds in which the same body enjoys the way out, the next trouble already in the picture. Never pain without relief, never relief without a new question.
 - Two tests for a beat. SOUND OFF: is the trouble understood from the picture alone? PICTURE OFF: does the sound say what happens and how it feels?
 - Nothing out of nowhere (the owner's view, 1162): what matters later is seen or heard a little before; a sound, a thing or a feeling carries us over a change of place or time.
 - He knows more than the hero, once: show the viewer alone one thing and say no word about it. Hold back the REASON, never the fact.
+- THE OVEN MOMENT (the owner's find, 1326): dough, cheese, oven, and all the while one waits for the golden pizza to be lifted out. By the second beat the viewer could DRAW the moment that is coming (that slipper will leave the floor); one thing in the picture shows how near we are and changes from beat to beat; the end gives exactly that, and one thing more. Never said aloud; what is held back is HOW it comes about.
 - Good and bad change places; a false answer before the true one; the funniest moment right before the worst; the title question again at the worst moment; the feeling changes several times.
 - What is said and what is felt are two things, and the picture shows the second: a thought bubble, a pulse, a hand that stops in the air.
-- For love and tenderness: before it lands the world falls silent, we hear a heart or a breath, somebody holds it back with a tease, then it is allowed or broken. A funny or a great film runs through without a pause.
+- For a TENDER film: before it lands the world falls silent, we hear a heart or a breath, somebody holds it back with a tease, then it is allowed or broken. A funny or a great film runs through without a pause.
 - One or two HERO PICTURES a film: the sight one would stop and stare at. Mark them; they get the most tries.
 - A sign of the power on his body, when it grows with the story. The lost orange sock may lie somewhere, never worth a picture of its own.
 - OUR MAN, in the films that have him: he is kind and tries to look cooler than he is; he thinks nobody could like him as he is. Never said aloud. Other films may have another hero: a woman, an old man, a child, a pet.
@@ -70,7 +71,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - Ways that worked: the last line turns the first one or makes one laugh; a thing from the first picture is understood only now; the same rule catches somebody else. No loop is forced.
 
 ## 6. WORDS AND THE LAST LOOK
-"You", present tense, short sentences a tired stranger gets at once; 2.8 to 3.2 words a second while somebody speaks; as many words as the story needs. The narrator adds what the picture cannot say: the rule, a thought, a joke. One line people will quote, and it is no lesson.
+"You", present tense, short sentences a tired stranger gets at once; 2.8 to 3.2 words a second while somebody speaks; as many words as the story needs. The narrator adds what the picture cannot say: the rule, a thought, a joke. Up to six voices with his; when there are many, each but the hero says two short lines at the most. One line people will quote, and it is no lesson.
 Tell the film in six pictures without sound: would a stranger know what happens? Then read it as an impatient seventeen-year-old: where does the thumb move? Mend that place. Would one tag his girlfriend, his brother, his boss?
 
 ## 7. TWO EXAMPLES OF HOW A STORY MOVES (to feel the pace, never to be copied)

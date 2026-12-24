@@ -21,7 +21,7 @@ def test_the_writer_is_offered_only_what_we_can_play_and_told_of_the_rest(monkey
     r = raw(); r["beats"][0]["sound"]["hits"] = [{"what": "Gong!", "shot": 1, "at": 0}, {"what": "bell", "shot": 1, "at": 1, "backwards": True}]; st = ST.read(r)      # never a reason to refuse a story
     assert st["beats"][0]["sound"]["hits"] == [{"what": "gong", "shot": 1, "at": 0.0}, {"what": "bell", "shot": 1, "at": 1.0, "backwards": True}]
     said = [w for c, w in ST.faults(st) if c == "sound" and w.startswith("beat 1 ")]; assert len(said) == 1 and "'gong'" in said[0] and "sound" not in ST.BROKEN
-    assert "it begins with beat 1 or at the one beat where the heart turns" in ST.form()      # once a rule ("the music comes once"), since items 1312 and 1313 a guess that our first films try out
+    assert "THE MUSIC: \"bed\" where it plays" in ST.form()
 
 def test_a_place_is_known_by_its_words_the_longest_name_first(monkeypatch):
     have(monkeypatch, ("rain", "rain_umbrella", "park", "street", "night_street", "bus", "cafe", "bathroom", "river"))

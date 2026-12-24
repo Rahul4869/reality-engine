@@ -8,7 +8,7 @@ from tests.test_story_write import asked, codes, raw      # noqa: F401 - fixture
 
 def test_the_book_is_the_paper_with_its_newest_rules():
     b = " ".join(ST.book().split()); assert all(t in b for t in ("BUT NOW (trouble) - SO YOU (what he does about it)", "YOU are the one who does it, from the first word", "What somebody DOES, what a thing IS, never a mood", "the title question again at the worst moment"))
-    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "72cf74d7dfd4a58a38b9f6b68dea3d42ae8ae00f2b51e5ecf5badb3b972ddc2a"
+    p = os.path.join(os.path.dirname(ST.__file__), "data", "story", "STORY_BRAIN.md"); assert hashlib.sha256(open(p, "rb").read()).hexdigest() == ST.BOOKS["STORY_BRAIN.md"] == "de2d2e5254eddde69f091447565213bc2e8d09bfc5f10edc3e74cfe893391e90"
 
 def test_the_form_is_one_narrator_a_chain_and_a_last_line_that_answers_the_first_and_it_wins_over_the_book():
     f = " ".join(ST.form().split()); at = f.index("THE FORM OF THE FILM"); t = f[at:at + 1100]
@@ -38,3 +38,14 @@ def test_the_judge_names_the_beats_that_can_be_taken_out_and_a_last_line_that_an
 def test_what_the_judge_cannot_mean_is_left_out(asked, said):
     st = ST.read(raw()); n = len(st["beats"]); asked.say["jury"] = [{"list": said, "last_line": "none"}]; assert ST.judge(st, "S1")[0] == []
     asked.say["jury"] = [{"list": [n, 2, 3, 4, 5]}]; assert [c for c, _s in ST.judge(st, "S1")[0]] == ["list"] * 3 and not {"list", "last_line"} & set(ST.BROKEN)      # after the last beat nothing comes that could make sense
+
+def test_the_writer_reads_the_oven_moment_word_for_word():
+    """The owner's find (1326): a hint of section 4 in the book each order goes out with; no field of the form, no question of the judge."""
+    line = ("- THE OVEN MOMENT (the owner's find, 1326): dough, cheese, oven, and all the while one waits for the golden pizza to be lifted out. By the second beat the viewer could DRAW the moment that is coming (that slipper will leave the floor); "
+            "one thing in the picture shows how near we are and changes from beat to beat; the end gives exactly that, and one thing more. Never said aloud; what is held back is HOW it comes about.")
+    b = ST.book(); assert line in b[b.index("## 4. HINTS"):b.index("## 5. ")].split("\n") and not any("oven" in w.lower().split() for w in (ST.form(), ST.JUDGE))
+
+def test_what_the_viewer_waits_for_stands_in_the_first_two_beats():
+    """The same find in our own stories: the bus of stop-time and the two brothers of the-reply and the old violin of repair are seen, small and unsaid, long before their beat."""
+    import json; L = {n: json.loads(ST._file(f"first/{n}.json")) for n in ("stop-time", "the-reply", "repair")}; seen = lambda n: " ".join(x["start"] for b in L[n]["beats"][:2] for x in b["shots"]).lower(); said = lambda n: " ".join(l["say"] for b in L[n]["beats"][:2] for l in b["lines"]).lower()
+    for n, thing, word in (("stop-time", "yellow school bus", "bus"), ("the-reply", "two small boys", "brother"), ("repair", "old violin case", "violin")): assert thing in seen(n) and word not in said(n), n

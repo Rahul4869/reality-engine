@@ -18,7 +18,7 @@ SPARED = 2                      # A MEND for a film that is paid already, never 
 MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
 STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
          "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
-WIDE = {"Simple softly blurred background, few props, 35 mm lens.": "A wide, deep picture, sharp to the horizon, few props."}      # a great or a strange story shows its world; a blurred background made it small (24 Dec 2026)
+WIDE = {"Simple softly blurred background, few props, 35 mm lens.": "The far background is clear to the horizon, few props."}      # a great or a strange story shows its world; a blurred background made it small (24 Dec 2026). It speaks of what is far alone: the nearest of three depths is soft (storyready)
 NOBODY = " Nobody else is in the picture."
 THING = ("Warm stylised 3D animated-feature look, vertical 9:16, soft rounded shapes, matte surfaces. ONE thing, very large, near the camera, in the middle third of the picture; behind it the whole place, simple and clear, few things in it."
          + NOBODY + " Nothing in it is written: no text, no letters.")      # the pictures made by hand on 23 Dec 2026: a thing small before a blurred place loses both
@@ -663,16 +663,24 @@ def _unpacked(fid, wd):
     finally:
         if os.path.exists(z): os.remove(z)
 
+LOOKS, COMES = re.compile(r"Warm stylised 3D animated-feature look\b.*", re.S), ("; nobody and nothing comes in from the edges", ", nobody comes in")
+def _drawn_is(words):
+    """What an order says of the picture or the clip itself: who, where, what happens, what stands written in it and what must not be seen; without the style, the light and the words every clip gets. What was paid is known by this: a film that was
+    stopped before the look was changed does not buy its pictures and clips again (24 Dec 2026)."""
+    more = re.findall(r"One thing alone is written in it: [^,]+|Never in this picture: .+", words)
+    for w in COMES: words = words.replace(w, "")
+    return " ".join([LOOKS.sub("", words).strip(), *more])
+
 def paid(st, secs, wd):
-    """({shot: (its picture, what was said of it)}, {shot: (its clip, what was said)}) that back() brought and that still fit: the same words, the picture it is "like" is there too, a clip long enough for the voices of today."""
+    """({shot: (its picture, what was said of it)}, {shot: (its clip, what was said)}) that back() brought and that still fit: the same thing drawn and done (_drawn_is), the picture it is "like" is there too, a clip long enough for the voices of today."""
     try:
         with open(os.path.join(wd, BACK)) as f: d = json.load(f)
     except (OSError, ValueError): return {}, {}
     at = lambda n: os.path.join(wd, n); pics = {}; own = set(ST.pictures(st)); film = {k for k in range(1, len(ST.shots(st)) + 1) if not ST.shots(st)[k - 1].get("reverse")}
     for k, (n, said, words) in sorted((int(k), x) for k, x in d["pictures"].items()):
-        if k in own and words == picture_words(st, k) and os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
+        if k in own and _drawn_is(words) == _drawn_is(picture_words(st, k)) and os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
     if 1 not in pics and 1 in own and (w_ := _waits(st, wd)): pics[1] = w_[:2]
-    return pics, {k: (at(n), said) for k, (n, said, words, long) in ((int(k), x) for k, x in d["clips"].items()) if k in film and ST.base(st, k) in pics and words == clip_words(st, k) and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
+    return pics, {k: (at(n), said) for k, (n, said, words, long) in ((int(k), x) for k, x in d["clips"].items()) if k in film and ST.base(st, k) in pics and _drawn_is(words) == _drawn_is(clip_words(st, k)) and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
 
 def once_more(st, secs, ep, wd):
     """A finished film of which some pictures are told anew (storyview.anew): all the others come back from what was paid, and only the changed ones and what stands on them are open again. The month and the film's own ceiling are asked

@@ -233,11 +233,6 @@
       "at": 2.0
      },
      {
-      "what": "pencil_write",
-      "shot": 2,
-      "at": 0.3
-     },
-     {
       "what": "toy_squeak",
       "shot": 2,
       "at": 1.6
@@ -367,12 +362,6 @@
       "what": "phone_ring_old",
       "shot": 1,
       "at": 2.0
-     },
-     {
-      "what": "tape",
-      "shot": 2,
-      "at": 1.8,
-      "turn": true
      }
     ]
    },
@@ -420,17 +409,17 @@
     "silence": 0,
     "hits": [
      {
-      "what": "tape",
+      "what": "paper_tear",
       "shot": 1,
       "at": 0.3
      },
      {
-      "what": "tape",
+      "what": "paper_tear",
       "shot": 1,
       "at": 1.6
      },
      {
-      "what": "tape",
+      "what": "paper_tear",
       "shot": 1,
       "at": 3.0
      },
@@ -595,7 +584,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "truck_pass",
+      "what": "truck_by",
       "shot": 1,
       "at": 0.2
      },
@@ -764,11 +753,6 @@
       "what": "cup_down",
       "shot": 2,
       "at": 0.2
-     },
-     {
-      "what": "slurp",
-      "shot": 2,
-      "at": 2.0
      }
     ]
    },

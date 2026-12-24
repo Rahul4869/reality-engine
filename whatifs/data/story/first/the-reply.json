@@ -179,7 +179,7 @@
    "shots": [
     {
      "seconds": 3.4,
-     "start": "On his sofa: the young man holds the ringing phone at arm's length like a hot pan, the boss's purple face on its whole screen; Biscuit dives under a cushion.",
+     "start": "On his sofa: the young man holds the ringing phone at arm's length like a hot pan, the boss's purple face on its whole screen; Biscuit dives under a cushion. On the wall over the sofa hangs a photo of him and his brother, two small boys with the same black curls, one arm round the other's neck.",
      "end": "The phone is under a cushion, only its glow showing at the edge, and the dog's tail sticks out of another.",
      "act": "Looking sent it, so the phone jumps in his two hands and he stuffs it quickly under a cushion.",
      "camera": "from the front, near",
@@ -220,11 +220,6 @@
       "at": 0.2
      },
      {
-      "what": "phone_vibrate",
-      "shot": 1,
-      "at": 1.0
-     },
-     {
       "what": "yap",
       "shot": 1,
       "at": 2.2
@@ -233,11 +228,6 @@
       "what": "phone_ring_old",
       "shot": 2,
       "at": 0.0
-     },
-     {
-      "what": "phone_vibrate",
-      "shot": 2,
-      "at": 0.4
      },
      {
       "what": "chair_creak",
@@ -324,11 +314,6 @@
       "what": "breath_in",
       "shot": 1,
       "at": 2.4
-     },
-     {
-      "what": "clock_tick",
-      "shot": 2,
-      "at": 0.2
      },
      {
       "what": "gulp",
@@ -533,7 +518,7 @@
       "at": 1.4
      },
      {
-      "what": "chair_scrape",
+      "what": "chair_creak",
       "shot": 2,
       "at": 0.2
      },
@@ -611,16 +596,6 @@
     "music": "bed",
     "silence": 0,
     "hits": [
-     {
-      "what": "clock_tick",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "bird_song",
-      "shot": 1,
-      "at": 1.4
-     },
      {
       "what": "car_pass",
       "shot": 2,
@@ -760,17 +735,17 @@
     "silence": 0,
     "hits": [
      {
-      "what": "phone_vibrate",
+      "what": "message_ping",
       "shot": 1,
       "at": 0.4
      },
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 1.2
      },
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 2.4
      }

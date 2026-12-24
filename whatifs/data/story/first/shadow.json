@@ -1,0 +1,875 @@
+{
+ "id": "shadow",
+ "set": "set-two",
+ "title": "What If Your Shadow Did What You Really Want?",
+ "other_title": "What If Your Shadow Had A Life Of Its Own?",
+ "moment": "Everybody has stood stiff and polite and wanted to do something else entirely.",
+ "well": "POWER_OR_WISH",
+ "power": "Her shadow does at once what she really wants, whatever she herself pretends.",
+ "rule": "Wherever light falls, each shadow does what its owner really wants, and whoever's shadow it touches feels it; without light there is no shadow. It holds for everybody.",
+ "sign": "",
+ "why_twice": "The arms that hold her belong to the one who stands across the hall with folded arms.",
+ "never": "",
+ "one_question": {
+  "question": "What else does she want that nobody may know?",
+  "asked": 1,
+  "answered": 8
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "TENDER",
+  "turn_beat": 7,
+  "back_beat": 9
+ },
+ "plant": {
+  "what": "",
+  "first": "",
+  "pays": 9
+ },
+ "core": {
+  "want": "That nobody sees what she wants, least of all her sister.",
+  "choice": "She steps out of the dark and says the one sentence she swore never to say.",
+  "cost": "Nine years of being right.",
+  "ending": "The two sisters hold each other, and their shadows run off with the cake."
+ },
+ "built": "rule",
+ "topic_words": [
+  "shadow",
+  "want"
+ ],
+ "send_to": "one sister to the other: our shadows would have made up years ago",
+ "own_question": "What would your shadow be doing right now?",
+ "first_frame": "YOUR SHADOW DOES WHAT YOU WANT",
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the big shadow that kicks and throws up its arms behind the stiff woman in the yellow coat",
+  "crop": {
+   "x": 0.5,
+   "y": 0.48,
+   "w": 0.94
+  }
+ },
+ "other_sock": {
+  "shot": 12,
+  "where": "on the foot of one stiff wedding guest in the front row"
+ },
+ "openings": [
+  {
+   "say": "You stand still in the lift. Your shadow is dancing.",
+   "screen": "",
+   "picture": "A bright lift with plain cream walls: large in front the woman stands stiff as a post in her SUNFLOWER-YELLOW coat, both hands on her handbag; on the wall behind her, big and dark, her own shadow dances wildly, both arms up, one leg kicked high."
+  },
+  {
+   "say": "Your shadow wants to dance. You only wanted the third floor.",
+   "screen": "",
+   "picture": "A bright lift with plain cream walls, seen from the side: on the wall, very large and dark, a shadow with a bun leaps with both arms thrown up; small beneath it the woman in the SUNFLOWER-YELLOW coat stands stiff and stares straight ahead."
+  }
+ ],
+ "figures": [
+  {
+   "id": "VERA",
+   "who": "the woman",
+   "voice": "WOMAN",
+   "words": "The woman: about sixty, small and upright, a silver bun, thin gold earrings, warm brown eyes, fine lines round a firmly closed mouth, rosy cheeks; always a knee-long SUNFLOWER-YELLOW coat with big round buttons, a brown handbag on her arm, flat brown shoes."
+  },
+  {
+   "id": "PUSHER",
+   "who": "the tall man",
+   "voice": "",
+   "words": "The tall man: about fifty, very tall and thin, a long nose, a thin black moustache, a black BOWLER HAT, a grey suit."
+  },
+  {
+   "id": "ILSE",
+   "who": "the sister",
+   "voice": "",
+   "words": "The sister: about sixty-five, tall and broad, a square chin, red lipstick, pale blue eyes, short white curls; always a very wide BLUE hat with one long blue feather, a dark blue dress, blue shoes."
+  }
+ ],
+ "places": [
+  {
+   "id": "LIFT",
+   "words": "a bright lift with plain cream walls and a soft carpet"
+  },
+  {
+   "id": "BAKERY",
+   "words": "a sunny bakery, white tiles, a wooden counter"
+  },
+  {
+   "id": "WALL",
+   "words": "a long white wall along a pavement in full low sun"
+  },
+  {
+   "id": "HALL",
+   "words": "a wedding hall in golden evening light, one high plain white wall, a shining wooden dance floor"
+  }
+ ],
+ "seeds": [
+  {
+   "what": "the sister in the blue feather hat",
+   "first_beat": 3,
+   "matters_beat": 4
+  },
+  {
+   "what": "the tall man in the bowler hat",
+   "first_beat": 2,
+   "matters_beat": 6
+  },
+  {
+   "what": "a white cake",
+   "first_beat": 2,
+   "matters_beat": 9
+  }
+ ],
+ "beats": [
+  {
+   "feeling": "caught",
+   "place": "LIFT",
+   "figures": [
+    "VERA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "You stand still in the lift. Your shadow is dancing."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "It does what you really want.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "A bright lift with plain cream walls: large in front the woman stands stiff as a post in her SUNFLOWER-YELLOW coat, both hands on her handbag; on the wall behind her, big and dark, her own shadow dances wildly, both arms up, one leg kicked high.",
+     "end": "The shadow stands on the other leg with its arms thrown to the other side; she has not moved, only her eyes have gone to the wall.",
+     "act": "She holds herself still because people might look, so only the shadow on the wall swings its hips, kicks and throws up its arms; her eyes slide sideways to it.",
+     "camera": "from the front, near, whole figure",
+     "hero": true,
+     "figures": [
+      "VERA"
+     ]
+    },
+    {
+     "seconds": 2.2,
+     "start": "Closer on the woman's face, lips pressed together, eyes turned to the wall.",
+     "end": "The picture stands nearer at her eyes.",
+     "act": "She has seen it and pretends she has not, so nothing in her face moves while the picture goes nearer.",
+     "camera": "a slow push in",
+     "hero": false,
+     "figures": [
+      "VERA"
+     ],
+     "same": 1,
+     "take": "picture",
+     "near": "her face"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "shoes_scuff",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "shoes_scuff",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "lift_bell",
+      "shot": 1,
+      "at": 2.9
+     },
+     {
+      "what": "throat_clear",
+      "shot": 2,
+      "at": 1.0
+     }
+    ]
+   },
+   "question": "Did anybody see that?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "payback",
+   "place": "BAKERY",
+   "figures": [
+    "VERA",
+    "PUSHER"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "calm",
+     "say": "A man pushes in front. You say nothing."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "Your shadow kicks his. He feels it.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "A sunny bakery: the tall man in the bowler hat has stepped in front of the woman in the SUNFLOWER-YELLOW coat; on the white tiles behind them their two big shadows, hers with one leg swung far back; in front, alone at the edge of the counter, a tall white cake with one red cherry.",
+     "end": "On the tiles the leg of her shadow has reached his, and the tall man has jumped up on his toes with one hand on the seat of his trousers.",
+     "act": "He pushed in, so her shadow kicks his on the tiles and he himself jumps; she looks at the ceiling.",
+     "camera": "from the side, whole figures",
+     "hero": false,
+     "figures": [
+      "VERA",
+      "PUSHER"
+     ]
+    },
+    {
+     "seconds": 2.2,
+     "start": "Closer on the tall man on his toes, his eyes wide, his hand on the seat of his trousers.",
+     "end": "He has turned round and finds only a polite woman.",
+     "act": "He felt a kick and turns to look, and she stands there with her hands on her handbag.",
+     "camera": "near, from the side",
+     "hero": false,
+     "figures": [
+      "VERA",
+      "PUSHER"
+     ],
+     "same": 3,
+     "take": "on",
+     "near": "the tall man's face"
+    }
+   ],
+   "sound": {
+    "room": "the cafe",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "bell_shop",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "gasp_man",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "shoe_squeak",
+      "shot": 2,
+      "at": 0.6
+     }
+    ]
+   },
+   "question": "What will it do next?",
+   "because": "BECAUSE it does what she does not dare in the lift either",
+   "carry": {
+    "kind": "object",
+    "what": "shadow"
+   }
+  },
+  {
+   "feeling": "alarm",
+   "place": "WALL",
+   "figures": [
+    "VERA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "You say no to cake. Your shadow doesn't."
+    },
+    {
+     "who": "VERA",
+     "tone": "stiff",
+     "say": "That isn't mine.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "A long white wall in full low sun: at the left end the woman in the SUNFLOWER-YELLOW coat hurries along with short steps; on the wall behind her, huge and dark, her shadow strides with both arms held straight up, its hands open and empty; far off across the street, small, a woman in a wide BLUE feather hat turns her back.",
+     "end": "The picture has slid along the wall and the white cake trembles above the shadow's hands.",
+     "act": "She said no at the counter, so the shadow carries the white cake over its head behind her, and it trembles at each step.",
+     "camera": "slides along the wall with her",
+     "hero": false,
+     "figures": [
+      "VERA"
+     ],
+     "take": "picture",
+     "lifted": [
+      {
+       "what": "the tall white cake with one red cherry",
+       "of": 3,
+       "from": "above the raised hands of the shadow",
+       "to": "above the raised hands of the shadow",
+       "size": "small",
+       "how": "shakes"
+      }
+     ]
+    },
+    {
+     "seconds": 1.4,
+     "start": "Closer on the woman's face, looking back over her shoulder, very dignified.",
+     "end": "The picture stands nearer, her chin a little higher.",
+     "act": "Somebody looks, so she lifts her chin and says it without moving anything else.",
+     "camera": "a quick push in",
+     "hero": false,
+     "figures": [
+      "VERA"
+     ],
+     "same": 5,
+     "take": "picture",
+     "near": "her face"
+    }
+   ],
+   "sound": {
+    "room": "the street in the sun",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "road_steps",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "dog_bark",
+      "shot": 1,
+      "at": 2.3
+     },
+     {
+      "what": "cup_rattle",
+      "shot": 1,
+      "at": 1.8
+     }
+    ]
+   },
+   "question": "What if somebody sees it who must not?",
+   "because": "BECAUSE the cake stood on the counter and she wanted it",
+   "carry": {
+    "kind": "object",
+    "what": "cake"
+   }
+  },
+  {
+   "feeling": "pride",
+   "place": "HALL",
+   "figures": [
+    "VERA",
+    "ILSE"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Then your niece gets married. Your sister is there."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Nine years without a word. Because of one cake recipe.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.2,
+     "start": "A wedding hall in golden evening light under one high plain white wall: at the far left the woman in the SUNFLOWER-YELLOW coat, arms folded, looks away to the left; at the far right the sister in the wide BLUE feather hat, arms folded, looks away to the right; between them, alone on a small round table, a tall white wedding cake with red cherries.",
+     "end": "The picture has moved past the cake from the one to the other, and neither has turned her head.",
+     "act": "Each has seen the other, so each folds her arms and looks to the other side.",
+     "camera": "slides slowly from left to right",
+     "hero": false,
+     "figures": [
+      "VERA",
+      "ILSE"
+     ],
+     "take": "picture"
+    },
+    {
+     "seconds": 3.4,
+     "start": "Closer on the sister under the wide BLUE feather hat, her chin up, her eyes on nothing.",
+     "end": "The picture stands nearer at her closed mouth.",
+     "act": "She was right about the recipe, so she looks past everybody and her mouth stays shut.",
+     "camera": "a slow push in",
+     "hero": false,
+     "figures": [
+      "ILSE"
+     ],
+     "same": 7,
+     "take": "picture",
+     "near": "the sister's face under the blue hat"
+    }
+   ],
+   "sound": {
+    "room": "the party",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "glass_down",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 2.2
+     },
+     {
+      "what": "cutlery",
+      "shot": 2,
+      "at": 1.2
+     }
+    ]
+   },
+   "question": "Will her shadow keep still tonight?",
+   "because": "BECAUSE the woman in the blue hat across the street was her sister",
+   "carry": {
+    "kind": "object",
+    "what": "hat"
+   }
+  },
+  {
+   "feeling": "panic",
+   "place": "HALL",
+   "figures": [
+    "VERA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "breathless",
+     "say": "Your shadow gets up and walks over to her."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "So you hide in the dark. No light, no shadow.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "Low over the shining wooden dance floor: at the near edge the tips of two flat brown shoes; from them a long dark shadow with a bun stretches away across the floor, its arms opened wide, its hands almost at two BLUE shoes at the far end.",
+     "end": "The picture has gone along the whole shadow and stands at the BLUE shoes.",
+     "act": "She misses her sister, so the shadow pulls itself across the floor to the sister's shoes with open arms.",
+     "camera": "slides low along the shadow",
+     "hero": false,
+     "figures": [
+      "VERA"
+     ],
+     "take": "picture",
+     "part": "the tips of her two flat brown shoes"
+    },
+    {
+     "seconds": 3.4,
+     "start": "Behind a thick stone pillar of the hall, in deep blue dusk: the woman in the SUNFLOWER-YELLOW coat stands pressed flat against the stone, her handbag held to her chest, her eyes shut tight, on tiptoe.",
+     "end": "It has gone darker round her and one eye has opened.",
+     "act": "She has run out of the light because there is no shadow in the dark, so she presses herself to the stone.",
+     "camera": "a slow push in",
+     "hero": false,
+     "figures": [
+      "VERA"
+     ],
+     "take": "picture",
+     "effect": "goes dark"
+    }
+   ],
+   "sound": {
+    "room": "the party",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "steps_run",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "gasp",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "breath_out",
+      "shot": 2,
+      "at": 1.8
+     }
+    ]
+   },
+   "question": "Is she safe here?",
+   "because": "BECAUSE her sister sits only a few steps away",
+   "carry": {
+    "kind": "figure",
+    "what": "sister"
+   }
+  },
+  {
+   "feeling": "delight",
+   "place": "HALL",
+   "figures": [
+    "VERA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "Then the photographer's flash. All the shadows are caught at it.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.0,
+     "start": "Closer on the woman's face at the pillar, one eye open.",
+     "end": "Everything is white.",
+     "act": "The flash goes off, so the whole picture turns white.",
+     "camera": "still, near",
+     "hero": false,
+     "figures": [
+      "VERA"
+     ],
+     "same": 10,
+     "take": "picture",
+     "near": "her face",
+     "effect": "white flash"
+    },
+    {
+     "seconds": 3.8,
+     "start": "A hard white light on the high plain wall of the hall: below, small, a row of wedding guests sits stiff and smiles straight ahead, one of them with one ORANGE sock; above them, house-high and dark, their shadows: one dances on a chair, one sleeps with its head back, two kiss, and one in a bowler hat still holds the seat of its trousers.",
+     "end": "Below nobody has moved; on the wall the dancing shadow has jumped to the next chair and the two hold each other tighter.",
+     "act": "The light catches everybody, so on the wall the shadows go on with what their owners really want, while the guests below sit still and smile.",
+     "camera": "wide, from the front, a little from below",
+     "hero": true,
+     "figures": [],
+     "crowd": "a row of wedding guests who sit stiff and smile straight ahead"
+    }
+   ],
+   "sound": {
+    "room": "the party",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "camera_shutter",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "crowd_gasp",
+      "shot": 2,
+      "at": 0.5
+     },
+     {
+      "what": "group_laugh",
+      "shot": 2,
+      "at": 1.8
+     },
+     {
+      "what": "chair_creak",
+      "shot": 2,
+      "at": 2.8
+     }
+    ]
+   },
+   "question": "And where is her own shadow now?",
+   "because": "BECAUSE even behind the pillar the flash finds her",
+   "carry": {
+    "kind": "light",
+    "what": "dark"
+   }
+  },
+  {
+   "feeling": "touched",
+   "place": "HALL",
+   "figures": [
+    "VERA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Somebody hugs you. Nobody is there."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "But you know that hat.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "In the hard white light the woman in the SUNFLOWER-YELLOW coat stands all alone beside the stone pillar, her arms hanging down, her eyes wide; on the white wall right behind her, big and dark, a second shadow in a very wide feather hat holds her own shadow tight in both arms.",
+     "end": "The picture has moved in on her wide eyes and the two shadows behind her.",
+     "act": "The other shadow holds hers, so she feels two arms round her and stands quite still.",
+     "camera": "a slow push in",
+     "hero": true,
+     "figures": [
+      "VERA"
+     ],
+     "take": "picture"
+    },
+    {
+     "seconds": 1.6,
+     "start": "Closer on the wall: the head of the second shadow with its very wide hat and one long feather.",
+     "end": "The picture stands at the feather.",
+     "act": "She turns her eyes to the wall, so we see the hat of the one who holds her.",
+     "camera": "a slow push up to the feather",
+     "hero": false,
+     "figures": [],
+     "same": 13,
+     "take": "picture",
+     "near": "the feather hat of the second shadow"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "VERA",
+    "heart": [
+     70,
+     84
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 1,
+    "hits": [
+     {
+      "what": "hug_cloth",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "Whose arms are these?",
+   "because": "BECAUSE in the light every shadow does what its owner wants",
+   "carry": {
+    "kind": "object",
+    "what": "shadows"
+   }
+  },
+  {
+   "feeling": "courage",
+   "place": "HALL",
+   "figures": [
+    "VERA",
+    "ILSE"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "Across the hall, your sister studies the ceiling."
+    },
+    {
+     "who": "VERA",
+     "tone": "breaking",
+     "say": "Your cake was better.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.0,
+     "start": "Closer on the sister under the wide BLUE feather hat, her arms folded, her chin up, her eyes on nothing.",
+     "end": "The picture stands nearer; she still looks past everybody.",
+     "act": "She will not admit it, so she looks past everybody while her shadow does it for her.",
+     "camera": "a slow push in",
+     "hero": false,
+     "figures": [
+      "ILSE"
+     ],
+     "same": 7,
+     "take": "picture",
+     "near": "the sister's face under the blue hat"
+    },
+    {
+     "seconds": 2.8,
+     "start": "In the middle of the shining dance floor, in the full light: the woman in the SUNFLOWER-YELLOW coat and the sister in the wide BLUE feather hat stand face to face, a hand's breadth apart, arms hanging, both chins trembling.",
+     "end": "Their arms are round each other and the blue hat sits crooked.",
+     "act": "She says the sentence she swore never to say, so the sister's chin gives way and the two fall into each other's arms.",
+     "camera": "from the side, near, whole figures",
+     "hero": false,
+     "figures": [
+      "VERA",
+      "ILSE"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "a quiet hall, a clock on its wall",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "steps_wood",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "sniff",
+      "shot": 2,
+      "at": 1.2
+     },
+     {
+      "what": "hug_cloth",
+      "shot": 2,
+      "at": 2.2
+     }
+    ]
+   },
+   "question": "What will she do now?",
+   "because": "BECAUSE the shadow in the feather hat is her sister's",
+   "carry": {
+    "kind": "object",
+    "what": "hat"
+   }
+  },
+  {
+   "feeling": "mischief",
+   "place": "HALL",
+   "figures": [
+    "VERA",
+    "ILSE"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "laughing",
+     "say": "Behind you, two shadows steal the cake.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.2,
+     "start": "Closer on the two sisters' faces, eyes shut, cheek on cheek under the crooked blue hat.",
+     "end": "They rock a little and hold tighter.",
+     "act": "They have nine years to make up for, so they do not let go.",
+     "camera": "near, from the side",
+     "hero": false,
+     "figures": [
+      "VERA",
+      "ILSE"
+     ],
+     "same": 16,
+     "take": "on",
+     "near": "the two faces cheek on cheek"
+    },
+    {
+     "seconds": 3.2,
+     "start": "The high plain white wall of the hall in warm light: two big dark shadows run along it side by side on tiptoe, one with a bun, one in a very wide feather hat, their arms stretched up over their heads, their hands empty.",
+     "end": "The picture has run along with them and the wedding cake trembles above their hands.",
+     "act": "Now both want the same, so the two shadows run off along the wall with the wedding cake over their heads.",
+     "camera": "slides along the wall with them",
+     "hero": false,
+     "figures": [],
+     "take": "picture",
+     "lifted": [
+      {
+       "what": "the tall white wedding cake with red cherries",
+       "of": 7,
+       "from": "above the hands of the two shadows",
+       "to": "above the hands of the two shadows",
+       "size": "half",
+       "how": "shakes"
+      }
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the party",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "mum_giggle",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "small_feet",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "small_feet",
+      "shot": 2,
+      "at": 1.3
+     },
+     {
+      "what": "plate_break",
+      "shot": 2,
+      "at": 2.9
+     }
+    ]
+   },
+   "question": "What would yours be doing right now?",
+   "because": "BECAUSE nobody is too proud any more",
+   "carry": {
+    "kind": "figure",
+    "what": "sister"
+   }
+  }
+ ]
+}

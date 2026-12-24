@@ -407,18 +407,7 @@
     "breath": "",
     "music": "out",
     "silence": 0,
-    "hits": [
-     {
-      "what": "clock_tick",
-      "shot": 2,
-      "at": 0.4
-     },
-     {
-      "what": "clock_tick",
-      "shot": 2,
-      "at": 2.4
-     }
-    ]
+    "hits": []
    },
    "question": "Will she believe it now?",
    "because": "BECAUSE the gray one tells her why",

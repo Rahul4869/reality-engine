@@ -135,7 +135,7 @@
       "at": 0.4
      },
      {
-      "what": "rubble",
+      "what": "wood_break",
       "shot": 1,
       "at": 1.2
      }
@@ -272,14 +272,9 @@
       "at": 1.2
      },
      {
-      "what": "car_alarm",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
       "what": "car_horns",
       "shot": 1,
-      "at": 2.2
+      "at": 1.6
      }
     ]
    },
@@ -770,7 +765,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "rubble",
+      "what": "thud",
       "shot": 1,
       "at": 1.4
      },

@@ -50,6 +50,7 @@ def view(img, what, ep=None):
 def moves(camera, v, secs):
     """The camera's way over a still picture, from its words: a slow push in when they name none. The keys storylayer reads."""
     says = lambda rx: re.search(rx, camera or "", re.I); (x, y), z = v["at"], v["zoom"]; last = max(0.2, secs); k = lambda t, x, y, z: {"t": round(t, 3), "at": [min(1.0, max(0.0, x)), min(1.0, max(0.0, y))], "zoom": round(z, 4)}
+    if says(r"\b(?:locked|holds|does not move)\b") and not says(r"\bthen\b"): return [k(0, x, y, z), k(last, x, y, z)]      # no way at all: what moves is in the picture
     if says(r"\b(?:shak|jolt|judder|trembl)"):
         return [k(0.05 * i, x + (0.012 if i % 2 else -0.012) * (i < 12), y + (0.008 if i % 4 < 2 else -0.008) * (i < 12), max(1.06, z)) for i in range(13)]
     if says(r"\b(?:slid|pan|along|sideways|aside)"): d = 0.16 * (-1 if says(r"\bleft\b") else 1); z = max(1.4, z); return [k(0, x - d, y, z), k(last, x + d, y, z)]

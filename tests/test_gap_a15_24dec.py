@@ -12,8 +12,8 @@ def test_the_book_and_the_form_name_one_length():
     assert f'You write "What if" Shorts, as long as the story holds, {want}; what does not change anything is cut.' in ST.book() and "what does not change anything is cut" in ST.form() and f"{want} in all" in " ".join(ST.form().split())
     said = {(a, b) for a, b in LENGTH.findall(ST._file("STORY_BRAIN.md") + ST.form()) if float(b or a) >= 30}; assert said == {(f"{lo:g}", f"{hi:g}")}, said
 
-def test_our_own_sixteen_lie_in_it():
-    secs = [ST.seconds(st) for st in SHIPPED()]; assert len(secs) == 16 and all(ST.LEN_S[0] <= s <= ST.LEN_S[1] for s in secs)
+def test_our_own_eighteen_lie_in_it():
+    secs = [ST.seconds(st) for st in SHIPPED()]; assert len(secs) == 18 and all(ST.LEN_S[0] <= s <= ST.LEN_S[1] for s in secs)
 
 def test_a_story_that_is_too_long_is_told_the_same_wall_and_a_short_one_is_a_note(monkeypatch):
     st = ST.read(raw()); monkeypatch.setattr(ST, "seconds", lambda st: 70.0); assert any("59.5 is the most" in say for say in ST.broken(ST.faults(st)))
