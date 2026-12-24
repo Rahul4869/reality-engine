@@ -136,7 +136,7 @@ def gemini_image(prompt, refs, path, ep, aspect="16:9"):
     parts = [{"inline_data": {"mime_type": "image/png", "data": base64.b64encode(open(p, "rb").read()).decode()}} for p in refs[:4]] + [{"text": prompt}]
     from whatifs import governor as G
     try:
-        with G.holding_usd(S("PRICE_GEM_IMAGE_USD", float)):
+        with G.holding_usd(S("PRICE_GEM_IMAGE_USD", float), "image_ref", "google", ep):
             r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")},
                       json={"contents": [{"parts": parts}], "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": aspect}}}, timeout=180)
     except requests.exceptions.RequestException as e:

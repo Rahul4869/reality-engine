@@ -247,6 +247,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
         SH._TRIAL.add(ep)
         if G.trial_starts() <= 0: log(f"Shorts: the trial's Rs {G.trial_most():.0f} are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
     G.film_starts({ep})
+    if not rehearse and not G.film_holds(ep, est): log("Shorts: another job holds the last of this month's money: not started, nothing spent", "WARN"); return {"ok": False, "skipped": "budget", "why": "another job holds the last of this month's money"}
     if wait: rec.update({k: wait.get(k) or "" for k in ("title", "script", "premise", "hook", "slate")}, voice_tries=SH._voice_tries(wait) + 1)
     try: (SH._put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=SH.MAKING))      # on record BEFORE the first paid call: a job its time limit cuts off leaves this row
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}

@@ -1,0 +1,99 @@
+"""A paid order stands in the tab Orders_Out at its highest price before it leaves, until its answer is on the books; a film stands there too while it is made. See docs/CURRENT/SYSTEM.md."""
+from __future__ import annotations
+import datetime as dt, threading, time, uuid
+import requests
+from whatifs import core
+from whatifs.core import JOB, S, cost, iso, log, now_utc, parse_iso, paid_by, scrub, store
+
+TAB = "Orders_Out"
+FROM_INR = 4.0       # an order that can cost less is not written down: what a dying machine can hide of it is less than the writing is worth
+NEAR_INR = 1500.0    # below this the month is nearly empty: what other jobs hold is read, and read again after our own row stands
+FILM = "a film"      # the item of a film that is being made; every other item is one order
+FILM_H, DEAD_H = 6.5, 1.0      # no job lives longer than six hours; no order is waited for longer than half an hour
+
+_mine, _done, _now, _lock = set(), [], threading.local(), threading.Lock()
+_seen = {"inr": 0.0, "at": 0.0}
+
+def forget():
+    """A new job begins (the tests' word for another machine)."""
+    _mine.clear(); _done.clear(); _seen.update(inr=0.0, at=0.0); _now.cid = None
+
+def _open():
+    return [r for r in core.safe_rows(TAB) if r.get("state") == "out"]
+
+def _age_h(r, now): t = parse_iso(r.get("ts")); return (now - t).total_seconds() / 3600 if t else 0.0
+def _inr(r):
+    try: return float(r.get("inr") or 0)
+    except (TypeError, ValueError): return 0.0
+
+def others_inr(again=False):
+    """What other jobs hold now: their orders at the highest price, and of a film that is being made what it has not paid yet (an order of it that is out is part of that). Read at most once a minute; `again` = now."""
+    with _lock:
+        if not again and time.time() - _seen["at"] < 60: return _seen["inr"]
+    now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}
+    for r in rows:
+        if r.get("item") != FILM: by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
+    for r in rows:
+        if r.get("item") != FILM or _age_h(r, now) > FILM_H: continue
+        ep = str(r.get("episode_id")); paid = sum(_inr(c) for c in core.safe_rows("Cost_Log") if str(c.get("episode_id")).split("|")[0] == ep and c.get("basis") != "summary" and str(c.get("ts") or "") >= str(r.get("ts")))
+        by[ep] = max(by.get(ep, 0.0), _inr(r) - paid)
+    with _lock: _seen.update(inr=round(sum(by.values()), 2), at=time.time()); return _seen["inr"]
+
+def write(inr, item, provider, ep=None):
+    """Our row, before anything is sent. "" when the Sheet could not take it: the order goes out as it did before there was this book."""
+    cid = uuid.uuid4().hex[:16]; _mine.add(cid)
+    try: store().append(TAB, [{"cid": cid, "ts": iso(), "episode_id": ep or JOB["episode"], "item": item or "an order", "provider": provider, "inr": round(float(inr), 2), "number": "", "state": "out", "job": paid_by()}])
+    except Exception as e: log(f"an order of up to Rs {inr:.0f} could not be written down before it left: {scrub(e)[:120]}", "WARN"); return ""
+    return cid
+
+def now_is(cid): _now.cid = cid
+def number(url):
+    """The seller took the order of this thread and named the address at which it is asked how it stands: written down before the wait."""
+    cid = getattr(_now, "cid", None)
+    if not cid or not isinstance(url, str): return
+    try: store().update_many(TAB, "cid", {cid: {"number": url}})
+    except Exception as e: log(f"an order's number was not written down: {scrub(e)[:120]}", "WARN")
+
+def back(cid, state="back"):
+    """The order is answered (or the film is over): its row is closed with the next writing of the costs, AFTER them - so its money is counted in one of the two books at every moment."""
+    if cid:
+        with _lock: _done.append((cid, state))
+
+def close():
+    """core.flush_costs calls this when the cost rows stand."""
+    with _lock: todo = list(_done); _done.clear()
+    if not todo: return
+    try: store().update_many(TAB, "cid", {c: {"state": s} for c, s in todo})
+    except Exception as e:
+        print("the orders' book was not closed:", scrub(e))
+        with _lock: _done[:0] = todo
+
+class Numbered:
+    """requests, but the seller's answer to an order is read for the order's number (samplekinds.call takes it as `http`)."""
+    def __getattr__(self, k): return getattr(requests, k)
+    def post(self, *a, **k):
+        r = requests.post(*a, **k)
+        try: number(r.json().get("status_url"))
+        except Exception: pass
+        return r
+
+def _refused(url):
+    """True only when the seller itself says that the order failed: nothing is billed. Anything else, no answer too = it may be billed."""
+    from whatifs import media as MD
+    if not url.startswith(MD.FAL): return False
+    try: r = requests.get(url, headers=MD.FH(), timeout=30); return r.status_code < 300 and r.json().get("status") in ("FAILED", "ERROR")
+    except Exception: return False
+
+def settle(now=None):
+    """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed; a dead job's film holds nothing any more. Returns how many rows were closed."""
+    now = now or now_utc(); n = 0
+    for r in _open():
+        film = r.get("item") == FILM
+        if r.get("cid") in _mine or _age_h(r, now) <= (FILM_H if film else DEAD_H): continue
+        word = "over" if film else "not billed" if _refused(str(r.get("number") or "")) else "booked"
+        if not store().update(TAB, "cid", r["cid"], {"state": word}): continue      # closed first: a second tick never books it again
+        if word == "booked":
+            cost(str(r.get("item")), str(r.get("provider")), 1, _inr(r) / S("USD_INR", float), r.get("episode_id"), basis="unsettled")
+            log(f"an order of a job that died while it waited may have been billed: booked at its highest price, Rs {_inr(r):.0f}", "WARN", r.get("episode_id"))
+        n += 1
+    return n

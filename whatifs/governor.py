@@ -381,7 +381,10 @@ def own_spend_inr(now=None):
     from whatifs.org import finance as FIN
     return month_spend() - FIN.cover(now) - FIN.wide_cover(now) - FIN.google_cover(now)
 
-def remaining_inr(): return cap_inr() - own_spend_inr()
+def remaining_inr():
+    """What the month still has. Near its end, less what other jobs hold for orders that are out and films they are making (outbook, 24 Dec 2026)."""
+    from whatifs import outbook as OB
+    left = cap_inr() - own_spend_inr(); return left - OB.others_inr() if left < OB.NEAR_INR else left
 
 # item 630 (TOOLS I2, AMENDMENT 1): A BUILD IS A MAINTENANCE JOB AND NEVER TAKES MONEY A VIDEO NEEDS
 BUILD_ITEM = "build_claude"          # the Cost_Log item (and role) of a build (builds.dispatch writes it)
@@ -634,8 +637,9 @@ def film_starts(ids=()):
 
 def film_over():
     """The film of this job is done with, made or not: its stop ends. A trial's stands until its job ends."""
-    from whatifs import core
+    from whatifs import core, outbook as OB
     if "film" in _TRIAL: _TRIAL.clear()
+    while _HOLDS: OB.back(_HOLDS.pop(), "over")
     if _film_tap in core.COST_TAPS: core.COST_TAPS.remove(_film_tap)
 
 def film_most(): return _TRIAL["film"] if "film" in _TRIAL else trial_most()
@@ -673,17 +677,44 @@ def fits(inr):
     return min(left, left if film is None else film + TRIAL_END_INR) - _OUT["inr"] >= float(inr or 0) - 0.005
 
 @contextlib.contextmanager
-def holding(inr):
-    """One order goes out and holds its highest price until its answer is back; NoRoom when that does not fit."""
-    inr = float(inr or 0)
+def holding(inr, item="", provider="", ep=None):
+    """One order goes out and holds its highest price until its answer is back; NoRoom when that does not fit. A named one (item) is written down before it leaves (outbook): it is counted although this machine dies, and near the
+    month's end what the other jobs hold is read again once our own row stands, so two of them never both take the last rupees."""
+    from whatifs import outbook as OB
+    inr = float(inr or 0); cid = ""
     with _OUT_LOCK:
         if not fits(inr): raise NoRoom(f"monthly budget cap reached for an order of up to Rs {inr:.0f}; it is not sent" if trial_left_inr() is None else f"{_whose()}'s Rs {film_most():.0f} or the monthly budget cap leave no room for an order of up to Rs {inr:.0f}; it is not sent")
         _OUT["inr"] += inr
-    try: yield
+    try:
+        if item and inr >= OB.FROM_INR:
+            cid = OB.write(inr, item, provider, ep)
+            if cid and not _still_fits(): OB.back(cid); cid = ""; raise NoRoom(f"another job took the last of the month's budget cap: an order of up to Rs {inr:.0f} is not sent")
+        OB.now_is(cid); yield
+    except Exception: OB.back(cid); raise      # answered, refused or cut off: its buyer books what it may cost. A job that is stopped here (no Exception) leaves its row: outbook.settle
+    else: OB.back(cid)
     finally:
+        OB.now_is("")
         with _OUT_LOCK: _OUT["inr"] = max(0.0, _OUT["inr"] - inr)
 
-def holding_usd(usd): return holding(float(usd or 0) * S("USD_INR", float))
+def _still_fits():
+    """Asked with our own order counted already: near the month's end the books and what other jobs hold are read afresh."""
+    from whatifs import core, outbook as OB
+    if remaining_inr() >= OB.NEAR_INR: return True
+    core.refresh_spend(); OB.others_inr(again=True); return remaining_inr() - _OUT["inr"] >= -0.005
+
+def film_holds(ep, inr):
+    """A film is begun: near the month's end what it may cost is held for it, so no other job's film or order takes it away half-way. False = another job was first; nothing is held then. Its hold ends in film_over."""
+    from whatifs import core, outbook as OB
+    cid = OB.write(inr, OB.FILM, "", ep)
+    if not cid: return True
+    if remaining_inr() < OB.NEAR_INR:
+        core.refresh_spend(); OB.others_inr(again=True)
+        if remaining_inr() < inr: OB.back(cid, "over"); OB.close(); return False
+    _HOLDS.append(cid); return True
+
+_HOLDS = []
+
+def holding_usd(usd, item="", provider="", ep=None): return holding(float(usd or 0) * S("USD_INR", float), item, provider, ep)
 
 def _after_inr():
     """What a film must keep for the looks at it once it is made: their counted price, and the difference to the dearest look, so the last one still fits."""

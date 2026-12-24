@@ -77,8 +77,8 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
         _stand_in(kind, text, path, start, seed); cost(item(kind), k["provider"], units(kind), 0.0, ep, model=k["model"]); return path
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
-    from whatifs import governor as G
-    with G.holding_usd(usd(kind)): r = SK.call(kind, text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    from whatifs import governor as G, outbook as OB
+    with G.holding_usd(usd(kind), item(kind), k["provider"], ep): r = SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     if r["state"] != "paid" or not r.get("data"):
         _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")

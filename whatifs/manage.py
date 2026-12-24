@@ -603,6 +603,8 @@ def tick():
         try:                                                    # v12 V2c-b2: Publishing finishes what waits - a Short made while uploads were closed, a platform that failed, a thumbnail that waited for processing
             from whatifs import release as RELW; RELW.settle()
         except Exception as x: log(f"release settle skipped: {scrub(x)}", "WARN")
+        try: from whatifs import outbook as OBW; OBW.settle()             # an order whose machine died while it waited gets its place in the books (24 Dec 2026)
+        except Exception as x: log(f"the orders that are out were not settled: {scrub(x)}", "WARN")
         try: from whatifs import release as RELW; RELW.way_up_tell()      # ... and what YouTube has not taken for a day is told, once (24 Dec 2026)
         except Exception as x: log(f"the finished films that wait were not told: {scrub(x)}", "WARN")
         try:                                                    # v12 B-OWNER (PART 9, R18 (2)): the HD gate - a Short it took private goes public when YouTube shows it in HD or at its cap; a long video's time moves while it waits for HD; his window

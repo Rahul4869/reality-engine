@@ -195,6 +195,7 @@ TABS = {
  "Ladder":          ["id", "topic", "premise", "title", "format", "hook", "yt_id", "posted", "state", "evidence", "days", "views", "engaged", "watched", "shares", "subs", "first",
                      "v24", "v48", "multiple", "score", "read_at", "promoted_at", "episode_id", "footage", "by", "note", "hook_line", "votes"],      # v12 V2b: the Short's spoken first line (issue 129); PR11 G5: the viewers' votes for its topic (FIRST_COMMENT_ON)
  "Stories":         ["ts", "kind", "id", "short_id", "title", "well", "moment", "power", "plant", "end", "note", "json"],      # the story road (whatifs/storyshort.py): one row a story told
+ "Orders_Out":      ["cid", "ts", "episode_id", "item", "provider", "inr", "number", "state", "job"],      # whatifs/outbook.py: a paid order stands here before it leaves, a film while it is made
  "Free_Motion":     ["run", "month", "ts", "ep", "state", "asked", "used", "usd_most", "usd", "freed_inr", "why", "closed"],      # the free machines (whatifs/freemotion.py): one row an order of a story's pictures or clips on Modal's monthly credit
  # v12 V1c (the judged floor, whatifs/org/floor.py): one row per LOOK of a floor session - written by floor.session alone, never updated or removed; the
  # verdict is computed again from the counted rows by floor.again wherever it is read (the run, check viewer_floor, the owner's verdicts, the sweep)
@@ -2369,6 +2370,8 @@ def flush_costs():
         except Exception as e:
             print("cost flush failed:", scrub(e))
             with _clock: _cost_buf[:0] = rows; _cost_unsure.update(r.get("cid") for r in rows if r.get("cid"))
+            return
+    from whatifs import outbook as OB; OB.close()      # 24 Dec 2026: only now, when the cost rows stand, are the orders' own rows closed
 def refresh_spend():
     """v8.3: re-read Cost_Log so spend made by OTHER jobs (research, learning, a parallel run) is counted before the next paid stage.
     Everything this job spent is flushed first, so nothing is counted twice."""
