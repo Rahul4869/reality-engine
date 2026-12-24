@@ -627,8 +627,25 @@ def moved(img, out, secs, k, fps=30):
     if p.wait(): raise RuntimeError("the picture could not be moved")
     return out
 
+def _dressed(st, k, clip, files, secs, still, wd, ep, tally, uncut):
+    """What the film shows of shot k: its clip with the things that are lifted into it and its one effect, as a file of its own; the clip itself when it has neither. A cut that is not clean is never shown: a shot of one picture is then
+    seen closer, with a slow move, one of a clip stays as it was filmed, and uncut says why. Nothing here stops a film."""
+    from whatifs import storyfx as FX, storylift as LIFT
+    x = ST.shots(st)[k - 1]; what = x.get("effect"); out = os.path.join(wd, f"c{k - 1}_laid.mp4"); now = clip
+    if x.get("lifted"):
+        try:
+            if bad := next((y["what"] for y in x["lifted"] if LIFT.clear(y["what"], LIFT.words_of(st, y["of"]))), ""): raise LIFT.No(f"'{bad}': one sees through it")
+            now = LIFT.over(x, clip, files, {y["of"]: next((p for p in (os.path.join(wd, f"sheet_{y['of']}.png"), _data(os.path.join("cast", _own_sheet({"id": y["of"]}).get("file") or "none"))) if os.path.isfile(p)), "") for y in x["lifted"] if isinstance(y["of"], str)}, secs, still, out, ep, tally)
+        except Exception as e:
+            uncut[k] = str(e)[:160] if isinstance(e, LIFT.No) else type(e).__name__; log(f"Short {ep}: shot {k} shows its picture without the thing that was to lie on it: {scrub(uncut[k])}", "WARN", ep)
+            if still: now = LIFT.instead(files[k - 1], secs, k, out)
+    if what:
+        try: now = FX.slowed(now, secs, out) if what == "slow" else FX.over(now, what, out, secs)
+        except Exception as e: log(f"Short {ep}: shot {k} goes without its {what} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
+    return now
+
 def make(st, secs, ep, wd):
-    """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED]}. secs = the seconds of each shot on the voice's own clock.
+    """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
     from PIL import Image
     from whatifs import storylayer as LAY, storytake as TK
@@ -667,20 +684,20 @@ def make(st, secs, ep, wd):
         if [k for k in done if k not in shot]: save(st, ep, wd)
         stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
         _spare(stood, {**gone, **no})
-        out, code = [], []; ends = {}      # ends: up to which second of its clip each shot was seen
+        out, code, show, uncut = [], [], {}, {}; ends = {}      # ends: up to which second of its clip each shot was seen; show: a shot with something laid over it (_dressed) - the ones after it stand on the bare one
         for k in range(1, n + 1):
             p = os.path.join(wd, f"c{k - 1}.mp4")
             if k in held: _closer(out[-1] if k - 1 in done else files[k - 2], files[k - 1])
             if ST.turned(st, k): _replay(out[ST.turned(st, k) - 1], p, secs[ST.turned(st, k) - 1], secs[k - 1])
             elif shots[k - 1].get("take") and k not in held:
-                x = shots[k - 1]; m = ST.owner(st, x["same"]) if x["take"] != "picture" else 0; src = out[m - 1] if m else None
-                TK.taken(x, src, files[k - 1], p, secs[k - 1], end=ends.get(x.get("same"), 0.0), k=k, ep=ep); code.append(k)
-                ends[k] = ends.get(x["same"], 0.0) if x["take"] == "held" else (TK.begins(x["take"], secs[k - 1], TK.length(src), ends.get(x["same"], 0.0)) if m else 0.0) + secs[k - 1]
+                x = shots[k - 1]; sec = secs[k - 1] / (2 if x.get("effect") == "slow" else 1); m = ST.owner(st, x["same"]) if x["take"] != "picture" else 0; src = out[m - 1] if m else None
+                TK.taken(x, src, files[k - 1], p, sec, end=ends.get(x.get("same"), 0.0), k=k, ep=ep); code.append(k)
+                ends[k] = ends.get(x["same"], 0.0) if x["take"] == "held" else (TK.begins(x["take"], sec, TK.length(src), ends.get(x["same"], 0.0)) if m else 0.0) + sec
             elif k in done: os.replace(done[k][0], p)
             elif ST.laid(st, k) and k not in held: LAY.film(ST.laid(st, k), LAY.file(ST.laid(st, k)["ground"]) if ST.laid(st, k)["ground"] else pics[ST.base(st, k)][0], secs[k - 1] + 0.1, shots[k - 1]["seconds"] * (secs[k - 1] + 0.1) / secs[k - 1], p); code.append(k)
             else: moved(files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
             if (k in done or ST.turned(st, k)) and {"near", "flip", "light"} & set(shots[k - 1]): TK.taken(dict(shots[k - 1], take="again"), p, None, p, max(secs[k - 1], ST.used(st, k, secs)), k=k, ep=ep)      # its own clip, seen nearer, mirrored or in another light
-            ends.setdefault(k, secs[k - 1]); out.append(p)
+            ends.setdefault(k, secs[k - 1]); out.append(p); show[k] = _dressed(st, k, p, files, secs[k - 1], k in code and shots[k - 1].get("take") not in ("on", "again"), wd, ep, tally, uncut) if k not in held else p
         bought = len(by[-1].bought)
         soft = {k: said for k in range(1, n + 1) if (said := [a for got in (pics, done) if k in got for a, _b in got[k][1]["faults"]])}
     except Held:
@@ -690,4 +707,4 @@ def make(st, secs, ep, wd):
         for m in by: m.close()
     usd = by[0].film.told if by[0].name == "machine" else 0.0
     log(f"Short {ep}: {len(own)} pictures and {len(done)} clips, {len(code)} shots moved by code; {tally['looked']} looks, {tally['again']} made again, {bought} bought, USD {usd:.2f} of the free machines" + (f"; {len(had) - bool(zero)} pictures and {len(shot)} clips from the try before" if shot or len(had) > bool(zero) else "") + (f"; {len(stood)} not whole after every try, mended from the shot before or its own picture: {_whys({**gone, **no})}" if stood else "") + ("; it opens the other way" if opens else ""), "WARN" if stood or opens else "INFO", ep)
-    return {"clips": out, "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, "stood_in": sorted(opens + stood), **tally}
+    return {"clips": [show[k] for k in range(1, n + 1)], "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, "stood_in": sorted(opens + stood), "uncut": uncut, **tally}
