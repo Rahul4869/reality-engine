@@ -64,7 +64,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - For a TENDER film: before it lands the world falls silent, we hear a heart or a breath, somebody holds it back with a tease, then it is allowed or broken. A funny or a great film runs through without a pause.
 - One or two HERO PICTURES a film: the sight one would stop and stare at. Mark them; they get the most tries.
 - A sign of the power on his body, when it grows with the story. The lost orange sock may lie somewhere, never worth a picture of its own.
-- OUR MAN, in the films that have him: he is kind and tries to look cooler than he is; he thinks nobody could like him as he is. Never said aloud. Other films may have another hero: a woman, an old man, a child, a pet.
+- OUR MAN, in the films that have him: he is kind and tries to look cooler than he is; he thinks nobody could like him as he is; once or twice a film he pulls his cardigan straight, chin up, or his hands go there and stop. Never said aloud. Other films may have another hero: a woman, an old man, a child, a pet.
 
 ## 5. THE END IS THE MOST EXCITING MOMENT OF THE FILM (the owner's 1150)
 - It gives more than the title promised. Then stop at once; no moral, no summary: the voice never says what the film means.

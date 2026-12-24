@@ -74,3 +74,8 @@ def test_the_text_beside_a_story_says_whose_it_is(setting):
         line = f"Original story and characters by {channel_name()}."; assert name is None or name in line
         tx = REL.texts(FILM); all3 = (tx["youtube"]["description"], tx["instagram"]["caption"], tx["facebook"]["description"]); assert all(t.split("\n").count(line) == 1 and t.split("\n").index(line) + 1 == t.split("\n").index(REL.HOW) for t in all3)
     science = REL.texts({"id": "SHSCI", "kind": "short", "title": "The Day the Moon Left", "format": "S1", "script": "The Moon just left. You felt it in your knees."}); assert "Original story" not in str(science)
+
+
+# ------------------------------------------------------------------ 9: the gesture one knows him by stands in the writer's book
+def test_the_writer_reads_the_habit_of_our_man():
+    line = next(x for x in ST.book().splitlines() if x.startswith("- OUR MAN")); assert "once or twice a film he pulls his cardigan straight" in line
