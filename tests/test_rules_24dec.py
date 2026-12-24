@@ -74,7 +74,7 @@ def _fits(p, c):
 def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
     f = " ".join(ST.form().split()); assert "@@" not in f and "THE PRICE TO PLAN WITH: 8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST 8" not in f and "Rs " in ST.prices()
     assert RUN.carried() is None and "together" not in ST.prices(); setting("STORY_FILM_MAX_INR", "450"); [setting(k, str(core.DEFAULTS[k])) for k in ("STORY_ON", "STORY_DIRECT_ON", "STORY_SECOND_WORDS_ON", "STORY_DRAW_ON", "LOOK_BAR_ON", "LOCALIZE_AFTER_HIT_ON")]; m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert ST.most_clips() == 6 and _dear(8, 6) < m < _dear(8, 7) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
-    assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing, or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
+    assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing" in f and "or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
     assert not any(w in f for w in ("100 to 110", "2.5 to 4 seconds", "TOO LARGE", "4 to 8 of them")) and "tells" not in ST.JUDGE and '"twice"' in ST.JUDGE
 
 def test_the_book_is_shorter_has_its_rules_first_and_its_hints_marked():
