@@ -329,14 +329,14 @@ class StandIn:
 
     def _buy(self, kind, key, words, ext, start=None, refs=(), p=None):
         from whatifs import looks as LK, samplekinds as SK, sellers as SL
-        if (ext, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run (_all asked no money for it)
+        if (ext, kind, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run (_all asked no money for it)
         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
         n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}")
         try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
         except Exception as e:
             with _LOCK:
-                if isinstance(e, SL.Unsettled): _count(self.ep)["gone"].add((ext, key))
-                else: _count(self.ep)["spent"] -= p      # nothing billed
+                if isinstance(e, SL.Unsettled): _count(self.ep)["gone"].add((ext, kind, key))
+                else: _count(self.ep)["spent"] -= p; _count(self.ep)["tried"].discard(("picture" if ext == "png" else "clip", key))      # nothing billed
             log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
         if SL.booked_inr() is not None:
             with _LOCK: _count(self.ep)["spent"] += SL.booked_inr() - p
@@ -345,7 +345,7 @@ class StandIn:
     def _all(self, kind, one, want):
         """{key: [file]}: several at a time, a clip takes its seller minutes. The money is asked one after the other, in their order: a grave fault comes before a small one."""
         if want: self._let()
-        ext = "mp4" if kind in self.CLIPS else "png"; got = _all(lambda w: one(*w), list(zip(want, [None if (ext, w[0]) in _count(self.ep)["gone"] else self._may(kind, w[0]) for w in want]))); return {w[0]: [p] for w, p in zip(want, got) if p}
+        ext = "mp4" if kind in self.CLIPS else "png"; got = _all(lambda w: one(*w), list(zip(want, [None if (ext, kind, w[0]) in _count(self.ep)["gone"] else self._may(kind, w[0]) for w in want]))); return {w[0]: [p] for w, p in zip(want, got) if p}
 
     def sheets(self, figs): return self._all("pic_google", lambda x, p: self._buy("pic_google", x[0], x[1], "png", p=p), [(f["id"], sheet_words(f)) for f in figs])
     def pictures(self, st, want, refs): return self._all("pic_google", lambda x, p: self._buy("pic_google", x[0], x[1], "png", refs=_many(refs.get(x[0])), p=p), want)
@@ -360,8 +360,9 @@ class StandIn:
     def anew(self):
         """Every clip of this film from one bought maker: the other one when a bought one left it half made, the first when a free machine did. The month is asked for all of them before one is ordered."""
         from whatifs import shorts2 as SH2, storyrun as STR
-        c = _count(self.ep); self.order = [k for k in self.CLIPS if k != c["by"]] + [c["by"]] * (c["by"] in self.CLIPS); c.update(by="", anew=True); c["clip"].clear(); c["tried"] = {t for t in c["tried"] if t[0] != "clip"}; need = rest_inr(c["st"], c); ok, why = STR.rest(self.ep, need)
+        c = _count(self.ep); need = rest_inr(c["st"], dict(c, clip={}, by="", anew=True)); ok, why = STR.rest(self.ep, need)
         if not ok: raise Held(f"{SH2.WAITS}: its clips are made once more by one maker, about Rs {need:.0f}, and the money says no ({str(why)[:80]})")
+        self.order = [k for k in self.CLIPS if k != c["by"]] + [c["by"]] * (c["by"] in self.CLIPS); c.update(by="", anew=True); c["clip"].clear(); c["tried"] = {t for t in c["tried"] if t[0] != "clip"}
         c.update(most=c["spent"] + need, asked=True); log(f"Short {self.ep}: a maker left its clips half made: all of them are made by {self.order[0]}, about Rs {need:.0f}", "WARN", self.ep)
     def booked(self, item): pass
     def close(self): pass
@@ -557,6 +558,10 @@ def _note_paid(st, wd, pics, done, secs, by=("", False)):
     with open(os.path.join(wd, PAID + ".json"), "w") as f:
         json.dump({"pictures": {k: [os.path.abspath(p), said, picture_words(st, k)] for k, (p, said) in pics.items()}, "clips": {k: [os.path.abspath(p), said, clip_words(st, k), secs[k - 1]] for k, (p, said) in done.items() if not ST.shots(st)[k - 1].get("reverse")}, "by": by[0], "anew": by[1]}, f)
 
+def _sheets_new(wd):
+    """Was a figure drawn for this film while nothing of an earlier try lies here? (With an earlier try's archive unpacked its sheets are in it already: writing it anew would only risk what it holds.)"""
+    return not os.path.exists(os.path.join(wd, BACK)) and any(re.fullmatch(r"sheet_[A-Z0-9_]+\.png", x) for x in os.listdir(wd))
+
 def save(st, ep, wd, shelf=True, first=True):
     """A film was stopped after its pictures were paid: they and its clips go into one archive in Drive, and the next try of the same story starts from them (back, paid). What an earlier try had left is in it too, but never clips of two makers. A story
     that stands on no list goes onto the shelf for that. first=False: its first picture was refused, so the next try draws another one."""
@@ -565,7 +570,8 @@ def save(st, ep, wd, shelf=True, first=True):
     name = ST._name(st, ep)
     try:
         d, tries = {"pictures": {}, "clips": {}, "by": "", "anew": False, "rooms": not _old(wd)}, [dict(t) for t in _count(ep)["tries"]]; mine = os.path.join(wd, PAID + ".json"); older = []
-        if not tries and not os.path.exists(mine) and (os.path.exists(os.path.join(wd, BACK)) or not (first and os.path.exists(os.path.join(wd, FIRST + ".json")))): return      # a first picture that was understood is kept alone too, unless what an earlier try brought already holds it
+        sheets_ = _sheets_new(wd)
+        if not tries and not sheets_ and not os.path.exists(mine) and (os.path.exists(os.path.join(wd, BACK)) or not (first and os.path.exists(os.path.join(wd, FIRST + ".json")))): return      # a first picture that was understood is kept alone too, unless what an earlier try brought already holds it
         for p in (os.path.join(wd, BACK), mine):
             if not os.path.exists(p): continue
             with open(p) as f: was = json.load(f)
@@ -639,6 +645,7 @@ def paid(st, secs, wd):
     at = lambda n: os.path.join(wd, n); pics = {}; own = set(ST.pictures(st)); film = {k for k in range(1, len(ST.shots(st)) + 1) if not ST.shots(st)[k - 1].get("reverse")}
     for k, (n, said, words) in sorted((int(k), x) for k, x in d["pictures"].items()):
         if k in own and words == picture_words(st, k) and os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
+    if 1 not in pics and 1 in own and (w_ := _waits(st, wd)): pics[1] = w_[:2]
     return pics, {k: (at(n), said) for k, (n, said, words, long) in ((int(k), x) for k, x in d["clips"].items()) if k in film and ST.base(st, k) in pics and words == clip_words(st, k) and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
 
 def once_more(st, secs, ep, wd):
@@ -671,7 +678,8 @@ def ahead(st, ep, wd):
     try:
         if ks: _drawn(st, ks, ep, by, _pages(st, ep, wd, by, ks), {"looked": 0, "again": 0}, {}, had)
     finally:
-        if new := set(c["picture"]) - set(had): _note_paid(st, wd, c["picture"], clips, secs, _paid_by(wd)); save(st, ep, wd)
+        new = set(c["picture"]) - set(had)
+        if new or _sheets_new(wd): _note_paid(st, wd, c["picture"], clips, secs, _paid_by(wd)); save(st, ep, wd)
         for m in by: m.close()
     return len(new)
 

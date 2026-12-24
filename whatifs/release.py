@@ -268,9 +268,7 @@ def _js(v, d):
     except ValueError: return d
 
 def records(sid=None):
-    try: rs = store().rows(TAB)
-    except Exception: return []
-    return _recs(rs, sid)
+    return _recs(store().rows(TAB), sid)
 
 SHUT_OUT = 2                    # so many finished films that YouTube does not take hold the next one back
 
@@ -285,18 +283,22 @@ def _unopened(now):
             and (r.get("status") == "AWAITING_APPROVAL" and said.get(str(r.get("id"))) or str(r.get("status") or "").startswith("UPLOAD_WAITING (uploads are not"))}
 
 def _shut(now):
-    """{id: since when} of the films of shut_out."""
+    """{id: since when} of the films of shut_out, or None when Release_Sheet could not be read (UNKNOWN)."""
     most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
-    out = {str(r.get("id")): parse_iso(r.get("ts")) for r in records() if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(parse_iso(r.get("ts")))}
+    try: rs = records()
+    except Exception as e: log(f"release: Release_Sheet could not be read ({scrub(e)[:120]}): treated as unknown until the next tick", "WARN"); return None
+    out = {str(r.get("id")): parse_iso(r.get("ts")) for r in rs if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(parse_iso(r.get("ts")))}
     return {**{k: t for k, t in _unopened(now).items() if ok(t)}, **out}
 
 def shut_out(now=None):
     """The finished films that wait for YouTube itself (a dead or a wrong key, its upload limit, a door not proven open), inside the window in which they are still sent: their ids. While SHUT_OUT of them wait nothing new is made (shorts2.cadence, storyrun.run)."""
-    return list(_shut(now or now_utc()))
+    out = _shut(now or now_utc()); return [] if out is None else list(out)
 
 def no_way_up(now=None):
     """Why no new film is started, "" = one may be."""
-    n = len(shut_out(now)); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
+    out = _shut(now or now_utc())
+    if out is None: return "the release records could not be read: no new film is made until the next tick reads them"
+    n = len(out); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
 
 WAIT_KEY = "pipeline_stop|films_wait|"
 WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute"))      # an open one of these says already why no film goes up, and what to do
@@ -305,6 +307,7 @@ def way_up_tell(now=None):
     """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. A card he has seen is not sent again for the same stop."""
     from whatifs import notify as NT
     now = now or now_utc(); out = _shut(now)
+    if out is None: return
     if not out: NT.close_key("pipeline_stop|channel_mute", "no finished film waits any more")
     if len(out) < SHUT_OUT: NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True); return
     since = sorted(out.values())[SHUT_OUT - 1]; key = WAIT_KEY + iso(since)
@@ -419,7 +422,9 @@ def _ask_reel(platform, sid, rec, now):
 def unanswered(now=None):
     """ONEPOST: one plain line for the weekly message: the Shorts a platform has not answered about for a day ("" = none). Nothing for him to do."""
     now = now or now_utc(); ls = []
-    for r in records():
+    try: rs = records()
+    except Exception: return ""
+    for r in rs:
         at = parse_iso(_js(r.get("sent"), {}).get("at"))
         if at and not _out(r) and r.get("state") not in FINAL and 1 <= (now - at).total_seconds() / 86400 < S("LADDER_WINDOW_DAYS", int): ls.append(f"\"{_hook(_short_row(r.get('id')) or {})[:60]}\" ({NAMES[r['platform']]})")
     return f"Sent, but not confirmed for over a day: {', '.join(ls)}. The platform is asked again by itself; nothing is posted twice." if ls else ""
@@ -1121,8 +1126,8 @@ def looked_not(sid, word=False):
                                                or (x.get("status") == "N/A" and str(x.get("evidence") or "").startswith(NOT_PART)))]
 
 def _by_hand(row):
-    """Row B2 (24 Dec 2026): a posted Short with no release record of its own: a person put it up (shorts2.posted_by_hand)."""
-    return row.get("status") == "POSTED" and bool(str(row.get("yt_id") or "").strip()) and not records(row.get("id"))
+    """Row B2 (24 Dec 2026): a posted Short with no native upload record of its own: a person put it up (shorts2.posted_by_hand)."""
+    return row.get("status") == "POSTED" and bool(str(row.get("yt_id") or "").strip()) and not any(str(r.get("native_id") or "").strip() for r in records(row.get("id")))
 
 def rule(sid, word=False):
     """LIST D (D1, D2; K13): THE RELEASE RULE, read fresh AT THE MOMENT a Short is sent, by every path that sends one (his Good or Approve, his silence,
@@ -1136,7 +1141,9 @@ def rule(sid, word=False):
     if not row: return "it is not on record"
     if not str(row.get("made") or "").strip(): return "it was never made"
     if str(row.get("status") or "").startswith("HELD (his word"): return "you said Don't publish"
-    if _by_hand(row): return "it was posted by hand already"
+    try: hand = _by_hand(row)
+    except Exception as e: log(f"release: Release_Sheet could not be read for {sid} ({scrub(e)[:120]})", "WARN", sid); return "the release records could not be read"
+    if hand: return "it was posted by hand already"
     if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
@@ -1214,7 +1221,9 @@ def settle(now=None):
     from whatifs import launch as LA, publish as PUB, seo as SEO
     now = now or now_utc(); done = []; by = {}
     SEO.weekly(now)                                                                  # X_SEO items 6, 8: once a week; never raises
-    for r in records(): by.setdefault(r.get("id"), {})[r.get("platform")] = r
+    try: rs = records()
+    except Exception as e: log(f"release settle: Release_Sheet could not be read ({scrub(e)[:120]}); tried again next tick", "WARN"); return []
+    for r in rs: by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []
     try: made = {r["id"]: r for r in store().rows("Specials") if r.get("kind") == "short" and str(r.get("made") or "").strip()}
     except Exception: return []
