@@ -66,8 +66,9 @@ def went(what):
 def _tell(code, words):
     from whatifs import notify as NT
     log(f"the rule '{words or code}' stopped {RUN_N} stories or films in a row: from now on it is a note, not a stop", "WARN")
-    NT.send(KIND, f"One rule stopped {RUN_N} stories or films in a row: {words or code}. It may be the rule that is wrong, not the films, so from now on it is only written down and the films go on. "
-            "Once you or a repair have looked at it, it stops films again. Tap I looked when you have.", [("I looked", LOOKED)], tier="week", dedupe_key=f"{KIND}|{code}")
+    NT.send("bad_rule", f"One rule stopped {RUN_N} stories or films in a row: {words or code}. It may be the rule that is wrong, not the films, so from now on it is only written down and the films go on. "
+            "Once you or a repair have looked at it, it stops films again. Tap I looked when you have.", [("I looked", LOOKED)], tier="week",
+            default="the rule stays a note until you or a repair look at it", expires_h=7 * 24, dedupe_key=f"{KIND}|{code}")
 
 def looked(code):
     """He (or a repair) looked at the rule: it stops again, counted afresh."""
