@@ -3,7 +3,9 @@ is paid twice. Stand-in makers and Drive only."""
 import os
 import pytest
 from whatifs import core, publish as PUB, storypics as SP, storyshort as ST
+from whatifs import shorts2 as SH
 from tests.test_paid_24dec import _asked, _stop, eye, first, pics      # noqa: F401 - fixtures
+from tests.test_alarms_24dec import CARDS, go, job, quick, road      # noqa: F401 - fixtures
 
 def _rows(): return [r for r in core.store().rows(ST.TAB) if r["kind"] == SP.PAID]
 def _back(st, tmp_path, n):
@@ -29,3 +31,22 @@ def test_a_film_that_was_made_and_a_story_that_paid_for_nothing_get_nothing(stop
 
 def test_a_drive_that_does_not_answer_stops_no_film(stopped, tmp_path, monkeypatch):
     core.store().replace(ST.TAB, []); from whatifs import storymask as CUT; monkeypatch.setattr(CUT, "_in_store", lambda *a: 1 / 0); assert _back(stopped, tmp_path, 2)[0] == {}
+
+# ------------------------------------------------------------------ the hour in which the Sheet or Drive takes nothing (24 Dec 2026, a watched life: seven clips were paid twice)
+def test_the_newer_archive_is_taken_when_the_sheet_could_not_be_told_of_it(stopped, tmp_path):
+    """The clips went into a new archive, then the Sheet did not answer: its row still names the older archive, which is still there and holds less."""
+    import json, zipfile
+    st = stopped; had = set(_back(st, tmp_path, 2)[0]); row = _rows()[0]; new = os.path.join(PUB._fake_drive(), row["short_id"]); old = os.path.join(PUB._fake_drive(), "paid_older.zip")
+    with zipfile.ZipFile(new) as a, zipfile.ZipFile(old, "w") as b:
+        for n in a.namelist(): b.writestr(n, json.dumps(dict(json.loads(a.read(n)), pictures={}, clips={})) if n == SP.BACK else a.read(n))
+    core.store().update(ST.TAB, "id", row["id"], {"short_id": "paid_older.zip"})
+    assert set(_back(st, tmp_path, 3)[0]) == had and had and [r["short_id"] for r in _rows()] == [row["short_id"]] and not os.path.exists(old)
+
+def test_no_clip_is_bought_while_what_was_paid_cannot_be_kept(pics, eye, monkeypatch):
+    st = first(); by, go_ = pics(st); monkeypatch.setattr(PUB, "drive_upload", lambda *a, **k: 1 / 0)
+    with pytest.raises(SP.Held) as e: go_()
+    assert SH.WAITS in str(e.value) and _asked(by, "pictures") and not _asked(by, "clips")      # it waits, and that is no failed try of the story
+
+def test_no_picture_is_bought_while_drive_takes_nothing(job, monkeypatch):
+    monkeypatch.setattr(PUB, "drive_upload", lambda *a, **k: 1 / 0); monkeypatch.setattr(SP, "frame_zero", lambda *a, **k: pytest.fail("a picture was bought")); r = go()
+    assert r["skipped"] == "unkept" and "held:" not in r["why"] and [c["dedupe_key"] for c in CARDS("slot_skipped")] == ["special|lost|outside"], (r, CARDS())
