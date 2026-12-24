@@ -73,19 +73,20 @@ def test_a_pause_of_many_days_opens_no_watchdog_alarm(monkeypatch, setting):
     assert _watchdogs() == [] and bodies == [] and box == []
 
 
-def test_a_watchdog_that_really_stopped_is_told_after_a_day_as_one_matter(monkeypatch, setting):
-    """Not paused: the alarm stands on the dashboard at once and is said when it still stands after a day (24 Dec 2026: it mostly heals by itself, and he got a push and an URGENT mail each time); the next days
-    are counted on the same row, it leaves at the tick that sees the watchdog run again, and a later stop is a new row."""
+def test_a_watchdog_that_really_stopped_is_told_at_once_as_one_matter(monkeypatch, setting):
+    """Not paused: the alarm goes at once, the next days are counted on the same row (the day's one repeat says so), it leaves at the tick that sees
+    the watchdog run again, and a later stop is a new alarm."""
     with _at(FIRED[0][1]):
         bodies, box = _live(setting, monkeypatch, paused="FALSE")
-        assert RUN.daily_check()["told"] is True and len(_watchdogs("OPEN")) == 1 and bodies == [] and box == []      # the dashboard only
-        assert NT.alarm_retry() == 0 and SETTLE.run() == 0 and bodies == [] and len(_watchdogs("OPEN")) == 1
+        assert RUN.daily_check()["told"] is True and len(bodies) == 1 and len(box) == 1                       # at once, on WhatsApp and by e-mail
+        assert NT.alarm_retry() == 0 and SETTLE.run() == 0 and len(bodies) == 1                               # taken: silent, and it stays open
     for n, (_a, t, _h) in enumerate(FIRED[1:], start=2):
-        with _at(core.parse_iso(t) + dt.timedelta(hours=n)): RUN.daily_check(); NT.alarm_retry()
-        rows = _watchdogs(); assert len(rows) == 1 and int(rows[0]["count"]) == n and len(box) == 1 and len(bodies) == 1, rows      # one matter: one row, one mail, one push
+        with _at(core.parse_iso(t) + dt.timedelta(hours=n)): RUN.daily_check()
+        rows = _watchdogs(); assert len(rows) == 1 and int(rows[0]["count"]) == n and len(box) == 1, rows      # one matter: one row, one mail
+    assert len(bodies) == 3 and "x3 since" in json.dumps(bodies[-1])                                          # the day's one repeat, updated
     with _at("2026-12-21T16:10:53Z"):
         setting("ORG_WATCHDOG_AT", "2026-12-21T16:00:00Z"); assert SETTLE.run() == 1 and _watchdogs("OPEN") == [] and "the watchdog ran again" in _watchdogs()[0]["answer"]
-    with _at("2026-12-22T16:10:53Z"): assert RUN.daily_check()["told"] is True and len(_watchdogs()) == 2 and len(_watchdogs("OPEN")) == 1 and len(bodies) == 1
+    with _at("2026-12-22T16:10:53Z"): assert RUN.daily_check()["told"] is True and len(_watchdogs()) == 2 and len(_watchdogs("OPEN")) == 1 and len(bodies) == 4
 
 
 REAL = [k for k in NT.ALARM_KINDS if k != "org_watchdog"]

@@ -154,7 +154,6 @@ def fresh_store(tmp_path):
     _m.WAITED["s"] = 0.0          # the daily job's wait for half-price answers is one job's (24 Dec 2026: a test that waits by a false clock used up the next test's)
     _m._REFUSED.clear()          # JOB 19 (12): a provider's refusal remembered by one test's "job" never reaches the next test
     import shutil as _sh; _sh.rmtree(os.path.join(core.WORK, "_tts_cache"), ignore_errors=True)      # v9: the audio cache never leaks between tests
-    _sh.rmtree(os.path.join(core.WORK, "_platform"), ignore_errors=True)          # ... nor what the offline platforms were sent: every test has a channel of its own (24 Dec 2026: the sender asks the channel first)
     core.set_setting("CREATIVE_REVIEW_FIRST_N", "0")
     core.set_setting("V11_FLIPS_DONE", "test")
     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)

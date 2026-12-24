@@ -19,7 +19,7 @@ TABLE = {
     "risk_gone": (STOPS, "A video is gone from the channel", "I deleted it keeps uploads open; Close the uploads stops them until you open them", FREE, "{default}"),
     "uploads_private": (STOPS, "Uploads are kept private", "open the page and do the step it names", FREE, "new videos stay private"),
     "money_stop": (STOPS, "This month's budget is reached", "{labels}", "what you allow, from next month's money", "no new paid work until the 1st"),
-    "pipeline_stop": (STOPS, "{stop}", "read it and do the step it names; {labels} closes the card", FREE, "{default}"),      # its name: notify.STAND, by its own matter
+    "pipeline_stop": (STOPS, "Production stopped", "{labels}", FREE, "no new videos are made"),
     "org_watchdog": (STOPS, "The watchdog stopped", "{labels}", FREE, "it is checked again at the next run"),
     "input_unread": (STOPS, "A message of yours was not read", "{labels}", FREE, "your message stays unread"),
     # what stops videos now: the holds
@@ -149,7 +149,7 @@ def words(row, now=None, **vals):
     t = parse_iso(NT.deadline(row) if row.get("expires_at") else row.get("default_at") or "")
     default = str(row.get("default_action") or row.get("default_label") or "").strip().rstrip(".")
     lab = labels(row) or list((row.get("verbs") or {}).keys())
-    v = {"stop": NT.headline(row), "video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
+    v = {"video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
          "default": (f"at {NT.his_time(t)}: {default}" if t and default else default or ("it closes " + NT.his_time(t) if t else WAITS)),
          "parts": str(row.get("text") or "").partition(". ")[2],                       # MONEY SCREEN (his item 1014): the Rs 20,000 card's own parts, after its first sentence
          "when": NT.his_time(t) if t else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}
