@@ -1184,7 +1184,7 @@ def film_verdict(film_id, kind, path=None):
     except Exception as e: still = None; log(f"film judge: the still time of {fid} was not read: {scrub(str(e))[:120]}", "WARN", fid)
     ev = {"form": form, "digest": digest, "version": v, "measures": dict(m, still_pct=still)}
     from whatifs import storyshort as STY; story = STY.told(row)
-    bad = [k for k in held_gates(m) if not story or k in STY.FILM_HOLDS]      # a story: its length and its end | list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
+    bad = [k for k in held_gates(m) if not story or STY.held(k, m, fid)]      # a story: its length and its end | list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
         return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))

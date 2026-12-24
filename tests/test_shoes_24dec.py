@@ -1,7 +1,7 @@
-"""SHOES and FLOAT (24 Dec 2026): the first and the third film of the new channel, SET_RULES_V2.md sections A and B. The paper's spoken lines stand frozen here, row by row: a film says them word for word."""
+"""SHOES and FLOAT (24 Dec 2026): the first and the third film of the new channel, SET_RULES_V2.md sections A and B, SHOES as SHOES_CHANGES_24DEC.md cut it. The paper's spoken lines stand frozen here, row by row: a film says them word for word."""
 import json, os, re
 import pytest
-from whatifs import core, filmjudge as FJ, freemotion as FM, samplekinds as SK, storycold as COLD, storypics as SP, storyrun as STR, storyshort as ST, storysound as SS
+from whatifs import core, filmjudge as FJ, freemotion as FM, samplekinds as SK, storycold as COLD, storylayer as LAY, storypics as SP, storyrun as STR, storyshort as ST, storysound as SS
 from tests.test_story_pics import eye, road      # noqa: F401 - fixtures
 from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
@@ -9,11 +9,11 @@ from whatifs.storyshort import cast, first_list      # as they ship (tests/conft
 
 EIGHT = ["shoes", "stop-time", "float", "take-back", "invisible", "hundred-feet-tall", "boss", "read-minds"]      # help desk 4, 24 Dec
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures the music runs through, the small line, who is drawn once for the film, the paper's rows
-    "shoes": (("What If Your Shoes Pointed At The One You Love?", "What If Your Shoes Gave Away Your Crush?"), (48, 45.4, 17), (12, 15), "What If Your Shoes Gave Away Your Crush?", {"TOM", "COLLEAGUE", "TEALADY"}, [
+    "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (47, 36.5, 13), (9, 11), "What If Your Shoes Gave Away Your Crush?", {"COLLEAGUE"}, [
         ("NARRATOR", "Your shoes always point at the one you love."),
         ("NARRATOR", "And anyone can look down."),
+        ("NARRATOR", "His point at the boss."),
         ("NARRATOR", "So you walk past Maya like this."),
-        ("NARRATOR", "Your boss can't hide it either."),
         ("NARRATOR", "Then you do what nobody should do."),
         ("NARRATOR", "You look at Maya's."),
         ("NARRATOR", "They point at Tom. Of course. Tom."),
@@ -49,7 +49,7 @@ def test_the_eight_films_are_told_in_the_order_help_desk_4_ruled():
 
 @pytest.mark.parametrize("n", TWO)
 def test_it_reads_whole_and_nothing_in_it_is_broken(n):
-    f, st = raw(n), tale(n); assert st["id"] == n and ST.broken(ST.faults(st)) == [] and ST.shots(st)[0]["hero"] and SP._other_opening(st) and SP._other(st)["opened"].startswith("opening 2") and st["own_question"] == f["own_question"]
+    f, st = raw(n), tale(n); assert st["id"] == n and ST.broken(ST.faults(st)) == [] and ST.shots(st)[0]["hero"] and SP._other_opening(st) and SP._other(st)["opened"].startswith("opening 2") and st["own_question"] == f["own_question"] and not ST.laid(SP._other(st), 1)      # another first picture is drawn anew: it is never laid from the pieces of the one before it
     a, b = ST.shots(st), [{"place": y["place"], **x} for y in f["beats"] for x in y["shots"]]; assert len(a) == len(b) and all(x[k] == y[k] for x, y in zip(a, b) for k in ("start", "act", "end", "camera", "place", "figures", "seconds")) and all(x.get(k) == y[k] for x, y in zip(a, b) for k in ("crowd", "part", "like", "same") if y.get(k))
     assert [x["words"] for x in st["figures"]] == [x["words"] for x in f["figures"]] and [x["words"] for x in st["places"]] == [x["words"] for x in f["places"]] and {x["place"] for x in a} == {x["id"] for x in st["places"]}
     assert st["openings"][0]["say"] == ST.spoken(st)[0]["say"] and st["openings"][0]["picture"] == a[0]["start"] and st["topic_words"] == f["topic_words"]
@@ -63,12 +63,20 @@ def test_every_line_is_the_papers_word_for_word_in_its_own_voice(n):
 @pytest.mark.parametrize("n", TWO)
 def test_it_is_long_enough_to_be_let_out_and_no_second_of_it_is_too_full(n):
     st = tale(n); sec = ST.seconds(st); assert (sum(ST._words(l["say"]) for l in ST.spoken(st)), sec, len(ST.shots(st))) == PAPER[n][1]
-    assert FJ.GATES["length_s"][0] + 0.3 <= sec <= 49 and sec == round(sum(x["seconds"] for x in ST.shots(st)), 1) and ST.shots(st)[0]["seconds"] >= ST.FIRST_S and max(x["seconds"] for x in ST.shots(st)) < 4.5      # a finished film under the judge's 45 s is held (storyrun.seen); the words fit into the planned time
+    assert (ST.READY_S if n == "shoes" else FJ.GATES["length_s"][0]) + 0.3 <= sec <= 49 and sec == round(sum(x["seconds"] for x in ST.shots(st)), 1) and ST.shots(st)[0]["seconds"] >= ST.FIRST_S and max(x["seconds"] for x in ST.shots(st)) < 4.5      # a finished film under its least is held (storyshort.held); the words fit into the planned time
     assert len(ST.filmed(st)) <= int(core.DEFAULTS["STORY_CLIPS"][0]) and len(ST.pictures(st)) <= ST.PICTURES
 
-def test_the_first_film_buys_no_more_clips_than_its_trial_can_pay():
-    """Bought, not made by the free machine, 14 clips and 16 pictures cost about Rs 504; the trial's own stop (governor.TRIAL_MOST_INR, the owner's figure) leaves about Rs 548 for them. With 18 clips not one was paid (test_stage1_road.py)."""
-    st = tale("shoes"); assert len(ST.filmed(st)) == 14 and len(ST.pictures(st)) == 16 and [k for k in range(1, 18) if k not in ST.filmed(st)] == [5, 8, 12] and not any(ST.shots(st)[k - 1]["figures"] for k in (5, 8, 12))
+def test_the_first_film_pays_for_people_only_and_its_feet_are_moved_by_code():
+    """Six pictures and five clips: every picture without a face is laid together from drawn pieces (storylayer) and costs nothing."""
+    st = tale("shoes"); laid = [k for k in range(1, 14) if ST.laid(st, k)]; assert laid == [1, 3, 6, 7, 8, 9, 11, 13] and ST.pictures(st) == [2, 4, 5, 6, 10, 12] and ST.filmed(st) == [2, 4, 5, 10, 12] and all(ST.shots(st)[k - 1]["figures"] for k in ST.filmed(st))
+
+def test_a_film_the_desk_has_timed_may_be_shorter_and_every_other_keeps_the_judges_line(monkeypatch, tmp_path):
+    from tests.test_story_run import GOODM, _judged
+    core.store().append(ST.TAB, [{"kind": "story", "id": "shoes", "short_id": "SHD1"}, {"kind": "story", "id": "found-by-itself", "short_id": "SHD2"}, {"kind": "story", "id": "shoes", "short_id": "SHJD"}])
+    def seen(ep, sec): monkeypatch.setattr(FJ, "measures", lambda p, script="": dict(GOODM, length_s=sec)); monkeypatch.setattr(FJ, "still_time", lambda p: 10.0); return STR.seen({"path": "x"}, "a b", ep)[0]
+    assert seen("SHD1", 36.5) == "" and "30 s long (33 to" in seen("SHD1", 30.0) and "59.5 s is the most" in seen("SHD1", 60.0) and "36.5 s long (45 to" in seen("SHD2", 36.5) and seen("SHD2", 46.0) == "" and "36.5 s long (45 to" in seen("SHD9", 36.5)
+    assert _judged(monkeypatch, tmp_path, {"length_s": 36.5})[0][0] == "pass" and _judged(monkeypatch, tmp_path, {"length_s": 30.0})[0][0] == "fail" and _judged(monkeypatch, tmp_path, {"length_s": 80.0})[0][0] == "fail" and _judged(monkeypatch, tmp_path, {"length_s": None})[0][0] == "fail"
+    st = tale("shoes"); assert "length" not in [c for c, _s in ST.faults(st)] and "length" in [c for c, _s in ST.faults(dict(st, id="found-by-itself"))]
 
 @pytest.mark.parametrize("n", TWO)
 def test_it_has_two_titles_and_one_want_that_is_asked_early_and_answered_late(n):
@@ -101,16 +109,31 @@ def test_every_word_that_goes_to_a_maker_passes_its_door(n):
 def test_the_sock_is_the_only_orange_thing_in_shoes():
     st = tale("shoes"); every = [x["words"] for x in st["figures"] + st["places"]] + [o["picture"] for o in st["openings"]] + [x.get(k, "") for x in ST.shots(st) for k in ("start", "act", "end", "part", "crowd")]; n = 0
     for t in every: n += len(re.findall("orange", t, re.I)); assert not re.sub(r"orange (?:knitted )?sock", "", t, flags=re.I).lower().count("orange") and not OTHER_ORANGE.search(t), t
-    assert n > 20 and [k for k, x in enumerate(ST.shots(st), 1) if "Over the handle of the trolley hangs" in x["start"]] == [6]      # the other sock is seen once
+    assert n > 20
 
 def test_the_other_sock_looks_out_of_the_handbag_in_the_last_picture_of_float():
     hits = [k for k, x in enumerate(ST.shots(tale("float")), 1) if "handbag looks the toe" in x["start"]]; assert hits == [21]
 
-def test_in_shoes_the_line_is_one_picture_with_and_without_tom_and_the_last_squeak_is_alone():
-    st = tale("shoes"); x = ST.shots(st); assert x[10]["same"] == 9 and ST.like(st, 12) == 9 and x[8]["start"] == x[10]["start"] and "CREAM" in x[8]["start"] and "CREAM" not in x[11]["start"] and ST.like(st, 15) == 14
-    sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[15]["start"]; last = sc["hits"][-1]
-    assert last[1] == "squeak_up" and [h for h in sc["hits"] if h[0] >= begins] == [last] and sc["dead"] == [(pytest.approx(begins, abs=0.05), ST.seconds(st))] and all(b <= begins + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(begins, abs=0.05)
+def _frame(st, k, t): lay = ST.laid(st, k); return LAY.frame(lay, LAY.ground(LAY.file(lay["ground"])), t)
 
-def test_the_boss_shouts_over_three_pictures_and_is_silent_when_the_cup_is_held_out():
-    b = raw("shoes")["beats"][3]; hits = {h["what"]: sum(x["seconds"] for x in b["shots"][:h["shot"] - 1]) + h["at"] for h in b["sound"]["hits"]}; ends = hits["boss_roar"] + len(SS._rec("boss_roar")) / SS._SR; arrives = sum(x["seconds"] for x in b["shots"][:2])
-    assert arrives + 1 < ends < hits["cup_saucer"]
+def test_in_shoes_the_line_is_one_picture_with_and_without_tom():
+    """Her boots do not move by a hair while he walks out, and the bare line goes on in the very picture he has left."""
+    import numpy as np
+    st = tale("shoes"); x = ST.shots(st); assert "CREAM" in x[6]["start"] and "CREAM" in x[7]["start"] and "CREAM" not in x[8]["start"] and {ST.laid(st, k)["ground"] for k in (7, 8, 9)} == {"shoes/line.jpg"}
+    there, gone, bare = _frame(st, 8, 0.0), _frame(st, 8, x[7]["seconds"]), _frame(st, 9, 0.0); d = np.abs(gone.astype(int) - bare).max(2); assert d.mean() < 0.2 and (d > 16).mean() < 0.001 and np.array_equal(there[1800:], gone[1800:]) and np.abs(there[:1700].astype(int) - gone[:1700]).mean() > 8
+    assert np.abs(_frame(st, 7, 0.5).astype(int) - there).mean() < 0.5      # the picture he stood in before the view went up
+
+def test_in_shoes_every_squeak_falls_on_the_turn_that_makes_it():
+    """In one shot a piece begins to turn, or to move, within a tenth of a second of its sound."""
+    st = tale("shoes"); k = 0; seen = 0
+    for b in st["beats"]:
+        for h in b["sound"]["hits"]:
+            lay = ST.laid(st, k + h["shot"])
+            if not lay or lay["ground"] == "" or "squeak" not in h["what"]: continue
+            seen += 1; starts = {a["t"] for p in lay["pieces"] for said in ([y for y in p["keys"] if "turn" in y],) for a, z in zip(said, said[1:]) if a["turn"] != z["turn"]}; assert any(abs(s - h["at"]) <= 0.1 for s in starts), (k + h["shot"], h["what"], h["at"], sorted(starts))
+        k += len(b["shots"])
+    assert seen == 6
+
+def test_in_shoes_the_last_squeak_is_alone():
+    st = tale("shoes"); sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[12]["start"]; dont = SS.plain_clock(st)[11]["start"]; last = sc["hits"][-1]
+    assert last[1] == "squeak_up" and [h for h in sc["hits"] if h[0] >= dont] == [last] and last[0] - begins == pytest.approx(1.4, abs=0.01) and sc["dead"] == [(pytest.approx(dont, abs=0.05), ST.seconds(st))] and all(b <= dont + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(dont, abs=0.05)

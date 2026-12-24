@@ -29,6 +29,11 @@ def test_what_a_later_key_names_goes_there_softly_from_the_first(box):
     k = _lay([dict(FOOT, keys=[{"t": 0, "at": [0.5, 0.5], "w": 0.1}, {"t": 1, "turn": 60}, {"t": 2, "w": 0.2}])])["pieces"][0]["keys"]; now = lambda t: LAY._now(k, t)
     assert [round(now(t)["turn"]) for t in (0, 0.5, 1, 3)] == [0, 30, 60, 60] and [round(now(t)["w"], 3) for t in (0, 1, 2)] == [0.1, 0.15, 0.2] and now(1.5)["at"] == [0.5, 0.5] and now(3)["show"] is True
 
+def test_a_place_is_kept_to_a_tenth_of_a_dot_and_a_heel_may_stand_outside_its_piece(box):
+    """24 Dec 2026: read to a hundredth, a leg stood up to five dots beside the man it was cut from."""
+    p = _lay([{"file": "t/dot.png", "pivot": [0.5004, -0.0209], "shadow": 0.3456, "keys": [{"t": 0.0333, "at": [0.4747, 0.4699], "w": 0.3708, "turn": 12.3456}]}], view=[{"t": 0, "at": [0.5, 0.4583], "zoom": 2.2222}])
+    q, k = p["pieces"][0], p["pieces"][0]["keys"][0]; assert q["pivot"] == [0.5004, -0.0209] and k["at"] == [0.4747, 0.4699] and k["w"] == 0.3708 and k["turn"] == 12.3456 and k["t"] == 0.0333 and p["view"][0]["at"] == [0.5, 0.4583] and p["view"][0]["zoom"] == 2.2222
+
 def test_three_things_stand_on_one_line_and_one_leaves_without_the_others_moving(box):
     on = lambda y, w, **k: {"file": "t/dot.png", "shadow": 0, "keys": [{"t": 0, "at": [0.5, y], "w": w}, *k.get("then", [])]}
     lay = _lay([on(0.9, 0.2), on(0.5, 0.1, then=[{"t": 1, "at": [0.5, 0.5]}, {"t": 2, "at": [1.4, 0.5]}]), on(0.1, 0.05)]); a, b = _see(lay, 0.9), _see(lay, 2.5)
@@ -87,6 +92,14 @@ def test_a_first_film_has_all_its_pieces_or_none():
     for p in glob.glob(os.path.join(ST.DATA, "first", "*.json")):
         with open(p, encoding="utf-8") as f: lays = [x["layers"] for b in json.load(f)["beats"] for x in b["shots"] if x.get("layers")]
         there = [os.path.isfile(LAY.file(n)) for y in lays for n in [y.get("ground")] * bool(y.get("ground")) + [q["file"] for q in y.get("pieces") or []]]; assert len(set(there)) <= 1, p
+
+def test_a_film_with_all_its_moves_fits_into_its_cells():
+    """A cell of the Sheet is cut at 49,000 characters and a waiting draft at shorts2.DRAFT_MAX: half a story can be read by nobody."""
+    import glob, json
+    from whatifs import shorts2 as SH
+    for p in glob.glob(os.path.join(ST.DATA, "first", "*.json")):
+        with open(p, encoding="utf-8") as f: st = ST.read(json.load(f))
+        assert len(json.dumps(st, separators=(",", ":"))) < 45000 and len(json.dumps({"sc": ST.script(st)})) < SH.DRAFT_MAX - 5000, p
 
 def test_a_thing_on_a_plain_ground_is_cut_out_whole_without_the_grounds_shine(tmp_path):
     from tools import cutout

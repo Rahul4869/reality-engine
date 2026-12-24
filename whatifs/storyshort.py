@@ -30,6 +30,7 @@ CARRIES = ("feeling", "sound", "object", "light", "figure", "place_in_frame")
 WPS = 3.0                       # the book's pace: about three words a second while somebody speaks, never faster
 ANYBODY = {"friends", "friend", "anyone", "anybody", "everyone", "everybody", "people", "someone", "somebody", "viewers", "viewer", "family", "others", "the", "a", "an", "my", "your", "his", "her", "their", "to", "all", "who", "likes", "it", "this", "and", "or", "of", "with"}      # words that name nobody in particular: a film is sent to ONE person (ruling 14)
 LEN_S = (42.0, 59.5)            # a story is never a minute long: a Short over one minute with a claimed song in it is blocked everywhere (YouTube Help 15424877); the finished film is HELD above it (storyvoice.speak, storyrun.seen)
+READY_S = 33.0                  # a story that lies ready was timed by the desk picture by picture and may be this short (SHOES: 36.5 s); a story found by the pipeline keeps the 45 s of the film judge
 HOLD_S = (40.0, 66.0)           # ... on paper: what runs longer than this cannot be spoken inside LEN_S by shorter pauses (storyvoice.PRESS)
 BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories of the first list have 11 to 13
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
@@ -70,6 +71,16 @@ FILM_HOLDS = ("length_s", "fade")      # the film judge's code gates a story is 
 
 def ready_ids(): return {x["id"] for x in first_list()} | {str(r.get("id")) for r in rows("ahead")}      # the stories that lie ready: their writing costs nothing
 
+def least(sid):
+    """The shortest the finished film of Short `sid` may be, in seconds."""
+    from whatifs import filmjudge as FJ
+    return READY_S if next((str(r.get("id")) for r in reversed(rows()) if str(r.get("short_id")) == str(sid)), "") in ready_ids() else FJ.GATES["length_s"][0]
+
+def held(gate, m, sid):
+    """Does this code gate of the film judge hold the finished film of a story? Its end does, and its length outside `least` and the judge's own most; nothing else."""
+    from whatifs import filmjudge as FJ
+    sec = m.get("length_s"); return gate in FILM_HOLDS and (gate != "length_s" or sec is None or not least(sid) <= sec <= FJ.GATES["length_s"][1])
+
 def missed(row):
     """Was this try of a story over at its first picture, which nobody understood?"""
     from whatifs import shorts2 as SH
@@ -102,11 +113,11 @@ class Unread(ValueError): pass
 
 def _t(v, most=600): return " ".join(str(v if v is not None else "").split())[:most]
 
-def _f(v, lo, hi, name):
+def _f(v, lo, hi, name, digits=2):
     try: x = float(v)
     except (TypeError, ValueError): raise Unread(f"{name} is no number")
     if not lo <= x <= hi: raise Unread(f"{name} is {x:g}, outside {lo:g} to {hi:g}")
-    return round(x, 2)
+    return round(x, digits)
 
 def _i(v, lo, hi, name):
     x = _f(v, lo, hi, name)
@@ -359,7 +370,7 @@ def faults(st, past=()):
     from whatifs import storysound as SS
     from whatifs.org import shortseat as SEAT
     out = []; add = lambda code, say: out.append((code, say)); beats = st["beats"]; n = len(beats); sec = seconds(st); p = st["plant"]
-    if not HOLD_S[0] <= sec <= HOLD_S[1]: add("length", f"the story runs {sec:g} s; it must run {LEN_S[0]:g} to {LEN_S[1]:g}")
+    if sec > HOLD_S[1] or sec < HOLD_S[0] and not (sec >= READY_S and st.get("id") in ready_ids()): add("length", f"the story runs {sec:g} s; it must run {LEN_S[0]:g} to {LEN_S[1]:g}")
     elif sec > LEN_S[1]: add("long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")
     if beats[0]["shots"][0]["seconds"] < FIRST_S: add("first_shot", f"the first shot lasts {beats[0]['shots'][0]['seconds']:g} s; 2.0 to 2.7 is right: nothing cuts away before second 2")
@@ -685,6 +696,7 @@ def opened(st, k, why, told=()):
     o = st["openings"][k - 1]; new = json.loads(json.dumps(st)); b = new["beats"][0]
     if b["lines"]: b["lines"][0]["say"] = o["say"]
     else: b["lines"] = [{"who": NARRATOR, "tone": TONES[0], "say": o["say"]}]
+    if own(o["picture"]) != own(b["shots"][0]["start"]): b["shots"][0].pop("layers", None)      # its pieces belong to the picture before
     b["shots"][0]["start"] = o["picture"]; new.update(screen=o["screen"], opened=f"opening {k} of {len(st['openings'])}: {why or 'no reason given'}")
     worse = [say for say in broken(faults(new, told)) if say not in broken(faults(st, told))] or ([] if own(st["plant"]["what"]) & own(o["picture"]) else [f"the plant '{st['plant']['what']}' is not in its picture"])
     return dict(st, screen="", opened=f"its own first beat stands: opening {k} would have broken it ({worse[0][:120]})") if worse else new
