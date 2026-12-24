@@ -338,6 +338,8 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
         try: return f()
         except Exception as x: log(f"Short {ep}: {what} ({scrub(x)[:120]}) - the Short is kept", "WARN", ep); return else_
     footage = try_("its footage was not kept", lambda: LAD.keep(ep, wd, sc, pl, v["timeline"]))
+    from whatifs import storyproof as PROOF
+    try_("what shows how it was made was not kept", lambda: PROOF.keep(ep, wd, st, pl, v))
     try_("its brain tag was not written", lambda: BR.tag(ep, "short", title=st["title"], premise=st["title"], hook="story", sec=made["seconds"], lead=FORM, origin="story", arm=None, holdout=False))
     try_("its forecast was not written", lambda: BR.forecast(ep, "short", hook="story"))
     reviewed = try_("the count of reviewed Shorts was not read", lambda: sum(1 for r in SH._rows() if not SH._unmade(r) and not SH._kept(r)), 0)

@@ -595,6 +595,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storylayer.py | THE STORY ROAD, a picture laid together by code: cut-outs on a ground, each turned, slid, sized or swapped on its own second, and a camera that glides over it. |
 | whatifs/storymarks.py | The story road: the finished film marked phrase by phrase from its own stills, as a note: has every phrase its picture, is it concrete, where does one smile; it holds nothing and orders nothing. |
 | whatifs/storypics.py | THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. |
+| whatifs/storyproof.py | 24 Dec 2026: the small dated file each story leaves behind that shows how it was made by us. |
 | whatifs/storyrun.py | THE STORY ROAD, one story made into a Short: what is due, its money, its voices, its pictures and clips, the film, its checks and the hand-over. |
 | whatifs/storyshort.py | THE STORY ROAD: a Short that is a story between people - found, written, checked and planned by the pipeline itself. |
 | whatifs/storysound.py | THE STORY ROAD, its sound (Rs 0, on the voice's real times): place, breath and every action are real recordings (CC0), each on the frame of its cause; heart, silence and the music that follows the heart by code. |

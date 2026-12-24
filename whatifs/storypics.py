@@ -226,7 +226,7 @@ class Machine:
 _FILM = {}      # {film: what is home of it and what was bought for it}: its own money stop (24 Dec 2026)
 _LOCK = threading.Lock()
 
-def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set()})
+def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "tries": []})      # tries: every file a maker brought, for the film's proof (storyproof)
 
 def _counted(by, st, ep, pics=None, clips=None):
     """This film is `st`, and these pictures and clips of it are there: what the bought makers may cost it is counted from here."""
@@ -400,6 +400,7 @@ def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
             got = make(m, [(k, _again(words(m, k), note.get(k))) for k in open_]) if open_ else {}
             if not got and m.name == "machine": break                                                       # nothing to do, or it is full or gone: its second try would hear the same
             flat = [(k, f) for k in open_ for f in got.get(k, [])]; said = dict(zip([f for _k, f in flat], _all(lambda kf: see(*kf), flat))); tally["looked"] += len(flat)
+            _count(ep)["tries"] += [{"what": what, "shot": k, "by": m.name, "path": f, "words": _again(words(m, k), note.get(k)), "faults": said[f]["faults"]} for k, f in flat]
             for k in open_:
                 files = got.get(k)
                 if not files: continue
