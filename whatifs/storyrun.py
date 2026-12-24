@@ -227,8 +227,8 @@ def judged(made, st, v, pl, rec, ep, wd):
 
 
 # ------------------------------------------------------------------ the next posting slot
-def slot(now=None):
-    """The next hour of the cell STORY_SLOTS_ET (hours of the day in New York, where most of our viewers are) that is at least SLOT_AHEAD_H away and PUBLIC_GAP_H from every other film of ours, out or promised on an open card (release keeps them
+def slot(now=None, hit=False):
+    """The next hour of the cell STORY_SLOTS_ET (hours of the day in New York, where most of our viewers are) that is at least SLOT_AHEAD_H away and PUBLIC_GAP_H from every other film of ours (release.gap_to; hit = it follows a hit and stands beside the film of the day), out or promised on an open card (release keeps them
     apart at the door: a second film of the same hour went out in the night). None = the cell is empty or unreadable, or no hour is free: his card waits as long as any Short's."""
     from zoneinfo import ZoneInfo
     from whatifs import release as REL
@@ -236,14 +236,13 @@ def slot(now=None):
     try: hours = sorted({int(x) % 24 for x in str(S("STORY_SLOTS_ET") or "").split(",") if x.strip()})
     except ValueError: return None
     here = now.astimezone(ny); all_ = [dt.datetime(d.year, d.month, d.day, h, tzinfo=ny) for k in (0, 1, 2) for d in [here.date() + dt.timedelta(days=k)] for h in hours]
-    try: taken = [t for t in [*REL.public_times(), *(parse_iso(r.get("expires_at")) for r in store().rows("Owner_Actions") if r.get("kind") == "special_ready" and r.get("status") == "OPEN")] if t]
+    try: gap = REL.gap_to(hit); taken = [(t, gap(i)) for i, t in [*REL.outs(), *((str(r.get("episode_id") or ""), parse_iso(r.get("expires_at"))) for r in store().rows("Owner_Actions") if r.get("kind") == "special_ready" and r.get("status") == "OPEN")] if t]
     except Exception as e: log(f"the hours of our other films were not read ({scrub(e)[:120]}): the next hour is taken", "WARN"); taken = []
-    apart = S("PUBLIC_GAP_H", float) * 3600
-    return next((t.astimezone(dt.timezone.utc) for t in all_ if t >= now + dt.timedelta(hours=SLOT_AHEAD_H) and all(abs((t - x).total_seconds()) >= apart for x in taken)), None)
+    return next((t.astimezone(dt.timezone.utc) for t in all_ if t >= now + dt.timedelta(hours=SLOT_AHEAD_H) and all(abs((t - x).total_seconds()) >= apart * 3600 for x, apart in taken)), None)
 
-def slot_h(now=None):
+def slot_h(now=None, hit=False):
     """Hours until the next slot, or None."""
-    now = now or now_utc(); t = slot(now); return None if t is None else round((t - now).total_seconds() / 3600, 2)
+    now = now or now_utc(); t = slot(now, hit); return None if t is None else round((t - now).total_seconds() / 3600, 2)
 
 
 # ------------------------------------------------------------------ one story, from the question what is due to his card
@@ -332,7 +331,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         if G.trial_starts(own) <= 0: log(f"Shorts: the trial's Rs {G.trial_most():.0f} are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
     G.film_starts({ep})
     if not rehearse and not G.film_holds(ep, est): log("Shorts: another job holds the last of this month's money: not started, nothing spent", "WARN"); return {"ok": False, "skipped": "budget", "why": "another job holds the last of this month's money"}
-    if wait: rec.update({k: wait.get(k) or "" for k in ("title", "script", "premise", "hook", "slate")}, voice_tries=SH._voice_tries(wait) + 1)
+    if wait: rec.update({k: wait.get(k) or "" for k in ("title", "script", "premise", "hook", "slate", "ask")}, voice_tries=SH._voice_tries(wait) + 1)
     try: (SH._put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=SH.MAKING))      # on record BEFORE the first paid call: a job its time limit cuts off leaves this row
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
     if key: LAD.order_tried(key, "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)
@@ -344,6 +343,9 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED" if isinstance(e, ST.Unwritten) else "HELD", {"held": True}, say("story"))
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         G.film_starts(stopped_tries(ST._name(st, ep), ep))
+        if not wait:      # one that waited for its voice has its line already
+            from whatifs import storycold as COLD
+            rec["ask"], st = COLD.asked(st, rec["slate"]); sc = dict(ST.script(st), story_notes=sc.get("story_notes"))
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
         g = gate(ep, "short", [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")])
@@ -383,6 +385,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         p_, c_ = PICS.paid(st, v["secs"], wd)
         for s in pl["shots"]: s["had"] = ["picture"] * (s["i"] + 1 in p_) + ["clip"] * (s["i"] + 1 in c_)      # paid for by an earlier try: not counted again
         rec.update(script="\n".join(u["text"] for u in units), sec=pl["seconds"], voice=VO.record(v["timeline"]))      # the words as they were spoken: a line left out for the length is no word of the film
+        if rec["ask"] == "TRUE" and st["ask_line"]["say"] not in rec["script"]: rec["ask"] = "FALSE"      # left out for the length: nobody heard it
         try:
             from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
         except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")

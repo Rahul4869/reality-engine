@@ -228,6 +228,9 @@ def monitor(now=None):
     except Exception as e: log(f"the older films were not looked at for a late hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: reels(now)
     except Exception as e: log(f"the plays on Instagram were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
+    try:
+        from whatifs import ladder as LDR; LDR.hits_over(now)
+    except Exception as e: log(f"the cards of hits that are over were not looked at: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     vids = _recent_videos(now); views = _views([v[1] for v in vids]) if vids else {}
     try: from whatifs import unwatched as UNW; UNW.hit_cards([(k, y) for k, y, _p, kind in vids if kind == "short" and views.get(y, 0) >= S("HIT_VIEWS", float) > 0])      # GAP_B 15 (24 Dec 2026)
     except Exception as e: log(f"the card that links a hit to a second film was not sent: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")

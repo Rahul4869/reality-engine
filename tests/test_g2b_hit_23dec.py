@@ -21,9 +21,9 @@ def test_the_january_that_ships_gives_a_hit_its_seven_and_keeps_its_23(world):
     for k, v in (("BUDGET_FLOOR_INR", "13250"), ("BUDGET_CEILING_INR", "13250"), ("MONTH_CAP_OVERRIDES", "")): core.set_setting(k, v)
     got = case(world, JAN, 31, HIT_JAN, push=False); seven(got, HIT_JAN); assert planned("2027-01") == PU.JAN_LOW == 23 and gaps("2027-01") <= 3, sorted(r["ts"] for r in rows())
 
-@pytest.mark.parametrize("on,n", [("FALSE", 5), ("TRUE", 7)])
-def test_a_hit_in_a_january_of_12_gets_seven_not_five(world, twelve, setting, on, n):
-    setting("HIT_DAILY_ON", on); got = case(world, JAN, 31, HIT_JAN); assert len(got) == n and planned("2027-01") == 12, days_after(HIT_JAN, got)
+@pytest.mark.parametrize("on", ["FALSE", "TRUE"])
+def test_a_hit_in_a_january_of_12_gets_seven_not_five_in_its_first_days(world, twelve, setting, on):
+    setting("HIT_DAILY_ON", on); got = case(world, JAN, 31, HIT_JAN); days = days_after(HIT_JAN, got); assert (days[6] < 9) is (on == "TRUE") and planned("2027-01") == 12, days      # without it the seventh comes after day 9; what comes after the seventh: tests/test_ow13_follow.py
     if on == "TRUE": seven(got, HIT_JAN); assert sum(r["id"].startswith("PSH") for r in got) == 2      # the winner's part is spent first: it is there for nothing else
 
 def test_after_his_push_a_hit_gets_seven_too_from_the_months_own_twelve(world):
