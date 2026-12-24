@@ -133,8 +133,8 @@ def test_its_own_picture_is_bought_from_the_films_maker_and_looked_at_once(job, 
 
 @pytest.mark.parametrize("first", [{"faults": ["hand"]}, {"faults": ["text"]}, {"clear": "no"}, {"word": "NOT YTE"}])
 def test_its_own_picture_with_a_fault_gets_one_new_try_and_no_third(job, eye, first):
-    eye.line = [fine(**{"word": "NOT YET", **first}), fine(word="NOT YET")]; _p, note = job.go(tale("photo-of-tomorrow")); assert note["status"] == "good" and note["bought"] == 2 == len(job.bought) == len(eye.asked)
-    job.bought.clear(); eye.asked.clear(); eye.line = [fine(**{"word": "NOT YET", **first})]; p, note = job.go(tale("photo-of-tomorrow")); assert note["status"] == "the film's first picture" and len(job.bought) == 2 == len(eye.asked) and _is_shot(p, 1)
+    eye.line = [fine(**{"word": "NOT YET", **first}), fine(word="NOT YET")]; _p, note = job.go(tale("photo-of-tomorrow")); assert note["status"] == "good" and note["bought"] == 2 == len(job.bought) == len(eye.asked) - (first.get("faults") == ["hand"])      # a hand that is broken is looked at a second time (storypics.GRAVE)
+    job.bought.clear(); eye.asked.clear(); eye.line = [fine(**{"word": "NOT YET", **first})]; p, note = job.go(tale("photo-of-tomorrow")); assert note["status"] == "the film's first picture" and len(job.bought) == 2 and len(eye.asked) in (2, 4) and _is_shot(p, 1)
 
 def test_where_the_money_says_no_nothing_is_bought_and_the_first_picture_is_the_cover(job, eye):
     job.says = (False, "the film's own ceiling leaves Rs 2"); p, note = job.go(tale("shoes")); assert note["status"] == "the film's first picture" and "leaves Rs 2" in note["why"] and job.bought == eye.asked == [] and len(job.asked) == 1 and _is_shot(p, 1)

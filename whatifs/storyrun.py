@@ -293,7 +293,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         try: sc = sc or ST.story(ep, {"after": key, "title": _title(key)} if key else None, now, **({"own": True} if own else {}))
         except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
-        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
+        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED" if isinstance(e, ST.Unwritten) else "HELD", {"held": True}, say("story"))
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         G.film_starts(stopped_tries(ST._name(st, ep), ep))
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
@@ -312,7 +312,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
             try: st, eye = PICS.frame_zero(st, ep, wd)
-            except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD", scrub(e)[:200])
+            except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])
             if st is not sc["story"]: ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
@@ -346,7 +346,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
         from whatifs import storytries as TRY
         try: got = PICS.make(st, v["secs"], ep, wd)
-        except PICS.Held as e: PICS.save(st, ep, wd); return stopped("FAILED", scrub(e)[:200])
+        except PICS.Held as e: PICS.save(st, ep, wd); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])      # HELD = the story's own fault, FAILED = the machine's, a seller's or the money's (shorts2.story_no)
         except Exception: PICS.save(st, ep, wd); raise
         finally: TRY.note(ep, v)
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
@@ -388,7 +388,7 @@ def _told(ep, why, brk):
         from whatifs import notify as NT, shorts2 as SH
         if why.startswith(SH.WAITS):
             half = "free machine" in why; NT.send("slot_skipped", f"The free machine stopped in the middle of a film, and the month's money does not hold the bought rest ({why.split(': ', 1)[-1]}). The film keeps what it has and is tried again by itself. Nothing for you to do." if half else
-                    "The seller of our moving pictures did not deliver all shots of a film today. The film keeps what it has and is finished tomorrow by itself, all of it by one maker, so that it looks the same from start to end. Nothing for you to do.",
+                    "The seller of our moving pictures did not deliver all shots of a film today. The film keeps what it has and is finished by itself at its next try, all of it by one maker, so that it looks the same from start to end. Nothing for you to do.",
                     episode=ep, dedupe_key=f"special|waits{'' if half else '2'}|{now_utc():%Y-%m}"); return
         if why.startswith(SH.UNSEEN):
             name = next((str(r.get("id")) for r in ST.rows() if str(r.get("short_id")) == ep), ""); st = next((x for x in ST.first_list() if x["id"] == name), None)
