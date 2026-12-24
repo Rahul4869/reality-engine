@@ -381,6 +381,7 @@ def mark_channel():
     got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
     if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return "mute"
     if not got: status(step, False, "the account of our YouTube key has no channel"); return "none"
+    if want and got == want and not S("YT_CHANNEL_WAS"): set_setting("YT_CHANNEL_WAS", got)      # marked before that cell was there
     if want: status(step, got == want, "films go to the channel Setup marked" if got == want else "our key opens ANOTHER channel than the marked one: no film is sent. If the move is meant, empty the cell YT_CHANNEL_MARK and run Setup again"); return "" if got == want else "other"
     old = channel_print(old=True) if env("G_REFRESH_YT") else ""
     if old is None: status(step, False, "YouTube did not say which channel the old key opens, so it is not proven that the new one opens another: run Setup again"); return "mute"
@@ -388,8 +389,27 @@ def mark_channel():
     ours_ = str(S("YT_CHANNEL_OURS") or "").strip(); who = channel_who()
     if not ours_ or hashlib.sha256(ours_.encode()).hexdigest()[:16] != got:
         status(step, False, f"our YouTube key opens {who}. Nothing is marked: " + ("another id stands in the cell YT_CHANNEL_OURS" if ours_ else "no id of our channel stands in the cell YT_CHANNEL_OURS yet")); return "stranger" if ours_ else "unnamed"
-    set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
+    _moved(got); set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
     _key_is_good(); return ""
+
+OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "OWN_FILMS_FIRST")      # cells that speak of the channel our numbers were read on
+
+def _moved(got):
+    """24 Dec 2026: the channel `got` is about to be marked. Is it another than the one this Sheet's numbers speak of (YT_CHANNEL_WAS; none written yet: a key of its own, which mark_channel proved to open another channel
+    than the old one)? Then those cells are emptied, every row of tab Lifetime is closed as the old channel's (none is deleted), and our films count from now (JUDGE_FROM). What stood there goes to the log."""
+    from whatifs import lifetime as LIFE
+    from whatifs.core import set_setting
+    was = str(S("YT_CHANNEL_WAS") or "").strip()
+    if (was and was != got) or (not was and env("G_REFRESH_YT")):
+        now = iso(); st = store(); had = [f"{k} was '{S(k)}'" for k in (*OF_THE_CHANNEL, "JUDGE_FROM")]; n = 0
+        for r in st.rows(LIFE.TAB):
+            if not str(r.get("verdict") or "").startswith(OLD_CHANNEL): st.update(LIFE.TAB, "yt_id", r["yt_id"], {"closed": r.get("closed") or now, "verdict": f"{OLD_CHANNEL}{r.get('verdict') or ''}"}); n += 1
+        log(f"a new YouTube channel is marked: the cells that spoke of the old one are emptied ({'; '.join(had)}), {n} rows of tab Lifetime are closed as the old channel's, our films count from {now}")
+        for k in OF_THE_CHANNEL: set_setting(k, "")
+        set_setting("JUDGE_FROM", now)
+    set_setting("YT_CHANNEL_WAS", got)
+
+OLD_CHANNEL = "Of the old channel. "
 
 def _key_is_good():
     """24 Dec 2026: YouTube named our channel, so every open card about its key is over (the ended sign-in's and the other channel's stood for ever)."""

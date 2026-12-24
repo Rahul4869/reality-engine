@@ -88,3 +88,39 @@ def test_b10_it_counts_once_and_never_against_itself(road):
     """The month's even spread counts these times: a film with a record on the release sheet and a step on the ladder is one film."""
     t = road.T - 3 * H; _by_hand("SHA", t); _by_hand("SHB", t - D); REL._save("SHB", "youtube", t - D, state=REL.DONE, native_id="ytSHB")
     assert sorted(REL.public_times()) == [t - D, t] and REL.public_times("SHA") == [t - D] and REL.public_times("SHB") == [t]
+
+
+# ------------------------------------------------------------------ B6: a new channel is marked, and what the Sheet kept of the old one goes by itself
+OLD = {"REACH_JOB_ID": "job-of-the-old-one", "REACH_LAST_CREATED": "2026-12-15T08:00:00Z", "YPP_PROGRESS": '{"subs": 6}', "OWN_FILMS_FIRST": "2026-12-23T16:57:00Z"}
+
+@pytest.fixture
+def sheet(monkeypatch, setting):
+    """The Sheet as it stands on the day of the move; sheet() = Setup is run with the key of this channel; sheet.lines = the log."""
+    lines = []; monkeypatch.setattr(PUB, "log", lambda t, *a, **k: lines.append(t)); monkeypatch.setenv("G_REFRESH_YT", "new")
+    def fill():
+        for k, v in OLD.items(): core.set_setting(k, v)
+    def setup(channel, old="UC-old"): setting("YT_CHANNEL_OURS", channel); _opens(channel, old); return PUB.mark_channel()
+    setup.lines, setup.fill = lines, fill; fill(); setting("JUDGE_FROM", "")
+    core.store().append("Lifetime", [{"yt_id": "y1", "video_key": "S1", "kind": "short", "published": "2026-12-01T10:00:00Z", "best": 900, "state": "none", "verdict": "Never got a first push", "closed": ""},
+                                     {"yt_id": "y2", "video_key": "S2", "kind": "short", "published": "2026-10-01T10:00:00Z", "best": 50, "state": "none", "verdict": "Too early to say", "closed": "2026-12-20T00:00:00Z"}]); return setup
+
+def _cells(): return {k: core.S(k) for k in OLD}
+
+def test_b6_what_speaks_of_the_old_channel_is_emptied_written_down_and_never_deleted(sheet):
+    from whatifs import lifetime as LIFE
+    assert sheet("UC-new") == "" and _cells() == dict.fromkeys(OLD, "") and core.S("YT_CHANNEL_MARK"); line, = [x for x in sheet.lines if "emptied" in x]
+    assert all(f"{k} was '{v}'" in line for k, v in OLD.items()) and "UC-" not in line
+    a, b = rows("Lifetime"); assert a["closed"] and b["closed"] == "2026-12-20T00:00:00Z" and all(r["verdict"].startswith("Of the old channel. ") for r in (a, b)) and (a["best"], b["best"]) in ((900, 50), ("900", "50"))
+    assert core.S("JUDGE_FROM") and [LIFE.judged(5000, r["published"]) for r in (a, b)] == ["old", "old"]      # whatever stood on the old channel teaches nothing here
+
+@pytest.mark.parametrize("emptied", [False, True])
+def test_b6_the_same_channel_again_empties_nothing(sheet, setting, emptied):
+    sheet("UC-new"); sheet.fill(); began = core.S("JUDGE_FROM"); setting("JUDGE_FROM", "2026-12-26T00:00:00Z"); core.store().update("Lifetime", "yt_id", "y1", {"verdict": "Growing", "closed": ""})
+    if emptied: setting("YT_CHANNEL_MARK", "")
+    assert began and sheet("UC-new") == "" and _cells() == OLD and core.S("JUDGE_FROM") == "2026-12-26T00:00:00Z" and rows("Lifetime")[0]["closed"] == "" and len([x for x in sheet.lines if "emptied" in x]) == 1
+
+def test_b6_another_move_years_later_does_it_again(sheet, setting): sheet("UC-new"); sheet.fill(); setting("YT_CHANNEL_MARK", ""); sheet("UC-third"); assert _cells() == dict.fromkeys(OLD, "") and rows("Lifetime")[0]["verdict"].count("Of the old channel. ") == 1
+
+def test_b6_a_first_mark_with_the_one_old_key_is_the_channel_we_always_had(sheet, monkeypatch): monkeypatch.delenv("G_REFRESH_YT"); assert sheet("UC-old") == "" and core.S("YT_CHANNEL_MARK") and _cells() == OLD and not core.S("JUDGE_FROM")
+
+def test_b6_a_channel_that_is_not_taken_empties_nothing(sheet, setting): setting("YT_CHANNEL_OURS", "UC-new"); _opens("UC-third"); assert PUB.mark_channel() == "stranger" and _cells() == OLD
