@@ -11,7 +11,7 @@ from whatifs import hitshape as HS
 LINE = "leave_look"              # the cost line's key
 MOMENT = "leave"                 # its place on the Short's record (column stranger)
 LAST_N = 5                       # the answers the next story's writer reads
-IN_TOK, OUT_TOK, THINK = 600, 400, 1500      # an ESTIMATE: the question in, the answer and the thinking out (the film's seconds are priced on top: STRANGER_VIDEO_TOK_S)
+IN_TOK, OUT_TOK, THINK = 600, 400, 600      # an ESTIMATE: the question in, the answer and the thinking out (the film's seconds are priced on top: STRANGER_VIDEO_TOK_S)
 SYSTEM = ("You are a bored stranger scrolling short videos on a phone, thumb on the screen. You are given ONE video and nothing else: no title, no description, no script. "
           "Watch it with its sound, as it is. Answer ONLY from what you saw and heard. Return JSON only, exactly this form: "
           '{"leave_s": <the ONE second at which you would swipe away; null when you would watch it to the end>, "why": "<why there, one short sentence>", ' + HS.FORM + "}")      # JOB 62 part 2: the four answers a hit gets
