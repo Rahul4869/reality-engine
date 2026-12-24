@@ -13,7 +13,7 @@ def first(i=0): return copy.deepcopy(ST.first_list()[i])
 def spoken(st):
     """A stand-in for the voices: a clock of the story's own beats, two words of captions."""
     clock, t = [], 0.0
-    for i, x in enumerate(ST.shots(st)): clock.append({"beat": i + 1, "start": round(t, 3), "end": round(t + 2.5, 3)}); t += 2.5
+    for k in [k for k, b in enumerate(st["beats"], 1) for _x in b["shots"]]: clock.append({"beat": k, "start": round(t, 3), "end": round(t + 2.5, 3)}); t += 2.5      # as storyvoice gives it: the beat of each shot
     words = [{"w": "What", "s": 0.0, "e": 0.4}, {"w": "if", "s": 0.4, "e": 0.8}]
     return {"seconds": round(t, 2), "clock": clock, "timeline": {"units": [{"text": "What if", "start": 0.0, "end": 0.8, "words": words}], "total": t}}
 

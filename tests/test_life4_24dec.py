@@ -9,12 +9,12 @@ U = dt.timezone.utc
 
 def test_the_pace_spreads_the_films_the_money_pays(month, monkeypatch):
     made = lambda: len([r for r in core.store().rows("Specials") if r.get("made")])
-    monkeypatch.setattr(G, "share_now", lambda now=None: {"pays": max(1, 14 - made())})
+    monkeypatch.setattr(G, "motion_share", lambda now=None, count=None: {"pays": max(1, 14 - made())})
     ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 23); assert 13 <= len(ts) <= 15 and longest(ts) <= 24 * 3 and ts[-1].day >= 28
 
 @pytest.mark.parametrize("sh", [None, {"pays": 0}])
 def test_without_a_reading_of_the_money_the_count_alone_decides(month, monkeypatch, sh):
-    monkeypatch.setattr(G, "share_now", lambda now=None: sh)      # 0 = the money door itself refuses: the pace adds no wait of its own
+    monkeypatch.setattr(G, "motion_share", lambda now=None, count=None: sh)      # 0 = the money door itself refuses: the pace adds no wait of its own
     ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 23); assert len(ts) >= 22
 
 def _row(i, t, status, **k): core.store().append("Specials", [dict({"id": f"SH{i}", "kind": "short", "ts": core.iso(t), "status": status, "slate": f"story:x{i}", "format": "D"}, **k)])
@@ -22,7 +22,7 @@ def _row(i, t, status, **k): core.store().append("Specials", [dict({"id": f"SH{i
 def test_a_film_that_is_being_made_is_no_kept_one(setting):
     for k, v in (("STORY_ON", "TRUE"), ("REPAIR_LOOP_ON", "TRUE"), ("SHORT_STOP_AFTER", "3"), ("RESUMED_AT", "")): setting(k, v)
     now = dt.datetime(2027, 1, 14, 12, tzinfo=U); H = lambda n: dt.timedelta(hours=n)
-    _row(1, now - H(60), "HELD (a)"); _row(2, now - H(30), "HELD (b)"); _row(3, now - dt.timedelta(minutes=30), SH.MAKING)
+    _row(1, now - H(60), "FAILED (a)"); _row(2, now - H(30), "FAILED (b)"); _row(3, now - dt.timedelta(minutes=30), SH.MAKING)
     assert "in a row" not in SH.cadence(now)[1] and not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == SH.BREAKER]
     assert "3 Shorts in a row" in SH.cadence(now + H(3))[1]      # cut off by its job's time limit: that is a crash and counts
 

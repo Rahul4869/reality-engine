@@ -1,4 +1,4 @@
-"""The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, four long films that stayed small, and the first of July. See docs/CURRENT/SYSTEM.md."""
+"""The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, four long films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. See docs/CURRENT/SYSTEM.md."""
 # 24 Dec 2026 (row 29; THE FULL PLAN, section 5: T5, T6, T7). Read from tab Lifetime and the scoreboard: no call of its own, no money. The same films turn a thing once: when he or the desk sets it back, only new films turn it
 # again. Never in his pause. What costs or saves his money (T7) is one card, and his tap writes it (eleven._budget_answer).
 from __future__ import annotations
@@ -8,6 +8,7 @@ from whatifs import lifetime as LIFE, storycold as COLD, storyshort as ST
 
 TRIED_N, LONG_N, LONG_DAYS, LONG_GOOD = 5, 4, 14, 10000
 HALF_DAY, HALF_SUBS, HALF_VIEWS = dt.date(2027, 7, 1), 500, 100000
+ANSWERS_N, WORDS_N = 4, 5      # the build list's row N12: with so many public story Shorts the short answers go on, and with so many the channel's own words
 LONG_CELLS = {"runway": "RUNWAY_MAX_LONG_PER_MONTH", "growth": "GROWTH_MAX_LONG_PER_MONTH"}
 
 def _said():
@@ -22,13 +23,13 @@ def _tell(name, text, key):
     log(f"a turn of the plan ({name}): {text}"); NT.send("plan_turn", text, tier="week", dedupe_key=f"plan_turn|{name}|{key}"); return name
 
 def _form(now):
-    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B, once its text is there (storyshort.FORM_B)."""
+    """T5: the last TRIED_N Shorts that were really shown to strangers and none passed: the next ones are told in form B (storyshort.FORM_B, read from data/story/form_b.md; without a text nothing turns)."""
     seen = {sid: n for _w, sid, n in COLD.films()}; rows = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}
     ids = [sid for sid, unshown in COLD._unshown() if not unshown][-TRIED_N:]; best = int(max([max(seen[i], LIFE.counted(rows[i])) for i in ids] or [0]))
     if str(S("STORY_FORM")).strip().upper() == "B" or len(ids) < TRIED_N or best >= LIFE.STEP_PASSED or set(ids) & set(_said().get("form") or []): return ""
     if not getattr(ST, "FORM_B", ""): log("five Shorts were tried and none passed, but the second form of a story has no text in this code: nothing is turned", "WARN"); return ""
     set_setting("STORY_FORM", "B"); _keep("form", ids)
-    return _tell("form", f"The last {TRIED_N} Shorts that strangers were shown did not pass, the best had {best:,} views. The next stories are told another way: one thing, one place, counted steps. You need do nothing.", ids[-1])
+    return _tell("form", f"The last {TRIED_N} Shorts that strangers were shown did not pass, the best had {best:,} views. The next stories are told another way: one thing, one place, one trouble after another, and they open on what has already happened. You need do nothing.", ids[-1])
 
 def _well(now):
     """T5, its end: LEFT_WELL_N in a row that were left. The stories take another well by themselves (storycold.plan); this says so, once a run."""
@@ -61,12 +62,32 @@ def _half(now):
             [("Halve the spending", f"BUDGETSET {half}"), ("Keep the money as it is", "BUDGETSET KEEP")], tier="now", default="nothing changes: the money and the films stay as they are", expires_h=24 * 14, dedupe_key="half_year|2027")
     return "half"
 
+def films(now):
+    """How many story Shorts of ours are public on the channel we post on now: since cell JUDGE_FROM (an earlier channel's are older), 0 while it is empty."""
+    t0 = parse_iso(S("JUDGE_FROM")); mine = {str(r.get("id")) for r in safe_rows("Specials") if ST.told(r)}
+    return sum(1 for key, _y, pub, kind in LIFE._public() if kind == "short" and str(key) in mine and t0 and (t := parse_iso(pub)) and t0 <= t <= now)
+
+def _switch(name, cell, n, now, text):
+    """Row N12: a cell that waits for the n-th film is written TRUE once and never written back; whoever switches it off later is not overruled."""
+    if _said().get(name) or films(now) < n: return ""
+    was = S(cell, bool)
+    if not was: set_setting(cell, "TRUE")
+    _keep(name, now.date().isoformat())
+    return "" if was else _tell(name, text, n)
+
+def _answers(now): return _switch("answers", "SHORT_ANSWERS_ON", ANSWERS_N, now, f"{ANSWERS_N} of our stories are public. From now on the channel writes back to at most five real viewers on each new Short, in its first two days. You need do nothing.")
+
+def _words(now):
+    done = _switch("words", "CHANNEL_WORDS_ON", WORDS_N, now, f"{WORDS_N} of our stories are public. From today the channel's description and search words are our own text. You need do nothing.")
+    if done: set_setting("SEO_WEEK_AT", "")      # the weekly look (seo.weekly) has its turn at the next tick, so they are written the same day
+    return done
+
 def daily(now=None):
     """The daily job (manage.learn), never in his pause. Returns what turned today; one that cannot be read stops none of the others."""
     from whatifs.manage import paused
     now = now or now_utc(); out = []
     if paused() or not ST.on(): return out
-    for fn in (_form, _well, _long, _half):
+    for fn in (_form, _well, _long, _half, _answers, _words):
         try: out += [x for x in [fn(now)] if x]
         except Exception as e: log(f"a turning point of the plan was not read ({fn.__name__.strip('_')}): {scrub(e)[:120]}", "WARN")
     return out

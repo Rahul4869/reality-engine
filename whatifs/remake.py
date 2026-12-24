@@ -148,7 +148,7 @@ def refused(topic_):
 
 def morning(now=None):
     """The morning's one sentence about the films of the last day that a check held - of their pictures, of the finished file, or the film judge - and how it truly goes on; "" for none.
-    Not one: a film that waits for its maker or its voice, a first picture nobody understood (tried again hours later), a film HE stopped, one that broke off."""
+    Not one: a film that waits for its maker or its voice, a film HE stopped, one that broke off."""
     from whatifs import publicdoor as DOOR, shorts2 as SH, storyshort as ST
     from whatifs.manage import paused
     now = now or now_utc(); rows = [r for r in SH._rows() if not str(r.get("id") or "").startswith(DOOR.SAMPLE)]; held = {}
@@ -156,7 +156,7 @@ def morning(now=None):
         s = str(r.get("status") or "")
         if SH._film_no(r): at = DOOR._rows(r["id"], DOOR.VERDICT)[-1].get("ts")
         elif SH._file_no(r): at = r.get("made")
-        elif not SH._made(r) and re.match(r"(?:HELD|FAILED) \(held: ", s) and SH.WAITS not in s and SH.UNSEEN not in s: at = r.get("ts")
+        elif not SH._made(r) and re.match(r"(?:HELD|FAILED) \(held: ", s) and SH.WAITS not in s: at = r.get("ts")
         else: continue
         t = parse_iso(at)
         if t and dt.timedelta(0) <= now - t < dt.timedelta(days=1): held[str(r["id"])] = t

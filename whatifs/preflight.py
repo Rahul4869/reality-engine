@@ -117,15 +117,18 @@ def _google_signin(add):
         try: signin_dated(C._gtok[kind].get("rt_exp"), *((YT_ITEM, YT_RENEW, "the YouTube channel's own sign-in") if kind == "yt" else ()))
         except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
 
+CHANGED = "Did you change your Google password? Then do the sign-in again"      # C1: the likeliest cause, first
+
 def signin_dead(e):
     """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band, once a day). G2 (22 Dec 2026): called by the pre-flight AND by every job
     that dies of it (cli.main) - with the sign-in gone a job dies at its first Sheet read, long before any pre-flight, and he was never told."""
     from whatifs import notify as NT, drift as DR
     if e.kind == "yt":                                    # the channel's own key: everything of Google's but YouTube still works, so an ordinary card carries it
-        NT.send("pipeline_stop", "The sign-in of the YouTube channel ended: no film goes up until it is made again. Once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the word channel "
+        NT.send("pipeline_stop", f"The sign-in of the YouTube channel ended: no film goes up until it is made again. {CHANGED}, once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the word channel "
                 "in the box and follow its link; the new key goes into the secret G_REFRESH_YT", dedupe_key="pipeline_stop|yt_signin"); return
     if DR.on_cached("DRIFT_ON"):                         # its switch, read from memory only: the Sheet may be what is dead (none in memory = TRUE)
-        NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. Once: in GitHub's "
+        NT.by_github(NT.SIGNIN)                          # C1: a changed password ends the mail with the sign-in, and WhatsApp can be dead too; its own 24 hours are kept at GitHub, so it is asked by every tick
+        NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. {CHANGED}, once: in GitHub's "
                        "Actions page run \"Google Sign-in (one time)\" with the box empty and follow its link 1; the new key goes into the secret G_REFRESH")
 
 YT_ITEM, YT_RENEW = "YouTube sign-in (G_REFRESH_YT)", 'run "Google Sign-in (one time)" with the word channel in the box again; for good: the consent screen In production'      # 24 Dec 2026: the channel's own key ends like the main one

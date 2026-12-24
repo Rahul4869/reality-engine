@@ -12,7 +12,9 @@ def used_endpoints():
 
 def _get(url, params=None, headers=None):
     import requests
-    r = requests.get(url, params=params, headers=headers or {}, timeout=30); r.raise_for_status(); return r.json()
+    r = requests.get(url, params=params, headers=headers or {}, timeout=30)
+    if r.status_code in (401, 403) and headers and url.startswith(FAL): r = requests.get(url, params=params, timeout=30)      # row 25 (24 Dec 2026): fal refused its list to our key; the list is open without one
+    r.raise_for_status(); return r.json()
 
 def fal_catalog(category="image-to-video"):
     if FAKE:
@@ -24,6 +26,15 @@ def fal_catalog(category="image-to-video"):
         if not j.get("has_more"): break
         params["cursor"] = j["next_cursor"]
     return out
+
+def fal_balance():
+    """The dollars left with fal by its own account, or None: it does not answer, this key may not ask (it needs billing:usage:read), or the answer is no sum in dollars (never a guess).
+    https://fal.ai/docs/platform-apis/v1/account/billing, read 24 Dec 2026."""
+    try:
+        c = _get(f"{FAL}/account/billing", {"expand": "credits"}, {"Authorization": f"Key {env('FAL_KEY')}"})["credits"]; v = float(c["current_balance"])
+        if c["currency"] != "USD": raise ValueError("not in dollars")
+    except Exception as e: log(f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands", "WARN"); return None
+    return v if math.isfinite(v) else None
 
 def fal_status(ids):
     if FAKE: return {i: "active" for i in ids}

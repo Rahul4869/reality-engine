@@ -122,6 +122,24 @@ def test_the_tick_starts_one_job_for_a_film_that_waits(monkeypatch, tmp_path, fi
     assert len(sent) == JJ.STARTS and JJ.open_films() == []                                         # bounded: then its days count on the tick (the door's own end)
 
 
+def test_google_being_away_for_weeks_never_gives_a_finished_film_up(monkeypatch, film):
+    """24 Dec 2026 (Codex): Google's 503, or his empty Google balance (429), three times ended a finished film's judging for ever, and 14 days later the film was lost. A look nobody read
+    and nobody billed is no try; the film is asked about once a day until Google is back. A try that read and paid for a look still counts: its money stays bounded."""
+    from whatifs import filmjudge as FJ, judgejob as JJ
+    calibrated("D"); _made("SHJH20", film); sent = _sent(monkeypatch); t0 = core.now_utc(); up = []
+    monkeypatch.setattr(MG, "_gh", lambda path: {"workflow_runs": [{"status": "completed"}]})
+    def look(src, seconds=FJ.SECONDS, episode=None):
+        if up and up.pop(0): return dict(YES)
+        FJ._VOID["why"] = "transport"; return None
+    monkeypatch.setattr(FJ, "look", look)
+    for d in range(20):
+        monkeypatch.setattr(JJ, "can_look", lambda: False); assert JJ.start(t0 + H(25 * d)) is True, d           # the tick's machine: one job a day
+        monkeypatch.setattr(JJ, "can_look", lambda: True); assert JJ.here() == {"judged": [], "lost": []}, d      # that job finds Google away
+    assert len(sent) == 20 and _tries("SHJH20") == 0 and JJ.open_films() == ["SHJH20"]
+    up[:] = [True, False]; JJ.here(); assert _tries("SHJH20") == 1                                                # one look was read and paid: a try
+    up[:] = [True, True]; assert JJ.here()["judged"] == ["SHJH20"] and PD.verdict("SHJH20")[0] == "pass"
+
+
 def test_a_refused_start_is_not_counted_and_a_judged_film_starts_nothing(monkeypatch, tmp_path, film):
     from whatifs import builds as BLD, judgejob as JJ
     calibrated("D"); _made("SHJH9", film); _no_ffmpeg(monkeypatch, tmp_path)

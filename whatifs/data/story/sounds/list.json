@@ -381,6 +381,14 @@
    "sha256": "83dde903d24435a4116210e81749a8a5cef9bf5894a132baf13918c9abd2a0be"
   },
   {
+   "name": "dress_step",
+   "what": "one step of a dress shoe (the third of steps_back)",
+   "maker": "tlcolbe",
+   "from": "freesound.org sound 406678",
+   "licence": "CC0 1.0",
+   "sha256": "a87156d2a4d6af502ef157f6e43afe7cc90b329f86be9ad481ff3ab7607c2fe7"
+  },
+  {
    "name": "yap",
    "what": "one small dog bark",
    "maker": "michorvath",
@@ -969,23 +977,23 @@
    "maker": "Caboosey1186",
    "from": "freesound.org sound 218537",
    "licence": "CC0 1.0",
-   "sha256": "78a213d5cb2ca6adb2b37ef5bd880e9b32a436f5da9b6dbef1fb007fdcbe4332"
+   "sha256": "656f662b23b19674457f564d664d429ff1dbc58d80f502ae5ce34e7bfa056090"
   },
   {
    "name": "squeak_up",
    "what": "one small squeak that goes up like a question",
-   "maker": "Caboosey1186",
-   "from": "freesound.org sound 218537",
+   "maker": "cognito perceptu",
+   "from": "freesound.org sound 103650",
    "licence": "CC0 1.0",
-   "sha256": "39dba7689d74eee1d58499c2c5ec9f6fc63800a7d4f2c8abad12e6129ebdb586"
+   "sha256": "60e1b2f516c9aae13b89db380a54a5dc7aa629b12becfbbfcae376ad87735dd5"
   },
   {
    "name": "ice_glass",
    "what": "an ice cube clinks in a glass",
-   "maker": "ftpalad",
-   "from": "freesound.org sound 119917",
+   "maker": "philberts",
+   "from": "freesound.org sound 71510",
    "licence": "CC0 1.0",
-   "sha256": "040b339013a3297dc29d08677eb18eba0ea385c0c599c9518982ae4f7f055a20"
+   "sha256": "5c193ef5882b24cacc24182c6b8ac08a24f763f8d64cff2633ead9ca9c28578a"
   },
   {
    "name": "gulp",
@@ -998,10 +1006,10 @@
   {
    "name": "snort_laugh",
    "what": "a laugh that bursts out through the nose",
-   "maker": "RutgerMuller",
-   "from": "freesound.org sound 50917",
+   "maker": "rdneubauer",
+   "from": "freesound.org sound 93775",
    "licence": "CC0 1.0",
-   "sha256": "22b70625180b8c0d4a18c14823bca28a6f67aafa66eabdf383c8dc69ad4882ca"
+   "sha256": "86c6d6b567a18fddb8e786ae296fd6fdecd784e8ed24ee606b42b9b126e2ff9b"
   },
   {
    "name": "boots_heavy",
@@ -2356,7 +2364,7 @@
    "maker": "sqeeeek",
    "from": "freesound.org sound 380101",
    "licence": "CC0 1.0",
-   "sha256": "55a7f39c693bc35cee1688df154c750d5cff0d76db1fbb11ed023d633f29a2fa"
+   "sha256": "fcd5f16a0c1fb612911eb0da9c68d19348263a5c358d00eefd77d6b93e103be2"
   },
   {
    "name": "breath_out",
@@ -2385,10 +2393,10 @@
   {
    "name": "door_creak",
    "what": "a door creaking open slowly",
-   "maker": "deleted_user_7146007",
-   "from": "freesound.org sound 383816",
+   "maker": "CastIronCarousel",
+   "from": "freesound.org sound 216881",
    "licence": "CC0 1.0",
-   "sha256": "4e15d0c5755210a0238366a4c49fd46473b114b7d0fc6b92a7b1d25838cbd096"
+   "sha256": "4fba035f6f69cddf1deeb73c6ed58330aa472dcf4588c949efa0ed5b4d0121cd"
   },
   {
    "name": "cupboard",
@@ -3271,10 +3279,10 @@
    "name": "sigh_5",
    "of": "sigh",
    "what": "a soft sigh",
-   "maker": "nekomimi07",
-   "from": "freesound.org sound 411022",
+   "maker": "lazemaze",
+   "from": "freesound.org sound 277043",
    "licence": "CC0 1.0",
-   "sha256": "71b75078e2bce6395a741b5256f1ae10e9e8f77b1e86308198c3e65001342d29"
+   "sha256": "1ac66e543e46fa06257f8e8a895d3955d12fd2a688e3d5f404537b287aa98efa"
   },
   {
    "name": "blow",
@@ -3295,10 +3303,10 @@
   {
    "name": "camera_shutter",
    "what": "one click of a camera",
-   "maker": "hmilleo",
-   "from": "freesound.org sound 404846",
+   "maker": "xef6",
+   "from": "freesound.org sound 61059",
    "licence": "CC0 1.0",
-   "sha256": "ba5fee4cb0ff99773b434e07b19b4241dc14662290606b18767e146cd9dd01d8"
+   "sha256": "d3295d85f41b2a87091cccd7208800e42225e00f1704f5299860f8a1dd901969"
   },
   {
    "name": "hands_rub",
@@ -3335,10 +3343,10 @@
   {
    "name": "cloth_flap",
    "what": "cloth flapping",
-   "maker": "memuse",
-   "from": "freesound.org sound 280205",
+   "maker": "Adam_N",
+   "from": "freesound.org sound 330967",
    "licence": "CC0 1.0",
-   "sha256": "485f9b794a045e47baa8845865feb2040f082dfbf32214a34f4e322f92fa9ce5"
+   "sha256": "12c5f921478d2d5d6bc1573e379baadf4f08e4a3fffd0ca98a84b353009bcd21"
   },
   {
    "name": "puppy_growl",

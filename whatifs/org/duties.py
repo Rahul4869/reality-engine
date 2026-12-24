@@ -162,7 +162,20 @@ def sweep(now=None, st=None):
         elif d >= today and not str(r.get("told") or "").strip():
             NT.send("duty", _text(r, False), buttons=[("Done", "DONE")], tier="week", default="stays on your list until you tap Done", dedupe_key=_key("duty", r)); sent += 1
             st.update_where(TAB, {"date": r["date"], "what": r["what"]}, {"told": iso(now), "was": _snapshot(cells)})
-    return sent
+    return sent + studio_look(now, st)
+
+STUDIO_KEY, STUDIO_EVERY_D = "studio_look", 7
+STUDIO_ASK = ("Open Studio: any warning, claim or message? https://studio.youtube.com : look at the bell, and at the column Restrictions under Content. No code can read these, and YouTube gives only some days to answer. "
+              "If something is there, answer it in Studio. Then, or if nothing is there, tap Done.")
+
+def studio_look(now=None, st=None):
+    """C19 (24 Dec 2026): a first warning and a claim that blocks nothing are seen by no code. Once a week, from the first public film on, one card asks him to look; none while one is still open,
+    and the next one a week after his Done. Returns 1 when it was sent."""
+    from whatifs import notify as NT, silence as SIL
+    st = st or store(); now = _utc(now); mine = [r for r in st.rows("Owner_Actions") if r.get("dedupe_key") == STUDIO_KEY]
+    if any(r.get("status") in ("OPEN", "QUEUED") for r in mine): return 0
+    if any(now - (parse_iso(r.get("answered_at")) or parse_iso(r.get("created")) or now) < dt.timedelta(days=STUDIO_EVERY_D) for r in mine[-1:]) or SIL.last_public(now) is None: return 0
+    NT.send("duty", STUDIO_ASK, buttons=[("Done", "DONE")], tier="week", default="stays on your list until you tap Done", dedupe_key=STUDIO_KEY); return 1
 
 def _do(row, choice):
     """His tap on a duty message (through notify.answer): Done closes the row on tab Duties."""

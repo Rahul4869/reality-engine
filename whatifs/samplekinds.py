@@ -59,19 +59,26 @@ def _voice_google(text, voice, model):
     return TG._body([("A", text, "")], {"A": voice}, model)      # tts_gemini.py:290-302 with the model picked below: no Models-tab lookup in BUY
 
 
+def _google_list(http):
+    """Every model on Google's live list, to its last page; None = it was not read."""
+    ms, tok = [], None
+    for _page in range(10):
+        r = http.get(GEM_MODELS, headers={"x-goog-api-key": _key("google")}, params=dict({"pageSize": 200}, **({"pageToken": tok} if tok else {})), timeout=(10, 30))
+        if r.status_code != 200: return None
+        j = r.json(); ms += [m for m in j.get("models") or [] if isinstance(m, dict)]; tok = j.get("nextPageToken")
+        if not tok: break
+    return ms
+
+
+NEXT = {}                       # row 17c (24 Dec 2026): a picture model Google ended -> the one that draws instead, for this job (sellers._next_picture)
+
+
 def _voice_model(http):
     """The Google voice model as the pipeline picks role gem_tts (drift.py:321-323: tts_gemini.pick_tts over every page of Google's live list; no
     preview while PREVIEW_ALLOWED_ROLES keeps its code default ""). BUY has no Sheet, so this pick IS the pipeline's. None = nothing to buy with."""
     from whatifs import tts_gemini as TG
-    names, tok = [], None
-    for _page in range(10):
-        r = http.get(GEM_MODELS, headers={"x-goog-api-key": _key("google")}, params=dict({"pageSize": 200}, **({"pageToken": tok} if tok else {})), timeout=(10, 30))
-        if r.status_code != 200: return None
-        j = r.json()
-        names += [str(m.get("name", "")).split("/")[-1] for m in j.get("models") or [] if isinstance(m, dict)]
-        tok = j.get("nextPageToken")
-        if not tok: break
-    return TG.pick_tts(names)
+    ms = _google_list(http)
+    return None if ms is None else TG.pick_tts([str(m.get("name", "")).split("/")[-1] for m in ms])
 
 
 # THE FIXED REQUEST BODY OF EACH KIND: size and seconds are main's, whatever a card says (a card cannot even name them).
@@ -271,7 +278,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
     why = _refused(kind, text, start, refs, voice, seed) or (unsteady(kind, stability) if stability is not None else "")
     if why: return _out(kind, "failed", why)
     k = KINDS[kind]
-    mid = k["model"]
+    mid = NEXT.get(k["model"], k["model"])
     if kind == "voice_google":
         try: mid = _voice_model(http or requests)
         except Exception: mid = None
@@ -291,6 +298,6 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps")} if kind in RATE else None
-        return _out(kind, "paid", "", _usd(kind, text, j), data, extra, model=mid)
+        return _out(kind, "paid", "", None if mid in NEXT.values() else _usd(kind, text, j), data, extra, model=mid)
     except Exception as e:
         return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__, model=mid)

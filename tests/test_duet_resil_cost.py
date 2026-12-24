@@ -25,7 +25,7 @@ def test_a_lost_answer_whose_look_fails_too_is_written_once_later(monkeypatch):
     def rows(tab):
         if tab == "Cost_Log" and state["blind"]: state["blind"] = False; raise requests.exceptions.ConnectionError("the look failed")
         return real_r(tab)
-    core.cost("hero_clip", "fal", 5, 0.42, "EPCID2")    # bought first: the month's spend is read here, before the store goes wrong
+    core.cost("hero_clip", "fal", 5, 0.005, "EPCID2")    # under a rupee, so it waits (24 Dec 2026: a dearer one is written at once); bought first: the month's spend is read here, before the store goes wrong
     monkeypatch.setattr(st, "append", append); monkeypatch.setattr(st, "rows", rows)
     core.flush_costs()
     core.flush_costs()                                   # the look fails: nothing written, the row waits

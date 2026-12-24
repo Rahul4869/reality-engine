@@ -84,6 +84,8 @@ def _same_error_recently(sig):
         return len(json.loads(out or "[]")) > 0
     except Exception: return False
 
+FILM_JOBS = ("Pipeline", "Special reel")      # 24 Dec 2026: the tick, which starts and posts every film, and the job that makes the Shorts: a crash of one of them stops the films (builds.STOPS_FILMS)
+
 DONE, LEFT = [("Done", "OK")], "nothing is changed"      # his card's one button and what his silence does (23 Dec 2026)
 
 def main_failed(why, key=""):
@@ -142,6 +144,8 @@ def main():
     from whatifs.core import scrub, machine_fault
     err = scrub(err)
     if os.environ.get("WF_NAME") == "Look Ahead": _ahead(err); return 0
+    from whatifs.silence import NO_FILM
+    if err.startswith(NO_FILM): print("no repair is bought, and he has his line:", err[:300]); return 0          # row 4 (24 Dec 2026): no film was made, and no fault of the code made it so
     ff = machine_fault(err)          # MEND 5: a failure of ffmpeg (a time-out, a kill, a broken file) is no fault of the code: the job stays red, nothing is bought
     if ff:
         if _red_before(): main_failed(f"this job stopped twice in a row, and the last time {ff}, which no repair of the code mends", key=os.environ.get("WF_NAME", ""))
@@ -170,8 +174,8 @@ def main():
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
     if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs (item 630: on the pipeline's own pay-per-use key, inside the build money door)
-        from whatifs.builds import request_build
-        spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
+        from whatifs.builds import REPAIR_SPEC, STOPS_FILMS, request_build
+        spec = (f"{STOPS_FILMS if os.environ.get('WF_NAME') in FILM_JOBS else REPAIR_SPEC} The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
                 f"K-rule, add a test that would have caught it. Put this tag in the pull request body so the same error is never attempted twice: {sig}")
         if request_build(spec, "repair"):
             from whatifs.core import log, flush_log
@@ -210,6 +214,9 @@ def main():
     protected = rel.replace("\\", "/") in PROTECTED
     if auto and not risky and not protected:
         if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"], check=False).returncode: _tell_owner(rel, "GitHub did not take the merge", url if url.startswith("https://") else "")      # it waits for him after all
+        elif re.search(r"/pull/\d+$", url):      # 24 Dec 2026: he is told after, with the way back
+            try: from whatifs.builds import told_live; told_live(url.rsplit("/", 1)[-1])
+            except Exception as e: print("he was not told:", str(e)[:120])
     else:
         why = ("the fix adds new network/key/shell code: " + ", ".join(risky)) if risky else ("this file guards money, quality or publishing, so it is never merged automatically" if protected else "AUTO_MERGE_REPAIRS is FALSE")
         print("not auto-merged:", why)

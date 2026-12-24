@@ -1329,8 +1329,10 @@ def test_a_special_without_a_check_waits_for_his_tap(monkeypatch, setting):
     SP, sid, row = _sp_card(monkeypatch, setting, "")
     assert row["kind"] == "special_review" and not row["expires_at"] and "no check on record, so it waits for your tap" in row["default_action"]
     assert NT.klass("special_review") == NT.HOLD and any(r["id"] == row["id"] for r in NT.needs())
-    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=30))                                # never posted by silence, never renewed
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=14))                                # never posted by silence, never renewed
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == row["id"])["status"] == "OPEN"
+    NT.expire_defaults(now=core.now_utc() + dt.timedelta(days=30))                                # row 6a (24 Dec 2026): after 15 days without a tap the card leaves; the film is posted no more than before
+    assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == row["id"])["status"] == "LAPSED"
     assert not [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "special_ready"]
 
 def test_the_turned_special_answers_his_approve(monkeypatch, setting):
@@ -2031,7 +2033,7 @@ def test_a_hold_never_closes_by_time(setting):
     s = NT.send("special_review", "held", [("Approve", "SPECIAL APPROVE S1"), ("Leave it", "OK")], tier="now", episode="S1", default="not posted", expires_h=72, dedupe_key="special|S1")
     c = next(r for r in NT.open_rows() if r["kind"] == "contract_hold" and r["episode_id"] == "EPDQ1")
     assert c["expires_at"] == "" == _row(s)["expires_at"] and c["default_action"] == "stays held", (c["expires_at"], _row(s)["expires_at"])
-    NT.expire_defaults(core.now_utc() + dt.timedelta(days=30))
+    NT.expire_defaults(core.now_utc() + dt.timedelta(days=14))                  # row 6a (24 Dec 2026): until CARD_ASK_DAYS (15); what follows then: tests/test_card15_24dec.py
     assert {c["id"], s} <= {r["id"] for r in NT.needs()} and not NT.answer(c["id"], "CONTRACT WAIVE EPDQ1 x").startswith(f"{c['id']} already")
     setting("TWO_SCREENS_ON", "FALSE"); CON.owner_card("EPDQ2", "final", [("x", "y")])                           # the older path: 48 hours, as today
     o = next(r for r in core.store().rows("Owner_Actions") if r["episode_id"] == "EPDQ2")

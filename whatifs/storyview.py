@@ -1,4 +1,4 @@
-"""The story road: does a viewer who saw nothing but the finished film know what it told? Two viewers who miss the same two points hold it, and its weakest pictures are made once more. See docs/CURRENT/SYSTEM.md."""
+"""The story road: does a viewer who saw nothing but the finished film know what it told? Two viewers who both do not know what happened hold it, and its weakest pictures are made once more. See docs/CURRENT/SYSTEM.md."""
 # THE NET FOR A FILM THAT IS WHOLE AND MEANS NOTHING (24 Dec 2026). The viewer is the stranger every finished Short has (stranger.look), asked three things more in that same call; one short question sets his answer beside the story's
 # own four lines (its field core). He says whether a film is UNDERSTOOD, never whether it wins: no exam against views has proven him, so one viewer alone holds nothing.
 import copy, json
@@ -7,7 +7,8 @@ from whatifs.core import S, log, scrub
 from whatifs import storyshort as ST
 
 POINTS = {"happened": "what happened", "wanted": "what he wanted", "changed": "what is different at the end", "cost": "what it cost him"}
-WRONG, SHOTS = 2, 2             # so many points missed by two viewers hold the film; so many of its pictures are told anew, once
+HOLDS = "happened"              # the one point that holds a film when two viewers both miss it; what he wanted, what changed and what it cost him are only written down (24 Dec 2026)
+SHOTS = 2                       # so many of its pictures are told anew, once
 
 SAME = """Two people speak about ONE short film. THE MAKER says what it tells. A VIEWER saw it once, on a phone, and says what he saw; he never read a word about it.
 For each point: does the viewer's answer hold the heart of what the maker says? "yes" also when it is shorter, vaguer, in other words, or found in another of his answers. "no" only when he says something else there, or nothing.
@@ -45,14 +46,15 @@ def holds():
     except Exception as e: log(f"the feed's answers were not read ({scrub(e)[:100]}): the cold viewer only reports", "WARN"); return False
 
 def seen(st, path, sg, ep, wd):
-    """The stranger's answer `sg` to the finished film, held ("fail", with the field lost) when he and a second viewer both miss the same WRONG points of the story."""
+    """The stranger's answer `sg` to the finished film, held ("fail", with the field lost) when he and a second viewer both do not know what happened (HOLDS)."""
     from whatifs import stranger as STRG
     if not on() or sg.get("status") != "pass" or not lines(st): return sg
     one = missed(st, sg.get("answer"), ep)
-    if one is None or len(one) < WRONG: return sg
+    if one and HOLDS not in one: log(f"Short {ep}: a viewer of the finished film missed {len(one)} of {len(POINTS)} points, and knows what happened: it holds nothing", "INFO", ep)
+    if HOLDS not in (one or []): return sg
     two = STRG.look(path, st["title"], st["title"], ep, wd, waits=()); both = [k for k in one if k in ((missed(st, two["answer"], ep) if two.get("answer") else None) or [])]
     log(f"Short {ep}: two viewers saw the finished film; missed by both: {len(both)} of {len(POINTS)} points", "WARN", ep)
-    if len(both) < WRONG: return sg
+    if HOLDS not in both: return sg
     line = f"{sg.get('line') or 'A stranger who saw only the film.'} It missed: {'; '.join(POINTS[k] for k in both)}."
     if not holds(): return dict(sg, line=line + " This is only noted: no story of ours has its first answer from the feed yet.")
     return dict(sg, status="fail", why="two viewers did not understand " + " and ".join(POINTS[k] for k in both), line=line, lost=both)

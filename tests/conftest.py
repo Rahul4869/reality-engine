@@ -23,7 +23,7 @@ OLD_INSIDE = {"INSIDE_ON": "FALSE", "ENDINGS_ON": "FALSE", "CHIP_DRAWN_ONLY_ON":
 # batch that adds its cell; the batch's own tests are tests/test_v12_floor.py).
 OLD_VIEW = {"CAST_BY_FORMAT_ON": "FALSE", "VIEW_FLOOR_ON": "FALSE", "OWNER_VERDICT_ON": "FALSE", "MAKER_LINE_ON": "FALSE", "ONE_STORY_ON": "FALSE"}
 OLD_V4B = {"SHORT_TELLS_ON": "FALSE", "HOOK_STAKE_ON": "FALSE", "ANTI_MYTH_ON": "FALSE", "SALVO_ON": "FALSE", "PSYCHE_TAGS_ON": "FALSE", "DEPTH_ON": "FALSE", "CHALLENGER_ON": "FALSE", "RING_FENCE_ON": "FALSE", "CREDIT_BURN_ON": "FALSE", "ASK_RULE_ON": "FALSE"}      # v12 V4b: ... and without the launch week's switches (FALSE = exactly the code V4b is built on; each step adds its own) - a change BY DESIGN: the batch's own tests set them
-OLD_RETELL = {"STORY_RETELL_ON": "FALSE", "STORY_MARKS_ON": "FALSE", "STORY_SECOND_WORDS_ON": "FALSE", "STORY_SECOND_READER_ON": "FALSE", "STORY_DRAW_ON": "FALSE", "STORY_VIEW_ON": "FALSE", "STORY_FILM_MAX_INR": "0"}      # FOLLOW1 row 8 (23 Dec 2026): the older tests count a story's calls as they were (draft, judge, rewrite); the retelling has its own tests: tests/test_follow1_retell.py
+OLD_RETELL = {"STORY_RETELL_ON": "FALSE", "STORY_MARKS_ON": "FALSE", "STORY_SECOND_WORDS_ON": "FALSE", "STORY_SECOND_READER_ON": "FALSE", "STORY_DRAW_ON": "FALSE", "STORY_VIEW_ON": "FALSE", "STORY_UGLY_ON": "FALSE", "STORY_FILM_MAX_INR": "0"}      # FOLLOW1 row 8 (23 Dec 2026): the older tests count a story's calls as they were (draft, judge, rewrite); the retelling has its own tests: tests/test_follow1_retell.py
 OLD_STRATEGY = {"STRATEGY_ON": "FALSE", "ORG_BUILDS_ON": "TRUE"}      # v12 V4: the older tests run without the CEO (no scoreboard line, no review, no watch, no desk; the credit a view) - a change BY DESIGN; the older tests keep the organisation's code builds on as they were - tests/test_v12_exec.py walks that road (RR-36, BY DESIGN)
 # v12 DRAWN: ... and with the number cards as they were (no drawn scene, no writer's call). The batch's own tests are tests/test_v12_drawn.py.
 OLD_DRAWN = {"DRAWN_ON": "FALSE"}
@@ -61,6 +61,7 @@ OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48
 # CARDS, G2 (22 Dec 2026): NO lump for the card rule - every older test runs with CARDS_RULE_ON as it ships; a test that pins a road of before switches it off itself, its reason beside it
 
 OLD_ROADS = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE"}      # 24 Dec 2026 (help desk 4: safe values are what ships, not cells): the older tests make their Shorts on the older road, with the free machines as they were written; the story road's tests switch it on themselves; what ships: tests/test_story_write.py, test_freemotion.py, test_follow1_title.py
+OLD_SHOW = {k: "TRUE" for k in ("JURY_COMMENT_ON", "CTA_JURY_ON", "VIEWER_QUESTIONS_ON", "IG_TRIAL_REELS_ON", "VOICE_TRIAL_ON")} | {"CHANNEL_NAME": "Reality on " "Trial"}      # 24 Dec 2026 (GAP_B 13): the old show's name and what it switched on; the new channel ships its own name and FALSE (tests/test_b_years_24dec.py)
 OLD_GAP = {"PUBLIC_GAP_H": "0"}      # FOLLOW2 row 1 (23 Dec 2026): the older tests send several Shorts at one minute; the hours between two public films have their own tests: tests/test_follow2_gap.py
 OLD_LEARN22 = {"SHORT_TRIAL_ON": "FALSE", "SHORT_TRIAL_GAP_900": "0"}      # LEARN D (22 Dec 2026): the older tests run without the Shorts' one rule on trial; its own tests: tests/test_learn_trial.py
 
@@ -137,6 +138,15 @@ def old_stories(monkeypatch):
     monkeypatch.setattr(ST, "first_list", lambda: [ST.read(x) | {"id": x["id"]} for x in json.loads(ST._file("first_old.json"))["stories"]])
     monkeypatch.setattr(ST, "cast", lambda: [dict(c, file="old/" + c["file"]) for c in json.loads(ST._file(os.path.join("cast", "old", "cast.json")))["figures"]])
 
+SHIPPED_BEFORE = {**OLD_ROADS, "PUBLIC_GAP_H": "4"}      # what stood in core.DEFAULTS before update 2 shipped the story road (24 Dec 2026)
+SHIPPED_BEFORE_FILES = {f"test_{x}.py" for x in ("evenjan_23dec", "format_c", "g2b_hit_23dec", "google_balance_22dec", "hitjoin_22dec", "joinb", "onepr_g", "ow6_bill", "p1_credit", "p1_share", "patch2_shipped_s2", "patch2_whole", "s1e_hears", "s1z_fit",
+                                                  "slate_back_22dec", "tools_partb_money", "v12_b10", "v12_drawn_b", "v12_floor_his_word", "v12_money", "v12_opening_e2e", "v12_v5_9", "v91_flaky_root")}
+@pytest.fixture(autouse=True)
+def old_shipped(monkeypatch):
+    """The older files that open a Sheet of their own, as it ships: the older road's figures are what they pin. What ships today has its own tests (test_story_write.py, test_freemotion.py, test_follow1_title.py)."""
+    if os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0]) in SHIPPED_BEFORE_FILES:
+        for k, v in SHIPPED_BEFORE.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
+
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
     core._store = core.LocalStore(str(tmp_path / "sheet.json")); core._store.ensure_tabs()
@@ -151,6 +161,7 @@ def fresh_store(tmp_path):
     from whatifs import governor as _g; _g._TRIAL.clear()          # the trial Short's own stop belongs to one job, never to the next test
     _sh = __import__("sys").modules.get("whatifs.shorts2"); _sh and _sh._TRIAL.clear()          # ... nor its id: an id is a minute long, so a later test of the same minute was taken for the trial (24 Dec 2026)
     _sp = __import__("sys").modules.get("whatifs.storypics"); _sp and (_sp._FILM.clear(), _sp._FREE.clear())      # ... nor what a film of the same minute had bought (24 Dec 2026)
+    _pb = __import__("sys").modules.get("whatifs.publish"); _pb and [os.remove(os.path.join(_pb._fake_drive(), n)) for n in os.listdir(_pb._fake_drive()) if n.startswith("paid_")]      # ... nor the archive of its paid pictures in the stand-in Drive: a new Sheet looks for it there (row 19)
     core.JOB.update(name="job", episode="")          # nor the job's name: a test that ran the daily learning job left "learn", and the next paused test's looks were refused (24 Dec 2026)
     _m.WAITED["s"] = 0.0          # the daily job's wait for half-price answers is one job's (24 Dec 2026: a test that waits by a false clock used up the next test's)
     _m._REFUSED.clear()          # JOB 19 (12): a provider's refusal remembered by one test's "job" never reaches the next test
@@ -160,7 +171,7 @@ def fresh_store(tmp_path):
     core.set_setting("V11_FLIPS_DONE", "test")
     core.set_setting("FORMAT_FORCE", "F2")                      # v12 V2a: the older tests are the trial's tests; formats are tested on their own (test_v12_formats)
     core.set_setting("LADDER_ON", "FALSE")                      # v12 V2c-b: the older tests make long videos straight from the premise bench; the ladder has its own tests (test_v12_ladder), the rehearsal and the sweep walk it
-    for _k, _v in list(OLD_ROADS.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
+    for _k, _v in list(OLD_ROADS.items()) + list(OLD_SHOW.items()) + list(OLD_GAP.items()) + list(OLD_RETELL.items()) + list(OLD_BILL.items()) + list(OLD_JANUARY.items()) + list(OLD_SHORTLEARN.items()) + list(OLD_ROLES_B.items()) + list(OLD_LEARN22.items()) + list(OLD_CLIPS.items()) + list(OLD_MOTION.items()) + list(OLD_INSIDE.items()) + list(OLD_VIEW.items()) + list(OLD_STRATEGY.items()) + list(OLD_DRAWN.items()) + list(OLD_LOOK.items()) + list(OLD_V4C.items()) + list(OLD_LIVING.items()) + list(OLD_SCREENS.items()) + list(OLD_V4B.items()) + list(OLD_OBS.items()) + list(OLD_COUNCIL.items()) + list(OLD_REPAIR.items()) + list(OLD_LEARN.items()) + list(OLD_TURN.items()) + list(OLD_DESK9.items()) + list(OLD_DRIFT.items()) + list(OLD_F314.items()) + list(OLD_SIGHTS.items()) + list(OLD_HOOK2.items()) + list(OLD_JOB2B.items()) + list(OLD_FACE.items()) + list(OLD_MEND2.items()) + list(OLD_ROLES_R.items()) + list(OLD_ROLES_O.items()) + list(OLD_UPDATE1.items()): core.set_setting(_k, _v)      # v12 V2d: the older tests buy 5-second clips of the model they were written for; the clip market and the month's split have their own tests (test_v12_money), the rehearsal and the sweep run them
     from whatifs import formats as _fm; _fm.use("")
     core.set_setting("DEEP_TRIAL_ON", "FALSE")                  # v11: the monthly Deep Trial is tested on its own (test_v11_deeptrial)                  # v11: the November allowance flip is tested on its own (test_v11_stage_a)            # v10.2: older tests expect direct scheduling; the owner review gate is tested in test_v102 + the rehearsal
     core.set_setting("DUTIES_ON", "FALSE")      # RULING_B10D (4): the dated seed duty (2027-01-01) never makes another test depend on today's date; duties tests set TRUE

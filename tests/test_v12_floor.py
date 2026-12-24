@@ -1146,7 +1146,7 @@ def _mkrow(ref, topic, line, seen):
 def test_the_older_tests_run_with_his_line_off(setting, monkeypatch):
     from tests.conftest import OLD_VIEW
     MK = _MK()
-    assert OLD_VIEW["MAKER_LINE_ON"] == "FALSE" and core.DEFAULTS["MAKER_LINE_ON"][0] == "TRUE" and MK.on() is False
+    assert OLD_VIEW["MAKER_LINE_ON"] == "FALSE" and core.DEFAULTS["MAKER_LINE_ON"][0] == "FALSE" and MK.on() is False
     assert {k: core.DEFAULTS[k][0] for k in ("MAKER_LINE_MAX_WORDS", "MAKER_QUESTION", "MAKER_VOICE", "MAKER_VOICE_CONSENT")} == \
         {"MAKER_LINE_MAX_WORDS": "40", "MAKER_QUESTION": "would you keep this world?", "MAKER_VOICE": "", "MAKER_VOICE_CONSENT": ""}
     assert (MK.MAIL_MAX, MK.LEAD_SHORT, MK.LEAD_LONG) == (200, "And one answer, from the person who made this video.", "One last thing. The person who made this video was asked, {q} Here is the answer.")
