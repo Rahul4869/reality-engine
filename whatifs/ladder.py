@@ -649,14 +649,29 @@ def own_done():
     try: return {str(a.get("short")) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("cid")}      # R11: a refused try is no comment
     except (TypeError, ValueError): return set()
 
+INVITE = "Or tell me your own what-if: the best one becomes a film."
+
+def _thanks(sid):
+    """The last words under a story that came from a viewer's comment (from_comment, kept with the story), with the name that viewer chose when it is one clean word: no link, no address, nothing foul. "" = it came from none."""
+    from whatifs import community as COM, storyshort as ST
+    from whatifs.insights import PII
+    r = next((r for r in reversed(ST.rows()) if sid and str(r.get("short_id")) == str(sid)), None)
+    try: got = json.loads((r or {}).get("json") or "{}").get("from_comment")
+    except (ValueError, AttributeError): got = None
+    if not isinstance(got, dict): return ""
+    name = str(got.get("by") or "").strip(); word = name.lstrip("@")
+    ok = re.fullmatch(r"[^\W_][\w.-]{1,29}", word) and not any(x.search(word) for x in (COM.BAD, COM.LINK, COM.LEAVE, PII))
+    return chr(10) * 2 + f"This one came from a comment{' by ' + name if ok else ''}. Thank you!"
+
 def own_text(r, link=""):
     """One plain question from the Short's own premise, by rule (no model call; no ask for likes, subscribers or shares): 'If <the what-if>, what
     would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title.
-    A story's own question, written with it (storyshort.own_question), stands in the rule's place."""
+    A story's own question, written with it (storyshort.own_question), stands in the rule's place. Under a story INVITE follows it, but only while the writer is asked to name the comment
+    a story came from: before that nobody could tell that one ever became a film."""
     more = chr(10) * 2 + "Full story: " + link if link else ""
     if r.get("hook") == "story":
         from whatifs import storyshort as ST
-        q = ST.question_of(r.get("id"))
+        more = (chr(10) + INVITE if '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()

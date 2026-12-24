@@ -161,3 +161,32 @@ def test_a7_a_story_written_in_the_rest_opens_another_way_until_one_is_out(setti
     assert COLD.plan() == COLD.NONE; _rested(NOW + D); p = COLD.plan(); assert p["opens"] in COLD.OPENS and p["opens"] in p["say"] and not p["left"]
     st = COLD.mark({"followed": "its own"}, p); assert st["opens_as"] == p["opens"] and "rest" in st["followed"] and COLD.missed({"shape": "", "well": "x"}, p) == []      # no shape is asked for and no story that lies ready is passed over
     _story("SHOUT", "POSTED", "AbCdEfGh_-1"); core.store().update(LAD.TAB, "id", "SHOUT", {"posted": z(NOW + D + H), "state": "POSTED"}); assert COLD.plan() == COLD.NONE
+
+
+# ------------------------------------------------------------------ B20: the first comment under a story asks for the viewer's own what-if and thanks the one whose comment became a film
+def _asked_story(sid, **k):
+    import copy
+    from tests.test_follow1_question import Q, RAW
+    from whatifs import storyshort as ST
+    ST.keep(dict(ST.read(dict(copy.deepcopy(RAW), own_question=Q)), **k), sid); return Q, {"id": sid, "hook": "story", "premise": RAW["title"], "title": "x"}
+
+@pytest.fixture
+def named(monkeypatch):
+    """The writer is asked to name the comment its story came from."""
+    from whatifs import storyshort as ST
+    f = ST.form() + '"from_comment"'; monkeypatch.setattr(ST, "form", lambda: f)
+
+def test_b20_the_question_then_the_invitation_and_the_long_film_after_it(named):
+    q, r = _asked_story("SH20"); assert LAD.own_text(r) == q + "\nOr tell me your own what-if: the best one becomes a film." and LAD.own_text(r, "https://youtu.be/L").endswith("a film.\n\nFull story: https://youtu.be/L")
+    assert "Or tell me" not in LAD.own_text(dict(r, hook="pov"))      # a Short of the older kind keeps its text
+
+def test_b20_no_promise_while_no_story_can_name_its_comment(monkeypatch):
+    from whatifs import storyshort as ST
+    f = ST.form().replace('"from_comment"', ""); monkeypatch.setattr(ST, "form", lambda: f); q, r = _asked_story("SH20"); assert LAD.own_text(r) == q
+
+@pytest.mark.parametrize("by, says", [("@mia.draws-7", "by @mia.draws-7"), ("Bo", "by Bo"), ("@best.deals.com", ""), ("www.x.io", ""), ("Mia Lopez", ""), ("mia@mail.org", ""), ("@telegram_win", ""), ("", ""), (None, ""), ("+49 151 23456789", "")])
+def test_b20_the_viewer_is_thanked_by_the_name_he_chose_when_it_is_a_clean_word(named, by, says):
+    _q, r = _asked_story("SH20", from_comment={"said": "what if my shadow walked away", "by": by}); assert LAD.own_text(r, "https://youtu.be/L").endswith("\n\nThis one came from a comment" + (" " + says if says else "") + ". Thank you!")
+
+@pytest.mark.parametrize("cell", ["", "Bo", ["Bo"], 7])
+def test_b20_a_story_from_no_comment_thanks_nobody(named, cell): _q, r = _asked_story("SH20", from_comment=cell); assert "Thank you" not in LAD.own_text(r)
