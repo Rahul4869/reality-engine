@@ -178,9 +178,9 @@ def whole(now=None):
 
 def own_lines(now=None):
     """The open rows (23 Dec 2026): what the engine settled alone this week and he only reads - a line of the weekly mail, never a card. [] for nothing."""
-    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL, badrule as BR
+    from whatifs import remake as RMK, topicroad as ROAD, makeup as MU, lifetime as LIFE, storycold as COLD, leavelook as LL
     out = []
-    for name, fn in (("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line), ("the rules that are only notes", BR.week_line)):
+    for name, fn in (("the films refused twice", RMK.week), ("the things a viewer touches", ROAD.touch_line), ("what lapsed", MU.lapse_line), ("who stayed", LIFE.stayed_line), ("the ask", COLD.ask_said), ("where a stranger would leave", LL.week_line)):
         try: out += fn(now)
         except Exception as e: log(f"the weekly mail's line of {name} was not built: {scrub(e)[:120]}", "WARN")
     return out

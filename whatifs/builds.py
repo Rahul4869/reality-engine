@@ -301,6 +301,23 @@ def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     if not ok: MT.held(what, why, None if (kind == "repair" or request) else inputs); return False      # a repair is asked again by the next failure, a ticket build by its ticket; an order of his is kept and started by the tick
     return dispatch("claude-build.yml", inputs)
 
+def repair_shut(films=False):
+    """Why a repair of a fault of the code would not start now: (why, what he can do, does it wait for the 1st and start by itself), ("", "", False) = it starts. The doors of tools/repair.py and of _priced, asked before they are met.
+    films: the fault stops the films, so the month's own room may pay for it (_month_room)."""
+    import datetime as dt
+    from whatifs import governor as G, manage, unwatched as UNW
+    most = int(S("MAX_REPAIRS_PER_WEEK", float)); since = iso(now_utc() - dt.timedelta(days=7))
+    if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 3", False
+    if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", False
+    if manage.paused(): return "the pipeline is paused", "Tap Resume, and the repair starts at the next stop", False
+    if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names", False
+    ok, why = MT.room("repair")
+    if not ok: return f"the month's machine time at GitHub does not carry it ({why})", "Raise the limit in GitHub's settings, or wait for the day named", False
+    if str(S("REPAIR_ENGINE")).strip().lower() == "claude_code" and S("BUILDS_ON", bool):
+        est = est_inr()
+        if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
+    return "", "", False
+
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
 
 def commit_state(sha):

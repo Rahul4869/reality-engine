@@ -2,7 +2,7 @@
 # Cell STORY_ON. FALSE: nothing here is asked and every older Short is made exactly as before. TRUE: every new Short is a story. A story is a KIND of form D (its
 # script carries the key "story"), so the money doors, the assembly, the film judge's proof and the publishing of form D are used as they stand.
 from __future__ import annotations
-import json, os, re, time
+import json, os, re, time, zlib
 
 from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
@@ -499,14 +499,10 @@ def faults(st, past=()):
 
 def broken(found): return [f"{say}" for code, say in found if code in BROKEN]
 
-def _stops(found, ep):
-    """JOB 62 part 6: the BROKEN faults that hold this story - a rule that stopped three stories or films in a row is a note now (badrule.is_note); each stop is counted for its rule."""
+def _stops(found, st, ep):
+    """The BROKEN faults that hold this story, [(which, in words)]; each is counted (badrule: three stories in a row by the same one = an alarm)."""
     from whatifs import badrule as BR
-    bad = [(c, say) for c, say in found if c in BROKEN]; held = [(c, say) for c, say in bad if not BR.is_note(c)]
-    for c, say in bad:
-        if (c, say) not in held: log(f"story {ep}: '{say[:120]}' is only written down - its rule stopped {BR.RUN_N} in a row", "WARN", ep)
-    if held: BR.stopped(ep, held, "storyshort")
-    return held
+    bad = [(c, say) for c, say in found if c in BROKEN]; BR.counted("story", f"{ep}/{zlib.crc32(str(st.get('title')).encode()) % 10000:04d}", dict(bad), [c for c in BROKEN if c not in dict(bad)], True, dict.fromkeys(BROKEN, faults)); return bad
 
 
 # ------------------------------------------------------------------ what the writer reads
@@ -1019,7 +1015,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
                 three, found3 = mended(st, found + notes, "THIS IS YOUR REWRITE, AND A NEW READER FOUND A HOLE IN IT. Every beat that is not named here stays word for word as it is.")
                 if three and (len(broken(found3)), len(found3)) <= (len(broken(found)), len(found) + len(notes)): st, found, notes = three, found3, read_by(three, hold) if any(c in hold for c, _x in notes) else []      # is it still there? one more reading, only when it was one that holds
     if did and [c for c, _say in notes if c in HEAVY]: raise _dear(whole, ep, [f"{c}: {say}" for c, say in wide], "too dear for one film, and its reader does not follow it thinned", now)
-    if stops := _stops(found, ep): raise Held(_refused(st, ep, "; ".join(say for _c, say in stops)[:300], now))
+    if stops := _stops(found, st, ep): raise Held(_refused(st, ep, "; ".join(say for _c, say in stops)[:300], now))
     if still := [say for c, say in hold.items() if c in [n for n, _x in notes]]: raise Unforgiven(_refused(st, ep, f"after its last mend a reader still finds in it {', '.join(still)}: it is not filmed", now))
     return ends(st, found + notes)
 

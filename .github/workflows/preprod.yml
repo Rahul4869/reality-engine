@@ -93,6 +93,11 @@ jobs:
       - name: Write the next episode early (half price)
         if: steps.check.outputs.due == 'yes'
         run: python -m whatifs.cli preprod
+      - name: The same check stopped three stories in a row - this job ends red, for the Repair Bot hears only a red job (badrule, 25 Dec 2026)
+        if: hashFiles('last_error.txt') != ''
+        run: |
+          echo "::error title=A fault of the story maker::last_error.txt says what it is and is kept for the Repair Bot"
+          exit 1
       - if: failure()
         uses: actions/upload-artifact@v6
         with:

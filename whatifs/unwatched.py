@@ -134,11 +134,16 @@ def claude_card(now=None):
                    f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. The sum is {S('SHORTS_PER_MONTH', int)} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
                    "type only what you bought.", [("Seen", "SEEN")], tier="now", default="the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
 
+def claude_empty(now=None):
+    """Claude's free line is over and no credit is bought: nothing that asks Claude can start."""
+    from whatifs.org import finance as FIN
+    return not (S("AUTO_RELOAD_ON", bool) or FIN.lane(now) or not FIN.lines(now) or bought_usd() > EMPTY_USD)
+
 def claude_waits(now=None):
     """The reason why no Short may start, or "": the free line is over, no credit is bought and no written story lies ready, so the film would stop at its writer. A story that lies ready is filmed: the others' work has a stand-in."""
     from whatifs import storyshort as STY
     from whatifs.org import finance as FIN
-    if not STY.on() or S("AUTO_RELOAD_ON", bool) or FIN.lane(now) or not FIN.lines(now) or bought_usd() > EMPTY_USD or STY.ready_n(now) > 0: return ""
+    if not STY.on() or not claude_empty(now) or STY.ready_n(now) > 0: return ""
     claude_card(now); return "Claude's credit is used up and no written story lies ready"
 
 def credit_end(now=None):
