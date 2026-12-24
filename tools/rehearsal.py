@@ -161,7 +161,7 @@ def observatory_week():
     try:
         core._store = core.LocalStore(path); core._store.ensure_tabs(); core._settings_cache = None
         st = core.store(); PAL.maintain(st); ORG.install(st)
-        for k, v in (("STRATEGY_ON", "TRUE"), ("ARM_STAND_IN_ON", "TRUE"), ("PLAYBOOK_ON", "TRUE"), ("SHORT_FORMAT_FORCE", ""), ("SHORT_SHARE_S2", "40"),
+        for k, v in (*OLD_ROAD.items(), ("STRATEGY_ON", "TRUE"), ("ARM_STAND_IN_ON", "TRUE"), ("PLAYBOOK_ON", "TRUE"), ("SHORT_FORMAT_FORCE", ""), ("SHORT_SHARE_S2", "40"),
                      ("OBSERVATORY_ON", "TRUE"), ("OBS_WATCHLIST", "lane:UCobs01,lane:UCobs02,near:UCobs03,near:UCobs04,far:UCobs05,far:UCobs06,far:UCobs07"),
                      ("OBS_PAIRS_PER_WEEK", "12")): core.set_setting(k, v)
         url = "https://support.google.com/youtube/answer/1311392"
