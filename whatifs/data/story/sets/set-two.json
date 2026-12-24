@@ -1666,7 +1666,7 @@
       ],
       "shots": [
        {
-        "seconds": 5.3,
+        "seconds": 2.6,
         "start": "A sunny park, low over the lawn. On the left and in the middle two magic legs as long and thin as stilts come down out of the top of the picture, in dark-gray trousers that end high above the knees: one foot in a brown leather shoe, one foot in a thick bright ORANGE sock. Between the two feet the young woman sits in the grass, seen from the front, a small sketchbook on her knees, a pencil in her right hand, looks straight up and laughs. On the right Biscuit sniffs at the toe of the brown shoe.",
         "end": "She draws on; the dog's nose is on the shoe.",
         "act": "The camera goes slowly from the whole picture to its right side; nobody moves.",
@@ -1681,6 +1681,25 @@
          "BISCUIT"
         ],
         "place": "PARK"
+       },
+       {
+        "start": "A sunny park, low over the lawn. On the left and in the middle two magic legs as long and thin as stilts come down out of the top of the picture, in dark-gray trousers that end high above the knees: one foot in a brown leather shoe, one foot in a thick bright ORANGE sock. Between the two feet the young woman sits in the grass, seen from the front, a small sketchbook on her knees, a pencil in her right hand, looks straight up and laughs. On the right Biscuit sniffs at the toe of the brown shoe.",
+        "end": "She draws on; the dog's nose is on the shoe.",
+        "figures": [
+         "MAYA",
+         "BISCUIT"
+        ],
+        "place": "PARK",
+        "hero": false,
+        "seconds": 2.7,
+        "same": 29,
+        "near": "Biscuit sniffing at the toe of the brown shoe",
+        "camera": "near, still on it",
+        "act": "The camera holds still on it; nobody moves.",
+        "view": [
+         "middle",
+         "middle"
+        ]
        }
       ],
       "sound": {
@@ -1695,8 +1714,8 @@
         },
         {
          "what": "sniff",
-         "shot": 1,
-         "at": 3.4
+         "shot": 2,
+         "at": 0.8
         }
        ]
       }
@@ -1716,7 +1735,7 @@
       ],
       "shots": [
        {
-        "seconds": 4.9,
+        "seconds": 2.5,
         "start": "High in the blue sky over a green park, seen from the side. On the left, large, the young man, whole, lies flat on the air like a kite, his two ears by magic as large and wide as sails spread to both sides, his magic long thin legs stretched out behind him, the ORANGE sock at the very end; he laughs with his whole face. On the right the wide sky with small white clouds and, far below, the round top of a stone fountain.",
         "end": "He sails to the right and tips a little downward.",
         "act": "The camera goes slowly from the whole picture to its left side; nobody moves.",
@@ -1732,6 +1751,25 @@
         "place": "SKYP",
         "crowd": "on the green lawn below, a woman in a blue coat and a small sandy-colored dog, who run after his shadow",
         "from": "4.7"
+       },
+       {
+        "start": "High in the blue sky over a green park, seen from the side. On the left, large, the young man, whole, lies flat on the air like a kite, his two ears by magic as large and wide as sails spread to both sides, his magic long thin legs stretched out behind him, the ORANGE sock at the very end; he laughs with his whole face. On the right the wide sky with small white clouds and, far below, the round top of a stone fountain.",
+        "end": "He sails to the right and tips a little downward.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "SKYP",
+        "hero": false,
+        "crowd": "on the green lawn below, a woman in a blue coat and a small sandy-colored dog, who run after his shadow",
+        "seconds": 2.4,
+        "same": 31,
+        "near": "the bright orange sock at the very end of his long legs",
+        "camera": "near, still on it",
+        "act": "The camera holds still on it; nobody moves.",
+        "view": [
+         "middle",
+         "middle"
+        ]
        }
       ],
       "sound": {
@@ -1907,7 +1945,7 @@
         ],
         "place": "HALL",
         "wears": "blue and white striped pajamas, both feet bare",
-        "same": 33
+        "same": 35
        }
       ],
       "sound": {
@@ -2341,7 +2379,7 @@
          "MAYA"
         ],
         "place": "CLOUDS2",
-        "same": 42
+        "same": 44
        }
       ],
       "sound": {
@@ -2382,7 +2420,7 @@
          "MAYA"
         ],
         "place": "SKYT",
-        "same": 41
+        "same": 43
        }
       ],
       "sound": {
@@ -2600,7 +2638,7 @@
       ],
       "shots": [
        {
-        "seconds": 5.8,
+        "seconds": 2.9,
         "start": "A bedroom at night in warm lamp light, glowing BLUE paper planes all over the white bed. On the left, near, the young woman sits in the bed, seen from the front, two blue paper planes in her short dark hair, and holds up a large unfolded sheet of BLUE paper with both hands, its front turned to us: on it a big simple drawing of a young man's face with black curls and round glasses, a RED ROSE between his teeth. Over the upper edge of the sheet her eyes laugh. On the right the wide open window, more blue planes in it.",
         "end": "She laughs so hard that the sheet is askew.",
         "act": "The camera goes slowly from its left side to its right side; nobody moves.",
@@ -2616,6 +2654,25 @@
         "place": "HERROOM",
         "wears": "soft pajamas in the same cobalt-blue",
         "from": "3.4"
+       },
+       {
+        "start": "A bedroom at night in warm lamp light, glowing BLUE paper planes all over the white bed. On the left, near, the young woman sits in the bed, seen from the front, two blue paper planes in her short dark hair, and holds up a large unfolded sheet of BLUE paper with both hands, its front turned to us: on it a big simple drawing of a young man's face with black curls and round glasses, a RED ROSE between his teeth. Over the upper edge of the sheet her eyes laugh. On the right the wide open window, more blue planes in it.",
+        "end": "She laughs so hard that the sheet is askew.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "HERROOM",
+        "hero": false,
+        "wears": "soft pajamas in the same cobalt-blue",
+        "seconds": 2.9,
+        "same": 51,
+        "near": "the drawing on the blue sheet, the red rose between his teeth",
+        "camera": "near, still on it",
+        "act": "The camera holds still on it; nobody moves.",
+        "view": [
+         "middle",
+         "middle"
+        ]
        }
       ],
       "sound": {
@@ -2651,7 +2708,7 @@
       ],
       "shots": [
        {
-        "seconds": 6.4,
+        "seconds": 3.2,
         "start": "Very near, in warm lamp light. On the left the face of the young woman, seen from the front, over the upper edge of a creased GRAY-BLUE sheet of paper that she holds with both hands. Her eyes are wide and shine, her eyebrows are drawn up in the middle, her lips are a little open. On the right, behind her, the dark blue window and one last paper plane on its sill.",
         "end": "She holds quite still.",
         "act": "The camera goes slowly from the whole picture to its left side; nobody moves.",
@@ -2667,6 +2724,25 @@
         "place": "HERROOM",
         "wears": "soft pajamas in the same cobalt-blue",
         "from": "3.8"
+       },
+       {
+        "start": "Very near, in warm lamp light. On the left the face of the young woman, seen from the front, over the upper edge of a creased GRAY-BLUE sheet of paper that she holds with both hands. Her eyes are wide and shine, her eyebrows are drawn up in the middle, her lips are a little open. On the right, behind her, the dark blue window and one last paper plane on its sill.",
+        "end": "She holds quite still.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "HERROOM",
+        "hero": false,
+        "wears": "soft pajamas in the same cobalt-blue",
+        "seconds": 3.2,
+        "same": 53,
+        "near": "her shining eyes over the edge of the gray-blue sheet",
+        "camera": "near, still on it",
+        "act": "The camera holds still on it; nobody moves.",
+        "view": [
+         "middle",
+         "middle"
+        ]
        }
       ],
       "sound": {
@@ -2699,7 +2775,7 @@
       ],
       "shots": [
        {
-        "seconds": 6.5,
+        "seconds": 3.2,
         "start": "Night, the front step of a small house, the lamp above the door lit. On the right the bright YELLOW front door stands wide open, warm light falls out of it, and in the door stands the young woman, seen from the front, both arms down, and smiles down at him. On the left on the step sits the young man, PINK paper planes in his black curls and all round him, and looks up at her over his shoulder. Beside him sits Biscuit, one PINK paper plane on his nose. More pink planes sink down out of the dark blue sky.",
         "end": "More pink planes lie round the three.",
         "act": "The camera goes slowly from its left side to its right side; nobody moves.",
@@ -2716,6 +2792,26 @@
         ],
         "place": "YELLOWDOOR",
         "from": "3.8"
+       },
+       {
+        "start": "Night, the front step of a small house, the lamp above the door lit. On the right the bright YELLOW front door stands wide open, warm light falls out of it, and in the door stands the young woman, seen from the front, both arms down, and smiles down at him. On the left on the step sits the young man, PINK paper planes in his black curls and all round him, and looks up at her over his shoulder. Beside him sits Biscuit, one PINK paper plane on his nose. More pink planes sink down out of the dark blue sky.",
+        "end": "More pink planes lie round the three.",
+        "figures": [
+         "MAYA",
+         "YOU",
+         "BISCUIT"
+        ],
+        "place": "YELLOWDOOR",
+        "hero": false,
+        "seconds": 3.3,
+        "same": 55,
+        "near": "Biscuit with one pink paper plane on his nose",
+        "camera": "near, still on it",
+        "act": "The camera holds still on it; nobody moves.",
+        "view": [
+         "middle",
+         "middle"
+        ]
        }
       ],
       "sound": {
@@ -2735,8 +2831,8 @@
         },
         {
          "what": "yap",
-         "shot": 1,
-         "at": 5.4
+         "shot": 2,
+         "at": 2.2
         }
        ]
       }
@@ -2758,7 +2854,7 @@
       ],
       "shots": [
        {
-        "seconds": 5.4,
+        "seconds": 2.7,
         "start": "Night, the front step of a small house, the lamp above the door lit. On the right the bright YELLOW front door stands wide open, warm light falls out of it, and in the door stands the young woman, seen from the front, both arms down, and smiles down at him. On the left on the step sits the young man, PINK paper planes in his black curls and all round him, and looks up at her over his shoulder. Beside him sits Biscuit, one PINK paper plane on his nose. More pink planes sink down out of the dark blue sky.",
         "end": "More pink planes lie round the three.",
         "act": "The camera goes slowly from its right side to its middle; nobody moves.",
@@ -2775,7 +2871,27 @@
         ],
         "place": "YELLOWDOOR",
         "from": "3.8",
-        "same": 51
+        "same": 55
+       },
+       {
+        "start": "Night, the front step of a small house, the lamp above the door lit. On the right the bright YELLOW front door stands wide open, warm light falls out of it, and in the door stands the young woman, seen from the front, both arms down, and smiles down at him. On the left on the step sits the young man, PINK paper planes in his black curls and all round him, and looks up at her over his shoulder. Beside him sits Biscuit, one PINK paper plane on his nose. More pink planes sink down out of the dark blue sky.",
+        "end": "More pink planes lie round the three.",
+        "figures": [
+         "MAYA",
+         "YOU",
+         "BISCUIT"
+        ],
+        "place": "YELLOWDOOR",
+        "hero": false,
+        "seconds": 2.7,
+        "same": 55,
+        "near": "the young man on the step, pink planes in his curls, looking up at her",
+        "camera": "near, still on it",
+        "act": "The camera holds still on it; nobody moves.",
+        "view": [
+         "middle",
+         "middle"
+        ]
        }
       ],
       "sound": {
@@ -3061,7 +3177,7 @@
          "YOU"
         ],
         "place": "BENCH",
-        "same": 57
+        "same": 63
        }
       ],
       "sound": {
@@ -3315,7 +3431,7 @@
          "BISCUIT"
         ],
         "place": "PATH",
-        "same": 63
+        "same": 69
        }
       ],
       "sound": {
@@ -3605,7 +3721,7 @@
          "GRUBB"
         ],
         "place": "MARKET",
-        "same": 69
+        "same": 75
        }
       ],
       "sound": {
@@ -3737,7 +3853,7 @@
         ],
         "place": "BRIDGER",
         "from": "2.12",
-        "same": 72
+        "same": 78
        }
       ],
       "sound": {
@@ -3801,7 +3917,7 @@
          "BISCUIT"
         ],
         "place": "HALL",
-        "same": 74
+        "same": 80
        }
       ],
       "sound": {
@@ -4066,7 +4182,7 @@
         ],
         "place": "HOME",
         "crowd": "the little sister and the young woman, who creep on all fours round a table",
-        "same": 79
+        "same": 85
        }
       ],
       "sound": {
@@ -4282,7 +4398,7 @@
          "MAYA"
         ],
         "place": "HALL",
-        "same": 83
+        "same": 89
        }
       ],
       "sound": {
@@ -4406,7 +4522,7 @@
          "BISCUIT"
         ],
         "place": "HALL",
-        "same": 86
+        "same": 92
        }
       ],
       "sound": {
@@ -4508,7 +4624,7 @@
         "hero": false,
         "figures": [],
         "place": "HALL",
-        "same": 89
+        "same": 95
        }
       ],
       "sound": {

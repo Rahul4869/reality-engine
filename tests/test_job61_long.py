@@ -81,3 +81,13 @@ def test_a_written_film_over_the_recipe_is_refused(p):
     for i in [k for k, x in enumerate(xs) if x.get("same") and not x.get("take") and not x["back"] and not x["clip"]][:more_n]: xs[i].pop("same")
     it = iter(xs); more = dict(fs, beats=[dict(b, shots=[next(it) for _x in b["shots"]]) for b in fs["beats"]])
     assert "recipe" in {c for c, _s in SPL.faults(dict(p, film=dict(p["film"], tries=1, script=more)))} and "recipe" not in {c for c, _s in SPL.faults(dict(p, film=dict(p["film"], tries=1)))}
+
+def test_film_twos_two_weak_places_cut_to_something_near_and_no_picture_stands_there_long():
+    """LONG_OPEN point 10: from 2:24 to 2:40 and 4:09 to 4:39 film two showed standing pictures where little happens. Now each of its pictures there is cut to a near shot of one thing in it (storytake: no picture is bought
+    for it): no picture stands there longer than 3.5 s, and the film is as long as before."""
+    with open(os.path.join(SPL.DOOR, "set-two.json"), encoding="utf-8") as f: q = SPL.read(json.load(f))
+    fs = q["film"]["script"]; xs = ST.shots(fs); t, long = 0.0, []
+    for k, x in enumerate(xs, 1):
+        if (144 <= t < 160 or 249 <= t < 279) and not x["clip"] and x["seconds"] > 3.5: long.append((k, round(t), x["seconds"]))
+        t += x["seconds"]
+    assert long == [] and round(SPL.planned(fs)[-1]["end"], 1) == 542.7 and len(SPL.drawn(fs)) == 80
