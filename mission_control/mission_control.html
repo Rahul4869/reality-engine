@@ -1062,6 +1062,7 @@ function partMoney() {
       <div class="row small"><span class="muted">${capv && spent != null ? Math.round(pct) + "% used" : ""}</span><span class="muted">${capv && spent != null ? inr(Math.max(0, capv - spent)) + " left" : ""}</span></div>
       ${[mp.length ? "" : m.all_in_line, m.reserve_line].filter(Boolean).map(x => `<p class="small muted">${esc(x)}</p>`).join("")}
       ${m.whole ? `<p class="small" style="margin:6px 0 0">${esc(m.whole)}</p>` : ""}
+      ${m.first_try ? `<p class="small muted" style="margin:6px 0 0">${esc(m.first_try)}</p>` : ""}
       ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div>${all}</div>
     <div class="blk">${balancesBlock()}</div><div class="blk">
     ${keys && keys.name ? `<div class="card"><div class="row"><div><span class="small muted">${ICON.key} Next key that ends</span><h3 style="margin:4px 0">${esc(keys.name)}</h3><p class="small muted">${esc(keys.renew || "")}</p></div>

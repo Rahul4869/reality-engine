@@ -316,6 +316,11 @@ def _whole_line():
     if n >= m: return f"Whole-story Shorts this month: the money carries all {m}." + ws9
     return f"Whole-story Shorts this month: the money carries {n} of {m}." + (f" Rs {x:,} a month for AI, services and GitHub's machines would carry all {m}." if x > 0 else "") + ws9
 
+def _first_try():
+    from whatifs import storytries as TRY
+    try: return TRY.line()
+    except Exception as e: log(f"dashboard: the line of the first tries was not read: {scrub(e)[:120]}", "WARN"); return ""
+
 def _money():
     from whatifs import governor as G
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
@@ -347,6 +352,7 @@ def _money():
             "read_line": whole.get("read", ""),
             "reserve_line": res_line,
             "lines": [{"label": k, "inr": round(v)} for k, v in sorted(lines.items(), key=lambda x: -x[1])], "revenue": rev,
+            "first_try": _first_try(),
             "whole": _whole_line(),                                                                     # PART B C10 hook: the whole-story line under the month's money
             "modes": _modes()}
 

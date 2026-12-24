@@ -306,9 +306,11 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
         if out := shut("other "): kept(); return out
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
+        from whatifs import storytries as TRY
         try: got = PICS.make(st, v["secs"], ep, wd)
         except PICS.Held as e: PICS.save(st, ep, wd); return stopped("FAILED", scrub(e)[:200])
         except Exception: PICS.save(st, ep, wd); raise
+        finally: TRY.note(ep, v)
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
         G.trial_clips_paid()
         try: made = film(st, v, pl, got, ep, wd)

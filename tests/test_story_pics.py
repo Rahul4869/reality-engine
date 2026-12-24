@@ -30,6 +30,7 @@ def eye(monkeypatch):
 
 class Maker:
     """A stand-in for one of the two makers: what it was asked, and what it does not bring home."""
+    CLIPS = ()
     def __init__(self, name, wd, gone=(), tries=False): self.name, self.wd, self.gone, self.tries, self.asked, self.rows, self.bought, self.closed, self.n = name, str(wd), set(gone), tries, [], [], [], 0, 0; self.film = type("F", (), {"told": 1.25})()
     def _file(self, key, ext):
         self.n += 1; p = os.path.join(self.wd, f"{self.name}_{key}_{self.n}.{ext}".replace("-", ""))
@@ -181,10 +182,10 @@ def test_a_second_try_that_is_worse_does_not_replace_the_first(road, eye):
     st = first(); k = ST.pictures(st)[1]; eye.says(f'The scene: "{scene(st, k)}"\n', bad("melted"), fine(faults=[{"kind": "melted", "what": "a"}, {"kind": "style", "what": "b"}])); by, go = road(st); r = go()
     mine = [p for p in by[0].bought if f"machine_{k}_" in p and p.endswith(".png")]; assert len(mine) == 2 and np.array_equal(np.asarray(Image.open(r["pictures"][k - 1])), np.asarray(Image.open(mine[0])))
 
-def test_a_faulty_clip_of_the_machine_never_goes_in_a_person_is_bought_a_thing_is_moved_by_code(road, eye):
+def test_a_faulty_clip_of_the_machine_never_goes_in_and_one_or_two_are_moved_by_code_never_bought_from_another_maker(road, eye):
     st = first(); who = ST.filmed(st)[2]; thing = next(k for k in range(1, len(ST.shots(st)) + 1) if k not in ST.filmed(st)); x = lambda k: ST.shots(st)[k - 1]
     for k in (who, thing): eye.says(f'{x(k)["start"]} -> {x(k)["end"]}'.replace('"', "'"), bad("hand"), bad("hand"), fine())
-    by, go = road(st); r = go(); assert [[w[0] for w in a[1]] for a in by[1].asked if a[0] == "clips"] == [[who]] and r["by_code"] == [thing]
+    by, go = road(st); r = go(); assert not [a for a in by[1].asked if a[0] == "clips"] and sorted(r["by_code"]) == sorted([who, thing]) and r["stood_in"] == [who]      # one clip maker a film (24 Dec 2026)
 
 
 # ------------------------------------------------------------------ who moves what

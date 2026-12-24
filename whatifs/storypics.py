@@ -397,7 +397,8 @@ def _again(words, said):
 def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
     """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft
     faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
-    best, note, tried = {}, {}, {}
+    from whatifs import samplekinds as SK, storytries as TRY
+    best, note, tried = {}, {}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else "clip_heygen_768_5s"); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS):

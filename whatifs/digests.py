@@ -139,6 +139,11 @@ def head(kind="daily", now=None):
             y = DS._yardstick(now)
             if y: lines.append(y)
         except Exception as e: log(f"the weekly head's yardstick line was not built: {scrub(e)[:120]}", "WARN")
+    if kind == "weekly" and loc.day <= 7:                                             # the month's first weekly message: how much of what was ordered was right at once (24 Dec 2026)
+        try:
+            from whatifs import storytries as TRY
+            if (ft := TRY.line(now)): lines.append(ft)
+        except Exception as e: log(f"the month's line of the first tries was not built: {scrub(e)[:120]}", "WARN")
     if kind == "weekly":                                                              # ONEPOST: a Reel no platform has confirmed for a day - one line, nothing to tap
         try:
             from whatifs import release as REL
