@@ -1121,7 +1121,8 @@ def end_db(path, units, sr=16000):
 def master(path, units, stems=None):
     """UPDATE 1 U14 + U15: the Short's mixed sound made ready, in place, with gain alone (the voice over the bed keeps its own balance):
     (1) no fade-out - when the last END_S s sit more than SHORT_END_WITHIN_DB under the speaking level, the sound after the last word is lifted (a
-    0.15 s ramp) to 1 dB inside it; (2) loudness - one gain to SHORT_LUFS integrated, lowered so the true peak stays at SHORT_TRUE_PEAK_DB or under.
+    0.15 s ramp) to 1 dB inside it, never so far that a sound in it peaks over what stood before it (25 Dec 2026, the shoe film: a hush at the very end
+    got +24 dB, and the squeak before it with it); (2) loudness - one gain to SHORT_LUFS integrated, lowered so the true peak stays at SHORT_TRUE_PEAK_DB or under.
     Each step only with its cell above 0; SOUND S2: the same lift and gain on each of `stems` (the mix's stem files), so they stay as the file got
     them. Returns {end_db, lufs, peak} as made (None where not measured). Never raises."""
     import soundfile as sf
@@ -1133,10 +1134,11 @@ def master(path, units, stems=None):
             tail = float(np.sqrt(np.mean(mono[-k:] ** 2))) + 1e-12; under = 20 * math.log10(sp / tail)
             if under > within:
                 g = 10 ** (min(END_LIFT_MAX_DB, under - within + 1.0) / 20.0); a = min(len(mono) - k, int(float(units[-1]["end"]) * r)); ramp = max(1, min(int(0.15 * r), len(mono) - a))
+                g = min(g, max(1.0, float(np.max(np.abs(mono[:a]), initial=0.0)) / (float(np.max(np.abs(mono[a:]))) + 1e-12)))
                 env = np.ones(len(mono)); env[a:a + ramp] = np.linspace(1.0, g, ramp); env[a + ramp:] = g
                 y = y * (env[:, None] if y.ndim > 1 else env); env_ = env
         if S("SHORT_LUFS", float) < 0:
-            sf.write(path, y.astype(np.float32), r); lu, pk = loudness(path)
+            sf.write(path, y.astype(np.float32), r, subtype="FLOAT"); lu, pk = loudness(path)      # FLOAT: what stands over full scale is measured, not cut off
             if lu is not None and pk is not None:
                 gain = min(S("SHORT_LUFS", float) - lu, S("SHORT_TRUE_PEAK_DB", float) - pk); y = y * 10 ** (gain / 20.0); gain_ = 10 ** (gain / 20.0)
         sf.write(path, y.astype(np.float32), r); done = True
@@ -1153,6 +1155,25 @@ def master(path, units, stems=None):
         except Exception as e:
             from whatifs.core import log; log(f"a stem of the Short's sound was not mastered with it ({str(e)[:120]}): check short_bed finds it apart from the file", "WARN")
     return out
+
+def under_peak(path, snd, total, keep=()):
+    """25 Dec 2026: the FINISHED file's true peak at SHORT_TRUE_PEAK_DB or under. The encoder puts peaks back that master took away (the shoe film: +0.8 dB); so its sound is encoded once more from `snd`, lower
+    by what it stands over, at most 3 times; the picture is copied, never made again. A file under it is not touched. keep = the output words of the file's maker. Returns the peak (None = not read). Never raises."""
+    from whatifs.core import log
+    want, cut, pk, tmp = S("SHORT_TRUE_PEAK_DB", float), 0.0, None, os.path.splitext(str(path))[0] + "_peak" + os.path.splitext(str(path))[1]
+    try:
+        if S("SHORT_LUFS", float) >= 0: return None
+        for k in range(4):
+            pk = loudness(path)[1]
+            if pk is None or pk <= want + 0.04 or k == 3: break
+            cut += pk - want + 0.1
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-i", str(snd), "-map", "0:v?", "-map", "1:a", "-af", f"volume={-cut:.2f}dB", "-t", f"{total:.2f}", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                            *keep, tmp], check=True, timeout=600); os.replace(tmp, path)
+        if pk is None or pk > want + 0.04: log(f"the finished Short's true peak is {'not read' if pk is None else f'{pk:g} dB, over {want:g}'}", "WARN")
+    except Exception as e:
+        log(f"the finished Short's true peak was not brought under {want:g} dB ({str(e)[:160]}): the file stays as it was", "WARN")
+        if os.path.exists(tmp): os.remove(tmp)
+    return pk
 
 
 # ------------------------------------------------------------------ the checks that read the MADE file

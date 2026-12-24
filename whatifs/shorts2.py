@@ -2049,6 +2049,8 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
     filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}{swell + ',' if swell else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
+    from whatifs import shortab as AB
+    AB.under_peak(out, snd, total, (*CLEAN, "-movflags", "+faststart"))      # 25 Dec 2026: the encoder's own peaks
     return out
 
 # ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made
