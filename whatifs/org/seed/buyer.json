@@ -1,8 +1,0 @@
-{
- "about": "The settings a buyer of the package must give before the first run; `python -m whatifs.cli setup --ask` asks them one by one. Each key is a key of DEFAULTS.",
- "questions": [
-  {"key": "CHANNEL_NAME", "ask": "What is the name of your channel, as a viewer sees it?", "example": "Your Channel Name"},
-  {"key": "OPERATOR_EMAIL", "ask": "Which e-mail address should the system write to?", "example": "you@example.com"},
-  {"key": "BUDGET_CEILING_INR", "ask": "What is the most the whole month may cost, in rupees, everything included?", "example": "5200"}
- ]
-}
