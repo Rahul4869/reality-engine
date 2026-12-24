@@ -55,12 +55,11 @@ def _shown(vid): return PUB.yt_read(vid).get("privacy")
 def _blocked(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "hd_blocked"]
 
 # ------------------------------------------------------------------ R22 (11): off until it is armed
-def test_the_gate_is_off_until_it_is_armed(setting):
-    """R22 (11): the shipped value is FALSE - a missed pack line, or a buyer's first install on GitHub's schedule alone, fails to "public at its upload,
-    as today", never to "every Short private for hours"; the older tests run with it off (`OLD_SCREENS`)."""
+def test_the_gate_ships_on_and_switched_off_a_video_is_public_at_its_upload(setting):
+    """24 Dec 2026: it ships TRUE, as the live Sheet has had it since 5 December: a new or a restored Sheet never falls back into the other way, on which a practice life stood still for 31.9 days. The older tests run with it off (`OLD_SCREENS`)."""
     from tests.conftest import OLD_SCREENS
-    assert core.DEFAULTS["HD_GATE_ON"][0] == "FALSE" and OLD_SCREENS["HD_GATE_ON"] == "FALSE"
-    setting("HD_GATE_ON", core.DEFAULTS["HD_GATE_ON"][0])
+    assert core.DEFAULTS["HD_GATE_ON"][0] == "TRUE" and OLD_SCREENS["HD_GATE_ON"] == "FALSE"
+    setting("HD_GATE_ON", "FALSE")
     vid = PUB.yt_upload("x/SHHD00.mp4", "T", "D", [], short=True, now=NOW)
     assert _sent_privacy(vid) == "public" and HG.row(vid) is None and _shown(vid) == "public"
 

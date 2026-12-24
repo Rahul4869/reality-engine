@@ -382,7 +382,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             if not PICS.keeps(ep, wd): return _ends(ep, key, now, f"nothing can be kept in Drive right now: no {after}picture paid", rec, "FAILED", {"skipped": "unkept"}, say("outside"))
         def stopped(status, why):
             SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {why}", rec, status, {"held": True}, (lambda: _told(ep, why, brk)) if publish else None)
-        PICS.back(st, wd)      # what an earlier try of this story had paid for
+        if PICS.back(st, wd) is False: return _ends(ep, key, now, "its paid pictures could not be read from Drive: nothing is bought twice", rec, "FAILED", {"skipped": "paid_unread"}, say("outside"))      # what an earlier try of this story had paid for
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
             if not os.path.exists(os.path.join(wd, PICS.BACK)):      # nothing of it is paid yet: its pictures may still be told anew

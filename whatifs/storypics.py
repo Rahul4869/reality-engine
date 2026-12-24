@@ -633,17 +633,19 @@ def spent(st):
     except Exception as e: log(f"the paid pictures' row was not closed ({scrub(e)[:120]})", "WARN")
 
 def back(st, wd):
-    """What an earlier try of this story paid for, on this job's disk; nothing when there is none. No row of it, or one whose archive is gone - the Sheet was put back to an older copy of itself: Drive is asked for the archive by its name."""
+    """What an earlier try of this story paid for, on this job's disk; nothing when there is none. No row of it, or one whose archive is gone - the Sheet was put back to an older copy of itself: Drive is asked for the archive by its name. False = there is one and it could not be read: then nothing is bought a second time (storyrun._run)."""
     from whatifs import storymask as MASK
     name = ST._name(st, ""); row = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None); fid = (row or {}).get("short_id") or ""
     if row and not fid: return      # its film was made
     try: new = next(iter(MASK._in_store(_archive(name))), "")
     except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); new = ""
+    if not new and not fid: return
     if new and fid and new != fid and (b := _pieces(fid, wd)) is not None and not b <= (_pieces(new, wd) or set()): new = ""      # a newer one that holds less, or does not open, never wins over the fuller one
     for f in dict.fromkeys(x for x in (new, fid) if x):      # the newest first: when the Sheet did not answer while the clips were kept, its row still names the archive without them
         if not _unpacked(f, wd): continue
         if f != fid: _paid_row(name, f); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
         return
+    return False
 
 def _pieces(fid, wd):
     """What the archive `fid` holds: its pictures, clips and sheets. None = it is gone or does not open."""
@@ -665,8 +667,9 @@ def _unpacked(fid, wd):
     try:
         PUB.drive_download(fid, z)
         with zipfile.ZipFile(z) as f: f.extractall(wd)
+        with open(os.path.join(wd, BACK)) as f: json.load(f)
         return True
-    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]}): it is made anew", "WARN"); return False
+    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]})", "WARN"); return False
     finally:
         if os.path.exists(z): os.remove(z)
 
@@ -730,7 +733,9 @@ def ahead_inr(st):
 def ahead(st, ep, wd):
     """A16 (24 Dec 2026): the pictures of a story that waits for its turn, made now by the bought maker of pictures alone, looked at as in its film and kept where that film looks first (back, paid). Its first picture, and what is
     drawn after it, stays the film's own: it is shown to a stranger (frame_zero). Returns how many are new; whatever stops it, what is whole is kept."""
-    os.makedirs(wd, exist_ok=True); back(st, wd); secs = [x["seconds"] for x in ST.shots(st)]; by = [StandIn(ep, wd)]; had, clips = paid(st, secs, wd); had.update(_whole(st, wd))
+    os.makedirs(wd, exist_ok=True)
+    if back(st, wd) is False: return 0
+    secs = [x["seconds"] for x in ST.shots(st)]; by = [StandIn(ep, wd)]; had, clips = paid(st, secs, wd); had.update(_whole(st, wd))
     _counted(by, st, ep, had, dict.fromkeys(ST.filmed(st))); c = _count(ep)      # its clips are not this job's: their money is no part of what it may spend (rest_inr, StandIn._may)
     after = lambda k: k == 1 or bool(ST.like(st, k)) and after(ST.like(st, k)); ks = [k for k in ST.pictures(st) if k not in had and not after(k)]
     try:

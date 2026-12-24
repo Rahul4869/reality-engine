@@ -96,3 +96,21 @@ def test_a_look_that_gets_no_answer_costs_none_of_the_other_clips_of_its_order(p
     bought = set(_asked(by, "clips")); assert len(bought) > 2; SP.save(st, "SHST", str(tmp_path / "wd")); monkeypatch.setattr(M, "ask_vision", look)
     new = tmp_path / "wd2"; new.mkdir(); SP.back(st, str(new)); by, _go = pics(st); r = SP.make(st, [2.0] * n, "SHS2", str(new)); again = set(_asked(by, "clips"))
     assert k in again and again & bought <= {j for j in bought if ST.seen(ST.shots(st)[j - 1]).replace('"', "'") == mark} and all(os.path.isfile(p) for p in r["clips"])
+
+@pytest.mark.parametrize("how", ["broken", "gone", "no answer", "no list in it"])
+def test_an_archive_that_cannot_be_read_ends_the_run_before_anything_is_paid(quick, monkeypatch, how):
+    """What was paid is not bought a second time because Drive has a bad minute: that start ends like any other stop from outside (after two of them the other stories go first)."""
+    from whatifs import publish as PUB
+    name = first()["id"]; quick.clear(); core.store().append(ST.TAB, [{"ts": core.iso(TR.NOW), "kind": SP.PAID, "id": f"{name}|{SP.PAID}", "short_id": "SHOLD_paid.zip", "note": "kept", "json": "{}"}])
+    if how == "broken": open(os.path.join(PUB._fake_drive(), "SHOLD_paid.zip"), "wb").write(b"half an archive")
+    if how == "no list in it":
+        import zipfile
+        with zipfile.ZipFile(os.path.join(PUB._fake_drive(), "SHOLD_paid.zip"), "w") as z: z.writestr("paid_1.png", b"x")
+    if how == "no answer": monkeypatch.setattr(PUB, "drive_download", lambda fid, path: (_ for _ in ()).throw(OSError("503")))
+    r = TR.go(); assert r["ok"] is False and r["skipped"] == "paid_unread" and [k for k, _x in quick] == ["story"]
+    row = TR._shorts()[0]; assert row["status"].startswith("FAILED (") and not SH.story_no(row) and next(x for x in ST.rows(SP.PAID))["short_id"] == "SHOLD_paid.zip"
+    core.store().update(ST.TAB, "id", f"{name}|{SP.PAID}", {"short_id": ""}); quick.clear(); assert TR.go(now=TR.NOW + TR.H(24))["ok"] and "pictures" in [k for k, _x in quick]
+
+def test_pictures_made_ahead_are_not_bought_again_when_the_archive_cannot_be_read(pics, eye, tmp_path, monkeypatch):
+    st = first(); by, _go = pics(st); monkeypatch.setattr(SP, "StandIn", lambda ep, wd: by[0]); monkeypatch.setattr(SP, "back", lambda *a: False)
+    assert SP.ahead(st, "SHA1", str(tmp_path / "wd")) == 0 and _asked(by, "pictures") == []
