@@ -755,7 +755,16 @@
  "first_frame": "TOMORROW'S PHOTOS / ALREADY ON YOUR PHONE",
  "thumb": {
   "shot": 1,
-  "words": "TAKEN TOMORROW"
+  "words": "NOT YET",
+  "thing": "the sunny photo on the phone: a laughing stranger kisses him",
+  "picture": "Only a phone, held by a thumb at its edge, fills the picture, all dark round it. On its screen a bright sunny photo: the young man, eyes shut tight, and the mayor, a big laughing stranger, who kisses his cheek. Where a photo has its date stands large: NOT YET.",
+  "figures": [
+   "YOU",
+   "MAYOR"
+  ],
+  "part": "a thumb at the edge of the phone and the two people in the photo",
+  "camera": "close, from the front",
+  "place": "a dark bedroom at midnight, lit by the phone alone"
  },
  "other_sock": {
   "shot": 12,

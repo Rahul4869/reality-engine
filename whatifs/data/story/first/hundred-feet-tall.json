@@ -44,7 +44,7 @@
   {
    "say": "You sit up. Your roof comes with you.",
    "screen": "",
-   "picture": "A sunny street of small cream houses. Huge, waist up: the young man sits up out of one house, its red tiled roof on his black curls like a hat; the next houses reach his elbows."
+   "picture": "A sunny street of small cream houses. Huge in the middle, waist up: the young man sits up out of one house, its red tiled roof on his black curls like a hat, chin up, proud; close on both sides of him the chimneys of the next houses reach his elbows."
   },
   {
    "say": "You sit up. Your roof comes with you.",
@@ -110,7 +110,7 @@
    "shots": [
     {
      "seconds": 3.0,
-     "start": "A sunny street of small cream houses. Huge, waist up: the young man sits up out of one house, its red tiled roof on his black curls like a hat; the next houses reach his elbows.",
+     "start": "A sunny street of small cream houses. Huge in the middle, waist up: the young man sits up out of one house, its red tiled roof on his black curls like a hat, chin up, proud; close on both sides of him the chimneys of the next houses reach his elbows.",
      "end": "The red roof sits high on his head, his cardigan is pulled straight and his chin is up.",
      "act": "He pushes up, so the roof rises on his head, and he pulls his cardigan straight with both hands, elbows out, chin up, as if the roof were a hat he had chosen.",
      "camera": "low, from the front, a slow push in",
@@ -791,8 +791,14 @@
  ],
  "first_frame": "YOU'RE 100 FEET TALL / THE ROOF CAME TOO",
  "thumb": {
-  "shot": 2,
-  "words": "100 FEET TALL"
+  "shot": 1,
+  "words": "",
+  "thing": "the giant with the red roof on his head like a hat between small houses",
+  "crop": {
+   "x": 0.5,
+   "y": 0.48,
+   "w": 0.94
+  }
  },
  "other_sock": {
   "shot": 9,

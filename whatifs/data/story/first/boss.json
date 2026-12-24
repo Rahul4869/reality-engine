@@ -782,8 +782,16 @@
  ],
  "first_frame": "YOUR OLD BOSS / NOW TAKES ORDERS",
  "thumb": {
-  "shot": 11,
-  "words": "HE BRINGS COFFEE"
+  "shot": 1,
+  "words": "YES SIR",
+  "thing": "him on the pink flamingo ring and the boss's arm with the pad",
+  "picture": "A glass office full of turquoise water, seen from just over the water. In front, huge, the young man lies on a pink flamingo ring in his MOSS-GREEN cardigan, hands behind his head, smiling. Beside him only the boss's sour face and one arm stick out of the water; the arm holds a white pad up to us, on it in thick pencil: YES SIR.",
+  "figures": [
+   "YOU",
+   "GRUBB"
+  ],
+  "camera": "from the front, near",
+  "place": "a glass meeting room full of turquoise water"
  },
  "other_sock": {
   "shot": 9,

@@ -4,7 +4,7 @@
 from __future__ import annotations
 import datetime as dt, json, os, re, shutil, subprocess, tempfile
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
-from whatifs import storylift as LIFT, storyshort as ST, storysound as SS
+from whatifs import storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
 MEAN = {"pictures": 8, "clips": 7, "people": 2, "seconds": 45.0}      # the size rule (storyshort.PICTURES, CLIPS): what a story is priced at before it is written
@@ -16,7 +16,6 @@ STILL_MOST = 60.0                       # per cent of the film in which nothing 
 SOFTEST_LUFS = -22.0                    # softer than this a finished film is hardly heard on a phone: held
 QUIET_DB = 12.0                         # a silence of the story lies at least so far under its voices
 TOPIC_S, TOPIC_END_S, TOPIC_MOST = 4.0, 3.0, 8      # the small line of the film's own topic words: so long from the first frame, so long before the end, so many words at most (ruling 13)
-COVER_WORDS = 3                 # the most words on a cover
 MAKE_MIN = 55                           # the least time its pictures, clips, film and checks need. THE SUM: about 35 pictures at 44 to 68 s and 26 clips at 16 s on one machine each, the waits for them, 6 minutes for the film and its looks
 SLOT_AHEAD_H = 1.0                      # his card stands at least this long before its slot
 
@@ -51,6 +50,7 @@ def lines(base, shots=None, seconds=None):
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),
          ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
+    if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
     if S("STORY_FRAMES_ON", bool): L.append(ln("four_frames", "one cheap look at four stills of the finished film, no sound, no title: what is it about", 1, STRG.frames_inr(), "ai_writing", "", None, {"vision": 1}))
     if S("SHORT_ANSWERS_ON", bool):
@@ -75,7 +75,7 @@ def plan(st, v):
     """The Short's plan as every reader of it knows it (the footage, the learning's line map, the captions): one shot a cut of the voices' own clock, the words of the opening above it until the first cut."""
     from whatifs import formats as FMT
     own, must, f = set(ST.pictures(st)), set(ST.filmed(st)), FMT.SHORTS[FORM]
-    shots = [{"i": i, "beat": c["beat"] - 1, "start": c["start"], "end": c["end"], "slow": 1.0, "src": "picture" if i + 1 in own else "same", "type": "kling" if i + 1 in must else "still", "picture": x["start"], **({"near": True} if x.get("near") else {}), **({"lifted": n} if (n := LIFT.looks(x)) else {})}
+    shots = [{"i": i, "beat": c["beat"] - 1, "start": c["start"], "end": c["end"], "slow": 1.0, "src": "picture" if i + 1 in own else "same", "type": "kling" if i + 1 in must else "still", "picture": x["start"], **({"near": True} if x.get("near") else {}), **({"lifted": n} if (n := LIFT.looks(x)) else {}), **({"cover": n} if i == 0 and (n := COVER.pictures(st)) else {})}
              for i, (x, c) in enumerate(zip(ST.shots(st), v["clock"]))]
     return {"format": FORM, "story": True, "seconds": v["seconds"], "loop_at": v["seconds"], "scenes": [], "shots": shots, "promise": {"text": st["screen"]},
             "topic": {"text": topic_line(st), "at": [[0.0, TOPIC_S], [max(TOPIC_S, v["seconds"] - TOPIC_END_S), v["seconds"]]]}, "top_s": max(1.2, shots[0]["end"]), "premise": st["title"],
@@ -93,24 +93,25 @@ def swell(times, w, h, most=0.012, least_gap=0.35):
     return f"scale=w='2*trunc({w}*(1+{most}*({e}))/2)':h='2*trunc({h}*(1+{most}*({e}))/2)':eval=frame,crop={w}:{h}"
 
 def cover_of(st):
-    """(the shot whose picture is the cover, its words): ONE moment with one near face, from the first half so that it gives nothing of the end away, and at most COVER_WORDS words or none (the desk, 23 Dec 2026: nothing else on it)."""
-    if t := st.get("thumb"): return ST.base(st, t["shot"]), t["words"] if len(t["words"].split()) <= COVER_WORDS else ""      # the paper's own
+    """(the shot whose picture is the cover, the word its paper paints into that picture): the paper's own, else ONE moment with one near face, from the first half so that it gives nothing of the end away. Code prints no word on it (24 Dec 2026)."""
+    if t := st.get("thumb"): return ST.base(st, t["shot"]), t["words"] if len(t["words"].split()) <= COVER.WORDS else ""
     k, best = 0, (0, 1); own = set(ST.pictures(st))
     for i, b in enumerate(st["beats"], 1):
         for x in b["shots"]:
             k += 1; cam = x["camera"].lower(); near = 2 * ("very close" in cam) + ("close" in cam) + bool(re.search(r"\b(face|eyes)\b", x["start"].lower()))
             if k in own and len(x["figures"]) == 1 and 2 * i <= len(st["beats"]) and max(near, 0.5) > best[0]: best = (max(near, 0.5), k)
-    return best[1], st["screen"] if len(st["screen"].split()) <= COVER_WORDS else ""
+    return best[1], ""
 
 def cover_file(st, got, ep, wd):
-    """The film's cover, drawn by code: from the picture of its moment (cover_of), else once more from the film's own frame there (the middle of that shot's clip: no caption lies on it). "" = neither could be read."""
+    """The film's cover as code cuts it, before its check: from the picture of its moment (cover_of) and the place in it that its paper names, else once more from the film's own frame there (the middle of that shot's clip: no caption lies on
+    it). "" = neither could be read."""
     from whatifs import shorts2 as SH
-    k, words = cover_of(st); out = os.path.join(wd, "cover.jpg")
+    k, _word = cover_of(st); out = os.path.join(wd, "cover.jpg")
     def frame():
         p = os.path.join(wd, "cover_frame.png"); c = got["clips"][k - 1]
         subprocess.run(["ffmpeg", "-y", "-v", "error", "-ss", f"{_long(c) / 2:.2f}", "-i", c, "-frames:v", "1", p], check=True, timeout=120); return p
     for what, src in (("its picture", lambda: got["pictures"][k - 1]), ("the film's own frame", frame)):
-        try: return SH.cover(src(), words, out)
+        try: return SH.cover(COVER.cropped(src(), COVER.area(st), wd), "", out)
         except Exception as e: log(f"the cover of Short {ep} was not drawn from {what} ({scrub(e)[:100]})", "WARN", ep)
     return ""
 
@@ -426,7 +427,7 @@ def remix(ep, wd=None):
 
 def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
     """The film is made: kept with what it is made of, on record, on the ladder, and handed over - or held when it is broken. Bookkeeping never loses a paid film."""
-    from whatifs import brain as BR, ladder as LAD, opening as OPN, shorts2 as SH
+    from whatifs import brain as BR, ladder as LAD, opening as OPN, shorts2 as SH, stranger as STRG
     def try_(what, f, else_=None):
         try: return f()
         except Exception as x: log(f"Short {ep}: {what} ({scrub(x)[:120]}) - the Short is kept", "WARN", ep); return else_
@@ -436,6 +437,9 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
     try_("its brain tag was not written", lambda: BR.tag(ep, "short", title=st["title"], premise=st["title"], hook="story", sec=made["seconds"], lead=FORM, origin="story", arm=None, holdout=False))
     try_("its forecast was not written", lambda: BR.forecast(ep, "short", hook="story"))
     reviewed = try_("the count of reviewed Shorts was not read", lambda: sum(1 for r in SH._rows() if not SH._unmade(r) and not SH._kept(r)), 0)
+    if gf["ok"] and not SH._not_checked((g, gf)):      # its cover is finished, and paid, only for a film that goes out: a held one keeps the free cut
+        made["cover"], said = try_("its cover was not finished", lambda: COVER.finish(st, ep, wd, made["cover"]), (made["cover"], None))
+        if said: rec["stranger"] = try_("what was said of its cover was not written down", lambda: STRG.record(rec.get("stranger"), "cover", said), rec.get("stranger"))
     rec.update(SH._keep_master(ep, made["path"], made["cover"], now))
     from whatifs import dash as DS
     try_("its dashboard picture was not stored", lambda: DS.put_thumb(ep, made["cover"] or os.path.join(wd, "f0.png")))

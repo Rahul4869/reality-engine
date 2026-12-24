@@ -44,7 +44,7 @@
   {
    "say": "You jump out of bed. And you don't come down.",
    "screen": "",
-   "picture": "A bright morning sky over the town: the young man in pajamas shoots straight up out of his open window, arms wide, mouth open, a flame of orange light streaming from his ORANGE sock; the red roofs fall away."
+   "picture": "A deep blue morning sky over the town, seen from right below, foot first: huge in front his ORANGE sock, a flame of orange light roaring out of it like out of a rocket; above it, smaller, the young man in pajamas shoots straight up out of his open window, arms wide, mouth open, staring down at the sock; the red roofs fall away."
   },
   {
    "say": "You jump out of bed. And you don't come down.",
@@ -124,7 +124,7 @@
    "shots": [
     {
      "seconds": 3.6,
-     "start": "A bright morning sky over the town: the young man in pajamas shoots straight up out of his open window, arms wide, mouth open, a flame of orange light streaming from his ORANGE sock; the red roofs fall away.",
+     "start": "A deep blue morning sky over the town, seen from right below, foot first: huge in front his ORANGE sock, a flame of orange light roaring out of it like out of a rocket; above it, smaller, the young man in pajamas shoots straight up out of his open window, arms wide, mouth open, staring down at the sock; the red roofs fall away.",
      "end": "He is high above the town with his pajama jacket pulled straight and his chin up.",
      "act": "He jumps out of bed and does not come down, so he rises and pulls his pajama jacket straight with both hands, elbows out, chin up, as if he had meant to fly.",
      "camera": "low, from below, a slow push in",
@@ -690,8 +690,14 @@
  ],
  "first_frame": "YOU WOKE UP / WITH A HERO'S POWERS",
  "thumb": {
-  "shot": 4,
-  "words": "YOUR OWN POWER"
+  "shot": 1,
+  "words": "",
+  "thing": "the orange sock that burns like a rocket",
+  "crop": {
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.94
+  }
  },
  "other_sock": {
   "shot": 14,

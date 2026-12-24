@@ -727,7 +727,15 @@
  "first_frame": "EVERY DELETED TEXT / JUST GOT SENT",
  "thumb": {
   "shot": 1,
-  "words": "ALL OF THEM?"
+  "words": "MISS YOU",
+  "thing": "the phone with the crossed-out message and its two bright blue ticks",
+  "picture": "Night. A plain phone fills the picture. On its screen one large gray message bubble, MISS YOU, crossed out with one thin line, a small trash can beside it; right under it two ticks glow bright blue. Behind the upper edge of the phone the young man's eyes, huge and round.",
+  "figures": [
+   "YOU"
+  ],
+  "part": "the upper half of the face, eyes and curls, behind the phone",
+  "camera": "close, from the front",
+  "place": "a small bedroom at night, one warm bedside lamp"
  },
  "other_sock": {
   "shot": 5,

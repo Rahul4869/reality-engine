@@ -68,12 +68,12 @@ def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, caps
     assert len(covers) == 1 and covers[0][1] == "" and covers[0][0] == made[0]["pictures"][10]      # the picture of shot 11, no words
 
 
-def test_a_cover_is_one_moment_with_one_near_face_and_at_most_three_words():
+def test_a_cover_is_one_moment_with_one_near_face_and_no_words():
     want = {"whole-day": 11, "deleted-messages": 7, "every-rule": 1, "tomorrows-photos": 1, "woke-up-with-powers": 8}
     for st in ST.first_list():
         k, words = STR.cover_of(st); assert (k, words) == (want[st["id"]], ""), st["id"]
         assert k in ST.pictures(st) and (len(ST.shots(st)[k - 1]["figures"]) == 1 or st["id"] == "every-rule")
-    st = first(); st["screen"] = "SHE FELT IT"; assert STR.cover_of(st)[1] == "SHE FELT IT"; st["screen"] = "SHE FELT ALL OF IT"; assert STR.cover_of(st)[1] == ""      # four words and more are left out, never cut
+    st = first(); st["screen"] = "SHE FELT IT"; assert STR.cover_of(st)[1] == ""      # no word is printed on it by code (24 Dec 2026)
 
 # ------------------------------------------------------------------ the money, both ways (ruling 17)
 def _by(shots=None, seconds=None): return {x["key"]: x for x in CG.lines("short", fmt="D", shots=shots, seconds=seconds)}
