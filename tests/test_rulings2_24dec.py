@@ -17,3 +17,13 @@ def test_film_two_and_a_directed_film_keep_the_music_of_their_paper():
 def test_the_road_gives_a_directed_film_no_try(n, monkeypatch):
     st = dict(ST.read(raw()), id="by-hand", directed="by hand, 24 Dec 2026"); monkeypatch.setattr(ST, "films_n", lambda: n - 1); monkeypatch.setattr(ST, "untold", lambda now=None: dict(st)); monkeypatch.setattr(ST, "first_list", lambda: [dict(st)])
     sc = ST.story("SH1"); assert sc["story"].get("directed") and "music_from" not in sc["story"] and not any(x.startswith("music:") for x in sc["story_notes"])
+
+
+# ------------------------------------------------------------------ 2: FLOAT is film 2, STOP TIME film 3
+def test_float_is_told_second_and_stop_time_third(): assert json.loads(ST._file("first.json"))["stories"][:4] == ["shoes.json", "float.json", "stop-time.json", "invisible.json"]
+
+def test_shoes_keeps_its_recordings_and_float_has_others_and_none_twice():
+    kin = {x["of"] for x in SS.library().values() if x.get("of")}; assert {"gasp", "breath_in", "breath_out", "sigh"} <= kin
+    assert all(SS.recording(k, "shoes") == k for k in kin)      # its film was made with the first of each
+    assert all(SS.recording(k, "float") == f"{k}_2" for k in kin) and all(SS.recording(k, "stop-time") == f"{k}_3" for k in kin)
+    heard = {h["what"] for b in json.loads(ST._file("first/float.json"))["beats"] for h in b["sound"]["hits"]}; got = [SS.recording(n, "float") for n in sorted(heard)]; assert len(got) == len(set(got))

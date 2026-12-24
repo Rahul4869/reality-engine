@@ -312,5 +312,5 @@ def test_no_two_films_share_a_title_a_question_or_a_power():
     for key in ("title", "own_question", "power"): assert len({st[key] for st in films}) == len(films), key
 
 def test_the_list_is_shoes_and_then_the_fifteen_in_the_order_of_showing_and_none_waits():
-    d = json.loads(ST._file("first.json")); order = ["shoes"] + FIFTEEN + ["shadow", "fly-unseen"]; assert d["stories"] == [n + ".json" for n in order] and d["waiting"] == [] and [st["id"] for st in first_list()] == order
+    d = json.loads(ST._file("first.json")); order = ["shoes", "float", "stop-time"] + FIFTEEN[2:] + ["shadow", "fly-unseen"]; assert d["stories"] == [n + ".json" for n in order] and d["waiting"] == [] and [st["id"] for st in first_list()] == order
     assert d["note"].endswith("dreams.json and she-feels-it.json are not told.")
