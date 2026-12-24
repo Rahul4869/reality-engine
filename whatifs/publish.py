@@ -217,13 +217,15 @@ def on_channel(title, since=None):
     return unheld(title, since)[0]
 
 def uploads():
-    """The channel's last 50 uploads, newest first: [(id, title, when it was published)]. Raises when they cannot be read."""
+    """The channel's last 50 uploads, newest first: [(id, title, when it was published)]. Raises when they cannot be read. A channel that has no film has no list either: YouTube answers 404 playlistNotFound
+    (its tracker, issue 252506302), and the first film of a new channel would wait for ever. That 404 is an empty channel only when the channel itself counts no video; it also comes by mistake (issue 581922005)."""
     if FAKE: return _fake_uploads()
     def ask(what, **q):
         r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
+        if r.status_code == 404 and none and "playlistNotFound" in r.text: return []
         if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
-        return r.json()["items"]
-    pl = ask("channels", part="contentDetails", mine="true")[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+        return r.json().get("items") or []
+    none = False; ch = ask("channels", part="contentDetails,statistics", mine="true")[0]; pl = ch["contentDetails"]["relatedPlaylists"]["uploads"]; none = str((ch.get("statistics") or {}).get("videoCount")) == "0"
     return [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)]
 
 def unheld(title, since=None):

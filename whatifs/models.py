@@ -159,7 +159,7 @@ _NO_CACHE = set()                 # v9: models that rejected a cache_control blo
 EFFORT_RUN = {}                   # v9: per-episode effort override for the A/B test {episode: {task: level}}
 
 class Declined(Exception):
-    """The model declined (stop_reason 'refusal'). Asking the same model again would be paid twice for the same answer: the next model is used instead."""
+    """The model declined (Claude: stop_reason 'refusal'; Google: GEM_REFUSES). Asking the same model again would be paid twice for the same answer: the next model is used instead."""
 
 # ---------------------------------------------------------------- v8.11: routing by capability (K90)
 # Each writers'-room role -> (chain, effort class). Creative generation and judgment: Opus. The script itself: SCRIPT_MODEL (opus | fable).
@@ -703,6 +703,7 @@ def _gem_in_most(system, prompt, images=None, video=None, parts=None):
     kinds = [m for m, _b in (images or [])] + [str((p.get("inlineData") or p.get("inline_data") or {}).get("mimeType") or "") for p in (parts or []) if "text" not in p]
     return n + sum(18000 if k.startswith("video") else 1120 for k in kinds) + (300 * int(video[1]) if video else 0)
 
+GEM_REFUSES = ("SAFETY", "RECITATION", "BLOCKLIST", "PROHIBITED_CONTENT", "SPII", "LANGUAGE")      # Google's page of generateContent: the finishReasons that end an answer for what it says (24 Dec 2026)
 MEDIA_ROADS = {"low": "MEDIA_RESOLUTION_LOW", "high": "MEDIA_RESOLUTION_HIGH"}      # JOB 51 (21 Dec): the media resolution a video call may ask; any other road sends none (Google's default, which for Gemini 3 video is the same 70 tokens a frame as low)
 def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, images=None, episode=None, video=None, parts=None, think=None):
     _learn_door()                                                  # the wire itself, as in _post
@@ -740,6 +741,8 @@ def _gemini(role, system, prompt, max_tokens, temperature, search, want_json, im
     chunks = [x.get("web") or {} for x in ((c.get("groundingMetadata") or {}).get("groundingChunks") or []) if isinstance(x, dict)]
     _note_call("gemini", answered, mid, usd, (), [{"url": str(w.get("uri") or ""), "title": str(w.get("title") or "")[:200], "page_age": ""} for w in chunks if w.get("uri")])
     if str(c.get("finishReason", "")).upper() == "MAX_TOKENS": raise Truncated(f"Gemini {role} reply was cut at {body['generationConfig']['maxOutputTokens']} tokens")          # FIX-V5c (CODEREVIEW_V5_2 4): noted first - a cut reply was charged above, and its caller spends that charge
+    no = str((j.get("promptFeedback") or {}).get("blockReason") or "") or (str(c.get("finishReason") or "").upper() if str(c.get("finishReason") or "").upper() in GEM_REFUSES else "")
+    if no: raise Declined(f"Gemini {role} declined this request ({no})")      # code 200 with no text or half of one: never an answer
     return "".join(p.get("text", "") for p in c.get("content", {}).get("parts", []))
 
 MAINTENANCE_JOBS = ("trends", "learn", "brief", "research", "money", "setup", "voices")     # may use the small reserve above the cap (policy guard, learning)
@@ -1303,7 +1306,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
                 else: txt = _gemini(r, str(system), pr, max_tokens, 0.2, False, True, episode=episode, parts=_watch_parts(views, pr, caption), think=think)
             except Exception as e:
                 last = e
-                if _C.month_spend() == s0:                                                       # (1) unpaid: wait and ask the same attempt again
+                if _C.month_spend() == s0 and not isinstance(e, Declined):                                                       # (1) unpaid: wait and ask the same attempt again
                     if left:
                         w = left.pop(0); log(f"{task} via {r}: unpaid failure ({type(e).__name__}) - waiting {w}s and asking again", "WARN", episode); time.sleep(w); continue
                     log(f"{task} via {r}: unpaid failure ({type(e).__name__}) - the next model", "WARN", episode); break
