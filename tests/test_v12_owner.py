@@ -1667,7 +1667,7 @@ def test_a_repair_that_waits_for_him_is_one_tap_away(monkeypatch, setting):
     RP._tell_owner("whatifs/premise.py", why, "https://github.com/me/re/pull/7")
     assert "Open the change: https://github.com/me/re/pull/7" in rows()[0]["text"], rows()[0]["text"]
     RP._tell_owner("whatifs/preview.py", why)                                                            # no address known: today's words
-    assert "Pull requests tab" in rows()[-1]["text"]
+    assert "tab Pull requests" in rows()[-1]["text"]
     RP._tell_owner("whatifs/premise.py", why, "https://github.com/me/re/pull/8")                        # a second change of the same file, the same day, the same reason
     assert len(rows()) == 3 and "Open the change: https://github.com/me/re/pull/8" in rows()[-1]["text"], [r["text"][-60:] for r in rows()]
 

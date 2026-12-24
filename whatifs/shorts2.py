@@ -137,6 +137,18 @@ def _put(rec):
 
 def _unmade(r): return not _made(r)
 
+TRIAL_KEPT = "HELD (the trial film: the pipeline never posts it)"      # READ_69 (24 Dec 2026): whole and shown, posted by hand or not at all; its story counts as told
+
+def posted_by_hand(now=None):
+    """The trial film was posted by hand: its address stands in the yt_id cell of its row. It is a posted Short from here: its numbers are read like any other's. Returns how many. Asked by the tick, paused or not."""
+    from whatifs import ladder as LAD
+    n = 0
+    for r in _rows():
+        if str(r.get("status")) != TRIAL_KEPT or not (m := re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", str(r.get("yt_id") or "").strip())): continue
+        store().update("Specials", "id", r["id"], {"yt_id": m.group(1), "status": "POSTED"}); LAD.went_public(r["id"], m.group(1), now); n += 1
+        log(f"Short {r['id']}: the trial film was posted by hand; its numbers are read from now on", "INFO", r["id"])
+    return n
+
 def _kept(r):
     """K1/K3 (MEND list): a Short that was MADE and is KEPT - by the release rule ('HELD (<checks>)', specials.kept_status) or by the gate of its file
     ('FILE_HELD (<checks>)'). It is not posted, so it costs him no Short: the cadence treats it as a Short the short gate held (K3)."""
@@ -2852,7 +2864,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    one = next((r for r in _rows() if G.trial_row(r) and _made(r) and not _kept(r)), None) if rehearse else None
+    one = next((r for r in _rows() if G.trial_row(r) and _made(r) and (not _kept(r) or r.get("status") == TRIAL_KEPT)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     from whatifs import storyshort as STY
     if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road

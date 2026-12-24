@@ -1077,6 +1077,7 @@ def rule(sid, word=False):
     if not row: return "it is not on record"
     if not str(row.get("made") or "").strip(): return "it was never made"
     if str(row.get("status") or "").startswith("HELD (his word"): return "you said Don't publish"
+    if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
         names = _names_in(ck) if ck.lower().startswith(WORD) else _names_in(row.get("status"))
@@ -1125,6 +1126,8 @@ def approved(sid, kept_ok=False):
     row = _short_row(sid)
     if not row: return f"{sid} not found"
     if _busy(records(sid)): return f"{sid} is approved and waits: {_left_alone(sid, row)['waiting']}"      # a tick is sending it at this moment: his tap changes nothing on its records
+    from whatifs import shorts2 as SH
+    if row.get("status") == SH.TRIAL_KEPT: return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
     now = now_utc(); why = rule(sid, word=kept_ok)
     if why:
         log(f"Short {sid} is not posted on a tap: {why} (the release rule, K13)", "WARN", sid)

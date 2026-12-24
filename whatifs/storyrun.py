@@ -359,6 +359,12 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
     SH._put(rec)
     try_("its ladder step was not written", lambda: LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"]["units"])))
     if not gf["ok"]: rec.update(SH._file_hold(rec, gf, publish))
+    elif ep in SH._TRIAL:
+        rec["status"] = SH.TRIAL_KEPT; SH._put(rec); fid = str(rec.get("file") or "").replace("drive:", "")
+        def card():
+            from whatifs import notify as NT
+            NT.send("special_held", f"The trial film '{st['title']}' is made and passed its checks. The pipeline never posts it by itself, also not after your Resume. Nothing for you to do." + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=ep, dedupe_key=f"special|{ep}")
+        try_("the line about the trial film was not sent", card)
     elif publish: rec.update(SH._hand_over(rec, sc, made["path"], made["cover"], reviewed, now, gates=(g, gf)))
     if key: LAD.order_done(key, ep, now, kept=str(rec.get("status")) if SH._kept(rec) else "")
     log(f"Short {ep} (a story; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): {st['title']} -> {rec['status']}", episode=ep)

@@ -509,8 +509,12 @@ def save(st, ep, wd, shelf=True):
     except Exception as e: log(f"Short {ep}: what was paid for the stopped film was not kept ({scrub(e)[:120]}): its next try pays for it again", "WARN", ep)
 
 def _paid_row(name, fid):
+    from whatifs import publish as PUB
     from whatifs.core import store
-    if any(r["id"] == f"{name}|{PAID}" for r in ST.rows(PAID)): store().update(ST.TAB, "id", f"{name}|{PAID}", {"short_id": fid})
+    was = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None)
+    if was:
+        store().update(ST.TAB, "id", f"{name}|{PAID}", {"short_id": fid})
+        if fid and was.get("short_id"): PUB.drive_delete(was["short_id"])      # the older archive of the same film: the newer one holds all of it
     elif fid: store().append(ST.TAB, [{"ts": iso(), "kind": PAID, "id": f"{name}|{PAID}", "short_id": fid, "note": "the pictures and clips of a film that was stopped, for its next try", "json": "{}"}])
 
 def spent(st):
@@ -619,6 +623,7 @@ def make(st, secs, ep, wd):
         pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
+        if [k for k in pics if k not in had]: save(st, ep, wd)      # paid: kept at once, a job that is cut off before its clips leaves them to the next try (24 Dec 2026)
         stood = [k for k in range(1, n + 1) if ST.base(st, k) in gone]
         _spare(stood, gone); held = list(stood)
         files = []
@@ -643,6 +648,7 @@ def make(st, secs, ep, wd):
         if _many_spared(stood + list(no)) and none() and not c["anew"]:
             from whatifs import shorts2 as SH2
             raise Held(f"{SH2.WAITS}: its clips did not all come: {_whys(no)}")
+        if [k for k in done if k not in shot]: save(st, ep, wd)
         stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
         _spare(stood, {**gone, **no})
         out, code = [], []; ends = {}      # ends: up to which second of its clip each shot was seen
