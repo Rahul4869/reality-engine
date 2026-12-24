@@ -7,17 +7,27 @@ KIND = "budget_all"
 CHOICE = "BUDGETALL 20000"
 BUTTON = ("Set Rs 20,000/month", CHOICE)                # 19 characters: whole on WhatsApp's 20
 ALL_IN = "13500"                                        # his Rs 20,000 less Gemini Ultra's Rs 6,500 (item 830)
-GH_MOST = {True: "250", False: "2790"}                  # help desk 3 ruling 8.3 (19 Dec 2026; item 892): GitHub's month most follows the ONE visibility read - Rs 250 while the code is public (its standard machines cost nothing), Rs 2,790 while private or unread. JOB 34A A1: 2,790 = the plan's bad case 2,357 x 117 / 99 = 2,786 -> 2,790
+GH_MOST = {True: "250", False: "2000"}                  # help desk 3 ruling 8.3 (item 892): GitHub's month most follows the ONE visibility read - Rs 250 while the code is public (its standard machines cost nothing). Private: Rs 2,000 (24 Dec 2026, help desk 4: a full month of work was measured at about Rs 980, at worst 1,930; it was 2,790 from an older estimate)
+GH_WAS = ("2790",)                                      # what his tap wrote for a private code before: a set of its own hand too, so the cells move on by themselves
 
 
-def cells(public="read"):
+def _private_most(now=None):
+    """GitHub's most in the running month while the code is private: the whole figure, in the month it turned private (REPO_PRIVATE_FROM) only for the days from then on; the other days cost what a public month does."""
+    import calendar
+    now = now or _clock(); d = str(S("REPO_PRIVATE_FROM") or "")
+    if d[:7] != now.strftime("%Y-%m") or not d[8:10].isdigit(): return int(GH_MOST[False])
+    n = calendar.monthrange(now.year, now.month)[1]; return _share(n - int(d[8:10]) + 1, n)
+
+def _share(days, n): a, b = int(GH_MOST[True]), int(GH_MOST[False]); return -(-(a * n + (b - a) * days) // (10 * n)) * 10      # up to the next ten rupees
+
+def cells(public="read", now=None):
     """The five cells the tap writes (DUET/JOB26/TAP_FIGURES.md section 1: constants, never computed from spend). Ruling 8.3: GitHub's most follows
     machine_time.repo_public (read once a run; None = unread counts as private) and the cap cells are Rs 13,500 less it: public 250 / 13,250,
-    private 2,790 / 10,710."""
+    private 2,000 / 11,500, in the month of the flip only for its private days (_private_most)."""
     if public == "read":
         from whatifs import machine_time as MT
         public = MT.repo_public()
-    gh = GH_MOST[public is True]; cap = str(int(ALL_IN) - int(gh))
+    gh = GH_MOST[True] if public is True else str(_private_most(now)); cap = str(int(ALL_IN) - int(gh))
     return (("BUDGET_ALL_IN_INR", ALL_IN), ("GITHUB_MONTH_MOST_INR", gh), ("BUDGET_FLOOR_INR", cap), ("BUDGET_CEILING_INR", cap), ("ELEVEN_MONTH_USD", "20"))
 OVERRIDES = {"2026-12": "15203"}                        # the month the tap names stands at its own figure (the other keys of the cell are his and kept). JOB 34A A1: December = Rs 20,000 less GitHub's December most at Rs 117 (USD 41 x 117 = Rs 4,797), no cover held out (it was 13,140)
 DROPPED = ("2027-01",)                                  # JOB 34A A1: no January entry - the tap takes the push's own January figure out, so January reads the cells like every later month (it was 8,340)
@@ -84,7 +94,7 @@ def _github_most(mk):
     cell = int(round(max(0.0, S("GITHUB_MONTH_MOST_INR", float))))
     if done(): return cell
     from whatifs import machine_time as MT
-    return max(cell, int(GH_MOST[MT.repo_public() is True]))
+    return max(cell, int(dict(cells(MT.repo_public()))["GITHUB_MONTH_MOST_INR"]))
 
 def _read_at(at, now):
     from whatifs import notify as NT
@@ -276,10 +286,11 @@ def follow(now=None):
     """Ruling 8.3 ("by themselves"): after his tap GitHub's most and the two cap cells follow the run's ONE visibility read - only while the three
     hold one of the two sets the tap writes (a figure typed by hand is never moved; his Rs 13,500 is never moved). Returns the cells written."""
     if not done(): return ()
-    want = dict(cells()); keys = ("GITHUB_MONTH_MOST_INR", "BUDGET_FLOOR_INR", "BUDGET_CEILING_INR")
+    want = dict(cells(now=now)); keys = ("GITHUB_MONTH_MOST_INR", "BUDGET_FLOOR_INR", "BUDGET_CEILING_INR")
     cur = {k: str(S(k) or "").strip() for k in keys}
     if all(cur[k] == want[k] for k in keys): return ()
-    if not any(all(cur[k] == dict(cells(p))[k] for k in keys) for p in (True, False)):
+    gh = cur["GITHUB_MONTH_MOST_INR"]; own = {*GH_MOST.values(), *GH_WAS, *(str(_share(d, n)) for n in range(28, 32) for d in range(1, n + 1))}      # every figure code of ours ever wrote there
+    if gh not in own or any(cur[k] != str(int(ALL_IN) - int(gh)) for k in keys[1:]):
         log(f"the cells do not hold a set his tap writes ({json.dumps(cur)}) - the visibility read moves nothing", "WARN", public="the cells do not hold a set his tap writes - the visibility read moves nothing"); return ()
     moved = tuple(k for k in keys if cur[k] != want[k])
     for k in moved: set_setting(k, want[k])
