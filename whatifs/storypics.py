@@ -3,7 +3,7 @@
 # shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; one or
 # two whose fault stays go on from the shot before them (SPARED), more hold the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
 from __future__ import annotations
-import base64, contextlib, hashlib, io, itertools, json, math, os, re, shutil, threading, zlib
+import base64, hashlib, io, itertools, json, math, os, re, shutil, threading, zlib
 from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import S, cost, cost_mark, iso, log, scrub
 from whatifs import storycover as COVER, storyshort as ST
@@ -145,7 +145,7 @@ ASIDE = {"part": "Of a person only this is seen, and that is right: {}. Whatever
 LOOK = """You look for faults in one {what} of an animated story before it goes into a film. {shows}
 Do not judge by the first impression: go through {count}
 In it must be seen: {who}. The scene: "{scene}"
-{aside}Answer ONLY with this JSON: {{"count": "one line: {counted}", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"{moment}}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"}}
+{aside}Answer ONLY with this JSON: {{"count": "one line: {counted}", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"{moment}}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"{deed}}}
 The kinds: {limbs} = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. frame = the scene is right and only the camera stands nearer, higher or more to a side than the words say, or somebody is cut otherwise.{sign} text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
 
 SIGN = "THE SIGN of this film: {}: {}. Look for it by name. Where that part is in the picture it must be exactly so; where it is hidden or outside the picture nothing is wrong."
@@ -213,7 +213,7 @@ def look(path, st, k, sheet, ep):
     off |= set() if sign else {"sign"}
     aside = (f"{sign}\n" if sign else "") + (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
     ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
-                      moment=', "moment": <the number of the moment where it is seen best>' if clip else "", sign=" sign = the sign of the film is missing or otherwise." if sign else "",
+                      moment=', "moment": <the number of the moment where it is seen best>' if clip else "", deed=DEED_ASK if clip else "", sign=" sign = the sign of the film is missing or otherwise." if sign else "",
                       kinds=", ".join(i for i in HARD + SOFT + (CAMERA,) if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
     send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
     if cov := None if clip else COVER.asked(st, k, Image.open(path), len(send) + 1): ask += cov[0]; send.append(_b64(cov[1]))
@@ -231,6 +231,7 @@ def look(path, st, k, sheet, ep):
             log(f"Short {ep}: the look at the {'clip' if clip else 'picture'} of shot {k}: {'; '.join(told) or 'whole'}", "INFO", ep)      # every word of a look is kept: what it was wrong about is learned from here
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
             except (TypeError, ValueError): appeal = 0.0
+            if clip: _keep_deed(path, r.get("deed"), m)      # JOB 62 part 5: where the scene's deed begins and ends, from this same look
             return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160], **({"cover": said} if cov and (said := COVER.answer(r.get("cover"))) else {})}
     from whatifs import drift as DR, models as MO
     raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for" + (f" ({said[:120]})" if (said := DR.away(MO.vision_down())) else ""))
@@ -808,76 +809,45 @@ def _needs(st, k, secs):
     ln = ST.shots(st); own = secs[k - 1] / 2 if ln[k - 1].get("effect") == "slow" else 0.0
     return max([ST.used(st, k, secs) - own] + [secs[j - 1] for j, x in enumerate(ln, 1) if x.get("take") == "again" and ST.owner(st, x["same"]) == k])
 
-_SHOT = threading.local()          # JOB 62 part 5: the words of the shot whose clip is being fitted (storycut.shown); the call keeps its old shape
-
-@contextlib.contextmanager
-def shot_words(words):
-    was = getattr(_SHOT, "words", ""); _SHOT.words = words or ""
-    try: yield
-    finally: _SHOT.words = was
-
-def _fit(src, out, secs, most=QUICK, words="", ep=None):
+def _fit(src, out, secs, most=QUICK):
     """The clip as its shot shows it, written to `out`; `src` stays. A bought clip is always about five seconds and spreads its deed over all of them (SHOES, 24 Dec 2026: the film showed the first seconds of each, and the deed was cut off): the
     whole clip is played faster, `most` times at most; what is still too long is left out where the least moves, and with equal movement its last seconds stay. A clip about as long as its shot is not touched.
-    JOB 62 part 5: with the shot's own `words`, one cheap look names where its deed begins and ends, and the cut follows the deed (_start); no answer = the movement decides as before."""
+    JOB 62 part 5: where the look at this clip named its deed, the seconds that are shown hold the deed (_start)."""
     import subprocess
     from whatifs import shorts2 as SH2, storyrun as STR
     try:
         long, need = STR._long(src), secs + 0.1
         if long > secs + 0.25:
-            quick = min(most, long / need); keep = need * quick; at = _start(src, keep, words or getattr(_SHOT, "words", ""), ep) if keep < long - 0.1 else 0.0
+            quick = min(most, long / need); keep = need * quick; at = _start(src, keep) if keep < long - 0.1 else 0.0
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
     except Exception as e: log(f"a clip could not be fitted to its shot, its first {secs:.1f} s are shown ({scrub(e)[:120]})", "WARN")
     shutil.copyfile(src, out); return out
 
-DEED_N = 6                         # JOB 62 part 5: the moments of a clip on the one sheet of its deed's look
-DEED_LOOK = ("You see {n} moments of ONE short video clip, side by side on one sheet, in their order; the second of each is written on it. You know nothing else of it.",
-             'This clip should show: "{words}". At which second does that deed begin, and at which does it end? Answer ONLY with this JSON: {{"begins_s": <a number>, "ends_s": <a number>}}')
+DEED_ASK = ', "deed": {"begins": <the number of the moment at which what the scene says begins>, "ends": <the number of the moment at which it is done>}'      # JOB 62 part 5: asked in the clip's own look, never in a look of its own
+_DEEDS = {}                        # the deed of a clip by the fingerprint of its file: (begins, ends) in its seconds
 
-DEED_TOK = (1500, 250)             # an ESTIMATE: the one sheet (a picture at Gemini's full resolution, 1,120) and the words in, the two seconds out
+def _print(path):
+    with open(path, "rb") as f: return hashlib.sha256(f.read()).hexdigest()[:16]
 
-def deed_inr():
-    """What the deed's one look of a clip is planned at, in rupees (Flash's cells of the day)."""
-    from whatifs import models as M
-    i, o = M._flash_cells(); return round((DEED_TOK[0] * i + DEED_TOK[1] * o) / 1e6 * S("USD_INR", float), 2)
-
-def _deed(src, words, ep=None):
-    """ONE cheap look (Flash, one sheet of DEED_N moments with their seconds, the shot's own words): (begins, ends) of the deed in the clip's seconds, or None. Never raises, never buys."""
-    import base64, cv2, numpy as np
-    from whatifs import models as M
+def _keep_deed(path, said, m):
+    """The deed the look named, in moments 1 to m of frames(), as seconds of the clip, kept by the clip's fingerprint; an answer that cannot be read keeps nothing. Never raises."""
     try:
-        cap = cv2.VideoCapture(src); n, rate = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), cap.get(cv2.CAP_PROP_FPS) or 24.0; long = n / rate; tiles = []
-        for k in range(DEED_N):
-            t = long * (k + 0.5) / DEED_N; cap.set(cv2.CAP_PROP_POS_FRAMES, min(n - 1, int(t * rate))); ok, im = cap.read()
-            if not ok: cap.release(); return None
-            h = 320; im = cv2.resize(im, (max(1, round(im.shape[1] * h / im.shape[0])), h)); cv2.putText(im, f"{t:.1f} s", (6, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2); tiles.append(im)
-        cap.release(); sheet = base64.b64encode(cv2.imencode(".jpg", np.hstack(tiles))[1].tobytes()).decode()
-        a = M.ask_vision(DEED_LOOK[0].format(n=DEED_N), DEED_LOOK[1].format(words=" ".join(str(words).split())[:300]), [("image/jpeg", sheet)], episode=ep, roles=("gem_flash",))
-        b, e = float((a or {})["begins_s"]), float((a or {})["ends_s"])
-        return (b, e) if 0 <= b < e <= long + 0.25 else None
-    except Exception as x: log(f"a clip's deed was not looked at, it is cut where it moves most ({type(x).__name__}: {scrub(x)[:100]})", "WARN", ep); return None
+        import cv2
+        b, e = int((said or {})["begins"]), int((said or {})["ends"])
+        if not (1 <= b <= e <= m) or m < 2: return
+        cap = cv2.VideoCapture(path); long = cap.get(cv2.CAP_PROP_FRAME_COUNT) / (cap.get(cv2.CAP_PROP_FPS) or 24.0); cap.release()
+        _DEEDS[_print(path)] = (round((b - 1) * long / (m - 1), 3), round((e - 1) * long / (m - 1), 3))
+    except (KeyError, TypeError, ValueError, OSError): return
 
-def _start(src, keep, words="", ep=None):
-    """The second at which the `keep` seconds of the clip begin that the film shows: around its deed when one look found it (one look a clip, kept beside it: never asked twice), else _moves_at."""
-    import json as _js
-    if words:
-        mark = src + ".deed.json"; got = None
-        try:
-            if os.path.isfile(mark):
-                with open(mark, encoding="utf-8") as f: got = _js.load(f).get("deed")
-            else:
-                got = _deed(src, words, ep)
-                with open(mark, "w", encoding="utf-8") as f: _js.dump({"deed": list(got) if got else None}, f)
-        except (OSError, ValueError) as x: log(f"a clip's deed could not be kept ({scrub(x)[:80]})", "WARN", ep)
-        if got:
-            b, e = float(got[0]), float(got[1]); long = STR_long(src)
-            at = b if e - b >= keep else b - (keep - (e - b)) / 2
-            return round(max(0.0, min(at, max(0.0, long - keep))), 3)
+def _start(src, keep):
+    """The second at which the `keep` seconds of the clip that the film shows begin: around its deed where the clip's look named one (a deed longer than them from its start), else where it moves most (_moves_at)."""
+    try: got = _DEEDS.get(_print(src))
+    except OSError: got = None
+    if got:
+        from whatifs import storyrun as STR
+        b, e = got; at = b if e - b >= keep else b - (keep - (e - b)) / 2
+        return round(max(0.0, min(at, max(0.0, STR._long(src) - keep))), 3)
     return _moves_at(src, keep)
-
-def STR_long(src):
-    from whatifs import storyrun as STR
-    return STR._long(src)
 
 def _moves_at(src, keep):
     """The second at which the `keep` seconds of this clip begin that hold its movement: the latest ones that have nine tenths of the most."""
