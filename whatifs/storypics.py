@@ -335,7 +335,7 @@ class StandIn:
         try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
         except Exception as e:
             with _LOCK:
-                if isinstance(e, SL.Unsettled): _count(self.ep)["gone"].add((ext, kind, key))
+                if isinstance(e, SL.Unsettled) or SL.booked_inr() is not None: _count(self.ep)["gone"].add((ext, kind, key))
                 else: _count(self.ep)["spent"] -= p; _count(self.ep)["tried"].discard(("picture" if ext == "png" else "clip", key))      # nothing billed
             log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
         if SL.booked_inr() is not None:
@@ -362,7 +362,7 @@ class StandIn:
         from whatifs import shorts2 as SH2, storyrun as STR
         c = _count(self.ep); need = rest_inr(c["st"], dict(c, clip={}, by="", anew=True)); ok, why = STR.rest(self.ep, need)
         if not ok: raise Held(f"{SH2.WAITS}: its clips are made once more by one maker, about Rs {need:.0f}, and the money says no ({str(why)[:80]})")
-        self.order = [k for k in self.CLIPS if k != c["by"]] + [c["by"]] * (c["by"] in self.CLIPS); c.update(by="", anew=True); c["clip"].clear(); c["tried"] = {t for t in c["tried"] if t[0] != "clip"}
+        self.order = [k for k in self.CLIPS if k != c["by"]]; c.update(by="", anew=True); c["clip"].clear(); c["tried"] = {t for t in c["tried"] if t[0] != "clip"}
         c.update(most=c["spent"] + need, asked=True); log(f"Short {self.ep}: a maker left its clips half made: all of them are made by {self.order[0]}, about Rs {need:.0f}", "WARN", self.ep)
     def booked(self, item): pass
     def close(self): pass

@@ -79,14 +79,14 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     if not ok: raise RuntimeError(why)
     from whatifs import governor as G, outbook as OB
     ask = lambda: SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
-    with G.holding_usd(usd(kind), item(kind), k["provider"], ep):
+    with G.holding_usd(usd(kind), item(kind), k["provider"], ep):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
         r = ask()
         if kind == "pic_google" and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
-    if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
-    if r["state"] != "paid" or not r.get("data"):
-        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
-        raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
-    _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
+        if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
+        if r["state"] != "paid" or not r.get("data"):
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
+            raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
+        _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
     for last in (False, True):      # it is paid: written once more, and never called "nothing billed" (it would be bought again)
         try:
             with open(path, "wb") as f: f.write(r["data"])

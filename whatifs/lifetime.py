@@ -43,7 +43,7 @@ def _sources(yt_id, t, now):
     NOT HERE because YouTube's API does not give it (Analytics v2 metrics page and revision history, read 22 Dec 2026): how often a Short was SHOWN IN THE
     FEED, and Studio's "viewed against swiped away". engagedViews / views is another number (who played on past the first frame) and never stands for it."""
     from whatifs import brain as BR
-    day0 = (t - dt.timedelta(hours=BR.PACIFIC_H)).date()
+    day0 = BR.pacific_date(t)
     if core.FAKE:
         d = [[x["i"], int(x["views"]), int(x["engaged"])] for x in BR._short_days(yt_id, t, now) or []]
         return {"SHORTS": [[i, v * 4 // 5, e * 4 // 5] for i, v, e in d], "YT_SEARCH": [[i, v // 5, e // 5] for i, v, e in d]}
@@ -65,7 +65,7 @@ def _points(yt_id, t, sec, turn, now):
     from whatifs import brain as BR
     from whatifs.publish import gheaders
     if sec <= 3: return {}
-    p = {"ids": "channel==MINE", "startDate": (t - dt.timedelta(hours=BR.PACIFIC_H)).date().isoformat(), "endDate": now.strftime("%Y-%m-%d"), "filters": f"video=={yt_id}",
+    p = {"ids": "channel==MINE", "startDate": BR.pacific_date(t).isoformat(), "endDate": now.strftime("%Y-%m-%d"), "filters": f"video=={yt_id}",
          "metrics": "audienceWatchRatio", "dimensions": "elapsedVideoTimeRatio"}
     c = [(float(a), float(b)) for a, b in requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json().get("rows") or []]
     if not c or c[0][1] <= 0: return {}
@@ -179,7 +179,7 @@ def _read(row, marks, t, now, rows):
     if s["words"]: words = f"{words}. {s['words']}"
     if share_ok(sum(d[1] for d in table)):                                                   # 23 Dec 2026: who watched, beside the verdict - never a share of a handful of views
         from whatifs import hours as HR
-        who = HR.who_words(HR.who(y, (t - dt.timedelta(hours=BR.PACIFIC_H)).strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d")))
+        who = HR.who_words(HR.who(y, BR.pacific_date(t).strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d")))
         if who: words = f"{words}. {who}"
         if row.get("kind") == "short":                                                       # row 26: the second half of the stand-in for "who stayed" (standin); a refused request changes nothing
             try:

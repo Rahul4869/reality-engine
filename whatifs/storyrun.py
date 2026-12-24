@@ -208,7 +208,7 @@ def heard(made, units):
         def xcorr(s, m, lag_w):
             if len(s) < 2 or len(m) < len(s): return 0.0, 0
             s = s - s.mean(); m = m - m.mean(); es = float(np.dot(s, s))
-            if es < 1e-12: return 1.0, 0                        # a silent stem line has nothing to be missing from the finished file
+            if es < 1e-12: return 0.0, 0
             nfft = 1 << (len(m) + len(s) - 1).bit_length(); c = np.fft.irfft(np.fft.rfft(m, nfft) * np.conj(np.fft.rfft(s, nfft)), nfft)[:len(m) - len(s) + 1]
             cs = np.concatenate(([0.0], np.cumsum(m ** 2))); em = cs[len(s):] - cs[:-len(s)]
             r = np.where(em > 1e-12, c / np.sqrt(es * np.maximum(em, 1e-12)), 0.0); k = int(np.argmax(r)); return float(r[k]), k - lag_w
@@ -331,7 +331,14 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
     if no_way: log(f"Shorts: {no_way}", "WARN"); return {"ok": False, "skipped": "uploads", "why": no_way}
     order = {} if wait or rehearse else (SH.order_due(now) if episode_id else SH.extra_due(now)) or {}
     if not wait and not order and not force and not SH.cadence(now, skip_wait)[0] and not SH.hit_ahead(now): return {"ok": False, "skipped": "not due", "why": SH.cadence(now, skip_wait)[1]}
-    hit = None if wait or order or episode_id or rehearse else SH.planned_follow(now); brk = bool(order); draft = json.loads(wait["draft"]) if wait else {}
+    hit = None if wait or order or episode_id or rehearse else SH.planned_follow(now); brk = bool(order)
+    try:
+        draft = json.loads(wait["draft"]) if wait else {}
+        if wait and not (isinstance(draft["topic"], dict) and isinstance(draft["sc"]["story"], dict)):
+            raise ValueError("invalid voice draft")
+    except (ValueError, TypeError, KeyError):
+        sid = str(wait["id"])
+        return _ends(sid, "", now, "unreadable voice draft", wait, "FAILED", tell=lambda: _lost(sid, "voice"))
     ep = str(wait["id"]) if wait else str(episode_id or f"{(PU.EP_PREFIX if order.get('push') else 'BRK') if brk else 'SH'}{now:%Y%m%d%H%M}")
     key = str(draft["topic"].get("follow_of") or "") if wait else str((order or hit or {}).get("video_key") or "")
     if wait: quiet(draft, wait.get("title"))
@@ -395,18 +402,21 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             if st is not sc["story"] or eye["status"] == "missed": ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
-        kept = lambda: PICS.save(st, ep, wd, shelf=False)      # its first picture is paid: a film that stops before the others does not pay for it twice
+        kept = lambda shelf=True: PICS.save(st, ep, wd, shelf=shelf)
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
         except ST.Held as e:      # its words do not fit the film: told as a fault of its story, one card for all such films
-            kept(); SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
+            kept(False); SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
         except VO.NewVoiceOnce as e:
-            kept()
+            kept(False)
             if SH._voice_tries(rec) > len(SH.VOICE_WAIT_H):      # its last try: set aside, never spoken by another voice
                 from whatifs import eleven as EL; EL.short_unheard(ep, SH._voice_tries(rec))
                 return _ends(ep, key, now, "its voices could not be had", rec, "FAILED", {"skipped": "voice"})
             _broke(ep); r_ = SH._voice_wait(rec, sc, topic, {"level": "story"}, brk, e, now)
             return r_ or _ends(ep, key, now, "its voices could not be had and its story could not be kept", rec, "FAILED", {"skipped": "voice"}, say("voice"))
+        except Exception:
+            kept()
+            raise
         pl = plan(st, v); units = v["timeline"]["units"]; SH.step(ep, "gate", "1"); mine = PICS.free(ep, wd)
         for s in pl["shots"]: s["free"] = mine      # settled before its first picture, which has used a little of the credit since
         p_, c_ = PICS.paid(st, v["secs"], wd)
@@ -437,7 +447,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         except Exception: PICS.save(st, ep, wd); raise
         gf = judged(made, st, v, pl, rec, ep, wd)
         if not gf["ok"]: st, sc, made, gf = _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes)
-        PICS.spent(st); SH.step(ep, "file", "1" if gf["ok"] else "h")
+        SH.step(ep, "file", "1" if gf["ok"] else "h")
         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, planned=planned)
     except Exception as e:
         if rec.get("made") and any(r.get("id") == ep and SH._made(r) for r in SH._rows()): _broke(ep); log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
@@ -589,6 +599,8 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, pla
     try_("its dashboard picture was not stored", lambda: DS.put_thumb(ep, made["cover"] or os.path.join(wd, "f0.png")))
     if not SH._not_checked((g, gf)): rec["checks"] = "pass"
     SH._put(rec)
+    from whatifs import storypics as PICS
+    PICS.spent(st)      # only now: until its row stands, a retry must find what was paid
     from whatifs import notify as NOTE
     NOTE.close_key("special|lost|", "a Short was made again", prefix=True)
     try_("its ladder step was not written", lambda: LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"]["units"])))

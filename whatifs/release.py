@@ -293,7 +293,8 @@ def _shut(now):
     most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
     try: rs = records()
     except Exception as e: log(f"release: Release_Sheet could not be read ({scrub(e)[:120]}): treated as unknown until the next tick", "WARN"); return None
-    out = {str(r.get("id")): parse_iso(r.get("ts")) for r in rs if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(parse_iso(r.get("ts")))}
+    made = {r.get("id"): parse_iso(r.get("made")) for r in store().rows("Specials") if r.get("kind") == "short"}
+    out = {str(r.get("id")): parse_iso(r.get("ts")) for r in rs if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(made.get(r.get("id")) or parse_iso(r.get("ts")))}
     return {**{k: t for k, t in _unopened(now).items() if ok(t)}, **out}
 
 def shut_out(now=None):

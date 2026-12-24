@@ -62,7 +62,7 @@ def _unshown():
         r = rows[sid]; src = LIFE._js(r.get("sources")); late = any(int(k) >= 2 for k in LIFE._js(r.get("marks")))
         if LIFE._n(r.get("covered")) < 2 or not str(r.get("sources") or "").strip(): continue
         if src.get("SHORTS"): out.append((sid, sum(LIFE._n(d[1]) for d in src["SHORTS"]) < line))
-        elif late and n < line: out.append((sid, True))
+        elif late and LIFE.counted(r) < line: out.append((sid, True))
     return out
 
 def rest(now=None):
