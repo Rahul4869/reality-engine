@@ -664,3 +664,11 @@ def kids_check(vid, episode=None):
                       "We uploaded it as NOT made for kids. Check it in YouTube Studio; if you disagree, change the audience setting there.</p>")
         except Exception as e: log(f"kids alert not sent: {str(e)[:120]}", "WARN", episode)
     return mfk
+
+def kids_shorts(now=None):
+    """The same question for every Short in its first 7 days (24 Dec 2026): YouTube's own marking can come days after the upload; one alert a film."""
+    from whatifs.core import now_utc, parse_iso
+    now = now or now_utc()
+    for r in store().rows("Specials"):
+        t = parse_iso(r.get("ts"))
+        if r.get("kind") == "short" and r.get("yt_id") and t and (now - t).days < 7: kids_check(r["yt_id"], r["id"])

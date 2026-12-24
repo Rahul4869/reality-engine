@@ -1174,6 +1174,7 @@ def learn():
             if e9.get("yt_id") and t9 and now_utc() - t9 < dt.timedelta(days=7) and " True" not in str(e9.get("kids_check")):
                 k9 = CG.kids_check(e9["yt_id"], e9["episode_id"])
                 if k9 is not None: st.update("Episodes", "episode_id", e9["episode_id"], {"kids_check": f"{iso()} {k9}"})
+        CG.kids_shorts()
     except Exception as x: log(f"made-for-kids re-check skipped: {scrub(x)}", "WARN")
     try:                                                        # v9: the character bible reaches older Sheets by itself (idempotent)
         from whatifs import show as SHOW
