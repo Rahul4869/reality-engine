@@ -135,7 +135,7 @@ def seen(made, script, ep):
     try: m = FJ.measures(made["path"], script); m["still_pct"] = FJ.still_time(made["path"])
     except Exception as e: return f"the finished file could not be measured ({scrub(e)[:120]})", ""
     SH._STEPS_SEEN.setdefault(str(ep), {})["film"] = {k: m.get(k) for k in (*FJ.RECORD_ONLY, "still_pct")}
-    bad = [f"it is {m['length_s']:g} s long ({ST.least(ep):g} to {FJ.GATES['length_s'][1]:g})" if k == "length_s" else "it ends in a fade to dark, or its end could not be read" for k in FJ.held_gates(m) if ST.held(k, m, ep)]
+    bad = [f"it is {m['length_s']:g} s long ({ST.HOLD_S[0]:g} to {FJ.GATES['length_s'][1]:g})" if k == "length_s" else "it ends in a fade to dark, or its end could not be read" for k in FJ.held_gates(m) if ST.held(k, m)]
     bad += [f"it is {m['length_s']:g} s long: {ST.LEN_S[1]:g} s is the most for a story"] if ST.LEN_S[1] + 0.05 < m["length_s"] <= FJ.GATES["length_s"][1] else []
     bad += [f"nothing moves in {m['still_pct']:g} per cent of it"] if m["still_pct"] > STILL_MOST else []
     return "; ".join(bad), f"{m['length_s']:g} s, {m['cuts']} cuts, usual shot {m['median_shot_s']:g} s, still {m['still_pct']:g} per cent"

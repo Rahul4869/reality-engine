@@ -9,15 +9,17 @@ from whatifs.storyshort import cast, first_list      # as they ship (tests/conft
 
 EIGHT = ["shoes", "stop-time", "float", "take-back", "invisible", "hundred-feet-tall", "boss", "read-minds"]      # help desk 4, 24 Dec
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures the music runs through, the small line, who is drawn once for the film, the paper's rows
-    "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (47, 36.5, 13), (9, 11), "What If Your Shoes Gave Away Your Crush?", {"COLLEAGUE"}, [
+    "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (56, 43.9, 16), (11, 14), "What If Your Shoes Gave Away Your Crush?", {"COLLEAGUE"}, [
         ("NARRATOR", "Your shoes always point at the one you love."),
         ("NARRATOR", "And anyone can look down."),
         ("NARRATOR", "His point at the boss."),
+        ("NARRATOR", "The boss's point at his own picture."),
         ("NARRATOR", "So you walk past Maya like this."),
-        ("NARRATOR", "Then you do what nobody should do."),
-        ("NARRATOR", "You look at Maya's."),
+        ("NARRATOR", "You hide your foot in a bin."),
+        ("NARRATOR", "Then you look at Maya's."),
         ("NARRATOR", "They point at Tom. Of course. Tom."),
         ("NARRATOR", "Tom leaves."),
+        ("YOU", "Oh."),
         ("MAYA", "Don't.")]),
     "float": (("What If Every Lie Made You Float?", "What If You Floated Every Time You Lied?"), (48, 45.6, 21), (19, 21), "What If Every Lie Made You Float?", {"MOTHER", "FATHER", "GRANDMOTHER"}, [
         ("YOU", "Mmm! Delicious!"),
@@ -63,20 +65,19 @@ def test_every_line_is_the_papers_word_for_word_in_its_own_voice(n):
 @pytest.mark.parametrize("n", TWO)
 def test_it_is_long_enough_to_be_let_out_and_no_second_of_it_is_too_full(n):
     st = tale(n); sec = ST.seconds(st); assert (sum(ST._words(l["say"]) for l in ST.spoken(st)), sec, len(ST.shots(st))) == PAPER[n][1]
-    assert (ST.READY_S if n == "shoes" else FJ.GATES["length_s"][0]) + 0.3 <= sec <= 49 and sec == round(sum(x["seconds"] for x in ST.shots(st)), 1) and ST.shots(st)[0]["seconds"] >= ST.FIRST_S and max(x["seconds"] for x in ST.shots(st)) < 4.5      # a finished film under its least is held (storyshort.held); the words fit into the planned time
+    assert ST.LEN_S[0] + 0.3 <= sec <= 49 and sec == round(sum(x["seconds"] for x in ST.shots(st)), 1) and ST.shots(st)[0]["seconds"] >= ST.FIRST_S and max(x["seconds"] for x in ST.shots(st)) < 4.5      # a finished film under 40 s is held (storyshort.held); the words fit into the planned time
     assert len(ST.filmed(st)) <= int(core.DEFAULTS["STORY_CLIPS"][0]) and len(ST.pictures(st)) <= ST.PICTURES
 
 def test_the_first_film_pays_for_people_only_and_its_feet_are_moved_by_code():
-    """Six pictures and five clips: every picture without a face is laid together from drawn pieces (storylayer) and costs nothing."""
-    st = tale("shoes"); laid = [k for k in range(1, 14) if ST.laid(st, k)]; assert laid == [1, 3, 6, 7, 8, 9, 11, 13] and ST.pictures(st) == [2, 4, 5, 6, 10, 12] and ST.filmed(st) == [2, 4, 5, 10, 12] and all(ST.shots(st)[k - 1]["figures"] for k in ST.filmed(st))
+    """Eight pictures and seven clips: what no maker holds (feet that turn on the frame of the squeak, three things on one line) is laid together from drawn pieces (storylayer) and costs nothing."""
+    st = tale("shoes"); laid = [k for k in range(1, 17) if ST.laid(st, k)]; assert laid == [1, 3, 4, 8, 9, 10, 11, 13, 16] and ST.pictures(st) == [2, 5, 6, 7, 8, 12, 14, 15] and ST.filmed(st) == [2, 5, 6, 7, 12, 14, 15] and all(ST.shots(st)[k - 1]["figures"] for k in ST.filmed(st))
 
-def test_a_film_the_desk_has_timed_may_be_shorter_and_every_other_keeps_the_judges_line(monkeypatch, tmp_path):
+def test_a_finished_story_may_be_as_short_as_its_paper_and_every_other_short_keeps_the_judges_line(monkeypatch, tmp_path):
+    """The writer may go down to 42 s and the paper check down to 40: the finished film was held under 45, paid for and never shown (LESSONS_IN_CODE_24DEC.md, 3)."""
     from tests.test_story_run import GOODM, _judged
-    core.store().append(ST.TAB, [{"kind": "story", "id": "shoes", "short_id": "SHD1"}, {"kind": "story", "id": "found-by-itself", "short_id": "SHD2"}, {"kind": "story", "id": "shoes", "short_id": "SHJD"}])
-    def seen(ep, sec): monkeypatch.setattr(FJ, "measures", lambda p, script="": dict(GOODM, length_s=sec)); monkeypatch.setattr(FJ, "still_time", lambda p: 10.0); return STR.seen({"path": "x"}, "a b", ep)[0]
-    assert seen("SHD1", 36.5) == "" and "30 s long (33 to" in seen("SHD1", 30.0) and "59.5 s is the most" in seen("SHD1", 60.0) and "36.5 s long (45 to" in seen("SHD2", 36.5) and seen("SHD2", 46.0) == "" and "36.5 s long (45 to" in seen("SHD9", 36.5)
-    assert _judged(monkeypatch, tmp_path, {"length_s": 36.5})[0][0] == "pass" and _judged(monkeypatch, tmp_path, {"length_s": 30.0})[0][0] == "fail" and _judged(monkeypatch, tmp_path, {"length_s": 80.0})[0][0] == "fail" and _judged(monkeypatch, tmp_path, {"length_s": None})[0][0] == "fail"
-    st = tale("shoes"); assert "length" not in [c for c, _s in ST.faults(st)] and "length" in [c for c, _s in ST.faults(dict(st, id="found-by-itself"))]
+    def seen(sec): monkeypatch.setattr(FJ, "measures", lambda p, script="": dict(GOODM, length_s=sec)); monkeypatch.setattr(FJ, "still_time", lambda p: 10.0); return STR.seen({"path": "x"}, "a b", "SHD1")[0]
+    assert seen(43.0) == seen(40.0) == "" and "39 s long (40 to" in seen(39.0) and "59.5 s is the most" in seen(60.0) and "80 s long (40 to" in seen(80.0)
+    judged = lambda sec, **k: _judged(monkeypatch, tmp_path, {"length_s": sec}, **k)[0][0]; assert [judged(x) for x in (43.0, 39.0, 80.0, None)] == ["pass", "fail", "fail", "fail"] and judged(43.0, slate="s1") == "fail"
 
 @pytest.mark.parametrize("n", TWO)
 def test_it_has_two_titles_and_one_want_that_is_asked_early_and_answered_late(n):
@@ -119,9 +120,9 @@ def _frame(st, k, t): lay = ST.laid(st, k); return LAY.frame(lay, LAY.ground(LAY
 def test_in_shoes_the_line_is_one_picture_with_and_without_tom():
     """Her boots do not move by a hair while he walks out, and the bare line goes on in the very picture he has left."""
     import numpy as np
-    st = tale("shoes"); x = ST.shots(st); assert "CREAM" in x[6]["start"] and "CREAM" in x[7]["start"] and "CREAM" not in x[8]["start"] and {ST.laid(st, k)["ground"] for k in (7, 8, 9)} == {"shoes/line.jpg"}
-    there, gone, bare = _frame(st, 8, 0.0), _frame(st, 8, x[7]["seconds"]), _frame(st, 9, 0.0); d = np.abs(gone.astype(int) - bare).max(2); assert d.mean() < 0.2 and (d > 16).mean() < 0.001 and np.array_equal(there[1800:], gone[1800:]) and np.abs(there[:1700].astype(int) - gone[:1700]).mean() > 8
-    assert np.abs(_frame(st, 7, 0.5).astype(int) - there).mean() < 0.5      # the picture he stood in before the view went up
+    st = tale("shoes"); x = ST.shots(st); assert "CREAM" in x[8]["start"] and "CREAM" in x[9]["start"] and "CREAM" not in x[10]["start"] and {ST.laid(st, k)["ground"] for k in (9, 10, 11)} == {"shoes/line.jpg"}
+    there, gone, bare = _frame(st, 10, 0.0), _frame(st, 10, x[9]["seconds"]), _frame(st, 11, 0.0); d = np.abs(gone.astype(int) - bare).max(2); assert d.mean() < 0.2 and (d > 16).mean() < 0.001 and np.array_equal(there[1800:], gone[1800:]) and np.abs(there[:1700].astype(int) - gone[:1700]).mean() > 8
+    assert np.abs(_frame(st, 9, 0.5).astype(int) - there).mean() < 0.5      # the picture he stood in before the view went up
 
 def test_in_shoes_every_squeak_falls_on_the_turn_that_makes_it():
     """In one shot a piece begins to turn, or to move, within a tenth of a second of its sound."""
@@ -129,11 +130,11 @@ def test_in_shoes_every_squeak_falls_on_the_turn_that_makes_it():
     for b in st["beats"]:
         for h in b["sound"]["hits"]:
             lay = ST.laid(st, k + h["shot"])
-            if not lay or lay["ground"] == "" or "squeak" not in h["what"]: continue
+            if not lay or lay["ground"] == "" or not re.search("squeak|creak", h["what"]): continue
             seen += 1; starts = {a["t"] for p in lay["pieces"] for said in ([y for y in p["keys"] if "turn" in y],) for a, z in zip(said, said[1:]) if a["turn"] != z["turn"]}; assert any(abs(s - h["at"]) <= 0.1 for s in starts), (k + h["shot"], h["what"], h["at"], sorted(starts))
         k += len(b["shots"])
-    assert seen == 6
+    assert seen == 9
 
 def test_in_shoes_the_last_squeak_is_alone():
-    st = tale("shoes"); sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[12]["start"]; dont = SS.plain_clock(st)[11]["start"]; last = sc["hits"][-1]
+    st = tale("shoes"); sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[15]["start"]; dont = SS.plain_clock(st)[14]["start"]; last = sc["hits"][-1]
     assert last[1] == "squeak_up" and [h for h in sc["hits"] if h[0] >= dont] == [last] and last[0] - begins == pytest.approx(1.4, abs=0.01) and sc["dead"] == [(pytest.approx(dont, abs=0.05), ST.seconds(st))] and all(b <= dont + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(dont, abs=0.05)
