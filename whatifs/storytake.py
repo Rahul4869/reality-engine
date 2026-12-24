@@ -22,17 +22,23 @@ def begins(take, secs, had, end):
 
 def _frame(clip, at, out): _run("-ss", f"{max(0.0, min(at, length(clip)) - 0.09):.3f}", "-i", clip, "-frames:v", "1", out); return out
 
+def found(img, what, ep=None):
+    """Where `what` lies in the picture: left, top, right, bottom as shares of it. One cheap look. Raises when it is not there."""
+    from PIL import Image
+    from whatifs import storypics as SP
+    from whatifs.core import cost_mark
+    from whatifs.models import ask_vision
+    with cost_mark(SP.MARK), Image.open(img) as im: r = ask_vision("You find things in pictures. Answer with JSON only.", WHERE.format(what=what.replace('"', "'")), [SP._b64(im)], episode=ep)
+    t, l, b, r_ = (min(1.0, max(0.0, float(v) / 1000)) for v in r["box"])
+    if r_ - l < 0.02 or b - t < 0.01: raise ValueError("an empty box")
+    return l, t, r_, b
+
 def view(img, what, ep=None):
     """Where the camera stands to see `what` large: {"at", "zoom"}; the whole picture when nothing is asked for."""
     if not what: return {"at": [0.5, 0.5], "zoom": 1.0}
-    from PIL import Image
-    from whatifs import storypics as SP
-    from whatifs.core import cost_mark, log, scrub
-    from whatifs.models import ask_vision
+    from whatifs.core import log, scrub
     try:
-        with cost_mark(SP.MARK), Image.open(img) as im: r = ask_vision("You find things in pictures. Answer with JSON only.", WHERE.format(what=what.replace('"', "'")), [SP._b64(im)], episode=ep)
-        t, l, b, r_ = (min(1.0, max(0.0, float(v) / 1000)) for v in r["box"]); w, h = r_ - l, b - t
-        if w < 0.02 or h < 0.01: raise ValueError("an empty box")
+        l, t, r_, b = found(img, what, ep); w, h = r_ - l, b - t
         return {"at": [round((l + r_) / 2, 4), round((t + b) / 2, 4)], "zoom": round(min(NEAR_Z[1], max(NEAR_Z[0], min(0.7 / w, 0.5 / h))), 3)}
     except Exception as e: log(f"the near shot of '{what[:40]}' was not found ({type(e).__name__}: {scrub(e)[:80]}): it goes to the middle", "WARN", ep); return dict(NEAR_NONE)
 

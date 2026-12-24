@@ -13,7 +13,7 @@ PIECES, KEYS = 12, 40           # the most pieces of a shot, the most keys of a 
 SHADOW = 0.3                    # how dark a piece lies on its ground when its file says nothing
 _NAME, _GROUND = re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.png"), re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.(?:png|jpg)")
 
-def file(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
+def file(name): return name if os.path.isabs(name) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
 
 
 # ------------------------------------------------------------------ what a shot's file says
@@ -110,10 +110,14 @@ def still(lay, base, out, t=0.0):
     if not cv2.imwrite(out, frame(lay, ground(base), t)): raise RuntimeError("the laid picture was not written")
     return out
 
+def pipe(out, fps=30):
+    """ffmpeg, waiting for the pictures of a shot one by one."""
+    import subprocess
+    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+
 def film(lay, base, secs, planned, out, fps=30):
     """The shot as a clip of `secs` seconds; its keys were written for `planned` seconds."""
-    import subprocess
-    g = ground(base); n = max(2, round(secs * fps)); p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    g = ground(base); n = max(2, round(secs * fps)); p = pipe(out, fps)
     for i in range(n): p.stdin.write(frame(lay, g, i / fps * planned / max(0.1, secs)).tobytes())
     p.stdin.close()
     if p.wait(): raise RuntimeError("the laid shot could not be written")

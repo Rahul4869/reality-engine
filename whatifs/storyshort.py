@@ -5,7 +5,7 @@ from __future__ import annotations
 import json, os, re, time
 
 from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
-from whatifs import formats as FMT
+from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
 BOOKS = {"STORY_BRAIN.md": "17df6a1d6d42b25bb151561725d106aa1d44dd84a12ed04c4cea5c23fcdd57c3",      # the writer's rule book and the moods, word for word as they were approved: another text is
@@ -40,7 +40,7 @@ SIZE_OVER = (2, 1)              # ... so many more of each still make a film; pa
 WORDS_S = (100, 110, 115)       # the spoken words of a film: asked for from .. to, and past the last it goes back; one that says less is no fault: a quiet film lets its pictures speak
 CLIP_S, FROZEN_S = 5.6, 4.5     # a clip lasts 5 seconds and may play a little slower: a shot and those that go "on" with it share them; a person in a picture that only the camera moves is looked at for so long at most
 TAKES, LIGHTS = ("on", "again", "back", "held", "picture"), ("night", "pale")
-SIZE = ("size", "pictures", "clips", "wordy", "take")      # the faults for which a draft goes back before its judge is paid
+SIZE = ("size", "pictures", "clips", "wordy", "take", "lifted")      # the faults for which a draft goes back before its judge is paid
 ALONE_S = 1.0                   # a shot that shows a person for longer is a real clip (code moves only the camera, light and things); the most of them: cell STORY_CLIPS
 STRETCH_S = (5.0, 18.0)         # BUILD THE FEELING: the book's 6 to 12 s; the coffee date's runs 17 s
 FIGURES, SPEAKERS, CHANGES = 4, 3, 4
@@ -205,7 +205,9 @@ def read(raw):
             if take and take != "picture" and not y.get("same"): raise Unread(f"{at}: shot {shots} takes '{take}' and stands on no earlier shot (same)")
             if take == "clip": pass      # only in a paper of the desk's: that earlier picture is filmed a second time, a clip of its own (filmed), and may be seen nearer
             elif take == "back": y["reverse"] = True
-            elif take or (y.get("same") and not y.get("reverse") and {"near", "flip", "light"} & set(y)): y["take"] = take or "picture"      # taken again by code, nothing is bought (storytake)
+            elif take or (y.get("same") and not y.get("reverse") and ({"near", "flip", "light"} & set(y) or x.get("lifted") or x.get("effect"))): y["take"] = take or "picture"      # taken again by code, nothing is bought (storytake)
+            if x.get("effect"): y["effect"] = _pick(x["effect"], tuple(e.replace(" ", "_") for e in FX.EFFECTS), f"{at}: effect").replace("_", " ")
+            if x.get("lifted"): y["lifted"] = LIFT.read(x["lifted"], at, shots, ids)      # cut out of an earlier picture and laid on this one by code
             if x.get("layers"):
                 from whatifs import storylayer as LAY
                 if lay := LAY.read(x["layers"], at): y["layers"] = lay      # laid together and moved by code (storylayer); a file that is not there = drawn and filmed as its words say
@@ -429,6 +431,7 @@ def faults(st, past=()):
     for k, x in enumerate(xs, 1):
         if (x.get("take") in ("on", "again") or turned(st, k)) and owner(st, turned(st, k) or k) not in filmed(st): add("take", f"shot {k} takes the clip of shot {owner(st, turned(st, k) or k)}, which is no clip")
         if x.get("take") in ("held", "picture") and x["figures"] and x["seconds"] > FROZEN_S: add("frozen", f"shot {k} shows somebody who does not move for {x['seconds']:g} s; {FROZEN_S:g} at most")
+    for say in LIFT.wrong(st): add("lifted", say)
     for k in filmed(st):
         if used(st, k) > max(CLIP_S, xs[k - 1]["seconds"]): add("take", f"the clip of shot {k} is to last {used(st, k):g} s with the shots that go on with it; a clip lasts 5 seconds: take one of them again or held")
     q = st["one_question"]
@@ -500,6 +503,8 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
               "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out; "TWO bubbles: in hers ..., in his ..." when two people have one>, "wears": <only when the ONE person in it is dressed otherwise than in figures: what he or she wears here, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>,
               "take": <only with "same", what this shot shows of that earlier one, nothing is filmed anew: "on" (its clip goes on where it stopped), "again" (its clip from the start), "back" (its clip runs backwards), "held" (its last moment stands still, the camera moves), "picture" (its picture, the camera moves); "picture" may also stand without "same": this new picture is moved by the camera alone>,
               "near": "<only to go close: ONE thing or ONE face that stands in that picture, in a few words (her hands on the cup); else leave it out>", "flip": <true only when it is seen mirrored>, "light": <only "night" or "pale" (a memory), when an earlier picture comes back so>,
+              "lifted": <only when a thing or a figure is cut out of an EARLIER picture and moves over this one: a list of at most @@LIFTED@@, each {"what": "the thing in plain words (the gray paper plane)", "of": <the number of the earlier shot whose picture holds it, or a figure's id>, "from": "where it comes in: below, above, left, right, middle, or a place in this picture in a few words (his open hand)", "to": "where it ends, the same words: the same side = it stays there, the side across = it goes through and is gone", "size": "small, half or large", "how": "slides, rises, sinks, shakes, spins or stands"}; else leave it out>,
+              "effect": <only when the light or the air of the whole shot changes, one of: @@EFFECTS@@; else leave it out>,
               "like": <only when this NEW picture must show the same thing as an EARLIER shot's picture, the same size and shape (one giant, one room with one change): that shot's number; never together with "same", else leave it out>,
               "reverse": <true only when the finished clip runs BACKWARDS (what fell flies up again): start, act and end then say how it is filmed, and the viewer sees the end first; together with "same": that earlier shot's own clip runs back, so what fell there flies up again without a cut; else leave it out>}],
    "sound": {"room": "what one hears of the place, a word or two; empty when we are inside a body", "inside_of": "whose body we hear from inside: an id, BOTH or empty", "heart": [<beats a minute at the start>, <at the end>],
@@ -519,6 +524,7 @@ EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactl
 expects, said as a friend says it aloud ("He eats the trophy during the photo", never "This would have many consequences"). And A SMILE: one thing at least in each third of the film, out of the power's own rule, but where the story is meant to be tender.
 THE FILM IS MADE OF AT MOST @@PICTURES@@ NEW PICTURES AND AT MOST @@CLIPS@@ CLIPS, and still has 14 to 17 shots. Choose those pictures FIRST, each one rich enough to be used twice: a whole place with everybody in it, of which another shot shows one face near. The other shots stand on them ("same" with "take", "near", "flip", "light"):
 what fell flies up again (back), what was funny comes back at the worst moment (again), a look goes on after the word (on), a breath stops (held), a face alone in the same picture (picture, near). Such a shot must MEAN something new where it stands, never fill. A clip lasts 5 seconds: a shot and those that go "on" with it share them.
+A LIFTED THING LIES ON ANOTHER PICTURE than the one it was cut from, or on its own old place, where it only shakes: else one sees it twice. It is one solid thing or one person, free of all others there: no smoke, water, glass, light or crowd. It costs nothing.
 A new picture is a clip when a person is seen in it for longer than a second, unless it says take "picture"; nobody stands still in a picture for more than 4 seconds.
 COUNT BEFORE YOU HAND IT IN: 43 to 48 seconds in all and @@WORDS@@ spoken words; 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that are clips of their own; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.0 to 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
@@ -526,7 +532,7 @@ one to three beats with "inside_of" for the built feeling; one "silence"; the wo
 def form():
     from whatifs import storysound as SS
     f = FORM
-    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (most_clips(),)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
+    for k, v in (("WELLS", WELLS), ("MOODS", MOODS), ("VOICES", [f"{k} ({what})" for k, what in VOICES.items()]), ("TONES", TONES), ("HITS", SS.placed()), ("LIFTED", (LIFT.MOST,)), ("EFFECTS", FX.EFFECTS), ("CARRIES", CARRIES), ("PICTURES", (PICTURES,)), ("CLIPS", (most_clips(),)), ("WORDS", (f"{WORDS_S[0]} to {WORDS_S[1]}",)), ("PLACES", (f"{PLACES[0]} to {PLACES[1]}",))): f = f.replace(f"@@{k}@@", ", ".join(str(x) for x in v))
     return f
 
 def cast():
