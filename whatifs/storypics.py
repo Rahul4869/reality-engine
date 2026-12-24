@@ -549,7 +549,7 @@ def spent(st):
     except Exception as e: log(f"the paid pictures' row was not closed ({scrub(e)[:120]})", "WARN")
 
 def back(st, wd):
-    """What an earlier try of this story paid for, on this job's disk; nothing when there is none."""
+    """What an earlier try of this story paid for, on this job's disk; nothing when there is none. False = it is there and could not be read: then nothing is bought a second time (storyrun._run)."""
     import zipfile
     from whatifs import publish as PUB
     fid = next((r["short_id"] for r in ST.rows(PAID) if r["id"] == f"{ST._name(st, '')}|{PAID}" and r.get("short_id")), "")
@@ -558,7 +558,8 @@ def back(st, wd):
     try:
         PUB.drive_download(fid, z)
         with zipfile.ZipFile(z) as f: f.extractall(wd)
-    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]}): it is made anew", "WARN")
+        with open(os.path.join(wd, BACK)) as f: json.load(f)
+    except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]})", "WARN"); return False
     finally:
         if os.path.exists(z): os.remove(z)
 

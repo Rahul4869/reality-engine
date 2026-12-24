@@ -234,20 +234,22 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if rehearse:
         SH._TRIAL.add(ep)
         if G.trial_starts() <= 0: log(f"Shorts: the trial's Rs {G.trial_most():.0f} are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
+    from whatifs import storypics as PICS
+    due = (draft.get("sc") or {}).get("story") if wait else None if key else ST.first(now); wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)      # what an earlier try of this story had paid for, before its row and its first paid call
+    if due and PICS.back(due, wd) is False: log(f"Short {ep}: its paid pictures could not be read from Drive: not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "paid_unread"}
     if wait: rec.update({k: wait.get(k) or "" for k in ("title", "script", "premise", "hook", "slate")}, voice_tries=SH._voice_tries(wait) + 1)
     try: (SH._put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=SH.MAKING))      # on record BEFORE the first paid call: a job its time limit cuts off leaves this row
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
     if key: LAD.order_tried(key, "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)
     sc = draft.get("sc"); topic = {}
     try:
-        wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         try: sc = sc or ST.story(ep, {"after": key, "title": _title(key)} if key else None, now)
         except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True})
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
         g = gate(ep, "short", [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")])
-        from whatifs import storypics as PICS, stranger as STRG
+        from whatifs import stranger as STRG
         from whatifs.manage import paused
         def shut(after):
             """The two doors before a picture: the job's time and his pause. None = open."""
@@ -258,7 +260,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             SH.step(ep, "stills", "h"); out = _ends(ep, key, now, f"held: {why}", rec, status, {"held": True})
             if publish: _told(ep, why, brk)
             return out
-        PICS.back(st, wd)      # what an earlier try of this story had paid for
+        if not due or ST._name(due, "") != ST._name(st, ""): PICS.back(st, wd)
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
             try: st, eye = PICS.frame_zero(st, ep, wd)
