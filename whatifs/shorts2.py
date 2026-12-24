@@ -235,14 +235,16 @@ def _look(r, own=""):
     try:
         known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; new = [(v, t) for v, t, _at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known]; mine = PUB.plain(_hand_title(r)); ids = [v for v, t in new if PUB.plain(t) == mine]
         if len(ids) > 1: return "", f"{len(ids)} videos on the channel bear its title: {' and '.join(map(link, ids))}. Delete all but one, then it goes on."
-        if ids: return ids[0] if _fits(r, ids[0]) else "", ""
+        if ids: return (ids[0], "") if _fits(r, ids[0]) else ("", "" if PUB.yt_duration_s(ids[0]) else f"The video {link(ids[0])} bears its title, and YouTube has not read its length yet.")
         names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} if new else set()      # a second copy of a film that is out already is never taken for this one
         files = {v: PUB.yt_file(v) for v, t in new if PUB.plain(t) not in names}
         if None in files.values(): return "", None
-        files = {v: f for v, f in files.items() if f and f["privacy"] == "private" and (not f["sec"] or _as_long(r, f["sec"]))}; ours = [v for v, f in files.items() if _our_file(r, f)]
-        if len(ours) > 1: return "", f"{len(ours)} private videos are this film: {' and '.join(map(link, ours))}. Delete all but one, then it goes on."
+        files = {v: f for v, f in files.items() if f and f["privacy"] in ("private", "public") and (not f["sec"] or _as_long(r, f["sec"]))}; ours = [v for v, f in files.items() if _our_file(r, f)]
+        if len(ours) > 1: return "", f"{len(ours)} videos are this film: {' and '.join(map(link, ours))}. Delete all but one, then it goes on."
         if ours: return (ours[0], "") if files[ours[0]]["sec"] else ("", None)      # YouTube has not read it to the end: asked again, and no second one is sent
-        maybe = [v for v, f in files.items() if f["sec"]]; return "", MAYBE + f"{' or '.join(map(link, maybe))} Then give it the film's title. If not, leave it: nobody touches it." if maybe else ""
+        seen = [v for v, f in files.items() if f["privacy"] == "public" and f["sec"] and not (f["name"] or f["size"])]      # posted whole under another title, and YouTube does not say which file it got
+        if seen: return "", f"The public video {link(seen[0])} is as long as this film. If it is this film, write its address into the film's row (tab Specials, column yt_id); if not, put this one up as private and it goes on."
+        maybe = [v for v, f in files.items() if f["sec"] and f["privacy"] == "private"]; return "", MAYBE + f"{' or '.join(map(link, maybe))} Then give it the film's title. If not, leave it: nobody touches it." if maybe else ""
     except Exception as e: log(f"Short {r['id']}: the channel was not asked whether it was posted ({scrub(e)[:120]})", "WARN", r["id"]); return "", None
 
 def _holds(doubt):
