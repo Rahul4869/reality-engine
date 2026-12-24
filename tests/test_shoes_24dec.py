@@ -1,4 +1,4 @@
-"""SHOES and FLOAT (24 Dec 2026): the first and the third film of the new channel, SET_RULES_V2.md sections A and B, SHOES as SHOES_CHANGES_24DEC.md cut it. The paper's spoken lines stand frozen here, row by row: a film says them word for word."""
+"""SHOES (24 Dec 2026): the first film of the new channel, as SHOES_CHANGES_24DEC.md cut it. The paper's spoken lines stand frozen here, row by row: a film says them word for word. The stories after it: tests/test_v10_24dec.py."""
 import json, os, re
 import pytest
 from whatifs import core, filmjudge as FJ, freemotion as FM, samplekinds as SK, storycold as COLD, storylayer as LAY, storypics as SP, storyrun as STR, storyshort as ST, storysound as SS
@@ -7,7 +7,8 @@ from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast, first_list      # as they ship (tests/conftest.py)
 
-EIGHT = ["shoes", "stop-time", "float", "take-back", "invisible", "hundred-feet-tall", "boss", "read-minds"]      # help desk 4, 24 Dec
+ORDER = ["shoes", "stop-time", "float", "invisible", "the-reply", "repair", "double", "take-back", "deleted", "read-minds", "three-wishes", "photo-of-tomorrow", "one-day-back", "hundred-feet-tall", "boss", "the-powers"]      # help desk 4, 24 Dec, version 10
+SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "read-minds", "hundred-feet-tall", "boss"}
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures the music runs through, the small line, who is drawn once for the film, the paper's rows
     "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (56, 43.9, 16), (11, 14), "What If Your Shoes Gave Away Your Crush?", {"COLLEAGUE"}, [
         ("NARRATOR", "Your shoes always point at the one you love."),
@@ -21,20 +22,6 @@ PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures
         ("NARRATOR", "Tom leaves."),
         ("YOU", "Oh."),
         ("MAYA", "Don't.")]),
-    "float": (("What If Every Lie Made You Float?", "What If You Floated Every Time You Lied?"), (48, 45.6, 21), (19, 21), "What If Every Lie Made You Float?", {"MOTHER", "FATHER", "GRANDMOTHER"}, [
-        ("YOU", "Mmm! Delicious!"),
-        ("NARRATOR", "Every lie lifts you off the floor."),
-        ("NARRATOR", "Only the truth brings you down."),
-        ("NARRATOR", "And tonight you meet her parents."),
-        ("YOU", "It tastes like socks."),
-        ("NARRATOR", "Only Maya never lies."),
-        ("MOTHER", "I'm not offended."),
-        ("FATHER", "I like him."),
-        ("GRANDMOTHER", "I'm forty-five."),
-        ("YOU", "Do you love me?"),
-        ("MAYA", "...No."),
-        ("YOU", "I don't love you either."),
-        ("GRANDMOTHER", "Forty-six!")]),
 }
 TWO = list(PAPER)
 OTHER_ORANGE = re.compile(r"\b(?:amber|copper|ginger|rust\w*|peach|pumpkin|tangerine|carrot|apricot|terracotta|brick)\b", re.I)
@@ -46,8 +33,8 @@ def raw(n): return json.loads(ST._file(os.path.join("first", n + ".json")))
 def tale(n): return ST.read(raw(n))
 
 
-def test_the_eight_films_are_told_in_the_order_help_desk_4_ruled():
-    assert json.loads(ST._file("first.json"))["stories"][:8] == [n + ".json" for n in EIGHT] and [st["id"] for st in first_list()][:8] == EIGHT and {st["set"] for st in first_list()[:8]} == {"set-one"}
+def test_the_films_are_told_in_the_order_help_desk_4_ruled():
+    assert json.loads(ST._file("first.json"))["stories"] == [n + ".json" for n in ORDER] and [st["id"] for st in first_list()] == ORDER and {st["id"] for st in first_list() if st["set"] == "set-one"} == SETONE
 
 @pytest.mark.parametrize("n", TWO)
 def test_it_reads_whole_and_nothing_in_it_is_broken(n):
@@ -111,9 +98,6 @@ def test_the_sock_is_the_only_orange_thing_in_shoes():
     st = tale("shoes"); every = [x["words"] for x in st["figures"] + st["places"]] + [o["picture"] for o in st["openings"]] + [x.get(k, "") for x in ST.shots(st) for k in ("start", "act", "end", "part", "crowd")]; n = 0
     for t in every: n += len(re.findall("orange", t, re.I)); assert not re.sub(r"orange (?:knitted )?sock", "", t, flags=re.I).lower().count("orange") and not OTHER_ORANGE.search(t), t
     assert n > 20
-
-def test_the_other_sock_looks_out_of_the_handbag_in_the_last_picture_of_float():
-    hits = [k for k, x in enumerate(ST.shots(tale("float")), 1) if "handbag looks the toe" in x["start"]]; assert hits == [21]
 
 def _frame(st, k, t): lay = ST.laid(st, k); return LAY.frame(lay, LAY.ground(LAY.file(lay["ground"])), t)
 

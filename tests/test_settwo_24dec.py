@@ -1,4 +1,4 @@
-"""SET TWO (24 Dec 2026): the seven films that are told after set one, dreams first, each in its own file of whatifs/data/story/first/. The paper's spoken lines stand frozen here, row by row: a film says them word for word."""
+"""SET TWO (24 Dec 2026): dreams and she-feels-it, told no more, each in its own file of whatifs/data/story/first/. The paper's spoken lines stand frozen here, row by row: a film says them word for word. The films that are told: tests/test_v10_24dec.py."""
 import json, os, re
 import pytest
 from whatifs import core, freemotion as FM, samplekinds as SK, storycold as COLD, storypics as SP, storyrun as STR, storyshort as ST, storysound as SS
@@ -7,8 +7,7 @@ from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast, first_list      # as they ship (tests/conftest.py)
 
-EIGHT = ["shoes", "stop-time", "float", "take-back", "invisible", "hundred-feet-tall", "boss", "read-minds"]      # set one, told first
-NEW = {"dreams": {"HAT"}, "one-day-back": {"GRANDPA"}, "deleted": {"MUM"}, "photo-of-tomorrow": {"MUM"}}      # drawn once for their film: no kept sheet yet
+NEW = {"dreams": {"HAT"}}      # drawn once for their film: no kept sheet yet
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the picture where the music comes in, the small line in the picture, the paper's rows
     "dreams": (("What If You Fell Into Her Dream Of Another Man?", "What If You Could Enter Your Girlfriend's Dreams?"), (117, 47.6, 18), 15, "What If You Could Enter Your Girlfriend's Dreams?", [
         "Your girlfriend dreams of another man.",
@@ -47,88 +46,6 @@ PAPER = {      # id: (title, plain title), (words, seconds, shots), the picture 
         "You say never. Your heart says eleven times.",
         "You kneel. She says yes before you ask.",
         "Then you feel a second heart. Hers. It's faster."]),
-    "deleted": (("What If Every Text You Deleted Flew To Your Ex Tonight?", "What If Your Ex Got Every Message You Deleted?"), (120, 47.0, 15), 13, "Your Ex Got Every Message You Deleted?", [
-        "Tonight, every message you ever deleted gets sent.",
-        "Two hundred of them. All to the girl who left.",
-        "You run in one shoe. You catch the poem.",
-        "The dog catches the one where you sing.",
-        "A hundred and ninety-eight get through.",
-        "One is you with a rose in your teeth. She laughs.",
-        "Then the oldest one lands. From the night you never came.",
-        "She waited two hours in the rain. Two tickets.",
-        "Your mom was in the hospital. It sounded like an excuse. Deleted.",
-        "She reads it twice.",
-        "On her doorstep, you've given up. You stopped two.",
-        "Then one lands on your shoe. Pink.",
-        "It isn't yours. Tonight works both ways.",
-        "You look up.",
-        "She deleted more than you did."]),
-    "double": (("What If Everything You Tapped On Your Body Doubled?", "What If You Could Double Any Part Of Your Body?"), (129, 48.7, 17), 15, "You Could Double Any Part Of Your Body?", [
-        "You tap your nose. It doubles.",
-        "Whatever you tap doubles. Don't imagine too much, I know what you're thinking!",
-        "She likes smart people. So you tap your head.",
-        "Now you know everything. Except how to stand.",
-        "So you tap your arms, to get up.",
-        "A bee lands on your nose. Those arms don't bend.",
-        "So you tap your legs. One step. Bye, bee.",
-        "Now your head's in a tree. A pigeon moves in.",
-        "She's calling. So you tap your ears.",
-        "Turns out, big ears can fly.",
-        "You land in the fountain. Cold water shrinks everything.",
-        "She laughs so hard she sits down.",
-        "Then she taps you. Here.",
-        "Your heart doubles.",
-        "The whole park hears it. She leans closer.",
-        "Don't use this power to impress your girlfriend or boyfriend though!"]),
-    "one-day-back": (("What If Grandpa Came Back For One Day, As Your Servant?", "What If You Could Bring One Person Back As Your Servant?"), (125, 48.5, 16), 13, "Bring One Person Back As Your Servant?", [
-        "You ring a small bell. Your grandfather walks in.",
-        "Back until sunset. As your servant.",
-        "First order: sit down, Grandpa.",
-        "Your stomach growls. He's up. Pancakes.",
-        "So you go fishing. Nothing to want there.",
-        "The wind takes your hat. You only think: oh no. Splash.",
-        "Then he ties your shoe. Like when you were six.",
-        "So you sit on your hands. And try to want nothing.",
-        "It works. He sits. A whole hour.",
-        "Then the sun touches the hill. You want one thing.",
-        "That one, I can't do.",
-        "So you ring the bell. For him.",
-        "You pour his tea. You tuck him in with your coat.",
-        "The sun goes. The cup is still warm.",
-        "His knot holds. Even the dog can't get that shoe off."]),
-    "photo-of-tomorrow": (("What If Tomorrow's Photo Showed You Hugging Your Boss?", "What If Your Phone Showed Tomorrow's Photos?"), (125, 48.2, 16), 14, "What If Your Phone Showed Tomorrow's Photos?", [
-        "There's a photo on your phone. Taken tomorrow. You, hugging your boss.",
-        "Swipe. A pigeon, a gold cup, and her kiss.",
-        "Swipe. The last one is black.",
-        "The plan: kiss, yes. Boss, no. Dark, never.",
-        "You sneak around the pond. Guess who's feeding the ducks.",
-        "He falls in. Somebody has to jump.",
-        "He hugs you so hard, your phone takes the photo.",
-        "You're wet and covered in bread. Ten pigeons land. You don't move.",
-        "The fair thinks you're a statue. First prize.",
-        "One photo left. The black one. Sun's going down.",
-        "Home is dark. You try the light. Click. Nothing.",
-        "Something breathes. Your thumb slips. Black.",
-        "Then thirty candles.",
-        "You forgot your birthday. Tomorrow didn't.",
-        "At midnight, a new photo. You, your boss, one horse."]),
-    "the-powers": (("What If You Fired An Energy Beam Right Round The Earth?", "What If You Woke Up With An Anime Hero's Powers?"), (128, 48.5, 16), 13, "You Woke Up With An Anime Hero's Powers?", [
-        "You jump out of bed. And you don't come down.",
-        "Your sock is on fire. So: how strong are you?",
-        "Up through the clouds. One loop, because you can.",
-        "One punch. Every cloud for a mile runs away.",
-        "Your hands glow. So you aim at the empty sea.",
-        "You let go.",
-        "It runs to the edge of the world.",
-        "Then you remember. The world is round.",
-        "It's coming back. From behind. Straight at her house.",
-        "You race it. Somebody loses a hat.",
-        "Both hands out. You catch your own light.",
-        "It shoves you over every roof. You shove back.",
-        "Then you throw it straight up.",
-        "The town cheers. You float down like you planned it.",
-        "The power was never yours. It's the sock.",
-        "And socks come in pairs."]),
 }
 SEVEN = list(PAPER)
 WAITS = (      # real recordings that are on their way into the library (24 Dec)
@@ -145,8 +62,8 @@ def raw(n): return json.loads(ST._file(os.path.join("first", n + ".json")))
 def tale(n): return ST.read(raw(n))
 
 
-def test_thirteen_films_are_told_set_one_first_then_dreams_then_the_six():
-    assert json.loads(ST._file("first.json"))["stories"] == [n + ".json" for n in EIGHT + SEVEN] and [st["id"] for st in first_list()] == EIGHT + SEVEN
+def test_dreams_and_she_feels_it_are_in_no_list():
+    assert not {n + ".json" for n in SEVEN} & set(json.loads(ST._file("first.json"))["stories"]) and not set(SEVEN) & {st["id"] for st in first_list()}
 
 @pytest.mark.parametrize("n", SEVEN)
 def test_it_reads_whole_and_nothing_in_it_is_broken(n):
@@ -181,7 +98,6 @@ def test_the_music_comes_in_once_and_every_sound_is_a_recording_that_is_there_or
 @pytest.mark.parametrize("n", SEVEN)
 def test_its_people_are_the_kept_ones_and_only_a_new_one_is_drawn(n, road, tmp_path):
     st = tale(n); kept = {c["id"]: c for c in cast()}; new = {f["id"] for f in st["figures"]} - set(kept); assert new == NEW.get(n, set()) and all(f[k] == kept[f["id"]][k] for f in st["figures"] if f["id"] in kept for k in ("who", "voice", "words"))
-    if "MUM" in new: assert next(f for f in st["figures"] if f["id"] == "MUM") == next(f for f in tale("take-back")["figures"] if f["id"] == "MUM")      # the same mother in every film
     by, _go = road(st); assert set(SP.sheets(st, "SHST", str(tmp_path), by)) == {f["id"] for f in st["figures"]} and bool(by[0].asked) is bool(new) and by[1].asked == []
     assert all(next(f["voice"] for f in st["figures"] if f["id"] == l["who"]) for l in ST.spoken(st) if l["who"] != ST.NARRATOR)
 
@@ -196,3 +112,4 @@ def test_every_word_that_goes_to_a_maker_passes_its_door(n):
 def test_no_two_films_of_the_list_are_one_story():
     films = first_list(); assert len({st["own_question"] for st in films}) == len({st["title"] for st in films}) == len({st["power"] for st in films}) == len(films)
     dog = {x["words"] for st in films for x in st["figures"] if x["id"] == "BISCUIT"}; assert len(dog) == 1
+    for who in ("MUM", "GRANDPA"): assert len({json.dumps(x, sort_keys=True) for st in films for x in st["figures"] if x["id"] == who}) == 1, who      # the same mother in every film
