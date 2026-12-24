@@ -171,10 +171,10 @@ def stock(now=None):
     return sum(1 for r in _rows() if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith("UPLOAD_WAITING"))
 
 def even_out(now, outs):
-    """The hours between two stories going public: evenly over the month, counting what waits and what the money still pays."""
-    from whatifs import governor as G, makeup as MU
-    mk = now.strftime("%Y-%m"); left = MU.month_count(mk, now) - sum(1 for t in outs if t.strftime("%Y-%m") == mk); sh = G.share_now(now)
-    return MU.story_gap(now, min(left, stock(now) + sh["pays"]) if sh and sh["pays"] > 0 else left, outs)
+    """The hours between two stories going public: evenly over the month, counting what waits and what the money still pays; from the first pass of its India day on (makeup.due_from)."""
+    from whatifs import makeup as MU
+    mk = now.strftime("%Y-%m"); gap = MU.story_gap(now, MU.month_count(mk, now) - sum(1 for t in outs if t.strftime("%Y-%m") == mk), outs, stock(now)); last = max((t for t in outs if t <= now), default=now)
+    return (MU.due_from(last, gap) - last).total_seconds() / 3600
 
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
@@ -210,7 +210,7 @@ def _day_has_its_story(now):
     return follow_ups_today(now) + sum(1 for t in made if t and t.astimezone(IST).date() == now.astimezone(IST).date()) >= MU.day_most(now)
 
 def cadence(now=None, skip_wait=False, ahead=False):
-    """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
+    """(due, why): is a Short of the cadence due? While every Short is a story: one an India day at most, spread over the month as its money pays, no count (makeup.no_count). The older road: fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
     month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
     it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence). SHORT_FIXES F4: skip_wait
     (his hand start, special.yml skip_wait "true") leaves out ONLY the two time questions - the gap since the last Short and the HELD_WAIT_H wait after a
@@ -240,7 +240,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
     if MU.on() or STY.on():                                  # P1 (G24): at most OWED_DAY_MAX Shorts an India day
         from whatifs.notify import IST
-        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now, per_m, month)
+        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now)
         if STY.on(): today += follow_ups_today(now)          # a winner's follow-up is the film of its day
         if today >= most: return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
         one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
@@ -257,11 +257,9 @@ def cadence(now=None, skip_wait=False, ahead=False):
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
             per_m = min(per_m, sp["fit"])
     if even:
-        from whatifs import governor as G
-        left, sh = per_m - month, G.share_now(now); left = min(left, sh["pays"]) if sh and sh["pays"] > 0 else left      # 24 Dec 2026: spread the films the money pays, not all that are owed - in the simulated January the last film came on the 27th
-        apart = MU.story_gap(now, left, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
+        apart = MU.story_gap(now, per_m - month, made)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
         if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
-    if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
+    if made and not skip_wait and now < (MU.due_from(max(made), apart) if even else max(made) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT"))
     held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
@@ -275,9 +273,10 @@ def cadence(now=None, skip_wait=False, ahead=False):
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600:
             rows = [r for t, r in run_rows if t in run_]; _breaker(rows) or _stop_told(rows, max(run_))      # K2: told inside the wait only - after it the words would be untrue
             return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
-    waits = [(t, w) for t, w in held if (now - t).total_seconds() < w * 3600 and (not made or t > max(made))]
+    till = lambda t, w: MU.due_from(t, w) if STY.on() and w == HELD_WAIT_H else t + dt.timedelta(hours=w)      # a story's next try after a refused film: from the first pass of the next India day
+    waits = [(t, w) for t, w in held if now < till(t, w) and (not made or t > max(made))]
     if waits and not skip_wait:
-        t, w = max(waits, key=lambda x: x[0] + dt.timedelta(hours=x[1])); return False, f"a Short was held or failed {(now - t).total_seconds() / 3600:.0f} hours ago (the next try comes {w} hours after it)"
+        t, w = max(waits, key=lambda x: till(*x)); return False, f"a Short was held or failed {(now - t).total_seconds() / 3600:.0f} hours ago (the next try comes {'the next day, India time' if STY.on() and w == HELD_WAIT_H else f'{w} hours after it'})"
     return True, ""
 
 BREAKER = "shorts_kept"      # K3 (c): the one card when the stop fires because Shorts are being kept

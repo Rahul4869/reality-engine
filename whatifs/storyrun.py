@@ -117,7 +117,7 @@ def film(st, v, pl, got, ep, wd):
     t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); mst = AB.master(snd, units)
     ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
-    for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4)
+    for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
     out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
     cov = cover_file(st, got, ep, wd)
     return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"]}
@@ -393,6 +393,32 @@ def _told(ep, why, brk):
                 return
         NT.send("slot_skipped", f"A new Short was stopped while its pictures were made: {why}. It is not posted; " + ("the follow-up of that winner is still open." if brk else "its place in the month is owed."), episode=ep, dedupe_key=f"special|{ep}")
     except Exception as x: log(f"the line about the stopped Short {ep} was not sent: {scrub(x)[:120]}", "WARN", ep)
+
+def remix(ep, wd=None):
+    """THE SOUND ANEW, for nothing (24 Dec 2026), by hand: a made film nobody can see yet is put together once more from its archive (ladder.keep): its own clips, voices and captions, with the sound today's story, library and code give it.
+    No model and no seller is asked. The new file takes the film's place on its record only when its sound is whole; the old one stays in Drive. {"ok", "path", "was"} or {"ok": False, "why"}."""
+    import zipfile
+    from whatifs import ladder as LAD, publish as PUB, release as REL
+    no = lambda why: (log(f"Short {ep} got no new sound: {why}", "WARN", ep), {"ok": False, "why": why})[1]
+    rec = next((r for r in store().rows("Specials") if r.get("id") == ep), None); step = LAD.row(ep) or {}
+    if not rec or not rec.get("made") or not step.get("footage"): return no("no such film with an archive")
+    if any(str(rec.get(k) or "").strip() for k in ("yt_id", "ig", "fb")): return no("it is public: its file stays as people saw it")
+    wd = wd or os.path.join(WORK, ep + "_sound"); os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "kept.zip"); PUB.drive_download(step["footage"], z)
+    with zipfile.ZipFile(z) as f:
+        for n in f.namelist():
+            if re.fullmatch(r"c\d+(_laid)?\.mp4|f\d+\.png|voice\.wav|short\.json", n): f.extract(n, wd)
+    p = lambda n: os.path.join(wd, n); d = json.load(open(p("short.json"), encoding="utf-8")); st, pl = (d.get("script") or {}).get("story"), d["plan"]
+    if not st: return no("it is no story of the story road")
+    if not os.path.exists(p("voice.wav")): return no("its voices are not in its archive")
+    today = next((x for x in ST.first_list() if x["id"] == st.get("id")), None)
+    if today and len(today["beats"]) == len(st["beats"]): st = dict(st, beats=[dict(b, sound=t["sound"]) for b, t in zip(st["beats"], today["beats"])])
+    v = {"wav": p("voice.wav"), "timeline": d["timeline"], "seconds": pl["seconds"], "clock": [{"beat": s["beat"] + 1, "start": s["start"], "end": s["end"]} for s in pl["shots"]]}
+    made = film(st, v, pl, {"clips": [p(s.get("clip") or f"c{s['i']}.mp4") for s in pl["shots"]], "pictures": [p(f"f{s['i']}.png") for s in pl["shots"]], "by_code": [s["i"] + 1 for s in pl["shots"] if s.get("type") == "still"]}, ep, wd)
+    bad, found = heard(made, v["timeline"]["units"])
+    if bad: return no(bad)
+    fid = str(PUB.drive_upload(made["path"], f"{ep}_sound.mp4", public=False)[0]); was = str(rec.get("file") or "")
+    store().update("Specials", "id", ep, {"file": "drive:" + fid, "sha": REL.sha(made["path"])}); log(f"Short {ep} has a new sound ({found}): {fid} takes the place of {was}, which stays in Drive", episode=ep)
+    return {"ok": True, "path": made["path"], "was": was}
 
 def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
     """The film is made: kept with what it is made of, on record, on the ladder, and handed over - or held when it is broken. Bookkeeping never loses a paid film."""
