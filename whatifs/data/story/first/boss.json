@@ -18,7 +18,7 @@
  "mood": {
   "main": "PLAYFUL",
   "second": "TENDER",
-  "turn_beat": 6,
+  "turn_beat": 7,
   "back_beat": 0
  },
  "plant": {
@@ -84,10 +84,6 @@
   {
    "id": "DOORWAY",
    "words": "an office door open to a street in gold sun"
-  },
-  {
-   "id": "DESKS",
-   "words": "a wide open office of empty chairs and desks, a glass wall"
   },
   {
    "id": "STORE",
@@ -166,51 +162,55 @@
    }
   },
   {
-   "feeling": "silly",
+   "feeling": "smug",
    "place": "POOL",
    "figures": [
-    "BISCUIT",
-    "GRUBB"
+    "YOU",
+    "GRUBB",
+    "BISCUIT"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "calm",
-     "say": "Today, whatever you order gets done. Your dog leads the meeting."
+     "say": "Today, whatever you order gets done. A pool in the office."
     },
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "In a pool. Your old boss takes notes.",
+     "tone": "low",
+     "say": "Nobody sees the water leave.",
      "shot": 2
     }
    ],
    "shots": [
     {
      "seconds": 3.9,
-     "start": "A glass meeting room full of blue water: Biscuit in a small blue tie sits on the long table that floats in it; beside it the old boss in his duck tie lies on a pink flamingo ring, writing on a pad.",
-     "end": "The table has rocked and the dog has put one paw down on the pad.",
-     "act": "Biscuit leads the meeting, so the floating table rocks and he puts one paw down.",
+     "start": "A glass meeting room full of blue water: in front the young man lies on a pink flamingo ring in his cardigan and round glasses, hands behind his head; behind him Biscuit in a small blue tie sits on the long table that floats; the old boss, water up to his chin, writes on a pad he holds high and dry. A glass door with a low sill at the edge.",
+     "end": "The ring has turned a little, the table has rocked, and a thin bright line of water runs over the door sill.",
+     "act": "He ordered a pool, so the ring turns slowly under him, the table rocks, the boss writes on tiptoe, and a thin bright line of water slips over the sill and out under the door.",
      "camera": "from the side, wide",
      "hero": false,
      "figures": [
-      "BISCUIT",
-      "GRUBB"
+      "YOU",
+      "GRUBB",
+      "BISCUIT"
      ]
     },
     {
-     "seconds": 3.0,
-     "start": "The same pool room: the flamingo ring, the old boss with pad and pencil, the dog on the floating table.",
-     "end": "The flamingo has drifted past and the old boss is still writing.",
-     "act": "He takes notes, so he writes with his pencil while the flamingo drifts past the table.",
-     "camera": "from the side, wide",
+     "seconds": 2.6,
+     "start": "The same pool room, closer on the foot of the glass wall and the door sill.",
+     "end": "The bright line of water has gone out under the door and nobody has turned his head.",
+     "act": "The pool is too full, so the water goes on slipping over the sill and out under the door while nobody looks.",
+     "camera": "close, low, a slow push in",
      "hero": false,
      "figures": [
-      "BISCUIT",
-      "GRUBB"
+      "YOU",
+      "GRUBB",
+      "BISCUIT"
      ],
      "same": 2,
-     "take": "on"
+     "take": "on",
+     "near": "the foot of the glass wall and the door sill"
     }
    ],
    "sound": {
@@ -230,16 +230,31 @@
      {
       "what": "dog_bark",
       "shot": 1,
-      "at": 2.0
+      "at": 1.6
+     },
+     {
+      "what": "sigh",
+      "shot": 1,
+      "at": 2.4
+     },
+     {
+      "what": "pencil",
+      "shot": 2,
+      "at": 0.1
      },
      {
       "what": "toy_squeak",
       "shot": 2,
-      "at": 1.6
+      "at": 0.8
+     },
+     {
+      "what": "table_drip",
+      "shot": 2,
+      "at": 1.5
      }
     ]
    },
-   "question": "What else will he order?",
+   "question": "Where does the water go?",
    "because": "BECAUSE whatever is ordered is done at once",
    "carry": {
     "kind": "figure",
@@ -249,7 +264,9 @@
   {
    "feeling": "free",
    "place": "DOORWAY",
-   "figures": [],
+   "figures": [
+    "YOU"
+   ],
    "lines": [
     {
      "who": "NARRATOR",
@@ -259,14 +276,16 @@
    ],
    "shots": [
     {
-     "seconds": 3.0,
-     "start": "The office door in gold sun: seen from behind, office people stream out into the light, arms up, a few hats in the air.",
-     "end": "The people are gone out of the door and the hats are falling.",
-     "act": "He orders them home, so they stream out with their arms up and throw their hats.",
-     "camera": "from behind, wide",
+     "seconds": 2.9,
+     "start": "The office door in gold sun: in front the young man holds it open, one arm up; past him office people stream out into the light, a few hats in the air.",
+     "end": "The last ones are out in the light and the hats are falling.",
+     "act": "He orders them home, so they stream out past him, their hands slap his as they pass, and the hats fly.",
+     "camera": "from inside the door, wide",
      "hero": true,
-     "figures": [],
-     "crowd": "office people seen from behind who stream out, arms up, hats in the air"
+     "figures": [
+      "YOU"
+     ],
+     "crowd": "office people seen from behind who stream out into the light, hats in the air"
     }
    ],
    "sound": {
@@ -281,25 +300,40 @@
      {
       "what": "whooping",
       "shot": 1,
-      "at": 0.4
+      "at": 0.3
+     },
+     {
+      "what": "drip",
+      "shot": 1,
+      "at": 0.6
      },
      {
       "what": "steps_run",
       "shot": 1,
-      "at": 1.0
+      "at": 0.8
+     },
+     {
+      "what": "drip",
+      "shot": 1,
+      "at": 1.5
+     },
+     {
+      "what": "drip",
+      "shot": 1,
+      "at": 2.3
      }
     ]
    },
-   "question": "Will they come back?",
+   "question": "What is dripping?",
    "because": "BECAUSE he ordered everybody home",
    "carry": {
-    "kind": "object",
-    "what": "office"
+    "kind": "sound",
+    "what": "drip"
    }
   },
   {
-   "feeling": "dread",
-   "place": "DESKS",
+   "feeling": "shock",
+   "place": "STORE",
    "figures": [
     "YOU"
    ],
@@ -307,41 +341,20 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "At four, a client calls. He wants his boxes by morning."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "One order would bring them all back. You don't give it.",
-     "shot": 2
+     "say": "Your pool drowns the big order. And with it, their jobs."
     }
    ],
    "shots": [
     {
      "seconds": 4.0,
-     "start": "The open office, every chair empty: very large in front on a desk a black telephone with a red light; behind it the young man stands alone, waist up, both hands at his MOSS-GREEN cardigan as if to pull it straight, stopped halfway; far off through glass the pink flamingo on the water.",
-     "end": "The telephone has shaken on the desk with each ring and his hands are still halfway.",
-     "act": "The phone rings and he is alone, so the telephone shakes with each ring.",
-     "camera": "shake, a jolt",
+     "start": "A store room under the pool: water falls from the ceiling lamp onto a mountain of brown boxes that sag like wet bread. The young man stands in the middle, water up to his ankles, trousers rolled up, shoulders up to his ears; in front on the wall, very large, a black telephone with a red light, his one hand a finger above it.",
+     "end": "The lowest box has given way, his neck is pulled in and his hand is still a finger above the telephone.",
+     "act": "The water finds his neck, so he shudders from the cold; the lowest box gives way and the telephone shakes on the wall.",
+     "camera": "from the front, near the telephone",
      "hero": false,
      "figures": [
       "YOU"
-     ],
-     "take": "picture",
-     "near": "the phone"
-    },
-    {
-     "seconds": 4.0,
-     "start": "The same open office, the black telephone very large in front, the young man behind it with his hands stopped at the cardigan.",
-     "end": "The picture has moved past the phone to his stopped hands and the red light is dark.",
-     "act": "One order would end it and he does not give it, so the picture moves past the ringing phone to his hands, which stay stopped.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "same": 5,
-     "take": "picture"
+     ]
     }
    ],
    "sound": {
@@ -351,29 +364,106 @@
     "event": "",
     "breath": "",
     "music": "out",
-    "silence": 2,
+    "silence": 0,
     "hits": [
      {
-      "what": "phone_ring_old",
+      "what": "water_pour",
       "shot": 1,
-      "at": 0.2
+      "at": 0.1
      },
      {
       "what": "phone_ring_old",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "gasp",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "phone_ring_old",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 2.9
+     },
+     {
+      "what": "drip",
+      "shot": 1,
+      "at": 3.5
+     }
+    ]
+   },
+   "question": "Will he call them back?",
+   "because": "BECAUSE the water went out under the door",
+   "carry": {
+    "kind": "sound",
+    "what": "drip"
+   }
+  },
+  {
+   "feeling": "resolve",
+   "place": "STORE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "One order would bring them all back. You don't give it."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.7,
+     "start": "The same wet store room, closer: his hand a finger above the black telephone.",
+     "end": "The picture is close on the hand, which has not touched the telephone.",
+     "act": "One order would end it and he does not give it, so his hand stays a finger above the telephone while the picture moves slowly in.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 5,
+     "take": "picture",
+     "near": "his hand and the black telephone"
+    }
+   ],
+   "sound": {
+    "room": "a quiet hall, a clock on its wall",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 1,
+    "hits": [
+     {
+      "what": "tap_drip",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "paper_tear",
       "shot": 1,
       "at": 2.0
      }
     ]
    },
    "question": "Why does he not order them?",
-   "because": "BECAUSE the client wants his boxes",
+   "because": "BECAUSE their jobs lie in the wet boxes",
    "carry": {
-    "kind": "place_in_frame",
-    "what": "office"
+    "kind": "object",
+    "what": "telephone"
    }
   },
   {
-   "feeling": "lonely",
+   "feeling": "stubborn",
    "place": "STORE",
    "figures": [
     "YOU"
@@ -382,15 +472,32 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "So you pack alone. Box twelve. Box forty. Then you tape yourself in."
+     "say": "So you pack alone. Box twelve. Box forty."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "Then you tape yourself in.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.5,
-     "start": "A store room at night, one lamp: the young man sits asleep against a wall of boxes, wound to one with brown tape like a parcel, the tape roller still in his hand, glasses crooked, legs stretched out; through the open gate the dark office tower and a street of small dark houses.",
+     "seconds": 4.0,
+     "start": "The same store room at night, dry, one lamp: the young man staggers towards us with a tower of dry boxes twice his height in his arms, chin on the lowest, glasses crooked, one brown shoe, one ORANGE sock; behind him a wall of finished boxes.",
+     "end": "The tower stands straight again and his chin is pressed on the box.",
+     "act": "He packs alone, so the tower leans left, leans right, he goes after it on his toes and catches it with his chin.",
+     "camera": "from the front, whole figure",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 3.0,
+     "start": "A store room at night, one lamp: the young man sits asleep against a wall of boxes, wound to one with brown tape like a parcel, the tape roller still in his hand, glasses crooked, legs stretched out; past his black curls, through the open gate, the dark office tower and a street of small dark houses.",
      "end": "The picture has moved in on the young man and the lamp has swung to one side.",
-     "act": "He packs alone until he sleeps, so the picture moves slowly in while the lamp sways.",
+     "act": "He packs until he sleeps, so the picture moves slowly in while the lamp sways and his mouth hangs open, content.",
      "camera": "slow push",
      "hero": false,
      "figures": [
@@ -409,32 +516,42 @@
     "silence": 0,
     "hits": [
      {
-      "what": "paper_tear",
+      "what": "steps_run",
       "shot": 1,
-      "at": 0.3
+      "at": 0.2
+     },
+     {
+      "what": "boots_squeak",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "breathe_out",
+      "shot": 1,
+      "at": 3.1
      },
      {
       "what": "paper_tear",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "paper_tear",
-      "shot": 1,
-      "at": 3.0
+      "shot": 2,
+      "at": 0.2
      },
      {
       "what": "snore",
-      "shot": 1,
-      "at": 3.6
+      "shot": 2,
+      "at": 1.5
      }
     ]
    },
    "question": "Will anyone see him?",
    "because": "BECAUSE he gave no order to anyone",
    "carry": {
-    "kind": "figure",
-    "what": "young man"
+    "kind": "place_in_frame",
+    "what": "store room"
    }
   },
   {
@@ -450,16 +567,18 @@
    ],
    "shots": [
     {
-     "seconds": 3.4,
+     "seconds": 3.2,
      "start": "Closer through the open gate: the dark office tower and a street of small dark houses under it.",
-     "end": "One bedroom window is gold, then the next house, then the whole street.",
-     "act": "The lamp is seen across town, so one bedroom window goes gold, then the next, then the whole street.",
+     "end": "Warm light lies on the houses of the whole street.",
+     "act": "The lamp is seen across town, so one window goes gold, then the next house, then the whole street.",
      "camera": "from inside the gate, wide",
-     "hero": true,
+     "hero": false,
      "figures": [],
-     "same": 7,
-     "take": "clip",
-     "near": "through the gate the dark tower and the dark houses"
+     "same": 8,
+     "take": "picture",
+     "near": "through the gate the dark tower and the dark houses",
+     "by_code": "one window goes gold, then the next house, then the street",
+     "effect": "warm"
     }
    ],
    "sound": {
@@ -498,24 +617,29 @@
   {
    "feeling": "surprise",
    "place": "LIFT",
-   "figures": [],
+   "figures": [
+    "GRUBB"
+   ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "Your people come back. In pajamas. Nobody called them."
+     "say": "Your old boss comes back first. Then everybody else."
     }
    ],
    "shots": [
     {
      "seconds": 3.8,
-     "start": "Low over a carpet: lift doors half open, and in the gap feet in slippers, legs in striped pajamas, a hand holding a teddy bear; one foot wears an ORANGE sock.",
-     "end": "The doors are wide open and the slippers shuffle out.",
-     "act": "They come of their own accord, so the lift doors open and the slippers shuffle out.",
+     "start": "Low over a carpet: the lift doors stand open, and far ahead of everybody runs the old boss in yellow duck pajamas and duck slippers, a dry box under each arm; behind him in the lift feet in slippers, legs in striped pajamas, a hand holding a teddy bear; one foot wears an ORANGE sock.",
+     "end": "The old boss has skidded to a stop very near us and the others shuffle out of the lift behind him.",
+     "act": "He saw the lamp first, so he skids in on his duck slippers with the two boxes, and the crowd shuffles after him.",
      "camera": "low, from the floor",
      "hero": true,
-     "figures": [],
-     "crowd": "feet in slippers and legs in striped pajamas seen in the lift"
+     "figures": [
+      "GRUBB"
+     ],
+     "crowd": "feet in slippers and legs in striped pajamas in the lift behind him",
+     "wears": "yellow duck pajamas and duck slippers"
     }
    ],
    "sound": {
@@ -530,89 +654,49 @@
      {
       "what": "lift_bell",
       "shot": 1,
-      "at": 0.3
+      "at": 0.1
      },
      {
       "what": "slippers",
       "shot": 1,
-      "at": 1.4
+      "at": 0.5
      },
      {
       "what": "slippers",
       "shot": 1,
-      "at": 2.6
+      "at": 1.5
+     },
+     {
+      "what": "steps_slippers",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "yawn",
+      "shot": 1,
+      "at": 2.7
      }
     ]
    },
    "question": "Did anyone order them?",
    "because": "BECAUSE they saw his lamp",
    "carry": {
-    "kind": "place_in_frame",
-    "what": "office"
-   }
-  },
-  {
-   "feeling": "relief",
-   "place": "GATE",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "smile",
-     "say": "By sunrise, every last box rolls out."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.8,
-     "start": "Pink sunrise: a white truck full of boxes rolls out of the gate; a row of backs in pajamas waves after it.",
-     "end": "The truck is farther off and the arms are still waving.",
-     "act": "The boxes are packed, so the truck rolls away while the backs wave after it.",
-     "camera": "from behind the row of backs, wide",
-     "hero": true,
-     "figures": [],
-     "crowd": "a row of backs in pajamas who wave after the truck"
-    }
-   ],
-   "sound": {
-    "room": "dawn, the first birds",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "truck_by",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "whooping",
-      "shot": 1,
-      "at": 1.4
-     }
-    ]
-   },
-   "question": "Who will thank them?",
-   "because": "BECAUSE they packed the last box together",
-   "carry": {
     "kind": "object",
-    "what": "pajamas"
+    "what": "lamp"
    }
   },
   {
    "feeling": "moved",
    "place": "STORE",
    "figures": [
-    "GRUBB"
+    "GRUBB",
+    "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "quiet",
-     "say": "And the man who shouted at you for years..."
+     "say": "And at sunrise, the man who shouted at you..."
     },
     {
      "who": "GRUBB",
@@ -624,13 +708,14 @@
    "shots": [
     {
      "seconds": 3.6,
-     "start": "First sun in the store room gate: the old boss, head to foot in yellow duck pajamas and duck slippers, moustache crooked, holds a tray with one cup of coffee in both hands.",
+     "start": "At the lower edge in front, from behind, the sleeping young man's black curls and a strip of brown tape; past them first sun in the store room gate: the old boss, head to foot in yellow duck pajamas and duck slippers, moustache crooked, holds a tray with one cup of coffee in both hands.",
      "end": "He has come a few small steps and the cup is trembling on the tray.",
      "act": "He brings it of his own accord, so he takes small careful steps and the cup trembles.",
-     "camera": "from the front, near, whole figure",
+     "camera": "from behind the curls, near, whole figure",
      "hero": false,
      "figures": [
-      "GRUBB"
+      "GRUBB",
+      "YOU"
      ]
     },
     {
@@ -675,10 +760,10 @@
     ]
    },
    "question": "Why would he bring it?",
-   "because": "BECAUSE nobody ordered him to",
+   "because": "BECAUSE they came back and nobody ordered them",
    "carry": {
-    "kind": "place_in_frame",
-    "what": "gate"
+    "kind": "object",
+    "what": "pajamas"
    }
   },
   {
@@ -691,13 +776,13 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "Nobody ordered this coffee.",
+     "say": "Same coffee. This time, nobody ordered it.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 1.5,
+     "seconds": 2.0,
      "start": "Closer on the young man's sleeping face at dawn, glasses crooked, a strip of tape across his black curls.",
      "end": "Steam has drifted across his nose and the picture is closer.",
      "act": "He sleeps, so the steam drifts across his nose while the picture moves slowly in.",
@@ -706,14 +791,14 @@
      "figures": [
       "YOU"
      ],
-     "same": 7,
+     "same": 8,
      "take": "picture",
      "near": "his sleeping face",
      "by_code": "day to dawn",
      "effect": "dawn"
     },
     {
-     "seconds": 3.8,
+     "seconds": 4.0,
      "start": "Closer on his stretched-out legs at dawn, brown shoe and ORANGE sock, a cup of coffee standing beside the sock.",
      "end": "Steam rises from the cup and the picture has moved in on the sock.",
      "act": "The coffee stands there for him, so the steam rises as the picture moves in.",
@@ -722,7 +807,7 @@
      "figures": [
       "YOU"
      ],
-     "same": 7,
+     "same": 8,
      "take": "picture",
      "part": "his two stretched legs",
      "near": "his stretched-out legs",
@@ -750,9 +835,24 @@
     "silence": 0,
     "hits": [
      {
+      "what": "sniff",
+      "shot": 1,
+      "at": 0.9
+     },
+     {
       "what": "cup_down",
       "shot": 2,
       "at": 0.2
+     },
+     {
+      "what": "gulp",
+      "shot": 2,
+      "at": 1.6
+     },
+     {
+      "what": "humming",
+      "shot": 2,
+      "at": 2.2
      }
     ]
    },
@@ -778,7 +878,7 @@
   "place": "a glass meeting room full of turquoise water"
  },
  "other_sock": {
-  "shot": 9,
+  "shot": 10,
   "where": "on one of the feet in the lift, in place of a slipper"
  }
 }
