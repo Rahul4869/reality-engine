@@ -1,10 +1,12 @@
 """Free health checks before any paid step; a red critical check stops the run before money is spent. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, shutil
-from whatifs.core import env, log, FAKE, SMALL, WORK, scrub
+import datetime as dt, json, os, shutil
+from whatifs.core import S, env, log, now_utc, set_setting, FAKE, SMALL, WORK, scrub
 
 DRIVE_LEAST_GB = 1.0      # the open rows, row 8 (23 Dec 2026): a Short's film, its kept clips and its copy need about half of this
 DRIVE_KEY = "drive_full"
+DRIVE_SOON_KEY = "drive_full|soon"
+DRIVE_WARN_DAYS = 30
 
 def drive_left_gb():
     """GB free in his Google Drive, None when it cannot be read or has no limit (then nothing stops)."""
@@ -15,12 +17,41 @@ def drive_left_gb():
         return (int(q["limit"]) - int(q.get("usage", 0))) / 1e9 if q.get("limit") else None
     except Exception as e: log(f"Drive's free space was not read ({scrub(e)[:80]})", "WARN"); return None
 
-def drive_room():
+def _drive_warn(left, now=None):
+    """Record today's Drive free GB and warn once (without deleting anything) when measured use over the last 30 days would fill Drive in 30 days or less."""
+    from whatifs import notify as NT
+    today = (now or now_utc()).date(); raw = S("DRIVE_SPACE_LOG")
+    try: hist = json.loads(raw) if raw else []
+    except Exception: hist = []
+    kept = {}
+    for row in hist if isinstance(hist, list) else []:
+        try:
+            d0 = dt.date.fromisoformat(str(row[0])); v0 = float(row[1])
+            if 0 <= (today - d0).days <= DRIVE_WARN_DAYS: kept[str(row[0])] = round(v0, 3)
+        except Exception: continue
+    kept[today.isoformat()] = round(float(left), 3)
+    new = [[k, kept[k]] for k in sorted(kept)]; new_s = json.dumps(new, separators=(",", ":"))
+    if new_s != raw: set_setting("DRIVE_SPACE_LOG", new_s)
+    span = (today - dt.date.fromisoformat(new[0][0])).days; used = float(new[0][1]) - left
+    if span < 7 or used <= 0:      # one big film on one day is no pace
+        NT.close_key(DRIVE_SOON_KEY, "your Google Drive is not filling up"); return None
+    rate = used / span; days_left = left / rate
+    if days_left > DRIVE_WARN_DAYS:
+        NT.close_key(DRIVE_SOON_KEY, "your Google Drive has more than 30 days of room"); return None
+    d = max(0, round(days_left)); full = today + dt.timedelta(days=d)
+    NT.send("drive_full", f"Your Google Drive has {left:.1f} GB free and used about {rate * 7:.1f} GB a week over the last {span} day{'s' if span != 1 else ''}: "
+            f"at that pace it will be full on {full.day} {full:%B %Y} ({d} day{'s' if d != 1 else ''}). Nothing is deleted. Make room or expand storage: "
+            "https://drive.google.com/drive/quota", [("Seen", "SEEN")], tier="week", default="nothing is deleted; you are warned again once this card closes",
+            expires_h=24 * DRIVE_WARN_DAYS, dedupe_key=DRIVE_SOON_KEY)
+    return full
+
+def drive_room(now=None):
     """Row 8: may a Short be paid for? No under DRIVE_LEAST_GB free: its film would be made and lost. ONE card says it; it leaves by itself at the first run that finds room."""
     from whatifs import notify as NT
     left = drive_left_gb()
     if left is None: return True
-    if left >= DRIVE_LEAST_GB: NT.close_key(DRIVE_KEY, "your Google Drive has room again"); return True
+    if left >= DRIVE_LEAST_GB: NT.close_key(DRIVE_KEY, "your Google Drive has room again"); _drive_warn(left, now); return True
+    NT.close_key(DRIVE_SOON_KEY, "your Google Drive is full")
     NT.send("drive_full", f"Your Google Drive has {max(0.0, left):.1f} GB free, and every new film is kept there. No new Short is started and nothing is paid until {DRIVE_LEAST_GB:.0f} GB is free: delete large files you do not need and empty the bin: "
             "https://drive.google.com/drive/quota", [("Seen", "SEEN")], tier="now", default="no new Short is started; it goes on by itself once there is room", expires_h=72, dedupe_key=DRIVE_KEY)
     return False
@@ -84,6 +115,7 @@ def run(need_voice=True):
         left = drive_left_gb()
         if left is not None:
             add("drive space", left >= 3.0, f"{left:.1f} GB free in Drive (need 3)", critical=False)
+            if left >= DRIVE_LEAST_GB: _drive_warn(left)
     except Exception: pass
     try:                                               # v12 V2d: the hero clip model is on fal's listing, active, and still takes what its row says; a warning, never a block (the Steward's next model stands ready)
         from whatifs import clips as CL; cok, cwhy = CL.preflight(); add("clip model", cok, cwhy, critical=False)
