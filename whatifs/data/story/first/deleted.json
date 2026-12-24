@@ -1,31 +1,38 @@
 {
  "id": "deleted",
  "set": "set-two",
- "title": "What If Every Text You Deleted Flew To Your Ex Tonight?",
- "other_title": "What If Your Ex Got Every Message You Deleted?",
+ "title": "What If Your Ex Got Every Message You Deleted?",
+ "other_title": "What If Every Text You Deleted Was Sent Tonight?",
  "moment": "She would finally know what I never dared to send.",
  "well": "LOVE",
- "power": "for one night every message that was ever deleted gets sent after all, as a paper plane",
- "rule": "Every deleted message flies, as a paper plane with a picture on it, to the one it was meant for; tonight that is true for everybody, not only for him.",
+ "power": "Tonight every message he ever typed and deleted flies to her as a small paper plane.",
+ "rule": "Every one, the oldest too; and tonight holds for her phone as well as his.",
  "sign": "the glowing paper planes, his blue ones and her pink ones",
- "why_twice": "Tonight every message gets sent: hers were on their way from the first second too.",
+ "why_twice": "The night he thought was lost is the one she reads twice, and she had deleted more than he.",
  "never": "",
  "one_question": {
-  "question": "What will she do when she reads them all?",
-  "asked": 2,
-  "answered": 10
+  "question": "What will Maya do when she has read them all?",
+  "asked": 1,
+  "answered": 8
  },
  "mood": {
-  "main": "TENDER",
-  "second": "",
-  "turn_beat": 0,
+  "main": "MYSTERY",
+  "second": "TENDER",
+  "turn_beat": 7,
   "back_beat": 0
  },
  "plant": {
-  "what": "the glowing paper planes",
-  "first": "a fountain of them shoots up out of his phone",
-  "pays": 11
+  "what": "the paper planes",
+  "first": "they shoot out of the window in the first picture",
+  "pays": 8
  },
+ "core": {
+  "want": "That Maya, who left, never reads what he held back.",
+  "choice": "He could catch the gray message of that night, and lets it pass.",
+  "cost": "The old hurt and his real reason lie open to her.",
+  "ending": "Maya sits down beside him; she had deleted more than he."
+ },
+ "built": "chain",
  "topic_words": [
   "deleted",
   "message"
@@ -36,12 +43,12 @@
   {
    "say": "Tonight, every message you ever deleted gets sent.",
    "screen": "",
-   "picture": "A bedroom at night in bright warm lamplight. In the middle, large, seen from the front, the young man sits bolt upright in his bed and holds a phone up in one hand, and out of the phone a thick fountain of small glowing BLUE paper planes shoots up over his head and out of the wide open window. His eyes and his mouth are wide open. Beside him on the white blanket sits Biscuit and looks up at the paper planes."
+   "picture": "His bedroom, the lamp bright: the young man bolts upright in bed and presses his pillow down on the phone; round the pillow a fountain of small blue paper planes shoots out of the open window; Biscuit snaps at one."
   },
   {
-   "say": "Every message you ever deleted flies to your ex tonight.",
+   "say": "Tonight, every message you ever deleted gets sent.",
    "screen": "",
-   "picture": "A bedroom at night in bright warm lamplight. Very large and near in front, a phone lies on a white blanket, and out of its glass a thick stream of small glowing BLUE paper planes shoots straight up. Behind it, his face lit blue, the young man sits bolt upright in his bed, seen from the front, his black curls on end, his eyes and his mouth wide open. Beside him Biscuit stares up at the paper planes with both ears up."
+   "picture": "A bedroom at night in bright lamplight: very large and near in front, a phone lies on a white blanket and out of its glass a thick stream of small blue paper planes shoots straight up; behind it the young man sits bolt upright, face lit blue; beside him Biscuit stares up."
   }
  ],
  "figures": [
@@ -52,12 +59,6 @@
    "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
   },
   {
-   "id": "MAYA",
-   "who": "the young woman",
-   "voice": "SHE",
-   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
-  },
-  {
    "id": "BISCUIT",
    "who": "Biscuit",
    "voice": "",
@@ -65,9 +66,15 @@
    "animal": true
   },
   {
+   "id": "MAYA",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
+  },
+  {
    "id": "MUM",
    "who": "his mother",
-   "voice": "",
+   "voice": "WOMAN",
    "words": "His mother: a small, round woman of about sixty-five, grey hair in a bun, warm light-brown skin, big dark-brown eyes with many laughter lines, thick grey eyebrows, small gold earrings, a SUNFLOWER-YELLOW knitted cardigan over a white blouse, a long dark-blue skirt, soft brown house shoes."
   }
  ],
@@ -86,31 +93,17 @@
   },
   {
    "id": "HERROOM",
-   "words": "a cosy bedroom at night in warm lamplight, a bed with a white blanket, a wide open window with a deep-blue night sky"
-  },
-  {
-   "id": "CINEMA",
-   "words": "the front of an old cinema on a rainy night, rows of warm round lamps over its glass doors"
-  },
-  {
-   "id": "WARD",
-   "words": "a small quiet hospital room, a white bed, one soft warm lamp, blue evening in the window"
+   "words": "a cozy bedroom at night in warm lamplight, a bed with a white blanket, a wide open window"
   },
   {
    "id": "STEP",
-   "words": "the stone step before a sun-YELLOW wooden front door at night, one warm lamp beside the door"
+   "words": "the stone step before a blue wooden front door at night, one warm lamp beside the door"
   }
  ],
- "seeds": [
-  {
-   "what": "the young woman",
-   "first_beat": 3,
-   "matters_beat": 4
-  }
- ],
+ "seeds": [],
  "beats": [
   {
-   "feeling": "shocked",
+   "feeling": "alarm",
    "place": "ROOM",
    "figures": [
     "YOU",
@@ -119,26 +112,42 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "close",
+     "tone": "surprised",
      "say": "Tonight, every message you ever deleted gets sent."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Two hundred of them. All to Maya, who left.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.1,
-     "start": "A bedroom at night in bright warm lamplight. In the middle, large, seen from the front, the young man sits bolt upright in his bed and holds a phone up in one hand, and out of the phone a thick fountain of small glowing BLUE paper planes shoots up over his head and out of the wide open window. His eyes and his mouth are wide open. Beside him on the white blanket sits Biscuit and looks up at the paper planes.",
-     "end": "The stream of blue paper planes reaches from the phone out into the night, and he stares after it.",
-     "act": "More and more blue paper planes shoot up out of the phone and fly in a stream out of the open window; Biscuit snaps at one of them.",
-     "camera": "from the front, near, still",
+     "seconds": 3.2,
+     "start": "His bedroom, the lamp bright: the young man bolts upright in bed and presses his pillow down on the phone; round the pillow a fountain of small blue paper planes shoots out of the open window; Biscuit snaps at one.",
+     "end": "The blue paper planes are streaming high out of the window and he still pushes the pillow down.",
+     "act": "Every deleted message is sent, so the planes stream up round the pillow and out of the window.",
+     "camera": "from the front, near",
      "hero": true,
      "figures": [
       "YOU",
       "BISCUIT"
      ]
+    },
+    {
+     "seconds": 3.4,
+     "start": "Over the roofs under a big moon: the blue paper flock in one long line towards a single warm window across the town.",
+     "end": "The head of the flock has reached the warm window.",
+     "act": "They are all for one person, so the flock flies across the roofs to her window.",
+     "camera": "wide, from above the roofs",
+     "hero": true,
+     "figures": [],
+     "place": "ROOFS"
     }
    ],
    "sound": {
-    "room": "the night street outside",
+    "room": "a quiet hall, a clock on its wall",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -147,23 +156,23 @@
     "silence": 0,
     "hits": [
      {
-      "what": "wings",
+      "what": "birds_take_off",
       "shot": 1,
-      "at": 0.1
+      "at": 0.2
      },
      {
-      "what": "paper_rustle",
-      "shot": 1,
+      "what": "wind_whistle",
+      "shot": 2,
+      "at": 0.2
+     },
+     {
+      "what": "paper",
+      "shot": 2,
       "at": 1.2
-     },
-     {
-      "what": "yap",
-      "shot": 1,
-      "at": 2.2
      }
     ]
    },
-   "question": "To whom do they fly?",
+   "question": "Who will read them?",
    "because": "",
    "carry": {
     "kind": "",
@@ -171,97 +180,50 @@
    }
   },
   {
-   "feeling": "horrified",
-   "place": "ROOFS",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "Two hundred of them. All to the girl who left."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.6,
-     "start": "High over the dark roofs of a town at night, under a very big bright moon: a long line of glowing BLUE paper planes, one behind the other, very large and near in front and smaller and smaller behind, flies away from us in one curve towards one single window far across the town that is lit warm yellow.",
-     "end": "The first of the blue paper planes are tiny before the lit window, and more and more fly past us after them.",
-     "act": "The blue paper planes glide on over the roofs, one after the other, straight to the one lit window.",
-     "camera": "high, from behind, glides along with the paper planes",
-     "hero": true,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "high wind over the roofs",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "paper_rustle",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "wings",
-      "shot": 1,
-      "at": 1.4
-     }
-    ]
-   },
-   "question": "What will she do when she reads them?",
-   "because": "BECAUSE the window stands open, the whole flock gets out",
-   "carry": {
-    "kind": "object",
-    "what": "the blue paper planes"
-   }
-  },
-  {
-   "feeling": "frantic",
+   "feeling": "desperate",
    "place": "STREET",
    "figures": [
-    "YOU",
-    "BISCUIT"
+    "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "breathless",
-     "say": "You run in one shoe. You catch the poem."
+     "tone": "quick",
+     "say": "You run in one shoe. You catch two."
     },
     {
      "who": "NARRATOR",
-     "tone": "laughing",
-     "say": "The dog catches the one where you sing.",
+     "tone": "quiet",
+     "say": "The gray one flies low. The night you never came. You let it pass.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.1,
-     "start": "A narrow old street at night under one bright warm street lamp: in the middle, large, whole from head to foot, the young man hangs in the air in a high leap, his right arm stretched up, and his fist holds a big glowing BLUE paper plane. On its wide wing is a large drawing of one RED ROSE. On his right foot is the brown shoe, on his left foot only the thick ORANGE sock.",
-     "end": "He stands on the wet cobbles, presses the blue paper plane to his chest, and looks up after the others.",
-     "act": "He comes down out of his leap with the blue paper plane in his fist and lands on both feet; more blue planes fly on high over his head.",
-     "camera": "from the front, whole figure, still",
+     "seconds": 3.0,
+     "start": "Under a street lamp: the young man in pajamas and the MOSS-GREEN cardigan, one brown shoe, one ORANGE sock, in mid-leap with a paper plane in each fist; the blue flock passes high above.",
+     "end": "He has landed with both fists closed round crumpled planes.",
+     "act": "He wants them back, so he leaps under the lamp and comes down with a plane in each fist.",
+     "camera": "low, from the side, whole figure",
      "hero": false,
      "figures": [
       "YOU"
      ]
     },
     {
-     "seconds": 2.8,
-     "start": "On the wet cobbles of a street at night under one bright warm street lamp, very large and near, seen from the front: Biscuit stands there proudly, his chest out, his tail up, a big glowing BLUE paper plane crosswise in his mouth. On its wide wing is a large drawing of three black music notes.",
-     "end": "The blue paper plane is crumpled in his mouth, and he has tilted his head.",
-     "act": "Biscuit wags his tail so that his whole body rocks, and chews on the blue paper plane.",
-     "camera": "low, from the front, still",
+     "seconds": 5.0,
+     "start": "Closer on the young man's open hand reaching up under the street lamp.",
+     "end": "His hand has closed on nothing and comes down past a gray plane that glides away.",
+     "act": "A gray plane glides a finger above his hand, so the hand closes on nothing and comes down.",
+     "camera": "sink down",
      "hero": false,
      "figures": [
-      "BISCUIT"
-     ]
+      "YOU"
+     ],
+     "same": 3,
+     "take": "picture",
+     "near": "his open hand",
+     "by_code": "the grey plane (cut from P4) glides a finger above his hand"
     }
    ],
    "sound": {
@@ -271,44 +233,40 @@
     "event": "",
     "breath": "",
     "music": "out",
-    "silence": 0,
+    "silence": 2,
     "hits": [
      {
-      "what": "run_off",
+      "what": "steps_run",
       "shot": 1,
       "at": 0.0
      },
      {
-      "what": "paper_crumple",
+      "what": "paper",
       "shot": 1,
-      "at": 0.6
-     },
-     {
-      "what": "jump_land",
-      "shot": 1,
-      "at": 1.0
-     },
-     {
-      "what": "dog_growl",
-      "shot": 2,
-      "at": 0.1
+      "at": 1.6
      },
      {
       "what": "paper",
       "shot": 2,
-      "at": 1.0
+      "at": 0.8,
+      "turn": true
+     },
+     {
+      "what": "breath_in",
+      "shot": 2,
+      "at": 2.6
      }
     ]
    },
-   "question": "Does he catch them all?",
-   "because": "BECAUSE they all fly to her, he runs after them in his one shoe",
+   "question": "What is in the gray one?",
+   "because": "BECAUSE he cannot catch the whole flock",
    "carry": {
     "kind": "object",
-    "what": "the blue paper planes"
+    "what": "planes"
    }
   },
   {
-   "feeling": "found out",
+   "feeling": "warm",
    "place": "HERROOM",
    "figures": [
     "MAYA"
@@ -316,154 +274,128 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "A hundred and ninety-eight get through."
+     "tone": "amused",
+     "say": "The rest land on her bed. She laughs."
     },
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "One is you with a rose in your teeth. She laughs.",
+     "tone": "low",
+     "say": "Then the gray one lands on her knee.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.5,
-     "start": "A cosy bedroom at night in warm lamplight, its window wide open: a whole cloud of glowing BLUE paper planes pours in, and blue planes lie all over the white blanket. In the middle, large, seen from the front, the young woman sits up in her bed, two blue paper planes stuck in her short dark hair, and blinks with one eye shut.",
-     "end": "Blue paper planes lie all round her on the bed, and she looks up at the window with wide eyes.",
-     "act": "Blue paper planes sail in through the window and land on the blanket, on her knees and in her hair; she opens both eyes and lifts her head.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ],
-     "wears": "soft pajamas in the same cobalt-blue"
-    },
-    {
-     "seconds": 3.8,
-     "start": "Near, in warm lamplight: the young woman sits in her bed, seen from the front, and holds up a large unfolded sheet of BLUE paper before her with both hands, its front turned to us. On the sheet is a big simple drawing of a young man's face with black curls and round glasses, a RED ROSE between his teeth. Over the upper edge of the sheet her eyes look out.",
-     "end": "She has let the blue sheet sink to her chin, and her whole face laughs.",
-     "act": "She laughs so hard that the blue sheet shakes in her hands, and her eyes squeeze shut over its edge.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ],
-     "wears": "soft pajamas in the same cobalt-blue"
-    }
-   ],
-   "sound": {
-    "room": "the night street outside",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "wings",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "paper_rustle",
-      "shot": 1,
-      "at": 1.3
-     },
-     {
-      "what": "paper",
-      "shot": 2,
-      "at": 0.1
-     },
-     {
-      "what": "laugh_short",
-      "shot": 2,
-      "at": 2.4
-     }
-    ]
-   },
-   "question": "Does she like him again?",
-   "because": "BECAUSE he and the dog have caught only two, all the others reach her window",
-   "carry": {
-    "kind": "object",
-    "what": "the blue paper planes"
-   }
-  },
-  {
-   "feeling": "struck",
-   "place": "HERROOM",
-   "figures": [
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "Then the oldest one lands. From the night you never came."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.9,
-     "start": "In a cosy bedroom at night in warm lamplight, very large and near in the middle: ONE single old paper plane, GREY-BLUE, creased, its edges torn, hangs in the air just over a white blanket. Behind it, seen from the front, the young woman sits in her bed, and her eyes are on the old paper plane.",
-     "end": "The old paper plane lies on her knees, and she looks down at it, her lips shut.",
-     "act": "The old grey-blue paper plane sinks slowly down and lands on the white blanket on her knees, and her smile goes.",
-     "camera": "from the front, near, a slow push in",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ],
-     "wears": "soft pajamas in the same cobalt-blue"
-    }
-   ],
-   "sound": {
-    "room": "the night street outside",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "page_turn",
-      "shot": 1,
-      "at": 1.9
-     }
-    ]
-   },
-   "question": "What does the oldest one say?",
-   "because": "BECAUSE she has laughed at all the others, she reaches for this one too",
-   "carry": {
-    "kind": "object",
-    "what": "the paper planes on the blanket"
-   }
-  },
-  {
-   "feeling": "left alone",
-   "place": "CINEMA",
-   "figures": [
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "She waited two hours in the rain. Two tickets."
-    }
-   ],
-   "shots": [
-    {
      "seconds": 3.2,
-     "start": "A rainy night, seen through a big hole with torn grey-blue PAPER edges all round the picture: before an old cinema, under rows of warm round lamps, the young woman stands all alone, large in the middle, seen from the front, a YELLOW umbrella over her in one hand and two small paper tickets in the other. Rain falls thick all round her, and the wet street shines.",
-     "end": "Her hand with the two tickets hangs down, and she looks at the wet stones before her boots.",
-     "act": "Rain falls all round her; she looks along the empty street and slowly lets the hand with the two tickets sink.",
-     "camera": "from the front, whole figure, still",
+     "start": "Her warm room: blue paper planes pour in at the window onto the white blanket and into her hair; the young woman sits up in bed, one unfolded in her hands, laughing behind her fingers.",
+     "end": "Her blanket is covered in planes and her shoulders shake with laughing.",
+     "act": "His words reach her, so the planes land all round her and her shoulders shake as she laughs.",
+     "camera": "from the front, near",
      "hero": false,
      "figures": [
       "MAYA"
      ]
+    },
+    {
+     "seconds": 3.1,
+     "start": "Closer on the white blanket: one gray, creased paper plane lies on the young woman's knee.",
+     "end": "The picture has moved in on the plane and her hand has stopped beside it.",
+     "act": "The old one has arrived, so the laugh stops and the picture moves slowly in on it.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 5,
+     "take": "picture",
+     "near": "one gray creased plane on her knee"
+    }
+   ],
+   "sound": {
+    "room": "a quiet hall, a clock on its wall",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "paper",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "laugh_short",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "paper",
+      "shot": 2,
+      "at": 0.4
+     }
+    ]
+   },
+   "question": "Why does she stop laughing?",
+   "because": "BECAUSE they are all addressed to her",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "pain",
+   "place": "HERROOM",
+   "figures": [
+    "MAYA",
+    "MUM",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "She waited two hours in the rain."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "breaking",
+     "say": "Your mother was in hospital. It sounded like an excuse. So you deleted it.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "One unfolded sheet fills the picture like a window: left, the young woman under cinema lamps in the rain with a yellow umbrella, waiting; right, a hospital room, his mother small in a white bed, the young man on a chair holding her hand, his phone dark on his knee.",
+     "end": "The rain on the left half is falling and she still waits under the umbrella.",
+     "act": "She waited that night, so rain falls over the left half while she stands under her umbrella.",
+     "camera": "still",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "MUM",
+      "YOU"
+     ],
+     "take": "picture",
+     "near": "the left half",
+     "by_code": "rain drawn over the left half"
+    },
+    {
+     "seconds": 4.9,
+     "start": "Closer on the right half of the sheet: the mother small in the white bed, the young man holding her hand, his phone dark on his knee.",
+     "end": "The picture has travelled from the rain to the bed.",
+     "act": "He did not come because of this, so the picture travels across the sheet from the rain to the bed.",
+     "camera": "slide right across the sheet",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MUM"
+     ],
+     "same": 7,
+     "take": "picture",
+     "near": "the right half"
     }
    ],
    "sound": {
@@ -474,40 +406,49 @@
     "breath": "",
     "music": "out",
     "silence": 0,
-    "hits": []
+    "hits": [
+     {
+      "what": "clock_tick",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "clock_tick",
+      "shot": 2,
+      "at": 2.4
+     }
+    ]
    },
-   "question": "Why did he not come?",
-   "because": "BECAUSE the old plane is from the night he never came, she is back in that night",
+   "question": "Will she believe it now?",
+   "because": "BECAUSE the gray one tells her why",
    "carry": {
-    "kind": "object",
-    "what": "the old grey-blue paper"
+    "kind": "figure",
+    "what": "young woman"
    }
   },
   {
-   "feeling": "ashamed",
-   "place": "WARD",
+   "feeling": "moved",
+   "place": "HERROOM",
    "figures": [
-    "MUM",
-    "YOU"
+    "MAYA"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "Your mom was in the hospital. It sounded like an excuse. Deleted."
+     "tone": "soft",
+     "say": "Maya reads it twice."
     }
    ],
    "shots": [
     {
-     "seconds": 4.3,
-     "start": "A small quiet hospital room in soft lamplight, seen through a big hole with torn grey-blue PAPER edges all round the picture: his mother lies small in a big white bed, her eyes shut, a white blanket up to her chin. Close beside the bed the young man sits on a chair, large, seen from the side, one hand on her hand, and in his other hand a phone shines on his face.",
-     "end": "The phone lies dark on his knee, and his forehead lies on her hand.",
-     "act": "The light of the phone goes out on his face, he lets it sink on his knee and bends his head down over his mother's hand.",
-     "camera": "from the side, near, still",
+     "seconds": 2.8,
+     "start": "The young woman's face over the sheet, both hands holding it, her eyes wet.",
+     "end": "Her eyes are back at the top of the sheet and her lips are parted.",
+     "act": "She cannot take it in, so her eyes go back to the top of the sheet and her lips part.",
+     "camera": "close, from the front",
      "hero": false,
      "figures": [
-      "MUM",
-      "YOU"
+      "MAYA"
      ]
     }
    ],
@@ -521,44 +462,59 @@
     "silence": 0,
     "hits": [
      {
-      "what": "breathe_out",
+      "what": "paper",
       "shot": 1,
-      "at": 2.9
+      "at": 0.6
      }
     ]
    },
-   "question": "Will she believe it now?",
-   "because": "BECAUSE he sat beside his mother that night, she stood in the rain for nothing",
+   "question": "What will she do?",
+   "because": "BECAUSE the reason was a real one",
    "carry": {
-    "kind": "object",
-    "what": "the torn grey-blue paper"
+    "kind": "figure",
+    "what": "young woman"
    }
   },
   {
-   "feeling": "understanding",
-   "place": "HERROOM",
+   "feeling": "waiting",
+   "place": "STEP",
    "figures": [
-    "MAYA"
+    "YOU",
+    "BISCUIT"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "She reads it twice."
+     "tone": "low",
+     "say": "On her doorstep, you wait. Nothing."
     }
    ],
    "shots": [
     {
-     "seconds": 2.7,
-     "start": "Very near, in warm lamplight: the face of the young woman, seen from the front, over the upper edge of a creased grey-blue sheet of paper that she holds with both hands. Her eyes are wide and shine, her eyebrows are drawn up in the middle, her lips are a little open.",
-     "end": "She holds the paper against her chest and looks up over it, straight ahead.",
-     "act": "Her eyes go along the edge of the paper from left to right, and the sheet trembles in her hands; then she holds quite still.",
-     "camera": "very close, from the front, a slow push in",
+     "seconds": 2.4,
+     "start": "Her doorstep at night, the blue door shut: the young man sits, chin on his knees, two crushed planes in his hand, Biscuit leaning on him; on the toe of his brown shoe lies one PINK paper plane.",
+     "end": "The picture has sunk down towards his feet and the pink plane.",
+     "act": "No door opens, so the picture sinks slowly down towards his feet.",
+     "camera": "sink down slowly",
      "hero": false,
      "figures": [
-      "MAYA"
+      "YOU",
+      "BISCUIT"
      ],
-     "wears": "soft pajamas in the same cobalt-blue"
+     "take": "picture",
+     "near": "him and the dog"
+    },
+    {
+     "seconds": 1.5,
+     "start": "Closer on the brown shoe, the ORANGE sock and the PINK paper plane on the toe.",
+     "end": "The pink plane sits with a small tilt as if it has just landed.",
+     "act": "It has just landed, so the picture jolts once.",
+     "camera": "shake, one jolt",
+     "hero": false,
+     "figures": [],
+     "same": 10,
+     "take": "picture",
+     "near": "the shoe, the sock and the pink plane"
     }
    ],
    "sound": {
@@ -571,146 +527,52 @@
     "silence": 0,
     "hits": [
      {
-      "what": "paper_rustle",
-      "shot": 1,
-      "at": 0.4
-     },
-     {
-      "what": "stop",
-      "shot": 1,
-      "at": 1.6
-     }
-    ]
-   },
-   "question": "And where is he?",
-   "because": "BECAUSE it never was an excuse, she has to read it once more",
-   "carry": {
-    "kind": "object",
-    "what": "the grey-blue sheet of paper"
-   }
-  },
-  {
-   "feeling": "beaten, then puzzled",
-   "place": "STEP",
-   "figures": [
-    "YOU",
-    "BISCUIT"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "On her doorstep, you've given up. You stopped two."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "Then one lands on your shoe. Pink.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.1,
-     "start": "At night on the stone step before a sun-yellow front door, under one warm lamp: the young man sits there, large, whole, seen from the front, his knees pulled up, his chin on his knees, two crumpled BLUE paper planes in one hand. On his right foot is the brown shoe, on his left foot only the thick ORANGE sock. Biscuit sits close beside him and leans on his leg.",
-     "end": "Biscuit's head lies on the orange sock, and the young man looks down at the two crumpled blue planes.",
-     "act": "Biscuit lays his head down on the orange sock, and the young man breathes out, and his shoulders sink.",
-     "camera": "from the front, whole figures, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "BISCUIT"
-     ]
-    },
-    {
-     "seconds": 2.6,
-     "start": "Very large and near, on a stone step in warm lamplight: one BROWN leather shoe and beside it one foot in a thick bright ORANGE knitted sock. Close over the toe of the brown shoe a glowing PINK paper plane, as large as the shoe, hangs in the air.",
-     "end": "The pink paper plane stands on the toe of the brown shoe and glows.",
-     "act": "The pink paper plane sinks down and lands on the toe of the brown shoe, light as a butterfly.",
-     "camera": "very close, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "part": "the two feet, one in the brown shoe and one in the orange sock,"
-    }
-   ],
-   "sound": {
-    "room": "the night street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "go",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "breathe_out",
+      "what": "dog_whine",
       "shot": 1,
       "at": 1.0
      },
      {
-      "what": "page_turn",
+      "what": "paper",
       "shot": 2,
-      "at": 0.8
+      "at": 0.5
      }
     ]
    },
-   "question": "Whose is the pink one?",
-   "because": "BECAUSE he could only stop two of two hundred, he sits down before her door and waits",
+   "question": "Where did it come from?",
+   "because": "BECAUSE nothing has come out of her door",
    "carry": {
-    "kind": "object",
-    "what": "the crumpled paper"
+    "kind": "sound",
+    "what": "paper"
    }
   },
   {
-   "feeling": "hoping, then amazed",
-   "place": "STEP",
-   "figures": [
-    "YOU"
-   ],
+   "feeling": "surprise",
+   "place": "ROOFS",
+   "figures": [],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "soft",
+     "tone": "surprised",
      "say": "It isn't yours. Tonight works both ways."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "You look up.",
-     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.9,
-     "start": "Near, on a stone step at night in warm lamplight: the young man sits there, seen from the front, and holds up a large unfolded sheet of PINK paper before his chest with both hands, its front turned to us. On the sheet is a big simple drawing of two people close together under one YELLOW umbrella. He looks down at it with round eyes, his mouth a little open.",
-     "end": "He looks straight up, his mouth open, and pink light falls on his face from above.",
-     "act": "The pink sheet trembles in both his hands, and he slowly lifts his eyes from it and looks up.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 2.1,
-     "start": "Seen from the foot of a tall house at night, straight up its front: out of one warm lit window high above, hundreds of glowing PINK paper planes pour into the deep-blue sky, turn in one great curve and come down towards us, the nearest ones very large.",
-     "end": "Pink paper planes fill the whole sky, and the first ones are close to us.",
-     "act": "The stream of pink paper planes pours out of the lit window, turns over in a great curve and flies down towards us.",
-     "camera": "from below, steep, still",
+     "seconds": 3.0,
+     "start": "Over the roofs under a big moon: a flock of PINK paper planes pours from her warm window towards us, mirrored.",
+     "end": "The pink flock fills the sky close to us.",
+     "act": "She sends hers too, so a pink flock pours from her window and comes nearer.",
+     "camera": "wide, from above the roofs",
      "hero": true,
-     "figures": []
+     "figures": [],
+     "same": 2,
+     "take": "again",
+     "flip": true,
+     "by_code": "tinted pink"
     }
    ],
    "sound": {
-    "room": "the night street",
+    "room": "high wind over the roofs",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -719,61 +581,90 @@
     "silence": 0,
     "hits": [
      {
+      "what": "birds_take_off",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
       "what": "paper",
       "shot": 1,
-      "at": 0.1
-     },
-     {
-      "what": "wings",
-      "shot": 2,
-      "at": 0.0
-     },
-     {
-      "what": "birds_take_off",
-      "shot": 2,
-      "at": 0.3
+      "at": 1.6
      }
     ]
    },
-   "question": "What did she write to him?",
-   "because": "BECAUSE tonight every deleted message gets sent, hers do too",
+   "question": "What did she delete?",
+   "because": "BECAUSE tonight holds for her phone too",
    "carry": {
     "kind": "object",
-    "what": "the pink paper plane"
+    "what": "planes"
    }
   },
   {
-   "feeling": "welcomed",
+   "feeling": "together",
    "place": "STEP",
    "figures": [
-    "MAYA",
     "YOU",
+    "MAYA",
     "BISCUIT"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "smile",
+     "tone": "warm",
      "say": "She deleted more than you did."
+    },
+    {
+     "who": "MAYA",
+     "tone": "soft",
+     "say": "You should have sent it.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.3,
-     "start": "At night the sun-yellow front door stands wide open, and warm light falls out over the stone step. In the door, seen from the front, stands the young woman in her blue coat and smiles down at the young man, who sits on the step before her, PINK paper planes in his black curls and all round him, and looks up at her over his shoulder. Beside him sits Biscuit, one pink paper plane on his nose.",
-     "end": "Pink paper planes lie everywhere on the step, and the two look at each other and laugh.",
-     "act": "Pink paper planes sink down round the three; she tilts her head and smiles, and he looks up at her and begins to laugh.",
-     "camera": "from the front, whole figures, still",
+     "seconds": 3.6,
+     "start": "The blue door open, warm light over the step: the young woman, barefoot, a COBALT-BLUE coat over her nightdress, sits down beside the young man; pink planes land on his curls and on Biscuit's nose.",
+     "end": "She sits close beside him, his hands rest at the cardigan and pink planes lie on both.",
+     "act": "She comes out to him, so she sits down beside him, his hands go to his cardigan and stop, and planes land.",
+     "camera": "from the front, near",
      "hero": false,
      "figures": [
-      "MAYA",
       "YOU",
+      "MAYA",
       "BISCUIT"
      ]
+    },
+    {
+     "seconds": 2.8,
+     "start": "Closer on the young man's face turned to her, a PINK plane in his black curls.",
+     "end": "The picture has moved in on his face and his lips are parted.",
+     "act": "She speaks to him, so the picture moves slowly in on his turned face.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "same": 13,
+     "take": "picture",
+     "near": "his face turned to her"
+    },
+    {
+     "seconds": 1.8,
+     "start": "Closer on her bare feet beside his brown shoe and ORANGE sock on the stone step.",
+     "end": "One more pink paper plane has slid in and stopped against the sock.",
+     "act": "Another of hers arrives, so it slides in along the step and stops against the sock.",
+     "camera": "slide left",
+     "hero": false,
+     "figures": [],
+     "same": 13,
+     "take": "picture",
+     "near": "her bare feet beside his shoe and sock",
+     "by_code": "one more pink plane slides in"
     }
    ],
    "sound": {
-    "room": "the night street",
+    "room": "the night street outside",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -784,26 +675,45 @@
      {
       "what": "latch",
       "shot": 1,
-      "at": 0.0
+      "at": 0.2
      },
      {
-      "what": "paper_rustle",
+      "what": "door_creak",
       "shot": 1,
-      "at": 1.0
+      "at": 0.7
      },
      {
-      "what": "page_turn",
+      "what": "paper",
       "shot": 1,
-      "at": 2.1
+      "at": 2.4
+     },
+     {
+      "what": "breath_out",
+      "shot": 2,
+      "at": 1.6
+     },
+     {
+      "what": "paper",
+      "shot": 3,
+      "at": 0.6
      }
     ]
    },
-   "question": "Who writes first tomorrow?",
-   "because": "BECAUSE she has sent him all of hers, she comes down and opens the door",
+   "question": "Would you press send?",
+   "because": "BECAUSE she had more to say than he did",
    "carry": {
     "kind": "object",
-    "what": "the pink paper planes"
+    "what": "planes"
    }
   }
- ]
+ ],
+ "first_frame": "EVERY DELETED TEXT / JUST GOT SENT",
+ "thumb": {
+  "shot": 1,
+  "words": "ALL OF THEM?"
+ },
+ "other_sock": {
+  "shot": 5,
+  "where": "hanging on her bedpost: she kept it"
+ }
 }
