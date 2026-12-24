@@ -870,6 +870,9 @@ def _first_word(row, now, mailed=False):
             head = subject(row["text"])                                # finish-7dec 12: a whole sentence or whole words, never a cut inside one
             went = bool(PUB.email(head if head.upper().startswith("URGENT") else "URGENT: " + head, _email_body(row)))      # never "URGENT: URGENT: ..."
         except Exception as e: log(f"the alarm's e-mail failed: {scrub(e)[:120]}", "WARN")
+    if not went and not FAKE:                                          # C1: no mail carried it - unheard() asks whether WhatsApp did
+        try: st.update("Owner_Actions", "id", aid, {"channel": NO_MAIL})
+        except Exception as e: log(f"that no mail went was not written: {scrub(e)[:120]}", "WARN")
     if WA.configured() or FAKE: _tell(row, now)
     elif went: st.update("Owner_Actions", "id", aid, {"delivered_at": iso(now)})      # R17 ADDS (F): WhatsApp is not set up - the mail went, the dashboard shows it
 
@@ -1366,4 +1369,103 @@ def out_of_band(kind, text, kv=None):
         if kv is not None: kv.put(key, day)
     except Exception: pass
     log(f"out-of-band alarm {kind}: WhatsApp {'sent' if wa else 'NOT sent'}, dashboard {'updated' if dsh else 'NOT updated'}", "ERROR")
+    if not wa and kind != SIGNIN: by_github(NO_ROAD)                  # C1: it has no mail by design; the dead sign-in is told there by preflight.signin_dead, sent or not
     return {"whatsapp": wa, "dashboard": dsh}
+
+
+# ------------------------------------------------------------------ C1 (24 Dec 2026): THE THIRD ROAD, which needs neither Google nor WhatsApp: GitHub mails him itself
+SIGNIN, NO_ROAD, SHEET = "google_signin_dead", "no_road", "sheet_down"      # three matters, one issue each
+NO_MAIL = "none"                                                       # stands in the cell `channel` of an open alarm no mail carried
+GH_AGAIN_H, SHEET_DOWN_H, SHEET_KEY, GH_BOT = 24, 6, "sheet:down", "github-actions[bot]"
+GH_SAYS = {      # matter -> (title, words). The repository can be public: the code's own words only - never an alarm's text, a figure of money or anything of his
+    SIGNIN: ("Your pipeline stands still: its Google sign-in has ended",
+             "The Google sign-in of the pipeline has ended. Until it is made again no film is made or posted, and its e-mails and its Sheet do not work.\n\n"
+             "Did you change your Google password? Then do the sign-in again, once:\n\n"
+             "1. Here on GitHub open the tab Actions, choose \"Google Sign-in (one time)\", tap Run workflow with the box empty.\n"
+             "2. Open that run when it is done: it shows link 1. Open the link, sign in, allow everything. The last page does not load; that is right. Copy its whole address.\n"
+             "3. Run the same workflow again with that address in the box. The key comes to you by e-mail.\n"
+             "4. Save it here under Settings, Secrets and variables, Actions, as G_REFRESH.\n"
+             "5. The key that only sends mail ends with the password too: run the workflow with the word channel in the box, follow its second link in the same way, and save that key as G_REFRESH_MAIL."),
+    NO_ROAD: ("Your pipeline has an alarm that could not reach you",
+              "The pipeline has an alarm for you, and neither WhatsApp nor e-mail took it. Open your dashboard: it stands at the top there, with what to do."),
+    SHEET: ("Your pipeline stands still: it cannot read its Google Sheet",
+            "For more than six hours the pipeline could not read its Google Sheet. Until it can, no film is made or posted. Its Google sign-in works.\n\n"
+            "1. Open the Sheet on your phone. If it is not there, look into the bin of Google Drive and restore it.\n"
+            "2. If it opens, Google itself may be down: wait a day, it goes on by itself.\n"
+            "3. If this still stands tomorrow: here on GitHub open the tab Actions, then the last red run named after the tick: its last lines say what Google answered.")}
+GH_SETTLES = "You need not close this: once it is settled, its title says so."
+
+def _gh_call(method, path, body=None):
+    """GitHub's issues with the job's OWN key alone (GH_ACTIONS_TOKEN; pipeline.yml's tick holds issues: write). Never the owner's key: GitHub mails nobody about what he wrote himself, and an issue of his starts jobs."""
+    import requests
+    r = requests.request(method, f"https://api.github.com/repos/{env('GH_REPO')}{path}", json=body, timeout=20,
+                         headers={"Authorization": f"Bearer {env('GH_ACTIONS_TOKEN')}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+    if r.status_code >= 300: raise RuntimeError(f"GitHub answered {r.status_code}")
+    return r.json()
+
+_GH_MARK = re.compile(r"<!-- alarm:(\w+)(?: settled:(\S+))? -->")
+def _gh_mark(what, settled=""): return f"<!-- alarm:{what}{' settled:' + settled if settled else ''} -->"
+
+def _gh_mine():
+    """Our own alarms at GitHub: [(issue, its matter, "" or the hour of its last word when it is settled)]. Only what the workflow's own robot wrote: in a public repository anybody can write an issue that looks like one."""
+    return [(i, m[1], m[2] or "") for i in _gh_call("GET", "/issues?state=all&sort=updated&direction=desc&per_page=100") or []
+            if isinstance(i, dict) and "pull_request" not in i and (i.get("user") or {}).get("login") == GH_BOT and (m := _GH_MARK.search(str(i.get("body") or "")))]
+
+def by_github(what, now=None):
+    """Tell him this matter through its ONE issue, assigned to the owner of the repository: opened the first time, a line added after that. ONE FAULT = ONE MAIL: never within GH_AGAIN_H of its last word
+    (GitHub keeps that hour: no Sheet and no store is needed), and a Sheet that cannot be read is not told again by its own issue while another of ours has just told him that all stands still.
+    A list that cannot be read opens nothing. Never raises; True when GitHub took it."""
+    if FAKE or not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return False
+    try:
+        now = now or now_utc(); all_ = _gh_mine(); mine = [x for x in all_ if x[1] == what]
+        if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, _w, told in (all_ if what == SHEET else mine)): return False
+        title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None)
+        if not was: _gh_call("POST", "/issues", {"title": title, "body": body, "assignees": [env("GH_REPO").split("/")[0]]})
+        else:
+            n = int(was[0]["number"]); _gh_call("POST", f"/issues/{n}/comments", {"body": ("It is back. " if was[2] else "It still stands. ") + words})
+            if was[2]: _gh_call("PATCH", f"/issues/{n}", {"title": title, "body": body})
+        log(f"the alarm {what} was told through GitHub", "WARN"); return True
+    except Exception as e: log(f"the alarm {what} was not told through GitHub: {scrub(e)[:120]}", "WARN"); return False
+
+def sheet_down(now=None):
+    """Asked by every job that fell of anything but a dead sign-in (cli.main): can the Sheet be read? The hour it first could not is kept outside of it, in the dashboard's store; a tick that finds it
+    unreadable for SHEET_DOWN_H hours, for whatever reason, tells him through GitHub. Never raises."""
+    if FAKE: return
+    from whatifs import core as C
+    try: C.settings(refresh=True); reads = True
+    except Exception: reads = False
+    try:
+        from whatifs import dash as D
+        now = now or now_utc(); kv = D._kv()
+        if kv is None: return
+        since = parse_iso(kv.get(SHEET_KEY) or "")
+        if reads:
+            if since: kv.put(SHEET_KEY, "")
+        elif since is None: kv.put(SHEET_KEY, iso(now))
+        elif now - since >= dt.timedelta(hours=SHEET_DOWN_H): by_github(SHEET, now)
+    except Exception as e: log(f"how long the Sheet cannot be read was not counted: {scrub(e)[:120]}", "WARN")
+
+def unheard():
+    """The open alarms that reached him on no road: no mail carried them (NO_MAIL) and WhatsApp's last word on them is no message, or one Meta could not deliver."""
+    rows = [r for r in open_rows() if r.get("channel") == NO_MAIL and klass(r.get("kind")) == ALARM and not hushed(r)]
+    if not rows: return []
+    last = {x.get("action_id"): x.get("status") for x in store().rows("WA_Outbox") if x.get("wamid")}
+    return [r for r in rows if last.get(r.get("id"), "failed") == "failed"]
+
+def third_road(now=None):
+    """At the end of every tick, in a pause too (cli tick): an alarm that reached him on no road goes to GitHub; what is healthy again is marked "Settled" there. A tick that got here has read its
+    Sheet, so the sign-in works. SETTLED AND NOT CLOSED: GitHub mails him at a closing (its page Email notification headers, reason state_change), and one fault is one mail; a changed title is
+    no reason for a mail there. Never raises."""
+    if FAKE: return
+    try:
+        lost = bool(unheard())
+        from whatifs import dash as D
+        kv = D._kv()
+        if kv is not None and kv.get(SHEET_KEY): kv.put(SHEET_KEY, "")
+        if not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return
+        if lost: by_github(NO_ROAD, now)
+        for i, what, settled in _gh_mine():
+            if i.get("state") != "open" or settled or what not in GH_SAYS or what == NO_ROAD and (lost or S("CHANNEL_SHUT_AT")): continue
+            _gh_call("PATCH", f"/issues/{int(i['number'])}", {"title": f"Settled, nothing to do. It was: {GH_SAYS[what][0]}", "body": f"This is settled, you need do nothing. If it comes back, it is told here again.\n\n{_gh_mark(what, i['updated_at'])}"})
+            log("an alarm at GitHub was marked settled: it is healthy again")
+    except Exception as e: log(f"the alarms at GitHub were not looked at: {scrub(e)[:120]}", "WARN")

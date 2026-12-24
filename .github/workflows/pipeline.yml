@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: read
       actions: write    # v11.1: ONLY the tick may start the Shorts / Case Files jobs (least privilege)
-      issues: read      # PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
+      issues: write     # C1 (24 Dec 2026): the alarm that needs neither Google nor WhatsApp (notify.by_github). PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
       pull-requests: read   # TOOLS PART B TO2 (Duet M2): builds.pr_state - GET /repos/{repo}/pulls/{n} - when builds._h() falls back to this job's own token
       checks: read      # TOOLS PART B TO2 (Duet M2): builds.commit_state - GET /repos/{repo}/commits/{sha}/check-runs (GitHub's permission table: Checks, read)
     concurrency:
