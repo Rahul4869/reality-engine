@@ -10,7 +10,7 @@ FORM = "D"                              # a story is a KIND of form D (its film 
 MEAN = {"pictures": 8, "clips": 7, "people": 2, "seconds": 45.0}      # the size rule (storyshort.PICTURES, CLIPS): what a story is priced at before it is written
 AGAIN = 0.3                             # an ASSUMPTION until films are made: so many of its pictures and clips are made a second time
 SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
-WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
+WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500), (2600, 1300)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
 LOOK_INR = 1.0                          # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet (Flash's price cells at about 6,000 tokens in and 300 out)
 STILL_MOST = 60.0                       # per cent of the film in which nothing at all moves: over it the film is broken, not calm
 SOFTEST_LUFS = -22.0                    # softer than this a finished film is hardly heard on a phone: held
@@ -40,6 +40,7 @@ def lines(base, shots=None, seconds=None):
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),
          *([ln("second_words", "a second version of the story's weakest lines, and a reader who picks old or new side by side", 1, p(SECOND_TOK, w["in"], w["out"]) + p(PICK_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_writer": 1, "text:story_words": 1})] if S("STORY_SECOND_WORDS_ON", bool) else []),
          *([ln("second_reader", "a second reader of another maker reads the rewrite before a picture is paid", 1, p(READ_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_reader": 1})] if S("STORY_SECOND_READER_ON", bool) else []),
+         *([ln("story_draw", "can each new picture be drawn at the first try, and a simpler one where not", 1, p(DRAW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_draw": 1})] if S("STORY_DRAW_ON", bool) else []),
          *([ln("film_marks", "the finished film marked from its own stills, a note", 1, MK.film_inr(), "ai_writing", "", None, {"vision": 1})] if MK.on() else []),
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),

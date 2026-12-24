@@ -504,7 +504,7 @@ ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the fi
 A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five, never two shots in a row that show nobody.
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move: nothing cuts away before second 2. Later too a joke's cause is seen on the screen before its effect, never only said.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC COMES ONCE: "out" from beat 1, then "bed" from the one beat where the heart turns, to the end.
-WHAT A PICTURE MAKER CAN HOLD: somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
+WHAT A PICTURE MAKER CAN HOLD: never more than four things that are counted, no writing, number or small drawing one has to read, no mirror, no fingers on a thread, a lace or a string, no crowd near enough to see its faces; in one picture one person does ONE thing. Somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
 expects, said as a friend says it aloud ("He eats the trophy during the photo", never "This would have many consequences"). And A SMILE: one thing at least in each third of the film, out of the power's own rule, but where the story is meant to be tender.
 THE FILM IS MADE OF AT MOST @@PICTURES@@ NEW PICTURES AND AT MOST @@CLIPS@@ CLIPS, and still has 14 to 17 shots. Choose those pictures FIRST, each one rich enough to be used twice: a whole place with everybody in it, of which another shot shows one face near. The other shots stand on them ("same" with "take", "near", "flip", "light"):
@@ -843,7 +843,7 @@ def _shaped(st, shown, none):
 def write(ep, order=None, now=None, draft=None, patient=False):
     """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, a second reader of that rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN).
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged."""
-    from whatifs import storycold as COLD, storywords as SW
+    from whatifs import storycold as COLD, storydraw as DRAW, storywords as SW
     told = _kin(past(True), order); cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
@@ -856,7 +856,9 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     if said is None and patient: raise Unjudged(st)
     alone = ["judge: nobody judged it, it did not answer"] if said is None else []; notes, k, why = said or ([], 0, ""); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
     _shaped(st, shown, none); found += COLD.missed(st, cold)
-    if not notes and all(c == "sound" for c, _say in found): return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found] + alone      # a sound nobody has is left out of the film: no rewrite is paid for it
+    def ends(st, found):
+        st = DRAW.simpler(SW.better(st, ep), ep); return COLD.mark(st, cold), [f"{c}: {say}" for c, say in found + [("draw", t) for _k, _w, t in (DRAW.hard(st) if DRAW.on() else ())]] + alone      # its last words, then: can each picture be drawn at the first try?
+    if not notes and all(c == "sound" for c, _say in found): return ends(st, found)      # a sound nobody has is left out of the film: no rewrite is paid for it
     def mended(st, say, how):
         """One more version of st with what `say` names mended: (story, its faults), or (None, [why it could not be read])."""
         before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold")}, separators=(",", ":"))
@@ -868,7 +870,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
         if two: two.update(openings=st["openings"], opened=st["opened"], shape=st["shape"] or (two["shape"] if cold["left"] else "")); _shaped(two, shown, none); two = opened(two, k, why, told) if k else two      # the reader's choice stands after the rewrite too
         if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({"retold": st["retold"]} if st.get("retold") else {})
         return two, faults(two, told) + COLD.missed(two, cold) if two else found2
-    two, found2 = mended(st, found + notes, "REWRITE IT ONCE. Keep the idea, the plant and what grips.")
+    two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea, the plant and what grips.")
     if two and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes)):      # the judge's notes went into the rewrite: they do not count against it
         st, found, notes = two, found2, []
         if S("STORY_SECOND_READER_ON", bool) and not broken(found):      # RIGHT FIRST TIME, row 1 (24 Dec 2026): the version that is filmed is read too, by a reader of another maker; a hole it finds is mended once more before a picture is paid
@@ -877,7 +879,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
                 three, found3 = mended(st, found + notes, "THIS IS YOUR REWRITE, AND A NEW READER FOUND A HOLE IN IT. Every beat that is not named here stays word for word as it is.")
                 if three and (len(broken(found3)), len(found3)) <= (len(broken(found)) + len(notes), len(found) + len(notes)): st, found, notes = three, found3, []
     if broken(found): raise Held("; ".join(broken(found))[:300])
-    return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found + notes] + alone
+    return ends(st, found + notes)
 
 
 # ------------------------------------------------------------------ the first stories, and the memory
