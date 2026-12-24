@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_ownhand_24dec.py tests/test_byhand_24dec.py tests/test_byhand_counts_24dec.py tests/test_ai_answer_24dec.py tests/test_audit_15dec_partc.py tests/test_finish_7dec_b.py tests/test_follow1_title.py tests/test_follow2_parts.py tests/test_job4b_face.py tests/test_new_channel_24dec.py tests/test_newtitles_24dec.py tests/test_onepr_g.py tests/test_pr11_growth.py tests/test_seo_words.py"
+          - "tests/test_steady2_24dec.py tests/test_update_comment.py tests/test_v101.py tests/test_v12_cutdowns.py tests/test_v12_drift.py tests/test_v12_f302.py tests/test_v12_hdgate.py tests/test_v12_launch.py tests/test_v85.py tests/test_v93.py tests/test_v931.py tests/test_v9_community.py tests/test_whole_post_23dec.py"
+          - "tests/test_v12_owner.py tests/test_v12_u1c_fix.py tests/test_v12_floor.py tests/test_forever_silence.py tests/test_livesim_watched_24dec.py tests/test_livesim.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
