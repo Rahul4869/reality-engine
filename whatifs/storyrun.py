@@ -236,6 +236,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         try: sc = sc or ST.story(ep, {"after": key, "title": _title(key)} if key else None, now)
+        except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
         except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True})
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))

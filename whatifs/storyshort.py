@@ -697,11 +697,11 @@ def retell(st, ep):
     return out
 
 def judge(st, ep, told=()):
-    """The one judging call: (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; a judge that does not answer holds nothing."""
+    """The one judging call: (notes for the rewrite, the number of the opening it names, why) - [] = nothing to mend, 0 = none named; None = it did not answer (`story` keeps the draft and asks it again at the next tick)."""
     from whatifs.models import ask
     try: r = ask("jury", JUDGE + "\n\n" + _file("CRITIQUE.md").strip(), "EARLIER STORIES: " + ("; ".join(f"{q['title']} ({q['power']}" + ("; this story is the next film of it on purpose, with the same people and power: told before only when the same thing HAPPENS again)" if q.get("kin") else ")") for q in told) or "none") + "\n\n" + _plain(st) + ("\n\nOPENINGS (each would take the place of beat 1's first line and first picture):\n" + "\n".join(f"{i}. \"{o['say']}\" | ON THE SCREEN: {o['screen'] or '-'} | SEEN: {o['picture']}" for i, o in enumerate(st["openings"], 1)) if st["openings"] else "") + ("\n\n" + MISREAD.format(st["retold"]) if st.get("retold") else ""), max_tokens=3000, temperature=0.3, episode=ep, fake_key="story_judge")
-    except Exception as e: log(f"Short {ep}: the story's judge did not answer ({scrub(e)[:120]}): its notes are missing, nothing is held", "WARN", ep); return [], 0, ""
-    if not isinstance(r, dict): return [], 0, ""
+    except Exception as e: log(f"Short {ep}: the story's judge did not answer ({scrub(e)[:120]}): its notes are missing", "WARN", ep); return None
+    if not isinstance(r, dict): return None
     n = len(st["beats"]); out = []
     ok = lambda v: str(v).strip().isdigit() and 1 <= int(v) <= n
     for x in (r.get("leave") if isinstance(r.get("leave"), list) else [])[:3]:
@@ -722,6 +722,19 @@ def judge(st, ep, told=()):
 
 class Held(RuntimeError): pass
 
+JUDGE_WAITS = 3                 # row 22 (24 Dec 2026): so often a written story waits for a judge that does not answer, a tick each; then it goes on without one
+UNJUDGED = "its judge did not answer"      # ... on the row of that try (shorts2.cadence: no failed film, and the next tick may ask again)
+
+class Unjudged(Held):
+    """The story is written (`draft`) and its judge did not answer: nothing more is paid until it does."""
+    def __init__(self, draft): super().__init__(f"{UNJUDGED}: the story is kept and only the judge is asked again at the next tick"); self.draft = draft
+
+def _unjudged(key):
+    """(how often the judge of the draft that waits for this order was silent, the draft), or (0, None)."""
+    r = next((r for r in reversed(rows("unjudged")) if str(r.get("id")) == key), None)
+    try: return (int(r["note"]), json.loads(r["json"])) if r else (0, None)
+    except (ValueError, TypeError, KeyError): return 0, None
+
 def _draft(prompt, ep):
     """One writer's call and its reading: (story, []) or (None, [why it could not be read])."""
     from whatifs.models import ask
@@ -732,15 +745,18 @@ def _shaped(st, shown, none):
     """The shape a story follows: one of those the writer was shown, or none; its row says which."""
     st["shape"] = st["shape"] if st["shape"] in [x["id"] for x in shown] else ""; st["followed"] = f"follows the shape {st['shape']}" if st["shape"] else f"no shape: {none or 'the writer named none of those it was shown'}"
 
-def write(ep, order=None, now=None):
-    """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN)."""
+def write(ep, order=None, now=None, draft=None, patient=False):
+    """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN).
+    draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged."""
     from whatifs import storycold as COLD, storywords as SW
-    told = _kin(past(), order); cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = _draft(prompt, ep); notes = []; k = 0
+    told = _kin(past(), order); cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if st:
-        seen = retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
-        notes, k, why = judge(st, ep, told); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
+        seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
+        said = judge(st, ep, told)
+        if said is None and patient: raise Unjudged(st)
+        alone = ["judge: nobody judged it, it did not answer"] if said is None else []; notes, k, why = said or ([], 0, ""); st = opened(st, k, why, told) if k else st; found = faults(st, told); k = k if st["opened"].startswith("opening ") else 0      # 0 from here on: its own first beat stands
         _shaped(st, shown, none); found += COLD.missed(st, cold)
-    if not notes and all(c == "sound" for c, _say in found): return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found]      # a sound nobody has is left out of the film: no rewrite is paid for it
+    if not notes and all(c == "sound" for c, _say in found): return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found] + alone      # a sound nobody has is left out of the film: no rewrite is paid for it
     before = ("YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold")}, separators=(",", ":"))) if st else "Your last answer could not be read."
     two, found2 = _draft(prompt + "\n\n" + before + "\n\nREWRITE IT ONCE. Keep the idea, the plant and what grips. Mend exactly this:\n" + "\n".join(f"- {say}" for _c, say in found + notes) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
                             + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
@@ -753,7 +769,7 @@ def write(ep, order=None, now=None):
     if two and (not st or (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes))): st, found, notes = two, found2, []      # the judge's notes went into the rewrite: they do not count against it
     if not st: raise Held("the writer's answer could not be read twice: " + found2[0][1][:160])
     if broken(found): raise Held("; ".join(broken(found))[:300])
-    return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found + notes]
+    return COLD.mark(SW.better(st, ep), cold), [f"{c}: {say}" for c, say in found + notes] + alone
 
 
 # ------------------------------------------------------------------ the first stories, and the memory
@@ -797,6 +813,10 @@ def keep(st, ep, notes=(), now=None):
     if st.get("set") and not any(str(r.get("id") or "") == st["set"] for r in rows("set")):      # the set's own row, with its first story: while its short_id is empty its Shorts keep their footage for the long film (set_waits, ladder)
         store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "set", "id": st["set"], "short_id": "", "title": "the long film of this set", "note": "short_id = the film that was made, or why there will be none", "json": "{}"}])
 
+def _judged(key, draft):
+    """The draft that waited for its judge under this order is done with."""
+    if draft: store().update_where(TAB, {"kind": "unjudged", "id": key}, {"kind": "was unjudged"})
+
 def story(ep, order=None, now=None):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all."""
@@ -805,11 +825,17 @@ def story(ep, order=None, now=None):
     if st is not None and not st.get("set") and COLD.plan()["left"]: st = None
     if st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
-        his = None if order else his or open_idea()
-        try: st, notes = write(ep, order or his, now)
+        his = None if order else his or open_idea(); key = str((order or {}).get("after") or (his or {}).get("id") or "own"); n, draft = _unjudged(key)
+        try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS)
+        except Unjudged as e:
+            row = {"ts": iso(now or now_utc()), "kind": "unjudged", "id": key, "short_id": ep, "title": e.draft["title"], "note": n + 1, "json": json.dumps(e.draft, separators=(",", ":"))}
+            if not draft or not store().update_where(TAB, {"kind": "unjudged", "id": key}, row): store().append(TAB, [row])
+            raise
         except Held as e:
+            _judged(key, draft)
             if his: store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "idea", "id": his["id"], "short_id": ep, "note": f"could not be written: {_t(e, 300)}", "json": "{}"}])
             raise
+        _judged(key, draft)
         if his: st["idea"] = his["id"]
         if his and his.get("premise"): from whatifs import premise as PRM; PRM.bench_mark_used(ep, his["premise"])
     quiet(st); keep(st, ep, notes, now)      # the job's log is public and the film is not out

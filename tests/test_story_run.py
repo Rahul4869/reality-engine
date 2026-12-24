@@ -159,7 +159,7 @@ def test_a_hits_follow_up_is_a_new_story_and_its_order_is_closed(quick, monkeypa
     key = "SHHIT1"; core.store().append("Specials", [{"id": key, "kind": "short", "format": "D", "title": "What If Rain Fell Upwards?", "ts": core.iso(NOW - H(90)), "status": "posted", "file": "drive:x", "made": core.iso(NOW - H(90)), "sha": "x"}])
     tried, done = [], []; monkeypatch.setattr(SH, "extra_due", lambda now=None: {"video_key": key}); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     monkeypatch.setattr(LAD, "order_tried", lambda k, why, now=None: tried.append(k)); monkeypatch.setattr(LAD, "order_done", lambda k, ep, now=None, kept="": done.append((k, ep)))
-    monkeypatch.setattr(ST, "write", lambda ep, order=None, now=None: (dict(first(1), title="What If The Rain Knew Your Name?"), [])); r = go()
+    monkeypatch.setattr(ST, "write", lambda ep, order=None, now=None, *a, **k: (dict(first(1), title="What If The Rain Knew Your Name?"), [])); r = go()
     assert quick[0] == ("story", {"after": key, "title": "What If Rain Fell Upwards?"}) and r["ok"] and r["follow_of"] == key and r["id"].startswith("BRK") and tried == [key] and done == [(key, r["id"])]
     assert ST._follow({"after": key, "title": "What If Rain Fell Upwards?"}).count("What If Rain Fell Upwards?") == 1 and "NEW story" in ST._follow({"after": key, "title": "What If Rain Fell Upwards?"})
 

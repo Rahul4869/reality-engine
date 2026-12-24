@@ -16,7 +16,7 @@ NY = lambda d, h: dt.datetime(2026, 12, d, h + 5, tzinfo=dt.timezone.utc)      #
 
 def test_the_films_of_a_set_are_told_to_the_last_even_when_the_first_three_were_left(monkeypatch):
     monkeypatch.setattr(COLD, "plan", lambda *a, **k: dict(COLD.NONE, left=3)); asked = []
-    def write(ep, order, now): asked.append(ep); return copy.deepcopy(ST.first_list()[0]), []
+    def write(ep, order, now, *a, **k): asked.append(ep); return copy.deepcopy(ST.first_list()[0]), []
     monkeypatch.setattr(ST, "write", write); one = ST.first_list()[0]; assert one["set"] and ST.story("SHA")["story"]["id"] == one["id"] and not asked      # its long film needs them all
     monkeypatch.setattr(ST, "first_list", lambda: [dict(one, id="alone", set="")]); ST.story("SHB"); assert asked == ["SHB"]      # a story that stands alone waits, as before: the writer opens another way
 

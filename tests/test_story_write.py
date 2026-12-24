@@ -182,7 +182,7 @@ def test_the_judge_asks_what_a_hard_reader_found_and_its_notes_reach_the_rewrite
     for w in ("a row of sketches", "beat 6: made up on the spot", "beat 3 shows a reaction we have already seen", "the line only tells what the picture shows: 'she puts sugar in'", "beat 4: the oldest joke there is", "the plant: nobody can see it"): assert w in again, w
 
 def test_a_judge_that_does_not_answer_holds_nothing(asked):
-    asked.say["jury"] = [RuntimeError("down")]; st, notes = ST.write("S1"); assert notes == [] and st["title"] == RAW["title"]
+    asked.say["jury"] = [RuntimeError("down")]; st, notes = ST.write("S1"); assert notes == ["judge: nobody judged it, it did not answer"] and st["title"] == RAW["title"]
 
 
 # ---------------------------------------------------------------- five openings, one reader
@@ -360,7 +360,7 @@ def test_the_well_that_won_is_asked_first_until_a_newer_story_from_it_came():
     told("SH3", "BELONGING", 300); assert ST.lead() == "SAVING"                       # the hit was followed; what came of it did not pass: the other well now
 
 def test_a_winners_order_comes_before_the_first_list(monkeypatch):
-    seen = []; monkeypatch.setattr(ST, "write", lambda ep, order, now=None: seen.append(order) or (ST.read(raw()), []))
+    seen = []; monkeypatch.setattr(ST, "write", lambda ep, order, now=None, *a, **k: seen.append(order) or (ST.read(raw()), []))
     ST.story("SH8", {"after": "SH1"}); assert seen == [{"after": "SH1"}]; ST.story("SH9"); assert len(seen) == 1
 
 def test_the_second_figure_too_is_shown_or_named_before_it_acts():
