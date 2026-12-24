@@ -9,12 +9,12 @@ U = dt.timezone.utc
 
 def test_the_pace_spreads_the_films_the_money_pays(month, monkeypatch):
     made = lambda: len([r for r in core.store().rows("Specials") if r.get("made")])
-    monkeypatch.setattr(G, "share_now", lambda now=None: {"pays": max(1, 14 - made())})
+    monkeypatch.setattr(G, "motion_share", lambda now=None, count=None: {"pays": max(1, 14 - made())})
     ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 23); assert 13 <= len(ts) <= 15 and longest(ts) <= 24 * 3 and ts[-1].day >= 28
 
 @pytest.mark.parametrize("sh", [None, {"pays": 0}])
 def test_without_a_reading_of_the_money_the_count_alone_decides(month, monkeypatch, sh):
-    monkeypatch.setattr(G, "share_now", lambda now=None: sh)      # 0 = the money door itself refuses: the pace adds no wait of its own
+    monkeypatch.setattr(G, "motion_share", lambda now=None, count=None: sh)      # 0 = the money door itself refuses: the pace adds no wait of its own
     ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 23); assert len(ts) >= 22
 
 def _row(i, t, status, **k): core.store().append("Specials", [dict({"id": f"SH{i}", "kind": "short", "ts": core.iso(t), "status": status, "slate": f"story:x{i}", "format": "D"}, **k)])
