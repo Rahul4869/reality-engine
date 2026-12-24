@@ -91,6 +91,7 @@ def picture_words(st, k, short=False):
     """The words of shot k's picture. short = for the stand-in maker, whose request has a limit: the scene first, then what fits."""
     x = ST.shots(st)[k - 1]; figs = x["figures"]; place = next(p["words"] for p in st["places"] if p["id"] == x["place"]); who = _who(st, figs); beasts = animals(st, figs)
     ref = "" if not figs else (f"The reference picture shows one {'animal' if beasts else 'person'} twice, near and whole: {who[0]}." if len(figs) == 1 else f"The reference picture shows, from left to right: {_and(who)}.")
+    if ST.like(st, k): ref = " ".join(t for t in (ref, f"The {'second ' if figs else ''}reference picture is an earlier picture of this film: whatever stands in both looks exactly the same here, the same size, shape and colours; only what these words change is new.") if t)
     once = lambda ids, body: f"{_and(_who(st, ids))[0].upper()}{_and(_who(st, ids))[1:]}, {'' if len(ids) == 1 else 'each '}ONE time in the new picture, exactly as in the reference picture: {body}." if ids else ""
     same = " ".join(t for t in (once([f for f in figs if f not in beasts], f"same face, same hair, two arms, two hands, but in other clothes than there: {x['wears'].rstrip('.')}" if x.get("wears") else "same face, same hair, same clothes, two arms, two hands"), once(beasts, "an animal, same face, same fur, four legs")) if t)
     things = [c["prop"] for c in (_own_sheet(f) for f in st["figures"] if f["id"] in figs) if c.get("prop") and not re.search(rf"\b{re.escape(c['prop'])}", " ".join(y[w] for y in ST.shots(st) for w in ("start", "end", "act")), re.I)]      # it stands on somebody's sheet, and this story has none
@@ -102,7 +103,7 @@ def picture_words(st, k, short=False):
     if short:
         from whatifs import looks as LK, samplekinds as SK
         return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, style.split(". ")[0] + ". No text.", never, f"The place: {place}.") if t)), SK.TEXT_MOST)
-    return " ".join(t for t in (ref, "Draw a new picture." if figs else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)], never) if t)
+    return " ".join(t for t in (ref, "Draw a new picture." if ref else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)], never) if t)
 
 def clip_words(st, k):
     """The words of shot k's clip: the cause and what the body does, how it ends, and what stays the same. Nobody who is not in the picture is named."""
@@ -207,7 +208,7 @@ class Machine:
     def sheets(self, figs): return self._ask("scene", [{"key": f["id"], "make": "scene", "words": sheet_words(f), "refs": [], "seeds": 3, "w": SW, "h": SH} for f in figs])
 
     def pictures(self, st, want, refs):
-        jobs = [{"key": str(k), "make": "edit" if refs.get(k) else "scene", "words": w, "refs": [refs[k]] if refs.get(k) else [], "seeds": n, "seed": _seed(self.ep, k, w), "no": NOT_THIS + (", " + st["never"].split(":")[0] if st.get("never") else ""),
+        jobs = [{"key": str(k), "make": "edit" if refs.get(k) else "scene", "words": w, "refs": _many(refs.get(k)), "seeds": n, "seed": _seed(self.ep, k, w), "no": NOT_THIS + (", " + st["never"].split(":")[0] if st.get("never") else ""),
                  "w": W if refs.get(k) else SW, "h": H if refs.get(k) else SH} for k, w, n in want]
         got = self._ask("scene", [j for j in jobs if j["make"] == "scene"]); got.update(self._ask("edit", [j for j in jobs if j["make"] == "edit"]))
         return {int(k): v for k, v in got.items()}
@@ -240,7 +241,7 @@ class StandIn:
         got = _all(one, want); return {w[0]: [p] for w, p in zip(want, got) if p}
 
     def sheets(self, figs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png"), [(f["id"], sheet_words(f)) for f in figs])
-    def pictures(self, st, want, refs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png", refs=[refs[x[0]]] if refs.get(x[0]) else ()), want)
+    def pictures(self, st, want, refs): return self._all(lambda x: self._buy("pic_google", x[0], x[1], "png", refs=_many(refs.get(x[0]))), want)
     def clips(self, want, pics):
         """A maker that brings none of several shots is gone for this film and the other makes the rest of it: a story whose pictures are paid is not lost with one seller. When neither brings any, the next round asks the first alone."""
         for kind in [k for k in self.CLIPS if k not in self.gone]:
@@ -251,6 +252,8 @@ class StandIn:
         return {}
     def booked(self, item): pass
     def close(self): pass
+
+def _many(ref): return list(ref) if isinstance(ref, (list, tuple)) else [ref] if ref else []      # a picture's references: its people's page, the earlier picture it is "like", both or none
 
 def _seed(ep, k, words): return zlib.crc32(f"{ep}|{k}|{words}".encode()) % 2 ** 31
 
@@ -378,10 +381,17 @@ def _pages(st, ep, wd, by, shots):
     for key in {tuple(all_[k - 1]["figures"]) for k in shots} - {()}: page[key] = joined(list(key), sh, os.path.join(wd, f"cast_{'-'.join(key)}.jpg"), whole=animals(st, key))
     return {k: page[tuple(all_[k - 1]["figures"])] for k in shots if all_[k - 1]["figures"]}
 
-def _drawn(st, ks, ep, by, refs, tally, gone):
-    """The pictures of these shots, each looked at (_rounds)."""
+def _drawn(st, ks, ep, by, refs, tally, gone, had=None):
+    """The pictures of these shots, each looked at (_rounds). One that is "like" an earlier one comes after it, with that picture as a reference beside its people's page; had = the pictures that are there already. One nobody could make is no reference."""
+    out, left = dict(had or {}), list(ks)
+    while left:
+        now = [k for k in left if ST.like(st, k) not in left]; left = [k for k in left if k not in now]; more = {k: _many(refs.get(k)) + [out[m][0]] for k in now if (m := ST.like(st, k)) in out}
+        out.update(_draw(st, now, ep, by, {**refs, **more}, tally, gone))
+    return {k: v for k, v in out.items() if k in ks}
+
+def _draw(st, ks, ep, by, refs, tally, gone):
     shots = ST.shots(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in ks}
-    return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), lambda k, f: look(f, st, k, refs.get(k), ep), ep, tally, gone=gone)
+    return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), lambda k, f: look(f, st, k, _many(refs.get(k))[0] if shots[k - 1]["figures"] and refs.get(k) else None, ep), ep, tally, gone=gone)
 
 FIRST = "first"                    # the files of the first picture that waits for make: itself, and what was said of it
 
@@ -463,7 +473,7 @@ def make(st, secs, ep, wd):
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
-        gone, opens = {}, []; draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out)
+        gone, opens = {}, []; draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, {1: zero} if zero else None)
         pics = draw([k for k in own if not (zero and k == 1)], gone); pics.update({1: zero[:2]} if zero else {}); other = _other_opening(st) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
