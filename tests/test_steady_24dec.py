@@ -234,3 +234,37 @@ def test_5_it_posts_no_comment_and_no_answer_in_a_pause_and_does_it_after(monkey
     assert CM.post_jury_comment(e, {}) is False and not [r for r in core.store().rows("Comment_Queue") if r["kind"] == "jury_comment"]      # no row: it is still owed
     CM.process_comments(e, {}); assert said == [] and [r["status"] for r in core.store().rows("Comment_Queue")] == ["QUEUED"]
     setting("PAUSED", "FALSE"); assert CM.post_jury_comment(e, {}) == "c1" and said == ["vS3"]
+
+
+# ------------------------------------------------------------------ 6. whose channel: only the one whose id was written down beforehand is ever marked as ours
+MARK, OURS = "YT_CHANNEL_MARK", "YT_CHANNEL_OURS"
+
+def opens(monkeypatch, channel, name, old="UC-old"): monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"channel": channel, "channel_old": old, "channel_name": name})
+
+def setup_row(): return next(r for r in core.store().rows("Setup_Status") if r["step"] == "youtube_channel")
+
+@pytest.mark.parametrize("ours", ["UC-two", ""])
+def test_6_a_third_channel_s_key_is_never_marked_as_ours_and_the_card_names_it(live, monkeypatch, tmp_path, setting, ours):
+    from whatifs import drift as DR
+    from tests.test_second_channel_key import _film, _went_up
+    monkeypatch.setenv("G_REFRESH_YT", "new"); setting(OURS, ours); opens(monkeypatch, "UC-three", "My cooking")
+    assert PUB.mark_channel() and core.S(MARK) == "" and setup_row()["status"] == "\u274c"
+    with pytest.raises(DR.QuotaHeld): _went_up(monkeypatch, _film(tmp_path))
+    c, = [r for r in NT.open_rows() if r["kind"] == "pipeline_stop"]
+    for t in (c["text"], setup_row()["detail"]): assert "'My cooking'" in t and "UC-three" in t; plain(t.replace(OURS, ""))
+    assert ("not our channel" in c["text"]) == bool(ours) and core.S(MARK) == ""
+    setting(OURS, "UC-two"); opens(monkeypatch, "UC-two", "Our films"); assert _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"] and core.S(MARK)      # the right key: marked by the first film itself, as before
+    assert setup_row()["status"] == "\u2705" and "'Our films'" in setup_row()["detail"] and not [r for r in NT.open_rows() if r["kind"] == "pipeline_stop"]      # ... and the card leaves by itself
+    opens(monkeypatch, "UC-three", "My cooking")
+    with pytest.raises(PUB.WrongChannel): _went_up(monkeypatch, _film(tmp_path))
+    c, = [r for r in NT.open_rows() if r["kind"] == "pipeline_stop"]; assert "'My cooking'" in c["text"]; plain(c["text"].replace(OURS, "").replace(MARK, ""))
+
+def test_6_setup_itself_tells_him_which_channel_the_new_key_opens(live, monkeypatch):
+    monkeypatch.setenv("G_REFRESH_YT", "new"); opens(monkeypatch, "UC-three", "My cooking"); MG.setup(); assert core.S(MARK) == ""
+    c, = [r for r in NT.open_rows() if r["dedupe_key"] == "pipeline_stop|channel_unnamed"]; assert "'My cooking'" in c["text"]
+
+def test_6_the_name_is_read_from_youtube_and_never_logged(monkeypatch):
+    from tests.test_second_channel_key import _A
+    lines = []; monkeypatch.setattr(PUB, "log", lambda t, *a, **k: lines.append(t)); monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {})
+    monkeypatch.setattr(PUB.requests, "get", lambda url, **k: _A({"items": [{"id": "UC-x", "snippet": {"title": "My cooking"}}]})); assert PUB.channel_who() == "the channel 'My cooking' (its id: UC-x)"
+    monkeypatch.setattr(PUB.requests, "get", lambda url, **k: _A({}, 500)); assert "did not say" in PUB.channel_who() and not any("cooking" in x or "UC-x" in x for x in lines)
