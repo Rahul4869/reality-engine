@@ -24,6 +24,7 @@ SCENARIOS = {("pipeline.yml", "tick"): ["paused", "nothing_to_start", "video_may
              ("dash.yml", "act"): ["resume", "pause", "approve", "hold", "fix", "typed", "snapshot"],
              ("whatsapp.yml", "inbound"): ["resume", "status", "approve", "typed", "snapshot"],
              ("preprod.yml", "due"): LOOK, ("preprod.yml", "preprod"): LOOK, ("special.yml", "due"): LOOK,
+             ("learn.yml", "run"): ["learn", "snapshot"],      # BATTLE A1: the learning run under its own line (no torch, no speech or depth model)
              ("checks.yml", "ready_mail"): ["prready", "snapshot"], ("claude-build.yml", "report"): ["build_ready", "build_used", "snapshot"],
              ("preview.yml", "decide"): ["previewdecide", "snapshot"], ("research.yml", "run"): ["research", "research_new_models", "snapshot"], ("sheets.yml", "sheets"): ["sheets", "snapshot"],
              ("upload_check.yml", "check"): ["upload_check", "snapshot"], ("wa_setup.yml", "setup"): ["wa_templates"],
@@ -39,7 +40,7 @@ NOT_RUN = {("checks.yml", "guard_and_rehearsal"): "it runs the unit suite and th
            ("sample.yml", "assemble"): "the branch's assembler (tools/sample_maker.py: no key, no whatifs) lives on the samples branch, pinned by its own tests there"}
 COMMAND = {"look": None, "prready": ["prready"], "build_ready": ["build_ready", "41", "tweak", "build-41", "", "12", "0"], "build_used": ["build_used", "BR-1", "12", "0"],
            "previewdecide": ["previewdecide", "APPROVE DRAFT20261206"], "research": ["research"], "sheets": ["sheets"], "upload_check": ["upload_check", "--force"],
-           "wa_templates": ["wa_templates"]}
+           "wa_templates": ["wa_templates"], "learn": ["learn"]}
 
 DRIVER = r'''
 import base64, importlib, importlib.abc, json, os, runpy, sys, traceback
@@ -112,12 +113,14 @@ for scenario in SCEN:
     if scenario == "snapshot" and (WF, JOB) not in (("pipeline.yml", "tick"), ("pipeline.yml", "owner_inbox"), ("dash.yml", "act"), ("whatsapp.yml", "inbound")):
         snapshot(); continue                                # finish-7dec 11: a job that writes a card that asks publishes the snapshot in its own run
     if (WF, JOB) == ("pipeline.yml", "tick"):
+        core.set_setting("TICK_LIGHT_ON", "FALSE")          # BATTLE A1: five passes a moment apart - each is the full one
         if scenario == "paused": core.set_setting("PAUSED", "TRUE")
         if scenario == "nothing_to_start":
             core.set_setting("PAUSED", "FALSE")
             st.append("Episodes", [{"episode_id": "EPBUSY", "status": "VISUALS", "updated": core.iso(now), "slot_et": core.iso(now)}])
         if scenario == "video_may_start":
             st.update("Episodes", "episode_id", "EPBUSY", {"status": "FAILED"})
+            core.set_setting("STORY_ON", "FALSE")                # 24 Dec 2026: while the story road runs no long video of the older road starts; this path is the older road's
             core.set_setting("PRODUCE_AHEAD_HOURS", "10000"); core.set_setting("OWNER_NEXT_PREMISE", "What if the Moon were twice as close?")      # the next slot in reach; his topic passes the ladder
             from whatifs import publicdoor as D                 # JOB 26 T12: a paid start asks if the film judge is calibrated; this job runs in its own process, where conftest cannot mark it - so its Sheet holds a calibration row, as the rehearsal's does (tools/rehearsal.py)
             D._put("JUDGE-JOBS", D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_job_imports"})      # JOB 30 E10: the row names the judge's CURRENT version, as the rehearsal's does - the door counts a pass for that version alone, and the film judge is in this code since main's merge
