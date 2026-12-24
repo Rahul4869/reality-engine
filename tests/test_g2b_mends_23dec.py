@@ -32,11 +32,11 @@ def _second(monkeypatch, at):
     _monitored(monkeypatch, {"yt_SHB": 30000}); BRK.monitor(at)
 
 def test_a_newer_hit_makes_the_older_ones_card_true(monkeypatch, ours, pushing):
-    _won(monkeypatch); was = hit_card("yt_SHH"); assert "one a day for 7 days" in was["text"]
+    _won(monkeypatch); was = hit_card("yt_SHH"); assert "one a day while they pull" in was["text"]
     with time_machine.travel(H(30)): _second(monkeypatch, H(30))
     a, b = hit_card("yt_SHH"), hit_card("yt_SHB")
-    assert "BURNED" in a["text"] and "one a day for 7 days" not in a["text"] and "the newer hit" in a["text"] and "https://youtu.be/yt_SHH" in a["text"], a["text"]
-    assert "one a day for 7 days" in b["text"] and (a["id"], a["created"], a["status"]) == (was["id"], was["created"], was["status"]) and len(acts("breakout")) == 2      # the same card, no second message
+    assert "BURNED" in a["text"] and "one a day while they pull" not in a["text"] and "the newer hit" in a["text"] and "https://youtu.be/yt_SHH" in a["text"], a["text"]
+    assert "one a day while they pull" in b["text"] and (a["id"], a["created"], a["status"]) == (was["id"], was["created"], was["status"]) and len(acts("breakout")) == 2      # the same card, no second message
     assert "ONE follow-up" in a["text"] and SH.order_due(H(31))["video_key"] == "SHH" and SH.open_hit(H(31))["video_key"] == "SHB"                                     # and the words are what the code does
 
 def test_an_older_hit_whose_first_follow_up_is_made_is_promised_none(monkeypatch, ours, pushing):

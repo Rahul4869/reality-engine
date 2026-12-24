@@ -21,7 +21,7 @@ def install(life, job, clock, put):
     def small(img, out): shutil.copyfile(life.kit.small_clip(), out); return out
     def assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
         with open(standing(life.kit, total), "rb") as f: data = f.read()
-        ep = os.path.splitext(os.path.basename(out))[0]; note = (f"LIVESIM:{ep}:{float(total):.2f}:" + ",".join(f"{float(s['start']):.2f}" for s in shots) + f"|{grade[:12]}|{lift}|{len(clips)}").encode()
+        ep = os.path.splitext(os.path.basename(out))[0]; note = (f"LIVESIM:{ep}:{float(total):.2f}:" + ",".join(f"{float(s['start']):.2f}" for s in shots) + f"|{grade[:12]}|{lift}|{len(clips)}|" + __import__("hashlib").sha256(b"".join(open(x, "rb").read() for x in clips if isinstance(x, str) and os.path.isfile(x))).hexdigest()[:16]).encode()      # a film with another clip in it is another file
         if getattr(life, "special", {}).get("story"):           # a story is measured by ear as well (storyrun.heard): its own mix stands under the ready picture
             t = out + ".own.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", standing(life.kit, total), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.2f}", t], check=True)
             with open(t, "rb") as f: data = f.read()

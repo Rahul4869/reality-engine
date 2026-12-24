@@ -637,6 +637,14 @@ def _not_passed(sid, now):
     except Exception as x: log(f"Short {sid}: the judge said no, but its card or its place was not settled ({scrub(x)[:120]})", "WARN", sid)
 
 
+def _mended(sid, ev):
+    """The new file of a story film whose one fault was mended after the judge's no (storyrun.again); "" for every other film. Never raises: the no stands then."""
+    try:
+        from whatifs import storyrun as STR
+        return STR.again(sid, (ev or {}).get("why") or "")
+    except Exception as x: log(f"Short {sid} was not mended after the judge's no ({scrub(x)[:160]})", "WARN", sid); return ""
+
+
 def sweep(now=None, paused=False, only=""):
     """Every tick (paused: only the stamp): nothing while the judge is not ready (those hours never count). Ready: every waiting film is judged ONCE (its verdict
     recorded; a pass goes out by the door, a fail is owed) and, while the judge gives none, its judged hours grow; past CARD_OLD_DAYS x 24 it is
@@ -656,6 +664,11 @@ def sweep(now=None, paused=False, only=""):
         if fn:
             try: status, ev = fn(fid, kind, path)
             except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
+            if status == "fail" and kind == "short" and (new := _mended(fid, ev)):      # the desk, 24 Dec 2026: one thing that can be mended is mended once and judged again, before a paid film is given up
+                first = str((ev or {}).get("why") or "")
+                try: status, ev = fn(fid, kind, new)
+                except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
+                ev = dict(ev or {}, first_no=first)
             if status in ("pass", "fail"):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
                 if status == "fail" and kind == "short": _not_passed(fid, now)
