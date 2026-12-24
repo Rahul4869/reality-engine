@@ -213,7 +213,8 @@
      "same": 1,
      "take": "picture",
      "light": "night",
-     "by_code": "the phone's photo painted black"
+     "by_code": "the phone's photo painted black",
+     "effect": "goes dark"
     }
    ],
    "sound": {
@@ -342,7 +343,8 @@
      "same": 1,
      "take": "clip",
      "near": "the hug itself",
-     "by_code": "a white flash"
+     "by_code": "a white flash",
+     "effect": "white flash"
     }
    ],
    "sound": {
@@ -424,7 +426,8 @@
      "same": 2,
      "take": "clip",
      "near": "the cup, the pigeon and the kiss",
-     "by_code": "a white flash"
+     "by_code": "a white flash",
+     "effect": "white flash"
     }
    ],
    "sound": {
@@ -541,7 +544,8 @@
      ],
      "same": 9,
      "take": "picture",
-     "by_code": "the door's light narrows to nothing; one white flash"
+     "by_code": "the door's light narrows to nothing; one white flash",
+     "effect": "goes dark"
     },
     {
      "seconds": 1.2,
@@ -645,7 +649,8 @@
      "same": 9,
      "take": "picture",
      "near": "his face",
-     "by_code": "tinted warm; the light flickers"
+     "by_code": "tinted warm; the light flickers",
+     "effect": "flicker"
     }
    ],
    "sound": {

@@ -129,6 +129,10 @@ def _note_stood(ep, shots):
     """STAGE 1 row 15 (24 Dec 2026): the shots of a story whose fault stayed (storypics.SPARED) - on its row (column steps, key "stood_in"), so that how often it happens is seen."""
     if shots: _STEPS_SEEN.setdefault(str(ep), {})["stood_in"] = list(shots)
 
+def _note_uncut(ep, why):
+    """24 Dec 2026: the shots of a story that go without a thing that was to be cut out and laid on them (storypics._dressed), and why - on its row (column steps, key "uncut")."""
+    if why: _STEPS_SEEN.setdefault(str(ep), {})["uncut"] = {str(k): v for k, v in why.items()}
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()

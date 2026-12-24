@@ -297,7 +297,8 @@
      "same": 4,
      "take": "picture",
      "near": "the gold curtain",
-     "by_code": "the curtain shivers"
+     "by_code": "the curtain shivers",
+     "effect": "shiver"
     }
    ],
    "sound": {
@@ -436,7 +437,8 @@
      "same": 6,
      "take": "picture",
      "near": "the gold curtain",
-     "by_code": "the curtain is wiped away in a white flash"
+     "by_code": "the curtain is wiped away in a white flash",
+     "effect": "into white"
     }
    ],
    "sound": {
@@ -579,7 +581,8 @@
      "take": "picture",
      "near": "his one eye between the fingers",
      "light": "pale",
-     "by_code": "the blue light fades to grey morning"
+     "by_code": "the blue light fades to grey morning",
+     "effect": "grey"
     },
     {
      "seconds": 2.6,

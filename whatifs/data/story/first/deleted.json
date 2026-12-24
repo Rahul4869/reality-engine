@@ -380,7 +380,8 @@
      ],
      "take": "picture",
      "near": "the left half",
-     "by_code": "rain drawn over the left half"
+     "by_code": "rain drawn over the left half",
+     "effect": "rain"
     },
     {
      "seconds": 4.9,
@@ -568,7 +569,8 @@
      "same": 2,
      "take": "again",
      "flip": true,
-     "by_code": "tinted pink"
+     "by_code": "tinted pink",
+     "effect": "pink"
     }
    ],
    "sound": {
@@ -660,7 +662,17 @@
      "same": 13,
      "take": "picture",
      "near": "her bare feet beside his shoe and sock",
-     "by_code": "one more pink plane slides in"
+     "by_code": "one more pink plane slides in",
+     "lifted": [
+      {
+       "what": "the pink paper plane",
+       "of": 10,
+       "from": "above",
+       "to": "the stone step beside her bare feet",
+       "size": "small",
+       "how": "sinks"
+      }
+     ]
     }
    ],
    "sound": {

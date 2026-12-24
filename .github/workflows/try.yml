@@ -1,0 +1,28 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "requests>=2.31,<3" "soundfile>=0.12,<0.14" "onnxruntime>=1.20,<2" "onnx>=1.17,<2"
+      - run: bash zz/road.sh 2>&1 | tee log.txt
+      - if: always()
+        run: mkdir -p out; cp log.txt out/ || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: out
+          path: out/
+          retention-days: 3
