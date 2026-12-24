@@ -265,6 +265,7 @@ class LocalStore:
     def cell_counts(self): return {t: len(r) * len(TABS.get(t, [])) for t, r in self.d.items()}      # the open rows, row 13: how full it is, tab by tab
     def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
     def hold(self, tabs, keep_s): return 0      # JOB 2B N1: the tick's one batch read - this store reads its own file, it keeps nothing
+    def fit_tabs(self): self.ensure_tabs(); return []
     def headers(self, tabs): return {t: list(TABS.get(t, [])) for t in tabs}      # PATCH1 E1: row 1 of many tabs at once (firstrun group 3) - here TABS' columns
     def append(self, tab, rows):
         cols = TABS[tab]; self.d.setdefault(tab, [])
@@ -360,6 +361,18 @@ class SheetStore:
                 if missing:
                     self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW",
                               json={"values": [header + missing]})
+    def fit_tabs(self):
+        """What `ensure_tabs` does, in two readings when nothing is missing, so that the first job after a Merge may ask it (cellmoves.first_job; 24 Dec 2026: the first story film stopped at a tab the Sheet had not got yet). A tab of TABS that is
+        not there is made with its heading, a heading that lacks a column gets it at its end; nothing else is touched. Returns the tabs it made or widened."""
+        meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title,gridProperties.columnCount)"); have = {s["properties"]["title"] for s in meta.get("sheets", [])}
+        new = [t for t in TABS if t not in have]; heads = self.headers([t for t in TABS if t in have]); did = []
+        if new: self._req("POST", self.API + self.id + ":batchUpdate", json={"requests": [{"addSheet": {"properties": {"title": t, "gridProperties": {"columnCount": grid_columns(len(TABS[t]))}}}} for t in new]})
+        for t in TABS:
+            head = list(heads.get(t) or []); lacks = [c for c in TABS[t] if c not in head]
+            if not lacks: continue
+            if t in have: self.widen(t, len(head) + len(lacks))
+            self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW", json={"values": [head + lacks]}); did.append(t)
+        return did
     def cell_counts(self):
         """The open rows, row 13 (23 Dec 2026): the cells of every tab as Google counts them (its grid, empty ones too): 10 million is the most one Sheet may hold."""
         g = {p["title"]: p.get("gridProperties") or {} for p in (s["properties"] for s in self._req("GET", self.API + self.id + "?fields=sheets.properties(title,gridProperties)").get("sheets", []))}
@@ -1604,7 +1617,7 @@ DEFAULTS = {
  "CHANNEL_PAGE_ON": ("TRUE", "The channel page (23 Dec 2026): when a film of ours passes 1,500 public views, the strongest public one becomes the film a visitor who is no subscriber sees first (channels.update; everything else of the page stays as it is). Never replaced by a weaker one. FALSE = the page is left alone"),
  "CHANNEL_PAGE_FILMS": ("{}", "auto - seo.channel_film: the film that stands on the channel page, those that were tried (each once), what stood there before, and the day of the last look"),
  "NOTIFY_FROM_SUBS": ("100", "A Short is uploaded without a notice to the subscribers while the channel has fewer than this (23 Dec 2026; the number of tab Scoreboard, read every day; not read = YouTube's own default, they are told). A long video always tells them. 0 = every Short tells them"),
- "STORY_FILM_MAX_INR": ("450", "The story road (24 Dec 2026): the most one story Short may cost in rupees, every seller and every try of it together. The last of it is kept for the looks at the finished film; a story whose pictures and clips do not fit is not begun. 0 = no ceiling of its own, the month's money alone"),
+ "STORY_FILM_MAX_INR": ("450", "The story road (24 Dec 2026): the most one story Short may cost in rupees, every seller together, and the tries that were stopped before its film was there. A film that was made and refused by the judge is over: the next one of its story has this much again, at most once. The last of it is kept for the looks at the finished film; a story whose pictures and clips do not fit is not begun. 0 = no ceiling of its own, the month's money alone"),
  "STORY_FRAMES_ON": ("TRUE", "Four stills (23 Dec 2026): one cheap look at four evenly spaced stills of a finished story Short, no sound, no title: what is this film about? An answer that misses the title's topic is a note on the Short's row (column stranger, frames); it holds nothing"),
  "STORY_FILMS_AHEAD": ("0", "Finished films in stock (24 Dec 2026): so many finished stories may wait for their day. While fewer wait, one is made every day; they go public evenly over the month, so a refused film leaves no hole. 0 = none: each film is made for its own day and knows the numbers of all before it."),
  "STORY_AHEAD_N": ("30", "Written ahead (24 Dec 2026): so many stories may wait on the shelf (tab Stories, kind 'ahead'); the hourly job writes them, only while the free Claude credit has room for the day and never with your money, never while paused. They are told after the first list, oldest first. 0 = none is written ahead"),

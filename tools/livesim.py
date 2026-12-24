@@ -256,7 +256,7 @@ class Life:
             add("tick", ["tick"], "tick", 15, True, 25, after)
         elif wf == "special.yml":
             kind = inputs.get("kind") or ""; g = "special-" + ("compilation" if kind == "compilation" else "reel")
-            argv = ["special", "--kind", kind] + (["--rehearse"] if inputs.get("rehearse") == "true" else ["--skip-wait"] if inputs.get("skip_wait") == "true" else []) if kind else ["special", "--kind", "special", "--if-due"]
+            h_ = inputs.get("rehearse") or ""; argv = ["special", "--kind", kind] + (["--rehearse"] if h_ == "true" else ["--rehearse", "--own", h_[4:]] if h_.startswith("own ") else ["--skip-wait"] if inputs.get("skip_wait") == "true" else []) if kind else ["special", "--kind", "special", "--if-due"]
             if event == "schedule":
                 def due(job, code, out, text=""):
                     if code != 0 or self.last_line(job) == "yes": T.queue(Job(r, "special", argv, g, 60, lead=170))
@@ -377,6 +377,7 @@ class Life:
         for v in w.videos.values(): v["job"] = getattr(v.get("job"), "id", v.get("job"))
         keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles", "asks", "posts", "bill", "no_price", "machine", "private_from", "gh_budget")}
         keep.update(breaks=self.breaks, lines=self.lines, jobs=self.jobs_run, seen=self.seen, name=self.name, said=self.special["said"], days=self.days, seed=self.seed, code=getattr(self, "code", "?"), resume=RESUME, end=min(self.t, self.end))
+        if sum(len(x.get("data") or b"") for x in w.drive.values()) < 5_000_000: keep["drive"] = w.drive      # a life that goes on from this one (--after) finds the folders its cells name
         with open(os.path.join(self.dir, "world.pkl"), "wb") as f: pickle.dump(keep, f)
     def run(self, until=None):
         self.plan(); end = until or self.end
@@ -547,6 +548,26 @@ def his_days(life, put):
     """His evenings of a life with "taps": 21:30 India time, from the day of his Resume to the day before he is away."""
     for d in range(life.special.get("taps", 0)): put(START + d * 86400 + 16 * 3600, "setup.yml", "his taps", tap_all)
 
+BY_HAND = {"learn": ("learn.yml", {}), "trial": ("special.yml", {"kind": "short", "rehearse": "true"}), "own": ("special.yml", {"kind": "short", "rehearse": "own 500"})}      # what the desk starts by hand while he has it paused
+
+def go_on(life, folder):
+    """--after: this life begins on the Sheet and the Drive another one left, so that a Merge can be lived: Setup by the older code, then this code's first jobs."""
+    import pickle; w = life.world
+    with open(os.path.join(folder, "world.pkl"), "rb") as f: old = pickle.load(f)
+    w.tabs, w.cols = old["tabs"], dict(old["cols"]); w.sheet_ids = {t: n + 1 for n, t in enumerate(w.tabs)}; w.drive = old.get("drive") or {}; w.born = len(w.drive)
+    s = w.tabs["Settings"]; k, v = s[0].index("key"), s[0].index("value")
+    for key, x in (life.special.get("cells") or {}).items():
+        row = next((r for r in s[1:] if r and r[k] == key), None) or s.append([key] + [""] * (len(s[0]) - 1)) or s[-1]; row += [""] * (len(s[0]) - len(row)); row[v] = str(x)
+
+def by_hand(life, names, after=""):
+    """A life without his Resume: the named jobs one after the other, an hour apart from 09:00 on its first day, on a Sheet of its own Setup or on the one of --after."""
+    if after: go_on(life, after)
+    else:
+        mk = lambda t, name, argv: life.put(t, lambda: (life.world.runs.append(r := {"id": 4000000 + len(life.world.runs), "wf": "setup.yml", "event": "workflow_dispatch", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}), life.queue(Job(r, name, argv, "", 600))))
+        mk(START + 3600, "setup", ["setup"]); mk(START + 2 * 3600, "seed", lambda: seed_sheet(life.money, cells_of(life.special)))
+    for n, x in enumerate(names.split(",")): wf, inputs = BY_HAND[x]; life.put(START + (9 + n) * 3600, life.start_run, wf, "workflow_dispatch", inputs)
+    return life
+
 def begin(life):
     """Setup, the seed, two learning runs without a clock (his Sheet has had December's monthly work), his Resume: in order, before the first scheduled minute counts."""
     mk = lambda t, wf, name, argv: life.put(t, lambda: (life.world.runs.append(r := {"id": 4000000 + len(life.world.runs), "wf": wf, "event": "workflow_dispatch", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}), life.queue(Job(r, name, argv, "", 600))))
@@ -572,7 +593,7 @@ def look_ahead(life):
     return code
 
 
-def one(name, days=70, money="after", ref="", out="", backup=False, keep="", seed="1", trouble="", day=9, cells=(), views="", start="", private="", budget=0.0, ahead=False):
+def one(name, days=70, money="after", ref="", out="", backup=False, keep="", seed="1", trouble="", day=9, cells=(), views="", start="", private="", budget=0.0, ahead=False, hand="", after=""):
     """One life from its first setup to its last day; returns it with its breaks, its lines and its world."""
     root = checkout(ref) if ref else ROOT; keep = keep or tempfile.mkdtemp(prefix=f"livesim_{name}_"); wd = os.path.join(keep, "base", "work"); os.makedirs(wd, exist_ok=True)
     if start: begin_on(start)
@@ -580,12 +601,13 @@ def one(name, days=70, money="after", ref="", out="", backup=False, keep="", see
     if private: life.world.private_from = at(f"{private}T00:00"); life.special["said"] += f"; the code private from {private}"
     if ahead: life.special["ahead"] = True
     life.code = subprocess.run(["git", "-C", ROOT, "rev-parse", "--short", ref or "HEAD"], capture_output=True, text=True).stdout.strip() or "?"
-    if cells: life.special.update(cells=dict(life.special.get("cells", ()), **dict(x.split("=", 1) for x in cells)), said=f"{life.special['said']}; cells of this life alone: {', '.join(cells)}")
+    if cells: life.special.update(cells=dict(life.special.get("cells", ()), **{k: v for x in cells for k, v in (json.load(open(x[1:], encoding="utf-8")).items() if x[:1] == "@" else [x.split("=", 1)])}), said=f"{life.special['said']}; cells of this life alone: {', '.join(cells)}")
     if views: life.special.update(views=scripted(views), said=f"{life.special['said']}; views by the script {views}")
     if trouble:
         tr = [x for x in TROUBLES + ALONE if trouble in x["name"]]
         life.special.update(troubles=[dict(x, day=day + 6 * i, days=0) for i, x in enumerate(tr)], said=f"quiet, with '{trouble}' from day {day} and never healed")
-    begin(life); life.run(); print(f"{name}: {REAL['time']() - t0:.0f} s real; {life.dir}"); life.save()
+    by_hand(life, hand, after) if hand else begin(life)
+    life.run(); print(f"{name}: {REAL['time']() - t0:.0f} s real; {life.dir}"); life.save()
     from tools import livesim_checks as C, livesim_sheet as O
     for p, s in [(os.path.join(life.dir, "sheet.md"), O.sheet(life.dir))] + ([(out, C.table(life)), (os.path.splitext(out)[0] + "_sheet.md", O.sheet(life.dir))] if out else []):      # the table for the desk, the observer's sheet for one who built none of it
         with open(p, "w", encoding="ascii", newline="\n") as f: f.write(s)
@@ -598,13 +620,15 @@ def show(life):
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, e (he taps nothing), f (he taps nothing from day 10), g (the story road), h (the same with the free machines), i (the same with every trouble), 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
     ap.add_argument("--ref", default="", help="a git ref to live on (else the folder this tool lies in)"); ap.add_argument("--out", default="", help="the table's file ('all': a folder)"); ap.add_argument("--backup", action="store_true", help="the backup clock's tick every 50 minutes beside GitHub's own")
-    ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); ap.add_argument("--cell", action="append", default=[], metavar="KEY=VALUE", help="a cell of the Sheet that is set otherwise in this life (more than once: more cells)"); ap.add_argument("--views", default="", help="how many views each film gets: 1600,15,300+12:25000 (see scripted), or cold, early-hit, late-hit"); ap.add_argument("--start", default="", metavar="DAY", help="the life's first day (else 2026-12-26)"); ap.add_argument("--private-from", default="", metavar="DAY", help="from this day the repository is private and GitHub bills its machines"); ap.add_argument("--gh-budget", type=float, default=0.0, help="USD a month GitHub may bill beyond the 12 the plan holds (0 = no payment method: then no job starts)"); ap.add_argument("--ahead", action="store_true", help="Look Ahead runs its real tests on its day (17 real minutes each, Linux with faketime); without it it is listed as not lived"); a = ap.parse_args(argv)
+    ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); ap.add_argument("--cell", action="append", default=[], metavar="KEY=VALUE", help="a cell of the Sheet that is set otherwise in this life (more than once: more cells; @file.json: all of a file)"); ap.add_argument("--views", default="", help="how many views each film gets: 1600,15,300+12:25000 (see scripted), or cold, early-hit, late-hit"); ap.add_argument("--start", default="", metavar="DAY", help="the life's first day (else 2026-12-26)"); ap.add_argument("--private-from", default="", metavar="DAY", help="from this day the repository is private and GitHub bills its machines"); ap.add_argument("--gh-budget", type=float, default=0.0, help="USD a month GitHub may bill beyond the 12 the plan holds (0 = no payment method: then no job starts)"); ap.add_argument("--ahead", action="store_true", help="Look Ahead runs its real tests on its day (17 real minutes each, Linux with faketime); without it it is listed as not lived")
+    ap.add_argument("--by-hand", default="", metavar="JOBS", help="paused, no Resume: " + ", ".join(BY_HAND) + " (one or more, with commas) started by hand on the first day"); ap.add_argument("--after", default="", metavar="FOLDER", help="begin on the Sheet that another life left in its --keep folder: the day of a Merge")
+    a = ap.parse_args(argv)
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + (argv or sys.argv[1:]))
     a.days = a.days or (10 if a.life == "s" else 70)
     if a.life == "all":
         base = [sys.executable, os.path.abspath(__file__), "--days", str(a.days), "--money", a.money, "--ref", a.ref, "--seed", a.seed] + ["--backup"] * a.backup + [y for x in a.cell for y in ("--cell", x)] + ["--views", a.views] * bool(a.views) + ["--start", a.start] * bool(a.start) + ["--private-from", a.private_from] * bool(a.private_from) + ["--gh-budget", str(a.gh_budget)] + ["--ahead"] * a.ahead
         ps = [subprocess.Popen(base + ["--life", x] + (["--out", os.path.join(a.out, f"LIVESIM_{x}.md")] if a.out else [])) for x in "abcd"]; return sys.exit(max(p.wait() for p in ps))
-    show(one(a.life, a.days, a.money, a.ref, a.out, a.backup, a.keep, a.seed, a.trouble, a.day, a.cell, a.views, a.start, a.private_from, a.gh_budget, a.ahead))
+    show(one(a.life, a.days, a.money, a.ref, a.out, a.backup, a.keep, a.seed, a.trouble, a.day, a.cell, a.views, a.start, a.private_from, a.gh_budget, a.ahead, a.by_hand, a.after))
 
 if __name__ == "__main__":
     sys.path.insert(0, ROOT); sys.modules["tools.livesim"] = sys.modules["__main__"]; main()

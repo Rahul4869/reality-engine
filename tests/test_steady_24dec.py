@@ -93,6 +93,16 @@ def test_what_an_earlier_try_of_the_same_story_cost_counts_and_a_trial_keeps_its
     setting("STORY_FILM_MAX_INR", "0"); G.film_starts(); assert G.trial_left_inr() is None
     setting("STORY_FILM_MAX_INR", "450"); setting("STORY_ON", "TRUE"); G.trial_starts(); most = G.trial_left_inr(); G.film_starts(); assert G.trial_left_inr() == most > 500; G.film_over(); assert G.trial_left_inr() == most
 
+def test_a_film_the_judge_refused_leaves_the_next_one_its_whole_ceiling(quick, setting, monkeypatch):
+    """24 Dec 2026, two simulated lives of 14 days: each refused film's second try was stopped by what the first one had cost, and its story was lost after that. A film that was made is paid and over; only what a STOPPED try cost counts, for
+    its pictures are taken over. At most FIRST_TRIES films a story, so a story never costs more than twice the ceiling."""
+    setting("STORY_FILM_MAX_INR", "2000"); seen = []; starts = G.film_starts; monkeypatch.setattr(G, "film_starts", lambda ids=(): seen.append(set(ids)) or starts(ids)); r = TR.go(); assert r["ok"]
+    core.store().update("Specials", "id", r["id"], {"status": "FILE_HELD (film_verdict)"}); _spend(r["id"], 1900); core.flush_costs(); b = TR.go(now=TR.NOW + TR.H(30)); slate = lambda x: next(q["slate"] for q in core.store().rows("Specials") if q["id"] == x["id"])
+    assert b["ok"] and slate(b) == slate(r) and not any(r["id"] in s for s in seen), (b, seen)
+    from whatifs import storyrun as RUN, storyshort as ST
+    core.store().append("Specials", [dict(ts=core.iso(TR.NOW), id="SHSTOP", kind="short", status="FAILED (time)", slate=slate(r))]); core.store().append(ST.TAB, [{"ts": core.iso(TR.NOW), "kind": "story", "id": slate(r)[len(ST.MARK):], "short_id": "SHSTOP", "json": "{}"}])
+    assert RUN.stopped_tries(slate(r)[len(ST.MARK):], "SHNEW") == {"SHSTOP"} and ST.FIRST_TRIES == 2
+
 def test_a_film_whose_pictures_would_break_its_ceiling_is_stopped_before_one_is_paid(quick, setting, monkeypatch):
     setting("STORY_FILM_MAX_INR", "2000"); seen = []; make = SP.make; monkeypatch.setattr(SP, "make", lambda *a: seen.append(G.trial_left_inr()) or make(*a)); assert TR.go()["ok"] and 1800 < seen[0] <= 1995 and G.trial_left_inr() is None
     setting("STORY_FILM_MAX_INR", "150"); n = len(quick); r = TR.go(now=TR.NOW + TR.H(24)); assert not r["ok"] and r["skipped"] == "film_money" and "ceiling" in r["why"] and "pictures" not in [d[0] for d in quick[n:]] and G.trial_left_inr() is None
