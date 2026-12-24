@@ -1,6 +1,6 @@
 """STAGE 1 (24 Dec 2026): what eleven simulated days with the stories on showed. Every film of a set is told, a cheap miss costs six hours and not a day, two films are never promised the same hour,
 and no line of the old road reaches him while the stories are made. Offline."""
-import copy, datetime as dt, inspect
+import copy, datetime as dt
 import pytest
 from whatifs import caretaker as CT, core, maker as MAKER, notify as NT, push as PU, release as REL, seo as SEO, shorts2 as SH, storycold as COLD, storyrun as STR, storyshort as ST, touches as TO
 from whatifs.org import strategy as STRAT
@@ -27,19 +27,14 @@ def due(setting, monkeypatch):
     def row(sid, why, ago): core.store().append("Specials", [{"id": sid, "kind": "short", "ts": core.iso(NOW - H(ago)), "status": f"HELD (held: {why}", "slate": "story:x"}])
     return row
 
-def test_a_first_picture_nobody_understood_costs_six_hours_and_any_other_miss_a_day(due):
-    due("SHM", SH.UNSEEN + ": a tall man)", 5); ok, why = SH.cadence(NOW); assert not ok and "the next try comes 6 hours after it" in why
-    assert SH.cadence(NOW + H(1.1))[0]
-    due("SHN", "a fault stays in the picture of shot 3)", 5); ok, why = SH.cadence(NOW + H(1.1)); assert not ok and "24 hours after it" in why
+def test_a_film_that_was_held_costs_a_day(due):      # a first picture nobody understood holds no film any more (RULES_CHECK_FILMS, row 21): no wait of its own
+    due("SHN", "a fault stays in the picture of shot 3)", 5); ok, why = SH.cadence(NOW); assert not ok and "24 hours after it" in why and SH.cadence(NOW + H(19.1))[0]
 
-def test_three_of_them_in_a_row_still_stop_the_shorts(due, setting, monkeypatch):
+def test_three_held_films_in_a_row_stop_the_shorts(due, setting, monkeypatch):
     from whatifs.org import repairs as RP
     setting("SHORT_STOP_AFTER", "3"); setting("SHORT_STOP_WAIT_H", "72"); monkeypatch.setattr(RP, "on", lambda *a: True)
-    for i, ago in enumerate((30, 20, 10)): due(f"SHM{i}", SH.UNSEEN + ")", ago)
-    ok, why = SH.cadence(NOW); assert not ok and "3 Shorts in a row" in why      # a stranger who understands nothing is a fault of ours: no fourth story is written
-
-def test_the_road_says_so_itself():
-    assert 'stopped("HELD", SH.UNSEEN + ' in inspect.getsource(STR._run)
+    for i, ago in enumerate((30, 20, 10)): due(f"SHM{i}", "a fault stays in the picture of shot 3)", ago)
+    ok, why = SH.cadence(NOW); assert not ok and "3 Shorts in a row" in why
 
 
 # ---------------------------------------------------------------- the hour a film is promised

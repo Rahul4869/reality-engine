@@ -60,11 +60,11 @@ def test_the_first_film_pays_for_people_only_and_its_feet_are_moved_by_code():
     st = tale("shoes"); laid = [k for k in range(1, 17) if ST.laid(st, k)]; assert laid == [3, 4, 8, 9, 10, 11, 13, 16] and ST.pictures(st) == [1, 2, 5, 6, 7, 8, 12, 14, 15] and ST.filmed(st) == [1, 2, 5, 6, 7, 12, 14, 15] and all(ST.shots(st)[k - 1]["figures"] for k in ST.filmed(st))
 
 def test_a_finished_story_may_be_as_short_as_its_paper_and_every_other_short_keeps_the_judges_line(monkeypatch, tmp_path):
-    """The writer may go down to 42 s and the paper check down to 40: the finished film was held under 45, paid for and never shown (LESSONS_IN_CODE_24DEC.md, 3)."""
+    """The writer may go down to 28 s and the paper check down to 26: the finished film was held under 45, paid for and never shown (LESSONS_IN_CODE_24DEC.md, 3)."""
     from tests.test_story_run import GOODM, _judged
     def seen(sec): monkeypatch.setattr(FJ, "measures", lambda p, script="": dict(GOODM, length_s=sec)); monkeypatch.setattr(FJ, "still_time", lambda p: 10.0); return STR.seen({"path": "x"}, "a b", "SHD1")[0]
-    assert seen(43.0) == seen(40.0) == "" and "39 s long (40 to" in seen(39.0) and "59.5 s is the most" in seen(60.0) and "80 s long (40 to" in seen(80.0)
-    judged = lambda sec, **k: _judged(monkeypatch, tmp_path, {"length_s": sec}, **k)[0][0]; assert [judged(x) for x in (43.0, 39.0, 80.0, None)] == ["pass", "fail", "fail", "fail"] and judged(43.0, slate="s1") == "fail"
+    assert seen(43.0) == seen(26.0) == "" and "25 s long (26 to" in seen(25.0) and "59.5 s is the most" in seen(60.0) and "80 s long (26 to" in seen(80.0)
+    judged = lambda sec, **k: _judged(monkeypatch, tmp_path, {"length_s": sec}, **k)[0][0]; assert [judged(x) for x in (43.0, 25.0, 80.0, None)] == ["pass", "fail", "fail", "fail"] and judged(43.0, slate="s1") == "fail"
 
 @pytest.mark.parametrize("n", TWO)
 def test_it_has_two_titles_and_one_want_that_is_asked_early_and_answered_late(n):

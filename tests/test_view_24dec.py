@@ -26,7 +26,7 @@ def test_the_writer_reads_what_the_told_stories_wanted_and_how_they_ended(asked)
 
 # ------------------------------------------------------------------ the editor's reading, and the book's four sentences
 @pytest.mark.parametrize("answer, heard", [({"guessed": "the second cup gives it away"}, "the second cup gives it away"), ({"after_peak": "his face, four seconds long"}, "his face, four seconds long"),
-    ({"nothing_changes": [{"beat": 3, "what": "the kitchen twice"}]}, "the kitchen twice"), ({"late_care": "that she raised him"}, "that she raised him"), ({"tells": [{"beat": 4, "line": "Her spoon melts."}]}, "Her spoon melts.")])
+    ({"nothing_changes": [{"beat": 3, "what": "the kitchen twice"}]}, "the kitchen twice"), ({"late_care": "that she raised him"}, "that she raised him"), ({"twice": [{"beat": 4, "line": "Her spoon melts."}]}, "Her spoon melts.")])
 def test_what_an_editor_would_strike_sends_the_story_back_once(asked, answer, heard):
     asked.say["jury"] = [answer]; ST.write("S1"); assert roles(asked).count("story_writer") == 2 and heard in asked.log[2][2] and all(f'"{k}"' in asked.log[1][1] for k in answer)
 
@@ -34,7 +34,7 @@ def test_an_editor_who_finds_nothing_costs_nothing(asked):
     asked.say["jury"] = [{"guessed": "", "after_peak": "none", "nothing_changes": [], "late_care": "empty"}]; _st, notes = ST.write("S1"); assert roles(asked) == ["story_writer", "jury"] and notes == []
 
 def test_the_book_says_who_he_is_and_whose_choice_the_turn_is():
-    b = ST.book().lower(); assert "kind, and tries to look cooler than he is" in b and "his own choice" in b and "second question" in b and "only what cannot be seen" in b
+    b = ST.book().lower(); assert "he is kind and tries to look cooler than he is" in b and "his own choice" in b and "who chooses something at the end?" in b and "the narrator adds what the picture cannot say" in b
 
 # ------------------------------------------------------------------ the viewer who saw nothing but the film
 SHOES = lambda: next(copy.deepcopy(x) for x in shipped() if x["id"] == "shoes")
@@ -55,16 +55,17 @@ def test_who_understood_the_film_costs_one_short_question(viewer):
     out = VIEW.seen(SHOES(), "f.mp4", copy.deepcopy(SAW), "SH1", "."); assert out["status"] == "pass" and not out.get("lost") and viewer.looks == 0 and len(viewer.asked) == 1
     p = viewer.asked[0][1]; c = SHOES()["core"]; assert c["want"] in p and c["cost"] in p and c["ending"] in p and "to look cool" in p
 
-@pytest.mark.parametrize("one, two, held", [(say("cost"), say(), False), (say("cost", "wanted"), say(), False), (say("cost", "wanted"), say("cost", "changed"), False), (say("cost", "wanted"), say("cost", "wanted"), True), (say("cost", "wanted"), RuntimeError("down"), False), (RuntimeError("down"), say(), False), ({"wanted": "maybe"}, say(), False)])
-def test_it_is_held_only_when_two_viewers_miss_the_same_two_points(viewer, one, two, held):
+@pytest.mark.parametrize("one, two, held", [(say("cost"), say(), False), (say("cost", "wanted", "changed"), say("cost", "wanted", "changed"), False), (say("happened"), say(), False), (say("happened", "wanted"), say("wanted", "cost"), False), (say("happened", "wanted"), say("happened", "wanted"), True), (say("happened"), say("happened"), True), (say("happened"), RuntimeError("down"), False), (RuntimeError("down"), say(), False), ({"wanted": "maybe"}, say(), False)])
+def test_it_is_held_only_when_two_viewers_do_not_know_what_happened(viewer, one, two, held):
     viewer.says = [one, two]; out = VIEW.seen(SHOES(), "f.mp4", copy.deepcopy(SAW), "SH1", "."); assert (out["status"] == "fail") is held and bool(out.get("lost")) is held
-    if held: assert "what he wanted" in out["line"] and "what it cost him" in out["line"] and viewer.looks == 1
+    if held: assert "what happened" in out["line"] and viewer.looks == 1
+    if not isinstance(one, Exception) and one.get("happened") == "yes": assert viewer.looks == 0      # no second look is paid for what holds nothing
 
 @pytest.mark.parametrize("known, held", [([], False), ([("", "SH0", 700)], False), ([("", "SH0", 700), ("left", "SH00", 900)], True)])
 def test_until_the_feed_has_answered_the_first_story_he_only_reports(viewer, monkeypatch, known, held):
     """Nobody has proven him against views yet: he may hold a film only when the feed has said something of one story of ours (help desk 4, 24 Dec 2026)."""
-    monkeypatch.setattr(COLD, "films", lambda: known); viewer.says = [say("cost", "wanted")]; out = VIEW.seen(SHOES(), "f.mp4", copy.deepcopy(SAW), "SH1", ".")
-    assert (out["status"] == "fail") is held and bool(out.get("lost")) is held and "what he wanted" in out["line"] and "what it cost him" in out["line"]      # said either way
+    monkeypatch.setattr(COLD, "films", lambda: known); viewer.says = [say("happened", "wanted")]; out = VIEW.seen(SHOES(), "f.mp4", copy.deepcopy(SAW), "SH1", ".")
+    assert (out["status"] == "fail") is held and bool(out.get("lost")) is held and "what happened" in out["line"] and "what he wanted" in out["line"]      # said either way
     if not held: assert "only noted" in out["line"]
 
 def test_a_film_that_is_broken_already_an_older_story_and_the_switch_off_ask_nobody(viewer, setting):

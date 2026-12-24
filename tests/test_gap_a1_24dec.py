@@ -40,6 +40,11 @@ def test_the_hourly_job_starts_in_a_pause_for_the_stories_alone(road, setting, m
     assert job("--check") == "yes"; job("--force"); assert len(ST.rows("ahead")) == 3 and job("--check") == "no" and drafts == []      # never the long video's draft, forced or not
     setting("STORY_AHEAD_N", "9"); setting("STORY_AHEAD_IN_PAUSE_ON", "FALSE"); n = len(road.eps); assert job("--check") == job() == "paused - nothing to do" and len(road.eps) == n and drafts == []
 
+def test_the_clock_itself_starts_that_job_in_a_pause_and_only_for_the_stories(road, setting, monkeypatch):
+    from whatifs import builds as BLD, quietday as QD
+    sent = []; monkeypatch.setattr(BLD, "dispatch", lambda f, i, **k: sent.append(f) or True); monkeypatch.setattr(PP, "_draft", lambda *a: "yes"); monkeypatch.setattr(ST, "now_utc", lambda: NOW); pause(setting)
+    QD.after("paused", NOW, NOW); assert sent == ["preprod.yml"]; setting("PREPROD_ASKED_AT", ""); setting("STORY_AHEAD_IN_PAUSE_ON", "FALSE"); QD.after("paused", NOW, NOW); assert sent == ["preprod.yml"]
+
 def test_a_shut_channel_stops_the_stories_too(road, setting, monkeypatch, capsys):
     monkeypatch.setattr(ST, "now_utc", lambda: NOW); setting("CHANNEL_SHUT_AT", "2026-12-11T00:00:00Z|closed|"); assert not FIN.ahead_in_pause(NOW)
     monkeypatch.setattr(sys, "argv", ["whatifs.cli", "preprod"]); cli.main(); assert "paused - nothing to do" in capsys.readouterr().out and road.eps == [] and "ahead" not in PP.run()

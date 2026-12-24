@@ -61,7 +61,7 @@ def test_every_word_that_goes_out_is_plain_fits_and_passes_the_makers_own_door()
         for k, x in enumerate(ST.shots(st), 1):
             w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k)
             assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.text_most("pic_google") and s.startswith(x["start"][:60])
-            assert SP.LIGHT[SP._mood(st, k)] in s and s.count(". ") >= w.count(". ") - 2 and st["never"] in s, (st["id"], k)      # 24 Dec 2026: the bought maker hears the light and the whole look too, nothing is cut off
+            assert SP.light(st, k) in s and s.count(". ") >= w.count(". ") - 2 and st["never"] in s, (st["id"], k)      # 24 Dec 2026: the bought maker hears the light and the whole look too, nothing is cut off
             assert FM._words({"words": w}, "edit")[1] == "" and FM._words({"words": c}, "clip")[1] == "", (st["id"], k)
 
 def test_the_picture_names_its_people_in_the_order_of_the_sheet_and_says_nobody_is_drawn_twice():
