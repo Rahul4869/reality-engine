@@ -1,0 +1,101 @@
+name: Try
+'on':
+  push:
+    branches:
+    - try/**
+permissions:
+  contents: read
+jobs:
+  all:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    strategy:
+      fail-fast: false
+      matrix:
+        shard:
+        - 1
+        - 2
+        - 3
+        - 4
+        - 5
+        - 6
+        - 7
+        - 8
+        - 9
+        - 10
+        - 11
+        - 12
+        - 13
+        - 14
+        - 15
+        - 16
+        - 17
+    env:
+      RE_SHARD: ${{ matrix.shard == 17 && 1 || matrix.shard }}/16
+      LIVESIM_SHORT: '1'
+    steps:
+    - uses: actions/checkout@v6
+      with:
+        persist-credentials: false
+    - uses: actions/setup-python@v6
+      with:
+        python-version: '3.11'
+    - name: Install ffmpeg (bounded; when GitHub's regional Ubuntu mirror does not answer, the main archive is used)
+      timeout-minutes: 30
+      uses: ./.github/actions/ffmpeg
+    - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+    - name: Restore code from Word copies (this job only, nothing is committed)
+      run: "python - <<'EOF'\nimport glob, os, docx\nn = 0\nfor d in glob.glob(\"**/*.docx\", recursive=True):\n    if d.replace(os.sep, \"/\").split(\"/\")[0] not in (\"whatifs\", \"tools\", \"tests\"): continue      # only the code folders\n    lines = [p.text for p in docx.Document(d).paragraphs]\n    with open(d[:-5] + \".py\", \"w\", encoding=\"utf-8\", newline=\"\\n\") as f:\n        f.write(\"\\n\".join(lines))\n    os.remove(d); n += 1\nprint(\"restored\", n, \"files\")\nEOF\n"
+    - uses: actions/setup-node@v5
+      with:
+        node-version: '22'
+    - name: Dashboard server and page (v9.4b)
+      run: 'node --test mission_control/test_worker.mjs
+
+        '
+    - name: Plan Guard
+      run: python tools/plan_guard.py
+    - name: Unit tests (hooks, research evidence, cut map, failure paths; no keys, no network)
+      env:
+        WI_NO_SKIPS: '1'
+      run: 'rm -f .github/workflows/try.yml
+
+        set +e
+
+        python -m pytest tests -q --tb=short 2>&1 | tee "$RUNNER_TEMP/unit.log"; rc=${PIPESTATUS[0]}
+
+        python tools/ci_report.py unit "$RUNNER_TEMP/unit.log" "$rc"          # v12 B0b: the cause (or the totals) as an annotation on the run page, readable without a sign-in
+
+        exit "$rc"
+
+        '
+      if: matrix.shard != 17
+    - if: matrix.shard == 1
+      uses: actions/cache@v5
+      with:
+        path: fonts
+        key: fonts-v1
+    - name: Tools (the render job's retrying font step, for the rehearsal; a font that cannot be fetched fails the part, never a rehearsal in a fallback font)
+      if: matrix.shard == 1
+      run: 'mkdir -p fonts
+
+        [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+
+        [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+
+        '
+    - name: Free rehearsal (fake AI, fake images, full pipeline)
+      if: always() && matrix.shard == 17
+      env:
+        WI_FAKE: '1'
+        WI_SMALL: '1'
+        WI_WORK: rh
+      run: 'set +e
+
+        python -m whatifs.cli rehearsal 2>&1 | tee "$RUNNER_TEMP/rehearsal.log"; rc=${PIPESTATUS[0]}
+
+        python tools/ci_report.py rehearsal "$RUNNER_TEMP/rehearsal.log" "$rc"          # v12 B0b: the episode id + failed checks as annotations (the id reproduces the run: tools/sweep.py)
+
+        exit "$rc"
+
+        '
