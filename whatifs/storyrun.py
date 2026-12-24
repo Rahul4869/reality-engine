@@ -15,6 +15,10 @@ LOOK_TOK = (6000, 300)                  # an ESTIMATE: one look at a picture, or
 STILL_MOST = 60.0                       # per cent of the film in which nothing at all moves: over it the film is broken, not calm
 SOFTEST_LUFS = -22.0                    # softer than this a finished film is hardly heard on a phone: held
 QUIET_DB = 12.0                         # a silence of the story lies at least so far under its voices
+SHIFT_S = 0.15                          # a spoken line found further than this from its place in the stem counts as missing
+HEARD_MIN = 0.25                        # least normalised correlation for a voice line to be found in the finished file under bed and limiter
+BED_MIN = 0.18                          # ... and for a non-silent bed (lower than a voice: music sits under speech)
+BED_SILENT_DB = -60.0                   # a bed softer than this is treated as silent and not searched for in the finished file
 TOPIC_S, TOPIC_END_S, TOPIC_MOST = 4.0, 3.0, 8      # the small line of the film's own topic words: so long from the first frame, so long before the end, so many words at most (ruling 13)
 MAKE_MIN = 55                           # the least time its pictures, clips, film and checks need. THE SUM: about 35 pictures at 44 to 68 s and 26 clips at 16 s on one machine each, the waits for them, 6 minutes for the film and its looks
 SLOT_AHEAD_H = 1.0                      # his card stands at least this long before its slot
@@ -162,7 +166,7 @@ def seen(made, script, ep):
     return "; ".join(bad), f"{m['length_s']:g} s, {m['cuts']} cuts, usual shot {m['median_shot_s']:g} s, still {m['still_pct']:g} per cent"
 
 def heard(made, units):
-    """(what is broken in its sound, what was found): every line is heard over what lies under it, a silence is silent, and the film can be heard at all.
+    """(what is broken in its sound, what was found): every line is heard over what lies under it and sits in the finished file at its time, the bed is there too, a silence is silent, and the film can be heard at all.
     Its loudness outside the Shorts' own band is written down and holds nothing, as at every other Short (contract.p_short_sound)."""
     import numpy as np, soundfile as sf
     from whatifs.shortab import LUFS_BAND, loudness
@@ -173,11 +177,44 @@ def heard(made, units):
         (v, r1), (bed, r2), (all_, r3) = track(made["stems"]["voice"]), track(made["stems"]["bed"]), track(wav)
         over = [(db(v, r1, u["start"], u["end"]) - db(bed, r2, u["start"], u["end"]), u["text"]) for u in units]; level = float(np.median([db(all_, r3, u["start"], u["end"]) for u in units]))
         quiet_ = [level - db(all_, r3, a + 0.1, b - 0.1) for a, b in made["score"]["silences"] if b - a > 0.3]
+        sr = min(8000, r1, r2, r3); w = int(round(SHIFT_S * sr))
+        def res(x, r):
+            if r == sr or not len(x): return x
+            k = int(r // sr)
+            if k * sr == r and k > 1: return x[:len(x) // k * k].reshape(-1, k).mean(1)      # integer block mean avoids aliasing at zero phase shift
+            m = max(1, int(round(len(x) * sr / r))); return np.fft.irfft(np.fft.rfft(x)[:m // 2 + 1] * (m / len(x)), m)
+        def at(x, a, b):
+            out = np.zeros(max(0, b - a), np.float64); lo, hi = max(0, a), min(len(x), b)
+            if hi > lo: out[lo - a:hi - a] = x[lo:hi]
+            return out
+        def xcorr(s, m, lag_w):
+            if len(s) < 2 or len(m) < len(s): return 0.0, 0
+            s = s - s.mean(); m = m - m.mean(); es = float(np.dot(s, s))
+            if es < 1e-12: return 1.0, 0                        # a silent stem line has nothing to be missing from the finished file
+            nfft = 1 << (len(m) + len(s) - 1).bit_length(); c = np.fft.irfft(np.fft.rfft(m, nfft) * np.conj(np.fft.rfft(s, nfft)), nfft)[:len(m) - len(s) + 1]
+            cs = np.concatenate(([0.0], np.cumsum(m ** 2))); em = cs[len(s):] - cs[:-len(s)]
+            r = np.where(em > 1e-12, c / np.sqrt(es * np.maximum(em, 1e-12)), 0.0); k = int(np.argmax(r)); return float(r[k]), k - lag_w
+        vs, bs, ms = res(v, r1), res(bed, r2), res(all_, r3)
+        found = [(*xcorr(vs[max(0, int(u["start"] * sr)):min(len(vs), int(u["end"] * sr))], at(ms, max(0, int(u["start"] * sr)) - w, min(len(vs), int(u["end"] * sr)) + w), w), u["text"]) for u in units]
+        bed_c = None
+        if len(bs) and 20 * np.log10(np.sqrt(np.mean(bs ** 2)) + 1e-12) >= BED_SILENT_DB:
+            good_lags = [lag for c, lag, _t in found if c >= HEARD_MIN]; lag = int(round(float(np.median(good_lags)))) if good_lags else 0
+            n = min(len(ms), len(bs)); va = at(vs, -lag, n - lag); ev = float(np.dot(va, va)); a = max(0.0, float(np.dot(ms[:n], va)) / ev) if ev > 1e-12 else 0.0
+            rm = ms[:n] - a * va                                # project out the aligned voice so a quiet bed under loud speech still shows
+            if np.sqrt(np.mean(rm ** 2)) < 1e-4 * (np.sqrt(np.mean(ms[:n] ** 2)) + 1e-12): bed_c = 0.0
+            else:
+                step = min(n, 2 * sr); spans = [(i, min(n, i + step)) for i in range(0, n, step) if min(n, i + step) - i >= min(n, sr // 2)]
+                rms = [float(np.sqrt(np.mean(bs[i:j] ** 2))) for i, j in spans]; top = max(rms, default=0.0)
+                cs = [xcorr(bs[i:j], at(rm, i - w, j + w), w)[0] for (i, j), rv in zip(spans, rms) if rv >= 0.25 * top]      # active 2 s chunks keep a single loud effect from hiding the whole bed
+                bed_c = float(np.percentile(cs, 75)) if cs else 0.0
     except Exception as e: log(f"a Short's sound could not be measured ({scrub(e)[:120]})", "WARN"); return f"its sound could not be measured ({scrub(e)[:120]})", ""
     lost = [t for d, t in over if d < 0]; bad = [f"{len(lost)} of its {len(over)} lines are drowned: '{lost[0][:60]}'"] if len(lost) > len(over) // 8 or (over and over[0][0] < 0) else []
+    miss = [t for c, _lag, t in found if c < HEARD_MIN]
+    if len(miss) > len(found) // 8 or (found and found[0][0] < HEARD_MIN): bad.append(f"{len(miss)} of its {len(found)} lines are missing from the finished file: '{miss[0][:60]}'")
+    if bed_c is not None and bed_c < BED_MIN: bad.append("its music bed is missing from the finished file")
     bad += [f"a silence of the story is not silent ({min(quiet_):.0f} dB under the voices)"] if quiet_ and min(quiet_) < QUIET_DB else []
     if lu is None or lu < SOFTEST_LUFS: bad.append("nothing is heard in it" if lu is None else f"it is {lu:.1f} LUFS loud: hardly to be heard")
-    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(quiet_)} silences" + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
+    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(miss)} of {len(found)} missing, {len(quiet_)} silences" + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
 
 def judged(made, st, v, pl, rec, ep, wd):
     """The finished file's gate of a story: its picture track, its sound, and the stranger who saw nothing but the film (stranger.look asks a story less: storyshort.told)."""
