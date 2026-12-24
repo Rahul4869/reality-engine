@@ -352,10 +352,11 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         from whatifs import storypics as PICS, stranger as STRG
         from whatifs.manage import paused
         def shut(after):
-            """The two doors before a picture: the job's time and his pause. None = open."""
+            """The three doors before a picture: the job's time, his pause, and that what is paid can be kept. None = open."""
             left = SH.time_left_min()
             if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no {after}picture paid", rec, "FAILED", {"skipped": "time"}, say("time"))
             if ep not in SH._TRIAL and paused(): return _ends(ep, key, now, f"the engine was paused while it was written: no {after}picture paid", rec, "FAILED", {"skipped": "paused"})
+            if not PICS.keeps(ep, wd): return _ends(ep, key, now, f"nothing can be kept in Drive right now: no {after}picture paid", rec, "FAILED", {"skipped": "unkept"}, say("outside"))
         def stopped(status, why):
             SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {why}", rec, status, {"held": True}, (lambda: _told(ep, why, brk)) if publish else None)
         PICS.back(st, wd)      # what an earlier try of this story had paid for

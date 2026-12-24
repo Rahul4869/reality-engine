@@ -597,7 +597,17 @@ def save(st, ep, wd, shelf=True, first=True):
         fid = str(PUB.drive_upload(z, _archive(name))[0]); _paid_row(name, fid)
         if shelf and not any(x["id"] == name for x in ST.first_list() + ST.shelf()): ST.keep(dict(st, id=name), "", kind="ahead")
         log(f"Short {ep}: {len(d['pictures'])} pictures and {len(d['clips'])} clips of the stopped film are kept for its next try, and all {len(d['tries'])} files it paid for", "INFO", ep)
-    except Exception as e: log(f"Short {ep}: what was paid for the stopped film was not kept ({scrub(e)[:120]}): its next try pays for it again", "WARN", ep)
+        return True
+    except Exception as e: log(f"Short {ep}: what was paid for the stopped film was not kept ({scrub(e)[:120]}): its next try pays for it again", "WARN", ep); return False
+
+def keeps(ep, wd):
+    """Can anything be kept right now? One tiny file goes into Drive and out again, before a picture is paid for (storyrun): in an hour in which it cannot, everything a film buys is paid twice (24 Dec 2026)."""
+    from whatifs import publish as PUB
+    p = os.path.join(wd, "keeps.txt")
+    try:
+        with open(p, "w") as f: f.write(ep)
+        PUB.drive_delete(PUB.drive_upload(p, f"keeps_{ep}.txt")[0]); os.remove(p); return True
+    except Exception as e: log(f"Short {ep}: Drive takes nothing right now ({scrub(e)[:120]})", "WARN", ep); return False
 
 def _archive(name): return f"{PAID}_{re.sub(r'[^A-Za-z0-9_-]', '-', name)}.zip"      # named after its story: found again when the Sheet lost its row (row 19, 24 Dec 2026)
 
@@ -619,10 +629,13 @@ def back(st, wd):
     """What an earlier try of this story paid for, on this job's disk; nothing when there is none. No row of it, or one whose archive is gone - the Sheet was put back to an older copy of itself: Drive is asked for the archive by its name."""
     from whatifs import storymask as MASK
     name = ST._name(st, ""); row = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None); fid = (row or {}).get("short_id") or ""
-    if row and (not fid or _unpacked(fid, wd)): return      # its film was made, or here it is
-    try: new = next((f for f in MASK._in_store(_archive(name)) if f != fid), "")
-    except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); return
-    if new and _unpacked(new, wd): _paid_row(name, new); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
+    if row and not fid: return      # its film was made
+    try: new = next(iter(MASK._in_store(_archive(name))), "")
+    except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); new = ""
+    for f in dict.fromkeys(x for x in (new, fid) if x):      # the newest first: when the Sheet did not answer while the clips were kept, its row still names the archive without them
+        if not _unpacked(f, wd): continue
+        if f != fid: _paid_row(name, f); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
+        return
 
 def _unpacked(fid, wd):
     """The archive `fid` on this job's disk: True when it is."""
@@ -795,7 +808,7 @@ def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip."""
     from PIL import Image
-    from whatifs import storycut as CUT, storygrade as GRADE, storylayer as LAY, storytake as TK
+    from whatifs import shorts2 as SH2, storycut as CUT, storygrade as GRADE, storylayer as LAY, storytake as TK
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
@@ -803,7 +816,7 @@ def make(st, secs, ep, wd):
         pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
-        if [k for k in pics if k not in had]: save(st, ep, wd)      # paid: kept at once, a job that is cut off before its clips leaves them to the next try (24 Dec 2026)
+        if [k for k in pics if k not in had] and save(st, ep, wd) is False: raise Held(f"{SH2.WAITS}: what was paid for it cannot be kept right now, so no clip is bought")      # paid: kept at once, a job that is cut off before its clips leaves them to the next try (24 Dec 2026)
         stood = [k for k in range(1, n + 1) if ST.base(st, k) in gone]
         _spare(stood, gone); held = list(stood)
         files = []
@@ -826,7 +839,6 @@ def make(st, secs, ep, wd):
         if _many_spared(stood + list(no)) and none() and whose in by[-1].CLIPS and shot and not c["anew"]: over()      # its maker did not bring them yesterday and does not today
         _note_paid(st, wd, pics, done, secs, hands())
         if _many_spared(stood + list(no)) and none() and not c["anew"]:
-            from whatifs import shorts2 as SH2
             raise Held(f"{SH2.WAITS}: its clips did not all come: {_whys(no)}")
         if [k for k in done if k not in shot]: save(st, ep, wd)
         stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
