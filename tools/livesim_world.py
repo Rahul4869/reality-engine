@@ -364,6 +364,9 @@ class World:
     # --- Google's models
     def gemini(self, t, job, m, p, q, h, b, hint):
         g = self.f("gemini")
+        if g == "busy":      # every second call is refused, as on Google's crowded days (24 Dec 2026)
+            self.busy = getattr(self, "busy", 0) + 1
+            if self.busy % 2: return gerr(503, "The model is overloaded. Please try again later.", "", "UNAVAILABLE")
         if g == "cap": return gerr(429, "Your project has exceeded its monthly spending cap. Please go to AI Studio at https://ai.studio/spend to manage your project spend cap.", "RATE_LIMIT_EXCEEDED", "RESOURCE_EXHAUSTED")
         if g == "zero": return gerr(429, "Your prepayment credits are depleted. Please go to AI Studio at https://ai.studio/projects to manage your project and billing.", "", "RESOURCE_EXHAUSTED")
         if p == "/v1beta/models": return js({"models": self.google_models()})
