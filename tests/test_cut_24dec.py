@@ -109,7 +109,16 @@ def test_a_hair_of_the_orange_sock_looks_out_behind_tom_from_the_first_second():
 
 def test_a_foot_of_tom_that_stands_does_not_slide():
     st = tale(); left = [now(st, 10, "tom_shoe_left", t)["at"] for t in (0.0, 0.05, 0.1)]; assert max(abs(a[0] - left[0][0]) * LAY.W for a in left) < 2
-    b = [p for p in shot(st, 10)["pieces"] if p["file"] == "shoes/tom_shoe_right.png"][1]["keys"]; stood = [LAY._now(b, t)["at"][0] for t in (0.47, 0.52, 0.6, 0.65)]; assert (max(stood) - min(stood)) * LAY.W < 6
+    b = [p for p in shot(st, 10)["pieces"] if p["file"] == "shoes/tom_shoe_right.png"][1]["keys"]; stood = [LAY._now(b, t)["at"][0] for t in (0.37, 0.45, 0.53, 0.62)]; assert (max(stood) - min(stood)) * LAY.W < 6
+
+def test_tom_goes_in_three_steps_that_one_sees_and_hears_and_the_words_fall_on_the_first():
+    """A cold viewer did not see him go in half a second and took the hero for Tom."""
+    st = tale(); b = st["beats"][4]; lands = [h["at"] for h in b["sound"]["hits"] if h["what"] == "dress_step" and h["shot"] == 2]; assert len(lands) == 3 and "steps_back" not in [h["what"] for h in b["sound"]["hits"]]
+    feet = [[p["keys"] for p in shot(st, 10)["pieces"] if p["file"] == f"shoes/tom_shoe_{n}.png"][-1] for n in ("right", "left", "right")]; high = lambda keys, t: LAY._now(keys, 0.0)["at"][1] - LAY._now(keys, t)["at"][1]
+    for foot, t in zip(feet, lands): f = round(t * 30) / 30; assert high(foot, f - 0.1) > 0.02 and high(foot, f + 0.001) < 0.001      # in the air just before, down on the frame of its sound
+    alone = picture(st, 10, 1.29).astype(int); there = lambda t: (np.abs(picture(st, 10, t) - alone).max(2) > 24).mean(); assert there(0.93) > 0.02 and there(1.07) < 0.001      # begun at 0.14, gone after about 0.9 s
+    cam = ST.laid(st, 11); up = next(k["t"] for k in shot(st, 11)["view"] if k["t"] > 0); assert cam and 0.6 < 1.3 - 1.05 + up < 0.8      # then the sock stands alone for about 0.7 s
+    rows = [(k, l["who"], 0.87, l.get("shot", 1)) for k, x in enumerate(st["beats"], 1) for l in x["lines"]]; at, clock, _t = SV.lay(st, rows); i = [l["say"] for l in ST.spoken(st)].index("Tom leaves."); assert 0.05 < at[i] - clock[9]["start"] < 0.2
 
 def test_in_the_dance_her_boots_point_at_him_after_every_step_one_later_than_the_other():
     """Measured in dots from the drawing, never typed: the heel, the toe, and the place between his two feet."""
