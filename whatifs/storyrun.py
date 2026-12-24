@@ -251,7 +251,7 @@ def slot_h(now=None):
 # ------------------------------------------------------------------ one story, from the question what is due to his card
 _AT = [0]          # how many faults of the code were kept (core.FAULTS) when this film began
 LOST = {      # what stopped a film where no mistake of ours did
-    "story": "its story did not pass its own check, before anything was drawn", "time": "the job that makes it ran out of time", "money": "its pictures and clips cost more than there is room for",
+    "story": "its story did not pass its own check, before the film was made", "time": "the job that makes it ran out of time", "money": "its pictures and clips cost more than there is room for",
     "voice": "its voices could not be had", "outside": "a service it needs did not answer or said no, or the machine broke off"}
 
 def _broke(ep):
@@ -375,8 +375,8 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         kept = lambda: PICS.save(st, ep, wd, shelf=False)      # its first picture is paid: a film that stops before the others does not pay for it twice
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
-        except ST.Held as e:
-            kept(); return stopped("HELD", scrub(e)[:200])
+        except ST.Held as e:      # its words do not fit the film: told as a fault of its story, one card for all such films
+            kept(); SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
         except VO.NewVoiceOnce as e:
             kept()
             if SH._voice_tries(rec) > len(SH.VOICE_WAIT_H):      # its last try: set aside, never spoken by another voice

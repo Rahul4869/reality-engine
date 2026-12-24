@@ -126,7 +126,7 @@ def test_the_archive_never_holds_clips_of_two_makers(shop, looks, tmp_path):
 def test_a_film_that_never_bought_anything_leaves_the_archive_alone(shop, looks, tmp_path):
     st = first(); wd = tmp_path / "none"; wd.mkdir(); (wd / SP.BACK).write_text(json.dumps({"pictures": {}, "clips": {}})); SP.save(st, "SHC7", str(wd)); assert ST.rows(SP.PAID) == []
 
-@pytest.mark.parametrize("how, stops", [("held", [False]), ("missed", [False]), ("money", [True])])
+@pytest.mark.parametrize("how, stops", [("held", [False]), ("missed", []), ("money", [True])])      # missed: since item 1312 the better opening goes on and the film is made
 def test_the_road_keeps_the_first_picture_wherever_it_stops(quick, monkeypatch, how, stops):      # noqa: F811
     kept = []; monkeypatch.setattr(SP, "save", lambda st, ep, wd, first=True, **k: kept.append(first)); pays = iter([(True, "")] * 1 + [(how != "money", "no money")] * 5)
     def zero(st, ep, wd):

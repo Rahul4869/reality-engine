@@ -1,11 +1,11 @@
 """Row 19 (24 Dec 2026): the Sheet was put back to an older copy of itself: the row that knew a stopped film's paid pictures is gone or names an archive that a newer one replaced, the files are in Drive. The next try finds them there: no picture
 is paid twice. Stand-in makers and Drive only."""
 import os
-import pytest
+import pytest, requests
 from whatifs import core, publish as PUB, storypics as SP, storyshort as ST
 from whatifs import shorts2 as SH
 from tests.test_paid_24dec import _asked, _stop, eye, first, pics      # noqa: F401 - fixtures
-from tests.test_alarms_24dec import CARDS, go, job, quick, road      # noqa: F401 - fixtures
+from tests.test_alarms_24dec import CARDS, _stops, go, job, quick, road      # noqa: F401 - fixtures
 
 def _rows(): return [r for r in core.store().rows(ST.TAB) if r["kind"] == SP.PAID]
 def _back(st, tmp_path, n):
@@ -58,6 +58,6 @@ def test_no_clip_is_bought_while_what_was_paid_cannot_be_kept(pics, eye, monkeyp
     with pytest.raises(SP.Held) as e: go_()
     assert SH.WAITS in str(e.value) and _asked(by, "pictures") and not _asked(by, "clips")      # it waits, and that is no failed try of the story
 
-def test_no_picture_is_bought_while_drive_takes_nothing(job, monkeypatch):
-    monkeypatch.setattr(PUB, "drive_upload", lambda *a, **k: 1 / 0); monkeypatch.setattr(SP, "frame_zero", lambda *a, **k: pytest.fail("a picture was bought")); r = go()
+def test_no_picture_is_bought_while_drive_takes_nothing(job, monkeypatch, tmp_path):
+    monkeypatch.setattr(PUB, "drive_upload", _stops(requests.ConnectionError("gone"), tmp_path, "requests")); monkeypatch.setattr(SP, "frame_zero", lambda *a, **k: pytest.fail("a picture was bought")); r = go()
     assert r["skipped"] == "unkept" and "held:" not in r["why"] and [c["dedupe_key"] for c in CARDS("slot_skipped")] == ["special|lost|outside"], (r, CARDS())
