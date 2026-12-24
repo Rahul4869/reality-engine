@@ -23,10 +23,10 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py",
              # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
              # writes to the public, deletes, judges a film or reads a key
-             "whatifs/anim.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clipsound.py",
+             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clipsound.py",
              "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
              "whatifs/engage.py", "whatifs/facts_watch.py", "whatifs/fakes.py", "whatifs/feeling.py", "whatifs/firstrun.py", "whatifs/format_engine.py", "whatifs/freemotion.py",
-             "whatifs/hooks.py", "whatifs/hours.py", "whatifs/judgejob.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
+             "whatifs/hooks.py", "whatifs/hours.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
              "whatifs/notify.py", "whatifs/observatory.py", "whatifs/occasions.py", "whatifs/org/appetite.py", "whatifs/org/audit.py", "whatifs/org/craftbook.py", "whatifs/org/duties.py",
              "whatifs/org/exam.py", "whatifs/org/learning.py", "whatifs/outbook.py", "whatifs/outlier_lab.py", "whatifs/owner_brief.py", "whatifs/packaging.py", "whatifs/reach.py",
              "whatifs/remake.py", "whatifs/render.py", "whatifs/replan.py", "whatifs/research.py", "whatifs/room2.py", "whatifs/scout.py", "whatifs/seedbook.py", "whatifs/seo.py",
