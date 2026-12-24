@@ -381,6 +381,14 @@
    "sha256": "83dde903d24435a4116210e81749a8a5cef9bf5894a132baf13918c9abd2a0be"
   },
   {
+   "name": "dress_step",
+   "what": "one step of a dress shoe (the third of steps_back)",
+   "maker": "tlcolbe",
+   "from": "freesound.org sound 406678",
+   "licence": "CC0 1.0",
+   "sha256": "a87156d2a4d6af502ef157f6e43afe7cc90b329f86be9ad481ff3ab7607c2fe7"
+  },
+  {
    "name": "yap",
    "what": "one small dog bark",
    "maker": "michorvath",

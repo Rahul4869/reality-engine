@@ -519,9 +519,19 @@
       "at": 1.6
      },
      {
-      "what": "steps_back",
+      "what": "dress_step",
       "shot": 2,
-      "at": 0.2
+      "at": 0.37
+     },
+     {
+      "what": "dress_step",
+      "shot": 2,
+      "at": 0.63
+     },
+     {
+      "what": "dress_step",
+      "shot": 2,
+      "at": 0.9
      }
     ]
    },
