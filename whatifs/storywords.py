@@ -59,7 +59,7 @@ def better(st, ep):
     if took is None: log(f"Short {ep}: no line got a second version ({why}): the story goes on as it is, nothing is held", "WARN", ep); return st
     kept = 0
     for n in took:
-        l = ST.spoken(st)[n - 1]; was = dict(l); had = ST.faults(st); l["say"] = new[n]; l.pop("heard", None); now = ST.faults(st)
+        l = ST.spoken(st)[n - 1]; was = dict(l); had = ST.faults(st); l["say"] = new[n]; now = ST.faults(st)
         if len(now) > len(had) or len(ST.broken(now)) > len(ST.broken(had)): l.clear(); l.update(was)      # a line that breaks a rule of the story is put back
         else: kept += 1
     return dict(st, second_words={"asked": len(new), "kept": kept})
