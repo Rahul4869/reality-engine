@@ -175,3 +175,10 @@ def test_only_the_tick_may_write_issues_in_the_pipelines_file():
     jobs = yaml.safe_load(open(".github/workflows/pipeline.yml", encoding="utf-8"))["jobs"]
     assert {n: (j.get("permissions") or {}).get("issues") for n, j in jobs.items() if (j.get("permissions") or {}).get("issues")} == {"tick": "write"}
     assert "GH_ACTIONS_TOKEN" in jobs["tick"]["env"] and "GH_REPO" in jobs["tick"]["env"]
+
+
+# ------------------------------------------------------------------ C3: the card of the silence names the road that is alive
+def test_the_card_of_the_silence_sends_him_to_his_dashboard():
+    from whatifs import silence as SIL
+    src = open("whatifs/silence.py", encoding="utf-8").read(); said = " ".join(x for p in SIL.STOPS.values() for x in p) + SIL.MEND
+    assert "On your dashboard" in SIL.MEND and "Build it" in SIL.MEND and "WhatsApp" not in said and "Or s\"" not in src

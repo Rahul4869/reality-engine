@@ -3,7 +3,7 @@ import datetime as dt, os
 from whatifs.core import FAULTS, S, crash_file, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
 
 KEY = "pipeline_stop|silence"                       # an alarm of the kind "Production stopped": his mail, his WhatsApp and the dashboard at once
-MEND = "Send this message to the pipeline on WhatsApp, ask it to find the cause and mend it, and tap Build it on its answer."      # he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
+MEND = "On your dashboard, in the box Type anything, write what this card says and ask for the cause to be found and mended; then tap Build it on the answer."      # the dashboard (C3, 24 Dec 2026): WhatsApp may be the road that is dead; he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
 ITSELF = "Nothing for you to do yet: it is tried again by itself."
 STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own word) -> (why, what he can do)
     "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your panel: if it asks for a new Google sign-in, do that. Else " + MEND[:1].lower() + MEND[1:]),
@@ -73,7 +73,7 @@ def _doors(now, start):
     d = "D" in FMT.short_shares()
     if ok and d: ok, why = DOOR.judge_ready("D")
     if not ok and any(str(r.get("dedupe_key") or "").startswith("judge_small|") for r in NT.open_rows()): yield f"{why}, so no film may start or go out", "Open your panel and tap Run the full check on its card."
-    if not ok: yield f"{why}, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or s" + MEND[1:]
+    if not ok: yield f"{why}, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or " + MEND[:1].lower() + MEND[1:]
     if not STY.on() and TG.proven() and not TG.ready()[0]: yield f"{TG.ready()[1]}, so no topic is let through", MEND
     if DOOR.felt_lock(): yield "no Short is made until you have felt a scene", "Open your Sheet, tab Settings, and look for the row about the felt scene."
     if DOOR.google_short(): yield "the money counted with Google does not cover one more Short, so none is started", "Recharge Google if its page shows too little; then tap 'I have recharged' on your dashboard's Money tab and type the balance that page shows."      # these two shut the tick before the Short's job runs, so that job can note nothing
