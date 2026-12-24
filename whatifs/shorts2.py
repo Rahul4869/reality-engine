@@ -425,10 +425,10 @@ def order_due(now=None):
         return q
     return None
 
-HIT_SLACK_DAYS = 2                      # the hit join: a day on which a hit got no follow-up is caught up by a PLANNED Short inside this many days more (seven in 7 to 9 days)
+HIT_SLACK_DAYS = 2                      # a day of a hit's first PUSH_WINNER_DAYS on which it got no follow-up is caught up by a planned Short that comes early (hit_ahead) inside this many days more
 
 def hit_made(q, rows=None):
-    """THE HIT JOIN (the desk's ruling, 22 Dec 2026; his item 640: one follow-up a day for 7 days, SEVEN in all): how many follow-ups this hit has since its
+    """THE HIT JOIN (the desk's ruling, 22 Dec 2026): how many follow-ups this hit has since its
     order, made or in the making, over the turn of a month - the extra ones (BRK, PSH) and the planned Shorts that tell its follow-up (Specials
     "follow_of"). A try held or failed is none, nor is a planned one that was kept (nobody saw it, its place is owed and made up); a kept extra one was
     paid for (LIST D D4) and counts. An extra one with no mark (made before the column) counts for every hit open then: never one too many."""
@@ -436,36 +436,29 @@ def hit_made(q, rows=None):
     its = lambda r: str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or ""))
     return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("ts") or "") >= t0 and its(r) and not _held(r) and not _failed(r) and (_followup(r) or not _kept(r)))
 
-def follow_on(q, now, rows):
-    """List 2, row 8 (ruling 4, 23 Dec 2026): may this hit's follow-ups go on after its PUSH_WINNER_DAYS days? In PLANNED Shorts only, at most to day FOLLOW_ON_DAYS, while the last three
-    follow-ups with a 48-hour number have a median of FOLLOW_ON_X times the channel's ordinary median (the hit and its own follow-ups left out) and one of them passed WINNER_FLOOR_VIEWS.
-    Asked again at every new 48-hour number since the last extra day: the first no ends it for good, whatever comes after."""
-    import statistics
+def hit_over(q, rows=None):
+    """The desk, 24 Dec 2026: a hit goes on, one follow-up a day, while it pulls and the month's money carries it: no number of follow-ups, no last day. It is over for good once two of its
+    follow-ups IN A ROW, in the order they went public, stayed under lifetime.STEP_PASSED views at 48 hours (tab Monitor48); one without that number yet says neither. An order from before
+    JUDGE_FROM is the old channel's: over."""
     from whatifs import lifetime as LIFE
-    key, t0, most = str(q.get("video_key") or ""), parse_iso(q.get("ts")), S("FOLLOW_ON_DAYS", float); end = t0 + dt.timedelta(days=S("PUSH_WINNER_DAYS", float)) if t0 else None
-    if not t0 or not end <= now < t0 + dt.timedelta(days=most) or hit_made(q, rows) >= most: return False
-    v48 = {str(m.get("video_key") or ""): m for m in store().rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "")}
-    mine = [r for r in rows if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= str(q.get("ts")))]
-    usual = [float(v48[str(r["id"])]["v48"]) for r in rows if str(r.get("id")) in v48 and str(r.get("id")) != key and r not in mine and LIFE.judged(v48[str(r["id"])]["v48"], v48[str(r["id"])].get("published")) != "old"]
-    if not usual: return False
-    line = S("FOLLOW_ON_X", float) * statistics.median(usual)
-    seen = sorted((parse_iso(m.get("published")) + dt.timedelta(hours=48), float(m["v48"])) for r in mine if (m := v48.get(str(r.get("id")))) and parse_iso(m.get("published")))
-    asks = [k for k in range(len(seen) + 1) if k == len(seen) or seen[k][0] > end]      # what was known when the extra days ended, and after every number since
-    return all(k >= 3 and statistics.median([v for _t, v in seen[k - 3:k]]) >= line and max(v for _t, v in seen[k - 3:k]) >= S("WINNER_FLOOR_VIEWS", float) for k in asks)
+    key, t0 = str(q.get("video_key") or ""), str(q.get("ts") or "")
+    if LIFE.old(t0): return True
+    ids = {str(r.get("id")) for r in (_rows() if rows is None else rows) if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= t0)}
+    seen = [float(m["v48"]) for m in sorted(store().rows("Monitor48"), key=lambda m: str(m.get("published"))) if ids and str(m.get("video_key") or "") in ids and m.get("v48") not in (None, "")]
+    return any(a < LIFE.STEP_PASSED and b < LIFE.STEP_PASSED for a, b in zip(seen, seen[1:]))
 
 def open_hit(now=None):
-    """The hit join: the newest hit whose days still run - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
-    push follows the same row), no Stop of his on it, not held twice, fewer than PUSH_WINNER_DAYS follow-ups. Its order's row, or None."""
+    """The hit join: the newest hit that is not over - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
+    push follows the same row), no Stop of his on it, not held twice, still pulling (hit_over). Its order's row, or None."""
     from whatifs import ladder as LAD
-    now = now or now_utc(); days = S("PUSH_WINNER_DAYS", float); qs = store().rows(LAD.QUEUE)
+    now = now or now_utc(); qs = store().rows(LAD.QUEUE)
     if not qs: return None
     rows = _rows(); ours = {str(r.get("id")) for r in rows}; _m, dropped = _spent_premises(); off = {q.get("video_key") for q in qs if q.get("status") == "DECLINED"}
     for q in reversed(qs):
         t = parse_iso(q.get("ts"))
         if q.get("video_key") in off or str(q.get("video_key") or "") not in ours or not str(q.get("plan") or "1 ").startswith("1 "): continue
         if given_up(q) or str(_order_premise(q)).strip().lower() in dropped: continue
-        if not t or not 0 <= (now - t).total_seconds() < (days + HIT_SLACK_DAYS) * 86400 or hit_made(q, rows) >= days:
-            if not t or not follow_on(q, now, rows): continue
+        if not t or t > now or hit_over(q, rows): continue
         return q
     return None
 
@@ -489,11 +482,12 @@ def planned_today(now=None):
     return cadence(end if end.date() == now.astimezone(dt.timezone.utc).date() else now)[0] and room_for_one(now)
 
 def hit_ahead(now=None):
-    """Item 640 (23 Dec 2026): in a month of 12 Shorts a hit got five follow-ups, not seven - the pace held three planned Shorts in its days and the winner's part paid the rest at an old price.
-    So on a day of an open hit with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
+    """The desk (23 Dec 2026): in a month of 12 Shorts a hit got five follow-ups in its first seven days - the pace held three planned Shorts in them and the winner's part paid the rest at an old price.
+    So on a day of an open hit's first PUSH_WINNER_DAYS (later on it goes on with the planned Shorts as they fall due and the extra ones the money pays: a month of 12 taken early at one a day would then be silent for weeks) with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
     from whatifs import push as PU
     now = now or now_utc(); q = planned_follow(now) if S("HIT_DAILY_ON", bool) else None
-    if not q or PU.winner_left(now) >= est_inr(_order_form(q)) or planned_today(now): return False
+    if not q or hit_made(q) >= S("PUSH_WINNER_DAYS", int) or (now - parse_iso(q["ts"])).total_seconds() >= (S("PUSH_WINNER_DAYS", float) + HIT_SLACK_DAYS) * 86400: return False
+    if PU.winner_left(now) >= est_inr(_order_form(q)) or planned_today(now): return False
     return cadence(now, ahead=True)[0]
 
 def _order_form(q):

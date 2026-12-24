@@ -79,13 +79,13 @@ def _followed(key, hours, t0=NOW):
         LAD.order_done(key, sid, now); out.append((h, sid[:3]))
     return out
 
-def test_a_hit_with_the_push_on_gets_seven_follow_ups_in_all_one_a_day(monkeypatch, ours, pushing):
+def test_a_hit_with_the_push_on_gets_a_follow_up_a_day_and_no_last_one(monkeypatch, ours, pushing):
     _short("SHH", "p hit", 0, now=H(-9)); _monitored(monkeypatch, {"yt_SHH": 20000}); BRK.monitor(NOW)
-    assert _followed("SHH", 24 * 10) == [(0, "BRK")] + [(24 * d, "PSH") for d in range(1, 7)] and len(queue()) == 1      # his item 640: seven days, seven Shorts, the ladder's own one among them
+    assert _followed("SHH", 24 * 10) == [(0, "BRK")] + [(24 * d, "PSH") for d in range(1, 10)] and len(queue()) == 1      # one a day, the ladder's own one among them; what ends it: tests/test_ow13_follow.py
 
-def test_seven_in_all_also_over_the_turn_of_the_month(monkeypatch, ours, pushing):
+def test_it_goes_on_over_the_turn_of_the_month(monkeypatch, ours, pushing):
     t = core.parse_iso("2026-12-29T06:00:00Z"); _short("SHH", "p hit", 0, now=t - dt.timedelta(hours=9)); LAD.order_followup("SHH", "yt_SHH", 20000, None, 9, t)
-    assert [k for _h, k in _followed("SHH", 24 * 10, t)] == ["BRK"] + ["PSH"] * 6      # the month's count starts again on the 1st; the hit's own does not
+    assert [k for _h, k in _followed("SHH", 24 * 10, t)] == ["BRK"] + ["PSH"] * 9
 
 def test_a_hit_with_the_push_off_gets_the_ladders_one(monkeypatch, ours):
     _short("SHH", "p hit", 0, now=H(-9)); _monitored(monkeypatch, {"yt_SHH": 20000}); BRK.monitor(NOW)
