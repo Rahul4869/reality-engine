@@ -181,7 +181,8 @@ def test_v1_a_missing_or_refused_voice_gets_its_stand_in_and_a_note(tmp_path, fa
     try:
         EL.speak("The Moon falls.", "BROKEN-voice", EL.TTS["v4"], 7, episode="EPEL3B", notes=notes)
         assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)] and any("refused" in x for x in notes); fal.clear(); EL._GONE.clear()
-        voice_of(script("A"), "SHEL3B", tmp_path)      # MOVED BY DESIGN (LASTING VOICES, 22 Dec 2026): a Short whose voice the seller REFUSES is spoken by the next of the three; before, by nobody
+        from tests.test_lasting_voices_22dec import refused
+        refused("BROKEN-voice"); voice_of(script("A"), "SHEL3B", tmp_path)      # MOVED BY DESIGN (LASTING VOICES, 22 Dec 2026): a Short whose voice the seller REFUSES is spoken by the next of the three; before, by nobody. ONE VOICE (24 Dec 2026): ... once it was refused for three days
         assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)]
     finally: E2._LIVE.pop("v:" + EL.TTS["v4"], None)
 
