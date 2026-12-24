@@ -28,4 +28,4 @@ def test_a_film_that_was_made_and_a_story_that_paid_for_nothing_get_nothing(stop
     other = dict(st, id="another-story"); assert _back(other, tmp_path, 3)[0] == {} and not [r for r in _rows() if "another" in r["id"]]
 
 def test_a_drive_that_does_not_answer_stops_no_film(stopped, tmp_path, monkeypatch):
-    core.store().replace(ST.TAB, []); from whatifs import storycut as CUT; monkeypatch.setattr(CUT, "_in_store", lambda *a: 1 / 0); assert _back(stopped, tmp_path, 2)[0] == {}
+    core.store().replace(ST.TAB, []); from whatifs import storymask as CUT; monkeypatch.setattr(CUT, "_in_store", lambda *a: 1 / 0); assert _back(stopped, tmp_path, 2)[0] == {}

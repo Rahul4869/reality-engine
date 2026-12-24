@@ -127,7 +127,7 @@ jobs:
           path: ~/.cache/huggingface
           key: models-${{ hashFiles('.github/hf-models.txt') }}        # LONG L7 (G5): a new list of models is a new cache
           restore-keys: models-
-      - uses: actions/cache@v5          # the cutter's file (whatifs/storycut.WEIGHTS), kept beside our own store's copy; its sum is asked on every machine before it is used
+      - uses: actions/cache@v5          # the cutter's file (whatifs/storymask.WEIGHTS), kept beside our own store's copy; its sum is asked on every machine before it is used
         if: env.SPECIAL_KIND == 'short'
         with:
           path: work/cutter

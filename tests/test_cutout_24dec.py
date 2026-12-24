@@ -1,7 +1,7 @@
 """24 Dec 2026, CUT-OUTS AND EFFECTS: a thing cut out of an earlier picture and laid on another shot, one soft effect a shot, a cut asked for its faults without any model. No key, no network, no money, no weights."""
 import glob, json, os
 import numpy as np, pytest
-from whatifs import core, models as M, publish as PUB, shorts2 as SH, storycut as CUT, storyfx as FX, storylayer as LAY, storylift as LIFT, storypics as SP, storyrun as STR, storyshort as ST, storytake as TK
+from whatifs import core, models as M, publish as PUB, shorts2 as SH, storymask as CUT, storyfx as FX, storylayer as LAY, storylift as LIFT, storypics as SP, storyrun as STR, storyshort as ST, storytake as TK
 from whatifs.storyshort import cast, first_list as shipped      # as they ship (tests/conftest.py)
 from tests.test_size_24dec import grey, light
 from tests.test_story_pics import eye, first, road      # noqa: F401 - fixture
