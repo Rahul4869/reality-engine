@@ -30,7 +30,7 @@ Branch: update 2 at b2abcb43 plus the seven commits of the sets' long film. Line
 - A test first, seen failing, then the least code. Files are ASCII with LF line ends. Never change filmjudge.GATES, the text inside a judge's version, or a cell that holds money.
 - Checked for this branch: every file compiles. The tests of the sets on this joined code: see the section below.
 
-## The tests of the sets on this joined code (24 Dec, 13:45 UTC)
+## The tests of the sets on this joined code (24 Dec, 13:36 UTC)
 - First run: 292 passed, 59 failed (setfilm.py read a price by a name that is gone; mended). Second run (GitHub 51591336174, six files): 129 passed, 14 failed.
 - One real fault in it, mended in this commit: setplan.may_plan asked storyshort.first() for something it no longer takes, so the planner would have stopped at once (6 of the 14). It now asks whether the next story is one of the first list.
 - Two old expectations, mended in the tests: a missing plant is a note now, no fault; Rs 976 carry 90 pictures at today's price of a look, and the cell SET_PICTURES_MOST still holds a film at 85.
