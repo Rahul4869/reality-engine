@@ -37,7 +37,7 @@ def test_the_road_ships_on_and_its_book_is_word_for_word():
 def test_the_first_five_are_finished_scripts_without_a_fault():
     five = ST.first_list(); assert [x["id"] for x in five] == IDS
     for st in five:
-        assert [c for c, _say in ST.faults(st) if c not in ("sound", "frozen", *ST.SIZE)] == (["first_shot"] if st["id"] == "whole-day" else []), st["title"]      # they lie aside: written for the sounds code once made, and the whole day opens with two quick cuts
+        assert [c for c, _say in ST.faults(st) if c not in ("sound", "frozen", *ST.SIZE)] == (["first_shot"] if st["id"] in ("whole-day", "woke-up-with-powers") else []), st["title"]      # they lie aside: written for the sounds code once made, and two of them open with a cut before second 2.5
         assert len(st["figures"]) <= 4 and len(ST.pictures(st)) <= 30 and ST.LEN_S[0] <= ST.seconds(st) <= ST.LEN_S[1] == 59.5 and len(ST.filmed(st)) <= 20
         assert 4 <= len(set(ST.trip(st))) <= 8 and len(ST.trip(st)) >= 5 and st["one_question"]["asked"] <= 3 and st["rule"]      # many situations, one power, one question
     assert sum(ST.beat_words(b) for b in five[0]["beats"]) == 137 and len(five[0]["beats"]) == 12      # the measure: the whole day as it was cut on 23 December

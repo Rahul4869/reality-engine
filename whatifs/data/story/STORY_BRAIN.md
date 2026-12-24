@@ -90,6 +90,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - After the turn one last short deed or laugh, then stop at once.
 
 - ONE LAST LINE, the same in every film of a set, short, true, and good to say back. It is what people write under the film and send on.
+- HE DREAMS ON (item 1137). When a film about a power or a wish stops, the viewer is already inside his own version: what would I do with it, and for whom? So at least once the power does good for somebody else in a case everybody could have himself (a dog on the road, a grandmother's stairs), and he is thanked for it; the end leaves room for the viewer's own case and never tells him what to think.
 
 ## 5. WORDS
 "You", present tense, short sentences a tired stranger gets at once. About 3 words a second while he speaks (counted: hits 3.0, flops 2.45), never faster; the silences are placed on purpose. Over the whole film that comes to 2 to 2.5. Leave the biggest moment, and the breath before it, without words. One line people will quote, and it is not a lesson.
