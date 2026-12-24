@@ -43,6 +43,53 @@ def run():
 
 def never(): return {sid for what, sid, _n in films() if what == "never"}
 
+REST_N, REST_KEY = 3, "posting_rest"
+FRESH = ("Recommended: a fresh channel, about 20 minutes of yours. 1. Open youtube.com/channel_switcher and create a channel. 2. On GitHub, tab Actions, open 'Google Sign-in (one time)', type the word channel in the box, "
+         "follow its link and pick the new channel. 3. Paste the address of the last page into the same box and run it again. 4. Save the key you get by mail on GitHub as the secret G_REFRESH_YT. 5. On your Sheet, tab Settings, empty the cell YT_CHANNEL_MARK. "
+         "6. On GitHub run Setup, then tap Post again now here. ")
+
+def resting(now=None):
+    """Row 26 (T1): the day posting goes on, while it rests, else None. Asked where a Short is sent (release._release) and by the silent stop's alarm; the makers never ask it."""
+    t = parse_iso(S("POSTING_RESTS_UNTIL")); return t if t and (now or now_utc()) < t else None
+
+def _unshown():
+    """[(the Short's id, did the feed show it to fewer than STORY_UNSHOWN_UNDER?)] of our story Shorts whose first two days are read, in publishing order. One with views and no word from YouTube on where
+    they came from is left out: it counts for no run and resets none, as in run()."""
+    line = S("STORY_UNSHOWN_UNDER", float); rows = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []
+    for _what, sid, n in films():
+        r = rows[sid]; src = LIFE._js(r.get("sources")); late = any(int(k) >= 2 for k in LIFE._js(r.get("marks")))
+        if LIFE._n(r.get("covered")) < 2 or not str(r.get("sources") or "").strip(): continue
+        if src.get("SHORTS"): out.append((sid, sum(LIFE._n(d[1]) for d in src["SHORTS"]) < line))
+        elif late and n < line: out.append((sid, True))
+    return out
+
+def rest(now=None):
+    """The tick, never in a pause. T1 of the plan: REST_N story Shorts in a row that the feed showed to almost nobody say nothing of the films, but something of the channel: posting rests STORY_REST_DAYS days with ONE
+    card, the films are made and wait, and it goes on by itself. Each film is counted for one rest only; the second time a fresh channel is what is recommended. Returns the card's id, else ""."""
+    from whatifs import notify as NT
+    from whatifs.manage import paused
+    now = now or now_utc(); days = S("STORY_REST_DAYS", float)
+    if S("POSTING_RESTS_UNTIL") and not resting(now): set_setting("POSTING_RESTS_UNTIL", ""); NT.close_key(REST_KEY, "posting goes on", prefix=True)
+    if paused() or days <= 0 or resting(now): return ""
+    told = _told(); last = _unshown()[-REST_N:]; ids = [sid for sid, _u in last]; before = told.get("rest") or []
+    if len(last) < REST_N or not all(u for _s, u in last) or set(ids) & set(before): return ""
+    until = now + dt.timedelta(days=days); day = f"{until:%a} {until.day} {until:%b}"
+    text = (f"YouTube showed our last {REST_N} Shorts to almost nobody{' again' if before else ''}, so no Short goes out until {day}. "
+            + (FRESH + f"New Shorts are still made and wait; if you do nothing, posting goes on here by itself on {day}." if before else "Recommended: do nothing, posting goes on by itself on that day; new Shorts are still made and wait. If the next ones fare the same, a fresh channel is the better way and you get its steps. To post earlier, tap Post again now."))
+    set_setting("POSTING_RESTS_UNTIL", iso(until)); told["rest"] = (before + ids)[-60:]; told["never"] = list(dict.fromkeys((told.get("never") or []) + ids))[-200:]
+    set_setting("STORY_COLD_TOLD", json.dumps(told, separators=(",", ":"))); NT.close_key("story_cold|never|", "posting rests", prefix=True)
+    log(f"{REST_N} Shorts in a row were shown to almost nobody ({', '.join(ids)}): posting rests until {iso(until)}", "WARN")
+    return NT.send("posting_rest", text, [("Post again now", "REST END")], tier="now", default=f"posting goes on by itself on {day}", expires_h=days * 24, dedupe_key=f"{REST_KEY}|{ids[-1]}")
+
+def end_rest(row, choice):
+    """His tap on that card."""
+    if str(choice).strip().upper() != "REST END": return "nothing changed"
+    set_setting("POSTING_RESTS_UNTIL", ""); return "posting goes on again: the Shorts that wait go out one after the other"
+
+def register():
+    from whatifs import notify as NT
+    NT.register("posting_rest", on_answer=end_rest)
+
 def _stories():
     out = []
     for r in ST.rows():

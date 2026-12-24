@@ -238,3 +238,79 @@ def test_27_no_tap_at_all_and_shorts_are_made_all_month(month1, setting, monkeyp
 def test_27_the_daily_job_sends_it(live, monkeypatch):
     import inspect
     src = inspect.getsource(MG.learn); assert "FIN9.month_card()" in src and src.index("FIN9.month_card()") < src.index("FIN9.google_proof_card()")
+
+
+# ------------------------------------------------------------------ row 26: "who stayed" has a reader without Studio, and three films in a row that nobody was shown rest the posting
+T26 = _utc(2027, 1, 20, 6)
+
+def _seen(i, feed, total=None, covered=4, days=None):
+    """One story Short of ours, public on day i of January: feed = the Shorts feed's views (None = YouTube gives no such row), total = its public count at day 3."""
+    core.store().append("Specials", [{"id": f"SH{i}", "kind": "short", "slate": "story:x", "title": f"Film {i}", "status": "POSTED", "made": _z(_jan(1)), "sec": "30"}])
+    core.store().append("Lifetime", [{"yt_id": f"yt{i}", "video_key": f"SH{i}", "kind": "short", "published": _z(_jan(i, 10)), "covered": covered, "days": json.dumps(days or []),
+                                      "sources": json.dumps({} if feed is None else {"SHORTS": [[0, feed, 0]]}), "marks": json.dumps({"3": [3.1, feed if total is None else total]}) if covered > 1 else "{}"}])
+
+def test_26_three_in_a_row_rest_the_posting_with_one_card_and_it_goes_on_by_itself(live):
+    from whatifs import storycold as COLD
+    for i, (f, n) in enumerate(((1600, None), (40, None), (None, 12), (99, 140)), 1): _seen(i, f, n)
+    with _at(T26): assert COLD.rest()
+    with _at(T26 + 5 * D): assert not COLD.rest() and not COLD.tell(), "one card, never a second line about the same films"
+    c, = cards("posting_rest"); t = c["text"]; plain(t); assert "Wed 3 Feb" in t and "still made" in t and "Recommended: do nothing" in t and "goes on by itself" in c["default_action"], t
+    assert [b[1] for b in json.loads(c["buttons"])] == ["REST END"] and "3 Feb" in NT.phone(c) and "do nothing" in NT.phone(c) and all(len(s) <= 160 for s in NT.sentences(t))
+    with _at(T26 + 13 * D): assert COLD.resting() and cards("posting_rest", "OPEN")
+    with _at(T26 + 14 * D + H): assert not COLD.resting() and not COLD.rest() and not cards("posting_rest", "OPEN") and not core.S("POSTING_RESTS_UNTIL"), "over, and the same three films rest it no second time"
+    for i in (21, 22, 23): _seen(i, 10)
+    with _at(T26 + 15 * D): assert COLD.rest()
+    c, = cards("posting_rest", "OPEN"); t = c["text"]; plain(t.replace("G_REFRESH_YT", "").replace("YT_CHANNEL_MARK", ""))
+    assert "Recommended: a fresh channel" in t and "20 minutes" in t and "Google Sign-in (one time)" in t and "if you do nothing, posting goes on" in t and len(t) <= 1500, t
+
+@pytest.mark.parametrize("feeds", [(40, 40), (40, 40, 100), (40, 1600, 40, 40), (40, 40, None)])
+def test_26_two_or_one_that_was_shown_or_a_film_youtube_says_nothing_of_rest_nothing(live, feeds):
+    from whatifs import storycold as COLD
+    for i, f in enumerate(feeds, 1): _seen(i, f, 400 if f is None else None)
+    _seen(9, 0, covered=1); assert not COLD.rest(T26) and not cards("posting_rest")
+
+def test_26_not_in_his_pause_and_nought_days_is_off(live, setting):
+    from whatifs import storycold as COLD
+    for i in (1, 2, 3): _seen(i, 40)
+    setting("STORY_REST_DAYS", "0"); assert not COLD.rest(T26); setting("STORY_REST_DAYS", "14"); setting("PAUSED", "TRUE"); assert not COLD.rest(T26); setting("PAUSED", "FALSE"); assert COLD.rest(T26)
+
+def test_26_a_finished_short_waits_out_the_rest_and_his_tap_ends_it(live, monkeypatch, setting):
+    from whatifs import launch as LA, release as REL, storycold as COLD
+    from tests.test_v12_release import NOW, _count, _row, _shipped_cells, _short
+    monkeypatch.setattr(DOOR, "LEGACY", True); _shipped_cells(setting); setting("STORY_ON", "FALSE"); monkeypatch.setattr(LA, "uploads_open", lambda *a, **k: True); n = _count(monkeypatch)
+    with _at(NOW):
+        setting("POSTING_RESTS_UNTIL", _z(NOW + 3 * D)); _short(monkeypatch, setting, "SHREST"); r = _row("SHREST"); assert not r["yt_id"] and n["youtube"] == 0 and r["status"].startswith("UPLOAD_WAITING (posting rests until"), r["status"]
+        REL.settle(NOW + 2 * D); assert n["youtube"] == 0
+        assert "again" in COLD.end_rest(None, "REST END") and not COLD.resting(NOW); REL.settle(NOW + H); assert _row("SHREST")["yt_id"] and n["youtube"] == 1
+
+def test_26_the_silent_stop_says_nothing_of_a_rest_and_the_makers_go_on(live, setting):
+    from whatifs import silence as SIL
+    setting("RESUMED_AT", _z(T26)); setting("SCENE_FELT_OK", "TRUE"); setting("GEMINI_FUNDED_USD", "900")
+    with _at(T26): SIL.tick()
+    setting("POSTING_RESTS_UNTIL", _z(T26 + 14 * D))
+    for d in (5, 9, 13):
+        with _at(T26 + d * D): assert SIL.tick() == "quiet" and DOOR.may_start("short")[0]
+    with _at(T26 + 15 * D): SIL.tick(); assert not cards(SIL.KEY)
+    with _at(T26 + 20 * D): assert SIL.tick() == "sent"
+
+def test_26_who_stayed_is_read_once_a_share_may_be_read_and_is_named_a_stand_in(live, monkeypatch):
+    from whatifs import brain as BR, digests as DG, lifetime as LIFE
+    asked = []; monkeypatch.setattr(LIFE, "_second3", lambda y, t, sec, now: asked.append((y, sec)) or 71.4)
+    monkeypatch.setattr(BR, "_short_days", lambda y, t, now: [{"i": 0, "views": 500 if y == "yt11" else 40, "engaged": 310 if y == "yt11" else 30, "avp": 80, "shares": 0, "subs": 0}])
+    for i in (11, 12): _seen(i, 0); core.store().update("Lifetime", "yt_id", f"yt{i}", {"covered": "", "sources": "", "marks": "{}"})
+    for r in core.store().rows("Lifetime"): core.store().update("Lifetime", "yt_id", r["yt_id"], LIFE._read(r, {}, core.parse_iso(r["published"]), _jan(15), core.store().rows("Lifetime")))
+    a, b = core.store().rows("Lifetime"); assert asked == [("yt11", 30.0)] and LIFE.standin(a) == {"glance": 62, "at3": 71} and LIFE.standin(b) == {}, "a share of 40 views is never read"
+    line, = [x for x in DG.own_lines(_jan(17)) if "stand-in" in x]; plain(line); assert "Film 11" in line and "62 of 100" in line and "71 of 100" in line and "Film 12" not in line and "Studio" in line
+    assert not [x for x in DG.own_lines(_utc(2027, 2, 17)) if "stand-in" in x], "only the newest films are said"
+
+def test_26_the_curve_is_asked_of_youtube_itself_and_read_at_second_three(monkeypatch):
+    import requests
+    from whatifs import lifetime as LIFE, publish as PUB
+    monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {}); sent = []; ans = {"rows": [[0.01, 1.2], [0.05, 1.0], [0.1, 0.9], [0.5, 0.4]]}
+    monkeypatch.setattr(requests, "get", lambda url, **kw: sent.append(kw["params"]) or type("R", (), {"json": lambda s: ans})())
+    assert LIFE._second3("v", _jan(1), 30.0, _jan(9)) == 75.0 and sent[0]["metrics"] == "audienceWatchRatio" and sent[0]["dimensions"] == "elapsedVideoTimeRatio" and sent[0]["filters"] == "video==v"
+    ans = {"error": {}}; assert LIFE._second3("v", _jan(1), 30.0, _jan(9)) is None; ans = {"rows": []}; assert LIFE._second3("v", _jan(1), 30.0, _jan(9)) is None and LIFE._second3("v", _jan(1), 0.0, _jan(9)) is None
+
+def test_26_the_tick_asks_it_after_the_numbers_and_before_his_line():
+    import inspect
+    src = inspect.getsource(MG.tick); assert src.index("LIFE.tick()") < src.index("COLDS.rest()") < src.index("COLDS.tell()")

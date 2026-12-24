@@ -10,7 +10,7 @@ MARKS = (1, 2, 3, 7, 14, 30, 60, 90)              # days old: YouTube's public c
 LAST = MARKS[-1]
 DAILY_TO = 14                                     # to this age a video's daily numbers are read once a day, then once a week, once more after day LAST, then never. Every read
                                                   # brings the whole series since it went public, so a read that was missed or refused loses nothing
-READS_TICK = 6                                    # videos read in one tick (two Analytics requests and two Sheet requests each), so no tick grows long; the rest at the next ticks
+READS_TICK = 6                                    # videos read in one tick (two Analytics requests, a third for a Short whose views carry a share, and two Sheet requests each), so no tick grows long; the rest at the next ticks
 FOLD_FROM = 28                                    # a closed row keeps its first 28 days one by one; the later days are added up by week
 LONG_KINDS = ("casefiles", "compilation")         # tab Specials: these two are long videos, every other kind a Short
 STEP_TESTED, STEP_PASSED = 900, 1500              # JOB 56: a Short's public views at 48 hours - under 900 it did not get YouTube's full first test, from 1,500 it passed it
@@ -56,6 +56,19 @@ def _sources(yt_id, t, now):
     out = {}
     for day, src, views, engaged in a.get("rows") or []: out.setdefault(str(src), []).append([(dt.date.fromisoformat(str(day)[:10]) - day0).days, int(views), int(engaged)])
     return out
+
+def _second3(yt_id, t, sec, now):
+    """Row 26: ONE call: of 100 who began a Short, how many were there at its second 3, from YouTube's own watching curve (each point against its first, for who sees it twice counts twice). None = no answer."""
+    if core.FAKE: return round(45 + sum(map(ord, str(yt_id))) % 40, 1)
+    import requests
+    from whatifs import brain as BR
+    from whatifs.publish import gheaders
+    if sec <= 3: return None
+    p = {"ids": "channel==MINE", "startDate": (t - dt.timedelta(hours=BR.PACIFIC_H)).date().isoformat(), "endDate": now.strftime("%Y-%m-%d"), "filters": f"video=={yt_id}",
+         "metrics": "audienceWatchRatio", "dimensions": "elapsedVideoTimeRatio"}
+    c = [(float(a), float(b)) for a, b in requests.get("https://youtubeanalytics.googleapis.com/v2/reports", headers=gheaders(), params=p, timeout=30).json().get("rows") or []]
+    at = next((b for a, b in c if a * sec >= 3), None)
+    return round(100 * at / c[0][1], 1) if at is not None and c[0][1] > 0 else None
 
 def push_line(kind, rows, yt_id):
     """The views in one day that count as a push from YouTube: LIFE_PUSH_VIEWS, or LIFE_PUSH_SHARE of the usual best day of the channel's other videos of
@@ -162,9 +175,30 @@ def _read(row, marks, t, now, rows):
         from whatifs import hours as HR
         who = HR.who_words(HR.who(y, (t - dt.timedelta(hours=BR.PACIFIC_H)).strftime("%Y-%m-%d"), now.strftime("%Y-%m-%d")))
         if who: words = f"{words}. {who}"
+        if row.get("kind") == "short":                                                       # row 26: the second half of the stand-in for "who stayed" (standin); a refused request changes nothing
+            try: at3 = _second3(y, t, _n(next((r.get("sec") for r in core.safe_rows("Specials") if str(r.get("id")) == str(row.get("video_key"))), 0)), now)
+            except Exception as e: at3 = None; log(f"lifetime: where the viewers of {y} were at second 3 was not read: {scrub(e)[:120]}", "WARN")
+            if at3 is not None: out["at3"] = at3
     out.update(days=json.dumps(shape(table)), covered=covered, best=max([d[1] for d in table] or [0]), state=state, verdict=words, closed=iso(now) if end else "")
     if src is not None: out["sources"] = json.dumps({k: shape([d for d in v if 0 <= d[0] < LAST]) for k, v in src.items()})
     return out
+
+def standin(r):
+    """Row 26 (24 Dec 2026): WHO STAYED, WHEN NOBODY READS STUDIO. YouTube gives its own "stayed to watch" to no program (_sources), so this is a stand-in and is called one wherever it is said:
+    {"glance": of 100 views how many played on past the first moment, "at3": of 100 who began how many were there at second 3, "" = not read}. {} while the views carry no share (share_ok)."""
+    d = _js(r.get("days") or "[]") or []; v = sum(_n(x[1]) for x in d)
+    if r.get("kind") != "short" or not v or not share_ok(v): return {}
+    return {"glance": round(100 * min(1, sum(_n(x[2]) for x in d) / v)), "at3": round(_n(r["at3"])) if str(r.get("at3") or "").strip() else ""}
+
+STAYED_DAYS, STAYED_MOST = 10, 3      # the weekly line: the Shorts of the last week and of the days YouTube is late, the newest first
+
+def stayed_line(now=None):
+    """The weekly mail: who stayed on the newest Shorts, by the stand-in. [] while none has the views a share needs."""
+    now = now or now_utc(); name = {str(r.get("id")): " ".join(str(r.get("title") or "a Short").split())[:55] for r in core.safe_rows("Specials")}; got = []
+    for r in sorted(store().rows(TAB), key=lambda r: str(r.get("published")), reverse=True):
+        t = parse_iso(r.get("published")); s = standin(r) if t and now - dt.timedelta(days=STAYED_DAYS) <= t <= now else {}
+        if s: got.append(f"\"{name.get(str(r.get('video_key')), 'a Short')}\" {s['glance']} of 100 watched past the first moment" + (f", {s['at3']} of 100 were still there at second 3" if s["at3"] != "" else ""))
+    return ["Who stayed on the newest Shorts, by a stand-in (YouTube shows its own figure only in Studio): " + "; ".join(got[:STAYED_MOST])] if got else []
 
 def _owed(row, age, now):
     """Is this video's daily series due? From two days old (YouTube is 48 to 72 hours late), daily to DAILY_TO, then weekly, and daily again once its last read is due."""

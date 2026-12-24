@@ -145,11 +145,11 @@ def red(said):
 def tick(now=None, paused=False):
     """Called by every tick (manage.tick), paused or not. The clock runs from the newest of: the first running tick with a slot in the plan
     (SILENCE_SINCE), his Resume, the last public film. Over limit_days = one alarm; weekly again while it lasts; closed when a film goes out."""
-    from whatifs import notify as NT
-    now = now or now_utc()
+    from whatifs import notify as NT, storycold as COLD
+    now = now or now_utc(); rests = COLD.resting(now)      # row 26: posting rests by its own card
     if S("SILENCE_DAYS", float) <= 0: return "off"
-    if paused or not open_slot(now):
-        if S("SILENCE_SINCE"): set_setting("SILENCE_SINCE", ""); NT.close_key(KEY, "the pipeline is paused" if paused else "the plan has no video to send out now")
+    if paused or rests or not open_slot(now):
+        if S("SILENCE_SINCE"): set_setting("SILENCE_SINCE", ""); NT.close_key(KEY, "the pipeline is paused" if paused else "posting rests" if rests else "the plan has no video to send out now")
         return "quiet"
     since = parse_iso(S("SILENCE_SINCE"))
     if since is None: since = now; set_setting("SILENCE_SINCE", iso(now))
