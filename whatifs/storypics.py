@@ -808,18 +808,68 @@ def _needs(st, k, secs):
     ln = ST.shots(st); own = secs[k - 1] / 2 if ln[k - 1].get("effect") == "slow" else 0.0
     return max([ST.used(st, k, secs) - own] + [secs[j - 1] for j, x in enumerate(ln, 1) if x.get("take") == "again" and ST.owner(st, x["same"]) == k])
 
-def _fit(src, out, secs, most=QUICK):
+def _fit(src, out, secs, most=QUICK, words="", ep=None):
     """The clip as its shot shows it, written to `out`; `src` stays. A bought clip is always about five seconds and spreads its deed over all of them (SHOES, 24 Dec 2026: the film showed the first seconds of each, and the deed was cut off): the
-    whole clip is played faster, `most` times at most; what is still too long is left out where the least moves, and with equal movement its last seconds stay. A clip about as long as its shot is not touched."""
+    whole clip is played faster, `most` times at most; what is still too long is left out where the least moves, and with equal movement its last seconds stay. A clip about as long as its shot is not touched.
+    JOB 62 part 5: with the shot's own `words`, one cheap look names where its deed begins and ends, and the cut follows the deed (_start); no answer = the movement decides as before."""
     import subprocess
     from whatifs import shorts2 as SH2, storyrun as STR
     try:
         long, need = STR._long(src), secs + 0.1
         if long > secs + 0.25:
-            quick = min(most, long / need); keep = need * quick; at = _moves_at(src, keep) if keep < long - 0.1 else 0.0
+            quick = min(most, long / need); keep = need * quick; at = _start(src, keep, words, ep) if keep < long - 0.1 else 0.0
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
     except Exception as e: log(f"a clip could not be fitted to its shot, its first {secs:.1f} s are shown ({scrub(e)[:120]})", "WARN")
     shutil.copyfile(src, out); return out
+
+DEED_N = 6                         # JOB 62 part 5: the moments of a clip on the one sheet of its deed's look
+DEED_LOOK = ("You see {n} moments of ONE short video clip, side by side on one sheet, in their order; the second of each is written on it. You know nothing else of it.",
+             'This clip should show: "{words}". At which second does that deed begin, and at which does it end? Answer ONLY with this JSON: {{"begins_s": <a number>, "ends_s": <a number>}}')
+
+DEED_TOK = (1500, 250)             # an ESTIMATE: the one sheet (a picture at Gemini's full resolution, 1,120) and the words in, the two seconds out
+
+def deed_inr():
+    """What the deed's one look of a clip is planned at, in rupees (Flash's cells of the day)."""
+    from whatifs import models as M
+    i, o = M._flash_cells(); return round((DEED_TOK[0] * i + DEED_TOK[1] * o) / 1e6 * S("USD_INR", float), 2)
+
+def _deed(src, words, ep=None):
+    """ONE cheap look (Flash, one sheet of DEED_N moments with their seconds, the shot's own words): (begins, ends) of the deed in the clip's seconds, or None. Never raises, never buys."""
+    import base64, cv2, numpy as np
+    from whatifs import models as M
+    try:
+        cap = cv2.VideoCapture(src); n, rate = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)), cap.get(cv2.CAP_PROP_FPS) or 24.0; long = n / rate; tiles = []
+        for k in range(DEED_N):
+            t = long * (k + 0.5) / DEED_N; cap.set(cv2.CAP_PROP_POS_FRAMES, min(n - 1, int(t * rate))); ok, im = cap.read()
+            if not ok: cap.release(); return None
+            h = 320; im = cv2.resize(im, (max(1, round(im.shape[1] * h / im.shape[0])), h)); cv2.putText(im, f"{t:.1f} s", (6, 28), cv2.FONT_HERSHEY_SIMPLEX, 0.9, (255, 255, 255), 2); tiles.append(im)
+        cap.release(); sheet = base64.b64encode(cv2.imencode(".jpg", np.hstack(tiles))[1].tobytes()).decode()
+        a = M.ask_vision(DEED_LOOK[0].format(n=DEED_N), DEED_LOOK[1].format(words=" ".join(str(words).split())[:300]), [("image/jpeg", sheet)], episode=ep, roles=("gem_flash",))
+        b, e = float((a or {})["begins_s"]), float((a or {})["ends_s"])
+        return (b, e) if 0 <= b < e <= long + 0.25 else None
+    except Exception as x: log(f"a clip's deed was not looked at, it is cut where it moves most ({type(x).__name__}: {scrub(x)[:100]})", "WARN", ep); return None
+
+def _start(src, keep, words="", ep=None):
+    """The second at which the `keep` seconds of the clip begin that the film shows: around its deed when one look found it (one look a clip, kept beside it: never asked twice), else _moves_at."""
+    import json as _js
+    if words:
+        mark = src + ".deed.json"; got = None
+        try:
+            if os.path.isfile(mark):
+                with open(mark, encoding="utf-8") as f: got = _js.load(f).get("deed")
+            else:
+                got = _deed(src, words, ep)
+                with open(mark, "w", encoding="utf-8") as f: _js.dump({"deed": list(got) if got else None}, f)
+        except (OSError, ValueError) as x: log(f"a clip's deed could not be kept ({scrub(x)[:80]})", "WARN", ep)
+        if got:
+            b, e = float(got[0]), float(got[1]); long = STR_long(src)
+            at = b if e - b >= keep else b - (keep - (e - b)) / 2
+            return round(max(0.0, min(at, max(0.0, long - keep))), 3)
+    return _moves_at(src, keep)
+
+def STR_long(src):
+    from whatifs import storyrun as STR
+    return STR._long(src)
 
 def _moves_at(src, keep):
     """The second at which the `keep` seconds of this clip begin that hold its movement: the latest ones that have nine tenths of the most."""
