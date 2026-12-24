@@ -399,11 +399,11 @@ class World:
                        "usageMetadata": {"promptTokenCount": tin, "candidatesTokenCount": out, "thoughtsTokenCount": think, "totalTokenCount": tin + out + think}}, 200, 13.0 if vids else 5.0 + think / 200.0)
         return None
     def judge(self, hint):
-        """The film judge's answer: a film is good or not, by its id (5 in 6 good), or as the day's trouble says. A look is never unread but on a rubbish day."""
+        """The film judge's answer: a film is good or not, by its id (5 in 6 good; every one in a life of stories, which loses a film only where one was planted: 24 Dec 2026), or as the day's trouble says. A look is never unread but on a rubbish day."""
         k = hint.get("judge")
         if not k: return ""
         film = str(hint.get("film") or ""); no = self.f("judge_no"); bad = isinstance(no, dict) and film != "" and (film in no["films"] or len(no["films"]) < no["n"]); bad and no["films"].add(film)
-        good = film == "" or (h01("film", film, self.seed) >= 1 / 6.0 and not bad)
+        good = film == "" or ((bool(getattr(self.life, "special", {}).get("story")) or h01("film", film, self.seed) >= 1 / 6.0) and not bad)
         self.looks[film] = self.looks.get(film, 0) + 1
         if k == "pair":
             ours = hint.get("ours"); other = "second" if ours == "first" else "first"; return json.dumps({"better": ours if good else other, "why": "the simulated viewer"})

@@ -43,6 +43,7 @@ CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re
 TILE_W, A_SECOND = 512, 4       # a clip is looked at in this many moments a second, six on one picture: a hand that comes in for a moment is not between two looks
 
 class Held(RuntimeError): pass
+class Spoilt(Held): """A picture or clip kept its fault: that lies in this one story, and the next story is not stopped by it (shorts2.story_no)."""
 
 
 # ------------------------------------------------------------------ the people: one sheet each
@@ -462,10 +463,11 @@ def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
     _count(ep)[what].update({k: best[k] for k in todo if k in best and not hard(best[k][1])}); lost = [k for k in todo if k not in best]; bad = [k for k in todo if k in best and hard(best[k][1])]
     why = {**{k: f"no maker gave a {what} for shot {k}" for k in lost}, **{k: f"a fault stays in the {what} of shot {k} ({', '.join(f'{a}: {b}' for a, b in hard(best[k][1]))})" for k in bad}}
     if gone is not None: gone.update(why)
-    elif must and why: raise Held(_whys(why))
+    elif must and why: raise _no(why)
     return {k: best[k] for k in todo if k in best and not hard(best[k][1])}
 
 def _whys(why): return "; ".join(why[k] for k in sorted(why))[:400]
+def _no(why): return (Spoilt if all(x.startswith("a fault stays") for x in why.values()) else Held)(_whys(why))      # one piece nobody made = the seller's
 
 def _closer(src, out):
     """The last frame of a clip (or a picture), nearer: what the next shot stands on when its own picture could not be made whole. Nobody jumps back in time."""
@@ -474,7 +476,7 @@ def _closer(src, out):
 
 def _spare(stood, why):
     """Held when the shots of SPARED are too many for a film: the first one, one too many, or two in a row."""
-    if _many_spared(stood): raise Held(_whys(why))
+    if _many_spared(stood): raise _no(why)
 
 def _many_spared(stood): return 1 in stood or len(stood) > SPARED or any(k + 1 in stood for k in stood)
 
@@ -513,7 +515,7 @@ def frame_zero(st, ep, wd):
                 if said["status"] != "missed": return st, said
             other = None if turn else _other(st)
             if not other:
-                if gone: raise Held(_whys(gone))
+                if gone: raise _no(gone)
                 return st, said
             st = other
     finally:
