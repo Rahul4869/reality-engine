@@ -173,7 +173,7 @@ def read(raw):
         for l in _list(b.get("lines"), f"{at}: lines", 0, 6):
             l = _dict(l, f"{at}: a line"); who = _id(l.get("who"), f"{at}: who speaks")
             if who != NARRATOR and who not in ids: raise Unread(f"{at}: {who} speaks and is no figure")
-            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {}), **({"heard": h} if (h := _pick(l.get("heard"), HEARD, f"{at}: from where a line is heard", "")) else {}), "shot": _i(l.get("shot") or 1, 1, 9, f"{at}: a line's shot")})
+            lines.append({"who": who, "tone": _pick(l.get("tone"), TONES, f"{at}: tone"), "say": _need(l.get("say"), f"{at}: say", 300), **({"spare": True} if l.get("spare") is True else {}), **({"heard": h} if (h := _pick(l.get("heard"), HEARD, f"{at}: from where a line is heard", "")) else {}), "shot": _i(l.get("shot") or 1, 1, 9, f"{at}: a line's shot"), **({"early": _f(l["early"], 0.0, 1.5, f"{at}: how early a line begins")} if l.get("early") else {})})
         got = []
         for x in _list(b.get("shots"), f"{at}: shots", 1, SHOTS_A_BEAT + 1):
             x = _dict(x, f"{at}: a shot"); shots += 1

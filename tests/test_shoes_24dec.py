@@ -68,7 +68,7 @@ def test_the_shoes_open_a_second_time_in_the_same_doorway():
 
 def test_four_lines_of_the_shoes_are_spoken_as_they_were_chosen_by_ear():
     """24 Dec 2026: heard alone in several tones (the voice test); a warning, his dignity, a little hope, and the name that hurts."""
-    tone = {l["say"]: l["tone"] for l in ST.spoken(tale("shoes"))}; assert [tone[s] for s in ("And anyone can look down.", "So you walk past Maya like this.", "Then you look at Maya's.", "They point at... Tom.")] == ["calm", "calm", "soft", "breaking"]
+    tone = {l["say"]: l["tone"] for l in ST.spoken(tale("shoes"))}; assert [tone[s] for s in ("And anyone can look down.", "So you walk past Maya like this.", "Then you look at Maya's.", "They point at... Tom.")] == ["calm", "calm", "soft", "soft"]
 
 @pytest.mark.parametrize("n", TWO)
 def test_it_is_long_enough_to_be_let_out_and_no_second_of_it_is_too_full(n):

@@ -2,6 +2,7 @@
 import copy, json, re, subprocess
 import numpy as np, pytest
 from whatifs import core, eleven as EL, shortab as AB, storyshort as ST, storysound as SS, storyvoice as SV, voice as V
+from whatifs.storyshort import first_list as shipped
 
 
 def first(i=0): return copy.deepcopy(ST.first_list()[i])
@@ -125,6 +126,29 @@ def test_a_line_that_belongs_to_a_later_shot_waits_for_it():
 
 
 # ------------------------------------------------------------------ what comes out
+def test_a_line_may_begin_before_its_shot_and_never_over_the_words_before_it():
+    """24 Dec 2026, the shoe film: "They point at... Tom." holds a pause before the name, and the name belongs on the first half second of its shot."""
+    st = next(s for s in shipped() if s["id"] == "shoes"); ls = [dict(l, beat=k) for k, b in enumerate(st["beats"], 1) for l in b["lines"]]; i = next(n for n, l in enumerate(ls) if l["say"] == "They point at... Tom."); assert ls[i]["early"] == 0.8
+    row = lambda i, l, d, e: (l["beat"], l["who"], d, l.get("shot", 1), e); secs = {l["say"]: 1.0 for l in ls}; secs.update({"Then you look at Maya's.": 1.3, "They point at... Tom.": 1.86, "Of course. Tom.": 1.4})
+    lay = lambda **e: SV.lay(st, [row(n, l, e.get("d", {}).get(l["say"], secs[l["say"]]), e.get("early", l.get("early", 0))) for n, l in enumerate(ls)]); on, clock, _t = lay(); shot = [c for c in clock if c["beat"] == ls[i]["beat"]][0]
+    assert shot["start"] - on[i] == pytest.approx(0.8, abs=0.03) and 0.5 <= on[i] + 1.38 - shot["start"] <= 0.85 and on[i + 1] >= on[i] + 1.86 + SV.SAME_S - 0.01      # his name on the shoes, and the next words clear of it
+    assert shot["end"] - shot["start"] == pytest.approx(3.2, abs=0.05)      # the shot keeps its planned length
+    on, clock, _t = lay(d={"Then you look at Maya's.": 2.0}); assert on[i] >= on[i - 1] + 2.0 + SV.SAME_S - 0.01      # longer words before it: it waits for them
+    b = copy.deepcopy(st); b["beats"][ls[i]["beat"] - 1]["sound"]["silence"] = 1; on, clock, _t = SV.lay(b, [row(n, l, 1.0, l.get("early", 0)) for n, l in enumerate(ls)]); assert on[i] >= [c for c in clock if c["beat"] == ls[i]["beat"]][0]["start"]      # nobody speaks in a silence
+
+def test_no_line_lies_far_under_the_narrators_others():
+    """Board L27: a whisper that nobody hears on a phone. One 9 dB under comes out 4 under, one 2 dB under is untouched; 5 dB is the most, and a pause does not count as quiet."""
+    sr = V.SR; hum = lambda db: np.concatenate([np.sin(np.arange(sr) * 0.05) * 10 ** (db / 20), np.zeros(sr // 2)]).astype(np.float32); n = "NARRATOR"
+    up = SV.lifts([hum(-20), hum(-29), hum(-20), hum(-22), hum(-35), hum(-20)], [n] * 6); assert up == pytest.approx([0, 5, 0, 0, 5, 0], abs=0.1)
+    long = np.concatenate([hum(-20), np.zeros(sr * 2, np.float32)]); assert SV.lifts([hum(-20), long, hum(-20)], [n] * 3) == pytest.approx([0, 0, 0], abs=0.1)
+    assert SV.lifts([hum(-20), hum(-20), hum(-27)], [n, n, "MAYA"]) == pytest.approx([0, 0, 3], abs=0.1) and SV.lifts([hum(-27)], ["MAYA"]) == [0.0] and SV.lifts([hum(-20), np.zeros(sr, np.float32)], [n, n]) == [0.0, 0.0]
+
+def test_a_whispered_line_is_lifted_in_the_film_itself(seller, tmp_path, monkeypatch):
+    st = first(); real = EL.ElevenBackend.take; mine = [i for i, l in enumerate(ST.spoken(st)) if l["who"] == "NARRATOR"]; k = mine[1]; loud = {}
+    def take(self, i, u): a, w = real(self, i, u); return (a * 10 ** (-9 / 20) if i == k and loud.get("low") else a), w
+    monkeypatch.setattr(EL.ElevenBackend, "take", take); seen = []; was = SV.lifts; monkeypatch.setattr(SV, "lifts", lambda *a: seen.append(was(*a)) or seen[-1])
+    SV.speak(st, "SHV20", str(tmp_path / "a")); loud["low"] = True; SV.speak(st, "SHV20", str(tmp_path / "b")); assert seen[1][k] > seen[0][k] + 2 and max(seen[1]) <= 5.0
+
 def test_the_file_the_words_and_the_clock_are_one_time(seller, tmp_path):
     st = first(3); v = SV.speak(st, "SHV6", str(tmp_path)); d = float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", v["wav"]], capture_output=True, text=True).stdout)
     assert abs(d - v["seconds"]) < 0.05 and v["clock"][-1]["end"] == pytest.approx(v["seconds"], abs=0.001) and len(v["secs"]) == len(ST.shots(st)) and abs(AB.loudness(v["wav"])[0] + 16) < 1.5
