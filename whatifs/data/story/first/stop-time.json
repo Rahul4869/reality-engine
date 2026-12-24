@@ -305,7 +305,8 @@
        "from": "below",
        "to": "below",
        "size": "half",
-       "how": "rises"
+       "how": "rises",
+       "hidden": "below"
       }
      ]
     }

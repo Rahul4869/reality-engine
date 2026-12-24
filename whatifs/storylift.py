@@ -15,11 +15,11 @@ BLOWN = 2.3                     # a thing is never drawn more than this much lar
 OFF = 0.05                      # so far outside the picture lies the side where a thing was cut off
 TALL = 9 / 16                   # the film's picture: its width over its height
 CLEAR = r"(?:glass|water|rain|ice(?! cream)|smoke|steam|mist|fog)"      # nothing of these is ever cut out: its old ground would stay inside it
-ASK = """The left picture is one moment of a film; in it the things on the right were laid over the scene: {what}. On the right each of them stands alone, on a plain ground. Look at them closely.
-"whole": false when a piece of one of them is missing that must be there (half a rim of its glasses, a finger, a leg of a chair), or one sees the plain ground through its body.
-"clean": false when something hangs on one of them that is no part of it (a crumb, a strip of another color, a hand or the clothes of somebody else).
-"right": false when on the left one of them looks broken, cut through, or is there twice.{cut}
-Answer ONLY with this JSON: {{"whole": true or false, "clean": true or false, "right": true or false, "wrong": "what is wrong, in at most ten words, else empty"}}"""
+ASK = """Left: a part of a picture. Right: {what}, cut out of it, alone on a plain ground. Compare the two closely, all along the edge.
+"old_place": true when anything of the old place still hangs on it: a crumb, a strip or a patch of another color, a hand or the clothes of somebody else, or the old ground seen through its body.
+"missing": true when anything of it that one sees on the left is gone on the right: half a rim of its glasses, a finger, a leg of a chair.{cut}
+Answer ONLY with this JSON: {{"old_place": true or false, "missing": true or false, "wrong": "what is wrong, in at most ten words, else empty"}}"""
+SIDE = {"below": "bottom", "above": "top", "left": "left", "right": "right"}      # "hidden", the writer's mark, in the cutter's words
 
 
 # ------------------------------------------------------------------ on paper
@@ -37,6 +37,7 @@ def read(raw, at, n, ids):
             if y["of"] >= n: raise ST.Unread(f"{at}: shot {n} lifts '{y['what']}' from shot {y['of']}, which does not come before it")
         for c in ("from", "to"):
             if v := ST._t(x.get(c), 80): y[c] = v.lower() if v.lower() in SPOTS else v
+        if x.get("hidden"): y["hidden"] = ST._pick(x["hidden"], tuple(SIDE), f"{at}: the side on which it is hidden")
         out.append(y)
     return out
 
@@ -49,6 +50,7 @@ def wrong(st):
         for y in x.get("lifted") or []:
             say = f"shot {k}: '{y['what']}' "
             if clear(y["what"], words_of(st, y["of"])): out.append(say + "is something one sees through: it cannot be cut out; show it in a picture of its own")
+            if y.get("hidden") and (y["how"] == "spins" or y.get("from") in ACROSS and y.get("to") == ACROSS[y["from"]]): out.append(say + f"is hidden {y['hidden']} in its old picture, so that side must stay outside this one: it can neither spin nor go through the picture")
             if isinstance(y["of"], str):
                 if y["of"] in x["figures"]: out.append(say + "is laid over a picture in which he, she or it already is: one would see two; leave the figure out of that picture or do not lift it")
                 continue
@@ -74,7 +76,7 @@ def words_of(st, of):
     from whatifs import storyshort as ST
     return next((f.get("words") or "" for f in st["figures"] if f["id"] == of), "") if isinstance(of, str) else ST.shots(st)[of - 1]["start"]
 
-def looks(x): return sum((not isinstance(y["of"], str)) + sum(1 for c in ("from", "to") if y.get(c) and y[c] not in SPOTS) for y in x.get("lifted") or []) + bool(x.get("lifted"))      # the cheap looks the lifted things of a shot cost: one for each place, one at the finished shot (seen)
+def looks(x): return sum((not isinstance(y["of"], str)) + sum(1 for c in ("from", "to") if y.get(c) and y[c] not in SPOTS) for y in x.get("lifted") or []) + len(x.get("lifted") or [])      # the cheap looks the lifted things of a shot cost: one for each place, one at each cut (seen)
 
 
 # ------------------------------------------------------------------ where it stands and how it goes
@@ -144,33 +146,31 @@ def _on_film(box, pic):
     h, w = cv2.imread(pic).shape[:2]; s = max(1080 / w, 1920 / h); fx, fy = w * s / 1080, h * s / 1920
     return [0.5 + (box[0] - 0.5) * fx, 0.5 + (box[1] - 0.5) * fy, 0.5 + (box[2] - 0.5) * fx, 0.5 + (box[3] - 0.5) * fy]
 
-def seen(x, film, pieces, secs, base, ep=None):
-    """One cheap look at the finished shot, beside each lifted thing alone: is a piece missing, does something hang on it? Raises No when it says so, and when it could not be asked: what nobody saw whole is not shown."""
+def seen(y, src, at, png, open_, base, ep=None):
+    """One cheap look at the cut thing on a plain ground beside the place it was cut from, before it is used: does anything of the old place hang on it, is anything of it missing? "" when neither, else what is wrong. What could not be asked is
+    not shown either. The look is asked once: a no brings the closer picture, never a second one."""
     import cv2, numpy as np
     from PIL import Image
-    from whatifs import storycut as CUT, storypics as SP, storytake as TK
+    from whatifs import storypics as SP
     from whatifs.core import cost_mark
     from whatifs.models import ask_vision
-    inside = lambda t: sum(max(0.0, min(1, p[0] + w / 2) - max(0, p[0] - w / 2)) for q in pieces for p, w in [_at(q["keys"], t)]); at = max((secs * i / 12 for i in range(1, 12)), key=lambda t: (round(inside(t), 2), t)); left = cv2.resize(cv2.imread(TK._frame(film, at + 0.09, base + "_seen.png")), (540, 960)); high = 960 // len(pieces); right = np.full((960, 540, 3), 0, np.uint8)
-    for i, q in enumerate(pieces):
-        im = cv2.imread(q["cut"], cv2.IMREAD_UNCHANGED); s = min(500 / im.shape[1], (high - 40) / im.shape[0]); im = cv2.resize(im, None, fx=s, fy=s, interpolation=cv2.INTER_AREA); h, w = im.shape[:2]; a = im[:, :, 3:] / 255.0; y, l = i * high + (high - h) // 2, (540 - w) // 2; right[i * high:(i + 1) * high] = (214, 224, 232); part = right[y:y + h, l:l + w]; part[:] = np.uint8(part * (1 - a) + im[:, :, :3] * a)
-    cut = [f"{y['what']} ({', '.join(q['open'])})" for y, q in zip(x["lifted"], pieces) if q["open"]]; both = base + "_both.png"; cv2.imwrite(both, np.hstack([left, right])); ask = ASK.format(what="; ".join(y["what"] for y in x["lifted"]).replace('"', "'"), cut=" The edge of its old picture cut these off straight, which is no fault: " + "; ".join(cut) + "." if cut else "")
+    g = cv2.imread(src); H, W = g.shape[:2]; l, t, r, b = at; dx, dy = 0.12 * (r - l), 0.12 * (b - t); left = g[max(0, int((t - dy) * H)):int((b + dy) * H) + 1, max(0, int((l - dx) * W)):int((r + dx) * W) + 1]; im = cv2.imread(png, cv2.IMREAD_UNCHANGED); a = im[:, :, 3:] / 255.0
+    lab = lambda v: cv2.cvtColor(np.uint8(v).reshape(1, -1, 3), cv2.COLOR_BGR2LAB).reshape(-1, 3).astype(np.float32); on = cv2.erode(np.uint8(im[:, :, 3] > 128), np.ones((9, 9), np.uint8)); rim = lab(im[:, :, :3][(im[:, :, 3] > 200) & (on == 0)][::7]); plain = max(((214, 224, 232), (52, 40, 32)), key=lambda c: float(np.percentile(np.linalg.norm(rim - lab(np.array(c)), axis=1), 15)) if len(rim) else 0)      # pale or dark, whichever its edge is seen best on
+    right = np.uint8(np.float32(plain) * (1 - a) + im[:, :, :3] * a); fit = lambda v: (lambda s: cv2.copyMakeBorder(q := cv2.resize(v, None, fx=s, fy=s, interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC), 0, 1024 - q.shape[0], 0, 768 - q.shape[1], cv2.BORDER_CONSTANT, value=plain))(min(768 / v.shape[1], 1024 / v.shape[0]))
+    both = base + "_both.png"; cv2.imwrite(both, np.hstack([fit(left), fit(right)])); names = {v: k for k, v in SIDE.items()}; ask = ASK.format(what=y["what"].replace('"', "'"), cut=f" That it ends {' and '.join(names[o] for o in open_)}, where its old picture cut or hid it, is no fault." if open_ else "")
     try:
-        with cost_mark(SP.MARK), Image.open(both) as im: r = ask_vision("You look at pictures for a film maker who minds every fault. Answer with JSON only.", ask, [SP._b64(im)], episode=ep)
-        ok = all(r[c] is True for c in ("whole", "clean", "right"))
-    except Exception as e: raise No(f"the finished shot could not be looked at ({type(e).__name__})")
-    if not ok: raise No("the look at the finished shot: " + (str(r.get("wrong") or "").strip()[:100] or "it is not whole and clean"))
+        with cost_mark(SP.MARK), Image.open(both) as v: r = ask_vision("You look at pictures for a film maker who minds every fault. Answer with JSON only.", ask, [SP._b64(v)], episode=ep)
+        bad = [c for c in ("old_place", "missing") if r[c] is not False]
+    except Exception as e: return f"the cut could not be looked at ({type(e).__name__})"
+    return (str(r.get("wrong") or "").strip()[:100] or ("something of the old place hangs on it" if "old_place" in bad else "a piece of it is missing")) if bad else ""
 
-def _at(keys, t):
-    """Where a thing stands at second t, and how wide it is: (place, width)."""
-    a = max((k for k in keys if k["t"] <= t), key=lambda k: k["t"], default=keys[0]); b = min((k for k in keys if k["t"] > t), key=lambda k: k["t"], default=a); u = (t - a["t"]) / (b["t"] - a["t"]) if b["t"] > a["t"] else 0.0; return [p + (q - p) * u for p, q in zip(a["at"], b["at"])], a["w"]
-
-def over(x, clip, files, sheet, secs, still, out, ep=None, tally=None):
+def over(x, clip, files, sheet, secs, still, out, ep=None, tally=None, k=0):
     """The finished clip of a shot with its lifted things on it, written as `out`. files = the pictures of the film by shot, sheet = {figure: its sheet}, still = the shot is one picture that only the camera moves: then the camera moves
-    over the things too. tally = where the looks are counted. Raises when one of them cannot be shown whole and clean: a shot shows all its lifted things or none."""
+    over the things too. tally = where the looks are counted. Raises when one of them cannot be shown whole and clean: a shot shows all its lifted things or none. Each box, what the check and the look said of its cut and the picture the look saw are kept for the film's own proof file
+    (storyproof.keep): there one counts how often a box was right."""
     import cv2
-    from whatifs import storycut as CUT, storylayer as LAY, storytake as TK
-    tally = {} if tally is None else tally; one = lambda: tally.update(looked=tally.get("looked", 0) + 1); base = out[:-4]; first = TK._frame(clip, 0.09, base + "_first.png"); pieces = []
+    from whatifs import storycut as CUT, storylayer as LAY, storypics as SP, storytake as TK
+    tally = {} if tally is None else tally; one = lambda: tally.update(looked=tally.get("looked", 0) + 1); base = os.path.abspath(out)[:-4]; first = TK._frame(clip, 0.09, base + "_first.png"); pieces = []
     for i, y in enumerate(x["lifted"], 1):
         of = y["of"]; src = sheet.get(of) if isinstance(of, str) else files[of - 1]
         if not src or not os.path.exists(src): raise No(f"'{y['what']}': there is no picture to cut it from")
@@ -179,18 +179,23 @@ def over(x, clip, files, sheet, secs, still, out, ep=None, tally=None):
             try: return TK.found(img, what, ep, **k)
             except TK.SeeThrough: raise No(f"'{what[:40]}': one sees through it")
             except Exception as e: raise No(f"'{what[:40]}' was not found in the picture ({type(e).__name__})")
-        got = CUT.cut(src, None if isinstance(of, str) else place(src, y["what"], solid=True), f"{base}_cut{i}.png")
+        told = {"shot": k, "what": y["what"], "of": of, "box": None, "check": "", "look": "", "picture": ""}; SP._count(ep).setdefault("cuts", []).append(told)
+        try: told["box"] = None if isinstance(of, str) else [round(v, 3) for v in place(src, y["what"], solid=True)]
+        except No as e: told["box"] = str(e); raise
+        got = CUT.cut(src, told["box"], f"{base}_cut{i}.png"); told["check"] = got["why"] or "clean"; told["numbers"] = {n: round(v, 3) for n, v in got["numbers"].items() if isinstance(v, float)}
         if not got["file"]: raise No(f"'{y['what']}': {got['why']}")
+        open_ = sorted({*got["open"], *([SIDE[y["hidden"]]] if y.get("hidden") else [])}); one(); bad = seen(y, src, got["at"], got["file"], open_, f"{base}_cut{i}", ep); told["look"] = bad or "whole and clean"; told["picture"] = f"{base}_cut{i}_both.png"
+        if bad: raise No(f"'{y['what']}': {bad}")
         h, w = cv2.imread(got["file"], cv2.IMREAD_UNCHANGED).shape[:2]; own = not (y.get("from") or y.get("to")); spot = {c: place(first, y[c]) for c in ("from", "to") if y.get(c) and y[c] not in SPOTS}
-        start, end = (_on_film(got["at"], src),) * 2 if own else (spot.get("from") or spot.get("to"), spot.get("to") or spot.get("from")); keys = way(y, w, h, got["open"], secs, start, end)
-        pieces.append({"file": got["file"] if own else suited(got["file"], first, x.get("light"), f"{base}_lit{i}.png"), "pivot": [0.5, 0.5], "shadow": 0.0 if own else 0.34 if y["how"] == "stands" else 0.22, "keys": keys, "cut": got["file"], "open": got["open"]})
+        start, end = (_on_film(got["at"], src),) * 2 if own else (spot.get("from") or spot.get("to"), spot.get("to") or spot.get("from")); keys = way(y, w, h, open_, secs, start, end)
+        pieces.append({"file": got["file"] if own else suited(got["file"], first, x.get("light"), f"{base}_lit{i}.png"), "pivot": [0.5, 0.5], "shadow": 0.0 if own else 0.34 if y["how"] == "stands" else 0.22, "keys": keys})
     LAY._piece.cache_clear(); long = max(0.2, secs)
-    if still: one(); LAY.film({"view": [{"t": 0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": long, "at": [0.5, 0.5], "zoom": 1.05}], "pieces": pieces}, first, secs + 0.1, secs + 0.1, out); return seen(x, out, pieces, secs, base, ep) or out
+    if still: return LAY.film({"view": [{"t": 0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": long, "at": [0.5, 0.5], "zoom": 1.05}], "pieces": pieces}, first, secs + 0.1, secs + 0.1, out)
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30; p = LAY.pipe(out, fps); i = 0
     while i / fps < secs + 0.1 and (r := cap.read())[0]: p.stdin.write(LAY.frame({"view": [], "pieces": pieces}, cv2.resize(r[1], (LAY.W, LAY.H), interpolation=cv2.INTER_AREA) if r[1].shape[:2] != (LAY.H, LAY.W) else r[1], i / fps).tobytes()); i += 1
     cap.release(); p.stdin.close()
     if p.wait() or not i: raise RuntimeError("the shot could not be written")
-    one(); seen(x, out, pieces, secs, base, ep); return out
+    return out
 
 def instead(pic, secs, k, out):
     """What a shot shows when a lifted thing could not be cut clean: the same picture, closer, the camera slowly nearer or away. Free."""

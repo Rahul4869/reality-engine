@@ -29,9 +29,14 @@ def keep(ep, wd, st, pl, v):
             try: _small(p, small); f.write(small, n)
             except Exception: n = ""      # a file that is gone or broken: what was said of it stays
             tries.append({"file": n, "taken": taken, **{k: t[k] for k in ("what", "shot", "by", "words", "faults")}})
+        cuts = [dict(t) for t in c.get("cuts") or []]
+        for i, t in enumerate(cuts, 1):      # a thing cut out by the box a look set: the box, the check's word, the look's word, and what the look saw
+            n = f"cuts/{i:02d}_{t['shot']}.jpg"
+            try: _small(t["picture"], small); f.write(small, n); t["picture"] = n
+            except Exception: t["picture"] = ""
         if v.get("wav") and os.path.exists(v["wav"]):
             o = os.path.join(wd, "voice.ogg"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", v["wav"], "-c:a", "libvorbis", "-q:a", "3", o], check=True, timeout=120); f.write(o, "voice.ogg")
         tl = v["timeline"]
-        f.writestr("film.json", json.dumps({"id": ep, "made": iso(), "story": st, "rows": [{k: r.get(k) for k in ("ts", "kind", "note")} for r in store().rows(ST.TAB) if str(r.get("id")) == name], "tries": tries, "voices": tl.get("eleven_voices") or {},
+        f.writestr("film.json", json.dumps({"id": ep, "made": iso(), "story": st, "rows": [{k: r.get(k) for k in ("ts", "kind", "note")} for r in store().rows(ST.TAB) if str(r.get("id")) == name], "tries": tries, "cuts": cuts, "voices": tl.get("eleven_voices") or {},
                                             "lines": tl.get("units") or [], "cut": (pl or {}).get("shots") or [], "sounds": _sounds(st)}, ensure_ascii=False, default=str))
     fid = str(PUB.drive_upload(z, os.path.basename(z))[0]); store().append(ST.TAB, [{"ts": iso(), "kind": KIND, "id": f"{name}|{KIND}", "short_id": fid, "title": st["title"], "note": f"how {ep} was made: {len(tries)} tries", "json": "{}"}]); return fid

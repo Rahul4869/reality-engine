@@ -635,7 +635,7 @@ def _dressed(st, k, clip, files, secs, still, wd, ep, tally, uncut):
     if x.get("lifted"):
         try:
             if bad := next((y["what"] for y in x["lifted"] if LIFT.clear(y["what"], LIFT.words_of(st, y["of"]))), ""): raise LIFT.No(f"'{bad}': one sees through it")
-            now = LIFT.over(x, clip, files, {y["of"]: next((p for p in (os.path.join(wd, f"sheet_{y['of']}.png"), _data(os.path.join("cast", _own_sheet({"id": y["of"]}).get("file") or "none"))) if os.path.isfile(p)), "") for y in x["lifted"] if isinstance(y["of"], str)}, secs, still, out, ep, tally)
+            now = LIFT.over(x, clip, files, {y["of"]: next((p for p in (os.path.join(wd, f"sheet_{y['of']}.png"), _data(os.path.join("cast", _own_sheet({"id": y["of"]}).get("file") or "none"))) if os.path.isfile(p)), "") for y in x["lifted"] if isinstance(y["of"], str)}, secs, still, out, ep, tally, k)
         except Exception as e:
             uncut[k] = str(e)[:160] if isinstance(e, LIFT.No) else type(e).__name__; log(f"Short {ep}: shot {k} shows its picture without the thing that was to lie on it: {scrub(uncut[k])}", "WARN", ep)
             if still: now = LIFT.instead(files[k - 1], secs, k, out)

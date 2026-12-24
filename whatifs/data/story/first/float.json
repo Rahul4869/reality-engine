@@ -377,7 +377,8 @@
        "from": "above",
        "to": "above",
        "size": "half",
-       "how": "sinks"
+       "how": "sinks",
+       "hidden": "above"
       }
      ]
     }

@@ -1,0 +1,3 @@
+mkdir -p m out; curl -sL -o m/w.onnx https://github.com/ZhengPeng7/BiRefNet/releases/download/v1/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx
+python -m venv /tmp/v; . /tmp/v/bin/activate; t=$(date +%s); pip install -q "torch>=2.2,<=2.15.0" --index-url https://download.pytorch.org/whl/cpu; pip install -q -r requirements.txt; echo "pip rc $? seconds $(( $(date +%s)-t ))"; pip check; pip freeze | grep -iE "^(torch|kokoro|transformers|numpy|onnx|onnxruntime|protobuf|opencv)"
+/usr/bin/time -v python -m whatifs.storycut zz/in/01_puffed_head.jpg /tmp/m.png m/w.onnx 2>&1 | grep -E "Maximum|Elapsed|Exit|Error"; python -c "import torch,kokoro,transformers; print('the voice still loads')" 2>&1 | tail -1
