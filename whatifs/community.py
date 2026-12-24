@@ -73,6 +73,8 @@ def post_jury_comment(ep_row, plan):
     st = store()
     if any(r.get("episode_id") == ep_row["episode_id"] and r.get("kind") == "jury_comment" for r in st.rows("Comment_Queue")): return False
     from whatifs import publish as PUB
+    from whatifs.manage import paused
+    if paused(): return False                                      # 24 Dec 2026: nothing is written on YouTube in a pause; no row, so it is still owed after it
     txt = jury_comment_text(plan); ok = PUB.yt_comment(ep_row["yt_id"], txt)
     st.append("Comment_Queue", [{"ts": iso(), "episode_id": ep_row["episode_id"], "comment_id": "", "author": "channel", "kind": "jury_comment", "text": txt[:500],
                                  "draft": "", "status": "POSTED" if ok else "FAILED", "replied_at": ""}])
@@ -269,8 +271,9 @@ def thank_you(kind, author):
     return {"prediction": f"Noted for the record, {author}. The jury's vote is counted. — Nana Rosa"}.get(kind, "")
 
 def process_comments(ep_row, plan):
-    """Daily: triage new comments into Comment_Queue; in 'auto' mode post template thank-yous to predictions (capped per day). Returns the tally."""
-    st = store(); mode = str(S("COMMENT_REPLY_MODE") or "draft").strip().lower()
+    """Daily: triage new comments into Comment_Queue; in 'auto' mode post template thank-yous to predictions (capped per day; none in a pause). Returns the tally."""
+    from whatifs.manage import paused
+    st = store(); mode = str(S("COMMENT_REPLY_MODE") or "draft").strip().lower(); mode = "draft" if mode == "auto" and paused() else mode
     have = {r.get("comment_id") for r in st.rows("Comment_Queue")}
     try: cs = fetch_comments(ep_row["yt_id"])
     except Exception as e:

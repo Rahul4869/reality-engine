@@ -18,6 +18,8 @@ def test_it_is_spoken_so_and_when_the_seller_refuses_that_voice_both_take_the_sa
     def call(mid, args):
         if args["voice"] == EL._voice_id("Darian"): raise RuntimeError("fal result 422: voice not found")
         return real(mid, args)
+    from tests.test_lasting_voices_22dec import refused
+    refused("Darian")      # ONE VOICE (24 Dec 2026, BY DESIGN): only after three days of refusing (tests/test_steady_24dec.py)
     monkeypatch.setattr(EL, "_call", call); who = SV.speak(st, "SHV9", str(tmp_path))["timeline"]["eleven_voices"]; assert who["YOU"] == who["NARRATOR"] != "Darian"
 
 

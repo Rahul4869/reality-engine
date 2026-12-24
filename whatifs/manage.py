@@ -439,6 +439,8 @@ def tick():
             from whatifs import silence as SIL; SIL.tick(paused=True)
         except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
+            try: NT.pause_words()                                      # ... never an hour at which something goes public (24 Dec 2026)
+            except Exception as x: log(f"the hours on the open cards were not taken out: {scrub(x)}", "WARN")
             try:                                                       # and the "Needs you" list, an alarm WhatsApp did not take, the dashboard; no default runs
                 from whatifs.org import desk as DESK; DESK.run()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
             except Exception as x: log(f"owner's desk skipped: {scrub(x)}", "WARN")
@@ -545,6 +547,9 @@ def tick():
             from whatifs import seedbook as SEED_               # BEFORE this tick starts a Short (its pick); judged once, nothing waits after it (a read of the bench, no model call)
             if S("SEED_ON", bool) and str(S("SEED_DONE") or "").strip(): SEED_.judge()
         except Exception as x: log(f"seed judging skipped: {scrub(x)}", "WARN")
+        try:                                                    # TODAY'S PRICE (24 Dec 2026): the seller's own list once a day, before the next film is counted
+            from whatifs import scout as SCTP; SCTP.prices()
+        except Exception as x: log(f"today's prices were not read: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
@@ -588,6 +593,8 @@ def tick():
         try:                                                    # v12 V2c-b2: Publishing finishes what waits - a Short made while uploads were closed, a platform that failed, a thumbnail that waited for processing
             from whatifs import release as RELW; RELW.settle()
         except Exception as x: log(f"release settle skipped: {scrub(x)}", "WARN")
+        try: from whatifs import release as RELW; RELW.way_up_tell()      # ... and what YouTube has not taken for a day is told, once (24 Dec 2026)
+        except Exception as x: log(f"the finished films that wait were not told: {scrub(x)}", "WARN")
         try:                                                    # v12 B-OWNER (PART 9, R18 (2)): the HD gate - a Short it took private goes public when YouTube shows it in HD or at its cap; a long video's time moves while it waits for HD; his window
             from whatifs import hdgate as HGT; HGT.tick()
         except Exception as x: log(f"HD gate skipped: {scrub(x)}", "WARN")
@@ -2242,6 +2249,7 @@ def pkg_rescue(now=None):
             if ratio >= S("PKG_RESCUE_RATIO", float): rec["action"] = "kept: on pace"
             elif S("PKG_DIP_GUARD_ON", bool) and len(recent) == 3 and all(p < S("PKG_RESCUE_RATIO", float) * med for p in recent):
                 rec["action"] = "kept: channel-wide dip (the last 3 videos were all behind too), not a packaging problem"
+            elif paused(): continue                                # 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
             else: rec["action"] = _swap(st, e, rec)
         allhist.append((pace, src, rec["age_h"]))
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); done.append((e["episode_id"], rec["action"]))
@@ -2274,6 +2282,7 @@ def _judge_swaps(st, now):
         rec["after"] = {"views": v, "pace": round(after, 3), "hours": round(hrs, 1), "verdict": "helped" if after > float(rec.get("pace") or 0) else "unclear"}
         if S("ANTI_MYTH_ON", bool) and rec["after"]["verdict"] == "unclear" and rec.get("var") == "title" and "second" not in rec:      # v12 V4b step 2: THE SECOND MOVE, once
             from whatifs import packaging as PK
+            if paused(): continue                                  # ... nor a picture: judged after the pause
             ok, _why = PK.may_edit(e, now); thumb_b = _runner_up(e)[1] if ok else None
             if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): rec["second"] = {"var": "thumbnail", "at": iso(now)}
             else: log(f"{e['episode_id']}: the new title's effect is unclear and the second move (its runner-up thumbnail) is not made: "      # JOINB J8 (D-e): one plain line, never a silent skip
@@ -2685,7 +2694,9 @@ def setup():
         from whatifs.org import palace as PAL, runner as ORGR; PAL.maintain(st); ORGR.install(st)
     except Exception as x: log(f"palace seed skipped: {scrub(x)}", "WARN")
     status("sheet_ready", True, f"{len(TABS)} tabs")
-    try: PUB.mark_channel()                                      # 23 Dec 2026: films go only to the channel this Setup ran with
+    try:                                                         # 23 Dec 2026: films go only to the channel this Setup ran with
+        why = PUB.mark_channel()
+        if why and env("G_REFRESH_YT"): PUB.tell_channel(why)    # 24 Dec 2026: he reads at once which channel the new key opens
     except Exception as x: log(f"the YouTube channel was not marked: {scrub(x)}", "WARN")
     from whatifs import launch as LA                                      # v9.3.1: the audit is only needed when the upload check found a lock
     status("youtube_api_audit", audit_state() == "approved" or LA.lock_state() != "on", AUDIT_WORDS[audit_state()] if LA.lock_state() == "on" else "not needed: YouTube lifted the private lock on 2 Nov 2026 (the upload check confirms it on this project)")      # v8.4: the audit form has its own Setup_Status row, so it cannot be forgotten

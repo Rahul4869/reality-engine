@@ -3,7 +3,7 @@ import datetime as dt, os
 import pytest
 from whatifs import core, drift as DR, governor as G, notify as NT, publish as PUB, release as REL, sellers as SL, seo as SEO, shorts2 as SH, storypics as SP, storyrun as STR, storyshort as ST
 from tests import test_story_pics as TP, test_story_run as TR
-from tests.test_second_channel_key import CELL, _film, _opens, _went_up
+from tests.test_second_channel_key import CELL, _film, _opens, _went_up, written_down      # noqa: F401 - fixture
 from tests.test_story_pics import Maker, eye, first, scene, bad      # noqa: F401 - fixture
 from tests.test_story_run import NOW, H, quick, road      # noqa: F401 - fixture
 
@@ -35,7 +35,7 @@ def test_while_either_key_is_silent_nothing_is_marked_and_nothing_goes(monkeypat
     assert said == [] and core.S(CELL) == ""
 
 def test_a_key_that_opens_another_channel_than_the_old_one_is_marked_by_the_first_film_itself(monkeypatch, tmp_path, said, newkey):
-    _opens(monkeypatch, "UC-two", old="UC-one"); assert core.S(CELL) == "" and _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"] and core.S(CELL) and said == []
+    core.set_setting("YT_CHANNEL_OURS", "UC-two"); _opens(monkeypatch, "UC-two", old="UC-one"); assert core.S(CELL) == "" and _went_up(monkeypatch, _film(tmp_path)) == ["FAKE_film.mp4"] and core.S(CELL) and said == []
 
 def test_the_word_about_another_channel_names_both_cases(monkeypatch, tmp_path, said):
     _opens(monkeypatch, "UC-one"); PUB.mark_channel(); _opens(monkeypatch, "UC-two")

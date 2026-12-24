@@ -20,7 +20,7 @@ PACE_MOST = 1.1                                 # ... and then all of it a littl
 def voices(st):
     """{speaker: the seller's voice}: the narrator speaks with the Shorts' own voice (cell SHORT_VOICE_D), a figure with the one of its kind, or with the narrator's own."""
     from whatifs import eleven as EL
-    mine = EL.short_voice() or EL.DEFAULT_VOICE; return {"NARRATOR": mine, **{f["id"]: SS.CAST[f["voice"]] or mine for f in st["figures"] if f["voice"]}}
+    mine = EL.short_voice() or EL.DEFAULT_VOICE; return {"NARRATOR": mine, **{f["id"]: EL.figure_voice(SS.CAST[f["voice"]]) or mine for f in st["figures"] if f["voice"]}}
 
 def _units(st):
     from whatifs.voice import Unit
