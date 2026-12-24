@@ -335,8 +335,9 @@ def waiting(now=None):
     without that provider's own "a balance ran out" row, which says the same."""
     if not cards_on(): return needs()
     from whatifs import dash as D
-    low = D.low_rows(); said = {r["dedupe_key"] for r in low}
-    return joined([r for r in needs() if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
+    rows, low = needs(), D.low_rows(); end = any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in rows)      # the card of the free credit's end asks for the same money, and says how much and why
+    low = [r for r in low if not (end and r["dedupe_key"] == "bal:claude")]; said = {r["dedupe_key"] for r in low}
+    return joined([r for r in rows if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
 
 def first_card(now=None):
     """24 Dec 2026: the name of the card he should read first while one waits for HIM, "" = none does: an alarm that needs his hand, then "Needs you" in its own order. What every brief's subject and the dashboard's first line go by."""
