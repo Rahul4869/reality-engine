@@ -95,17 +95,16 @@ def answer(key, prompt, ctx):
 
 # ------------------------------------------------------------------ the story road: a writer that finds a new story each time, a judge that is not always content, a look that sees a fault now and then
 WHOSE = "Brother|Teacher|Neighbour|Boss|Sister|Grandfather|Cousin|Coach|Dentist|Uncle|Classmate|Roommate|Barber".split("|")
-CAN = "Read Your Dreams|Smell Every Secret|Stop The Rain|Hear Your Shoes|See Next Week|Borrow Your Voice|Freeze A Minute|Trade Your Fear|Count Your Lies|Rewind One Kiss|Feed On Silence".split("|")
+VERB, THING = "Read|Smell|Stop|Hear|Paint|Borrow|Freeze|Trade|Count|Rewind|Taste".split("|"), "Dreams|Secrets|Rain|Shoes|Fears|Voices|Lies|Kisses|Silence|Shadows|Birthdays|Clouds|Songs|Promises|Mirrors|Letters|Bridges".split("|")      # 13, 11 and 17: no two of 143 stories in a row share more than one of the three (storysame.near)
 def _cut_to(n, *k):
     """A plain sentence of n words, another one for each k."""
     w = f"{_pick(WHO, 'w', *k)} {_pick(DOES, 'd', *k)} {_pick(AND, 'a', *k)} and {_pick(WHO, 'w2', *k).lower()} {_pick(DOES, 'd2', *k)} {_pick(AND, 'a2', *k)}".split(); return " ".join(w[:max(1, n)]).rstrip(",") + "."
 
 def _story():
-    """The next new story: the five finished ones that are not told any more and the offline stand-in's, then each of them again as another one - another person, another power, other words, the same shots. One that was refused is not handed in again (24 Dec 2026: the same story eight times in 13 days)."""
+    """The next new story: one of the pipeline's own first list, inside today's size and price, again as another one - another person, another power, other words, the same shots (the five old ones it retold until 24 Dec 2026 were past the ceiling of a film). One that was refused, or lies on the shelf, is not handed in again (24 Dec 2026: the same story eight times in 13 days)."""
     from whatifs import storyshort as ST
-    n = len(ST.rows()) + sum(str(r.get("status")).startswith("HELD") for r in ST.store().rows("Specials")); old = [dict(x) for x in json.loads(ST._file("first_old.json"))["stories"]] + [json.loads(ST._file("fake.json"))["story"]]; st = json.loads(json.dumps(old[n % len(old)])); st.pop("id", None)
-    if n < len(old): return json.dumps(st)
-    who, can = WHOSE[n % len(WHOSE)], CAN[n * 3 % len(CAN)]; verb = can.split()[0].lower(); st.update(title=f"What If Your {who} Could {can}?", power=f"the {who.lower()} can {can.lower()}, n{n}", well=ST.WELLS[n % len(ST.WELLS)], topic_words=[who.lower(), verb], own_question=f"What would your {who.lower()} do first?")
+    n = len(ST.store().rows(ST.TAB)) + sum(str(r.get("status")).startswith("HELD") for r in ST.store().rows("Specials")); mine = json.loads(ST._file("first.json"))["stories"]; st = json.loads(ST._file("first/" + mine[n % len(mine)])); st.pop("id", None); st["other_title"] = ""
+    who, verb = WHOSE[n % len(WHOSE)], VERB[n % len(VERB)]; can = f"{verb} {THING[n % len(THING)]}"; verb = verb.lower(); st.update(title=f"What If Your {who} Could {can}?", power=f"the {who.lower()} can {can.lower()}, n{n}", well=ST.WELLS[n % len(ST.WELLS)], topic_words=[who.lower(), verb], own_question=f"What would your {who.lower()} do first?")
     first = f"Your {who.lower()} can {can.lower()} now."; said = 0
     for k, b in enumerate(st["beats"]):
         for i, l in enumerate(b["lines"]): l["say"] = first if not said else _cut_to(len(l["say"].split()), n, k, i); said += 1

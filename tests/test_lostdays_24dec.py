@@ -3,6 +3,7 @@ import datetime as dt
 import pytest
 from whatifs import core, manage as MG, notify as NT, silence as SIL, shorts2 as SH, storyshort as ST
 from whatifs.org import memos as MEM, repairs as RP
+from whatifs.storyshort import first_list      # the shipped one: tests/conftest.py puts an older list in its place
 from tests.test_forever_silence import live, _at, _public, _rows      # noqa: F401 - fixture and helpers
 
 def _mails(mp):
@@ -56,3 +57,22 @@ def test_the_practice_writer_never_hands_in_a_refused_story_again():
     import json
     from tools import livesim_words as LW
     one = json.loads(LW._story())["title"]; short("SHQ", f"HELD (held: this is the story of '{one}' again)", T0, made=False); assert json.loads(LW._story())["title"] != one
+
+def test_forty_stories_in_a_row_of_the_practice_writer_can_all_be_filmed(monkeypatch):
+    """From 12 January every try of the practice life died: its writer retold five old stories with more pictures and clips than one film may cost."""
+    import json
+    from tools import livesim_words as LW
+    monkeypatch.setattr(ST, "first_list", first_list); keep = lambda st: core.store().append(ST.TAB, [{"ts": z(T0), "kind": "story", "id": st["id"], "short_id": st["id"], "title": st["title"], "well": st["well"], "power": st["power"], "json": json.dumps(st)}])
+    for st in first_list(): keep(st)
+    size = max(len(ST.shots(st)) for st in first_list())
+    for k in range(40):
+        st = ST.read(json.loads(LW._story())) | {"id": f"SHP{k}"}; assert ST.broken(ST.faults(st, ST.past(True))) == [] and len(ST.shots(st)) <= size, (k, st["title"]); keep(st)
+
+def test_the_practice_writer_leaves_a_story_on_the_shelf_alone():
+    import json
+    from tools import livesim_words as LW
+    st = json.loads(LW._story()); core.store().append(ST.TAB, [{"ts": z(T0), "kind": "ahead", "id": "SHA1", "title": st["title"], "json": json.dumps(st)}]); assert json.loads(LW._story())["title"] != st["title"]
+
+def test_the_lives_without_his_taps_walk_the_story_road_too():
+    from tools import livesim as L
+    assert all(L.LIVES[k]["story"] and L.LIVES[k]["short_min"] == L.LIVES["g"]["short_min"] for k in "ef")      # else their films carry a test tone, and the sound gate refuses each

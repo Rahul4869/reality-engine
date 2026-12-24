@@ -4,6 +4,7 @@
 # real request code, retries and error roads run. (3) The jobs: each workflow's own command (python -m whatifs.cli ...) runs in a process of its own, with the
 # environment its yml gives it; jobs that overlap on GitHub overlap here: the one that is earliest on the life's clock moves. (4) Heavy film work (DRAWN below) gives
 # a ready film with a measured record behind it. (5) Every day the promises of CHECKS are held against the store, the videos and his messages.
+# One pair of lives proves no difference in money under about Rs 1,800: the same untouched code booked Rs 4,086 and Rs 5,834 for one January (24 Dec 2026). Compare the bills line by line, or many seeds.
 #   python tools/livesim.py --life a [--days 70] [--money before|after] [--ref <git ref>] [--out <file>] | --life all --out DUET | --life s
 from __future__ import annotations
 import base64, argparse, calendar, collections, copy, heapq, io, json, os, re, shutil, subprocess, sys, tempfile, traceback
@@ -455,8 +456,8 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          "c": {"said": "no Short over 300 views", "views": lambda *a: steady(20, 300)(*a)},
          "d": {"said": "every trouble of the brief, one at a time", "views": lambda *a: steady(200, 900)(*a), "troubles": TROUBLES},
          # the open rows, row 19 (23 Dec 2026): he is away. "taps": the days on which he answers every card that waits, with its first button; the older lives name none and he answers nothing in them after his Rs 20,000 tap
-         "e": {"said": "he taps Resume, and then nothing at all", "views": lambda *a: steady(200, 900)(*a), "taps": 0, "money": "before"},
-         "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10},
+         "e": {"said": "he taps Resume, and then nothing at all", "views": lambda *a: steady(200, 900)(*a), "taps": 0, "money": "before", "story": True, "short_min": 90},
+         "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10, "story": True, "short_min": 90},
          # the story road (24 Dec 2026): what ships since then, his Sheet with nothing helped along; everything else as life a. short_min: special.yml's own clock since that road (the older lives keep the hour they were lived with)
          "g": {"said": "the story road: every Short is a story between people", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90, "troubles": NOES},
          "h": {"said": "the story road with the free machines at work; a stranger does not understand two of the first pictures", "views": lambda *a: steady(200, 900)(*a), "story": True, "machine": True, "missed": {"read-minds": 1, "boss": 2}, "short_min": 90, "cells": {"FREE_MOTION_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
