@@ -1,5 +1,5 @@
 """24 Dec 2026: every film leaves a small dated file that shows how it was made: all tries of its pictures and clips, the refused ones too, the words each tool was given, its voices, sounds and cut. Offline only."""
-import io, json, os, zipfile
+import datetime as dt, io, json, os, zipfile
 from PIL import Image
 from whatifs import core, ladder as LAD, publish as PUB, storypics as SP, storyproof as PROOF, storyrun as STR, storyshort as ST
 from tests.test_story_pics import bad, eye, fine, first, scene      # noqa: F401 - fixture
@@ -23,7 +23,7 @@ def test_every_try_lies_in_it_small_the_refused_ones_too_with_the_words_and_what
 
 def test_the_road_leaves_it_its_row_names_it_and_the_ladders_clearing_never_takes_it(quick):
     r = TR.go(); assert r["ok"]; row, = ST.rows("proof"); assert row["short_id"] and row["id"] == f"{first()['id']}|proof"; box = _box(row["short_id"]); assert "film.json" in box
-    foot = next(x for x in core.store().rows("Ladder") if x["id"] == r["id"])["footage"]; assert foot and foot != row["short_id"]
+    LAD.read(TR.NOW + dt.timedelta(days=90)); assert "film.json" in _box(row["short_id"])
 
 def test_a_drive_that_is_shut_costs_no_film(quick, monkeypatch):
     monkeypatch.setattr(PROOF, "keep", lambda *a: (_ for _ in ()).throw(OSError("no room"))); assert TR.go()["ok"] and ST.rows("proof") == []
