@@ -455,7 +455,7 @@ THE FORM OF THE FILM (where the book says otherwise, this form wins): ONE narrat
 no last line that another film has. Every beat is there BECAUSE of the one before it: BUT NOW (trouble), SO YOU (what he does about it), and just that opens the next BUT NOW; when one can be taken out and the next still makes sense, write it anew. The last line answers the first: the same words turned, or what they left open.
 OPENINGS: five DIFFERENT ways into the same beat 1 (somebody says a thing that stops the thumb; it has already happened; the power seen at work; the one question; something that should not be there). A reader picks one, and its words take the place of beat 1's first line and its picture the place of the first shot's start.
 So each one is spoken by the voice of beat 1's first line, stands in beat 1's place with its people and the plant, lets the first shot's act and end follow from it, and gives away nothing of the end.
-ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one.
+ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one. A title says it in 45 letters where it can: a phone cuts the rest off.
 A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five, never two shots in a row that show nobody.
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move: nothing cuts away before second 2. Later too a joke's cause is seen on the screen before its effect, never only said.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC COMES ONCE: "out" from beat 1, then "bed" from the one beat where the heart turns, to the end.
@@ -545,10 +545,12 @@ def came_back(now=None):
     from whatifs import community as COM, storycold as COLD
     from whatifs.org import learning as LRN
     st = store(); seen = views(); out = []; heard = 0; unseen = COLD.never()      # a film nobody was shown teaches nothing
+    num = lambda x: float(x) if re.fullmatch(r"-?\d+(\.\d+)?", str(x).strip()) else None; subs = {str(a.get("yt_id")): (num(a.get("subs")), num(a.get("views"))) for a in safe_rows("Analytics") if a.get("yt_id")}
     for r in reversed(rows()):
         yt, n, at48 = seen.get(str(r.get("short_id") or "")) or ("", None, True)
         if not yt or str(r.get("short_id")) in unseen: continue
-        word = "views not read yet" if n is None else f"{n:,} views {'at 48 hours' if at48 else 'so far'} ({'pushed on' if n >= PUSHED else 'passed' if n >= PASSED else 'not passed' if n >= 900 else 'not fully tried'})"
+        word = "views not read yet" if n is None else f"{n:,} views {'at 48 hours' if at48 else 'so far'} ({'pushed on' if n >= PUSHED else 'passed' if n >= PASSED else 'not passed' if n >= 900 else 'not fully tried'})"; s, of = subs.get(yt) or (None, None)
+        if s is not None and (of or 0) >= 900: word += f", {1000 * s / of:.1f} new subscribers per 1,000 views"
         part = [f"- '{r.get('title')}' | well {r.get('well')} | moment: {r.get('moment')} | power: {r.get('power')} | plant: {r.get('plant')} | end: {r.get('end')} | {word}"]
         try: part += ["  viewers " + _t(x, 200) for x in LRN.teach_lines(yt, st) if x.startswith(("lost", "held"))]
         except Exception as e: log(f"story road: where viewers left was not read: {scrub(e)[:100]}", "WARN")
