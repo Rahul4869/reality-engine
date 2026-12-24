@@ -473,14 +473,18 @@ def _note_paid(st, wd, pics, done, secs):
     with open(os.path.join(wd, PAID + ".json"), "w") as f:
         json.dump({"pictures": {k: [os.path.abspath(p), said, picture_words(st, k)] for k, (p, said) in pics.items()}, "clips": {k: [os.path.abspath(p), said, clip_words(st, k), secs[k - 1]] for k, (p, said) in done.items() if not ST.shots(st)[k - 1].get("reverse")}}, f)
 
-def save(st, ep, wd):
-    """A film was stopped after its pictures were paid: they and its clips go into one archive in Drive, and the next try of the same story starts from them (back, paid)."""
+def save(st, ep, wd, shelf=True):
+    """A film was stopped after its pictures were paid: they and its clips go into one archive in Drive, and the next try of the same story starts from them (back, paid). A story that stands on no list goes onto the shelf for that.
+    A film that stopped before make (its voice, the money, the time) keeps its first picture alone, unless what an earlier try brought already holds it."""
     import zipfile
     from whatifs import publish as PUB
     name = ST._name(st, ep)
     try:
-        if not os.path.exists(os.path.join(wd, PAID + ".json")): return
-        with open(os.path.join(wd, PAID + ".json")) as f: d = json.load(f)
+        d = {"pictures": {}, "clips": {}}; there = lambda n: os.path.exists(os.path.join(wd, n + ".json"))
+        if there(PAID):
+            with open(os.path.join(wd, PAID + ".json")) as f: d = json.load(f)
+        elif os.path.exists(os.path.join(wd, BACK)): return
+        if not d["pictures"] and not there(FIRST): return
         z = os.path.join(wd, f"{ep}_paid.zip")
         with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as f:
             for what, ext in (("pictures", "png"), ("clips", "mp4")):
@@ -491,9 +495,9 @@ def save(st, ep, wd):
             for n in (FIRST + ".png", FIRST + ".json"):
                 if os.path.exists(os.path.join(wd, n)): f.write(os.path.join(wd, n), n)
             f.writestr(BACK, json.dumps(d))
-        if not d["pictures"]: return
         fid = str(PUB.drive_upload(z, os.path.basename(z))[0]); _paid_row(name, fid)
-        log(f"Short {ep}: {len(d['pictures'])} pictures and {len(d['clips'])} clips of the stopped film are kept for its next try", "INFO", ep)
+        if shelf and not any(x["id"] == name for x in ST.first_list() + ST.shelf()): ST.keep(dict(st, id=name), "", kind="ahead")
+        log(f"Short {ep}: {len(d['pictures']) or 'the first of its'} pictures and {len(d['clips'])} clips of the stopped film are kept for its next try", "INFO", ep)
     except Exception as e: log(f"Short {ep}: what was paid for the stopped film was not kept ({scrub(e)[:120]}): its next try pays for it again", "WARN", ep)
 
 def _paid_row(name, fid):

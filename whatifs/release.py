@@ -754,15 +754,15 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         log(f"release of {sid} to {NAMES[platform]} failed (try {tries}): {scrub(e)[:160]}", "WARN", sid); return stt
 
 # ------------------------------------------------------------------ two films of ours never go public close together (FOLLOW2 row 1, 23 Dec 2026)
-def public_times(sid="", recs=None):
+def public_times(sid="", recs=None, long=True):
     """When every film of ours but `sid` went public or will. A Short: its minute on tab HD_Wait when it went up private (still waiting for HD =
-    its upload; one that stays private never counts), else the ladder's clock, else the upload ledger's row (a job cut off between the two). A long video: its public time or its slot. Only films that are or will be
+    its upload; one that stays private never counts), else the ladder's clock, else the upload ledger's row (a job cut off between the two). A long video (not when long is False): its public time or its slot. Only films that are or will be
     public count, so a wait for them always ends."""
     from whatifs import hdgate as HG, ladder as LAD, publish as PUB
     st = store(); recs = _others(sid) if recs is None else recs
     up = {r.get("yt_id"): r.get("public_at") or r.get("ts") for r in st.rows(PUB.LEDGER)}; up.update({r.get("yt_id"): r["posted"] for r in LAD.rows() if r.get("posted")})
     up.update({r.get("vid"): r.get("public_at") if r.get("state") in (HG.PUBLIC, HG.CAP) else r.get("uploaded") if r.get("state") == HG.WAITING else "" for r in st.rows(HG.TAB)})
-    ts = [up.get(r["native_id"]) for r in recs if _out(r)] + [e.get("public_at") or e.get("slot_et") for e in st.rows("Episodes") if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
+    ts = [up.get(r["native_id"]) for r in recs if _out(r)] + [e.get("public_at") or e.get("slot_et") for e in (st.rows("Episodes") if long else []) if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
     return [t for t in map(parse_iso, ts) if t]
 
 def _others(sid): return [r for r in records() if r.get("platform") == "youtube" and r.get("id") != sid]
@@ -775,6 +775,13 @@ def _near(sid, now):
         recs = _others(sid)
         return bool(_busy(recs, now)) or any(abs((now - t).total_seconds()) < h * 3600 for t in public_times(sid, recs))
     except Exception as e: log(f"release: {sid}: when our other films went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
+
+DAY_H = 20      # a day between two stories: a little less, so that tomorrow's hour of the slot is free again
+def _same_day(sid, now):
+    """24 Dec 2026, one film a day: a story of which nothing is out yet waits while another Short of ours went public less than DAY_H hours ago or will within them. After a rest the waiting ones go out day by day."""
+    from whatifs import storyshort as ST
+    try: return str((_short_row(sid) or {}).get("slate") or "").startswith(ST.MARK) and any(abs((now - t).total_seconds()) < DAY_H * 3600 for t in public_times(sid, long=False))
+    except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
 
 # ------------------------------------------------------------------ D9's run: one Short, three native uploads, a receipt for every row
 def _release(sid, path, cov, now):
@@ -801,8 +808,14 @@ def _release(sid, path, cov, now):
         st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (the pipeline is paused)"})
         return {"id": sid, "waiting": "the pipeline is paused", "states": {}}
     have = {r["platform"]: r for r in records(sid)}; states = {}
+    from whatifs import storycold as COLD                                           # row 26 (T1): it stays QUEUED, as for the hours between two films
+    rests = COLD.resting(now)
+    if rests and not any(map(_out, have.values())):
+        why = f"posting rests until {rests:%d %b}"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     if not any(map(_out, have.values())) and _near(sid, now):                       # it stays QUEUED, no try is counted: settle asks again at every tick
         why = f"another film of ours went public less than {S('PUBLIC_GAP_H', float):g} h ago"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
+    if not any(map(_out, have.values())) and _same_day(sid, now):
+        why = "one film a day: it goes out on the next"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     try: path, digest = master(row, path)
     except Unread as e:                                                             # K2 (S1): one bad moment of Drive's costs no platform: what is not out yet waits, no try is counted
         if _busy(_fresh(sid).values(), now): return _left_alone(sid, row)

@@ -641,8 +641,7 @@ def _plain_plan(now=None):
     out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f} for AI and services. {AI.month_tile(now)}")
     if PU.on(now):
         w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
-        end = dt.date.fromisoformat(PU._until())
-        out.append(f"The push runs until {end.day} {end:%b}: {w} Shorts a week, a winner followed daily.")
+        out.append(f"The push runs {PU.till()}: {w} Shorts a week, a winner followed daily.")
     y = _yardstick(now)                                                          # DASH1 Y: his 15-day yardstick, one line while it stands
     if y: out.append(y)
     return [l.replace("*", "") for l in out][:6]
@@ -1163,10 +1162,13 @@ def _released_shorts():
              "views": _f(r.get("views_7d")) if str(r.get("views_7d") or "").strip() != "" else None, "src": "Specials (7-day views)"}
             for r in sorted(rows, key=lambda r: str(r.get("ts")), reverse=True)]
 
-def _verdict(v, peers):
-    """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet."""
+def _verdict(v, peers, kind=""):
+    """One word against his own usual (the median of the same kind, at least 3 read): Strong, Good, Usual, Below; Waiting when not read yet. A Short under YouTube's first test is neither good nor bad, and no measure for others."""
+    from whatifs.lifetime import STEP_TESTED
     if v is None: return "Waiting"
-    read = [p for p in peers if p is not None]
+    low = STEP_TESTED if kind == "short" else 0
+    if v < low: return "Not tested yet"
+    read = [p for p in peers if p is not None and p >= low]
     if len(read) < 3: return ""
     med = statistics.median(read)
     if med <= 0: return ""
@@ -1242,7 +1244,7 @@ def _videos():
     from whatifs import owner_view as OV
     if not nxt and OV.next_story(now): nxt = {"episode": "", "title": OV.next_story(now)[:90], "kind": "short", "slot": "", "steps": []}      # while every Short is a story: the next one, without an hour that nobody has promised
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
-    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), life=_life(x["id"]),
+    for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)
     sp = G.split(now)
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)

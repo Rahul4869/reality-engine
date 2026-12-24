@@ -7,8 +7,9 @@ from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, st
 from whatifs import storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
-MEAN = {"pictures": 21, "clips": 17, "clip_s": 59.0, "people": 2, "seconds": 69.0}      # the five stories of the first list, counted 23 Dec 2026: what a story is priced at before it is written
+MEAN = {"pictures": 17, "clips": 15, "people": 2, "seconds": 48.0}      # the thirteen films of the first list, counted 24 Dec 2026: what a story is priced at before it is written
 AGAIN = 0.3                             # an ASSUMPTION until films are made: so many of its pictures and clips are made a second time
+SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
 WRITE_TOK, JUDGE_TOK, RETELL_TOK = (22000, 24000), (16500, 2600), (3000, 1500)      # two drafts, the one judge and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
 LOOK_INR = 1.0                          # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet (Flash's price cells at about 6,000 tokens in and 300 out)
 STILL_MOST = 60.0                       # per cent of the film in which nothing at all moves: over it the film is broken, not calm
@@ -24,7 +25,7 @@ SLOT_AHEAD_H = 1.0                      # his card stands at least this long bef
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
-    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, samplekinds as SK, sellers as SL, shorts2 as SH, stranger as STRG
+    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, samplekinds as SK, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
@@ -33,10 +34,12 @@ def lines(base, shots=None, seconds=None):
         try: said = [s["free"] for s in shots or [] if "free" in s]; room = max(0.0, FM.credit_left() if shots else FM.stop_usd() - FM.used_usd()); free = float(all(said)) if said else min(left, int(room / usd + 1e-9)) / left; cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
         except Exception as e: log(f"story road: the free machines' month was not read ({scrub(e)[:100]}): every picture and clip is counted as bought", "WARN")
     n_p, n_c = round(most_p * (1 - free), 1), round(most_c * (1 - free), 1); own = SL.SECONDS["clip_heygen_768_5s"]
-    fam = MDL.route("story_writer")[0]; w, h = MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus"), MDL.prices("haiku"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
+    fam = MDL.route("story_writer")[0]; w, h, s = MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus"), MDL.prices("haiku"), MDL.prices("sonnet"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
     L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SK.KINDS["clip_heygen_768_5s"]["bound"] / own * u, "visuals", "s", "hero_clip", {"sell:clip_heygen_768_5s": n_c}, most=most_c * own),
          ln("pictures", "the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach", n_p, LK.plan_usd() * u, "visuals", "", "image", {"sell:pic_google": n_p}, most=most_p),
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),
+         *([ln("second_words", "a second version of the story's weakest lines, and a reader who picks old or new side by side", 1, p(SECOND_TOK, w["in"], w["out"]) + p(PICK_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_writer": 1, "text:story_words": 1})] if S("STORY_SECOND_WORDS_ON", bool) else []),
+         *([ln("film_marks", "the finished film marked from its own stills, a note", 1, MK.film_inr(), "ai_writing", "", None, {"vision": 1})] if MK.on() else []),
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),
@@ -106,7 +109,7 @@ def film(st, v, pl, got, ep, wd):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}."""
     from whatifs import shorts2 as SH, shortab as AB, specials as SP
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
-    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); mst = AB.master(snd, units)
+    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); mst = AB.master(snd, units)
     ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4)
@@ -157,10 +160,10 @@ def heard(made, units):
 
 def judged(made, st, v, pl, rec, ep, wd):
     """The finished file's gate of a story: its picture track, its sound, and the stranger who saw nothing but the film (stranger.look asks a story less: storyshort.told)."""
-    from whatifs import contract as CON, stranger as STRG
+    from whatifs import contract as CON, storymarks as MK, stranger as STRG
     g = gate(ep, "short_file", [("story_film", *seen(made, rec["script"], ep), "a finished film that is whole: its length, its end, and it moves"), ("story_sound", *heard(made, v["timeline"]["units"]), "its voices are heard, its silences are silent")])
     if not g["ok"]: return g                                    # it is held already: no look is paid for
-    sg = STRG.look(made["path"], st["title"], st["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep)      # a note, no gate
+    sg = STRG.look(made["path"], st["title"], st["title"], ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep); rec["stranger"] = MK.film(rec["stranger"], made["path"], st, v["timeline"]["units"], ep)      # notes, no gate
     x = CON.run("short_file", {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"]["units"], "sound": made["sound"], "format": FORM, "plan": pl}, "stranger": sg}, ep, only=[CON.p_short_stranger])
     return {"ok": g["ok"] and x["ok"], "failed": g["failed"] + x["failed"], "rows": g["rows"] + x["rows"]}
 
@@ -241,6 +244,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         try: sc = sc or ST.story(ep, {"after": key, "title": _title(key)} if key else None, now)
+        except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
         except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True})
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
@@ -266,9 +270,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
         if sc["frame_zero"]["status"] == "missed": return stopped("HELD", SH.UNSEEN + ": " + sc["frame_zero"]["why"])
+        kept = lambda: PICS.save(st, ep, wd, shelf=False)      # its first picture is paid: a film that stops before the others does not pay for it twice
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
         except VO.NewVoiceOnce as e:
+            kept()
             if SH._voice_tries(rec) > len(SH.VOICE_WAIT_H):      # its last try: set aside, never spoken by another voice
                 from whatifs import eleven as EL; EL.short_unheard(ep, SH._voice_tries(rec))
                 return _ends(ep, key, now, "its voices could not be had", rec, "FAILED", {"skipped": "voice"})
@@ -283,12 +289,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
         except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
         est2 = SH.est_inr(FORM, pl); ok, why = _pays(ep, est2, now) if est2 > est + 0.05 else (True, "")
-        if not ok: return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"})
+        if not ok: kept(); return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"})
         if ep in SH._TRIAL:
             from whatifs import costguard as CG
             need, have = sum(x["inr"] for x in CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"]) if x["stage"] == "visuals"), G.trial_left_inr(making=True)
-            if have is not None and need > have: return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and the trial's own stop leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money"})
-        if out := shut("other "): return out
+            if have is not None and need > have: kept(); return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and the trial's own stop leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money"})
+        if out := shut("other "): kept(); return out
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
         try: got = PICS.make(st, v["secs"], ep, wd)

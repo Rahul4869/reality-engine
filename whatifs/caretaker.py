@@ -36,7 +36,11 @@ def _policy_answer(row, choice):
     if c == "RESUME":
         from whatifs.manage import paused
         if paused(): set_setting("RESUMED_AT", now_utc().strftime("%Y-%m-%dT%H:%M:%SZ"))      # K2: only a Resume that ends a pause (a late tap on an old card forgives nothing)
-        set_setting("PAUSED_UNTIL", ""); set_setting("PAUSED", "FALSE"); return "resumed"
+        set_setting("PAUSED_UNTIL", ""); set_setting("PAUSED", "FALSE")
+        try:                                                              # row 28: the one question about the count after the push's last day comes with his Resume
+            from whatifs import push as PU; PU.ask_end()
+        except Exception as x: log(f"the card about the push's end was not sent: {scrub(x)[:120]}", "WARN")
+        return "resumed"
     if c == "PAUSE":                                                      # U3Q-320: the untold finding's card on a running channel - his tap holds it 7 days, as guardian would have
         from whatifs.manage import hold_scheduled
         set_setting("PAUSED_UNTIL", (now_utc() + dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")); return f"paused 7 days ({hold_scheduled('policy watch')} scheduled video(s) held)"
@@ -118,6 +122,20 @@ def expiry_check(now=None):
                 break
     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
     return sent + und
+
+RELAY = "Relay key (GH_DISPATCH_TOKEN, Cloudflare)"
+
+def clock_check():
+    """Row 35 (24 Dec 2026): the outside clock (mission_control/worker.js) starts the jobs GitHub starts late and carries his taps, both with one
+    GitHub key whose end cannot be read. When GitHub refuses that key as ended (401) the clock writes it in its own store and tells nobody: read
+    here once a day, told on one card, which leaves by itself once the key works again."""
+    from whatifs import dash as DS, notify as NT
+    kv = DS._kv(); seen = str(json.loads((kv.get("wd_status") if kv else "") or "{}").get("seen") or ""); key = f"expiry|{RELAY}|ended"
+    if seen in ("runs", "none"): NT.close_key(key, "the key works again")
+    if seen != "http 401": return
+    how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)
+    NT.send("expiry", f"The key that lets your taps start a job has ended: your taps on the dashboard and on WhatsApp wait, and Shorts may go out late. How to renew: {how}", [("Done", "RENEWED")], tier="now", urgent=True,
+            default="your taps wait until it is renewed", expires_h=72, dedupe_key=key)
 
 def renewed(r):
     """FACE2 F6: True when his Done ("RENEWED") was given for the date this calendar row holds now (tag renewed:<date>); a new date typed in its

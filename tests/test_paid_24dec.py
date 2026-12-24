@@ -53,3 +53,31 @@ def test_the_road_keeps_what_was_paid_and_the_same_story_goes_on_from_it(quick, 
     name = first()["id"]; monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(SP.Held("shot 3: a third arm"))); assert TR.go()["ok"] is False and kept == [name]
     monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(OSError("the line broke"))); monkeypatch.setattr(ST, "FIRST_TRIES", 9); TR.go(now=TR.NOW + TR.H(24)); assert kept == [name] * 2
     monkeypatch.setattr(SP, "make", make); r = TR.go(now=TR.NOW + TR.H(48)); assert r["ok"] and back == [name] * 3 and gone == [name] and kept == [name] * 2
+
+def test_a_new_story_whose_pictures_are_paid_waits_on_the_shelf_and_goes_first(road, tmp_path):
+    st = dict(first(1), title="What If The Rain Knew Your Name?"); st.pop("id"); other = dict(first(2), title="What If Stairs Could Talk?"); other.pop("id"); ST.keep(other, "", kind="ahead"); wd = tmp_path / "w"; wd.mkdir()
+    TP._pic(wd / "a.png"); (wd / "paid.json").write_text(json.dumps({"pictures": {"2": [str(wd / "a.png"), fine(), "x"]}, "clips": {}})); ST.keep(st, "SHX"); SP.save(st, "SHX", str(wd)); assert [x["id"] for x in ST.shelf()] == ["what-if-the-rain-knew-your-name", "what-if-stairs-could-talk"]
+    SP.save(ST.shelf()[0], "SHY", str(wd)); assert len(ST.shelf()) == 2 and len(ST.rows("paid")) == 1
+
+# ------------------------------------------------------------------ 24 Dec: a film that stops between its first picture and the others (its voice, the money, the time) paid for the first picture twice
+def test_a_first_picture_that_was_understood_is_kept_alone_and_not_drawn_again(pics, eye, tmp_path, monkeypatch):
+    from whatifs import stranger as STRG
+    monkeypatch.setattr(STRG, "first", lambda path, st, ep: {"status": "pass", "why": ""}); st = first(); wd = str(tmp_path / "wd"); by, _go = pics(st); SP.frame_zero(st, "SHST", wd); assert _asked(by, "pictures") == [1]
+    SP.save(st, "SHST", wd, shelf=False); new = tmp_path / "wd2"; new.mkdir(); SP.back(st, str(new)); by, _go = pics(st); r = SP.make(st, [2.0] * len(ST.shots(st)), "SHST", str(new)); asked = _asked(by, "pictures")
+    assert 1 not in asked and set(asked) == set(ST.pictures(st)) - {1} and os.path.isfile(r["pictures"][0])
+
+def test_nothing_is_kept_where_nothing_was_drawn(pics, tmp_path):
+    wd = tmp_path / "wd"; wd.mkdir(); SP.save(first(), "SHST", str(wd), shelf=False); assert ST.rows("paid") == []
+
+def test_a_story_that_waits_for_its_voice_is_not_laid_onto_the_shelf_too(road, tmp_path):
+    st = dict(first(1), title="What If The Rain Knew Your Name?"); st.pop("id"); ST.keep(st, "SHX"); wd = tmp_path / "w"; wd.mkdir(); TP._pic(wd / "first.png"); (wd / f"{SP.FIRST}.json").write_text("{}"); os.replace(wd / "first.png", wd / f"{SP.FIRST}.png")
+    SP.save(st, "SHX", str(wd), shelf=False); assert ST.shelf() == [] and len(ST.rows("paid")) == 1
+
+@pytest.mark.parametrize("stop", ["voice", "money"])
+def test_the_road_keeps_the_first_picture_when_it_stops_before_the_others(quick, monkeypatch, stop):
+    from whatifs import storyvoice as SV, voice as VO
+    kept = []; monkeypatch.setattr(SP, "save", lambda st, ep, wd, shelf=True: kept.append((ST._name(st, ep), shelf)))
+    if stop == "voice": monkeypatch.setattr(SV, "speak", lambda *a, **k: (_ for _ in ()).throw(VO.NewVoiceOnce("busy")))
+    else:
+        real, n = STR._pays, []; monkeypatch.setattr(STR, "_pays", lambda ep, est, now: (n.append(est), real(ep, est, now) if len(n) == 1 else (False, "the month is full"))[1]); most = SH.est_inr; monkeypatch.setattr(SH, "est_inr", lambda f, pl=None, **k: most(f, pl, **k) + (500 if pl else 0))
+    TR.go(); assert kept == [(first()["id"], False)]

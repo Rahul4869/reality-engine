@@ -166,6 +166,24 @@ BEAT_S = 0.6                    # a playful bar's beat: the speed of a heart tha
 CHORDS = {"PLAYFUL": ((48, 60, 64, 67), (45, 60, 64, 69), (41, 60, 65, 69), (43, 59, 65, 67)), "TENDER": ((41, 57, 64, 69), (45, 57, 60, 64), (38, 57, 60, 65), (43, 55, 59, 65), (41, 57, 60, 64), (43, 55, 59, 62))}
 SONG = (76, None, 79, 76, 72, None, None, 74, None, 77, 76, 74, 71, None, 74, None)
 
+PIECES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "music")      # pieces of music a film may be laid on (list.json: name, file, moods, maker, from, licence, sha256); 48 kHz, longer than a film
+@functools.lru_cache(maxsize=None)
+def pieces():
+    """The pieces of music we have; none = every mood's music is made by code (tune)."""
+    try:
+        with open(os.path.join(PIECES, "list.json"), encoding="utf-8") as f: return json.load(f)["pieces"]
+    except FileNotFoundError: return []
+
+def piece(mood, n, name):
+    """The first n samples of a piece of this mood that lasts so long, the film's `name` picks which (the same film, the same piece); None = we have none: tune() makes it."""
+    import soundfile as sf
+    mine = [x for x in pieces() if mood in x["moods"]]; k = int(_rng(name, mood, "piece").integers(len(mine))) if mine else 0
+    for x in mine[k:] + mine[:k]:
+        try: y, r = sf.read(os.path.join(PIECES, x["file"]), dtype="float64", frames=n)
+        except Exception as e: from whatifs.core import log, scrub; log(f"the piece of music {x['name']} could not be read ({scrub(e)[:80]})", "WARN"); continue
+        if r == _SR and len(y) >= n: return y if y.ndim == 1 else y.mean(1)
+    return None
+
 def tune(mood, n, rng):
     """The mood's music by code (MOODS.md), n samples at shortab.BED_RMS: PLAYFUL plucked strings and finger clicks, EPIC a low drum and voices that grow, TENDER one
     piano with a music box, MYSTERY a pulse and a glass tone. No vocals with words, no held noise over the voice."""
