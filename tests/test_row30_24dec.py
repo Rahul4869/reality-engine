@@ -92,4 +92,4 @@ def test_the_memory_reaches_back_four_months(): assert ST.PAST_N >= 120
 def test_half_the_shelf_is_filled_before_the_first_films_are_read():
     """Stories written before any film is out know nothing of what viewers did: 30 wait at first, the desk sets the cell to 60 when the first films have been read."""
     from whatifs import core
-    assert core.DEFAULTS["STORY_AHEAD_N"][0] == "30"
+    assert core.DEFAULTS["STORY_AHEAD_N"][0] == "30" and max(int(core.DEFAULTS[k][0]) for k in ("STORY_AHEAD_N", "STORY_AHEAD_LAST_N")) <= 45      # never more than two months of films lie written: what the first films teach goes into the next ones (help desk 4, 25 Dec 2026)
