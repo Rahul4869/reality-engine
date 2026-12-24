@@ -356,7 +356,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Expiry_Calendar | 4 | item, expires, renew, reminded |  |
 | Backups | 4 | ts, name, file, counts |  |
 | Pilots | 8 | ts, id, bench_id, premise, hook, yt_id ... |  |
-| Outlier_Lab | 4 | ts, video_id, title, status |  |
+| Outlier_Lab | 5 | ts, video_id, title, status, shape |  |
 | Bakeoff | 3 | ts, models, card |  |
 | Script_Fingerprints | 3 | ts, episode_id, sig |  |
 | Owner_Briefs | 10 | ts, id, target, premise, brief_json, scores_json ... |  |
@@ -457,6 +457,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/art.py | Thumbnails and reel covers: premium key art, cinematic grade, bold type, phone-size readability check, brand mark. |
 | whatifs/aspects.py | The aspect map: every aspect of a release and of the channel as one list of data - its owner department, its measure, its checks or the reason it has none - and the Observatory's sheet on the same rows. |
 | whatifs/atmosphere.py | Atmosphere pack: code-only, deterministic per-shot overlays applied under the show overlay at zero API cost. |
+| whatifs/badrule.py | Its own bad rule: a rule or check that stopped three stories or films in a row is named to him in plain words and is a note, not a stop, until a repair or he has looked. |
 | whatifs/bakeoff.py | One-time, hand-started clip-model bake-off: the same scenes animated by the current hero model and each candidate, capped by BAKEOFF_CAP_INR. |
 | whatifs/beat.py | The beat sheet: a Short's plan is made to the numbers of the top Shorts, a miss is mended for free or put on record, never a hold. |
 | whatifs/brain.py | Channel Brain, the learning core: video features, engaged-view outcomes, Technique_Evidence (Beta-binomial), Thompson sampling with a holdout, forecasts and the weekly 'what we learned'. |
@@ -509,6 +510,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
 | whatifs/hdgate.py | The HD gate (Publishing, D9): an upload that would go public at once goes up private, and code makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed; a long video's public time is moved in steps while YouTube does not show it in HD, and his window is one card on its day. |
 | whatifs/herostill.py | Hero-still reels, per-character cinematic grammar and the courtroom composition (code only). |
+| whatifs/hitshape.py | Hits teach shapes: the week's hits of the watched small channels become ONE shape (its opening, first turn, turns a minute, its end), set beside our last film's for the writer. |
 | whatifs/hooks.py | Opening-line candidates per episode: written, validated by code, scored by an independent judge; the best one opens the video. |
 | whatifs/hours.py | Hours engine: more watch hours without new videos (localised titles and descriptions, and related helpers). |
 | whatifs/immersion.py | First-person immersion: the Immersion Director maps the script to a viewer-inside-the-scene vantage, sensation and camera effects. |
@@ -517,6 +519,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/judgejob.py | PR 0: where the film judge is asked - in the job that made the Short, else in one job with ffmpeg that the tick starts. |
 | whatifs/ladder.py | The ladder (Growth and Learning, D10): every topic starts as a Short - each Short's real numbers are written onto one record, the promote rule picks the long video's topic by code, a long video without a promoted Short is refused unless the owner's override is recorded, and a winner's follow-up Short is ordered with a clock. |
 | whatifs/launch.py | Launch checks: the zero-cost upload check, the private-lock detector and the uploads-open rule. |
+| whatifs/leavelook.py | Where would you leave: one look at a finished story film after the judge's pass - the second a bored stranger swipes away, and why; a note, never a hold. |
 | whatifs/lifetime.py | Every public video measured for its whole life: its public views at widening ages to day 90, its numbers and its traffic sources day by day, and one plain verdict - reading only, so it runs while the pipeline is paused too. |
 | whatifs/living.py | Living characters: locked expression art in every reaction cutaway, with blink, breathing and mouth movement. |
 | whatifs/lookalike.py | The look guard: a fingerprint of a finished film's sampled pictures, compared with our last ten films of its kind. |
@@ -683,6 +686,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/cutout.py | A cut-out for the story road: takes the plain ground away round a thing that was drawn alone on it. |
 | tools/demo.py | v12 B10 step 12 (c): `cli demo` - one long video and one Short made offline, with no key, into a folder (demo/ unless --out says another). |
 | tools/drill.py | Counts the letters of one word. Keep Alive runs it by hand to try the road of a failed job; no film, Sheet, money or message uses it. |
+| tools/filmsize.py | SIZE (Job 62 part 7): one whole story film with stand-ins, offline, at the film's own size: its highest memory and its minutes by step. No key, no network, Rs 0. |
 | tools/first_stills.py | Print the sample card of step "stills": one first picture per launch slate row, in the words its Short would buy it with. |
 | tools/gen_docs.py | Generates docs/CURRENT/SYSTEM.md from the live code (run: python tools/gen_docs.py); the test suite fails when the committed file differs. |
 | tools/google_signin.py | One-time Google sign-in helper run on GitHub: prints the sign-in links, swaps the pasted address for a long-life key and emails it to the owner (never printed in the log). |
@@ -1105,12 +1109,14 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
+| one cheap look a clip that is longer than its shot: where its deed begins and ends, so the cut follows it | 9 | 0.48 | 4.32 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 2.56 | 2.56 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.45 |
+| one video | | | 430.33 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1126,12 +1132,14 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
+| one cheap look a clip that is longer than its shot: where its deed begins and ends, so the cut follows it | 9 | 0.48 | 4.32 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 2.56 | 2.56 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.57 |
+| one video | | | 430.45 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1147,22 +1155,24 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
+| one cheap look a clip that is longer than its shot: where its deed begins and ends, so the cut follows it | 9 | 0.48 | 4.32 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
+| one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 2.56 | 2.56 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.45 |
+| one video | | | 430.33 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 423.5 | 5505.47 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 430.38 | 5594.91 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
-| one month | | | 9723.32 |
+| one month | | | 9812.76 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
