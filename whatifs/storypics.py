@@ -551,7 +551,7 @@ def frame_zero(st, ep, wd):
                 if said["status"] != "missed": return st, said
                 for x in ("png", "json"): shutil.copyfile(os.path.join(wd, f"{FIRST}.{x}"), os.path.join(wd, f"{FIRST}_{turn}.{x}"))
                 tried.append((_nearer(said, st), -turn, st, said))
-            other = None if turn else _other(st, ways=_ways(st)); same = not (turn or other or was) and 1 in ST.pictures(st) and _the_same(st, ep)
+            other = None if turn else _other(st, ways=_ways(st)); same = not (turn or other or was) and 1 in ST.pictures(st) and _the_same(st, ep, missed=bool(tried))
             if not other and not same: break
             st = other or st
         if not tried: raise _no(gone)
@@ -786,8 +786,9 @@ def _ways(st):
     x = ST.shots(st)[0]; takes = ST.own(" ".join([x["act"], x["end"], x["camera"], *(h["what"].replace("_", " ") for h in st["beats"][0]["sound"]["hits"] if h["shot"] == 1)])) & ST.own(x["start"])
     return [o for o in st.get("openings") or [] if takes and takes <= ST.own(o["picture"])]
 
-def _the_same(st, ep):
-    """The first picture is ordered once more, with what was missed in front of its words (_rounds, _again), whether the story has another opening or not (24 Dec 2026)."""
+def _the_same(st, ep, missed=False):
+    """The first picture is ordered once more, with what was missed in front of its words (_rounds, _again). One he saw and did not understand: always (24 Dec 2026). False = it could not be made whole and the story has no other opening that could have been taken."""
+    if not (missed or st.get("directed") or _other_opening(st)): return False
     _count(ep)["wrong"] = {**_count(ep).get("wrong", {}), ("picture", 1): {"draw": f"Seen at the first look, large and clear: {_stop(st['power'])}", "faults": []}}; return True
 
 def _other(st, why="the first picture before it was not understood", ways=None):
