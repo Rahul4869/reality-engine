@@ -599,6 +599,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storycold.py | The cold start of the story Shorts: what the Shorts feed did with each of them, what the next story changes by it, and the one line he gets. |
 | whatifs/storycover.py | THE STORY ROAD, a film's cover: one picture, cut from the film or bought for it, that is understood as small as a phone shows it. No word is ever printed on it by code. |
 | whatifs/storycut.py | THE STORY ROAD, a bought clip cut by its deed: which second of the clip is seen on which second of the shot, the camera over it and what crosses it. |
+| whatifs/storydirect.py | The story road: THE DIRECTOR. A story that is written and judged goes once to the writer's own model as a director, who thinks in movement alone, before a picture is paid; code decides whether what comes back is filmed. |
 | whatifs/storydraw.py | The story road: is every new picture one that a picture maker draws right at the first try? A hard one is turned into a simpler one that tells the same, once, before it is paid; it holds nothing. |
 | whatifs/storyfx.py | THE STORY ROAD, one soft effect laid over a finished shot by code: a flash, a light that changes, rain, snow, sparks, a shiver, a pulse. |
 | whatifs/storygrade.py | THE STORY ROAD, its colour: a pale film gets stronger colours and quieter rooms, skin protected; a strong one is not touched. |
@@ -1095,6 +1096,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
 | the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+| the written story is directed once more, movement alone | 1 | 27.144 | 27.14 |
 | a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
@@ -1109,13 +1111,14 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.45 |
+| one video | | | 450.59 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
 | the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+| the written story is directed once more, movement alone | 1 | 27.144 | 27.14 |
 | a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
@@ -1130,13 +1133,14 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.57 |
+| one video | | | 450.71 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | the clips of the shots in which a person is seen, bought where the free machine's month does not reach | 45.0 s | 4.095 | 184.27 |
 | the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach | 13.0 | 5.8851 | 76.51 |
 | the story found and written, and one rewrite | 1 | 66.456 | 66.46 |
+| the written story is directed once more, movement alone | 1 | 27.144 | 27.14 |
 | a second version of the story's weakest lines, and a reader who picks old or new side by side | 1 | 10.764 | 10.76 |
 | a second reader of another maker reads the rewrite before a picture is paid | 1 | 5.85 | 5.85 |
 | can each new picture be drawn at the first try, and a simpler one where not | 1 | 2.1294 | 2.13 |
@@ -1151,17 +1155,17 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.45 |
+| one video | | | 450.59 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 423.5 | 5505.47 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 450.64 | 5858.29 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
-| one month | | | 9723.32 |
+| one month | | | 10076.14 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

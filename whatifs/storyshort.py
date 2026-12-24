@@ -268,7 +268,11 @@ def used(st, k, secs=None):
     """The seconds the clip of shot k is asked for: its own, and those of the shots that go on with it."""
     ln = shots(st); s = lambda j: (secs or [x["seconds"] for x in ln])[j - 1]; return s(k) + sum(s(j) for j in range(k + 1, len(ln) + 1) if ln[j - 1].get("take") == "on" and owner(st, j) == k)
 
-def most_clips(): return min(CLIPS, S("STORY_CLIPS", int))
+def most_clips():
+    """The clips to plan with: CLIPS, never more than the cell allows or than the ceiling of one film pays beside its PICTURES: the writer is not told one number and stopped at another."""
+    from whatifs import looks as LK, sellers as SL, storyrun as RUN
+    n = min(CLIPS, S("STORY_CLIPS", int)); most = RUN.carried()
+    return n if most is None else max(1, min(n, int((most / S("USD_INR", float) - PICTURES * LK.plan_usd()) // SL.usd("clip_heygen_768_5s"))))
 
 def prices():
     """What one picture and one clip more cost, in the writer's words: a price to plan with, and where the money of one film ends."""
@@ -938,7 +942,7 @@ def first_list():
     """The stories first.json names, in their order, each a file of its own in data/story/first. One that cannot be read stops only itself, with one line."""
     out = []
     for name in json.loads(_file("first.json"))["stories"]:
-        try: x = json.loads(_file(os.path.join("first", name))); out.append(read(x) | {"id": x["id"]} | ({"idea": x["idea"]} if x.get("idea") else {}))
+        try: x = json.loads(_file(os.path.join("first", name))); out.append(read(x) | {"id": x["id"]} | {k: x[k] for k in ("idea", "directed") if x.get(k)})      # directed: by hand, in the desk's own words; no director of ours goes over it (storydirect)
         except Exception as e: log(f"the story {name} of the first list cannot be read and is passed over ({type(e).__name__}: {scrub(e)[:160]})", "WARN")
     return out
 
@@ -1058,6 +1062,7 @@ def _best(tries, now):
 def write_ahead(now=None):
     """ROW 30 (24 Dec 2026): stories are written ahead, one by one, while the free Claude credit has room for the day - through finance.wide_run alone, so never with his money and on Claude only, and in his pause too (finance.wide_why); his open
     ideas first. Each order is written TRIES times and the best is kept (_best). Each passes what a story of the day passes (write) and waits on tab Stories, kind "ahead". Two refused in a row, or a silent judge, end the round."""
+    from whatifs import storydirect as DIR
     from whatifs.org import finance as FIN
     t0 = time.monotonic(); n = bad = k = 0; why = ""
     while on() and _room() > 0 and bad < 2 and time.monotonic() - t0 < AHEAD_S:
@@ -1087,6 +1092,7 @@ def write_ahead(now=None):
         if tries:
             st, notes, ep = _best(tries, t); n += 1; why = ""; quiet(st)
             if his: st["idea"] = his["id"]
+            status_, got_ = FIN.wide_run("story", DIR.EST_INR, lambda: DIR.directed(st, ep, notes, ahead=True, now=t), t); st, notes = got_ if status_ == "ran" else (st, notes)      # no room: it is directed on the day of its film
             keep(st, ep, notes, t, "ahead")
         if silent: why = "the judge did not answer"; break
     log(f"story road: {n} stories written ahead on the credit" + (f"; then it stopped: {why}" if why else "")); return {"written": n, "room": max(0, _room()), "why": why}
@@ -1124,10 +1130,11 @@ def own_story(slate):
 def story(ep, order=None, now=None, own=False):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready."""
-    from whatifs import storycold as COLD
+    from whatifs import storycold as COLD, storydirect as DIR
     his = None if order or own else wish(now); st = None if order or his or own else untold(now); notes = []; drawer(now)
     if st is not None and not st.get("set") and COLD.plan()["left"]: st = None
-    if st is not None: st = _otherwise(st); notes = [f"{c}: {say}" for c, say in faults(st)]
+    paper = None
+    if st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
         his = None if order or own else his or open_idea(); key = str((order or {}).get("after") or (his or {}).get("id") or "own"); n, draft = _unjudged(key)
         try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS)
@@ -1149,6 +1156,7 @@ def story(ep, order=None, now=None, own=False):
         _judged(key, draft)
         if his: st["idea"] = his["id"]
         if his and his.get("premise"): from whatifs import premise as PRM; PRM.bench_mark_used(ep, his["premise"])
+    st, notes = DIR.directed(st, ep, notes, paper, now=now)      # the last word on its movement, before anything is spoken or paid
     from whatifs import storysound as SS
     if how := SS.music_try(films_n() + 1): st = dict(st, music_from=how); notes = [f"music: from the {how}, to compare (films 2 and 4 from the first beat, 3 and 5 from the turn)"] + notes
     quiet(st); keep(st, ep, notes, now)      # the job's log is public and the film is not out
