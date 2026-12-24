@@ -314,3 +314,86 @@ def test_26_the_curve_is_asked_of_youtube_itself_and_read_at_second_three(monkey
 def test_26_the_tick_asks_it_after_the_numbers_and_before_his_line():
     import inspect
     src = inspect.getsource(MG.tick); assert src.index("LIFE.tick()") < src.index("COLDS.rest()") < src.index("COLDS.tell()")
+
+
+# ------------------------------------------------------------------ row 29: the plan's turning points are read by the pipeline
+T29 = _utc(2027, 1, 25, 6)
+
+@pytest.fixture
+def form_b(monkeypatch):
+    from whatifs import storyshort as ST
+    monkeypatch.setattr(ST, "FORM_B", "THE SECOND FORM", raising=False)      # its text is the desk's (row 47)
+
+def _turns(t):
+    from whatifs import turns as TURN
+    with _at(t): return TURN.daily()
+
+def test_29_five_tried_and_none_that_passed_turn_the_form_once(live, form_b, setting):
+    for i, f in enumerate((400, 1200, 50, 700, 1400), 1): _seen(i, f)
+    assert not _turns(T29) and core.S("STORY_FORM") == "A", "the third was shown to almost nobody: four were tried"
+    _seen(6, 300); assert _turns(T29) == ["form"] and core.S("STORY_FORM") == "B"; c, = cards("plan_turn"); plain(c["text"]); assert "1,400" in c["text"] and "one thing, one place" in c["text"] and "nothing" in c["text"].lower()
+    setting("STORY_FORM", "A"); assert not _turns(T29 + D) and core.S("STORY_FORM") == "A", "his or the desk's word stands until five new films say the same"
+
+@pytest.mark.parametrize("feeds", [(400, 1200, 700, 1600, 300), (400, 1200, 700, 300)])
+def test_29_one_that_passed_or_fewer_than_five_turn_nothing(live, form_b, feeds):
+    for i, f in enumerate(feeds, 1): _seen(i, f)
+    assert not _turns(T29) and core.S("STORY_FORM") == "A" and not cards("plan_turn")
+
+def test_29_without_a_second_text_nothing_is_said_to_have_turned(live, monkeypatch):
+    from whatifs import storyshort as ST
+    monkeypatch.delattr(ST, "FORM_B", raising=False)
+    for i in range(1, 6): _seen(i, 400)
+    assert not _turns(T29) and core.S("STORY_FORM") == "A" and not cards("plan_turn")
+
+def test_29_ten_in_a_row_that_were_left_take_another_well_too(live):
+    from whatifs import storycold as COLD, storyshort as ST
+    from tests.test_follow1_cold import film
+    for i in range(9): film(f"SH{i}", 300, i=i, well=("SAVING", "LOVE")[i % 2])
+    assert not COLD.plan()["well"] and not _turns(T29); film("SH9", 300, i=9, well="LOVE")
+    p = COLD.plan(); assert p["left"] == 10 and p["opens"] and p["well"] in ST.WELLS and p["well"] not in ("SAVING", "LOVE") and p["wells"] == ("LOVE", "SAVING") and f"from the well {p['well']}" in ST.ask_words()
+    assert not COLD.plan({"after": "SH3"})["well"], "a hit's follow-up keeps the hit's own feeling"
+    assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
+
+def _long(i, views, day=1):
+    core.store().append("Lifetime", [{"yt_id": f"ytL{i}", "video_key": f"L{i}", "kind": "long", "published": _z(_jan(day)), "covered": 14, "days": "[]", "sources": "{}", "marks": json.dumps({"14": [14.1, views]})}])
+
+def test_29_four_long_films_that_stayed_small_leave_one_a_month(live, setting):
+    from whatifs import governor as G
+    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 900 * i, day=i) for i in range(1, 4)]; _long(4, 9000, day=14)
+    assert not _turns(T29) and G.max_long_videos() == 2, "the fourth has had eleven days"
+    assert _turns(T29 + 4 * D) == ["long"] and G.max_long_videos() == 1; c, = cards("plan_turn"); plain(c["text"]); assert "one long video a month" in c["text"] and "9,000" in c["text"]
+    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); assert not _turns(T29 + 5 * D) and G.max_long_videos() == 2, "the same four turn it once"
+
+def test_29_one_long_film_at_ten_thousand_turns_nothing(live, setting):
+    from whatifs import governor as G
+    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 10000 if i == 2 else 100) for i in range(4)]; assert not _turns(T29) and G.max_long_videos() == 2
+
+JUL = _utc(2027, 7, 1, 6)
+def _subs(n, day="2027-07-01"): core.store().append("Scoreboard", [{"date": day, "subs": n, "hours": 10, "shorts_90": 100}])
+
+def test_29_on_the_first_of_july_one_card_and_his_tap_alone_halves_the_money(live, setting):
+    from whatifs import governor as G
+    for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): setting(k, "13250")
+    setting("BUDGET_ALL_IN_INR", "13500"); setting("GITHUB_MONTH_MOST_INR", "250"); _seen(1, 90000); _subs("", "2027-06-30")
+    assert not _turns(JUL - D) and not _turns(JUL), "no reading of the subscribers is not a small number of them"
+    _subs(120)
+    with _at(JUL): was = G.limit_inr()
+    assert _turns(JUL) == ["half"]; c, = cards("half_year"); t = c["text"]; plain(t); assert "120 subscribers" in t and "Recommended: halve" in t and "another subject" in t and "nothing changes" in c["default_action"] and all(len(s) <= 160 for s in NT.sentences(t)), t
+    assert core.S("BUDGET_CEILING_INR") == "13250" and not _turns(JUL + D) and not _turns(JUL + 40 * D)
+    verb = json.loads(c["buttons"])[0][1]; assert verb == f"BUDGETSET {round(was / 2)}"
+    with _at(JUL + H): NT.answer(c["id"], verb, who="dash"); assert G.limit_inr() == round(was / 2)
+
+@pytest.mark.parametrize("subs,views", [(500, 90000), (120, 100000)])
+def test_29_a_channel_that_lives_is_not_asked_in_july(live, subs, views): _seen(1, views); _subs(subs); assert not _turns(JUL) and not cards("half_year")
+
+def test_29_nothing_turns_in_his_pause_and_the_daily_job_asks(live, form_b, setting):
+    import inspect
+    for i in range(1, 6): _seen(i, 400)
+    setting("PAUSED", "TRUE"); assert not _turns(T29) and core.S("STORY_FORM") == "A"; assert "TURN.daily()" in inspect.getsource(MG.learn)
+
+def test_29_the_card_to_apply_asks_for_one_look_as_a_reviewer(live, setting):
+    from whatifs import scoreboard as SB
+    setting("STRATEGY_ON", "TRUE")
+    bar = SB.bars(JUL); _subs(int(bar["subs"]) + 1); core.store().update("Scoreboard", "date", "2027-07-01", {"hours": int(bar["hours"]) + 1})
+    with _at(JUL): assert SB.apply_now()
+    assert any("newest 15" in r["text"] for r in core.store().rows("Owner_Actions") if r["kind"] == "ypp_tier")

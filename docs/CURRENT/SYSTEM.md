@@ -607,6 +607,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/touches.py | His touches (PART O): his words read back before they act, and every tap of his optional - no tap, no reminder, the pipeline's own choice stands. |
 | whatifs/truth.py | Truth Registry: the single statement of what is current and what is retired, and the scanner that enforces it in docs, docstrings and prompts. |
 | whatifs/tts_gemini.py | Gemini TTS narration: chunked requests, designed voices, retries and timing (the model name is discovered live). |
+| whatifs/turns.py | The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, four long films that stayed small, and the first of July. |
 | whatifs/v91.py | Feature switchboard: on(flag) and the fail-safe guard(feature, episode) wrapper for flag-gated features. |
 | whatifs/viewers.py | 'Viewer v. Physics': weekly, viewers' what-if questions from comments are stored and handed to the scout as premise data. |
 | whatifs/visual_lab.py | Visual Lab: weekly ranking of picture treatments by how viewers held during them, proposed at the same cost. |
@@ -1212,6 +1213,8 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | The film check needs you | judge_small | card | money | nothing changes; it is reported in the morning message |
 | What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
 | Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |
+| The plan turns | plan_turn | inform | plan | nothing changes; it is reported in the morning message |
+| Half a year: your word | half_year | card | money | nothing changes; it is reported in the morning message |
 | Push for more Shorts | push | card | money | nothing changes; it is reported in the morning message |
 | New tools wait: money | budget | card | money | nothing changes; it is reported in the morning message |
 | Rs 20,000 a month | budget_all | card | money | it waits on your list |

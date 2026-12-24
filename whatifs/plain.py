@@ -106,6 +106,8 @@ TABLE = {
     "voice_gone": (DEADLINE, "A cast voice is gone", "{labels}", FREE, "{default}"),
     "clip_family_new": (DEADLINE, "A new clip model family", "{labels}", FREE, "{default}"),
     "push": (DEADLINE, "Push for more Shorts", "Start makes more Shorts this month; Keep present plan changes nothing", "the push's own money, shown on the card", "{default}"),
+    "plan_turn": (DEADLINE, "The plan turns", "{labels}", FREE, "{default}"),
+    "half_year": (MONEY, "After half a year: spend less?", "{labels}", "nothing more: the first button halves the month's money", "{default}"),
     "posting_rest": (DEADLINE, "Posting rests for now", "Post again now ends the rest; without it the Shorts wait and go out by themselves", FREE, "{default}"),
     "month_card": (MONEY, "What this month needs", "{labels}, from your dashboard", "only what you recharge yourself", "{default}"),
     "judge_small": (DEADLINE, "The film check needs you", "One tap runs the full check of the model that judges your films", "the check only, at most the sum the message names", "{default}"),

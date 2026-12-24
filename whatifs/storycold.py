@@ -1,14 +1,14 @@
 """The cold start of the story Shorts: what the Shorts feed did with each of them, what the next story changes by it, and the one line he gets. See docs/CURRENT/SYSTEM.md."""
 # 23 Dec 2026. For a story in the place of coldstart.py's count of Shorts in a row; every other form keeps coldstart.py. Read from tab Lifetime, where the feed's views stand already: no call of its own, and as
 # lifetime.tick reads each film again every day, a film moves on by itself. LEFT_N in a row that were tried and left: the next stories open with another kind of first moment and follow another shape, the wells
-# stay. LEFT_FORM_N: they are also told another way, once he was told so (the look stays: one steady base). PASSED_N that passed and were not pushed on: the making stays, the subject comes from another well.
+# stay. LEFT_FORM_N: they are also told another way, once he was told so (the look stays: one steady base). LEFT_WELL_N: they come from another well as well (row 29, the plan's T5). PASSED_N that passed and were not pushed on: the making stays, the subject comes from another well.
 from __future__ import annotations
 import json
 import datetime as dt
 from whatifs.core import S, iso, log, now_utc, parse_iso, safe_rows, set_setting, store
 from whatifs import lifetime as LIFE, storyshort as ST
 
-LEFT_N, LEFT_FORM_N, PASSED_N = 3, 6, 3
+LEFT_N, LEFT_FORM_N, LEFT_WELL_N, PASSED_N = 3, 6, 10, 3
 NEW_TITLE_H, TITLE_MOST = 48, 60      # new_title: the hours a film is left alone; the letters of a title (the Shorts' own rule: packaging.short_titles)
 OPENS = ("it has already happened", "something that should not be there", "the power seen at work", "somebody says a thing that stops the thumb", "the one question")      # the writer's own five (storyshort.FORM), the least usual first
 FORMS = {"told by the one it happens to": "TOLD BY THE ONE IT HAPPENS TO. There is no NARRATOR: he tells it himself while it happens, in his own voice, as \"I\", the way one tells it to one's best friend. The others speak for themselves.",
@@ -111,7 +111,11 @@ def plan(order=None):
         first = [f"- \"{next((l['say'] for l in ST.spoken(st)), '')[:120]}\" | {st['beats'][0]['shots'][0]['start'][:160]}" for st in ours[:3] if st.get("beats")]
         say = (f"THE LAST {n} FILMS WERE SHOWN TO STRANGERS, AND THEY LEFT. They began like this:\n" + "\n".join(first) + f"\nSo this time beat 1 and all five openings are of this ONE kind: {opens}, in five different ways, and none of them begins like those."
                + (" Follow one of the SHAPES THAT BROKE OUT above and name its id in the field shape." if ST._stock()[0] else "") + (f"\nWHAT ELSE IS DIFFERENT: {FORMS[form]}" if form else ""))
-        return dict(NONE, left=n, opens=opens, form=form, but=tuple(st["shape"] for st in ours if st.get("shape")), say=say)
+        if n >= LEFT_WELL_N and not (order or {}).get("after"):
+            wells = tuple(dict.fromkeys(st["well"] for st in ours)); well = _turn([w for w in ST.WELLS if w not in wells] or list(ST.WELLS), [st["well"] for _s, st in told])
+            say += f"\nAND THE STORY COMES from the well {well}, not from {', '.join(wells)}."
+        else: wells, well = (), ""
+        return dict(NONE, left=n, opens=opens, form=form, well=well, wells=wells, but=tuple(st["shape"] for st in ours if st.get("shape")), say=say)
     if r["kind"] == "passed" and n >= PASSED_N and not (order or {}).get("after"):      # a hit's follow-up keeps the hit's own feeling
         wells = tuple(dict.fromkeys(st["well"] for st in ours)); well = _turn([w for w in ST.WELLS if w not in wells] or list(ST.WELLS), [st["well"] for _s, st in told])
         return dict(NONE, well=well, wells=wells, say=f"THIS TIME take the story from the well {well}. The last {n} films ({', '.join(wells)}) passed their first test and none was carried further: write it as well as those were written, about something else that people secretly wish or dread.")
