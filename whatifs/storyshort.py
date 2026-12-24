@@ -861,6 +861,8 @@ def judge(st, ep, told=(), role="jury"):
 
 class Held(RuntimeError): pass
 
+class Unwritten(Held): """The writer gave nothing that can be read: no fault of a story."""
+
 class Unforgiven(Held):
     """A new story in which a reader still finds one of HOLD_HEAVY after its last mend: `story` films one that lies ready in its place."""
 
@@ -894,7 +896,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     told = _kin(past(True), order); cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
-        if not st: raise Held("the writer's answer could not be read twice: " + found[0][1][:160])
+        if not st: raise Unwritten("the writer's answer could not be read twice: " + found[0][1][:160])
     if not draft and (large := [x for x in faults(st, told) if x[0] in SIZE]):      # RIGHT FIRST TIME, row 5: the size is counted by code, and mended before a reader or a judge is paid
         two, _why = _draft(prompt + "\n\nYOUR DRAFT:\n" + json.dumps(st, separators=(",", ":")) + "\n\nIT IS TOO LARGE TO BE FILMED. Keep the idea, the plant, the turn and the end, and make it with fewer new pictures and clips. Mend exactly this:\n" + "\n".join(f"- {x}" for _c, x in large) + "\nHand in the whole JSON object again.", ep)
         if two and sum(c in SIZE for c, _x in faults(two, told)) < len(large): st = two
@@ -1129,7 +1131,7 @@ def story(ep, order=None, now=None, own=False):
         except RuntimeError as e:
             if "all models failed" not in str(e) and "no Opus" not in str(e): raise
             st = None if order or own else untold(now)      # THE WRITER NEVER FALLS to a smaller model (24 Dec 2026): a story that lies ready is filmed instead
-            if st is None: raise Held(f"the writer did not answer, and no story lies ready ({scrub(e)[:120]})")
+            if st is None: raise Unwritten(f"the writer did not answer, and no story lies ready ({scrub(e)[:120]})")
             log(f"Short {ep}: the writer did not answer ({scrub(e)[:120]}): a story that lies ready is made", "WARN", ep); his = draft = None; notes = ["writer: it did not answer; this story lay ready"] + [f"{c}: {say}" for c, say in faults(st)]
         _judged(key, draft)
         if his: st["idea"] = his["id"]
