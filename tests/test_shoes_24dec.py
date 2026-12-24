@@ -110,3 +110,7 @@ def test_in_shoes_the_line_is_one_picture_with_and_without_tom_and_the_last_sque
     st = tale("shoes"); x = ST.shots(st); assert x[10]["same"] == 9 and ST.like(st, 12) == 9 and x[8]["start"] == x[10]["start"] and "CREAM" in x[8]["start"] and "CREAM" not in x[11]["start"] and ST.like(st, 15) == 14
     sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[15]["start"]; last = sc["hits"][-1]
     assert last[1] == "squeak_up" and [h for h in sc["hits"] if h[0] >= begins] == [last] and sc["dead"] == [(pytest.approx(begins, abs=0.05), ST.seconds(st))] and all(b <= begins + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(begins, abs=0.05)
+
+def test_the_boss_shouts_over_three_pictures_and_is_silent_when_the_cup_is_held_out():
+    b = raw("shoes")["beats"][3]; hits = {h["what"]: sum(x["seconds"] for x in b["shots"][:h["shot"] - 1]) + h["at"] for h in b["sound"]["hits"]}; ends = hits["boss_roar"] + len(SS._rec("boss_roar")) / SS._SR; arrives = sum(x["seconds"] for x in b["shots"][:2])
+    assert arrives + 1 < ends < hits["cup_saucer"]

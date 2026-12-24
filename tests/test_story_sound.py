@@ -94,7 +94,7 @@ def test_every_recording_starts_at_once_and_a_place_is_long_enough_to_go_round()
     for n in names():
         x = REAL(n); assert np.max(np.abs(x)) == pytest.approx(1.0), n
         if SS.library()[n].get("place"): assert len(x) > 5 * SS._SR, n
-        else: assert np.max(np.abs(x[:int(0.25 * SS._SR)])) > 0.05 and len(x) < 4 * SS._SR, n
+        else: assert np.max(np.abs(x[:int(0.25 * SS._SR)])) > 0.05 and len(x) < (5 if n == "boss_roar" else 4) * SS._SR, n      # the boss shouts all the way to the trolley: three pictures
 
 def test_every_room_word_of_the_first_five_has_a_room_and_every_voice_a_name():
     kinds = {b["sound"]["room"]: SS.room_kind(b["sound"]["room"]) for st in ST.first_list() for b in st["beats"] if b["sound"]["room"]}
