@@ -608,6 +608,7 @@ def tick():
             CT.ensure_expiry_seed(); CT.expiry_check()
             from whatifs import steward as STWD; STWD.apply_planned()               # v10.1 (K150): announced model switches whose date has come
             set_setting("EXPIRY_CHECK_DAY", now_utc().strftime("%Y-%m-%d"))
+            CT.clock_check()                                                            # row 35: last, so a store that cannot be reached holds nothing above it
     except Exception as x: log(f"expiry check skipped: {scrub(x)}", "WARN")
     try:                                                        # v10 (K136): the heads-up card 3 days before an occasion special (once)
         from whatifs import occasions as OC

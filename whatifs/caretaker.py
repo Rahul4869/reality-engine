@@ -119,6 +119,20 @@ def expiry_check(now=None):
     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
     return sent + und
 
+RELAY = "Relay key (GH_DISPATCH_TOKEN, Cloudflare)"
+
+def clock_check():
+    """Row 35 (24 Dec 2026): the outside clock (mission_control/worker.js) starts the jobs GitHub starts late and carries his taps, both with one
+    GitHub key whose end cannot be read. When GitHub refuses that key as ended (401) the clock writes it in its own store and tells nobody: read
+    here once a day, told on one card, which leaves by itself once the key works again."""
+    from whatifs import dash as DS, notify as NT
+    kv = DS._kv(); seen = str(json.loads((kv.get("wd_status") if kv else "") or "{}").get("seen") or ""); key = f"expiry|{RELAY}|ended"
+    if seen in ("runs", "none"): NT.close_key(key, "the key works again")
+    if seen != "http 401": return
+    how = next((r.get("renew") for r in store().rows("Expiry_Calendar") if r.get("item") == RELAY), "") or next(r for n, _d, r in EXPIRY_SEED if n == RELAY)
+    NT.send("expiry", f"The key that lets your taps start a job has ended: your taps on the dashboard and on WhatsApp wait, and Shorts may go out late. How to renew: {how}", [("Done", "RENEWED")], tier="now", urgent=True,
+            default="your taps wait until it is renewed", expires_h=72, dedupe_key=key)
+
 def renewed(r):
     """FACE2 F6: True when his Done ("RENEWED") was given for the date this calendar row holds now (tag renewed:<date>); a new date typed in its
     row brings its reminders back."""
