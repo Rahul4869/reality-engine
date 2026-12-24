@@ -98,7 +98,7 @@ def _judge_of(monkeypatch, tmp_path, code):
     def look(*a, **k):
         asked.append(1); ok = asked[1:2] and len(asked) >= look.back or len(asked) == 1
         FJ._VOID["why"] = "" if ok else code; return dict(J.YES) if ok else None
-    look.back = 99; monkeypatch.setattr(FJ, "look", look); return look, asked, FJ, PD, JJ
+    look.back = 99; monkeypatch.setitem(FJ._VOID, "why", ""); monkeypatch.setattr(FJ, "look", look); return look, asked, FJ, PD, JJ
 
 def test_a_judge_that_goes_away_between_two_looks_spends_no_try_and_the_look_it_gave_is_never_paid_twice(monkeypatch, tmp_path):
     look, asked, FJ, PD, JJ = _judge_of(monkeypatch, tmp_path, "transport")
