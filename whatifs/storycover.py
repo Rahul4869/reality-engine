@@ -151,7 +151,7 @@ def _may(ep):
     left = SH.time_left_min()
     if left is not None and left < TIME_MIN: raise _No(f"the job has {left:.0f} minutes left")
     if ep not in SH._TRIAL and paused(): raise _No("the engine was paused")
-    need = SL.usd("pic_google") * S("USD_INR", float); ok, why = STR.rest(ep, need + STR.LOOK_INR)
+    need = SL.usd("pic_google") * S("USD_INR", float); ok, why = STR.rest(ep, need + STR.look_inr())
     if not ok: raise _No(f"the money says no ({str(why)[:80]})")
     c = PICS._count(ep); c.update(most=c["spent"] + need, asked=True); c["tried"].discard(("picture", KEY))
 

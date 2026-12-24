@@ -129,7 +129,7 @@ def test_a_cut_nobody_looked_at_stands_as_the_paper_has_it(job, eye):
 def test_its_own_picture_is_bought_from_the_films_maker_and_looked_at_once(job, eye):
     eye.line = [fine(word="NOT YET")]; st = tale("photo-of-tomorrow"); p, note = job.go(st); assert note == {"status": "good", "why": "", "answer": COV.answer({**YES, "word": "NOT YET"}), "bought": 1} and len(job.bought) == len(eye.asked) == 1 and not _is_shot(p, 1)
     w, refs = job.bought[0]; assert COV.wanted(st)["own"]["start"] in w and "NOT YET, spelled exactly so" in w and "no text, no letters" not in w and "The place: a dark bedroom at midnight" in w and refs[COV.KEY].endswith("cast_YOU-MAYOR.jpg")
-    c = SP._count("SHCOV"); assert c["asked"] and c["most"] == pytest.approx(c["spent"] + SL.usd("pic_google") * core.S("USD_INR", float)) and job.asked == [pytest.approx(SL.usd("pic_google") * core.S("USD_INR", float) + STR.LOOK_INR)]
+    c = SP._count("SHCOV"); assert c["asked"] and c["most"] == pytest.approx(c["spent"] + SL.usd("pic_google") * core.S("USD_INR", float)) and job.asked == [pytest.approx(SL.usd("pic_google") * core.S("USD_INR", float) + STR.look_inr())]
 
 @pytest.mark.parametrize("first", [{"faults": ["hand"]}, {"faults": ["text"]}, {"clear": "no"}, {"word": "NOT YTE"}])
 def test_its_own_picture_with_a_fault_gets_one_new_try_and_no_third(job, eye, first):
@@ -202,6 +202,6 @@ def test_every_order_of_a_cover_passes_the_makers_doors(n):
 
 # ------------------------------------------------------------------ the money
 def test_a_cover_costs_at_most_seventeen_rupees_and_stands_in_the_films_plan(setting):
-    setting("STORY_ON", "TRUE"); pic = SL.usd("pic_google") * core.S("USD_INR", float); assert 2 * (pic + STR.LOOK_INR) <= 17.0
+    setting("STORY_ON", "TRUE"); pic = SL.usd("pic_google") * core.S("USD_INR", float); assert 2 * (pic + STR.look_inr()) <= 17.0
     line = lambda n: next((x for x in CG.lines("short", fmt="D", shots=STR.plan(tale(n), spoken(tale(n)))["shots"], seconds=45.0) if x["key"] == "cover"), None); assert line("shoes")["n"] == 2 and line("stop-time")["n"] == 1 and line("shoes")["stage"] == "visuals" and line("shoes")["inr"] <= 17
     old = dict(tale("boss"), id="old"); old.pop("thumb"); assert not any(x["key"] == "cover" for x in CG.lines("short", fmt="D", shots=STR.plan(old, spoken(old))["shots"], seconds=45.0)) and any(x["key"] == "cover" and x["n"] == 1 for x in CG.lines("short", fmt="D"))
