@@ -4,10 +4,9 @@ A real fault stays here as xfail(strict): it turns red the day it is mended, and
 import datetime as dt
 import pytest, time_machine
 from whatifs import core, manage as MG
-from tests.test_years_24dec import _jan, _seen, _z, form_b, live      # noqa: F401 - the last two are fixtures
+from tests.test_years_24dec import _jan, _seen, _z, form_b, live, plain      # noqa: F401 - form_b and live are fixtures
 
 D = dt.timedelta(days=1)
-NOBODY = "nothing in whatifs/, tools/ or .github/ writes {}: only a hand in the Sheet does. Its place: a function in turns.daily (the daily job, manage.learn) that counts the public story films"
 
 def at(t): return time_machine.travel(t, tick=False)
 
@@ -37,17 +36,15 @@ def test_neither_is_on_before_its_film(live, setting):
 
 def test_the_channels_words_are_not_yet_on_with_film_4(live, setting): assert not jobs(4, setting)["CHANNEL_WORDS_ON"]
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=NOBODY.format("SHORT_ANSWERS_ON (core.py:1603, read at manage.py:668)"))
 @pytest.mark.parametrize("n", [4, 5, 6])
 def test_the_short_answers_are_on_from_film_4(live, setting, n): saw = jobs(n, setting); assert saw["SHORT_ANSWERS_ON"]
 
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason=NOBODY.format("CHANNEL_WORDS_ON (core.py:1665, read at seo.py:168)"))
 @pytest.mark.parametrize("n", [5, 6])
 def test_the_channels_own_words_are_on_after_film_5(live, setting, n): saw = jobs(n, setting); assert saw["CHANNEL_WORDS_ON"]
 
 @pytest.mark.parametrize("n", [4, 5, 6])
 def test_nobody_is_told_that_a_switch_waits_for_him(live, setting, n):
-    """So today it is not only left to a hand: no card says so either."""
+    """The pipeline throws them itself: no card asks him to."""
     assert not [t for t in jobs(n, setting)["asked"] if "SHORT_ANSWERS_ON" in t or "CHANNEL_WORDS_ON" in t or "answers to viewers" in t.lower()]
 
 
@@ -60,7 +57,7 @@ def test_once_on_the_tick_itself_answers_and_not_in_his_pause(live, setting, mon
         with at(_jan(4, 12)): MG.tick()
         assert len(ran) == want, (on, paused)
 
-def test_once_on_the_words_go_out_with_the_ticks_weekly_look_so_up_to_seven_days_later(live, setting, monkeypatch):
+def test_put_on_by_hand_the_words_go_out_with_the_ticks_weekly_look_so_up_to_seven_days_later(live, setting, monkeypatch):
     from whatifs import seo as SEO
     ran = []; monkeypatch.setattr(SEO, "_ask_terms", lambda now: {"rows": []}); monkeypatch.setattr(SEO, "channel_words", lambda: ran.append(core.iso())); setting("CHANNEL_WORDS_ON", "TRUE"); setting("SEO_WEEK_AT", _z(_jan(5, 9)))
     for t in (_jan(5, 12), _jan(12, 8)):
@@ -68,6 +65,47 @@ def test_once_on_the_words_go_out_with_the_ticks_weekly_look_so_up_to_seven_days
     assert not ran
     with at(_jan(12, 10)): MG.tick()
     assert ran == [_z(_jan(12, 10))]
+
+
+@pytest.mark.parametrize("n", [3, 4, 5, 6])
+def test_each_switch_is_told_once_in_one_plain_line_of_the_weekly_mail(live, setting, n):
+    from whatifs import turns as TURN
+    lines = _thrown(n); assert len(lines) == (n >= 4) + (n >= 5)
+    for r in lines: plain(r["text"]); assert r["tier"] == "week" and "You need do nothing" in r["text"]
+    with at(_jan(n, 12) + 9 * D): assert TURN.daily() == [] and len(_kind()) == len(lines)
+
+def _kind(): return [r for r in core.store().rows("Owner_Actions") if r["kind"] == "plan_turn"]
+def _thrown(n):
+    """n films public, his Resume on 1 January, and the daily job of the last film's day."""
+    with at(_jan(1, 1)): MG.tick()
+    for i in range(1, n + 1): film(i)
+    with at(_jan(n, 12)): MG.learn()
+    return _kind()
+
+def test_a_switch_he_puts_back_is_never_thrown_again_and_none_is_thrown_back(live, setting):
+    _thrown(5); setting("SHORT_ANSWERS_ON", "FALSE"); film(6); film(7)
+    with at(_jan(7, 12)): MG.learn()
+    assert not core.S("SHORT_ANSWERS_ON", bool) and core.S("CHANNEL_WORDS_ON", bool)
+    core.store().replace("Ladder", []); core.store().replace("Specials", [])      # no film counts any more
+    with at(_jan(8, 12)): MG.learn()
+    assert core.S("CHANNEL_WORDS_ON", bool)
+
+@pytest.mark.parametrize("case", ["earlier channel", "no Resume yet", "his pause", "not a story"])
+def test_only_public_stories_of_this_channel_count(live, setting, case):
+    for i in range(1, 7): film(i)
+    setting("JUDGE_FROM", {"earlier channel": _z(_jan(4, 1)), "no Resume yet": ""}.get(case, _z(_jan(1, 1)))); setting("PAUSED", "TRUE" if case == "his pause" else "FALSE")
+    if case == "not a story": [core.store().update("Specials", "id", f"SH{i}", {"slate": ""}) for i in range(1, 7)]
+    from whatifs import turns as TURN
+    with at(_jan(6, 12)): assert TURN.daily() == []
+    assert not core.S("SHORT_ANSWERS_ON", bool) and not core.S("CHANNEL_WORDS_ON", bool)
+
+def test_thrown_by_the_pipeline_the_words_go_out_the_same_day(live, setting, monkeypatch):
+    from whatifs import seo as SEO
+    ran = []; monkeypatch.setattr(SEO, "_ask_terms", lambda now: {"rows": []}); monkeypatch.setattr(SEO, "channel_words", lambda: core.S("CHANNEL_WORDS_ON", bool) and ran.append(core.iso())); setting("SEO_WEEK_AT", _z(_jan(5, 9)))
+    _thrown(5); assert not ran
+    for h in (13, 14, 20):
+        with at(_jan(5, h)): MG.tick()
+    assert ran == [_z(_jan(5, 13))]
 
 
 # ------------------------------------------------------------------ the other rules that count films
