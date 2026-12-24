@@ -21,10 +21,20 @@ def probe():
         except Exception as e: out[k] = f"error {type(e).__name__}: {str(e)[:80]}"
     print("PROBE " + J.dumps(out, default=str))
 
+def plain(x):
+    """A WhatsApp message's own words without the template or the buttons they are wrapped in: two alarms in one template are two messages."""
+    if x[:1] != "{": return x
+    try: j = json.loads(x)
+    except ValueError: return x
+    out = []
+    def walk(v):
+        if isinstance(v, list): [walk(y) for y in v]
+        elif isinstance(v, dict): [out.append(y) if k in ("text", "title") and isinstance(y, str) and y != "text" else walk(y) for k, y in v.items()]
+    walk(j); return ": ".join([" ".join(out[:1])] + ([" | ".join(out[1:])] if out[1:] else [])) or x
 def to_him(life, a, b):
     """(time, road, text) of every message that reached him between two times."""
     w = life.world
-    return sorted([(t, "mail", f"{s}: {re.sub(r'<[^>]+>', ' ', x)}") for t, s, x in w.mails if a <= t < b] + [(t, "whatsapp", x) for t, _k, x in w.wa if a <= t < b])
+    return sorted([(t, "mail", f"{s}: {re.sub(r'<[^>]+>', ' ', x)}") for t, s, x in w.mails if a <= t < b] + [(t, "whatsapp", plain(x)) for t, _k, x in w.wa if a <= t < b])
 
 def last_held(sp):
     r = [x for x in sp if str(x.get("status") or "").startswith(SHORT_BAD)]; return str(r[-1]["status"])[:90] if r else "no Short was held or failed"
@@ -32,11 +42,14 @@ def last_held(sp):
 def shape(text): return re.sub(r"\s+", " ", re.sub(r"\d+", "#", re.sub(r"SH\d{12}|A\d{16,}|https?://\S+", "", text))).strip()[:160].lower()
 
 def day(life, d, pr):
-    from tools import livesim as L; from tools.livesim_world import RUPEE, UNBILLED
+    from tools import livesim as L; from tools.livesim_world import BOOKED, RUPEE, UNBILLED
     w = life.world; t1 = L.START + (d + 1) * 86400; t0 = t1 - 86400; D = L.day_of(t0); mk = D[:7]; S_ = life.seen; sp = [r for r in w.rows("Specials") if r.get("kind") == "short"]
     made = [r for r in sp if str(r.get("made") or "").strip() and str(r.get("ts", "")).startswith(D)]; held = [r for r in sp if str(r.get("ts", "")).startswith(D) and str(r.get("status") or "").startswith(SHORT_BAD)]
     pub = [(t, k, w.videos[k]) for t, k in w.public_log if t0 <= t < t1]; led = w.rows("Feature_Ledger"); cost = [r for r in w.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("ts", "")).startswith(mk)]
-    today = sum(num(r.get("inr")) for r in cost if str(r["ts"]).startswith(D)); whole = sum(num(r.get("inr")) for r in cost); month = sum(num(r.get("inr")) for r in cost if r.get("provider") not in UNBILLED); said = to_him(life, t0, t1); true_ = sum(w.paid.get(mk, {}).values()) * RUPEE      # the world's own rupee, never the pipeline's: a dollar it counts wrongly is a wrong book
+    today = sum(num(r.get("inr")) for r in cost if str(r["ts"]).startswith(D)); whole = sum(num(r.get("inr")) for r in cost); said = to_him(life, t0, t1); bills = {k: x * RUPEE for k, x in w.paid.get(mk, {}).items()}; true_ = sum(bills.values())      # the world's own rupee, never the pipeline's: a dollar it counts wrongly is a wrong book
+    books = collections.Counter()
+    for r in cost: books[BOOKED.get(r.get("provider"), r.get("provider"))] += num(r.get("inr"))
+    books = {k: x for k, x in books.items() if k not in UNBILLED}
     # 1. one film, one public upload; a second copy of one film at all
     for t, k, v in pub:
         f = v["film"] or v["sha"]; before = [x for x, y in w.videos.items() if x != k and (y["film"] or y["sha"]) == f]
@@ -51,8 +64,9 @@ def day(life, d, pr):
     # 3. the month's money
     cap = num(pr.get("cap"))
     if cap and whole > cap + 1: life.brk("money", f"the month's spend is over its cap ({mk}: Rs {whole:.0f} of Rs {cap:.0f})")
-    if true_ > month * 1.01 + 10: life.brk("money", f"the services billed more than the books say ({mk}: Rs {true_:.0f} billed, Rs {month:.0f} written)")
-    if w.paid and month > true_ * 1.01 + 10: life.brk("books", f"the books say more than the services billed ({mk}: Rs {true_:.0f} billed, Rs {month:.0f} written)")      # money he believes is spent and is not: films that are not made
+    for who, got, month in [("the services", true_, sum(books.values()))] + [(k, bills.get(k, 0.0), books.get(k, 0.0)) for k in sorted({*bills, *books})]:      # and seller by seller: a picture booked too high hid a clip that stood in no book
+        if got > month * 1.01 + 10: life.brk("money", f"{who} billed more than the books say ({mk}: Rs {got:.0f} billed, Rs {month:.0f} written)")
+        if w.paid and month > got * 1.01 + 10: life.brk("books", f"{who}: the books say more than was billed ({mk}: Rs {got:.0f} billed, Rs {month:.0f} written)")      # money he believes is spent and is not: films that are not made
     # 4. a Short at least every 4 days, or an alarm with the reason
     last = max([t for t, _f in S_.get("public", [])] + [L.RESUME]); gap = (t1 - last) / 86400
     if gap >= 4:

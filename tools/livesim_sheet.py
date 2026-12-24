@@ -5,12 +5,12 @@ from __future__ import annotations
 import argparse, calendar, collections, datetime as dt, json, os, pickle, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from tools.livesim_world import RUPEE, UNBILLED       # rupees his card pays for a dollar in the simulated world
+from tools.livesim_world import BOOKED, RUPEE, UNBILLED       # rupees his card pays for a dollar in the simulated world
 
 DAY = 86400.0
 FIVE = ("what", "cost", "maker", "judge", "asked")      # what must be known of every made film: which story, what it cost by seller, who drew and spoke it, the judge's word on that very file, what was asked for it
 ORDERS = ("picture", "clip", "voice", "music", "sound", "clip sound")      # orders of a thing; every other role is a question
-HELD = ("HELD", "FILE_HELD", "FAILED"); BOOKED = {"anthropic": "claude"}      # Cost_Log's name of a seller -> the world's
+HELD = ("HELD", "FILE_HELD", "FAILED")
 OPEN_CLAUDE = re.compile(r"\b(?:open|start|ask|tell|run) (?:a |the )?(?:claude|antigravity)|claude code", re.I)
 
 def num(x):
@@ -44,7 +44,8 @@ def rows(w, tab):
 def text(w, h): return w["texts"].get(h, "" if not h else "(this text was not kept)")
 def said_to_him(w):
     """[(time, road, text)] of every message, oldest first."""
-    return sorted([(t, "mail", f"{s}: {cut(x, 4000)}") for t, s, x in w["mails"]] + [(t, "whatsapp", cut(x, 4000)) for t, _k, x in w["wa"]])
+    from tools.livesim_checks import plain
+    return sorted([(t, "mail", f"{s}: {cut(x, 4000)}") for t, s, x in w["mails"]] + [(t, "whatsapp", cut(plain(x), 4000)) for t, _k, x in w["wa"]])
 def public(w):
     """[(time, video id, the video)] of every video that became public, in order."""
     return [(t, k, w["videos"][k]) for t, k in w["public_log"] if k in w["videos"]]
@@ -227,9 +228,9 @@ def _q14(w, F, out):
             if str(r.get("ts", "")).startswith(mk): k[BOOKED.get(r.get("provider"), r.get("provider"))] += num(r.get("inr"))
         tb, tk, cap = sum(b.values()), sum(k.values()), num((caps.get(mk) or {}).get("cap")); out.append(f"{mk}: billed Rs {tb:.2f} ({per(b)}); booked Rs {tk:.2f} ({per(k)}); cap Rs {cap:.0f}")
         if cap and max(tb, tk) > cap + 1: out.append(f"FAULT: {mk} is Rs {max(tb, tk) - cap:.0f} over its cap")
-        tk = sum(x for who, x in k.items() if who not in UNBILLED)      # these two send no bill in this world
-        if pay and tb > tk * 1.01 + 10: out.append(f"FAULT: {mk}: Rs {tb - tk:.0f} were billed and stand in no book")
-        if pay and tk > tb * 1.01 + 10: out.append(f"FAULT: {mk}: the books say Rs {tk - tb:.0f} more than was billed")
+        for who in sorted({*b, *k} - {*UNBILLED}) if pay else ():
+            if b[who] > k[who] * 1.01 + 10: out.append(f"FAULT: {mk}: {who}: Rs {b[who] - k[who]:.0f} were billed and stand in no book")
+            if k[who] > b[who] * 1.01 + 10: out.append(f"FAULT: {mk}: {who}: the books say Rs {k[who] - b[who]:.0f} more than was billed")
     day = collections.defaultdict(collections.Counter)
     for p in pay: day[dt.datetime.fromtimestamp(p["t"], dt.timezone.utc).strftime("%Y-%m-%d")][p["who"]] += p["usd"] * RUPEE
     for d in sorted(day): out.append(f"    {d}: Rs {sum(day[d].values()):.0f} ({per(day[d])})")
@@ -272,6 +273,7 @@ def _q18(w, F, out):
     for b in w["breaks"].values(): b["own"] and out.append(f"the life's own blow: {b['at']} {cut(b['what'], 160)}")
     if not tr: out.append("this life had no trouble")
 
+DAILY = re.compile(r"\b(?:Morning|Weekly) message\b|\b(?:daily|weekly) brief\b|\bdigest\b")
 def _groups(w):
     from tools.livesim_checks import shape
     g = collections.OrderedDict()
@@ -289,7 +291,9 @@ def _q20(w, F, out):
     for t, x in bad[:12]: out.append(f"FAULT: {clock(t)} he is sent to Claude: {cut(x[max(0, OPEN_CLAUDE.search(x).start() - 80):], 240)}")
     out.append("READ: does each step name its page, and can it be done on a phone?")
 def _q21(w, F, out):
-    for v in _groups(w).values():
+    G = _groups(w); every = [k for k, v in G.items() if DAILY.search(v[0][2])]
+    if every: out.append(f"{sum(len(G[k]) for k in every)} daily or weekly messages: they come again by plan and are no repeat")
+    for v in (v for k, v in G.items() if k not in every):
         for road in ("mail", "whatsapp"):
             ts = [t for t, r, _x in v if r == road]; near = [(a, b) for a, b in zip(ts, ts[1:]) if b - a < 7 * DAY]
             if near: out.append(f"FAULT: {len(near) + 1} times within 7 days by {road}, first {clock(near[0][0])}: {cut(v[0][2], 130)}")

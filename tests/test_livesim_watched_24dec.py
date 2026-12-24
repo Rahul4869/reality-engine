@@ -133,9 +133,17 @@ def test_a_long_prompt_and_the_new_year_have_their_own_price(tmp_path):
 @pytest.mark.parametrize("share, kind", [(0.8, "money"), (1.2, "books"), (1.005, None), (0.995, None)])
 def test_a_price_that_is_a_fifth_wrong_turns_the_day_red(tmp_path, share, kind):
     """The bill is turned into rupees by the world's own card rate: a wrong dollar in the pipeline would be seen as well."""
-    w = _world(tmp_path); w.paid = {"2026-12": {"claude": 20.0, "fal": 10.0}}; w.tabs["Cost_Log"] = [["ts", "episode_id", "item", "provider", "inr", "basis"], ["2026-12-26T09:00:00Z", SH, "x", "anthropic", str(30 * 117 * share), ""]]
+    w = _world(tmp_path); w.paid = {"2026-12": {"claude": 20.0, "fal": 10.0}}; w.tabs["Cost_Log"] = [["ts", "episode_id", "item", "provider", "inr", "basis"], ["2026-12-26T09:00:00Z", SH, "x", "anthropic", str(20 * 117 * share), ""], ["2026-12-26T09:00:00Z", SH, "x", "fal", str(10 * 117 * share), ""]]
     got = _day(_Life(w), 0, usd=140.0); assert set(got) == ({kind} if kind else set()), got
     if kind: assert "Rs 3510 billed" in got[kind][0]
+
+def test_a_picture_booked_too_high_never_covers_a_clip_that_is_in_no_book(tmp_path):
+    """Seen in the lives of run 51515541984: Google's pictures stood a quarter too high in the books, and the sum hid what a killed job had bought at fal."""
+    from tools import livesim_sheet as O
+    head = ["ts", "episode_id", "item", "provider", "inr", "basis"]; w = _world(tmp_path); w.paid = {"2026-12": {"fal": 10.0, "google": 10.0}}; w.bill = [{"t": NOW, "who": x, "usd": 10.0, "what": "x", "role": "x", "ep": SH} for x in ("fal", "google")]
+    w.tabs["Cost_Log"] = [head, ["2026-12-26T09:00:00Z", SH, "x", "fal", "1070", ""], ["2026-12-26T09:00:00Z", SH, "x", "google", "1270", ""]]
+    got = _day(_Life(w), 0, usd=140.0); assert [x[:3] for x in got["money"]] == ["fal"] and [x[:6] for x in got["books"]] == ["google"], got
+    words = O.sheet(_memory(tmp_path, w, Cost_Log=[dict(zip(head, r)) for r in w.tabs["Cost_Log"][1:]])); assert "FAULT: 2026-12: fal: Rs 100 were billed and stand in no book" in words and "FAULT: 2026-12: google: the books say Rs 100 more than was billed" in words, words
 
 def test_what_the_world_never_bills_is_neither_a_hole_nor_a_cover(tmp_path):
     """WhatsApp's messages and the rented machine over its free credit are booked by the pipeline and billed by nobody here: they make no wrong book, and they hide none."""
@@ -324,3 +332,15 @@ def test_when_the_included_minutes_are_used_github_starts_nothing(tmp_path, monk
 def test_every_schedule_of_the_repository_is_in_the_calendar_of_a_life(tmp_path, monkeypatch):
     L, life = _life(tmp_path, monkeypatch, days=12); d = os.path.join(ROOT, ".github", "workflows")
     clocked = {f for f in os.listdir(d) if f.endswith(".yml") and "cron:" in open(os.path.join(d, f), encoding="utf-8").read()}; assert clocked == {x[1] for x in _calendar(L, life)}
+
+
+# ------------------------------------------------------------------ his messages are compared by their words, not by the wrapping of a template
+def _wa(first, words): return json.dumps({"name": "re_open_v1", "language": {"code": "en"}, "components": [{"type": "body", "parameters": [{"type": "text", "text": first}, {"type": "text", "text": words}]}, {"type": "button", "sub_type": "quick_reply", "index": "0", "parameters": [{"type": "payload", "payload": "OPEN|needs"}]}]})
+
+def test_two_different_alarms_in_one_template_are_two_messages_and_a_daily_brief_is_no_repeat(tmp_path):
+    from tools import livesim_checks as C, livesim_sheet as O
+    w = _world(tmp_path); D = 86400; w.wa = [(NOW, "template", _wa("ALARM", "The key of the mail is dead.")), (NOW + D, "template", _wa("ALARM", "The judge is silent.")), (NOW + 2 * D, "text", "The judge is silent.")]
+    w.wa += [(NOW + i * D, "template", _wa("Morning message", f"Morning message, day {i} - Scoreboard: {i} subscribers")) for i in range(3)]; w.mails = [(NOW + i * D, "[Reality Engine] No action needed: daily brief", "<p>all is well</p>") for i in range(3)]
+    assert [x for _t, r, x in C.to_him(types.SimpleNamespace(world=w), NOW + D / 2, NOW + 1.5 * D) if "judge" in x] == ["ALARM: The judge is silent."] and C.plain("plain words") == "plain words"
+    words = O.sheet(_memory(tmp_path, w)); q21 = words.split("## 21. ")[1].split("## 22. ")[0]; assert "FAULT" not in q21 and "6 daily or weekly messages" in q21, q21
+    w.wa.append((NOW + 3 * D, "template", _wa("ALARM", "The judge is silent."))); assert "FAULT: 2 times within 7 days by whatsapp" in O.sheet(_memory(tmp_path, w))
