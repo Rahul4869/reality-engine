@@ -21,6 +21,14 @@ def _uploads(st, n):
     out += [(r["yt_id"], str(r.get("title") or r.get("id") or ""), str(r.get("made") or r.get("ts") or "")) for r in st.rows("Specials") if r.get("yt_id")]
     return sorted(out, key=lambda x: x[2])[-n:]
 
+def _old(st):
+    """24 Dec 2026: the ids of our films that were public before cell JUDGE_FROM: the old channel's. One of them made private or deleted there looks gone to the new channel's key: that is no finding and closes nothing.
+    A marked channel and no date yet: nothing of ours is out on it, all are old."""
+    from whatifs import lifetime as LIFE
+    ups = _uploads(st, FILMS_N); t0 = parse_iso(S("JUDGE_FROM"))
+    if not t0: return {u[0] for u in ups} if S("YT_CHANNEL_MARK") else set()
+    went = {str(y): p for _k, y, p, _kind in LIFE._public()}; return {v for v, _t, made in ups if (parse_iso(went.get(str(v)) or made) or t0) < t0}
+
 def _video_states(ids):
     """{id: {upload, reason, rating, blocked, privacy}} from ONE free videos.list (part status,contentDetails); None when the request fails (never a flag)."""
     if not ids: return {}
@@ -56,8 +64,9 @@ def platform_flag(now=None, st=None):
     blocked somewhere), PRIVATE (row 11: it had viewers and is private now). One finding a video; the fixed point is the video's id."""
     st = st or store(); ups = _uploads(st, FILMS_N if S("OWN_FILMS_LOOK_ON", bool) else S("RISK_UPLOADS_N", int)); states = _video_states([u[0] for u in ups])
     if states is None: return []
-    out = []; public = _seen_public(st); first = S("OWN_FILMS_LOOK_ON", bool) and not S("OWN_FILMS_FIRST")
-    for vid, title, _w in ups:
+    out = []; public = _seen_public(st); first = S("OWN_FILMS_LOOK_ON", bool) and not S("OWN_FILMS_FIRST"); old = _old(st)
+    for vid, title, _w in ups:      # the old ones are asked for too: that YouTube knows them proves that it answered
+        if vid in old: continue
         s = states.get(vid)
         if s is None:
             if states: out.append({"fires": True, "point": vid, "kind": "gone", "title": title, "why": f"{title} is gone from YouTube", "numbers": {"vid": vid}})
@@ -724,7 +733,7 @@ def _gone(row, choice):
 
 def _gone_default(row):
     vid = _vid(next((v for _l, v in json.loads(row.get("buttons") or "[]") if str(v).upper().startswith("RISK CLOSE")), ""))
-    if vid: lock(vid, "gone", title=_title(vid))
+    if vid and vid not in _old(store()): lock(vid, "gone", title=_title(vid))
 
 def register():
     from whatifs import notify as NT

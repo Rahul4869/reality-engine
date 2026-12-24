@@ -67,7 +67,7 @@ export async function encrypt(keyB64, obj) {
   const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, te.encode(JSON.stringify(obj)));
   return { c: toB64(ct), n: toB64(iv) };                     // Python: AESGCM(key).decrypt(nonce, ct, None)
 }
-export async function decrypt(keyB64, payload) {               // used only by tests (the pipeline decrypts in Python)
+export async function decrypt(keyB64, payload) {               // the letter the pipeline left (callHim)
   const key = await crypto.subtle.importKey("raw", fromB64(keyB64), { name: "AES-GCM" }, false, ["decrypt"]);
   const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: fromB64(payload.n) }, key, fromB64(payload.c));
   return JSON.parse(td.decode(pt));
@@ -122,17 +122,39 @@ export async function keep(env, key, item) {     // CE-1b (R1-144 (b)): his inpu
 /* ---------------------------------------------------------------- v11: watchdog clock (GitHub cron can run hours late or be dropped)
    Cloudflare Cron Trigger (every 10 min) -> look at the newest run of pipeline.yml; if it is older than WATCHDOG_STALE_MIN (default 45), dispatch a
    'tick' (repository_dispatch). The pipeline's tick job has its own concurrency group, so an extra tick only queues. If the token cannot read Actions
-   runs (403), dispatch at most once per WATCHDOG_BLIND_MIN (default 60) using the KV timestamp, so the channel never stops. */
+   runs (403), dispatch at most once per WATCHDOG_BLIND_MIN (default 60) using the KV timestamp, so the channel never stops.
+   24 Dec 2026: it also looks when a run last ended WELL. None for SILENT_H hours, or two starts in a row that GitHub did not take: it calls him itself
+   (callHim), once a day while it lasts. The pipeline looks the other way round (caretaker.clock_check): a clock that stands still is told by GitHub's side. */
+const SILENT_H = 3, REFUSALS = 2;
+/* The letter (KV "wd_letter") is written by the pipeline (caretaker.clock_letter), encrypted with WA_RELAY_KEY: where to send, and the finished words for both cases. Returns how many roads took it. */
+export async function callHim(env, why) {
+  let l, n = 0;
+  try { l = await decrypt(env.WA_RELAY_KEY, JSON.parse(await env.RE_KV.get("wd_letter"))); } catch (e) { return 0; }
+  const post = (url, auth, body) => fetch(url, { method: "POST", headers: { "authorization": `Bearer ${auth}`, "content-type": "application/json" }, body: JSON.stringify(body) });
+  try { if (l.wa && (await post(l.wa.url, l.wa.auth, l[why].wa)).ok) n++; } catch (e) { /* the other road follows */ }
+  try {
+    const t = await fetch(l.mail.at, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(l.mail.form).toString() });
+    if (t.ok && (await post(l.mail.url, (await t.json()).access_token, { raw: l[why].raw })).ok) n++;
+  } catch (e) { /* told as not sent: the next look tries again */ }
+  return n;
+}
 export async function watchdog(env, now = Date.now()) {
   const stale = Number(env.WATCHDOG_STALE_MIN || 45) * 60e3, blind = Number(env.WATCHDOG_BLIND_MIN || 60) * 60e3;
   const h = { "authorization": `Bearer ${env.GH_DISPATCH_TOKEN}`, "accept": "application/vnd.github+json", "user-agent": "reality-engine-relay",
               "x-github-api-version": "2022-11-28" };
-  let last = null, seen = "unknown";
+  let last = null, seen = "unknown", was = {};
+  try { was = JSON.parse((env.RE_KV && await env.RE_KV.get("wd_status")) || "{}"); } catch (e) { /* the first look */ }
+  const runs = `https://api.github.com/repos/${env.GH_REPO}/actions/workflows/pipeline.yml/runs?per_page=1`;
   try {
-    const r = await fetch(`https://api.github.com/repos/${env.GH_REPO}/actions/workflows/pipeline.yml/runs?per_page=1`, { headers: h });
+    const r = await fetch(runs, { headers: h });
     if (r.ok) { const j = await r.json(); const run = (j.workflow_runs || [])[0]; if (run) { last = Date.parse(run.created_at); seen = "runs"; } else seen = "none"; }
     else seen = `http ${r.status}`;
   } catch (e) { seen = "error"; }
+  let good = Date.parse(was.ok || "") || now;                // when a run last ended well; never read yet: counted from now
+  try {
+    const r = await fetch(runs + "&status=success", { headers: h }), run = r.ok ? ((await r.json()).workflow_runs || [])[0] : null;
+    if (run) good = Date.parse(run.updated_at || run.created_at) || good;
+  } catch (e) { /* the hour of before stands */ }
   let due;
   if (last !== null) due = now - last > stale;
   else {                                                     // blind mode: rate-limited by our own last dispatch
@@ -141,10 +163,13 @@ export async function watchdog(env, now = Date.now()) {
   }
   let sent = false;
   if (due) {
-    sent = await dispatch(env, "tick", { source: "watchdog", at: new Date(now).toISOString() });
+    sent = await dispatch(env, "tick", { source: "watchdog", at: new Date(now).toISOString() }).catch(() => false);
     if (sent && env.RE_KV) await env.RE_KV.put("wd_last_dispatch", String(now));
   }
-  if (env.RE_KV) await env.RE_KV.put("wd_status", JSON.stringify({ at: new Date(now).toISOString(), seen, last_run: last ? new Date(last).toISOString() : null, dispatched: sent }));
+  const refused = !due || sent ? 0 : Number(was.refused || 0) + 1, why = refused >= REFUSALS ? "refused" : now - good > SILENT_H * 3600e3 ? "silent" : "";
+  let told = why ? was.told || null : null;
+  if (why && env.RE_KV && !(now - Date.parse(told || "") < 24 * 3600e3) && await callHim(env, why)) told = new Date(now).toISOString();
+  if (env.RE_KV) await env.RE_KV.put("wd_status", JSON.stringify({ at: new Date(now).toISOString(), seen, last_run: last ? new Date(last).toISOString() : null, dispatched: sent, ok: new Date(good).toISOString(), refused, told }));
   return { due, sent, seen };
 }
 

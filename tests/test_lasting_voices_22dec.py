@@ -25,6 +25,10 @@ def seller(monkeypatch, setting):
     monkeypatch.setattr(EL, "_fake", fake); return b
 
 
+def refused(*names):
+    """ONE VOICE (24 Dec 2026, BY DESIGN): the next voice speaks only once the seller has refused these for three days (tests/test_steady2_24dec.py) - so these tests begin after them."""
+    now = core.now_utc(); core.set_setting("SHORT_VOICE_OUT", json.dumps({n: [core.iso(now - dt.timedelta(hours=73)), core.iso(now - dt.timedelta(hours=20))] for n in names}))
+
 def asked(b): return [a["voice"] for _m, a in tts(b["seen"])]
 def cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "voice_gone"]
 def cell(k): return next((str(r.get("value")) for r in core.store().rows("Settings") if r.get("key") == k), None)
@@ -34,13 +38,13 @@ def cell(k): return next((str(r.get("value")) for r in core.store().rows("Settin
 def buttons(c): return [x[0] for x in json.loads(c["buttons"])]
 
 def test_the_seller_refuses_george_and_the_short_is_spoken_by_darian_with_one_card(seller, tmp_path, setting):
-    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller["no"] = {"George"}
+    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller["no"] = {"George"}; refused("George")
     v = voice_of(script("A"), "SHV1", tmp_path)
     assert v["timeline"]["engine"] == "eleven" and asked(seller) == ["George", ID["Darian"]] and set(v["timeline"]["eleven_voices"].values()) == {"Darian"}
     voice_of(script("A"), "SHV2", tmp_path)                                              # the next Short of the same job: the refused voice is not asked again
     assert asked(seller) == ["George", ID["Darian"], ID["Darian"]]
     c, = cards()
-    assert "ElevenLabs did not take George, the voice of your Shorts." in c["text"] and "Darian speaks for your Shorts instead" in c["text"] and "31 December 2026" in c["text"]
+    assert "ElevenLabs did not take George, the voice of your Shorts, for 3 days." in c["text"] and "Darian speaks for your Shorts instead" in c["text"] and "31 December 2026" in c["text"]
     assert buttons(c) == ["Keep Darian", "Use Sawyer", "Use Eldrin"] and c["default_action"] == "Darian speaks"
 
 
@@ -48,15 +52,15 @@ def test_the_seller_refuses_george_and_the_short_is_spoken_by_darian_with_one_ca
                                              (("Darian", "Sawyer"), "Eldrin", "Eldrin speaks for your Shorts instead (Sawyer was refused too).", ["Keep Eldrin"])])
 def test_darian_then_sawyer_then_eldrin_and_he_is_told_once(seller, tmp_path, no, who, said, tap):
     """His ear, item 1057. The shipped cell, nothing set."""
-    seller["no"] = {ID[n] for n in no}; order = [ID[n] for n in no + (who,)]
+    seller["no"] = {ID[n] for n in no}; refused("Darian"); order = [ID[n] for n in no + (who,)]
     for k in range(2): assert voice_of(script("A"), f"SHN{k}", tmp_path)["timeline"]["eleven_voices"]["NARRATOR"] == who
     assert asked(seller) == order + [ID[who]] and len(rows("eleven_tts")) == 2
-    c, = cards(); assert "did not take Darian, the voice of your Shorts." in c["text"] and said in c["text"] and buttons(c) == tap and "31 December" not in c["text"]
+    c, = cards(); assert "did not take Darian, the voice of your Shorts, for 3 days." in c["text"] and said in c["text"] and buttons(c) == tap and "31 December" not in c["text"]
 
 
 def test_a_refused_voice_takes_no_try_from_the_one_that_speaks(seller, tmp_path, monkeypatch):
     """Three tries a request (ELEVEN_MAX_RETRIES): two refusals and then a busy answer still leave the last voice its own three."""
-    seller["no"] = {ID["Darian"], ID["Sawyer"]}; real = EL._fake; busy = [1, 1]
+    seller["no"] = {ID["Darian"], ID["Sawyer"]}; refused("Darian"); real = EL._fake; busy = [1, 1]
     def fake(mid, args):
         if args.get("voice") == ID["Eldrin"] and busy: busy.pop(); seller["seen"].append((mid, dict(args))); raise RuntimeError("fal result 503: busy (fake)")
         return real(mid, args)
@@ -65,15 +69,15 @@ def test_a_refused_voice_takes_no_try_from_the_one_that_speaks(seller, tmp_path,
 
 
 def test_nothing_is_paid_twice_for_a_refused_voice(seller, tmp_path, setting):
-    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller["no"] = {"George"}
+    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller["no"] = {"George"}; refused("George")
     voice_of(script("A"), "SHV3", tmp_path); one = sum(float(r["inr"]) for r in rows("eleven_tts")); n = len(rows("eleven_tts"))
     assert n == 1 and one > 0                                                            # the refused request is no row: the seller bills none
-    EL._GONE.clear(); voice_of(script("A"), "SHV3", tmp_path / "again")                  # the same Short in a later job: refused again (free), the stand-in's take is kept
-    assert asked(seller) == ["George", ID["Darian"], "George"] and len(rows("eleven_tts")) == n and len(cards()) == 1
+    EL._GONE.clear(); voice_of(script("A"), "SHV3", tmp_path / "again")                  # the same Short in a later job: the voice that took the place is asked, and its take is kept
+    assert asked(seller) == ["George", ID["Darian"]] and len(rows("eleven_tts")) == n and len(cards()) == 1
 
 
 def test_his_tap_names_the_shorts_voice(seller, tmp_path, setting):
-    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller["no"] = {"George"}; voice_of(script("A"), "SHV4", tmp_path)
+    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller["no"] = {"George"}; refused("George"); voice_of(script("A"), "SHV4", tmp_path)
     said = NT.answer(cards()[0]["id"], "VOICE Sawyer")
     assert cell("SHORT_VOICE_D") == "voice_el_v4|Sawyer" and "Sawyer" in said; seller["seen"].clear()
     voice_of(script("A"), "SHV5", tmp_path); assert asked(seller) == [ID["Sawyer"]]
@@ -81,22 +85,22 @@ def test_his_tap_names_the_shorts_voice(seller, tmp_path, setting):
 
 
 def test_a_refusal_in_other_words_asks_the_stand_in_and_a_busy_or_unpaid_seller_never_does(seller, tmp_path, setting):
-    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller.update(no={"George"}, says="fal result 422: unprocessable (fake)")
+    setting("SHORT_VOICE_D", "voice_el_v4|George"); seller.update(no={"George"}, says="fal result 422: unprocessable (fake)"); refused("George")
     assert voice_of(script("A"), "SHV7", tmp_path)["timeline"]["engine"] == "eleven" and asked(seller) == ["George", ID["Darian"]] and len(cards()) == 1
     for k, says in enumerate(("fal result 503: busy (fake)", "fal submit 403: exhausted balance (fake)", "fal submit 401: no access (fake)")):
-        EL._GONE.clear(); seller["seen"].clear(); seller["says"] = says
+        EL._GONE.clear(); seller["seen"].clear(); seller["says"] = says; setting("SHORT_VOICE_D", "voice_el_v4|George"); refused("George")
         with pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), f"SHV8{k}", tmp_path)
         assert set(asked(seller)) == {"George"}                                          # item 874: no failure but a refusal gives a Short to another voice
     assert len(cards()) == 1
 
 
 def test_when_all_three_are_refused_the_short_waits_and_he_is_told(seller, tmp_path):
-    seller["no"] = {ID["Darian"]}; voice_of(script("A"), "SHV8", tmp_path); EL._GONE.clear(); seller["seen"].clear(); seller["no"] = set(ID.values()); n = len(rows("eleven_tts"))
+    seller["no"] = {ID["Darian"]}; refused("Darian"); voice_of(script("A"), "SHV8", tmp_path); EL._GONE.clear(); seller["seen"].clear(); seller["no"] = set(ID.values()); n = len(rows("eleven_tts")); refused("Sawyer")      # Sawyer has the place now; he is refused for three days as well
     for k in range(2):
         with pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHV9", tmp_path)     # its row waits for its voice, as today (shorts2.voice_waiting)
-    assert asked(seller) == [ID["Darian"], ID["Sawyer"], ID["Eldrin"]] * 2 and len(rows("eleven_tts")) == n
+    assert asked(seller) == [ID["Sawyer"], ID["Darian"], ID["Eldrin"]] * 2 and len(rows("eleven_tts")) == n
     a, b = cards(); assert buttons(a) == ["Keep Sawyer", "Use Eldrin"]                   # the card that Sawyer speaks is open already: the worse news still reaches him, once
-    assert "Sawyer and Eldrin were refused too, so the Short waits and is tried again" in b["text"] and "Nothing for you to do." in b["text"] and buttons(b) == ["Noted"]
+    assert "Darian and Eldrin were refused too, so the Short waits and is tried again" in b["text"] and "Nothing for you to do." in b["text"] and buttons(b) == ["Noted"]
 
 
 def test_a_long_videos_voice_that_ended_is_spoken_by_its_follower(seller, tmp_path, setting, monkeypatch):
@@ -143,7 +147,7 @@ def test_no_ending_name_is_left_in_the_live_lists_and_the_shorts_voice_is_named_
 
 def test_no_screen_message_or_timeline_shows_an_id(seller, tmp_path, setting):
     setting("SHORT_VOICE_D", f"voice_el_v4|{ID['Darian']}"); v = voice_of(script("A"), "SHVA", tmp_path)      # an id he typed himself speaks, and is shown by its name
-    assert asked(seller) == [ID["Darian"]]; seller["no"] = {ID["Darian"], EL.LASTING["Lawrence"][0]}; EL._GONE.clear()
+    assert asked(seller) == [ID["Darian"]]; seller["no"] = {ID["Darian"], EL.LASTING["Lawrence"][0]}; EL._GONE.clear(); refused("Darian")
     voice_of(script("B"), "SHVB", tmp_path); d, sb = long_blends()
     tl = open(VO.narrate(LONG, d, str(tmp_path / "l"), seed="EPV2", speaker_blends=sb).timeline_path, encoding="utf-8").read()
     shown = tl + json.dumps(v["timeline"]) + json.dumps([[r for r in core.store().rows(t)] for t in ("Owner_Actions", "Cost_Log", "Run_Log")])

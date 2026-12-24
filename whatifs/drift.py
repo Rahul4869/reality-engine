@@ -428,6 +428,8 @@ def proofs_on(role):
         if r.get("stage") == DOOR.STAGE and r.get("feature") == DOOR.CALIBRATED: last[str(r.get("episode_id") or "")] = r      # the newest row of each form
     good = [r for r in last.values() if ver and str(DOOR._ev(r).get("version") or "") == ver
             and (str(r.get("status") or "").strip().lower() == "pass" or FJ.door_minus_design(DOOR._ev(r)))]                # as publicdoor.judge_ready reads it
+    from whatifs import smallproof as SMP
+    good = good or [r for r in SMP._exams(role) if SMP.counts(role, r)]      # row 25: a small proof stands on it, so no newer model moves it for nothing
     return [{"proof": "film_judge", "version": ver}] if good else []
 
 def _proof_inr(role):
@@ -458,8 +460,8 @@ def _fell(role, old, new, proofs):
     a later job that starts the new proof by itself will read - and the plain words his one card carries. "" = no proof fell."""
     if not proofs or old == new: return ""
     for p in proofs: log_change(role, old, new, "proof_fell", f"the proof of {PROOFS[role][1]} was made on {old}; on {new} it must be made again", json.dumps(p, sort_keys=True))
-    return (f" What it means: {PROOFS[role][1]} was proven on {old}, so no Short or video is made until it is proven on {new}. That is one run of 'Calibrate the film judge' "
-            f"on GitHub (Actions; form D, mode {PROOFS[role][2]}), at most Rs {_proof_inr(role):.0f}; the pipeline does not start it by itself yet.")
+    return (f" What it means: {PROOFS[role][1]} was proven on {old}, so no Short or video is made until it is proven on {new}. The pipeline does that by itself within a day: "
+            "the new model must catch two planted faults, at most Rs 60. You are told how it went.")
 
 def propose(role, old, new, found=None):
     """A newer model for a role is a CANDIDATE, never a switch (step 7): TEXT_MODEL_STATE[role] starts its walk price -> canary -> probation ->
@@ -1015,6 +1017,7 @@ def canary_verdict(rows):
     if rows and all(r.get("kind") == "mech" and r.get("only") for r in rows): return "PASS" if all(r.get("ok") is True for r in rows) else "FAIL"      # step 16: voice / picture
     planted_ok = [r.get("named") for r in rows if r.get("kind") == "planted"] == ["whole"]
     if not planted_ok: return "VOID"
+    if any(r.get("kind") == "mech" and r.get("weather") and r.get("ok") is not True for r in rows): return "VOID"      # 24 Dec 2026: a call the weather or our own money stopped says nothing about the model; it is tested again
     mrows = [r for r in rows if r.get("kind") == "mech"]; mech = bool(mrows) and all(r.get("ok") is True for r in mrows)
     lk = [r for r in rows if r.get("kind") == "look"]; wins = sum(1 for r in lk if r.get("named") in ("cand", "same"))
     n = 2 * len([r for r in mrows if not r.get("watch")])        # RULINGS_U2c 4.5 (U2h 4.5: only tasks that HAVE looks): the bar of a role with fewer than six looks comes from its MECHANICAL rows, never from the look rows present
@@ -1121,7 +1124,7 @@ def reject(role, cand, rows):
     if v == "VOID":
         tries = int(s.get("tries") or 0) + 1; _put(role, tries=tries, state="canary" if tries < 2 else "void")
         if tries >= 2:
-            NT.send("watch_blind", f"The shadow test of {cand} for {role} could not judge twice: its judge missed the planted reply. {role} keeps "
+            NT.send("watch_blind", f"The shadow test of {cand} for {role} could not judge twice: an answer did not come, or its judge missed the planted reply. {role} keeps "
                     f"{s.get('cur') or 'its model'}; a newer model starts a new test.", default=f"{role} keeps its model", dedupe_key=f"drift|void|{role}|{cand}")
         return v
     _put(role, state="rejected", rejected=sorted(set(s.get("rejected") or []) | {cand}))
@@ -1173,7 +1176,7 @@ def weather(err):
     """Step 14: True for a failure that is the provider's weather, not the model's drift: the HTTP codes of WEATHER and any 5xx as models.py
     raises them ("Claude 529: ...", "Gemini 503: ..."), a time-out or a connection error. report_failure counts none of them; a closing look's
     mechanical row that met one is VOID (RULINGS_U3a K2)."""
-    if isinstance(err, (TimeoutError, ConnectionError)) or any(w in type(err).__name__ for w in ("Timeout", "ConnectionError")): return True
+    if isinstance(err, (TimeoutError, ConnectionError)) or any(w in type(err).__name__ for w in ("Timeout", "ConnectionError", "NoRoom")): return True      # NoRoom (24 Dec 2026): our own money stopped the order
     m = re.match(r"(?:Claude|Gemini) ([1-5]\d\d)\b", str(err))
     return bool(m) and (int(m.group(1)) in WEATHER or 500 <= int(m.group(1)) <= 599)
 

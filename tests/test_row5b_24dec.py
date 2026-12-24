@@ -61,6 +61,6 @@ def test_a_scripts_like_must_point_back_and_never_stands_beside_same():
     x.update(like=2, same=1); y = ST.shots(ST.read(raw))[n - 1]; assert y["same"] == 1 and "like" not in y      # it starts from that very picture: nothing is drawn
 
 def test_the_giant_of_film_two_keeps_one_size():
-    """Among the houses he is drawn from the picture before him that shows him among them; the last picture is his own house of the first one, at night."""
-    st = ST.read(json.loads(ST._file(os.path.join("first", "hundred-feet-tall.json")))); assert {k: ST.like(st, k) for k in ST.pictures(st) if ST.like(st, k)} == {10: 2, 15: 10, 17: 1}
-    for k in (10, 15, 17): assert len(SP.picture_words(st, k, short=True)) <= SK.text_most("pic_google") and "second reference picture" in SP.picture_words(st, k, short=True)
+    """Version 10: his head in the clouds is drawn from the first picture (the same roof on the same curls), his sneeze and his palm from that one, beside Lily who is no bigger than his nose; the last row IS the first picture."""
+    st = ST.read(json.loads(ST._file(os.path.join("first", "hundred-feet-tall.json")))); assert {k: ST.like(st, k) for k in ST.pictures(st) if ST.like(st, k)} == {2: 1, 5: 2, 11: 2}
+    for k in (2, 5, 11): assert len(SP.picture_words(st, k, short=True)) <= SK.text_most("pic_google") and "second reference picture" in SP.picture_words(st, k, short=True)

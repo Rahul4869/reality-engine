@@ -18,8 +18,10 @@ def _run_at(monkeypatch, setting, hh, mm):
     """A run's Sheet at hh:mm India time on Wed 18 Nov 2026: a decision of the run is open and the run's own tick has run (as a run does)."""
     T = dt.datetime(2026, 11, 18, hh, mm, tzinfo=NT.IST)
     monkeypatch.setattr(core, "now_utc", lambda: T.astimezone(dt.timezone.utc))      # the clock the sweep reads to plant the next India day
+    setting("CARD_ASK_DAYS", "0")      # the planted day lies in November and the age of a card is counted on the real clock (row 6a, 24 Dec 2026): it would have lapsed before it was said
     setting("TWO_SCREENS_ON", "TRUE"); bodies = _wire(monkeypatch); _mailbox(monkeypatch); _window(False)
-    NT.send("budget", "A decision of the run.", [("Pick A", "PICK A")], episode="EP234", default="A is used", expires_h=72, dedupe_key="run|EP234")
+    card = NT.send("budget", "A decision of the run.", [("Pick A", "PICK A")], episode="EP234", default="A is used", expires_h=72, dedupe_key="run|EP234")
+    core.store().update("Owner_Actions", "id", card, {"delivered_at": ""})      # nothing told him of it yet: a card that had its own push today is not said again by the evening list (24 Dec 2026, digests._due_again)
     DG.tick(now=T); DG.needs_tick(now=T)
     return bodies
 

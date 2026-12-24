@@ -17,7 +17,7 @@ HOW = {"soft": lambda u: u * u * (3 - 2 * u), "land": lambda u: 1 - (1 - u) ** 4
 SHADOW = 0.3                    # how dark a piece lies on its ground when its file says nothing
 _NAME, _GROUND = re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.png"), re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.(?:png|jpg)")
 
-def file(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
+def file(name): return name if os.path.isabs(name) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
 def cuts(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "cuts", name + ".json")
 
 @functools.lru_cache(maxsize=64)
@@ -135,9 +135,9 @@ def still(lay, base, out, t=0.0):
     return out
 
 def pipe(out, fps=30):
-    """ffmpeg, waiting for the film's pictures one after the other."""
+    """ffmpeg, waiting for the pictures of a shot one by one."""
     import subprocess
-    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
 
 def film(lay, base, secs, planned, out, fps=30):
     """The shot as a clip of `secs` seconds; its keys were written for `planned` seconds."""

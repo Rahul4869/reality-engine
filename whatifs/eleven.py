@@ -13,12 +13,12 @@
 # ElevenLabs' own v4 page (best practices): audio tags [whispers] [sighs] [exhales] [curious] [excited] [laughs] ...; "Capitalization increases
 # emphasis"; no SSML. Only those tags are written (TAGS_USED); pace stays the pipeline's own pauses (the schema has no speed).
 from __future__ import annotations
-import difflib, hashlib, io, json, math, os, re, subprocess, threading
+import datetime as dt, difflib, hashlib, io, json, math, os, re, subprocess, threading
 import numpy as np
-from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, now_utc, iso, store, set_setting, safe_append, flush_costs, DEFAULTS
+from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, now_utc, iso, parse_iso, store, set_setting, safe_append, flush_costs, DEFAULTS
 
 SR = 24000
-TTS = {"v4": "elevenlabs/tts/eleven-v4", "turbo": "elevenlabs/tts/eleven-v4-turbo"}      # the pinned stand-by ids (the live listing is read first: model_id)
+TTS = {"v4": "elevenlabs/tts/eleven-v4", "turbo": "elevenlabs/tts/eleven-v4-turbo"}      # the models that speak: pinned (model_id)
 SFX = "elevenlabs/sound-effects/v3"
 MUSIC = "elevenlabs/music/v2.5"
 TEXT_MAX = 5000                                         # the schema's maxLength of `text`
@@ -97,23 +97,25 @@ def sound_on():
 # ---------------------------------------------------------------- the model, found live
 _LIVE = {}
 def model_id(kind=None):
-    """The endpoint of the voice model `kind` ('v4' | 'turbo'; None = his pick, cell ELEVEN_MODEL): the newest such ElevenLabs model active on fal's
-    listing (read once a process), else the pinned stand-by (TTS)."""
+    """The endpoint of the voice model `kind` ('v4' | 'turbo'; None = his pick, cell ELEVEN_MODEL): always the pinned one (TTS). ONE VOICE (24 Dec
+    2026): a newer version is another voice to the ear, so it never speaks by itself - he is told once that it exists (newer)."""
     f = _forced(); kind = str(kind or (f[1] if f and f[1] else "") or S("ELEVEN_MODEL") or "v4").strip().lower()
-    kind = "turbo" if kind == "turbo" else "v4"
-    if FAKE: return TTS[kind]
-    if kind not in _LIVE:
-        try:
-            from whatifs import scout as SC
-            h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
-            ms = SC._get(f"{SC.FAL}/models", [("q", "elevenlabs"), ("limit", "50")], h).get("models") or []
-            pat = re.compile(r"^elevenlabs/tts/eleven-v(\d+(?:\.\d+)?)" + ("-turbo$" if kind == "turbo" else "$"))
-            c = [(float(pat.match(m["endpoint_id"]).group(1)), m["endpoint_id"]) for m in ms if pat.match(str(m.get("endpoint_id") or ""))
-                 and str((m.get("metadata") or {}).get("status") or "active") == "active"]
-            _LIVE[kind] = max(c)[1] if c else TTS[kind]
-        except Exception as e:
-            log(f"the ElevenLabs voice models were not read on fal's listing ({scrub(e)[:120]}) - {TTS[kind]} is used", "WARN"); _LIVE[kind] = TTS[kind]
-    return _LIVE[kind]
+    return TTS["turbo" if kind == "turbo" else "v4"]
+
+def newer():
+    """ONE VOICE: does fal's listing hold a newer version of the voice model in use? ONE plain line for each version, read or not (called by the weekly tool scout). Never raises."""
+    if FAKE: return ""
+    try:
+        from whatifs import scout as SC, notify as NT
+        pat = re.compile(r"^elevenlabs/tts/eleven-v(\d+(?:\.\d+)?)(-turbo)?$"); mine = pat.match(model_id())
+        h = {"Authorization": f"Key {env('FAL_KEY')}"} if env("FAL_KEY") else {}
+        ms = SC._get(f"{SC.FAL}/models", [("q", "elevenlabs"), ("limit", "50")], h).get("models") or []
+        got = [m_.group(1) for m in ms for m_ in [pat.match(str(m.get("endpoint_id") or ""))] if m_ and m_.group(2) == mine.group(2) and str((m.get("metadata") or {}).get("status") or "active") == "active"]
+        v = max(got, key=float, default="0"); key = f"newer_voice|{v}"
+        if float(v) <= float(mine.group(1)) or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
+        return NT.send("voice_month", f"The maker of your films' voice has a newer version of it (version {v}). Nothing changes: your films keep version {mine.group(1)}, the voice you picked by ear. "
+                       "Nothing for you to do.", tier="week", dedupe_key=key) or key
+    except Exception as e: log(f"the ElevenLabs voice models were not read on fal's listing ({scrub(e)[:120]})", "WARN"); return ""
 
 def _schema_input(mid):
     """The input properties of `mid` on fal's listing ({} offline or when it cannot be read)."""
@@ -160,6 +162,44 @@ def _gone(out, alt):
     if _GONE.get("of") is not store(): _GONE.clear(); _GONE["of"] = store()      # this job's store: never another job's (or another test's), as _slow
     _GONE.update({v: alt for v in out})
 
+# ONE VOICE (24 Dec 2026, the steady recipe): a refusal is often a passing error, and another voice is HEARD. So a Short waits for its voice (shorts2.VOICE_WAIT_H) for three days; only then the next one speaks, and it stays.
+REFUSED_D, REFUSED_GAP_H = 3, 48      # days a refused voice is waited for; a refusal so many hours after the one before it (a pause, one passing error long ago) begins the three days anew
+def _out():
+    """What cell SHORT_VOICE_OUT holds: {a refused voice: [its first refusal, its last]} while it is waited for, {a figure's voice: the one that took its place for good}."""
+    try: d = json.loads(S("SHORT_VOICE_OUT") or "{}"); return d if isinstance(d, dict) else {}
+    except ValueError: return {}
+
+def _out_put(d): set_setting("SHORT_VOICE_OUT", json.dumps(d, separators=(",", ":")) if d else "")
+
+def _waits(voice):
+    """The seller refused a Short's voice just now: is it still waited for? The refusal is noted. False = three days are over, or its stand-in spoke in this job already."""
+    if spoken(voice) != voice: return False
+    now = now_utc()
+    with _CARD:
+        d = _out(); was = [parse_iso(x) for x in d[voice]] if isinstance(d.get(voice), list) else []
+        first = was[0] if len(was) == 2 and all(was) and now - was[1] <= dt.timedelta(hours=REFUSED_GAP_H) else now
+        d[voice] = [iso(first), iso(now)]; _out_put(d)
+    return now - first < dt.timedelta(days=REFUSED_D)
+
+def _heard(voice):
+    """It spoke: its refusals before are forgotten."""
+    if isinstance(_out().get(voice), list):
+        with _CARD: d = _out(); d.pop(voice, None); _out_put(d)
+
+def _stays(out, alt, only):
+    """After the three days `alt` spoke for out[0]: it keeps the place, and nothing goes back by itself - the Shorts' own voice in his cell SHORT_VOICE_D (when that names the refused one), a figure's in SHORT_VOICE_OUT."""
+    with _CARD:
+        d = _out(); d.pop(out[0], None)
+        if only == "figure": d[out[0]] = alt
+        _out_put(d)
+        from whatifs import looks as LK
+        kind, name = LK.voice_pick()
+        if only != "figure" and voice_name(name) == out[0]: set_setting("SHORT_VOICE_D", f"{kind}|{alt}")
+
+def figure_voice(name):
+    """A story figure's voice: `name`, or the one that took its place for good."""
+    alt = _out().get(name); return alt if isinstance(alt, str) and alt in LASTING else name
+
 def resolve(name, mid, notes=None):
     """The voice `name`: a lasting one, or one the model lists; else its stand-in (a Default voice fal no longer lists: the lasting one that follows it) -
     a note and the card, never a failure."""
@@ -183,8 +223,8 @@ def voice_card(out, alt, short, episode=None, listed=True):
     try:
         from whatifs import notify as NT
         whose = "a figure in your story Shorts" if short == "figure" else "your Shorts" if short else "your long videos"; why = " ElevenLabs ends its old voices on 31 December 2026." if voice in ENDS else ""
-        what = f"ElevenLabs did not take {voice}, the voice of {whose}." if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
-        did = f"{alt} speaks for {whose} instead" + (f" ({also} was refused too)" if also else "") if alt else (f"{also} {'were' if len(out) > 2 else 'was'} refused too" if also else "no other voice is left") \
+        what = f"ElevenLabs did not take {voice}, the voice of {whose}" + (f", for {REFUSED_D} days." if short else ".") if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
+        did = ("from now on " if short else "") + f"{alt} speaks for {whose} instead" + (f" ({also} was refused too)" if also else "") if alt else (f"{also} {'were' if len(out) > 2 else 'was'} refused too" if also else "no other voice is left") \
             + f", so {'the Short waits and is tried again' if short else 'the video keeps the stand-by voice'}"
         tap = ([(f"Keep {alt}", f"VOICE {alt}")] if alt else []) + [(f"Use {v}", f"VOICE {v}") for v in SHORT_PICKS if v != alt and v not in out] if short and short != "figure" else []
         with _CARD:                                                    # the requests of one narration run side by side: the first writes the card, the next find it open
@@ -193,6 +233,12 @@ def voice_card(out, alt, short, episode=None, listed=True):
                            episode=episode, tier="now", default=f"{alt} speaks" if alt else "it is tried again", expires_h=24 * 7,
                            dedupe_key=f"voice_refused|{'figure' if short == 'figure' else 'short' if short else 'long'}|{voice}" + ("" if alt else "|nobody"))
     except Exception as e: log(f"the card about the voice {voice} was not written: {scrub(e)[:120]}", "WARN"); return ""
+
+def _took(out, alt, only, episode):
+    """`alt` spoke for the refused voices `out`: known for the rest of the job, kept for good (a Short), and told."""
+    _gone(out, alt)
+    if only: _stays(out, alt, only)
+    voice_card(out, alt, only, episode)
 
 def _voice_answer(row, choice):
     """His tap on that card: the Shorts speak in the voice he named from the next one on (cell SHORT_VOICE_D, its voice kind kept)."""
@@ -417,8 +463,9 @@ def spoke(seed):
     except Exception as e: log(f"the voice's month line was not written: {scrub(e)[:120]}", "WARN"); return ""
 
 def usd_1k(mid):
-    """USD per 1,000 characters of the voice model `mid` (price cells from fal's pages)."""
-    return S("PRICE_ELEVEN_TURBO_USD_1K", float) if "turbo" in str(mid) else S("PRICE_ELEVEN_V4_USD_1K", float)
+    """USD per 1,000 characters of the voice model `mid`: the price cells from fal's pages, at today's price (scout.moved)."""
+    from whatifs import scout as SC
+    return (S("PRICE_ELEVEN_TURBO_USD_1K", float) if "turbo" in str(mid) else S("PRICE_ELEVEN_V4_USD_1K", float)) * SC.moved(mid)
 
 def chars(seconds):
     """Characters of `seconds` of narration: WPM_ESTIMATE words a minute, ELEVEN_CHARS_PER_WORD characters a word (the tags inside the margin)."""
@@ -447,7 +494,7 @@ def short_unheard(ep, tries):
         key = f"voice_short|{now_utc().strftime('%Y-%m')}"
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return ""
         from whatifs import notify as NT
-        return NT.send("voice_month", f"The voice of your Shorts could not be reached in {tries} tries over two days, so one Short was set aside: no other voice spoke it, "
+        return NT.send("voice_month", f"The voice of your Shorts could not be reached in {tries} tries over three days, so one Short was set aside: no other voice spoke it, "
                        "and its place is made again. Nothing for you to do.", tier="week", dedupe_key=key)
     except Exception as e: log(f"the line about {ep}'s voice was not written: {scrub(e)[:120]}", "WARN"); return ""
 
@@ -529,13 +576,13 @@ def _slow():
     job, so a slow service costs a video one wait, never one a request (Google's voice and the code-made bed are the stand-bys, whole)."""
     return _SLOW["at"] is not None and _SLOW["of"] is store()      # this job's store: never another job's (or another test's) mark
 
-def _call(mid, args):
+def _call(mid, args, usd=0.0):
     """fal_run (the pipeline's one fal client, FAL_KEY), or the offline stand-in shaped like the schema's reply. A time-out marks the job slow."""
     from whatifs.media import FalUnsettled
     try:
         if FAKE: return _fake(mid, args)
-        from whatifs.media import fal_run
-        return fal_run(mid, args, timeout=WAIT_S)
+        from whatifs.media import fal_buy
+        return fal_buy(usd, mid, args, timeout=WAIT_S)
     except FalUnsettled:
         _SLOW.update(at=iso(), of=store()); raise
 
@@ -584,10 +631,11 @@ def _cache_put(key, a, words):
 def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False):
     """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it (the narration's purse when one is given: no Sheet read); bounded
     tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is no try: the next one is asked (stand_in: a long video's ONE stand-in, a
-    Short's next of the three) and he gets the card (voice_card); a refused request is not billed, and a Cost_Log row (provider fal) is written for
+    Short's next of the three, only once its own was refused for three days: _waits) and he gets the card (voice_card); a refused request is not billed, and a Cost_Log row (provider fal) is written for
     every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept). only=True (a Short,
     item 874): its own voice - a listing that does not name it is not believed, and no failure but a refusal gives it to another voice."""
     from whatifs.media import FalUnsettled
+    from whatifs.governor import NoRoom
     voice = spoken(voice_name(voice) if only else resolve(voice, mid, notes))
     stab = S("ELEVEN_STABILITY", float)
     hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
@@ -602,25 +650,28 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             if (a or out) and purse.stop.is_set(): raise ElevenFailed("an earlier request of this narration failed: nothing more is sent")
             if purse.sent >= purse.cap: raise ElevenFailed(f"the narration reached its bound of {purse.cap} ElevenLabs requests")
             purse.sending()
-        try: j = _call(mid, args)
+        try: j = _call(mid, args, usd)
+        except NoRoom as e: raise ElevenRefused(str(e))
         except FalUnsettled as e:
             cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="unsettled"); raise ElevenFailed(f"ElevenLabs on fal: {scrub(e)[:200]}")
         except Exception as e:
             last = e; s = str(e)
-            named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice asks the next one too: refused requests are free, and if it speaks the same words the voice was the reason
+            named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice counts too: refused requests are free, and if the next one speaks the same words after the three days, the voice was the reason
             if named and re.search(r"\b(400|401|403|404|422)\b|fal failed", s) or only and re.search(r"\b(400|404|422)\b", s):
+                if only and not out and _waits(voice): raise ElevenFailed(f"ElevenLabs refused voice {voice}: the Short waits for it, {REFUSED_D} days at most ({scrub(e)[:120]})")
                 out.append(voice); alt = stand_in(out, only)
                 if not alt: break
                 msg = f"ElevenLabs refused voice {voice}: {alt} speaks"; voice = alt; args["voice"] = _voice_id(voice); log(msg, "WARN", episode)
                 if notes is not None: notes.append(msg)
                 hit = _cache_get(_cache_key(episode, mid, _voice_id(voice), text, stab, seed))
-                if hit is not None: _gone(out, voice); voice_card(out, voice, only, episode); return hit[0], [tuple(x) for x in hit[1]], True
+                if hit is not None: _took(out, voice, only, episode); return hit[0], [tuple(x) for x in hit[1]], True
                 continue
             if re.search(r"\b(400|401|403|404|422)\b", s): break             # a refused request: the same request cannot do better
             a += 1; log(f"ElevenLabs voice request failed (try {a}): {scrub(e)[:200]}", "WARN", episode); continue
         cost("eleven_tts", "fal", len(text), usd, episode, model=mid, basis="characters")
         if purse is not None: purse.add(usd)
-        if out: _gone(out, voice); voice_card(out, voice, only, episode)
+        if out: _took(out, voice, only, episode)
+        elif only: _heard(voice)
         url = ((j or {}).get("audio") or {}).get("url")
         if not url: raise ElevenFailed("ElevenLabs on fal answered with no audio")
         words = word_list((j or {}).get("timestamps"))
@@ -798,7 +849,7 @@ def _buy(kind, mood, bucket, seed, sr):
     args = ({"prompt": MOOD[mood], "music_length_ms": int(bucket * 1000), "force_instrumental": True, "output_format": "pcm_48000"} if kind == "music"
             else {"text": SOUND[kind], "duration_seconds": float(bucket), "prompt_influence": 0.5, "output_format": "pcm_48000"})
     item = "eleven_sound_music" if kind == "music" else "eleven_sound_sfx"
-    try: j = _call(mid, args)
+    try: j = _call(mid, args, usd)
     except FalUnsettled as e: cost(item, "fal", bucket, usd, seed, model=mid, basis="unsettled"); log(f"the {kind} was not fetched ({scrub(e)[:120]})", "WARN"); return None
     except Exception as e: log(f"the {kind} was not bought ({scrub(e)[:160]})", "WARN"); return None
     cost(item, "fal", bucket, usd, seed, model=mid, basis="minutes" if kind == "music" else "seconds")

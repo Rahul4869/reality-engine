@@ -638,16 +638,20 @@ function healthState() {      // green ONLY when runs were read, the reading is 
   if (!(age <= 3 * H)) return { k: "old", runs, head: "Reading is old", line: "Health: last read " + ago(S.generated_at) + " - too old to call fine", note: "No newer reading has arrived. This is not a green light.", tag: "Not read", cls: "low", light: "off" };
   return { k: "ok", runs, head: "Every run fine", line: "Health: every recent run is fine", note: "", tag: "OK", cls: "high", light: "" };
 }
+// 24 Dec 2026: nothing there runs any more, so nothing there can tell him: the page says it itself, from the hour of its last reading
+const stands = () => Date.now() - new Date(S.generated_at || "").getTime() > 3 * H ? "Your pipeline stands still: its last reading came " + ago(S.generated_at) + ". No film is made or posted until it runs again. The outside clock tries to start it every 10 minutes." : "";
 const balRows = () => (((S.balances || {}).rows) || []).filter(b => b && typeof b === "object");
 function status() {           // ONE word for the whole business: PROBLEM, PAUSED, NEEDS YOU or RUNNING (colour + icon + word)
-  const e = S.engine || {}, hs = healthState(), al = S.alarms || [];
+  const e = S.engine || {}, hs = healthState(), al = (S.alarms || []).filter(a => !a.hushed), needs = Array.isArray(S.needs) ? S.needs.filter(x => !ruled[x.id]) : null;      // an alarm that mostly heals by itself is no PROBLEM on its first day: it stands under "For your information"
   const open = (S.docket || []).filter(c => !ruled[c.id]).length, empty = balRows().filter(b => b.state === "EMPTY"), low = balRows().filter(b => b.state === "LOW");
-  if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: plural(al.length, "alarm") + " open - read " + (al.length > 1 ? "them" : "it") + " below." };
+  if (stands()) return { k: "bad", word: "PROBLEM", icon: "alert", line: stands() };
+  if (al.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: (al[0].name ? al[0].name + (al.length > 1 ? " and " + (al.length - 1) + " more" : "") : plural(al.length, "alarm") + " open") + " - read " + (al.length > 1 ? "them" : "it") + " below." };
   if (empty.length) return { k: "bad", word: "PROBLEM", icon: "alert", line: `${empty[0].name} has no money left: new videos wait until you recharge it.` };
   if (hs.k === "bad") return { k: "bad", word: "PROBLEM", icon: "alert", line: "A run of the pipeline failed. Health, under More, says which." };
   if (e.status === "paused") return { k: "paused", word: "PAUSED", icon: "pause", line: "Nothing new is made or released until you resume." };
   if (!S.engine) return { k: "none", word: "NO DATA", icon: "dash", line: "The pipeline has not sent its state yet." };
-  const n = open + low.length;
+  if (needs && needs.length) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: "First: " + needs[0].title + (needs.length > 1 ? " (and " + (needs.length - 1) + " more below)" : "") };      // the same list as below, its first card by name
+  const n = needs ? 0 : open + low.length;
   if (n) return { k: "needs", word: "NEEDS YOU", icon: "bell", line: (n === 1 ? "One thing waits" : n + " things wait") + " for you below. Each has a safe default." };
   return { k: "ok", word: "RUNNING", icon: "check", line: "Videos are being made and released on schedule." };
 }
@@ -668,7 +672,7 @@ function statusCard() {        // the status strip: pill and Pause on one row, h
   return `<div class="card status">
     <div class="head"><span class="pill ${st.k}" role="status">${ICON[st.icon]}${st.word}</span>
       ${S.engine ? `<button class="btn ${paused ? "good" : "ghost"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button>` : ""}</div>
-    ${st.k === "ok" || st.k === "needs" ? "" : `<p class="line">${esc(st.line)}</p>`}
+    ${st.k === "ok" || st.k === "needs" && !Array.isArray(S.needs) ? "" : `<p class="line">${esc(st.line)}</p>`}
     <p class="fact"><i class="light ${hs.light}" aria-hidden="true"></i><span>${esc(hs.line)}</span> <span class="tag ${hs.cls}">${hs.tag}</span></p>
     ${hs.note && hs.k !== "ok" ? `<p class="small muted" style="margin:0">${esc(hs.note)}</p>` : ""}
     <p class="fact muted">${nextLine}</p>
@@ -954,7 +958,7 @@ function homeHealth() {      // JOB 23: Home shows health only when it is NOT a 
     <button class="lrow" data-go="settled" data-anchor="status"><span class="lt"><b>Health and controls</b><small>${paused ? "Resume is here" : "Which run, and what was read"}</small></span>${ICON.right}</button></div></div>`;
 }
 function partHome() {
-  if (FIVE()) return needsPart() + homeHealth() + tilesPart() + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry: kept word for word</small></span>${ICON.right}</button></div>`;      // JOB 23: the list, the information lines, four tiles; writing one tap away (the status card, Pause with it, heads Health and controls in Settled: the picture's Home)
+  if (FIVE()) return (stands() ? `<div class="blk"><div class="card status"><div class="case-top"><span class="tag neg">${ICON.alert}Problem</span></div><p class="line">${esc(stands())}</p></div></div>` : "") + needsPart() + homeHealth() + tilesPart() + `<div class="blk b-lines"><button class="lrow" data-go="settled" data-anchor="box"><span class="lt"><b>Write to the pipeline</b><small>An idea, a wish, a worry: kept word for word</small></span>${ICON.right}</button></div>`;      // JOB 23: the list, the information lines, four tiles; writing one tap away (the status card, Pause with it, heads Health and controls in Settled: the picture's Home)
   return `<div class="blk b-status">${statusCard()}</div>` + alarmPart() + glancePart() + needsPart() + homeLines();
 }
 
@@ -1062,6 +1066,7 @@ function partMoney() {
       <div class="row small"><span class="muted">${capv && spent != null ? Math.round(pct) + "% used" : ""}</span><span class="muted">${capv && spent != null ? inr(Math.max(0, capv - spent)) + " left" : ""}</span></div>
       ${[mp.length ? "" : m.all_in_line, m.reserve_line].filter(Boolean).map(x => `<p class="small muted">${esc(x)}</p>`).join("")}
       ${m.whole ? `<p class="small" style="margin:6px 0 0">${esc(m.whole)}</p>` : ""}
+      ${m.first_try ? `<p class="small muted" style="margin:6px 0 0">${esc(m.first_try)}</p>` : ""}
       ${legend ? `<details class="inline" data-fold="lines" ${opened.has("lines") ? "open" : ""}><summary>Where it went ${ICON.down}</summary><div class="legend">${legend}</div></details>` : ""}</div>${all}</div>
     <div class="blk">${balancesBlock()}</div><div class="blk">
     ${keys && keys.name ? `<div class="card"><div class="row"><div><span class="small muted">${ICON.key} Next key that ends</span><h3 style="margin:4px 0">${esc(keys.name)}</h3><p class="small muted">${esc(keys.renew || "")}</p></div>

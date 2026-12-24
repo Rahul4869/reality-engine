@@ -93,7 +93,7 @@ def test_v1_no_new_secret_workflow_line_plan_or_sign_up_words():
                     t = open(os.path.join(dp, f), encoding="utf-8", errors="replace").read()
                     assert "ELEVENLABS_KEY" not in t and "ELEVEN_PLAN" not in t, os.path.join(dp, f)
     src = open(os.path.join(root, "whatifs", "eleven.py"), encoding="utf-8").read()
-    assert "fal_run(mid, args" in src and "api.elevenlabs.io" not in src and "sign up" not in src.lower() and "subscription" not in src.lower()
+    assert "fal_buy(usd, mid, args" in src and "api.elevenlabs.io" not in src and "sign up" not in src.lower() and "subscription" not in src.lower()
     assert not any(k.startswith("ELEVENLABS") for k in core._SECRET_ENVS) if hasattr(core, "_SECRET_ENVS") else True
 
 
@@ -181,7 +181,8 @@ def test_v1_a_missing_or_refused_voice_gets_its_stand_in_and_a_note(tmp_path, fa
     try:
         EL.speak("The Moon falls.", "BROKEN-voice", EL.TTS["v4"], 7, episode="EPEL3B", notes=notes)
         assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)] and any("refused" in x for x in notes); fal.clear(); EL._GONE.clear()
-        voice_of(script("A"), "SHEL3B", tmp_path)      # MOVED BY DESIGN (LASTING VOICES, 22 Dec 2026): a Short whose voice the seller REFUSES is spoken by the next of the three; before, by nobody
+        from tests.test_lasting_voices_22dec import refused
+        refused("BROKEN-voice"); voice_of(script("A"), "SHEL3B", tmp_path)      # MOVED BY DESIGN (LASTING VOICES, 22 Dec 2026): a Short whose voice the seller REFUSES is spoken by the next of the three; before, by nobody. ONE VOICE (24 Dec 2026): ... once it was refused for three days
         assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)]
     finally: E2._LIVE.pop("v:" + EL.TTS["v4"], None)
 

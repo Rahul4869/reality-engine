@@ -27,9 +27,14 @@ def clean_meta(title, description, tags):
         seen.add(g.lower()); out.append(g); total += cost
     return t, d, out
 
+FAKE_SESSION = "https://www.googleapis.com/upload/youtube/v3/videos?offline="      # the stand-in's session address: under UP, as a real one
+
 def _resume_point(loc, size):
     """Ask an open resumable-upload session how much it has. ('done', video_id) | ('at', bytes_received) | ('unknown', None) (PATCH1 B3: the question
-    itself was lost on the network - the session may hold a whole video, so it is asked again, never replaced) | None (session unusable: start a new one)."""
+    itself was lost on the network, or the answer says neither - the session may hold a whole video, so it is asked again, never replaced) | None: a plain
+    "gone" (404, 410), the ONE answer that lets a new session begin (24 Dec 2026: a 503 to this question put a second copy of one film on the channel)."""
+    if loc.startswith(FAKE_SESSION):                    # offline: the stand-in keeps what was sent
+        vid = loc[len(FAKE_SESSION):]; return ("done", vid) if _fake_get("youtube", vid) else ("at", 0)
     try:
         r = requests.put(loc, headers={"Authorization": gheaders()["Authorization"], "Content-Length": "0", "Content-Range": f"bytes */{size}"}, timeout=60)
     except requests.RequestException: return ("unknown", None)
@@ -38,7 +43,7 @@ def _resume_point(loc, size):
         except Exception: return ("done", None)          # JOB 19 (3): a finished upload whose answer holds no id is DONE, id unknown - never "start a new one"
     if r.status_code == 308:
         rng = r.headers.get("Range"); return ("at", int(rng.split("-")[1]) + 1 if rng else 0)
-    return None
+    return None if r.status_code in (404, 410) else ("unknown", None)
 
 def yt_body(title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, privacy=None, category=None):
     """v12 V2c-b2: the whole request body of a YouTube upload, built WITHOUT a network call - the upload sends exactly this, in real and in offline
@@ -136,6 +141,25 @@ def _ledger_add(vid, kind, file_sha, script_sha, now=None):
             from whatifs import notify as NT; NT.send("ledger_miss", f"The upload of {vid} went through, but its row on the upload ledger was not written: the guard against posting the same file twice does not know it. Nothing to tap.", tier="now", dedupe_key=f"ledger|{vid}")      # RUL-U1c C3: never only a log line
         except Exception as x: log(f"upload ledger: the owner row for {vid} was not sent ({x})", "ERROR")
 
+def _ledger_open(kind, file_sha, script_sha, size, loc, now=None):
+    """24 Dec 2026: the address of an upload stands on the ledger BEFORE its first byte leaves, so a job killed in the middle is asked for by the next one
+    (`orphan`). Returns the row's mark. A row that cannot be written raises: no byte leaves."""
+    mark = f"{UNKNOWN_UP} {size} {loc}"
+    store().append(LEDGER, [{"ts": iso(now or now_utc()), "yt_id": mark, "kind": kind, "file_sha": file_sha, "script_sha": script_sha, "public_at": ""}]); return mark
+
+def _ledger_done(mark, vid, kind, file_sha, script_sha, now=None):
+    """The upload went through: its own row names the video now; no such row = a new one. Never raises (as `_ledger_add`)."""
+    try:
+        if mark and store().update(LEDGER, "yt_id", mark, {"yt_id": vid}): return
+    except Exception as e: log(f"upload ledger: the row of {vid} was not settled ({scrub(e)[:120]}): it gets one of its own", "WARN")
+    _ledger_add(vid, kind, file_sha, script_sha, now)
+
+def _ledger_drop(mark):
+    """YouTube refused these bytes, or the session is gone with nothing whole in it: no film came of that upload, its row is settled. Never raises."""
+    try:
+        if mark: store().update(LEDGER, "yt_id", mark, {"yt_id": ""})
+    except Exception as e: log(f"upload ledger: a refused upload's row was not settled ({scrub(e)[:120]}): the next run asks its session", "WARN")
+
 ORPHAN_H = 72          # PATCH1 B4 (M7-cut): how old (hours) an upload no row holds may be and still be adopted instead of uploaded again
 UNKNOWN_UP = "upload_unknown"          # PATCH2 P1: the yt_id word of a ledger row whose upload may or may not have reached YouTube: "upload_unknown <bytes> <session>"
 
@@ -167,28 +191,35 @@ def orphan(script_sha, kind="long", now=None):
 def _fake_uploads():
     d = os.path.join(WORK, "_platform"); fs = sorted(os.listdir(d)) if os.path.isdir(d) else []
     ids = [f[len("youtube_"):-len(".json")] for f in fs if f.startswith("youtube_") and f.endswith(".json")]
-    return [(v, ((_fake_get("youtube", v).get("sent") or {}).get("snippet") or {}).get("title"), "") for v in ids]
+    return [(v, ((_fake_get("youtube", v).get("sent") or {}).get("snippet") or {}).get("title"), _fake_get("youtube", v).get("at") or "") for v in ids]
 
 def on_channel(title, since=None):
     """The id of the newest of the channel's last 50 uploads with exactly this title that no record holds ("" = none): for a Short whose run died between the
     upload and every record of it (release._look_for). since = when that run began: an older upload is not it (ten minutes are allowed for the clocks).
     Two reads, two quota units; the channel's own sign-in also shows its private videos. A read that fails raises: never "not there" on a guess."""
+    return unheld(title, since)[0]
+
+def uploads():
+    """The channel's last 50 uploads, newest first: [(id, title, when it was published)]. Raises when they cannot be read."""
+    if FAKE: return _fake_uploads()
+    def ask(what, **q):
+        r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
+        if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
+        return r.json()["items"]
+    pl = ask("channels", part="contentDetails", mine="true")[0]["contentDetails"]["relatedPlaylists"]["uploads"]
+    return [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)]
+
+def unheld(title, since=None):
+    """`on_channel` with the time it was published: (id, time or None), ("", None) = none."""
     want = " ".join(str(title or "").split()); st = store()
-    if not want: return ""
-    if FAKE: ups = _fake_uploads()
-    else:
-        def ask(what, **q):
-            r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
-            if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
-            return r.json()["items"]
-        pl = ask("channels", part="contentDetails", mine="true")[0]["contentDetails"]["relatedPlaylists"]["uploads"]
-        ups = [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)]
+    if not want: return "", None
+    ups = uploads()
     from whatifs.core import parse_iso
     held = {str(r.get(k)) for tab, k in (("Episodes", "yt_id"), ("Specials", "yt_id"), ("Release_Sheet", "native_id")) for r in st.rows(tab) if r.get(k)}
     for vid, t, at in ups:                                          # newest first, as YouTube lists them
         at = parse_iso(at)
-        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): return vid
-    return ""
+        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): return vid, at
+    return "", None
 
 def _ask_unknown(st, mark):
     """PATCH2 P1: ask the session an unknown upload left (`mark` = its ledger row's yt_id, "upload_unknown <bytes> <session>"). It holds the whole
@@ -220,7 +251,7 @@ class UploadIdLost(RuntimeError):
     """JOB 19 (3): YouTube said the upload is complete (200/201) but its answer holds no readable video id: the video is there, its id unknown.
     Never tried again and never uploaded a second time: held, with ONE alarm (`_upload_unknown`)."""
 
-def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None, why=None):
+def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=None, why=None, row=""):
     """PATCH2 P1: an upload gave up while its open session could not be asked - the session may hold the whole video. With the ledger on, ONE row on
     tab Upload_Hashes whose yt_id is "upload_unknown <bytes> <session>" (a long video's next run, and a Short's next release pass, asks that session first: `orphan`), then ONE alarm a
     video (pipeline_stop, key upunknown|<episode>). status = the upload body's status: PATCH2 D3 (REVIEW_P) - a copy that may be there goes public by
@@ -232,7 +263,7 @@ def _upload_unknown(path, loc, kind, fsha, script_sha, led, now=None, status=Non
             " If it is there, it may already be public." if (status or {}).get("privacyStatus") == "public" else "")
     if led:
         try:
-            store().append(LEDGER, [{"ts": iso(now or now_utc()), "yt_id": f"{UNKNOWN_UP} {os.path.getsize(path)} {loc}", "kind": kind, "file_sha": fsha, "script_sha": script_sha, "public_at": ""}])
+            if not row: _ledger_open(kind, fsha, script_sha, os.path.getsize(path), loc, now)      # row = it stands there since before the first byte
             kept = kind == "long" and bool(script_sha)               # a long EPISODE's next run asks `orphan` (episode._finish passes its script_sha); a long upload with no script (Case Files, spinoff.py) has no such look (REVIEW_P)
             kept = kept or (kind == "short" and bool(script_sha))    # PATCH2 M7: a Short's next release pass asks `orphan` too (release._youtube, kind short)
         except Exception as e: log(f"upload ledger: the row of the unknown upload of {ep} was not written ({e})", "ERROR")
@@ -314,6 +345,8 @@ def _no_notice(short):
 class WrongChannel(RuntimeError):
     """23 Dec 2026: the YouTube key opens another channel than the one Setup marked. Nothing was sent; release.py counts no try."""
 
+_REFUSED = [False]      # YouTube's last answer to channel_print was a 401: it refuses our sign-in, which is no silence
+
 def channel_print(old=False):
     """A fingerprint of the channel our YouTube key opens (old = the one G_REFRESH opens), ONE free read. None = YouTube did not say, "" = the account has
     no channel. Never the id itself: the repo and the logs are public."""
@@ -322,6 +355,7 @@ def channel_print(old=False):
         return None if v == "mute" else hashlib.sha256(str(v).encode()).hexdigest()[:16]
     try:
         r = requests.get(YT + "channels?part=id&mine=true", headers={"Authorization": "Bearer " + google_access()} if old else gheaders(), timeout=30)
+        _REFUSED[0] = r.status_code == 401
         if r.status_code != 200: return None
         it = r.json().get("items") or []
     except Exception as e:
@@ -331,9 +365,18 @@ def channel_print(old=False):
         return None
     return hashlib.sha256(str(it[0]["id"]).encode()).hexdigest()[:16] if it else ""
 
+def channel_who():
+    """The channel our YouTube key opens, by its name and its id, for his card and his Sheet alone (never a log): one free read."""
+    try:
+        if FAKE: cid, name = _fault("youtube", "channel", "ours"), _fault("youtube", "channel_name", "our channel")
+        else: it = requests.get(YT + "channels?part=snippet&mine=true", headers=gheaders(), timeout=30).json()["items"][0]; cid, name = it["id"], it["snippet"]["title"]
+        return f"the channel '{str(name)[:80]}' (its id: {cid})"
+    except Exception as e: log(f"YouTube was not asked for the channel's name: {type(e).__name__}", "WARN"); return "a channel whose name YouTube did not say"
+
 def mark_channel():
-    """Setup, or the first film: keeps the fingerprint of the channel its key opens, once. A marked channel is never changed here: the move is meant only when the cell is emptied first. With a channel's own key the old one is
-    asked too, and while it is silent nothing is marked: the new key may open the old channel. "" = marked; else what is wrong: mute, none, same, other."""
+    """Setup, or the first film: keeps the fingerprint of the channel its key opens, once - only of the channel whose id was written into YT_CHANNEL_OURS beforehand (24 Dec 2026: the key of a third channel of his was taken for
+    ours). A marked channel is never changed here: the move is meant only when the cell is emptied first. With a channel's own key the old one is asked too, and while it is silent nothing is marked: the new key may open the old
+    channel. "" = marked; else what is wrong: mute, none, same, other, unnamed (no id written down), stranger (another id than the one written down)."""
     from whatifs.core import set_setting, status
     got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
     if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return "mute"
@@ -342,10 +385,27 @@ def mark_channel():
     old = channel_print(old=True) if env("G_REFRESH_YT") else ""
     if old is None: status(step, False, "YouTube did not say which channel the old key opens, so it is not proven that the new one opens another: run Setup again"); return "mute"
     if old == got: status(step, False, "the new key opens the same channel as the old one: make the new key again and pick the new channel at its sign-in"); return "same"
-    set_setting("YT_CHANNEL_MARK", got); status(step, True, "films go to the channel Setup marked"); return ""
+    ours_ = str(S("YT_CHANNEL_OURS") or "").strip(); who = channel_who()
+    if not ours_ or hashlib.sha256(ours_.encode()).hexdigest()[:16] != got:
+        status(step, False, f"our YouTube key opens {who}. Nothing is marked: " + ("another id stands in the cell YT_CHANNEL_OURS" if ours_ else "no id of our channel stands in the cell YT_CHANNEL_OURS yet")); return "stranger" if ours_ else "unnamed"
+    set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
+    _key_is_good(); return ""
 
-UNMARKED = {"same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
+def _key_is_good():
+    """24 Dec 2026: YouTube named our channel, so every open card about its key is over (the ended sign-in's and the other channel's stood for ever)."""
+    from whatifs import notify as NT
+    for k in ("channel_", "wrong_channel", "yt_signin"): NT.close_key("pipeline_stop|" + k, "the YouTube key opens our channel", prefix=True)
+
+ITS_ID = "write this id into the cell YT_CHANNEL_OURS of your Sheet, tab Settings, and run Setup"
+UNMARKED = {"unnamed": "The new YouTube key opens {who}. No film is sent before it is written down that this is our channel. If it is: " + ITS_ID + ". If not: make the YouTube key again and pick our channel at its sign-in.",
+            "stranger": "The new YouTube key opens {who}. That is not our channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in. If this one is meant to be ours from now on: " + ITS_ID + ".",
+            "same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
             "none": "The account of our YouTube key has no channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in."}
+
+def tell_channel(why):
+    """His one card about a key whose channel is not marked: what it opens, and what to do."""
+    from whatifs import notify as NT
+    if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why].replace("{who}", channel_who()), dedupe_key=f"pipeline_stop|channel_{why}")
 
 def ours():
     """Does our key open the channel Setup marked? Asked before anything is written on the channel itself (seo.py). One key and no mark yet = as before."""
@@ -353,12 +413,13 @@ def ours():
 
 def channel_check():
     """The job of the day (manage.money_check): a dead key or another channel is told the same day, not at the next film; a key that gives no answer only when a finished film waits for it. Never raises."""
-    from whatifs import drift as DR, notify as NT, release as REL
+    from whatifs import core as C, drift as DR, notify as NT, preflight as PF, release as REL
     if not env("G_REFRESH_YT") and not str(S("YT_CHANNEL_MARK") or "").strip(): return
     try: _right_channel()
     except WrongChannel: pass                            # he was told
     except DR.QuotaHeld as e:
-        if REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
+        if REL.shut_out() and _REFUSED[0]: e = C.GoogleSignInDead("YouTube answers 401"); e.kind = "yt"; PF.signin_dead(e)      # only he can end that: told at once
+        elif REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
     except Exception as e: log(f"the channel of our YouTube key was not checked today: {scrub(e)[:120]}", "WARN")
 
 def _right_channel():
@@ -369,7 +430,7 @@ def _right_channel():
     if not want and env("G_REFRESH_YT"):
         why = mark_channel()
         if not why: return
-        if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why], dedupe_key=f"pipeline_stop|channel_{why}")
+        tell_channel(why)
         raise DR.QuotaHeld("it is not proven yet that our YouTube key opens the new channel - the upload waits, nothing is sent")
     if not want:
         if not any(r.get("step") == "youtube_channel" for r in store().rows("Setup_Status")):
@@ -377,11 +438,11 @@ def _right_channel():
             status("youtube_channel", False, "no channel is marked yet: run Setup once"); log("no YouTube channel is marked yet, films go up unchecked: run Setup once", "WARN")
         return
     got = channel_print()
-    if got == want: return
+    if got == want: _key_is_good(); return
     if got is None:
         if not env("G_REFRESH_YT"): return
         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
-    NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
+    NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet, write this id into the cell YT_CHANNEL_OURS and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
 
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
@@ -405,8 +466,9 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         why = _yt_refusal(body.get("snippet"))                                                              # JOB 24 part C: refused as YouTube refuses it, before any record
         if why: raise RuntimeError(f"YouTube start 400: {why} (offline stand-in)")
         later = bool(_fault("youtube", "refuse_paid")) and body.pop("paidProductPlacementDetails", None) is not None      # v12 DRIFT S7: the stand-in refuses the insert field
-        vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet)
-        if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)
+        vid = "FAKE_" + os.path.basename(path); mark = _ledger_open("short" if short else "long", fsha, script_sha, os.path.getsize(path), FAKE_SESSION + vid, now) if led else ""
+        _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, at=iso(now or now_utc()))
+        if led: _ledger_done(mark, vid, "short" if short else "long", fsha, script_sha, now)
         if later and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246)
         if gate:
             from whatifs import hdgate as HG; HG.enter(vid, "short" if short else "video", now, ai=bool(ai_label))      # as soon as the id is known
@@ -418,12 +480,14 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if DR.yt_exceeded("upload"): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: a retry never asks again
         size = os.path.getsize(path); chunk = 64 * 1024 * 1024; sent = 0
         if session.get("loc"):
-            rp = _resume_point(session["loc"], size); session["asked"] = rp[0] if rp else ""      # PATCH2 P1: the session's last answer ("unknown" at the give-up = a ledger row and one alarm)
+            rp = _resume_point(session["loc"], size)
+            if rp is None and session.get("whole"): rp = ("unknown", None)      # gone after its last byte had left: it may be on YouTube
+            session["asked"] = rp[0] if rp else ""      # PATCH2 P1: the session's last answer ("unknown" at the give-up = a ledger row and one alarm)
             if rp and rp[0] == "unknown": raise RuntimeError("the open upload session could not be asked - the same session is asked again, never a second one")      # PATCH1 B3 (M7)
             if rp and rp[0] == "done" and not str(rp[1] or "").strip(): raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3)
             if rp and rp[0] == "done": return rp[1]
-            if rp and rp[0] == "at": sent = rp[1]
-            else: session.clear()
+            if rp and rp[0] == "at": sent = rp[1]; session["whole"] = False
+            else: _ledger_drop(session.get("row")); session.clear()
         if not session.get("loc"):
             h = gheaders(); h.update({"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(size)})
             _yt_count("upload", "upload")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
@@ -441,12 +505,12 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
             _yt_seen(r, "upload")      # v12 DRIFT S7 step 22
             if "uploadLimitExceeded" in r.text: raise DR.QuotaHeld("YouTube takes no more uploads from this channel for now (a young channel may send fewer a day) - the upload waits")      # 24 Dec 2026
             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
-            session["loc"] = r.headers["Location"]
+            at = r.headers["Location"]; session.update(row=_ledger_open("short" if short else "long", fsha, script_sha, size, at, now) if led else "", loc=at)      # on record before the first byte
         loc = session["loc"]
         with open(path, "rb") as f:
             f.seek(sent)
             while sent < size:
-                data = f.read(chunk); end = sent + len(data) - 1
+                data = f.read(chunk); end = sent + len(data) - 1; session["whole"] = end + 1 >= size
                 for a in range(6):
                     try:
                         rr = requests.put(loc, headers={"Authorization": gheaders()["Authorization"], "Content-Length": str(len(data)),
@@ -458,19 +522,21 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                 if rr.status_code in (200, 201):
                     try: return rr.json()["id"]
                     except Exception: raise UploadIdLost("YouTube says the upload is complete but did not say the video's id")      # JOB 19 (3): done, id unknown - never a second upload
-                if rr.status_code != 308: raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
+                if rr.status_code != 308:
+                    if a == 0 and 400 <= rr.status_code < 500 and rr.status_code not in (401, 403, 408, 429): _ledger_drop(session.get("row")); session.clear()      # a plain no to these very bytes: no film came of them, the next try is a new session
+                    raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
         raise RuntimeError("upload ended without id")
     try: vid = retry(go, tries=3, wait=30, what="youtube upload", stop=(UploadIdLost, DR.QuotaHeld))
     except UploadIdLost:                                                          # JOB 19 (3): the video is on YouTube, its id unknown - held, a ledger row (the next run asks the session first) and ONE alarm
         from whatifs.core import JOB
         _upload_unknown(path, session.get("loc") or "", "short" if short else "long", fsha, script_sha, led, now, body["status"],
-                        why=f"The upload of \"{str(title or 'your video').strip()[:80]}\" reached YouTube, but YouTube did not say which video it is, so it is not uploaded again by this run.")      # its title, never an id; list R: "by this run" - what the NEXT run does is the sentence after it (a long upload with no script, or the ledger off: nothing checks first)
+                        why=f"The upload of \"{str(title or 'your video').strip()[:80]}\" reached YouTube, but YouTube did not say which video it is, so it is not uploaded again by this run.", row=session.get("row") or "")      # its title, never an id; list R: "by this run" - what the NEXT run does is the sentence after it (a long upload with no script, or the ledger off: nothing checks first)
         raise
     except Exception:
-        if session.get("loc") and session.get("asked") == "unknown": _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"])      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
+        if session.get("loc") and (session.get("asked") == "unknown" or session.get("whole")): _upload_unknown(path, session["loc"], "short" if short else "long", fsha, script_sha, led, now, body["status"], row=session.get("row") or "")      # PATCH2 P1: the question was lost on the last try - a row and ONE alarm, never a silent give-up
         raise
-    if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
+    if led: _ledger_done(session.get("row"), vid, "short" if short else "long", fsha, script_sha, now)      # v12 V4b step 2: as soon as the id is known
     if later.get("paid") and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246) - one videos.list, only on this rare path
     if later.get("label"):                                                                                    # AF-L6 (M8): set after a refused insert; videos.list often omits the field (verify_upload), so only a failed set or an explicit False is "did not hold"
         ai_ok = yt_set_label(vid, True); ai_back = yt_read(vid).get("ai") if ai_ok else None
@@ -1190,6 +1256,17 @@ def ig_read(mid):
         return {"product": r.get("media_product_type"), "caption": r.get("caption"), "ai": r.get("is_ai_generated"), "cover": bool(r.get("thumbnail_url")), "permalink": r.get("permalink") or ""}
     except Exception as e: log(f"read-back of Instagram {mid} failed: {e}", "WARN"); return {}
 
+NOT_YET = "not counted yet"
+def ig_plays(mid):
+    """Row 49 (24 Dec 2026): (how often one Reel of ours was played on Instagram, "") or (None, why). Meta's media insights, metric `views` (up to 48 hours behind; an empty answer = not there yet).
+    Its Page key needs the right instagram_manage_insights; without it Meta answers with an error, and that is the why."""
+    if FAKE or not mid: n = _fault("instagram", "plays"); return (n, "") if n is not None else (None, NOT_YET)
+    try: r = requests.get(gv() + f"{mid}/insights", headers=MH(), params={"metric": "views"}, timeout=30).json()
+    except Exception as e: return None, f"Instagram did not answer: {scrub(e)[:120]}"
+    if r.get("error"): return None, f"Instagram refused it (code {r['error'].get('code')}): {scrub(r['error'].get('message'))[:160]}"
+    try: return int(next(x for x in r.get("data") or [] if x.get("name") == "views")["values"][0]["value"]), ""
+    except (StopIteration, KeyError, IndexError, TypeError, ValueError): return None, NOT_YET
+
 def fb_reel_finish(description, vid, ai=None):
     """v12 V2c-b2: the parameters of the call that publishes a Facebook Reel, built WITHOUT a network call (ai = Meta's AI self-disclosure; None = the
     Settings cell META_AI_LABEL_ON)."""
@@ -1278,7 +1355,7 @@ def email_mime(to, subject, html):
     """Dashboard redesign (BRIEF, E-mails): every mail in ONE template. The inbox subject says what happened and whether he must act (the state word
     after the old "[Reality Engine] " prefix); the body is `email_html`. WHEN and WHETHER a mail goes is unchanged: only its look and words."""
     state = mail_state(subject, html); head = _mail_head(subject, html)
-    word = "" if head.upper().startswith("URGENT") else MAIL_STATES[state][2]
+    word = "" if head.upper().startswith(("URGENT", "NEEDS YOU:")) else MAIL_STATES[state][2]
     m = MIMEMultipart("alternative"); m["To"] = to; m["Subject"] = "[Reality Engine] " + word + head
     m.attach(MIMEText(email_html(subject, html), "html")); return m
 
@@ -1309,6 +1386,7 @@ def _mail_head(subject, html=""):
 def mail_state(subject, html):
     """act = something stopped or is urgent; ask = he is asked to tap, pick or recharge (an answer link in the mail always asks); info = nothing to do."""
     s = str(subject)
+    if s.startswith("Needs you: "): return "ask"      # notify.mail_subject: a brief that names the card that waits for him
     if _MAIL_ACT.search(s): return "act"
     if _ACT_LINK.search(str(html)) or _MAIL_ASK.search(s): return "ask"
     return "info"

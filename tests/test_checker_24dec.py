@@ -41,7 +41,7 @@ def shop(monkeypatch, tmp_path, looks, setting):
         monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SP, "makers", lambda ep_, wd_: [SP.StandIn(ep, str(wd))]); SP.back(st, str(wd))
         try: return SP.make(st, [2.0] * len(ST.shots(st)), ep, str(wd))
         except SP.Held: SP.save(st, ep, str(wd)); raise
-    go.gone = set(); return go
+    go.gone = set(); go.disk = disk; return go
 
 def grave(kind="leg", what="an extra leg comes out of the bin", moment=9): return fine(faults=[{"kind": kind, "what": what, "moment": moment}])
 NO, YES = {"broken": False, "seen": False, "wanted": True, "why": "his own foot"}, {"broken": True, "seen": True, "wanted": False, "why": "a third leg"}
@@ -112,15 +112,23 @@ def test_a_second_stop_before_its_pictures_loses_nothing_the_first_one_had_kept(
     st = first(); film = ST.filmed(st); a = next(k for k in film if k > 1 and k + 1 in film); looks.first = {a: [grave()], a + 1: [grave()]}; looks.second = YES
     with pytest.raises(SP.Held): shop(st)
     wd = tmp_path / "again"; wd.mkdir(); SP.back(st, str(wd)); had = json.loads((wd / SP.BACK).read_text()); (wd / "one.png").write_bytes(b"refused"); SP._count("SHC2")["tries"].append({"what": "picture", "shot": 1, "path": str(wd / "one.png"), "faults": [["arm", "a third arm"]]}); SP.save(st, "SHC2", str(wd), first=False)
-    d = json.loads(_box(shop).read(SP.BACK)); assert {w: set(d[w]) for w in ("pictures", "clips")} == {w: set(had[w]) for w in ("pictures", "clips")} and [t["faults"] for t in d["tries"]] == [[["arm", "a third arm"]]] and SP.FIRST + ".png" not in _box(shop).namelist()
+    d = json.loads(_box(shop).read(SP.BACK)); assert {w: set(d[w]) for w in ("pictures", "clips")} == {w: set(had[w]) for w in ("pictures", "clips")} and len(d["tries"]) == len(had["tries"]) + 1 and d["tries"][-1]["faults"] == [["arm", "a third arm"]] and {t["file"] for t in d["tries"]} <= set(_box(shop).namelist()) and SP.FIRST + ".png" not in _box(shop).namelist()
     looks.first = {}; shop(st, 3); assert sorted(shop.clips) == [a, a + 1] and not [p for p in shop.pics if p.isdigit() and int(p) != 1]
+
+def test_the_archive_never_holds_clips_of_two_makers(shop, looks, tmp_path):
+    """Update 2: one clip maker a film. When the second one had to make them all once more, the first one's are not laid beside them for the next try."""
+    st = first(); wd = tmp_path / "two"; wd.mkdir(); fine = {"faults": [], "appeal": 8.0, "draw": ""}
+    for n in ("a", "b", "c"): (wd / f"{n}.mp4").write_bytes(n.encode())
+    old = {"pictures": {}, "clips": {"3": ["a.mp4", fine, "x", 5.0], "5": ["b.mp4", fine, "x", 5.0]}, "by": "clip_heygen_768_5s", "anew": False}; new = {"pictures": {}, "clips": {"3": [str(wd / "c.mp4"), fine, "x", 3.0]}, "by": "clip_h3turbo_768_3s", "anew": True}
+    (wd / SP.BACK).write_text(json.dumps(old)); (wd / f"{SP.PAID}.json").write_text(json.dumps(new)); SP.save(st, "SHC8", str(wd)); d = json.loads(_box(shop).read(SP.BACK)); assert set(d["clips"]) == {"3"} and (d["by"], d["anew"]) == ("clip_h3turbo_768_3s", True)
+    (wd / f"{SP.PAID}.json").write_text(json.dumps(dict(new, by=old["by"], anew=False))); SP.save(st, "SHC8", str(wd)); assert set(json.loads(_box(shop).read(SP.BACK))["clips"]) == {"3", "5"}      # the same maker: both days' clips
 
 def test_a_film_that_never_bought_anything_leaves_the_archive_alone(shop, looks, tmp_path):
     st = first(); wd = tmp_path / "none"; wd.mkdir(); (wd / SP.BACK).write_text(json.dumps({"pictures": {}, "clips": {}})); SP.save(st, "SHC7", str(wd)); assert ST.rows(SP.PAID) == []
 
-@pytest.mark.parametrize("how, stops", [("held", [False]), ("missed", [False]), ("money", [True])])
+@pytest.mark.parametrize("how, stops", [("held", [False]), ("missed", []), ("money", [True])])      # missed: since item 1312 the better opening goes on and the film is made
 def test_the_road_keeps_the_first_picture_wherever_it_stops(quick, monkeypatch, how, stops):      # noqa: F811
-    kept = []; monkeypatch.setattr(SP, "save", lambda st, ep, wd, first=True: kept.append(first)); pays = iter([(True, "")] * 1 + [(how != "money", "no money")] * 5)
+    kept = []; monkeypatch.setattr(SP, "save", lambda st, ep, wd, first=True, **k: kept.append(first)); pays = iter([(True, "")] * 1 + [(how != "money", "no money")] * 5)
     def zero(st, ep, wd):
         if how == "held": raise SP.Held("a third arm")
         return st, {"status": "missed" if how == "missed" else "named", "why": "nobody understood it", "answer": {}}

@@ -507,6 +507,7 @@ def watchdog(st=None, now=None):
         _audit(st, "watchdog", json.dumps({k: (len(v) if isinstance(v, list) else v) for k, v in rep.items()}), now, outcome="ok", sla_overdue=len(rep["escalated"]) + len(rep["unread"]))
     return rep
 
+WATCHDOG_LATE_H = 12          # GitHub's own clock lies up to nine hours apart (December 2026): later than this it stands still (it was 6: a false alarm twice a week)
 def watchdog_age_h(now=None):
     """Hours since the watchdog last finished a pass (None = it has never run on this Sheet)."""
     t = parse_iso(S("ORG_WATCHDOG_AT"))

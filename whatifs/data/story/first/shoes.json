@@ -4,7 +4,7 @@
  "title": "What If Your Shoes Gave Away Your Crush?",
  "other_title": "What If Your Shoes Pointed At The One You Love?",
  "moment": "I want to know if she likes me, without having to ask.",
- "well": "LOVE",
+ "built": "rule", "well": "LOVE",
  "power": "your shoes turn by themselves to the one you love",
  "rule": "It holds for everybody: whatever the face pretends, the shoes point at the one he loves, and anyone can look down.",
  "sign": "the feet point one way, and all the rest of him pretends to look another",
@@ -21,6 +21,7 @@
   "turn_beat": 0,
   "back_beat": 0
  },
+ "core": {"want": "to know whether Maya likes him, without having to ask her", "choice": "he stops hiding his foot, stands there in the open and takes a step aside to see whether her boots follow", "cost": "his cool face: she and everybody can see that his sock points at her", "ending": "her boots follow him wherever he steps, and now she is the one who is caught"},
  "plant": {
   "what": "the black boots under the blue coat",
   "first": "at the lower left of the first picture stands the heel of one black boot under a blue hem, and his own feet drag him to it",
@@ -860,5 +861,16 @@
     }
    ]
   }
- ]
+ ],
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the two feet that march at us and drag him along",
+  "picture": "Seen from very low down in front, a wide lens: two huge feet, a BROWN leather shoe and a thick bright ORANGE knitted sock, toes straight at us, march out of the picture. Far above them, smaller, the young man leans back the other way with his whole weight, both hands round a door frame, mouth open: his own feet drag him along.",
+  "figures": [
+   "YOU"
+  ],
+  "camera": "low, from the front, whole figure",
+  "place": "a pale blue floor and one plain raspberry-red wall with a white door frame"
+ }
 }

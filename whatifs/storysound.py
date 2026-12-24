@@ -45,8 +45,16 @@ def library():
     with open(os.path.join(RECORDED, "list.json"), encoding="utf-8") as f: return {x["name"]: x for x in json.load(f)["sounds"]}
 
 def placed():
-    """The names a script may place on a frame: what we have a recording of, and the two marks."""
-    return sorted(n for n, x in library().items() if not x.get("place") and n not in BODY) + [STOP, GO]
+    """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own."""
+    return sorted(n for n, x in library().items() if not x.get("place") and not x.get("of") and n not in BODY) + [STOP, GO]
+
+def recording(what, sid):
+    """Which recording this story hears for that name: a breath or a laugh of which we have several is another one in the next film, and one and the same in one film."""
+    kin = [what] + [n for n, x in library().items() if x.get("of") == what]
+    if len(kin) == 1: return what
+    from whatifs import storyshort as ST
+    told = json.loads(ST._file("first.json"))["stories"]; k = told.index(f"{sid}.json") if f"{sid}.json" in told else int(hashlib.md5(f"{sid}|{what}".encode()).hexdigest()[:8], 16)
+    return kin[k % len(kin)]
 
 @functools.lru_cache(maxsize=None)
 def _rec(name):
@@ -63,9 +71,20 @@ def _put(out, at, x, g=1.0):
 
 # ------------------------------------------------------------------ what is heard when: from the script and the voice's real times
 def mood_at(st, k):
-    """The mood of beat k (from 1): the main one, the second one from its turn on, the main one again from back_beat on."""
-    m = st["mood"]
-    return m["second"] if m["second"] and m["turn_beat"] <= k and not (m.get("back_beat") and k >= m["back_beat"]) else m["main"]
+    """The mood of beat k (from 1): its own when it has one, else the main one, the second one from its turn on, the main one again from back_beat on."""
+    m = st["mood"]; mine = st["beats"][k - 1].get("mood")
+    return mine or m["second"] if m["second"] and m["turn_beat"] <= k and not (m.get("back_beat") and k >= m["back_beat"]) else m["main"]
+
+MUSIC_TRIES = {2: "first beat", 3: "turn", 4: "first beat", 5: "turn"}      # 24 Dec 2026: nobody has counted whether a film is better with its music from the first second or from the turn: our first films try both, each says so on its row
+def music_try(n): return MUSIC_TRIES.get(n, "")
+
+def _on(st): return next((k for k, b in enumerate(st["beats"], 1) if b["sound"]["music"] != "out"), 0)      # the beat in which its paper lets the music begin, 0 = never
+
+def music_at(st, k):
+    """What the music does in beat k: as the paper says, but in a film that tries where it begins (its field music_from): from the first beat, or not before the turn."""
+    how, on, own = st.get("music_from"), _on(st), st["beats"][k - 1]["sound"]["music"]
+    if how == "first beat" and (not on or k < on): return "bed"
+    return "out" if how == "turn" and on == 1 and k < (st["mood"]["turn_beat"] or max(2, round(0.6 * len(st["beats"])))) else own
 
 def _beats(st, clock):
     """[(k, beat, start, end, [its shots' clock])] - the clock is one {beat, start, end} a shot, in the film's order."""
@@ -105,12 +124,12 @@ def score(st, clock, total):
             r = out["rooms"]; early = a - EARLY_S if k > 1 else 0.0
             if r and r[-1][2] == s["room"] and abs(r[-1][1] - a) < 1e-6: r[-1] = (r[-1][0], e, s["room"])
             else: r.append((max(0.0, early), e, s["room"]))
-        m = (a, e, mood_at(st, k), s["music"]); q = out["music"]
+        m = (a, e, mood_at(st, k), music_at(st, k)); q = out["music"]
         if q and q[-1][2:] == m[2:] and m[3] != "out": q[-1] = (q[-1][0], e, m[2], m[3])
         else: q.append(m)
         for h in s["hits"]:
             c = own[h["shot"] - 1]; planned = b["shots"][h["shot"] - 1]["seconds"]; real = float(c["end"]) - float(c["start"])
-            (marks if h["what"] in (STOP, GO) else out["backwards" if h.get("backwards") else "hits"]).append((frame(float(c["start"]) + min(real - 0.05, h["at"] * real / max(0.1, planned))), h["what"]))
+            (marks if h["what"] in (STOP, GO) else out["backwards" if h.get("backwards") else "hits"]).append((frame(float(c["start"]) + min(real - 0.05, h["at"] * real / max(0.1, planned))), recording(h["what"], st.get("id") or "")))
         if s["breath"]:
             rate = (s["heart"] or [72, 72]); t = a + 0.5
             while t < e - 0.6: p = (t - a) / max(0.1, e - a); out["breaths"].append((round(t, 3), 0.5 + 0.5 * p)); t += 60.0 / (rate[0] + (rate[1] - rate[0]) * p) * 3.5
@@ -166,6 +185,30 @@ def _pad(notes, sec, up, down, bright=1700):
 BEAT_S = 0.6                    # a playful bar's beat: the speed of a heart that likes somebody (100 a minute)
 CHORDS = {"PLAYFUL": ((48, 60, 64, 67), (45, 60, 64, 69), (41, 60, 65, 69), (43, 59, 65, 67)), "TENDER": ((41, 57, 64, 69), (45, 57, 60, 64), (38, 57, 60, 65), (43, 55, 59, 65), (41, 57, 60, 64), (43, 55, 59, 62))}
 SONG = (76, None, 79, 76, 72, None, None, 74, None, 77, 76, 74, 71, None, 74, None)
+
+PIECES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "music")      # pieces of music a film may be laid on (list.json: name, file, moods, maker, from, licence, sha256); 48 kHz, longer than a film
+@functools.lru_cache(maxsize=None)
+def pieces():
+    """The pieces of music we have; none = every mood's music is made by code (tune)."""
+    try:
+        with open(os.path.join(PIECES, "list.json"), encoding="utf-8") as f: return json.load(f)["pieces"]
+    except FileNotFoundError: return []
+
+def _choices(mood, name, story=""):
+    mine = [x for x in pieces() if mood in x["moods"]]; k = int(_rng(name, mood, "piece").integers(len(mine))) if mine else 0
+    return sorted(mine[k:] + mine[:k], key=lambda x: story not in x.get("stories", ()))
+def choice(mood, name, story=""):
+    """The piece piece() plays, as the list tells of it (maker, from, licence); None = made by code."""
+    return next(iter(_choices(mood, name, story)), None)
+
+def piece(mood, n, name, story=""):
+    """The first n samples of a piece of this mood that lasts so long, the film's `name` picks which (the same film, the same piece), one that names this story first; None = we have none: tune() makes it."""
+    import soundfile as sf
+    for x in _choices(mood, name, story):
+        try: y, r = sf.read(os.path.join(PIECES, x["file"]), dtype="float64", frames=n)
+        except Exception as e: from whatifs.core import log, scrub; log(f"the piece of music {x['name']} could not be read ({scrub(e)[:80]})", "WARN"); continue
+        if r == _SR and len(y) >= n: return y if y.ndim == 1 else y.mean(1)
+    return None
 
 def tune(mood, n, rng):
     """The mood's music by code (MOODS.md), n samples at shortab.BED_RMS: PLAYFUL plucked strings and finger clicks, EPIC a low drum and voices that grow, TENDER one
@@ -265,13 +308,13 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         x = room(words, i1 - i0, rng)
         if x is None: none.add(place(words)); continue
         x = x * live[i0:i1] * alone[i0:i1] * _gate(i1 - i0, [(EARLY_S * 0.75 if a > 0 else 0.0, b - a)], EARLY_S * 0.75, ROOM_OUT_S); out[i0:i1] += x * (np.asarray(keep[i0:i1]) if keep is not None and len(keep) >= i1 else 1.0)
-    beds = {}
+    beds, since = {}, {}; on = _on(st); own = next((int(a * _SR) for k, _b, a, _e, _o in _beats(st, clock) if k == on), n) if st.get("music_from") == "first beat" else 0; cut = np.ones(n); cut[:own] = live[:own]      # music that begins before its paper says stops dead with the place
     for a, b, mood, how in sc["music"]:
         if how == "out": continue
         i0, i1 = int(a * _SR), min(n, int((b + 0.25) * _SR))
         if how == "heart": out += heart_tune([t for t in sc["pulses"] if a - 1e-6 <= t < b], mood, n); continue
-        if mood not in beds: got = music(mood, n) if music else None; beds[mood] = _rms(np.asarray(got[:n], np.float64), BED_RMS) if got is not None and len(got) >= n else tune(mood, n, rng)
-        out[i0:i1] += beds[mood][i0:i1] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25)
+        if mood not in beds: got = music(mood, n) if music else None; since[mood] = i0 if got is not None and len(got) >= n else 0; beds[mood] = _rms(np.asarray(got[:n], np.float64), BED_RMS) if got is not None and len(got) >= n else tune(mood, n, rng)
+        out[i0:i1] += beds[mood][i0 - since[mood]:i1 - since[mood]] * cut[i0:i1] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25)
     for k, b, a, e, _own in _beats(st, clock):
         x = two(b["sound"]["event"], mood_at(st, k), e - a - 0.1)
         if x is not None: _put(out, a, x, 0.33)

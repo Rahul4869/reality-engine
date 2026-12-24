@@ -170,8 +170,11 @@ def test_an_unreadable_file_is_never_uploaded_unguarded(monkeypatch, setting, tm
     assert PUB._fake_get("youtube", "FAKE_missing.mp4") == {}                       # no put reached the stand-in
     sent = []; st = core.store(); real = st.append
     monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: sent.append((kind, k.get("dedupe_key"))) or "sent")
-    monkeypatch.setattr(st, "append", lambda tab, rows, *a, **k: (_ for _ in ()).throw(RuntimeError("sheet down")) if tab == PUB.LEDGER else real(tab, rows, *a, **k))
-    p = tmp_path / "EPLG1.mp4"; p.write_bytes(b"bytes of a render")
+    p = tmp_path / "EPLG1.mp4"; p.write_bytes(b"bytes of a render"); down = lambda n: lambda tab, rows, *a, **k: real(tab, rows, *a, **k) if tab != PUB.LEDGER or n and not n.pop() else (_ for _ in ()).throw(RuntimeError("sheet down"))
+    monkeypatch.setattr(st, "append", down([]))
+    with pytest.raises(RuntimeError, match="sheet down"): PUB.yt_upload(str(p), "T", "d", ["t"], hd_gate=False)
+    assert PUB._fake_get("youtube", "FAKE_EPLG1.mp4") == {} and sent == []          # 24 Dec 2026: the address stands on the ledger before the first byte leaves, or none leaves
+    monkeypatch.setattr(st, "append", down([0])); monkeypatch.setattr(st, "update", lambda tab, *a, **k: False)      # the Sheet goes down while the film goes up
     vid = PUB.yt_upload(str(p), "T", "d", ["t"], hd_gate=False)
     assert sent == [("ledger_miss", f"ledger|{vid}")], sent
 

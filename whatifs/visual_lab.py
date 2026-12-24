@@ -53,7 +53,7 @@ def suggest(now=None):
             built = c["flag"] in __import__("whatifs.core", fromlist=["DEFAULTS"]).DEFAULTS
             text = (f"Visual idea: <b>{c['name']}</b>. Viewers leave about {score * 100:.0f}% faster than usual during {shot} shots "
                     f"(over {stats[shot]['n']} moments in {n_eps} videos). Idea: {c['what']}. Cost: ₹0 (code only). "
-                    + ("It already exists: one tap switches it on." if built else "It needs a small build (Claude Code, ₹0)."))
+                    + ("It already exists: one tap switches it on." if built else "It needs a small build, paid from the month's build money."))
             NT.send("visual_idea", text, [("Discuss", f"DISCUSS {c['id']}"), ("Build it" if not built else "Switch on", f"VISUAL {c['id']}"), ("Park", "PARK")],
                     tier="week", default="parked", expires_h=24 * 7, dedupe_key=f"visual|{c['id']}|{wk}")
             out.append(c["id"]); break

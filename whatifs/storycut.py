@@ -71,10 +71,11 @@ def _full(im):
     from whatifs import storylayer as LAY
     h, w = im.shape[:2]; ow = min(w, h * LAY.W / LAY.H); oh = ow * LAY.H / LAY.W; x, y = int((w - ow) // 2), int((h - oh) // 2); return im[y:y + round(oh), x:x + round(ow)]
 
-def shown(st, k, clip, secs, planned, out):
-    """Shot k of the film from its bought clip: cut by its deed when somebody looked at this very clip, else as every clip is shown (storypics._fit). Never a reason to stop a film."""
+def shown(st, k, clip, secs, planned, out, need=None, most=None):
+    """Shot k of the film from its bought clip: cut by its deed when somebody looked at this very clip, else as every clip is shown (storypics._fit). `need`: the seconds of the clip the film shows,
+    more than the shot's own when a later shot goes on with it: then it is shown whole too. Never a reason to stop a film."""
     from whatifs import storypics as SP
     try:
-        if cut := of(st, k, clip): return film(cut, clip, secs + 0.1, planned * (secs + 0.1) / secs, out)
+        if (need or secs) <= secs and (cut := of(st, k, clip)): return film(cut, clip, secs + 0.1, planned * (secs + 0.1) / secs, out)
     except Exception as e: log(f"shot {k} is not cut by its deed, it is shown whole ({type(e).__name__}: {scrub(e)[:120]})", "WARN")
-    return SP._fit(clip, out, secs)
+    return SP._fit(clip, out, need or secs, most or SP.QUICK)

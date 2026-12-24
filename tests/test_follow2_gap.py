@@ -9,7 +9,7 @@ WAIT = "UPLOAD_WAITING (another film of ours went public less than 4 h ago)"
 
 @pytest.fixture(autouse=True)
 def _clean(monkeypatch, setting):
-    monkeypatch.setattr(DOOR, "LEGACY", True); _shipped_cells(setting); setting("SHORT_LOCALIZE_ON", "FALSE"); setting("PUBLIC_GAP_H", core.DEFAULTS["PUBLIC_GAP_H"][0])
+    monkeypatch.setattr(DOOR, "LEGACY", True); _shipped_cells(setting); setting("SHORT_LOCALIZE_ON", "FALSE"); setting("PUBLIC_GAP_H", "4")      # the rule itself, at the hours it was built with; shipped since 24 Dec 2026: 20 (tests/test_stage1_life.py)
     PUB.FAKE_FAULTS.clear(); yield; PUB.FAKE_FAULTS.clear()
 
 def _up(sid, hours, state=REL.DONE, note="", vid=None):

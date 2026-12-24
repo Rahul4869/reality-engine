@@ -88,5 +88,52 @@ def answer(key, prompt, ctx):
             s.update({k: v for k in s if k not in ("id", "note")})
         return json.dumps(out)
     if key in ("short_script", "short_fix", "short_gate_mend"): return _script(key, p, ctx)
+    if key == "story_writer": return _story()
+    if key == "story_judge": return _story_judge(p)
     return None
-def vision(prompt): return None
+
+
+# ------------------------------------------------------------------ the story road: a writer that finds a new story each time, a judge that is not always content, a look that sees a fault now and then
+WHOSE = "Brother|Teacher|Neighbour|Boss|Sister|Grandfather|Cousin|Coach|Dentist|Uncle|Classmate|Roommate|Barber".split("|")
+CAN = "Read Your Dreams|Smell Every Secret|Stop The Rain|Hear Your Shoes|See Next Week|Borrow Your Voice|Freeze A Minute|Trade Your Fear|Count Your Lies|Rewind One Kiss|Feed On Silence".split("|")
+def _cut_to(n, *k):
+    """A plain sentence of n words, another one for each k."""
+    w = f"{_pick(WHO, 'w', *k)} {_pick(DOES, 'd', *k)} {_pick(AND, 'a', *k)} and {_pick(WHO, 'w2', *k).lower()} {_pick(DOES, 'd2', *k)} {_pick(AND, 'a2', *k)}".split(); return " ".join(w[:max(1, n)]).rstrip(",") + "."
+
+def _story():
+    """The next new story: the five finished ones that are not told any more and the offline stand-in's, then each of them again as another one - another person, another power, other words, the same shots."""
+    from whatifs import storyshort as ST
+    n = len(ST.rows()); old = [dict(x) for x in json.loads(ST._file("first_old.json"))["stories"]] + [json.loads(ST._file("fake.json"))["story"]]; st = json.loads(json.dumps(old[n % len(old)])); st.pop("id", None)
+    if n < len(old): return json.dumps(st)
+    who, can = WHOSE[n % len(WHOSE)], CAN[n * 3 % len(CAN)]; verb = can.split()[0].lower(); st.update(title=f"What If Your {who} Could {can}?", power=f"the {who.lower()} can {can.lower()}, n{n}", well=ST.WELLS[n % len(ST.WELLS)], topic_words=[who.lower(), verb], own_question=f"What would your {who.lower()} do first?")
+    first = f"Your {who.lower()} can {can.lower()} now."; said = 0
+    for k, b in enumerate(st["beats"]):
+        for i, l in enumerate(b["lines"]): l["say"] = first if not said else _cut_to(len(l["say"].split()), n, k, i); said += 1
+    pic = st["beats"][0]["shots"][0]["start"]; st["openings"] = [{"say": s.format(who.lower(), can.lower()), "screen": "", "picture": f"{pic} {x}"} for s, x in (("Your {} can {} now.", "Morning light."), ("Since today your {} can {}.", "A cat looks on."), ("Can your {} really {}?", "The door stands open."), ("Never tell your {}: he can {}.", "It rains outside."), ("Look at your {}. He can {}.", "A bus goes past."))]
+    return json.dumps(st)
+
+def _story_judge(p):
+    """Every third story comes back from its judge with a note: the rewrite is lived too."""
+    from whatifs import fakes as FK
+    d = json.loads(FK.fake_reply("story_judge", p)); t = (re.search(r"TITLE: (.*)|What If [^\n]*", p) or [""])[0]
+    if h01("story_judge", t) < 1 / 3.0: d.update(leave=[{"beat": 3, "why": "we have understood it already"}], one_change="get to the moment sooner")
+    return json.dumps(d)
+
+LOOKED = {}
+MISSED = {}      # {a story's id: how many of its Shorts' first pictures no stranger understands, either opening}: of this life alone (livesim_film.install)
+def vision(prompt, ep=""):
+    """The look at one picture or clip of a story: how often it finds a fault is said below; every other question has fakes.py's own answer."""
+    p = str(prompt)
+    if "What can this person do that nobody can" in p:          # frame zero: understood by its topic, unless this life says otherwise
+        from whatifs import storyshort as ST
+        r = next((x for x in reversed(ST.rows()) if str(x.get("short_id")) == str(ep)), {}); n = len([x for x in ST.rows() if x.get("id") == r.get("id")])
+        return json.dumps({"can": "" if n <= MISSED.get(str(r.get("id")), 0) else f"it is about {', '.join(json.loads(r.get('json') or '{}').get('topic_words') or ['nobody knows'])}", "odd": ""})
+    if "What is this film about?" in p:                         # the stranger's four stills: one in five names something else
+        from whatifs import storyshort as ST
+        r = next((x for x in reversed(ST.rows()) if str(x.get("short_id")) == str(ep)), {}); return json.dumps({"about": "people in a town" if h01("frames", ep) < 0.2 else f"it is about {', '.join(json.loads(r.get('json') or '{}').get('topic_words') or ['nobody knows'])}"})
+    if "Is it really broken" in p:                              # the second look: five of the seven "faults" of the first real film were none (SHOES, 24 Dec 2026)
+        n = LOOKED["sure", str(ep), p[-900:]] = LOOKED.get(("sure", str(ep), p[-900:]), 0) + 1; no = h01("story_sure", str(ep), p, n) < 5 / 7; return json.dumps({"broken": not no, "seen": not no, "wanted": no, "why": "it is his own foot" if no else "a third leg"})
+    if "You look for faults in one " not in p: return None
+    # HOW OFTEN: the first real film of the story road (SHOES, 24 Dec 2026, run 51550793957) had a fault in 5 of its 8 pictures and in 7 of its 7 clips at the first try, a grave one that stayed in 2 clips. One film, no average; before it this said one in four
+    k = (str(ep), "clip" if "You look for faults in one clip" in p else "picture", (re.search(r'The scene: "(.*)"', p) or ["", ""])[1]); n = LOOKED[k] = LOOKED.get(k, 0) + 1; x = h01("story_look", *k, n)
+    return json.dumps({"count": "counted", "faults": [{"kind": "leg", "what": "an extra leg comes out of the bin", "moment": 5}] if x < 0.4 else [{"kind": "sign", "what": "the sign is not there", "moment": 5}] if x < 0.5 and "THE SIGN of this film" in p else [{"kind": "scene", "what": "the cup is missing"}] if x < (0.9 if k[1] == "clip" else 0.6) else [], "appeal": 7, "draw": "the hand rests flat on the table" if x < 0.5 else ""})
