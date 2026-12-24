@@ -1,11 +1,13 @@
 {
  "note": "The first stories of the story road in the order they are told, each a file of its own in first/ (the writer's own JSON: whatifs/storyshort.py). Each is told once; then the writer finds its own. first_old.json: the five of before, not told.",
  "stories": [
+  "shoes.json",
+  "stop-time.json",
+  "float.json",
+  "take-back.json",
   "invisible.json",
   "hundred-feet-tall.json",
-  "read-minds.json",
   "boss.json",
-  "stop-time.json",
-  "take-back.json"
+  "read-minds.json"
  ]
 }

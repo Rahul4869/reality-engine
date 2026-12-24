@@ -7,7 +7,7 @@ from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast      # as it ships
 
-FIVE = ("hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back")      # the order they are told in, after INVISIBLE
+FIVE = ("hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back")      # their order in the list of today: tests/test_shoes_24dec.py
 NEW = {"TATTOO", "PAINTER", "DRIVER", "MUM"}      # drawn once for their film: no kept sheet yet
 SAID = {"hundred-feet-tall": (118, 45.8, 17), "read-minds": (128, 48.1, 16), "boss": (113, 45.7, 16), "stop-time": (122, 48.2, 17), "take-back": (125, 48.7, 18)}      # words, seconds, shots: version 7's lines and the pictures they need
 LINE = {"hundred-feet-tall": "What If You Woke Up 100 Feet Tall?", "read-minds": "What If You Could Read Minds?", "boss": "Your Boss Had To Work For You?", "stop-time": "What If You Could Stop Time?", "take-back": "What If You Could Undo Any Mistake?"}      # the small line in the picture
