@@ -312,7 +312,7 @@ def _breaker(rows):
                           if ("film_verdict" in str(last.get("status") or "") or "no film verdict" in str(last.get("status") or "")) else
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
-                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
+                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now" if post else "week", episode=sid,      # 24 Dec 2026: one that asks nothing of him is no mail - the morning line says that a film was held
                        default="the Shorts stay kept; the next one is tried when the stop's wait ends", expires_h=S("SHORT_STOP_WAIT_H", float),      # REVIEW1 S11: it leaves his list when the stop's wait ends
                        dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
     except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None

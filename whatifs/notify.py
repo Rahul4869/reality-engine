@@ -1247,15 +1247,19 @@ def plain_notes(text):
         out.append(part if part.endswith(".") else part + "."); kept += 1
     return str(text or "").strip() if kept == len(out) else " ".join(x for x in out if x)      # no mark in it: his words exactly as they were written
 
+def digest_at():
+    """When the last digest went, None = never or not read. parse_iso reads only the Z format, the digest writes an IST isoformat."""
+    raw = str(S("DIGEST_SENT_AT") or ""); t = parse_iso(raw)
+    if t is None:
+        try: t = dt.datetime.fromisoformat(raw)
+        except Exception: return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
     from whatifs import governor as G
-    raw = str(S("DIGEST_SENT_AT") or ""); prev = parse_iso(raw)      # PK1 (R6): the last digest, BEFORE anything is written - parse_iso reads only the Z format, the digest writes an IST isoformat
-    if prev is None:
-        try: prev = dt.datetime.fromisoformat(raw)
-        except Exception: prev = None
-    if prev is not None and prev.tzinfo is None: prev = prev.replace(tzinfo=dt.timezone.utc)
+    raw = str(S("DIGEST_SENT_AT") or ""); prev = digest_at()      # PK1 (R6): the last digest, BEFORE anything is written
     if prev is None and raw.strip(): log("digest: DIGEST_SENT_AT not read - the self-closed alarms of the last 7 days are listed", "WARN")      # CR-PKMS SF5
     st = store(); eps = st.rows("Episodes"); week_ago = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     recent = [e for e in eps if str(e.get("slot_et", "")) >= week_ago]

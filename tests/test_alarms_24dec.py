@@ -196,6 +196,40 @@ def test_the_evening_list_is_not_a_second_push_of_an_alarm(his):
     assert len(his.pushes) == n
 
 
+# seen in the first life with these rules (14 days, 24 Dec 2026): one ask came five times on one day - its own mail, the morning, the evening's push, its mail and the digest
+EVE = lambda d: 10.5 + 24 * d      # 20:00 in India
+ASK = lambda kind, **k: NT.send(kind, "Two keys have no end date on record. Look them up.", [("Done", "OK")], default="it is asked once, never again", **k)
+
+@pytest.fixture
+def evening(his, monkeypatch, setting):
+    from whatifs import digests as DG
+    setting("NEEDS_HOUR_IST", "19"); setting("NEEDS_SAID", ""); setting("NEEDS_SENT", ""); monkeypatch.setattr("whatifs.dash.low_rows", lambda: []); monkeypatch.setattr("whatifs.dash._balance_rows", lambda: []); return DG
+
+def test_a_card_that_had_its_own_message_is_not_told_again_by_the_evening_list(his, evening):
+    with at(EVE(0) - 9): ASK("token_undated", tier="week", dedupe_key="a"); ASK("month_card", tier="now", dedupe_key="b")
+    told, = CARDS("month_card"); assert told["delivered_at"] and {r["kind"] for r in NT.waiting()} == {"token_undated", "month_card"}, CARDS()
+    core.store().update("Owner_Actions", "id", CARDS("token_undated")[0]["id"], {"status": "ANSWERED"}); n = len(his.pushes), len(his.mails)
+    with at(EVE(0)): assert evening.needs_tick() is False and (len(his.pushes), len(his.mails)) == n      # only the one he had this morning is open
+    with at(EVE(1)): ASK("token_undated", tier="week", dedupe_key="c"); assert evening.needs_tick() is True      # a new one is
+
+def test_on_a_digest_evening_the_list_is_one_mail_not_two(his, evening):
+    with at(EVE(0)): ASK("token_undated", tier="week", dedupe_key="a"); NT.digest(force=True); assert evening.needs_tick() is True and len(his.mails) == 1 and len(his.pushes) == 1, his.mails
+    with at(EVE(1)): ASK("token_undated", tier="week", dedupe_key="b"); assert evening.needs_tick() is True and len(his.mails) == 2 and len(his.pushes) == 2      # no digest today: its own mail
+
+def test_the_date_beside_the_first_card_is_that_cards_own_or_names_the_other(quiet_brief):
+    with at(1): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); ASK("token_undated", tier="week", dedupe_key="a", expires_h=48)
+    with at(2): top = quiet_brief.head("daily").splitlines()[1]
+    assert "first: Films wait to go up" in top and "(the first closes" not in top and "(A key has no end date closes on" in top, top
+    core.store().update("Owner_Actions", "id", CARDS("pipeline_stop")[0]["id"], {"status": "ANSWERED"})
+    with at(3): top = quiet_brief.head("daily").splitlines()[1]; assert "first: A key has no end date (the first closes on" in top, top
+
+def test_kept_shorts_that_ask_nothing_of_him_are_no_mail_beside_the_morning_line(his, monkeypatch, setting):
+    from tests.test_mend_11dec import _kept_rows, _rp_on
+    _rp_on(setting); setting("TWO_SCREENS_ON", "TRUE"); now = core.now_utc(); n = len(his.mails), len(his.pushes)
+    _kept_rows(now, *((f"SH20991212071{i}", 31 - i, "FILE_HELD (film_verdict)") for i in (1, 2, 3))); SH.cadence(now)
+    c, = CARDS("shorts_kept"); assert json.loads(c["buttons"]) == [] and (len(his.mails), len(his.pushes)) == n, his.mails
+
+
 # ------------------------------------------------------------------ 3: what heals by itself within a day is no push
 HEALS = {"the watchdog": ("org_watchdog", "org_watchdog|x", "The watchdog has not run for 13 hours."), "the outside clock": ("pipeline_stop", "pipeline_stop|clock_silent", "The outside clock has stood still for 2 hours."),
          "GitHub is mute": ("pipeline_stop", "pipeline_stop|github|special.yml", "GitHub did not answer when it was asked to start the job."), "YouTube is mute": ("pipeline_stop", "pipeline_stop|channel_mute", "A finished film waits because YouTube did not say.")}

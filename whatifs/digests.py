@@ -108,7 +108,9 @@ def head(kind="daily", now=None):
     lines = [f"{'Weekly' if kind == 'weekly' else 'Morning'} message, {loc:%a %d %b}"]
     need = sorted(NT.waiting(), key=lambda r: str(r.get("expires_at") or "9999"))      # 24 Dec 2026: what waits for him stands first, by its name, before every figure
     first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
-    lines.append(f"Needs you: {len(need)}" + (f" - first: {NT.first_card(now)}" if need else "") + (f" (the first closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
+    from whatifs import plain as PL
+    name = NT.first_card(now) if need else ""; whose = PL.words(min((first or {}).get("rows") or [first], key=lambda r: str(r.get("expires_at") or "9999")))["title"] if first else ""
+    lines.append(f"Needs you: {len(need)}" + (f" - first: {name}" if need else "") + (f" ({'the first' if whose == name else whose} closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r) and not NT.hushed(r)]:      # DASH1 L: one past its lapse is listed nowhere
         lines.append("ALARM open: " + NT.whole((NT.headline(r) + ": " if NT.stand(r) else "") + str(r.get("text") or ""), 120))
     try:                                                                              # 24 Dec 2026: a day on which a film was held is never passed over
@@ -221,7 +223,8 @@ def _due_again(rows, now, day):
     said = {a: b for a, _e, b in (x.partition("=") for x in str(S("NEEDS_SAID") or "").split(",")) if parse_iso(f"{b}T00:00:00Z")}      # what cannot be read counts as not said
     rows = [x for r in rows for x in (r.get("rows") or [r])]; k = lambda r: f"{r.get('id')}:{r['kind']}" if str(r.get("id")).startswith("bal:") else str(r.get("id"))      # a balance that goes from low to empty is new
     def why(r):
-        last = said.get(k(r)); end = parse_iso(r.get("expires_at")); alarm = NT.klass(r.get("kind")) == NT.ALARM      # an alarm is said by its own push and its own reminders, never a second time by this list
+        own = parse_iso(r.get("delivered_at")); last = said.get(k(r)) or (own and own.astimezone(IST).date().isoformat())      # 24 Dec 2026: a card that had its own mail or push was told that day
+        end = parse_iso(r.get("expires_at")); alarm = NT.klass(r.get("kind")) == NT.ALARM      # an alarm is said by its own push and its own reminders, never a second time by this list
         if not last and not alarm or (end and now <= end <= now + dt.timedelta(hours=24)): return True
         return not alarm and NT.stops(r) and (day - dt.date.fromisoformat(last)).days >= NT.AGAIN_DAYS
     go = any([why(r) for r in rows])
@@ -229,7 +232,7 @@ def _due_again(rows, now, day):
 
 def needs_tick(now=None):
     """The "Needs you" list: at the first tick at or after NEEDS_HOUR_IST (India time), once a day, only when a decision is open - ONE WhatsApp push
-    and its mail. No decision open = no message. CARDS 5: and only on a day with a reason (`_due_again`), never every day."""
+    and its mail (none beside the digest of the same hour, which holds the list). No decision open = no message. CARDS 5: and only on a day with a reason (`_due_again`), never every day."""
     from whatifs import wa as WA, notify as NT, publish as PUB
     now = now or now_utc(); loc = now.astimezone(IST)
     if loc.hour < S("NEEDS_HOUR_IST", int) or str(S("NEEDS_SENT") or "")[:10] == loc.date().isoformat(): return False
@@ -242,7 +245,8 @@ def needs_tick(now=None):
     try: went = bool(WA.push("needs", now=now))
     except Exception as e: log(f"the needs list was not pushed: {scrub(e)[:120]}", "WARN")
     n = len(rows); rows = [x for r in rows for x in r.get("rows") or [r]]              # CARDS 7: the mail holds each joined decision whole
-    try: went = bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
+    dg = NT.digest_at()
+    try: went = went and bool(dg) and 0 <= (now - dg).total_seconds() < 3600 or bool(PUB.email(f"Reality Engine: {n} decision{'s' if n != 1 else ''} need you", "<ul>" + "".join(f"<li>{str(r.get('text') or '')[:200].replace('<', '&lt;')}"
                    + (f" - if you do nothing: {r['default_action']}" if r.get("default_action") else "") + "</li>" for r in rows) + "</ul>")) or went
     except Exception as e: log(f"the needs list e-mail failed: {scrub(e)[:120]}", "WARN")
     if not went: log("the needs list went out neither on WhatsApp nor by e-mail: nothing counts as said, the next tick tries again", "WARN"); return False
