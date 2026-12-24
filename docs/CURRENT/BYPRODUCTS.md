@@ -26,7 +26,7 @@ The format of the show - its characters, its seed rules, its examples - is data,
 
 ## The seller's name that remains
 
-Every place that shows a name to a viewer reads `CHANNEL_NAME`. Some places that are not shown (a comment, a docstring, the checker's own data, a test that pins the show) still hold the seller's channel name. They are counted and may only shrink: 24 hits in 13 files today. The command that lists the places and their counts is:
+Every place that shows a name to a viewer reads `CHANNEL_NAME`. Some places that are not shown (a comment, a docstring, the checker's own data, a test that pins the show) still hold the seller's channel name. They are counted and may only shrink: 22 hits in 13 files today. The command that lists the places and their counts is:
 
 ```
 python -c "from whatifs import truth; print(truth.PERSONAL_BASELINE)"
