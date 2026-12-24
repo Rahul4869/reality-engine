@@ -588,6 +588,7 @@ class World:
         if m == "DELETE": self.drive.pop(fid); return 204, {}, b"", 0.3
         if m == "PATCH":
             if up: F["data"] = bytes(b)
+            elif b and b[:1] == b"{": F.update({k: x for k, x in json.loads(b).items() if k in ("name", "trashed")})
             return js({"id": fid})
         if q.get("alt") == "media": return 200, {"Content-Type": "application/octet-stream", "Content-Length": str(len(F["data"]))}, F["data"], 1.5
         return js({"id": fid, "name": F["name"], "size": str(len(F["data"])), "trashed": F["trashed"], "mimeType": "video/mp4"})
@@ -669,14 +670,15 @@ class World:
             if not f or not film or any(v["film"] == film["id"] for v in self.videos.values()): continue
             self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"
             self.videos[k] = {"snippet": {"title": re.sub(r"\.mp4$", "", str(f["name"])), "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}, "paid": None, "at": t, "sha": hashlib.sha256(f["data"]).hexdigest(), "job": "a person", "bytes": len(f["data"]),
-                              "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True}
+                              "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True, "file": str(f["name"])}
     def item(self, k, t):
         v = self.videos.get(k)
         if v is None: return self.others(k, t) if not k.startswith("OUR") else None
         n = self.views_at(v, t); up = t - v["at"]
         return {"id": k, "snippet": dict(v["snippet"], publishedAt=dt.datetime.fromtimestamp(v.get("public_at") or v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), channelId=v.get("ch", "UCours"), channelTitle="ours", thumbnails={"default": {"url": "https://i.ytimg.com/x.jpg"}}), "status": dict(v["status"], uploadStatus="processed" if up > 300 else "uploaded", madeForKids=False),
                 "statistics": {"viewCount": str(n), "likeCount": str(n // 40), "commentCount": str(n // 200)}, "contentDetails": {"duration": f"PT{int(v.get('sec') or 50)}S", "definition": "hd" if up > 1500 else "sd"},
-                "processingDetails": {"processingStatus": "succeeded" if up > 40 + 360 * h01("proc", k) else "processing"}, "paidProductPlacementDetails": v.get("paid") or {}, "localizations": v.get("loc") or {}}
+                "processingDetails": {"processingStatus": "succeeded" if up > 40 + 360 * h01("proc", k) else "processing"}, "paidProductPlacementDetails": v.get("paid") or {}, "localizations": v.get("loc") or {},
+                "fileDetails": {"fileName": v.get("file") or "film.mp4", "fileSize": str(v.get("bytes") or 0), "videoStreams": [{"widthPixels": 1080, "heightPixels": 1920}]}}
     def youtube(self, t, job, m, p, q, h, b, hint):
         self.publish_due(t)
         if self.f("yt_dead"): return gerr(401, "Request had invalid authentication credentials. Expected OAuth 2 access token, login cookie or other valid authentication credential.", "authError", "UNAUTHENTICATED")

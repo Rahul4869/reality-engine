@@ -896,6 +896,18 @@ def yt_size(vid):
         w, h = int(v.get("widthPixels") or 0), int(v.get("heightPixels") or 0); return (w, h) if w and h else None
     except Exception as e: log(f"the size of {vid} could not be read back ({scrub(e)[:100]})", "WARN"); return None
 
+def yt_file(vid):
+    """Row L54 (24 Dec 2026): what YouTube says of the FILE it got for this video of ours (fileDetails: its owner alone may ask) and of its length and privacy, in one call (1 unit): {"name", "size" in bytes, "sec", "privacy"}. {} = no such video, None = no answer."""
+    if FAKE:
+        f = _fake_get("youtube", vid).get("file") or {}; return {"name": str(f.get("name") or ""), "size": int(f.get("size") or 0), "sec": yt_duration_s(vid) or 0.0, "privacy": (yt_read(vid) or {}).get("privacy")}
+    try:
+        r = requests.get(YT + "videos", params={"part": "fileDetails,status,contentDetails", "id": vid}, headers=gheaders(), timeout=30)
+        if r.status_code >= 300: raise RuntimeError(f"HTTP {r.status_code}")
+        it = ((r.json() or {}).get("items") or [None])[0]
+        if not it: return {}
+        f = it.get("fileDetails") or {}; return {"name": str(f.get("fileName") or ""), "size": int(f.get("fileSize") or 0), "sec": iso_seconds((it.get("contentDetails") or {}).get("duration")) or 0.0, "privacy": (it.get("status") or {}).get("privacyStatus")}
+    except Exception as e: log(f"the file of {vid} could not be read back ({scrub(e)[:100]})", "WARN"); return None
+
 def yt_has(vid, playlist=""):
     """23 Dec 2026 (his items 1195, 1200): {"captions", "playlist"}: does YouTube itself show our own English caption file (never its automatic one) on this film, and the film in the playlist of this
     name. True or False; None = it could not be read - never taken as there, never as missing. captions.list costs 50 quota units, the two playlist reads 1 each."""
@@ -1183,6 +1195,14 @@ def drive_delete(fid):
     try: r = requests.delete(f"https://www.googleapis.com/drive/v3/files/{fid}", headers=gdrive_headers(), timeout=30)
     except Exception: return False
     return r.status_code < 300 or r.status_code == 404
+
+def drive_size(fid):
+    """The size of a Drive file in bytes, None when Drive did not say."""
+    if FAKE:
+        try: return os.path.getsize(os.path.join(_fake_drive(), str(fid)))
+        except OSError: return None
+    try: r = requests.get(f"https://www.googleapis.com/drive/v3/files/{fid}", params={"fields": "size"}, headers=gdrive_headers(), timeout=30); r.raise_for_status(); return int(r.json()["size"])
+    except Exception as e: log(f"the size of the film's file in Drive was not read ({scrub(e)[:120]})", "WARN"); return None
 
 def drive_rename(fid, name):
     """A Drive file gets another name; its address stays. Never raises: a file under its old name is found by its length."""

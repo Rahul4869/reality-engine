@@ -111,6 +111,14 @@ def test_an_archive_that_cannot_be_read_ends_the_run_before_anything_is_paid(qui
     row = TR._shorts()[0]; assert row["status"].startswith("FAILED (") and not SH.story_no(row) and next(x for x in ST.rows(SP.PAID))["short_id"] == "SHOLD_paid.zip"
     core.store().update(ST.TAB, "id", f"{name}|{SP.PAID}", {"short_id": ""}); quick.clear(); assert TR.go(now=TR.NOW + TR.H(24))["ok"] and "pictures" in [k for k, _x in quick]
 
+def test_after_two_such_starts_another_story_is_made_and_after_five_this_one_is_passed_over(quick, monkeypatch):
+    """The whole road, start after start: its archive in Drive is never to be read again."""
+    st = first(); quick.clear(); core.store().append(ST.TAB, [{"ts": core.iso(TR.NOW), "kind": SP.PAID, "id": f"{st['id']}|{SP.PAID}", "short_id": "SHOLD_paid.zip", "note": "kept", "json": "{}"}])
+    for i in range(2): assert ST.first(TR.NOW + TR.H(24 * 6))["id"] == st["id"] and TR.go(now=TR.NOW + TR.H(24 * i))["skipped"] == "paid_unread"
+    assert ST.first(TR.NOW + TR.H(24 * 6))["id"] != st["id"]; monkeypatch.setattr(ST, "first_list", lambda: [st])      # nothing else lies ready: it is taken again
+    for i in range(2, ST.MOST_TRIES): assert ST.first(TR.NOW + TR.H(24 * 6))["id"] == st["id"] and TR.go(now=TR.NOW + TR.H(24 * i))["skipped"] == "paid_unread"
+    assert ST.first(TR.NOW + TR.H(24 * 6)) is None and [k for k, _x in quick if k != "story"] == []
+
 def test_pictures_made_ahead_are_not_bought_again_when_the_archive_cannot_be_read(pics, eye, tmp_path, monkeypatch):
     st = first(); by, _go = pics(st); monkeypatch.setattr(SP, "StandIn", lambda ep, wd: by[0]); monkeypatch.setattr(SP, "back", lambda *a: False)
     assert SP.ahead(st, "SHA1", str(tmp_path / "wd")) == 0 and _asked(by, "pictures") == []

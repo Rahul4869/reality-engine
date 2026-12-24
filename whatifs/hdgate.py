@@ -113,6 +113,11 @@ def go_public(vid, now=None, why="public"):
     got = PUB.yt_read(vid)
     if not got:                                                                     # R18 (5): a read that failed is not a pass
         _unread(vid, now); return False, "not read"
+    if DOOR.hand_in(fid) == vid:                                                    # row L54: a file a person put up is asked for once more: is it still as long as the film (Studio has an editor)?
+        from whatifs import shorts2 as SH
+        sec = PUB.yt_duration_s(vid)
+        if not sec: _unread(vid, now); return False, "not read"
+        if not SH._as_long(next((x for x in store().rows("Specials") if str(x.get("id")) == fid), {}), sec): return False, "blocked: " + block(vid, "it is not as long as the film any more", got, now)
     _read_ok(vid)
     if got.get("kids") is True:                                                     # R17 (1 b): the policy reads at EVERY door
         try: NT.send("kids_flag", f"YouTube marked video {vid} as made for kids: it stays private and is not published. Check the audience setting in Studio; appeal if wrong.",

@@ -160,6 +160,11 @@ def hand_vid(film_id):
     rs = _rows(film_id, "by_hand"); return str(_ev(rs[-1]).get("vid") or "") if rs else ""
 
 
+def hand_in(film_id):
+    """That video when a person put it up, "" when the pipeline did or there is none."""
+    rs = _rows(film_id, "by_hand"); return hand_vid(film_id) if rs and rs[-1].get("status") == "in" else ""
+
+
 def sent_digest(film_id, vid=""):
     """The digest of the newest cut sent; with `vid`, only a row of that very video is read (K2: Instagram's and Facebook's own rows never vouch for what is on
     YouTube; 24 Dec 2026: nor does a row that names none)."""

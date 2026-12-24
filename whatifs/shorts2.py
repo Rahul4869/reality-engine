@@ -210,27 +210,44 @@ def hand_cards(now=None):
         NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=f"after {S('POST_BY_HAND_H', float) / 24:g} days the pipeline puts it up itself", dedupe_key=key); n += 1
     return n
 
-def _fits(r, vid):
-    """Is that video as long as this film? YouTube gives whole seconds, and 0 or nothing before it has read the file: then no."""
-    from whatifs import publish as PUB
-    sec, own = PUB.yt_duration_s(vid), float(r.get("sec") or 0); return bool(sec) and own > 0 and abs(sec - own) <= 1.5
+def _as_long(r, sec):
+    """Whole seconds are what YouTube gives, and 0 or nothing before it has read the file: then no."""
+    own = float(r.get("sec") or 0); return bool(sec) and own > 0 and abs(sec - own) <= 1.5
 
+def _fits(r, vid):
+    """Is that video as long as this film?"""
+    from whatifs import publish as PUB
+    return _as_long(r, PUB.yt_duration_s(vid))
+
+def _our_file(r, f):
+    """Row L54: is the file YouTube got (publish.yt_file) this film's own: the name we gave it (the "(1)" of a second download apart) or the film's id in it, or its size to the byte?"""
+    from whatifs import publish as PUB
+    stem = re.sub(r"\s*\(\d+\)$", "", re.sub(r"\.\w{2,4}$", "", f["name"]))
+    return bool(stem) and PUB.plain(stem) == PUB.plain(file_name(_hand_title(r))[:-4]) or str(r["id"]) in f["name"] or bool(f["size"]) and f["size"] == PUB.drive_size(str(r.get("file")).replace("drive:", ""))
+
+MAYBE = "Is this private video the film? "      # a doubt that holds nothing up: the video is as long as the film and nothing else speaks for it, so nobody touches it
 def _look(r, own=""):
     """(the id under which a person put this film on the channel since it was made, "" = none; one plain line when that cannot be told, "" = no doubt, None = the channel was not read). It is the ONE video that no record knows with its title, else the ONE
-    private video as long as this waiting film and no other. `own` = the pipeline's own upload of it, which is not a person's. In doubt nothing is written and nothing is sent: a third copy would be a double. Never raises."""
+    private video that is this film's own file (_our_file), each as long as the film. LENGTH ALONE NEVER DECIDES (row L54, 24 Dec 2026): such a video may be somebody's family; it is asked about on the card (MAYBE) and left alone.
+    `own` = the pipeline's own upload of it, which is not a person's. In doubt nothing is written and nothing is sent: a third copy would be a double. Never raises."""
     from whatifs import publish as PUB, storyshort as STY
     link = lambda v: f"https://youtu.be/{v}"
     try:
-        known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; up = {v: (t, at) for v, t, at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known}; new = [(v, t) for v, (t, _at) in up.items()]; mine = PUB.plain(_hand_title(r)); ids = [v for v, t in new if PUB.plain(t) == mine]
+        known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; new = [(v, t) for v, t, _at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known]; mine = PUB.plain(_hand_title(r)); ids = [v for v, t in new if PUB.plain(t) == mine]
         if len(ids) > 1: return "", f"{len(ids)} videos on the channel bear its title: {' and '.join(map(link, ids))}. Delete all but one, then it goes on."
         if ids: return ids[0] if _fits(r, ids[0]) else "", ""
-        wait = [x for x in _rows() if x.get("status") == HAND_WAITS and x["id"] != r["id"]]; names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x in wait or _made(x) and STY.told(x))} if new else set()      # a second copy of a film that is out already is never taken for this one
-        ids = [v for v, t in new if PUB.plain(t) not in names and _fits(r, v) and (PUB.yt_read(v) or {}).get("privacy") == "private"]
-        if len(ids) > 1: return "", f"{len(ids)} private videos are as long as this film: {' and '.join(map(link, ids))}. Give the right one the film's title, then it goes on."
-        other = next((x for x in wait for v in ids if _fits(x, v) and not (up[v][1] and str(x.get("made")) > iso(up[v][1]))), None)      # a film made after the video went up is not in it
-        if other: return "", f"The private video {link(ids[0])} may be this film or '{_hand_title(other)}'. Give it its film's title, then it goes on."
-        return ids[0] if ids else "", ""
+        names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} if new else set()      # a second copy of a film that is out already is never taken for this one
+        files = {v: PUB.yt_file(v) for v, t in new if PUB.plain(t) not in names}
+        if None in files.values(): return "", None
+        files = {v: f for v, f in files.items() if f and f["privacy"] == "private" and (not f["sec"] or _as_long(r, f["sec"]))}; ours = [v for v, f in files.items() if _our_file(r, f)]
+        if len(ours) > 1: return "", f"{len(ours)} private videos are this film: {' and '.join(map(link, ours))}. Delete all but one, then it goes on."
+        if ours: return (ours[0], "") if files[ours[0]]["sec"] else ("", None)      # YouTube has not read it to the end: asked again, and no second one is sent
+        maybe = [v for v, f in files.items() if f["sec"]]; return "", MAYBE + f"{' or '.join(map(link, maybe))} Then give it the film's title. If not, leave it: nobody touches it." if maybe else ""
     except Exception as e: log(f"Short {r['id']}: the channel was not asked whether it was posted ({scrub(e)[:120]})", "WARN", r["id"]); return "", None
+
+def _holds(doubt):
+    """Does this answer of _look keep the pipeline from putting the film up itself?"""
+    return doubt is None or bool(doubt) and not doubt.startswith(MAYBE)
 
 def _say_doubt(r, doubt):
     """The line of a doubt stands on the film's open card for as long as the doubt does."""
@@ -249,7 +266,7 @@ def _hand_in(r, vid, now):
 def hand_late(row, now, own=""):
     """Asked right before the pipeline uploads a film nobody had put up in time: is it there by now? Its id, else "". A doubt, or a channel that cannot be read, raises: the film waits (release._look_for)."""
     vid, doubt = _look(row, own)
-    if doubt != "": raise RuntimeError(doubt or "the channel was not read")
+    if _holds(doubt): raise RuntimeError(doubt or "the channel was not read")
     if vid: _hand_in(row, vid, now)
     return vid
 
@@ -287,7 +304,7 @@ def posted_by_hand(now=None):
         s = str(r.get("status") or ""); at_ = str(r.get("yt_id") or "").strip()
         if s == HAND_WAITS and not at_:
             at_, doubt = _look(r); _say_doubt(r, doubt)
-            if not at_ and doubt == "": clear.add(r["id"])
+            if not at_ and not _holds(doubt): clear.add(r["id"])
         m = re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", at_)
         if not m or s == "POSTED" or not _made(r) or not str(r.get("slate") or "").startswith(STY.MARK) or (LAD.row(r["id"]) or {}).get("state") != "MADE": continue
         vid = m.group(1)
