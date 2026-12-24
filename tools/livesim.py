@@ -239,7 +239,7 @@ class Life:
                 def due(job, code, out, text=""):
                     if code != 0 or self.last_line(job) == "yes": T.queue(Job(r, "special", argv, g, 60, lead=170))
                 add("due", ["special", "--kind", "special", "--if-due", "--check"], "", 10, True, 25, due)
-            else: add("special", argv, g, 60, False, 170)
+            else: add("special", argv, g, self.special.get("short_min", 60), False, 170)
         elif wf == "preprod.yml":
             add("due", ["preprod", "--check"], "", 10, True, 25, lambda job, code, out: T.queue(Job(r, "preprod", ["preprod"], "preprod", 330, lead=150)) if code != 0 or self.last_line(job) == "yes" else None)
         elif wf in ("learn.yml", "trends.yml", "brief.yml"): add("run", [wf[:-4]], "sheet-heavy", 30 if wf == "trends.yml" else 60, False, 120)
@@ -344,7 +344,7 @@ class Life:
         w = self.world
         for r in w.runs: r.pop("then", None)
         for v in w.videos.values(): v["job"] = getattr(v.get("job"), "id", v.get("job"))
-        keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars")}
+        keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles")}
         keep.update(breaks=self.breaks, lines=self.lines, jobs=self.jobs_run, seen=self.seen)
         with open(os.path.join(self.dir, "world.pkl"), "wb") as f: pickle.dump(keep, f)
     def run(self, until=None):
@@ -413,6 +413,9 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          # the open rows, row 19 (23 Dec 2026): he is away. "taps": the days on which he answers every card that waits, with its first button; the older lives name none and he answers nothing in them after his Rs 20,000 tap
          "e": {"said": "he taps Resume, and then nothing at all", "views": lambda *a: steady(200, 900)(*a), "taps": 0, "money": "before"},
          "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10},
+         # the story road (24 Dec 2026): cell STORY_ON is TRUE from the day before the Resume; everything else as life a. short_min: special.yml's own clock since that road (the older lives keep the hour they were lived with)
+         "g": {"said": "the story road: every Short is a story between people", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90, "cells": {"STORY_ON": "TRUE"}},
+         "h": {"said": "the story road with the free machines at work; a stranger does not understand two of the first pictures", "views": lambda *a: steady(200, 900)(*a), "story": True, "machine": True, "missed": {"read-minds": 1, "boss": 2}, "short_min": 90, "cells": {"STORY_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
          "s": {"said": "the short life of the ordinary checks: two troubles", "views": lambda *a: steady(200, 900)(*a), "troubles": [T("the clip maker answers 404", 1, 1, set={"clip404": 1}), T("a job is killed in the middle of a make", 3, 0, set={"arm": ("make", "kill")})]}}
 
 
@@ -461,7 +464,7 @@ def checkout(ref):
     return d
 
 
-def seed_sheet(money):
+def seed_sheet(money, cells=()):
     """Runs as a job of its own before the life: what stands on his Sheet at the Resume that the code's defaults do not give (the desk's papers of 22 Dec 2026), and the proof rows the paid
     proving runs of that day wrote. His own taps go through the pipeline's own answers."""
     from whatifs import core as C, publicdoor as D, filmjudge as FJ, stillsproof as SP, push as PU, allin as AI, notify as NT
@@ -477,6 +480,7 @@ def seed_sheet(money):
     if row: C.store().update("Owner_Actions", "id", row["id"], {"created": sent})
     if money == "after" and row: print("the Rs 20,000 tap:", NT.answer(row["id"], AI.CHOICE, who="dash"))
     C.set_setting("PAUSED", "TRUE"); C.set_setting("PAUSED_UNTIL", "")
+    for k, v in dict(cells).items(): C.set_setting(k, v)      # the cells of this life alone
     print("judge ready:", D.judge_ready("D"), "| caps:", C.S("MONTH_CAP_OVERRIDES"), "| the card:", bool(row))
 
 def resume():
@@ -500,7 +504,7 @@ def his_days(life, put):
 def begin(life):
     """Setup, the seed, two learning runs without a clock (his Sheet has had December's monthly work), his Resume: in order, before the first scheduled minute counts."""
     mk = lambda t, wf, name, argv: life.put(t, lambda: (life.world.runs.append(r := {"id": 4000000 + len(life.world.runs), "wf": wf, "event": "workflow_dispatch", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}), life.queue(Job(r, name, argv, "", 600))))
-    mk(at("2026-12-24T10:00"), "setup.yml", "setup", ["setup"]); mk(at("2026-12-24T11:30"), "setup.yml", "seed", lambda: seed_sheet(life.money)); mk(at("2026-12-24T15:00"), "learn.yml", "warm-up", ["learn"]); mk(at("2026-12-25T15:00"), "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume); his_days(life, mk)
+    mk(at("2026-12-24T10:00"), "setup.yml", "setup", ["setup"]); mk(at("2026-12-24T11:30"), "setup.yml", "seed", lambda: seed_sheet(life.money, life.special.get("cells", ()))); mk(at("2026-12-24T15:00"), "learn.yml", "warm-up", ["learn"]); mk(at("2026-12-25T15:00"), "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume); his_days(life, mk)
     return life
 
 
@@ -523,7 +527,7 @@ def show(life):
     for b in life.breaks.values(): print(f"{b['at']} | {b['n']} times, last {b['last']} | {b['kind']} | {b['what']} | {b['why']} | {b['log']}" + (" | (the life's own trouble)" if b["own"] else ""))
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, e (he taps nothing), f (he taps nothing from day 10), 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
+    ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, e (he taps nothing), f (he taps nothing from day 10), g (the story road), h (the same with the free machines), 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
     ap.add_argument("--ref", default="", help="a git ref to live on (else the folder this tool lies in)"); ap.add_argument("--out", default="", help="the table's file ('all': a folder)"); ap.add_argument("--backup", action="store_true", help="the backup clock's tick every 50 minutes beside GitHub's own")
     ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); a = ap.parse_args(argv)
     if os.environ.get("PYTHONHASHSEED") != "0": os.environ["PYTHONHASHSEED"] = "0"; os.execv(sys.executable, [sys.executable, os.path.abspath(__file__)] + (argv or sys.argv[1:]))
