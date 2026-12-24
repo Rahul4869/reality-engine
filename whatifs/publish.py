@@ -806,6 +806,15 @@ def yt_read(vid):
                 "localizations": {l: v.get("title") for l, v in (it.get("localizations") or {}).items() if isinstance(v, dict)}}      # v12 F302: the translated titles YouTube itself shows ({} = none)
     except Exception as e: log(f"read-back of {vid} failed: {e}", "WARN"); return {}
 
+def yt_comments_off(vid):
+    """Row L52: True = YouTube says itself that the comments of this public video are off (commentThreads.list, 1 unit), False = they can be read, None = no plain answer. Never asked of a private video: it has none."""
+    if FAKE: return False
+    try:
+        r = requests.get(YT + "commentThreads", params={"part": "id", "videoId": vid, "maxResults": 1}, headers=gheaders(), timeout=30)
+        if r.status_code < 300: return False
+        return True if "commentsDisabled" in [e.get("reason") for e in ((r.json() or {}).get("error") or {}).get("errors") or []] else None
+    except Exception as e: log(f"the comments of {vid} were not asked for: {scrub(e)[:120]}", "WARN"); return None
+
 THUMB_MAX, YT_THUMB_LIMIT = 2_000_000, 2 * 1024 * 1024      # JOB 24 part C: YouTube refuses a thumbnail over 2 MB (episode.py: "YouTube's 2 MB thumbnail limit"; qc.check_thumb)
 
 def _thumb_fit(path):

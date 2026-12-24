@@ -85,6 +85,17 @@ def _short(f, x, now):
     why = f"YouTube reads it as {sec:.0f} seconds, over the {FMT.PLATFORM_MAX_S:.0f} a Short may run" if sec > FMT.PLATFORM_MAX_S else f"its file is not upright ({w} wide, {h} high)" if w > h else ""
     return ("no short", "short_shape", f"short_shape|{f[1]}", f"it does not show as a Short: {why}. It stays up as it is: {STUDIO.format(f[1])}") if why else None
 
+def _answers(f, x, known):
+    """4b. Row L52: is the AI question answered as the film is, and can people comment? A public film is read here, never written to: it may be one a person put up whole."""
+    from whatifs import publish as PUB, release as REL
+    vid = f[1]
+    if (x.get("status") or {}).get("containsSyntheticMedia") is True and REL.drawn_id(f[0]):
+        return "answer", "film_changed", f"film_changed|{vid}|answer", f"it says yes to YouTube's question about AI, which is meant for films that look real, and this one is drawn. Open {STUDIO.format(vid)}, Altered content, and choose No."
+    if "commentCount" in (x.get("statistics") or {}): return None      # YouTube leaves the number out when they are off: only then is it asked
+    known["cost"] += 1
+    if PUB.yt_comments_off(vid): return "comments", "film_changed", f"film_changed|{vid}|comments", f"its comments are off, so nobody can answer it. Open {STUDIO.format(vid)}, Comments, and choose On."
+    return None
+
 def _twice(f, x, known, got):
     """5. The same file or title public before on this channel? The file by the upload ledger; the title once in a film's life by the channel's own list (two units): a copy put up by hand stands in no record of ours.
     A title that another recorded film of ours has is no card: storycold.new_title gives this one another after two days."""
@@ -114,6 +125,8 @@ def _first_no(f, x, now, known, got):
     for point in (_gone, _public, _processed, _limited, _short):
         said = point(f, x, now)
         if said: return said
+    said = _answers(f, x, known)
+    if said: return said
     if _views(x) >= SHOWN_N: return ("shown",)
     return _twice(f, x, known, got) or ("waits",)      # 6. nothing is wrong with it: YouTube has not shown it yet, which says nothing of the film and is no card
 

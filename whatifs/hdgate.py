@@ -92,8 +92,8 @@ def block(vid, why, got=None, now=None):
     log(f"HD gate: {vid} stays private - {why}", "WARN"); return why
 
 def go_public(vid, now=None, why="public"):
-    """THE ONE DOOR by which code makes a video public: YouTube's own read judged first (made for kids -> blocked with its alarm; an AI label that is
-    False on a row that asked for it -> set once and read again, still False -> blocked), then the privacy set, read back and written on the video's
+    """THE ONE DOOR by which code makes a video public: YouTube's own read judged first (made for kids -> blocked with its alarm; an answer to
+    the AI question that is not the film's own -> set once and read again, still wrong -> blocked), then the privacy set, read back and written on the video's
     HD_Wait row with the minutes and the HD state; a read-back that is not public is the lock (`launch.lock_detected`). An empty read changes nothing.
     Returns (ok, note) - (False, "blocked: <why>") when it refuses, (False, "not read") when YouTube could not be read."""
     from whatifs import publish as PUB, launch as LA, notify as NT
@@ -113,11 +113,12 @@ def go_public(vid, now=None, why="public"):
         except Exception as e: log(f"the made-for-kids alarm of {vid} was not sent: {scrub(e)[:120]}", "WARN")
         return False, "blocked: " + block(vid, "YouTube marked it made for kids", got, now)
     if got.get("kids") is False: NT.close_key(f"kids|{vid}", "YouTube no longer marks it made for kids")      # FACE2 F5: the door's own read closes the made-for-kids alarm
-    asked = (str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool)
-    if asked and got.get("ai") is False:                                            # None = YouTube left the field out: no failure (as verify_upload reads it)
-        PUB.yt_set_label(vid, True); again = PUB.yt_read(vid)
+    from whatifs import release as REL
+    drawn = REL.drawn_id(fid); asked = not drawn and ((str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool))
+    if got.get("ai") is (False if asked else True) and (asked or drawn):            # None = YouTube left the field out: no failure (as verify_upload reads it); row L52: a drawn film never opens with a yes
+        PUB.yt_set_label(vid, asked); again = PUB.yt_read(vid)
         if not again: _unread(vid, now); return False, "not read"
-        if again.get("ai") is False: return False, "blocked: " + block(vid, "the AI label did not hold", got, now)
+        if again.get("ai") is got["ai"]: return False, "blocked: " + block(vid, "the AI label did not hold" if asked else "YouTube keeps a yes on its AI question, and this film is drawn, so the true answer is no", got, now)
     took = False
     try: took = bool(PUB.yt_set_privacy(vid, "public"))                            # it answers False when YouTube refuses the change or the call fails (a used-up quota, a 5xx)
     except Exception as e: log(f"HD gate: the change of {vid} to public failed: {scrub(e)[:120]}", "WARN")

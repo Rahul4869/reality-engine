@@ -221,10 +221,16 @@ def text_issues(platform, text):
 def _same(a, b): return " ".join(str(a or "").split()) == " ".join(str(b or "").split())
 
 # ------------------------------------------------------------------ the receipts (pure): what was wanted against what the platform answered
-def ai_answer(row):
-    """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a story of ours is stylised 3D, so no; every other film says what the cell says."""
+def drawn(row):
+    """Is this row of Specials a film in our stylised 3D look: a story, or the long film of a story set (row L52)? The older films look real."""
     from whatifs import storyshort as STY
-    return not STY.told(row) and S("AI_LABEL_DEFAULT", bool)
+    return STY.told(row) or str((row or {}).get("kind") or "") == "set"
+
+def ai_answer(row):
+    """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a drawn film of ours says no; every other film says what the cell says."""
+    return not drawn(row) and S("AI_LABEL_DEFAULT", bool)
+
+def drawn_id(film_id): return drawn(next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(film_id)), None))
 
 def want_youtube(tx, ai=None):
     from whatifs import publish as PUB

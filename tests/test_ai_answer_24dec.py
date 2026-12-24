@@ -33,6 +33,39 @@ def test_a_film_that_answered_no_passes_the_gate_without_a_label_being_set(monke
     set_ = []; monkeypatch.setattr(PUB, "yt_set_label", lambda *a, **k: set_.append(a) or True); monkeypatch.setattr(PUB, "yt_status_full", lambda vid: {"privacyStatus": "private", "containsSyntheticMedia": False}); monkeypatch.setattr(PUB, "FAKE", False)
     assert PUB.verify_upload("v", "private", None, False) == [] and set_ == []
 
+def test_the_long_film_of_a_story_set_is_drawn_too_and_the_old_long_films_are_not():
+    """Row L52: the look of the film decides, not its road."""
+    assert REL.ai_answer({"id": "SET1", "kind": "set"}) is False and REL.ai_answer({"id": "C1", "kind": "compilation"}) is True and REL.ai_answer({"id": "C2", "kind": "casefiles"}) is True
+
+@pytest.fixture
+def upload(monkeypatch):
+    """up(film's row, YouTube's stored answer, has the gate a row of it?) = a private upload whose film the judge passed."""
+    from whatifs import publicdoor as DOOR
+    PUB.FAKE_FAULTS.clear(); monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "")); core.set_setting("AI_LABEL_DEFAULT", "TRUE")
+    def up(row, stored, gate=True):
+        vid = "yt" + row["id"]; core.store().append("Specials", [dict(row, kind=row.get("kind", "short"), yt_id=vid)])
+        PUB._fake_put("youtube", vid, sent={"snippet": {"title": "t"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": stored}}, fixed={})
+        if gate: HG.enter(vid, "short", NOW, ai=stored)
+        return vid
+    yield up; PUB.FAKE_FAULTS.clear()
+
+@pytest.mark.parametrize("row", [dict(STORY, id="SHD1"), {"id": "SETD1", "slate": "", "kind": "set"}])
+@pytest.mark.parametrize("gate", [True, False])
+def test_a_drawn_film_that_says_yes_is_put_right_before_it_opens(upload, row, gate):
+    vid = upload(row, True, gate); assert HG.go_public(vid, NOW)[0]; got = PUB.yt_read(vid); assert (got["privacy"], got["ai"]) == ("public", False)
+
+def test_a_drawn_film_the_gate_has_no_row_of_is_not_given_a_yes(upload):
+    vid = upload(dict(STORY, id="SHD2"), False, gate=False); assert HG.go_public(vid, NOW)[0] and PUB.yt_read(vid)["ai"] is False
+
+def test_a_yes_that_does_not_go_away_holds_the_drawn_film_with_one_card(upload):
+    vid = upload(dict(STORY, id="SHD3"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; ok, note = HG.go_public(vid, NOW)
+    assert not ok and "AI question" in note and PUB.yt_read(vid)["privacy"] == "private" and HG.go_public(vid, NOW) == (False, note)
+    assert len([r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"hdblock|{vid}"]) == 1
+
+@pytest.mark.parametrize("gate", [True, False])
+def test_a_realistic_film_keeps_its_yes(upload, gate):
+    vid = upload(dict(REAL, id="SHR1"), True, gate); assert HG.go_public(vid, NOW)[0] and PUB.yt_read(vid)["ai"] is True
+
 def test_the_finished_file_names_no_program(tmp_path, monkeypatch):
     p = lambda n: str(tmp_path / n)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=108x192:r=30:d=1.2", "-c:v", "libx264", "-pix_fmt", "yuv420p", p("a.mp4")], check=True)

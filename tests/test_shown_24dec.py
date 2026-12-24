@@ -23,7 +23,7 @@ def film(sid, at=T0, views=0, title="", privacy="public", **said):
     st.append("Ladder", [{"id": sid, "topic": sid, "yt_id": vid, "posted": core.iso(at), "state": "POSTED"}])
     PUB._fake_put("youtube", vid, sent={"snippet": {"title": title}, "status": {"privacyStatus": privacy}}, fixed={}); says(vid, views, **said); return vid
 
-def says(vid, views, **said): PUB.FAKE_FAULTS["youtube"]["video"][vid] = {"statistics": {"viewCount": str(views)}, **said}
+def says(vid, views, **said): PUB.FAKE_FAULTS["youtube"]["video"][vid] = {"statistics": {"viewCount": str(views)}, **said}      # no commentCount: as YouTube answers when they are off
 def cards(kind=None): return [r for r in core.store().rows("Owner_Actions") if r.get("status") == "OPEN" and (kind is None or r.get("kind") == kind)]
 def state(vid): return json.loads(core.S("SHOWN_LOOKED"))["films"].get(vid, {})
 
@@ -88,6 +88,28 @@ def test_3_and_4_what_limits_a_film_is_one_card_with_its_step_also_when_some_saw
     for h in (3, 9, 15): SHOWN.look(T0 + h * H)
     c, = cards(); assert c["dedupe_key"] == key and word in c["text"] and "studio.youtube.com" in c["text"], c["text"]
     core.store().update("Owner_Actions", "id", c["id"], {"status": "ANSWERED"}); SHOWN.look(T0 + 21 * H); assert cards() == []      # seen is seen
+
+def test_a_drawn_film_that_says_yes_to_the_ai_question_is_one_card_and_nothing_is_written_to_it(channel, monkeypatch):
+    """Row L52: also one a person put up whole; an old realistic film says yes rightly."""
+    from whatifs import storyshort as ST
+    yes = {"status": {"privacyStatus": "public", "uploadStatus": "processed", "containsSyntheticMedia": True}}; monkeypatch.setattr(PUB, "yt_set_label", lambda *a, **k: pytest.fail("a public film is not touched"))
+    film("SHA", views=50, **yes); film("SHOLD", views=50, **yes); core.store().update("Specials", "id", "SHA", {"slate": ST.MARK + "x"})
+    for h in (3, 9): SHOWN.look(T0 + h * H)
+    c, = cards(); assert c["dedupe_key"] == "film_changed|ytSHA|answer" and "AI" in c["text"] and "studio.youtube.com/video/ytSHA/edit" in c["text"]
+    says("ytSHA", 60); SHOWN.look(T0 + 15 * H); assert cards() == [] and state("ytSHA")["say"] == "shown"
+
+def test_comments_that_are_off_are_one_card_and_only_youtubes_plain_word_counts(channel, monkeypatch):
+    off = {"ytSHA": True, "ytSHB": None, "ytSHC": False}; monkeypatch.setattr(PUB, "yt_comments_off", lambda vid: off[vid])
+    film("SHA", views=50); film("SHB", views=50); film("SHC", views=50); SHOWN.look(T0 + 3 * H); SHOWN.look(T0 + 9 * H)
+    c, = cards(); assert c["dedupe_key"] == "film_changed|ytSHA|comments" and "comments are off" in c["text"]; off["ytSHA"] = False; SHOWN.look(T0 + 15 * H); assert cards() == []
+
+def test_a_film_whose_comments_youtube_counts_is_not_asked_for_them(channel, monkeypatch):
+    monkeypatch.setattr(PUB, "yt_comments_off", lambda vid: pytest.fail("asked")); film("SHA", views=50, statistics={"viewCount": "50", "commentCount": "0"}); SHOWN.look(T0 + 3 * H); assert state("ytSHA")["say"] == "shown"
+
+@pytest.mark.parametrize("code,reason,said", [(403, "commentsDisabled", True), (403, "quotaExceeded", None), (500, "", None), (200, "", False)])
+def test_whether_comments_are_off_is_youtubes_own_reason(monkeypatch, code, reason, said):
+    import types; monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(PUB, "gheaders", lambda: {})
+    monkeypatch.setattr(PUB.requests, "get", lambda *a, **k: types.SimpleNamespace(status_code=code, text="", json=lambda: {"error": {"errors": [{"reason": reason}]}})); assert PUB.yt_comments_off("v") is said
 
 def test_the_first_no_is_the_one_he_reads(channel):
     film("SHA", privacy="private", contentDetails={"duration": "PT4M", "regionRestriction": {"blocked": ["US"]}}); SHOWN.look(T0 + 3 * H); c, = cards(); assert "not public" in c["text"] and "countr" not in c["text"]
