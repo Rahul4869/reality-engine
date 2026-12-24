@@ -1,4 +1,4 @@
-"""The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, four long films that stayed small, the first of July, and the switches that wait for our fourth and fifth film. See docs/CURRENT/SYSTEM.md."""
+"""The plan's turning points, read once a day: five Shorts that were tried and did not pass, ten that were left, four long films that stayed small, the first of July, the switches that wait for our fourth and fifth film, and a newer picture model. See docs/CURRENT/SYSTEM.md."""
 # 24 Dec 2026 (row 29; THE FULL PLAN, section 5: T5, T6, T7). Read from tab Lifetime and the scoreboard: no call of its own, no money. The same films turn a thing once: when he or the desk sets it back, only new films turn it
 # again. Never in his pause. What costs or saves his money (T7) is one card, and his tap writes it (eleven._budget_answer).
 from __future__ import annotations
@@ -82,12 +82,16 @@ def _words(now):
     if done: set_setting("SEO_WEEK_AT", "")      # the weekly look (seo.weekly) has its turn at the next tick, so they are written the same day
     return done
 
+def _picture(now):
+    from whatifs import newpicture as NP
+    return NP.daily(now)      # it tells him itself, once, when another model took over
+
 def daily(now=None):
     """The daily job (manage.learn), never in his pause. Returns what turned today; one that cannot be read stops none of the others."""
     from whatifs.manage import paused
     now = now or now_utc(); out = []
     if paused() or not ST.on(): return out
-    for fn in (_form, _well, _long, _half, _answers, _words):
+    for fn in (_form, _well, _long, _half, _answers, _words, _picture):
         try: out += [x for x in [fn(now)] if x]
         except Exception as e: log(f"a turning point of the plan was not read ({fn.__name__.strip('_')}): {scrub(e)[:120]}", "WARN")
     return out

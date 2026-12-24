@@ -70,7 +70,7 @@ def _google_list(http):
     return ms
 
 
-NEXT = {}                       # row 17c (24 Dec 2026): a picture model Google ended -> the one that draws instead, for this job (sellers._next_picture)
+LISTED_USD = 0.0336             # what Google's page asked for one 1K picture of pic_google's model when its bound and its settle rule were typed; another model is counted by its own listed price beside it (newpicture.rate)
 
 
 def _voice_model(http):
@@ -269,7 +269,7 @@ def _usd(kind, text, j):
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 
-def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None):
+def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stability=None, model=None):
     """ONE paid call of `kind` -> {"state": "paid" | "unsettled" | "failed", "usd", "data", "extra", "model", "why"}.
     start and each of refs = (bytes, mime); seed = the seed of a seeded kind (None = SEED), so a second try is another take; stability = how steady an ElevenLabs take is spoken (None = the table's 0.5). failed = nothing billed (usd 0); unsettled = it may be billed (usd = the bound); paid = the file is
     in data (png / mp4 / wav as the table says) and usd is the settle rule's. Never raises for a provider or network fault; never books."""
@@ -278,7 +278,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
     why = _refused(kind, text, start, refs, voice, seed) or (unsteady(kind, stability) if stability is not None else "")
     if why: return _out(kind, "failed", why)
     k = KINDS[kind]
-    mid = NEXT.get(k["model"], k["model"])
+    mid = model if model and kind == "pic_google" else k["model"]      # the picture model that passed last (newpicture): the seller's door names it, no cell is read here
     if kind == "voice_google":
         try: mid = _voice_model(http or requests)
         except Exception: mid = None
@@ -298,6 +298,6 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps")} if kind in RATE else None
-        return _out(kind, "paid", "", None if mid in NEXT.values() else _usd(kind, text, j), data, extra, model=mid)
+        return _out(kind, "paid", "", _usd(kind, text, j), data, extra, model=mid)
     except Exception as e:
         return _out(kind, "unsettled", "an error after the request (%s)" % type(e).__name__, model=mid)

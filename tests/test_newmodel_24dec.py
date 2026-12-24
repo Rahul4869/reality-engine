@@ -1,7 +1,7 @@
 """Row 17c (24 Dec 2026): who finds a newer model when no session is left. A text model: the pipeline itself, whatever MODEL_AUTO_UPGRADE_ON says (that cell is the clip makers'). The one maker of a story's pictures was a fixed name in
-the code: when Google ends it, the newest picture model of Google's own list draws the film, and he is told once. Offline."""
+the code: when Google ends it, the newest picture model of Google's own list draws the film, and he is told once - since the same evening only after it drew our two test scenes (newpicture; tests/test_newpicture_24dec.py). Offline."""
 import pytest
-from whatifs import core, drift as DR, models as M, samplekinds as SK, sellers as SL
+from whatifs import core, drift as DR, models as M, newpicture as NP, samplekinds as SK, sellers as SL
 from tests.test_m0_kinds import ARGS, PNG, Fake, R, _no_network_and_test_keys, _step      # noqa: F401 - the first is a fixture
 from tests.test_v12_drift import _canary_of, _cards, _cm, _fake_lists, _models_tab, _vrows
 
@@ -24,7 +24,7 @@ def world(monkeypatch, tmp_path):
     """sellers.buy as it runs, with Google's answers written here."""
     import requests
     from whatifs import outbook as OB
-    monkeypatch.setattr(SK, "NEXT", {}, raising=False); monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(SL, "door", lambda k: (True, ""))
+    monkeypatch.setattr(NP, "listed", lambda mid: 0.042); monkeypatch.setattr(NP, "prove", lambda new, *a: (NP._put(usd={new: 0.042}), ("pass", "planted", ""))[1]); monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(SL, "door", lambda k: (True, ""))
     def make(**answers):
         http = Fake(**answers); monkeypatch.setattr(OB, "Numbered", lambda: http); monkeypatch.setattr(requests, "get", http.get)
         return http, lambda: SL.buy("pic_google", "a shoe", "SH1", str(tmp_path / "a.png"))
@@ -32,8 +32,8 @@ def world(monkeypatch, tmp_path):
 
 def test_when_google_ends_the_picture_maker_the_newest_one_on_its_list_draws_and_he_is_told_once(world):
     http, buy = world(gem=[R(404, {}), R(200, _step("image", PNG))], models=[LIST]); buy(); buy()
-    assert sent(http) == ["gemini-nano-banana-3", "gemini-nano-banana-4", "gemini-nano-banana-4"] and sum(c[0] == "GET" for c in http.calls) == 1      # one look a job
-    rows = [r for r in core.store().rows("Cost_Log") if r["provider"] == "google"]; assert [r["model"] for r in rows] == ["gemini-nano-banana-4"] * 2 and all(float(r["inr"]) == pytest.approx(0.06 * core.S("USD_INR", float), abs=0.1) for r in rows), rows      # its price is not known: booked at the bound, never less
+    assert sent(http) == ["gemini-nano-banana-3", "gemini-nano-banana-4", "gemini-nano-banana-4"] and sum(c[0] == "GET" for c in http.calls) == 1      # one look at the list
+    rows = [r for r in core.store().rows("Cost_Log") if r["provider"] == "google"]; assert [r["model"] for r in rows] == ["gemini-nano-banana-4"] * 2 and all(float(r["inr"]) == pytest.approx(0.06 * 0.042 / 0.0336 * core.S("USD_INR", float), abs=0.1) for r in rows), rows      # MOVED BY DESIGN: its price is known before it draws; this answer names no cost, so it is the bound at that price
     c, = _cards("model_switch"); assert "gemini-nano-banana-4" in c["text"] and "Nothing for you to do" in c["text"]
 
 @pytest.mark.parametrize("gem,models", [(R(400, {}), LIST), (R(404, {}), R(200, {"models": []})), (R(404, {}), R(500, {}))])
