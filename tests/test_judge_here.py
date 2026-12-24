@@ -124,7 +124,7 @@ def test_the_tick_starts_one_job_for_a_film_that_waits(monkeypatch, tmp_path, fi
 
 def test_google_being_away_for_weeks_never_gives_a_finished_film_up(monkeypatch, film):
     """24 Dec 2026 (Codex): Google's 503, or his empty Google balance (429), three times ended a finished film's judging for ever, and 14 days later the film was lost. A look nobody read
-    and nobody billed is no try; the film is asked about once a day until Google is back. A try that read and paid for a look still counts: its money stays bounded."""
+    and nobody billed is no try; the film is asked about once a day until Google is back. A look that was read and paid is kept for the next try: its money stays bounded."""
     from whatifs import filmjudge as FJ, judgejob as JJ
     calibrated("D"); _made("SHJH20", film); sent = _sent(monkeypatch); t0 = core.now_utc(); up = []
     monkeypatch.setattr(MG, "_gh", lambda path: {"workflow_runs": [{"status": "completed"}]})
@@ -136,8 +136,8 @@ def test_google_being_away_for_weeks_never_gives_a_finished_film_up(monkeypatch,
         monkeypatch.setattr(JJ, "can_look", lambda: False); assert JJ.start(t0 + H(25 * d)) is True, d           # the tick's machine: one job a day
         monkeypatch.setattr(JJ, "can_look", lambda: True); assert JJ.here() == {"judged": [], "lost": []}, d      # that job finds Google away
     assert len(sent) == 20 and _tries("SHJH20") == 0 and JJ.open_films() == ["SHJH20"]
-    up[:] = [True, False]; JJ.here(); assert _tries("SHJH20") == 1                                                # one look was read and paid: a try
-    up[:] = [True, True]; assert JJ.here()["judged"] == ["SHJH20"] and PD.verdict("SHJH20")[0] == "pass"
+    up[:] = [True, False]; JJ.here(); assert _tries("SHJH20") == 0 and len(PD._rows("SHJH20", FJ.SEEN)) == 1      # one look was read and paid: it is kept and never paid again, so it is no try (it was one: three such halves gave two films of a practice life up, 25 Dec 2026)
+    up[:] = [True]; assert JJ.here()["judged"] == ["SHJH20"] and PD.verdict("SHJH20")[0] == "pass"
 
 
 def test_a_refused_start_is_not_counted_and_a_judged_film_starts_nothing(monkeypatch, tmp_path, film):
