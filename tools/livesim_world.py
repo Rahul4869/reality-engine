@@ -591,6 +591,7 @@ class World:
         if m == "DELETE": self.drive.pop(fid); return 204, {}, b"", 0.3
         if m == "PATCH":
             if up: F["data"] = bytes(b)
+            else: F.update({k: v for k, v in json.loads(b or b"{}").items() if k == "name"})      # 25 Dec 2026: a new name is kept, as Drive does: without it every film a person puts up bore its bare number, and two that waited were never told apart
             return js({"id": fid})
         if q.get("alt") == "media": return 200, {"Content-Type": "application/octet-stream", "Content-Length": str(len(F["data"]))}, F["data"], 1.5
         return js({"id": fid, "name": F["name"], "size": str(len(F["data"])), "trashed": F["trashed"], "mimeType": "video/mp4"})
