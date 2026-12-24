@@ -278,7 +278,8 @@ def _credit_lines():
     what = {"doctor": "the doctor: a second reading of a script on his credit (one call a long video, by its share)",
             "gold": "the gold pairs: a seed pair of scripts judged by Claude (one call a pair)",
             "exam": "the exam: each live pair examined again on his credit (one call)",
-            "explore": "the explore rounds: a premise bench round on his credit"}
+            "explore": "the explore rounds: a premise bench round on his credit",
+            "story": "the stories written ahead: a Short's story written, judged and rewritten once on his credit"}
     return [_line(k, what[k], n, S(v["est"], float), "ai_writing", "", None, {"text:" + k: n}) for k, v in FIN.LANES.items() for n in [FIN.wide_count(k)]]
 
 def credit_line(now=None):

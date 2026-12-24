@@ -25,7 +25,14 @@ def due(now=None):
 PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 minutes - the guard (15 minutes before these hours), the close and the save fit inside 5 h; a larger Sheet value is held to it
 
 def run(force=False, check_only=False):
-    """python -m whatifs.cli preprod [--check] [--force]. --check prints yes/no and spends nothing."""
+    """python -m whatifs.cli preprod [--check] [--force]: the next long video's draft, else stories written ahead on the free credit (storyshort.write_ahead). --check prints yes/no and spends nothing."""
+    from whatifs import storyshort as ST
+    got = _draft(force, check_only)
+    if check_only: return "yes" if got == "yes" or ST.ahead_due() else "no"
+    return dict(got, ahead=ST.write_ahead()) if got.get("due") is False and ST.ahead_due() else got      # one of the two an hour: the long video's draft may use the whole job
+
+def _draft(force, check_only):
+    """The next long video's script, when it is due."""
     slot = due()
     if slot or force:                                        # C2 (desk, 22 Dec): the writers' room is a long video's first cost - T12's question before any paid start
         from whatifs import publicdoor as DOOR

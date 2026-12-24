@@ -600,7 +600,8 @@ def watch(brief):
 # rows are covered by their own cover (wide_cover) beside V4's breaker and are never his money. Nothing here spends: wide_run is the one way a lane does.
 WIDE_PREFIX = "CRD"
 LANES = {"doctor": {"key": "DOCTOR_SHARE_PCT", "est": "DOCTOR_EST_INR"}, "gold": {"key": "GOLD_PAIRS_PER_CARD", "est": "GOLD_PAIR_EST_INR"},
-         "exam": {"key": None, "est": "EXAM_CALL_EST_INR"}, "explore": {"key": "EXPLORE_ROUNDS_WEEK", "est": "PREMISE_BENCH_EST_INR"}}      # in value order
+         "exam": {"key": None, "est": "EXAM_CALL_EST_INR"}, "explore": {"key": "EXPLORE_ROUNDS_WEEK", "est": "PREMISE_BENCH_EST_INR"},
+         "story": {"key": "STORY_AHEAD_N", "est": "STORY_AHEAD_EST_INR"}}      # in value order; story (24 Dec 2026): the Shorts written ahead (storyshort.write_ahead, the hourly job preprod.yml)
 
 def is_wide(r): return str(r.get("episode_id") or "").startswith(WIDE_PREFIX)
 
@@ -719,6 +720,9 @@ def wide_count(lane, now=None):
     if lane == "doctor": return G.episodes_left_this_month(now) * max(0, min(100, S("DOCTOR_SHARE_PCT", int))) / 100.0
     if lane == "explore":
         last = calendar.monthrange(now.year, now.month)[1]; return max(0, S("EXPLORE_ROUNDS_WEEK", int)) * (last - now.day + 1) / 7.0
+    if lane == "story":
+        from whatifs import storyshort as ST
+        return float(max(0, ST._room())) if ST.on() else 0.0
     from whatifs.org import exam as EX
     if lane == "gold": return float(EX.to_seed(now))
     if lane == "exam":
