@@ -147,13 +147,18 @@ def film(st, v, pl, got, ep, wd):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}."""
     from whatifs import shorts2 as SH, shortab as AB, specials as SP
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
-    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); mst = AB.master(snd, units)
+    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); g, soft, twin = None, [], ""
+    try: g, soft, twin = SS.softer(snd, units)
+    except Exception as e: log(f"Short {ep}: whether a line is drowned was not measured before its film was put together ({scrub(e)[:120]})", "WARN", ep)
+    SS.loud(snd, twin); mst = AB.master(snd, units, [twin] if twin else None)
+    try: twin and SS.laid(snd, g, twin)      # before the pictures are joined to it: they are encoded once, with the sound that stays
+    except Exception as e: soft = []; log(f"Short {ep}: its softer mix was not laid in ({scrub(e)[:120]}): its sound stays as it was mixed first", "WARN", ep)
     ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
     out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
     cov = cover_file(st, got, ep, wd)
-    return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"]}
+    return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
 
 
 # ------------------------------------------------------------------ the checks: a story's own rows, in the ledger where every Short's stand
@@ -186,9 +191,8 @@ def heard(made, units):
     try:
         wav = made["path"] + ".wav"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", made["path"], "-vn", wav], check=True, timeout=120); lu = loudness(made["path"])[0]
         def track(p): x, r = sf.read(p, dtype="float64"); return (x.mean(1) if x.ndim > 1 else x), r
-        def db(x, r, a, b): y = x[int(a * r):int(b * r)]; return 20 * np.log10(np.sqrt(np.mean(y ** 2)) + 1e-9) if len(y) else -180.0
         (v, r1), (bed, r2), (all_, r3) = track(made["stems"]["voice"]), track(made["stems"]["bed"]), track(wav)
-        over = [(db(v, r1, u["start"], u["end"]) - db(bed, r2, u["start"], u["end"]), u["text"]) for u in units]; level = float(np.median([db(all_, r3, u["start"], u["end"]) for u in units]))
+        db, over = SS.db, SS.over(v, r1, bed, r2, units); level = float(np.median([db(all_, r3, u["start"], u["end"]) for u in units]))
         quiet_ = [level - db(all_, r3, a + 0.1, b - 0.1) for a, b in made["score"]["silences"] if b - a > 0.3]
         sr = min(8000, r1, r2, r3); w = int(round(SHIFT_S * sr))
         def res(x, r):
@@ -222,13 +226,13 @@ def heard(made, units):
                 bed_c = float(np.percentile(cs, 75)) if cs else 0.0
     except Exception as e: log(f"a Short's sound could not be measured ({scrub(e)[:120]})", "WARN"); return f"its sound could not be measured ({scrub(e)[:120]})", ""
     key = lambda i, t: i in (0, len(units) - 1) or len(t.split()) <= 3      # the first line, the last one and every line of up to three words carry the film: not one of them may be lost
-    lost = [t for d, t in over if d < 0]; main = [t for i, (d, t) in enumerate(over) if d < 0 and key(i, t)]; bad = [f"{len(lost)} of its {len(over)} lines are drowned: '{(main or lost)[0][:60]}'"] if len(lost) > len(over) // 8 or main else []
+    lost = [t for d, t in over if d < 0]; main = [t for i, (d, t) in enumerate(over) if d < 0 and key(i, t)]; bad = [f"{len(lost)} of its {len(over)} lines are drowned: '{(main or lost)[0][:60]}'" + (", also after its sound was mixed again" if made.get("softer") else "")] if len(lost) > len(over) // 8 or main else []
     miss = [t for c, _lag, t in found if c < HEARD_MIN]; main = [t for i, (c, _lag, t) in enumerate(found) if c < HEARD_MIN and key(i, t)]
     if len(miss) > len(found) // 8 or main: bad.append(f"{len(miss)} of its {len(found)} lines are missing from the finished file: '{(main or miss)[0][:60]}'")
     if bed_c is not None and bed_c < BED_MIN: bad.append("its music bed is missing from the finished file")
     bad += [f"a silence of the story is not silent ({min(quiet_):.0f} dB under the voices)"] if quiet_ and min(quiet_) < QUIET_DB else []
     if lu is None or lu < SOFTEST_LUFS: bad.append("nothing is heard in it" if lu is None else f"it is {lu:.1f} LUFS loud: hardly to be heard")
-    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(miss)} of {len(found)} missing, {len(quiet_)} silences" + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
+    return "; ".join(bad), f"{lu or 0:.1f} LUFS{'' if lu and LUFS_BAND[0] <= lu <= LUFS_BAND[1] else f' (outside {LUFS_BAND[0]:g} to {LUFS_BAND[1]:g})'}, the softest line {min([d for d, _t in over] or [0]):.0f} dB over what lies under it, {len(miss)} of {len(found)} missing, {len(quiet_)} silences" + (f"; mixed again, what lies under it made softer, for the line {', '.join(repr(str(t)[:40]) for t in made['softer'])}" if made.get("softer") else "") + (f"; left out, no recording of {', '.join(made['left_out'])}" if made.get("left_out") else "")
 
 def judged(made, st, v, pl, rec, ep, wd):
     """The finished file's gate of a story: its picture track, its sound, and the stranger who saw nothing but the film (stranger.look asks a story less: storyshort.told)."""
