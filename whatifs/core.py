@@ -2102,6 +2102,10 @@ DEFAULTS = {
  "CARD_CALIB_DAYS": ("90", "v12 F-309 step 4: the days a replay case runs before it is heard (a starting value)"),
  "CARD_CALIB_ERROR": ("", "auto - the last card pass's error, empty after a good pass"),
  "HYPE_ASK_ON": ("FALSE", "v12 B9 (miss 312): his switch for asking viewers for Hype, for the day he is in the Partner Program; FALSE until he taps it; nothing in production reads it yet"),
+ "SILENCE_DAYS": ("4", "FOREVER 1 (22 Dec 2026): days the pipeline may run with nothing going public before ONE urgent card tells him so with the reason, again weekly while it lasts (whatifs/silence.py). Counted from his Resume or the last public video, never in a pause, never while the plan has no slot; a plan slower than two days a Short waits its own distance + 2 days. 0 = off"),
+ "SILENCE_SINCE": ("", "auto - FOREVER 1: the first running tick with a slot in the plan (the silence is counted from here); empty in a pause and while the month is all out"),
+ "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
+ "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:
@@ -2173,20 +2177,27 @@ def crash_file():
     return os.path.join(d, "last_error.txt")
 
 SWALLOWED = " failed (nothing posted): "      # desk I1: the words with which a maker closes a crash it keeps to itself (shorts2.run, specials.run) - its row says FAILED and its job ends green
+FAULTS = []          # row 24 (24 Dec 2026): [(the line, the traceback)] of the faults of the code that this tick's wrapped steps kept to themselves - silence.py hands them to the Repair Bot
+def _code_fault():
+    """The traceback of the exception being handled now when it is a fault of the code, else "": the FIRST cause is no `raise` of ours (a check's answer, a seller's refusal) and no network failure."""
+    import sys, traceback
+    e = c = sys.exc_info()[1]
+    if e is None: return ""
+    while c.__cause__ is not None: c = c.__cause__
+    end = (traceback.extract_tb(c.__traceback__) or [None])[-1]
+    if end is None or type(c).__module__.split(".")[0] in ("requests", "urllib3"): return ""
+    if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return ""
+    return scrub("".join(traceback.format_exception(type(e), e, e.__traceback__)))
+
 def _swallowed():
     """desk I1: such a crash leaves its traceback where cli leaves its own (crash_file), so the job can turn red and the Repair Bot has a file to read - only
     in a job that asks for the record (WI_CRASH_FILE), and only for a fault of the code: when the FIRST cause is our own `raise` (a check's answer, a
     seller's refusal) or a network failure there is nothing to repair, and the job stays green as before. Never raises."""
-    import sys, traceback
-    e = sys.exc_info()[1]
-    if e is None or not os.environ.get("WI_CRASH_FILE", "").strip(): return
+    if not os.environ.get("WI_CRASH_FILE", "").strip(): return
     try:
-        c = e
-        while c.__cause__ is not None: c = c.__cause__
-        end = traceback.extract_tb(c.__traceback__)[-1]
-        if type(c).__module__.split(".")[0] in ("requests", "urllib3"): return
-        if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return
-        with open(crash_file(), "w", encoding="utf-8") as f: f.write(scrub("".join(traceback.format_exception(type(e), e, e.__traceback__))))
+        said = _code_fault()
+        if not said: return
+        with open(crash_file(), "w", encoding="utf-8") as f: f.write(said)
     except Exception as x: print("crash record not written:", scrub(x)[:120], flush=True)
 
 _FF_END = re.compile(r"Command '\['(?:[^' ]*[/\\])?ff(?:mpeg|probe)(?:\.exe)?'|ffmpeg pipe failed for |\(ffmpeg -?\d+\)|^BrokenPipeError\b")      # how a failure of ffmpeg / ffprobe ends a traceback (render._pipe: a dead ffmpeg closes the pipe we feed)
@@ -2242,6 +2253,10 @@ def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
     if SWALLOWED in msg: _swallowed()
+    if level == "WARN" and JOB["name"] == "tick" and len(FAULTS) < 20:
+        try: said = _code_fault()
+        except Exception: said = ""
+        if said: FAULTS.append((msg, said))
     shown = hushed(scrub(public) if public is not None else msg)
     line = f"[{level}] {JOB['name']} {episode or JOB['episode']}: {shown}"
     print(line, flush=True)

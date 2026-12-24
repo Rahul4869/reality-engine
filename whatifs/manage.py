@@ -5,7 +5,7 @@ import requests
 from zoneinfo import ZoneInfo
 import hashlib
 import html as _html          # AF-L7c (RULING_AUDIT_2 H3, M9): the model's words in a card or mail are escaped (a bare `html` is a local name in one function below)
-from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S
+from whatifs.core import S, store, log, iso, parse_iso, now_utc, set_setting, status, flush_log, JOB, FAKE, env, DEFAULTS, TABS, month_spend, gheaders, WORK, scrub, TICK_READ_KEEP_S, FAULTS
 from whatifs import prompts as P
 from whatifs.models import ask, discover_models
 from whatifs import publish as PUB
@@ -415,7 +415,7 @@ TICK_TABS = ("Settings", "Episodes", "Owner_Actions", "Owner_Input", "Owner_Desk
 
 def tick():
     """Every 30 min. Decides whether a release is due AND (independently) whether to produce the next episode."""
-    JOB["name"] = "tick"
+    JOB["name"] = "tick"; FAULTS.clear()
     try: store().hold(TICK_TABS + DASH_TABS + WORD_TABS + _exam_tab(), TICK_READ_KEEP_S)             # JOB 2B N1 (LIVE_AUDIT A2/A3): the tabs it reads in ONE request, kept for its first minute - a failed batch only means the reads as before
     except Exception as x: log(f"the tick's one batch read skipped: {scrub(x)}", "WARN")
     kill_check()
@@ -435,6 +435,9 @@ def tick():
         except Exception as x: log(f"the policy pause's telling skipped: {scrub(x)}", "WARN")
     if paused():
         n = hold_scheduled("paused")
+        try:                                                           # FOREVER 1 (22 Dec 2026): a pause ends the count of quiet days and closes its card
+            from whatifs import silence as SIL; SIL.tick(paused=True)
+        except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
             try:                                                       # and the "Needs you" list, an alarm WhatsApp did not take, the dashboard; no default runs
                 from whatifs.org import desk as DESK; DESK.run()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
@@ -656,6 +659,9 @@ def tick():
     try:                                                        # TINY NUMBERS: from when our own films count - written once, at the first tick after his first Resume
         from whatifs import lifetime as LIFE; LIFE.keep_from(now_utc())
     except Exception as x: log(f"the day our films count from was not written: {scrub(x)}", "WARN")
+    try:                                                        # FOREVER 1 and row 24: running and nothing public for SILENCE_DAYS days = one urgent card with the reason, and a red job with what the steps above swallowed (so it stands after them)
+        from whatifs import silence as SIL; SIL.tick()
+    except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
     money_screen_fresh()
     try:                                                        # v9.4b: the dashboard snapshot (no-op until Cloudflare is set up)
         from whatifs import dash as DS

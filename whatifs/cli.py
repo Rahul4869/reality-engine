@@ -328,6 +328,7 @@ def main():
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
                 out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}))
+                if not trial: from whatifs import silence as SIL; SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
                 from whatifs import judgejob as JJ; JJ.here(str(out_s.get("id") or "") if trial and out_s.get("made") else "")            # PR 0: judged where it was made - the tick's machine has no ffmpeg to measure it with
                 if not FAKE:                                             # JOB 4B: the owner's optional taps on a new Short (the rehearsal's Shorts ask him nothing)
                     try: from whatifs import packaging as PK; PK.short_title_ready()      # F3: one of three titles, never waiting
