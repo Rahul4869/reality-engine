@@ -6,7 +6,7 @@ SH, OF, OUT = int(sys.argv[1]), int(sys.argv[2]), sys.argv[3]; os.makedirs(OUT, 
 HERE = os.path.dirname(os.path.abspath(__file__)); csv.field_size_limit(10 ** 7)
 want = []
 for l in open(os.path.join(HERE, "wanted.txt"), encoding="utf-8"):
-    if "|" in l and not l.startswith("#"): n, t = l.strip().split("|", 1); want.append({"name": n.strip().removeprefix("place_"), "place": t.startswith("PLACE "), "text": t.removeprefix("PLACE ").strip()})
+    if "|" in l and not l.startswith("#"): n, t = l.strip().split("|", 1); n, _, many = n.partition("*"); want.append({"many": int(many or 1), "name": n.strip().removeprefix("place_"), "place": t.startswith("PLACE "), "text": t.removeprefix("PLACE ").strip()})
 have = set(json.load(open(os.path.join(HERE, "have.json")))); todo = [w for w in want if w["name"] not in have][SH::OF]
 STOP = set("a an the of on in at to and with by from its it is as for into onto over one two up down off out some something someone somebody person man's being going goes".split())
 def stem(w): return re.sub(r"(ing|ed|es|s|e)$", "", w) if len(w) > 4 else w.rstrip("s") if len(w) > 3 else w
@@ -19,7 +19,7 @@ for r in idx:
 def cands(w, most):
     q = {x: math.log(len(idx) / (1 + df.get(x, 0))) for x in set(words(w["text"] + " " + w["name"])) if df.get(x)}
     s = sorted(((sum(g * r["w"].get(x, 0) for x, g in q.items()) / (1 + 0.02 * len(r["w"])), i) for i, r in enumerate(idx)), reverse=True); return [idx[i] for v, i in s[:most] if v > 0]
-for w in todo: w["c"] = cands(w, 18 if w["place"] else 26)
+for w in todo: w["c"] = cands(w, 18 if w["place"] else 26 * min(3, w["many"]))
 def get(r):
     for k in range(3):
         try:
@@ -80,12 +80,15 @@ for w in todo:
             sim = ALL @ A[j]; peers = KIND == w["place"]; rank = int((sim[peers] > sim[k]).sum()) + 1; ast = float(M[j][lab].max()); sp = float(M[j][SPEECH].max()); mu = float(M[j][MUSIC])
             rows.append({"id": r["id"], "maker": r["maker"], "title": r["title"], "at": s, "clap": round(float(sim[k]), 3), "rank": rank, "known": bool(said_ & set(words(r["labels"] or ""))), "ast": round(ast, 2), "speech": round(sp, 2), "music": round(mu, 2), "top": [LAB[q] for q in torch.topk(M[j], 3).indices.tolist()]})
     rows.sort(key=lambda q: -(q["clap"] - 0.012 * min(q["rank"], 20) + 0.3 * min(q["ast"], 0.5) + 0.05 * q["known"] - (0.08 if voice else 0.25) * q["speech"] - 0.12 * q["music"])); pick = None
-    for q in [q for q in rows[:14] if (q["rank"] <= 3 or (q["rank"] <= 8 and q["ast"] >= 0.25) or (q["rank"] <= 5 and q["known"])) and q["clap"] >= 0.25 and q["speech"] < (0.6 if voice or w["place"] else 0.25)]:
+    for q in [q for q in rows[:14 * w["many"]] if (q["rank"] <= 3 or (q["rank"] <= 8 and q["ast"] >= 0.25) or (q["rank"] <= 5 and q["known"])) and q["clap"] >= 0.25 and q["speech"] < (0.6 if voice or w["place"] else 0.25)]:
         x, sr = snd[q["id"]]; y = bed(x, sr, q["at"], W) if w["place"] else action(x, sr, q["at"], W); n = said(y, sr) if q["speech"] > 0.08 or voice or w["place"] else 0
         if n >= 3 and q["speech"] > 0.15: q["words"] = n; continue
         if not w["place"]:      # heard once more as it is cut
             a2, m2 = hear([((y / np.abs(y).max() * 0.8).astype(np.float32), sr)], None); s2 = ALL @ a2[0]; q["cut_rank"] = int((s2[~KIND] > s2[k]).sum()) + 1; q["cut_clap"] = round(float(s2[k]), 3)
             if q["cut_rank"] > 8 or q["cut_clap"] < 0.2 or len(y) / sr < 0.12: continue
-        write(y, sr, w["name"], w["place"]); q["seconds"] = round(len(y) / sr, 2); pick = q; break
-    res.append({**{a: w[a] for a in ("name", "place", "text")}, "pick": pick, "next": [q for q in rows[:4] if q is not pick], "labels": [LAB[i] for i in lab]}); print(w["name"], "->", (pick["id"], pick["rank"], pick["clap"], pick["ast"], pick["seconds"], pick["title"][:40]) if pick else "NONE", f"{time.time() - T0:.0f} s", flush=True)
+        got = w.setdefault("got", []); q["seconds"] = round(len(y) / sr, 2)
+        if any(g["maker"] == q["maker"] for g in got): continue      # another recording of another person
+        got.append(q); q["as"] = w["name"] + ("" if len(got) == 1 else f"_{len(got)}"); write(y, sr, q["as"], w["place"]); pick = pick or q
+        if len(got) >= w["many"]: break
+    res.append({**{a: w[a] for a in ("name", "place", "text")}, "pick": pick, "got": w.get("got", []), "next": [q for q in rows[:4] if q is not pick], "labels": [LAB[i] for i in lab]}); print(w["name"], "->", (pick["id"], pick["rank"], pick["clap"], pick["ast"], pick["seconds"], pick["title"][:40]) if pick else "NONE", f"{time.time() - T0:.0f} s", flush=True)
 json.dump(res, open(os.path.join(OUT, f"picks_{SH}.json"), "w"), indent=1); print(sum(1 for r in res if r["pick"]), "of", len(res), f"in {time.time() - T0:.0f} s")

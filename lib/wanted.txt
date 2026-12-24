@@ -440,3 +440,44 @@ mosquito|a mosquito whining
 snake|a snake hissing
 whale|a whale singing
 dolphin|a dolphin clicking
+ahh*7|a man saying a long relieved ahh
+sigh_man*4|a man sighing with relief
+mmm*2|a man saying mmm while eating something delicious
+hum_man*2|a man humming quietly to himself
+lip_smack*2|a mouth smacking its lips after tasting something good
+blow*3|a person blowing air out of the mouth
+dog_lick|a dog licking
+teeth_chatter|teeth chattering from the cold
+hands_rub|rubbing two hands together
+joint_crack*2|knuckles and joints cracking
+stomach_growl|a stomach growling and rumbling
+shh|a person saying shh to be quiet
+crowd_gasp*2|a crowd of people gasping in surprise
+whistle|a person whistling
+sprinkler|a lawn sprinkler ticking and spraying
+balloon_air|air escaping from a balloon
+violin_tune*2|a violin playing a slow simple melody
+violin_pluck*2|a single violin string being plucked
+violin_tuning|a violin being tuned up
+fanfare|a short trumpet fanfare
+camera_shutter|a camera shutter clicking
+bedsprings|bed springs creaking
+cloth_rip|cloth being ripped
+party_horn|a party horn blowing
+windows_rattle|windows rattling in their frames
+kitten_mew|small kittens mewing
+fishing_reel|a fishing reel clicking
+cloth_flap|cloth flapping hard in the wind
+glass_chime|small pieces of glass tinkling
+furnace|a furnace burning with a soft roar
+ship_bell|a ship bell ringing once
+toaster|a toaster popping up
+key_click|one single key pressed on a keyboard
+tail_thump|a dog's tail thumping on the floor
+roof_tiles|roof tiles clattering
+leather_creak|leather creaking
+puppy_growl|a puppy growling and playing
+snowball|a snowball hitting a coat
+giant_step*2|one heavy giant footstep, a deep boom
+rock_grind|stones grinding against each other
+kite_paper|paper fluttering in the wind
