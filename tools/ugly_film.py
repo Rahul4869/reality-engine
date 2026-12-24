@@ -1,4 +1,5 @@
-"""The ugly film of a story (whatifs/storyugly.py) as a silent film to watch: python -m tools.ugly_film <a story's file, or the id of a ready one> <out.mp4>. No key, no network, no money."""
+"""The ugly film of a story as a silent film to watch. See docs/CURRENT/SYSTEM.md."""
+# The ugly film of a story (whatifs/storyugly.py) as a silent film to watch: python -m tools.ugly_film <a story's file, or the id of a ready one> <out.mp4>. No key, no network, no money.
 import json, os, subprocess, sys
 from PIL import ImageDraw
 from whatifs import storyshort as ST, storyugly as U

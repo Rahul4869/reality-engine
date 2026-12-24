@@ -1,7 +1,8 @@
-"""AN UGLY FILM BEFORE THE BEAUTIFUL ONE (24 Dec 2026, board S7). Before one picture of a new story is bought, code lays its shots as coloured shapes and stick figures at 270 x 480, on the clock of its lines, and one cheap
-look says what moved, what caused it, who wanted what and what changed. What it gets wrong goes back once: the one or two pictures that should have shown it are told anew (storyview.anew). It holds nothing, and a story is
-looked at once. It says whether a film is UNDERSTOOD, never whether it wins.
-Only what a picture can show is drawn: a cause that stands in the paper alone ("he takes it back", "because he lied") is in no shape and on no label, so a story that rests on it is a riddle here too."""
+"""The story road: an ugly film of shapes and stick figures before the beautiful one; one cheap look says whether a new story is understood, before a picture is paid. See docs/CURRENT/SYSTEM.md."""
+# AN UGLY FILM BEFORE THE BEAUTIFUL ONE (24 Dec 2026, board S7). Before one picture of a new story is bought, code lays its shots as coloured shapes and stick figures at 270 x 480, on the clock of its lines, and one cheap
+# look says what moved, what caused it, who wanted what and what changed. What it gets wrong goes back once: the one or two pictures that should have shown it are told anew (storyview.anew). It holds nothing, and a story is
+# looked at once. It says whether a film is UNDERSTOOD, never whether it wins.
+# Only what a picture can show is drawn: a cause that stands in the paper alone ("he takes it back", "because he lied") is in no shape and on no label, so a story that rests on it is a riddle here too.
 from __future__ import annotations
 import re, zlib
 from whatifs.core import S, cost_mark, log, scrub
