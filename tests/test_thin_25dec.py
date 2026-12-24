@@ -89,4 +89,5 @@ def test_a_story_told_already_is_refused_and_the_next_order_names_it(wide):
 def test_a_story_of_the_shelf_is_moved_by_the_camera_when_the_month_carries_a_clip_less(setting, monkeypatch):
     monkeypatch.setattr(ST, "first_list", lambda: []); st = dict(paper("boss"), title="What If Your Aunt Could Weigh Lies?"); st.pop("id"); ST.keep(st, "SHA1", (), None, "ahead"); setting("STORY_FILM_MAX_INR", "470"); assert size(ST.first()) == size(st)
     setting("STORY_FILM_MAX_INR", "435"); got = ST.first(); assert over(st) > 0 and got and over(got) == 0 and size(got)[0] == size(st)[0] and size(got)[1] < size(st)[1]
+    core.store().append(ST.TAB, [{"ts": "2026-12-25T00:00:00Z", "kind": "paid", "id": f"{got['id']}|paid", "short_id": "SH1", "json": "{}"}]); assert ST.shots(ST.first()) == ST.shots(got), "begun with a clip fewer, it goes on with a clip fewer"
     assert [x["start"] for x in ST.shots(got)] == [x["start"] for x in ST.shots(st)]      # no word of it is new: nobody has to read it again

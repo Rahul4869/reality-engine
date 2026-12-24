@@ -1083,9 +1083,9 @@ def shelf(now=None):
     well = lead(now) if out else ""; paid = {str(r["id"]) for r in rows("paid") if r.get("short_id")}; return sorted(out, key=lambda st: (f"{st['id']}|paid" not in paid, st.get("well") != well))      # one whose pictures are paid (storypics.save) before all
 
 def _carried(st):
-    """A story of the shelf that the money of one film no longer carries, with a clip fewer: its camera alone moves there and no word of it changes. One that lies there whole on purpose (_dear), or whose pictures are begun, stays as it is."""
+    """A story of the shelf that the money of one film no longer carries, with a clip fewer: its camera alone moves there and no word of it changes. The same clips go each time, so a film begun so goes on so. One that lies there whole on purpose (_dear) stays as it is."""
     from whatifs import storytake as TAKE
-    try: return st if st.get("whole") or any(str(r["id"]) == f"{st['id']}|paid" and r.get("short_id") for r in rows("paid")) else TAKE.thinned(st, words=False)[0] or st
+    try: return st if st.get("whole") else TAKE.thinned(st, words=False)[0] or st
     except Exception as e: log(f"a story of the shelf could not be thinned ({type(e).__name__})", "WARN"); return st
 
 def _late(st, told):
