@@ -369,7 +369,17 @@
      ],
      "same": 4,
      "take": "picture",
-     "by_code": "his shoe and sock (cut from P1) at the top edge go up, down, up"
+     "by_code": "his shoe and sock (cut from P1) at the top edge go up, down, up",
+     "lifted": [
+      {
+       "what": "his two feet in one brown shoe and one orange sock",
+       "of": 1,
+       "from": "above",
+       "to": "above",
+       "size": "half",
+       "how": "sinks"
+      }
+     ]
     }
    ],
    "sound": {

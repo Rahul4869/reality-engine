@@ -286,7 +286,8 @@
       "YOU"
      ],
      "take": "picture",
-     "by_code": "the whole picture is squeezed flat and springs back, like a rubber toy"
+     "by_code": "the whole picture is squeezed flat and springs back, like a rubber toy",
+     "effect": "squeeze"
     },
     {
      "seconds": 2.2,
@@ -468,7 +469,8 @@
      "take": "again",
      "light": "pale",
      "near": "her laughing face",
-     "by_code": "CLIP3 forward at half speed"
+     "by_code": "CLIP3 forward at half speed",
+     "effect": "slow"
     }
    ],
    "sound": {

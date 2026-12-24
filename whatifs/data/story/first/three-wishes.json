@@ -756,7 +756,8 @@
      ],
      "take": "picture",
      "near": "his head",
-     "by_code": "snow sprays"
+     "by_code": "snow sprays",
+     "effect": "snow"
     },
     {
      "seconds": 4.0,

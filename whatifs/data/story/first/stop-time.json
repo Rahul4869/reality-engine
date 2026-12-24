@@ -297,7 +297,17 @@
      "same": 4,
      "take": "held",
      "near": "the painter in the air",
-     "by_code": "his puffed head (cut from P1) rises below"
+     "by_code": "his puffed head (cut from P1) rises below",
+     "lifted": [
+      {
+       "what": "the young man's round puffed head",
+       "of": 1,
+       "from": "below",
+       "to": "below",
+       "size": "half",
+       "how": "rises"
+      }
+     ]
     }
    ],
    "sound": {
@@ -603,7 +613,8 @@
      "same": 9,
      "take": "picture",
      "near": "Lily's window",
-     "by_code": "the picture throbs with his pulse"
+     "by_code": "the picture throbs with his pulse",
+     "effect": "pulse"
     }
    ],
    "sound": {

@@ -515,7 +515,17 @@
      "take": "picture",
      "part": "two giant legs to the knee",
      "near": "the open water",
-     "by_code": "the balloon (cut from P5) sinks to the waves"
+     "by_code": "the balloon (cut from P5) sinks to the waves",
+     "lifted": [
+      {
+       "what": "the red balloon with its basket",
+       "of": 6,
+       "from": "above",
+       "to": "the open water",
+       "size": "small",
+       "how": "sinks"
+      }
+     ]
     },
     {
      "seconds": 1.5,

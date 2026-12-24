@@ -702,7 +702,8 @@
      "take": "picture",
      "light": "night",
      "crowd": "rows of dark heads",
-     "by_code": "small white sparks flicker over the dark rows from front to back"
+     "by_code": "small white sparks flicker over the dark rows from front to back",
+     "effect": "sparks"
     }
    ],
    "sound": {
@@ -840,7 +841,8 @@
       "YOU"
      ],
      "same": 6,
-     "take": "picture"
+     "take": "picture",
+     "effect": "warm from below"
     }
    ],
    "sound": {

@@ -720,7 +720,8 @@
      "same": 7,
      "take": "picture",
      "near": "his sleeping face",
-     "by_code": "day to dawn"
+     "by_code": "day to dawn",
+     "effect": "dawn"
     },
     {
      "seconds": 3.8,
@@ -736,7 +737,18 @@
      "take": "picture",
      "part": "his two stretched legs",
      "near": "his stretched-out legs",
-     "by_code": "day to dawn; the cup of coffee (cut from P1) stands beside the sock"
+     "by_code": "day to dawn; the cup of coffee (cut from P1) stands beside the sock",
+     "effect": "warm",
+     "lifted": [
+      {
+       "what": "the cup of coffee",
+       "of": 1,
+       "from": "the floor beside the orange sock",
+       "to": "the floor beside the orange sock",
+       "size": "small",
+       "how": "stands"
+      }
+     ]
     }
    ],
    "sound": {
