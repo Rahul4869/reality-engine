@@ -381,7 +381,7 @@ class SheetStore:
             self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW", json={"values": [head + lacks]}); did.append(t)
         return did
     def cell_counts(self):
-        """The open rows, row 13 (23 Dec 2026): the cells of every tab as Google counts them (its grid, empty ones too): 10 million is the most one Sheet may hold."""
+        """The open rows, row 13 (23 Dec 2026): the cells of every tab as Google counts them (its grid, empty ones too): 20 million is the most one Sheet may hold."""
         g = {p["title"]: p.get("gridProperties") or {} for p in (s["properties"] for s in self._req("GET", self.API + self.id + "?fields=sheets.properties(title,gridProperties)").get("sheets", []))}
         return {t: int(x.get("rowCount") or 0) * int(x.get("columnCount") or 0) for t, x in g.items()}
     def widen(self, tab, ncols):
@@ -792,7 +792,7 @@ DEFAULTS = {
  "BUDGET_ALL_TAP_AT": ("", "auto - T27 of job 26: written LAST by his tap Set Rs 20,000 a month; while it is empty no month is capped by the Rs 20,000 figures"),
  "OWN_PLANS_INR": ("2027-01=6500", "the plan you buy yourself inside your Rs 20,000 a month, in rupees: 'YYYY-MM=INR,...', each entry standing from its month until a later one (Google AI Ultra, Rs 6,500 from January 2027). If you stop it, add the month and 0, as 2027-06=0. Shown only: it moves no limit"),
  "BUDGET_ALL_IN_INR": ("6500", "the pipeline's own part of his month, in rupees: AI, services, retries and GitHub's machines, without the plan he buys himself (OWN_PLANS_INR). His tap Set Rs 20,000/month writes 13500 here (Rs 20,000 less Google AI Ultra's Rs 6,500); 6500 is what stands before it. The cap cells (BUDGET_FLOOR_INR, BUDGET_CEILING_INR) are never offered above this less GITHUB_MONTH_MOST_INR; the push's months have their own all-in limit (PUSH_MONEY)"),
- "GITHUB_MONTH_MOST_INR": ("125", "the most GitHub's machines can cost in a month, in rupees - kept out of BUDGET_ALL_IN_INR before the cap cells. His tap Set Rs 20,000/month writes 250 while the code is public, 2790 while it is private; 125 is what stands before it"),
+ "GITHUB_MONTH_MOST_INR": ("125", "the most GitHub's machines can cost in a month, in rupees - kept out of BUDGET_ALL_IN_INR before the cap cells. His tap Set Rs 20,000/month writes 250 while the code is public, 2000 for a month in which it is private (24 Dec 2026; it was 2790); 125 is what stands before it"),
  "EFFORT_AB_ON": ("FALSE", "TRUE = the script's effort alternates medium / high by episode (recorded as effort_arm) to measure the quality and cost difference"),
  "PROVENANCE_ON": ("TRUE", "TRUE = a provenance record per episode (Show Plan, bible hash, owner decisions, sheet approvals, notebook) goes to Drive for policy appeals; no personal data"),
  "GREENLIGHT_TIERS_ON": ("FALSE", "TRUE = the money email reports how much MEASURED saving could fund an upgraded tier; it never reduces the standard and never spends by itself"),
@@ -1384,7 +1384,8 @@ DEFAULTS = {
  "GOOGLE_CREDIT_PAUSED": ("", "ruling 9 (b): the time a Google billing or quota error was seen while the credit was claimed - the credit counts Rs 0 while set; a Google call that works clears it (steward.account_ok)"),
  "GOOGLE_CREDIT_CARD_FROM": ("2027-01-01", "ruling 9 (a): the first day his Google credit's claim card may be sent (his Gemini Ultra starts in January, item 826)"),
  "GOOGLE_CREDIT_CARD_AT": ("", "auto - when the Google credit's claim card was sent (once)"),
- "REPO_VISIBILITY": ("", "help desk 3 ruling 8.3 (19 Dec 2026): the last read of the code's visibility on GitHub (public / private), written by machine_time.repo_public only; empty = never read, counted as private (the careful side). It sets GitHub's most in his one tap's cells (Rs 250 public, Rs 2,790 private) and counts a public repo's standard machines at nothing"),
+ "REPO_VISIBILITY": ("", "help desk 3 ruling 8.3 (19 Dec 2026): the last read of the code's visibility on GitHub (public / private), written by machine_time.repo_public only; empty = never read, counted as private (the careful side). It sets GitHub's most in his one tap's cells (Rs 250 public, Rs 2,000 private) and counts a public repo's standard machines at nothing"),
+ "REPO_PRIVATE_FROM": ("", "auto - 24 Dec 2026: the day the code on GitHub turned from public to private (written by machine_time.repo_public): in that month the money for GitHub's machines is kept out for the private days only"),
  "MACHINE_RATES": ("std=0.006,slim=0.002", "PR10: USD a billed minute on GitHub's 2-core and 1-core Linux machines (GitHub's price page, 6 Dec 2026)"),
  "MACHINE_COUNT_FROM": ("2026-12-05T03:39:36Z", "PR10: jobs started before this moment are not billed (the repo went private then); every later month starts on its 1st"),
  "MACHINE_EST_USD": ("base_day=0.25,prod_month=8.2,produce=1.44,short=0.12,build=0.54,checks=1.59", "PR10: estimates used only until the count has measured each"),
