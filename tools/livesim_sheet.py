@@ -159,7 +159,7 @@ def _q8(w, F, out):
         s, st = v["snippet"], v["status"]; ti, de = str(s.get("title") or ""), str(s.get("description") or ""); f = row.get(v["film"]); bad = []
         if not 0 < len(ti) <= 100: bad.append(f"a title of {len(ti)} letters")
         if not de.strip(): bad.append("no text")
-        if s.get("channelId") not in (None, "", "UCours"): bad.append("another channel")
+        if v.get("ch", "UCours") != "UCours": bad.append("it went to the channel of before")
         if f and f["public"] and st.get("privacyStatus") != "public": bad.append(f"it was public and is {st.get('privacyStatus')}")
         out.append(f"{k} {v['film']} | {st.get('privacyStatus')} | {ti} | {cut(de, 110)} | made by AI: {st.get('containsSyntheticMedia', 'not said')} | for children: {st.get('selfDeclaredMadeForKids', 'not said')}")
         if bad: out.append(f"FAULT: {k}: {'; '.join(bad)}")
@@ -189,6 +189,11 @@ def _q11(w, F, out):
             out.append(f"{str(r.get('ts'))[:16]} {cut(r.get('lesson'), 240)} | from: {cut(r.get('evidence'), 160)} | for: {cut(r.get('applies_to'), 60)}"); ids = set(re.findall(r"\b(?:SH|BRK|EP)\w{8,}|OUR\w+", f"{r.get('evidence')} {r.get('lesson')}"))
             if len(ids) == 1: out.append("LOOK: this lesson names one film only")
     m = collections.Counter(r.get("episode_id") for r in rows(w, "Line_Marks")); out.append(f"lines of films marked by the watching curve: {per(m) or 'none'}")
+    for _t, k, v in public(w):      # the world knows the second where most viewers went; the pipeline has to find it from the curve
+        mine = [r for r in rows(w, "Line_Marks") if r.get("yt_id") == k]; lost = [r for r in mine if r.get("mark") == "lost"]; x = num(v.get("leave"))
+        if not mine or not x or not any(num(r["start"]) <= x <= num(r["end"]) for r in mine): continue
+        if not any(num(r["start"]) - 1.5 <= x <= num(r["end"]) + 1.5 for r in lost): out.append(f"FAULT: {v['film']}: the viewers left at {x:.0f} s and the lesson blames {', '.join(str(r['start']) + '-' + str(r['end']) + ' s' for r in lost) or 'no line'}")
+        else: out.append(f"{v['film']}: the viewers left at {x:.0f} s, and the lesson says so: '{cut(next((r['text'] for r in lost if num(r['start']) - 1.5 <= x <= num(r['end']) + 1.5), ''), 80)}'")
     for k, x in list((w["seen"].get("cells") or {}).items()):
         if len(x) and re.search(r"RULE|LESSON|HOOK|PACE|SHAPE|STORY|LEARN|TRIAL|PLAYBOOK", k): out.append(f"cell {k} changed {len(x)} times, last {x[-1][0]}: {cut(x[-1][1], 60) or '(empty)'} -> {cut(x[-1][2], 160)}")
     out.append("READ: is any lesson a law from one film, or does one say 'they left' of a film nobody was shown (question 10)?")

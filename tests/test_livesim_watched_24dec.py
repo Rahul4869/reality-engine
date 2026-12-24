@@ -144,3 +144,92 @@ def test_the_banks_answer_the_worlds_own_rate(tmp_path, monkeypatch):
     w = _world(tmp_path); monkeypatch.setattr(DL, "FAKE", False); class_ = types.SimpleNamespace
     def get(url, timeout=0): _c, _h, d, _w = w.handle(NOW, JOB, "GET", url, {}, b"", {}); return class_(text=d.decode(), json=lambda: json.loads(d))
     monkeypatch.setattr(DL.requests, "get", get); assert DL._ecb() == pytest.approx(W.BANK, abs=0.01) and DL._second() == W.BANK and W.RUPEE == 117.0 and not w.unknown
+
+
+# ------------------------------------------------------------------ two keys, two channels: since 24 Dec 2026 (71e7d152) no film goes out while the channel's own key opens the old channel
+def test_the_channels_own_key_opens_another_channel_than_the_old_one(tmp_path, monkeypatch):
+    """The world gave both keys one channel: in the first lives on that code every film was made and none became public (run 51512834408: "The new YouTube key opens the same channel as the old one")."""
+    from whatifs import publish as PUB
+    w = _world(tmp_path); monkeypatch.setattr(PUB, "FAKE", False); monkeypatch.setattr(core, "FAKE", False); H = types.SimpleNamespace
+    def ask(m, url, headers=None, data=b"", **k):
+        b = data if isinstance(data, bytes) else "&".join(f"{a}={v}" for a, v in dict(data or {}).items()).encode(); c, _h, d, _w = w.handle(NOW, JOB, m, url, headers or {}, b, {}); return H(status_code=c, json=lambda: json.loads(d), text=d.decode(), headers={})
+    monkeypatch.setattr(PUB.requests, "get", lambda url, **k: ask("GET", url, **k)); monkeypatch.setattr(core.requests, "post", lambda url, **k: ask("POST", url, **k)); monkeypatch.setattr(core, "_gtok", {k: {"v": "", "exp": 0} for k in core._gtok})
+    for k in ("G_REFRESH", "G_REFRESH_YT", "G_CLIENT_ID", "G_CLIENT_KEY"): monkeypatch.setenv(k, "stand-in-" + k.lower().replace("_", "-"))
+    new, old = PUB.channel_print(), PUB.channel_print(old=True); assert new and old and new != old
+
+
+# ------------------------------------------------------------------ row 3: how many views a film gets is a script; a curve of 100 points; comments
+class _Clock:
+    """One world asked by the pipeline's own functions through requests, at the hour the test sets."""
+    def __init__(self, monkeypatch, w):
+        import requests, socket
+        from tools import livesim_world as W
+        self.t = NOW
+        for o, k in ((requests.sessions.Session, "send"), (socket.socket, "connect"), (socket, "create_connection"), (socket, "getaddrinfo")): monkeypatch.setattr(o, k, getattr(o, k))      # given back when the test ends
+        W.install_wire(lambda m, url, h, b, **k: w.handle(self.t, JOB, m, url, h, b, {})); monkeypatch.setattr(core, "_store", core.store()); monkeypatch.setattr(core, "FAKE", False)
+        for k in ("G_REFRESH", "G_REFRESH_YT", "G_CLIENT_ID", "G_CLIENT_KEY"): monkeypatch.setenv(k, "stand-in-" + k.lower().replace("_", "-"))
+        monkeypatch.setattr(core, "_gtok", {k: {"v": "", "exp": 0} for k in core._gtok})
+
+def _public(w, k, t, sec=44):
+    """A film of ours that went public at t, as an upload leaves it in the world."""
+    w.videos[k] = {"at": t, "snippet": {"title": k}, "status": {"privacyStatus": "public"}, "film": k, "ch": "UCours", "sec": sec, "sha": k}; w.went_public(k, t); return w.videos[k]
+
+def _views(tmp_path, words):
+    from tools import livesim as L
+    f = L.scripted(words); return _world(tmp_path, total=lambda w, v, t: f(None, w, v, t))
+
+def test_a_view_script_gives_each_film_its_own_views_and_a_late_jump(tmp_path):
+    from tools import livesim as L
+    w = _views(tmp_path, "0,15,850,1600,25000/1,300+12:25000"); D = 86400; v = [_public(w, f"f{i}", NOW + i * D) for i in range(7)]; at = lambda i, d: w.views_at(v[i], v[i]["public_at"] + d * D)
+    assert [at(i, 2) for i in range(5)] == [0, 15, 850, 1600, 25000] and [at(i, 60) for i in range(4)] == [0, 15, 850, 1600]      # the number of the script stands at 48 hours, where the pipeline judges its step, and then nobody comes any more
+    assert at(4, 1) == 25000 and at(1, 0.2) < 15 and at(1, -1) == 0
+    assert at(5, 11.9) == 300 and at(5, 14) == 25300 and at(6, 14) == 25300                                                   # day 12: 25,000 more come; films after the last entry get the last one
+    assert set(L.SCRIPTS) == {"cold", "early-hit", "late-hit"} and L.scripted("cold")                                              # the three of the watched run 3
+    with pytest.raises(SystemExit): L.scripted("many")
+
+def test_five_films_at_15_views_are_read_as_15_by_the_pipeline(tmp_path, monkeypatch):
+    import datetime as dt
+    from whatifs import lifetime as LIFE, storycold as SC
+    w = _views(tmp_path, "15"); c = _Clock(monkeypatch, w); D = 86400
+    for i in range(5): _public(w, f"f{i}", NOW + i * D)
+    for i in range(5):
+        c.t = NOW + (i + 6) * D; t = dt.datetime.fromtimestamp(NOW + i * D, dt.timezone.utc); now = t + dt.timedelta(days=6); row = {"yt_id": f"f{i}", "kind": "short"}
+        row.update(LIFE._read(row, {"2": [2.1, w.views_at(w.videos[f"f{i}"], c.t)]}, t, now, []))
+        assert sum(d[1] for d in json.loads(row["sources"])["SHORTS"]) == 15 and SC.feed(row) == "left", row
+
+def test_a_film_nobody_opened_has_no_source_and_is_read_as_never_shown(tmp_path, monkeypatch):
+    import datetime as dt
+    from whatifs import lifetime as LIFE, storycold as SC
+    w = _views(tmp_path, "0"); c = _Clock(monkeypatch, w); _public(w, "f0", NOW); c.t = NOW + 6 * 86400; t = dt.datetime.fromtimestamp(NOW, dt.timezone.utc); row = {"yt_id": "f0", "kind": "short", "marks": '{"2": [2.1, 0]}'}
+    row.update(LIFE._read(row, {"2": [2.1, 0]}, t, t + dt.timedelta(days=6), [])); assert json.loads(row["sources"]) == {} and SC.feed(row) == "never", row
+
+def test_the_curve_has_a_hundred_points_and_the_lesson_names_the_line_where_the_viewers_left(tmp_path, monkeypatch):
+    import datetime as dt
+    from whatifs import manage as MG
+    from whatifs.org import learning as LN
+    w = _views(tmp_path, "1600,15"); c = _Clock(monkeypatch, w); monkeypatch.setattr(MG, "FAKE", False)
+    st = core.LocalStore(); lines = [[round(i * 2.2, 2), round(i * 2.2 + 2.2, 2), i, "kling", False, f"line {i}"] for i in range(20)]
+    monkeypatch.setattr(st, "rows", lambda tab, **k: {"Specials": [{"id": x, "kind": "short", "sec": "44", "line_map": json.dumps(lines)} for x in ("f0", "f1")]}.get(tab, [])); kept = []; monkeypatch.setattr(st, "append", lambda tab, rows, **k: kept.extend((tab, r) for r in rows))
+    for i in (0, 1):
+        v = _public(w, f"f{i}", NOW); c.t = NOW + 10 * 86400; t = dt.datetime.fromtimestamp(NOW, dt.timezone.utc)
+        rows = LN._short_teach({"yt_id": f"f{i}", "video_key": f"f{i}", "published": t}, 7, st, t + dt.timedelta(days=10))
+        if i: assert rows == []; break                                                # 15 viewers teach nothing
+        lost = [r for r in rows if r["mark"] == "lost"]; leave = w.leave(v) * 44; assert lost and lost[0]["start"] <= leave <= lost[0]["end"] + 1.4, (leave, lost)
+    a = MG._analytics("f0", t, 44.0, end=t + dt.timedelta(days=7)); C = [y for _x, y in a["curve"]]
+    assert len(C) == 100 and [x for x, _y in a["curve"]][:2] == [0.01, 0.02] and all(p >= q for p, q in zip(C, C[1:])) and abs(sum(C) - a["avg_view_pct"]) < 1.5 and C[0] > 0.95
+
+def test_a_film_with_views_has_a_few_comments_and_not_only_kind_ones(tmp_path, monkeypatch):
+    from whatifs import community as CM
+    w = _views(tmp_path, "4000,15"); c = _Clock(monkeypatch, w); monkeypatch.setattr(CM, "FAKE", False)
+    for i in (0, 1): _public(w, f"f{i}", NOW)
+    c.t = NOW + 5 * 86400; got = CM.fetch_comments("f0"); assert CM.fetch_comments("f1") == []
+    code, _h, d, _w = w.handle(c.t, JOB, "GET", "https://www.googleapis.com/youtube/v3/videos?part=statistics&id=f0", {}, b"", {}); assert int(json.loads(d)["items"][0]["statistics"]["commentCount"]) == len(got) == 20
+    kinds = {CM.triage(x["text"]) for x in got}; assert {"spam_risk", "question", "feedback"} <= kinds and all(NOW < core.parse_iso(x["published"]).timestamp() <= c.t for x in got) and len({x["id"] for x in got}) == 20
+    assert got == CM.fetch_comments("f0") and [x["published"] for x in got] == sorted((x["published"] for x in got), reverse=True)
+
+def test_the_sheet_says_when_the_lesson_blames_another_second_than_the_one_where_they_left(tmp_path):
+    from tools import livesim_sheet as O
+    w = _views(tmp_path, "1600"); v = _public(w, "f0", NOW - 86400 * 9); v["film"] = SH; w.public_log = [(v["public_at"], "f0")]; w.closing(NOW); assert v["views_end"] == v["views_seen"] == 1600 and "hit_at" not in v
+    row = lambda a, b, mark="lost": {"episode_id": SH, "yt_id": "f0", "ts": "2026-12-28T10:00:00Z", "start": a, "end": b, "mark": mark, "text": "the line"}; ok = v["leave"]
+    for rows, fault in (([row(ok - 1, ok + 1)], False), ([row(ok - 9, ok - 6), row(ok - 1, ok + 1, "")], True), ([], False)):
+        words = O.sheet(_memory(tmp_path, w, **({"Line_Marks": rows} if rows else {}))); assert ("FAULT: " + SH + ": the viewers left at" in words) is fault, rows
