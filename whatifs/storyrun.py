@@ -367,7 +367,11 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             rec["ask"], st = COLD.asked(st, rec["slate"]); sc = dict(ST.script(st), story_notes=sc.get("story_notes"))
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
-        g = gate(ep, "short", [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")])
+        from whatifs import storylayer as LAY
+        bad = LAY.missing(st); checks = [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")]
+        if bad: checks.append(("story_layers", bad, "", "every layer and cut file of the story is there and readable"))
+        g = gate(ep, "short", checks)
+        if not g["ok"]: return _ends(ep, key, now, f"held: {bad}", rec, "HELD", {"held": True})
         from whatifs import storypics as PICS, stranger as STRG
         from whatifs.manage import paused
         def shut(after):

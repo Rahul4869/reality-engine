@@ -866,6 +866,7 @@ def make(st, secs, ep, wd):
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip, or when the last shot or a hero shot has no whole picture."""
     from PIL import Image
     from whatifs import shorts2 as SH2, storycut as CUT, storygrade as GRADE, storylayer as LAY, storytake as TK
+    if bad := LAY.missing(st): raise Held(bad)
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)

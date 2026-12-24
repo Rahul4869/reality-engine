@@ -165,7 +165,7 @@ def read(raw):
     spots = [x["id"] for x in st["places"]]
     st["seeds"] = [{"what": _need(_dict(x, "a seed").get("what"), "a seed's what", 120), "first_beat": _i(x.get("first_beat"), 1, n, "a seed's first_beat"), "matters_beat": _i(x.get("matters_beat"), 1, n, "a seed's matters_beat")}
                    for x in _list(raw.get("seeds"), "seeds", 0, 12)]
-    st["beats"] = []; shots = 0
+    st["beats"] = []; shots = 0; layers_bad = []
     for k, b in enumerate(beats, 1):
         at = f"beat {k}"; b = _dict(b, at); figs = [_id(x, f"{at}: a figure") for x in _list(b.get("figures"), f"{at}: figures", 0, 6)]
         if set(figs) - set(ids): raise Unread(f"{at} names a figure that is not in figures: {', '.join(sorted(set(figs) - set(ids)))}")
@@ -204,7 +204,9 @@ def read(raw):
             if x.get("lifted"): y["lifted"] = LIFT.read(x["lifted"], at, shots, ids)      # cut out of an earlier picture and laid on this one by code
             if x.get("layers"):
                 from whatifs import storylayer as LAY
-                if lay := LAY.read(x["layers"], at): y["layers"] = lay      # laid together and moved by code (storylayer); a file that is not there = drawn and filmed as its words say
+                lay = LAY.read(x["layers"], at)
+                if bad := LAY.bad_shot(shots, x["layers"]): layers_bad.append(bad)
+                elif lay: y["layers"] = lay      # laid together and moved by code (storylayer); a file that is not there = drawn and filmed as its words say
             got.append(y)
         for l in lines:
             if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
@@ -237,6 +239,7 @@ def read(raw):
     if isinstance(t := raw.get("thumb"), dict) and t.get("shot") in range(1, shots + 1): st["thumb"] = {"shot": t["shot"], "words": _t(t.get("words"), 40)}
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")
+    if layers_bad: st["_layers_bad"] = layers_bad
     return st
 
 
