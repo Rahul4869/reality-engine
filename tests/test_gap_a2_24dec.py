@@ -21,7 +21,7 @@ def test_the_same_story_under_another_title_and_power_is_refused_too(asked):
     with pytest.raises(ST.Held, match="What If You Saw The Reply"): ST.write("S1")
 
 def test_every_waiting_story_stands_in_the_writers_order_and_before_the_judge(asked):
-    titles = [st["title"] for st in ST.first_list()]; assert len(titles) == 16
+    titles = [st["title"] for st in ST.first_list()]; assert len(titles) == 18
     told = part(ST.ask_words(), "ALREADY TOLD"); assert all(t in told for t in titles)
     ST.write("S1"); assert all(t in asked.log[1][2].split("\n\n")[0] for t in titles) and asked.log[1][0] == "jury"
 

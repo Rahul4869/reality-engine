@@ -9,7 +9,7 @@ from tests.test_story_pics import Maker, _pic
 from tests.test_story_run import spoken
 
 OWN = {"shoes": "", "float": "", "repair": "", "take-back": "", "deleted": "MISS YOU", "photo-of-tomorrow": "NOT YET", "one-day-back": "", "boss": "YES SIR"}      # a picture of its own, and the word in it
-CUT = {"stop-time": (1, ""), "invisible": (3, ""), "the-reply": (1, "UNSENT"), "double": (3, ""), "read-minds": (1, ""), "three-wishes": (1, ""), "hundred-feet-tall": (1, ""), "the-powers": (1, "")}      # cut from the film's picture of this shot
+CUT = {"stop-time": (1, ""), "invisible": (3, ""), "the-reply": (1, "UNSENT"), "double": (3, ""), "read-minds": (1, ""), "three-wishes": (1, ""), "hundred-feet-tall": (1, ""), "the-powers": (1, ""), "shadow": (1, ""), "fly-unseen": (1, "")}      # cut from the film's picture of this shot
 RED, BLUE = (230, 20, 20), (20, 40, 200)
 YES = {"sees": "a thing", "clear": "yes", "huge": "yes", "whole": "yes", "word": "", "box": [0.1, 0.1, 0.9, 0.9], "draw": ""}
 
@@ -185,12 +185,12 @@ def test_an_old_film_without_a_thumb_keeps_its_cover_and_costs_nothing(job, eye,
     p, note = job.go(st); assert note is None and p == str(tmp_path / "cover.jpg") and not job.bought and not eye.asked and COV.area(st) is None
 
 
-# ------------------------------------------------------------------ 6: the sixteen
-def test_the_sixteen_films_have_the_covers_of_the_paper():
-    st = {x["id"]: x for x in first_list()}; assert set(OWN) | set(CUT) == set(st) and len(st) == 16
+# ------------------------------------------------------------------ 6: the eighteen
+def test_the_eighteen_films_have_the_covers_of_the_paper():
+    st = {x["id"]: x for x in first_list()}; assert set(OWN) | set(CUT) == set(st) and len(st) == 18
     for n, w in OWN.items(): t = COV.wanted(st[n]); assert t["own"] and t["word"] == w == st[n]["thumb"]["words"] and set(t["own"]["figures"]) <= {f["id"] for f in st[n]["figures"]} and (not w or w in t["own"]["start"]), n
     for n, (k, w) in CUT.items(): t = COV.wanted(st[n]); assert t["own"] is None and (t["shot"], t["word"]) == (k, w) and k in ST.pictures(st[n]) and COV.area(st[n]) and not ST.laid(st[n], k), n
-    assert all(t["thing"] != "what it is about" and '"' not in t["thing"] for t in map(COV.wanted, st.values())) and len({t["thing"] for t in map(COV.wanted, st.values())}) == 16
+    assert all(t["thing"] != "what it is about" and '"' not in t["thing"] for t in map(COV.wanted, st.values())) and len({t["thing"] for t in map(COV.wanted, st.values())}) == 18
 
 @pytest.mark.parametrize("n", OWN)
 def test_every_order_of_a_cover_passes_the_makers_doors(n):

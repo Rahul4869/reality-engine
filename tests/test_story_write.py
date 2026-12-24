@@ -59,7 +59,7 @@ def test_a_wrong_answer_is_refused_with_its_reason(break_it, says):
 def _start(r, k, text): r["beats"][k]["shots"][0].update(start=text)
 FAULTS = {
     "length": lambda r: [x.update(seconds=9.0) for b in r["beats"] for x in b["shots"]],
-    "short": lambda r: [x.update(seconds=1.0, ) or b.update(lines=[]) for b in r["beats"] for x in b["shots"]],
+    "short": lambda r: [x.update(seconds=2.45) or b.update(lines=[]) for b in r["beats"] for x in b["shots"]],
     "words": lambda r: r["beats"][1]["lines"][0].update(say="Mustard " * 30),
     "dead": lambda r: r["beats"][1]["shots"][0].update(end=r["beats"][1]["shots"][0]["start"]),
     "question": lambda r: r["beats"][3].update(question=r["beats"][1]["question"]),
@@ -73,7 +73,7 @@ FAULTS = {
     "stretch": lambda r: (r["mood"].update(main="TENDER", second="PLAYFUL"), r["beats"][4]["sound"].update(inside_of="")),
     "silence": lambda r: (r["mood"].update(main="TENDER", second="PLAYFUL"), r["beats"][4]["sound"].update(silence=0)),
     "seed": lambda r: r["seeds"].append({"what": "the postman", "first_beat": 2, "matters_beat": 5}),
-    "nowhere": lambda r: [b.update(figures=[f for f in b["figures"] if f != "GIRL"]) for b in r["beats"][:4]] and r.update(seeds=[]),
+    "nowhere": lambda r: [b.update(figures=[f for f in b["figures"] if f != "GIRL"]) for b in r["beats"][:4]] and r.update(seeds=[]) or _start(r, 0, "The grandmother spits out her tea in a wide spray, green steam over her cup, a telephone at her ear; a second tea cup stands on the kitchen table."),      # whom the first picture names is there from the start
     "no_plant": lambda r: r["plant"].update(pays=3),
     "slop": lambda r: r["beats"][5]["lines"][0].update(say="At the end of the day, it's a tapestry."),
     "ask": lambda r: r["beats"][5]["lines"][0].update(say="Then the smallest one: like and subscribe."),
@@ -374,7 +374,7 @@ def test_a_winners_order_comes_before_the_first_list(monkeypatch):
     ST.story("SH8", {"after": "SH1"}); assert seen == [{"after": "SH1"}]; ST.story("SH9"); assert len(seen) == 1
 
 def test_the_second_figure_too_is_shown_or_named_before_it_acts():
-    r = raw(); who = r["figures"][1]["id"]; assert "nowhere" not in codes(ST.read(r)); r["seeds"] = []
+    r = raw(); who = r["figures"][1]["id"]; assert "nowhere" not in codes(ST.read(r)); r["seeds"] = []; _start(r, 0, "Tea flies in a wide spray over a kitchen table, green steam over a cup.")
     for b in r["beats"][:3]:
         b["figures"] = [f for f in b["figures"] if f != who]; b["lines"] = [l for l in b["lines"] if l["who"] != who]
         for x in b["shots"]: x["figures"] = [f for f in (x.get("figures") if x.get("figures") is not None else b["figures"]) if f != who]
@@ -432,7 +432,7 @@ def test_a_line_may_belong_to_a_later_shot_and_to_none_that_is_not_there():
 
 def test_the_writer_is_told_the_length_and_what_the_cut_film_taught():
     f = ST.form(); assert "32 to 46 seconds in all; what does not change anything is cut" in f and "mostly 65 to 112" in f and "45 to 70 seconds" not in f + ST.book() and "as long as the story holds, 32 to 46 seconds" in ST.book()
-    for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "never two shots in a row that show nobody", "where each hand is", '"shot":'): assert say in f, say
+    for say in ("the CAUSE and its EFFECT are both seen within the first two seconds", "a joke's cause is seen", "age and height beside", "never two in a row", "where each hand is", '"shot":'): assert say in f, say
 
 def test_a_figure_that_only_one_shot_names_is_in_no_other_picture_of_its_beat():
     st = ST.first_list()[0]; a, b, c = st["beats"][0]["shots"]; assert (a["figures"], b["figures"], c["figures"]) == (["SHE"], ["YOU"], ["SHE", "DAD"]) and st["beats"][0]["figures"] == ["SHE", "DAD", "YOU"]

@@ -30,8 +30,9 @@ def _paper(st):
     try: raw = json.loads(ST._file(os.path.join("first", f"{st.get('id')}.json")))
     except (OSError, ValueError): return t
     own = raw.get("thumb") or {}
-    if own.get("shot") != t["shot"] or str(own.get("words") or "") != t["words"]: return t
-    shots = [dict(x, figures=x.get("figures") or b.get("figures") or []) for b in raw["beats"] for x in b["shots"]]; k = ST.base(st, t["shot"])
+    if not own.get("shot") or own["shot"] != t["shot"] and not st.get("directed") or str(own.get("words") or "") != t["words"]: return t
+    shots = [dict(x, figures=x.get("figures") or b.get("figures") or []) for b in raw["beats"] for x in b["shots"]]; k = own["shot"]      # its number in the paper: a directed film counts its shots anew
+    while shots[k - 1].get("same"): k = shots[k - 1]["same"]
     return dict(own, words=t["words"], start=shots[k - 1])
 
 def wanted(st):
