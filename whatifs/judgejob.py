@@ -22,6 +22,13 @@ def _asked(fid):
     return int(ev.get("n") or 0), parse_iso(ev.get("at") or "")
 
 
+def not_looked(fid):
+    """The looks' service was away: the job that found it so does not use up the film's last start, so it is asked about once a day until the service is back."""
+    from whatifs import publicdoor as DOOR
+    n, at = _asked(fid)
+    if n >= STARTS: DOOR._keep(fid, ASKED, {"n": STARTS - 1, "at": iso(at) if at else ""})
+
+
 def open_films():
     """The waiting Shorts a look can still settle: the judge of their form is ready, their stills answer is read, a paid try and a start are left."""
     from whatifs import publicdoor as DOOR, filmjudge as FJ

@@ -1232,6 +1232,9 @@ def film_verdict(film_id, kind, path=None):
     read = [a for a in looks if a is not None]
     ev.update(rows=word, scores=[a.get("score") for a in read], said=[str(a.get("why") or "")[:80] for a in read])
     def tried(code, why):          # a try that ended void: counted, so a film nobody can settle is not bought again for ever
+        if code in ("transport", "cap") and not read:          # 24 Dec 2026: Google was away or the month's cap was reached, and nothing was read or billed - no try, or an outage gives a finished film up
+            from whatifs import judgejob as JJ
+            JJ.not_looked(fid); return void(f"{why}: nothing was looked at, no try is counted", digest=digest)
         PD._put(fid, TRIED, "void", {"why": code, "version": v, "try": tries + 1})
         return void(f"{why}, try {tries + 1} of {LIVE_TRIES}", digest=digest)
     if word == "fail":
