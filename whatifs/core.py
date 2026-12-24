@@ -105,7 +105,7 @@ TABS = {
  "Expiry_Calendar": ["item", "expires", "renew", "reminded"],             # v10 (K140): keys, tokens and plans that expire
  "Backups":         ["ts", "name", "file", "counts"],                                 # v10 (K140): weekly Sheet backups on Drive
  "Pilots":          ["ts", "id", "bench_id", "premise", "hook", "yt_id", "views", "bonus"],     # v10 (K141): premise test Shorts
- "Outlier_Lab":     ["ts", "video_id", "title", "status"],                  # v10 (K142): videos watched by the Outlier Lab
+ "Outlier_Lab":     ["ts", "video_id", "title", "status", "shape"],      # JOB 62 part 2: + shape (the four answers of hitshape.FORM, as hitshape.read keeps them) AT THE END;                  # v10 (K142): videos watched by the Outlier Lab
  "Bakeoff":         ["ts", "models", "card"],                               # v10 (K143)
  "Script_Fingerprints": ["ts", "episode_id", "sig"],                     # v10.1 (K145)
  "Owner_Briefs":    ["ts", "id", "target", "premise", "brief_json", "scores_json", "demand", "status", "episode_id", "outcome_json"],   # v10.3 (K154)

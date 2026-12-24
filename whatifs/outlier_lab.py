@@ -17,7 +17,7 @@ def _small():
     """UPDATE 1 U4: the small channels' hits of the last 14 days (smallwatch.HIT_VIEWS views or more), most viewed
     first - what the lab watches while the wide daily search stays ended (OBS_LAB_ENDS_ON)."""
     from whatifs import smallwatch as SW
-    return [{"id": r["video_id"], "title": r.get("title") or ""} for r in SW.recent(14) if r.get("video_id")]
+    return [{"id": r["video_id"], "title": r.get("title") or "", "length_s": r.get("length_s") or 0} for r in SW.recent(14) if r.get("video_id")]
 
 LINE = "outlier_lab"          # REST M2: the name of the lab's line (costguard.lines("outlier")) and of its watches' Cost_Log role
 
@@ -52,7 +52,7 @@ def run():
     try: cands = [c for c in (_small() if small else _search()) if c["id"] not in seen and SW.id_mark(c["id"]) not in seen][:S("OUTLIER_LAB_DAILY", int)]
     except Exception as e: log(f"Outlier Lab search failed: {scrub(e)[:100]}", "WARN"); return []
     from whatifs.models import ask_video, learn_paused
-    from whatifs import craft as CR
+    from whatifs import craft as CR, hitshape as HS
     done = []
     if cands and learn_paused("the Outlier Lab"): return done                 # not filed as seen: they are watched after his Resume
     for c in cands:
@@ -60,7 +60,7 @@ def run():
         if not ok: log(f"Outlier Lab paused: {why}"); break
         with _booked():                                                       # REST M2: the watch is booked under the lab's own line
             card = ask_video("You are a short-form video craft analyst. Watch only what you are given. Describe the TECHNIQUE, never the content to copy. "
-                             "JSON only: {hook_device, first_frame, cut_rhythm, sound_moment, caption_style, why_it_works, how_to_adapt}",
+                             "JSON only: {hook_device, first_frame, cut_rhythm, sound_moment, caption_style, why_it_works, how_to_adapt, " + HS.FORM + "}",
                              "Analyse this video's opening.", f"https://www.youtube.com/watch?v={c['id']}", S("OUTLIER_LAB_SECONDS", int))
         status = "no answer"
         if isinstance(card, dict) and card.get("why_it_works"):
@@ -71,6 +71,7 @@ def run():
                                            "evidence": card.get("why_it_works", ""), "applies_when": card.get("how_to_adapt", "")}, None)
                 status = str((res or {}).get("status") if isinstance(res, dict) else res)[:40]
             except Exception as e: status = f"intake failed: {str(e)[:60]}"
-        store().append("Outlier_Lab", [{"ts": iso(), "video_id": c["id"], "title": str(c["title"])[:120], "status": status}])
+        shape = HS.read(card, min(float(c.get("length_s") or S("OUTLIER_LAB_SECONDS", int)), S("OUTLIER_LAB_SECONDS", int)))      # JOB 62 part 2: its four answers alone, never its words
+        store().append("Outlier_Lab", [{"ts": iso(), "video_id": c["id"], "title": str(c["title"])[:120], "status": status, "shape": json.dumps(shape, separators=(",", ":")) if shape else ""}])
         done.append(c["id"])
     return done

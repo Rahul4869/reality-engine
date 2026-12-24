@@ -734,6 +734,11 @@ def _left():
         return LL.writer_line()
     except Exception as e: log(f"story road: where strangers left was not read ({scrub(e)[:100]})", "WARN"); return ""
 
+def _hits(now=None):
+    """JOB 62 part 2: the week's ONE shape of the small channels' hits beside our last film's (hitshape.line); "" = no hit: the order is what it was."""
+    from whatifs import hitshape as HS
+    return HS.line(now)
+
 OUTSIDE_N, IDEA_TRIES = 10, 2     # row 23 (24 Dec 2026): the writer sees so many of the week's breakouts of small channels; an idea that could not be written so often is passed over
 
 def outside(now=None):
@@ -813,7 +818,7 @@ def ask_words(order=None, now=None):
         ("REFUSED LATELY: these were written and not filmed, for the reason named. Find another idea, never one of these again:\n" + "\n".join(f"- {r.get('title')} ({r.get('power')}): {_t(r.get('note'), 160)}" for r in no)) if no else "",
         ("SHAPES THAT BROKE OUT (a hint: we watched these films; each shape says how ONE of them moves, in our words). When one of them carries your idea, name its id in the field shape and tell a NEW story on it; leave it where your story moves better by itself. Nothing else is taken from it.\n"
          + "\n".join(map(_shape, shown))) if shown else "",
-        outside(now), _left(),
+        outside(now), _left(), _hits(now),
         follow or (f"THIS TIME begin with the well {well}: a story from it was watched by very many people. A new one, never the same." if well else ""),
         cold["say"], COLD.ASK_SAY if COLD.ask() == "TRUE" else "", _mix(order), _elsewhere(order),
         "Find the story and write it now. Do sections 1, 2 and 6 and the five questions for yourself in silence; hand in the JSON object alone.") if x)
