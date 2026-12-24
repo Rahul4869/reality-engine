@@ -3,7 +3,7 @@
 # shots with people from their sheets, Cosmos3 every clip), then the stand-ins (Google's picture maker, HeyGen's clip) for what the machines did not bring home whole. A shot has two tries with each of them; one or
 # two whose fault stays go on from the shot before them (SPARED), more hold the film. The code moves only a picture without a person: a little camera and light, nobody is ever bent, painted on or pasted.
 from __future__ import annotations
-import base64, hashlib, io, itertools, json, math, os, re, shutil, threading, zlib
+import base64, contextlib, hashlib, io, itertools, json, math, os, re, shutil, threading, zlib
 from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import S, cost, cost_mark, iso, log, scrub
 from whatifs import storycover as COVER, storyshort as ST
@@ -792,6 +792,14 @@ def _needs(st, k, secs):
     ln = ST.shots(st); own = secs[k - 1] / 2 if ln[k - 1].get("effect") == "slow" else 0.0
     return max([ST.used(st, k, secs) - own] + [secs[j - 1] for j, x in enumerate(ln, 1) if x.get("take") == "again" and ST.owner(st, x["same"]) == k])
 
+_SHOT = threading.local()          # JOB 62 part 5: the words of the shot whose clip is being fitted (storycut.shown); the call keeps its old shape
+
+@contextlib.contextmanager
+def shot_words(words):
+    was = getattr(_SHOT, "words", ""); _SHOT.words = words or ""
+    try: yield
+    finally: _SHOT.words = was
+
 def _fit(src, out, secs, most=QUICK, words="", ep=None):
     """The clip as its shot shows it, written to `out`; `src` stays. A bought clip is always about five seconds and spreads its deed over all of them (SHOES, 24 Dec 2026: the film showed the first seconds of each, and the deed was cut off): the
     whole clip is played faster, `most` times at most; what is still too long is left out where the least moves, and with equal movement its last seconds stay. A clip about as long as its shot is not touched.
@@ -801,7 +809,7 @@ def _fit(src, out, secs, most=QUICK, words="", ep=None):
     try:
         long, need = STR._long(src), secs + 0.1
         if long > secs + 0.25:
-            quick = min(most, long / need); keep = need * quick; at = _start(src, keep, words, ep) if keep < long - 0.1 else 0.0
+            quick = min(most, long / need); keep = need * quick; at = _start(src, keep, words or getattr(_SHOT, "words", ""), ep) if keep < long - 0.1 else 0.0
             subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
     except Exception as e: log(f"a clip could not be fitted to its shot, its first {secs:.1f} s are shown ({scrub(e)[:120]})", "WARN")
     shutil.copyfile(src, out); return out
