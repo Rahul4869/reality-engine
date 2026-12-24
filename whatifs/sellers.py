@@ -1,6 +1,6 @@
 """STAGE 1 D4: the ONE door a form-D Short buys a picture or a clip through - the sample-maker's kinds, the money door first, the Cost_Log row by its state. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import hashlib, os, threading
+import hashlib, os, re, threading, time
 from whatifs.core import FAKE, cost, log, scrub, store
 from whatifs import samplekinds as SK
 
@@ -63,6 +63,8 @@ def _stand_in(kind, text, path, start, seed):
         for p in (first, path + ".src.jpg"):
             if os.path.exists(p): os.remove(p)
 
+BUSY = re.compile(r"\(429\)|answered 5\d\d$|no connection$")      # samplekinds' words for a seller that is crowded and has billed nothing ...
+BUSY_S = (5, 20)                                                 # ... it is asked again after so many seconds each, inside the same held money (24 Dec 2026)
 _BOOKED = threading.local()      # .inr: what the last buy of this thread put on the books
 def booked_inr(): return getattr(_BOOKED, "inr", None)
 
@@ -82,6 +84,9 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     with G.holding_usd(usd(kind), item(kind), k["provider"], ep):
         r = ask()
         if kind == "pic_google" and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
+        for s in BUSY_S:
+            if r["state"] != "failed" or not BUSY.search(str(r.get("why"))): break
+            time.sleep(s); r = ask()
     if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     if r["state"] != "paid" or not r.get("data"):
         _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")

@@ -330,6 +330,8 @@ HELD_WAIT_H = 24                        # after a Short the short gate refused, 
 STALLED_WAIT_H = 6                      # ... while every Short is a story, after a fault of the machine, a seller or the money (help desk 4, 24 Dec 2026). A fault that lies in one story (story_no) makes nobody wait:
 STORY_NOS_DAY, STORY_NOS_ROW = 2, 5     # the next one starts at once - but a judge that says no to everything never spends the month: so many refused films an India day, and after so many in a row ONE a day until one passes (a silent channel costs more than one refused film a day)
 WAITS = "waits for its maker"      # ... of a film its maker left half made (storypics): the free machine while the month does not hold the bought rest, or the maker of its clips, a day: it keeps what it has, and that is no failed try
+AWAY, AWAY_WAIT_H = "a provider was away", (1, 3, 6, 12)      # ... of a film a provider's weather stopped (drift.weather): no failed film. It goes on with what it has after so many hours, each time in a row a longer wait, the last one for as long as it lasts (24 Dec 2026)
+AWAY_TRIES = 3                           # ... and so many of them say nothing about its story; one more each is a try like any other, so a story no provider ever answers for ends too
 JUDGE_WAIT_H = 1                         # ... and one whose judge did not answer: the next tick (storyshort.UNJUDGED)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
@@ -343,6 +345,25 @@ def story_no(r):
     if not str(r.get("slate") or "").startswith(STY.MARK) or STY.UNJUDGED in s or _refused(r): return False
     if _made(r): return bool(m := re.fullmatch(r"(?:FILE_)?HELD \((.*)\)", s)) and all(x.strip() in STORY_NO for x in m[1].split(","))
     return s.startswith("HELD")
+
+def away(r): return not _made(r) and str(r.get("status") or "").startswith(f"FAILED ({AWAY}")      # was this film stopped by a provider's weather, and by nothing else?
+def away_why(why, err=None):
+    """What a stopped film's row says: `why`, with the provider's own word in front when its weather is the cause (of `err`, or of the words themselves)."""
+    from whatifs import drift as DR
+    said = DR.away(why if err is None else err); return f"{AWAY} [{said[:40]}]: {why}" if said else why
+
+def _no_word(r):
+    """A row that says nothing about the weather, one way or the other: a film being made, one whose judge or voice is waited for."""
+    from whatifs import storyshort as STY
+    s = str(r.get("status") or ""); return s == MAKING or s.startswith(VOICE_WAITING) or STY.UNJUDGED in s
+
+def away_run(rows=None):
+    """The films the weather stopped one after the other, up to now; [] = the last one was not."""
+    out = []
+    for r in reversed(_rows() if rows is None else rows):
+        if away(r): out.insert(0, r)
+        elif not _no_word(r): break
+    return out
 
 def tells(r): return _followup(r) or bool(str(r.get("follow_of") or ""))      # a film that follows a hit: an extra one, or a planned one
 
@@ -422,11 +443,13 @@ def cadence(now=None, skip_wait=False, ahead=False):
         apart = MU.story_gap(now, per_m - month + beside, pace)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
         if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
     if pace and not skip_wait and now < (MU.due_from(max(pace), apart) if even else max(pace) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(pace)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
-    fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r)
-    held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
+    fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r); off = {}
+    for i, (_t, _h, r) in enumerate(mine):                   # the weather's films: each in a row waits longer
+        if away(r): off[id(r)] = AWAY_WAIT_H[min(len(away_run([x[2] for x in mine[:i + 1]])), len(AWAY_WAIT_H)) - 1]
+    held = [(t, off[id(r)] if id(r) in off else JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE, TRIAL_KEPT, HAND_WAITS) and not str(r.get("status") or "").startswith(VOICE_WAITING) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
-    run_rows = [(t, r) for t, r in run_rows if STY.UNJUDGED not in str(r.get("status")) and (r.get("status") != MAKING or _cut(r, now))]      # row 22: a judge that is away is no failed film; nor is a film that is being made at this moment
+    run_rows = [(t, r) for t, r in run_rows if not away(r) and STY.UNJUDGED not in str(r.get("status")) and (r.get("status") != MAKING or _cut(r, now))]      # row 22: a judge that is away is no failed film; nor is a film that is being made at this moment
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     nos = sum(1 for t, r in run_rows if t in run_ and own(r))
@@ -1028,7 +1051,7 @@ def _slate_topic(fmt, road=True, now=None):
             _slate_alarm(sid or "?", f"The launch Short '{str(row.get('title') or '')[:80]}' (row {sid or '?'} of the launch list) is not made: {'; '.join(bad)[:400]}. "
                          "Nothing was paid for it; the next row takes its place."); continue
         told = [r for r in had if r in no or _stills_no(r)]                              # the noes with a reason the writer can use
-        noes = [r for r in had if r in told or _held(r)]; broke = [r for r in had if _failed(r) and r not in told]
+        noes = [r for r in had if r in told or _held(r)]; off = [r for r in had if away(r)][:AWAY_TRIES]; broke = [r for r in had if _failed(r) and r not in told and r not in off]
         if len(noes) >= SLATE_TRIES or len(broke) >= SLATE_CRASHES:
             last, how = (noes, "was refused by a judge") if len(noes) >= SLATE_TRIES else (broke, "broke off")
             log(f"Shorts: launch slate row {sid} is passed over - its Short {how} {len(last)} times ({', '.join(str(r.get('id')) for r in last)})", "WARN")
@@ -3285,7 +3308,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
-        try: _put(dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
+        try: _put(dict(rec, status=("FAILED (" + away_why(scrub(e), e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
         except Exception: pass
         if publish and isinstance(e, StillsHeld):                  # DESK B1b: he is told once, in plain words
             try:

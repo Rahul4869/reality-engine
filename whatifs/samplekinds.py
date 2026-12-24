@@ -169,12 +169,14 @@ def _fal(model, args, http):
 
 
 def _gem(body, http):
-    """ONE Google Interactions request (synchronous). -> (state, reply, why). R2: a 4xx or no connection = failed; else not readable = unsettled."""
+    """ONE Google Interactions request (synchronous). -> (state, reply, why). R2: a refused request or no connection = failed; else not readable = unsettled.
+    A 5xx is a refusal too: Google bills no request it answers with a 4xx or a 5xx (its page Billing, "Am I charged for failed, blocked, or canceled requests?", read 24 Dec 2026)."""
     h = {"x-goog-api-key": _key("google"), "content-type": "application/json"}
     try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
     except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
     except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__
     if 400 <= r.status_code < 500: return "failed", None, "Google refused the request (%d)" % r.status_code
+    if r.status_code >= 500: return "failed", None, "Google answered %d" % r.status_code
     if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
     try:
         j = r.json()

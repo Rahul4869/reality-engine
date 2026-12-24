@@ -774,6 +774,27 @@ def _mix(order=None):
     if her >= MIX_MOST: out.append(f"NOT THIS TIME: {her} of our last {len(last)} stories end with him and MAYA: here somebody else finds him, or he finds somebody else.")
     return "\n".join(out)
 
+AGAIN_ROW = 2                   # after so many answers in a row that were stories we have told, the next one is forced onto something else (24 Dec 2026: five times the same story, and no film for three days)
+AGAIN = re.compile(r"this is the story of '|its title says nearly the same as '")
+def stuck():
+    """The refused stories since the last one that was kept, newest first, when each was one we have told already; [] = the writer finds new ones."""
+    out = []
+    for r in reversed(store().rows(TAB)):
+        if r.get("kind") in ("story", "ahead"): break
+        if r.get("kind") != "refused": continue
+        if not AGAIN.search(str(r.get("note"))): break
+        out.append(r)
+    return out if len(out) >= AGAIN_ROW else []
+
+def _elsewhere(order=None):
+    """The order to a writer that is stuck: a well none of its last answers came from, another one each time, and what it may not come near; "" = it is not. A hit's next film and a topic he sent keep their own subject."""
+    no = stuck()
+    if not no: return ""
+    from whatifs import storycold as COLD
+    wells = {str(r.get("well")) for r in no}; well = "" if order else COLD._turn([w for w in WELLS if w not in wells] or list(WELLS), [str(r.get("well")) for r in rows()])
+    return (f"YOUR LAST {len(no)} ANSWERS WERE STORIES WE HAVE TOLD ALREADY, and none was filmed. An answer like one of them is thrown away unread. " + (f"THIS TIME the story comes from the well {well} and from no other. " if well else "")
+            + "Another power, another wish, another place and other people than in each of these: " + "; ".join(dict.fromkeys(f"'{r.get('title')}' ({r.get('power')})" for r in no)) + ".")
+
 def ask_words(order=None, now=None):
     """The prompt of a first draft: what came back, the kept figures, what was told already, and what is asked this time."""
     from whatifs import storycold as COLD
@@ -787,7 +808,7 @@ def ask_words(order=None, now=None):
          + "\n".join(map(_shape, shown))) if shown else "",
         outside(now),
         follow or (f"THIS TIME begin with the well {well}: a story from it was watched by very many people. A new one, never the same." if well else ""),
-        cold["say"], COLD.ASK_SAY if COLD.ask() == "TRUE" else "", _mix(order),
+        cold["say"], COLD.ASK_SAY if COLD.ask() == "TRUE" else "", _mix(order), _elsewhere(order),
         "Find the story and write it now. Do sections 1, 2 and 6 and the five questions for yourself in silence; hand in the JSON object alone.") if x)
 
 
@@ -932,6 +953,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
         if not st: raise Unwritten("the writer's answer could not be read twice: " + found[0][1][:160])
+    if not draft and stuck() and (same := [say for c, say in faults(st, told) if c == "again"]): raise Held(_refused(st, ep, "; ".join(same)[:300], now))      # once more a story we have told: no reader, no judge and no rewrite is paid for it
     seen = "" if draft else retell(st, ep); st = dict(st, retold=seen) if seen else st      # kept with the story, as a stranger told the DRAFT back
     said = judge(st, ep, told)
     if said is None and patient: raise Unjudged(st)
@@ -983,7 +1005,7 @@ def _films(now=None):
 def _used_up(had):
     """Are the tries of a story used up: FIRST_TRIES noes of its own (its text, its pictures, a finished film), or MOST_TRIES films that ended for any reason? An outage, the money or a crash is no fault of the story."""
     from whatifs import shorts2 as SH
-    tried = [r for r in had if SH.WAITS not in str(r.get("status"))]; return sum(bool(SH.story_no(r) or SH._made(r)) for r in tried) >= FIRST_TRIES or len(tried) >= MOST_TRIES
+    off = [r for r in had if SH.away(r)][:SH.AWAY_TRIES]; tried = [r for r in had if SH.WAITS not in str(r.get("status")) and r not in off]; return sum(bool(SH.story_no(r) or SH._made(r)) for r in tried) >= FIRST_TRIES or len(tried) >= MOST_TRIES
 
 def drawer(now=None):
     """A story whose tries are used up is not told and never vanishes without a word: one line to him, once, and its row (kind "drawer") says so for good. Never raises."""
@@ -1010,7 +1032,7 @@ def first(now=None):
     for st, had in _films(now):
         if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or _used_up(had): continue
         if st["id"] in {x["id"] for x in laid} and _late(st, told): continue
-        w = sum(SH.WAITS in str(r.get("status")) or SH._failed(r) for r in had)      # one that waited twice for its maker, or was stopped twice from outside, lets the others go first (24 Dec 2026)
+        w = sum(SH.WAITS in str(r.get("status")) or SH._failed(r) for r in had if r not in [x for x in had if SH.away(x)][:SH.AWAY_TRIES])      # one that waited twice for its maker, or was stopped twice from outside, lets the others go first (24 Dec 2026)
         if w < 2: return st
         behind = behind or st
     return behind
@@ -1155,12 +1177,18 @@ def own_story(slate):
     """Is this row's story one the pipeline invented (or one it has not named yet), and none of the desk's list?"""
     s = str(slate or "").strip(); return s.startswith(MARK) and s[len(MARK):] not in {x["id"] for x in first_list()}
 
+def _begun(order):
+    """The story of this winner's order that a provider's weather stopped and that lies ready since: it goes on, nobody writes it again."""
+    from whatifs import shorts2 as SH
+    return next((st for st, had in _films() if had and not _used_up(had) and SH.away(had[-1]) and str(had[-1].get("follow_of") or "") == str(order.get("after") or "-")), None)
+
 def story(ep, order=None, now=None, own=False):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready."""
     from whatifs import storycold as COLD, storydirect as DIR
     his = None if order or own else wish(now); st = None if order or his or own else untold(now); notes = []; drawer(now)
-    if st is not None and not st.get("set") and COLD.plan()["left"]: st = None
+    if st is not None and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
+    if order and (begun := _begun(order)): st = begun
     paper = None
     if st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
@@ -1173,7 +1201,7 @@ def story(ep, order=None, now=None, own=False):
         except Held as e:
             _judged(key, draft)
             if his: store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "idea", "id": his["id"], "short_id": ep, "note": f"could not be written: {_t(e, 300)}", "json": "{}"}])
-            st = untold(now) if isinstance(e, Unforgiven) and not order and not own else None
+            st = untold(now) if (isinstance(e, Unforgiven) or stuck()) and not order and not own else None
             if st is None: raise
             log(f"Short {ep}: {e}; a story that lies ready is made", "WARN", ep); his = draft = None; notes = ["writer: its new story was not filmed; this story lay ready"] + [f"{c}: {say}" for c, say in faults(st)]
         except RuntimeError as e:

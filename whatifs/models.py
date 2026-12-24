@@ -1189,14 +1189,19 @@ def ask_vision(system, prompt, images, episode=None, roles=VISION_ROLES):
         return parse_json(fake_reply("vision", prompt))
     from whatifs.governor import monthly_cap_reached
     if monthly_cap_reached(maintenance=True): return None      # v8.3: the picture check of an episode that is already paid for may use the small reserve above the cap (about Rs 1)
-    gone = set()                                               # the models whose answer was lost: the same look is not bought of them twice (core.lost)
+    gone = set(); _CALL.down = ""                              # the models whose answer was lost: the same look is not bought of them twice (core.lost)
     for role in roles:
         if role in gone: continue
         try: return parse_json(_gemini(role, system, prompt, 4000, 0.1, False, True, images=images, episode=episode))
         except Exception as e:
             if lost(e): gone.add(role)
+            _CALL.down = str(e)[:300]                          # why this thread's look had no answer (vision_down)
             log(f"vision check via {role} failed: {e}", "WARN", episode); time.sleep(8)
     return None
+
+def vision_down():
+    """Why the last ask_vision of this thread brought nothing: the last model's error, "" = it was not refused by a provider."""
+    return getattr(_CALL, "down", "")
 
 INLINE_MAX = 20 * 1024 * 1024      # K11: Google's page on video understanding - "Always use the Files API when the total request size ... is larger than 20 MB"
 
@@ -1316,7 +1321,7 @@ def ask_watch(role, system, prompt, views, max_tokens=800, think=8000, waits=(90
                 last = e; log(f"{task} via {r}: the answer is not JSON - the next model", "WARN", episode); break      # (3)
             if t and isinstance(res, dict): res["_tight"] = True
             return res
-    raise RuntimeError(f"no model could look for {task}: {type(last).__name__ if last else 'no model in the chain'}")
+    raise RuntimeError(f"no model could look for {task}: {type(last).__name__ if last else 'no model in the chain'}") from last
 
 def _shares_prefix(jobs):
     """True when 2+ jobs go to the same Claude chain with the same effort and search setting and the same cached layers (GLOBAL + EPISODE)."""

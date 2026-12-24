@@ -277,23 +277,45 @@ def _broke(ep):
     if said: core._swallowed(said); log(f"Short {ep}: a fault of our own code lost it: {said.strip().splitlines()[-1][:160]}", "WARN", ep)
     return bool(said)
 
-def _lost(ep, what, brk=False):
+def _lost(ep, what, brk=False, more=""):
     """One line to him about a film that something outside stopped: one a matter, however many films it stops; it leaves by itself when a Short is made again (_over). Never raises."""
     try:
         from whatifs import notify as NT
-        NT.send("slot_skipped", f"A new Short was stopped: {LOST[what]}. Nothing was posted. " + ("The follow-up of that winner is still open and is tried again by itself." if brk else "The next Short is tried by itself, and the place of this one is still owed this month.") + " Nothing for you to do.",
+        NT.send("slot_skipped", f"A new Short was stopped: {LOST[what]}. Nothing was posted. " + more + ("The follow-up of that winner is still open and is tried again by itself." if brk else "The next Short is tried by itself, and the place of this one is still owed this month.") + " Nothing for you to do.",
                 episode=ep, dedupe_key=f"special|lost|{what}")
     except Exception as x: log(f"the line about the stopped Short {ep} was not sent: {scrub(x)[:120]}", "WARN", ep)
 
-def _ends(ep, key, now, why, rec=None, status="", out=None, tell=None):
-    """A story that goes no further here: its row, the winner's order it was for, one line in the log. tell = what says it to him; not asked when a mistake of our own code stopped it: that is the Repair Bot's (_broke)."""
+AWAY_TOLD_H = 20                        # the weather is told once it has stopped films for so long: at the fifth try (1 + 3 + 6 + 12 hours)
+def _away(ep, now, brk):
+    """The weather stopped this film too. Once it lasts about a day: one line to him. A key that is refused at two tries in a row (401, 403) is no weather that passes: that needs him, and is said at once. Never raises."""
+    try:
+        from whatifs import drift as DR, notify as NT, shorts2 as SH
+        run = SH.away_run(); said = [re.search(r"\[(.*?)[\]:]", str(r.get("status"))) for r in run]; said = [m[1] if m else "" for m in said]; since = parse_iso(run[0].get("ts")) if run else None; who = DR.whose(said[-1]) if said else ""
+        if len(run) > 1 and all(re.search(r"\b40[13]\b", x) for x in said[-2:]):
+            NT.send("pipeline_stop", f"{who} refuses our key or our account ({said[-1]}): no new Short can be made until that is put right. Look at the account of {who} and at its key in GitHub's secrets. What is paid is kept, films that are finished go out, and the next Short is tried by itself.",
+                    tier="now", default="it is tried again by itself every few hours", dedupe_key="special|lost|key")
+        elif since and (now - since).total_seconds() >= AWAY_TOLD_H * 3600:
+            _lost(ep, "outside", brk, f"{who[0].upper() + who[1:]} has stopped every new Short since {NT.his_time(since)}. What is paid is kept, and it is tried again at least every {SH.AWAY_WAIT_H[-1]} hours. ")
+    except Exception as x: log(f"the line about the provider that is away was not sent: {scrub(x)[:120]}", "WARN", ep)
+
+def _shelve(ep):
+    """A story its writer was paid for and the weather stopped before anything else of it was paid (storypics.save keeps the others): it lies ready for the next try, so that nobody writes it again."""
+    try:
+        r = next((x for x in reversed(ST.rows()) if str(x.get("short_id")) == str(ep)), None)
+        if r and str(r["id"]) not in {x["id"] for x in ST.first_list() + ST.shelf()}: store().append(ST.TAB, [dict(r, kind="ahead", short_id="")])
+    except Exception as x: log(f"the story of {ep} was not laid ready for its next try ({scrub(x)[:120]})", "WARN", ep)
+
+def _ends(ep, key, now, why, rec=None, status="", out=None, tell=None, err=None):
+    """A story that goes no further here: its row, the winner's order it was for, one line in the log. tell = what says it to him; not asked when a mistake of our own code stopped it: that is the Repair Bot's (_broke), nor when a provider's weather did (_away)."""
     from whatifs import ladder as LAD, shorts2 as SH
-    ours = rec is not None and _broke(ep)
+    ours = rec is not None and _broke(ep); was = why
+    if rec is not None and status == "FAILED" and not ours: why = SH.away_why(why, err)
     try:
         if rec is not None: SH._put(dict(rec, status=f"{status} ({why})"[:120]))
         if key: LAD.order_tried(key, why, now)
     finally:
-        if tell and not ours: tell()
+        if why != was: _shelve(ep)
+        if tell and not ours: tell() if why == was else _away(ep, now, SH._followup({"id": ep}))
     log(f"Short {ep}: {why}", "WARN", ep); return dict({"ok": False, "id": ep, "why": why}, **(out or {}))
 
 def _voice_cell():
@@ -379,7 +401,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             left = SH.time_left_min()
             if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no {after}picture paid", rec, "FAILED", {"skipped": "time"}, say("time"))
             if ep not in SH._TRIAL and paused(): return _ends(ep, key, now, f"the engine was paused while it was written: no {after}picture paid", rec, "FAILED", {"skipped": "paused"})
-            if not PICS.keeps(ep, wd): return _ends(ep, key, now, f"nothing can be kept in Drive right now: no {after}picture paid", rec, "FAILED", {"skipped": "unkept"}, say("outside"))
+            if not PICS.keeps(ep, wd): return _ends(ep, key, now, f"nothing can be kept in Drive right now: no {after}picture paid", rec, "FAILED", {"skipped": "unkept"}, say("outside"), PICS.unkept(ep))
         def stopped(status, why):
             SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {why}", rec, status, {"held": True}, (lambda: _told(ep, why, brk)) if publish else None)
         PICS.back(st, wd)      # what an earlier try of this story had paid for
@@ -441,7 +463,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, planned=planned)
     except Exception as e:
         if rec.get("made") and any(r.get("id") == ep and SH._made(r) for r in SH._rows()): _broke(ep); log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
-        try: return _ends(ep, key, now, f"the Short failed ({scrub(e)[:100]})", rec, "FAILED", tell=say("story" if isinstance(e, ST.Held) else "money" if isinstance(e, G.NoRoom) else "outside"))
+        try: return _ends(ep, key, now, f"the Short failed ({scrub(e)[:100]})", rec, "FAILED", err=e, tell=say("story" if isinstance(e, ST.Held) else "money" if isinstance(e, G.NoRoom) else "outside"))
         except Exception: return {"ok": False, "why": scrub(e)[:200]}
 
 DEEPER_DB = 6.0                         # a line that is drowned, a silence that is not silent: what lies under the voices goes down by so much, and no picture is made
