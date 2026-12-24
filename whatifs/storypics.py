@@ -686,7 +686,7 @@ def make(st, secs, ep, wd):
             ends.setdefault(k, secs[k - 1]); out.append(p)
         bought = len(by[-1].bought)
         soft = {k: said for k in range(1, n + 1) if (said := [a for got in (pics, done) if k in got for a, _b in got[k][1]["faults"]])}
-    except Held:
+    except Exception:
         c = _count(ep); _note_paid(st, wd, c["picture"], c["clip"], secs, (c["by"], c["anew"])) if c["picture"] else None      # whatever stops it: what is whole is kept for its next try (save)
         raise
     finally:

@@ -272,3 +272,14 @@ def test_the_paid_machine_ships_off_and_goes_no_further_than_the_months_budget(s
 def test_the_first_paid_dollars_are_only_what_the_credit_does_not_carry(setting):
     setting("FREE_MOTION_PAID_ON", "TRUE"); FM.book("A", 27.5); FM.book("B", 2.0); core.flush_costs(); r = [x for x in core.store().rows("Cost_Log") if x["provider"] == "modal"]
     assert len(r) == 1 and float(r[0]["inr"]) == pytest.approx(1.5 * core.S("USD_INR", float), abs=0.01)
+
+def test_a_mistake_of_our_own_code_in_the_middle_of_the_clips_keeps_what_was_paid_too(road, eye, monkeypatch):
+    """24 Dec 2026: only a film that was HELD wrote down its whole clips; one that broke on an error of ours lost them all."""
+    st = first(); by, go = road(st, machine=False); real, n = SP._rounds, []
+    def rounds(what, *a, **k):
+        out = real(what, *a, **k)
+        if what == "clip": n.append(len(out)); raise ZeroDivisionError("ours")
+        return out
+    monkeypatch.setattr(SP, "_rounds", rounds)
+    with pytest.raises(ZeroDivisionError): go()
+    d = json.load(open(os.path.join(by[0].wd, "wd", SP.PAID + ".json"))); assert len(d["pictures"]) == len(ST.pictures(st)) and len(d["clips"]) == n[0] == len(ST.filmed(st))

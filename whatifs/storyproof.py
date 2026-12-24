@@ -18,6 +18,12 @@ def _sounds(st):
     used = {h["what"] for b in st["beats"] for h in b["sound"]["hits"]} | {SS.place(b["sound"]["room"]) for b in st["beats"] if b["sound"]["room"]}
     return [{"name": n, **{k: x.get(k) for k in ("maker", "from", "licence")}} for n, x in SS.library().items() if n in used]
 
+def _music(st, ep):
+    """What plays under it, mood by mood."""
+    from whatifs import storysound as SS
+    moods = dict.fromkeys(SS.mood_at(st, k) for k, b in enumerate(st["beats"], 1) if b["sound"]["music"] == "bed")
+    return [{"mood": m, **({k: x.get(k) for k in ("name", "title", "maker", "from", "licence")} if (x := SS.choice(m, ep, st.get("id") or "")) else {"name": "a tune made by our own code", "maker": "our own code", "licence": "ours"})} for m in moods]
+
 def keep(ep, wd, st, pl, v):
     """All tries of its pictures and clips, the refused ones too, with the words each tool was given and what was said of them; its story and the story's rows; its voices, sounds and cut: one file in Drive, its id on tab Stories. The Drive id."""
     from whatifs import publish as PUB, storypics as SP
@@ -33,5 +39,5 @@ def keep(ep, wd, st, pl, v):
             o = os.path.join(wd, "voice.ogg"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", v["wav"], "-c:a", "libvorbis", "-q:a", "3", o], check=True, timeout=120); f.write(o, "voice.ogg")
         tl = v["timeline"]
         f.writestr("film.json", json.dumps({"id": ep, "made": iso(), "story": st, "rows": [{k: r.get(k) for k in ("ts", "kind", "note")} for r in store().rows(ST.TAB) if str(r.get("id")) == name], "tries": tries, "voices": tl.get("eleven_voices") or {},
-                                            "lines": tl.get("units") or [], "cut": (pl or {}).get("shots") or [], "sounds": _sounds(st)}, ensure_ascii=False, default=str))
+                                            "lines": tl.get("units") or [], "cut": (pl or {}).get("shots") or [], "sounds": _sounds(st), "music": _music(st, ep)}, ensure_ascii=False, default=str))
     fid = str(PUB.drive_upload(z, os.path.basename(z))[0]); store().append(ST.TAB, [{"ts": iso(), "kind": KIND, "id": f"{name}|{KIND}", "short_id": fid, "title": st["title"], "note": f"how {ep} was made: {len(tries)} tries", "json": "{}"}]); return fid

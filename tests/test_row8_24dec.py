@@ -33,10 +33,28 @@ def test_a_list_that_is_missing_or_a_file_that_cannot_be_read_leaves_the_music_m
 
 def test_the_film_hands_its_own_name_and_the_pieces_to_its_sound():
     import inspect
-    assert "music=lambda mood, n: SS.piece(mood, n, ep)" in inspect.getsource(storyrun)
+    assert 'music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or "")' in inspect.getsource(storyrun)
 
 def test_every_piece_in_the_box_may_be_used_and_lasts_a_film():
     import hashlib
     SS.pieces.cache_clear()
     for x in SS.pieces():
         f = os.path.join(SS.PIECES, x["file"]); assert x["licence"] and x["maker"] and x["from"] and hashlib.sha256(open(f, "rb").read()).hexdigest() == x["sha256"] and sf.info(f).duration >= 60 and sf.info(f).samplerate == SR, x["name"]
+
+# ------------------------------------------------------------------ 24 Dec 2026: the recordings themselves
+def test_a_recording_begins_at_its_beginning_when_it_comes_in_and_goes_on_over_the_beats(tmp_path, monkeypatch):
+    """It ran from the film's first second, silent, so a film heard it from the middle of a phrase."""
+    from whatifs import storyshort as ST
+    n = 60 * SR; rise = np.linspace(0.05, 0.9, n) * np.sin(2 * np.pi * 300 * np.arange(n) / SR)
+    st = ST.read(json.loads(ST._file(os.path.join("first", "shoes.json")))); ck = SS.plain_clock(st); total = ck[-1]["end"]; hush = SS._rms; SS.track(st, ck, total, "SHR", str(tmp_path / "b.wav"), music=lambda mood, m: rise[:m])
+    monkeypatch.setattr(SS, "_rms", lambda y, r: np.zeros(len(y)) if len(y) == int(total * SR) else hush(y, r)); quiet = SS.track(st, ck, total, "SHR", str(tmp_path / "a.wav"), music=lambda mood, m: rise[:m])
+    diff = sf.read(str(tmp_path / "b.wav"))[0][:, 0] - sf.read(str(tmp_path / "a.wav"))[0][:, 0]; on = [(a, b) for a, b, _m, how in quiet["score"]["music"] if how == "bed"]; t0 = on[0][0]; assert t0 > 5
+    lev = lambda t: float(np.sqrt((diff[int(t * SR):int((t + 0.5) * SR)] ** 2).mean())); want = lambda t: float(np.interp(t, [0, 60], [0.05, 0.9])); ends = max(b for a, b in on if a - t0 < 60) - 1.0
+    assert lev(t0 + 0.1) < 0.5 * lev(ends) and ends - t0 > 1.5 and lev(ends) / lev(t0 + 0.1) == pytest.approx(want(ends - t0) / want(0.35), rel=0.35)
+
+def test_a_story_may_name_its_own_piece(shelf):
+    shelf(("one", ["PLAYFUL"], 2, 300), ("two", ["PLAYFUL"], 2, 400)); p = os.path.join(SS.PIECES, "list.json"); d = json.load(open(p)); d["pieces"][1]["stories"] = ["shoes"]; json.dump(d, open(p, "w")); SS.pieces.cache_clear()
+    assert {pitch(SS.piece("PLAYFUL", SR, f"SH-{k}", "shoes")) for k in range(12)} == {400} and SS.choice("PLAYFUL", "SH-1", "shoes")["name"] == "two"
+
+def test_the_box_holds_what_was_heard_and_picked():
+    SS.pieces.cache_clear(); assert SS.choice("PLAYFUL", "SHX", "shoes")["name"] == "parlor_guitar" and SS.choice("TENDER", "SHX")["name"] == "warm_guitar" and SS.choice("EPIC", "SHX") is None and all("CC0" in x["licence"] for x in SS.pieces())

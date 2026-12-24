@@ -174,11 +174,17 @@ def pieces():
         with open(os.path.join(PIECES, "list.json"), encoding="utf-8") as f: return json.load(f)["pieces"]
     except FileNotFoundError: return []
 
-def piece(mood, n, name):
-    """The first n samples of a piece of this mood that lasts so long, the film's `name` picks which (the same film, the same piece); None = we have none: tune() makes it."""
-    import soundfile as sf
+def _choices(mood, name, story=""):
     mine = [x for x in pieces() if mood in x["moods"]]; k = int(_rng(name, mood, "piece").integers(len(mine))) if mine else 0
-    for x in mine[k:] + mine[:k]:
+    return sorted(mine[k:] + mine[:k], key=lambda x: story not in x.get("stories", ()))
+def choice(mood, name, story=""):
+    """The piece piece() plays, as the list tells of it (maker, from, licence); None = made by code."""
+    return next(iter(_choices(mood, name, story)), None)
+
+def piece(mood, n, name, story=""):
+    """The first n samples of a piece of this mood that lasts so long, the film's `name` picks which (the same film, the same piece), one that names this story first; None = we have none: tune() makes it."""
+    import soundfile as sf
+    for x in _choices(mood, name, story):
         try: y, r = sf.read(os.path.join(PIECES, x["file"]), dtype="float64", frames=n)
         except Exception as e: from whatifs.core import log, scrub; log(f"the piece of music {x['name']} could not be read ({scrub(e)[:80]})", "WARN"); continue
         if r == _SR and len(y) >= n: return y if y.ndim == 1 else y.mean(1)
@@ -282,13 +288,13 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         x = room(words, i1 - i0, rng)
         if x is None: none.add(place(words)); continue
         x = x * live[i0:i1] * alone[i0:i1] * _gate(i1 - i0, [(EARLY_S * 0.75 if a > 0 else 0.0, b - a)], EARLY_S * 0.75, ROOM_OUT_S); out[i0:i1] += x * (np.asarray(keep[i0:i1]) if keep is not None and len(keep) >= i1 else 1.0)
-    beds = {}
+    beds, since = {}, {}
     for a, b, mood, how in sc["music"]:
         if how == "out": continue
         i0, i1 = int(a * _SR), min(n, int((b + 0.25) * _SR))
         if how == "heart": out += heart_tune([t for t in sc["pulses"] if a - 1e-6 <= t < b], mood, n); continue
-        if mood not in beds: got = music(mood, n) if music else None; beds[mood] = _rms(np.asarray(got[:n], np.float64), BED_RMS) if got is not None and len(got) >= n else tune(mood, n, rng)
-        out[i0:i1] += beds[mood][i0:i1] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25)
+        if mood not in beds: got = music(mood, n) if music else None; since[mood] = i0 if got is not None and len(got) >= n else 0; beds[mood] = _rms(np.asarray(got[:n], np.float64), BED_RMS) if got is not None and len(got) >= n else tune(mood, n, rng)
+        out[i0:i1] += beds[mood][i0 - since[mood]:i1 - since[mood]] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25)
     for k, b, a, e, _own in _beats(st, clock):
         x = two(b["sound"]["event"], mood_at(st, k), e - a - 0.1)
         if x is not None: _put(out, a, x, 0.33)

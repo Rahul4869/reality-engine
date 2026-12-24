@@ -19,7 +19,7 @@ def test_every_try_lies_in_it_small_the_refused_ones_too_with_the_words_and_what
     assert {t["shot"] for t in d["tries"] if t["what"] == "clip"} and all(t["words"] and t["by"] for t in d["tries"]) and {t["file"] for t in d["tries"]} - {""} == {n for n in box if n.startswith("tries/")} and all(t["file"] for t in d["tries"] if t["what"] == "picture")
     for n in box:
         if n.startswith("tries/"): assert Image.open(io.BytesIO(box[n])).size[0] <= PROOF.WIDE and len(box[n]) < 150_000, n
-    assert d["story"]["title"] == st["title"] and d["rows"][0]["note"] == "second line of beat 3 picked" and d["voices"] == {"YOU": "Sawyer"} and d["lines"] and d["cut"] and d["sounds"] and all(x["licence"] for x in d["sounds"]) and d["made"].startswith("20") and len(box["voice.ogg"]) > 1000
+    assert d["story"]["title"] == st["title"] and d["rows"][0]["note"] == "second line of beat 3 picked" and d["voices"] == {"YOU": "Sawyer"} and d["lines"] and d["cut"] and d["sounds"] and all(x["licence"] for x in d["sounds"]) and d["music"] and all(x["name"] and x["maker"] and x["licence"] for x in d["music"]) and d["made"].startswith("20") and len(box["voice.ogg"]) > 1000
 
 def test_the_road_leaves_it_its_row_names_it_and_the_ladders_clearing_never_takes_it(quick):
     r = TR.go(); assert r["ok"]; row, = ST.rows("proof"); assert row["short_id"] and row["id"] == f"{first()['id']}|proof"; box = _box(row["short_id"]); assert "film.json" in box
