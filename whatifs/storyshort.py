@@ -853,7 +853,7 @@ def first_list():
 
 def first(now=None):
     """The next story that lies ready, or None when all are told: the first list in its order, then the shelf (written ahead), each made once. One that is in the making is waited for by its own Short, one that
-    could not be made FIRST_TRIES times is passed over. A film that waits for the free machine is no such try; a first picture nobody understood neither: FIRST_MISSES of them and the others go first, twice as many and it is passed over."""
+    could not be made FIRST_TRIES times is passed over. A film that waits for its maker is no such try; a first picture nobody understood neither: FIRST_MISSES of them and the others go first, twice as many and it is passed over."""
     from whatifs import shorts2 as SH
     by = {str(r.get("id")): r for r in store().rows("Specials")}; mine = {}
     for r in rows(): mine.setdefault(str(r.get("id")), []).append(by.get(str(r.get("short_id"))))
@@ -862,8 +862,8 @@ def first(now=None):
         had = [r for r in mine.get(st["id"], []) if r]
         if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or sum(not missed(r) and SH.WAITS not in str(r.get("status")) for r in had) >= FIRST_TRIES: continue
         if any(st is x for x in laid) and _late(st, told): continue
-        m = sum(missed(r) for r in had)
-        if m < FIRST_MISSES: return st
+        m = sum(missed(r) for r in had); w = sum(SH.WAITS in str(r.get("status")) for r in had)      # one that waited twice for its maker lets the others go first (24 Dec 2026)
+        if m < FIRST_MISSES and w < 2: return st
         if m < 2 * FIRST_MISSES: behind = behind or st
     return behind
 

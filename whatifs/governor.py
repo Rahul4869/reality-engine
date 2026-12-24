@@ -593,7 +593,9 @@ STORY_TRIAL_MOST_INR = 600.0   # his word, item 1274 (24 Dec 2026), for the stor
 TRIAL_END_INR = 5.0            # no call starts in the last rupees: one look of the film judge is about Rs 4
 TRIAL_ORDER_INR = 21.0         # the dearest single order to a maker: a 5 s clip at its bound
 TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
-_TRIAL = {}                    # {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
+_TRIAL = {}                    # the stop of the one film this job makes: a trial's, or since 24 Dec 2026 every story's own ("film": its ceiling, "past": what its earlier tries cost, "mine": what this job paid for it, film_starts); {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
+
+_FILM_LOCK = threading.Lock()
 
 def _story_trial():
     if STORY_TRIAL_MOST_INR <= 0: return False
@@ -615,10 +617,35 @@ def trial_starts():
     _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after})
     return trial_left_inr(making=True)
 
+def _paid_for(ids): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("episode_id")) in ids) if ids else 0.0
+
+def _film_tap(inr, *_a):
+    with _FILM_LOCK:
+        if "film" in _TRIAL: _TRIAL["mine"] += float(inr or 0)
+
+def film_starts(ids=()):
+    """ONE CEILING A FILM (24 Dec 2026, cell STORY_FILM_MAX_INR), by the trial's own stop: from here every paid door of this job is shut once the story has used it, and the makers' door sooner, by what the looks at the finished film may
+    cost. Called when a story is begun and once more when it is known which one: ids = the tries of it before this job, whose cost counts too. What other jobs pay meanwhile does not count. A trial keeps the stop it has."""
+    from whatifs import core, costguard as CG
+    most = S("STORY_FILM_MAX_INR", float)
+    if most <= 0 or ("from" in _TRIAL and "film" not in _TRIAL): return
+    if "film" not in _TRIAL: _TRIAL.clear(); _TRIAL.update({"from": 0.0, "film": most, "past": 0.0, "mine": 0.0, "ids": set(), "after": sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER)})
+    if _film_tap not in core.COST_TAPS: core.COST_TAPS.append(_film_tap)
+    new = {str(i) for i in ids} - _TRIAL["ids"]; _TRIAL["past"] += _paid_for(new); _TRIAL["ids"] |= new
+
+def film_over():
+    """The film of this job is done with, made or not: its stop ends. A trial's stands until its job ends."""
+    from whatifs import core
+    if "film" in _TRIAL: _TRIAL.clear()
+    if _film_tap in core.COST_TAPS: core.COST_TAPS.remove(_film_tap)
+
+def film_most(): return _TRIAL["film"] if "film" in _TRIAL else trial_most()
+def _whose(): return "this film" if "film" in _TRIAL else "the trial Short"
+
 def trial_left_inr(making=False):
-    """What the trial may still spend (making: what a maker may still be paid), None outside a trial."""
+    """What the one film of this job may still spend (making: what a maker may still be paid): the trial, or a story under its ceiling (film_starts). None when no such stop stands."""
     if "from" not in _TRIAL: return None
-    left = trial_most() - TRIAL_END_INR - (month_spend() - _TRIAL["from"])
+    left = _TRIAL["film"] - TRIAL_END_INR - _TRIAL["past"] - _TRIAL["mine"] if "film" in _TRIAL else trial_most() - TRIAL_END_INR - (month_spend() - _TRIAL["from"])
     return round(left - (_TRIAL["after"] + (0.0 if _TRIAL.get("fits") else TRIAL_ORDER_INR) if making else 0.0), 2)
 
 def trial_clips(n, inr, sounds=0.0):
@@ -633,7 +660,7 @@ def makers_shut():
     """The trial's makers' door: a picture, a clip, a voice, a sound is never paid with the money of the looks at the finished film. False outside a trial."""
     left = trial_left_inr(making=True)
     if left is None or left > 0: return False
-    if not _TRIAL.get("told_makers"): _TRIAL["told_makers"] = True; log(f"the trial Short: what is left of its Rs {trial_most():.0f} is for the looks at its finished film; no new picture, clip or voice is ordered", "WARN")
+    if not _TRIAL.get("told_makers"): _TRIAL["told_makers"] = True; log(f"{_whose()}: what is left of its Rs {film_most():.0f} is for the looks at its finished film; no new picture, clip or voice is ordered", "WARN")
     return True
 
 def monthly_cap_reached(maintenance=False):
@@ -641,7 +668,7 @@ def monthly_cap_reached(maintenance=False):
     maintenance=True (trend scout / policy watch / playbook research, learning, brief) may use the BUDGET_MAINT_RESERVE_INR kept INSIDE the cap (v8.7)."""
     left = trial_left_inr()
     if left is not None and left <= 0:
-        if not _TRIAL.get("told"): _TRIAL["told"] = True; log(f"the trial Short has used its Rs {trial_most():.0f}: no new paid call is started", "WARN")
+        if not _TRIAL.get("told"): _TRIAL["told"] = True; log(f"{_whose()} has used its Rs {film_most():.0f}: no new paid call is started", "WARN")
         return True
     return (remaining_inr() if maintenance else production_room_inr()) <= 0      # v8.7: maintenance may use the reserve, never more than the cap itself
 

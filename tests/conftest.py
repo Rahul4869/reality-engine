@@ -23,7 +23,7 @@ OLD_INSIDE = {"INSIDE_ON": "FALSE", "ENDINGS_ON": "FALSE", "CHIP_DRAWN_ONLY_ON":
 # batch that adds its cell; the batch's own tests are tests/test_v12_floor.py).
 OLD_VIEW = {"CAST_BY_FORMAT_ON": "FALSE", "VIEW_FLOOR_ON": "FALSE", "OWNER_VERDICT_ON": "FALSE", "MAKER_LINE_ON": "FALSE", "ONE_STORY_ON": "FALSE"}
 OLD_V4B = {"SHORT_TELLS_ON": "FALSE", "HOOK_STAKE_ON": "FALSE", "ANTI_MYTH_ON": "FALSE", "SALVO_ON": "FALSE", "PSYCHE_TAGS_ON": "FALSE", "DEPTH_ON": "FALSE", "CHALLENGER_ON": "FALSE", "RING_FENCE_ON": "FALSE", "CREDIT_BURN_ON": "FALSE", "ASK_RULE_ON": "FALSE"}      # v12 V4b: ... and without the launch week's switches (FALSE = exactly the code V4b is built on; each step adds its own) - a change BY DESIGN: the batch's own tests set them
-OLD_RETELL = {"STORY_RETELL_ON": "FALSE", "STORY_MARKS_ON": "FALSE", "STORY_SECOND_WORDS_ON": "FALSE", "STORY_SECOND_READER_ON": "FALSE"}      # FOLLOW1 row 8 (23 Dec 2026): the older tests count a story's calls as they were (draft, judge, rewrite); the retelling has its own tests: tests/test_follow1_retell.py
+OLD_RETELL = {"STORY_RETELL_ON": "FALSE", "STORY_MARKS_ON": "FALSE", "STORY_SECOND_WORDS_ON": "FALSE", "STORY_SECOND_READER_ON": "FALSE", "STORY_FILM_MAX_INR": "0"}      # FOLLOW1 row 8 (23 Dec 2026): the older tests count a story's calls as they were (draft, judge, rewrite); the retelling has its own tests: tests/test_follow1_retell.py
 OLD_STRATEGY = {"STRATEGY_ON": "FALSE", "ORG_BUILDS_ON": "TRUE"}      # v12 V4: the older tests run without the CEO (no scoreboard line, no review, no watch, no desk; the credit a view) - a change BY DESIGN; the older tests keep the organisation's code builds on as they were - tests/test_v12_exec.py walks that road (RR-36, BY DESIGN)
 # v12 DRAWN: ... and with the number cards as they were (no drawn scene, no writer's call). The batch's own tests are tests/test_v12_drawn.py.
 OLD_DRAWN = {"DRAWN_ON": "FALSE"}
@@ -149,6 +149,7 @@ def fresh_store(tmp_path):
     _m.CACHE.__init__(); _f.FAKE_ANTHROPIC.reset(); _m._models = None
     from whatifs import governor as _g; _g._TRIAL.clear()          # the trial Short's own stop belongs to one job, never to the next test
     _sh = __import__("sys").modules.get("whatifs.shorts2"); _sh and _sh._TRIAL.clear()          # ... nor its id: an id is a minute long, so a later test of the same minute was taken for the trial (24 Dec 2026)
+    _sp = __import__("sys").modules.get("whatifs.storypics"); _sp and (_sp._FILM.clear(), _sp._FREE.clear())      # ... nor what a film of the same minute had bought (24 Dec 2026)
     core.JOB.update(name="job", episode="")          # nor the job's name: a test that ran the daily learning job left "learn", and the next paused test's looks were refused (24 Dec 2026)
     _m.WAITED["s"] = 0.0          # the daily job's wait for half-price answers is one job's (24 Dec 2026: a test that waits by a false clock used up the next test's)
     _m._REFUSED.clear()          # JOB 19 (12): a provider's refusal remembered by one test's "job" never reaches the next test

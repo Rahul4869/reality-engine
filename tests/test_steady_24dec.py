@@ -69,3 +69,36 @@ def test_he_is_told_about_the_wait_in_its_own_words(monkeypatch):
     from whatifs import notify as NT
     said = []; monkeypatch.setattr(NT, "send", lambda kind, text, **k: said.append(text)); STR._told("SH1", f"{SH.WAITS}: its clips did not all come: no maker gave a clip for shot 4", False); STR._told("SH1", f"{SH.WAITS}: the free machine did not bring everything, Rs 90 left", False)
     assert "tomorrow" in said[0] and "money" not in said[0] and "free machine" not in said[0] and "free machine" in said[1]
+
+
+# ------------------------------------------------------------------ d. ONE CEILING A FILM
+from whatifs import governor as G      # noqa: E402
+from tests import test_story_run as TR      # noqa: E402
+from tests.test_story_run import quick, road, spoken      # noqa: E402,F401 - fixture
+
+@pytest.fixture(autouse=True)
+def _ceiling(setting): setting("STORY_FILM_MAX_INR", "450")      # as it ships: the older tests run without it (conftest)
+
+def _spend(ep, inr): core.cost("clips", "fal", 1, inr / core.S("USD_INR", float), episode=ep)
+
+def test_a_film_has_a_ceiling_of_its_own_that_counts_every_seller_and_ends_with_it(setting):
+    assert core.DEFAULTS["STORY_FILM_MAX_INR"][0] == "450" and G.trial_left_inr() is None
+    core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "RE7", "item": "clips", "provider": "fal", "inr": 700, "units": 1}]); G.film_starts(); assert G.trial_left_inr() == 445.0      # what a long video uses in another job meanwhile is not this film's
+    _spend("SH1", 300); core.cost("story", "anthropic", 1, 100 / core.S("USD_INR", float), episode="SH1"); assert G.trial_left_inr() == pytest.approx(45, abs=0.05) and not G.monthly_cap_reached()
+    assert G.makers_shut()                                        # no further picture or clip: what is left is for the looks at the finished film
+    _spend("SH1", 46); assert G.monthly_cap_reached(); G.film_over(); assert not G.monthly_cap_reached() and G.trial_left_inr() is None; _spend("RE8", 900); assert G.trial_left_inr() is None
+
+def test_what_an_earlier_try_of_the_same_story_cost_counts_and_a_trial_keeps_its_own_stop(setting):
+    _spend("SHOLD", 200); core.flush_costs(); G.film_starts({"SHOLD"}); assert G.trial_left_inr() == pytest.approx(245, abs=0.05); G.film_over()
+    setting("STORY_FILM_MAX_INR", "0"); G.film_starts(); assert G.trial_left_inr() is None
+    setting("STORY_FILM_MAX_INR", "450"); setting("STORY_ON", "TRUE"); G.trial_starts(); most = G.trial_left_inr(); G.film_starts(); assert G.trial_left_inr() == most > 500; G.film_over(); assert G.trial_left_inr() == most
+
+def test_a_film_whose_pictures_would_break_its_ceiling_is_stopped_before_one_is_paid(quick, setting, monkeypatch):
+    setting("STORY_FILM_MAX_INR", "2000"); seen = []; make = SP.make; monkeypatch.setattr(SP, "make", lambda *a: seen.append(G.trial_left_inr()) or make(*a)); assert TR.go()["ok"] and 1800 < seen[0] <= 1995 and G.trial_left_inr() is None
+    setting("STORY_FILM_MAX_INR", "150"); n = len(quick); r = TR.go(now=TR.NOW + TR.H(24)); assert not r["ok"] and r["skipped"] == "film_money" and "ceiling" in r["why"] and "pictures" not in [d[0] for d in quick[n:]] and G.trial_left_inr() is None
+
+def test_a_story_that_waited_twice_lets_the_others_go_first(quick, monkeypatch, setting):
+    setting("STORY_FILM_MAX_INR", "0"); make = SP.make; monkeypatch.setattr(SP, "save", lambda *a, **k: None); title = lambda r: next(x["title"] for x in core.store().rows("Specials") if x["id"] == r["id"])
+    monkeypatch.setattr(SP, "make", lambda *a: (_ for _ in ()).throw(SP.Held(f"{SH.WAITS}: its clips did not all come"))); names = [title(TR.go(now=TR.NOW + TR.H(24 * i))) for i in range(3)]
+    assert names[0] == names[1] == first()["title"] and names[2] == first(1)["title"]
+    monkeypatch.setattr(SP, "make", make); done = [title(TR.go(now=TR.NOW + TR.H(24 * i))) for i in range(3, 3 + len(ST.first_list()))]; assert first()["title"] in done      # it is made after them, never dropped

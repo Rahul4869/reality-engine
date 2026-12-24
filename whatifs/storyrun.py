@@ -209,11 +209,16 @@ def _pays(ep, est, now):
 def rest(ep, need):
     """May the bought makers make what the free machine did not bring of a film that was let in as free? Asked once, before the first bought thing (storypics.StandIn): the month as for any film, in a trial its own stop too. (ok, why)"""
     from whatifs import governor as G, shorts2 as SH
-    ok, why = _pays(ep, need, now_utc()); have = G.trial_left_inr(making=True) if ok and ep in SH._TRIAL else None
-    return (False, f"the trial's own stop leaves Rs {have:.0f}") if have is not None and need > have else (ok, why)
+    ok, why = _pays(ep, need, now_utc()); have = G.trial_left_inr(making=True) if ok else None
+    return (False, f"{'the trial' if ep in SH._TRIAL else 'the film'}'s own stop leaves Rs {have:.0f}") if have is not None and need > have else (ok, why)
 
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
-    """shorts2.run for a story. Returns its record, or {"ok": False, "skipped" or "held" ...}."""
+    """shorts2.run for a story, under its own ceiling (governor.film_starts). Returns its record, or {"ok": False, "skipped" or "held" ...}."""
+    from whatifs import governor as G
+    try: return _run(force, publish, now, episode_id, skip_wait, rehearse)
+    finally: G.film_over()
+
+def _run(force, publish, now, episode_id, skip_wait, rehearse):
     from whatifs import governor as G, ladder as LAD, preflight as PF, publicdoor as DOOR, push as PU, shorts2 as SH, voice as VO
     from whatifs import release as REL
     now = now or now_utc(); wait = None if episode_id else SH.voice_waiting(now, slate=rehearse); no_way = "" if rehearse or wait else REL.no_way_up(now)
@@ -237,6 +242,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     if rehearse:
         SH._TRIAL.add(ep)
         if G.trial_starts() <= 0: log(f"Shorts: the trial's Rs {G.trial_most():.0f} are used by an earlier try: not started", "WARN"); return {"ok": False, "skipped": "trial_money"}
+    G.film_starts({ep})
     if wait: rec.update({k: wait.get(k) or "" for k in ("title", "script", "premise", "hook", "slate")}, voice_tries=SH._voice_tries(wait) + 1)
     try: (SH._put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=SH.MAKING))      # on record BEFORE the first paid call: a job its time limit cuts off leaves this row
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
@@ -248,6 +254,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
         except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True})
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
+        G.film_starts({str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == ST._name(st, ep)} - {ep, ""})      # what its earlier tries cost counts
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
         g = gate(ep, "short", [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")])
@@ -291,10 +298,10 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
         est2 = SH.est_inr(FORM, pl); ok, why = _pays(ep, est2, now) if est2 > est + 0.05 else (True, "")
         if not ok: kept(); return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"})
-        if ep in SH._TRIAL:
+        if G.trial_left_inr() is not None:
             from whatifs import costguard as CG
             need, have = sum(x["inr"] for x in CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"]) if x["stage"] == "visuals"), G.trial_left_inr(making=True)
-            if have is not None and need > have: kept(); return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and the trial's own stop leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money"})
+            if have is not None and need > have: kept(); return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and {'the trial' if ep in SH._TRIAL else 'the film'}'s own {'stop' if ep in SH._TRIAL else 'ceiling'} leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money" if ep in SH._TRIAL else "film_money"})
         if out := shut("other "): kept(); return out
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
@@ -302,7 +309,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         except PICS.Held as e: PICS.save(st, ep, wd); return stopped("FAILED", scrub(e)[:200])
         except Exception: PICS.save(st, ep, wd); raise
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
-        if ep in SH._TRIAL: G.trial_clips_paid()
+        G.trial_clips_paid()
         try: made = film(st, v, pl, got, ep, wd)
         except Exception: PICS.save(st, ep, wd); raise
         PICS.spent(st)
