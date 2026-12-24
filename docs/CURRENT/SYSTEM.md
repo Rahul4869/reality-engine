@@ -1103,6 +1103,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
 | the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.585 | 0.58 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
@@ -1110,7 +1111,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.45 |
+| one video | | | 424.03 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1124,6 +1125,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
 | the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.585 | 0.58 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
@@ -1131,7 +1133,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.57 |
+| one video | | | 424.15 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1145,6 +1147,7 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood | 1 | 3.8706 | 3.87 |
 | the finished film marked from its own stills, a note | 1 | 7.94 | 7.94 |
 | a stranger tells the new story back from its pictures alone, before one is paid | 1 | 0.1228 | 0.12 |
+| two questions about a new story's bare idea, before anything else of it is paid | 1 | 0.585 | 0.58 |
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.8807 | 4.88 |
 | one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two | 24 | 1.32 | 31.68 |
@@ -1152,17 +1155,17 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 423.45 |
+| one video | | | 424.03 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 423.5 | 5505.47 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 424.08 | 5513.01 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
-| one month | | | 9723.32 |
+| one month | | | 9730.86 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)
