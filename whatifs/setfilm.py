@@ -167,27 +167,71 @@ def beside(p, wd, ks):
 
 CODE = ("-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-pix_fmt", "yuv420p", "-r", str(FPS), "-video_track_timescale", "15360", "-an")      # every piece alike, so they are joined without another loss
 
-def _cut(p, k, clock, pulses, wd):
-    """Shot k as a piece of the film, to its very frame: its clip (forwards or backwards) or its moved picture; where we are inside a body the picture swells with the heart, as in the Shorts."""
-    fs = p["film"]["script"]; x = ST.shots(fs)[k - 1]; a, z = clock[k - 1]["start"], clock[k - 1]["end"]; n = max(1, round(z * FPS) - round(a * FPS)); out, src = os.path.join(wd, f"s{k:03d}.mp4"), os.path.join(wd, f"c{x['same'] if x['back'] else k:03d}.mp4")
-    swell = STR.swell([t - a for t in pulses if a - 0.2 <= t < z], W, H)
-    if not (x["clip"] or x["back"] or x["beside"]): src = moved(os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), os.path.join(wd, "m.mp4"), n / FPS, x["view"], k); slow = 1.0
-    else: slow = max(1.0, n / FPS / max(0.1, STR._long(src)))
-    vf = ",".join(t for t in ("reverse" if x["back"] else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell) if t)
+def _norm(src, out, n, slow=1.0, back=False, swell=""):
+    """A piece of the film to its very frame, in one shape with all the others (CODE), so that they are joined without another loss."""
+    vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell) if t)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", vf, *CODE, out], check=True, timeout=600); return out
 
-def film(p, v, ep, wd):
-    """The finished file from its pictures, clips and voices: one sound under the whole film, every shot cut to its frame, joined; its words as a file of their own; its thumbnail from its own picture."""
-    from whatifs import art as ART, growth as GR, render as RN, shortab as AB
+def _cut(p, k, clock, pulses, wd, ends=None, ep=""):
+    """Shot k as a piece of the film, to its very frame, as a Short's shot is made (storypics.make), wide: its clip (forwards, backwards, or cut by its deed: storycut), a shot that stands on an earlier picture or clip
+    ("take": again, on, held, picture; "near", "flip", "light": storytake), one laid together by code ("layers": storylayer), one effect (storyfx), or its moved picture; where we are inside a body the picture swells with the heart."""
+    from whatifs import storycut as CUT, storyfx as FX, storylayer as LAY, storytake as TK
+    fs = p["film"]["script"]; x = ST.shots(fs)[k - 1]; a, z = clock[k - 1]["start"], clock[k - 1]["end"]; n = max(1, round(z * FPS) - round(a * FPS)); secs = n / FPS; ends = {} if ends is None else ends
+    out, src, at = os.path.join(wd, f"s{k:03d}.mp4"), os.path.join(wd, f"c{x['same'] if x['back'] else k:03d}.mp4"), lambda m: os.path.join(wd, f"s{m:03d}.mp4")
+    swell = STR.swell([t - a for t in pulses if a - 0.2 <= t < z], W, H); tmp = os.path.join(wd, "m.mp4"); slow, back = 1.0, False
+    with LAY.size(W, H):
+        if x.get("take") and not x["back"]:
+            m = ST.owner(fs, x["same"]) if x["take"] != "picture" else 0; clip = at(m) if m else None
+            src = TK.taken(x, clip, os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), tmp, secs, end=ends.get(x["same"], 0.0), k=k, ep=ep)
+            ends[k] = ends.get(x["same"], 0.0) if x["take"] == "held" else (TK.begins(x["take"], secs, TK.length(clip), ends.get(x["same"], 0.0)) if m else 0.0) + secs
+        elif ST.laid(fs, k): lay = ST.laid(fs, k); src = LAY.film(lay, LAY.file(lay["ground"]) if lay.get("ground") else os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), secs + 0.1, x["seconds"] * (secs + 0.1) / secs, tmp)
+        elif not (x["clip"] or x["back"] or x["beside"]): src = moved(os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), tmp, secs, x["view"], k)
+        elif x["clip"] and (cut := CUT.of(fs, k, src)): src = CUT.film(cut, src, secs + 0.1, x["seconds"] * (secs + 0.1) / secs, tmp)      # a cut file of the desk's for this very clip (data/story/cuts/<the set>.json)
+        else: slow = max(1.0, secs / max(0.1, STR._long(src))); back = bool(x["back"] or x.get("reverse"))
+        ends.setdefault(k, secs)
+        if x["clip"] and {"near", "flip", "light"} & set(x): _norm(src, out, n, slow, back); src, slow, back = TK.taken(dict(x, take="again"), out, None, tmp, secs, k=k, ep=ep), 1.0, False      # its own clip, nearer, mirrored or in another light
+        if x.get("effect"):
+            _norm(src, out, n, slow, back); src, slow, back = out[:-4] + "_raw.mp4", 1.0, False; os.replace(out, src)
+            try: src = FX.slowed(src, secs, tmp) if x["effect"] == "slow" else FX.over(src, x["effect"], tmp, secs)
+            except Exception as e: log(f"set film: shot {k} goes without its {x['effect']} ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
+    return _norm(src, out, n, slow, back, swell)
+
+def film(p, v, ep, wd, under=0.0):
+    """The finished file from its pictures, clips and voices, by the Shorts' own functions: one sound under the whole film (storysound.track, its music and its tails; a drowned line made softer; its stems), every shot cut to its frame,
+    one table of colours for all of them (storygrade), joined; its words as a file of their own; its thumbnail from its own picture and the planner's words (field "thumb"). under = so many dB further below the voices."""
+    from whatifs import art as ART, growth as GR, render as RN, shortab as AB, storygrade as GRADE
     fs, clock, total, at = p["film"]["script"], v["clock"], v["seconds"], lambda n: os.path.join(wd, n)
-    t = SS.track(fs, clock, total, ep, at("bed.wav"), voice=at("voice.wav")); snd = AB.mix(t["path"], at("voice.wav"), at("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); AB.master(snd, v["units"])
-    pieces = [_cut(p, k, clock, t["score"]["pulses"], wd) for k in range(1, len(clock) + 1)]
+    t = SS.track(fs, clock, total, ep, at("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, p["id"]), voice=at("voice.wav")); snd = AB.mix(t["path"], at("voice.wav"), at("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
+    try: g, soft, twin = SS.softer(snd, v["units"])
+    except Exception as e: log(f"set film {ep}: whether a line is drowned was not measured ({scrub(e)[:120]})", "WARN", ep)
+    SS.loud(snd, twin); AB.master(snd, v["units"], [twin] if twin else None)
+    try: twin and SS.laid(snd, g, twin)
+    except Exception as e: soft = []; log(f"set film {ep}: its softer mix was not laid in ({scrub(e)[:120]})", "WARN", ep)
+    SS.tracks(t, snd, wd, g if soft else None)
+    xs = ST.shots(fs); GRADE.film([at(f"c{k:03d}.mp4") for k in SPL.clips(fs) if os.path.exists(at(f"c{k:03d}.mp4"))], [at(f"p{k:03d}.png") for k in sorted({ST.base(fs, k) for k in range(1, len(xs) + 1)}) if os.path.exists(at(f"p{k:03d}.png"))], wd)
+    ends, pieces = {}, []
+    for k in range(1, len(clock) + 1): pieces.append(_cut(p, k, clock, t["score"]["pulses"], wd, ends, ep))
     with open(at("list.txt"), "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in pieces))
     out = at(f"{ep}.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", at("list.txt"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
-    RN.srt({"units": v["units"]}, at("words.srt")); k = STR.cover_of(fs)[0]
-    try: cover = ART.compose_thumbnail(at(f"p{ST.base(fs, k):03d}.png"), wd, GR.thumb_words(p["film"]["title"]))[0]
+    RN.srt({"units": v["units"]}, at("words.srt")); k, words = thumb(p)
+    try: cover = ART.compose_thumbnail(at(f"p{ST.base(fs, k):03d}.png"), wd, words)[0]
     except Exception as x: cover = ""; log(f"the thumbnail of {ep} was not drawn ({scrub(x)[:100]})", "WARN", ep)
-    return {"path": out, "cover": cover, "srt": at("words.srt")}
+    return {"path": out, "cover": cover, "srt": at("words.srt"), "stems": AB.stem_paths(snd), "score": t["score"], "softer": soft, "left_out": t["left_out"]}
+
+def thumb(p):
+    """(the shot whose picture is the thumbnail, its words): the planner's field "thumb" when it has one, else the film's own cover shot and the title's words."""
+    from whatifs import growth as GR
+    fs = p["film"]["script"]; t = p["film"].get("thumb") or {}; n = len(ST.shots(fs))
+    if isinstance(t.get("shot"), int) and 1 <= t["shot"] <= n and str(t.get("words") or "").strip(): return t["shot"], " ".join(str(t["words"]).split()[:3])
+    return STR.cover_of(fs)[0], GR.thumb_words(p["film"]["title"])
+
+def heard(p, made, v, ep, wd):
+    """THE VOICES ARE IN THE FINISHED FILM: the Shorts' own check (storyrun.heard). A film whose lines are drowned or missing is mixed once more, softer under them; when it still is, it is held. Returns its finding."""
+    bad, found = STR.heard(made, v["units"])
+    if not bad: return found
+    log(f"set film {ep}: {bad}: its sound is mixed once more, softer under the voices", "WARN", ep); again = film(p, v, ep, wd, under=3.0); made.update(again); bad, found = STR.heard(made, v["units"])
+    if bad: raise Held(f"its sound: {bad}")
+    return found
 
 def make(p, ep, wd):
     """The film as far as this job carries it: its voices, its people, its pictures BATCH by BATCH, its clips, the file. Each step is kept before the next is paid. Raises Waits (the next job goes on) or Held (there will be none)."""
@@ -216,6 +260,7 @@ def make(p, ep, wd):
                 key = "-".join(x["figures"])
                 if key and key not in page: page[key] = PICS.joined(x["figures"], sh, at(f"cast_{key}.jpg"))
                 if key: refs[k] = page[key]
+            counted(p, ep, by, todo, film_, sec)      # its people are there: from here every picture and clip is counted against the film's own price
         see = lambda k, f: PICS.look(f, fs, k, refs.get(k), ep, width=1360)
         while todo:
             some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, len(todo), len(film_), sec); tries = max(1, min(3, S("STORY_TRIES", int)))
@@ -235,7 +280,14 @@ def make(p, ep, wd):
     finally:
         for m in by: m.close()
     _clock(FILM_MIN); _pays(p, ep, 0, 0, sec); log(f"set film {ep}: {len(pics)} pictures and {len(clips)} clips are there; {tally['looked']} looks and {tally['again']} made again in this job", "INFO", ep)
-    return film(p, v, ep, wd), v
+    made = film(p, v, ep, wd); made["heard"] = heard(p, made, v, ep, wd); return made, v
+
+def counted(p, ep, by, todo, clips, sec):
+    """THE FILM'S OWN MONEY (Job 61): the bought makers count every picture and clip of this film against what its price says the rest may cost (storypics._counted), so the film's stop (StandIn._may) holds and an answer
+    that was lost is never bought twice (its "gone"). What earlier jobs made is there already and costs nothing more."""
+    xs = ST.shots(p["film"]["script"]); m = by[-1]; again = lambda n: math.ceil(n * (1 + STR.AGAIN))      # at the price its seller books (sellers.usd), never below the price line's: a line that counts low would let it buy more
+    PICS._counted(by, p["film"]["script"], ep, {k: [""] for k in SPL.drawn(p["film"]["script"]) if k not in todo}, {k: [""] for k, x in enumerate(xs, 1) if x["clip"] and k not in clips})
+    c = PICS._count(ep); c.update(most=round(again(len(todo)) * m._price(m.PICTURE) + again(len(clips)) * m._price(m.CLIPS[0]), 2), asked=True)      # its own stop, from its own price lines: never the Short's (storypics.rest_inr counts a Short's shots)
 
 def _lost(xs, lost):
     must = [k for k in lost if k == 1 or xs[k - 1]["hero"] or any((x["clip"] or x["back"]) and (i == k or x.get("same") == k) for i, x in enumerate(xs, 1))]
@@ -258,14 +310,18 @@ def _film(p, now):
     ok, why = DOOR.may_start(KIND, now)
     if not ok: return {"ok": False, "skipped": "door", "why": why}
     f = p["film"]; f["jobs"] = int(f.get("jobs") or 0) + 1; f["ep"] = ep = f.get("ep") or f"SF{now:%Y%m%d%H%M}"; script = f["script"]; SPL.keep({k: v for k, v in p.items() if k != "over"}, now); quiet(script)
+    from whatifs import governor as G
     try:
         if f["jobs"] > JOBS_MOST: raise Held(f"{JOBS_MOST} jobs did not finish it")
+        fs = script; sec = SPL.planned(fs)[-1]["end"]
+        if not G.film_holds(ep, price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, _shown(p, sec), writing=False, ep=ep)["inr"]): raise Waits("money: another job holds the last of this month's money")
         made, v = make(p, ep, os.path.join(WORK, ep))
     except Waits as x:
         log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.current()
         if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith("money") else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money or for his Resume is no job lost
         return {"ok": False, "waits": str(x), "id": ep}
     except (Held, ST.Held) as x: return _none(p, scrub(x)[:200], now)
+    finally: G.film_over()
     shorts = {n for n, (how, _i) in SPL.standing(p).items() if how == "made"}; rec = SPL.record(p, v["clock"], shorts)
     row = {"ts": iso(now), "id": ep, "kind": KIND, "title": f["title"], "format": "set", "status": DOOR.NO_VERDICT, "checks": SJ.not_proven(), "premise": p["question"]["ask"], "script": "\n".join(u["text"] for u in v["units"]), "sec": round(v["seconds"], 1), "line_map": SPL._js(rec), "yt_id": "", **SH._keep_master(ep, made["path"], made["cover"], now)}
     store().append("Specials", [row]); _store(p, "words", os.path.dirname(made["srt"]), ["words.srt"]); SPL.end(p, ep, now); log(f"set film {ep}: {v['seconds']:.0f} s, made", "INFO", ep)
@@ -279,6 +335,35 @@ def _none(p, why, now):
     except Exception as x: log(f"the line about the set's film was not sent: {scrub(x)[:120]}", "WARN")
     return {"ok": False, "why": why}
 
+MENDS = ("drowned", "missing from the finished file", "voice", "sound", "loud", "heard")      # what a no of its judge names that a second mix mends: nothing else of a finished long film is made again
+
+def again(sid, why):
+    """THE ONE MEND of a long film its judge said no to (publicdoor.sweep, as a Short's storyrun.again): when the no is about its sound, it is mixed once more from what is kept, softer under the voices, and its new file is
+    handed back to be judged again; "" = nothing to mend, or it was mended once already: the no stands and he gets one plain card."""
+    row = next((r for r in store().rows("Specials") if str(r.get("id")) == str(sid) and r.get("kind") == KIND), None); p = next((x for x in SPL.sets() if x.get("over") == sid), None)
+    if not row or not p or "mended" in str(row.get("checks") or "") or not any(m in str(why).lower() for m in MENDS): return ""
+    wd = os.path.join(WORK, str(sid)); os.makedirs(wd, exist_ok=True); _back(p, wd)
+    with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
+    made = film(p, v, str(sid), wd, under=3.0); heard(p, made, v, str(sid), wd)
+    from whatifs import shorts2 as SH
+    store().update("Specials", "id", sid, dict(SH._keep_master(str(sid), made["path"], made["cover"], now_utc()), checks=(str(row.get("checks") or "") + " | mended: its sound mixed again, softer under the voices").strip(" |")))
+    log(f"set film {sid}: its judge said no ({scrub(why)[:120]}); its sound is mixed again once and it is judged again", "WARN", sid); return made["path"]
+
+def bar(now=None):
+    """THE DASHBOARD'S BAR of the long film in the making: {"title", "steps": [{"name", "state"}]} (states as the long videos' bar: done, now, held, ""), or None when no set's film is on its way. Reading only."""
+    from whatifs import publicdoor as DOOR
+    try: p = SPL.current() or next((x for x in reversed(SPL.sets()) if str(x.get("over") or "").startswith("SF")), None)
+    except Exception: return None
+    if not p or not SPL.on(): return None
+    names = ("planned", "Shorts", "script", "voices", "pictures", "clips", "film", "judged", "public")
+    row = next((r for r in store().rows("Specials") if str(r.get("id")) == str(p.get("over") or "") and r.get("kind") == KIND), None); have = set(_rows(p)); how = [x[0] for x in SPL.standing(p).values()]
+    at = 1 if "open" in how or "making" in how else 2 if not p["film"]["script"] else 3 if "voice" not in have else 4 if not any(h.startswith("pictures") for h in have) else 5 if "clips" not in have else 6
+    held = False
+    if row:
+        v = DOOR.verdict(str(row["id"]))[0]; at = 8 if str(row.get("yt_id") or "").strip() else 7; held = v == "fail" or str(row.get("status") or "").startswith("FILE_HELD")
+        at = 9 if at == 8 else at
+    return {"title": p["film"]["title"], "kind": "long", "steps": [{"name": n, "state": "done" if i < at else ("held" if held else "now") if i == at else ""} for i, n in enumerate(names)]}
+
 def unsent():
     """The made long films that their judge passed and that are not on YouTube yet."""
     from whatifs import publicdoor as DOOR
@@ -288,7 +373,13 @@ def send(row):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""
     from whatifs import drift as DR, notify as NT, publish as PUB, release as REL, spinoff as SPO
     wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None); path, _sha = REL.master(row)
-    try: got = SPO._publish_long(path, row["title"], describe(p, SJ.record(row)) if p else row["premise"], row["id"], kind=KIND, tags=p["film"]["topic_words"] if p else [])
+    desc, tags = describe(p, SJ.record(row)) if p else row["premise"], p["film"]["topic_words"] if p else []
+    if bad := SPL.old_show(row["title"], desc, *tags):      # NO OLD SHOW (Job 61): a long film whose texts hold a word of the court show is never sent; one plain card
+        store().update("Specials", "id", row["id"], {"status": "FILE_HELD (old show)"})
+        try: NT.send("slot_skipped", f"The long film '{SPL.OLD_SHOW.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
+        except Exception as x: log(f"the line about the held long film was not sent: {scrub(x)[:120]}", "WARN")
+        log(f"set film {row['id']}: not sent: its texts say {', '.join(bad)}", "WARN", row["id"]); return {"status": "FILE_HELD (old show)"}
+    try: got = SPO._publish_long(path, row["title"], desc, row["id"], kind=KIND, tags=tags)
     except DR.QuotaHeld as x: log(f"set film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); return {"status": row["status"]}      # no request was sent: the next job asks again
     except Exception as x: got = {"status": "HELD"}; log(f"set film {row['id']}: its upload failed: {scrub(x)[:160]}", "WARN", row["id"])
     got.pop("premise", None)      # the row keeps the set's question there: the judge's looks are asked about it
@@ -316,7 +407,7 @@ def due(now=None):
     st = SPL.standing(p); ok, _why = SPL.go(p, st, now)
     if not ok and SPL.numbers(p, st) is not None: return "end"      # its first Shorts have their numbers and did not pass
     if SJ.proof_due(p["id"], now): return "prove"      # its judge is proven on the set's own Shorts before anything of the long film is paid
-    if "open" in how or "making" in how or len(SJ.finished(p["id"])) < least or not ok or SPL.filmed(f"{now:%Y%m}") >= S("SET_FILMS_MONTH", int): return ""
+    if "open" in how or "making" in how or len(SJ.finished(p["id"])) < least or not ok or SPL.month_room(now) <= 0: return ""
     after = parse_iso(p["film"].get("after"))
     if not SJ.may_start(now)[0] or (after and now < after): return ""
     return "film" if p["film"]["script"] else "write"

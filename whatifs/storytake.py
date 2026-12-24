@@ -70,6 +70,6 @@ def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
         return LAY.film({"view": moves(x.get("camera"), view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
     had = length(clip); t0 = begins(take, secs, had, end); part = out[:-4] + "_part.mp4"
     if x.get("near"):
-        v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", "scale=1080:1920:flags=lanczos", *flat]
+        v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", f"scale={LAY.W}:{LAY.H}:flags=lanczos", *flat]
     _run("-ss", f"{t0:.3f}", "-t", f"{min(secs + 0.1, had - t0):.3f}", "-i", clip, "-vf", ",".join([*flat, "fps=30"]), "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", part); os.replace(part, out)
     return out

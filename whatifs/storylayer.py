@@ -9,13 +9,21 @@
 # A film with many moves is longer than a cell of the Sheet (its story lies in one): then the shot says only {"moves": "shoes/13"}, and what is written above stands under "13" in data/story/cuts/shoes.json (storycut).
 # A piece whose file is not there: the whole field falls away and the shot is drawn and filmed as its words say.
 from __future__ import annotations
-import functools, json, math, os, re
+import contextlib, functools, json, math, os, re
 
 W, H = 1080, 1920
 PIECES, KEYS = 16, 40           # the most pieces of a shot, the most keys of a piece
 HOW = {"soft": lambda u: u * u * (3 - 2 * u), "land": lambda u: 1 - (1 - u) ** 4, "leave": lambda u: u ** 3, "even": lambda u: u, "over": lambda u: u * (4.70158 + u * (2.70158 * u - 6.40316))}      # the way to a key: 0 = the key before, 1 = this one
 SHADOW = 0.3                    # how dark a piece lies on its ground when its file says nothing
 _NAME, _GROUND = re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.png"), re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.(?:png|jpg)")
+
+@contextlib.contextmanager
+def size(w, h):
+    """Everything laid, taken and cut inside draws at w by h: a set's long film is 1920 x 1080 (setfilm); a Short keeps W by H."""
+    global W, H
+    was = W, H; W, H = int(w), int(h)
+    try: yield
+    finally: W, H = was
 
 def file(name): return name if os.path.isabs(name) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
 def cuts(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "cuts", name + ".json")
