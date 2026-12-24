@@ -23,8 +23,8 @@ def test_it_is_spoken_so_and_when_the_seller_refuses_that_voice_both_take_the_sa
     monkeypatch.setattr(EL, "_call", call); who = SV.speak(st, "SHV9", str(tmp_path))["timeline"]["eleven_voices"]; assert who["YOU"] == who["NARRATOR"] != "Darian"
 
 
-def test_the_writer_reads_what_each_voice_is_and_a_fifth_voice_is_the_last_without_a_note():
-    f = ST.form(); assert (ST.FIGURES, ST.SPEAKERS) == (4, 5) and all(f"{k} ({what})" in f for k, what in ST.VOICES.items()) and "@@" not in f
+def test_the_writer_reads_what_each_voice_is_and_no_more_people_or_voices_than_before():
+    f = ST.form(); assert (ST.FIGURES, ST.SPEAKERS) == (6, 6) and "six voices with the narrator at the most" in f and all(f"{k} ({what})" in f for k, what in ST.VOICES.items()) and "@@" not in f
 
 
 def test_a_new_kind_of_voice_is_one_line_here_and_one_there(monkeypatch):

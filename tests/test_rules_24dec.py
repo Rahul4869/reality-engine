@@ -103,7 +103,7 @@ def test_what_the_writer_asks_of_the_camera_stays_with_the_shot():
 
 def test_a_great_story_is_wide_and_every_first_picture_is_bright():
     for main, wide in (("PLAYFUL", False), ("TENDER", False), ("EPIC", True), ("MYSTERY", True)):
-        r = raw(); r["mood"] = {"main": main}; st = ST.read(r); k = next(i for i in ST.pictures(st) if i > 1 and ST.shots(st)[i - 1]["figures"] and not ST.shots(st)[i - 1].get("part")); w = SP.picture_words(st, k); assert ("sharp to the horizon" in w) is wide and ("softly blurred" in w) is not wide and SP.LIGHT[main] in w
+        r = raw(); r["mood"] = {"main": main}; st = ST.read(r); k = next(i for i in ST.pictures(st) if i > 1 and ST.shots(st)[i - 1]["figures"] and not ST.shots(st)[i - 1].get("part")); w = SP.picture_words(st, k); assert ("clear to the horizon" in w) is wide and ("softly blurred" in w) is not wide and SP.LIGHT[main] in w
         one = SP.picture_words(st, 1); assert "dusk" not in one and "long soft shadows" not in one and any(t in one.lower() for t in ("bright", "gold light"))
 
 def test_somebody_who_is_due_to_come_in_may_come_in():
