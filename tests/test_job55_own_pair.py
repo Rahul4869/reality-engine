@@ -186,29 +186,31 @@ def test_the_version_moves_with_the_sets_and_with_their_pictures(monkeypatch, tm
 
 
 # ---- MONEY ----------------------------------------------------------------------------------------------------------------------------------------------
-def test_the_set_is_priced_inside_its_bound_in_december_and_refused_unasked_in_january(monkeypatch, tmp_path):
-    srcs = {f: s for f, (_r, s) in _films().items()}; most = core.S("STILLS_PROOF_MOST_INR", float); assert most == 55.0
+def test_the_set_is_priced_inside_its_bound_in_december_and_in_january(monkeypatch, tmp_path):
+    srcs = {f: s for f, (_r, s) in _films().items()}; most = core.S("STILLS_PROOF_MOST_INR", float); assert most == 100.0
     monkeypatch.setattr(core, "now_utc", lambda: DEC)
     assert SPF.size(srcs, most) == {"looks": 18, "priced": 37.28, "spare": 10.91} and SPF.size(srcs, 48.0) is None          # Rs 48.19 with the worst one more look
     monkeypatch.setattr(core, "now_utc", lambda: JAN)
-    assert SPF.size(srcs, 110.0) == {"looks": 18, "priced": 74.57, "spare": 21.83} and SPF.size(srcs, most) is None          # Flash's listed price doubles on 1 January
-    row, seen = _run(monkeypatch, tmp_path, {}, now=JAN); assert row["status"] == "fail" and seen == [] and "over the bound of Rs 55" in json.loads(row["evidence"])["why"], row
+    assert SPF.size(srcs, most) == {"looks": 18, "priced": 74.57, "spare": 21.83} and SPF.size(srcs, 55.0) is None          # Flash's listed price doubles on 1 January: Rs 96.40, and at JOB 55's 55 no exam could begin
+    row, seen = _run(monkeypatch, tmp_path, {}, now=JAN); assert row["status"] == "pass" and len(seen) == 18, row
+    core.set_setting("STILLS_PROOF_MOST_INR", "60"); row, seen = _run(monkeypatch, tmp_path, {}, now=JAN); assert row["status"] == "fail" and seen == [] and "over the bound of Rs 60" in json.loads(row["evidence"])["why"], row
 
 
 def test_the_run_at_its_own_price_is_not_stopped_by_the_dear_looks_coming_first(monkeypatch, tmp_path):
     """Their films by address (Rs 3.02) come before our six-picture sets (Rs 1.60). A run a quarter dearer than priced costs Rs 46.6: the mean of its first three looks x 18 is
-    Rs 68, over the bound of 55, and would stop it there."""
+    Rs 68, over the bound of 60 set here, and would stop it there."""
+    core.set_setting("STILLS_PROOF_MOST_INR", "60")
     for k, rupees in ((1.0, 37.28), (1.25, 46.61)):
         row, seen = _run(monkeypatch, tmp_path, {}, cost=lambda s, k=k: k * SPF.look_inr(s)); ev = json.loads(row["evidence"])
         assert row["status"] == "pass" and len(seen) == 18 and ev["rupees"] == pytest.approx(rupees, abs=0.1), row
-    row, seen = _run(monkeypatch, tmp_path, {}, cost=lambda s: 1.6 * SPF.look_inr(s)); ev = json.loads(row["evidence"])          # 60% dearer than priced: Rs 59.7 in all - stopped after 3 looks
-    assert row["status"] == "fail" and len(seen) == 3 and "the measured price of 3 looks" in ev["why"] and ev["rupees"] < 15, row
+    row, seen = _run(monkeypatch, tmp_path, {}, cost=lambda s: 1.8 * SPF.look_inr(s)); ev = json.loads(row["evidence"])          # 80% dearer than priced: Rs 67.1 in all - stopped after 3 looks
+    assert row["status"] == "fail" and len(seen) == 3 and "the measured price of 3 looks" in ev["why"] and ev["rupees"] < 17, row
 
 
 def test_the_run_never_spends_past_its_bound(monkeypatch, tmp_path):
     """Whatever the looks are billed, up to the most each one can be: no run ends over the bound."""
     for i, bill in enumerate((SPF.worst_inr, lambda s: 1.15 * SPF.look_inr(s), lambda s: 1.25 * SPF.look_inr(s), lambda s: SPF.worst_inr(s) if isinstance(s, list) else SPF.look_inr(s))):
-        row, seen = _run(monkeypatch, tmp_path, {}, cost=bill); assert json.loads(row["evidence"])["rupees"] <= 55.0, (i, row, len(seen))
+        row, seen = _run(monkeypatch, tmp_path, {}, cost=bill); assert json.loads(row["evidence"])["rupees"] <= 100.0, (i, row, len(seen))
 
 
 def test_a_look_at_our_own_frames_is_counted_at_its_own_price(monkeypatch, tmp_path):
@@ -228,19 +230,21 @@ def test_a_look_at_our_own_frames_is_counted_at_its_own_price(monkeypatch, tmp_p
 def _cell(key): return {r["key"]: str(r["value"]) for r in core.store().rows("Settings")}.get(key)
 
 
-def test_his_live_bound_moves_once_from_51_to_55_and_a_typed_figure_is_left(monkeypatch):
-    core.set_setting("STILLS_PROOF_MOST_INR", "51"); core.set_setting("STILLSCAP55_DONE", "")
-    assert SPF.bound_upgrade(core.store()) == ["STILLS_PROOF_MOST_INR"] and _cell("STILLS_PROOF_MOST_INR") == "55" and _cell("STILLSCAP55_DONE").strip()
-    core.set_setting("STILLS_PROOF_MOST_INR", "51"); assert SPF.bound_upgrade(core.store()) == [] and _cell("STILLS_PROOF_MOST_INR") == "51"          # stamped: never twice
-    core.set_setting("STILLSCAP55_DONE", ""); core.set_setting("STILLS_PROOF_MOST_INR", "45"); said = []
+@pytest.mark.parametrize("old, stamped", [("51", ""), ("55", ""), ("55", "stamped")])
+def test_his_live_bound_moves_once_to_100_and_a_typed_figure_is_left(monkeypatch, old, stamped):
+    """Item 1039 (22 Dec 2026): Rs 100 for the pictures' exam. His cell holds 55 and JOB 55's stamp."""
+    core.set_setting("STILLS_PROOF_MOST_INR", old); core.set_setting("STILLSCAP55_DONE", stamped); core.set_setting("STILLSCAP100_DONE", "")
+    assert SPF.bound_upgrade(core.store()) == ["STILLS_PROOF_MOST_INR"] and _cell("STILLS_PROOF_MOST_INR") == "100" and _cell("STILLSCAP55_DONE").strip() and _cell("STILLSCAP100_DONE").strip()
+    core.set_setting("STILLS_PROOF_MOST_INR", old); assert SPF.bound_upgrade(core.store()) == [] and _cell("STILLS_PROOF_MOST_INR") == old          # stamped: never twice
+    core.set_setting("STILLSCAP100_DONE", ""); core.set_setting("STILLS_PROOF_MOST_INR", "45"); said = []
     monkeypatch.setattr(SPF, "log", lambda m, level="INFO", *a, **k: said.append((level, m, k.get("public"))))
     assert SPF.bound_upgrade(core.store()) == [] and _cell("STILLS_PROOF_MOST_INR") == "45"
-    assert any(lv == "WARN" and "'45'" in m and p and "45" not in p for lv, m, p in said), said
+    assert [lv == "WARN" and "'45'" in m and bool(p) and "45" not in p for lv, m, p in said] == [True], said
 
 
-def test_the_run_moves_his_51_to_55_before_it_reads_it(monkeypatch, tmp_path):
-    core.set_setting("STILLSCAP_FLIPS_DONE", "stamped"); core.set_setting("STILLSCAP51_DONE", "stamped"); core.set_setting("STILLSCAP55_DONE", ""); core.set_setting("STILLS_PROOF_MOST_INR", "51")
-    row, seen = _run(monkeypatch, tmp_path, {}, room=55.0); assert row["status"] == "pass" and len(seen) == 18 and core.S("STILLS_PROOF_MOST_INR", float) == 55.0, row
+def test_the_run_moves_his_55_to_100_before_it_reads_it(monkeypatch, tmp_path):
+    core.set_setting("STILLSCAP_FLIPS_DONE", "stamped"); core.set_setting("STILLSCAP51_DONE", "stamped"); core.set_setting("STILLSCAP55_DONE", "stamped"); core.set_setting("STILLS_PROOF_MOST_INR", "55")
+    row, seen = _run(monkeypatch, tmp_path, {}, room=101.0, now=JAN); assert row["status"] == "pass" and len(seen) == 18 and core.S("STILLS_PROOF_MOST_INR", float) == 100.0, row
 
 
 # ---- THE LOG --------------------------------------------------------------------------------------------------------------------------------------------
@@ -255,7 +259,7 @@ def test_the_room_and_the_bound_are_logged_on_every_road(monkeypatch, tmp_path, 
     monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (road != "door says no", "no"))
     if road == "few negatives": monkeypatch.setattr(SPF, "NEGATIVES", SPF.NEGATIVES[:2])
     seen = []; row = SPF.calibrate(work=str(tmp_path / "w"), look=lambda src, ep: seen.append(src) or OK)
-    line = [(m, p) for m, p in said if f"the room is Rs {13 if road == 'room short' else 113}, the run's bound Rs 55" in m]
+    line = [(m, p) for m, p in said if f"the room is Rs {13 if road == 'room short' else 113}, the run's bound Rs 100" in m]
     assert len(line) == 1 and line[0][1] and not any(ch.isdigit() for ch in line[0][1]), said          # once, and no figure in the public log
     assert bool(seen) is (road == "runs") and row["status"] == "fail"
 
