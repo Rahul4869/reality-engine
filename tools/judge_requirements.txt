@@ -1,6 +1,0 @@
-requests>=2.31,<3
-numpy>=1.26,<2.1
-pillow>=10,<13
-opencv-python-headless>=4.9,<5
-soundfile>=0.12,<0.14
-cryptography>=42,<46
