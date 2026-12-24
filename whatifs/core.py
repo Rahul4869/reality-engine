@@ -2219,13 +2219,21 @@ def _code_fault():
     if "/whatifs/" in end.filename.replace("\\", "/") and re.search(r"\braise\b", end.line or ""): return ""
     return scrub("".join(traceback.format_exception(type(e), e, e.__traceback__)))
 
-def _swallowed():
+OUR_FAULTS = ("TypeError", "AttributeError", "NameError", "UnboundLocalError", "KeyError", "IndexError", "ImportError", "ModuleNotFoundError", "AssertionError", "ZeroDivisionError", "RecursionError")      # what only a mistake of ours raises, never a seller's answer
+def code_lost(at=0):
+    """24 Dec 2026: did our own code lose this film? The traceback of the exception being handled now, when it is a fault of the code and no failure of the machine (machine_fault); else the newest mistake of ours (OUR_FAULTS) a step
+    kept to itself since FAULTS was `at` long - a maker that broke reads like a seller who brought nothing. "" = something outside did."""
+    said = _code_fault()
+    if said and not machine_fault(said): return said
+    return next((t for _line, t in reversed(FAULTS[at:]) if (t.strip().splitlines() or [""])[-1].split(":")[0].strip() in OUR_FAULTS), "")
+
+def _swallowed(said=None):
     """desk I1: such a crash leaves its traceback where cli leaves its own (crash_file), so the job can turn red and the Repair Bot has a file to read - only
     in a job that asks for the record (WI_CRASH_FILE), and only for a fault of the code: when the FIRST cause is our own `raise` (a check's answer, a
     seller's refusal) or a network failure there is nothing to repair, and the job stays green as before. Never raises."""
     if not os.environ.get("WI_CRASH_FILE", "").strip(): return
     try:
-        said = _code_fault()
+        said = _code_fault() if said is None else said
         if not said: return
         with open(crash_file(), "w", encoding="utf-8") as f: f.write(said)
     except Exception as x: print("crash record not written:", scrub(x)[:120], flush=True)
@@ -2283,7 +2291,7 @@ def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""
     msg = scrub(msg)
     if SWALLOWED in msg: _swallowed()
-    if level == "WARN" and JOB["name"] == "tick" and len(FAULTS) < 20:
+    if level == "WARN" and JOB["name"] in ("tick", "special") and len(FAULTS) < 20:
         try: said = _code_fault()
         except Exception: said = ""
         if said: FAULTS.append((msg, said))

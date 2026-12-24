@@ -138,7 +138,7 @@ def seen(made, script, ep):
     """(what is broken in the finished picture track, what was found): its length, a fade to dark at its end, nothing moving in most of it. Its cuts and its pace are written on its row and hold nothing."""
     from whatifs import filmjudge as FJ, shorts2 as SH
     try: m = FJ.measures(made["path"], script); m["still_pct"] = FJ.still_time(made["path"])
-    except Exception as e: return f"the finished file could not be measured ({scrub(e)[:120]})", ""
+    except Exception as e: log(f"Short {ep}: its picture could not be measured ({scrub(e)[:120]})", "WARN", ep); return f"the finished file could not be measured ({scrub(e)[:120]})", ""
     SH._STEPS_SEEN.setdefault(str(ep), {})["film"] = {k: m.get(k) for k in (*FJ.RECORD_ONLY, "still_pct")}
     bad = [f"it is {m['length_s']:g} s long ({ST.HOLD_S[0]:g} to {FJ.GATES['length_s'][1]:g})" if k == "length_s" else "it ends in a fade to dark, or its end could not be read" for k in FJ.held_gates(m) if ST.held(k, m)]
     bad += [f"it is {m['length_s']:g} s long: {ST.LEN_S[1]:g} s is the most for a story"] if ST.LEN_S[1] + 0.05 < m["length_s"] <= FJ.GATES["length_s"][1] else []
@@ -157,7 +157,7 @@ def heard(made, units):
         (v, r1), (bed, r2), (all_, r3) = track(made["stems"]["voice"]), track(made["stems"]["bed"]), track(wav)
         over = [(db(v, r1, u["start"], u["end"]) - db(bed, r2, u["start"], u["end"]), u["text"]) for u in units]; level = float(np.median([db(all_, r3, u["start"], u["end"]) for u in units]))
         quiet_ = [level - db(all_, r3, a + 0.1, b - 0.1) for a, b in made["score"]["silences"] if b - a > 0.3]
-    except Exception as e: return f"its sound could not be measured ({scrub(e)[:120]})", ""
+    except Exception as e: log(f"a Short's sound could not be measured ({scrub(e)[:120]})", "WARN"); return f"its sound could not be measured ({scrub(e)[:120]})", ""
     lost = [t for d, t in over if d < 0]; bad = [f"{len(lost)} of its {len(over)} lines are drowned: '{lost[0][:60]}'"] if len(lost) > len(over) // 8 or (over and over[0][0] < 0) else []
     bad += [f"a silence of the story is not silent ({min(quiet_):.0f} dB under the voices)"] if quiet_ and min(quiet_) < QUIET_DB else []
     if lu is None or lu < SOFTEST_LUFS: bad.append("nothing is heard in it" if lu is None else f"it is {lu:.1f} LUFS loud: hardly to be heard")
@@ -194,11 +194,35 @@ def slot_h(now=None):
 
 
 # ------------------------------------------------------------------ one story, from the question what is due to his card
-def _ends(ep, key, now, why, rec=None, status="", out=None):
-    """A story that goes no further here: its row, the winner's order it was for, one line in the log."""
+_AT = [0]          # how many faults of the code were kept (core.FAULTS) when this film began
+LOST = {      # what stopped a film where no mistake of ours did
+    "story": "its story did not pass its own check, before anything was drawn", "time": "the job that makes it ran out of time", "money": "its pictures and clips cost more than there is room for",
+    "voice": "its voices could not be had", "outside": "a service it needs did not answer or said no, or the machine broke off"}
+
+def _broke(ep):
+    """GREEN DOES NOT MEAN MADE (24 Dec 2026): when a mistake of our own code lost this film (core.code_lost), its record is left where the job looks for it: the job turns red and the Repair Bot reads it, once a fault (tools/repair.py)."""
+    from whatifs import core
+    said = core.code_lost(_AT[0])
+    if said: core._swallowed(said); log(f"Short {ep}: a fault of our own code lost it: {said.strip().splitlines()[-1][:160]}", "WARN", ep)
+    return bool(said)
+
+def _lost(ep, what, brk=False):
+    """One line to him about a film that something outside stopped: one a matter, however many films it stops; it leaves by itself when a Short is made again (_over). Never raises."""
+    try:
+        from whatifs import notify as NT
+        NT.send("slot_skipped", f"A new Short was stopped: {LOST[what]}. Nothing was posted. " + ("The follow-up of that winner is still open and is tried again by itself." if brk else "The next Short is tried by itself, and the place of this one is still owed this month.") + " Nothing for you to do.",
+                episode=ep, dedupe_key=f"special|lost|{what}")
+    except Exception as x: log(f"the line about the stopped Short {ep} was not sent: {scrub(x)[:120]}", "WARN", ep)
+
+def _ends(ep, key, now, why, rec=None, status="", out=None, tell=None):
+    """A story that goes no further here: its row, the winner's order it was for, one line in the log. tell = what says it to him; not asked when a mistake of our own code stopped it: that is the Repair Bot's (_broke)."""
     from whatifs import ladder as LAD, shorts2 as SH
-    if rec is not None: SH._put(dict(rec, status=f"{status} ({why})"[:120]))
-    if key: LAD.order_tried(key, why, now)
+    ours = rec is not None and _broke(ep)
+    try:
+        if rec is not None: SH._put(dict(rec, status=f"{status} ({why})"[:120]))
+        if key: LAD.order_tried(key, why, now)
+    finally:
+        if tell and not ours: tell()
     log(f"Short {ep}: {why}", "WARN", ep); return dict({"ok": False, "id": ep, "why": why}, **(out or {}))
 
 def _voice_cell():
@@ -225,7 +249,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
 def _run(force, publish, now, episode_id, skip_wait, rehearse):
     from whatifs import governor as G, ladder as LAD, preflight as PF, publicdoor as DOOR, push as PU, shorts2 as SH, voice as VO
     from whatifs import release as REL
-    now = now or now_utc(); wait = None if episode_id else SH.voice_waiting(now, slate=rehearse); no_way = "" if rehearse or wait else REL.no_way_up(now)
+    from whatifs.core import FAULTS
+    _AT[0] = len(FAULTS); now = now or now_utc(); wait = None if episode_id else SH.voice_waiting(now, slate=rehearse); no_way = "" if rehearse or wait else REL.no_way_up(now)
     if no_way: log(f"Shorts: {no_way}", "WARN"); return {"ok": False, "skipped": "uploads", "why": no_way}
     order = {} if wait or rehearse else (SH.order_due(now) if episode_id else SH.extra_due(now)) or {}
     if not wait and not order and not force and not SH.cadence(now, skip_wait)[0] and not SH.hit_ahead(now): return {"ok": False, "skipped": "not due", "why": SH.cadence(now, skip_wait)[1]}
@@ -251,12 +276,12 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
     try: (SH._put if wait else (lambda x: store().append("Specials", [x])))(dict(rec, status=SH.MAKING))      # on record BEFORE the first paid call: a job its time limit cuts off leaves this row
     except Exception as e: log(f"Short {ep}: its record could not be written ({scrub(e)[:100]}) - not started, nothing spent", "WARN", ep); return {"ok": False, "skipped": "record"}
     if key: LAD.order_tried(key, "a follow-up Short was started; nothing after this line means its job was cut off before the Short was finished", now)
-    sc = draft.get("sc"); topic = {}
+    sc = draft.get("sc"); topic = {}; say = lambda what: (lambda: _lost(ep, what, brk)) if publish else None
     try:
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         try: sc = sc or ST.story(ep, {"after": key, "title": _title(key)} if key else None, now)
         except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
-        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True})
+        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         G.film_starts({str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == ST._name(st, ep)} - {ep, ""})      # what its earlier tries cost counts
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
@@ -267,12 +292,10 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
         def shut(after):
             """The two doors before a picture: the job's time and his pause. None = open."""
             left = SH.time_left_min()
-            if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no {after}picture paid", rec, "FAILED", {"skipped": "time"})
+            if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no {after}picture paid", rec, "FAILED", {"skipped": "time"}, say("time"))
             if ep not in SH._TRIAL and paused(): return _ends(ep, key, now, f"the engine was paused while it was written: no {after}picture paid", rec, "FAILED", {"skipped": "paused"})
         def stopped(status, why):
-            SH.step(ep, "stills", "h"); out = _ends(ep, key, now, f"held: {why}", rec, status, {"held": True})
-            if publish: _told(ep, why, brk)
-            return out
+            SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {why}", rec, status, {"held": True}, (lambda: _told(ep, why, brk)) if publish else None)
         PICS.back(st, wd)      # what an earlier try of this story had paid for
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
@@ -290,8 +313,8 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
             if SH._voice_tries(rec) > len(SH.VOICE_WAIT_H):      # its last try: set aside, never spoken by another voice
                 from whatifs import eleven as EL; EL.short_unheard(ep, SH._voice_tries(rec))
                 return _ends(ep, key, now, "its voices could not be had", rec, "FAILED", {"skipped": "voice"})
-            r_ = SH._voice_wait(rec, sc, topic, {"level": "story"}, brk, e, now)
-            return r_ or _ends(ep, key, now, "its voices could not be had and its story could not be kept", rec, "FAILED", {"skipped": "voice"})
+            _broke(ep); r_ = SH._voice_wait(rec, sc, topic, {"level": "story"}, brk, e, now)
+            return r_ or _ends(ep, key, now, "its voices could not be had and its story could not be kept", rec, "FAILED", {"skipped": "voice"}, say("voice"))
         pl = plan(st, v); units = v["timeline"]["units"]; SH.step(ep, "gate", "1"); mine = PICS.free(ep, wd)
         for s in pl["shots"]: s["free"] = mine      # settled before its first picture, which has used a little of the credit since
         p_, c_ = PICS.paid(st, v["secs"], wd)
@@ -301,11 +324,11 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
             from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
         except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
         est2 = SH.est_inr(FORM, pl); ok, why = _pays(ep, est2, now) if est2 > est + 0.05 else (True, "")
-        if not ok: kept(); return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"})
+        if not ok: kept(); return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"}, say("money"))
         if G.trial_left_inr() is not None:
             from whatifs import costguard as CG
             need, have = sum(x["inr"] for x in CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"]) if x["stage"] == "visuals"), G.trial_left_inr(making=True)
-            if have is not None and need > have: kept(); return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and {'the trial' if ep in SH._TRIAL else 'the film'}'s own {'stop' if ep in SH._TRIAL else 'ceiling'} leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money" if ep in SH._TRIAL else "film_money"})
+            if have is not None and need > have: kept(); return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and {'the trial' if ep in SH._TRIAL else 'the film'}'s own {'stop' if ep in SH._TRIAL else 'ceiling'} leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money" if ep in SH._TRIAL else "film_money"}, say("money"))
         if out := shut("other "): kept(); return out
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
@@ -324,8 +347,8 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse):
         PICS.spent(st); SH.step(ep, "file", "1" if gf["ok"] else "h")
         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now)
     except Exception as e:
-        if rec.get("made") and any(r.get("id") == ep and SH._made(r) for r in SH._rows()): log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
-        try: return _ends(ep, key, now, f"the Short failed ({scrub(e)[:100]})", rec, "FAILED")
+        if rec.get("made") and any(r.get("id") == ep and SH._made(r) for r in SH._rows()): _broke(ep); log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
+        try: return _ends(ep, key, now, f"the Short failed ({scrub(e)[:100]})", rec, "FAILED", tell=say("story" if isinstance(e, ST.Held) else "money" if isinstance(e, G.NoRoom) else "outside"))
         except Exception: return {"ok": False, "why": scrub(e)[:200]}
 
 def _understood(st, sc, made, gf, v, pl, rec, ep, wd, notes):
@@ -381,8 +404,10 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
     try_("its dashboard picture was not stored", lambda: DS.put_thumb(ep, made["cover"] or os.path.join(wd, "f0.png")))
     if not SH._not_checked((g, gf)): rec["checks"] = "pass"
     SH._put(rec)
+    from whatifs import notify as NOTE
+    NOTE.close_key("special|lost|", "a Short was made again", prefix=True)
     try_("its ladder step was not written", lambda: LAD.enter(rec, topic, footage, hook_line=OPN.hook_of(v["timeline"]["units"])))
-    if not gf["ok"]: rec.update(SH._file_hold(rec, gf, publish))
+    if not gf["ok"]: rec.update(SH._file_hold(rec, gf, publish)); _broke(ep)
     elif ep in SH._TRIAL:
         rec["status"] = SH.TRIAL_KEPT; SH._put(rec); fid = str(rec.get("file") or "").replace("drive:", "")
         def card():
