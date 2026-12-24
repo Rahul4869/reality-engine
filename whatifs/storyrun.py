@@ -594,7 +594,7 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, pla
             from whatifs import notify as NT
             NT.send("special_held", f"The trial film '{st['title']}' is made and passed the checks of its file; the film judge looks at it next, and you hear of that only if it says no. The pipeline never posts it by itself, also not after your Resume. Nothing for you to do." + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""), (), tier="now", episode=ep, dedupe_key=f"special|{ep}")
         try_("the line about the trial film was not sent", card)
-    elif publish and S("POST_BY_HAND_ON", bool): rec["status"] = SH.HAND_KEPT; SH._put(rec)      # row B22: its card comes after the film judge's yes (shorts2.hand_cards)
+    elif publish and S("POST_BY_HAND_ON", bool): rec["status"] = SH.HAND_WAITS; SH._put(rec)      # rows B22, L36: its card comes after the film judge's yes (shorts2.hand_cards)
     elif publish: rec.update(SH._hand_over(rec, sc, made["path"], made["cover"], reviewed, now, gates=(g, gf)))
     if key: LAD.order_done(key, ep, now, kept=str(rec.get("status")) if SH._kept(rec) else "")
     log(f"Short {ep} (a story; {made['seconds']:.0f} s, {made['clips']} clips, loop {made['loop_diff']}): {st['title']} -> {rec['status']}", episode=ep)

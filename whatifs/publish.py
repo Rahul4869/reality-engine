@@ -213,16 +213,22 @@ def unheld(title, since=None):
     """`on_channel` with the time it was published: (id, time or None), ("", None) = none."""
     return next(iter(unheld_all(title, since)), ("", None))
 
+def plain(title):
+    """A title by its letters and digits alone: a file name holds no ? and no :, and Studio makes its title of the file's name (row L36, 24 Dec 2026)."""
+    return "".join(c for c in str(title or "").lower() if c.isalnum())
+
 def unheld_all(title, since=None):
-    """Every video of our channel with exactly this title that no record of ours knows, newest first: [(id, time or None)]."""
-    want = " ".join(str(title or "").split()); st = store()
-    if not want: return []
-    ups = uploads(); out = []
+    """Every video of our channel with this title (by its letters and digits: plain) that no record of ours knows, newest first: [(id, time or None)]."""
+    want = plain(title); return [(v, at) for v, t, at in unheld_new(since) if plain(t) == want] if want else []
+
+def unheld_new(since=None):
+    """Every one of the channel's last 50 uploads that no record of ours knows, newest first: [(id, title, time or None)]; since = none that is older."""
+    st = store(); ups = uploads(); out = []
     from whatifs.core import parse_iso
     held = {str(r.get(k)) for tab, k in (("Episodes", "yt_id"), ("Specials", "yt_id"), ("Release_Sheet", "native_id")) for r in st.rows(tab) if r.get(k)}
     for vid, t, at in ups:                                          # newest first, as YouTube lists them
         at = parse_iso(at)
-        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): out.append((vid, at))
+        if vid not in held and not (since and at and (since - at).total_seconds() > 600): out.append((vid, t, at))
     return out
 
 def _ask_unknown(st, mark):
@@ -909,6 +915,16 @@ def yt_finish(vid, want):
         return sorted(todo)
     except Exception as e: log(f"finishing {vid} failed: {scrub(e)[:160]}", "WARN"); return None
 
+def yt_dress(vid, body):
+    """Row L36 (24 Dec 2026): the words and the answers of an upload (`body` = yt_body's) written on a video a person put up as private, in ONE videos.update (50 quota units); it stays private. A refusal raises: nothing of it is opened, the next tick writes again."""
+    body = {**body, "status": {**body["status"], "privacyStatus": "private"}}; body["status"].pop("publishAt", None)
+    if FAKE:
+        if "dress" in (_fault("youtube", "refuse") or ()): raise RuntimeError(f"YouTube did not take the words of {vid}")
+        return _fake_put("youtube", vid, sent=body)
+    parts = "snippet,status" + (",paidProductPlacementDetails" if body.get("paidProductPlacementDetails") else ""); _yt_count("main", "update")
+    r = requests.put(YT + f"videos?part={parts}", headers=gheaders(), json={"id": vid, **body}, timeout=30); _yt_seen(r)
+    if r.status_code >= 400: raise RuntimeError(f"YouTube did not take the words of {vid} ({r.status_code}: {r.text[:160]})")
+
 def yt_comment(vid, text):
     """v12 V4b step 5 (memo 3.5, P23): what YouTube KEPT - the new comment's id (real: its answer's `id` on a 2xx), else None: refused, failed, or an
     empty text (nothing is posted; no caller may record a comment without an id). Offline the stand-in appends {"id", "text"} to the record's
@@ -1132,6 +1148,12 @@ def drive_delete(fid):
     try: r = requests.delete(f"https://www.googleapis.com/drive/v3/files/{fid}", headers=gdrive_headers(), timeout=30)
     except Exception: return False
     return r.status_code < 300 or r.status_code == 404
+
+def drive_rename(fid, name):
+    """A Drive file gets another name; its address stays. Never raises: a file under its old name is found by its length."""
+    if FAKE: return True
+    try: r = requests.patch(f"https://www.googleapis.com/drive/v3/files/{fid}", headers=gdrive_headers(), json={"name": name}, timeout=30); r.raise_for_status(); return True
+    except Exception as e: log(f"the film's file in Drive was not named after it ({str(e)[:120]})", "WARN"); return False
 
 def drive_private(fid):
     if FAKE: return

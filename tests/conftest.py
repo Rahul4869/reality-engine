@@ -63,7 +63,7 @@ OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48
 
 OLD_ROADS = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE"}      # 24 Dec 2026 (help desk 4: safe values are what ships, not cells): the older tests make their Shorts on the older road, with the free machines as they were written; the story road's tests switch it on themselves; what ships: tests/test_story_write.py, test_freemotion.py, test_follow1_title.py
 OLD_SHOW = {k: "TRUE" for k in ("JURY_COMMENT_ON", "CTA_JURY_ON", "VIEWER_QUESTIONS_ON", "IG_TRIAL_REELS_ON", "VOICE_TRIAL_ON")} | {"CHANNEL_NAME": "Reality on " "Trial"}      # 24 Dec 2026 (GAP_B 13): the old show's name and what it switched on; the new channel ships its own name and FALSE (tests/test_b_years_24dec.py)
-OLD_GAP = {"PUBLIC_GAP_H": "0"}      # FOLLOW2 row 1 (23 Dec 2026): the older tests send several Shorts at one minute; the hours between two public films have their own tests: tests/test_follow2_gap.py
+OLD_GAP = {"PUBLIC_GAP_H": "0", "POST_BY_HAND_ON": "FALSE"}      # FOLLOW2 row 1 (23 Dec 2026): the older tests send several Shorts at one minute; the hours between two public films have their own tests: tests/test_follow2_gap.py
 OLD_LEARN22 = {"SHORT_TRIAL_ON": "FALSE", "SHORT_TRIAL_GAP_900": "0"}      # LEARN D (22 Dec 2026): the older tests run without the Shorts' one rule on trial; its own tests: tests/test_learn_trial.py
 
 class NetworkBlocked(OSError):

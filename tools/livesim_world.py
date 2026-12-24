@@ -659,6 +659,15 @@ class World:
         a = h01("o", vid); at = self.young.get(vid) or t - 86400 * (20 + 300 * a); return {"id": vid, "snippet": {"title": f"What if {vid[:5]} happened?", "description": "", "channelId": "UCother" + vid[:4], "channelTitle": "other", "publishedAt": dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"), "tags": [], "categoryId": "28"},
                 "status": {"privacyStatus": "public", "uploadStatus": "processed", "madeForKids": False, "embeddable": True}, "statistics": {"viewCount": str(self.hot.get(vid) or int(4e5 + 9e6 * a)), "likeCount": str(int(2e4 * (1 + a))), "commentCount": "900"},
                 "contentDetails": {"duration": "PT%dS" % (30 + 29 * a), "definition": "hd"}, "processingDetails": {"processingStatus": "succeeded"}}
+    def put_up(self, t):
+        """What a person does with a film's card (row L36, 24 Dec 2026): its file goes from Drive to the channel in Studio, as private, under the file's own name and nothing else."""
+        rows = self.rows
+        for c in [c for c in rows("Owner_Actions") if c.get("kind") == "post_film" and c.get("status") == "OPEN"]:
+            m = re.search(r"/file/d/([^/]+)/", str(c.get("text"))); f = self.drive.get(m.group(1)) if m else None; film = next((r for r in rows("Specials") if r.get("id") == c.get("episode_id")), None)
+            if not f or not film or any(v["film"] == film["id"] for v in self.videos.values()): continue
+            self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"
+            self.videos[k] = {"snippet": {"title": re.sub(r"\.mp4$", "", str(f["name"])), "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}, "paid": None, "at": t, "sha": hashlib.sha256(f["data"]).hexdigest(), "job": "a person", "bytes": len(f["data"]),
+                              "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True}
     def item(self, k, t):
         v = self.videos.get(k)
         if v is None: return self.others(k, t) if not k.startswith("OUR") else None

@@ -387,7 +387,8 @@ def _look_for(row, rec, now):
     read that fails raises: nothing is sent this pass."""
     from whatifs import publish as PUB
     from whatifs.org import audience as AUD
-    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = PUB.orphan(said, kind="short", now=now)
+    from whatifs import publicdoor as DOOR, shorts2 as SH
+    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if S("POST_BY_HAND_ON", bool) else "") or PUB.orphan(said, kind="short", now=now)      # row L36: a person put its file up
     if not vid:
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
         if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
@@ -665,6 +666,8 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
+    from whatifs import publicdoor as DOOR
+    if not (rec or {}).get("receipts") and DOOR.hand_vid(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
     if gated is False and got.get("privacy") == "private":                          # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
@@ -904,7 +907,8 @@ def _release(sid, path, cov, now):
         st.update("Specials", "id", sid, {"status": "UPLOAD_FAILED (the master file could not be used)"})
         log(f"release of {sid} refused: {scrub(e)[:200]}", "ERROR", sid)
         return {"id": sid, "states": {p: FAILED for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or ""), "receipts": {}}
-    if not any(map(_out, have.values())):                                           # 24 Dec 2026, A SHEET PUT BACK to an older copy of itself does not know what went out since: the channel is asked before the first send (two quota units a film)
+    from whatifs import publicdoor as DOOR; fresh = not any(map(_out, have.values()))
+    if fresh:                                           # 24 Dec 2026, A SHEET PUT BACK to an older copy of itself does not know what went out since: the channel is asked before the first send (two quota units a film)
         try: _look_for(row, have.get("youtube") or {}, now)
         except Exception as e:
             from whatifs import core as C, preflight as PF
@@ -914,13 +918,13 @@ def _release(sid, path, cov, now):
             st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (YouTube could not be asked)"})
             return {"id": sid, "waiting": "YouTube could not be asked whether it is on the channel already; it is asked again by itself", "states": {}, "yt_id": str(row.get("yt_id") or "")}
         have = {r["platform"]: r for r in records(sid)}
-        if _out(have.get("youtube")):
+        if _out(have.get("youtube")) and not DOOR.hand_vid(sid):
             for p in PLATFORMS:
                 if not _out(have.get(p)): _save(sid, p, now, state=SKIPPED, note="its YouTube Short was found on the channel, so this one went out with it: it is not sent a second time")
             have = {r["platform"]: r for r in records(sid)}
     held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
     if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
-    if ST.told(row) and not any(map(_out, have.values())): row = COLD.after_rest_title(row)
+    if ST.told(row) and fresh and (not _out(have.get("youtube")) or DOOR.hand_vid(sid)): row = COLD.after_rest_title(row)
     cov = cover(row, cov); pr = probe(path); tx = texts(row)
     mark, have = _claim(sid, digest, now)                                           # SENDING on record before the first upload: the other job (his tap, the tick) leaves it alone
     if mark is None: return _left_alone(sid, row)
@@ -1174,7 +1178,7 @@ def rule(sid, word=False):
     try: hand = _by_hand(row)
     except Exception as e: log(f"release: Release_Sheet could not be read for {sid} ({scrub(e)[:120]})", "WARN", sid); return "the release records could not be read"
     if hand: return "it was posted by hand already"
-    if row.get("status") == SH.HAND_KEPT: return "a person posts it"
+    if row.get("status") == SH.HAND_WAITS: return "a person posts it"
     if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
@@ -1225,7 +1229,7 @@ def approved(sid, kept_ok=False):
     if not row: return f"{sid} not found"
     if _busy(records(sid)): return f"{sid} is approved and waits: {_left_alone(sid, row)['waiting']}"      # a tick is sending it at this moment: his tap changes nothing on its records
     from whatifs import shorts2 as SH
-    if row.get("status") in (SH.TRIAL_KEPT, SH.HAND_KEPT) or _by_hand(row): return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
+    if row.get("status") in (SH.TRIAL_KEPT, SH.HAND_WAITS) or _by_hand(row): return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
     now = now_utc(); why = rule(sid, word=kept_ok)
     if why:
         log(f"Short {sid} is not posted on a tap: {why} (the release rule, K13)", "WARN", sid)

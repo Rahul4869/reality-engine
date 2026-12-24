@@ -150,6 +150,16 @@ def record_adopted(film_id, vid):
             f"opens nothing it cannot check. You can look at it in YouTube Studio: https://studio.youtube.com/video/{vid}/edit", episode=film_id, tier="now", dedupe_key=key)
 
 
+def record_hand(film_id, vid):
+    """Row L36: the video under which a person put this film's file up, as private; the release queue takes it instead of an upload."""
+    _put(film_id, "by_hand", "in", {"vid": str(vid)})
+
+
+def hand_vid(film_id):
+    """That video, or ""."""
+    rs = _rows(film_id, "by_hand"); return str(_ev(rs[-1]).get("vid") or "") if rs else ""
+
+
 def sent_digest(film_id, vid=""):
     """The digest of the newest cut sent; with `vid`, only a row of that very video is read (K2: Instagram's and Facebook's own rows never vouch for what is on
     YouTube; 24 Dec 2026: nor does a row that names none)."""
@@ -454,7 +464,7 @@ def youtube_refuses():
     return PUB.yt_account(unknown=YOUTUBE_MUTE)
 
 
-BY_HAND_WHY = "a finished film waits to be posted by hand"
+BY_HAND_WHY = "finished films wait to be put up by hand"
 
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
@@ -494,7 +504,7 @@ def may_start(kind, now=None, form=None):
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
     from whatifs import shorts2 as SH
-    if SH.hand_waiting(): return False, BY_HAND_WHY      # row B22: no card, the film's own card stands
+    if SH.hand_full(): return False, BY_HAND_WHY      # row B22: no card, the film's own card stands
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == "short":
@@ -608,7 +618,7 @@ def waiting(now=None):
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
         if r.get("kind") != "short" or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
-        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r) or s == SH.HAND_KEPT) and verdict(sid)[0] == "void": out.append((sid, "short", None))
+        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r) or s == SH.HAND_WAITS) and verdict(sid)[0] == "void": out.append((sid, "short", None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
         if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue

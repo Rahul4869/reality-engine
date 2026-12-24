@@ -142,54 +142,95 @@ def _put(rec):
 def _unmade(r): return not _made(r)
 
 TRIAL_KEPT = "HELD (the trial film: the pipeline never posts it)"      # READ_69 (24 Dec 2026): whole and shown, posted by hand or not at all; its story counts as told
-HAND_KEPT = "HELD (ready: a person posts it)"      # row B22 (24 Dec 2026): a finished film of a day on which a person posts (cell POST_BY_HAND_ON)
+HAND_WAITS = "UPLOAD_WAITING (a person puts its file up)"      # rows B22, L36 (24 Dec 2026): a finished story film whose file a person puts on the channel (cell POST_BY_HAND_ON); a made film like every other that waits for its upload
+HAND_MOST = 3      # so many may wait before no other film is started
 
-def hand_waiting():
-    """The finished film a person has yet to post, while the cell POST_BY_HAND_ON is TRUE; else None: until it is up no other film is started (publicdoor.may_start)."""
-    return next((r for r in _rows() if r.get("status") == HAND_KEPT), None) if S("POST_BY_HAND_ON", bool) else None
+def hand_full():
+    """HAND_MOST finished films wait for a person, while the cell POST_BY_HAND_ON is TRUE: no other film is started until one is up (publicdoor.may_start)."""
+    return S("POST_BY_HAND_ON", bool) and sum(r.get("status") == HAND_WAITS for r in _rows()) >= HAND_MOST
+
+def file_name(title):
+    """The film's file under its own title, for Studio makes its title of the file's name; without the signs no Windows file may bear."""
+    return re.sub(r'[\\/:*?"<>|\s]+', " ", str(title)).strip() + ".mp4"
+
+def _hand_title(r):
+    from whatifs import release as REL
+    return REL.want_youtube(REL.texts(r))[0]["snippet"]["title"]
 
 def hand_text(rec):
-    """All that is copied into the YouTube app, in the order the app asks for it."""
-    from whatifs import release as REL
-    sn = REL.want_youtube(REL.texts(rec))[0]["snippet"]; link = lambda v: f"https://drive.google.com/file/d/{str(v).replace('drive:', '')}/view"
-    return (f"A film is ready: post it with the YouTube app, public. The pipeline finds it there by its title; until then no other film is made.\nFilm: {link(rec.get('file'))}\n" + (f"Cover: {link(rec['cover'])}\n" if rec.get("cover") else "")
-            + f"TITLE\n{sn['title']}\nDESCRIPTION\n{sn['description']}\nTAGS\n{', '.join(sn['tags'])}\nAI QUESTION\nanswer No (a cartoon in 3D)")
+    """The card of one film: one line and its link. All else the pipeline writes itself."""
+    return (f"Put this film on the channel as PRIVATE, with the YouTube app or Studio: '{_hand_title(rec)}'. The pipeline then writes its title and text, sets its cover and opens it at its hour.\n"
+            f"https://drive.google.com/file/d/{str(rec.get('file')).replace('drive:', '')}/view")
 
 def hand_cards(now=None):
-    """One card a film, once the film judge has said yes; posted_by_hand closes it. Returns how many were sent. Asked by the tick, paused or not."""
-    from whatifs import notify as NT, publicdoor as DOOR
+    """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Returns how many were sent. Asked by the tick, paused or not."""
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB
     n = 0
     for r in _rows():
         key = f"special|{r.get('id')}"
-        if r.get("status") != HAND_KEPT or DOOR.verdict(r["id"])[0] != "pass" or any(x.get("dedupe_key") == key for x in store().rows("Owner_Actions")): continue
-        NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default="the film waits, and no other is made", dedupe_key=key); n += 1
+        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or any(x.get("dedupe_key") == key for x in store().rows("Owner_Actions")): continue
+        PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
+        NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=f"after {S('POST_BY_HAND_H', float):g} hours the pipeline puts it up itself", dedupe_key=key); n += 1
     return n
 
+def _fits(r, vid):
+    """Is that video as long as this film? YouTube gives whole seconds, and 0 or nothing before it has read the file: then no."""
+    from whatifs import publish as PUB
+    sec, own = PUB.yt_duration_s(vid), float(r.get("sec") or 0); return bool(sec) and own > 0 and abs(sec - own) <= 1.5
+
 def _found(r):
-    """The id under which a film a person posts stands on the channel: the ONE video of its exact title that went up since it was made and that no record knows. None or several = "": nothing is written. Never raises."""
-    from whatifs import publish as PUB, release as REL
-    try: ids = PUB.unheld_all(REL.want_youtube(REL.texts(r))[0]["snippet"]["title"], parse_iso(r.get("made")))
+    """The id under which a person put this film on the channel since it was made: the ONE video that no record knows with its title, else the ONE private video as long as this waiting film and no other. None or several = "": nothing is written. Never raises."""
+    from whatifs import publish as PUB
+    try:
+        known = {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; new = [(v, t) for v, t, _at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known]; mine = PUB.plain(_hand_title(r)); ids = [v for v, t in new if PUB.plain(t) == mine]
+        if ids: ids = [v for v in ids if len(ids) > 1 or _fits(r, v)]
+        else:
+            wait = [x for x in _rows() if x.get("status") == HAND_WAITS and x["id"] != r["id"]]; names = {PUB.plain(_hand_title(x)) for x in wait}
+            ids = [v for v, t in new if PUB.plain(t) not in names and _fits(r, v) and not any(_fits(x, v) for x in wait) and (PUB.yt_read(v) or {}).get("privacy") == "private"]
     except Exception as e: log(f"Short {r['id']}: the channel was not asked whether it was posted ({scrub(e)[:120]})", "WARN", r["id"]); return ""
-    if len(ids) > 1: log(f"Short {r['id']}: {len(ids)} new videos carry its title: nothing is written until its address stands in its row", "WARN", r["id"])
-    return ids[0][0] if len(ids) == 1 else ""
+    if len(ids) > 1: log(f"Short {r['id']}: {len(ids)} new videos may be it: nothing is written until its address stands in its row", "WARN", r["id"])
+    return ids[0] if len(ids) == 1 else ""
+
+def _hand_in(r, vid, now):
+    """A person put the film's file up as private: from now on it is a film like every other, only that the queue takes this video instead of an upload (release._look_for)."""
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, release as REL
+    from whatifs.org import audience as AUD
+    if vid: DOOR.record_hand(r["id"], vid); PUB._ledger_add(vid, "short", str(r.get("sha") or ""), PUB.spoken_sha(AUD.spoken(r.get("script"))), now)
+    REL.queue(r["id"], now); store().update("Specials", "id", r["id"], {"status": "APPROVED", "yt_id": ""}); NT.close_key(f"special|{r['id']}", "its file is on the channel" if vid else "the pipeline puts it up itself")
+    log(f"Short {r['id']}: " + (f"its file was put up as private ({vid}); the pipeline does the rest" if vid else "nobody put its file up in time: the pipeline uploads it itself"), "INFO", r["id"])
+
+def hand_late(row, now):
+    """Asked right before the pipeline uploads a film nobody had put up in time: is it there by now? Its id, else ""."""
+    vid = _found(row)
+    if vid: _hand_in(row, vid, now)
+    return vid
+
+def _hand_over_time(r, now):
+    """Its card is older than POST_BY_HAND_H hours, and nothing rests."""
+    from whatifs.manage import paused
+    t = next((parse_iso(x.get("created")) for x in store().rows("Owner_Actions") if x.get("dedupe_key") == f"special|{r['id']}"), None); h = S("POST_BY_HAND_H", float)
+    return h > 0 and t is not None and not paused() and ((now or now_utc()) - t).total_seconds() > h * 3600
 
 def posted_by_hand(now=None):
     """A made film of the story road was posted by hand (the trial film; row B2, 24 Dec 2026: any other one too): its address stands in the yt_id cell of its row. Once YouTube shows it public it is a posted Short, counted from the minute
-    YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_KEPT, row B22) is also found by its title, and goes on to Instagram and Facebook. One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
-    from whatifs import ladder as LAD, notify as NT, publish as PUB, shown as SHOWN, storyshort as STY
+    YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_WAITS, row B22) is also found by its title, and goes on to Instagram and Facebook. Put up as PRIVATE (row L36), it goes to the release queue, which
+    writes its words and opens it at its hour; not put up in time, the queue uploads it. One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
+    from whatifs import ladder as LAD, notify as NT, publicdoor as DOOR, publish as PUB, shown as SHOWN, storyshort as STY
     from whatifs.core import set_setting
     n = 0
     for r in _rows():
-        s = str(r.get("status") or ""); m = re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", str(r.get("yt_id") or "").strip() or (_found(r) if s == HAND_KEPT else ""))
+        s = str(r.get("status") or ""); m = re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", str(r.get("yt_id") or "").strip() or (_found(r) if s == HAND_WAITS else ""))
+        if s == HAND_WAITS and not m and DOOR.verdict(r["id"])[0] == "pass" and _hand_over_time(r, now): _hand_in(r, "", now or now_utc()); continue
         if not m or s == "POSTED" or not _made(r) or not str(r.get("slate") or "").startswith(STY.MARK) or (LAD.row(r["id"]) or {}).get("state") != "MADE": continue
         vid = m.group(1)
         if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue
-        x = (SHOWN._ask([vid]) or {}).get(vid) or {}
-        if (x.get("status") or {}).get("privacyStatus") != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
+        x = (SHOWN._ask([vid]) or {}).get(vid) or {}; seen = (x.get("status") or {}).get("privacyStatus")
+        if s == HAND_WAITS and seen == "private" and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now or now_utc()); n += 1; continue
+        if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
         at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now or now_utc()) if at else now
         store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); LAD.went_public(r["id"], vid, t); NT.close_key(f"special|{r['id']}", "it was posted by hand"); n += 1
         if at and (not (t0 := parse_iso(S("JUDGE_FROM"))) or at < t0): set_setting("JUDGE_FROM", iso(at))      # posted before his Resume: it is this channel's all the same, and its numbers count
-        if s == HAND_KEPT: from whatifs import release as REL; REL.put_up(r["id"], vid, t or now_utc())
+        if s == HAND_WAITS: from whatifs import release as REL; REL.put_up(r["id"], vid, t or now_utc())
         log(f"Short {r['id']}: it was posted by hand; its numbers are read from now on", "INFO", r["id"])
     return n
 
@@ -315,7 +356,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
     fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r)
     held = [(t, JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE, TRIAL_KEPT, HAND_KEPT) and not str(r.get("status") or "").startswith(VOICE_WAITING) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE, TRIAL_KEPT, HAND_WAITS) and not str(r.get("status") or "").startswith(VOICE_WAITING) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
     run_rows = [(t, r) for t, r in run_rows if STY.UNJUDGED not in str(r.get("status")) and (r.get("status") != MAKING or _cut(r, now))]      # row 22: a judge that is away is no failed film; nor is a film that is being made at this moment
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
