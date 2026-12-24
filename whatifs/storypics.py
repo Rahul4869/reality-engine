@@ -88,7 +88,7 @@ def _present(text, st, figs):
     return " ".join(parts).rstrip(" ,;:")
 
 def picture_words(st, k, short=False):
-    """The words of shot k's picture. short = for the stand-in maker, whose request has a limit: the scene first, then what fits."""
+    """The words of shot k's picture. short = for the bought maker: the same words, the scene first, inside the length of its request."""
     x = ST.shots(st)[k - 1]; figs = x["figures"]; place = next(p["words"] for p in st["places"] if p["id"] == x["place"]); who = _who(st, figs); beasts = animals(st, figs)
     ref = "" if not figs else (f"The reference picture shows one {'animal' if beasts else 'person'} twice, near and whole: {who[0]}." if len(figs) == 1 else f"The reference picture shows, from left to right: {_and(who)}.")
     if ST.like(st, k): ref = " ".join(t for t in (ref, f"The {'second ' if figs else ''}reference picture is an earlier picture of this film: whatever stands in both looks exactly the same here, the same size, shape and colours; only what these words change is new.") if t)
@@ -102,7 +102,7 @@ def picture_words(st, k, short=False):
     never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = (STYLE_A if len(beasts) == len(figs) else STYLE) if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
     if short:
         from whatifs import looks as LK, samplekinds as SK
-        return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, style.split(". ")[0] + ". No text.", never, f"The place: {place}.") if t)), SK.TEXT_MOST)
+        return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, never, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)]) if t)), SK.text_most("pic_google"))
     return " ".join(t for t in (ref, "Draw a new picture." if ref else "", _stop(x["start"]), same, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)], never) if t)
 
 def clip_words(st, k):
@@ -275,7 +275,7 @@ class StandIn:
         p = self._may(kind, key)
         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
         n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}")
-        try: SL.buy(kind, LK._cut(LK.plain(words), SK.TEXT_MOST), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
+        try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
         except Exception as e:
             if not isinstance(e, SL.Unsettled):      # nothing billed
                 with _LOCK: _count(self.ep)["spent"] -= p

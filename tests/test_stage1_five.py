@@ -46,7 +46,7 @@ def test_its_people_are_the_kept_ones_and_only_a_new_one_is_drawn(n, road, tmp_p
 def test_every_word_that_goes_to_a_maker_passes_its_door(n):
     st = tale(n)
     for k, x in enumerate(ST.shots(st), 1):
-        w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k); assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.TEXT_MOST and x["act"].rstrip(".") in c, (n, k)
+        w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k); assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.text_most("pic_google") and x["act"].rstrip(".") in c, (n, k)
         assert FM._words({"words": w}, "edit")[1] == "" and FM._words({"words": c}, "clip")[1] == "", (n, k)
     pl = STR.plan(st, spoken(st)); assert STR.topic_line(st) == LINE[n] and STR.cover_of(st)[0] in ST.pictures(st) and len(pl["shots"]) == len(ST.shots(st))
 

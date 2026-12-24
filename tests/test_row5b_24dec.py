@@ -44,7 +44,7 @@ def test_the_words_say_what_the_second_reference_is_for():
     st = first(); k, n = _two(st); plain, bare = SP.picture_words(st, k), SP.picture_words(st, n); _alike(k, 4, st); _alike(n, 4, st)
     for short in (False, True):
         w, z = SP.picture_words(st, k, short=short), SP.picture_words(st, n, short=short)
-        assert "The second reference picture is an earlier picture of this film" in w and "The reference picture is an earlier picture of this film" in z and "same size" in w and len(SP.picture_words(st, k, short=True)) <= SK.TEXT_MOST and w.isascii()
+        assert "The second reference picture is an earlier picture of this film" in w and "The reference picture is an earlier picture of this film" in z and "same size" in w and len(SP.picture_words(st, k, short=True)) <= SK.text_most("pic_google") and w.isascii()
         assert FM._words({"words": w}, "edit")[1] == "" and FM._words({"words": z}, "edit")[1] == ""
     assert "earlier picture" not in plain + bare
 
@@ -63,4 +63,4 @@ def test_a_scripts_like_must_point_back_and_never_stands_beside_same():
 def test_the_giant_of_film_two_keeps_one_size():
     """Among the houses he is drawn from the picture before him that shows him among them; the last picture is his own house of the first one, at night."""
     st = ST.read(json.loads(ST._file(os.path.join("first", "hundred-feet-tall.json")))); assert {k: ST.like(st, k) for k in ST.pictures(st) if ST.like(st, k)} == {10: 2, 15: 10, 17: 1}
-    for k in (10, 15, 17): assert len(SP.picture_words(st, k, short=True)) <= SK.TEXT_MOST and "second reference picture" in SP.picture_words(st, k, short=True)
+    for k in (10, 15, 17): assert len(SP.picture_words(st, k, short=True)) <= SK.text_most("pic_google") and "second reference picture" in SP.picture_words(st, k, short=True)
