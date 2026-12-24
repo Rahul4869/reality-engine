@@ -3,7 +3,7 @@ day before, midnight in India (still the old day of the books), midnight UTC and
 Offline: no key, nothing is bought. A real fault stays here as xfail(strict): it turns red the day it is mended, and then the mark goes."""
 import json
 import pytest, time_machine
-from whatifs import core, costguard as CG, dash as DS, governor as G, manage as MG, models as M, scout as SC, shorts2 as SH, tts_gemini as TG
+from whatifs import storyrun as STR, core, costguard as CG, dash as DS, governor as G, manage as MG, models as M, scout as SC, shorts2 as SH, tts_gemini as TG
 from tests.test_years_24dec import live      # noqa: F401 - fixture
 
 BEFORE, INDIA, LAST, UTC, AFTER = "2026-12-31T12:00:00Z", "2026-12-31T18:30:00Z", "2026-12-31T23:59:59Z", "2027-01-01T00:00:00Z", "2027-01-02T12:00:00Z"
@@ -50,7 +50,8 @@ def test_every_reader_of_googles_price_steps_at_the_same_moment(books, s, x):
 def test_a_the_estimate_before_a_film_steps_with_the_day(books, s, x):
     """Every line of a story Short that Google's Flash or voice makes; every other line stays as it is."""
     dec, _ = month(BEFORE); now, _ = month(s); step = {"film_marks", "four_frames", "voice", "story_looks"}; assert step < set(now) == set(dec)
-    for k in now: assert now[k]["inr"] == pytest.approx(dec[k]["inr"] * (x if k in step else 1), abs=0.02), k
+    with at(BEFORE): look = STR.look_inr()
+    for k in now: assert now[k]["inr"] == pytest.approx(dec[k]["inr"] * (x if k in step else 1) + (look * (x - 1) if k == "cover" else 0), abs=0.02), k      # its cover: a picture, and one look at it by Flash
     with at(s): assert SH.est_inr("D") == pytest.approx(sum(v["inr"] for v in now.values()), abs=0.06)      # what is said before anything is paid
 
 def test_a_the_looks_at_its_pictures_are_planned_at_no_less_than_they_are_billed(books, monkeypatch):
