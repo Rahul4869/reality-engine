@@ -661,6 +661,14 @@ def _mended(sid, ev):
     except Exception as x: log(f"Short {sid} was not mended after the judge's no ({scrub(x)[:160]})", "WARN", sid); return ""
 
 
+def _leave(sid, path, now):
+    """JOB 62 part 1: the one look at a story film the judge passed - where would a bored stranger swipe away (leavelook.after_pass). Never raises; holds nothing."""
+    try:
+        from whatifs import leavelook as LL
+        LL.after_pass(sid, path, now)
+    except Exception as x: log(f"Short {sid}: where a stranger would leave was not asked ({scrub(x)[:120]})", "WARN", sid)
+
+
 def sweep(now=None, paused=False, only=""):
     """Every tick (paused: only the stamp): nothing while the judge is not ready (those hours never count). Ready: every waiting film is judged ONCE (its verdict
     recorded; a pass goes out by the door, a fail is owed) and, while the judge gives none, its judged hours grow; past CARD_OLD_DAYS x 24 it is
@@ -688,6 +696,7 @@ def sweep(now=None, paused=False, only=""):
             if status in ("pass", "fail"):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
                 if status == "fail" and kind == "short": _not_passed(fid, now)
+                if status == "pass" and kind == "short": _leave(fid, path, now)      # JOB 62 part 1: where would a bored stranger leave - one look a story film, a note
                 out["judged"].append(fid); continue
         if _add_wait(fid, gap, now) >= most and not (kind == "short" and _trial(next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid), {}))): _lose(fid, kind, now); out["lost"].append(fid)
     if out["lost"]:

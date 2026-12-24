@@ -727,6 +727,13 @@ def _follow(order):
         f"ITS POWER: {st['power']} ITS RULE: {st['rule']} WELL: {st['well']}. ITS PRIVATE MOMENT: {st['moment']}",
         "WHAT HAPPENED IN IT, beat by beat; none of it happens again:\n" + _plain(st)] + (["AND IN THE FILMS AFTER IT, never again either:\n" + "\n".join(f"- {q['title']}: {_t(q['text'], 700)}" for q in since)] if since else []))
 
+def _left():
+    """JOB 62 part 1: where a bored stranger would leave our last films, one line (leavelook.writer_line); "" = nothing yet."""
+    try:
+        from whatifs import leavelook as LL
+        return LL.writer_line()
+    except Exception as e: log(f"story road: where strangers left was not read ({scrub(e)[:100]})", "WARN"); return ""
+
 OUTSIDE_N, IDEA_TRIES = 10, 2     # row 23 (24 Dec 2026): the writer sees so many of the week's breakouts of small channels; an idea that could not be written so often is passed over
 
 def outside(now=None):
@@ -785,7 +792,7 @@ def ask_words(order=None, now=None):
         ("REFUSED LATELY: these were written and not filmed, for the reason named. Find another idea, never one of these again:\n" + "\n".join(f"- {r.get('title')} ({r.get('power')}): {_t(r.get('note'), 160)}" for r in no)) if no else "",
         ("SHAPES THAT BROKE OUT (a hint: we watched these films; each shape says how ONE of them moves, in our words). When one of them carries your idea, name its id in the field shape and tell a NEW story on it; leave it where your story moves better by itself. Nothing else is taken from it.\n"
          + "\n".join(map(_shape, shown))) if shown else "",
-        outside(now),
+        outside(now), _left(),
         follow or (f"THIS TIME begin with the well {well}: a story from it was watched by very many people. A new one, never the same." if well else ""),
         cold["say"], COLD.ASK_SAY if COLD.ask() == "TRUE" else "", _mix(order),
         "Find the story and write it now. Do sections 1, 2 and 6 and the five questions for yourself in silence; hand in the JSON object alone.") if x)
