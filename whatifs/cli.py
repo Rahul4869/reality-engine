@@ -162,6 +162,20 @@ def _stories_in_pause():
     try: from whatifs.org import finance as FIN; return FIN.ahead_in_pause()
     except Exception as e: log(f"the credit could not be read, the pause holds ({type(e).__name__})", "WARN"); return False
 
+PAID_JOBS = ("produce", "special", "preprod", "fixheld", "bakeoff", "learn", "research", "trends", "brief", "voices", "salvo", "preview", "remix", "floorkit", "sheets")      # JOB 62 part 7: the jobs that may pay
+
+def peak(cmd):
+    """JOB 62 part 7: at the end of every paid job, its highest memory - this process and the largest program it ran (ffmpeg) - in MB, in the run log and on the job's page. Never raises."""
+    try:
+        import resource
+        me, kid = (round(resource.getrusage(w).ru_maxrss / 1024) for w in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
+        line = f"highest memory of this {cmd} job: {me} MB in Python, {kid} MB in the largest program it ran"
+        log(line); print(line)
+        if os.environ.get("GITHUB_STEP_SUMMARY"):
+            with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f: f.write(line + "\n")
+        return me, kid
+    except Exception as x: log(f"the job's highest memory was not read ({type(x).__name__})", "WARN"); return None
+
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "tick"
     JOB["name"] = cmd
@@ -419,6 +433,7 @@ def main():
         except Exception as w: log(f"the alarm of the dead sign-in was not sent: {scrub(w)[:120]}", "WARN")
         flush_log(); dead = type(e).__name__ == "GoogleSignInDead"; raise
     finally:
+        if cmd in PAID_JOBS: peak(cmd)      # JOB 62 part 7
         if not dead: flush_log(); UNW.keep_spend(cmd)      # BOARD row 18: what this job paid is kept on every way out of it: to its end, left early (a Short's own return) or fallen
         if cmd != "tick" and "--check" not in sys.argv:      # BATTLE A1: his tap, a Short, a release, the learning run: the clock's next pass is a full one
             from whatifs import quietday as QD; QD.wake()
