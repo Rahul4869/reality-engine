@@ -101,7 +101,7 @@ def _preflight_mail(why):
     day = now_utc().strftime("%Y-%m-%d")
     if S("PREFLIGHT_MAIL_DAY") != day:
         set_setting("PREFLIGHT_MAIL_DAY", day)
-        NT.mail("pipeline_stop", "Production paused: a health check failed", dedupe_key=f"pipeline_stop|preflight|{day}", html=f"<p>Nothing was spent. A free pre-flight check found: {why}.</p><p>It is checked again every half hour and production starts by itself once it is green. "
+        NT.mail("pipeline_stop", "Production paused: a health check failed", dedupe_key="pipeline_stop|preflight|open", html=f"<p>Nothing was spent. A free pre-flight check found: {why}.</p><p>It is checked again every half hour and production starts by itself once it is green. "
                   "If it says a key is missing, add it under Settings > Secrets and variables > Actions on GitHub.</p>")
 
 def _resumable(slot_iso):
