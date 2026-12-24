@@ -29,8 +29,8 @@ MUSIC = ("bed", "heart", "out")      # the mood's music; notes on the heart's ow
 CARRIES = ("feeling", "sound", "object", "light", "figure", "place_in_frame")
 WPS = 3.0                       # the book's pace: about three words a second while somebody speaks, never faster
 ANYBODY = {"friends", "friend", "anyone", "anybody", "everyone", "everybody", "people", "someone", "somebody", "viewers", "viewer", "family", "others", "the", "a", "an", "my", "your", "his", "her", "their", "to", "all", "who", "likes", "it", "this", "and", "or", "of", "with"}      # words that name nobody in particular: a film is sent to ONE person (ruling 14)
-LEN_S = (42.0, 59.5)            # a story is never a minute long: a Short over one minute with a claimed song in it is blocked everywhere (YouTube Help 15424877); the finished film is HELD above it (storyvoice.speak, storyrun.seen)
-HOLD_S = (40.0, 66.0)           # ... on paper: what runs longer than this cannot be spoken inside LEN_S by shorter pauses (storyvoice.PRESS); a finished film under its least is held (held)
+LEN_S = (28.0, 59.5)            # its least was 42 and rested on nothing: in 6 of 7 counted channels the film that went far was the shorter one (24 Dec 2026); a story is never a minute long: a Short over one minute with a claimed song in it is blocked everywhere (YouTube Help 15424877); the finished film is HELD above it (storyvoice.speak, storyrun.seen)
+HOLD_S = (26.0, 66.0)           # ... on paper: what runs longer than this cannot be spoken inside LEN_S by shorter pauses (storyvoice.PRESS); a finished film under its least is held (held)
 BEATS = (7, 14)                 # the book aims at 7 to 10; the finished stories of the first list have 11 to 13
 BEAT_S = (2.5, 9.0)             # ... at 4 to 7 seconds each
 SHOTS_A_BEAT = 3
@@ -157,7 +157,7 @@ def read(raw):
     q = _dict(raw.get("one_question"), "one_question"); st["one_question"] = {"question": _need(q.get("question"), "one_question.question", 200), "asked": _i(q.get("asked"), 1, n, "one_question.asked"), "answered": _i(q.get("answered"), 1, n, "one_question.answered")}
     st["figures"] = []
     for f in _list(raw.get("figures"), "figures", 1, 8):
-        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), (*VOICES, ""), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 700), **({"animal": True} if f.get("animal") is True else {})})
+        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), (*VOICES, ""), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 700), **({"animal": True} if f.get("animal") is True else {}), **({"sign": s} if (s := _t(f.get("sign"), 200)) else {})})      # sign: what of him is the same in every picture, asked for by name (storypics._sign)
     ids = [f["id"] for f in st["figures"]]
     if len(set(ids)) != len(ids): raise Unread("two figures have one id")
     st["places"] = [{"id": _id(_dict(x, "a place").get("id"), "a place's id"), "words": _need(x.get("words"), "a place's words", 260)} for x in _list(raw.get("places"), "places", 1, 12)]
@@ -468,7 +468,7 @@ A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; w
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move: nothing cuts away before second 2. Later too a joke's cause is seen on the screen before its effect, never only said.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC COMES ONCE: "out" from beat 1, then "bed" from the one beat where the heart turns, to the end.
 WHAT A PICTURE MAKER CAN HOLD: somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
-COUNT BEFORE YOU HAND IT IN: 42 to 59 seconds in all, never more (a longer film may be blocked); 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
+COUNT BEFORE YOU HAND IT IN: 28 to 59 seconds in all, never more (a longer film may be blocked); 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that show a person; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
 one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.0 to 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
 
 def form():

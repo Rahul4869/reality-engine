@@ -109,7 +109,7 @@ def test_a_film_that_runs_long_gives_up_wordless_time_and_then_its_spare_line(se
     monkeypatch.setattr(ST, "LEN_S", (45, whole["seconds"] - 0.4)); near = SV.speak(st, "SHV5", str(tmp_path)); assert near["left_out"] == [] and near["seconds"] <= whole["seconds"] - 0.4      # a little too long: only pauses go
 
 def test_a_story_is_never_a_minute_long_it_is_spoken_a_little_faster_and_then_held(seller, tmp_path, monkeypatch):
-    assert ST.LEN_S == (42.0, 59.5); st = first(); full = SV.speak(st, "SHV7", str(tmp_path)); assert full["seconds"] <= 59.5 and full["pace"] == 1.0
+    assert ST.LEN_S == (28.0, 59.5); st = first(); full = SV.speak(st, "SHV7", str(tmp_path)); assert full["seconds"] <= 59.5 and full["pace"] == 1.0
     a, b = full["timeline"]["units"][:2]; assert a["text"].startswith("Ow") and full["clock"][2]["start"] <= a["start"] <= 1.3 and b["start"] < 2.4      # he hits the pole, then she cries, then the question
     said = sum(u["end"] - u["start"] for u in full["timeline"]["units"]); least = min(SV.lay(st, [(u["beat"] + 1, u["speaker"], u["end"] - u["start"], l.get("shot", 1)) for u, l in zip(full["timeline"]["units"], ST.spoken(st))], (), SV.PRESS[-1][0])[2] for _ in (0,))
     monkeypatch.setattr(ST, "LEN_S", (45, round(least - 1.0, 2))); v = SV.speak(st, "SHV7", str(tmp_path)); us = v["timeline"]["units"]
