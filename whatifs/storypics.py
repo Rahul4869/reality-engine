@@ -171,7 +171,7 @@ def clip_order(st, k):
     """What goes out for shot k's clip: its words (clip_words), and before what every clip hears what stays on its side and what goes on. Never longer than its maker takes: what every clip hears is said shorter first, then a sentence is left out.
     A paid clip is known by clip_words alone (_note_paid, paid): these sentences never make one be bought again."""
     from whatifs import samplekinds as SK
-    w = clip_words(st, k); most = SK.text_most(StandIn.CLIPS[0]) - DONE_BY; side, on = stays(st, k), goes_on(st, k)
+    w = clip_words(st, k); most = SK.text_most("clip_heygen_768_5s") - DONE_BY; side, on = stays(st, k), goes_on(st, k)
     for more in dict.fromkeys((" ".join(t for t in (side, on) if t), side, on)):
         t = w.replace(BEGINS, f"{more} {BEGINS}", 1) if more else w
         for long, short in SHORTER: t = t if len(t) <= most else t.replace(long, short)
