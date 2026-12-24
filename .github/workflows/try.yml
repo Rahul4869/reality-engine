@@ -1,0 +1,39 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {n: 1, life: "--life s --days 4 --start 2027-01-01 --ahead"}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+        with: {extra: faketime}
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          LIFE: ${{ matrix.life }}
+          N: ${{ matrix.n }}
+        run: |
+          rm .github/workflows/try.yml; mkdir -p fonts
+          curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf"
+          python tools/gen_docs.py | tail -3; git status --short | head
+          mkdir -p keep out; set -f; time python tools/livesim.py $LIFE --keep keep --out out/life.md 2>&1 | tail -c 60000 > out/show.txt || true
+          cp keep/world.pkl keep/life.log keep/look_ahead.log keep/ahead_error.txt out/ 2>/dev/null || true; set +f; cp keep/*.jsonl keep/*.md out/ 2>/dev/null || true; mkdir -p out/logs; (cd keep/logs && ls -S | tail -n +1 | head -4000 | tar czf ../../out/logs/logs.tgz -T -) || true; ls -la out keep | head -40
+      - uses: actions/upload-artifact@v6
+        with:
+          name: life-${{ matrix.n }}
+          path: out
+          retention-days: 3
