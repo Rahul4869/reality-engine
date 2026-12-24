@@ -344,3 +344,15 @@ def test_two_different_alarms_in_one_template_are_two_messages_and_a_daily_brief
     assert [x for _t, r, x in C.to_him(types.SimpleNamespace(world=w), NOW + D / 2, NOW + 1.5 * D) if "judge" in x] == ["ALARM: The judge is silent."] and C.plain("plain words") == "plain words"
     words = O.sheet(_memory(tmp_path, w)); q21 = words.split("## 21. ")[1].split("## 22. ")[0]; assert "FAULT" not in q21 and "6 daily or weekly messages" in q21, q21
     w.wa.append((NOW + 3 * D, "template", _wa("ALARM", "The judge is silent."))); assert "FAULT: 2 times within 7 days by whatsapp" in O.sheet(_memory(tmp_path, w))
+
+def test_github_lists_the_runs_of_the_day_that_was_asked(tmp_path):
+    """created=2026-12-28 is that day alone. The world gave every later run too: the pipeline's count met all of them on its first day, was behind for ever and never came to today (life of run 51515541984)."""
+    w = _world(tmp_path); D = 86400; [_ran(w, "pipeline.yml", "tick", NOW + i * D, 60, True) for i in range(4)]
+    ask = lambda c: [x["created_at"][:10] for x in json.loads(w.handle(NOW + 9 * D, JOB, "GET", "https://api.github.com/repos/o/r/actions/runs?created=" + c, {}, b"", {})[2])["workflow_runs"]]
+    assert ask("2026-12-29") == ["2026-12-29"] and ask("%3E%3D2026-12-29") == ["2026-12-31", "2026-12-30", "2026-12-29"] and ask("%3E2026-12-29") == ["2026-12-31", "2026-12-30"] and ask("2026-12-28..2026-12-29") == ["2026-12-29", "2026-12-28"] and ask("%3C%3D2026-12-28T23:00:00Z") == ["2026-12-28"]
+
+def test_a_film_held_in_the_lifes_last_hours_is_not_yet_lost(tmp_path):
+    """He hears of a held film in the next day's message: a life that ends before it says nothing about silence."""
+    from tools import livesim as L, livesim_sheet as O
+    w = _world(tmp_path); end = NOW + 3 * 86400; at = lambda h: L.iso(end - h * 3600); row = lambda i, h: {"ts": at(h), "id": i, "kind": "short", "status": "FILE_HELD (film_verdict)", "made": at(h), "title": i, "slate": "story:" + i}
+    q5 = O.sheet(_memory(tmp_path, w, Specials=[row("SH1", 60), row("SH2", 10)])).split("## 5. ")[1].split("## 6. ")[0]; assert "FAULT: SH1 cost Rs 0 and was lost in silence" in q5 and "FAULT: SH2" not in q5 and "SH2: the life ends 10 h later, too soon to say" in q5, q5

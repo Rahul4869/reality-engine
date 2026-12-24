@@ -134,7 +134,8 @@ def _q5(w, F, out):
         again = [g["film"] for g in F if g["story"] and g["story"] == f["story"] and g["film"] != f["film"] and g["at"] > f["at"]]; cost = f["bill"] or f["booked"]; lost += cost
         told = [clock(t) for t, _r, x in said if f["at"] <= t and (f["film"] in x or f["title"] and f["title"] in x)]
         out.append(f"{f['film']}: Rs {cost:.0f}; {'its story was made again as ' + ', '.join(again) if again else 'not made again'}; {'he was told ' + told[0] if told else 'no message names it'}")
-        if f["ready"] and not again and not told: out.append(f"FAULT: {f['film']} cost Rs {cost:.0f} and was lost in silence")
+        late = ((w.get("end") or 0) - f["at"]) / 3600
+        if f["ready"] and not again and not told: out.append(f"FAULT: {f['film']} cost Rs {cost:.0f} and was lost in silence" if late > 36 else f"{f['film']}: the life ends {late:.0f} h later, too soon to say")      # he hears of it in the next day's message
         if again and cost > 1: out.append(f"LOOK: the story '{f['story']}' was paid {1 + len(again)} times")
     out.append(f"Rs {lost:.0f} lie in held films")
 

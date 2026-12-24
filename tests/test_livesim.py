@@ -29,7 +29,7 @@ def _lived(letter, *more):
 def life(): return _lived("s")
 
 @pytest.fixture(scope="module")
-def story_life(): return _lived("g", "--days", "4")
+def story_life(): return _lived("g", "--days", "4", "--seed", "2", "--views", "1600,15", "--private-from", "2026-12-27")
 
 
 def kinds(life, kind): return [b for b in life["breaks"].values() if b["kind"] == kind and not b["own"]]
@@ -68,6 +68,21 @@ def test_every_made_film_of_the_life_has_its_five_things(story_life):
     made = [f for f in story_life["films"] if f["ready"]]; assert len(made) >= 2
     for f in made: assert all(f[k] for k in O.FIVE), f
     assert story_life["asks"] and {"picture", "clip", "voice"} <= {a["role"] for a in story_life["asks"]} and "## 24. " in story_life["sheet"] and "could not be answered" not in story_life["sheet"]
+
+
+def test_the_story_life_has_its_script_of_views_and_its_private_minutes(story_life):
+    """The watched lives (24 Dec 2026): each film's views by the script, the machines billed from the day the code is private, and nothing unlived is called a success."""
+    up = [v for v in story_life["videos"].values() if v.get("public_at")]; assert up and up[0]["total"] == 1600 and all(v["total"] == 15 for v in up[1:]) and all("views_end" in v for v in up)
+    m = story_life["machine"]["2026-12"]; assert m["free"] > 0 and m["min"] > 0 and m["usd"] > 0 and not m["shut"] and "GitHub's machines 2026-12" in story_life["sheet"]
+    count = json.loads(next(r["value"] for r in _rows(story_life, "Settings") if r["key"] == "MACHINE_TIME_STATE")); assert 0 < sum(count["usd"].values()) <= m["usd"] + 1.0, (count["usd"], m)
+    assert not [r for r in story_life["runs"] if r["concl"] == "success" and not r.get("jobs")]
+
+
+def test_one_price_of_the_pipeline_a_fifth_too_low_turns_the_life_red(life):
+    """The world bills by its own list: the same first day without the wrong cell has no such break."""
+    assert not [b for b in kinds(life, "money") if b["what"].startswith("claude billed more")]
+    low = _lived("s", "--days", "1", "--cell", "PRICE_OPUS_OUT=16"); assert [b for b in kinds(low, "money") if b["what"].startswith("claude billed more than the books say")], low["breaks"]
+    assert "claude: Rs" in low["sheet"] and "were billed and stand in no book" in low["sheet"]
 
 
 def test_a_break_is_seen():

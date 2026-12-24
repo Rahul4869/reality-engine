@@ -498,7 +498,9 @@ class World:
                         "created_at": iso(x["at"]), "run_started_at": iso(x.get("start") or x["at"]), "updated_at": iso(x.get("end") or t), "html_url": "", "display_title": x["wf"], "head_branch": "main", "run_attempt": 1}
             out = [row(x) for x in reversed(rs)]; out = [x for x in out if not st or st in (x["status"], x["conclusion"])]
             c = re.findall(r"\d{4}-\d\d-\d\d(?:T[\d:]+Z)?", q.get("created", ""))
-            if c: out = [x for x in out if x["created_at"] >= c[0] and (len(c) < 2 or x["created_at"][:len(c[1])] <= c[1])]
+            if c:      # a day alone is that day; >= > <= < and a..b as GitHub's search reads them
+                op = (re.match(r"[<>]=?", q["created"]) or [""])[0]; cut = lambda x, k: x["created_at"][:len(c[k])]
+                out = [x for x in out if (c[0] <= cut(x, 0) and cut(x, 1) <= c[1] if len(c) > 1 else {"": cut(x, 0) == c[0], ">=": cut(x, 0) >= c[0], ">": cut(x, 0) > c[0], "<=": cut(x, 0) <= c[0], "<": cut(x, 0) < c[0]}[op])]
             n = int(q.get("per_page") or 30); pg = int(q.get("page") or 1); return js({"total_count": len(out), "workflow_runs": out[(pg - 1) * n:pg * n]})
         g = re.match(r"/actions/runs/(\d+)(/\w+)?$", r)
         if g:
