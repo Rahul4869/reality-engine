@@ -54,7 +54,7 @@ def numbers(limit=8):
     rows = [r for r in _rows("Analytics") if r.get("yt_id")]
     by = {}
     for r in rows: by[r.get("yt_id")] = r                       # newest pull per video
-    eps = {e.get("yt_id"): e for e in _rows("Episodes") if e.get("yt_id")}
+    eps = {e.get("yt_id"): e for tab in ("Specials", "Episodes") for e in _rows(tab) if e.get("yt_id")}      # a Short's title stands on Specials
     vids = []
     for yid, r in list(by.items())[-limit:]:
         e = eps.get(yid, {})

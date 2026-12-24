@@ -225,12 +225,16 @@ def cadence(now=None, skip_wait=False, ahead=False):
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
             per_m = min(per_m, sp["fit"])
-    if even: apart = MU.story_gap(now, per_m - month, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
+    if even:
+        from whatifs import governor as G
+        left, sh = per_m - month, G.share_now(now); left = min(left, sh["pays"]) if sh and sh["pays"] > 0 else left      # 24 Dec 2026: spread the films the money pays, not all that are owed - in the simulated January the last film came on the 27th
+        apart = MU.story_gap(now, left, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT"))
     held = [(t, UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    run_rows = [(t, r) for t, r in run_rows if r.get("status") != MAKING or _cut(r, now)]      # 24 Dec 2026: a film that is being made at this moment is no failed one
     if any(STY.missed(r) for _, r in run_rows): ready = STY.ready_ids(); run_rows = [(t, r) for t, r in run_rows if not (STY.missed(r) and str(r.get("slate") or "")[len(STY.MARK):] in ready)]      # 24 Dec 2026: two such misses and one refusal stood the road still for eight days
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
