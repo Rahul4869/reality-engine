@@ -113,3 +113,25 @@ from tests.test_words_24dec import asked, fresh, other      # noqa: E402,F401 - 
 def test_a_reworded_line_keeps_from_where_it_is_heard(asked, setting, how):
     from whatifs import storywords as SW
     setting("STORY_SECOND_WORDS_ON", "TRUE"); st = fresh(); ST.spoken(st)[2]["heard"] = how; l = ST.spoken(SW.better(st, "S1"))[2]; assert l["say"] == other(3) and l["heard"] == how
+
+
+# ------------------------------------------------------------------ row 10: the last shot and a hero shot are never the shot before, nearer
+def _spoilt(st, eye, k): eye.says(f'The scene: "{scene(st, ST.base(st, k))}"\n', bad("arm", "a third arm"))
+
+def _three():
+    """(a story, a shot in its middle, one marked hero, the last one): each has a picture of its own that no other shot stands on."""
+    st = first(); xs = ST.shots(st); n = len(xs); xs[-1].update(seconds=3.0, figures=xs[-1]["figures"] or ["SHE"]); own = [k for k in ST.pictures(st) if [ST.base(st, j) for j in range(1, n + 1)].count(k) == 1 and k in ST.filmed(st)]
+    hero = next(k for k in own if xs[k - 1]["hero"] and 2 < k < n); mid = next(k for k in own if not xs[k - 1]["hero"] and 2 < k < n); assert n in own; return st, mid, hero, n
+
+@pytest.mark.parametrize("which", ["hero", "last"])
+def test_a_key_shot_without_a_whole_picture_holds_the_film_before_a_clip_is_paid(road, eye, which):
+    st, _mid, hero, last = _three(); k = hero if which == "hero" else last; _spoilt(st, eye, k); by, go = road(st)
+    with pytest.raises(SP.Spoilt, match=f"picture of shot {k} "): go()
+    assert not [a for m in by for a in m.asked if a[0] == "clips"] and len(SP._count("SHST")["picture"]) == len(ST.pictures(st)) - 1      # and all the others are kept for its next try
+
+def test_any_other_shot_is_mended_as_ever(road, eye): st, mid, _hero, _last = _three(); _spoilt(st, eye, mid); _by, go = road(st); assert go()["stood_in"] == [mid]
+
+def test_a_last_shot_without_a_whole_clip_keeps_its_own_whole_picture_moved_by_code(road, eye):
+    from PIL import Image
+    st, _mid, _hero, k = _three(); x = ST.shots(st)[k - 1]; eye.says(f'{x["start"]} -> {x["end"]}'.replace('"', "'"), bad("hand", "a third hand")); _by, go = road(st); r = go()
+    assert r["stood_in"] == [k] and k in r["by_code"] and Image.open(r["pictures"][k - 1]).size == (48, 85)      # whole, no crop: the film is not lost for it
