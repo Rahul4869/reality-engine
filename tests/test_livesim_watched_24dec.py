@@ -356,3 +356,13 @@ def test_a_film_held_in_the_lifes_last_hours_is_not_yet_lost(tmp_path):
     from tools import livesim as L, livesim_sheet as O
     w = _world(tmp_path); end = NOW + 3 * 86400; at = lambda h: L.iso(end - h * 3600); row = lambda i, h: {"ts": at(h), "id": i, "kind": "short", "status": "FILE_HELD (film_verdict)", "made": at(h), "title": i, "slate": "story:" + i}
     q5 = O.sheet(_memory(tmp_path, w, Specials=[row("SH1", 60), row("SH2", 10)])).split("## 5. ")[1].split("## 6. ")[0]; assert "FAULT: SH1 cost Rs 0 and was lost in silence" in q5 and "FAULT: SH2" not in q5 and "SH2: the life ends 10 h later, too soon to say" in q5, q5
+
+def test_a_month_that_was_not_lived_from_its_first_day_owes_no_films(tmp_path):
+    """A life of 27 Feb to 2 Mar said "February ended with 95 percent of its money and 13 films owed": the plan is a whole month's."""
+    from tools import livesim_sheet as O
+    w = _world(tmp_path); M = {"2026-12": {"cap": 15203, "spent": 600, "planned": 14, "public": 1}, "2027-01": {"cap": 13250, "spent": 600, "planned": 27, "public": 1}}
+    d = _memory(tmp_path, w)
+    with open(os.path.join(d, "world.pkl"), "rb") as f: k = pickle.load(f)
+    k.update(seen={"months": M}, resume=core.parse_iso("2026-12-26T05:30:00Z").timestamp(), end=core.parse_iso("2027-02-02T00:00:00Z").timestamp())
+    with open(os.path.join(d, "world.pkl"), "wb") as f: pickle.dump(k, f)
+    q = O.sheet(d).split("## 16. ")[1].split("## 17. ")[0]; assert "FAULT: 2026-12" not in q and "2026-12: Rs 14603 of Rs 15203 left; 1 public of 14 planned (the life began inside this month)" in q and "FAULT: 2027-01 ended with 95 percent of its money and 26 films owed" in q, q

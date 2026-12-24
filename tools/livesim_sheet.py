@@ -4,7 +4,7 @@
 from __future__ import annotations
 import argparse, calendar, collections, datetime as dt, json, os, pickle, re, sys
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+if __name__ == "__main__": sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # never inside a life: a life on --ref would run this folder's code
 from tools.livesim_world import BOOKED, RUPEE, UNBILLED       # rupees his card pays for a dollar in the simulated world
 
 DAY = 86400.0
@@ -251,9 +251,9 @@ def _q15(w, F, out):
 def _q16(w, F, out):
     ms = w["seen"].get("months") or {}
     for mk, m in ms.items():
-        cap, sp = num(m.get("cap")), num(m.get("spent")); left = cap - sp; owed = num(m.get("planned")) - m.get("public", 0); whole = month((w.get("end") or 0) + DAY) > mk
-        out.append(f"{mk}: Rs {left:.0f} of Rs {cap:.0f} left; {m.get('public')} public of {m.get('planned')} planned" + ("" if whole else " (the life ends inside this month)"))
-        if whole and cap and left > 0.25 * cap and owed > 0: out.append(f"FAULT: {mk} ended with {100 * left / cap:.0f} percent of its money and {owed:.0f} films owed")
+        cap, sp = num(m.get("cap")), num(m.get("spent")); left = cap - sp; owed = num(m.get("planned")) - m.get("public", 0); whole = month((w.get("end") or 0) + DAY) > mk; first = month((w.get("resume") or 0) - DAY) < mk
+        out.append(f"{mk}: Rs {left:.0f} of Rs {cap:.0f} left; {m.get('public')} public of {m.get('planned')} planned" + (" (the life ends inside this month)" if not whole else "" if first else " (the life began inside this month)"))
+        if whole and first and cap and left > 0.25 * cap and owed > 0: out.append(f"FAULT: {mk} ended with {100 * left / cap:.0f} percent of its money and {owed:.0f} films owed")
 
 def _q17(w, F, out):
     from tools.livesim_checks import SILENCE
