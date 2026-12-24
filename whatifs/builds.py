@@ -71,7 +71,7 @@ def _accepted(workflow):
 
 # ------------------------------------------------------------------ item 630 (TOOLS I2, AMENDMENT 1): the build's money - a maintenance job on the pay-per-use key
 BUILD_WF = "claude-build.yml"
-LAST = {"held": False}          # the last build asked was held by the money door (it waits for the 1st): the callers' words say so
+LAST = {"held": False, "month": False}          # month: the last build priced is paid from the month's own room (_month_room). held: the last build asked was held by the money door (it waits for the 1st): the callers' words say so
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]{0,79}$")      # a model id reaches the workflow's command line: nothing else passes
 
 def est_inr():
@@ -90,6 +90,19 @@ def _model_id():
     return mid if _MODEL_ID.match(mid) else ""
 
 REPAIR_SPEC = "REPAIR."      # tools/repair.py's spec of a failed run starts so (its traceback follows)
+STOPS_FILMS = REPAIR_SPEC + " It stops the films."      # ... and so when the job that failed makes or posts them (tools/repair.py FILM_JOBS): such a repair does not wait for the 1st (_month_room)
+MONTH_REPAIRS = 2            # ... at most so many a month
+
+def _month_repairs():
+    """How many repairs of this month were paid from the month's own room (cell REPAIRS_FROM_MONTH: "2027-01|1")."""
+    m, _, n = str(S("REPAIRS_FROM_MONTH") or "").partition("|"); return int(n) if m == now_utc().strftime("%Y-%m") else 0
+
+def _month_room(inputs):
+    """24 Dec 2026: what a repair of a fault that stops the films may take when the small build money does not hold it: what the month still has for films, with the maintenance part - all of it inside the cap
+    (governor.production_room_inr keeps the other pockets out). 0.0 for every other build, and after MONTH_REPAIRS of them this month."""
+    from whatifs import governor as G
+    if str(inputs.get("kind")) != "repair" or not str(inputs.get("spec") or "").startswith(STOPS_FILMS) or _month_repairs() >= MONTH_REPAIRS or G.monthly_cap_reached(maintenance=True): return 0.0
+    return max(0.0, G.production_room_inr() + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr())
 
 def _key(inputs):
     """A build's one key (its waiting entry, its card, the machine-time hold). JOINB J7 (TO-a): every repair of a FAILED RUN has one key - while one
@@ -102,10 +115,11 @@ def _key(inputs):
 
 def _priced(inputs):
     """The build money door (governor.build_room_inr), BEFORE anything is dispatched. (inputs with its model and its hard cap, the estimate in rupees),
-    or None when the month's build money does not hold the estimate: then it waits for the 1st (wait). A door that cannot read holds too."""
+    or None when the month's build money does not hold the estimate (nor, for a repair of what stops the films, the month's own room: _month_room): then it waits for the 1st (wait). A door that cannot read holds too."""
     try:
         from whatifs import governor as G
-        est = est_inr(); room = G.build_room_inr(repair=str(inputs.get("kind")) == "repair")
+        est = est_inr(); room = G.build_room_inr(repair=str(inputs.get("kind")) == "repair"); LAST["month"] = False
+        if est > room and est <= (more := _month_room(inputs)): room = more; LAST["month"] = True
     except Exception as x:
         log(f"the build money door could not read the month ({scrub(x)[:160]}): the build waits for the 1st", "WARN"); est, room = None, 0.0
     if est is None or est > room:
@@ -126,6 +140,15 @@ def _book(inputs, est):
         flush_costs()
     except Exception as x: log(f"the build's cost row was not written ({scrub(x)[:160]})", "WARN")
     _drop(_key(inputs))
+    if LAST.get("month"): _month_told(est)
+
+def _month_told(est):
+    """The repair that was paid from the month's own room is counted, and he reads one line."""
+    from whatifs import notify as NT
+    LAST["month"] = False; m = now_utc().strftime("%Y-%m"); n = _month_repairs() + 1; set_setting("REPAIRS_FROM_MONTH", f"{m}|{n}")
+    try: NT.send("repair_back", f"A fault stopped the films, so its repair started at once instead of waiting for the 1st. It takes about Rs {est:,.0f} of this month's money, inside your limit (number {n} of at most {MONTH_REPAIRS} this month).",
+                 tier="week", dedupe_key=f"repair_month|{m}|{n}")
+    except Exception as x: log(f"he was not told of the repair paid from the month ({scrub(x)[:120]})", "WARN")
 
 def waiting():
     """The builds that wait for the 1st: [{key, month, inputs}] (BUILD_WAITING)."""
