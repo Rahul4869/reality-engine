@@ -1,0 +1,98 @@
+{
+ "card_id": "voice-act-shoes",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "voice.el.n1.shoes",
+   "kind": "voice_el_v4",
+   "text": "[amused] Your shoes always point at the one you love. [smiling] And anyone can look down. [mischievously] His point at the boss. [nervously] The boss's point at his own picture. [nervously] So you walk past Maya like this. [whispers] You hide your foot in a bin. [whispers] Then you look at Maya's. [quietly] They point at Tom. [quietly] Of course. Tom. [calmly] Tom leaves.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n1.tender",
+   "kind": "voice_el_v4",
+   "text": "[soft, nervous] She sits down. [touched, surprised] And draws the statue. [slow, wonder] Then it rains. [counting, amazed] Belly. Arms. A nose. [hopeful, small] You wave hello. [sad, simple] Everybody runs. [very soft, moved] She doesn't. She holds her umbrella over you. [quiet, sad] And under it, you're gone again. [quiet] Nobody's in the puddle. [warm, slow] Somebody's holding your arm.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n2.shoes",
+   "kind": "voice_el_v4",
+   "text": "[amused] Your shoes always point at the one you love. [smiling] And anyone can look down. [mischievously] His point at the boss. [nervously] The boss's point at his own picture. [nervously] So you walk past Maya like this. [whispers] You hide your foot in a bin. [whispers] Then you look at Maya's. [quietly] They point at Tom. [quietly] Of course. Tom. [calmly] Tom leaves.",
+   "voice": "8dEUmyPMdDdK91vboYih",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n2.tender",
+   "kind": "voice_el_v4",
+   "text": "[soft, nervous] She sits down. [touched, surprised] And draws the statue. [slow, wonder] Then it rains. [counting, amazed] Belly. Arms. A nose. [hopeful, small] You wave hello. [sad, simple] Everybody runs. [very soft, moved] She doesn't. She holds her umbrella over you. [quiet, sad] And under it, you're gone again. [quiet] Nobody's in the puddle. [warm, slow] Somebody's holding your arm.",
+   "voice": "8dEUmyPMdDdK91vboYih",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n3.shoes",
+   "kind": "voice_el_v4",
+   "text": "[amused] Your shoes always point at the one you love. [smiling] And anyone can look down. [mischievously] His point at the boss. [nervously] The boss's point at his own picture. [nervously] So you walk past Maya like this. [whispers] You hide your foot in a bin. [whispers] Then you look at Maya's. [quietly] They point at Tom. [quietly] Of course. Tom. [calmly] Tom leaves.",
+   "voice": "fs2OqxduwXgp9foh2xjK",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n3.tender",
+   "kind": "voice_el_v4",
+   "text": "[soft, nervous] She sits down. [touched, surprised] And draws the statue. [slow, wonder] Then it rains. [counting, amazed] Belly. Arms. A nose. [hopeful, small] You wave hello. [sad, simple] Everybody runs. [very soft, moved] She doesn't. She holds her umbrella over you. [quiet, sad] And under it, you're gone again. [quiet] Nobody's in the puddle. [warm, slow] Somebody's holding your arm.",
+   "voice": "fs2OqxduwXgp9foh2xjK",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n4.shoes",
+   "kind": "voice_el_v4",
+   "text": "[amused] Your shoes always point at the one you love. [smiling] And anyone can look down. [mischievously] His point at the boss. [nervously] The boss's point at his own picture. [nervously] So you walk past Maya like this. [whispers] You hide your foot in a bin. [whispers] Then you look at Maya's. [quietly] They point at Tom. [quietly] Of course. Tom. [calmly] Tom leaves.",
+   "voice": "6WwXjDDEMyNmFG95zycZ",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n4.tender",
+   "kind": "voice_el_v4",
+   "text": "[soft, nervous] She sits down. [touched, surprised] And draws the statue. [slow, wonder] Then it rains. [counting, amazed] Belly. Arms. A nose. [hopeful, small] You wave hello. [sad, simple] Everybody runs. [very soft, moved] She doesn't. She holds her umbrella over you. [quiet, sad] And under it, you're gone again. [quiet] Nobody's in the puddle. [warm, slow] Somebody's holding your arm.",
+   "voice": "6WwXjDDEMyNmFG95zycZ",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.n5.shoes",
+   "kind": "voice_el_v4",
+   "text": "[amused] Your shoes always point at the one you love. [smiling] And anyone can look down. [mischievously] His point at the boss. [nervously] The boss's point at his own picture. [nervously] So you walk past Maya like this. [whispers] You hide your foot in a bin. [whispers] Then you look at Maya's. [quietly] They point at Tom. [quietly] Of course. Tom. [calmly] Tom leaves.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.0
+  },
+  {
+   "key": "voice.el.n5.tender",
+   "kind": "voice_el_v4",
+   "text": "[soft, nervous] She sits down. [touched, surprised] And draws the statue. [slow, wonder] Then it rains. [counting, amazed] Belly. Arms. A nose. [hopeful, small] You wave hello. [sad, simple] Everybody runs. [very soft, moved] She doesn't. She holds her umbrella over you. [quiet, sad] And under it, you're gone again. [quiet] Nobody's in the puddle. [warm, slow] Somebody's holding your arm.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.0
+  },
+  {
+   "key": "voice.el.n1.shoes.rich",
+   "kind": "voice_el_v4",
+   "text": "[amused, sharing a secret] Your shoes always point at the one you love. [smiling, teasing] And anyone can look down. [mischievous] His point at the boss. [dry, deadpan] The boss's point at his own picture. [stiff, embarrassed] So you walk past Maya like this. [whispers, guilty] You hide your foot in a bin. [hardly breathing] Then you look at Maya's. [quiet, heart sinking] They point at Tom. [flat, defeated] Of course. Tom. [slow, hope waking] Tom leaves.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.maya.jade",
+   "kind": "voice_el_v4",
+   "text": "[quietly] Don't. [puzzled, a smile starting] ...Thank you? [dry, warm] Nice sock.",
+   "voice": "g7LVvkPWALzPxOQbF6OE",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.maya.elara",
+   "kind": "voice_el_v4",
+   "text": "[quietly] Don't. [puzzled, a smile starting] ...Thank you? [dry, warm] Nice sock.",
+   "voice": "WQP7cQUF5aAS6Axh5yaa",
+   "stability": 0.3
+  }
+ ]
+}
