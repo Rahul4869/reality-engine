@@ -265,6 +265,7 @@ class LocalStore:
     def cell_counts(self): return {t: len(r) * len(TABS.get(t, [])) for t, r in self.d.items()}      # the open rows, row 13: how full it is, tab by tab
     def header(self, tab): return list(TABS.get(tab, []))      # v12 B10 step 10: it keeps no header row - the columns it writes are TABS'
     def hold(self, tabs, keep_s): return 0      # JOB 2B N1: the tick's one batch read - this store reads its own file, it keeps nothing
+    def fit_tabs(self): self.ensure_tabs(); return []
     def headers(self, tabs): return {t: list(TABS.get(t, [])) for t in tabs}      # PATCH1 E1: row 1 of many tabs at once (firstrun group 3) - here TABS' columns
     def append(self, tab, rows):
         cols = TABS[tab]; self.d.setdefault(tab, [])
@@ -360,6 +361,18 @@ class SheetStore:
                 if missing:
                     self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW",
                               json={"values": [header + missing]})
+    def fit_tabs(self):
+        """What `ensure_tabs` does, in two readings when nothing is missing, so that the first job after a Merge may ask it (cellmoves.first_job; 24 Dec 2026: the first story film stopped at a tab the Sheet had not got yet). A tab of TABS that is
+        not there is made with its heading, a heading that lacks a column gets it at its end; nothing else is touched. Returns the tabs it made or widened."""
+        meta = self._req("GET", self.API + self.id + "?fields=sheets.properties(sheetId,title,gridProperties.columnCount)"); have = {s["properties"]["title"] for s in meta.get("sheets", [])}
+        new = [t for t in TABS if t not in have]; heads = self.headers([t for t in TABS if t in have]); did = []
+        if new: self._req("POST", self.API + self.id + ":batchUpdate", json={"requests": [{"addSheet": {"properties": {"title": t, "gridProperties": {"columnCount": grid_columns(len(TABS[t]))}}}} for t in new]})
+        for t in TABS:
+            head = list(heads.get(t) or []); lacks = [c for c in TABS[t] if c not in head]
+            if not lacks: continue
+            if t in have: self.widen(t, len(head) + len(lacks))
+            self._req("PUT", self.API + self.id + f"/values/{t}!A1?valueInputOption=RAW", json={"values": [head + lacks]}); did.append(t)
+        return did
     def cell_counts(self):
         """The open rows, row 13 (23 Dec 2026): the cells of every tab as Google counts them (its grid, empty ones too): 10 million is the most one Sheet may hold."""
         g = {p["title"]: p.get("gridProperties") or {} for p in (s["properties"] for s in self._req("GET", self.API + self.id + "?fields=sheets.properties(title,gridProperties)").get("sheets", []))}

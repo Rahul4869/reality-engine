@@ -32,5 +32,9 @@ def first_job(cmd):
         if cmd in NOT_HERE or not sha or os.environ.get("GITHUB_REF") != "refs/heads/main" or not S("CELLS_EVERY_JOB_ON", bool) or S("CELLS_AT").split("|")[0] == sha: return False
         mine = f"{sha}|{os.environ.get('GITHUB_RUN_ID', '')}|{cmd}"; set_setting("CELLS_AT", mine)
         if settings(refresh=True).get("CELLS_AT") != mine: return False
-        st = store(); moves(st); new_rows(st); return True
+        st = store()
+        try:      # the new tabs and columns first: every tab has to stand before a film, a row or a card is written into it (24 Dec 2026)
+            if did := st.fit_tabs(): log(f"{len(did)} tab(s) of the Sheet were made or widened: {', '.join(did)[:300]}")
+        except Exception as e: set_setting("CELLS_AT", ""); log(f"the new tabs did not reach the Sheet at this start, the next job tries again: {scrub(e)[:160]}", "WARN")
+        moves(st); new_rows(st); return True
     except Exception as e: log(f"the new settings did not reach the Sheet at this start: {scrub(e)[:160]}", "WARN"); return False
