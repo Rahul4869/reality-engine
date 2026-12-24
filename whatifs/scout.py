@@ -150,4 +150,5 @@ def weekly(now=None):
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
+    from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
     return res
