@@ -352,7 +352,7 @@ def test_a_knowledge_lever_for_a_creative_department_is_verified_only_by_a_later
                                       "summary": "Hold a slow push in on the floating object over the city, the camera drifting, instead of a locked frame.",
                                       "evidence": [{"source": "a test", "date": core.iso()[:10], "type": "build record"}]}}, "done_when": "a later shot plan cited it"})
     ep = EP(); RUN.work("D6", "plan", ep, director, measure=WR.m_shots)                                  # the run that applies the ticket can never be its proof
-    assert EXE._get(t["id"], st())["need"] == "cited" and EXE._get(t["id"], st())["state"] == "applied"
+    assert EXE._get(t["id"], st())["need"] == "cited" and EXE._get(t["id"], st())["state"] == "applied", EXE._get(t["id"], st())["note"]
     RUN.work("D6", "assets", ep, lambda b: {"img": {"a": 1}}, measure=WR.m_assets); RUN.work("D6", "render", ep, lambda b: "", measure=lambda o: {"master_made": 0, "frames": 1})
     EXE.reconcile(); assert EXE._get(t["id"], st())["state"] == "applied"                               # served to code-only runs: neither proof nor a used-up window
     RUN.work("D6", "plan", EP(1), director, measure=WR.m_shots); EXE.reconcile()

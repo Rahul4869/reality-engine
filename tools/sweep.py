@@ -6,7 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 KEYS = ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY")
 TEST_SETTINGS = {"CREATIVE_REVIEW_FIRST_N": "0", "V11_FLIPS_DONE": "test", "DEEP_TRIAL_ON": "FALSE", "SHORT_LOCALIZE_HOLDOUT": "0", "SCENE_FELT_OK": "TRUE",
-                 "STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE"}      # the last three: tools/rehearsal.py OLD_ROAD; (SCENE_FELT_OK: he felt a scene, or no Short is made - publicdoor.felt_lock) the same three cells tests/conftest.py sets: direct scheduling, no one-time moves, no monthly Deep Trial; v12 F314 (RULING_U3I C4): the sweep translates every Short (no id is held out, whatever its fixed id) - the held-out lane is walked by the rehearsal, which sets it itself; the language watch stays ON
+                 "STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # the last four: tools/rehearsal.py OLD_ROAD (the line of the owner ships off since 24 Dec 2026; the older road still walks it); (SCENE_FELT_OK: he felt a scene, or no Short is made - publicdoor.felt_lock) the same three cells tests/conftest.py sets: direct scheduling, no one-time moves, no monthly Deep Trial; v12 F314 (RULING_U3I C4): the sweep translates every Short (no id is held out, whatever its fixed id) - the held-out lane is walked by the rehearsal, which sets it itself; the language watch stays ON
 START = dt.datetime(2099, 1, 1, 9, 0)          # future-dated on purpose: the organisation's checks judge an episode made after ORG_SINCE
 STEP = dt.timedelta(days=1, hours=7, minutes=13)      # every part of the id (month, day, hour, minute) moves from one id to the next
 TIMEOUT_S = 1500
@@ -261,6 +261,7 @@ def screens_of(core, ids=()):
     sent = lambda: {k: sum(1 for r in core.store().rows("WA_Outbox") if r.get("kind") == k and r.get("wamid")) for k in ("morning", "needs")}
     NT.send("budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
             default="A is used", expires_h=72, dedupe_key=f"sweep|planted|{ep}")
+    core.store().update("Owner_Actions", "dedupe_key", f"sweep|planted|{ep}", {"delivered_at": ""})      # its own push did not reach him: the evening list says only what nothing told him yet (24 Dec 2026, digests._due_again)
     day = (core.now_utc().astimezone(NT.IST) + dt.timedelta(days=1)).date(); before = sent()
     stamped = all(str(core.S(k) or "")[:10] == day.isoformat() for k in ("DIGEST_DAILY_SENT", "NEEDS_SENT"))      # RUL-U1g 3: read BEFORE the ticks - a tick that stamps and sends nothing never vouches for itself
     DG.tick(now=dt.datetime(day.year, day.month, day.day, 9, 5, tzinfo=NT.IST))

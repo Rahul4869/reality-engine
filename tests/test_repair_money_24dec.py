@@ -30,7 +30,7 @@ def test_without_room_in_the_month_it_waits(tight, monkeypatch):
     assert not BLD.request_build(STOPPED, "repair") and tight == [] and len(_rows("build_wait")) == 1 and not _rows("repair_back") and BLD._month_repairs() == 0
 
 def test_never_above_the_cap(tight, monkeypatch):
-    with monkeypatch.context() as m: m.setattr(G, "monthly_cap_reached", lambda *a, **k: True); assert not BLD.request_build(STOPPED, "repair") and tight == []
+    real = G.monthly_cap_reached; monkeypatch.setattr(G, "monthly_cap_reached", lambda *a, **k: True); assert not BLD.request_build(STOPPED, "repair") and tight == []; monkeypatch.setattr(G, "monthly_cap_reached", real)
     cap = G.cap_inr(); left = BLD.est_inr() + 5; core.cost("clips", "fal", 1, (cap - left) / core.S("USD_INR", float), "ep1"); core.flush_costs()      # the month's money is nearly gone
     before = core.month_spend(); assert before <= cap
     for i in range(3): BLD.request_build(f"{STOPPED} {i}", "repair")

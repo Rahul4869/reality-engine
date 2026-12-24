@@ -138,14 +138,14 @@ def old_stories(monkeypatch):
     monkeypatch.setattr(ST, "first_list", lambda: [ST.read(x) | {"id": x["id"]} for x in json.loads(ST._file("first_old.json"))["stories"]])
     monkeypatch.setattr(ST, "cast", lambda: [dict(c, file="old/" + c["file"]) for c in json.loads(ST._file(os.path.join("cast", "old", "cast.json")))["figures"]])
 
-OLD_SHIPPED = {**OLD_ROADS, "PUBLIC_GAP_H": "4"}      # what stood in core.DEFAULTS before update 2 shipped the story road (24 Dec 2026)
-OLD_SHIPPED_FILES = {f"test_{x}.py" for x in ("evenjan_23dec", "format_c", "g2b_hit_23dec", "google_balance_22dec", "hitjoin_22dec", "joinb", "onepr_g", "ow6_bill", "p1_credit", "p1_share", "patch2_shipped_s2", "patch2_whole", "s1e_hears", "s1z_fit",
+SHIPPED_BEFORE = {**OLD_ROADS, "PUBLIC_GAP_H": "4"}      # what stood in core.DEFAULTS before update 2 shipped the story road (24 Dec 2026)
+SHIPPED_BEFORE_FILES = {f"test_{x}.py" for x in ("evenjan_23dec", "format_c", "g2b_hit_23dec", "google_balance_22dec", "hitjoin_22dec", "joinb", "onepr_g", "ow6_bill", "p1_credit", "p1_share", "patch2_shipped_s2", "patch2_whole", "s1e_hears", "s1z_fit",
                                                   "slate_back_22dec", "tools_partb_money", "v12_b10", "v12_drawn_b", "v12_floor_his_word", "v12_money", "v12_opening_e2e", "v12_v5_9", "v91_flaky_root")}
 @pytest.fixture(autouse=True)
 def old_shipped(monkeypatch):
     """The older files that open a Sheet of their own, as it ships: the older road's figures are what they pin. What ships today has its own tests (test_story_write.py, test_freemotion.py, test_follow1_title.py)."""
-    if os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0]) in OLD_SHIPPED_FILES:
-        for k, v in OLD_SHIPPED.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
+    if os.path.basename(os.environ.get("PYTEST_CURRENT_TEST", "").split("::")[0]) in SHIPPED_BEFORE_FILES:
+        for k, v in SHIPPED_BEFORE.items(): monkeypatch.setitem(core.DEFAULTS, k, (v, *core.DEFAULTS[k][1:]))
 
 @pytest.fixture(autouse=True)
 def fresh_store(tmp_path):
