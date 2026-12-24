@@ -109,7 +109,7 @@ def film(st, v, pl, got, ep, wd):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}."""
     from whatifs import shorts2 as SH, shortab as AB, specials as SP
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
-    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); mst = AB.master(snd, units)
+    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB); SS.loud(snd); mst = AB.master(snd, units)
     ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4)

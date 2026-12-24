@@ -86,3 +86,8 @@ def test_the_hourly_job_starts_for_the_shelf_and_fills_it(road, monkeypatch):
     assert PP.run(check_only=True) == "yes" and PP.run()["ahead"]["written"] == 3 and PP.run(check_only=True) == "no"
 
 def test_the_memory_reaches_back_four_months(): assert ST.PAST_N >= 120
+
+def test_half_the_shelf_is_filled_before_the_first_films_are_read():
+    """Stories written before any film is out know nothing of what viewers did: 30 wait at first, the desk sets the cell to 60 when the first films have been read."""
+    from whatifs import core
+    assert core.DEFAULTS["STORY_AHEAD_N"][0] == "30"
