@@ -1,4 +1,4 @@
-Create branch duet/job62-rows from origin/desk/update2-24dec (Duet Job 62). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. Model Opus. Stop at USD 200, or on 26 Dec 18:00 UTC. Ask nobody anything: the owner has said yes to every test and install this job needs. Where this text is silent, take the safer way and say so in the report. Push after each part.
+Create branch duet/job62-rows from origin/desk/joins4-24dec (Duet Job 62). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. Model Opus. Stop at USD 200, or on 26 Dec 18:00 UTC. Ask nobody anything: the owner has said yes to every test and install this job needs. Where this text is silent, take the safer way and say so in the report. Push after each part.
 
 WHY: from 31 December the pipeline runs for years with nobody watching. Eight parts, each alone: a test first, seen red, then the least code. If your test is green on the base, the fault is not there: say so, leave the code. Offline, stand-ins only, no paid call (WI_FAKE=1). One commit a part.
 

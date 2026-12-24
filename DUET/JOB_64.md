@@ -1,4 +1,4 @@
-Create branch duet/job64-true-words from origin/desk/update2-24dec (Duet Job 64; it follows Job 62 in the same Task). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. The money stop of the whole Task stands in Job 62 and is not raised by this one. Ask nobody anything. Push after each part.
+Create branch duet/job64-true-words from origin/desk/joins4-24dec (Duet Job 64; it follows Job 62 in the same Task). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. The money stop of the whole Task stands in Job 62 and is not raised by this one. Ask nobody anything. Push after each part.
 
 WHY: the owner reads only what the pipeline sends him. An outside reader lived two pretend months (24 Dec) and found words that were false, late or said again and again. Five parts, each alone: a test first, seen red, then the least code. Green on the base = the fault is not there: say so, leave the code. Offline, stand-ins only (WI_FAKE=1).
 
