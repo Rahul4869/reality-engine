@@ -791,7 +791,7 @@ def _produce_slot(eps):
         if kind == "money" and S("BUDGET_MAIL_MONTH") != mk:
             G.cap_reached_tell(why)      # hook (the tools join part B, W5): the alarm carries the budget card's one tap, never a trip to the Sheet
         elif kind == "other":                                                # his count met ('count') sends nothing: it is logged above
-            NT.mail("pipeline_stop", "New videos not started", dedupe_key=f"pipeline_stop|start|{mk}|{hashlib.sha1(str(why).encode()).hexdigest()[:8]}",
+            NT.mail("pipeline_stop", "New videos not started", dedupe_key=f"pipeline_stop|start|{mk}|{hashlib.sha1(re.sub(r'[\d,.]+', '#', str(why)).encode()).hexdigest()[:8]}",
                     html=f"<p>New videos are not started: {_html.escape(str(why)[:300], quote=False)}.</p><p>Videos already made still publish; new videos start again by themselves once this clears.</p>")
         return None
     try: ok_m, why_m = MT.room("produce")                       # PR10: a long video starts only when the month's machine time carries it and keeps the clock's share

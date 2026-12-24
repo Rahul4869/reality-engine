@@ -217,14 +217,14 @@ def _decision(r):
     the time is always whole - a default too long for the row (LIST_DESC) is shortened at a word, with "...", never the time."""
     from whatifs import notify as NT
     d = str(r.get("default_action") or "it waits for your tap"); at = _hhmm(NT.deadline(r))
-    if NT.overdue(r): return (f"CARD|{r['id']}", NT.name(r.get("kind")), "Its time ended: " + d[:LIST_DESC - 16].rstrip(" ,;:-"))      # DASH1 L (4): never a past time as if it were ahead
-    if not at: return (f"CARD|{r['id']}", NT.name(r.get("kind")), d)
+    if NT.overdue(r): return (f"CARD|{r['id']}", NT.headline(r), "Its time ended: " + d[:LIST_DESC - 16].rstrip(" ,;:-"))      # DASH1 L (4): never a past time as if it were ahead
+    if not at: return (f"CARD|{r['id']}", NT.headline(r), d)
     tail = f" at {at}"; room = LIST_DESC - len(tail)
     if len(d) > room:
         c = d[:room - 3]
         if d[room - 3:room - 2] != " ": c = c.rsplit(" ", 1)[0]
         d = c.rstrip(" ,;:-") + "..."
-    return (f"CARD|{r['id']}", NT.name(r.get("kind")), d + tail)
+    return (f"CARD|{r['id']}", NT.headline(r), d + tail)
 
 def _decisions():
     from whatifs import notify as NT
@@ -264,14 +264,14 @@ def _push_alarm(row, now):
 def _alarm_list(rows):
     """Alarms as list rows: each opens its own card, with its buttons (WhatsApp takes ten)."""
     from whatifs import notify as NT
-    return [(f"CARD|{r['id']}", NT.name(r.get("kind")), "") for r in rows[:10]]
+    return [(f"CARD|{r['id']}", NT.headline(r), "") for r in rows[:10]]
 
 def _push_alarms(rows, now):
     """DESK Q1 (22 Dec 2026; his items 570, 638): several alarms as ONE message - how many, then each by its name and its first sentence. Inside the window a
     list (a row opens its card); outside it the template, whose "Open" brings the same list. Like `_push_alarm` it reads no quiet hours, no cap and no lever."""
     from whatifs import notify as NT
     shown = rows[:10]; room = 600 // len(shown) - 30
-    said = [f"{NT.name(r.get('kind'))}: {(NT.phone_lines(r.get('text'), 1, room)[0] or ['-'])[0]}" for r in shown]
+    said = [f"{NT.headline(r)}: {(NT.phone_lines(r.get('text'), 1, room)[0] or ['-'])[0]}" for r in shown]
     text = f"{len(rows)} alarms: " + " ".join(f"{i}. {s}" for i, s in enumerate(said, start=1)) + (f" And {len(rows) - 10} more on the dashboard." if len(rows) > 10 else "")
     if in_window(now): return send_list(text, "Open", _alarm_list(rows), kind="alarm", now=now)
     return send_open(OPEN_LABELS["alarm"], text, "OPEN|alarms", kind="alarm", now=now)

@@ -69,3 +69,160 @@ def test_every_other_end_is_green_and_he_hears_of_it_only_when_a_film_is_lost(jo
     if stop == "the engine is paused": monkeypatch.setattr(manage, "paused", lambda *a, **k: True)
     if stop == "no time is left": monkeypatch.setattr(SH, "time_left_min", lambda *a: 3.0)
     r = go(); assert not r["ok"] and not job.exists() and [c["dedupe_key"] for c in CARDS("slot_skipped")] == ([f"special|lost|{card}"] if card else []), (r, CARDS())
+
+
+# ------------------------------------------------------------------ 2: one matter, one card
+import time_machine
+from tests.test_v12_owner import _alarms_told, _mailbox, _window, _wire
+T0 = dt.datetime(2026, 12, 25, 4, 0, tzinfo=dt.timezone.utc)      # Fri 25 Dec, 9:30 in the morning, India time
+at = lambda h: time_machine.travel(T0 + H(h), tick=False)
+WRONG = "pipeline_stop|channel_same"; SAID = "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in."
+
+@pytest.fixture
+def his(monkeypatch, setting):
+    """What reaches him, recorded: the pushes and the mails. No question of the pipeline's own stands open."""
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("PHONE_SHAPE_ON", "TRUE")): setting(k, v)
+    b = _wire(monkeypatch); m = _mailbox(monkeypatch); _window(False); return type("His", (), {"pushes": b, "mails": m, "say": staticmethod(lambda: json.dumps(b[-1]) if b else "")})
+
+def _day_by_day(days, stands, key=WRONG, text=SAID, every=6):
+    """The detector fires at every tick while the matter lasts; the tick's own round of the alarms runs behind it. Returns the hours at which he was pushed."""
+    got = []
+    for h in range(0, days * 24, every):
+        with at(h):
+            n = len(_alarms_told())
+            if stands(h): NT.send("pipeline_stop", text, tier="now", urgent=True, dedupe_key=key)
+            else: NT.close_key(key, "it is over")
+            NT.alarm_retry()
+            if len(_alarms_told()) > n: got.append(h)
+    return got
+
+def test_a_stop_that_lasts_a_month_is_one_push_one_reminder_after_three_days_and_one_a_week(his):
+    got = _day_by_day(30, lambda h: True); days = [round(h / 24) for h in got]
+    assert days == [0, 3, 10, 17, 24] and len(his.mails) == 1 and len(CARDS("pipeline_stop")) == 1 and int(CARDS("pipeline_stop")[0]["count"]) == 120, (days, his.mails)
+
+def test_it_closes_by_itself_and_the_next_stop_is_a_new_one_told_at_once(his):
+    got = _day_by_day(8, lambda h: h < 30 or h >= 120); a, b = CARDS("pipeline_stop")
+    assert got == [0, 120] and a["status"] == "ANSWERED" and a["answer"].startswith("done: ") and b["status"] == "OPEN", (got, a, b)
+
+def test_what_he_has_seen_does_not_come_back_the_next_tick_as_a_new_card(his):
+    with at(0): NT.answer(NT.send("pipeline_stop", SAID, dedupe_key=WRONG), "SEEN")
+    for h in (6, 12, 30, 48, 66):
+        with at(h): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); NT.alarm_retry()
+    assert len(his.pushes) == 1 and len(his.mails) == 1 and [c["status"] for c in CARDS("pipeline_stop")] == ["ANSWERED"], CARDS()
+    with at(73): NT.send("pipeline_stop", SAID, dedupe_key=WRONG)
+    c, = CARDS("pipeline_stop"); assert c["status"] == "OPEN" and len(his.pushes) == 2 and "since" in his.say()      # it still lasts: the reminder, on the same card
+    with at(74): NT.answer(c["id"], "SEEN")
+    with at(74 + 24 * 5): NT.send("pipeline_stop", SAID, dedupe_key=WRONG)      # nobody fired for days: the matter was over, this is another stop
+    assert len(CARDS("pipeline_stop")) == 2 and len(his.pushes) == 3
+
+def test_a_stop_that_is_mailed_by_its_sender_is_mailed_no_more_often_than_it_is_said(his, setting):
+    from whatifs import episode as EP
+    for d in range(12):
+        with at(24 * d): EP._preflight_mail("the image key is missing"); NT.alarm_retry()
+    assert len(CARDS("pipeline_stop")) == 1 and len(_alarms_told()) == 3 and len(his.mails) == 3, (his.mails, len(_alarms_told()))
+
+def test_new_videos_not_started_is_one_matter_whatever_the_figures_in_its_reason(his, monkeypatch, setting):
+    from whatifs import manage as MG, publicdoor as PD, episode as EP
+    n = [100]; monkeypatch.setattr(PD, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(G, "can_start_episode", lambda *a, **k: (False, f"the reserve holds Rs {n[0]:,}")); monkeypatch.setattr(G, "start_reason", lambda why: "other")
+    monkeypatch.setattr(MG, "audit_gate", lambda eps: (True, "")); src = open(MG.__file__, encoding="utf-8").read()
+    k = [m for m in re.findall(r'pipeline_stop\|start\|[^\n]+', src)]; assert k and "\\d" in k[0], k      # the figures leave the key before it is made
+
+SENDERS = lambda: {(os.path.basename(p), m) for p in __import__("glob").glob("whatifs/**/*.py", recursive=True) + ["tools/repair.py"]
+                   for m in re.findall(r'dedupe_key=f?"((?:pipeline_stop\||norow\||upbad\||upunknown\|)[^"{]*)', open(p, encoding="utf-8").read())}
+
+def test_every_stop_has_its_own_name_and_says_what_goes_on_and_only_a_full_stop_is_called_production_stopped():
+    from whatifs import builds, silence, release
+    keys = {m for _p, m in SENDERS()} | {builds.REFUSED_KEY + "special.yml", silence.KEY, release.WAIT_KEY + "2026-12-25T00:00:00Z", "pipeline_stop|stall|never"} | {f"pipeline_stop|channel_{w}" for w in ("same", "none", "unnamed", "stranger")}
+    assert len(keys) >= 18, keys
+    for k in sorted(keys):
+        s = NT.stand({"kind": "pipeline_stop", "dedupe_key": k, "text": "x"}); head = NT.headline({"kind": "pipeline_stop", "dedupe_key": k})
+        assert s and len(head) <= 24 and (head == "Production stopped") == k.startswith("pipeline_stop|films_wait|"), (k, head)
+        assert s[2] or k.startswith(("pipeline_stop|films_wait|", "pipeline_stop|silence", "pipeline_stop|main|")), k      # these three say it in their own words
+    assert NT.name("pipeline_stop") != "Production stopped" and NT.headline({"kind": "kids_flag"}) == NT.name("kids_flag")
+
+def test_a_stop_of_one_part_says_so_on_every_screen(his):
+    from whatifs import dash as D, plain as PL, wa as WA
+    with at(0): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); c, = CARDS("pipeline_stop")
+    shown = [his.say(), NT.phone(c), json.dumps(PL.words(c)), json.dumps(D._need_row(c)), json.dumps(WA._alarm_list([c])), NT._email_body(c)]
+    assert all("Production stopped" not in x and "no new videos are made" not in x for x in shown), shown
+    assert all("films are still made" in x for x in shown[:4] + shown[5:]) and "Films wait to go up" in shown[0] and "Films wait to go up" in shown[4], shown
+
+@pytest.fixture
+def quiet_brief(his, monkeypatch):
+    """The morning message with no other card open; its mail's subject as his inbox shows it."""
+    from whatifs import digests as DG, publish as PUB
+    subj = []; monkeypatch.setattr(PUB, "email", lambda s, h, kind="essential": subj.append((PUB.email_mime("x@example.com", s, h)["Subject"], h)) or True)
+    monkeypatch.setattr("whatifs.dash.low_rows", lambda: [])
+    return type("B", (), {"subj": subj, "send": staticmethod(lambda kind="daily", now=None: DG.send(kind, now=now) and subj[-1]), "head": staticmethod(DG.head)})
+
+@pytest.mark.parametrize("kind", ["daily", "weekly"])
+def test_no_brief_says_no_action_needed_while_a_card_waits_for_him_and_it_names_that_card_first(quiet_brief, kind):
+    b = quiet_brief
+    with at(0): s, _h = b.send(kind); assert s == f"[Reality Engine] No action needed: {kind} brief" and "Needs you: 0" in b.head(kind)
+    with at(1): NT.send("pipeline_stop", SAID, dedupe_key=WRONG)
+    with at(2):
+        s, h = b.send(kind); assert "No action" not in s and s == f"[Reality Engine] Needs you: Films wait to go up - {kind} brief", s
+        top = b.head(kind).splitlines(); assert "Needs you: 1" in top[1] and "Films wait to go up" in top[1], top      # right under the date, before every figure
+        assert ">Needs you<" in PUBH(s, h) and "No action" not in PUBH(s, h)
+
+def PUBH(s, h):
+    from whatifs import publish as PUB
+    return PUB.email_html(s.replace("[Reality Engine] ", ""), h)
+
+def test_the_digest_too_and_the_page_too(quiet_brief, his):
+    from whatifs import dash as D
+    with at(0): NT.digest(force=True); assert "No action needed: Fri 25 Dec digest" in quiet_brief.subj[-1][0]
+    with at(1): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); NT.digest(force=True); assert "Needs you: Films wait to go up - Fri 25 Dec digest" in quiet_brief.subj[-1][0], quiet_brief.subj[-1][0]
+    n, = D._needs_list(True); assert n["title"] == "Films wait to go up" and n["verbs"] and "films are still made" in n["leave"]      # it stands in "Needs you", never under "Nothing needs you"
+
+def test_the_first_line_of_the_page_names_the_card_that_waits_and_a_young_alarm_is_no_problem(his, monkeypatch, setting, tmp_path):
+    from whatifs import dash as D
+    from tests.test_v12_owner_face import _render
+    monkeypatch.setattr("whatifs.dash.low_rows", lambda: []); monkeypatch.setattr("whatifs.settle.settled", lambda row: "")
+    def home(name, **over): h = _render(dict(json.loads(json.dumps(D.build_snapshot(), default=str)), health={"last_runs": [{"ok": True, "wf": "tick", "ago": "1 h"}], "expiring": [], "read": "ok"}, balances={"rows": []}, **over), tmp_path, name)["home"]; return re.sub(r"<[^>]+>", " ", h)
+    with at(0): NT.send("org_watchdog", "The pipeline's own watchdog has not run for 13 hours.", dedupe_key="org_watchdog|x"); h = home("young"); assert "PROBLEM" not in h and "has not run for 13 hours" in h, h[:600]      # on the page, never as a fault of the whole
+    with at(1): NT.send("expiry", "Your key ends on 3 Jan.", [("Done", "RENEWED")], dedupe_key="expiry|x|3"); h = home("asks"); assert "NEEDS YOU" in h and "First: Something expires soon" in h, h[:600]
+    with at(2): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); h = home("stop"); assert "PROBLEM" in h and "Films wait to go up - read it below" in h and "Nothing needs you" not in h and "Production stopped" not in h, h[:600]
+
+def test_a_stop_that_asks_nothing_of_him_is_not_counted_as_needing_him(quiet_brief):
+    with at(0): NT.send("pipeline_stop", "2 finished Shorts have waited for more than a day. Nothing for you to do.", default="they are sent again by themselves", dedupe_key="pipeline_stop|films_wait|2026-12-24T00:00:00Z")
+    with at(1): assert NT.waiting() == [] and "No action needed" in quiet_brief.send()[0] and "Production stopped" in quiet_brief.head()
+
+def test_the_evening_list_is_not_a_second_push_of_an_alarm(his):
+    from whatifs import digests as DG
+    with at(9): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); n = len(his.pushes)
+    for h in (9.1, 33, 57, 81):
+        with at(h): DG.needs_tick()
+    assert len(his.pushes) == n
+
+
+# ------------------------------------------------------------------ 3: what heals by itself within a day is no push
+HEALS = {"the watchdog": ("org_watchdog", "org_watchdog|x", "The watchdog has not run for 13 hours."), "the outside clock": ("pipeline_stop", "pipeline_stop|clock_silent", "The outside clock has stood still for 2 hours."),
+         "GitHub is mute": ("pipeline_stop", "pipeline_stop|github|special.yml", "GitHub did not answer when it was asked to start the job."), "YouTube is mute": ("pipeline_stop", "pipeline_stop|channel_mute", "A finished film waits because YouTube did not say.")}
+
+@pytest.mark.parametrize("what", HEALS)
+def test_what_heals_within_a_day_stands_on_the_dashboard_only(his, monkeypatch, what):
+    from whatifs import dash as D, digests as DG
+    k, key, text = HEALS[what]; monkeypatch.setattr("whatifs.settle.settled", lambda row: "")
+    with at(0): NT.send(k, text, tier="now", urgent=True, dedupe_key=key); c, = CARDS(k); assert his.pushes == his.mails == [] and [a["id"] for a in D._alarms(True)] == [c["id"]], (his.pushes, his.mails)
+    for h in (3, 12, 23):
+        with at(h): NT.send(k, text, tier="now", urgent=True, dedupe_key=key); NT.alarm_retry(); assert not [r for r in NT.waiting()] and text[:20] not in DG.head()
+    assert his.pushes == his.mails == [] and len(CARDS(k)) == 1
+    with at(24.5): NT.alarm_retry()
+    assert len(his.pushes) == len(his.mails) == 1 and CARDS(k)[0]["delivered_at"], his.mails      # it still stands after a day: now he hears of it, once
+    with at(25): NT.alarm_retry(); assert len(his.pushes) == len(his.mails) == 1
+
+def test_one_that_healed_never_reached_him(his):
+    with at(0): NT.send("pipeline_stop", HEALS["GitHub is mute"][2], dedupe_key="pipeline_stop|github|special.yml")
+    with at(9): NT.close_key("pipeline_stop|github|special.yml", "GitHub accepted the start")
+    with at(30): NT.alarm_retry()
+    assert his.pushes == his.mails == []
+
+def test_a_refusal_that_follows_the_silence_is_said_at_once_and_so_is_everything_that_needs_his_hand(his):
+    with at(0): NT.send("pipeline_stop", HEALS["GitHub is mute"][2], dedupe_key="pipeline_stop|github|special.yml")
+    with at(2): NT.send("pipeline_stop", "GitHub refused to start the job (it answered 401).", dedupe_key="pipeline_stop|github|special.yml")
+    assert len(his.pushes) == len(his.mails) == 1 and "401" in his.say() and len(CARDS("pipeline_stop")) == 1
+    n = 1
+    for k, key in (("money_stop", "money_stop|2026-12"), ("uploads_private", "uploads_private|x"), ("pipeline_stop", "pipeline_stop|yt_signin"), ("pipeline_stop", "pipeline_stop|wrong_channel"), ("policy", "policy|x"), ("risk_lock", "risk_lock|x")):
+        with at(3): NT.send(k, "Something only he can do.", dedupe_key=key)
+        n += 1; assert len(his.pushes) == len(his.mails) == n, key
