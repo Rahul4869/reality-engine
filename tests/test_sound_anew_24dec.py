@@ -72,7 +72,7 @@ def test_a_real_film_put_together_twice_has_the_same_picture_and_another_sound(t
     x = np.concatenate([(np.sin(np.arange(int(VO.SR * 0.8)) / 20) * 0.3).astype(np.float32), np.zeros(int(VO.SR * (v["seconds"] - 0.8)), np.float32)]); v["wav"] = str(wd / "voice.wav"); VO._write_wav(v["wav"], x, VO.SR)
     clips = []
     for i in range(n): clips.append(str(wd / f"c{i}.mp4")); subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", f"testsrc2=size=216x384:rate=30:duration=2.6,hue=h={i * 20}", "-pix_fmt", "yuv420p", clips[-1]], check=True, timeout=120)
-    a = STR.film(st, v, pl, {"clips": clips, "pictures": [], "by_code": []}, ID, str(wd)); fid = LAD.keep(ID, str(wd), ST.script(st), pl, v["timeline"])
+    a = STR.film(st, v, pl, {"clips": clips, "pictures": clips, "by_code": []}, ID, str(wd)); fid = LAD.keep(ID, str(wd), ST.script(st), pl, v["timeline"])
     row = {"ts": core.iso(), "id": ID, "kind": "short", "title": st["title"], "format": "D", "status": "HELD", "made": core.iso(), "file": "drive:old", "slate": "story:" + st["id"]}; core.store().append("Specials", [row]); LAD.enter(row, footage=fid)
     quiet = copy.deepcopy(st)
     for b in quiet["beats"]: b["sound"]["hits"] = []

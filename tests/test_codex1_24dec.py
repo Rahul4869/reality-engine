@@ -224,7 +224,7 @@ def test_a_batch_nobody_asks_for_again_still_reaches_the_books(batch):
 # ------------------------------------------------------------------ 8. a restarted trial knows what its voice cost
 def test_a_broken_trial_counts_its_voice_when_it_starts_again(monkeypatch, setting):
     from whatifs import governor as G
-    core.store().append("Specials", [{"id": "SH1", "slate": "story:shoes"}]); monkeypatch.setattr(G, "trial_row", lambda r: True)
+    core.store().append("Specials", [{"id": "SH1", "slate": "story:shoes"}]); monkeypatch.setattr(G, "trial_row", lambda r, *a: True)
     fresh = G.trial_starts(); G._TRIAL.clear()
     core.cost("eleven_tts", "fal", 500, 0.2, "SH1|short"); core.cost("image", "fal", 1, 0.1, "SH1"); core.cost("image", "fal", 1, 0.1, "SH10"); core.flush_costs(); core.refresh_spend()
     assert fresh - G.trial_starts() == pytest.approx(0.3 * core.S("USD_INR", float), abs=0.05)
@@ -268,12 +268,12 @@ def test_a_letter_needs_only_one_road(monkeypatch, setting):
 
 def test_the_letter_never_holds_a_key_that_opens_his_channel_or_his_sheet(monkeypatch, setting):
     """Help desk 4, 24 Dec 2026: the outside account could start jobs; with the main Google key in the letter, whoever gets into it would own the channel and the Sheet. The mail road has a key that sends mail and does nothing else."""
-    relay = base64.b64encode(bytes(range(32))).decode(); setting("OPERATOR_EMAIL", "him@example.com"); wide = {"G_REFRESH": "main-key-0001", "G_REFRESH_YT": "channel-key-0002", "G_REFRESH_DRIVE": "drive-key-0003"}
+    relay = base64.b64encode(bytes(range(32))).decode(); setting("OPERATOR_EMAIL", "him@example.com"); wide = {"G_REFRESH": "main-1", "G_REFRESH_YT": "channel-2", "G_REFRESH_DRIVE": "drive-3"}
     for k, v in {"WA_RELAY_KEY": relay, "WA_PHONE_ID": "1", "WA_TOKEN": "wa-1", "OWNER_WA": "2", "G_CLIENT_ID": "cid", "G_CLIENT_KEY": "ck", **wide}.items(): monkeypatch.setenv(k, v)
     monkeypatch.delenv("G_REFRESH_MAIL", raising=False); kv = _KV(at=_ago(0.1), seen="runs"); monkeypatch.setattr(DS, "_kv", lambda: kv); CT.clock_check(); l = DS.decrypt(json.loads(kv.v["wd_letter"]))
     assert l["wa"] and not l.get("mail") and not any(v in json.dumps(l) for v in wide.values())
-    monkeypatch.setenv("G_REFRESH_MAIL", "mail-key-0004"); CT.clock_check(); l = DS.decrypt(json.loads(kv.v["wd_letter"]))      # the key is there now: a new letter
-    assert "mail-key-0004" in json.dumps(l["mail"]) and not any(v in json.dumps(l) for v in wide.values())
+    monkeypatch.setenv("G_REFRESH_MAIL", "mail-4"); CT.clock_check(); l = DS.decrypt(json.loads(kv.v["wd_letter"]))      # the key is there now: a new letter
+    assert "mail-4" in json.dumps(l["mail"]) and not any(v in json.dumps(l) for v in wide.values())
     for k in ("WA_TOKEN", "WA_PHONE_ID", "G_REFRESH_MAIL"): monkeypatch.delenv(k)
     kv = _KV(at=_ago(0.1), seen="runs"); core.set_setting("CLOCK_LETTER_SHA", ""); monkeypatch.setattr(DS, "_kv", lambda: kv); CT.clock_check(); assert kv.puts == []      # no road at all: no letter
 

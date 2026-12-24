@@ -48,7 +48,8 @@ def test_the_machine_goes_when_nobody_asks(film):
 JOB = """
 import json, os, sys, time
 sys.path.insert(0, {root!r}); os.environ["WI_FAKE"] = "1"
-from whatifs import freemotion as FM
+from whatifs import core, freemotion as FM
+core.DEFAULTS["FREE_MOTION_ON"] = ("TRUE", "")      # the job of its own reads what ships, and the free machines ship switched off (24 Dec 2026)
 env = json.loads({env!r}); FM._env = lambda: env; FM._py = lambda: sys.executable; os.environ.update({keys!r}); FM.WAIT_S = dict(scene={wait}, edit={wait}, clip={wait})
 f = FM.Film("SHCRASH", {wd!r}, 4.0); r = f.pictures([{job!r}]); print("HAVE", r["ok"], flush=True)
 {then}

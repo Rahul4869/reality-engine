@@ -6,7 +6,7 @@
 # a ready film with a measured record behind it. (5) Every day the promises of CHECKS are held against the store, the videos and his messages.
 #   python tools/livesim.py --life a [--days 70] [--money before|after] [--ref <git ref>] [--out <file>] | --life all --out DUET | --life s
 from __future__ import annotations
-import argparse, calendar, collections, copy, heapq, io, json, os, re, shutil, subprocess, sys, tempfile, traceback
+import base64, argparse, calendar, collections, copy, heapq, io, json, os, re, shutil, subprocess, sys, tempfile, traceback
 import threading, queue, concurrent.futures, socket, ssl, select, signal, random, uuid, email, http.client      # their own clock is bound here, before the life's
 import time as _time
 import datetime as _dt
@@ -87,7 +87,6 @@ def CLOCK_time(): return CLOCK.now()
 TICKS = """0011 0749 1716 2344|0657 1601 2235|0325 1139 1903 2344|0628 1449 2059|0131 0940 2158|0552 1727|0131 1021 2005|0245 1212 2151|0403 1343 2236|0411 1329 2113|0233 1054 1907|0134 1030 2337|1549|1345|1627|0859 1752|0050 0855 1753 2357|0711 1632 2253|0409 1603|0456 1630|0203 1439|0537 2223|1144|0544 2157|0932|0117 1617|1257|0626 1730 2331|0328 1025 1651 2105|0025 0549 1228 1750 2149|0109 0652 1304 1732 2028 2322|0215 0840 1510 1931 2242|0157 0842 1849""".split("|")
 SPECIALS = "2212 1847 1846 1914 1917 2219 1915 1948 1940 1840".split()      # cron 14:40
 LEARNS = "1923 1524 1508 1555 1600 1936 1530 1659 1717 1629".split()         # cron 09:41
-PREPRODS = "0123 0852 1856|0202 0852 1318 2222|0823 1821".split("|")          # cron every hour at :17
 WEEKLY, MONTHLY = "1307", "1315"                                             # trends (Mondays), brief (the 1st)
 KEEPS, AHEAD = {1: "2012", 15: "2226"}, "0940"                                # Keep Alive (cron 03:00: its hours of 1 and 15 Dec 2026), Look Ahead (cron 02:40 on the 3rd: it has not run yet, the hour is a guess)
 BACKUP_MIN = 50                                                              # --backup: the watchdog's repository_dispatch, every 50 minutes (29 a day on 21 Dec 2026)
@@ -104,7 +103,7 @@ def env_of(Y, job):
     for e in [Y.get("env")] + [J_.get("env")] + [s.get("env") for s in J_.get("steps") or []]:
         for k, v in (e or {}).items():
             v = str(v)
-            if "secrets." in v or "vars." in v or "github.token" in v: out[k] = "stand-in-" + k.lower().replace("_", "-")
+            if "secrets." in v or "vars." in v or "github.token" in v: out[k] = base64.b64encode(bytes(range(32))).decode() if k == "WA_RELAY_KEY" else "stand-in-" + k.lower().replace("_", "-")
             elif "${{" not in v: out[k] = v
     return out
 
@@ -204,7 +203,6 @@ class Life:
             if self.backup:
                 for k in range(86400 // (BACKUP_MIN * 60)): self.put(t0 + 600 + k * BACKUP_MIN * 60, self.start_run, "pipeline.yml", "repository_dispatch", {})
             self.put(hm(SPECIALS[d % len(SPECIALS)]), self.start_run, "special.yml", "schedule", {}); self.put(hm(LEARNS[d % len(LEARNS)]), self.start_run, "learn.yml", "schedule", {})
-            for x in PREPRODS[d % len(PREPRODS)].split(): self.put(hm(x), self.start_run, "preprod.yml", "schedule", {})
             if D.weekday() == 0: self.put(hm(WEEKLY), self.start_run, "trends.yml", "schedule", {})
             if D.day == 1: self.put(hm(MONTHLY), self.start_run, "brief.yml", "schedule", {})
             if D.day in KEEPS: self.put(hm(KEEPS[D.day]), self.start_run, "keepalive.yml", "schedule", {})

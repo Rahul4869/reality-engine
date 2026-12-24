@@ -1,6 +1,6 @@
 """Help desk 3 ruling 8.3 (19 Dec 2026; his item 892: the code is PUBLIC through January 2027): ONE read of the code's visibility on GitHub feeds
 both the machine count (F1: GitHub's standard machines cost nothing for a public repository - docs.github.com, GitHub-hosted runners reference:
-"free and unlimited on public repositories") and the GitHub cell of his one tap (Rs 250 public, Rs 2,790 private; the cap cells Rs 13,250 / 10,710:
+"free and unlimited on public repositories") and the GitHub cell of his one tap (Rs 250 public, Rs 2,000 private; the cap cells Rs 13,250 / 11,500:
 Rs 13,500 less it). Unread counts as private, the careful side. After his tap the cells follow a flip by themselves, never a figure typed by hand.
 Fake mode, no keys, no network."""
 import datetime as dt, json
@@ -11,7 +11,7 @@ SINCE = core.parse_iso("2026-12-01T00:00:00Z")
 HIS = (("PAUSED", "TRUE"), ("BUDGET_FLOOR_INR", "6375"), ("BUDGET_CEILING_INR", "6375"), ("MONTH_CAP_OVERRIDES", "2026-12=7775,2027-01=9260"),
        ("CLAUDE_CREDIT_LINES", "24.68 2026-12-05 2026-12-09; 200.0 2026-12-13 2027-01-10"))
 PUBLIC = {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "250", "BUDGET_FLOOR_INR": "13250", "BUDGET_CEILING_INR": "13250", "ELEVEN_MONTH_USD": "20"}
-PRIVATE = {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2790", "BUDGET_FLOOR_INR": "10710", "BUDGET_CEILING_INR": "10710", "ELEVEN_MONTH_USD": "20"}
+PRIVATE = {"BUDGET_ALL_IN_INR": "13500", "GITHUB_MONTH_MOST_INR": "2000", "BUDGET_FLOOR_INR": "11500", "BUDGET_CEILING_INR": "11500", "ELEVEN_MONTH_USD": "20"}
 
 
 def _job(mins, slim=False):
@@ -77,28 +77,28 @@ def test_the_tap_writes_the_cells_of_the_read(sheet):
 
 
 @pytest.mark.parametrize("vis", ["private", ""])
-def test_private_or_unread_the_tap_writes_2790_and_10710(sheet, vis):
+def test_private_or_unread_the_tap_writes_2000_and_11500(sheet, vis):
     _vis(vis); out = _tap(); c = _cells()
     assert all(c[k] == v for k, v in PRIVATE.items()), c
-    assert "From January: AI and services Rs 10,710, GitHub's machines at most Rs 2,790," in out and "13,250" not in out
+    assert "From January: AI and services Rs 11,500, GitHub's machines at most Rs 2,000," in out and "13,250" not in out
 
 
 def test_the_card_says_the_cells_of_the_read(sheet):
-    _vis("public"); assert "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250," in AI.card_text() and "10,710" not in AI.card_text()
-    _vis("private"); assert "From January: AI and services Rs 10,710, GitHub's machines at most Rs 2,790," in AI.card_text() and "13,250" not in AI.card_text()
+    _vis("public"); assert "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250," in AI.card_text() and "11,500" not in AI.card_text()
+    _vis("private"); assert "From January: AI and services Rs 11,500, GitHub's machines at most Rs 2,000," in AI.card_text() and "13,250" not in AI.card_text()
 
 
 def test_after_the_tap_the_cells_follow_a_flip_by_themselves_never_a_typed_figure(sheet):
     assert AI.follow() == ()                                                                          # before his tap nothing moves
-    _vis("private"); _tap(); assert _cells()["BUDGET_CEILING_INR"] == "10710"
+    _vis("private"); _tap(); assert _cells()["BUDGET_CEILING_INR"] == "11500"
     _vis("public"); AI.card(); c = _cells()
     assert all(c[k] == v for k, v in PUBLIC.items()), c                                               # the daily job: the cells follow the read
     _vis("private"); assert set(AI.follow()) == {"GITHUB_MONTH_MOST_INR", "BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"}
-    assert _cells()["BUDGET_CEILING_INR"] == "10710"
+    assert _cells()["BUDGET_CEILING_INR"] == "11500"
     core.set_setting("BUDGET_CEILING_INR", "9000"); _vis("public")
     assert AI.follow() == () and _cells()["BUDGET_CEILING_INR"] == "9000"                             # a figure typed by hand is never moved
     _vis(""); core.set_setting("BUDGET_CEILING_INR", "13250"); core.set_setting("BUDGET_FLOOR_INR", "13250"); core.set_setting("GITHUB_MONTH_MOST_INR", "250")
-    assert set(AI.follow()) == {"GITHUB_MONTH_MOST_INR", "BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"} and _cells()["BUDGET_CEILING_INR"] == "10710"   # unread: the careful side
+    assert set(AI.follow()) == {"GITHUB_MONTH_MOST_INR", "BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"} and _cells()["BUDGET_CEILING_INR"] == "11500"   # unread: the careful side
 
 
 def test_the_dashboard_line_names_the_read(sheet):
@@ -108,7 +108,7 @@ def test_the_dashboard_line_names_the_read(sheet):
     part = lambda: next(p for p in D._money()["parts"] if p["id"] == "github")
     assert "GitHub's machines at most Rs 250," in D._money()["all_in_line"] and "The code is public, so its standard machines cost nothing now." in part()["note"], part()
     _vis("private"); AI.follow()
-    assert "GitHub's machines at most Rs 2,790," in D._money()["all_in_line"] and "public" not in part()["note"], part()
+    assert "GitHub's machines at most Rs 2,000," in D._money()["all_in_line"] and "public" not in part()["note"], part()
 
 
 def test_the_cells_that_follow_the_read_are_named_in_public_without_their_figures(sheet, capsys):

@@ -78,7 +78,9 @@ def repo_public():
             v = str(j.get("visibility") or "").lower()
             if v not in ("public", "private") and isinstance(j.get("private"), bool): v = "private" if j["private"] else "public"
             if v in ("public", "private"):
-                if seen is not (v == "public"): set_setting("REPO_VISIBILITY", v)
+                if seen is not (v == "public"):
+                    if seen and v == "private": set_setting("REPO_PRIVATE_FROM", now_utc().strftime("%Y-%m-%d"))      # A10 (24 Dec 2026): GitHub's money is kept out for the private days only (allin._private_most)
+                    set_setting("REPO_VISIBILITY", v)
                 seen = v == "public"
             else: log("the code's visibility: GitHub's answer has no visibility - the last read stands", "WARN")
         except Exception as e: log(f"the code's visibility was not read ({scrub(e)[:100]}) - the last read stands", "WARN")
