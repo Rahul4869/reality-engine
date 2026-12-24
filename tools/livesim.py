@@ -24,6 +24,7 @@ def t_of(s):
 def clock_of(t): return REAL["datetime"].fromtimestamp(t, UTC).strftime("%Y-%m-%d %H:%M")
 START, END = at("2026-12-26T00:00"), at("2027-03-06T00:00")      # the life's first and last minute
 RESUME = at("2026-12-26T05:30")                                  # his one tap: Resume, 11:00 India time
+SHOPS = ("api.anthropic.com", "generativelanguage.googleapis.com", "queue.fal.run")      # who is paid for an answer
 BASE = 1000.0                                                    # monotonic at a job's start: a fresh machine
 
 
@@ -119,11 +120,12 @@ def child(conn, life, job, t, work, log_path, env):
     spent, last = collections.Counter(), [CLOCK.now()]
     def call(method, url, headers, body):
         hint = life.hint(method, url, body); f, fr = sys._getframe(1), []
+        if method == "POST" and url.split("/")[2] in SHOPS: hint["ep"] = F.film_of(f)
         while f is not None:                                    # where in the pipeline this question comes from: file:line, the innermost first
             n = f.f_globals.get("__name__", "")
             if n.startswith("whatifs."): fr.append(f"{n[8:]}:{f.f_lineno}")
             f = f.f_back
-        spent[next((x for x in fr if x.split(":")[0] not in ("core", "http")), "?")] += max(0.0, CLOCK.now() - last[0]); last[0] = CLOCK.now()      # what was waited since the question before
+        hint["at"] = next((x for x in fr if x.split(":")[0] not in ("core", "http")), "?"); spent[hint["at"]] += max(0.0, CLOCK.now() - last[0]); last[0] = CLOCK.now()      # what was waited since the question before
         if life.trace_on:
             print(f"TRACE {CLOCK.now() - CLOCK.t0:.0f} {method} {url[:90]} < {' < '.join(fr[:7])}")
         with lock:
@@ -175,6 +177,7 @@ class Life:
         self.kit = W.Kit(os.path.join(tempfile.gettempdir(), "livesim_kit_4")); self.world = W.World(self, self.kit, f"{seed}{name[0]}"); self.path = os.environ.get("PATH", "")
         self.workdir = os.path.join(self.dir, "base", "work"); os.makedirs(self.workdir, exist_ok=True)
         self.heap, self.seq, self.procs, self.busy, self.wait = [], 0, [], {}, {}; self.breaks = collections.OrderedDict(); self.lines = []; self.jobs_run = collections.Counter(); self.red = []; self.end = START + days * 86400
+        self.busy_s = 0.0      # the jobs' real seconds since the last day was closed
         self.special, self.stash = dict(LIVES[name[0]]), threading.local(); self.money = self.special.get("money", money); self.ymls = {}; self.t = at("2026-12-24T09:00"); self.seen = {}; self.profile = os.environ.get("LIVESIM_PROFILE") == "1"; self.trace_on = os.environ.get("LIVESIM_TRACE") == "1"
 
     # --- views and troubles of this life
@@ -294,7 +297,7 @@ class Life:
             t, wf, inputs, _j = self.world.dispatched.pop(0); self.put(t + 20 + 60 * W.h01("q", t, wf), self.start_run, wf, "workflow_dispatch", inputs)
         self.pull(job)
     def exit(self, job, code):
-        self.procs.remove(job); job.conn.close(); os.waitpid(job.pid, 0); out = {}
+        self.busy_s += job.real; self.procs.remove(job); job.conn.close(); os.waitpid(job.pid, 0); out = {}
         try:
             with open(job.out, encoding="utf-8") as f: out = dict(x.rstrip("\n").split("=", 1) for x in f if "=" in x)
         except OSError: pass
@@ -344,8 +347,8 @@ class Life:
         w = self.world
         for r in w.runs: r.pop("then", None)
         for v in w.videos.values(): v["job"] = getattr(v.get("job"), "id", v.get("job"))
-        keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles")}
-        keep.update(breaks=self.breaks, lines=self.lines, jobs=self.jobs_run, seen=self.seen)
+        keep = {k: getattr(w, k) for k in ("tabs", "cols", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "issues", "looks", "vars", "roles", "asks", "posts")}
+        keep.update(breaks=self.breaks, lines=self.lines, jobs=self.jobs_run, seen=self.seen, name=self.name, said=self.special["said"], days=self.days, seed=self.seed, code=getattr(self, "code", "?"), resume=RESUME, end=min(self.t, self.end))
         with open(os.path.join(self.dir, "world.pkl"), "wb") as f: pickle.dump(keep, f)
     def run(self, until=None):
         self.plan(); end = until or self.end
@@ -425,7 +428,7 @@ def place(root):
     sys.path[:] = [root] + [p for p in sys.path if os.path.abspath(p or ".") not in (root, ROOT, HERE)]; me = sys.modules.get("tools.livesim") or sys.modules["__main__"]
     for k in [k for k in sys.modules if k == "tools" or k.startswith("tools.")]: del sys.modules[k]
     import tools; sys.modules["tools.livesim"] = tools.livesim = me
-    for n in ("livesim_world", "livesim_words", "livesim_ready", "livesim_film", "livesim_checks"):
+    for n in ("livesim_world", "livesim_words", "livesim_ready", "livesim_film", "livesim_checks", "livesim_sheet"):
         sp = iu.spec_from_file_location("tools." + n, os.path.join(HERE, n + ".py")); m = iu.module_from_spec(sp); sys.modules["tools." + n] = m; sp.loader.exec_module(m); setattr(tools, n, m)
 
 
@@ -517,9 +520,9 @@ def one(name, days=70, money="after", ref="", out="", backup=False, keep="", see
         tr = [x for x in TROUBLES + ALONE if trouble in x["name"]]
         life.special.update(troubles=[dict(x, day=day + 6 * i, days=0) for i, x in enumerate(tr)], said=f"quiet, with '{trouble}' from day {day} and never healed")
     begin(life); life.run(); print(f"{name}: {REAL['time']() - t0:.0f} s real; {life.dir}"); life.save()
-    if out:
-        from tools import livesim_checks as C
-        with open(out, "w", encoding="ascii", newline="\n") as f: f.write(C.table(life))
+    from tools import livesim_checks as C, livesim_sheet as O
+    for p, s in [(os.path.join(life.dir, "sheet.md"), O.sheet(life.dir))] + ([(out, C.table(life)), (os.path.splitext(out)[0] + "_sheet.md", O.sheet(life.dir))] if out else []):      # the table for the desk, the observer's sheet for one who built none of it
+        with open(p, "w", encoding="ascii", newline="\n") as f: f.write(s)
     return life
 
 def show(life):

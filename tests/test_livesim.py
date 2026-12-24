@@ -22,8 +22,8 @@ def _lived(letter, *more):
     r = subprocess.run([sys.executable, os.path.join("tools", "livesim.py"), "--life", letter, *more, "--keep", str(d), "--out", str(d / "life.md")], cwd=ROOT, env=env, capture_output=True, text=True, timeout=900)
     assert r.returncode == 0, r.stdout[-2000:] + r.stderr[-2000:]
     with open(d / "world.pkl", "rb") as f: w = pickle.load(f)
-    table = (d / "life.md").read_text(encoding="ascii"); shutil.rmtree(d, ignore_errors=True)
-    return dict(w, table=table)
+    table, sheet = ((d / n).read_text(encoding="ascii") for n in ("life.md", "life_sheet.md")); from tools import livesim_sheet as O; films = O.films(O.load(str(d))); shutil.rmtree(d, ignore_errors=True)
+    return dict(w, table=table, sheet=sheet, films=films)
 
 @pytest.fixture(scope="module")
 def life(): return _lived("s")
@@ -60,6 +60,14 @@ def test_the_story_road_lives_its_days(story_life):
     shorts = {r["id"]: r for r in _rows(story_life, "Specials") if r["kind"] == "short"}; told = [(r["short_id"], r["id"]) for r in _rows(story_life, "Stories") if r["kind"] == "story"]; made = [s for i, s in told if shorts[i].get("made") and not shorts[i]["status"].startswith("FILE_HELD")]
     assert shorts and all(r["slate"].startswith("story:") for r in shorts.values()) and len(made) >= 2 and len(set(made)) == len(made) and list(dict.fromkeys(s for _i, s in told))[:len(first)] == first[:len({s for _i, s in told})], told
     assert bool(story_life["roles"].get("story_writer")) == (len({s for _i, s in told}) > len(first))      # the writer is asked when the first list is told, not before
+
+
+def test_every_made_film_of_the_life_has_its_five_things(story_life):
+    """24 Dec 2026 (WATCHED_RUNS part E row 1): which story, what it cost, who made it, the judge's word on that very file, what was asked for it - read from the outside, for every film that was made."""
+    from tools import livesim_sheet as O
+    made = [f for f in story_life["films"] if f["ready"]]; assert len(made) >= 2
+    for f in made: assert all(f[k] for k in O.FIVE), f
+    assert story_life["asks"] and {"picture", "clip", "voice"} <= {a["role"] for a in story_life["asks"]} and "## 24. " in story_life["sheet"] and "could not be answered" not in story_life["sheet"]
 
 
 def test_a_break_is_seen():

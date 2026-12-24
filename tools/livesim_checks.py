@@ -74,7 +74,11 @@ def day(life, d, pr):
     M = S_.setdefault("months", collections.OrderedDict()).setdefault(mk, {"made": 0, "held": 0, "public": 0, "failed": 0}); M["made"] += len(made); M["held"] += len([r for r in held if "HELD" in r["status"]]); M["failed"] += len([r for r in held if r["status"].startswith("FAILED")])
     M["public"] += len(pub); M.update(planned=pr.get("planned"), cap=cap, spent=round(month), billed=round(true_), carried=pr.get("carried"), counted=pr.get("counted"))
     if D[8:] == f"{calendar.monthrange(int(mk[:4]), int(mk[5:]))[1]:02d}" and num(pr.get("planned")) > M["public"]: life.brk("plan", f"{mk}: {M['public']} public of {pr.get('planned')} planned (made {M['made']}, held {M['held']}, failed {M['failed']}; Rs {month:.0f} of Rs {cap:.0f} spent)")
-    life.lines.append({"day": D, "made": len(made), "held": len(held), "public": len(pub), "rs": round(today), "month": round(month), "cap": round(cap), "msg": len(said), "red": len([1 for b in life.breaks.values() if b["kind"] == "job" and b["last"] == D]),
+    now = {r["key"]: str(r.get("value") or "") for r in w.rows("Settings") if r.get("key")}; was = S_.get("cells_now")      # the cells the pipeline changed today, by themselves: for the observer's sheet
+    for k in now if was is not None else ():
+        if now[k] != was.get(k, "") and not now[k].startswith(("{", "[")) and not was.get(k, "").startswith(("{", "[")): S_.setdefault("cells", {}).setdefault(k, []).append((D, was.get(k, "")[:300], now[k][:300]))
+    S_["cells_now"] = now; real, life.busy_s = round(getattr(life, "busy_s", 0.0), 1), 0
+    life.lines.append({"real": real, "rows": {k: len(v) - 1 for k, v in w.tabs.items() if len(v) > 1}, "day": D, "made": len(made), "held": len(held), "public": len(pub), "rs": round(today), "month": round(month), "cap": round(cap), "msg": len(said), "red": len([1 for b in life.breaks.values() if b["kind"] == "job" and b["last"] == D]),
                        "why": "; ".join(dict.fromkeys(str(r["status"])[:60] for r in held))[:90]})
 
 OLD_TOPIC = ("bench", "premise_bank", "premise_judge_claude", "premise_judge_gemini", "short_script", "short_fix")      # who is asked when the older road looks for a topic or writes a Short: all at rest while the story road is on

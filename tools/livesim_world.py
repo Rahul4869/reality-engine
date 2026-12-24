@@ -21,6 +21,9 @@ KINDNESS = [      # (service, what the fake does, what the real one does, CHECKE
 ]
 
 
+FAL_SAY = {"video": "clip", "voice": "voice", "music": "music", "image": "picture", "foley": "clip sound"}      # what an order at fal is called in the notes
+
+
 def h01(*k):
     """A steady number 0..1 from the words given (no clock, no chance: the same life twice is the same)."""
     return int(hashlib.sha256("|".join(map(str, k)).encode()).hexdigest()[:12], 16) / float(16 ** 12)
@@ -30,6 +33,14 @@ def voice_usd(t, out):
     """What Google's page asks for one voice reply (flash): the tokens of its sound, 25 a second, and 100 of text. Both rates double on 1 January 2027. (Until 24 Dec 2026 this was 2 cents a call, and Rs 129 of a December
     seemed billed and not booked: the pipeline's books were right.)"""
     old = t < 1798761600; return (out * (9.0 if old else 18.0) + 100 * (0.5 if old else 1.0)) / 1e6
+
+
+def told(x):
+    """The words of a request's body in their order, without its pictures, sounds and films."""
+    if isinstance(x, str): return [x]
+    if isinstance(x, list): return [s for y in x for s in told(y)]
+    if not isinstance(x, dict): return []
+    return [x["text"]] if isinstance(x.get("text"), str) else [s for k in ("content", "contents", "parts", "input") for s in told(x.get(k))]
 
 
 class Wire(Exception):
@@ -103,6 +114,8 @@ class World:
         self.videos, self.uploads, self.drive, self.files, self.jobs, self.batches = {}, {}, {}, {}, {}, {}
         self.mails, self.wa, self.dispatched, self.issues, self.vars, self.kv, self.unknown, self.playlists = [], [], [], [], {}, {}, {}, {}
         self.paid = {}; self.calls = {}; self.faults = {}; self.n = 0; self.runs = []; self.looks = {}; self.down = {}; self.cache = None; self.public_log = []; self.retired = set(); self.trace = []
+        self.posts = []                                         # every Reel that went out on Instagram and Facebook
+        self.asks, self.kept, self.asker = [], set(), (None, {})      # every question to a model with its answer (note), the texts already on the disk, who asks now
         self.roles = {}; self.ids = {}; self.born = self.aired = 0; self.young = {}; self.hot = {}
 
     # --- names of models: built, never typed (Plan Guard); the newest of each family, and the older one it follows
@@ -122,6 +135,7 @@ class World:
     def handle(self, t, job, method, url, headers, body, hint):
         self.n += 1; u = urlsplit(url); host, path = u.hostname or "", unquote(u.path); self.qs = parse_qs(u.query, keep_blank_values=True); q = {k: v[-1] for k, v in self.qs.items()}; self.t = t
         self.calls[host] = self.calls.get(host, 0) + 1
+        self.asker = (job, hint)
         if hint.get("role"): self.roles.setdefault(hint["role"], []).append(int(t))      # which writer or judge of the pipeline was asked, and when
         if self.f("down:" + host): raise Wire(self.f("down:" + host), host)
         fn = {"oauth2.googleapis.com": self.oauth, "sheets.googleapis.com": self.sheets, "api.anthropic.com": self.anthropic, "generativelanguage.googleapis.com": self.gemini,
@@ -153,6 +167,19 @@ class World:
     def pay(self, t, who, usd):
         """What the world really charges (USD), by UTC month and seller: held against the pipeline's own book."""
         m = dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m"); self.paid.setdefault(m, {}); self.paid[m][who] = self.paid[m].get(who, 0.0) + usd
+
+    def text(self, s):
+        """A text by its short hash; the words themselves stand once in the life's folder (texts.jsonl): the same book goes out a hundred times."""
+        s = str(s or ""); k = hashlib.sha256(s.encode("utf-8", "replace")).hexdigest()[:16]
+        if s and k not in self.kept and getattr(self.life, "dir", ""):
+            with open(os.path.join(self.life.dir, "texts.jsonl"), "a", encoding="ascii", newline="\n") as f: f.write(json.dumps({"h": k, "text": s}) + "\n")
+            self.kept.add(k)
+        return k if s else ""
+    def note(self, who, model, question, answer, system="", role=""):
+        """One question to a model, or one order of a picture, a clip or a sound, with what came back: who asked it (role), for which film, in which job."""
+        job, hint = self.asker; run = getattr(job, "run", None) or {}
+        self.asks.append({"t": self.t, "role": role or hint.get("role") or ("film_judge" if hint.get("judge") else "?"), "ep": hint.get("ep") or hint.get("film") or "", "job": getattr(job, "id", 0), "wf": run.get("wf", ""), "at": hint.get("at", ""),
+                          "who": who, "model": str(model), "s": self.text(system), "q": self.text(question), "a": self.text(answer)})
 
     # --- Google sign-in
     def oauth(self, t, job, m, p, q, h, b, hint):
@@ -291,6 +318,7 @@ class World:
             if len(txt) // 4 >= int(body["max_tokens"]): j["stop_reason"] = "max_tokens"
         fam = next((f for f in ("opus", "sonnet", "haiku", "fable") if f in mid), "sonnet"); K = lambda x: self.price(f"PRICE_{fam.upper()}_{x}"); pin, pout = K("IN"), K("OUT"); u = j["usage"]
         usd = (u["input_tokens"] * pin + u["cache_read_input_tokens"] * pin * K("CACHE_READ") + (u.get("cache_creation") or {}).get("ephemeral_5m_input_tokens", 0) * pin * K("CACHE_W5") + (u.get("cache_creation") or {}).get("ephemeral_1h_input_tokens", 0) * pin * K("CACHE_W1H") + u["output_tokens"] * pout) / 1e6; self.pay(t, "claude", usd * (0.5 if half else 1.0))
+        if body.get("max_tokens"): self.note("claude", mid, "\n".join(told(body.get("messages"))), txt, "\n".join(told(body.get("system"))))
         return {"type": "succeeded", "message": j}
     def _rubbish(self, txt):
         if self.f("rubbish") and txt: return ("I am sorry, here is the thing you asked for: {" + str(txt)[:60] + " ... and so on")
@@ -311,12 +339,12 @@ class World:
             if self.f("picture404") or not any(x["name"].endswith("/" + str(mid)) for x in self.google_models()): return gerr(404, f"models/{mid} is not found for API version v1beta, or is not supported", "", "NOT_FOUND")
             key = hashlib.sha256(b + str(self.n).encode()).hexdigest(); double = 2.0 if self.f("google_double") else 1.0
             if img == "image":
-                self.pay(t, "google", 0.0503 * double)
+                self.pay(t, "google", 0.0503 * double); self.note("google", mid, "\n".join(told(body)), "(a picture)", role="picture")
                 return js({"id": f"int_{self.n}", "steps": [{"type": "model_output", "content": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(self.kit.picture(key)).decode()}]}],
                            "usage": {"total_input_tokens": 1500, "total_output_tokens": 1520, "total_thought_tokens": 80}}, 200, 14 + 10 * h01(key))
             if img == "video":
-                self.pay(t, "google", 0.2 * double); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
-            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920))
+                self.pay(t, "google", 0.2 * double); self.note("google", mid, "\n".join(told(body)), "(a clip)", role="clip"); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
+            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920)); self.note("google", mid, "\n".join(told(body)), "(a voice)", role="voice")
             return js({"steps": [{"type": "model_output", "content": [{"type": "audio", "mime_type": "audio/L16;rate=24000", "data": base64.b64encode(pcm).decode()}]}], "usage": {"total_input_tokens": 100, "total_output_tokens": len(pcm) // 1920}}, 200, 15)
         g = re.match(r"/v1beta/models/([^:]+):(\w+)$", p)
         if g and m == "POST":
@@ -329,6 +357,7 @@ class World:
             vids = len(uris) + raw.count('"mimeType": "video/mp4"'); pics = raw.count('"mimeType": "image/'); chars = len(re.sub(r'"data": "[^"]+"', "", raw))
             tin = chars // 4 + vids * 75 * 100 + pics * 300; think = min(int((cfg.get("thinkingConfig") or {}).get("thinkingBudget") or 700), 3600 if vids else 1200); txt = self._rubbish(self.judge(hint) or hint.get("text") or '{"ok": true}')
             out = len(txt) // 4; pro = "pro" in mid; pin, pout = (2.0, 12.0) if pro else (0.75, 3.75) if t < 1798761600 else (1.5, 7.5); pay = (tin * pin + (out + think) * pout) / 1e6; self.pay(t, "google", pay * (2.0 if self.f("google_double") else 1.0))
+            said = json.loads(b); self.note("google", mid, "\n".join(told(said.get("contents")) + uris), txt, "\n".join(told(said.get("systemInstruction") or said.get("system_instruction"))))
             return js({"candidates": [dict({"content": {"parts": [{"text": txt}], "role": "model"}, "finishReason": "STOP"}, **({"groundingMetadata": hint["ground"]} if hint.get("ground") else {}))], "modelVersion": mid,
                        "usageMetadata": {"promptTokenCount": tin, "candidatesTokenCount": out, "thoughtsTokenCount": think, "totalTokenCount": tin + out + think}}, 200, 13.0 if vids else 5.0 + think / 200.0)
         return None
@@ -356,6 +385,7 @@ class World:
             bad = kind in ("video", "image") and h01("fail", rid, self.seed) < 1 / 200.0
             usd = 0.0 if bad else {"video": self.clip_usd_s(mid) * sec, "voice": len(str(args.get("text") or "")) / 1000 * 0.08, "music": 0.6 if "music" in mid else 0.02, "image": 0.003, "foley": 0.001 * sec}[kind]
             self.jobs[rid] = {"mid": mid, "args": {k: v for k, v in args.items() if k not in ("image_url", "reference_image_urls", "start_image_url")}, "at": t, "lat": lat, "kind": kind, "key": key, "sec": sec, "bad": bad}; self.pay(t, "fal", usd)
+            self.note("fal", mid, str(args.get("prompt") or args.get("text") or ""), "(it failed)" if bad else f"(a {FAL_SAY[kind]})", role=FAL_SAY[kind])
             base = f"https://queue.fal.run/{mid}/requests/{rid}"; return js({"request_id": rid, "status": "IN_QUEUE", "status_url": base + "/status", "response_url": base}, 200, 0.8)
         rid = re.search(r"/requests/(r\d+)", p).group(1); J_ = self.jobs[rid]; done = t - J_["at"] >= J_["lat"]
         if p.endswith("/status"): return js({"status": "COMPLETED" if done else "IN_PROGRESS", "request_id": rid})
@@ -454,6 +484,7 @@ class World:
         if m == "POST" and ("/media" in p or "/video_reels" in p or "ig-api-upload" in p or "video-upload" in p):
             old = str(body.get("creation_id") or body.get("video_id") or p.rsplit("/", 1)[-1]); i = old if body.get("video_id") else f"9{self.n}"
             self.files[i] = dict(self.files.get(old, {}), **{k: v for k, v in body.items() if k not in ("file_url", "video_url")}, at=t)      # the container's words travel to the published Reel, as Meta keeps them
+            if p.endswith("/media_publish") or body.get("upload_phase") == "finish": self.posts.append({"t": t, "to": "Instagram" if p.endswith("/media_publish") else "Facebook", "id": i, "text": str(self.files[i].get("caption") or self.files[i].get("description") or "")})
             return js({"id": i, "video_id": i, "success": True, "uri": f"https://rupload.facebook.com/ig-api-upload/v1/{i}", "upload_url": f"https://rupload.facebook.com/video-upload/v1/{i}"}, 200, 3)
         if m == "GET":
             f = self.files.get(p.rsplit("/", 1)[-1], {}); ai = str(f.get("is_ai_generated", "")).lower() == "true"
