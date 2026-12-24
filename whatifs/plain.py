@@ -146,7 +146,7 @@ def words(row, now=None, **vals):
     from whatifs.core import parse_iso
     kind = str(row.get("kind") or "")
     rank, title, tap, cost, leave = TABLE.get(kind) or (STOPS if NT.klass(kind) in (NT.ALARM, NT.HOLD) else DEADLINE, NT.name(kind), "{labels}", FREE, "{default}")
-    t = parse_iso(row.get("expires_at") or row.get("default_at") or "")
+    t = parse_iso(NT.deadline(row) if row.get("expires_at") else row.get("default_at") or "")
     default = str(row.get("default_action") or row.get("default_label") or "").strip().rstrip(".")
     lab = labels(row) or list((row.get("verbs") or {}).keys())
     v = {"video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",

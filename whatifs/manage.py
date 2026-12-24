@@ -439,6 +439,8 @@ def tick():
             from whatifs import silence as SIL; SIL.tick(paused=True)
         except Exception as x: log(f"the silence alarm skipped: {scrub(x)}", "WARN")
         if S("TWO_SCREENS_ON", bool):                                  # v12 B-OWNER (R17 (11 d)): while paused he still hears - his desk, the morning message
+            try: NT.pause_words()                                      # ... never an hour at which something goes public (24 Dec 2026)
+            except Exception as x: log(f"the hours on the open cards were not taken out: {scrub(x)}", "WARN")
             try:                                                       # and the "Needs you" list, an alarm WhatsApp did not take, the dashboard; no default runs
                 from whatifs.org import desk as DESK; DESK.run()      # (nothing is decided in a pause: the cards' defaults run at the first tick after it)
             except Exception as x: log(f"owner's desk skipped: {scrub(x)}", "WARN")

@@ -328,7 +328,7 @@ def joined(rows, now=None):
     both.sort(key=lambda r: str(r.get("expires_at") or "9999")); first = next((r for r in both if r.get("expires_at") and not overdue(r)), {})
     text = f"{len(both)} decisions about your films and your money, together: " + " ".join(f"({i + 1}) {subject(r.get('text'), 90)}" for i, r in enumerate(both))
     return [r for r in rows if r not in both] + [{"id": JOINED, "created": max(str(r.get("created") or "") for r in both), "tier": "week", "kind": TOGETHER, "episode_id": "", "text": text[:1500], "buttons": "[]", "status": "OPEN",
-                                                  "default_action": "each one does what it says itself", "expires_at": first.get("expires_at") or "", "dedupe_key": JOINED, "rows": both}]
+                                                  "default_action": "each one does what it says itself", "expires_at": deadline(first), "dedupe_key": JOINED, "rows": both}]
 
 def needs(rows=None):
     """THE one definition of "Needs you" (CARDS 1: `asks_him`, on every screen). With CARDS_RULE_ON FALSE, as before: open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know.
@@ -536,6 +536,26 @@ def his_time(t, day=True):
     clock = f"{x.hour % 12 or 12}:{x:%M} {'am' if x.hour < 12 else 'pm'}"
     return f"{x:%a} {x.day} {x:%b}, {clock}" if day else clock
 
+# NO HOUR WHILE PAUSED (24 Dec 2026): in a pause nothing goes public, so an hour at which a film would is untrue on every screen. YouTube's own schedule (a film "goes public by itself at ...") asks no pause: its hour stays
+GOES_OUT = ("special_ready", "creative_review", "floor_eye", "prepublic")      # the cards whose silence lets a film go public
+_OUT_AT = re.compile(r"\b([Gg]oes (?:public|live))(?:(?: at| on)(?: its slot,| the next free slot,)?)? [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [ap]m(?: \(India time\))?")
+
+def no_hour(text):
+    """`text` as it is true in a pause: "goes public <hour>" is "goes public after your Resume". Not paused: as it is."""
+    from whatifs.manage import paused
+    return _OUT_AT.sub(r"\1 after your Resume", str(text)) if paused() else str(text)
+
+def deadline(row):
+    """The moment a screen names beside what his silence does - none in a pause for a film's card. The row's own clock runs on: his Resume finds it as before."""
+    from whatifs.manage import paused
+    return "" if row.get("kind") in GOES_OUT and paused() else row.get("expires_at") or ""
+
+def pause_words():
+    """Each tick of a pause: the open cards from before it lose the hour they name."""
+    for r in open_rows():
+        t = no_hour(r.get("text") or "")
+        if t != str(r.get("text") or ""): store().update("Owner_Actions", "id", r["id"], {"text": t})
+
 def link(verb, aid):
     """The one-tap link of an owner action (v12 V4: public - the brief's Undo links use it)."""
     from urllib.parse import quote
@@ -600,7 +620,7 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
-    st = store(); key = dedupe_key or f"{kind}|{episode or ''}"
+    st = store(); key = dedupe_key or f"{kind}|{episode or ''}"; text = no_hour(text)
     if _on() and kind == "ypp_tier":                              # v12 B-OWNER (R7's round 2): the tier is told ONCE - any row with its key, open or closed, stands
         for r in st.rows("Owner_Actions"):
             if r.get("dedupe_key") == key: return r["id"]
@@ -932,7 +952,7 @@ def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
     links = " ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))      # dashboard redesign: the mail template makes the first answer its one button
     d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
-    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (by {his_time(row['expires_at'])})" if row.get("expires_at") else "") + ".</i></p>") if d else ""
+    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (by {his_time(deadline(row))})" if deadline(row) else "") + ".</i></p>") if d else ""
     words = row["text"]
     if row.get("kind") in OUTSIDE_WORDS and not (phone_on() and row.get("kind") not in DASH_PRIVATE):
         from html import escape                                   # K8 (MEND list, review 12): a viewer's words are text, never mark-up, on this path too

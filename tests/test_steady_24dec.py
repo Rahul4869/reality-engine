@@ -154,3 +154,39 @@ def test_2_the_story_road_counts_and_holds_its_clips_at_today_s_price(fal, setti
             return next(l for l in CG.lines("short", fmt="D") if l["key"] == "hero_clips")["unit_inr"], by._price("clip_heygen_768_5s"), by._price("pic_google"), G.split()["more"]
     day(0); a = now(); fal[HEYGEN] = (0.07, "second"); day(1); b = now()
     assert b[0] == pytest.approx(2 * a[0], rel=1e-3) and b[1] == pytest.approx(2 * a[1]) and b[2] == a[2] and b[3] < a[3], (a, b)
+
+
+# ------------------------------------------------------------------ 3. in a pause no card and no screen names an hour at which something goes public
+CLOCK = re.compile(r"\d{1,2}:\d\d [ap]m")
+
+def of(key): return [r for r in core.store().rows("Owner_Actions") if r["dedupe_key"] == key]
+
+def screens(r):
+    """Every place he reads the card in: its row, the dashboard's two lists, WhatsApp's list and its message, the e-mail."""
+    from whatifs import dash as DS, plain as PL, wa as WA
+    need = DS._need_row(r); docket = next((c for c in DS._docket() if c["id"] == r["id"]), {})
+    said = [r["text"], json.dumps(need), json.dumps(docket), json.dumps(PL.words(r)), " ".join(WA._decision(r)), NT._email_body(r), WA.send_card(r["id"])]
+    return " ## ".join(said), need["due"], docket.get("default_at")
+
+@pytest.mark.parametrize("before", [True, False])
+def test_3_in_a_pause_no_screen_names_the_hour_a_short_goes_public(live, setting, before):
+    from whatifs import touches as TO
+    with at(T0):
+        setting("PAUSED", "FALSE" if before else "TRUE"); TO.eye_card("SHP5", "t", 24, " Watch: https://x", fmt="D")
+        if before:
+            t, due, _ = screens(of("special|SHP5")[0]); assert "It goes public Wed 30 Dec, 11:30 am (India time) unless" in t and due      # not paused: the hour, as ever
+            setting("PAUSED", "TRUE")
+        assert MG.tick() == {"action": "paused"}; c, = of("special|SHP5"); t, due, at_ = screens(c)
+        assert not CLOCK.search(t) and not due and not at_ and "It goes public after your Resume unless you tap Don't publish." in c["text"], t; plain(c["text"].split(" Watch:")[0])
+        assert core.parse_iso(c["expires_at"]) == T0 + D                                              # its clock runs on: the Resume decides as before
+        setting("PAUSED", "FALSE"); assert screens(c)[1]
+
+def test_3_a_long_video_s_cards_name_no_hour_in_a_pause_and_a_warning_keeps_its_own(live, setting):
+    slot = core.iso(T0 + 2 * D); h = NT.his_time(slot)
+    with at(T0):
+        for i, x in enumerate((f"'T' goes public on {h}. Optional before that.", f"T was approved by your silence and goes public at {h}. Watch it.", f"T: its own slot, {h}, was given to another video, so it goes public at the next free slot, {h}.", f"approved from {h} on - at the pipeline's next run - and goes public on its slot, {h}. Until the slot", f"Goes live {h}. To stop it")):
+            NT.send("creative_review", x, [("Approve", "APPROVE E1")], tier="now", default="approved by your silence", expires_h=20, dedupe_key=f"t{i}")
+        NT.send("uploads_private", f"If it is there, it goes public by itself at {h} unless it is looked at.", dedupe_key="w")
+        setting("PAUSED", "TRUE"); MG.tick()
+        for i in range(5): t = of(f"t{i}")[0]["text"]; assert re.search(r"[Gg]oes (public|live) after your Resume", t) and h not in t.split("after your Resume")[1], t
+        assert h in of("w")[0]["text"]                                                             # YouTube's own schedule asks nobody's pause: that hour is true
