@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_alarms_24dec.py tests/test_af_L1.py tests/test_ai_answer_24dec.py tests/test_audit_15dec_partc.py tests/test_fm1_one_sender.py tests/test_fm4_public_log.py tests/test_follow1_cold.py tests/test_follow1_question.py tests/test_follow1_title.py tests/test_follow2_gap.py tests/test_follow2_parts.py tests/test_g2b_mends_23dec.py tests/test_hangs_22dec.py tests/test_judge_here.py tests/test_k2_losses.py tests/test_m3_thirteenth.py tests/test_m9_public_door.py tests/test_mend_11dec.py tests/test_new_channel_24dec.py tests/test_onepost.py tests/test_partb_d_contract.py tests/test_partb_d_release.py tests/test_patch2_runs.py tests/test_pr2_mends_24dec.py tests/test_read69_24dec.py tests/test_rehearse_22dec.py tests/test_review1_s.py tests/test_second_channel_key.py tests/test_seo_words.py tests/test_update2_g15.py tests/test_update2_g8.py tests/test_youtube_refuses_22dec.py tests/test_whole_post_23dec.py"
+          - "tests/test_v12_b10.py tests/test_v12_c18_f9.py tests/test_v12_council_8.py tests/test_v12_cutdowns.py tests/test_v12_drift.py tests/test_v12_f302.py tests/test_v12_f314.py tests/test_v12_floor.py tests/test_v12_floor_report.py tests/test_v12_hdgate.py tests/test_v12_ladder.py tests/test_v12_launch.py tests/test_v12_money.py tests/test_v12_motion.py tests/test_v12_opening.py tests/test_v12_release.py tests/test_v12_repairc_2.py tests/test_v12_u1fix_187.py tests/test_v12_v4c_11.py tests/test_v12_v5_4.py"
+          - "tests/test_story_run.py tests/test_stage1_cast.py tests/test_stage1_fields.py tests/test_stage1_first.py tests/test_stage1_five.py tests/test_stage1_form.py tests/test_stage1_frame0.py tests/test_stage1_heard.py tests/test_stage1_life.py tests/test_stage1_lines7.py tests/test_stage1_miss.py tests/test_stage1_onebad.py tests/test_stage1_reverse.py tests/test_stage1_road.py tests/test_stage1_set.py tests/test_stage1_shots.py tests/test_stage1_sounds.py tests/test_stage1_trial.py tests/test_stage1c.py tests/test_firsttry_24dec.py tests/test_codex1_24dec.py tests/test_years_24dec.py tests/test_repair_hears_shorts.py tests/test_row30_24dec.py tests/test_row34_24dec.py tests/test_row35_24dec.py tests/test_story_write.py tests/test_settwo_24dec.py tests/test_set_keep.py tests/test_v10_24dec.py tests/test_shoes_24dec.py tests/test_lessons_24dec.py tests/test_paid_24dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
