@@ -366,3 +366,12 @@ def test_a_month_that_was_not_lived_from_its_first_day_owes_no_films(tmp_path):
     k.update(seen={"months": M}, resume=core.parse_iso("2026-12-26T05:30:00Z").timestamp(), end=core.parse_iso("2027-02-02T00:00:00Z").timestamp())
     with open(os.path.join(d, "world.pkl"), "wb") as f: pickle.dump(k, f)
     q = O.sheet(d).split("## 16. ")[1].split("## 17. ")[0]; assert "FAULT: 2026-12" not in q and "2026-12: Rs 14603 of Rs 15203 left; 1 public of 14 planned (the life began inside this month)" in q and "FAULT: 2027-01 ended with 95 percent of its money and 26 films owed" in q, q
+
+def test_a_days_figures_are_asked_before_its_midnight(monkeypatch, capsys):
+    """The observer began a second before midnight and read December's cap in January (13,250 for 15,203, run 51516935668): its own waiting must not carry it into the next day."""
+    from tools import livesim as L, livesim_checks as C
+    from whatifs import governor as G, makeup as MU, publicdoor as D, manage as M
+    UTC = L.UTC; monkeypatch.setattr(L, "CLOCK", L.Clock(core.parse_iso("2026-12-31T23:59:59Z").timestamp())); now = lambda: L.REAL["datetime"].fromtimestamp(L.CLOCK.now(), UTC); monkeypatch.setattr(core, "now_utc", now)
+    monkeypatch.setattr(G, "cap_inr", lambda: (L.CLOCK.go(20), now().strftime("%Y-%m"))[1]); monkeypatch.setattr(M, "paused", lambda: False)
+    for o, k in ((G, "own_spend_inr"), (MU, "month_count"), (D, "_shorts_public"), (MU, "short_made"), (MU, "carried"), (D, "judge_ready"), (D, "may_start")): monkeypatch.setattr(o, k, lambda *a: [L.CLOCK.go(20), 1])
+    C.probe(); out = json.loads(capsys.readouterr().out.split("PROBE ")[1]); assert out["mk"] == "2026-12" and out["cap"] == "2026-12" and now().day == 31

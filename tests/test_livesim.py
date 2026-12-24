@@ -44,6 +44,7 @@ def test_the_life_runs_to_its_last_day_and_makes_shorts(life):
 def test_what_must_hold_every_day_holds_in_the_short_life(life):
     assert not kinds(life, "double"), kinds(life, "double")          # never two uploads of one film
     assert not kinds(life, "judge"), kinds(life, "judge")            # never public without the judge's yes
+    assert life["seen"]["months"]["2026-12"]["cap"] == 15203 and life["seen"]["months"]["2027-01"]["cap"] == 13250      # each month's own cap (his tap), read in that month
     # never over the month's cap, and every payment in the books - but for one: the clip the killed job had ordered and was waiting for (a clip is booked when it is there; a fault of the pipeline's, small, seen 24 Dec 2026)
     kill = [r for r in life["runs"] if r["concl"] == "failure"]; assert len(kill) == 1, kill
     flight = 117 * sum(p["usd"] for p in life["bill"] if p["who"] == "fal" and abs(p["t"] - kill[0]["end"]) < 1)

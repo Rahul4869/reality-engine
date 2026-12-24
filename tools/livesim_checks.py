@@ -14,6 +14,8 @@ def probe():
     from whatifs import governor as G, makeup as MU, publicdoor as D
     from whatifs.core import now_utc, S
     from whatifs.manage import paused
+    from tools import livesim as L
+    c = L.CLOCK; c.main = c.top = c.main - 600; c.t0 -= 600      # begun a second before midnight: its own waiting carried it into the next day, and December's cap was read in January
     mk = now_utc().strftime("%Y-%m"); out = {"mk": mk}
     for k, f in (("cap", G.cap_inr), ("own", G.own_spend_inr), ("planned", lambda: MU.month_count(mk)), ("counted", lambda: D._shorts_public(mk)), ("made", lambda: MU.short_made(mk)), ("carried", lambda: MU.carried(mk)[0]),
                  ("paused", paused), ("judge", lambda: D.judge_ready("D")[0]), ("judge_why", lambda: D.judge_ready("D")[1]), ("may", lambda: D.may_start("short")), ("usd", lambda: S("USD_INR", float))):
