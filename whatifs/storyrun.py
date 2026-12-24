@@ -11,7 +11,7 @@ MEAN = {"pictures": 8, "clips": 7, "people": 2, "seconds": 45.0}      # the size
 AGAIN = 0.3                             # an ASSUMPTION until films are made: so many of its pictures and clips are made a second time
 DIRECT_TOK = (13000, 9000)              # the director, one call: the form, its book and the story in (12,000 to 15,000 by their letters), every beat again (4,000) and the thinking out (an estimate, 24 Dec 2026); a mend is asked for only when its film can pay it (storydirect._mend_fits)
 SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
-WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK, VIEW_TOK, IDEA_TOK, SIDE_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500), (2600, 1300), (1200, 120), (500, 400), (4500, 2000)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
+WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK, VIEW_TOK, IDEA_TOK, SAME_TOK, SIDE_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500), (2600, 1300), (1200, 120), (500, 400), (550, 150), (4500, 2000)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
 LOOK_TOK = (6000, 300)                  # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet: tokens in and out, at Flash's price of the day (look_inr)
 STILL_MOST = 60.0                       # per cent of the film in which nothing at all moves: over it the film is broken, not calm
 SOFTEST_LUFS = -22.0                    # softer than this a finished film is hardly heard on a phone: held
@@ -57,6 +57,7 @@ def lines(base, shots=None, seconds=None):
          *([ln("story_idea", "two questions about a new story's bare idea, before anything else of it is paid", 1, p(IDEA_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_reader": 1})] if S("STORY_IDEA_ON", bool) else []),
          ln("story_judge", "one judge reads the story and its five openings", *((len(ST.SIDES), p(SIDE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float))) if S("STORY_JUDGE_SPLIT_ON", bool) else (1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)))), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),
+         ln("first_same", "did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures", 2, p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 2}),
          ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
     if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
@@ -69,7 +70,7 @@ def lines(base, shots=None, seconds=None):
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 
 
-BEFORE = ("writing", "story_idea", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
+BEFORE = ("writing", "story_idea", "first_same", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
 
 def carried():
     """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people

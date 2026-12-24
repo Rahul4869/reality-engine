@@ -45,6 +45,17 @@ def missed(st, a, ep):
     except Exception as e: log(f"Short {ep}: the viewer's answer was not set beside the story ({scrub(e)[:120]}): it holds nothing", "WARN", ep); return None
     return [k for k in POINTS if got[k] == "no"] if set(got.values()) <= {"yes", "no"} else None
 
+ODD = """Two people speak about ONE picture, the first of a short film. THE MAKER says what the film is about and what this picture shows. A VIEWER saw it alone, without a word, and says what he saw; he never read a word about it.
+Does what the viewer says name the same odd thing, or the same power, as the maker? "yes" also when it is shorter, vaguer or in other words, or when he does not call it odd himself: "a man floats" is the same as "he flies". "no" when he names only ordinary things of the picture (who, where, what lies about) and not the one that carries the film, when he names something else, or nothing.
+Answer ONLY with this JSON: {"same": "yes|no"}"""
+
+def same_odd(st, a, ep):
+    """Did a stranger who saw the first picture alone see what is odd in it, in whatever words? True | False; None = nobody could say. Asked only where code finds no match (stranger.first)."""
+    from whatifs.models import ask
+    try: got = str(ask("story_view", ODD, f"THE MAKER\n  THE POWER: {st['power']}\n  ITS RULE: {st['rule']}\n  THE PICTURE: {ST.shots(st)[0]['start']}\nTHE VIEWER\n  WHAT GOES ON: {a['on']}\n  WHAT HE CAN DO: {a['can'] or '(nothing)'}\n  WHAT IS ODD: {a['odd'] or '(nothing)'}", max_tokens=300, temperature=0.0, episode=ep, fake_key="story_odd")["same"]).strip().lower()
+    except Exception as e: log(f"Short {ep}: what a stranger saw in the first picture was not set beside the story ({scrub(e)[:120]}): nothing is drawn again for it", "WARN", ep); return None
+    return {"yes": True, "no": False}.get(got)
+
 def holds():
     """May he hold a film? Only once the feed has said something of one story Short of ours (storycold.feed): until then nobody knows whether his word goes with views, and he only reports."""
     from whatifs import storycold as COLD

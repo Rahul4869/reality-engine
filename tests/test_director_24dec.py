@@ -125,12 +125,12 @@ def test_a_new_story_is_directed_too(on, setting):
 
 def test_written_ahead_it_is_directed_on_the_credit_alone(on, monkeypatch, setting):
     from whatifs.org import finance as FIN
-    setting("STORY_ON", "TRUE"); ran = []; monkeypatch.setattr(ST, "write", lambda ep, *a, **k: (dict(paper(), id=""), [])); monkeypatch.setattr(ST, "_room", lambda now=None: 1 if not ST.rows("ahead") else 0); monkeypatch.setattr(ST, "TRIES", 1)
+    setting("STORY_ON", "TRUE"); ran = []; monkeypatch.setattr(ST, "write", lambda ep, *a, **k: (dict(paper(), id=""), [])); monkeypatch.setattr(ST, "_room", lambda now=None: 1 if not ST.rows("ahead") else 0)
     monkeypatch.setattr(FIN, "wide_run", lambda lane, est, fn, now=None: ran.append((lane, est)) or ("ran", fn())); ST.write_ahead(); assert ran == [("story", core.S("STORY_AHEAD_EST_INR", float)), ("story", DIR.EST_INR)] and json.loads(ST.rows("ahead")[0]["json"])["directed"]
 
 def test_no_room_on_the_credit_and_the_day_of_its_film_directs_it(on, monkeypatch, setting):
     from whatifs.org import finance as FIN
-    setting("STORY_ON", "TRUE"); monkeypatch.setattr(ST, "write", lambda ep, *a, **k: (dict(paper(), id=""), [])); monkeypatch.setattr(ST, "_room", lambda now=None: 1 if not ST.rows("ahead") else 0); monkeypatch.setattr(ST, "TRIES", 1)
+    setting("STORY_ON", "TRUE"); monkeypatch.setattr(ST, "write", lambda ep, *a, **k: (dict(paper(), id=""), [])); monkeypatch.setattr(ST, "_room", lambda now=None: 1 if not ST.rows("ahead") else 0)
     monkeypatch.setattr(FIN, "wide_run", lambda lane, est, fn, now=None: ("no room", "0") if est == DIR.EST_INR else ("ran", fn())); ST.write_ahead(); st = json.loads(ST.rows("ahead")[0]["json"]); assert "direct" not in st and "directed" not in st and on.log == []
 
 def test_the_cover_of_the_paper_is_kept_when_the_shots_count_otherwise(on):

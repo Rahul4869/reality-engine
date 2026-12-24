@@ -1197,31 +1197,19 @@ def ahead_due(now=None):
     return on() and _room() > 0 and (FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), lambda: 0, now)[0] == "ran" or _stock_due(now))
 
 AHEAD_S = 3 * 3600               # one round of the hourly job (preprod.yml: 330 minutes)
-TRIES = 3                        # GAP A row 1: so often each order is written on the credit
-def _best(tries, now):
-    """Which of one order's tries [(story, notes, id)] is kept, by code alone: the fewest faults named in it, then the well of the last hit (lead), then the well told least of late, then the first written. A reader chose until 24 Dec 2026;
-    asked which of two real films had six times the views of the other he was right in 12 of 24, a coin: nobody's taste chooses between stories."""
-    well = lead(now); late = [q["well"] for q in past(True)[-MIX_N:]]
-    return min(tries, key=lambda x: (len(x[1]), x[0]["well"] != well, late.count(x[0]["well"])))
-
 def write_ahead(now=None):
     """ROW 30 (24 Dec 2026): stories are written ahead, one by one, while the free Claude credit has room for the day - through finance.wide_run alone, so never with his money and on Claude only, and in his pause too (finance.wide_why); his open
-    ideas first. Each order is written TRIES times and one is kept (_best). Each passes what a story of the day passes (write) and waits on tab Stories, kind "ahead". Two refused in a row, or a silent judge, end the round."""
+    ideas first. Each order is written once (nobody chooses between stories: asked which of two real films had six times the views, a reader was right in 12 of 24, a coin). Each passes what a story of the day passes (write) and waits on tab Stories, kind "ahead". Two refused in a row, or a silent judge, end the round."""
     from whatifs import storydirect as DIR
     from whatifs.org import finance as FIN
     t0 = time.monotonic(); n = bad = k = 0; why = ""
     while on() and _room() > 0 and bad < 2 and time.monotonic() - t0 < AHEAD_S:
-        t = now or now_utc(); his = open_idea(); tries = []
+        t = now or now_utc(); his = open_idea()
         def job():
             try: return write(ep, his, t, patient=True)
             except Held as e: return None, e      # no fault of the lane (a fault shuts it until tomorrow): this story alone is not kept
-        for _ in range(TRIES):      # each try asks for the day's room by itself
-            ep = FIN.wide_id("story", t, f"{t:%H%M}.{k}"); k += 1; status, got = FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), job, t)
-            if status != "ran" or isinstance(got[1], Unjudged): break
-            if got[0] is None: bad += 1
-            else: bad = 0; tries.append((*got, ep))
-            if bad > 1 or time.monotonic() - t0 > AHEAD_S: break
-        if status != "ran" and not tries:
+        ep = FIN.wide_id("story", t, f"{t:%H%M}.{k}"); k += 1; status, got = FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), job, t)
+        if status != "ran":
             why = f"{status}: {got}"
             if n or not _stock_due(t): break
             ep = f"SHA{t:%Y%m%d}"; store().append(TAB, [{"ts": iso(t), "kind": "tried", "short_id": ep, "note": "the month's own story ahead: one try a day", "json": "{}"}]); got = job()      # the least stock, from the month's money: noted first, so a story that is refused, or a job that dies, is not paid again within the hour
@@ -1229,17 +1217,15 @@ def write_ahead(now=None):
             quiet(got[0])
             if his: got[0]["idea"] = his["id"]
             keep(got[0], ep, got[1], t, "ahead"); n += 1; break
-        silent = status == "ran" and isinstance(got[1], Unjudged)
-        if not tries and not silent:
-            why = "two were refused in a row"
+        if isinstance(got[1], Unjudged): why = "the judge did not answer"; break
+        if got[0] is None:
+            bad += 1; why = "two were refused in a row"
             if his: store().append(TAB, [{"ts": iso(t), "kind": "idea", "id": his["id"], "short_id": ep, "note": f"could not be written: {_t(got[1], 300)}", "json": "{}"}])
             continue
-        if tries:
-            st, notes, ep = _best(tries, t); n += 1; why = ""; quiet(st)
-            if his: st["idea"] = his["id"]
-            status_, got_ = FIN.wide_run("story", DIR.EST_INR, lambda: DIR.directed(st, ep, notes, ahead=True, now=t), t); st, notes = got_ if status_ == "ran" else (st, notes)      # no room: it is directed on the day of its film
-            keep(st, ep, notes, t, "ahead")
-        if silent: why = "the judge did not answer"; break
+        (st, notes), bad, why = got, 0, ""; n += 1; quiet(st)
+        if his: st["idea"] = his["id"]
+        status_, got_ = FIN.wide_run("story", DIR.EST_INR, lambda: DIR.directed(st, ep, notes, ahead=True, now=t), t); st, notes = got_ if status_ == "ran" else (st, notes)      # no room: it is directed on the day of its film
+        keep(st, ep, notes, t, "ahead")
     log(f"story road: {n} stories written ahead on the credit" + (f"; then it stopped: {why}" if why else "")); return {"written": n, "room": max(0, _room()), "why": why}
 
 def films_n():
