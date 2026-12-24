@@ -113,8 +113,8 @@ def test_todays_prices_refuse_ninety_nine_pictures_and_carry_eighty_five(raw, se
     setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); setting("SET_COST_MAX_INR", "976"); assert core.DEFAULTS["SET_FILM_USD"][0] == "3.6" and SF.price(99, 22, 510, 178)["inr"] > 976 >= SF.price(85, 22, 510, 178)["inr"] and SF.room(22, 510) == 85
     for k in range(1, 121):
         x = _shot(raw, k)
-        if x.get("same") and not x.get("clip") and k % 2 == 0: x.pop("same"); x.update({"from": "1.2", "start": raw["shorts"][0]["story"]["beats"][1]["shots"][0]["start"]})
-    p = SPL.read(raw); assert len(SPL.drawn(p["film"]["script"])) > 85 and "money" in codes(p)      # held, not noted
+        if x.get("same") and not x.get("clip"): x.pop("same"); x.update({"from": "1.2", "start": raw["shorts"][0]["story"]["beats"][1]["shots"][0]["start"]})
+    p = SPL.read(raw); assert len(SPL.drawn(p["film"]["script"])) > 99 and "money" in codes(p)      # held, not noted (a script from a file pays no writer, so a few more than 85 fit)
 
 def test_a_set_told_by_one_narrator_about_ten_people_stands_too(raw):
     """A hero who never speaks, one narrator, no other voice, ten people in the set: no check counts voices or people by an older set."""
