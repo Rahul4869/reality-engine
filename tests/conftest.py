@@ -149,6 +149,7 @@ def fresh_store(tmp_path):
     _m.CACHE.__init__(); _f.FAKE_ANTHROPIC.reset(); _m._models = None
     from whatifs import governor as _g; _g._TRIAL.clear()          # the trial Short's own stop belongs to one job, never to the next test
     _sh = __import__("sys").modules.get("whatifs.shorts2"); _sh and _sh._TRIAL.clear()          # ... nor its id: an id is a minute long, so a later test of the same minute was taken for the trial (24 Dec 2026)
+    core.JOB.update(name="job", episode="")          # nor the job's name: a test that ran the daily learning job left "learn", and the next paused test's looks were refused (24 Dec 2026)
     _m.WAITED["s"] = 0.0          # the daily job's wait for half-price answers is one job's (24 Dec 2026: a test that waits by a false clock used up the next test's)
     _m._REFUSED.clear()          # JOB 19 (12): a provider's refusal remembered by one test's "job" never reaches the next test
     import shutil as _sh; _sh.rmtree(os.path.join(core.WORK, "_tts_cache"), ignore_errors=True)      # v9: the audio cache never leaks between tests
