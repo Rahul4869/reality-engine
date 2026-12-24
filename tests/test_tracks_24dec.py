@@ -34,5 +34,5 @@ def test_they_lie_in_the_archive_of_a_story_beside_its_clips(tmp_path):
     for n in NAMES: (tmp_path / n).write_bytes(b"x")
     LAD.keep(ID, str(tmp_path), ST.script(st), pl, v["timeline"]); assert NAMES <= set(zipfile.ZipFile(os.path.join(PUB._fake_drive(), ID + "_footage.zip")).namelist())
 
-def test_a_film_is_never_lost_for_them(tmp_path, caplog):
+def test_a_film_is_never_lost_for_them(tmp_path):
     SS.tracks({"path": str(tmp_path / "none.wav"), "music": str(tmp_path / "none2.wav")}, str(tmp_path / "mix.wav"), str(tmp_path)); assert not NAMES & set(os.listdir(tmp_path))
