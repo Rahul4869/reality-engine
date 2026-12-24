@@ -507,6 +507,7 @@ def seed_sheet(money, cells=()):
     proving runs of that day wrote. His own taps go through the pipeline's own answers."""
     from whatifs import core as C, publicdoor as D, filmjudge as FJ, stillsproof as SP, push as PU, allin as AI, notify as NT
     C.set_setting("OPERATOR_EMAIL", "owner@example.com"); C.set_setting("PREVIEW_ALLOWED_ROLES", "gem_pro"); __import__("whatifs.models").models.discover_models(); C.set_setting("IG_USER_ID", "2"); C.set_setting("FB_PAGE_ID", "1"); C.set_setting("WA_LAST_INBOUND_AT", C.iso())
+    C.set_setting("YT_CHANNEL_OURS", "UCours")      # update 2: the id of our channel is written down before its key is used (publish.mark_channel); the code before it does not ask
     for k in ("FAL_FUNDED_USD", "ANTHROPIC_FUNDED_USD"): C.set_setting(k, "")      # his balances are not known here: "not told" (governor.fund_told); an empty balance is a trouble of life d
     C.set_setting("GEMINI_FUNDED_USD", "1000")      # G2 (22 Dec 2026): Google's balance is told and enough - no Short starts without it (publicdoor.google_short); never told is a trouble of its own (ALONE)
     D._put("JUDGE-D", D.CALIBRATED, "pass", {"form": "D", "version": FJ.version(), "mark": 0, "marks": [], "rupees": 0, "run": "livesim"})
