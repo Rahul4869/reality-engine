@@ -150,3 +150,44 @@ def test_fewer_than_three_ready_stories_are_filled_up_with_the_months_money_one_
     assert ST.ready_n() == 3 == len(paid)
     monkeypatch.setattr(ST, "ready_n", lambda now=None: 0); monkeypatch.setattr(MG, "paused", lambda: True); assert not ST.ahead_due(TR.NOW + TR.H(240)); monkeypatch.setattr(MG, "paused", lambda: False)
     monkeypatch.setattr(STR, "_pays", lambda *a: (False, "the month is full")); assert not ST.ahead_due(TR.NOW + TR.H(240))
+
+
+# ------------------------------------------------------------------ f. A GRAVE FAULT COMES FIRST (SHOES, 24 Dec 2026: seven of seven clips had a fault at the first try, the plan's money held one second try, and two grave ones in a row held the film)
+@pytest.fixture
+def faulty(monkeypatch):
+    """faulty.clips = {shot: [the kind of fault each try has, "" = none]}: what the look says of the clips; its pictures are whole."""
+    from whatifs import models as M
+    said = type("Said", (), {"clips": {}})()
+    def look(system, prompt, images, episode=None, roles=None):
+        if "tries of ONE person" in prompt: return {"best": 1}
+        k = next((k for k in said.clips if "one clip" in prompt and f'The scene: "{TP.scene(said.st, k)}"' in prompt), 0); line = said.clips.get(k) or [""]; kind = line.pop(0) if len(line) > 1 else line[0]
+        return TP.bad(kind) if kind else TP.fine()
+    monkeypatch.setattr(M, "ask_vision", look); return said
+
+def _tries(shop): return {k: sum(1 for _m, x in shop.clips if x == k) for _m, k in shop.clips}
+
+def test_the_second_try_goes_to_the_grave_fault_and_not_to_the_small_one_before_it(shop, faulty):
+    faulty.st = st = first(); film = ST.filmed(st); a, b = film[-2:]; faulty.clips = {**{k: ["scene"] for k in film[:-2]}, a: ["leg", ""], b: ["face", ""]}; r = shop(st)
+    assert _tries(shop)[a] == _tries(shop)[b] == 2 and r["stood_in"] == [] and all(_tries(shop)[k] == 1 for k in film[2:-2])      # the small ones stand as they are when the plan's money is used
+
+def test_grave_faults_past_the_plans_money_are_paid_out_of_the_films_own_ceiling_and_small_ones_never(shop, faulty, monkeypatch):
+    from whatifs import governor as G
+    faulty.st = st = first(); film = ST.filmed(st); faulty.clips = {k: ["leg", ""] for k in film}; left = [200.0]; monkeypatch.setattr(G, "trial_left_inr", lambda making=False: left[0])
+    assert shop(st)["stood_in"] == [] and set(_tries(shop).values()) == {2}
+    faulty.clips = {k: ["scene"] for k in film}; n = len(film); shop(dict(st, id="another"), 2); assert n < len(shop.clips) < 2 * n
+
+def test_with_the_ceiling_used_up_a_film_with_two_grave_ones_side_by_side_is_held_and_its_whole_clips_are_kept(shop, faulty, monkeypatch):
+    from whatifs import governor as G
+    faulty.st = st = first(); film = ST.filmed(st); a = next(k for k in film if k > 1 and k + 1 in film); faulty.clips = {**{k: ["scene"] for k in film}, a: ["leg"], a + 1: ["face"]}; monkeypatch.setattr(G, "trial_left_inr", lambda making=False: 0.0)
+    with pytest.raises(SP.Held, match="a fault stays"): shop(st)
+    faulty.clips = {}; shop(st, 2); assert sorted(k for _m, k in shop.clips) == [a, a + 1] and shop.pics == []      # the next day only the two are bought
+
+def test_a_grave_fault_is_asked_about_once_more_and_counts_only_when_it_is_so(shop, faulty, monkeypatch):
+    """The first real film: seven of seven clips "had a fault", two of them held it. One look that is mistaken costs a clip or the film; a doubt, or no answer, leaves the fault standing."""
+    from whatifs import models as M
+    faulty.st = st = first(); a, b = ST.filmed(st)[-2:]; inner = M.ask_vision; asked = []; so = {"leg": False, "face": True}
+    def look(system, prompt, images, episode=None, roles=None):
+        if "Somebody says" not in prompt: return inner(system, prompt, images, episode, roles)
+        asked.append(len(images)); return {"so": next(v for k, v in so.items() if k in prompt), "why": "the leg of the chair"}
+    monkeypatch.setattr(M, "ask_vision", look); faulty.clips = {a: ["leg"], b: ["face", ""]}; r = shop(st)
+    assert _tries(shop)[a] == 1 and _tries(shop)[b] == 2 and r["stood_in"] == [] and len(asked) == 2 and min(asked) >= 1
