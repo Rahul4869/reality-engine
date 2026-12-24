@@ -158,6 +158,12 @@ def test_the_real_replys_word_times_come_in_pieces_and_are_read_as_one():
     w = EL.word_list(ts); assert [x[0] for x in w] == ["They", "point", "at...", "Tom."] and w[0][1] == 0.24 and all(a[2] <= b[1] + 0.05 for a, b in zip(w, w[1:]))
     assert [[x[0] for x in l] for l in EL.map_units(w, [["They", "point", "at..."], ["Tom."]])] == [["They", "point", "at..."], ["Tom."]] and EL.word_list([{"alignment": x} for x in ts]) == w
 
+def test_the_practice_voice_answers_in_the_shape_of_the_real_one():
+    """24 Dec 2026: the stand-in gave whole words, the seller gives pieces of characters: every practice film was cut right while no real one was."""
+    ts = EL._fake("elevenlabs/tts/eleven-v4", {"text": "[tearful] They point at... Tom.", "voice": "Darian", "timestamps": True})["timestamps"]
+    assert len(ts) > 1 and all(set(x) == {"characters", "character_start_times_seconds", "character_end_times_seconds"} and len({len(v) for v in x.values()}) == 1 for x in ts)
+    assert "".join(c for x in ts for c in x["characters"]) == "[tearful] They point at... Tom." and [w[0] for w in EL.word_list(ts)] == ["They", "point", "at...", "Tom."]
+
 def test_v1_no_timestamps_still_cuts_the_lines_and_keeps_elevenlabs(tmp_path, fal, monkeypatch):
     real = EL._fake
     monkeypatch.setattr(EL, "_fake", lambda mid, args: dict(real(mid, args), timestamps=None))

@@ -1056,6 +1056,15 @@ def _fake_path(a, sr, tag):
     with open(p, "wb") as f: f.write((np.clip(a, -1, 1) * 32767).astype("<i2").tobytes())
     return p
 
+def _fake_pieces(words, most=23):
+    """The stand-in's word times as the seller really gives them (24 Dec 2026): a list of pieces of so many characters, cut wherever they fall, each character with its own times."""
+    ch = []
+    for w in words:
+        n = len(w["text"]); d = (w["end"] - w["start"]) / n
+        if ch: ch.append((" ", ch[-1][2], w["start"]))
+        ch += [(c, w["start"] + i * d if i else w["start"], w["start"] + (i + 1) * d if i < n - 1 else w["end"]) for i, c in enumerate(w["text"])]
+    return [dict(zip(("characters", "character_start_times_seconds", "character_end_times_seconds"), map(list, zip(*ch[i:i + most])))) for i in range(0, len(ch), most)]
+
 def _fake(mid, args):
     _fake_refusal(mid, args)                                            # JOB 24 part C: refused as the model refuses it, before any reply
     if "/tts/" in mid:
@@ -1071,7 +1080,7 @@ def _fake(mid, args):
             g = 0.42 if tok[-1] in ".!?" else 0.08; pieces.append(np.zeros(int(g * SR), np.float32)); t += g
             if tok[-1] in ".!?": amp = 1.0
         a = np.concatenate(pieces)
-        return {"audio": {"url": _fake_path(a, SR, mid), "content_type": "audio/pcm"}, "timestamps": ts if args.get("timestamps") else None}
+        return {"audio": {"url": _fake_path(a, SR, mid), "content_type": "audio/pcm"}, "timestamps": _fake_pieces(ts) if args.get("timestamps") else None}
     sr = 48000
     if "music" in mid:
         n = int(int(args.get("music_length_ms") or 30000) / 1000 * sr); tt = np.arange(n) / sr
