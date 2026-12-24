@@ -548,6 +548,8 @@ class World:
             self.files[i] = dict(self.files.get(old, {}), **{k: v for k, v in body.items() if k not in ("file_url", "video_url")}, at=t)      # the container's words travel to the published Reel, as Meta keeps them
             if p.endswith("/media_publish") or body.get("upload_phase") == "finish": self.posts.append({"t": t, "to": "Instagram" if p.endswith("/media_publish") else "Facebook", "id": i, "text": str(self.files[i].get("caption") or self.files[i].get("description") or "")})
             return js({"id": i, "video_id": i, "success": True, "uri": f"https://rupload.facebook.com/ig-api-upload/v1/{i}", "upload_url": f"https://rupload.facebook.com/video-upload/v1/{i}"}, 200, 3)
+        if m == "GET" and p.endswith(("/media", "/video_reels")):      # the account's own list of what went out, newest first
+            to, key = ("Instagram", "caption") if p.endswith("/media") else ("Facebook", "description"); return js({"data": [{"id": x["id"], key: x["text"]} for x in self.posts[::-1] if x["to"] == to and x["t"] >= float(q.get("since") or 0)][:int(q.get("limit") or 25)]})
         if m == "GET":
             f = self.files.get(p.rsplit("/", 1)[-1], {}); ai = str(f.get("is_ai_generated", "")).lower() == "true"
             return js({"id": p.rsplit("/", 1)[-1], "status_code": "FINISHED", "status": {"video_status": "ready", "uploading_phase": {"status": "complete"}, "processing_phase": {"status": "complete"}, "publishing_phase": {"status": "complete", "publish_status": "published"}}, "permalink": "https://x.invalid/p",
