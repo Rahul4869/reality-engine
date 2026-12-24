@@ -80,3 +80,27 @@ def test_a_line_two_shots_after_the_silence_waits_for_its_own_and_lines_without_
     st = first(); b = st["beats"][0]; b["shots"] = [dict(b["shots"][0], seconds=1.0) for _ in range(4)]; b["sound"]["silence"] = 2; st["beats"] = [b]
     at, clock, _t = SV.lay(st, [(1, "SHE", 0.3, 4)]); assert clock[3]["start"] == pytest.approx(3.0, abs=0.04) and at[0] >= clock[3]["start"]
     at, clock, _t = SV.lay(st, [(1, "SHE", 0.3, 1), (1, "SHE", 0.3, 1)]); assert at[0] + 0.3 <= clock[1]["start"] - 0.5 and at[1] >= clock[1]["start"]
+
+
+# ------------------------------------------------------------------ row 6: the last line and every line of up to three words must be heard, as the first one must
+def _heard(tmp_path, texts, quiet=(), gone=()):
+    """What STR.heard says of a film with these lines, one a second; those in `quiet` lie under the bed, those in `gone` are in the voices alone and not in the finished file."""
+    import numpy as np, soundfile as sf
+    from whatifs import storyrun as STR
+    r = 8000; n = r * (len(texts) + 1); t = np.arange(n) / r; rng = np.random.default_rng(4); v, m = np.zeros(n), np.zeros(n); units = []; noise = rng.standard_normal(n)
+    for i, x in enumerate(texts):
+        on = (t >= i + 0.2) & (t < i + 0.8); line = 0.2 * noise * on * (0.02 if i in quiet else 1.0); v += line; m += 0 if i in gone else line; units.append({"text": x, "start": i + 0.2, "end": i + 0.8})
+    b = 0.03 * np.sin(2 * np.pi * 300 * t) * (1 + 0.3 * np.sin(2 * np.pi * 0.7 * t)); p = lambda k: str(tmp_path / k)
+    for k, x in (("v.wav", v), ("b.wav", b), ("m.wav", m + b)): sf.write(p(k), np.stack([x, x], 1), r)
+    return STR.heard({"path": p("m.wav"), "stems": {"voice": p("v.wav"), "bed": p("b.wav")}, "score": {"silences": []}}, units)[0]
+
+LONG = [f"This is line number {i} of it." for i in range(12)]
+
+@pytest.mark.parametrize("at, text", [(11, "And she took the shoes home with her."), (6, "Hers."), (6, "Not my dog.")])
+def test_one_lost_line_that_carries_the_film_holds_it(tmp_path, at, text):
+    lines = [*LONG[:at], text, *LONG[at + 1:]]; assert _heard(tmp_path, lines) == ""
+    assert f"1 of its 12 lines are drowned: '{text}'" in _heard(tmp_path, lines, quiet=(at,)) and f"1 of its 12 lines are missing from the finished file: '{text}'" in _heard(tmp_path, lines, gone=(at,))
+
+def test_one_lost_line_of_four_words_in_the_middle_passes_as_ever_and_a_short_one_is_named_before_it(tmp_path):
+    lines = [*LONG[:6], "One of four words", *LONG[7:]]; assert _heard(tmp_path, lines, quiet=(6,)) == "" and _heard(tmp_path, lines, gone=(6,)) == ""
+    lines[8] = "No."; assert "2 of its 12 lines are drowned: 'No.'" in _heard(tmp_path, lines, quiet=(6, 8))
