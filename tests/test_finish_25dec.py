@@ -33,3 +33,61 @@ def test_every_word_stays_whole_in_its_own_line_when_the_reported_times_are_off(
 def test_a_take_without_one_quiet_place_is_cut_where_it_is_lowest():
     a = (0.2 * np.sin(2 * np.pi * 200 * np.arange(SR * 2) / SR)).astype(np.float32); a[int(1.1 * SR):int(1.16 * SR)] *= 0.4
     assert 1.1 <= EL._quiet_at(a, 0.8, 1.4) <= 1.16 and 0.8 <= EL._quiet_at(a[:SR], 0.8, 0.9) <= 0.9 and EL._quiet_at(a, 0.9, 0.9) == 0.9
+
+# ------------------------------------------------------------------ D: what stands still when its deed is done
+from whatifs import storycut as CUT, storyrun as STR
+
+def _clip(path, secs, moves, seed, size=(108, 192), sway=0.0):
+    """A made-up clip: one large square that runs from moves[0] to moves[1] and then stands; sway = the faint shimmer of a bought clip that is done."""
+    w, h = size; rng = np.random.default_rng(seed); back = rng.integers(60, 200, (h // 12, w // 12)).repeat(12, 0).repeat(12, 1)[:h, :w].astype(np.uint8); out = []
+    for i in range(round((secs + 0.1) * 30)):
+        f = back.copy(); u = min(max(i / 30, moves[0]), moves[1]) - moves[0]; x = int(60 * u) % (w - 40); f[40:150, x:x + 40] = 255
+        if sway: f = np.clip(f + sway * np.sin(i / 3 + np.arange(h)[:, None] / 9), 0, 255).astype(np.uint8)
+        out.append(f)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}", "-r", "30", "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "14", "-pix_fmt", "yuv420p", str(path)], input=np.stack(out).tobytes(), check=True); return str(path)
+
+def _story_of(shots):
+    """A story of so many beats: [(its seconds, its hits)]."""
+    beat = lambda s, hits: {"shots": [{"seconds": s, "start": "a floor", "figures": []}], "lines": [], "figures": [], "sound": {"room": "a quiet office", "inside_of": "", "heart": [], "event": "", "breath": "", "music": "out", "silence": 0, "hits": [dict(what=w, shot=1, at=t) for w, t in hits]}}
+    return {"id": "made-up", "mood": {"main": "PLAYFUL", "second": "", "turn_beat": 0}, "beats": [beat(*x) for x in shots]}
+
+@pytest.fixture
+def film_(tmp_path, setting, monkeypatch):
+    """Four shots of 10 s: the first moves to 2.0 and stands, the second moves all the time, the third stands from 3.0 on under a word that ends at 5.0, the fourth goes on in its picture and moves again from 1.0 on."""
+    import soundfile as sf
+    setting("FILM_STILL_MAX", "10"); monkeypatch.setattr(ST, "LEN_S", (10.0, 59.5)); secs = [10.0] * 4; st = _story_of([(10.0, [("thud", 1.5)]), (10.0, [("thud", 9.0)]), (10.0, []), (10.0, [("thud", 5.0)])]); clock = [{"beat": k + 1, "start": 10.0 * k, "end": 10.0 * (k + 1)} for k in range(4)]
+    c = [_clip(tmp_path / "c0.mp4", 10, (0, 2.0), 1, sway=1.5), _clip(tmp_path / "c1.mp4", 10, (0, 10), 2), _clip(tmp_path / "c2.mp4", 10, (3, 3), 3), _clip(tmp_path / "c3.mp4", 10, (1.0, 10), 3)]
+    r = 48000; v = np.zeros(40 * r, np.float32); lines = [(0.2, 1.4, "One two"), (11.0, 13.0, "three four"), (24.0, 25.0, "five six"), (33.0, 34.0, "seven")]
+    for a, b, _t in lines: v[int(a * r):int(b * r)] = 0.2 * np.sin(np.arange(int(b * r) - int(a * r)) / 20)
+    sf.write(tmp_path / "voice.wav", v, r); units = [{"text": t, "start": a, "end": b, "beat": k, "words": [{"w": w, "s": a, "e": b} for w in t.split()[:1]]} for k, (a, b, t) in enumerate(lines)]
+    return st, {"wav": str(tmp_path / "voice.wav"), "seconds": 40.0, "clock": clock, "secs": secs, "timeline": {"duration": 40.0, "units": units}}, {"seconds": 40.0, "shots": [{"i": k, "beat": k, "start": c_["start"], "end": c_["end"]} for k, c_ in enumerate(clock)]}, {"clips": c, "pictures": c, "by_code": []}
+
+def test_a_shot_ends_soon_after_its_last_movement_or_word_and_everything_moves_with_it(film_, tmp_path):
+    st, v, pl, got = film_; first = copy.deepcopy((v, pl)); was = SS.score(st, v["clock"], 40.0)["hits"]; assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is True
+    ends = [round(s["end"] - s["start"], 2) for s in pl["shots"]]; assert 2.1 <= ends[0] <= 2.4 and ends[1] == 10.0 and 5.3 <= ends[2] <= 5.45 and 9.0 <= ends[3] <= 9.3, ends      # 0.2 s after the last movement of the first shot; 0.35 s after the word; the shot that goes on in that picture loses its own rest
+    off = [10.0 * k - s["start"] for k, s in enumerate(pl["shots"])]; head = pl["shots"][3]["rest"][0]; u, o = v["timeline"]["units"], first[0]["timeline"]["units"]
+    for k, (a, b) in enumerate(zip(u, o)): d = off[k] + (head if k == 3 else 0); assert abs(b["start"] - a["start"] - d) < 0.002 and abs(b["words"][0]["s"] - a["words"][0]["s"] - d) < 0.002
+    import soundfile as sf
+    x, r = sf.read(v["wav"]); assert abs(len(x) / r - v["seconds"]) < 0.01 and v["seconds"] == pl["seconds"] == pl["loop_at"] == round(v["clock"][-1]["end"], 3) == round(pl["shots"][-1]["end"], 3)
+    for a in u: i = int(a["start"] * r); assert abs(x[max(0, i - 200):i - 5]).max(initial=0) < 1e-3 < abs(x[i + 5:i + 300]).max()      # the voice begins where its line says
+    now = SS.score(CUT.sounds(st, pl), v["clock"], v["seconds"])["hits"]; assert len(now) == len(was) == 3
+    for (t, w), (t0, w0) in zip(now, was): k = int(t0 // 10); assert w == w0 and abs((t0 - t) - off[k] - (head if k == 3 else 0)) < 0.04, (t0, t)      # each sound on the picture it stood on
+    assert [round(STR._long(c) - e, 1) for c, e in zip(got["clips"], ends)] == [0.0, 0.1, 0.0, 0.0]; again = copy.deepcopy(pl); assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is False and pl == again      # once
+    CUT.whole(v, pl, str(tmp_path)); assert v["secs"] == first[0]["secs"] and [dict(s) for s in pl["shots"]] == first[1]["shots"] and all(abs(a["start"] - b["start"]) < 0.003 for a, b in zip(v["timeline"]["units"], o))      # ... and back again, for a shot that is made once more
+    x, _r = sf.read(v["wav"]); assert abs(len(x) / r - 40) < 0.01
+
+def test_the_cell_at_0_leaves_a_film_as_it_was_and_a_clip_that_cannot_be_read_loses_nothing(film_, tmp_path, setting):
+    st, v, pl, got = film_; was = copy.deepcopy((v, pl, got)); setting("FILM_STILL_MAX", "0"); assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is False and (v, pl, got) == was
+    setting("FILM_STILL_MAX", "10"); got["clips"][1] = str(tmp_path / "gone.mp4"); was = copy.deepcopy((v, pl, got)); assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is False and (v, pl, got) == was
+
+SHOES_CUTS = [0, 4.0, 6.0, 7.8, 10.433, 13.633, 16.233, 17.533, 18.633, 21.833, 23.133, 24.333, 25.533, 28.733, 31.533, 33.133, 33.733, 35.833]
+def test_the_first_films_four_still_places_are_found_and_its_calm_ones_are_left_alone():
+    """The film's own numbers, read from its file: when each shot moved last, what was said, the sounds of its paper."""
+    shots = list(zip(SHOES_CUTS, SHOES_CUTS[1:])); every = lambda k, a, b: [round(x / 10, 1) for x in range(round((a - shots[k][0]) * 10), round((b - shots[k][0]) * 10) + 1)]
+    moves = [every(0, 0.5, 2.7), every(1, 4.4, 5.9), every(2, 6.1, 7.7), every(3, 7.9, 9.6) + every(3, 10.1, 10.2), every(4, 10.5, 12.33), every(5, 13.7, 16.1), every(6, 16.4, 17.4), every(7, 17.6, 17.6) + every(7, 18.2, 18.5), every(8, 18.8, 21.4), every(9, 21.93, 22.83), every(10, 23.63, 24.3),
+             every(11, 24.9, 25.5), every(12, 25.6, 28.6), every(13, 28.8, 31.5), every(14, 31.6, 33.0), [], every(16, 34.53, 35.8)]
+    said = [(0.2, 2.85), (4.2, 5.65), (6.2, 7.45), (7.9, 9.62), (10.15, 12.6), (14.6, 15.7), (16.45, 17.7), (18.1, 19.3), (19.65, 20.85), (22.0, 22.85), (29.6, 29.9), (31.65, 32.2), (33.85, 34.35)]; hits = [2.87, 12.2, 22.73, 23.63, 34.43, 35.07]
+    got = CUT.rests(shots, moves, [k in (3, 9, 10, 16) for k in range(17)], [(a, b, CUT.WORD_S) for a, b in said] + [(t, t, CUT.AFTER_S) for t in hits], 28.0)
+    assert [(round(a, 1), round(b, 1)) for a, b in got] == [(3.1, 4.0), (13.0, 13.6), (23.2, 23.5), (33.5, 33.7)], got
+    for a, b in ((6.0, 10.3), (16.3, 18.0), (21.1, 22.9), (25.6, 28.8)): assert not any(p < b and q > a for p, q in got)
+    assert CUT.rests(shots, moves, [False] * 17, [(0.0, 35.8, 0.0)], 28.0) == [] and sum(b - a for a, b in CUT.rests(shots, [[]] * 17, [False] * 17, [], 34.0)) <= 35.833 - 34.0      # somebody speaks all the time; never under the least a film may have
