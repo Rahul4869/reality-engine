@@ -90,6 +90,35 @@ def test_a_story_that_was_just_written_is_not_written_again(quick, monkeypatch):
     go(now=NOW + H(2)); assert len(wrote) == 1 and len({r["slate"] for r in SH._rows()}) == 1, [(r["slate"], r["status"]) for r in SH._rows()]
 
 
+# ------------------------------------------------------------------ 1b: a finished film whose judge went away in the middle of its looks (the life: two films stood for ever, and with them the whole road)
+def _judge_of(monkeypatch, tmp_path, code):
+    from tests import test_s1d_joins as J
+    from whatifs import filmjudge as FJ, judgejob as JJ, publicdoor as PD
+    monkeypatch.setattr(PD, "LEGACY", False); J.calibrated("D"); J._made("SHV1", J.make_film(tmp_path / "f.mp4", 60, shot=1.6)); core.store().update("Specials", "id", "SHV1", {"slate": ST.MARK + "x"}); asked = []
+    def look(*a, **k):
+        asked.append(1); ok = asked[1:2] and len(asked) >= look.back or len(asked) == 1
+        FJ._VOID["why"] = "" if ok else code; return dict(J.YES) if ok else None
+    look.back = 99; monkeypatch.setattr(FJ, "look", look); return look, asked, FJ, PD, JJ
+
+def test_a_judge_that_goes_away_between_two_looks_spends_no_try_and_the_look_it_gave_is_never_paid_twice(monkeypatch, tmp_path):
+    look, asked, FJ, PD, JJ = _judge_of(monkeypatch, tmp_path, "transport")
+    for _ in range(6): assert FJ.film_verdict("SHV1", "short")[0] == "void"
+    assert FJ.tries_of("SHV1") == 0 and len(asked) == 7 and len(PD._rows("SHV1", FJ.SEEN)) == 1 and JJ._asked("SHV1")[0] < JJ.STARTS
+    look.back = 8; assert FJ.film_verdict("SHV1", "short")[0] == "pass" and len(asked) == 8, "one more look is asked for, not two"
+
+def test_dropped_lines_may_cost_money_so_they_end_but_not_after_three(monkeypatch, tmp_path):
+    look, asked, FJ, PD, JJ = _judge_of(monkeypatch, tmp_path, "lost")
+    for _ in range(12): FJ.film_verdict("SHV1", "short")
+    assert FJ.tries_of("SHV1") == FJ.LIVE_TRIES and len(PD._rows("SHV1", FJ.TRIED)) == FJ.LOST_TRIES + FJ.LIVE_TRIES and len(asked) == 9
+
+@pytest.mark.parametrize("said, tries", [("Gemini 503: overloaded", 0), ("", 3)])
+def test_a_finished_film_whose_last_look_could_not_run_is_not_given_up_in_an_outage(monkeypatch, setting, said, tries):
+    from tests import test_stage1b as B
+    calls = B._kept_short(monkeypatch, setting, "SHR9"); monkeypatch.setattr(M, "ask_video", lambda *a, **k: calls.append(1)); monkeypatch.setattr(M, "vision_down", lambda: said); t0 = core.now_utc()
+    for n in range(6): SH.relook(now=t0 + H(SH.RELOOK_GAP_H * n))
+    assert B._steps("SHR9")["relook"]["tries"] == tries and len(calls) == (3 if tries else 6)
+
+
 # ------------------------------------------------------------------ 1c and 1d: he hears one line, or at once when only he can help
 def _stop(monkeypatch, said):
     def make(*a, **k): raise SP._no({5: f"no maker gave a clip for shot 5 ({said})"})
@@ -188,3 +217,10 @@ def test_after_three_refused_alarms_one_try_in_six_hours(shut):
 def test_the_brief_says_what_became_of_it(monkeypatch, setting, wire, via):
     setting("TWO_SCREENS_ON", "FALSE"); monkeypatch.setattr(DG, "FAKE", False); monkeypatch.setattr(WA, "configured", lambda: True); monkeypatch.setattr(WA, "in_window", lambda now=None: False); monkeypatch.setattr(WA, "_wire", lambda body: wire)
     monkeypatch.setattr(DG, "compose", lambda *a: ("*Brief*\nx", None)); assert DG._send_old("daily", now=NOW)["via"] == via
+
+
+def test_the_practice_drive_keeps_a_files_new_name():
+    from tools import livesim_world as W
+    w = W.World.__new__(W.World); w.drive = {"d1": {"name": "SH1", "data": b"film", "at": 0, "trashed": False}}
+    st, _h, body, _s = w.drivefiles(0, None, "PATCH", "/drive/v3/files/d1", {}, {}, b'{"name": "What If It Rained Up.mp4"}', None)
+    assert st == 200 and w.drive["d1"]["name"] == "What If It Rained Up.mp4" and w.drive["d1"]["data"] == b"film"
