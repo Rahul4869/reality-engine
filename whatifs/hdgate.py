@@ -78,6 +78,13 @@ def _read_ok(vid):
     r = row(vid)
     if r and str(r.get("note") or "").startswith("unread "): _set(vid, note="")
 
+ANSWER_H = 6.0      # row L52 (24 Dec 2026): so long a drawn film stays private while YouTube keeps a yes on its AI question; then it opens all the same: a film nobody opens is seen by nobody
+def _answer_waits(vid, r, now):
+    """Is that answer to be asked away once more at the next tick? The hour of the first refusal stands on the row's note; a note that was written over in between never makes it longer than the row's cap and ANSWER_H."""
+    since = parse_iso(str(r.get("note") or "").partition("answer since ")[2]) or now; up = parse_iso(r.get("uploaded")) or now; h = dt.timedelta(hours=ANSWER_H)
+    if now - since >= h or now - up >= dt.timedelta(minutes=float(r.get("cap_min") or S("HD_SHORT_CAP_MIN", float))) + h: return False
+    _set(vid, note=f"answer since {iso(since)}"); return True
+
 def block(vid, why, got=None, now=None):
     """A failed check still holds: state BLOCKED, never public, and HE IS TOLD once a video (R18 (5)): kind `hd_blocked`, no button (`send` gives it Done)."""
     from whatifs import notify as NT
@@ -93,7 +100,7 @@ def block(vid, why, got=None, now=None):
 
 def go_public(vid, now=None, why="public"):
     """THE ONE DOOR by which code makes a video public: YouTube's own read judged first (made for kids -> blocked with its alarm; an answer to
-    the AI question that is not the film's own -> set once and read again, still wrong -> blocked), then the privacy set, read back and written on the video's
+    the AI question that is not the film's own -> set once and read again, still wrong -> blocked, or for a drawn film tried for ANSWER_H hours and then opened with a card), then the privacy set, read back and written on the video's
     HD_Wait row with the minutes and the HD state; a read-back that is not public is the lock (`launch.lock_detected`). An empty read changes nothing.
     Returns (ok, note) - (False, "blocked: <why>") when it refuses, (False, "not read") when YouTube could not be read."""
     from whatifs import publish as PUB, launch as LA, notify as NT
@@ -115,10 +122,14 @@ def go_public(vid, now=None, why="public"):
     if got.get("kids") is False: NT.close_key(f"kids|{vid}", "YouTube no longer marks it made for kids")      # FACE2 F5: the door's own read closes the made-for-kids alarm
     from whatifs import release as REL
     drawn = REL.drawn_id(fid); asked = not drawn and ((str(r.get("ai") or "").upper() == "TRUE") if r else S("AI_LABEL_DEFAULT", bool))
-    if got.get("ai") is (False if asked else True) and (asked or drawn):            # None = YouTube left the field out: no failure (as verify_upload reads it); row L52: a drawn film never opens with a yes
+    stuck = False
+    if got.get("ai") is (False if asked else True) and (asked or drawn):            # None = YouTube left the field out: no failure (as verify_upload reads it); row L52: a drawn film answers no
         PUB.yt_set_label(vid, asked); again = PUB.yt_read(vid)
         if not again: _unread(vid, now); return False, "not read"
-        if again.get("ai") is got["ai"]: return False, "blocked: " + block(vid, "the AI label did not hold" if asked else "YouTube keeps a yes on its AI question, and this film is drawn, so the true answer is no", got, now)
+        if again.get("ai") is got["ai"]:
+            if asked: return False, "blocked: " + block(vid, "the AI label did not hold", got, now)
+            if r and _answer_waits(vid, r, now): return False, "YouTube still keeps a yes on its AI question"
+            stuck = True
     took = False
     try: took = bool(PUB.yt_set_privacy(vid, "public"))                            # it answers False when YouTube refuses the change or the call fails (a used-up quota, a 5xx)
     except Exception as e: log(f"HD gate: the change of {vid} to public failed: {scrub(e)[:120]}", "WARN")
@@ -140,6 +151,10 @@ def go_public(vid, now=None, why="public"):
     state = CAP if why == "cap" else PUBLIC
     note = f"public after {m} min; HD yes" if state == PUBLIC else f"public after {m} min; HD NO (the cap)"
     if r: _set(vid, state=state, public_at=iso(now), minutes=m, hd="yes" if hd else "no", note=note)
+    if stuck:
+        from whatifs import shown as SHOWN
+        try: NT.send("film_changed", f"\"{got.get('title') or vid}\": " + SHOWN.SAYS_YES.format(SHOWN.STUDIO.format(vid)), [("Seen", "SEEN")], tier="now", default="nothing changes: the other films go on", expires_h=24 * 7, dedupe_key=f"film_changed|{vid}|answer")
+        except Exception as e: log(f"the card on the AI answer of {vid} was not sent: {scrub(e)[:120]}", "WARN")
     if state == CAP and not hd: log(f"HD gate: {vid} went public at its cap after {m} min without HD (a miss)", "WARN")
     return True, note
 

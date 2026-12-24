@@ -57,10 +57,26 @@ def test_a_drawn_film_that_says_yes_is_put_right_before_it_opens(upload, row, ga
 def test_a_drawn_film_the_gate_has_no_row_of_is_not_given_a_yes(upload):
     vid = upload(dict(STORY, id="SHD2"), False, gate=False); assert HG.go_public(vid, NOW)[0] and PUB.yt_read(vid)["ai"] is False
 
-def test_a_yes_that_does_not_go_away_holds_the_drawn_film_with_one_card(upload):
-    vid = upload(dict(STORY, id="SHD3"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; ok, note = HG.go_public(vid, NOW)
-    assert not ok and "AI question" in note and PUB.yt_read(vid)["privacy"] == "private" and HG.go_public(vid, NOW) == (False, note)
-    assert len([r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"hdblock|{vid}"]) == 1
+def _cards(vid): return [r["dedupe_key"] for r in core.store().rows("Owner_Actions") if vid in str(r.get("dedupe_key")) and r.get("status") in ("OPEN", "QUEUED")]
+
+def test_a_yes_that_does_not_go_away_is_asked_away_for_six_hours_and_then_the_film_opens_with_one_card(upload, monkeypatch):
+    """Row L52, ruling of 24 Dec: a film nobody opens is seen by nobody."""
+    import datetime as dt
+    vid = upload(dict(STORY, id="SHD3"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; asked = []; real = PUB.yt_set_label; monkeypatch.setattr(PUB, "yt_set_label", lambda v, on=True: asked.append(on) or real(v, on)); at = lambda h: NOW + dt.timedelta(hours=h)
+    for h in (1, 3, 6.9): HG.tick(at(h)); assert PUB.yt_read(vid)["privacy"] == "private" and HG.row(vid)["state"] == HG.WAITING and _cards(vid) == [], h      # six hours from the first refusal, not from the upload
+    assert asked == [False] * 3; HG.tick(at(7)); HG.tick(at(8)); assert PUB.yt_read(vid)["privacy"] == "public" and len(asked) == 4 and _cards(vid) == [f"film_changed|{vid}|answer"]
+
+def test_an_answer_that_could_not_be_read_in_between_gives_the_six_hours_no_second_start(upload, monkeypatch):
+    import datetime as dt
+    vid = upload(dict(STORY, id="SHD4"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; real = PUB.yt_read; cap = core.S("HD_SHORT_CAP_MIN", float) / 60
+    for n in range(0, 60):
+        monkeypatch.setattr(PUB, "yt_read", (lambda v: {}) if n % 2 else real); HG.tick(NOW + dt.timedelta(hours=n))
+        if HG.row(vid)["state"] != HG.WAITING: break
+    assert real(vid)["privacy"] == "public" and n <= cap + 7
+
+def test_the_answer_taken_on_a_later_try_opens_it_with_no_card(upload):
+    import datetime as dt
+    vid = upload(dict(STORY, id="SHD5"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; HG.tick(NOW); PUB.FAKE_FAULTS.clear(); HG.tick(NOW + dt.timedelta(hours=1)); got = PUB.yt_read(vid); assert (got["privacy"], got["ai"]) == ("public", False) and _cards(vid) == []
 
 @pytest.mark.parametrize("gate", [True, False])
 def test_a_realistic_film_keeps_its_yes(upload, gate):

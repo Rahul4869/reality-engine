@@ -12,7 +12,7 @@ BEGAN = dt.datetime(2026, 12, 24, 1, tzinfo=dt.timezone.utc); H = dt.timedelta(h
 @pytest.fixture(autouse=True)
 def channel(monkeypatch, setting):
     """A new channel that began on 24 December, the story road on; `films` = what YouTube says of each film over its plain answer, `asks` = how often it was asked."""
-    for k, v in (("JUDGE_FROM", core.iso(BEGAN)), ("STORY_ON", "TRUE"), ("SHOWN_LOOKED", "{}"), ("PAUSED", "FALSE"), ("UPLOAD_LOCK", "off")): setting(k, v)
+    for k, v in (("JUDGE_FROM", core.iso(BEGAN)), ("STORY_ON", "TRUE"), ("SHOWN_LOOKED", "{}"), ("PAUSED", "FALSE"), ("UPLOAD_LOCK", "off"), ("QUIET_HOURS_IST", "00:00-00:00")): setting(k, v)      # without his quiet hours: by night a card would wait and these tests would be red
     PUB.FAKE_FAULTS.clear(); PUB.FAKE_FAULTS["youtube"] = {"video": {}}; real = SHOWN._ask; asks = []
     monkeypatch.setattr(SHOWN, "_ask", lambda ids: asks.append(list(ids)) or real(ids)); yield PUB.FAKE_FAULTS["youtube"]["video"], asks; PUB.FAKE_FAULTS.clear()
 

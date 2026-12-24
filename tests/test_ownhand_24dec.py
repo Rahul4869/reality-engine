@@ -23,7 +23,7 @@ def judge(monkeypatch):
 @pytest.fixture
 def film(quick, judge, monkeypatch, setting):      # noqa: F811
     """A finished film of a day on which a person posts, and the channel as YouTube shows it: channel = [(id, title, when)]."""
-    setting("POST_BY_HAND_ON", "TRUE"); channel = []; monkeypatch.setattr(PUB, "uploads", lambda *a, **k: list(channel)); sent = []; monkeypatch.setattr(PUB, "yt_duration_s", lambda v: LONG[v] if v in LONG else float(next(iter(rows_()))["sec"] or 0))
+    setting("QUIET_HOURS_IST", "00:00-00:00"); setting("POST_BY_HAND_ON", "TRUE"); channel = []; monkeypatch.setattr(PUB, "uploads", lambda *a, **k: list(channel)); sent = []; monkeypatch.setattr(PUB, "yt_duration_s", lambda v: LONG[v] if v in LONG else float(next(iter(rows_()))["sec"] or 0))
     monkeypatch.setattr(SHOWN, "_ask", lambda ids: {v: {"status": {"privacyStatus": (PUB._fake_get("youtube", v).get("sent") or {}).get("status", {}).get("privacyStatus", "public")}, "snippet": {"publishedAt": core.iso(UP)}} for v in ids if v in [c[0] for c in channel]})
     for name in ("yt_upload", "ig_reel", "fb_reel"): monkeypatch.setattr(PUB, name, lambda *a, _n=name, _r=getattr(PUB, name), **k: sent.append(_n) or _r(*a, **k))
     r = TR.go(); assert r["ok"], r
@@ -263,6 +263,15 @@ def test_on_a_channel_nobody_was_shown_two_finished_films_wait_and_no_third_is_p
     sid, *_ = film; assert may()[0]; waiting(sid, 1, status=status); ok, why = may(); assert not ok and "900" in why and PD.skipped(why) == "by_hand"
     seen(120); assert not may()[0]; seen(899, "SHB"); assert not may()[0]
     seen(900, "SHC"); assert may()[0]; waiting(sid, 4); ok, why = may(); assert not ok and "by hand" in why      # the first film that passed 900: from now on up to five
+
+def test_a_film_held_for_its_kids_mark_is_none_of_the_two_that_may_wait(ready, monkeypatch, setting):
+    """Row L52: it stays private for good, so it may never stand in the way of the next one."""
+    setting("JUDGE_FROM", core.iso(TR.NOW - TR.H(24))); sid, channel, _s = ready; private(channel, title(sid)); SH.posted_by_hand(LATER); monkeypatch.setitem(PUB.FAKE_FAULTS, "youtube", {"drift": {"kids": True}})
+    for h in (0, 3, 9, 30): REL.settle(LATER + TR.H(h)); SHOWN.look(LATER + TR.H(h))
+    assert PUB.yt_read(VID)["privacy"] == "private" and may()[0]; waiting(sid, 1, status=SH.HAND_WAITS, yt_id=""); assert may()[0]      # the held one and one that waits: the next still starts
+    core.store().append("Specials", [dict(row("SHW0"), id="SHW9")]); assert not may()[0]
+    assert [c["dedupe_key"] for c in core.store().rows("Owner_Actions") if VID in str(c.get("dedupe_key"))] == [f"kids|{VID}", f"hdblock|{VID}"]      # its two cards of the gate, and none of the look two hours later
+    assert SHOWN.may_follow(LATER + TR.H(1))[0]      # nor does the next one wait two days for viewers it cannot have
 
 @pytest.mark.parametrize("v48", ["", "a lot"], ids=["no number", "no number one can read"])
 def test_views_nobody_can_read_have_not_passed(film, v48):

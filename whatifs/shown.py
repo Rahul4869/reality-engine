@@ -10,6 +10,7 @@ AFTER_H, AGAIN_H, STUCK_H, LAST_D = 2, 5, 12, 7      # hours after which a film 
 UNITS_DAY = 9                                       # the most units a day (UTC) for all of it; a film opened by the pipeline costs its own 50 beside them, once in its life
 FIRST_N, SHOWN_N, WAIT_H = 3, 20, 48                 # may_follow: the first films of a channel, the public views from which a film was shown (STORY_NEVER_UNDER's line), the hours the next one waits at most
 STUDIO = "https://studio.youtube.com/video/{}/edit"
+SAYS_YES = "it says yes to YouTube's question about AI, which is meant for films that look real, and this one is drawn. Open {}, Altered content, and choose No."
 PARTS = ("snippet,status,contentDetails,statistics,fileDetails", "snippet,status,contentDetails,statistics")      # the last part of the first is for a film's owner alone
 
 def on(): return S("SHOWN_LOOK_ON", bool) and bool(parse_iso(S("JUDGE_FROM")))      # JUDGE_FROM empty: nobody knows yet which films are this channel's
@@ -44,6 +45,11 @@ def _ask(ids):
         return {str(i["id"]): i for i in (r.json() or {}).get("items") or []}
     except Exception as e: log(f"shown: YouTube was not asked about our newest films ({scrub(e)[:120]}): asked again", "WARN"); return None
 
+def _held(vid):
+    """Did the gate refuse to open it (made for kids)? Its card is out already, and nobody can see it."""
+    from whatifs import hdgate as HG
+    return (HG.row(vid) or {}).get("state") == HG.BLOCKED
+
 # ------------------------------------------------------------------ the ordered list: each point returns (word, card kind, card key, what he reads); a word alone = nothing of his
 def _public(f, x, now):
     """1. Public? A film nobody ever saw is opened by the one door (hdgate.go_public: the film judge's pass for this cut, nothing of his against it), never in a pause. One that had viewers was closed by somebody: it stays."""
@@ -52,6 +58,7 @@ def _public(f, x, now):
     st = x.get("status") or {}; pv = st.get("privacyStatus"); vid = f[1]
     if pv == "public": return None
     if (parse_iso(st.get("publishAt")) or now) > now or HG.row(vid) and HG.row(vid).get("state") == HG.WAITING: return ("timed",)      # its own hour is still to come, or the HD gate has it in hand
+    if _held(vid): return ("held",)
     if _views(x) > 0: return "closed", "film_changed", f"film_changed|{vid}|private", f"it was public and is {pv} now. Look at it in Studio: {STUDIO.format(vid)}"
     if paused(): return ("later",)
     ok, note = HG.go_public(vid, now)
@@ -90,7 +97,7 @@ def _answers(f, x, known):
     from whatifs import publish as PUB, release as REL
     vid = f[1]
     if (x.get("status") or {}).get("containsSyntheticMedia") is True and REL.drawn_id(f[0]):
-        return "answer", "film_changed", f"film_changed|{vid}|answer", f"it says yes to YouTube's question about AI, which is meant for films that look real, and this one is drawn. Open {STUDIO.format(vid)}, Altered content, and choose No."
+        return "answer", "film_changed", f"film_changed|{vid}|answer", SAYS_YES.format(STUDIO.format(vid))
     if "commentCount" in (x.get("statistics") or {}): return None      # YouTube leaves the number out when they are off: only then is it asked
     known["cost"] += 1
     if PUB.yt_comments_off(vid): return "comments", "film_changed", f"film_changed|{vid}|comments", f"its comments are off, so nobody can answer it. Open {STUDIO.format(vid)}, Comments, and choose On."
@@ -194,7 +201,7 @@ def may_follow(now=None):
     SHOWN_N people, or WAIT_H hours are over. No call of its own: the count of look(), or a higher one that stands on another tab. What cannot be read holds nothing."""
     try:
         if not on() or not S("STORY_ON", bool): return True, ""
-        now = now or now_utc(); out = films(now)
+        now = now or now_utc(); out = [f for f in films(now) if not _held(f[1])]
         if not out or len(out) > FIRST_N or now - out[-1][2] >= dt.timedelta(hours=WAIT_H): return True, ""
         vid = out[-1][1]; n = int(max([LIFE._n((_told()["films"].get(vid) or {}).get("views"))] + [LIFE._n(r.get(k)) for r in safe_rows("Monitor48") if str(r.get("yt_id")) == vid for k in ("v24", "v48")]
                                       + [LIFE.counted(r) for r in safe_rows(LIFE.TAB) if str(r.get("yt_id")) == vid]))
