@@ -1,0 +1,833 @@
+{
+ "id": "boss",
+ "set": "set-one",
+ "title": "What If You Were Boss And Swapped The Stairs For A Slide?",
+ "other_title": "What If Your Boss Had To Work For You?",
+ "moment": "The man who shouted at me has to bring my coffee, and they all love me for what I'd change.",
+ "well": "RESPECT",
+ "power": "for one day he is the boss, and his boss works for him",
+ "rule": "Whatever he orders is done at once; but what he has given away, nobody has to give back.",
+ "sign": "his orange sock on the big desk",
+ "why_twice": "The last picture is the first one with one thing changed: this time nobody ordered the coffee.",
+ "never": "",
+ "one_question": {
+  "question": "Can he be the best boss they ever had, in one day?",
+  "asked": 2,
+  "answered": 13
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "EPIC",
+  "turn_beat": 9,
+  "back_beat": 0
+ },
+ "plant": {
+  "what": "the small cup of coffee on its tray",
+  "first": "the boss has to bring it, with a sour face",
+  "pays": 13
+ },
+ "topic_words": [
+  "boss",
+  "work"
+ ],
+ "send_to": "one colleague to the one at the next desk: first order, dogs get desks",
+ "own_question": "What would be your first order?",
+ "openings": [
+  {
+   "say": "The man who shouted at you for years brings your coffee.",
+   "screen": "",
+   "picture": "A sunny corner office high over a city. Near in front, large, on a huge dark wooden desk: two feet, crossed, the right one in a BROWN leather shoe, the left one in a thick bright ORANGE knitted sock. Behind the desk stands the boss, his mouth sour under his big moustache, his wine-red tie with the small yellow ducks quite straight, and holds a small tray with one cup of coffee in both hands."
+  },
+  {
+   "say": "Your boss has to work for you. Today he brings the coffee.",
+   "screen": "",
+   "picture": "A sunny corner office high over a city, seen from low down beside a huge dark wooden desk. Very large and near on the desk: one foot in a thick bright ORANGE knitted sock, crossed over a BROWN leather shoe. Right behind it the boss bends down low, broad and bald, his big moustache nearly on the orange sock, holds out a small tray with one cup of coffee in both hands, and rolls his eyes up to the ceiling."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "GRUBB",
+   "who": "the boss",
+   "voice": "MAN",
+   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar.",
+   "animal": true
+  }
+ ],
+ "places": [
+  {
+   "id": "CORNER",
+   "words": "a large corner office high over a city, a huge dark wooden desk, a black leather chair, glass walls from floor to ceiling"
+  },
+  {
+   "id": "FLOOR",
+   "words": "a big open office, rows of pale wooden desks, green plants, a glass wall at the back"
+  },
+  {
+   "id": "POOL",
+   "words": "a meeting room with glass walls that is filled with clear blue water like a pool, sun on the water"
+  },
+  {
+   "id": "TOWER",
+   "words": "a tall round glass office tower on a wide square, small trees in front of it"
+  },
+  {
+   "id": "STORE",
+   "words": "a huge store room, a grey concrete floor, brown cardboard boxes to the ceiling, one hanging lamp"
+  },
+  {
+   "id": "LIFT",
+   "words": "a hall with a grey carpet before two shining steel lift doors"
+  }
+ ],
+ "seeds": [
+  {
+   "what": "the flamingo ring",
+   "first_beat": 3,
+   "matters_beat": 5
+  }
+ ],
+ "beats": [
+  {
+   "feeling": "gleeful",
+   "place": "CORNER",
+   "figures": [
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "The man who shouted at you for years brings your coffee."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4.1,
+     "start": "A sunny corner office high over a city. Near in front, large, on a huge dark wooden desk: two feet, crossed, the right one in a BROWN leather shoe, the left one in a thick bright ORANGE knitted sock. Behind the desk stands the boss, his mouth sour under his big moustache, his wine-red tie with the small yellow ducks quite straight, and holds a small tray with one cup of coffee in both hands.",
+     "end": "The cup stands beside the orange sock, steam over it, and the boss holds the empty tray to his chest and presses his lips together.",
+     "act": "The boss takes the cup off the tray with his right hand and sets it down on the desk beside the orange sock, and steam rises from it; his left hand keeps the tray.",
+     "camera": "low, from the front, still",
+     "hero": true,
+     "figures": [
+      "GRUBB"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "an office behind glass",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "cup_saucer",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "Why does he do that?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "drunk with power",
+   "place": "CORNER",
+   "figures": [
+    "YOU",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "Today you're the boss."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "By tonight, everyone must love you.",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "First order: dogs get desks.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.3,
+     "start": "The same sunny corner office: the young man, small, sits in a black leather chair far too big for him, both hands on its thick arms, his brown shoe and his orange sock high above the floor, the city behind the glass.",
+     "end": "He faces us again, his curls blown to one side, a big grin on his face.",
+     "act": "He pushes off, and the big chair turns slowly once all the way round with him, both his hands on its arms, his feet in the air.",
+     "camera": "from the front, near, whole figure",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 2.4,
+     "start": "Seen from the big black chair in the sunny corner office: behind the glass wall, side by side, stand six office people in shirts and blouses, three women and three men, their arms crossed, and all six look straight at us through the glass; not one of them smiles.",
+     "end": "One of the six has lifted one eyebrow; the others have not moved.",
+     "act": "The six stand still with crossed arms and stare at us; one of them slowly lifts one eyebrow.",
+     "camera": "from the front, a slow push in",
+     "hero": false,
+     "figures": [],
+     "crowd": "six office people side by side behind the glass wall, arms crossed, none of them smiles"
+    },
+    {
+     "seconds": 1.9,
+     "start": "A big open office in the sun: Biscuit sits upright on an office chair at a desk like a clerk, a small blue necktie round his neck, both front paws on the keys of a keyboard, and looks at us.",
+     "end": "Biscuit's head is tilted far to one side, one ear up, one ear down, and one paw is in the air.",
+     "act": "Biscuit puts one paw on the keys, then the other, and tilts his head to one side.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "BISCUIT"
+     ],
+     "place": "FLOOR"
+    }
+   ],
+   "sound": {
+    "room": "an office behind glass",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "keys",
+      "shot": 3,
+      "at": 0.2
+     },
+     {
+      "what": "yap",
+      "shot": 3,
+      "at": 1.3
+     }
+    ]
+   },
+   "question": "How does one become the best boss there ever was?",
+   "because": "BECAUSE he was shouted at for years, he wants to be a better one, and gives his first order",
+   "carry": {
+    "kind": "object",
+    "what": "his orange sock at the desk"
+   }
+  },
+  {
+   "feeling": "silly",
+   "place": "POOL",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "laughing",
+     "say": "Second: the meeting room is a pool."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.6,
+     "start": "A meeting room with glass walls, filled with clear blue water like a pool. Large in the middle a long wooden meeting table floats in it, three black office chairs drift beside it, and on the water a man in a white shirt and a tie lies on a big PINK flamingo ring, his hands behind his head.",
+     "end": "The pink flamingo ring has drifted to the other end of the table and turned round.",
+     "act": "Waves run through the room, the long table rocks on the blue water, and the pink flamingo ring drifts slowly past it.",
+     "camera": "from the front, a slow glide over the water",
+     "hero": false,
+     "figures": [],
+     "crowd": "a man in a white shirt and a tie on a pink flamingo ring"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "splash",
+      "shot": 1,
+      "at": 0.0
+     }
+    ]
+   },
+   "question": "Do they like him now?",
+   "because": "BECAUSE the first order made them laugh, he gives a second one",
+   "carry": {
+    "kind": "object",
+    "what": "the tie and the office"
+   }
+  },
+  {
+   "feeling": "adored",
+   "place": "TOWER",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "Third: no more stairs."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "And everybody goes home at three. They love you.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.1,
+     "start": "A tall round glass office tower in bright sun, seen whole from the square: a shining YELLOW slide winds round it from the roof down to the ground like a ribbon, and on it, tiny, one behind the other, sit people with their arms up.",
+     "end": "The first of them have reached the ground, and new ones have started at the roof.",
+     "act": "The tiny people slide down round and round the glass tower on the yellow slide, one behind the other.",
+     "camera": "wide, from below, tilts down along the slide",
+     "hero": true,
+     "figures": [],
+     "crowd": "tiny people on the slide"
+    },
+    {
+     "seconds": 3.3,
+     "start": "The foot of a YELLOW slide on a wide square in low gold sun, large in the middle: small office people in shirts and ties come off it and stream away into the sun, and three hats hang in the air over them.",
+     "end": "The square is full of small people with their arms up, and the air over them is full of hats.",
+     "act": "One after the other they come off the slide, throw their hats up into the air and walk on into the sun.",
+     "camera": "low, from the side, still",
+     "hero": false,
+     "figures": [],
+     "crowd": "office people on the square who throw their hats up"
+    }
+   ],
+   "sound": {
+    "room": "the street in the sun",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "whooping",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "chant",
+      "shot": 2,
+      "at": 0.3
+     }
+    ]
+   },
+   "question": "What could go wrong?",
+   "because": "BECAUSE he wants to be the best boss they ever had, he gives away the stairs and the afternoon",
+   "carry": {
+    "kind": "object",
+    "what": "the glass of the tower"
+   }
+  },
+  {
+   "feeling": "alarmed",
+   "place": "FLOOR",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "At four, all the phones ring. Everybody wants boxes. Nobody's here."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4.4,
+     "start": "A big open office in late gold sun, every chair empty. Very large and near on a desk: one black office telephone with a small red light, its receiver on it. Behind it rows of desks, on every desk one more telephone with a small red light. Far behind, through the glass wall, a PINK flamingo ring lies alone on blue water.",
+     "end": "The receiver has hopped off the near telephone and hangs down over the edge of the desk by its cord.",
+     "act": "All the telephones ring at once, their receivers tremble and hop, and nobody comes.",
+     "camera": "close, from the front, a slow pull back over the desks",
+     "hero": false,
+     "figures": []
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "desk_phones",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "desk_phones",
+      "shot": 1,
+      "at": 2.3
+     }
+    ]
+   },
+   "question": "Who is going to do all that?",
+   "because": "BECAUSE he has sent them all home at three, nobody picks up at four",
+   "carry": {
+    "kind": "object",
+    "what": "the desks of the office people"
+   }
+  },
+  {
+   "feeling": "small",
+   "place": "STORE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Nine thousand boxes by morning. You pack one."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.9,
+     "start": "A huge store room at night under one hanging lamp: a wall of brown cardboard boxes, as high as a house, fills the picture, and before it stands the young man, small, seen from behind, from head to foot, one box in both arms.",
+     "end": "The box stands on the floor before him, his hands are on his back, and his head is far back.",
+     "act": "He bends his knees, sets the box down on the floor with both hands, stands up again and looks up at the wall of boxes.",
+     "camera": "wide, from behind, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "a quiet hall, a clock on its wall",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "box_down",
+      "shot": 1,
+      "at": 1.1
+     }
+    ]
+   },
+   "question": "Can one man do that?",
+   "because": "BECAUSE nobody is there to do it, he is the only one left for the order",
+   "carry": {
+    "kind": "feeling",
+    "what": "the order nobody packs"
+   }
+  },
+  {
+   "feeling": "worn out",
+   "place": "STORE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "By midnight you've done twelve."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.1,
+     "start": "Night in the store room, near: the young man lies asleep on his stomach across a low row of cardboard boxes, his cheek on one of them, his round glasses crooked, one arm hanging down to the floor, the other under his head, the orange sock over the edge. Behind him, through an open gate, shine the two lamps of a waiting truck.",
+     "end": "His glasses sit on the tip of his nose, and his mouth has come open.",
+     "act": "He breathes in deeply in his sleep, his back rises, and his glasses slide a little down his nose; his arms do not move.",
+     "camera": "from the side, near, still",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the night street outside",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "snore",
+      "shot": 1,
+      "at": 0.4
+     }
+    ]
+   },
+   "question": "Is that the end of him?",
+   "because": "BECAUSE nine thousand boxes are far too many for one, he falls asleep on them",
+   "carry": {
+    "kind": "object",
+    "what": "the cardboard boxes"
+   }
+  },
+  {
+   "feeling": "curious",
+   "place": "TOWER",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Then a light comes on. Third floor."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.8,
+     "start": "Deep blue night. The tall round glass office tower, seen whole from the square, all its windows dark, the yellow slide round it like a ribbon. Before its gate a row of white trucks waits with its lamps on.",
+     "end": "One window on the third floor shines warm and yellow; all the others are dark.",
+     "act": "On the third floor one single window lights up, warm and yellow.",
+     "camera": "low, from the square, a slow push in",
+     "hero": false,
+     "figures": []
+    }
+   ],
+   "sound": {
+    "room": "the night street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "light_switch",
+      "shot": 1,
+      "at": 1.0
+     }
+    ]
+   },
+   "question": "Who is up there at midnight?",
+   "because": "BECAUSE he sleeps down there alone, somebody has seen the truck and the lamps still waiting",
+   "carry": {
+    "kind": "light",
+    "what": "the lamps of the trucks"
+   }
+  },
+  {
+   "feeling": "overwhelmed",
+   "place": "TOWER",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "Then all of them."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.6,
+     "start": "Deep blue night. The tall round glass office tower from low down, large, the yellow slide round it: one window on the third floor shines warm and yellow, and the windows beside it are just turning gold.",
+     "end": "The whole tower shines warm and gold from the ground to the roof, and its light lies on the square.",
+     "act": "Floor by floor, from the ground up to the roof, all the windows of the tower light up.",
+     "camera": "low, from the square, tilts up with the lights",
+     "hero": true,
+     "figures": []
+    }
+   ],
+   "sound": {
+    "room": "the night street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "light_switch",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "light_switch",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "light_switch",
+      "shot": 1,
+      "at": 0.9
+     },
+     {
+      "what": "light_switch",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "lift_motor",
+      "shot": 1,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "What are they doing there?",
+   "because": "BECAUSE the one on the third floor was not the only one who came",
+   "carry": {
+    "kind": "light",
+    "what": "the window on the third floor"
+   }
+  },
+  {
+   "feeling": "touched",
+   "place": "LIFT",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "They came back. In pajamas. Nobody asked them."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "Seen low, just above a grey carpet: two shining steel lift doors stand half open, warm light behind them, and in the gap, near and large, many feet in soft slippers and legs in striped pyjamas; between them one hand holds a brown teddy bear by its arm.",
+     "end": "The doors stand wide open, and the first three pairs of slippers are out on the carpet, the teddy bear in the middle.",
+     "act": "The steel doors slide open to both sides, and the slippers step out on the carpet, one pair after the other.",
+     "camera": "low, from the front, still",
+     "hero": false,
+     "figures": [],
+     "crowd": "more people in striped pyjamas inside the lift"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "lift_bell",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "slippers",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
+      "what": "slippers",
+      "shot": 1,
+      "at": 2.0
+     }
+    ]
+   },
+   "question": "Will they make it by the morning?",
+   "because": "BECAUSE he had been good to them, they come back for him in the night",
+   "carry": {
+    "kind": "light",
+    "what": "the warm light"
+   }
+  },
+  {
+   "feeling": "proud",
+   "place": "TOWER",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "rising",
+     "say": "By sunrise, all nine thousand boxes roll out."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.3,
+     "start": "Sunrise, pink and gold. A long line of white trucks rolls out through an open gate beside the tall glass tower, seen from behind, the last one large and near, its back doors shut on brown boxes.",
+     "end": "The gate stands empty, and the last truck is small on the road before the big sun.",
+     "act": "The last white truck rolls away from us through the gate, after all the others, towards the sun.",
+     "camera": "low, from behind, still",
+     "hero": false,
+     "figures": []
+    }
+   ],
+   "sound": {
+    "room": "dawn, the first birds",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "trucks_leave",
+      "shot": 1,
+      "at": 0.0
+     }
+    ]
+   },
+   "question": "And the man who shouted?",
+   "because": "BECAUSE all of them packed all night, nine thousand boxes are on their way",
+   "carry": {
+    "kind": "light",
+    "what": "the light of the tower and the sun"
+   }
+  },
+  {
+   "feeling": "astonished",
+   "place": "CORNER",
+   "figures": [
+    "GRUBB"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "And the man who shouted at you for years..."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "First pink sunlight in the corner office. In its open door stands the boss, whole from head to foot, in yellow pyjamas with a pattern of small ducks and soft yellow duck slippers, his moustache crooked from sleep, and holds a small tray with one cup of coffee in both hands.",
+     "end": "He is near, both hands still on the tray, and he looks up from the cup with a shy face.",
+     "act": "He walks in towards us with small careful steps in his duck slippers, both hands on the small tray, his eyes on the cup, which trembles.",
+     "camera": "from the front, whole figure, still",
+     "hero": false,
+     "figures": [
+      "GRUBB"
+     ],
+     "wears": "yellow pyjamas with a pattern of small ducks, and soft yellow duck slippers"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "slippers",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "cup_rattle",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "slippers",
+      "shot": 1,
+      "at": 2.1
+     }
+    ]
+   },
+   "question": "Who told him to?",
+   "because": "BECAUSE he was one of those who came back in the night",
+   "carry": {
+    "kind": "object",
+    "what": "slippers and the sun"
+   }
+  },
+  {
+   "feeling": "at peace",
+   "place": "CORNER",
+   "figures": [],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "...brings your coffee. Nobody asked him either."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.1,
+     "start": "First gold sunlight in the corner office. Very large and near on the huge dark wooden desk: two crossed feet, the right one in a BROWN leather shoe, the left one in a thick bright ORANGE knitted sock, and beside them a hand in a yellow pyjama sleeve sets down one small cup of coffee. Behind them the city under a pink sky.",
+     "end": "Beside the brown shoe and the orange sock lie two yellow duck slippers, crossed, and steam rises from the cup before them.",
+     "act": "The hand lets go of the cup and draws back; then two feet in soft yellow duck slippers swing up on the desk beside the orange sock and cross.",
+     "camera": "low, near, from the front, still",
+     "hero": true,
+     "figures": []
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "cup_saucer",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "breathe_out",
+      "shot": 1,
+      "at": 1.9
+     }
+    ]
+   },
+   "question": "Who is the boss now?",
+   "because": "BECAUSE nobody asked him either, it is worth more than on the first day",
+   "carry": {
+    "kind": "object",
+    "what": "the small cup of coffee"
+   }
+  }
+ ]
+}

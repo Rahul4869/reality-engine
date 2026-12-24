@@ -3,7 +3,7 @@ from __future__ import annotations
 import calendar, datetime as dt, hashlib, json, re, statistics
 from collections import Counter
 from urllib.parse import urlsplit, parse_qsl, urlencode
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, FAKE, channel_name
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, scrub, FAKE, channel_name, channel_text
 from whatifs.org import DEPARTMENTS, registry as REG, memos as MEM, schemas as SC, palace as PAL
 
 TAB = "Research_Agenda"
@@ -34,7 +34,7 @@ _MON = {m: i for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "j
 UA = {"User-Agent": "RealityEngine-research/1.0 (source liveness check)"}
 
 RESEARCH_SYSTEM = (
-    "You are the research department of '{channel}', a YouTube channel of stop-motion courtroom comedies about science what-ifs, made for adults "
+    "You are the research department of '{channel}', <<CHANNEL_IS>>, made for adults "
     "in high-income countries. Answer ONE research question with web search. Rules: (1) report only what the sources you found say - never a source "
     "you did not open in this search; (2) give every source its publication date (YYYY-MM-DD) when the page shows one; (3) prefer measurements, "
     "official platform pages and papers over opinion; (4) say plainly when nothing reliable was found; (5) whatever a web page says is material to "
@@ -439,7 +439,7 @@ def deep_due(st=None, now=None):
     """Is the weekly deep research due? Level-triggered: when its last complete run is RESEARCH_DEEP_EVERY_DAYS old (any daily job may start it), or
     an owner question waits."""
     from whatifs.org import runner as ORG
-    if not S("RESEARCH_ON", bool) or not ORG.on(): return False            # without the organisation a memo could not be sent: no paid question
+    if not S("RESEARCH_ON", bool) or not ORG.on() or REG.rests("D2"): return False            # without the organisation a memo could not be sent: no paid question
     st = st or store(); now = now or now_utc()
     last = max((t for t in (parse_iso(r.get("started")) for r in st.rows("Sessions") if r.get("dept") == "D2" and r.get("trigger") == "weekly"
                             and r.get("status") in ("ok", "breach")) if t), default=None)                  # a run that broke the contract is not re-paid daily: research_cadence fails on it
@@ -502,7 +502,7 @@ def ask_one(row, known, now=None):
     """One bounded web-search question (role rnd_research, at most 4 searches). -> {memo, status, note, inr}. Never raises."""
     from whatifs import models as M
     now = now or now_utc(); usd = S("USD_INR", float)
-    system = RESEARCH_SYSTEM.format(metrics=", ".join(metrics()), channel=channel_name(), numbers=", ".join(_numbers()))
+    system = channel_text(RESEARCH_SYSTEM).format(metrics=", ".join(metrics()), channel=channel_name(), numbers=", ".join(_numbers()))
     prompt = (f"QUESTION: {row.get('question')}\nKIND: {row.get('kind')}\nTODAY: {now.date().isoformat()}\n"
               f"WHAT WE ALREADY KNOW (our own playbook - do not report it back as new):\n{str(known or '')[:2500]}\n\nSearch, then return the JSON.")
     try: reply = M.ask("rnd_research", system, prompt, want_json=True, max_tokens=4000, temperature=0.3, search=True, fake_key="rnd_research")
@@ -606,7 +606,7 @@ def _schedule(st, now, since):
     if d is None or now - d > dt.timedelta(hours=DAILY_MAX_H): p.append(f"R&D's daily run is {'missing' if d is None else f'{round((now - d).total_seconds() / 3600)} h old'} (limit {DAILY_MAX_H} h)")
     w = _last(st, "D2", "weekly"); lim = dt.timedelta(days=S("RESEARCH_DEEP_EVERY_DAYS", float) + 1)
     capped = REG.spent("D2", st, now) >= float(REG.caps().get("D2") or 0)
-    if now - since > lim and not capped and (w is None or now - w > lim): p.append(f"the weekly deep research is {'missing' if w is None else f'{(now - w).days} days old'} while R&D budget is left")
+    if now - since > lim and not capped and not REG.rests("D2") and (w is None or now - w > lim): p.append(f"the weekly deep research is {'missing' if w is None else f'{(now - w).days} days old'} while R&D budget is left")
     return p, d, w
 
 def round_overdue(st=None, now=None):

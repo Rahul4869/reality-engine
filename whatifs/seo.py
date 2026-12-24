@@ -3,11 +3,12 @@ import datetime as dt, hashlib, json, os, re
 import requests
 
 from whatifs import core
-from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting, store
+from whatifs.core import FAKE, S, iso, log, now_utc, parse_iso, scrub, set_setting, store
 
 STOCK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "seo", "typed.json")
 CATEGORY = "24"                 # Entertainment: a story is not Science & Technology (cell YT_CATEGORY stays the science Shorts')
-NO_TOPIC = ("everything", "anything", "something", "nothing", "everyone", "someone", "anyone", "could", "would", "without")
+NO_TOPIC = ("everything", "anything", "something", "nothing", "everyone", "someone", "anyone", "could", "would", "without",
+            "nobody", "another", "except", "while", "until", "woke", "wake", "waking", "turn", "turned", "got", "get", "gets", "showed", "shows", "saw", "sees", "see", "allowed", "tell", "told", "read", "held", "made", "make", "went", "had", "has", "have", "only", "think", "thinks", "thoughts", "feet tall")      # and the helper verbs of a title: "woke" is a word of politics (24 Dec 2026)
 PLAYLISTS = (                   # first fit wins, the last takes the rest: (name, the title words that put a story there, its two sentences)
     ("What if your girlfriend ...", r"\b(girlfriend|wife)\b", "What if stories about you and your girlfriend. One impossible thing happens, and you live it with her."),
     ("What if your crush ...", r"\bcrush\b", "What if stories about the one you cannot stop thinking about. One impossible thing happens between you."),
@@ -49,9 +50,11 @@ def twin(row):
     return "", ""
 
 def story_words(row):
-    """Up to 3 words that name the story, from its TITLE (its premise is a private moment, not the thing)."""
-    from whatifs import release as REL
-    return [w for w in REL.topic_words({"title": row.get("title")}, 9) if w not in NO_TOPIC][:3]
+    """Up to 3 words that name the story: its own topic words as people type them ("stop time"), else those of its TITLE (its premise is a private moment, not the thing)."""
+    from whatifs import release as REL, storyshort as ST
+    try: own = ST.topic_of(row.get("id"))
+    except Exception as e: log(f"the film's own topic words were not read: {scrub(e)[:100]}", "WARN"); own = []
+    return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": row.get("title")}, 9) if w and w not in NO_TOPIC][:3]
 
 def texts(row, title, hook, two):
     """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
@@ -61,15 +64,23 @@ def texts(row, title, hook, two):
         have = [t for t in REL.hashtags(n) if t.lower() != "#science"]
         for w in words if REL.hashtags(n) else ():               # his empty cell stays empty
             if len(have) >= min(3, n): break
-            if "#" + w not in [x.lower() for x in have]: have.append("#" + w)
+            if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
         return have
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, said, two or None, "", REL.HOW, yt) if x is not None).strip(),
                         "tags": list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX)), "category": CATEGORY},
-            "instagram": {"caption": "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip()},
-            "facebook": {"description": "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip()}}
+            "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
+            "facebook": {"description": under(row, "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
+
+def under(row, text):
+    """A caption with the film's own question as its last line of words, before the hashtags; as it was when the film has none or says it already."""
+    from whatifs import storyshort as ST
+    try: q = ST.question_of(row.get("id"))
+    except Exception as e: log(f"the film's own question was not read: {scrub(e)[:100]}", "WARN"); return text
+    if not q or _plain(q) in _plain(text): return text
+    ls = text.split("\n"); k = len(ls) - (1 if ls[-1].startswith("#") else 0); return "\n".join(ls[:k] + [q] + ls[k:])
 
 def playlist(row):
     """(name, its two sentences) of a story's family."""
@@ -123,11 +134,40 @@ def _mark(t): return hashlib.sha1(t.encode("utf-8")).hexdigest()[:16]
 
 def _norm(t): return str(t or "").replace("\r\n", "\n").strip()
 
+def channel_film(now=None):
+    """The channel page (23 Dec 2026): what a visitor who is no subscriber sees first is our strongest public film, once it passed its first test (lifetime.STEP_PASSED). Only that one field is changed, all else of the
+    branding goes back as it was read. A film that stands there is replaced only by one with more views, one put there by hand too; at most one look a day, and each film is written once in its life: whether YouTube takes
+    a Short there is read back, and if it did not, one line says so and it is not tried again. True = written and taken."""
+    if FAKE or not S("CHANNEL_PAGE_ON", bool): return False
+    from whatifs import lifetime as LIFE, publish as PUB
+    from whatifs.manage import paused
+    if paused() or not PUB.ours(): return False
+    try: have = json.loads(S("CHANNEL_PAGE_FILMS") or "{}")
+    except ValueError: have = {}
+    day = iso(now or now_utc())[:10]; ours = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB) if LIFE.judged(LIFE.counted(r), r.get("published")) != "old"}
+    good = sorted(((n, y) for y, n in ours.items() if n >= LIFE.STEP_PASSED and n > ours.get(have.get("now"), 0) and y not in have.get("tried", [])), reverse=True)
+    if not good or have.get("day") == day: return False
+    keep = lambda **k: set_setting("CHANNEL_PAGE_FILMS", json.dumps(have.update(k) or have, separators=(",", ":"))); keep(day=day)
+    n, film = next(((n, y) for n, y in good if PUB.yt_status(y) == "public"), (0, ""))
+    if not film: return False
+    look = lambda: requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
+    it = look(); bs = it["brandingSettings"]; ch = bs.get("channel") or {}; was = str(ch.get("unsubscribedTrailer") or "")
+    if was == film: keep(now=film); return False
+    if was:
+        views = ours[was] if was in ours else PUB.yt_views(was)
+        if views is None or views >= n: return False
+    keep(tried=(have.get("tried", []) + [film])[-200:], was=(have.get("was", []) + [was] * bool(was))[-50:]); PUB._yt_count("main", "update")      # written down before it is sent: a job that dies here does not try it again
+    r = PUB._yt_seen(requests.put(PUB.YT + "channels?part=brandingSettings", headers=PUB.gheaders(), timeout=30, json={"id": it["id"], "brandingSettings": dict(bs, channel=dict(ch, unsubscribedTrailer=film))}))
+    if r.status_code >= 400 or str((look()["brandingSettings"].get("channel") or {}).get("unsubscribedTrailer") or "") != film:
+        log(f"the channel page: YouTube did not take {film} ({n:g} views) as the film for new visitors ({r.status_code}): what stood there stays, it is not tried again", "WARN"); return False
+    keep(now=film); log(f"the channel page: new visitors now see {film} first ({n:g} views)" + (f"; before it: {was}" if was else "")); return True
+
 def channel_words():
     """Item 8, OFF unless cell CHANNEL_WORDS_ON: the channel's description and keywords, everything else of its branding written back as read. Only an
     empty description, the known old one or ours is written over; any other text is the owner's own: nothing is written and he is told once."""
     if not S("CHANNEL_WORDS_ON", bool): return False
     from whatifs import publish as PUB
+    if not PUB.ours(): return False
     it = requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
     bs = it["brandingSettings"]; ch = bs.get("channel") or {}
     cur = _norm(ch.get("description"))

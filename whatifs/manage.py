@@ -641,9 +641,18 @@ def tick():
     try:                                                        # desk ruling S5: its own try - a fault of arrivals() or fix_sweep() never skips it
         if S("FIRST_COMMENT_ON", bool): from whatifs import ladder as LADC; LADC.first_comment()      # PR11 G5 (ships OFF; never while paused)
     except Exception as x: log(f"first comment skipped: {scrub(x)}", "WARN")
+    try:                                                        # 23 Dec 2026 (ships OFF; never while paused)
+        if S("SHORT_ANSWERS_ON", bool): from whatifs import community as COMA; COMA.answer_viewers()
+    except Exception as x: log(f"answers to viewers skipped: {scrub(x)}", "WARN")
     try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # 23 Dec 2026: the stories' cold start, right after the numbers it reads: what he is told of it (a story reads the rest itself)
+        from whatifs import storycold as COLDS; COLDS.tell(); COLDS.new_title()      # the second ships OFF
+    except Exception as x: log(f"the stories' cold start was not told: {scrub(x)}", "WARN")
+    try:                                                        # 23 Dec 2026: the channel page shows a new visitor our strongest film
+        from whatifs import seo as SEOF; SEOF.channel_film()
+    except Exception as x: log(f"the channel page was not looked at: {scrub(x)}", "WARN")
     try:                                                        # TINY NUMBERS: from when our own films count - written once, at the first tick after his first Resume
         from whatifs import lifetime as LIFE; LIFE.keep_from(now_utc())
     except Exception as x: log(f"the day our films count from was not written: {scrub(x)}", "WARN")
@@ -2476,6 +2485,7 @@ def money_check():
     urls = recharge_urls()
     failure_watch()
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's daily looks (the store first); a run that fails is "blind", never "ok"
+    from whatifs import publish as PUB; PUB.channel_check()      # 24 Dec 2026: the channel's own key and whose channel it opens, once a day (never raises)
     try: DR.run("daily")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("daily", e)
     try:                                                         # v12 RULINGS_U3n 2: the weekly book's catch-up - a Monday the trends job missed or waited on is looked at the first day its look is 8 days old; never twice, never with the book off
@@ -2661,6 +2671,8 @@ def setup():
         from whatifs.org import palace as PAL, runner as ORGR; PAL.maintain(st); ORGR.install(st)
     except Exception as x: log(f"palace seed skipped: {scrub(x)}", "WARN")
     status("sheet_ready", True, f"{len(TABS)} tabs")
+    try: PUB.mark_channel()                                      # 23 Dec 2026: films go only to the channel this Setup ran with
+    except Exception as x: log(f"the YouTube channel was not marked: {scrub(x)}", "WARN")
     from whatifs import launch as LA                                      # v9.3.1: the audit is only needed when the upload check found a lock
     status("youtube_api_audit", audit_state() == "approved" or LA.lock_state() != "on", AUDIT_WORDS[audit_state()] if LA.lock_state() == "on" else "not needed: YouTube lifted the private lock on 2 Nov 2026 (the upload check confirms it on this project)")      # v8.4: the audit form has its own Setup_Status row, so it cannot be forgotten
     if not FAKE:

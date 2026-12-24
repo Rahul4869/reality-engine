@@ -1,6 +1,6 @@
 """PATCH2 T5 - the product AS IT SHIPS, inside the ordinary suite: one whole fake production under the shipped switch set, run by the sweep's own child
 (tools/sweep.py --one) in a fresh process, so none of the older cells tests/conftest.py sets reaches it. Not the shipped value, by the sweep's own
-choice: CREATIVE_REVIEW_FIRST_N, V11_FLIPS_DONE, DEEP_TRIAL_ON, SHORT_LOCALIZE_HOLDOUT (sweep.py TEST_SETTINGS) and HD_GATE_ON. Fake mode, no keys."""
+choice: CREATIVE_REVIEW_FIRST_N, V11_FLIPS_DONE, DEEP_TRIAL_ON, SHORT_LOCALIZE_HOLDOUT (sweep.py TEST_SETTINGS), HD_GATE_ON and PUBLIC_GAP_H. Fake mode, no keys."""
 import json, os, subprocess, sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

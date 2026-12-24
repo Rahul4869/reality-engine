@@ -664,7 +664,7 @@ function checkedLine() {
 /* ------------------------------------------------------------------ Home: status, alarms, Needs you, goal, channel */
 function statusCard() {        // the status strip: pill and Pause on one row, health in one line, the next video in one line
   const st = status(), hs = healthState(), e = S.engine || {}, nr = e.next_release || {}, ck = checkedLine(), paused = e.status === "paused";
-  const nextLine = nr.slot_iso ? `Next video ${esc(when(nr.slot_iso))} (in ${esc(left(nr.slot_iso))})` : "No video is scheduled yet: the pipeline plans the next slot.";
+  const nextLine = nr.slot_iso ? `Next video ${esc(when(nr.slot_iso))} (in ${esc(left(nr.slot_iso))})` : (S.videos || {}).next ? `Next: ${esc(S.videos.next.title)}` : "No video is scheduled yet: the pipeline plans the next slot.";
   return `<div class="card status">
     <div class="head"><span class="pill ${st.k}" role="status">${ICON[st.icon]}${st.word}</span>
       ${S.engine ? `<button class="btn ${paused ? "good" : "ghost"}" data-pause="${paused ? "RESUME" : "PAUSE"}">${paused ? "Resume" : "Pause"}</button>` : ""}</div>

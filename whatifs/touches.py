@@ -388,7 +388,7 @@ def week_pick(now=None):
     """O2: once a week (the first tick of the India week) ONE row with the coming topics and their first lines (numbered in its text; the taps say only
     Topic 1..N, and the dashboard shows its plain name: an unreleased premise never reaches the dashboard, notify.DASH_PRIVATE); a tap = he would watch it. Optional:
     no tap, the pipeline's choice stands; it leaves by itself at the week's end. Returns the row's id or None."""
-    if not S("WEEK_PICK_ON", bool): return None
+    if not S("WEEK_PICK_ON", bool) or S("STORY_ON", bool): return None      # while every Short is a story nobody would make a topic of that list
     now = now or now_utc(); wk = _week(now)
     if str(S("WEEK_PICK_WEEK") or "") == wk: return None             # looked at this week already: no tab is read again until the next week
     from whatifs.core import set_setting

@@ -137,7 +137,9 @@ def judge(st=None, now=None):
     return out
 
 def daily(st=None, now=None):
-    """The daily learning job's and Setup's step: load once, then judge whatever waits. Never raises."""
+    """The daily learning job's and Setup's step: load once, then judge whatever waits. Never raises. Nothing while the story road makes the films."""
+    from whatifs import storyshort as STY
+    if STY.on(): return {}
     res = {}
     for name, fn in (("load", load), ("judge", judge)):
         try: res[name] = fn(st, now)

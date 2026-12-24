@@ -68,6 +68,10 @@ JAN, JAN_FROM = "2027-01", "2026-12"                                   # the mon
 JAN_AT = dt.datetime(2026, 12, 31, 18, 30, tzinfo=dt.timezone.utc)      # 1 Jan 00:00 IST: the first tick on or after it decides (item 630: no Claude session waits for it)
 JAN_LOW, JAN_HIGH, JAN_MIN_SHORTS = 23, 27, 4                           # his order (item 873): 23 at least; 27 only when earned, over at least 4 measured Shorts
 JAN_LINE = (("stills", "pictures", 0.67), ("clips", "clips", 0.75))     # the desk's money plan (18 Dec): the good line of the first-try rate - pictures (shorts2 step 'stills'), clips (step 'clips': a look at each bought clip; the finished file's gate, step 'file', looks at no clip - until something writes 'clips' it is "too few measured" and January stays at JAN_LOW)
+def jan_line():
+    """JAN_LINE; while every Short is a story its first line alone: a story's look at its pictures AND clips is the one step 'stills' (storypics), nothing writes 'clips' (24 Dec 2026)."""
+    from whatifs import storyshort as STY
+    return JAN_LINE[:1] if STY.on() else JAN_LINE
 JAN_MORE_CLIPS = 2                                                     # P1 (22 Dec): 27 also needs the opening's clips and at least two after them in every Short
 _DECIDING = []                                                         # not empty while jan_decide prices January (jan_count then answers JAN_LOW)
 JAN_STAGE, JAN_FEATURE, JAN_EP = "push", "jan_count", "PUSH-2027-01"    # its ONE row on Feature_Ledger, the evidence in it
@@ -137,10 +141,10 @@ def jan_decide(now=None):
     now = now or now_utc()
     if now < JAN_AT or not on(now) or JAN in month_shorts() or not _desks_rate() or jan_decision(): return None
     ft = first_tries(JAN_FROM); ev = {"month": JAN_FROM, "min_shorts": JAN_MIN_SHORTS}
-    for k, name, line in JAN_LINE:
+    for k, name, line in jan_line():
         a, n = ft[k]; ev[name] = {"step": k, "first": a, "measured": n, "rate": round(a / n, 4) if n else None, "line": line}
-    few = [name for k, name, _l in JAN_LINE if ev[name]["measured"] < JAN_MIN_SHORTS]
-    under = [name for k, name, line in JAN_LINE if not few and ev[name]["rate"] < line]
+    few = [name for k, name, _l in jan_line() if ev[name]["measured"] < JAN_MIN_SHORTS]
+    under = [name for k, name, line in jan_line() if not few and ev[name]["rate"] < line]
     ev["count"] = JAN_HIGH if not few and not under else JAN_LOW; poor = ""
     if ev["count"] == JAN_HIGH:
         from whatifs import governor as G
@@ -153,9 +157,9 @@ def jan_decide(now=None):
             if sh["clips"] < need: ev["count"] = JAN_LOW; poor = f"at {JAN_HIGH} the month's money gives each Short {sh['clips']} moving clips, and {need} are wanted"
     pct = lambda name: f"{name} {ev[name]['rate'] * 100:.0f}%"
     if few: why = "too few of December's Shorts were measured to judge (" + ", ".join(f"{name} {ev[name]['measured']}" for name in few) + f"; {JAN_MIN_SHORTS} are needed)"
-    elif under: why = "December's first-try rate stayed under the plan's line (" + ", ".join(f"{pct(name)} of {line * 100:.0f}%" for k, name, line in JAN_LINE if name in under) + ")"
+    elif under: why = "December's first-try rate stayed under the plan's line (" + ", ".join(f"{pct(name)} of {line * 100:.0f}%" for k, name, line in jan_line() if name in under) + ")"
     elif poor: why = poor
-    else: why = "December's Shorts passed at the first try often enough (" + " and ".join(pct(name) for k, name, _l in JAN_LINE) + f", over at least {JAN_MIN_SHORTS} Shorts)"
+    else: why = "December's Shorts passed at the first try often enough (" + " and ".join(pct(name) for k, name, _l in jan_line()) + f", over at least {JAN_MIN_SHORTS} Shorts)"
     ev["why"] = why
     row = {"ts": iso(now), "episode_id": JAN_EP, "stage": JAN_STAGE, "feature": JAN_FEATURE, "status": str(ev["count"]), "evidence": json.dumps(ev, sort_keys=True), "promise": ""}
     store().append("Feature_Ledger", [row])

@@ -341,6 +341,8 @@ VOID_FORM_LINE = ("No Short is made or paid for meanwhile: the film judge cannot
                   "What is not made is owed afterwards within the month's number.")      # STAGE 1 D12: a Short asked the judge of its own form
 JUDGED_KINDS = ("short",)                  # C2 (desk, 22 Dec): THE kinds filmjudge.film_verdict can pass; no other kind is started (may_start), for its film could never go public. The
 #                                          long-video judge, when it is built, opens "long" by this one change (tests/test_c2_long_stop.py ties the list to film_verdict)
+OLD_LONGS = ("long", "compilation", "casefiles")      # STAGE 1b row 13: these three rest while the story road is on, judged or not; the long film of a set of stories is another road
+OLD_LONGS_REST = "the old long videos rest while the story road makes the films (STORY_ON)"
 LONG_KEY = f"{VOID_KEY}|long"
 LONG_LINE = ("Long videos (the month's compilation too) wait until the film judge is proven on them: none is made or paid for meanwhile. "
              "This does not stop the Shorts.")
@@ -468,6 +470,8 @@ def may_start(kind, now=None, form=None):
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
+    from whatifs import storyshort as STY
+    if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == "short":
         why_f = felt_lock()
         if why_f:

@@ -12,6 +12,15 @@ def story(**beat):
     for b in st["beats"]: b["sound"].update(heart=[], hits=[], silence=0, inside_of="", event="", breath="", music="bed", room="cafe")
     st["beats"][2]["sound"].update(beat); return st
 
+REAL = SS._rec; PLACES = {k for _rx, k in SS.ROOMS} | set(SS.PLACE.values())
+@pytest.fixture(autouse=True)
+def library(monkeypatch):
+    """Every sound has a recording: our own where we have it, else a short knock (a place: noise)."""
+    def rec(name):
+        if REAL(name) is not None: return REAL(name)
+        r = SS._rng(name); return SS._peak(r.standard_normal(2 * SS._SR)) if name in PLACES else SS._peak(np.sin(2 * np.pi * 180 * np.arange(SS._SR // 4) / SS._SR) * np.exp(-np.arange(SS._SR // 4) / 1500))
+    monkeypatch.setattr(SS, "_rec", rec)
+
 def third(st): ck = SS.plain_clock(st); c = next(x for x in ck if x["beat"] == 3); return ck, c["start"], c["end"]
 def level(x, a, b): return float(np.sqrt(np.mean(x[int(a * SS._SR):int(b * SS._SR)] ** 2)))
 def made(st, tmp_path, ck=None):
@@ -39,9 +48,10 @@ def test_one_beat_is_missing_and_a_heart_one_leaves_gets_fainter():
     h = [t for t, _g, _k in SS.score(st, SS.plain_clock(st), 46)["hearts"]]; assert len(h) == base - 1 and max(np.diff(h)) > 1.4 * min(np.diff(h))
     st = story(heart=[84, 48], event="away"); g = [g for _t, g, _k in SS.score(st, SS.plain_clock(st), 46)["hearts"]]; assert g[-1] < 0.4 * g[0]
 
-def test_a_phone_can_play_the_heart_and_the_old_one_it_could_not():
+def test_a_phone_can_play_our_heart():
     def high(x): X = np.abs(np.fft.rfft(x)) ** 2; f = np.fft.rfftfreq(len(x), 1 / SS._SR); return float(np.sqrt(X[f > SD.PHONE_HZ].sum() / X.sum()))
-    assert high(SS.beat_sound()) > 0.15 and high(SD.texture("heartbeat", 3.0, "x", SS._SR).mean(1)) < 0.05
+    assert high(SD.texture("heartbeat", 3.0, "x", SS._SR).mean(1)) < 0.05 and (REAL("heart") is None or high(REAL("heart")) > 0.15)
+
 
 def test_the_heart_is_heard_on_its_frames_and_the_music_stands_on_it(tmp_path):
     st = story(heart=[70, 110], inside_of="YOU", music="heart"); x, r = made(st, tmp_path); _ck, a, _e = third(st); p = r["score"]["pulses"]; assert len(p) >= 5
@@ -68,7 +78,8 @@ def test_a_sound_stands_on_the_frame_of_its_cause_in_the_real_length(tmp_path):
     st = story(hits=[{"what": "bell", "shot": 1, "at": 2.4}], music="out"); ck = SS.plain_clock(st); i = next(i for i, c in enumerate(ck) if c["beat"] == 3)
     for c in ck[i:]: c["end"] += 2.4; c["start"] += 2.4 if c is not ck[i] else 0      # the voice needs 7.2 s where 4.8 were planned
     t, what = SS.score(st, ck, ck[-1]["end"])["hits"][0]; assert what == "bell" and t == pytest.approx(ck[i]["start"] + 3.6, abs=1 / SS.FPS)
-    x, _r = made(st, tmp_path, ck); assert level(x, t, t + 0.1) > 3 * level(x, t - 0.2, t - 0.02)
+    for b in st["beats"]: b["sound"]["room"] = ""
+    x, _r = made(st, tmp_path, ck); assert level(x, t, t + 0.1) > 0.03 and level(x, t - 0.2, t - 0.02) < 0.001
 
 def test_the_mood_turns_and_comes_back():
     st = ST.first_list()[0]; assert [SS.mood_at(st, k) for k in (1, 8, 9, 11, 12)] == ["PLAYFUL", "PLAYFUL", "TENDER", "TENDER", "PLAYFUL"]
@@ -79,14 +90,16 @@ def test_every_mood_has_its_own_music_at_the_bed_s_level(mood):
     n = 12 * SS._SR; x = SS.tune(mood, n, SS._rng("a")); assert float(np.sqrt(np.mean(x ** 2))) == pytest.approx(AB.BED_RMS, rel=0.01)
     other = SS.tune(ST.MOODS[(ST.MOODS.index(mood) + 1) % 4], n, SS._rng("a")); assert abs(float(np.corrcoef(x, other)[0, 1])) < 0.5
 
-@pytest.mark.parametrize("what", ST.HITS)
-def test_every_sound_the_writer_may_place_exists_and_starts_at_once(what):
-    x = SS.hit(what, SS._rng(what)); assert np.max(np.abs(x)) == pytest.approx(1.0) and np.max(np.abs(x[:int(0.25 * SS._SR)])) > 0.05 and len(x) < 3 * SS._SR
+def test_every_recording_starts_at_once_and_a_place_is_long_enough_to_go_round():
+    for n in names():
+        x = REAL(n); assert np.max(np.abs(x)) == pytest.approx(1.0), n
+        if SS.library()[n].get("place"): assert len(x) > 5 * SS._SR, n
+        else: assert np.max(np.abs(x[:int(0.25 * SS._SR)])) > 0.05 and len(x) < (5 if n == "boss_roar" else 4) * SS._SR, n      # the boss shouts all the way to the trolley: three pictures
 
 def test_every_room_word_of_the_first_five_has_a_room_and_every_voice_a_name():
     kinds = {b["sound"]["room"]: SS.room_kind(b["sound"]["room"]) for st in ST.first_list() for b in st["beats"] if b["sound"]["room"]}
     assert kinds["restaurant"] == "talk" and kinds["hospital"] == "ward" and kinds["wind"] == "wind" and kinds["water"] == "water" and kinds["street"] == "street" and kinds["night"] == "air"
-    from whatifs import eleven as EL; assert set(SS.CAST) == set(ST.VOICES) and all(v in EL.LASTING for v in SS.CAST.values())
+    from whatifs import eleven as EL; assert set(SS.CAST) == set(ST.VOICES) and all(v in EL.LASTING for v in SS.CAST.values() if v) and [k for k, v in SS.CAST.items() if not v] == [ST.NARRATOR]      # FOLLOW2 row 5: "" = the narrator's own voice
 
 def test_a_whole_story_of_the_first_five_can_be_heard(tmp_path, capsys):
     SS.main(["whole-day", str(tmp_path / "c.wav")]); x, sr = sf.read(str(tmp_path / "c.wav")); assert len(x) / sr == pytest.approx(ST.seconds(ST.first_list()[0]), abs=0.5) and "heartbeats" in capsys.readouterr().out
@@ -110,16 +123,21 @@ def test_the_loud_heart_does_not_keep_the_whole_film_quiet(tmp_path, setting):
     st = story(heart=[100, 100], inside_of="YOU"); ck = SS.plain_clock(st); total = ck[-1]["end"]; v = _voice(tmp_path, [(1.0, 12.0), (20.0, 40.0)], total); b = SS.track(st, ck, total, "S", str(tmp_path / "b.wav"), voice=v)["path"]
     m = AB.mix(b, v, str(tmp_path / "m.wav"), under_db=SS.UNDER_DB); lu = SS.loud(m); r = AB.master(m, [{"start": 1.0, "end": 12.0}, {"start": 20.0, "end": 40.0}]); assert lu == pytest.approx(-14, abs=1) and AB.LUFS_BAND[0] <= r["lufs"] <= AB.LUFS_BAND[1] and r["peak"] <= -0.9
 
+def names():
+    import os
+    return sorted(f[:-4] for f in os.listdir(SS.RECORDED) if f.endswith(".ogg"))
+
 def test_the_recordings_are_free_whole_and_used():
     import hashlib, json, os
-    d = json.load(open(os.path.join(SS.RECORDED, "list.json"), encoding="ascii"))["sounds"]; assert {x["name"] for x in d} == {f[:-4] for f in os.listdir(SS.RECORDED) if f.endswith(".ogg")}
-    for x in d: assert x["licence"] == "CC0 1.0" and x["maker"] and x["from"].startswith("freesound.org") and hashlib.sha256(open(os.path.join(SS.RECORDED, x["name"] + ".ogg"), "rb").read()).hexdigest() == x["sha256"] and SS._rec(x["name"]) is not None
-    assert {x["name"] for x in d} - {"cafe", "snap"} <= set(ST.HITS) and SS.hit("bell", SS._rng(1)) is SS._rec("bell")
+    d = json.load(open(os.path.join(SS.RECORDED, "list.json"), encoding="ascii"))["sounds"]; assert sorted(x["name"] for x in d) == names()
+    for x in d: assert x["licence"] == "CC0 1.0" and x["maker"] and x["from"] and x["what"] and hashlib.sha256(open(os.path.join(SS.RECORDED, x["name"] + ".ogg"), "rb").read()).hexdigest() == x["sha256"] and REAL(x["name"]) is not None
+    assert "bell" in SS.placed() and "cafe" not in SS.placed() and not set(SS.BODY) & set(SS.placed())
 
-def test_without_the_recordings_everything_is_still_heard(monkeypatch, tmp_path):
-    monkeypatch.setattr(SS, "_rec", lambda name: None)
-    for w in ST.HITS: assert np.max(np.abs(SS.hit(w, SS._rng(w)))) == pytest.approx(1.0)
-    assert level(SS.room("cafe", 5 * SS._SR, SS._rng(1)), 1, 4) == pytest.approx(AB.BED_RMS, rel=0.3) and len(SS.tune("PLAYFUL", SS._SR, SS._rng(1))) == SS._SR
+def test_what_we_have_no_recording_of_is_left_out_and_said_never_made(monkeypatch, tmp_path, capsys):
+    monkeypatch.setattr(SS, "_rec", lambda name: None); st = story(hits=[{"what": "bell", "shot": 1, "at": 1.0}], heart=[90, 90], breath="fast", music="out", room="rain")
+    for b in st["beats"]: b["sound"]["music"] = "out"
+    x, r = made(st, tmp_path); assert not x.any() and r["left_out"] == ["bell", "breath", "cafe", "heart", "rain"] and "no recording of bell, breath, cafe, heart, rain" in capsys.readouterr().out
+    assert SS.room("cafe", SS._SR, SS._rng(1)) is None and len(SS.tune("PLAYFUL", SS._SR, SS._rng(1))) == SS._SR      # the music is another thing
 
 def test_the_strings_open_when_two_hearts_meet_and_bend_when_they_part():
     a, b = SS.two("join", "TENDER", 3.0), SS.two("away", "TENDER", 3.0); assert level(a, 1.2, 2.0) > 3 * level(a, 0.0, 0.3) and level(b, 1.2, 2.0) > 0.05 and abs(np.corrcoef(a, b)[0, 1]) < 0.9

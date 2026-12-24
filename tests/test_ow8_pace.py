@@ -13,7 +13,8 @@ M = {"length_s": 60.0, "cuts": 13, "median_shot_s": 4.4, "longest_shot_s": 9.0, 
 
 
 @pytest.fixture(autouse=True)
-def _as_it_ships(setting):
+def _as_it_ships(setting, monkeypatch):
+    monkeypatch.setattr(SH, "_STEPS_SEEN", {})      # another file's film of the same number leaves its steps in this process
     for k in ("FILM_PACE_HOLDS", "FILM_STILL_MAX"): setting(k, core.DEFAULTS[k][0])
 
 

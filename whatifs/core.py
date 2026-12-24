@@ -18,8 +18,9 @@ def parse_iso(s: str) -> dt.datetime | None:
 def env(name: str, default: str = "") -> str: return (os.environ.get(name) or default).strip()
 
 # ---------------- Google sign-in (one long-life code, refreshed automatically) ----------------
-_gtok = {"main": {"v": None, "exp": 0, "scope": ""}, "drive": {"v": None, "exp": 0, "scope": ""}}
+_gtok = {"main": {"v": None, "exp": 0, "scope": ""}, "drive": {"v": None, "exp": 0, "scope": ""}, "yt": {"v": None, "exp": 0, "scope": ""}}
 # v8.9.2: Google refuses drive.file in the same consent as the YouTube permissions, so Drive has its own key (G_REFRESH_DRIVE).
+# 23 Dec 2026: a YouTube channel of its own has its own key (G_REFRESH_YT): it opens YouTube alone, the Sheet and the mail stay with G_REFRESH. Not set = G_REFRESH opens everything, as before.
 # A G_REFRESH made before that rule (it already holds drive.file) keeps working for Drive when G_REFRESH_DRIVE is not set.
 GOOGLE_SCOPES = ["https://www.googleapis.com/auth/youtube",
                  "https://www.googleapis.com/auth/youtube.upload",
@@ -32,24 +33,26 @@ DRIVE_SCOPES = ["https://www.googleapis.com/auth/drive.file"]
 class GoogleSignInDead(RuntimeError):
     """v12 DRIFT S8 step 23: Google answered `invalid_grant` - the saved sign-in (G_REFRESH) is dead: revoked, or the 7-day life of a project still
     in Testing ran out. A RuntimeError, so every existing handler still works; pre-flight sends the alarm that needs no Google (notify.out_of_band)."""
+    kind = "main"                                    # "yt" = the channel's own key (G_REFRESH_YT): the Sheet and the mail still work
 
 def google_access(kind: str = "main") -> str:
     t = _gtok[kind]
     if t["v"] and time.time() < t["exp"] - 120: return t["v"]
-    rt = (env("G_REFRESH_DRIVE") or env("G_REFRESH")) if kind == "drive" else env("G_REFRESH")
+    rt = (env("G_REFRESH_DRIVE") or env("G_REFRESH")) if kind == "drive" else env("G_REFRESH_YT") if kind == "yt" else env("G_REFRESH")
     data = {"client_id": env("G_CLIENT_ID"), f"client_{SC}": env("G_CLIENT_KEY"),
             f"refresh_{TK}": rt, "grant_type": f"refresh_{TK}"}
     r = requests.post(f"https://oauth2.googleapis.com/{TK}", data=data, timeout=30)
     if r.status_code != 200:
-        msg = f"Google {'Drive ' if kind == 'drive' else ''}sign-in failed ({r.status_code}): {r.text[:300]}"
+        msg = f"Google {'Drive ' if kind == 'drive' else 'YouTube ' if kind == 'yt' else ''}sign-in failed ({r.status_code}): {r.text[:300]}"
         try: err = (r.json() or {}).get("error", "")
         except (ValueError, AttributeError): err = ""
-        if str(err).lower() == "invalid_grant": raise GoogleSignInDead(msg)      # v12 DRIFT S8 step 23: the saved sign-in is dead, not Google busy
+        if str(err).lower() == "invalid_grant": dead = GoogleSignInDead(msg); dead.kind = kind; raise dead      # v12 DRIFT S8 step 23: the saved sign-in is dead, not Google busy
         raise RuntimeError(msg)
     j = r.json(); t["v"] = j[f"access_{TK}"]; t["exp"] = time.time() + int(j.get("expires_in", 3600)); t["scope"] = j.get("scope", "")
     if j.get(f"refresh_{TK}_expires_in"): t["rt_exp"] = time.time() + int(j[f"refresh_{TK}_expires_in"])      # v12 DRIFT S8 step 23: only a time-limited sign-in (a project in Testing) carries it
     return t["v"]
-def gheaders() -> dict: return {"Authorization": "Bearer " + google_access()}
+def gheaders() -> dict: return {"Authorization": "Bearer " + (google_access("yt") if env("G_REFRESH_YT") else google_access())}      # YouTube; the Sheet and the mail: gmain_headers when the channel has its own key
+def gmain_headers() -> dict: return {"Authorization": "Bearer " + google_access()}
 def gdrive_headers() -> dict: return {"Authorization": "Bearer " + google_access("drive")}
 
 # ---------------- storage ----------------
@@ -323,7 +326,7 @@ class SheetStore:
                 if len(live) >= SHEET_PER_MIN: time.sleep(60 - (now - live[0]))      # pacing: wait ONCE until the oldest is 60 s old, never a loop on the clock - above 60 a minute Google answers 429
                 sent.append(time.monotonic())      # a retry is one more request: every attempt is paced and counted
                 _SHEET_CALLS["n"] += 1; k10 = int(time.time() // 60); _SHEET_CALLS["minute"][k10] = _SHEET_CALLS["minute"].get(k10, 0) + 1      # v12 B10 step 10: every request the quota counts - a retry is one more
-                r = requests.request(method, url, headers=gheaders(), timeout=60, **kw)
+                r = requests.request(method, url, headers=gmain_headers() if env("G_REFRESH_YT") else gheaders(), timeout=60, **kw)
                 if r.status_code == 429:
                     _SHEET_CALLS["quota"] += 1
                     if quota_s >= SHEET_QUOTA_WAIT_S:      # still refused after two refilled minutes: a real quota failure, counted apart (firstrun group 3)
@@ -867,6 +870,7 @@ DEFAULTS = {
  "CLIFF_PAID_WORDS": ("2", "v12 V4b step 3b (check cliffhanger, PAID): Part 2 opens on Part 1's question - at least this many of the cliff's word stems (all of them when it has fewer) return in the voice units that start inside the first CLIFF_PAID_S seconds; the writers' one fix (PART 2 FIX) asks for the same number in the first three sentences [with SALVO_ON]"),
  "CLIFF_PAID_S": ("30", "v12 V4b step 3b (check cliffhanger, PAID): the seconds of Part 2's real voice timeline in which Part 1's question must return [with SALVO_ON]"),
  "UPLOAD_CHECK_AT": ("", "auto - when the upload check last ran"),
+ "YT_CHANNEL_MARK": ("", "auto - a fingerprint of the YouTube channel Setup was run with (never its id): a film is sent only while our key still opens that channel. Moving to another channel on purpose: empty this cell, then run Setup once. Empty = not checked"),
  "UPLOAD_LOCK_ALERT_AT": ("", "auto - last urgent lock email (at most one a day)"),
  "PICK_DEADLINE_BEFORE_SLOT_H": ("2", "v9.3.1: a title/thumbnail pick is applied until this many hours before release (was 6 h after the variants were made, which refused same-day picks)"),
  "TASTE_TITLES": ("", "auto - your last title picks over the machine's A (a taste signal for the Packager)"),
@@ -1587,6 +1591,16 @@ DEFAULTS = {
  "STORY_CLIPS": ("20", "The story road: how many shots of a story may be real moving clips. A person who is seen for longer than a second is always one, the code moves only camera, light, letters and things; a story that needs more is sent back to its writer"),
  "STORY_TRIES": ("1", "The story road: how many tries every picture of a story gets on the free machine at once, the one without a fault and with the most appeal is taken (1 to 3); the first picture and the hero pictures get one more"),
  "STORY_SLOTS_ET": ("9,13,18,21", "The story road: the hours of the day in New York at which a story that passed its checks goes out if you have not answered its card: the next of them that is at least an hour away (daylight saving counted). Good and Don't publish work until then. Empty = it waits as long as any other Short (SHORT_EYE_WAIT_H)"),
+ "STORY_NEW_TITLE_ON": ("FALSE", "TRUE = a story Short that YouTube showed to nobody in 48 hours gets one other title, once in its life, from the lines its story already has (23 Dec 2026; ships OFF; no paid call). A film with any views from the Shorts feed is never touched"),
+ "STORY_NEW_TITLES": ("{}", "auto - storycold.new_title: for each such Short what stood there, what was sent, and what YouTube shows now"),
+ "SHORT_ANSWERS_ON": ("FALSE", "TRUE = in a Short's first 48 hours the channel answers at most 5 real viewers' comments, each in a sentence written for that comment (23 Dec 2026; ships OFF). Never a link or a request, nothing to hostile, sad, sick or young voices, never twice to one comment. One small call a Short every 12 hours, only when there is a new comment and the month's extras allow it"),
+ "CHANNEL_PAGE_ON": ("TRUE", "The channel page (23 Dec 2026): when a film of ours passes 1,500 public views, the strongest public one becomes the film a visitor who is no subscriber sees first (channels.update; everything else of the page stays as it is). Never replaced by a weaker one. FALSE = the page is left alone"),
+ "CHANNEL_PAGE_FILMS": ("{}", "auto - seo.channel_film: the film that stands on the channel page, those that were tried (each once), what stood there before, and the day of the last look"),
+ "NOTIFY_FROM_SUBS": ("100", "A Short is uploaded without a notice to the subscribers while the channel has fewer than this (23 Dec 2026; the number of tab Scoreboard, read every day; not read = YouTube's own default, they are told). A long video always tells them. 0 = every Short tells them"),
+ "STORY_FRAMES_ON": ("TRUE", "Four stills (23 Dec 2026): one cheap look at four evenly spaced stills of a finished story Short, no sound, no title: what is this film about? An answer that misses the title's topic is a note on the Short's row (column stranger, frames); it holds nothing"),
+ "STORY_RETELL_ON": ("TRUE", "The retelling (23 Dec 2026): before a picture of a NEW story is paid, one cheap call gets its picture column alone and tells it back; the judge the story has anyway names the beats a stranger got wrong, and they go into the one rewrite. It says whether a film is understood, never whether it will win. FALSE = the judge reads the story alone"),
+ "STORY_NEVER_UNDER": ("20", "The stories' cold start (23 Dec 2026): a story Short with no views from the Shorts feed counts as shown to nobody only while its public count is under this, too; from here on YouTube has only not said where the views came from. Nothing is learned from a film nobody was shown. 0 = never said"),
+ "STORY_COLD_TOLD": ("{}", "auto - the stories' cold start (storycold.tell): the Shorts he was told nobody was shown, and whether he was told that the stories are told another way"),
  "FREE_MOTION_ON": ("TRUE", "The free machines (22 Dec 2026): TRUE = a story's pictures and clips are made by two open models on Modal's monthly free credit, and what they do not bring home is bought from the stand-in makers. It works only when FREE_MOTION_PROOF says pass and the two keys are on GitHub: until then no key is read and no machine started. FALSE = every picture and clip is bought"),
  "FREE_MOTION_WAIT_MIN": ("", "The free machines: how many minutes a rented machine waits for the film's next order before it leaves; empty = each as long as its own loading takes (50 s for pictures, 100 s for clips), because waiting costs what loading costs"),
  "FREE_MOTION_USD_MONTH": ("28", "The free machines: the month's own stop in US dollars (calendar month, UTC), counted high on tab Free_Motion; the free credit is 30 a month and no value here lifts the stop above that; what does not fit is bought from the stand-in makers"),
@@ -1629,6 +1643,7 @@ DEFAULTS = {
  "SEO_WEEK_AT": ("", "auto - seo.weekly: when tab Search_Terms was last written (once in 7 days)"),
  "CHANNEL_WORDS_ON": ("FALSE", "TRUE = the channel's description and search keywords are written by the pipeline (channels.update; its other settings stay as they are), looked at once a week; the text is in whatifs/seo.py [FALSE = nothing of the channel's own words is read or changed]"),
  "RELEASE_TRIES_MAX": ("3", "v12 V2c-b2: how many times the upload of a Short to one platform is tried (across ticks) before it is recorded as failed and Publishing gets a problem memo"),
+ "PUBLIC_GAP_H": ("4", "How many hours lie between two films of ours going public (23 Dec 2026): a finished Short waits its turn while another film went public less than that ago, or a long video does within them. It is sent by itself afterwards; 0 = never waits"),
  "RELEASE_SETTLE_H": ("24", "v12 V2c-b2: a row of a Short's release sheet that still waits (the thumbnail until YouTube has processed the video) after this many hours counts as not set, and check release_sheet fails"),
  "OPENING_SHORT_ON": ("TRUE", "v12 V2c-b2b (the opening, D6): TRUE = a long video about a promoted Short opens on that Short's kept footage (its clips in its order, laid by code under the first sentences) and checks opening_footage and opening_shown judge it [FALSE = every long video opens on new pictures of its own, as a video made under an override does; both checks say NA]"),
  "OPENING_HOOK_ON": ("TRUE", "v12 V2c-b2b: TRUE = the first spoken line of a long video that opens on its Short's footage is that Short's own first sentence, word for word - real viewers stayed for it, so no hook lab is run for it; V4's repair C25: only when that sentence carries a question or a 'you' stake (hooks.stake), else the hook lab's line leads and the Short's sentence follows it [FALSE = the hook lab writes and judges ten lines as for any video]"),
@@ -2011,7 +2026,7 @@ DEFAULTS = {
  "SHORT_LUFS": ("-14", "UPDATE 1 U15: a Short's sound is mastered to this integrated loudness (LUFS), its true peak at SHORT_TRUE_PEAK_DB or lower; check short_sound reads the made file and records a Short outside -16 to -12 on its row - never a hold (THE ONE PR, the desk) [0 = no mastering, no reading]"),
  "SHORT_TRUE_PEAK_DB": ("-1", "UPDATE 1 U15: the highest true peak of a Short's mastered sound (dBTP); the loudness gives way to it"),
  "SHORT_END_WITHIN_DB": ("13", "UPDATE 1 U14: no fade-out at a Short's end - its last 0.3 s stays within this many dB of the guide's speaking level so the loop joins (hits 12.8 dB, non-hits 19.3); the sound after the last word is lifted to it and check short_sound reads it on the made file and records a fade on its row - never a hold (THE ONE PR, the desk) [0 = as before]"),
- "SHORT_OWN_COMMENT_ON": ("TRUE", "UPDATE 1 U18: TRUE = each Short public under 48 hours gets ONE comment of the channel: a plain question from its own premise (If <the what-if>, what would you do first?), and Full story: <link> when the long video about it is live; never twice, never while paused; YouTube cannot pin by API - pinning is your optional tap [FALSE = no comment]"),
+ "SHORT_OWN_COMMENT_ON": ("TRUE", "UPDATE 1 U18: TRUE = each Short public under 48 hours gets ONE comment of the channel: a plain question from its own premise (If <the what-if>, what would you do first?; a story: the question its writer wrote for it), and Full story: <link> when the long video about it is live; never twice, never while paused; YouTube cannot pin by API - pinning is your optional tap [FALSE = no comment]"),
  "OWN_COMMENT_STATE": ("[]", "auto - UPDATE 1 U18: the Shorts that carry the channel's first comment: [{short, yt, cid, at, link}], the newest 60"),
  "SHORT_VIEW_S": ("1.8", "UPDATE 1 U17: a scenes Short (A, B, C) shows a new view about every this many seconds - a scene longer than 1.2 times this is cut into views of the SAME picture or clip in a new framing (a punch-in, the other camera move, the clip cropped closer); nothing is bought [0 = one picture a scene, as before]"),
  "SIMILARITY_STRICT_ON": ("TRUE", "v12 V5 (open issue 217): a script whose similarity guard could not read the earlier fingerprints is held [FALSE = it answers 0 as built]"),
@@ -2107,6 +2122,7 @@ def S(key, cast=str):
     if cast is bool: return str(v).strip().upper() in ("TRUE", "YES", "1", "ON")
     try: return cast(v)
     except Exception: return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
+CHANNEL_IS = "<<CHANNEL_IS>>"      # STAGE 1b row 13: where a prompt says what this channel is (channel_is)
 CHANNEL_TOKEN = "<<CHANNEL>>"
 _CHANNEL_WARNED = []          # RULING_B10D D12: the empty-name warning is given once per process
 def channel_name():
@@ -2117,9 +2133,13 @@ def channel_name():
         _CHANNEL_WARNED.append(True)
         log("CHANNEL_NAME is empty: the shipped default name is used - set your channel's name in tab Settings", "WARN")
     return DEFAULTS["CHANNEL_NAME"][0]
+def channel_is():
+    """What this channel is, in one half sentence: the one text every department that still thinks is told."""
+    if S("STORY_ON", bool): return "a YouTube channel of short animated what-if stories in a warm, stylised 3D look, in which somebody like the viewer wakes up with one impossible power and it changes a day with the people close to him"
+    return "a YouTube channel of stop-motion courtroom comedies about science what-ifs"
 def channel_text(text):
-    """A prompt kept as module data with CHANNEL_TOKEN where the channel is named: the name is put in when the text is used."""
-    return str(text).replace(CHANNEL_TOKEN, channel_name())
+    """A prompt kept as module data with CHANNEL_TOKEN where the channel is named (and CHANNEL_IS where it says what it is): both are put in when the text is used."""
+    return str(text).replace(CHANNEL_TOKEN, channel_name()).replace(CHANNEL_IS, channel_is())
 def set_setting(key, value):
     st = store(); global _settings_cache
     if not st.update("Settings", "key", key, {"value": value}):
@@ -2129,7 +2149,7 @@ def set_setting(key, value):
 # ---------------- logging ----------------
 _logbuf, _lock = [], threading.Lock()
 JOB = {"name": "job", "episode": ""}
-_SECRET_ENVS = ("G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY", "G_CLIENT_ID", "SHEET_ID",
+_SECRET_ENVS = ("G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY", "G_CLIENT_ID", "SHEET_ID",
                 "WA_TOKEN", "WA_PHONE_ID", "WA_WABA_ID", "OWNER_WA", "OWNER_EMAIL", "GH_MERGE_TOKEN", "GH_TOKEN", "WA_RELAY_KEY",
                 "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "AA_API_KEY", "CC_OAUTH_TOKEN", "MODAL_TOKEN_ID", "MODAL_TOKEN_SECRET")      # AF-L7b (M6): every key the workflows hold
 def scrub(text):

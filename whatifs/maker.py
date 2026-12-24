@@ -72,8 +72,9 @@ def _ask_text(ref, title):
             f"'maker_line', or tap My line in the e-mail and end its link's title with it (30 words at most; that title is public).")
 
 def ask(ref, title, key=None):
-    """The SECOND message at a Short's row (one message takes one answer): the how-to first - the digest shows 160 characters of a queued message."""
-    from whatifs import notify as NT
+    """The SECOND message at a Short's row (one message takes one answer): the how-to first - the digest shows 160 characters of a queued message. Not at a story: no long video of its topic ends on his words."""
+    from whatifs import notify as NT, storyshort as STY
+    if any(str(r.get("short_id")) == str(ref) for r in STY.rows()): return ""
     return NT.send("maker_line", _ask_text(ref, title), [("My line", f"LINE {ref}")], episode=ref, tier="week", expires_h=S("OWNER_VERDICT_EXPIRES_H", float),
                    dedupe_key=key or f"makerline|{ref}",
                    default="no line: the film ends without it" if S("TWO_SCREENS_ON", bool) else None)      # v12 B-OWNER (PART 7): a card says what his silence does

@@ -58,7 +58,8 @@ def test_every_word_that_goes_out_is_plain_fits_and_passes_the_makers_own_door()
     for st in ST.first_list():
         for k, x in enumerate(ST.shots(st), 1):
             w, s, c = SP.picture_words(st, k), SP.picture_words(st, k, short=True), SP.clip_words(st, k)
-            assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.TEXT_MOST and s.startswith(x["start"][:60])
+            assert all(t.isascii() for t in (w, s, c)) and len(s) <= SK.text_most("pic_google") and s.startswith(x["start"][:60])
+            assert SP.LIGHT[SP._mood(st, k)] in s and s.count(". ") >= w.count(". ") - 2 and st["never"] in s, (st["id"], k)      # 24 Dec 2026: the bought maker hears the light and the whole look too, nothing is cut off
             assert FM._words({"words": w}, "edit")[1] == "" and FM._words({"words": c}, "clip")[1] == "", (st["id"], k)
 
 def test_the_picture_names_its_people_in_the_order_of_the_sheet_and_says_nobody_is_drawn_twice():
@@ -98,7 +99,7 @@ def test_one_joined_sheet_a_shot_near_and_whole_for_one_person_side_by_side_for_
 
 def test_the_kept_people_are_never_drawn_again_and_a_new_one_is_drawn_once_the_best_of_its_tries(road, tmp_path, eye):
     st = first(); by, go = road(st); sh = SP.sheets(st, "SHST", str(tmp_path), by); new = [f["id"] for f in st["figures"] if f["id"] not in ("YOU", "SHE")]
-    assert by[0].asked == [("sheets", new)] and by[1].asked == [] and sh["YOU"].endswith(os.path.join("cast", "you.jpg")) and set(sh) == {f["id"] for f in st["figures"]}
+    assert by[0].asked == [("sheets", new)] and by[1].asked == [] and sh["YOU"].endswith("you.jpg") and set(sh) == {f["id"] for f in st["figures"]}
     assert open(sh[new[0]], "rb").read() and np.array_equal(np.asarray(Image.open(sh[new[0]])), np.asarray(Image.open(by[0].bought[1])))      # the eye said: number 2
 
 def test_somebody_nobody_can_draw_holds_the_film_before_any_picture(road):
@@ -144,10 +145,11 @@ def test_a_faulty_picture_is_made_again_with_what_to_draw_instead_in_front(road,
     asked = [w for what, w in by[0].asked if what == "pictures"]; assert [x[0] for x in asked[1]] == [k] and asked[1][0][1].startswith("one hand on the bag. ") and asked[1][0][1].endswith("Everybody has two arms, two hands and two ears.")
     assert by[1].asked == [] and r["again"] == 1 and r["bought"] == 0
 
-def test_what_the_machine_cannot_make_whole_is_bought_and_a_fault_that_stays_holds_the_film(road, eye):
+def test_what_the_machine_cannot_make_whole_is_bought_and_a_fault_that_stays_in_three_shots_holds_the_film(road, eye):
     st = first(); k = ST.pictures(st)[1]; line = f'The scene: "{scene(st, k)}"\n'; eye.says(line, bad("arm"), bad("arm"), fine()); by, go = road(st); go()
     assert [[x[0] for x in w] for what, w in by[1].asked] == [[k]]                                          # that one picture alone, once
-    eye.says(line, bad("arm", "a third arm")); by, go = road(st)
+    for j in ST.pictures(st)[1:4]: eye.says(f'The scene: "{scene(st, j)}"\n', bad("arm", "a third arm"))      # STAGE 1 row 15: one or two such shots do without (tests/test_stage1_onebad.py)
+    by, go = road(st)
     with pytest.raises(SP.Held, match=rf"a fault stays in the picture of shot {k} \(arm: a third arm\)"): go()
     assert [a[0] for a in by[0].asked].count("pictures") == 2 and [a[0] for a in by[1].asked] == ["pictures", "pictures"] and not [a for m in by for a in m.asked if a[0] == "clips"]      # no clip is paid for
 
@@ -198,13 +200,17 @@ def test_no_clip_is_asked_longer_than_the_machine_was_ever_measured(road, monkey
 def test_a_person_who_is_seen_over_a_second_is_never_moved_by_code(road):
     st = first(); must = ST.filmed(st); by, go = road(st, free={"gone": {"clips"}}); r = go()
     assert sorted(x[0] for x in by[1].asked[0][1]) == must and sorted(r["by_code"]) == [k for k in range(1, len(ST.shots(st)) + 1) if k not in must] and r["by_code"]
-    assert all(not ST.shots(st)[k - 1]["figures"] or ST.shots(st)[k - 1]["seconds"] <= ST.ALONE_S for k in r["by_code"]) and ST.ALONE_S <= 1.0      # his rule: over about a second a person is a real clip
-    by, go = road(st, free={"gone": {"clips"}}, paid={"gone": {("c", must[2])}})
+    assert all(not ST.shots(st)[k - 1]["figures"] or ST.shots(st)[k - 1]["seconds"] <= ST.ALONE_S for k in r["by_code"]) and ST.ALONE_S <= 1.0      # the desk's rule: over about a second a person is a real clip
+    by, go = road(st, free={"gone": {"clips"}}, paid={"gone": {("c", k) for k in must[2:5]}})      # STAGE 1 row 15: up to two may do without their clip, never two in a row
     with pytest.raises(SP.Held, match=f"no maker gave a clip for shot {must[2]}"): go()
 
 def test_without_the_machine_the_stand_ins_make_it_and_only_what_must_move_is_a_clip(road):
     st = first(); by, go = road(st, machine=False); go(); assert [a[0] for a in by[0].asked] == ["sheets", "pictures", "clips"] and [x[0] for x in by[0].asked[2][1]] == ST.filmed(st)
-    assert all(len(w) <= SK.TEXT_MOST for _k, w, _n in by[0].asked[1][1]) and all(SP.STYLE not in w for _k, w, _n in by[0].asked[1][1])      # the short words
+    assert all(len(w) <= SK.text_most("pic_google") for _k, w, _n in by[0].asked[1][1]) and any(SP.STYLE in w for _k, w, _n in by[0].asked[1][1])      # the whole look goes out
+
+def test_only_the_picture_maker_takes_long_words(monkeypatch):
+    monkeypatch.setattr(SK, "_key", lambda p: "k"); say = "a " * 700; assert SK._refused("pic_google", say, None, [], None) == "" and "too long" in SK._refused("pic_google", "a " * 1300, None, [], None)
+    assert "too long" in SK._refused("pic_plain", say, None, [], None) and {SK.text_most(k) for k in SK.KINDS if k != "pic_google"} == {SK.TEXT_MOST, SK.VOICE_TEXT_MOST}
 
 def test_a_picture_moved_by_code_moves_a_little_and_nothing_else(tmp_path):
     p = _pic(tmp_path / "a.png", 3, (360, 640)); out = SP.moved(p, str(tmp_path / "m.mp4"), 1.0, 1); fr = [np.asarray(f).astype(int) for f in SP.frames(out, 5)]

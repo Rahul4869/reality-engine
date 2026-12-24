@@ -63,7 +63,8 @@ BOARD_WORDS = {"shorts": "the Shorts views that count", "hours": "the long watch
 def _slots_target(now):
     """RULE SLOTS (issue 2): the most long videos the calendar and the money hold - the largest n with 4 <= n <= min(8, the month's slots) whose month
     fits with the Shorts cell as it stands, else 4."""
-    from whatifs import governor as G
+    from whatifs import governor as G, storyshort as STY
+    if STY.on(): return {}                                   # the older long videos rest while every Short is a story (publicdoor.OLD_LONGS_REST)
     sh = S("SHORTS_PER_MONTH", int); top = min(8, G.slots(now)); fits = {}
     for n in range(4, top + 1): fits[n] = G.month_fit(n, sh, now=now)
     ok = [n for n, f in fits.items() if f["fits"]]; t = max(ok) if ok else 4
@@ -247,8 +248,10 @@ def _split_target(now):
     """RULE SPLIT: RAISE the month by one step (to 16) while the risk line is not 'worse' AND the raised plan still pays the motion the lever asks
     (MOTION FIRST); LOWER by one step (not under 8) only after STRATEGY_WINDOW_END on two 'worse' readings 28 days apart whose windows began after the
     last SPLIT decision was applied. The week follows the month; the cell that binds moves first."""
-    from whatifs import governor as G
+    from whatifs import governor as G, push as PU
     rows = _rows(); m, w = int(float(_cell("SHORTS_PER_MONTH") or 12)), int(float(_cell("SHORTS_PER_WEEK") or 3))
+    if PU.on(now):                                                     # the push sets the month's count above these cells: a line "14 Shorts instead of 12" beside its 18 was wrong
+        return {k: {"target": str(v), "why": "the push sets the month's count while it runs", "numbers": {}, "evidence": "ok", "count": "", **x} for k, v, x in (("SHORTS_PER_MONTH", m, {"wait": ""}), ("SHORTS_PER_WEEK", w, {}))}
     days = calendar.monthrange(now.year, now.month)[1]; L = G.max_long_videos(); risk = sorted([r for r in rows if r.get("rule") == "RISK"], key=lambda r: r["ts"])
     tgt, why = m, f"the month stays at {m} Shorts"
     last_risk = risk[-1]["new"] if risk else "unknown"
