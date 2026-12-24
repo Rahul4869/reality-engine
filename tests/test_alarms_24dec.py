@@ -125,7 +125,7 @@ def test_new_videos_not_started_is_one_matter_whatever_the_figures_in_its_reason
     from whatifs import manage as MG, publicdoor as PD, episode as EP
     n = [100]; monkeypatch.setattr(PD, "may_start", lambda *a, **k: (True, "")); monkeypatch.setattr(G, "can_start_episode", lambda *a, **k: (False, f"the reserve holds Rs {n[0]:,}")); monkeypatch.setattr(G, "start_reason", lambda why: "other")
     monkeypatch.setattr(MG, "audit_gate", lambda eps: (True, "")); src = open(MG.__file__, encoding="utf-8").read()
-    k = [m for m in re.findall(r'pipeline_stop\|start\|[^\n]+', src)]; assert k and "\\d" in k[0], k      # the figures leave the key before it is made
+    k = [m for m in re.findall(r'pipeline_stop\|start\|[^\n]+', src)]; assert k and "0-9" in k[0], k      # the figures leave the key before it is made
 
 SENDERS = lambda: {(os.path.basename(p), m) for p in __import__("glob").glob("whatifs/**/*.py", recursive=True) + ["tools/repair.py"]
                    for m in re.findall(r'dedupe_key=f?"((?:pipeline_stop\||norow\||upbad\||upunknown\|)[^"{]*)', open(p, encoding="utf-8").read())}
