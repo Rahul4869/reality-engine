@@ -397,6 +397,10 @@ def _look_for(row, rec, now):
     sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if S("POST_BY_HAND_ON", bool) else "") or PUB.orphan(said, kind="short", now=now)      # row L36: a person put its file up
     if not vid:
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
+        if vid and S("POST_BY_HAND_ON", bool) and ST.told(row):      # row L54: its title on a video of another length, or on one YouTube never read to its end, is not it
+            f = PUB.yt_file(vid)
+            if f is None: raise RuntimeError(f"YouTube did not say how long {vid} is")
+            if not SH._as_long(row, f.get("sec")): vid = ""
         if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
     if not vid: return
     out = (rec or {}).get("state") != SENDING and (PUB.yt_read(vid) or {}).get("privacy") == "public"      # everyone sees it already (a Sheet put back to an older copy): there is no door left to ask

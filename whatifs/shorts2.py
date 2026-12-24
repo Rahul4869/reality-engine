@@ -225,29 +225,26 @@ def _our_file(r, f):
     stem = re.sub(r"\s*\(\d+\)$", "", re.sub(r"\.\w{2,4}$", "", f["name"]))
     return bool(stem) and PUB.plain(stem) == PUB.plain(file_name(_hand_title(r))[:-4]) or str(r["id"]) in f["name"] or bool(f["size"]) and f["size"] == PUB.drive_size(str(r.get("file")).replace("drive:", ""))
 
-MAYBE = "Is this private video the film? "      # a doubt that holds nothing up: the video is as long as the film and nothing else speaks for it, so nobody touches it
-def _look(r, own=""):
-    """(the id under which a person put this film on the channel since it was made, "" = none; one plain line when that cannot be told, "" = no doubt, None = the channel was not read). It is the ONE video that no record knows with its title, else the ONE
-    private video that is this film's own file (_our_file), each as long as the film. LENGTH ALONE NEVER DECIDES (row L54, 24 Dec 2026): such a video may be somebody's family; it is asked about on the card (MAYBE) and left alone.
-    `own` = the pipeline's own upload of it, which is not a person's. In doubt nothing is written and nothing is sent: a third copy would be a double. Never raises."""
+READ_H = 24      # so long a video whose length YouTube has not read yet may still turn out to be the film
+def _look(r, now, own=""):
+    """(the id under which a person put this film on the channel since it was made, "" = none; one plain line for its card about a video that is not surely it, "" = no doubt, None = it cannot be told yet: the channel was not read, or YouTube is
+    still reading the file). It is a video that no record knows, as long as the film, with its title or with its own file in it (_our_file). LENGTH ALONE NEVER DECIDES (row L54, 24 Dec 2026): such a video may be somebody's family; nobody touches it.
+    Of two that are it: the one everybody sees already, else the one that is surely our file, else the one put up first; the other gets the card of a copy (shown.copies). A doubt holds nothing up: after its days the pipeline puts the film up itself.
+    `own` = the pipeline's own upload of it, which is not a person's. Never raises."""
     from whatifs import publish as PUB, storyshort as STY
-    link = lambda v: f"https://youtu.be/{v}"
+    link = lambda vs: " or ".join(f"https://youtu.be/{v}" for v in vs)
     try:
-        known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; new = [(v, t) for v, t, _at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known]; mine = PUB.plain(_hand_title(r)); ids = [v for v, t in new if PUB.plain(t) == mine]
-        if len(ids) > 1: return "", f"{len(ids)} videos on the channel bear its title: {' and '.join(map(link, ids))}. Delete all but one, then it goes on."
-        if ids: return ids[0] if _fits(r, ids[0]) else "", ""
-        names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} if new else set()      # a second copy of a film that is out already is never taken for this one
-        files = {v: PUB.yt_file(v) for v, t in new if PUB.plain(t) not in names}
+        known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; new = [(v, PUB.plain(t), at or parse_iso(r.get("made")) or now) for v, t, at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known]; mine = PUB.plain(_hand_title(r))
+        if not new: return "", ""
+        names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} - {mine}      # a second copy of a film that is out already is never taken for this one
+        files = {v: PUB.yt_file(v) for v, t, _at in new if t not in names}
         if None in files.values(): return "", None
-        files = {v: f for v, f in files.items() if f and f["privacy"] == "private" and (not f["sec"] or _as_long(r, f["sec"]))}; ours = [v for v, f in files.items() if _our_file(r, f)]
-        if len(ours) > 1: return "", f"{len(ours)} private videos are this film: {' and '.join(map(link, ours))}. Delete all but one, then it goes on."
-        if ours: return (ours[0], "") if files[ours[0]]["sec"] else ("", None)      # YouTube has not read it to the end: asked again, and no second one is sent
-        maybe = [v for v, f in files.items() if f["sec"]]; return "", MAYBE + f"{' or '.join(map(link, maybe))} Then give it the film's title. If not, leave it: nobody touches it." if maybe else ""
+        them = [(v, t == mine, at, files[v], _our_file(r, files[v])) for v, t, at in new if files.get(v)]; its = [x for x in them if x[1] or x[4]]
+        if fit := [x for x in its if _as_long(r, x[3]["sec"])]: return min(fit, key=lambda x: (x[3]["privacy"] != "public", not x[4], x[2]))[0], ""
+        if any(not f["sec"] and (now - at).total_seconds() < READ_H * 3600 for _v, _t, at, f, _o in its): return "", None
+        if its: return "", f"This video bears the film's title or name but is not as long as the film: {link(x[0] for x in its)}. If it was meant to be the film, put the film's file up once more."
+        maybe = [v for v, _t, _at, f, _o in them if f["privacy"] == "private" and _as_long(r, f["sec"])]; return "", f"Is this private video the film? {link(maybe)} Then give it the film's title. If not, leave it: nobody touches it." if maybe else ""
     except Exception as e: log(f"Short {r['id']}: the channel was not asked whether it was posted ({scrub(e)[:120]})", "WARN", r["id"]); return "", None
-
-def _holds(doubt):
-    """Does this answer of _look keep the pipeline from putting the film up itself?"""
-    return doubt is None or bool(doubt) and not doubt.startswith(MAYBE)
 
 def _say_doubt(r, doubt):
     """The line of a doubt stands on the film's open card for as long as the doubt does."""
@@ -264,15 +261,15 @@ def _hand_in(r, vid, now):
     log(f"Short {r['id']}: " + (f"its file was put up as private ({vid}); the pipeline does the rest" if vid else "nobody put its file up in time: the pipeline uploads it itself"), "INFO", r["id"])
 
 def hand_late(row, now, own=""):
-    """Asked right before the pipeline uploads a film nobody had put up in time: is it there by now? Its id, else "". A doubt, or a channel that cannot be read, raises: the film waits (release._look_for)."""
-    vid, doubt = _look(row, own)
-    if _holds(doubt): raise RuntimeError(doubt or "the channel was not read")
+    """Asked right before the pipeline uploads a film nobody had put up in time: is it there by now? Its id, else "". What cannot be told yet raises: the film waits (release._look_for)."""
+    vid, doubt = _look(row, now, own)
+    if doubt is None: raise RuntimeError("the channel was not read, or YouTube still reads a file that may be the film")
     if vid: _hand_in(row, vid, now)
     return vid
 
 def one_of_two(row, own, now):
     """NO FILM TWICE (help desk 4, 24 Dec 2026): the pipeline's late upload `own` is on the channel, private, and it is looked once more: did a person put the file up in those very minutes? Then that one is the film, and `own` stays private until a
-    person deletes it (shown.copies: its card). The id that will be opened. A doubt or an unread channel raises: nothing is opened."""
+    person deletes it (shown.copies: its card). The id that will be opened. An unread channel raises: nothing is opened."""
     from whatifs import publicdoor as DOOR
     vid = hand_late(row, now, own)
     if not vid: DOOR.record_hand(row["id"], own, own=True); return own
@@ -293,31 +290,41 @@ def _too_late(clear, now):
     r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
     return r if t and (now - t).total_seconds() > h * 3600 else None
 
+HIDDEN = ("private", "unlisted")      # put up and not public yet
+def _may_be(r, m):
+    """May the address typed in its row be this film? Public: a person says so. Hidden: when it is as long. No answer: perhaps."""
+    from whatifs import shown as SHOWN
+    if not m: return False
+    x = SHOWN._ask([m.group(1)])
+    if x is None: return True
+    seen = ((x.get(m.group(1)) or {}).get("status") or {}).get("privacyStatus"); return seen == "public" or seen in HIDDEN and _fits(r, m.group(1))
+
 def posted_by_hand(now=None):
     """A made film of the story road was posted by hand (the trial film; row B2, 24 Dec 2026: any other one too): its address stands in the yt_id cell of its row. Once YouTube shows it public it is a posted Short, counted from the minute
     YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_WAITS, row B22) is also found by its title, and goes on to Instagram and Facebook. Put up as PRIVATE (row L36), it goes to the release queue, which
     writes its words and opens it at its hour; not put up in time, the queue uploads the oldest one (_too_late). One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
     from whatifs import ladder as LAD, notify as NT, publicdoor as DOOR, publish as PUB, shown as SHOWN, storyshort as STY
     from whatifs.core import set_setting
-    n = 0; clear = set()
+    now = now or now_utc(); n = 0; clear = set(); its_id = lambda s: re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", s)
     for r in _rows():
         s = str(r.get("status") or ""); at_ = str(r.get("yt_id") or "").strip()
+        if s == HAND_WAITS and at_ and not _may_be(r, its_id(at_)): at_ = ""      # an address that is not the film would hold it for good
         if s == HAND_WAITS and not at_:
-            at_, doubt = _look(r); _say_doubt(r, doubt)
-            if not at_ and not _holds(doubt): clear.add(r["id"])
-        m = re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", at_)
+            at_, doubt = _look(r, now); _say_doubt(r, doubt)
+            if not at_ and doubt is not None: clear.add(r["id"])
+        m = its_id(at_)
         if not m or s == "POSTED" or not _made(r) or not str(r.get("slate") or "").startswith(STY.MARK) or (LAD.row(r["id"]) or {}).get("state") != "MADE": continue
         vid = m.group(1)
         if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue
         x = (SHOWN._ask([vid]) or {}).get(vid) or {}; seen = (x.get("status") or {}).get("privacyStatus")
-        if s == HAND_WAITS and seen == "private" and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now or now_utc()); n += 1; continue
+        if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
         if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
-        at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now or now_utc()) if at else now
+        at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now) if at else now
         store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); LAD.went_public(r["id"], vid, t); NT.close_key(f"special|{r['id']}", "it was posted by hand"); n += 1
         if at and (not (t0 := parse_iso(S("JUDGE_FROM"))) or at < t0): set_setting("JUDGE_FROM", iso(at))      # posted before his Resume: it is this channel's all the same, and its numbers count
-        if s == HAND_WAITS: from whatifs import release as REL; REL.put_up(r["id"], vid, t or now_utc())
+        if s == HAND_WAITS: from whatifs import release as REL; REL.put_up(r["id"], vid, t)
         log(f"Short {r['id']}: it was posted by hand; its numbers are read from now on", "INFO", r["id"])
-    if late := _too_late(clear, now or now_utc()): _hand_in(late, "", now or now_utc())
+    if late := _too_late(clear, now): _hand_in(late, "", now)
     return n
 
 def _kept(r):

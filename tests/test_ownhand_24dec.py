@@ -76,7 +76,7 @@ def test_a_public_one_is_found_by_its_title_and_the_next_film_may_start(film):
     assert SH.posted_by_hand(LATER) == 1 and (row(sid)["status"], row(sid)["yt_id"]) == ("POSTED", VID) and core.parse_iso(LAD.row(sid)["posted"]) == UP
     assert cards(sid)[0]["status"] != "OPEN" and PD.may_start("short", LATER, form="D")[0] and SH.posted_by_hand(LATER) == 0
 
-@pytest.mark.parametrize("on_channel", [lambda t: [(VID, t + " two", core.iso(UP))], lambda t: [(VID, t, core.iso(UP)), ("OtherVideo1", t, core.iso(UP))], lambda t: [(VID, t, core.iso(TR.NOW - TR.H(48)))]], ids=["another title", "two of one title", "older than the film"])
+@pytest.mark.parametrize("on_channel", [lambda t: [(VID, t + " two", core.iso(UP))], lambda t: [(VID, t, core.iso(TR.NOW - TR.H(48)))]], ids=["another title", "older than the film"])
 def test_what_is_not_surely_this_film_changes_nothing(film, on_channel):
     sid, channel, _s = film; PD.sweep(TR.NOW, only=sid); channel += on_channel(title(sid)); assert SH.posted_by_hand(LATER) == 0 and row(sid)["status"] == SH.HAND_WAITS and not row(sid)["yt_id"]
 
@@ -102,9 +102,9 @@ def test_the_trial_film_keeps_its_own_road(quick, judge, monkeypatch, setting): 
     r = SH.run(force=True, rehearse=True, now=TR.NOW); assert r["ok"] and row(r["id"])["status"] == SH.TRIAL_KEPT and SH.hand_cards(LATER) == 0 and cards() == [] and PD.may_start("short", LATER, form="D")[0]
 
 # ------------------------------------------------------------------ the file is put up as PRIVATE (row L36): the pipeline does the rest
-def private(channel, name, vid=VID, size=0, file=""):
+def private(channel, name, vid=VID, size=0, file="", how="private", at=UP):
     """What a person did: the file put up as private in Studio, which takes the file's name for a title and nothing else. size, file = what YouTube says of the file it got."""
-    PUB._fake_put("youtube", vid, file={"name": file or "VID_20261224.mp4", "size": size}, sent={"snippet": {"title": name, "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}}); channel.append((vid, name, core.iso(UP)))
+    PUB._fake_put("youtube", vid, file={"name": file or "VID_20261224.mp4", "size": size}, sent={"snippet": {"title": name, "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": how, "selfDeclaredMadeForKids": False}}); channel.insert(0, (vid, name, core.iso(at)))      # newest first, as YouTube lists them
 
 @pytest.fixture
 def ready(film, monkeypatch, setting):
@@ -154,7 +154,7 @@ def test_our_file_with_another_length_is_not_it(sized):
     sid, channel, _s = sized; private(channel, "VID 1", size=OWN); LONG[VID] = 12.0; assert SH.posted_by_hand(LATER) == 0 and row(sid)["status"] == SH.HAND_WAITS
 
 def test_our_file_that_youtube_has_not_read_yet_keeps_the_pipeline_from_sending_a_second_one(sized):
-    sid, channel, sent = sized; private(channel, "VID 1", size=OWN); LONG[VID] = 0.0; SH.posted_by_hand(WEEK); REL.settle(WEEK); assert "yt_upload" not in sent and row(sid)["status"] == SH.HAND_WAITS
+    sid, channel, sent = sized; private(channel, "VID 1", size=OWN, at=WEEK - TR.H(1)); LONG[VID] = 0.0; SH.posted_by_hand(WEEK); REL.settle(WEEK); assert "yt_upload" not in sent and row(sid)["status"] == SH.HAND_WAITS
 
 def test_a_file_whose_size_nobody_can_read_is_no_yes(ready, monkeypatch):
     sid, channel, _s = ready; monkeypatch.setattr(PUB, "drive_size", lambda fid: None); private(channel, "VID 1", size=0); assert SH.posted_by_hand(LATER) == 0 and VID in cards(sid)[0]["text"]
@@ -212,11 +212,47 @@ def test_two_reminders_a_film_and_never_two_messages_a_day(ready, monkeypatch, s
     at(95); assert told == [sid]; at(97); at(99); at(130); at(160); assert told == [sid, sid]
     setting("PAUSED", "TRUE"); core.store().update("Owner_Actions", "id", cards(sid)[0]["id"], {"count": "", "last_at": ""}); at(161); assert told == [sid, sid]      # nobody is pressed in a pause
 
-def test_two_videos_that_may_be_it_stand_on_its_card_and_nothing_is_written_or_sent(ready):
-    sid, channel, sent = ready; private(channel, title(sid)); private(channel, title(sid), vid="Second_1234"); first = cards(sid)[0]["text"]; assert SH.posted_by_hand(LATER) == 0
-    t = cards(sid)[0]["text"]; assert t.startswith(first) and len(t.splitlines()) == len(first.splitlines()) + 1 and VID in t and "Second_1234" in t
-    SH.posted_by_hand(TR.NOW + TR.H(169)); REL.settle(TR.NOW + TR.H(169)); assert row(sid)["status"] == SH.HAND_WAITS and sent == [] and PUB.yt_read(VID)["description"] == ""      # also after seven days: one of them is this film, a third copy would be a double
-    channel.pop(); assert SH.posted_by_hand(LATER) == 1 and not rows_()
+TWO = "Second_1234"
+@pytest.mark.parametrize("first,second,film_is", [({}, {}, VID), ({}, {"size": 4321}, TWO), ({}, {"how": "public"}, TWO), ({"size": 4321}, {"how": "public"}, TWO), ({"how": "public"}, {"how": "public"}, VID)],
+                         ids=["the one put up first", "the one that is our file", "the one everybody sees already", "public goes before our file", "both public: the first"])
+def test_of_two_videos_with_its_title_one_is_the_film_at_once_and_the_other_gets_the_copy_card(ready, monkeypatch, first, second, film_is):
+    """Help desk 4, 24 Dec 2026: the same film twice; nothing is won by waiting."""
+    monkeypatch.setattr(PUB, "drive_size", lambda fid: 4321); sid, channel, sent = ready; private(channel, title(sid), **first); private(channel, title(sid), vid=TWO, at=UP + TR.H(1), **second); other = {VID: TWO, TWO: VID}[film_is]; was = PUB._fake_get("youtube", other)
+    SH.posted_by_hand(LATER); REL.settle(LATER); SHOWN.copies(LATER + TR.H(9)); c, = copies(); assert row(sid)["status"] == "POSTED" and row(sid)["yt_id"] == film_is and "yt_upload" not in sent and other in c["text"] and PUB._fake_get("youtube", other) == was
+
+# ------------------------------------------------------------------ no state of this road waits without an end (help desk 4, 24 Dec 2026)
+def ends(sid, own=VID):
+    """Seven days after its card the pipeline puts the film up itself, and it goes out."""
+    for h in (5, 60, 169, 170, 175): SH.posted_by_hand(TR.NOW + TR.H(h)); REL.settle(TR.NOW + TR.H(h))
+    return row(sid)["status"] == "POSTED" and row(sid)["yt_id"] not in ("", own)
+
+def test_its_title_on_a_video_of_another_length_is_told_and_ends_after_seven_days(ready):
+    sid, channel, sent = ready; private(channel, title(sid)); LONG[VID] = 12.0; SH.posted_by_hand(LATER); t = cards(sid)[0]["text"].splitlines()[-1]; assert VID in t and "as long" in t
+    LONG.clear(); LONG[VID] = 12.0; assert ends(sid) and sent.count("yt_upload") == 1 and PUB.yt_read(VID)["privacy"] == "private"
+
+@pytest.mark.parametrize("typed", ["https://youtu.be/Nowhere_123", "later", "https://youtu.be/" + VID], ids=["no such video", "no address", "a video of another length"])
+def test_an_address_in_its_row_that_is_not_the_film_ends_too(ready, typed):
+    sid, channel, sent = ready; private(channel, "VID 1"); LONG[VID] = 12.0; core.store().update("Specials", "id", sid, {"yt_id": typed}); assert ends(sid) and sent.count("yt_upload") == 1
+
+def test_an_address_nobody_could_look_up_holds_the_upload_back(ready, monkeypatch):
+    sid, channel, sent = ready; core.store().update("Specials", "id", sid, {"yt_id": "https://youtu.be/" + VID}); monkeypatch.setattr(SHOWN, "_ask", lambda ids: None); SH.posted_by_hand(WEEK); assert row(sid)["status"] == SH.HAND_WAITS
+
+def test_put_up_as_unlisted_it_is_the_film_like_a_private_one(ready):
+    sid, channel, sent = ready; private(channel, title(sid), how="unlisted"); SH.posted_by_hand(LATER); REL.settle(LATER); assert row(sid)["yt_id"] == VID and PUB.yt_read(VID)["privacy"] == "public" and PUB.yt_read(VID)["description"] and "yt_upload" not in sent
+
+def test_our_file_public_under_another_title_is_the_film_and_no_second_one_is_sent(sized):
+    sid, channel, sent = sized; private(channel, "My film", size=OWN, how="public"); SH.posted_by_hand(LATER); assert row(sid)["status"] == "POSTED" and row(sid)["yt_id"] == VID and PUB.yt_read(VID)["description"] == ""
+
+@pytest.mark.parametrize("name", ["title", "VID 1"])
+def test_a_video_youtube_never_finishes_reading_holds_it_for_a_day_and_no_longer(sized, name):
+    sid, channel, sent = sized; private(channel, title(sid) if name == "title" else name, size=OWN, at=WEEK - TR.H(2)); LONG[VID] = 0.0
+    SH.posted_by_hand(WEEK); REL.settle(WEEK); assert row(sid)["status"] == SH.HAND_WAITS and "yt_upload" not in sent
+    for h in (24, 25, 30): SH.posted_by_hand(WEEK + TR.H(h)); REL.settle(WEEK + TR.H(h))
+    assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and row(sid)["yt_id"] != VID
+
+def test_a_film_that_waits_for_a_person_does_not_leave_the_ladder(ready, setting):
+    """After the ladder's window its file could be put up and was never taken: neither opened nor sent by the pipeline."""
+    sid, channel, _s = ready; late = TR.NOW + TR.H(24 * 40); setting("PAUSED", "TRUE"); LAD.read(late); setting("PAUSED", "FALSE"); private(channel, title(sid)); assert LAD.row(sid)["state"] == "MADE" and SH.posted_by_hand(late) == 1
 
 def test_one_video_that_may_be_two_films_is_told_on_both_cards(ready):
     sid, channel, _s = ready; more(sid, 1, h=1); core.store().update("Specials", "id", "SHX1", {"sec": row(sid)["sec"]}); private(channel, "VID 1"); assert SH.posted_by_hand(LATER) == 0
@@ -279,7 +315,7 @@ def test_a_copy_put_up_after_the_film_is_out_is_told_once_and_never_taken_for_an
     private(channel, SH.file_name(title(sid))[:-4], vid="Second_1234"); LONG["Second_1234"] = float(row(sid)["sec"]); at = LATER + TR.H(9)
     for h in range(0, 30, 5): SH.posted_by_hand(at + TR.H(h)); REL.settle(at + TR.H(h)); SHOWN.copies(at + TR.H(h))
     assert public(channel) == [VID] and row("SHX1")["status"] == SH.HAND_WAITS and len(copies()) == 1 and "Second_1234" in copies()[0]["text"] and "delete" in copies()[0]["text"].lower()
-    channel.pop(); SHOWN.copies(at + TR.H(40)); assert copies()[0]["status"] != "OPEN"      # deleted: its card leaves by itself
+    channel.pop(0); SHOWN.copies(at + TR.H(40)); assert copies()[0]["status"] != "OPEN"      # deleted: its card leaves by itself
 
 @pytest.mark.parametrize("status", [SH.TRIAL_KEPT, "FILE_HELD (film_verdict)"], ids=["the trial film", "refused by the judge"])
 def test_the_trial_film_and_a_refused_one_reach_no_channel_ever(ready, status):

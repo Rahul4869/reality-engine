@@ -154,7 +154,7 @@ def read(now=None):
             if y: upd.update(yt_id=y, posted=iso(now), state="POSTED"); r.update(upd)
             else:                                                            # v12 V2c-b2: made and never public (never approved, uploads never opened): it leaves the ladder with the window
                 t = parse_iso((sp.get(r["id"]) or {}).get("made") or (sp.get(r["id"]) or {}).get("ts"))
-                if t and (now - t).days > win:
+                if t and (now - t).days > win and (sp.get(r["id"]) or {}).get("status") != SH.HAND_WAITS:      # whose file a person may still put up
                     upd.update(_leaves(r, f"made on {t:%d %b} and never public: it left the {win}-day window", sp.get(r["id"])))
         if r.get("state") in CANDIDATE:
             t = parse_iso(r.get("posted"))
