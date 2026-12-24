@@ -49,9 +49,9 @@ def test_a_card_he_answered_holds_no_hour():
     _card("SH1", NY(26, 13)); core.store().update("Owner_Actions", "id", "ASH1", {"status": "ANSWERED"}); assert STR.slot(NOW + H(3)) == NY(26, 13)
 
 def test_the_public_films_are_read_where_the_door_reads_them(monkeypatch):
-    monkeypatch.setattr(REL, "public_times", lambda sid="": [NY(26, 11)]); assert STR.slot(NOW + H(3)) == NY(27, 9)
+    monkeypatch.setattr(REL, "outs", lambda sid="": [("SHX", NY(26, 11))]); assert STR.slot(NOW + H(3)) == NY(27, 9)
     def away(sid=""): raise RuntimeError("the Sheet is away")
-    monkeypatch.setattr(REL, "public_times", away); assert STR.slot(NOW + H(3)) == NY(26, 13)      # unread: the next hour, and the door itself keeps the distance
+    monkeypatch.setattr(REL, "outs", away); assert STR.slot(NOW + H(3)) == NY(26, 13)      # unread: the next hour, and the door itself keeps the distance
 
 
 # ---------------------------------------------------------------- lines of the old road

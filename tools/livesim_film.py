@@ -32,6 +32,7 @@ def words():
         a = ST.fake_answer(c["premise"], c["title"], c["pic"])
         if c["pic"] and h01("stranger", c["ep"]) < 0.1: a.update(watch=4, watch_why="nothing new after the first seconds")      # one film in ten bores the stranger
         return json.dumps(a), [], None
+    if kind == "ask_video" and any("You look for ONE fault" in str(v) for v in c.values()): return json.dumps({"all_over": "no", "places": [{"second": 12.0, "at_once": "no", "draw": "Every hand has five fingers."}]}), [], None
     if kind == "ask_video": return (json.dumps(c["fake"]) if c.get("fake") is not None else FK.fake_reply("outlier_video", c.get("prompt"))), [], None
     if kind == "ask_sheet": return FK.fake_sheet(c.get("youtube_url")), [], None
     if kind == "ask_watch": return (FK.fake_look(c["prompt"], c["views"]) if str(c.get("prompt")).startswith("FILMS: ") else FK.fake_watch(c["prompt"], c["views"], c.get("role"))), [], None
@@ -57,7 +58,7 @@ def hint(method, url, body):
     elif (h == "api.anthropic.com" and "/messages" in u.path or h == "generativelanguage.googleapis.com" and ":generateContent" in u.path) and method == "POST":
         if getattr(TLS, "in_words", False): return out
         c = getattr(TLS, "ctx", None) or {}
-        if c.get("kind") == "judge": out.update(judge=c["what"], film=c.get("film") or "", ours=c.get("ours")); return out
+        if c.get("kind") == "judge": out.update(judge=c["what"], film=c.get("film") or "", ours=c.get("ours"), sha=c.get("sha") or ""); return out
         out["role"] = str(c.get("fake_key") or c.get("role") or c.get("kind") or ""); TLS.in_words = True
         try: out["text"], out["blocks"], out["ground"] = words()
         except Exception as e: out["text"] = '{"ok": true}'; print(f"LIVESIM: no words for {c.get('kind')} {c.get('role')}: {type(e).__name__} {str(e)[:120]}")
@@ -92,7 +93,9 @@ def install(life, job, clock):
     asked = FJ._asked
     def judged(src, question, road, fake, clean, episode=None):
         was = getattr(TLS, "ctx", None); two = isinstance(src, tuple); fl = [os.path.isfile(str(x)) for x in (src if two else (src,))]
-        _now("judge", what="pair" if two else "look", film=(str(episode or "") if any(fl) else ""), ours=("first" if fl[0] else "second") if two and any(fl) else "first")
+        import hashlib
+        mine = next((str(x) for x, y in zip(src if two else (src,), fl) if y), ""); pic = hashlib.sha256(open(mine, "rb").read()).hexdigest()[:16] if mine else ""
+        _now("judge", sha=pic, what="pair" if two else "look", film=(str(episode or "") if any(fl) else ""), ours=("first" if fl[0] else "second") if two and any(fl) else "first")
         try: return asked(src, question, road, fake, clean, episode)
         finally: TLS.ctx = was
     put(asked, judged)

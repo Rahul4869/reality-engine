@@ -251,8 +251,9 @@ def _seen(i, feed, total=None, covered=4, days=None):
     core.store().append("Lifetime", [{"yt_id": f"yt{i}", "video_key": f"SH{i}", "kind": "short", "published": _z(_jan(i, 10)), "covered": covered, "days": json.dumps(days or []),
                                       "sources": json.dumps({} if feed is None else {"SHORTS": [[0, feed, 0]]}), "marks": json.dumps({"3": [3.1, feed if total is None else total]}) if covered > 1 else "{}"}])
 
-def test_26_three_in_a_row_rest_the_posting_with_one_card_and_it_goes_on_by_itself(live):
+def test_26_three_in_a_row_rest_the_posting_with_one_card_and_it_goes_on_by_itself(live, setting):
     from whatifs import storycold as COLD
+    setting("STORY_REST_DAYS", "14")      # shipped since row A7: 3 (tests/test_posting_24dec.py)
     for i, (f, n) in enumerate(((1600, None), (40, None), (None, 12), (99, 140)), 1): _seen(i, f, n)
     with _at(T26): assert COLD.rest()
     with _at(T26 + 5 * D): assert not COLD.rest() and not COLD.tell(), "one card, never a second line about the same films"

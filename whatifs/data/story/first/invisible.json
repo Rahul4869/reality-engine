@@ -38,6 +38,7 @@
   "sock"
  ],
  "send_to": "a young man to his best friend: you would have forgotten the sock too",
+ "ask_line": {"beat": 6, "say": "Subscribe, or the sock goes too.", "tone": "amused"},
  "own_question": "What would be your one orange sock?",
  "openings": [
   {

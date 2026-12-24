@@ -1,4 +1,4 @@
-"""The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it for PUSH_WINNER_DAYS, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. See docs/CURRENT/SYSTEM.md."""
+"""The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it while they pull, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, calendar, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting
@@ -209,29 +209,26 @@ def _by_month(key):
     return out
 
 def order_due(now=None):
-    """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) in the last PUSH_WINNER_DAYS
-    days, no follow-up Short of any winner tried in the last 24 hours (a planned Short that told one counts), fewer than PUSH_WINNER_DAYS follow-ups of
-    that hit since its order (shorts2.hit_made: seven in all, planned Shorts counted), the month's count of push Shorts not reached (PUSH_WINNER_SHORTS_MONTH, never
-    under one winner's PUSH_WINNER_DAYS: item 640, seven daily Shorts), and its topic not given up (held twice). An order dict like ladder's, with
+    """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) that is not over (shorts2.hit_over: it still
+    pulls; the desk, 24 Dec 2026: no number of follow-ups, no last day, no count for all hits of a month - the money below is the limit), no follow-up Short of any
+    winner tried in the last 24 hours (a planned Short that told one counts), and its topic not given up (held twice). An order dict like ladder's, with
     push=True and the winner's format. The money (kind 'push') is asked HERE as well as in the run: an order it refuses is told once and is not due,
     so it never stands before the planned Shorts. Asked by shorts2.extra_due, on a day with no planned Short due only."""
     now = now or now_utc()
     if not on(now): return None
     from whatifs import shorts2 as SH, ladder as LAD
-    rows = SH._rows(); mk = _month(now)
+    rows = SH._rows()
     def t(r): return parse_iso(r.get("ts"))
-    most = max(S("PUSH_WINNER_SHORTS_MONTH", int), S("PUSH_WINNER_DAYS", int))
-    if sum(1 for r in rows if str(r.get("id") or "").startswith(EP_PREFIX) and str(r.get("ts") or "").startswith(mk)) >= most: return None
     if any((SH._followup(r) or str(r.get("follow_of") or "")) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
-    shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises(); days = S("PUSH_WINNER_DAYS", float)
+    shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises()
     off = {x.get("video_key") for x in store().rows(LAD.QUEUE) if x.get("status") == "DECLINED"}      # his "Stop it" holds for the whole hit: after the first follow-up it is a row of its own
     for q in reversed(store().rows(LAD.QUEUE)):
         w = shorts.get(str(q.get("video_key") or "")); tq = parse_iso(q.get("ts"))
         if q.get("video_key") in off: continue
         if not str(q.get("plan") or "1 ").startswith("1 "): continue          # one owner of a hit: an order of more than one Short is the ladder's alone
-        if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
+        if not w or not tq or tq > now: continue
         prem = str(SH._order_premise(q)).strip().lower()
-        if SH.given_up(q) or prem in dropped or SH.hit_made(q, rows) >= days: continue      # the hit join: seven in all for ONE hit, planned Shorts counted, also when the month turns
+        if SH.given_up(q) or prem in dropped or SH.hit_over(q, rows): continue
         from whatifs import formats as FMT, governor as G
         fmt = str(w.get("format") or ""); ok, why = G.extras_allowed(SH.est_inr(fmt) if fmt in FMT.SHORTS else G.short_inr(), kind="push")
         if ok: return dict(q, push=True, format=fmt)
@@ -245,8 +242,8 @@ def _tell_fit(w, made, why):
         key = f"push|winner_fit|{w.get('id')}"
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
         log(f"push: the winner {w.get('id')} gets {made} follow-up Short(s) - {why}")
-        NT.send("strategy", f"'{w.get('title') or w.get('premise')}' took off: {made} of its {S('PUSH_WINNER_DAYS', int)} daily follow-up Shorts are made. The month's money pays its planned "
-                "Shorts and long videos first and does not reach an extra one today; the planned Shorts due in its days go on with its follow-ups. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
+        NT.send("strategy", f"'{w.get('title') or w.get('premise')}' took off: {made} follow-up Short{' is' if made == 1 else 's are'} made. The month's money pays its planned "
+                "Shorts and long videos first and does not reach an extra one today; the planned Shorts go on with its follow-ups while they pull. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
     except Exception as e: log(f"push: the winner's count that fits was not told ({type(e).__name__})", "WARN")
 
 def kind(ep):
@@ -292,7 +289,7 @@ def offer(now=None):
     if not lim: return None
     end = dt.date.fromisoformat(_until())
     text = (f"Push to {end.day} {end:%b}: {S('PUSH_SHORTS_PER_WEEK', int)} Shorts a week, limit " + " / ".join(f"Rs {v:,.0f} {_names(k)}" for k, v in lim.items())
-            + f". While a Short takes off, one more a day on it for {S('PUSH_WINNER_DAYS', int)} days (at most {S('PUSH_WINNER_SHORTS_MONTH', int)} a month), paid only from "
+            + f". While a Short takes off, one more a day on it while they pull, paid only from "
             + " / ".join(f"Rs {float((money().get(k) or {}).get('winner') or 0):,.0f}" for k in lim) + " of those limits. It ends by itself after "
             + f"{end.day} {end:%b}; Stop any day.")
     aid = NT.send("push", text, [("Start", "PUSH START"), ("Keep present plan", "PUSH KEEP")], tier="now", default="the present plan stays", expires_h=72, dedupe_key="push|offer")
