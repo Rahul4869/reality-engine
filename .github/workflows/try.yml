@@ -1,0 +1,36 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_beat_22dec.py tests/test_duet25_mends_t9.py tests/test_face2.py tests/test_follow1_frames.py tests/test_follow2_parts.py tests/test_hangs_22dec.py tests/test_job54_short_mends.py tests/test_long_l7.py tests/test_m9_public_door.py tests/test_money_screen.py tests/test_paid_24dec.py tests/test_patch2_publish.py tests/test_pr68_mends_24dec.py tests/test_review1_s.py tests/test_s1d_sellers.py tests/test_short_fixes.py tests/test_stage1_first.py tests/test_stage1_lines7.py tests/test_stage1_reverse.py tests/test_stage1b.py tests/test_story_write.py tests/test_update2_g8.py tests/test_v12_desk9_5.py tests/test_v12_floor.py tests/test_v12_learn_14.py tests/test_v12_opening_e2e.py tests/test_v12_repair_5.py tests/test_v12_u1fix_187.py tests/test_v810.py tests/test_v94b.py "
+          - "tests/test_af_L1.py tests/test_c2_long_stop.py tests/test_duet_outage_youtube.py tests/test_finish_7dec_b.py tests/test_follow1_notice.py tests/test_follow2_voices.py tests/test_hitjoin_22dec.py tests/test_job_imports.py tests/test_lost_short_15dec.py tests/test_m_keep_after_make.py tests/test_new_channel_24dec.py tests/test_partb_d_contract.py tests/test_patch2_runs.py tests/test_public_log_22dec.py tests/test_roles_b3.py tests/test_s1e_first_three.py tests/test_short_parts_23dec.py tests/test_stage1_five.py tests/test_stage1_miss.py tests/test_stage1_road.py tests/test_stage1c.py tests/test_t3_held_long.py tests/test_v102.py tests/test_v12_drawn_b.py tests/test_v12_floor_report.py tests/test_v12_learn_b8b_rules.py tests/test_v12_org.py tests/test_v12_repair_9.py tests/test_v12_u1fix_210.py tests/test_v82.py tests/test_v9_render.py "
+          - "tests/test_af_L3.py tests/test_dash_panel.py tests/test_duet_resil_guards.py tests/test_fm1_one_sender.py tests/test_follow1_question.py tests/test_format_c.py tests/test_job2b_quiet.py tests/test_join6_rewrite_slot.py tests/test_m0_samples.py tests/test_m_p1_owed.py tests/test_onepost.py tests/test_partb_d_release.py tests/test_patch2_shipped_s2.py tests/test_qc_mend_15dec.py tests/test_roles_b5.py tests/test_s1j_plants.py tests/test_shortlearn_23dec.py tests/test_stage1_form.py tests/test_stage1_onebad.py tests/test_stage1_set.py tests/test_story_pics.py tests/test_third_t8.py tests/test_v12_afb_bowner.py tests/test_v12_drift.py tests/test_v12_hdgate.py tests/test_v12_look.py tests/test_v12_owner.py tests/test_v12_repairc_2.py tests/test_v12_v4c_15.py tests/test_v83.py tests/test_youtube_refuses_22dec.py "
+          - "tests/test_af_L6.py tests/test_docs_current.py tests/test_duet_resil_pins.py tests/test_fm4_public_log.py tests/test_follow1_retell.py tests/test_full_size_23dec.py tests/test_job2b_tick.py tests/test_judge_here.py tests/test_m3_thirteenth.py tests/test_m_t1b_scene_mend.py tests/test_ow17_noraise.py tests/test_partb_to.py tests/test_patch2_whole.py tests/test_rehearse_22dec.py tests/test_roles_o.py tests/test_second_channel_key.py tests/test_slate_back_22dec.py tests/test_stage1_frame0.py tests/test_stage1_onemaker.py tests/test_stage1_shots.py tests/test_story_run.py tests/test_tj_r_upload_words.py tests/test_v12_b10.py tests/test_v12_exec.py tests/test_v12_inside.py tests/test_v12_money.py tests/test_v12_release.py tests/test_v12_rnd.py tests/test_v12_v4c_7.py tests/test_v85.py "
+          - "tests/test_audit_15dec_partc.py tests/test_duet20_f3_judged_word.py tests/test_duet_resil_upload.py tests/test_follow1_answers.py tests/test_follow1_title.py tests/test_g2b_hit_23dec.py tests/test_job3_short_formats.py tests/test_k2_losses.py tests/test_m4_pause_owed.py tests/test_mend2_11dec.py tests/test_ow8_pace.py tests/test_partb_words.py tests/test_pr10_machine_time.py tests/test_review1_a.py tests/test_row5b_24dec.py tests/test_seo_words.py tests/test_stage1_cast.py tests/test_stage1_heard.py tests/test_stage1_outages.py tests/test_stage1_sounds.py tests/test_story_sound.py tests/test_tools_partb_money.py tests/test_v12_cadence.py tests/test_v12_f302.py tests/test_v12_ladder.py tests/test_v12_motion.py tests/test_v12_repair_1.py tests/test_v12_strategy.py tests/test_v12_v5_1.py tests/test_v931.py "
+          - "tests/test_batch1_join.py tests/test_duet25_mends_t21t14.py tests/test_duet_soak_red_flash.py tests/test_follow1_cold.py tests/test_follow2_gap.py tests/test_g2b_mends_23dec.py tests/test_job4_face.py tests/test_life4_24dec.py tests/test_m7_dead_ends.py tests/test_mend_11dec.py tests/test_p1_share.py tests/test_patch1_publish.py tests/test_pr14_short_pictures.py tests/test_review1_b.py tests/test_s1d_joins.py tests/test_set_keep.py tests/test_stage1_fields.py tests/test_stage1_life.py tests/test_stage1_pace.py tests/test_stage1_trial.py tests/test_story_voice.py tests/test_update2_g15.py tests/test_v12_cutdowns.py tests/test_v12_f314.py tests/test_v12_launch.py tests/test_v12_opening.py tests/test_v12_repair_3.py tests/test_v12_u1c_fix.py tests/test_v12_v5_3.py tests/test_v94a.py "
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
