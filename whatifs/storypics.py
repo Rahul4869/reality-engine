@@ -137,16 +137,18 @@ def clip_words(st, k):
 
 # ------------------------------------------------------------------ the look at every picture and every clip
 HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person", "missing_person", "not_the_same", "known_figure", "unseen")      # a film with one of these is never posted
-SOFT = ("sign", "scene", "text", "melted", "still")                                                                                            # made again once, then kept
+SOFT = ("sign", "scene", "text", "melted", "still", "size")                                                                                            # made again once, then kept
 CAMERA = "frame"                                                                                                                               # the scene is right, only the camera stands otherwise: said, and nothing is made again
 NO_FAULT = {"part": ("missing_person",), "crowd": ("extra_person",), "bubble": ("double", "extra_person")}      # what is no fault in such a shot: it is not asked, and not counted when it is said all the same
 ASIDE = {"part": "Of a person only this is seen, and that is right: {}. Whatever else of the body is missing lies outside the picture.", "crowd": "Small people far behind are a crowd and right: {}. Their number, hands and faces are not looked at.",
          "bubble": "Inside the thought bubble is a thought: {}. Who is seen in it is no second person.", "wears": "The clothes are others than on the sheet, and that is right: {}. Only the face and the hair are held against the sheet."}
+SIZE = (" size = somebody or something in front is far too big or far too small against the others{}, and the scene does not want it so; or whoever acts is so small that a phone shows no face, where the scene wants the face seen. A little too big or too small is no fault.",
+        " or against picture {}, the one before it in the film, which shows the same place")      # a picture alone, once: a clip has the sizes of its picture (24 Dec 2026, board L10)
 LOOK = """You look for faults in one {what} of an animated story before it goes into a film. {shows}
 Do not judge by the first impression: go through {count}
 In it must be seen: {who}. The scene: "{scene}"
 {aside}Answer ONLY with this JSON: {{"count": "one line: {counted}", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"{moment}}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"}}
-The kinds: {limbs} = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. frame = the scene is right and only the camera stands nearer, higher or more to a side than the words say, or somebody is cut otherwise.{sign} text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
+The kinds: {limbs} = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. frame = the scene is right and only the camera stands nearer, higher or more to a side than the words say, or somebody is cut otherwise.{sign} text = letters or nonsense writing. melted = an object runs into another.{size} still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
 
 SIGN = "THE SIGN of this film: {}: {}. Look for it by name. Where that part is in the picture it must be exactly so; where it is hidden or outside the picture nothing is wrong."
 SURE = """{shows} Somebody who looked at it says: "{fault}". What the scene wants: "{scene}"
@@ -188,12 +190,18 @@ def _sign(st, k):
     """What of the people of shot k has to be the same all through the film (a figure's "sign"), as the look is asked for it; "" = nothing."""
     x = ST.shots(st)[k - 1]; return "" if x.get("wears") else " ".join(SIGN.format(f["who"], _stop(f["sign"])[:-1]) for f in st["figures"] if f.get("sign") and f["id"] in x["figures"])
 
-def _sure(fault, moment, ims, send, sheet, st, k, ep):
+def _last(st, k, ep):
+    """The file of the picture before picture k that shows one of its people in the same place: the sizes in it are held against that one. "" = there is none."""
+    all_ = ST.shots(st); x = all_[k - 1]; c = _count(ep); j = next((j for j in reversed(ST.pictures(st)) if j < k and all_[j - 1]["place"] == x["place"] and set(all_[j - 1]["figures"]) & set(x["figures"])), 0)
+    p = (c["picture"].get(j) or next(((t["path"],) for t in reversed(c["tries"]) if t["what"] == "picture" and t["shot"] == j), ("",)))[0]; return p if p and os.path.exists(p) else ""
+
+def _sure(fault, moment, ims, send, sheet, st, k, ep, last=None):
     """(does this grave fault stand, what the second look says). It sees the named moment large, the one before and the one after it (all of them when none was named), and knows what the scene wants. Only a plain no takes the first look back."""
     from whatifs.models import ask_vision
     x = ST.shots(st)[k - 1]; near = ims[max(0, moment - 2):moment + 1] if 1 <= moment <= len(ims) else []; clip = len(ims) > 1; pics = [_b64(im, 1080) for im in near] if near else send
     shows = "You see one picture of an animated story, large." if not clip else f"You see {len(near)} moments of a clip of an animated story, large, a quarter of a second apart." if near else "You see the moments of a clip of an animated story in their order."
     if near and sheet: pics.append(sheet); shows += " The last picture is the sheet of how its people look."
+    if near and last and fault[0] == "size": pics.append(last); shows += f" After {'it' if sheet else 'this one'} comes the picture before it in the film, for the sizes alone."
     ask = SURE.format(shows=shows, fault=f"{fault[0]}: {fault[1]}".replace('"', "'"), scene=" ".join(_stop(x[w]) for w in ("start", "act", "end")).replace('"', "'"), aside=f"{s}\n" if (s := _sign(st, k)) else "")
     try:
         with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. You are fair: you neither excuse a fault nor invent one. Answer with JSON only.", ask, pics, episode=ep)
@@ -208,14 +216,14 @@ def look(path, st, k, sheet, ep):
     x = ST.shots(st)[k - 1]; clip = path.endswith(".mp4"); ims = frames(path) if clip else [Image.open(path)]
     if not ims: return {"faults": [("unseen", "it could not be read")], "appeal": 0, "draw": ""}
     m = len(ims); every, ims = ims, side_by_side(ims) if clip else ims; n = len(ims); sign = _sign(st, k); beasts = animals(st, x["figures"]); alone = bool(beasts) and len(beasts) == len(x["figures"]); how = COUNT_A if alone else COUNT; held = "" if alone else "a hand, a finger or "
-    shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: {held}a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
     off = {k for c, ks in NO_FAULT.items() if x.get(c) for k in ks} | ({"hand", "finger", "arm"} if alone else set())
-    off |= set() if sign else {"sign"}
+    off |= (set() if sign else {"sign"}) | ({"size"} if clip or x["place"] == "COVER" else set()); last = "" if "size" in off else _last(st, k, ep)
+    shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: {held}a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "") + (f" Picture {n + 1 + bool(sheet)} is the picture before it in the film: hold only the sizes against it." if last else "")
     aside = (f"{sign}\n" if sign else "") + (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
     ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
-                      moment=', "moment": <the number of the moment where it is seen best>' if clip else "", sign=" sign = the sign of the film is missing or otherwise." if sign else "",
+                      moment=', "moment": <the number of the moment where it is seen best>' if clip else "", sign=" sign = the sign of the film is missing or otherwise." if sign else "", size="" if "size" in off else SIZE[0].format(SIZE[1].format(n + 1 + bool(sheet)) if last else ""),
                       kinds=", ".join(i for i in HARD + SOFT + (CAMERA,) if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
-    send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
+    page, last = _b64(Image.open(sheet), 1200) if sheet else None, _b64(Image.open(last)) if last else None; send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + [p for p in (page, last) if p]
     if cov := None if clip else COVER.asked(st, k, Image.open(path), len(send) + 1): ask += cov[0]; send.append(_b64(cov[1]))
     for _try in (0, 1):
         try:
@@ -226,7 +234,7 @@ def look(path, st, k, sheet, ep):
             for f in r["faults"]:
                 if not isinstance(f, dict) or str(f.get("kind")) not in HARD + SOFT + (CAMERA,) or str(f.get("kind")) in off: continue
                 f, at = (str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]), 1 if not clip else int(f["moment"]) if str(f.get("moment")).isdigit() else 0
-                stands, why = _sure(f, at, every, send, send[-1] if sheet else None, st, k, ep) if f[0] in FIRST_AGAIN else (f[0] != CAMERA, "")
+                stands, why = _sure(f, at, every, send, page, st, k, ep, last) if f[0] in FIRST_AGAIN + ("size",) else (f[0] != CAMERA, "")
                 bad += [f] if stands else []; told.append(f"{f[0]}: {f[1]}" + (f" (looked at again: {why})" if why else ""))
             log(f"Short {ep}: the look at the {'clip' if clip else 'picture'} of shot {k}: {'; '.join(told) or 'whole'}", "INFO", ep)      # every word of a look is kept: what it was wrong about is learned from here
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))

@@ -50,6 +50,7 @@ def lines(base, shots=None, seconds=None):
          *([ln("story_draw", "can each new picture be drawn at the first try, and a simpler one where not", 1, p(DRAW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_draw": 1})] if S("STORY_DRAW_ON", bool) else []),
          *([ln("story_view", "is the finished film understood: a stranger's answer set beside the story's own four lines", 1, p(VIEW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 1})] if S("STORY_VIEW_ON", bool) else []),
          *([ln("ugly_film", "a new story as coloured shapes, looked at once before a picture is paid, and one or two pictures told anew where it was not understood", 1, look_inr() + p(VIEW_TOK, s["in"], s["out"]) + p(DRAW_TOK, s["in"], s["out"]), "ai_writing", "", None, {"vision": 1, "text:story_view": 1, "text:story_draw": 1})] if S("STORY_UGLY_ON", bool) else []),
+         *([ln("cover_beside", "the film's cover on one page among eight real ones of the niche: which is tapped first", 1, look_inr(), "ai_writing", "", None, {"vision": 1})] if S("STORY_BESIDE_ON", bool) else []),
          *([ln("film_marks", "the finished film marked from its own stills, a note", 1, MK.film_inr(), "ai_writing", "", None, {"vision": 1})] if MK.on() else []),
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
@@ -485,6 +486,7 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now):
     if gf["ok"] and not SH._not_checked((g, gf)):      # its cover is finished, and paid, only for a film that goes out: a held one keeps the free cut
         made["cover"], said = try_("its cover was not finished", lambda: COVER.finish(st, ep, wd, made["cover"]), (made["cover"], None))
         if said: rec["stranger"] = try_("what was said of its cover was not written down", lambda: STRG.record(rec.get("stranger"), "cover", said), rec.get("stranger"))
+        if page := COVER.beside(ep, made["cover"]): rec["stranger"] = try_("which cover was tapped was not written down", lambda: STRG.record(rec.get("stranger"), "cover_beside", page), rec.get("stranger"))
     rec.update(SH._keep_master(ep, made["path"], made["cover"], now))
     from whatifs import dash as DS
     try_("its dashboard picture was not stored", lambda: DS.put_thumb(ep, made["cover"] or os.path.join(wd, "f0.png")))
