@@ -877,8 +877,15 @@
  ],
  "first_frame": "BREAK YOUR OWN / TO FIX ANYTHING",
  "thumb": {
-  "shot": 7,
-  "words": "BREAK IT?"
+  "shot": 1,
+  "words": "",
+  "thing": "him with the bursting toaster, before a car that is half a wreck and half new",
+  "picture": "A sunny street. In front, huge, waist up, grinning, the young man breaks a silver toaster in two over his knee, springs fly at us. Behind him, as wide as the picture, one red car: its left half a crumpled wreck, its right half brand new and shining, a sharp straight line between the two halves.",
+  "figures": [
+   "YOU"
+  ],
+  "camera": "from the front, near",
+  "place": "a friendly sunny street of small houses, green trees"
  },
  "other_sock": {
   "shot": 9,

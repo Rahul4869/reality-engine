@@ -44,7 +44,7 @@
   {
    "say": "You hold your breath. The whole street stops.",
    "screen": "",
-   "picture": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round, his thick ORANGE sock under him. Biscuit hangs in mid-leap after a red ball, a blue truck's bumper one hand from his tail, two pigeons hang in the air."
+   "picture": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round and red, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air."
   },
   {
    "say": "You hold your breath. The whole street stops.",
@@ -128,7 +128,7 @@
    "shots": [
     {
      "seconds": 3.0,
-     "start": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round, his thick ORANGE sock under him. Biscuit hangs in mid-leap after a red ball, a blue truck's bumper one hand from his tail, two pigeons hang in the air.",
+     "start": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round and red, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air.",
      "end": "He is one tiptoe step from Biscuit, both arms out, while the dog, the ball, the truck and the pigeons hang exactly as before.",
      "act": "Because everything else is held still, only the young man moves: he steps on tiptoe towards Biscuit, both arms held out to the sides for balance.",
      "camera": "from the front, near, a low eye level",
@@ -921,8 +921,14 @@
  ],
  "first_frame": "HOLD YOUR BREATH / THE WORLD STOPS",
  "thumb": {
-  "shot": 9,
-  "words": "HOLD YOUR BREATH"
+  "shot": 1,
+  "words": "",
+  "thing": "his blown-up red face with the puppy hanging in the air right above it, before the truck",
+  "crop": {
+   "x": 0.5,
+   "y": 0.345,
+   "w": 0.68
+  }
  },
  "other_sock": {
   "shot": 10,

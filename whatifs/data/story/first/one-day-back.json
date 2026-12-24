@@ -701,8 +701,15 @@
  ],
  "first_frame": "GRANDPA IS BACK / UNTIL SUNSET",
  "thumb": {
-  "shot": 5,
-  "words": "ONE MORE DAY"
+  "shot": 1,
+  "words": "",
+  "thing": "the old man who leans out of his own gray photo",
+  "picture": "On a kitchen wall hangs one large gray photo in a frame with a black ribbon across its corner. The grandfather with his white moustache leans out of it to the waist, very large: whatever of him is outside the frame is in full warm color, edged in gold light. He pours tea from a white teapot into a cup and winks at us.",
+  "figures": [
+   "GRANDPA"
+  ],
+  "camera": "from the front, near",
+  "place": "a plain wall of a bright morning kitchen"
  },
  "other_sock": {
   "shot": 12,

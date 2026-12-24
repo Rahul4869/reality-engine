@@ -901,7 +901,15 @@
  "first_frame": "IF YOU LIE / YOU FLOAT",
  "thumb": {
   "shot": 1,
-  "words": "ONE LITTLE LIE"
+  "words": "",
+  "thing": "the young man pressed flat under the ceiling, and the empty air under him",
+  "picture": "Seen from the side, the whole height of a warm dining room. At the top the young man is pressed flat under the ceiling like a balloon, large, his cheeks squashed, a soup spoon in his hand, his foot in the thick ORANGE sock dangling; the middle of the picture is empty warm air; at the bottom his empty chair and the mother's face, looking up at him, a ladle in her hand.",
+  "figures": [
+   "YOU",
+   "MOTHER"
+  ],
+  "camera": "from the side, wide",
+  "place": "a cozy dining room in the evening, a white plaster ceiling, warm honey light from one big lamp"
  },
  "other_sock": {
   "shot": 8,

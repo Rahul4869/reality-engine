@@ -43,7 +43,7 @@
   {
    "say": "You can see what your dog thinks.",
    "screen": "",
-   "picture": "A sunny wooden floor seen from above: Biscuit's happy face looks up at us; over his head floats a big gold thought bubble."
+   "picture": "A sunny wooden floor seen from above: Biscuit's happy face, large, looks up at us; right over his head, in the middle of the picture, floats a big gold thought bubble."
   },
   {
    "say": "You can see what your dog thinks.",
@@ -130,7 +130,7 @@
    "shots": [
     {
      "seconds": 3.0,
-     "start": "A sunny wooden floor seen from above: Biscuit's happy face looks up at us; over his head floats a big gold thought bubble.",
+     "start": "A sunny wooden floor seen from above: Biscuit's happy face, large, looks up at us; right over his head, in the middle of the picture, floats a big gold thought bubble.",
      "end": "His tail has wagged the whole dog round and the gold bubble has bobbed higher.",
      "act": "He sees what the dog thinks, so the bubble floats over its head while the tail wags the whole dog.",
      "camera": "from above, a slow push in",
@@ -742,8 +742,14 @@
  ],
  "first_frame": "READ MINDS / ONLY YOUR DOG THINKS OF YOU",
  "thumb": {
-  "shot": 4,
-  "words": "A CHEESE SANDWICH"
+  "shot": 1,
+  "words": "",
+  "thing": "the dog's face and the gold bubble over it with the young man as a king",
+  "crop": {
+   "x": 0.5,
+   "y": 0.455,
+   "w": 0.9
+  }
  },
  "other_sock": {
   "shot": 7,

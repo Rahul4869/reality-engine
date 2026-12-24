@@ -206,7 +206,7 @@
    "shots": [
     {
      "seconds": 3.2,
-     "start": "A park path: the young man stands before the young woman's bench with a head like a pumpkin, a pink brain glowing softly through the black curls, the glasses tiny on it; she looks up from her drawing.",
+     "start": "A park path: large in the middle the young man stands before the young woman's bench, facing us, a head broad as a pumpkin on his thin neck, tipping towards us, a pink brain glowing soft gold through the black curls, the nose still round as a plum, the glasses tiny on it, a smile; at the edge she looks up from her drawing.",
      "end": "His head is bigger still and the glow is bright, and she stares with her pencil in the air.",
      "act": "To look clever he taps his head with one finger, so it swells and a soft glow comes on inside it.",
      "camera": "from the side, whole figure",
@@ -758,8 +758,14 @@
  ],
  "first_frame": "TAP IT / IT DOUBLES",
  "thumb": {
-  "shot": 1,
-  "words": "TAP. IT DOUBLES."
+  "shot": 3,
+  "words": "",
+  "thing": "his head, twice its size, on a thin neck",
+  "crop": {
+   "x": 0.5,
+   "y": 0.335,
+   "w": 0.66
+  }
  },
  "other_sock": {
   "shot": 10,

@@ -43,7 +43,7 @@
   {
    "say": "Today the next three wishes said near you come true. Lily's was first.",
    "screen": "",
-   "picture": "A sunny street: the little sister Lily rides Biscuit, who is as big as a horse, at a gallop towards us, both mouths wide open; behind them the young man runs, two gold sparks over his open hand, a third bursting into stars; in his other fist a small glass snow globe."
+   "picture": "A sunny street seen from low down: very large in the middle the little sister Lily, arms up, rides Biscuit, who is as big as a horse, at a gallop towards us, both mouths wide open; a small parked red car beside them reaches only to his chest; behind them the young man runs, two gold sparks over his open hand, a third bursting into stars; in his other fist a small glass snow globe."
   },
   {
    "say": "Today the next three wishes said near you come true. Lily's was first.",
@@ -122,7 +122,7 @@
    "shots": [
     {
      "seconds": 4.6,
-     "start": "A sunny street: the little sister Lily rides Biscuit, who is as big as a horse, at a gallop towards us, both mouths wide open; behind them the young man runs, two gold sparks over his open hand, a third bursting into stars; in his other fist a small glass snow globe.",
+     "start": "A sunny street seen from low down: very large in the middle the little sister Lily, arms up, rides Biscuit, who is as big as a horse, at a gallop towards us, both mouths wide open; a small parked red car beside them reaches only to his chest; behind them the young man runs, two gold sparks over his open hand, a third bursting into stars; in his other fist a small glass snow globe.",
      "end": "The giant dog is nearer and larger and the young man still runs behind.",
      "act": "Because she wished it, the dog is as big as a horse, so it gallops and the young man runs after them.",
      "camera": "low, from the front, a slow push in",
@@ -822,8 +822,14 @@
  ],
  "first_frame": "3 WISHES TO GIVE / NONE FOR YOU",
  "thumb": {
-  "shot": 12,
-  "words": "SNOW IN JULY"
+  "shot": 1,
+  "words": "",
+  "thing": "the giant puppy with the small girl between his ears",
+  "crop": {
+   "x": 0.5,
+   "y": 0.45,
+   "w": 0.82
+  }
  },
  "other_sock": {
   "shot": 12,

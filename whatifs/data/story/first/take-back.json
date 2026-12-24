@@ -734,7 +734,15 @@
  "first_frame": "CAKE DOWN? / UNDO IT",
  "thumb": {
   "shot": 1,
-  "words": "UNDO IT?"
+  "words": "",
+  "thing": "the pink cake that flies back up out of its own splat",
+  "picture": "Seen from the side. At the top two open hands wait. Up from a flat pink splat on the pale path a birthday cake flies back into them, very large: its lower half is still pink cream that streams upward out of the splat, its upper half is already whole and perfect, one candle lit on it.",
+  "figures": [
+   "YOU"
+  ],
+  "part": "his two open hands",
+  "camera": "from the side, near",
+  "place": "a sunny garden path of pale stones, a blue wooden front door behind"
  },
  "other_sock": {
   "shot": 3,

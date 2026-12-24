@@ -193,7 +193,7 @@
    "shots": [
     {
      "seconds": 3.5,
-     "start": "A sunny bus: the stern old lady in her cherry hat hovers one hand above the seat, sitting on nothing, eyes wide; on the floor under her the ORANGE sock; beside it the young woman turns her head.",
+     "start": "A sunny bus: large in the middle the stern old lady in her cherry hat hovers one hand above the seat, sitting on nothing, eyes wide; right under her, close below her shoes, the empty ORANGE sock stands upright on the floor; at the right edge the young woman turns her head.",
      "end": "The lady is high above the seat, arms flung out, mouth a round O, and her cherry hat flies higher than her head.",
      "act": "She lets herself down, stops short in the air on a lap she cannot see, then shoots up off it and her hat flies higher than she does.",
      "camera": "from the front, near, whole figure",
@@ -795,8 +795,14 @@
  ],
  "first_frame": "INVISIBLE / EXCEPT ONE SOCK",
  "thumb": {
-  "shot": 11,
-  "words": "SHE SEES YOU"
+  "shot": 3,
+  "words": "",
+  "thing": "the old lady who sits on nothing and the orange sock under her",
+  "crop": {
+   "x": 0.45,
+   "y": 0.5,
+   "w": 0.84
+  }
  },
  "other_sock": {
   "shot": 5,

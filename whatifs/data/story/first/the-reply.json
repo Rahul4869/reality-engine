@@ -43,7 +43,7 @@
   {
    "say": "You type: I want a raise. Your phone shows his reply first.",
    "screen": "",
-   "picture": "A phone fills the picture, two thumbs at its edge; on the screen one message bubble with a small money-bag sign, and under it a small round window: the boss's face, purple, his moustache bristling."
+   "picture": "A phone fills the picture, two thumbs at its edge, one of them over a green button; on the screen one message bubble with a money bag, right under it in red the word UNSENT, and below that a round window as wide as the screen: the boss's face, purple, shouting, his moustache bristling."
   },
   {
    "say": "You type: I want a raise. Your phone shows his reply first.",
@@ -115,16 +115,16 @@
    "shots": [
     {
      "seconds": 4.2,
-     "start": "A phone fills the picture, two thumbs at its edge; on the screen one message bubble with a small money-bag sign, and under it a small round window: the boss's face, purple, his moustache bristling.",
-     "end": "The boss's face in the small round window has swelled and turned darker purple.",
-     "act": "He has not sent it yet, but the little window shows the answer, so the boss's face swells and goes darker.",
+     "start": "A phone fills the picture, two thumbs at its edge, one of them over a green button; on the screen one message bubble with a money bag, right under it in red the word UNSENT, and below that a round window as wide as the screen: the boss's face, purple, shouting, his moustache bristling.",
+     "end": "The boss's face in the round window has swelled and turned darker purple.",
+     "act": "He has not sent it yet, but the round window shows the answer, so the boss's face swells and goes darker.",
      "camera": "close, from the front",
      "hero": true,
      "figures": [
       "GRUBB",
       "YOU"
      ],
-     "part": "the two thumbs of the young man and the boss's face in the small window"
+     "part": "the two thumbs of the young man and the boss's face in the round window"
     }
    ],
    "sound": {
@@ -786,8 +786,14 @@
  ],
  "first_frame": "SEE THE REPLY / BEFORE YOU HIT SEND",
  "thumb": {
-  "shot": 7,
-  "words": "DON'T LOOK YET"
+  "shot": 1,
+  "words": "UNSENT",
+  "thing": "the boss's purple face on the phone and the red word above it",
+  "crop": {
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.96
+  }
  },
  "other_sock": {
   "shot": 2,

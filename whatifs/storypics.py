@@ -6,7 +6,7 @@ from __future__ import annotations
 import base64, hashlib, io, itertools, json, math, os, re, shutil, threading, zlib
 from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import S, cost, cost_mark, iso, log, scrub
-from whatifs import storyshort as ST
+from whatifs import storycover as COVER, storyshort as ST
 
 W, H = 768, 1360                # a picture with people, as the edit model makes it (the hand-made film's size)
 SW, SH = 1152, 2048             # a sheet, and a picture without a person
@@ -22,6 +22,7 @@ THING = ("Warm stylised 3D animated-feature look, vertical 9:16, soft rounded sh
          + NOBODY + " Nothing in it is written: no text, no letters.")      # the pictures made by hand on 23 Dec 2026: a thing small before a blurred place loses both
 MOVES = re.compile(r"\b(?:push|pull|tilt|pan|track|follow|mov|glid|ris|sink|orbit|dolly|zoom|drift|circl)\w*\b", re.I)      # a camera's words that say how it moves
 FRAMED = re.compile(r"\b(?:close|near|wide|low|high|above|below|front|side|behind|whole|half)\b", re.I)      # a camera's words that say how a picture is framed; the others only say how it moves
+UNWRITTEN = re.compile(r"Nothing in (?:the picture|it) is written: no text, no letters\.")      # ... but for a word that stands on a thing in the cover's picture (storycover.word)
 LIGHT = {"PLAYFUL": "Honey-coloured light, bright clear colours, one warm and one cool colour.", "EPIC": "Huge sky, gold light against deep teal, wind in hair and cloth.",
          "TENDER": "Blue dusk against one warm lamp, soft edges, floating dust in the light.", "MYSTERY": "Violet and deep blue evening, never black, one strange coloured light, long soft shadows."}
 SHEET = ("Character reference picture, one single figure, whole body from head to shoes, standing, seen from the front, large in the picture. {words} Arms a little away from the body, both open hands visible. " + STYLE.split(" One clear")[0]
@@ -100,6 +101,7 @@ def picture_words(st, k, short=False):
     if x.get("bubble"): same = " ".join(t for t in (same.replace("ONE time in the new picture", "ONE time beside the bubble"), _stop(x["bubble"]) if x["bubble"].startswith("TWO ") else f"Inside ONE large thought bubble: {_stop(x['bubble'])}") if t)
     if x.get("crowd"): same = " ".join(t for t in (same, f"Far behind, small: {_stop(x['crowd'])}") if t)
     never = f"Never in this picture: {st['never']}." if st.get("never") else ""; frame = x["camera"].split(",")[0]; style = (STYLE_A if len(beasts) == len(figs) else STYLE) if figs and not x.get("part") else THING.replace(NOBODY, "") if x.get("crowd") else THING
+    if on := COVER.word(st, k): style = UNWRITTEN.sub(f"One thing alone is written in it: {on}, spelled exactly so, in large thick clear letters, painted on the thing it belongs to and lit with it. No other letters.", style)
     if short:
         from whatifs import looks as LK, samplekinds as SK
         return LK._cut(LK.plain(" ".join(t for t in (_stop(x["start"]), ref, same, never, f"The place: {place}.", f"Seen: {frame}." if FRAMED.search(frame) else "", style, LIGHT[_mood(st, k)]) if t)), SK.text_most("pic_google"))
@@ -162,7 +164,7 @@ def side_by_side(ims):
     return out
 
 def look(path, st, k, sheet, ep):
-    """What is wrong with shot k's picture or clip: {faults: [(kind, what)], appeal, draw}. A look that gives no answer is asked once more; then it raises Held: nothing is made again, nor bought, for a look that is out."""
+    """What is wrong with shot k's picture or clip: {faults: [(kind, what)], appeal, draw}, and in the same call what the film's cover is like when it is cut from this picture (cover: storycover.answer). A look that gives no answer is asked once more; then it raises Held: nothing is made again, nor bought, for a look that is out."""
     from PIL import Image
     from whatifs.models import ask_vision
     x = ST.shots(st)[k - 1]; clip = path.endswith(".mp4"); ims = frames(path) if clip else [Image.open(path)]
@@ -170,10 +172,11 @@ def look(path, st, k, sheet, ep):
     m = len(ims); ims = side_by_side(ims) if clip else ims; n = len(ims); beasts = animals(st, x["figures"]); alone = bool(beasts) and len(beasts) == len(x["figures"]); how = COUNT_A if alone else COUNT; held = "" if alone else "a hand, a finger or "
     shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: {held}a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
     off = {k for c, ks in NO_FAULT.items() if x.get(c) for k in ks} | ({"hand", "finger", "arm"} if alone else set())
-    aside = (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c))
+    aside = (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
     ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
                       kinds=", ".join(i for i in HARD + SOFT if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
     send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
+    if cov := None if clip else COVER.asked(st, k, Image.open(path), len(send) + 1): ask += cov[0]; send.append(_b64(cov[1]))
     for _try in (0, 1):
         try:
             with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", ask, send, episode=ep)
@@ -182,7 +185,7 @@ def look(path, st, k, sheet, ep):
             bad = [(str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]) for f in r["faults"] if isinstance(f, dict) and str(f.get("kind")) in HARD + SOFT and str(f.get("kind")) not in off]
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
             except (TypeError, ValueError): appeal = 0.0
-            return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160]}
+            return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160], **({"cover": said} if cov and (said := COVER.answer(r.get("cover"))) else {})}
     raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for")
 
 def hard(said): return [f for f in said["faults"] if f[0] in HARD]
@@ -211,7 +214,8 @@ class Machine:
     def sheets(self, figs): return self._ask("scene", [{"key": f["id"], "make": "scene", "words": sheet_words(f), "refs": [], "seeds": 3, "w": SW, "h": SH} for f in figs])
 
     def pictures(self, st, want, refs):
-        jobs = [{"key": str(k), "make": "edit" if refs.get(k) else "scene", "words": w, "refs": _many(refs.get(k)), "seeds": n, "seed": _seed(self.ep, k, w), "no": NOT_THIS + (", " + st["never"].split(":")[0] if st.get("never") else ""),
+        no = lambda k: NOT_THIS.replace("text, letters", "misspelled letters") if COVER.word(st, 1 if k == COVER.KEY else k) else NOT_THIS
+        jobs = [{"key": str(k), "make": "edit" if refs.get(k) else "scene", "words": w, "refs": _many(refs.get(k)), "seeds": n, "seed": _seed(self.ep, k, w), "no": no(k) + (", " + st["never"].split(":")[0] if st.get("never") else ""),
                  "w": W if refs.get(k) else SW, "h": H if refs.get(k) else SH} for k, w, n in want]
         got = self._ask("scene", [j for j in jobs if j["make"] == "scene"]); got.update(self._ask("edit", [j for j in jobs if j["make"] == "edit"]))
         return {int(k): v for k, v in got.items()}
