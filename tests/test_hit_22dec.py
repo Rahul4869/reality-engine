@@ -208,7 +208,7 @@ def _form(monkeypatch, **kw):
     """The form the run asks its own film judge about, right before its money (the hit join: the month's room is asked at other forms' prices on the way)."""
     from whatifs import publicdoor as DOOR
     real = DOOR.may_start
-    def ask(kind, now=None, form=None):
+    def ask(kind, now=None, form=None, follow=False):
         if form: raise Started(form)
         return real(kind, now)
     monkeypatch.setattr(DOOR, "may_start", ask)

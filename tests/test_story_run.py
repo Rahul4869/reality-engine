@@ -145,7 +145,7 @@ def test_each_door_stops_it_there_and_nothing_after_it_is_paid(quick, monkeypatc
     sent = []; monkeypatch.setattr(NT, "send", lambda k, *a, **kw: sent.append(k)); real = SH.est_inr
     def held(*a, **k): raise SP.Held("shot 3: one arm too many, twice")
     {"drive": lambda: monkeypatch.setattr(PF, "drive_room", lambda *a, **k: False), "judge": lambda: monkeypatch.setattr(PD, "may_start", lambda *a, **k: (False, "the film judge is not calibrated for form D yet")),
-     "judge_form": lambda: monkeypatch.setattr(PD, "may_start", lambda kind, now=None, form=None: (form != "D", "the film judge is not calibrated for form D yet")),      # asked once more for a story's own form
+     "judge_form": lambda: monkeypatch.setattr(PD, "may_start", lambda kind, now=None, form=None, follow=False: (form != "D", "the film judge is not calibrated for form D yet")),      # asked once more for a story's own form
      "money": lambda: monkeypatch.setattr(SH, "_budget_ok", lambda *a: (False, "the month is full")), "voice_cell": lambda: setting("SHORT_VOICE_D", "nobody"),
      "record": lambda: monkeypatch.setattr(core.store(), "append", lambda *a, **k: (_ for _ in ()).throw(OSError("full"))), "story": lambda: monkeypatch.setattr(ST, "first", lambda *a, **k: None) or monkeypatch.setattr(ST, "write", lambda *a, **k: (_ for _ in ()).throw(ST.Held("unsafe: a gun"))),
      "money2": lambda: (monkeypatch.setattr(SH, "est_inr", lambda f, pl=None: 100.0 if pl is None else 900.0), monkeypatch.setattr(SH, "_budget_ok", lambda e, now=None: (e < 500, "the month is full"))),
