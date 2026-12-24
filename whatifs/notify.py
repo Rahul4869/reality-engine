@@ -77,6 +77,7 @@ INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS cl
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
 WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
+ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
 
 def klass(kind):
     """The kind's class: alarm, hold, card or inform. An unknown kind is a card under "Needs you" - never lost, never silent."""
@@ -90,7 +91,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "channel_text": "Channel text kept",
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
-    "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "A part stands still", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
+    "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
@@ -126,31 +127,6 @@ def name(kind):
     """The kind's plain name, as a list row and the dashboard show it (within 24 characters, WhatsApp's limit): `NAMES`; a kind outside it keeps its own
     word with spaces ("pick_ack" -> "Pick ack")."""
     return NAMES.get(kind) or str(kind or "message").replace("_", " ").strip().capitalize()[:24]
-
-ASKS_NOTHING = r"(?!.*(?:Nothing for you to do|did not answer when it was asked))"
-SHORTS_GO_ON, OUT_GO_ON, MADE_GO_ON = "the Shorts have their own job, which goes on", "finished films still go out, and it is asked again at every run", "films are still made; once two of them wait, the next is made when one is up"
-STAND = (      # ONE MATTER, ONE CARD (24 Dec 2026): (the start of a stop's key, and what its words must hold; its name, 24 letters at most; what goes on meanwhile; does it need his hand; does it mostly heal within a day)
-    (r"^pipeline_stop\|films_wait\|", "Production stopped", "", False, False),      # the only one that says so: no new film is made and none goes up
-    (r"^pipeline_stop\|silence" + ASKS_NOTHING, "Nothing has gone out", "", True, False), (r"^pipeline_stop\|silence", "Nothing has gone out", "", False, False),
-    (r"^pipeline_stop\|github\|" + ASKS_NOTHING, "A job was not started", OUT_GO_ON, True, False), (r"^pipeline_stop\|github\|", "GitHub does not answer", OUT_GO_ON, False, True),
-    (r"^pipeline_stop\|clock_silent", "The outside clock stands", "GitHub's own clock goes on", True, True),
-    (r"^pipeline_stop\|channel_mute", "YouTube gives no answer", MADE_GO_ON, False, True), (r"^pipeline_stop\|(?:channel_|wrong_channel)", "Films wait to go up", MADE_GO_ON, True, False),
-    (r"^pipeline_stop\|yt_signin", "YouTube sign-in ended", MADE_GO_ON, True, False),
-    (r"^pipeline_stop\|preflight\|", "A health check failed", SHORTS_GO_ON, True, False), (r"^pipeline_stop\|start\|", "Long videos wait", SHORTS_GO_ON, False, False),
-    (r"^pipeline_stop\|fails", "Three tries failed", SHORTS_GO_ON, False, False), (r"^pipeline_stop\|stall\|", "No new long video", SHORTS_GO_ON, False, False),
-    (r"^pipeline_stop\|machine_base\|", "Machine time runs out", "everything goes on until then", True, False), (r"^pipeline_stop\|machine\|", "Held for machine time", "finished films still go out", False, False),
-    (r"^pipeline_stop\|main\|", "The code was changed", "", True, False), (r"^pipeline_stop\|default\|", "A choice was not applied", "it is tried again at the next run", False, False),
-    (r"^(?:norow|upbad|upunknown)\|", "One upload needs a look", "the other films go on", True, False),
-    (r"^org_watchdog\|", "The watchdog stopped", "it is looked at again at every run", False, True))
-
-def stand(row):
-    """The line of STAND this stop has, None = it has none (then `name` names it)."""
-    if row.get("kind") not in ("pipeline_stop", "org_watchdog"): return None
-    said = f"{row.get('dedupe_key') or ''} {row.get('text') or ''}"; return next((s for s in STAND if re.search(s[0], said, re.S)), None)
-
-def headline(row):
-    """What a list, a push, a mail and the dashboard call THIS row: a stop by its own matter, any other row by its kind."""
-    s = stand(row); return s[1] if s else name(row.get("kind"))
 
 def group_rows(g, now=None, limit=20):
     """The rows a group shows on both screens, newest first: "needs" = `needs()`; every other group = its open rows, and "decided" also every row
@@ -245,7 +221,6 @@ ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked fo
 def reason(row):
     """CARDS 2: why this row may ask him - its kind's reason, or the row's own where one kind is sent for two matters; "" = a kind nobody described."""
     k = row.get("kind"); said = " | ".join(str(row.get(c) or "") for c in ("dedupe_key", "text", "buttons"))
-    if k == "pipeline_stop" and (stand(row) or [0] * 5)[3]: return ONLY_HE      # 24 Dec 2026: a stop that ends only by his hand is a card that waits for him, on every screen
     return next((why for rx, why, _w in ROW_REASONS.get(k, ()) if re.search(rx, said, re.I | re.S)), REASONS.get(k, ""))
 
 def own(row):
@@ -327,7 +302,7 @@ def may_ask(row):
 def asks_him(row, now=None):
     """CARDS 1 (his word of 22 Dec 2026: "the important ones only"): THE one rule of every screen - the dashboard, WhatsApp's list, the 18:00 list with
     its mail and the morning message: an open row, not settled and not past its deadline, that `may_ask`."""
-    return row.get("status") in ("OPEN", "QUEUED") and not stale(row, now) and not tap_gone(row, now) and not hushed(row) and may_ask(row)
+    return row.get("status") in ("OPEN", "QUEUED") and not stale(row, now) and not tap_gone(row, now) and may_ask(row)
 
 def waiting(now=None):
     """CARDS 1: THE list every screen shows as "Needs you" and counts: the rows of `needs`, and a balance that is empty or low (`dash.low_rows`) - then
@@ -336,21 +311,6 @@ def waiting(now=None):
     from whatifs import dash as D
     low = D.low_rows(); said = {r["dedupe_key"] for r in low}
     return joined([r for r in needs() if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
-
-def first_card(now=None):
-    """24 Dec 2026: the name of the card he should read first while one waits for HIM, "" = none does: an alarm that needs his hand, then "Needs you" in its own order. What every brief's subject and the dashboard's first line go by."""
-    from whatifs import plain as PL
-    rows = {r.get("id"): r for r in [r for r in open_rows() if klass(r.get("kind")) == ALARM and reason(r) != STOPPED and not stale(r) and not hushed(r)] + [x for r in waiting(now) for x in r.get("rows") or [r]]}
-    said = [(klass(r.get("kind")) != ALARM, (w := PL.words(r))["rank"], str(r.get("expires_at") or "9999"), w["title"]) for r in rows.values()]
-    return min(said)[3] if said else ""
-
-def mail_subject(what, now=None):
-    """The subject of a mail that tells him of everything (the morning's, the week's, the digest): never "No action needed" while a card waits for him - it names that card first."""
-    try: first = first_card(now)
-    except Exception as e: first = ""; log(f"the first card was not read for the {what}: {scrub(e)[:120]}", "WARN")
-    return f"{NEEDS_YOU}{subject(first, 60)} - {what}" if first else f"Reality Engine{':' if 'digest' in what else ''} {what}"
-
-NEEDS_YOU = "Needs you: "      # how such a subject begins; publish.mail_state reads it
 
 JOINED, TOGETHER = "joined", "films_and_money"      # CARDS 7: the id and the kind ("Films and money") of the one row a busy week's decisions stand in
 ALONE = ("budget_all",)      # his Rs 20,000 tap is never joined
@@ -784,8 +744,6 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
     alarm's own "URGENT" mail is still tried); with screens=False a raise returns False. With the switch off the call is today's, raising as today."""
     from whatifs import publish as PUB                     # looked up on the module at call time: the older tests replace PUB.email
     if not _on(): return PUB.email(subject, html, kind=level)
-    was = _incident(kind, dedupe_key, now_utc()) if kind in STANDS and screens else None
-    if was and not hushed(was) and not _owed(was, now_utc()): return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, default=default, expires_h=expires_h, dedupe_key=dedupe_key, mailed=True)      # the same stop: counted, mailed only when it is said again
     if own({"kind": kind, "text": text or html, "buttons": json.dumps([list(b) for b in buttons]), "dedupe_key": dedupe_key}):      # CARDS 4: no mail of its own; its row is on the dashboard
         return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, tier="week", default=default, expires_h=expires_h, dedupe_key=dedupe_key) if screens else False
     said = _said_row(kind, dedupe_key, episode) if matter(dedupe_key) != str(dedupe_key or "") else None; t0 = when((said or {}).get("created"))      # CARDS 5: a mail that is sent by the day (the top-up reminder)
@@ -802,68 +760,32 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
 # ------------------------------------------------------------------ v12 B-OWNER (PART 3, item 180): ALARMS CAN NEVER BE MUTED
 def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, now=None):
     """An alarm is an INCIDENT (the switch TWO_SCREENS_ON). An OPEN incident with this key: the firing is COUNTED on it (count, last_at, last_text) and
-    pushed again only when `_owed` says so (after three days, then once a week), the count in its first words - never a second alarm, never dropped. No open
+    pushed again only ALARM_REGROUP_H hours after the push he was given, the count in its first words - never a second alarm, never dropped. No open
     incident: a row of tier "now", urgent, count 1 (a "Seen" button when the caller gave none), then AT ONCE, each in its own try: the mail (unless
-    `mailed`), the WhatsApp push, the dashboard's snapshot. WHAT MOSTLY HEALS BY ITSELF WITHIN A DAY (STAND) is a row of tier "week" first: the dashboard only; `alarm_retry` says it when it still stands after a day. It reads NO quiet hours, NO daily cap, NO WhatsApp money cap, NO lever, NO Palace item
+    `mailed`), the WhatsApp push, the dashboard's snapshot. It reads NO quiet hours, NO daily cap, NO WhatsApp money cap, NO lever, NO Palace item
     and calls no model. `delivered_at` is stamped by the first push that returned a message id; where WhatsApp is not set up (outside fake mode)
     nothing is retried and it is stamped when the mail went (R17 ADDS (F)). Returns the incident's id."""
     from whatifs import wa as WA
-    now = now or now_utc(); st = store(); key = key or f"{kind}|{episode or ''}"; s = stand({"kind": kind, "dedupe_key": key, "text": text}) or ("", "", "", False, False)
-    r = _incident(kind, key, now)
-    if r:
-        n = int(r.get("count") or 1) + 1; put = {"count": n, "last_at": iso(now), "last_text": str(text)[:300]}
-        if hushed(r) and not s[4]:                                    # it was silent, now it refuses: said at once
-            r = dict(r, **put, text=str(text)[:1500]); _first_word(r, now); return r["id"]
-        owed = not hushed(r) and _owed(r, now)
-        if owed and r.get("status") == "ANSWERED": put.update(status="OPEN", answered_at="", answer="", channel="")      # he has seen it and it still lasts: the reminder, on the same card
-        try: st.update("Owner_Actions", "id", r["id"], put)      # a repeat is counted, never dropped
+    now = now or now_utc(); st = store(); key = key or f"{kind}|{episode or ''}"
+    for r in open_rows():
+        if r.get("dedupe_key") != key: continue
+        n = int(r.get("count") or 1) + 1
+        try: st.update("Owner_Actions", "id", r["id"], {"count": n, "last_at": iso(now), "last_text": str(text)[:300]})      # a repeat is counted, never dropped
         except Exception as e: log(f"the {kind} alarm's count was not written - it is still told: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA3-15, R1-105): a Sheet error never stops an alarm
-        if owed:
+        t = parse_iso(r.get("delivered_at"))
+        if t and (now - t).total_seconds() >= ALARM_REGROUP_H * 3600:
             since = (parse_iso(r.get("created")) or now).astimezone(IST)
             _tell(r, now, f"x{n} since {his_time(since)}: {str(text)[:1400]}")      # TOOLS PART B W7: his India clock words
         return r["id"]
     aid = _new_id(); exp = (now + dt.timedelta(hours=float(expires_h))).strftime("%Y-%m-%dT%H:%M:%SZ") if expires_h else ""
     btns = list(buttons or ()) or [("Seen", "SEEN")]
-    row = {"id": aid, "created": iso(now), "tier": "week" if s[4] else "now", "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
-           "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in btns]), "default_action": default or s[2], "expires_at": exp,
+    row = {"id": aid, "created": iso(now), "tier": "now", "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
+           "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in btns]), "default_action": default or "", "expires_at": exp,
            "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE",
            "count": 1, "last_at": iso(now), "last_text": str(text)[:300]}
     try: st.append("Owner_Actions", [row])
     except Exception as e: log(f"the {kind} alarm's row was not written - its mail and push still go: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA3-15, R1-105): a Sheet error never stops the mail or the push
-    if not s[4]: _first_word(row, now, mailed)
-    try:
-        from whatifs import dash as DS; DS.publish()                   # the dashboard's snapshot now, not at the tick's end
-    except Exception as e: log(f"the alarm's dashboard snapshot failed: {scrub(e)[:120]}", "WARN")
-    return aid
-
-
-ALARM_REGROUP_H, ALARM_WEEK_H = 72, 168      # an alarm that lasts is said again once after so many hours, then once in so many (24 Dec 2026; it was every 24 hours: one stop came 10 to 23 times)
-HEAL_H = 24                 # what mostly heals by itself is said only when it still stands after so many hours
-STANDS = ("pipeline_stop", "org_watchdog")      # the alarms about a stop: his Seen on one holds for as long as the stop lasts
-
-def hushed(row):
-    """An open alarm that is not said yet: the dashboard shows it, no push, no mail and no brief does (STAND; tier "week" until it is said)."""
-    return row.get("tier") == "week" and not row.get("delivered_at") and bool((stand(row) or [0] * 5)[4])
-
-def _owed(row, at):
-    """Is a reminder of this alarm due at `at`? ALARM_REGROUP_H, then ALARM_WEEK_H, counted from the push he was given (two hours of play: a daily job never starts at the same second)."""
-    given, born = parse_iso(row.get("delivered_at")), parse_iso(row.get("created")); first = dt.timedelta(hours=ALARM_REGROUP_H)
-    if not given or not at: return False
-    return at - given >= (dt.timedelta(hours=ALARM_WEEK_H) if born and given - born >= first - dt.timedelta(hours=2) else first) - dt.timedelta(hours=2)
-
-def _incident(kind, key, now):
-    """The row this firing belongs to: the open one of its key; of a stop (STANDS) also the one he closed with Seen while it goes on being seen (fired in the last two days: every detector looks at least daily)."""
-    rows = [r for r in store().rows("Owner_Actions") if r.get("dedupe_key") == key]
-    r = next((r for r in rows if r.get("status") in ("OPEN", "QUEUED")), None)
-    if r or not rows or kind not in STANDS: return r
-    last = parse_iso(rows[-1].get("last_at")); return rows[-1] if rows[-1].get("answer") == "SEEN" and last and now - last <= dt.timedelta(days=2) else None
-
-def _first_word(row, now, mailed=False):
-    """The first time he hears of an alarm, each road in its own try: the mail (unless `mailed`), the WhatsApp push. A row that was only on the dashboard until now becomes one of tier "now"."""
-    from whatifs import wa as WA
-    st = store(); aid = row["id"]; went = bool(mailed)
-    if row.get("tier") != "now":
-        row = dict(row, tier="now"); st.update("Owner_Actions", "id", aid, {k: row.get(k) for k in ("tier", "text", "count", "last_at", "last_text")})
+    went = bool(mailed)
     if not mailed:                                                     # R17 (5 c): an alarm that came through notify.mail is mailed once
         try:
             from whatifs import publish as PUB
@@ -872,6 +794,10 @@ def _first_word(row, now, mailed=False):
         except Exception as e: log(f"the alarm's e-mail failed: {scrub(e)[:120]}", "WARN")
     if WA.configured() or FAKE: _tell(row, now)
     elif went: st.update("Owner_Actions", "id", aid, {"delivered_at": iso(now)})      # R17 ADDS (F): WhatsApp is not set up - the mail went, the dashboard shows it
+    try:
+        from whatifs import dash as DS; DS.publish()                   # the dashboard's snapshot now, not at the tick's end
+    except Exception as e: log(f"the alarm's dashboard snapshot failed: {scrub(e)[:120]}", "WARN")
+    return aid
 
 
 def _tell(row, now=None, text=None):
@@ -897,23 +823,22 @@ def _tell_together(rows, now):
 
 
 def alarm_retry(now=None):
-    """R17 (5 a): AN ALARM WHATSAPP DID NOT TAKE IS SENT AGAIN. An alarm is TOLD when its LAST WA_Outbox row with a message id is not marked "failed" by Meta and no reminder is owed (CA3-16, `_owed`); every
+    """R17 (5 a): AN ALARM WHATSAPP DID NOT TAKE IS SENT AGAIN. An alarm is TOLD when its LAST WA_Outbox row with a message id is not marked "failed" by Meta and no 24-hour repeat is owed (CA3-16); every
     open alarm not yet told is pushed again at every tick - no cap, no quiet hours. Where WhatsApp is not set up there is nothing to retry (R17 ADDS (F)).
     The switch TWO_SCREENS_ON FALSE: nothing (the older path). DESK Q1 (22 Dec 2026; his items 570, 638): an alarm whose matter is settled is not said
     again (settle.settled), and several owed in one tick go as ONE message. Returns how many were told now."""
     if not _on(): return 0
     from whatifs import settle as SETTLE, wa as WA
-    now = now or now_utc(); last, recent, due = {}, {}, []
-    for r in open_rows():                                              # 24 Dec 2026: what mostly heals by itself and still stands after a day is said now
-        if hushed(r) and now - (parse_iso(r.get("created")) or now) >= dt.timedelta(hours=HEAL_H) and not SETTLE.settled(r): _first_word(dict(r, text=r.get("last_text") or r.get("text")), now)
     if not (WA.configured() or FAKE): return 0
+    now = now or now_utc(); last, recent, due = {}, {}, []
     for x in store().rows("WA_Outbox"):                                # FINISHED BY FABLE (CA3-16, R1-109): TOLD = the LAST message id Meta has not marked "failed" (the status webhook, wa.py 337)
         if not x.get("wamid"): continue
         last[x.get("action_id")] = x; t = parse_iso(x.get("ts"))
         if t and (now - t).total_seconds() < 86400: recent[x.get("action_id")] = recent.get(x.get("action_id"), 0) + 1      # R1-116: its pushes that went (each a Cost_Log row) in 24 h
     for r in open_rows():
-        if klass(r.get("kind")) != ALARM or hushed(r): continue
-        owed = _owed(r, parse_iso(r.get("last_at")))      # a reminder whose push returned '' (`_alarm`): it fired when one was due, and none was taken since
+        if klass(r.get("kind")) != ALARM: continue
+        given, fired = parse_iso(r.get("delivered_at")), parse_iso(r.get("last_at"))
+        owed = bool(given and fired and (fired - given).total_seconds() >= ALARM_REGROUP_H * 3600)      # a 24-h repeat whose push returned '' (`_alarm`): fired a day after the push he was given, none taken since
         if r.get("id") in last and last[r["id"]].get("status") != "failed" and not owed: continue
         if recent.get(r.get("id"), 0) >= 3: continue                   # R1-116: three pushes in 24 h - it waits; the e-mail and the dashboard carry it
         if SETTLE.settled(r): continue                                 # DESK Q1: its matter is gone - SETTLE.run closes it later in this tick
@@ -1021,7 +946,7 @@ def phone(row, tail=None):
     btn = labels(row); lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=btn)
     if btn == ["Seen"] and lines and not says_button(words, btn): lines[-1] += " Seen closes this message."      # TOOLS PART B W2: an alarm's one button, said
     if cut and lines and row.get("kind") not in DASH_PRIVATE: lines[-1] += " (whole text: your dashboard)"
-    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or headline(row)}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
+    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
 
 def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
@@ -1290,7 +1215,7 @@ def digest(now=None, force=False):
     else: lines.append("<p>Nothing is waiting for you.</p>")
     try:
         from whatifs import publish as PUB
-        PUB.email(mail_subject((now or now_utc()).astimezone(IST).strftime("%a %d %b") + " digest", now), "".join(lines))
+        PUB.email("Reality Engine: " + (now or now_utc()).astimezone(IST).strftime("%a %d %b") + " digest", "".join(lines))
     except Exception as e: log(f"digest email failed: {scrub(e)[:120]}", "WARN")
     set_setting("DIGEST_SENT_AT", (now or now_utc()).astimezone(IST).isoformat()); return True      # v10.2: the digest's own IST date (was wall-clock UTC)
 

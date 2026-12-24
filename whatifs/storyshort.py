@@ -918,25 +918,6 @@ def first(now=None):
         if m < 2 * FIRST_MISSES: behind = behind or st
     return behind
 
-def untold(now=None):
-    """`first`, for the film job alone: a story whose film stands on our channel with no record of it - the Sheet was put back to an older copy of itself, or the film was put up by hand - is written down as told, and the next one is taken: it is
-    never paid, made or posted a second time. A channel that cannot be read stops no film (release asks it again before anything is sent)."""
-    from whatifs import ladder as LAD, notify as NT, publish as PUB, release as REL, shorts2 as SH
-    st = first(now)
-    while st is not None:
-        rec = {"kind": "short", "title": st["title"], "premise": st["title"], "format": "D", "script": text(st), "slate": MARK + st["id"], "status": "POSTED"}
-        try: vid, at = PUB.unheld(REL.want_youtube(REL.texts(rec))[0]["snippet"]["title"])
-        except Exception as e: log(f"the channel was not asked whether the next story is on it already ({scrub(e)[:120]})", "WARN"); return st
-        if not vid: return st
-        at = at or now or now_utc(); ep = f"SH{at:%Y%m%d%H%M}"; rec.update(id=ep, ts=iso(at), made=iso(at), yt_id=vid)
-        store().append("Specials", [rec]); keep(st, ep, ["found on the channel: no record knew it"], at); LAD.enter(rec); REL._save(ep, "youtube", at, native_id=vid, state=REL.DONE, note="found on the channel: no record knew it")
-        PUB._ledger_add(vid, "short", "", PUB.spoken_sha(rec["script"]), at); PUB.seen_public(vid, at)
-        log(f"a story stands on the channel and no record knew it: written down as {ep}, never made again", "WARN", ep)
-        NT.send("ledger_miss", f"The Short '{st['title']}' is on your channel, but your Sheet did not know it: the Sheet was put back to an older copy of itself, or the film was put up by hand. It is written down again and is not made or posted again. "
-                "What was spent since that older copy is missing in this month's sum of money. Nothing for you to do.", episode=ep, dedupe_key=f"found|{vid}")
-        st = first(now)
-    return None
-
 def shelf(now=None):
     """The stories that were written ahead, oldest first; the well of the last hit before the others (lead). One that cannot be read is passed over."""
     out = []
@@ -1023,7 +1004,7 @@ def story(ep, order=None, now=None):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all."""
     from whatifs import storycold as COLD
-    his = None if order else wish(now); st = None if order or his else untold(now); notes = []
+    his = None if order else wish(now); st = None if order or his else first(now); notes = []
     if st is not None and not st.get("set") and COLD.plan()["left"]: st = None
     if st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
@@ -1039,7 +1020,7 @@ def story(ep, order=None, now=None):
             raise
         except RuntimeError as e:
             if "all models failed" not in str(e) and "no Opus" not in str(e): raise
-            st = None if order else untold(now)      # THE WRITER NEVER FALLS to a smaller model (24 Dec 2026): a story that lies ready is filmed instead
+            st = None if order else first(now)      # THE WRITER NEVER FALLS to a smaller model (24 Dec 2026): a story that lies ready is filmed instead
             if st is None: raise Held(f"the writer did not answer, and no story lies ready ({scrub(e)[:120]})")
             log(f"Short {ep}: the writer did not answer ({scrub(e)[:120]}): a story that lies ready is made", "WARN", ep); his = draft = None; notes = ["writer: it did not answer; this story lay ready"] + [f"{c}: {say}" for c, say in faults(st)]
         _judged(key, draft)

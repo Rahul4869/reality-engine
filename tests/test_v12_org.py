@@ -583,8 +583,8 @@ def test_the_tick_runs_the_watchdog_and_flags_a_run_that_never_reported(setting)
 def test_the_daily_check_tells_the_owner_once_when_the_watchdog_is_dead(setting):
     assert RUN.daily_check()["told"] is False                                                          # never ran yet: nothing to say
     setting("ORG_WATCHDOG_AT", core.iso(now() - 2 * H)); assert RUN.daily_check()["told"] is False
-    setting("ORG_WATCHDOG_AT", core.iso(now() - 13 * H)); assert RUN.daily_check()["told"] is True and RUN.daily_check()["told"] is True
-    rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "org_watchdog"]; assert len(rows) == 1 and "has not run for 13 hours" in rows[0]["text"] and rows[0]["urgent"] == "TRUE"
+    setting("ORG_WATCHDOG_AT", core.iso(now() - 9 * H)); assert RUN.daily_check()["told"] is True and RUN.daily_check()["told"] is True
+    rows = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "org_watchdog"]; assert len(rows) == 1 and "has not run for 9 hours" in rows[0]["text"] and rows[0]["urgent"] == "TRUE"
 
 def test_health_and_the_organisation_section_of_the_generated_doc():
     h = RUN.health(); assert h["ok"] and h["stats"]["wired"] == len(REG.ENTRY) and h["stats"]["pending"] == len(REG.PENDING)
