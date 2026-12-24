@@ -4,6 +4,7 @@ import json
 import pytest
 from whatifs import core, shorts2 as SH, storypics as SP, storyrun as RUN, storyshort as ST, storysound as SS, storyview as VIEW
 from whatifs.storyshort import first_list as SHIPPED      # as they ship: tests/conftest.py gives the older tests the older stories
+from tests import conftest as CF
 from tests.test_story_write import FAULTS, asked, codes, raw      # noqa: F401 - fixture
 
 @pytest.fixture(autouse=True)
@@ -39,7 +40,7 @@ def test_what_the_form_lets_the_writer_leave_empty_is_no_answer_that_cannot_be_r
     r = raw(); r[k] = [] if k == "seeds" else {} if k == "plant" else ""; assert ST.broken(ST.faults(ST.read(r))) == []; r.pop(k); assert ST.broken(ST.faults(ST.read(r))) == []
 
 def test_what_holds_is_a_short_list():
-    assert set(ST.BROKEN) == {"json", "unsafe", "again", "length"} and set(ST.HOLD_HEAVY) == {"unsafe"} and VIEW.HOLDS == "happened"
+    assert set(ST.BROKEN) == {"json", "unsafe", "again", "length", "price"} and set(ST.HOLD_HEAVY) == {"unsafe"} and VIEW.HOLDS == "happened"
     r = raw(); r["beats"] = r["beats"] * 2; r["plant"]["pays"] = r["one_question"]["answered"] = len(r["beats"]); assert any("59.5 is the most" in x for x in ST.broken(ST.faults(ST.read(r))))
 
 def test_none_of_our_eighteen_ready_stories_is_held(monkeypatch):
@@ -61,6 +62,10 @@ def test_a_title_nearly_one_that_waits_goes_back_once_and_then_holds_and_one_pla
 
 
 # ------------------------------------------------------------------ what the writer is told
+def _ships(setting):
+    """The story road with every look and reader of it on and its ceiling, as they ship: tests/conftest.py gives the older tests neither."""
+    setting("STORY_ON", "TRUE"); [setting(k, core.DEFAULTS[k][0]) for k in (*CF.OLD_RETELL, *CF.OLD_SHORTLEARN)]      # with the older tests' translation from the first film on, Rs 3 a film, the writer is told one picture fewer
+
 def _dear(p, c):
     from whatifs import looks as LK, sellers as SL
     return (p * LK.plan_usd() + c * SL.usd("clip_heygen_768_5s")) * core.S("USD_INR", float)
@@ -69,13 +74,27 @@ def _fits(p, c):
     """Would the road begin a film of so many new pictures and clips? The same sum as storyrun._run's, after its writing is paid."""
     from whatifs import costguard as CG, governor as G
     shots = [{"i": i, "src": "picture" if i < p else "same", "type": "kling" if i < c else "still", "start": i * 4, "end": i * 4 + 4} for i in range(max(p, c, 14))]; need = sum(x["inr"] for x in CG.lines("short", fmt=RUN.FORM, shots=shots, seconds=55) if x["stage"] == "visuals")
-    return need <= core.S("STORY_FILM_MAX_INR", float) - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in RUN.lines([]) if x["key"] in ("writing", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
+    return need <= core.S("STORY_FILM_MAX_INR", float) - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in RUN.lines([]) if x["key"] in ("writing", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice"))
 
 def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
     f = " ".join(ST.form().split()); assert "@@" not in f and "THE PRICE TO PLAN WITH: 8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST 8" not in f and "Rs " in ST.prices()
-    assert RUN.carried() is None and "together" not in ST.prices(); setting("STORY_FILM_MAX_INR", "455"); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(8, 7) and _dear(8, 7) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
-    assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing, or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
+    assert RUN.carried() is None and "together" not in ST.prices(); _ships(setting); m = RUN.carried(); assert f"all of them together may cost about Rs {m:.0f}, and a story past that is not filmed" in " ".join(ST.form().split()); assert _fits(8, 7) and _dear(8, 7) < m and not _fits(11, 9) and _dear(11, 9) > m and _fits(12, 5) and _dear(12, 5) < m      # the wall is money alone, and the writer knows where it stands
+    assert "32 to 46 seconds in all" in f and "2.8 to 3.2 words a second while somebody speaks" in f and "ONE place in which something keeps changing" in f and "or as many as the story needs" in f and "There is no cut in time" not in f and "no flashback in the first 5 seconds" in f
     assert not any(w in f for w in ("100 to 110", "2.5 to 4 seconds", "TOO LARGE", "4 to 8 of them")) and "tells" not in ST.JUDGE and '"twice"' in ST.JUDGE
+
+def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_never_a_story_that_is_written(setting, monkeypatch):
+    assert ST.planned() == (8, 7); _ships(setting); assert ST.planned() == (8, 7); full = _dear(8, 7)      # no ceiling, and today's prices
+    for less, size in ((1, (7, 7)), (8, (6, 7)), (16, (8, 6)), (23, (7, 6))):
+        monkeypatch.setattr(RUN, "carried", lambda: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
+        assert f"THE PRICE TO PLAN WITH: {size[0]} NEW PICTURES AND {size[1]} CLIPS" in " ".join(ST.form().split())
+    st = ST.read(raw()); n = len(ST.pictures(st)); monkeypatch.setattr(ST, "planned", lambda: (n - 1, 7)); say = dict(ST.faults(st)); assert f"{n} new pictures; {n - 1} are planned for" in say["pictures"] and ST.broken(ST.faults(st)) == []
+
+def test_every_cost_line_of_a_story_film_is_kept_back_somewhere_so_the_writers_number_is_true(setting):
+    from whatifs import governor as G
+    _ships(setting); [setting(k, "TRUE") for k in ("SHORT_ANSWERS_ON", "STORY_FRAMES_ON")]
+    keys = {x["key"] for x in RUN.lines([]) if x["stage"] != "visuals"}; assert {"writing", "voice", "answers", "four_frames", "ugly_film", "film_marks"} <= keys      # what is bought from a maker is asked for by itself (storyrun._run)
+    lost = keys - set(RUN.BEFORE) - set(G.TRIAL_AFTER); assert not lost, f"{sorted(lost)}: a new cost line belongs into storyrun.BEFORE (paid before the film is whole) or governor.TRIAL_AFTER (paid after it)"
+    assert not set(RUN.BEFORE) & set(G.TRIAL_AFTER)
 
 def test_the_book_is_shorter_has_its_rules_first_and_its_hints_marked():
     b = ST._file("STORY_BRAIN.md"); rules, hints = b.split("## 3. RULES THAT HOLD")[1].split("## 4. HINTS")[0], b.split("## 4. HINTS")[1].split("## 5.")[0]
@@ -103,17 +122,19 @@ def test_what_the_writer_asks_of_the_camera_stays_with_the_shot():
 
 def test_a_great_story_is_wide_and_every_first_picture_is_bright():
     for main, wide in (("PLAYFUL", False), ("TENDER", False), ("EPIC", True), ("MYSTERY", True)):
-        r = raw(); r["mood"] = {"main": main}; st = ST.read(r); k = next(i for i in ST.pictures(st) if i > 1 and ST.shots(st)[i - 1]["figures"] and not ST.shots(st)[i - 1].get("part")); w = SP.picture_words(st, k); assert ("sharp to the horizon" in w) is wide and ("softly blurred" in w) is not wide and SP.LIGHT[main] in w
+        r = raw(); r["mood"] = {"main": main}; st = ST.read(r); k = next(i for i in ST.pictures(st) if i > 1 and ST.shots(st)[i - 1]["figures"] and not ST.shots(st)[i - 1].get("part")); w = SP.picture_words(st, k); assert ("clear to the horizon" in w) is wide and ("softly blurred" in w) is not wide and SP.LIGHT[main] in w
         one = SP.picture_words(st, 1); assert "dusk" not in one and "long soft shadows" not in one and any(t in one.lower() for t in ("bright", "gold light"))
 
 def test_somebody_who_is_due_to_come_in_may_come_in():
     st = ST.read(raw()); k = next(i for i in ST.filmed(st) if ST.shots(st)[i - 1]["figures"]); x = ST.shots(st)[k - 1]; x["act"] = "She lifts the cup."; x["end"] = "The cup is at her lips."; assert "nothing comes in from the edges" in SP.clip_words(st, k)
     x["act"] = "A goat bursts in through the door."; assert "comes in from the edges" not in SP.clip_words(st, k)
+    x["act"] = "His huge hand comes up and waves."; assert "comes in from the edges" not in SP.clip_words(st, k)
+    for act in ("One heel comes up all the same.", "White sheets of paper fly up.", "White sheets of paper fly through the air.", "Coffee jumps out of the cup."): x["act"] = act; assert "nothing comes in from the edges" in SP.clip_words(st, k), act      # it was in the picture already; the shoe film's paid clips 14 and 15 keep their words
 
 
 # ------------------------------------------------------------------ the music, tried both ways
-@pytest.mark.parametrize("n, how", [(1, ""), (2, "first beat"), (3, "turn"), (4, "first beat"), (5, "turn"), (6, "")])
-def test_films_two_to_five_try_where_the_music_begins(n, how, monkeypatch):
+@pytest.mark.parametrize("n, how", [(1, ""), (2, ""), (3, "turn"), (4, "first beat"), (5, "turn"), (6, "")])
+def test_films_three_to_five_try_where_the_music_begins(n, how, monkeypatch):
     monkeypatch.setattr(ST, "films_n", lambda: n - 1); sc = ST.story("SH1"); st = sc["story"]; assert st.get("music_from", "") == how and any(x.startswith("music:") for x in sc["story_notes"]) is bool(how) and (f"music: from the {how}" in ST.rows()[-1]["note"]) is bool(how)
     ks = range(1, len(st["beats"]) + 1); own = [b["sound"]["music"] for b in st["beats"]]; got = [SS.music_at(st, k) for k in ks]
     if how == "first beat": assert got[0] == "bed" and "out" not in got[:next((i for i, m in enumerate(own) if m != "out"), len(own))]

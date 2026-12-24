@@ -429,10 +429,10 @@ def tick():
         from whatifs import publicdoor as DOOR, judgejob as JJ; DOOR.sweep_private(); JJ.tick()      # T12: the waiting films judged, their judged hours counted (not while paused; PR 0: nor on a machine without ffmpeg)
     except Exception as x: log(f"the public door's sweep did not run: {scrub(x)[:160]}", "WARN")
     try:                                                               # READ_69 (24 Dec 2026): the trial film the desk posted by hand, paused or not
-        from whatifs import shorts2 as SH2; SH2.posted_by_hand()
+        from whatifs import shorts2 as SH2; SH2.posted_by_hand(); SH2.hand_cards()      # row B22: the card of a film a person posts
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
     try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
-        from whatifs import shown as SHOWN; SHOWN.look()
+        from whatifs import shown as SHOWN; SHOWN.look(); SHOWN.copies()
     except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
@@ -1985,7 +1985,8 @@ def v12v2cb2b_upgrade(st):
     return done
 
 RETIRED_UNREAD = (("HUMOUR_SHARE", "MEND2 M2 ruling 4 (11 Dec): no code reads this cell any more - the writer is given the format's ONE humour number (formats.block); the value is left as you last saw it"),
-                  *((k, "23 Dec 2026: no code reads this cell any more - a film of others is judged by its own public count, never set against its channel (YouTube Developer Policies III.E.4.h)") for k in ("IDEA_MIN_MULTIPLE", "OUTLIER_MIN_MULTIPLE")))
+                  *((k, "23 Dec 2026: no code reads this cell any more - a film of others is judged by its own public count, never set against its channel (YouTube Developer Policies III.E.4.h)") for k in ("IDEA_MIN_MULTIPLE", "OUTLIER_MIN_MULTIPLE")),
+                  *((k, "24 Dec 2026: no code reads this cell any more - a hit goes on while its follow-ups pull and the money carries them") for k in ("FOLLOW_ON_DAYS", "FOLLOW_ON_X", "PUSH_WINNER_SHORTS_MONTH")))
 
 def retired_marks(st):
     """TOOLS PART B TO4 (MEND2_RESULT line 38): a cell no code reads any more is marked RETIRED in its note on a live Sheet - its value is left as he

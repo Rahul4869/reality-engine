@@ -1,6 +1,6 @@
 """Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, re, json, time, base64, hashlib
+import os, re, json, time, base64, functools, hashlib
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
@@ -14,6 +14,23 @@ def graph_version():
 def gv(): return f"https://graph.facebook.com/{graph_version()}/"
 
 # ---------------- YouTube ----------------
+def by_person(vid):
+    """Did a person post this film whole, as public (shorts2.posted_by_hand)? Then nothing of ours is written to it, ever. One a person put up as private is the pipeline's to finish."""
+    from whatifs import release as REL, storyshort as STY
+    recs = [r for r in store().rows(REL.TAB) if str(r.get("native_id") or "") == str(vid)]
+    if recs: return any(r.get("note") == REL.PUT_UP for r in recs)
+    return any(str(r.get("yt_id") or "") == str(vid) and r.get("status") == "POSTED" and STY.told(r) for r in store().rows("Specials"))
+
+def _hands_off(no):
+    """Help desk 4, 24 Dec 2026: every function that changes a video asks by_person first; a film posted whole stays as it was posted, and the caller gets `no`, its word for "not done"."""
+    def wrap(f):
+        @functools.wraps(f)
+        def ask(vid, *a, **k):
+            if by_person(vid): log(f"{vid}: a person posted this film whole: {f.__name__} writes nothing to it"); return no
+            return f(vid, *a, **k)
+        return ask
+    return wrap
+
 def clean_meta(title, description, tags):
     """v8.3: YouTube rejects '<' and '>' and over-long fields with a 400 AFTER all the money is spent (and a retry with the same plan fails the same way). Clean them first."""
     t = re.sub(r"\s+", " ", re.sub(r"[<>]", "", str(title or ""))).strip()[:100] or "Untitled simulation"
@@ -211,15 +228,25 @@ def uploads():
 
 def unheld(title, since=None):
     """`on_channel` with the time it was published: (id, time or None), ("", None) = none."""
-    want = " ".join(str(title or "").split()); st = store()
-    if not want: return "", None
-    ups = uploads()
+    return next(iter(unheld_all(title, since)), ("", None))
+
+def plain(title):
+    """A title by its letters and digits alone: a file name holds no ? and no :, and Studio makes its title of the file's name (row L36, 24 Dec 2026)."""
+    return "".join(c for c in str(title or "").lower() if c.isalnum())
+
+def unheld_all(title, since=None):
+    """Every video of our channel with this title (by its letters and digits: plain) that no record of ours knows, newest first: [(id, time or None)]."""
+    want = plain(title); return [(v, at) for v, t, at in unheld_new(since) if plain(t) == want] if want else []
+
+def unheld_new(since=None):
+    """Every one of the channel's last 50 uploads that no record of ours knows, newest first: [(id, title, time or None)]; since = none that is older."""
+    st = store(); ups = uploads(); out = []
     from whatifs.core import parse_iso
     held = {str(r.get(k)) for tab, k in (("Episodes", "yt_id"), ("Specials", "yt_id"), ("Release_Sheet", "native_id")) for r in st.rows(tab) if r.get(k)}
     for vid, t, at in ups:                                          # newest first, as YouTube lists them
         at = parse_iso(at)
-        if vid not in held and " ".join(str(t or "").split()) == want and not (since and at and (since - at).total_seconds() > 600): return vid, at
-    return "", None
+        if vid not in held and not (since and at and (since - at).total_seconds() > 600): out.append((vid, t, at))
+    return out
 
 def _ask_unknown(st, mark):
     """PATCH2 P1: ask the session an unknown upload left (`mark` = its ledger row's yt_id, "upload_unknown <bytes> <session>"). It holds the whole
@@ -381,6 +408,7 @@ def mark_channel():
     got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
     if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return "mute"
     if not got: status(step, False, "the account of our YouTube key has no channel"); return "none"
+    if want and got == want and not S("YT_CHANNEL_WAS"): set_setting("YT_CHANNEL_WAS", got)      # marked before that cell was there
     if want: status(step, got == want, "films go to the channel Setup marked" if got == want else "our key opens ANOTHER channel than the marked one: no film is sent. If the move is meant, empty the cell YT_CHANNEL_MARK and run Setup again"); return "" if got == want else "other"
     old = channel_print(old=True) if env("G_REFRESH_YT") else ""
     if old is None: status(step, False, "YouTube did not say which channel the old key opens, so it is not proven that the new one opens another: run Setup again"); return "mute"
@@ -388,8 +416,27 @@ def mark_channel():
     ours_ = str(S("YT_CHANNEL_OURS") or "").strip(); who = channel_who()
     if not ours_ or hashlib.sha256(ours_.encode()).hexdigest()[:16] != got:
         status(step, False, f"our YouTube key opens {who}. Nothing is marked: " + ("another id stands in the cell YT_CHANNEL_OURS" if ours_ else "no id of our channel stands in the cell YT_CHANNEL_OURS yet")); return "stranger" if ours_ else "unnamed"
-    set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
+    _moved(got); set_setting("YT_CHANNEL_MARK", got); status(step, True, f"films go to {who.split(' (its id')[0]}")
     _key_is_good(); return ""
+
+OF_THE_CHANNEL = ("REACH_JOB_ID", "REACH_LAST_CREATED", "YPP_PROGRESS", "OWN_FILMS_FIRST")      # cells that speak of the channel our numbers were read on
+
+def _moved(got):
+    """24 Dec 2026: the channel `got` is about to be marked. Is it another than the one this Sheet's numbers speak of (YT_CHANNEL_WAS; none written yet: a key of its own, which mark_channel proved to open another channel
+    than the old one)? Then those cells are emptied, every row of tab Lifetime is closed as the old channel's (none is deleted), and our films count from now (JUDGE_FROM). What stood there goes to the log."""
+    from whatifs import lifetime as LIFE
+    from whatifs.core import set_setting
+    was = str(S("YT_CHANNEL_WAS") or "").strip()
+    if (was and was != got) or (not was and env("G_REFRESH_YT")):
+        now = iso(); st = store(); had = [f"{k} was '{S(k)}'" for k in (*OF_THE_CHANNEL, "JUDGE_FROM")]; n = 0
+        for r in st.rows(LIFE.TAB):
+            if not str(r.get("verdict") or "").startswith(OLD_CHANNEL): st.update(LIFE.TAB, "yt_id", r["yt_id"], {"closed": r.get("closed") or now, "verdict": f"{OLD_CHANNEL}{r.get('verdict') or ''}"}); n += 1
+        log(f"a new YouTube channel is marked: the cells that spoke of the old one are emptied ({'; '.join(had)}), {n} rows of tab Lifetime are closed as the old channel's, our films count from {now}")
+        for k in OF_THE_CHANNEL: set_setting(k, "")
+        set_setting("JUDGE_FROM", now)
+    set_setting("YT_CHANNEL_WAS", got)
+
+OLD_CHANNEL = "Of the old channel. "
 
 def _key_is_good():
     """24 Dec 2026: YouTube named our channel, so every open card about its key is over (the ended sign-in's and the other channel's stood for ever)."""
@@ -444,6 +491,18 @@ def _right_channel():
         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
     NT.send("pipeline_stop", f"The YouTube sign-in opens {channel_who()}, not ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet, write this id into the cell YT_CHANNEL_OURS and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
+
+def story_waits():
+    """24 Dec 2026: while the stories are on, a story goes to the channel Setup marked and nowhere else. Why it waits, "" = it may go. No mark and no key of the channel's own: that key opens the OLD channel, so nothing
+    is sent and ONE card names the step that is missing. A key of its own and no mark: the guard marks it now or tells what it opens. Asked by release._release before any platform is sent."""
+    from whatifs import drift as DR, notify as NT
+    if not S("STORY_ON", bool) or str(S("YT_CHANNEL_MARK") or "").strip(): return ""
+    if env("G_REFRESH_YT"):
+        try: _right_channel(); return ""
+        except DR.QuotaHeld: return "it is not proven yet that our key opens the new channel"
+    NT.send("pipeline_stop", "A finished Short waits: the key of our new YouTube channel is missing, so nothing is posted anywhere, and nothing goes to the old channel. The step that is missing: on GitHub, tab Actions, run 'Google Sign-in (one time)' with "
+            "the word channel, pick the new channel, save the key you get by mail as the secret G_REFRESH_YT, then run Setup. The Short goes out by itself after that.", default="the Shorts wait; nothing goes to the old channel", dedupe_key="pipeline_stop|channel_unmarked")
+    return "the key of our new channel is missing"
 
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
@@ -622,6 +681,7 @@ def yt_parts(body):
     """v12 DRIFT S7 step 20: the parts an upload body really carries, in this order - YouTube ignores a field whose part the request does not name."""
     return ",".join(p for p in ("snippet", "status", "paidProductPlacementDetails") if p in body)
 
+@_hands_off(False)
 def yt_set_paid(vid, on=None):
     """v12 DRIFT S7 step 20: set paidProductPlacementDetails on an uploaded video - videos.update with ONLY that part (about 50 quota units): the
     insert's fall-back and the release sheet's one repair. on = YT_PAID_PLACEMENT. True when set. Offline the faults refuse / ignore "paid" act as
@@ -639,6 +699,7 @@ def yt_set_paid(vid, on=None):
         return True
     except Exception as e: log(f"paid-placement update failed: {e}", "WARN"); return False
 
+@_hands_off(False)
 def yt_set_label(vid, on=True):
     """v9.3.1: set status.containsSyntheticMedia on an uploaded video (videos.update, about 50 quota units). True when set."""
     if FAKE:
@@ -762,6 +823,7 @@ def _thumb_fit(path):
         return out
     except Exception as e: log(f"thumbnail size not checked: {e}", "WARN"); return path
 
+@_hands_off(False)
 def yt_thumbnail(vid, path):
     """True = YouTube took the cover; False = it refused this one; None = this channel may not set covers yet (24 Dec 2026: a young channel before its phone check)."""
     path = _thumb_fit(path)                                                       # JOB 24 part C: never over YouTube's 2 MB, real or offline
@@ -779,6 +841,7 @@ def yt_thumbnail(vid, path):
     if r.status_code >= 400: log(f"thumbnail failed {r.status_code}: {r.text[:300]} (is the channel phone-verified?)", "WARN"); return None if r.status_code == 403 and "quota" not in r.text.lower() else False
     return True
 
+@_hands_off(False)
 def yt_captions(vid, srt_path):
     if FAKE:
         ok = "captions" not in (_fault("youtube", "refuse") or ())
@@ -795,6 +858,7 @@ def yt_captions(vid, srt_path):
     if r.status_code >= 400: log(f"captions failed {r.status_code}: {r.text[:300]}", "WARN"); return False
     return True
 
+@_hands_off(False)
 def yt_playlist(vid, name, description=""):
     if FAKE:
         ok = "playlist" not in (_fault("youtube", "refuse") or ())
@@ -851,6 +915,7 @@ def finish_fields(got, want):
     if tags and not got.get("tags"): out["tags"] = tags
     return {**out, **{k: "en" for k in ("language", "audio_language") if not got.get(k)}}
 
+@_hands_off(None)
 def yt_finish(vid, want):
     """23 Dec 2026 (his item 1200): fill in what a film on the channel still lacks (finish_fields) with ONE videos.update (50 quota units) of its snippet; the rest of it, its title included, goes back
     exactly as YouTube returned it. Returns the names set, [] = nothing was empty, None = not read or not taken."""
@@ -873,6 +938,17 @@ def yt_finish(vid, want):
         return sorted(todo)
     except Exception as e: log(f"finishing {vid} failed: {scrub(e)[:160]}", "WARN"); return None
 
+def yt_dress(vid, body):
+    """Row L36 (24 Dec 2026): the words and the answers of an upload (`body` = yt_body's) written on a video a person put up as private, in ONE videos.update (50 quota units); it stays private. A refusal raises: nothing of it is opened, the next tick writes again."""
+    body = {**body, "status": {**body["status"], "privacyStatus": "private"}}; body["status"].pop("publishAt", None)
+    if FAKE:
+        if "dress" in (_fault("youtube", "refuse") or ()): raise RuntimeError(f"YouTube did not take the words of {vid}")
+        return _fake_put("youtube", vid, sent=body)
+    parts = "snippet,status" + (",paidProductPlacementDetails" if body.get("paidProductPlacementDetails") else ""); _yt_count("main", "update")
+    r = requests.put(YT + f"videos?part={parts}", headers=gheaders(), json={"id": vid, **body}, timeout=30); _yt_seen(r)
+    if r.status_code >= 400: raise RuntimeError(f"YouTube did not take the words of {vid} ({r.status_code}: {r.text[:160]})")
+
+@_hands_off(None)
 def yt_comment(vid, text):
     """v12 V4b step 5 (memo 3.5, P23): what YouTube KEPT - the new comment's id (real: its answer's `id` on a 2xx), else None: refused, failed, or an
     empty text (nothing is posted; no caller may record a comment without an id). Offline the stand-in appends {"id", "text"} to the record's
@@ -958,6 +1034,7 @@ def yt_views(vid):
         return int(c)
     except Exception as e: log(f"view count failed for {vid}: {e}", "WARN"); return None
 
+@_hands_off(False)
 def yt_set_title(vid, title):
     """v8.5: change ONLY the title of a published video (the packaging rescue). The rest of the snippet is sent back exactly as YouTube returned it."""
     if FAKE:                                                                    # JOB 24 part C: the stand-in sends what the real call sends and refuses as YouTube does
@@ -1002,6 +1079,7 @@ def yt_stats(ids):
         except Exception as e: log(f"stats read failed: {e}", "WARN")
     return out
 
+@_hands_off(False)
 def yt_set_description(vid, text):
     """v12 V4b step 5 (memo 3.5): change ONLY the description of a video - the `yt_set_title` pattern: the rest of the snippet, its title included, is
     sent back exactly as YouTube returned it. True when YouTube took it. Offline the stand-in records it (merged); the fault refuse "description"
@@ -1096,6 +1174,12 @@ def drive_delete(fid):
     try: r = requests.delete(f"https://www.googleapis.com/drive/v3/files/{fid}", headers=gdrive_headers(), timeout=30)
     except Exception: return False
     return r.status_code < 300 or r.status_code == 404
+
+def drive_rename(fid, name):
+    """A Drive file gets another name; its address stays. Never raises: a file under its old name is found by its length."""
+    if FAKE: return True
+    try: r = requests.patch(f"https://www.googleapis.com/drive/v3/files/{fid}", headers=gdrive_headers(), json={"name": name}, timeout=30); r.raise_for_status(); return True
+    except Exception as e: log(f"the film's file in Drive was not named after it ({str(e)[:120]})", "WARN"); return False
 
 def drive_private(fid):
     if FAKE: return

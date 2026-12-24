@@ -165,11 +165,6 @@
       "what": "water_pour",
       "shot": 1,
       "at": 2.0
-     },
-     {
-      "what": "clock_tick",
-      "shot": 2,
-      "at": 0.4
      }
     ]
    },
@@ -386,11 +381,6 @@
       "what": "breath_out",
       "shot": 1,
       "at": 2.4
-     },
-     {
-      "what": "clock_tick",
-      "shot": 2,
-      "at": 2.4
      }
     ]
    },
@@ -456,13 +446,7 @@
     "breath": "",
     "music": "out",
     "silence": 0,
-    "hits": [
-     {
-      "what": "bird_song",
-      "shot": 1,
-      "at": 0.6
-     }
-    ]
+    "hits": []
    },
    "question": "What can he not give?",
    "because": "BECAUSE the sun has reached the hill",
@@ -592,7 +576,7 @@
    "shots": [
     {
      "seconds": 3.6,
-     "start": "The bench in blue dusk: the coat lies flat, the cup steams on the wood, one rod leans; the young man sits beside it, Biscuit's head on the coat.",
+     "start": "The bench in blue dusk: the coat lies flat, the cup steams on the wood, one rod leans; the young man sits beside it, Biscuit's head on the coat. Very small, the toe of one ORANGE sock looks out of the coat's pocket.",
      "end": "The picture has moved in on the steaming cup.",
      "act": "The grandfather is gone, so the picture moves slowly in on his cup that still steams.",
      "camera": "slow push",

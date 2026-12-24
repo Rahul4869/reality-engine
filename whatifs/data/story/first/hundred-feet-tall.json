@@ -135,7 +135,7 @@
       "at": 0.4
      },
      {
-      "what": "rubble",
+      "what": "wood_break",
       "shot": 1,
       "at": 1.2
      }
@@ -272,14 +272,9 @@
       "at": 1.2
      },
      {
-      "what": "car_alarm",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
       "what": "car_horns",
       "shot": 1,
-      "at": 2.2
+      "at": 1.6
      }
     ]
    },
@@ -512,7 +507,7 @@
    "shots": [
     {
      "seconds": 3.0,
-     "start": "A wide evening sea in gold light: two giant legs stand in it to the knee like towers, a small sailboat between them.",
+     "start": "A wide evening sea in gold light: two giant legs stand in it to the knee like towers, a small sailboat between them. Very small, far behind the sailboat, one ORANGE sock drifts on the water.",
      "end": "The red balloon has sunk down to the waves.",
      "act": "Her balloon comes down, so it sinks slowly to the waves.",
      "camera": "sink down",
@@ -770,7 +765,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "rubble",
+      "what": "thud",
       "shot": 1,
       "at": 1.4
      },

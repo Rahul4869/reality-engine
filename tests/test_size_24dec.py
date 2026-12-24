@@ -20,7 +20,8 @@ def test_the_price_is_eight_pictures_and_seven_clips_and_no_cell_makes_it_more(s
     setting("STORY_CLIPS", "20"); assert ST.most_clips() == 7; f = ST.form(); assert "8 NEW PICTURES AND 7 CLIPS" in f and "It is a price and no rule" in f and "AT MOST" not in f and "100 to 110" not in f; setting("STORY_CLIPS", "5"); assert ST.most_clips() == 5      # a Sheet that learned the older 20 keeps no film big
 
 def test_the_sample_story_and_the_first_film_have_the_size():
-    for st in (ST.read(raw()), next(x for x in shipped() if x["id"] == "shoes")): assert len(ST.pictures(st)) <= 8 and len(ST.filmed(st)) <= 7 and not {"pictures", "clips", "take", "lifted"} & set(codes(st)), st["title"]
+    st = ST.read(raw()); assert len(ST.pictures(st)) <= 8 and len(ST.filmed(st)) <= 7 and not {"pictures", "clips", "take", "lifted"} & set(codes(st))
+    st = next(x for x in shipped() if x["id"] == "shoes"); assert (len(ST.pictures(st)), len(ST.filmed(st))) == (9, 8) and not {"take", "lifted"} & set(codes(st)) and not ST.broken(ST.faults(st))      # its new opening is one more of each: a price, and it holds nothing
 
 def test_more_new_pictures_than_planned_are_said_once_to_the_rewrite_with_their_price(asked):
     asked.say["story_writer"] = [big(), raw()]; st, _notes = ST.write("SHW"); assert [r for r, _s, _p in asked.log][:3] == ["story_writer", "jury", "story_writer"]      # no call of its own for it

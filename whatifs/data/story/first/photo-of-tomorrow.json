@@ -225,13 +225,7 @@
     "breath": "",
     "music": "out",
     "silence": 0,
-    "hits": [
-     {
-      "what": "clock_tick",
-      "shot": 2,
-      "at": 0.2
-     }
-    ]
+    "hits": []
    },
    "question": "What is in the black one?",
    "because": "BECAUSE two photos show strange things to come",
@@ -440,7 +434,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "pigeon_coo",
+      "what": "pigeons",
       "shot": 1,
       "at": 0.3
      },
@@ -632,7 +626,7 @@
    "shots": [
     {
      "seconds": 2.6,
-     "start": "Bright light: the mother holds a cake blazing with candles; beside her the little sister Lily, the mayor in her chain and the boss in a towel and a paper hat; Biscuit in a paper hat; streamers in the air.",
+     "start": "Bright light: the mother holds a cake blazing with candles; beside her the little sister Lily, the mayor in her chain and the boss in a towel and a paper hat; Biscuit in a paper hat; streamers in the air. Very small, at the upper edge, one ORANGE sock hangs among the streamers on the lamp.",
      "end": "The streamers have come down over them and everybody cheers with mouths open.",
      "act": "They waited in the dark for him, so the light comes on, streamers fall and everybody cheers round the mother's cake.",
      "camera": "from the front, near",
@@ -736,13 +730,7 @@
     "breath": "",
     "music": "bed",
     "silence": 0,
-    "hits": [
-     {
-      "what": "horse_neigh",
-      "shot": 1,
-      "at": 2.4
-     }
-    ]
+    "hits": []
    },
    "question": "Would you look at it?",
    "because": "BECAUSE every midnight brings three more",

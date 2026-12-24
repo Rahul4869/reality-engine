@@ -77,7 +77,8 @@ def test_every_made_film_of_the_life_has_its_five_things(story_life):
 
 def test_the_story_life_has_its_script_of_views_and_its_private_minutes(story_life):
     """The watched lives (24 Dec 2026): each film's views by the script, the machines billed from the day the code is private, and nothing unlived is called a success."""
-    up = [v for v in story_life["videos"].values() if v.get("public_at")]; assert up and up[0]["total"] == 1600 and all(v["total"] == 15 for v in up[1:]) and all("views_end" in v for v in up)
+    up = [v for v in story_life["videos"].values() if v.get("public_at")]; assert up and all(v.get("by_hand") and v["snippet"]["description"] and v.get("thumb") for v in up), [(v["job"], v["snippet"]["title"]) for v in up]      # row L36: a person put the file up as private, the pipeline did the rest
+    assert up[0]["total"] == 1600 and all(v["total"] == 15 for v in up[1:]) and all("views_end" in v for v in up)
     m = story_life["machine"]["2026-12"]; assert m["free"] > 0 and m["min"] > 0 and m["usd"] > 0 and not m["shut"] and "GitHub's machines 2026-12" in story_life["sheet"]
     count = json.loads(next(r["value"] for r in _rows(story_life, "Settings") if r["key"] == "MACHINE_TIME_STATE")); assert 0 < sum(count["usd"].values()) <= m["usd"] + 1.0, (count["usd"], m)
     assert not [r for r in story_life["runs"] if r["concl"] == "success" and not r.get("jobs")]

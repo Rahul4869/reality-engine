@@ -552,7 +552,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/prompts.py | Every role's brief (the prompt templates), packed for prompt caching; filled with fill(), never str.format. |
 | whatifs/publicdoor.py | The one door to the public: a film goes public only on the film judge's recorded pass for its own cut, never his refused ones, inside the month's count. |
 | whatifs/publish.py | Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. |
-| whatifs/push.py | The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it for PUSH_WINNER_DAYS, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. |
+| whatifs/push.py | The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it while they pull, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. |
 | whatifs/qc.py | Quality checks before anything goes public; any FAIL stops the upload of that file. |
 | whatifs/quietday.py | The quiet hours of the clock: a pass with nothing due is a light one, and pre-production's hourly look is part of the full one. |
 | whatifs/reach.py | Impressions and thumbnail click-through per video per day from the YouTube Reporting API. |
@@ -602,6 +602,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storycold.py | The cold start of the story Shorts: what the Shorts feed did with each of them, what the next story changes by it, and the one line he gets. |
 | whatifs/storycover.py | THE STORY ROAD, a film's cover: one picture, cut from the film or bought for it, that is understood as small as a phone shows it. No word is ever printed on it by code. |
 | whatifs/storycut.py | THE STORY ROAD, a bought clip cut by its deed: which second of the clip is seen on which second of the shot, the camera over it and what crosses it. |
+| whatifs/storydirect.py | The story road: THE DIRECTOR. A story that is written and judged goes once to the writer's own model as a director, who thinks in movement alone, before a picture is paid; code decides whether what comes back is filmed. |
 | whatifs/storydraw.py | The story road: is every new picture one that a picture maker draws right at the first try? A hard one is turned into a simpler one that tells the same, once, before it is paid; it holds nothing. |
 | whatifs/storyfx.py | THE STORY ROAD, one soft effect laid over a finished shot by code: a flash, a light that changes, rain, snow, sparks, a shiver, a pulse. |
 | whatifs/storygrade.py | THE STORY ROAD, its colour: a pale film gets stronger colours and quieter rooms, skin protected; a strong one is not touched. |
@@ -1271,3 +1272,4 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | Credit on Google's bill | google_proof | card | money | nothing changes; it is reported in the morning message |
 | Old video kept private | old_private | card | needs | nothing changes; it is reported in the morning message |
 | WhatsApp not in rupees | wa_currency | card | needs | it waits on your list |
+| Post this film | post_film | card | needs | it waits on your list |

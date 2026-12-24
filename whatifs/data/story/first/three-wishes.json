@@ -145,7 +145,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "horse_gallop",
+      "what": "steps_run",
       "shot": 1,
       "at": 0.2
      },
@@ -153,11 +153,6 @@
       "what": "whooping",
       "shot": 1,
       "at": 1.2
-     },
-     {
-      "what": "steps_run",
-      "shot": 1,
-      "at": 2.4
      }
     ]
    },
@@ -231,11 +226,6 @@
       "what": "metal_scrape",
       "shot": 1,
       "at": 0.8
-     },
-     {
-      "what": "dog_pant",
-      "shot": 1,
-      "at": 1.8
      },
      {
       "what": "breath_in_deep",
@@ -553,11 +543,6 @@
       "what": "breath_out",
       "shot": 2,
       "at": 0.3
-     },
-     {
-      "what": "bird_song",
-      "shot": 2,
-      "at": 1.4
      }
     ]
    },
@@ -664,7 +649,7 @@
    "shots": [
     {
      "seconds": 3.2,
-     "start": "The whole summer park, wide: thick snow falls on roses, deck chairs and a sun umbrella; the old woman stands, arms out, face up, her tongue out for a flake.",
+     "start": "The whole summer park, wide: thick snow falls on roses, deck chairs and a sun umbrella; the old woman stands, arms out, face up, her tongue out for a flake. Very small, at the edge, one ORANGE sock on the umbrella's tip fills with snow.",
      "end": "The snow lies thicker and she has turned slowly round.",
      "act": "Her wish comes true, so the snow falls on the roses and she turns slowly with her arms out.",
      "camera": "wide, from the front, a slow push in",

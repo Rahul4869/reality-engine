@@ -37,17 +37,17 @@ def _quiet_days(hours, record):
         if record.exists(): red.append(h); record.rename(record.with_name(f"red{h}.txt"))
     return red
 
-def test_24_four_silent_days_are_one_message_and_one_red_job_that_names_the_fault(live, setting, monkeypatch, record):
+def test_24_three_silent_days_are_one_message_and_one_red_job_that_names_the_fault(live, setting, monkeypatch, record):
     from whatifs import silence as SIL
     setting("RESUMED_AT", _z(T24)); monkeypatch.setattr(SH2, "due", lambda *a, **k: {}["a cell"])      # a fault of the code inside a wrapped step: today one WARN line in a green job
-    assert _quiet_days((0, 30, 60, 95, 97, 98, 120, 160), record) == [97]
+    assert _quiet_days((0, 30, 60, 71, 73, 98, 120, 160), record) == [73]      # three days since L4 (24 Dec 2026); it was four
     r, = cards(SIL.KEY); assert r["status"] == "OPEN" and "Nothing has gone public since you started the pipeline on Tue 29 Dec" in r["text"]; plain(r["text"])
     assert len([m for m in live[1] if "gone public" in str(m)]) == 1
-    err = record.with_name("red97.txt").read_text(encoding="utf-8").replace("\\", "/")
+    err = record.with_name("red73.txt").read_text(encoding="utf-8").replace("\\", "/")
     named = re.findall(r'File "([^"]*?/(?:whatifs|tools)/[^"]+\.py)"', err); assert named and named[-1].endswith("whatifs/manage.py") and "KeyError: 'a cell'" in err      # what tools/repair.py reads: the file it mends
     skip = re.search(r'grep -qiE "([^"]+)"', open(os.path.join(ROOT, ".github", "workflows", "repair.yml"), encoding="utf-8").read().split("- name: Skip non-code failures")[1])[1]
     assert not re.search(skip.replace("\\b", r"\b"), err, re.I), "the repair job would read past it"
-    assert _quiet_days((97 + 7 * 24 + 1,), record) == [97 + 7 * 24 + 1]      # a week later, still nothing: said again, red again
+    assert _quiet_days((73 + 7 * 24 + 1,), record) == [73 + 7 * 24 + 1]      # a week later, still nothing: said again, red again
 
 def test_24_a_silence_without_a_fault_of_the_code_is_red_too_and_no_repair_is_bought(live, setting, record):
     setting("RESUMED_AT", _z(T24)); assert _quiet_days((0, 97), record) == [97]
@@ -251,8 +251,9 @@ def _seen(i, feed, total=None, covered=4, days=None):
     core.store().append("Lifetime", [{"yt_id": f"yt{i}", "video_key": f"SH{i}", "kind": "short", "published": _z(_jan(i, 10)), "covered": covered, "days": json.dumps(days or []),
                                       "sources": json.dumps({} if feed is None else {"SHORTS": [[0, feed, 0]]}), "marks": json.dumps({"3": [3.1, feed if total is None else total]}) if covered > 1 else "{}"}])
 
-def test_26_three_in_a_row_rest_the_posting_with_one_card_and_it_goes_on_by_itself(live):
+def test_26_three_in_a_row_rest_the_posting_with_one_card_and_it_goes_on_by_itself(live, setting):
     from whatifs import storycold as COLD
+    setting("STORY_REST_DAYS", "14")      # shipped since row A7: 3 (tests/test_posting_24dec.py)
     for i, (f, n) in enumerate(((1600, None), (40, None), (None, 12), (99, 140)), 1): _seen(i, f, n)
     with _at(T26): assert COLD.rest()
     with _at(T26 + 5 * D): assert not COLD.rest() and not COLD.tell(), "one card, never a second line about the same films"

@@ -38,6 +38,7 @@
   "sock"
  ],
  "send_to": "a young man to his best friend: you would have forgotten the sock too",
+ "ask_line": {"beat": 6, "say": "Subscribe, or the sock goes too.", "tone": "amused"},
  "own_question": "What would be your one orange sock?",
  "openings": [
   {
@@ -244,11 +245,6 @@
       "at": 2.6
      },
      {
-      "what": "bus_door",
-      "shot": 2,
-      "at": 0.4
-     },
-     {
       "what": "thud_soft",
       "shot": 2,
       "at": 1.9
@@ -322,12 +318,12 @@
     "silence": 0,
     "hits": [
      {
-      "what": "pigeon_coo",
+      "what": "pigeons",
       "shot": 1,
       "at": 0.2
      },
      {
-      "what": "pencil_write",
+      "what": "paper",
       "shot": 2,
       "at": 0.2
      },
@@ -342,7 +338,7 @@
       "at": 2.2
      },
      {
-      "what": "splash_small",
+      "what": "splash",
       "shot": 2,
       "at": 3.2
      }
@@ -715,7 +711,7 @@
     "silence": 2,
     "hits": [
      {
-      "what": "steps_stone",
+      "what": "puddle_step",
       "shot": 1,
       "at": 0.4
      },
@@ -726,12 +722,12 @@
       "turn": true
      },
      {
-      "what": "steps_stone",
+      "what": "puddle_step",
       "shot": 2,
       "at": 0.9
      },
      {
-      "what": "steps_stone",
+      "what": "puddle_step",
       "shot": 2,
       "at": 1.4
      }
@@ -774,7 +770,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 0.2
      },

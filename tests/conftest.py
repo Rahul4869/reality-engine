@@ -27,6 +27,7 @@ OLD_RETELL = {"STORY_RETELL_ON": "FALSE", "STORY_MARKS_ON": "FALSE", "STORY_SECO
 OLD_STRATEGY = {"STRATEGY_ON": "FALSE", "ORG_BUILDS_ON": "TRUE"}      # v12 V4: the older tests run without the CEO (no scoreboard line, no review, no watch, no desk; the credit a view) - a change BY DESIGN; the older tests keep the organisation's code builds on as they were - tests/test_v12_exec.py walks that road (RR-36, BY DESIGN)
 # v12 DRAWN: ... and with the number cards as they were (no drawn scene, no writer's call). The batch's own tests are tests/test_v12_drawn.py.
 OLD_DRAWN = {"DRAWN_ON": "FALSE"}
+OLD_RETELL["STORY_DIRECT_ON"] = "FALSE"      # L1 (24 Dec 2026): the older tests film a story as it was written; the director's own tests are tests/test_director_24dec.py
 OLD_LOOK = {"LOOK_BAR_ON": "FALSE", "SHORT_TITLE_KEPT_ON": "FALSE"}      # v12 DRAWN-b: the older tests run without the look bar (its own tests: tests/test_v12_look.py); LOOK G19 (13 Dec 2026): and with the top line leaving after its opening seconds, as the JOIN5/T10/J3 layout pins were written (its own tests: tests/test_look_g19_title.py)
 OLD_V4C = {"CREDIT_WIDE_ON": "FALSE", "EXAM_ON": "FALSE", "DOCTOR_ON": "FALSE", "EXPLORE_ROUNDS_WEEK": "0", "CORE_PIN_ON": "FALSE", "CORE_SCREEN_ON": "FALSE", "ACT_OR_EXPLAIN_ON": "FALSE", "INVEST_CASE_ON": "FALSE", "PREMORTEM_ON": "FALSE", "AUDITOR_ON": "FALSE", "TREASURY_ON": "FALSE", "RECHARGE_ADVICE_ON": "FALSE", "FEATURE_WATCH_ON": "FALSE", "BUILD_CAPS_ON": "FALSE", "CREDIT_WINDOW_MAX_D": "120"}      # v12 V4c (step 18: the older tests plant a window of up to ~50 days; the step's own tests set 35): the older tests run without the credit's wide lanes (steps 6-7 add CORE_PIN_ON, CORE_SCREEN_ON; each step adds its own switch here; the batch's own tests are tests/test_v12_v4c_<n>.py)
 # v12 DRAWN (P19): the older tests run with the talking cast on, as they were written
@@ -62,7 +63,7 @@ OLD_UPDATE1 = {"SMALL_WATCH_ON": "FALSE", "UPDATE1_DONE": "test", "COLD_VIEWS_48
 
 OLD_ROADS = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE"}      # 24 Dec 2026 (help desk 4: safe values are what ships, not cells): the older tests make their Shorts on the older road, with the free machines as they were written; the story road's tests switch it on themselves; what ships: tests/test_story_write.py, test_freemotion.py, test_follow1_title.py
 OLD_SHOW = {k: "TRUE" for k in ("JURY_COMMENT_ON", "CTA_JURY_ON", "VIEWER_QUESTIONS_ON", "IG_TRIAL_REELS_ON", "VOICE_TRIAL_ON")} | {"CHANNEL_NAME": "Reality on " "Trial"}      # 24 Dec 2026 (GAP_B 13): the old show's name and what it switched on; the new channel ships its own name and FALSE (tests/test_b_years_24dec.py)
-OLD_GAP = {"PUBLIC_GAP_H": "0"}      # FOLLOW2 row 1 (23 Dec 2026): the older tests send several Shorts at one minute; the hours between two public films have their own tests: tests/test_follow2_gap.py
+OLD_GAP = {"PUBLIC_GAP_H": "0", "POST_BY_HAND_ON": "FALSE"}      # FOLLOW2 row 1 (23 Dec 2026): the older tests send several Shorts at one minute; the hours between two public films have their own tests: tests/test_follow2_gap.py
 OLD_LEARN22 = {"SHORT_TRIAL_ON": "FALSE", "SHORT_TRIAL_GAP_900": "0"}      # LEARN D (22 Dec 2026): the older tests run without the Shorts' one rule on trial; its own tests: tests/test_learn_trial.py
 
 class NetworkBlocked(OSError):

@@ -7,10 +7,10 @@ from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast, first_list      # as they ship (tests/conftest.py)
 
-ORDER = ["shoes", "stop-time", "float", "invisible", "the-reply", "repair", "double", "take-back", "deleted", "read-minds", "three-wishes", "photo-of-tomorrow", "one-day-back", "hundred-feet-tall", "boss", "the-powers"]      # help desk 4, 24 Dec, version 10
+ORDER = ["shoes", "float", "stop-time", "invisible", "the-reply", "repair", "double", "take-back", "deleted", "read-minds", "three-wishes", "photo-of-tomorrow", "one-day-back", "hundred-feet-tall", "boss", "the-powers", "shadow", "fly-unseen"]      # help desk 4, 24 Dec, version 10
 SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "read-minds", "hundred-feet-tall", "boss"}
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures the music runs through, the small line, who is drawn once for the film, the paper's rows
-    "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (58, 35.6, 17), (11, 14), "What If Your Shoes Gave Away Your Crush?", {"COLLEAGUE"}, [
+    "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (58, 35.6, 17), (11, 14), "YOUR SHOES POINT AT YOUR CRUSH", {"COLLEAGUE"}, [
         ("NARRATOR", "Your shoes always point at the one you love."),
         ("NARRATOR", "And anyone can look down."),
         ("NARRATOR", "His point at the boss."),
@@ -18,7 +18,7 @@ PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures
         ("NARRATOR", "So you walk past Maya like this."),
         ("NARRATOR", "You hide your foot in a bin."),
         ("NARRATOR", "Then you look at Maya's."),
-        ("NARRATOR", "They point at Tom. Of course. Tom."),
+        ("NARRATOR", "They point at... Tom. Of course. Tom."),
         ("NARRATOR", "Tom leaves."),
         ("YOU", "Oh."),
         ("MAYA", "Don't. My turn.")]),
@@ -49,11 +49,19 @@ def test_every_line_is_the_papers_word_for_word_in_its_own_voice(n):
     assert {w: " ".join(l["say"] for l in said if l["who"] == w) for w in {l["who"] for l in said}} == {w: " ".join(t for v, t in rows if v == w) for w in {v for v, _t in rows}} and all(o["say"] == rows[0][1] for o in st["openings"])
     assert all(next(f["voice"] for f in st["figures"] if f["id"] == l["who"]) in ST.VOICES for l in said if l["who"] != ST.NARRATOR)
 
+def test_the_shoes_open_a_second_time_in_the_same_doorway():
+    """When the first picture is not understood only the picture changes, never its act: another scene there would order a clip of a hand on a door frame that is not in the picture."""
+    st = SP._other(tale("shoes")); x = ST.shots(st)[0]; assert "door frame" in x["end"] and "frame of the open door" in x["start"] and "doorway" in x["start"] and x["start"] != ST.shots(tale("shoes"))[0]["start"]
+
+def test_four_lines_of_the_shoes_are_spoken_as_they_were_chosen_by_ear():
+    """24 Dec 2026: heard alone in several tones (the voice test); a warning, his dignity, a little hope, and the name that hurts."""
+    tone = {l["say"]: l["tone"] for l in ST.spoken(tale("shoes"))}; assert [tone[s] for s in ("And anyone can look down.", "So you walk past Maya like this.", "Then you look at Maya's.", "They point at... Tom.")] == ["calm", "calm", "soft", "breaking"]
+
 @pytest.mark.parametrize("n", TWO)
 def test_it_is_long_enough_to_be_let_out_and_no_second_of_it_is_too_full(n):
     st = tale(n); sec = ST.seconds(st); assert (sum(ST._words(l["say"]) for l in ST.spoken(st)), sec, len(ST.shots(st))) == PAPER[n][1]
     assert ST.LEN_S[0] + 0.3 <= sec <= 49 and sec == round(sum(x["seconds"] for x in ST.shots(st)), 1) and ST.shots(st)[0]["seconds"] >= ST.FIRST_S and max(x["seconds"] for x in ST.shots(st)) < 4.5      # a finished film under storyshort.HOLD_S[0] is held (storyshort.held); the words fit into the planned time
-    assert len(ST.filmed(st)) <= int(core.DEFAULTS["STORY_CLIPS"][0]) and len(ST.pictures(st)) <= ST.PICTURES
+    assert not ST.broken(ST.faults(st)) and (len(ST.filmed(st)), len(ST.pictures(st))) == {"shoes": (8, 9)}[n]      # two more than the price plans with (storyshort.PICTURES, STORY_CLIPS): a price holds no film (items 1312 and 1313)
 
 def test_the_first_film_pays_for_people_only_and_its_feet_are_moved_by_code():
     """Nine pictures and eight clips (the new opening is one more of each, help desk 4, 24 Dec): what no maker holds (feet that turn on the frame of the squeak, three things on one line) is laid together from drawn pieces (storylayer) and costs nothing."""
@@ -127,3 +135,7 @@ def test_the_shoes_drag_him_in_the_first_picture_and_the_sock_is_named_where_it_
 def test_in_shoes_the_last_squeak_is_alone():
     st = tale("shoes"); sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[16]["start"]; dont = SS.plain_clock(st)[14]["start"]; last = sc["hits"][-1]
     assert last[1] == "squeak_up" and [h[1] for h in sc["hits"] if h[0] >= dont] == ["chair_creak", "squeak_up"] and last[0] - begins == pytest.approx(1.32, abs=0.02) and sc["dead"] == [(pytest.approx(dont, abs=0.05), ST.seconds(st))] and all(b <= dont + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(dont, abs=0.05)
+
+def test_words_too_long_for_the_first_seconds_leave_the_title_there():
+    r = raw("shoes"); r["first_frame"] = "one two three four five six seven eight nine ten"; st = ST.read(r)
+    assert "first_frame" not in st and STR.topic_line(st) == "What If Your Shoes Gave Away Your Crush?"

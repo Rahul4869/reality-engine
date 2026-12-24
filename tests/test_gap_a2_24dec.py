@@ -21,16 +21,16 @@ def test_the_same_story_under_another_title_and_power_is_refused_too(asked):
     with pytest.raises(ST.Held, match="What If You Saw The Reply"): ST.write("S1")
 
 def test_every_waiting_story_stands_in_the_writers_order_and_before_the_judge(asked):
-    titles = [st["title"] for st in ST.first_list()]; assert len(titles) == 16
+    titles = [st["title"] for st in ST.first_list()]; assert len(titles) == 18
     told = part(ST.ask_words(), "ALREADY TOLD"); assert all(t in told for t in titles)
     ST.write("S1"); assert all(t in asked.log[1][2].split("\n\n")[0] for t in titles) and asked.log[1][0] == "jury"
 
 def test_a_waiting_story_is_named_once_when_it_is_told_and_what_was_told_alone_stays_as_it_was(asked):
     st = ST.first_list()[1]; assert ST.past() == []; ST.keep(st, "SH1")
-    assert [q["title"] for q in ST.past()] == [st["title"]] and len(ST.past(True)) == 16 and sum(q["title"] == st["title"] for q in ST.past(True)) == 1 and ST.past(True)[0]["title"] == st["title"]
+    assert [q["title"] for q in ST.past()] == [st["title"]] and len(ST.past(True)) == 18 and sum(q["title"] == st["title"] for q in ST.past(True)) == 1 and ST.past(True)[0]["title"] == st["title"]
 
 def test_the_shelf_comes_after_the_first_list_as_it_is_told(asked):
-    ST.keep(dict(ST.read(raw()), id="mine"), "", kind="ahead"); assert len(ST.past(True)) == 17 and ST.past(True)[-1]["id"] == "mine" and ST.past() == []
+    ST.keep(dict(ST.read(raw()), id="mine"), "", kind="ahead"); assert len(ST.past(True)) == 19 and ST.past(True)[-1]["id"] == "mine" and ST.past() == []
 
 def test_his_idea_whose_film_lies_ready_is_not_ordered_before_or_after_it_is_told():
     assert ST.ideas()[0]["id"] == "three-wishes" and ST.open_idea()["id"] == "one-percent-of-the-sun"

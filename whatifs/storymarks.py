@@ -58,12 +58,15 @@ def film(rec_field, path, st, units, ep):
     try:
         import cv2
         from whatifs import models as M, opening as OP
-        ps, ims, i = phrases(st), [], 0
-        for u, l in zip(units, [(k, j) for k, b in enumerate(st["beats"], 1) for j in range(len(b["lines"]))]):
-            mine = [p for p in ps if (p["beat"], p["line"]) == l]; w = [max(1, len(p["say"])) for p in mine]; t = float(u["start"]); a = float(u["end"]) - t
-            for p, x in zip(mine, w): ims.append(OP._frame(str(path), t + a * (x / 2) / sum(w))); t += a * x / sum(w)
-        if len(ims) == len(ps) and all(im is not None for im in ims):
-            m = _marks(M.ask_vision(EYE, "\n".join(f"still {p['n']}: \"{p['say']}\"" for p in ps), [("image/jpeg", base64.b64encode(cv2.imencode(".jpg", im)[1].tobytes()).decode()) for im in ims], episode=ep, roles=("gem_flash",)), st)
+        ps, ims, want, pos = phrases(st), [], [(k, j, l["say"].strip()) for k, b in enumerate(st["beats"], 1) for j, l in enumerate(b["lines"])], 0
+        kept = []
+        for u in units:
+            txt = str(u.get("text") or "").strip(); idx = next((m for m in range(pos, len(want)) if want[m][2] == txt), None)
+            if idx is None: continue
+            l = (want[idx][0], want[idx][1]); pos = idx + 1; mine = [p for p in ps if (p["beat"], p["line"]) == l]; w = [max(1, len(p["say"])) for p in mine]; t = float(u["start"]); a = float(u["end"]) - t
+            for p, x in zip(mine, w): kept.append(p); ims.append(OP._frame(str(path), t + a * (x / 2) / sum(w))); t += a * x / sum(w)
+        if kept and len(ims) == len(kept) and all(im is not None for im in ims):
+            m = _marks(M.ask_vision(EYE, "\n".join(f"still {p['n']}: \"{p['say']}\"" for p in kept), [("image/jpeg", base64.b64encode(cv2.imencode(".jpg", im)[1].tobytes()).decode()) for im in ims], episode=ep, roles=("gem_flash",)), st)
             if m: res = {"status": "marked", "why": "", "answer": short(m)}
     except Exception as e: log(f"{ep}: the finished film's pictures were not marked: {scrub(e)[:120]}", "WARN", ep)
     log(f"{ep}: the finished film's marks: {res['answer'] or res['why']}; they hold nothing", "INFO" if res["answer"] else "WARN", ep)

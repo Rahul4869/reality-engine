@@ -4,6 +4,7 @@
 # real request code, retries and error roads run. (3) The jobs: each workflow's own command (python -m whatifs.cli ...) runs in a process of its own, with the
 # environment its yml gives it; jobs that overlap on GitHub overlap here: the one that is earliest on the life's clock moves. (4) Heavy film work (DRAWN below) gives
 # a ready film with a measured record behind it. (5) Every day the promises of CHECKS are held against the store, the videos and his messages.
+# One pair of lives proves no difference in money under about Rs 1,800: the same untouched code booked Rs 4,086 and Rs 5,834 for one January (24 Dec 2026). Compare the bills line by line, or many seeds.
 #   python tools/livesim.py --life a [--days 70] [--money before|after] [--ref <git ref>] [--out <file>] | --life all --out DUET | --life s
 from __future__ import annotations
 import base64, argparse, calendar, collections, copy, heapq, io, json, os, re, shutil, subprocess, sys, tempfile, traceback
@@ -446,6 +447,8 @@ ALONE = [T("the whole Google sign-in has ended", 9, 0, set={"google_dead": 1}), 
 NOES = [T(f"the film judge says no to one film ({i})", day, 0, set={"judge_no": {"n": 1, "films": set()}}) for i, day in enumerate((5, 10, 21, 33, 46, 60), 1)]      # the story road's ordinary losses: one film in ten or so, on known days
 OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
 
+AWAY = [(0, 19), (26, 999)]      # a person puts the finished films' files on the channel every evening, but not on six days in a row: then five films wait and no other is made. "forgets": the how manieth film is never put up: after seven days the pipeline uploads it itself (cell POST_BY_HAND_H)
+
 def cells_of(special):
     """The cells a life begins with, beside what ships."""
     return dict({} if special.get("story") else OLD_ROAD, **dict(special.get("cells", ())))
@@ -455,12 +458,12 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          "c": {"said": "no Short over 300 views", "views": lambda *a: steady(20, 300)(*a)},
          "d": {"said": "every trouble of the brief, one at a time", "views": lambda *a: steady(200, 900)(*a), "troubles": TROUBLES},
          # the open rows, row 19 (23 Dec 2026): he is away. "taps": the days on which he answers every card that waits, with its first button; the older lives name none and he answers nothing in them after his Rs 20,000 tap
-         "e": {"said": "he taps Resume, and then nothing at all", "views": lambda *a: steady(200, 900)(*a), "taps": 0, "money": "before"},
-         "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10},
+         "e": {"said": "he taps Resume, and then nothing at all", "views": lambda *a: steady(200, 900)(*a), "taps": 0, "money": "before", "story": True, "short_min": 90},
+         "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10, "person": [(0, 9)], "story": True, "short_min": 90},
          # the story road (24 Dec 2026): what ships since then, his Sheet with nothing helped along; everything else as life a. short_min: special.yml's own clock since that road (the older lives keep the hour they were lived with)
-         "g": {"said": "the story road: every Short is a story between people", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90, "troubles": NOES},
-         "h": {"said": "the story road with the free machines at work; a stranger does not understand two of the first pictures", "views": lambda *a: steady(200, 900)(*a), "story": True, "machine": True, "missed": {"read-minds": 1, "boss": 2}, "short_min": 90, "cells": {"FREE_MOTION_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
-         "i": {"said": "the story road with every trouble of the brief, one at a time", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90, "troubles": TROUBLES},
+         "g": {"said": "the story road: every Short is a story between people", "views": lambda *a: steady(200, 900)(*a), "story": True, "person": AWAY, "forgets": 6, "short_min": 90, "troubles": NOES},
+         "h": {"said": "the story road with the free machines at work; a stranger does not understand two of the first pictures", "views": lambda *a: steady(200, 900)(*a), "story": True, "person": AWAY, "machine": True, "missed": {"read-minds": 1, "boss": 2}, "short_min": 90, "cells": {"FREE_MOTION_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
+         "i": {"said": "the story road with every trouble of the brief, one at a time", "views": lambda *a: steady(200, 900)(*a), "story": True, "person": AWAY, "short_min": 90, "troubles": TROUBLES},
          "s": {"said": "the short life of the ordinary checks: two troubles", "views": lambda *a: steady(200, 900)(*a), "troubles": [T("the clip maker answers 404", 1, 1, set={"clip404": 1}), T("a job is killed in the middle of a make", 3, 0, set={"arm": ("make", "kill")})]}}
 
 
@@ -555,6 +558,11 @@ def his_days(life, put):
     """His evenings of a life with "taps": 21:30 India time, from the day of his Resume to the day before he is away."""
     for d in range(life.special.get("taps", 0)): put(START + d * 86400 + 16 * 3600, "setup.yml", "his taps", tap_all)
 
+def files_up(life):
+    """The person who puts the finished films' files on the channel, 22:00 India time, on the days of the life on which there is one ("person": first day, last day, both counted from 0)."""
+    for a, b in life.special.get("person", ()):
+        for d in range(a, min(b, life.days) + 1): life.put(START + d * 86400 + 16 * 3600 + 1800, lambda: life.world.put_up(life.t, life.special.get("forgets", 0)))
+
 BY_HAND = {"learn": ("learn.yml", {}), "trial": ("special.yml", {"kind": "short", "rehearse": "true"}), "own": ("special.yml", {"kind": "short", "rehearse": "own 500"})}      # what the desk starts by hand while he has it paused
 
 def go_on(life, folder):
@@ -578,7 +586,7 @@ def by_hand(life, names, after=""):
 def begin(life):
     """Setup, the seed, two learning runs without a clock (his Sheet has had December's monthly work), his Resume: in order, before the first scheduled minute counts."""
     mk = lambda t, wf, name, argv: life.put(t, lambda: (life.world.runs.append(r := {"id": 4000000 + len(life.world.runs), "wf": wf, "event": "workflow_dispatch", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}), life.queue(Job(r, name, argv, "", 600))))
-    mk(START - 38 * 3600, "setup.yml", "setup", ["setup"]); mk(START - 73 * 1800, "setup.yml", "seed", lambda: seed_sheet(life.money, cells_of(life.special))); mk(START - 33 * 3600, "learn.yml", "warm-up", ["learn"]); mk(START - 9 * 3600, "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume); his_days(life, mk)
+    mk(START - 38 * 3600, "setup.yml", "setup", ["setup"]); mk(START - 73 * 1800, "setup.yml", "seed", lambda: seed_sheet(life.money, cells_of(life.special))); mk(START - 33 * 3600, "learn.yml", "warm-up", ["learn"]); mk(START - 9 * 3600, "learn.yml", "warm-up", ["learn"]); mk(RESUME, "setup.yml", "resume", resume); his_days(life, mk); files_up(life)
     return life
 
 

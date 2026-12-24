@@ -16,6 +16,8 @@ def film(quick, monkeypatch, setting, tmp_path):
     """One story film, made and on his card; clock(h) = h hours after it was made."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=1080x1920:r=30:d=20", "-f", "lavfi", "-i", "sine=f=300:d=20", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(tmp_path / "f.mp4")], check=True)      # a real file: Publishing measures it
     _shipped_cells(setting); monkeypatch.setattr(DOOR, "LEGACY", False); r = TR.go(); sid = r["id"]; now = [TR.NOW]
+    from whatifs import publish as PUB
+    PUB.FAKE_FAULTS["youtube"] = {"channel": "UC-one", "channel_old": "UC-old", "channel_name": "Our films"}; setting("YT_CHANNEL_MARK", PUB.channel_print())      # the channel is marked: without it no story goes anywhere (A8), and the judge would not be asked here at all
     for m in (NT, REL, DOOR, SP, SH): monkeypatch.setattr(m, "now_utc", lambda: now[0], raising=False)
     def clock(h): now[0] = TR.NOW + H(h); return now[0]
     f = type("F", (), {})(); f.id, f.clock, f.sha, f.n = sid, clock, _row(sid)["sha"], _count(monkeypatch); assert _row(sid)["status"] == "AWAITING_APPROVAL" and len(_card(sid)) == 1; return f

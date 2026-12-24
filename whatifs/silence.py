@@ -47,14 +47,14 @@ def open_slot(now=None):
 
 
 def limit_days(now=None):
-    """SILENCE_DAYS, or the plan's own distance between two Shorts plus two days when the plan is slower than that."""
+    """SILENCE_DAYS, or the plan's own distance between two Shorts plus two days (a story: plus one) when the plan is slower than that."""
     from whatifs import shorts2 as SH2, governor as G, makeup as MU, storyshort as STY
     now = now or now_utc(); gap = MU.story_gap(now, MU.month_count(now.strftime("%Y-%m"), now) - SH2.made_this_month(now), []) / 24.0 if STY.on() else SH2.gap_h() / 24.0      # the stories go evenly over what is LEFT of the month (24 Dec 2026: six in December's last six days were counted over thirty)
     try:
         sp = G.split(now) if S("SPLIT_ON", bool) else {"fits": True}
         if not sp["fits"]: gap = max(gap, min(14.0, float(sp["days_left"]) / max(1, sp["fit"] - SH2.made_this_month(now))))
     except Exception as x: log(f"the plan's distance was not read: {scrub(x)[:100]}", "WARN")
-    return max(S("SILENCE_DAYS", float), gap + 2)
+    return max(S("SILENCE_DAYS", float), gap + (1 if STY.on() else 2))
 
 
 def note_stop(out, now=None):
@@ -128,6 +128,7 @@ def reason(now=None, start=None):
                  and not (r.get("status") == SH2.MAKING and (now - parse_iso(r["ts"])).total_seconds() < 3 * 3600)]      # one that is being made right now is no failure
         last = str(tries[-1].get("status") or "") if tries else ""
         if last.startswith("VOICE_WAITING"): return STOPS["voice"]
+        if last == SH2.HAND_WAITS: return "a finished film waits for a person to put its file on the channel", "Put its file up as private: the card of the film has the link. After seven days the pipeline does it itself."
         if last.startswith("UPLOAD_WAITING"): return "a finished Short could not be uploaded yet", ITSELF
         if last.startswith("POSTED"): return "a finished Short is uploaded and still waits for its last check before it may be seen", ITSELF
         bad = [r for r in tries if str(r.get("status") or "").startswith(("HELD", "FILE_HELD", "FAILED", SH2.MAKING))]
@@ -148,9 +149,16 @@ def reason(now=None, start=None):
     return "no single cause was found: every door is open and no try is on record", MEND
 
 
+def _next(now, start):
+    """L4 (24 Dec 2026): the day of the next try, told before the reason; "" while a door is shut (its own words say when it opens) or the day could not be read."""
+    from whatifs import shorts2 as SH2
+    try:
+        if next(_doors(now, start), None): return ""
+        day = SH2.next_day(now); return f" (next try: {_day(day)})" if day else f" (no try planned in the next {SH2.NEXT_DAYS} days)"
+    except Exception as x: log(f"the day of the next try could not be read for the silence card: {scrub(x)[:120]}", "WARN"); return ""
 def text(now, start, resumed):
     why, do = reason(now, start)
-    since = ("since you started the pipeline on " if resumed else "since ") + _day(start)
+    since = ("since you started the pipeline on " if resumed else "since ") + _day(start) + _next(now, start)      # before the reason: his phone cuts a long reason off, and the day with it
     why = why.rstrip(". ").replace(". ", "; ")      # one sentence: his phone shows the first two of a card - the reason, then what he can do
     return f"Nothing has gone public {since}: {why}. {do} The pipeline is running; this card closes by itself when a video goes out."
 

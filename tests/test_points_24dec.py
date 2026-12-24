@@ -26,7 +26,7 @@ def test_no_curve_is_no_number(monkeypatch, rows):
     monkeypatch.setattr(core, "FAKE", False); monkeypatch.setattr(PB, "gheaders", lambda: {}); monkeypatch.setattr(requests, "get", lambda u, **k: Ans(rows)); assert LIFE._points("v", T, 50.0, 30.0, T) == {}
 
 def test_the_turn_is_the_beat_the_story_names(monkeypatch):
-    monkeypatch.setattr(ST, "first_list", first_list); monkeypatch.setattr(ST, "cast", cast); assert len(ST.first_list()) == 16
+    monkeypatch.setattr(ST, "first_list", first_list); monkeypatch.setattr(ST, "cast", cast); assert len(ST.first_list()) == 18
     for st in ST.first_list(): k = st["mood"]["turn_beat"] or st["plant"]["pays"]; assert ST.turn_at(st) == round(sum(x["seconds"] for b in st["beats"][:k - 1] for x in b["shots"]) / ST.seconds(st), 4) and 0.4 < ST.turn_at(st) < 1, st["id"]
 
 def test_the_row_keeps_them_and_the_writer_reads_them(monkeypatch):

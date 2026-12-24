@@ -150,6 +150,16 @@ def record_adopted(film_id, vid):
             f"opens nothing it cannot check. You can look at it in YouTube Studio: https://studio.youtube.com/video/{vid}/edit", episode=film_id, tier="now", dedupe_key=key)
 
 
+def record_hand(film_id, vid, own=False):
+    """Row L36: the ONE private video that is this film on the channel; the release queue takes it instead of an upload. A person put it up, or (own) the pipeline did after its days were over."""
+    _put(film_id, "by_hand", "own" if own else "in", {"vid": str(vid)})
+
+
+def hand_vid(film_id):
+    """That video, or ""."""
+    rs = _rows(film_id, "by_hand"); return str(_ev(rs[-1]).get("vid") or "") if rs else ""
+
+
 def sent_digest(film_id, vid=""):
     """The digest of the newest cut sent; with `vid`, only a row of that very video is read (K2: Instagram's and Facebook's own rows never vouch for what is on
     YouTube; 24 Dec 2026: nor does a row that names none)."""
@@ -455,8 +465,11 @@ def youtube_refuses():
     return PUB.yt_account(unknown=YOUTUBE_MUTE)
 
 
+BY_HAND_WHY = "finished films wait to be put up by hand"
+
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
+    if why == BY_HAND_WHY: return "by_hand"
     if why == felt_lock(): return "scene_not_felt"
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith((YOUTUBE_WHY, YOUTUBE_MUTE)) else "judge_void"
 
@@ -491,6 +504,8 @@ def may_start(kind, now=None, form=None):
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
+    from whatifs import shorts2 as SH
+    if SH.hand_full(): return False, BY_HAND_WHY      # row B22: no card, the film's own card stands
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == SETFILM:                                                 # the long film of a set (23 Dec 2026): its own judge and its own proof; every other long film is asked below, as before
@@ -601,11 +616,12 @@ def _trial(row):
 def waiting(now=None):
     """Made-not-public films with no verdict, never his refusals: Shorts that wait at the door or for his Approve, long videos held for want of a
     pass or waiting for his Approve. [(film id, kind, path or None)]."""
+    from whatifs import shorts2 as SH
     st = store(); out = []
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
         if r.get("kind") not in ("short", SETFILM) or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
-        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r)) and verdict(sid)[0] == "void": out.append((sid, r["kind"], None))
+        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r) or s == SH.HAND_WAITS) and verdict(sid)[0] == "void": out.append((sid, r["kind"], None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
         if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue
@@ -649,6 +665,14 @@ def _set_failed(sid):
     except Exception as x: log(f"set film {sid}: the judge said no, but its row or its line was not written ({scrub(x)[:120]})", "WARN", sid)
 
 
+def _mended(sid, ev):
+    """The new file of a story film whose one fault was mended after the judge's no (storyrun.again); "" for every other film. Never raises: the no stands then."""
+    try:
+        from whatifs import storyrun as STR
+        return STR.again(sid, (ev or {}).get("why") or "")
+    except Exception as x: log(f"Short {sid} was not mended after the judge's no ({scrub(x)[:160]})", "WARN", sid); return ""
+
+
 def sweep(now=None, paused=False, only=""):
     """Every tick (paused: only the stamp): nothing while the judge is not ready (those hours never count). Ready: every waiting film is judged ONCE (its verdict
     recorded; a pass goes out by the door, a fail is owed) and, while the judge gives none, its judged hours grow; past CARD_OLD_DAYS x 24 it is
@@ -668,6 +692,11 @@ def sweep(now=None, paused=False, only=""):
         if fn:
             try: status, ev = fn(fid, kind, path)
             except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
+            if status == "fail" and kind == "short" and (new := _mended(fid, ev)):      # the desk, 24 Dec 2026: one thing that can be mended is mended once and judged again, before a paid film is given up
+                first = str((ev or {}).get("why") or "")
+                try: status, ev = fn(fid, kind, new)
+                except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
+                ev = dict(ev or {}, first_no=first)
             if status in ("pass", "fail"):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
                 if status == "fail" and kind == "short": _not_passed(fid, now)

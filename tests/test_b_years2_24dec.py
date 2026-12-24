@@ -1,6 +1,6 @@
 """24 Dec 2026, the years without a session, second list (NOTES/HELP_DESK/CODEX_15_24DEC.md 7, 8, 9 and BUILD_LIST A16): the dollar's rate, an empty Claude balance, an upload that did not get through, what is left of the
 month's free Google credit. Offline, no keys."""
-import datetime as dt, json, re, sys
+import datetime as dt, json, re, sys, zipfile
 import pytest, time_machine
 from tests.test_v12_drift import _FakeKV
 from whatifs import core, dash as D, governor as G, manage as MG, models as M, unwatched as UNW
@@ -26,7 +26,8 @@ LATE = dt.datetime(2027, 1, 29, 6, 0, tzinfo=dt.timezone.utc)
 @pytest.fixture
 def ultra(setting, monkeypatch, pics, eye):
     """29 January 2027, Google AI Ultra on, claimed and seen on Google's bill: Rs 4,680, of which Rs 1,000 are used and no film of the month waits. bought = what the bought picture maker was asked."""
-    for k, v in (("STORY_ON", "TRUE"), ("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"), ("GOOGLE_CREDIT_PAUSED", ""), ("USD_INR", "117")): setting(k, v)
+    assert core.S("ULTRA_AHEAD_ON", bool) is False, "it ships off"
+    for k, v in (("ULTRA_AHEAD_ON", "TRUE"), ("STORY_ON", "TRUE"), ("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GOOGLE_CREDIT_PROVEN_AT", "2027-01-05T06:00:00Z"), ("GOOGLE_CREDIT_PAUSED", ""), ("USD_INR", "117")): setting(k, v)
     core.store().append("Cost_Log", [{"ts": "2027-01-10T08:00:00Z", "episode_id": "SH1", "item": "image", "provider": "google", "inr": 1000, "cid": "g1"}]); _next_job()
     monkeypatch.setattr(G, "_shorts_owed", lambda now, made, count=None: owed[0]); monkeypatch.setattr(PP, "_draft", lambda force, check: "no" if check else {"ok": True, "due": False}); monkeypatch.setattr(ST, "ahead_due", lambda now=None: False)
     owed, bought = [0], []
@@ -60,10 +61,11 @@ def test_nothing_is_drawn_when(ultra, setting, monkeypatch, why):
 
 def test_a_try_that_brings_nothing_rests_until_tomorrow_and_costs_no_film_its_start(ultra, monkeypatch):
     _owed, bought = ultra; monkeypatch.setattr(SP, "StandIn", lambda ep, wd: bought.append(Maker("stand-in", wd, gone={"pictures"})) or bought[-1])
+    from whatifs import publish as PUB; kept, up = [], PUB.drive_upload; monkeypatch.setattr(PUB, "drive_upload", lambda z, *a, **k: kept.append(zipfile.ZipFile(z).namelist()) or up(z, *a, **k))
     with _at(LATE): assert PP.run()["pictures"] == 0 and bought[-1].closed == 1
     with _at(LATE + 2 * H): assert PP.run(check_only=True) == "no"
     with _at(LATE + DAY): assert PP.run(check_only=True) == "yes"
-    assert ST.rows("paid") == []
+    assert len(ST.rows("paid")) == len(kept) == 1 and [x for x in kept[0] if x.startswith("sheet_")] and all(x.startswith("sheet_") or x.endswith(".json") for x in kept[0]), kept      # the hunt (24 Dec 2026): the figures' sheets were paid before the pictures failed: they wait for the next try, and nothing else
 
 
 def test_it_may_spend_what_pictures_cost_and_nothing_of_the_clips(setting):

@@ -11,6 +11,7 @@ RULE = "If your grandmother could taste every lie, what would you do first?"
 
 def said(q): return ST.read(dict(copy.deepcopy(RAW), own_question=q))["own_question"]
 def kept(q, sid="SH1"): ST.keep(ST.read(dict(copy.deepcopy(RAW), own_question=q)), sid)
+ASK = "\n" + LAD.INVITE      # under every story, since the writer is asked to name the comment a story came from (row B20)
 def row(**k): return dict({"id": "SH1", "hook": "story", "premise": "What if your grandmother could taste every lie?", "title": "x"}, **k)
 def special(**k): return dict({"id": "SH1", "kind": "short", "slate": "story:tea", "title": RAW["title"], "script": "Your grandmother tastes your lies.\nYou lie to her."}, **k)
 
@@ -39,10 +40,10 @@ def test_the_rewrite_keeps_the_drafts_question_when_it_hands_in_none(monkeypatch
 
 # ---------------------------------------------------------------- where it stands
 def test_the_first_comment_is_the_films_own_question_else_the_rule_of_before():
-    assert LAD.own_text(row()) == RULE; kept(Q)
-    assert LAD.own_text(row()) == Q and LAD.own_text(row(), "https://youtu.be/L") == Q + "\n\nFull story: https://youtu.be/L"
-    assert LAD.own_text(row(id="SH2")) == RULE                                                     # another film's question is never taken
-    core.store().update("Stories", "short_id", "SH1", {"json": json.dumps(dict(json.loads(core.store().rows("Stories")[0]["json"]), own_question="Subscribe, grandmother?"))}); assert LAD.own_text(row()) == RULE      # the tab was changed by hand
+    assert LAD.own_text(row()) == RULE + ASK; kept(Q)
+    assert LAD.own_text(row()) == Q + ASK and LAD.own_text(row(), "https://youtu.be/L") == Q + ASK + "\n\nFull story: https://youtu.be/L"
+    assert LAD.own_text(row(id="SH2")) == RULE + ASK                                                     # another film's question is never taken
+    core.store().update("Stories", "short_id", "SH1", {"json": json.dumps(dict(json.loads(core.store().rows("Stories")[0]["json"]), own_question="Subscribe, grandmother?"))}); assert LAD.own_text(row()) == RULE + ASK      # the tab was changed by hand
 
 def test_no_other_short_reads_the_stories(monkeypatch):
     monkeypatch.setattr(ST, "rows", lambda *a: pytest.fail("a Short that is no story read the tab Stories")); assert LAD.own_text(row(hook="pov")) == RULE
@@ -65,4 +66,4 @@ def test_the_first_five_have_theirs():
 @pytest.mark.parametrize("cell", ['{"title": "cut off he', "[1, 2]", '"a word"', "7", json.dumps({"own_question": Q}), json.dumps({"own_question": Q, "title": None, "plant": "x", "beats": 3})])
 def test_one_broken_cell_ends_nothing_the_rule_stands_and_the_next_short_has_its_own(cell):
     kept(Q); core.store().update("Stories", "short_id", "SH1", {"json": cell}); ST.keep(dict(ST.read(copy.deepcopy(RAW)), own_question=Q), "SH2")
-    assert LAD.own_text(row()) == RULE and LAD.own_text(row(id="SH2")) == Q and Q not in REL.texts(special())["instagram"]["caption"]
+    assert LAD.own_text(row()) == RULE + ASK and LAD.own_text(row(id="SH2")) == Q + ASK and Q not in REL.texts(special())["instagram"]["caption"]

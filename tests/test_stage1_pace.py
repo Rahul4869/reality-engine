@@ -38,14 +38,16 @@ def test_what_the_money_pays_is_spread_as_well(month):
 def test_a_cell_that_counts_more_films_than_days_is_still_one_a_day(month):
     ts = month(dt.datetime(2027, 1, 1, 0, tzinfo=U), 40); assert set(days(ts).values()) == {1} and len(ts) >= 29      # board row 5: no count of films speaks any more, one a day does
 
-def test_a_winners_follow_up_is_the_film_of_its_day(month, setting):
+def test_a_winners_follow_up_stands_beside_the_film_of_its_day(month, setting):
     t = dt.datetime(2027, 1, 5, 6, tzinfo=U); setting("SHORTS_PER_MONTH", "31"); core.store().append("Specials", [{"id": "BRK1", "kind": "short", "ts": core.iso(t), "status": "POSTED", "made": core.iso(t), "slate": "story:x"}])
+    assert SH.cadence(t + H(6))[0]; core.store().append("Specials", [{"id": "SH1", "kind": "short", "ts": core.iso(t + H(1)), "status": "POSTED", "made": core.iso(t + H(1)), "slate": "story:y"}])
     ok, why = SH.cadence(t + H(6)); assert not ok and "at most 1 a day" in why; assert SH.cadence(t + H(24))[0]
 
-def test_no_extra_follow_up_comes_on_a_day_that_has_its_film(setting, monkeypatch):
+def test_an_extra_follow_up_comes_on_a_day_that_has_its_film_and_no_second_one(setting, monkeypatch):
     t = dt.datetime(2027, 1, 5, 6, tzinfo=U); q = {"video_key": "SHW", "push": True}; core.store().append("Specials", [{"id": "SH1", "kind": "short", "ts": core.iso(t), "status": "POSTED", "made": core.iso(t), "slate": "story:x"}])
     monkeypatch.setattr(SH, "order_due", lambda now=None: None); monkeypatch.setattr(PU, "order_due", lambda now=None: q); monkeypatch.setattr(SH, "open_hit", lambda now=None: False)
-    setting("STORY_ON", "TRUE"); assert SH.extra_due(t + H(6)) is None and SH.extra_due(t + H(24)) == q; setting("STORY_ON", "FALSE"); assert SH.extra_due(t + H(6)) == q
+    setting("STORY_ON", "TRUE"); assert SH.extra_due(t + H(6)) == q; core.store().append("Specials", [{"id": "BRK1", "kind": "short", "ts": core.iso(t + H(6)), "status": "POSTED", "made": core.iso(t + H(6)), "slate": "story:y"}])
+    assert SH.extra_due(t + H(8)) is None and SH.extra_due(t + H(24)) == q; setting("STORY_ON", "FALSE"); assert SH.extra_due(t + H(6)) == q
 
 def test_the_money_is_shared_over_films_that_can_still_be_made(setting):
     setting("MAKEUP_ON", "TRUE"); setting("SHORTS_PER_MONTH", "23"); t = dt.datetime(2026, 12, 26, 6, tzinfo=U); setting("STORY_ON", "TRUE"); assert G._shorts_owed(t, 0, 18) == 6

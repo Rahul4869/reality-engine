@@ -78,6 +78,7 @@ TABLE = {
     "voice_trial": (DEADLINE, "Pick the Shorts' voice", "{labels}", FREE, "{default}"),
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
     "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
+    "post_film": (OPEN, "A film to post by hand", "post it with the YouTube app; the card holds every word to copy", FREE, "{default}"),
     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
     "clip_price": (DEADLINE, "A clip price changed", "{labels}", FREE, "{default}"),

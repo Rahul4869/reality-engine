@@ -1088,28 +1088,12 @@
    "sha256": "3d5ca5cb96d78cd57a9be1629e4187d3ea9e7915dde517b800cc475d9e4ee4f1"
   },
   {
-   "name": "steps_stone",
-   "what": "footsteps on stone",
-   "maker": "DallasBass",
-   "from": "freesound.org sound 258004",
-   "licence": "CC0 1.0",
-   "sha256": "aafcbd6b89c501c798379fcf158ae4772f163bef3b97f9e9fa31f0cfe153758a"
-  },
-  {
    "name": "steps_run",
    "what": "a person running on a street",
    "maker": "worthahep88",
    "from": "freesound.org sound 319225",
    "licence": "CC0 1.0",
    "sha256": "8607fd519633cd8ad791d61627cfbdb249dec2c05c804cffb6c7c53ca2e1c16c"
-  },
-  {
-   "name": "door_handle",
-   "what": "rattling a door handle",
-   "maker": "EpicWizard",
-   "from": "freesound.org sound 345312",
-   "licence": "CC0 1.0",
-   "sha256": "d0c501eff6f4597684ad1be8fb906b562a4d7512aa205ed6e6343492bb731493"
   },
   {
    "name": "clock_alarm",
@@ -1200,14 +1184,6 @@
    "sha256": "492c8e1de7dd61f9ff2d2baf98bb73463667c639a9590b6d219aba997f72e28c"
   },
   {
-   "name": "bus_door",
-   "what": "bus doors opening",
-   "maker": "13FPanska_Sychra_Petr",
-   "from": "freesound.org sound 379373",
-   "licence": "CC0 1.0",
-   "sha256": "a4625688e6c7db8f3f8ef5d89543f51b39dc027765da587f788396da242d5077"
-  },
-  {
    "name": "bell_shop",
    "what": "a shop door bell",
    "maker": "Atkom",
@@ -1222,14 +1198,6 @@
    "from": "freesound.org sound 243519",
    "licence": "CC0 1.0",
    "sha256": "257e8be3f13909100d55a3b42d0d03a0a11055f99d1df41e2ed614af9818ba01"
-  },
-  {
-   "name": "ice_crack",
-   "what": "ice cracking",
-   "maker": "JarredGibb",
-   "from": "freesound.org sound 263920",
-   "licence": "CC0 1.0",
-   "sha256": "e168fb9dab36d10198fce34a7aeddb473333b88697993358143969f4219741c4"
   },
   {
    "name": "dog_bark",
@@ -1248,30 +1216,6 @@
    "sha256": "92c953f0c71d1d5b2ec5b7a54e29df0c2ffc9a8ab3c5712783e8e5723dafb2d1"
   },
   {
-   "name": "owl",
-   "what": "an owl hooting",
-   "maker": "gfrog",
-   "from": "freesound.org sound 157870",
-   "licence": "CC0 1.0",
-   "sha256": "1ddf07112ede03d99bc2588f8bbc9120292365f81676660e9d1c7a67b418486c"
-  },
-  {
-   "name": "sheep",
-   "what": "a sheep bleating",
-   "maker": "EduFigg",
-   "from": "freesound.org sound 266688",
-   "licence": "CC0 1.0",
-   "sha256": "2ca0dbad2a317269f226883c670c57c7f1beab2eeb161f5d6f052f99feff6ccf"
-  },
-  {
-   "name": "frog",
-   "what": "a frog croaking",
-   "maker": "macdaddyno1",
-   "from": "freesound.org sound 396993",
-   "licence": "CC0 1.0",
-   "sha256": "b395f541adeb2e13400b6044a0b57e3f82d141b25628bf915a8e9fc46caa192e"
-  },
-  {
    "name": "kitchen",
    "place": true,
    "what": "kitchen with a humming fridge",
@@ -1281,33 +1225,6 @@
    "sha256": "5f03c8586fbe7cb559c10127bc364a9a59c302ab32768dd00bde9d848be91e5b"
   },
   {
-   "name": "boat",
-   "place": true,
-   "what": "small boat on water",
-   "maker": "freesoundjon01",
-   "from": "freesound.org sound 321255",
-   "licence": "CC0 1.0",
-   "sha256": "3165f7a5258ef5235f26ed9c6cef6b5c4c050f8f6171c20e4b1cf7a85f13bf62"
-  },
-  {
-   "name": "meadow",
-   "place": true,
-   "what": "summer meadow with crickets and bees",
-   "maker": "Adam_N",
-   "from": "freesound.org sound 164488",
-   "licence": "CC0 1.0",
-   "sha256": "cc1508dbca1519780bf2e1275f1bf683aa14837ca471efabd388628a67b01956"
-  },
-  {
-   "name": "church",
-   "place": true,
-   "what": "inside a large church",
-   "maker": "suonidigenova",
-   "from": "freesound.org sound 55033",
-   "licence": "CC0 1.0",
-   "sha256": "f2fc957a7108378b05e45921e0e5c98e17e2b5c9fad37f74e48bd277edddfa05"
-  },
-  {
    "name": "fireplace",
    "place": true,
    "what": "fireplace crackling",
@@ -1315,14 +1232,6 @@
    "from": "freesound.org sound 434026",
    "licence": "CC0 1.0",
    "sha256": "7ab003fcc1b88492008ea0bdf0977355973d754d4d606773d60113a5cd512cea"
-  },
-  {
-   "name": "hiccup",
-   "what": "a hiccup",
-   "maker": "UncleSigmund",
-   "from": "freesound.org sound 38615",
-   "licence": "CC0 1.0",
-   "sha256": "7ea214553000c14b2cfb6a285a9ba923772567824abcbb2fd5b0411746842492"
   },
   {
    "name": "steps_gravel",
@@ -1349,14 +1258,6 @@
    "sha256": "06834d9cbe5937d9873d15db4833276b46cd951473d8f3930a08608581b80099"
   },
   {
-   "name": "washing_machine",
-   "what": "a washing machine spinning",
-   "maker": "higginsdj",
-   "from": "freesound.org sound 94291",
-   "licence": "CC0 1.0",
-   "sha256": "61f7474be56ba053dc038e501ba0d2a4ba935b35b061548c7fc316a2774bf87e"
-  },
-  {
    "name": "coffee_pour",
    "what": "coffee poured into a cup",
    "maker": "theneedle.tv",
@@ -1365,29 +1266,12 @@
    "sha256": "5bd904210884da6704d26d950309be27f4653e8afc648e3de7832f87dc1d2e69"
   },
   {
-   "name": "fridge_open",
-   "what": "a fridge door opening",
-   "maker": "sethlind",
-   "from": "freesound.org sound 265024",
-   "licence": "CC0 1.0",
-   "sha256": "a3d3e17fcdf385819f5c1aa4d4d0929a6766b4badb61eaf5e7834711f9d2d548"
-  },
-  {
    "name": "paper_crumple",
    "what": "crumpling paper",
    "maker": "DigPro120",
    "from": "freesound.org sound 394840",
    "licence": "CC0 1.0",
    "sha256": "ddc6de7e3fcba07e8057fa4ae04439a2c7219e61be35e101e381a124c912c37c"
-  },
-  {
-   "name": "box_open",
-   "what": "opening a cardboard box",
-   "maker": "newagesoup",
-   "from": "freesound.org sound 364739",
-   "licence": "CC0 1.0",
-   "sha256": "463098088af58d2eda8f751126b183e01d87ab4c7bb49b88bb1f6f1d8b30453c",
-   "level": 0.6
   },
   {
    "name": "bicycle_bell",
@@ -1415,14 +1299,6 @@
    "level": 0.6
   },
   {
-   "name": "tram_bell",
-   "what": "a tram bell",
-   "maker": "NickPeeters",
-   "from": "freesound.org sound 84972",
-   "licence": "CC0 1.0",
-   "sha256": "ba37864c5f3a2fcff5e27b1447a111f94759590391dcd9962b8617a64de1c9f2"
-  },
-  {
    "name": "bell_school",
    "what": "a school bell",
    "maker": "WebbFilmsUK",
@@ -1431,28 +1307,12 @@
    "sha256": "e8418b63718c0c753598b00b17e7e938a0fe0861b0fefefc0933367ce350b3fa"
   },
   {
-   "name": "drip_cave",
-   "what": "water drops echoing in a cave",
-   "maker": "eeriedescence",
-   "from": "freesound.org sound 419741",
-   "licence": "CC0 1.0",
-   "sha256": "761554d8e60e9e5292d42dba31262d1d9c2e24bcd4c0f609e9f0ceea1b67daf9"
-  },
-  {
    "name": "dog_bark_big",
    "what": "a big dog barking",
    "maker": "ivolipa",
    "from": "freesound.org sound 332173",
    "licence": "CC0 1.0",
    "sha256": "7efed26ad8e0ae43886de0837baedba728870648971c31562646a92b5b87d9e6"
-  },
-  {
-   "name": "cat_purr",
-   "what": "a cat purring",
-   "maker": "Snapper4298",
-   "from": "freesound.org sound 255588",
-   "licence": "CC0 1.0",
-   "sha256": "21c416c998f1d2fbcb0673a4bc21470812076a1af520a1059f944937a697007d"
   },
   {
    "name": "duck",
@@ -1488,24 +1348,6 @@
    "sha256": "84e88e01811ed57255ab42cb517ddbedf9702342696dcf9cf524a27e241644ad"
   },
   {
-   "name": "harbour",
-   "place": true,
-   "what": "harbour with gulls",
-   "maker": "toiletrolltube",
-   "from": "freesound.org sound 174899",
-   "licence": "CC0 1.0",
-   "sha256": "4c6b2d605a80c3b845a030e36f4d791d209833c098996b83389f7f4678b95f42"
-  },
-  {
-   "name": "farm",
-   "place": true,
-   "what": "farm with hens and cows",
-   "maker": "musicradiocreative",
-   "from": "freesound.org sound 197103",
-   "licence": "CC0 1.0",
-   "sha256": "7856b6f78cb9cef1fe3c1246d0e5f692df8758f7ef78ebeadd1d25f1fc517945"
-  },
-  {
    "name": "motorway",
    "place": true,
    "what": "motorway",
@@ -1513,14 +1355,6 @@
    "from": "freesound.org sound 337635",
    "licence": "CC0 1.0",
    "sha256": "9b8b63523436b59bec9e5389a175b558eaeafd91a1ea028924240e674602e97d"
-  },
-  {
-   "name": "man_scream",
-   "what": "a man screaming in fright",
-   "maker": "DigitalDominic",
-   "from": "freesound.org sound 175385",
-   "licence": "CC0 1.0",
-   "sha256": "c4f90d46291edb09a3ef6af459937099cf31e068b4135543eb54faf9467e8f84"
   },
   {
    "name": "applause_big",
@@ -1531,36 +1365,12 @@
    "sha256": "e604163af778bf0a3698a3a4d35936b891b0151ba92dcc9856e1b7ffeeb5604c"
   },
   {
-   "name": "burp",
-   "what": "a loud burp",
-   "maker": "tehteho",
-   "from": "freesound.org sound 399762",
-   "licence": "CC0 1.0",
-   "sha256": "690dc6fe4ef113aa3907deab153f28eed736b44f6a12d6f6f55b25565ed4c23c"
-  },
-  {
-   "name": "slurp",
-   "what": "slurping a drink",
-   "maker": "bdunis4",
-   "from": "freesound.org sound 271456",
-   "licence": "CC0 1.0",
-   "sha256": "5155dd1b6885b9c070bcdde01ac4afb47668721b91a6506bf37bb0f6cb681953"
-  },
-  {
    "name": "steps_grass",
    "what": "footsteps on grass",
    "maker": "Shadowedhunter",
    "from": "freesound.org sound 155920",
    "licence": "CC0 1.0",
    "sha256": "b4dd9e84f498f638c154832c3ee18ef1594e4cb4a98372fee351ef87c67b51f7"
-  },
-  {
-   "name": "clock_strike",
-   "what": "a grandfather clock striking",
-   "maker": "mawiks",
-   "from": "freesound.org sound 54636",
-   "licence": "CC0 1.0",
-   "sha256": "84a736ff172a09ec1e306769a9e1902ea7092cef104f94ab584de98837b8418b"
   },
   {
    "name": "fan",
@@ -1578,22 +1388,6 @@
    "from": "freesound.org sound 343531",
    "licence": "CC0 1.0",
    "sha256": "ea49df04d796aba5dcbdfccccdecc6a5e42aabe595917d838a9ec5d2060647ed"
-  },
-  {
-   "name": "pan_hit",
-   "what": "a frying pan being hit",
-   "maker": "fryzu82",
-   "from": "freesound.org sound 142329",
-   "licence": "CC0 1.0",
-   "sha256": "5e3d66d7de99a69f75bd860d5c680523a64b65aaf2b2a8c3bf9be80589f741be"
-  },
-  {
-   "name": "oven_door",
-   "what": "an oven door closing",
-   "maker": "rpew1",
-   "from": "freesound.org sound 108469",
-   "licence": "CC0 1.0",
-   "sha256": "40129e5590479b766dfd3e558e3ecd78885e64c64b65c454b1b8e96b7119ee93"
   },
   {
    "name": "typewriter",
@@ -1667,14 +1461,6 @@
    "from": "freesound.org sound 425488",
    "licence": "CC0 1.0",
    "sha256": "ae7715477beb2667050b4785f2c1a3b83bc895f41e3d2a885e2af953708d5b72"
-  },
-  {
-   "name": "pig",
-   "what": "a pig grunting",
-   "maker": "JarredGibb",
-   "from": "freesound.org sound 233173",
-   "licence": "CC0 1.0",
-   "sha256": "a9ed5be5559d4e6492a73c995402bc99bdc421fb7894e36e9269f5f394568cb1"
   },
   {
    "name": "fly",
@@ -1761,22 +1547,6 @@
    "sha256": "0175cdd82112e2266c7ec83956e9f0a45a9f280e4531a9322694aea8f99f0b5a"
   },
   {
-   "name": "blender",
-   "what": "a kitchen blender",
-   "maker": "DimitrisM",
-   "from": "freesound.org sound 347682",
-   "licence": "CC0 1.0",
-   "sha256": "418c69134908f5d585f3683cc39d62bb8e212c7fc71306bdda940140b006c44c"
-  },
-  {
-   "name": "coins",
-   "what": "coins jingling",
-   "maker": "severaltimes",
-   "from": "freesound.org sound 173989",
-   "licence": "CC0 1.0",
-   "sha256": "545f5f80fbe41f424e692f0d2792cdcf6744bdd3d50a92f14a957fb9b0af7c35"
-  },
-  {
    "name": "beep",
    "what": "a single electronic beep",
    "maker": "AlaskaRobotics",
@@ -1801,52 +1571,12 @@
    "sha256": "c484115f49ab2b57cf366cafdfa23983655d433adb28f3d9209248d0114fb86a"
   },
   {
-   "name": "church_bells",
-   "what": "church bells ringing",
-   "maker": "freemaster2",
-   "from": "freesound.org sound 402382",
-   "licence": "CC0 1.0",
-   "sha256": "a0b58a8815ac0627f361fa206244001a744aba5b30c850d71ab9f6611b050233"
-  },
-  {
    "name": "stone_in_water",
    "what": "a stone thrown into water",
    "maker": "13GPanska_Kubinova_Karolina",
    "from": "freesound.org sound 378262",
    "licence": "CC0 1.0",
    "sha256": "e3707264ad86a853973af560689865ec508c38d37b7acd386ac21d7debe701f7"
-  },
-  {
-   "name": "dog_pant",
-   "what": "a dog panting",
-   "maker": "Camilo_Vargas13",
-   "from": "freesound.org sound 429805",
-   "licence": "CC0 1.0",
-   "sha256": "06991ae050db17707ccca73de62c9f3108c992224b29ea789e11aa2f181e1df6"
-  },
-  {
-   "name": "bird_song",
-   "what": "a bird singing",
-   "maker": "waxsocks",
-   "from": "freesound.org sound 397061",
-   "licence": "CC0 1.0",
-   "sha256": "d03e71370da95c3107705810173efe08e37aba9e9a418b35a33ea31bc30362fe"
-  },
-  {
-   "name": "hen",
-   "what": "a hen clucking",
-   "maker": "musicradiocreative",
-   "from": "freesound.org sound 197103",
-   "licence": "CC0 1.0",
-   "sha256": "f642646638c41f528b75df3bee71b6929b5781d489943e5e89d6a32576caef25"
-  },
-  {
-   "name": "mosquito",
-   "what": "a mosquito whining",
-   "maker": "Zywx",
-   "from": "freesound.org sound 188708",
-   "licence": "CC0 1.0",
-   "sha256": "61f2b4ddab55075f6b390645daeadf60d007519f794a7621cd26d53243f8287f"
   },
   {
    "name": "storm_sea",
@@ -1892,28 +1622,12 @@
    "sha256": "ed4069be95ffb6bd9dd0839cee3157112cc105f247492deb6d22178bf875d0e7"
   },
   {
-   "name": "bite_apple",
-   "what": "biting into an apple",
-   "maker": "bbrocer",
-   "from": "freesound.org sound 382650",
-   "licence": "CC0 1.0",
-   "sha256": "c29d8379acf0b297d430327327067f1f1650e0b8d3567a1346fdfcf5e83027e7"
-  },
-  {
    "name": "grunt_effort",
    "what": "a man grunting with effort",
    "maker": "jlaclare",
    "from": "freesound.org sound 329908",
    "licence": "CC0 1.0",
    "sha256": "72990b01de42647c2cf131bc1c1d22b516d38645e966304176d00866086dc2af"
-  },
-  {
-   "name": "steps_leaves",
-   "what": "footsteps in dry leaves",
-   "maker": "markbolden",
-   "from": "freesound.org sound 421791",
-   "licence": "CC0 1.0",
-   "sha256": "fd9a6feeaee6f0f97bd63ba14be7b77fb7fb20f7657c2ec70bb9ae71f22530d8"
   },
   {
    "name": "garage_door",
@@ -1946,47 +1660,6 @@
    "from": "freesound.org sound 353124",
    "licence": "CC0 1.0",
    "sha256": "56f148e464f53ebe948c6e81174d811a983d9d77e4df8f1a7c36af7579c884c5"
-  },
-  {
-   "name": "stir_cup",
-   "what": "a spoon stirring a cup",
-   "maker": "keweldog",
-   "from": "freesound.org sound 181716",
-   "licence": "CC0 1.0",
-   "sha256": "a7ae2129cf60c3425a41f9dcfc55af74bad87457bd068d95fad257b466740041"
-  },
-  {
-   "name": "coin_spin",
-   "what": "a coin spinning on a table",
-   "maker": "janbezouska",
-   "from": "freesound.org sound 386452",
-   "licence": "CC0 1.0",
-   "sha256": "9735ff66aa8ae530809640428633a15b82a6e96b0f2667b8d111f147e19625ef"
-  },
-  {
-   "name": "shuffle",
-   "what": "shuffling cards",
-   "maker": "DavidFrbr",
-   "from": "freesound.org sound 327515",
-   "licence": "CC0 1.0",
-   "sha256": "bd2ec49d1a5936daeb3f9e3370800e860cd3211a26cd592f42687515c1f8d8b2",
-   "level": 0.6
-  },
-  {
-   "name": "balloon_pop",
-   "what": "a balloon popping",
-   "maker": "Gniffelbaf",
-   "from": "freesound.org sound 82109",
-   "licence": "CC0 1.0",
-   "sha256": "cccffc8b31ad44951fd8115518d88aefb96b317322d5b24b292f03b28ef43909"
-  },
-  {
-   "name": "phone_vibrate",
-   "what": "a phone vibrating on a table",
-   "maker": "jazbavac",
-   "from": "freesound.org sound 184441",
-   "licence": "CC0 1.0",
-   "sha256": "f8da7a559bb4503b21589a577a62357cdba5e12f667644d4e8fb1895965bc474"
   },
   {
    "name": "error_beep",
@@ -2153,14 +1826,6 @@
    "sha256": "e36b3392b5adea34bc3ba975079f6ba4071247247452219391e7f29417c27f5c"
   },
   {
-   "name": "drawer",
-   "what": "a drawer opening",
-   "maker": "leanemac",
-   "from": "freesound.org sound 366113",
-   "licence": "CC0 1.0",
-   "sha256": "aab79f6f090749e66ca79969f93c5bbb5cf07dec7b43d87b5f4f2c5f2a052e73"
-  },
-  {
    "name": "bath_fill",
    "what": "a bathtub filling",
    "maker": "wrenshep098",
@@ -2186,36 +1851,12 @@
    "sha256": "4734f79c5542764981e274396e58ad71768b1aebaed6343d4dbe59d75c44d564"
   },
   {
-   "name": "popcorn",
-   "what": "popcorn popping",
-   "maker": "ianslattery",
-   "from": "freesound.org sound 168861",
-   "licence": "CC0 1.0",
-   "sha256": "00d580262865763b527746d12bdb3126b45d67d50d302a23a142c89b9fbd3008"
-  },
-  {
-   "name": "pencil_write",
-   "what": "writing with a pencil",
-   "maker": "asuli513",
-   "from": "freesound.org sound 270360",
-   "licence": "CC0 1.0",
-   "sha256": "e08b7874d12ff19e59076e3b05482f47d51ad4445acd375815ce34a5c17ad136"
-  },
-  {
    "name": "coin_drop",
    "what": "a coin dropped on stone",
    "maker": "VSokorelos",
    "from": "freesound.org sound 346168",
    "licence": "CC0 1.0",
    "sha256": "c3a2624c906b17dd815fe6286846d5bb43477d33cfcc5ad597264adb0adf69db"
-  },
-  {
-   "name": "ball_kick",
-   "what": "kicking a football",
-   "maker": "shakaharu",
-   "from": "freesound.org sound 88499",
-   "licence": "CC0 1.0",
-   "sha256": "9aea4ea7a92d52e9bd61cbdeb133c3c5337908f6b5a8fcb5f21e17895400dc0b"
   },
   {
    "name": "balloon_squeak",
@@ -2240,22 +1881,6 @@
    "from": "freesound.org sound 406235",
    "licence": "CC0 1.0",
    "sha256": "ccb6663717380fa1f5de4c58011673de60323a5f03e89ef213d1afd7615f3e3a"
-  },
-  {
-   "name": "radio_static",
-   "what": "radio static",
-   "maker": "musicvision31",
-   "from": "freesound.org sound 431770",
-   "licence": "CC0 1.0",
-   "sha256": "75e47d8433de34244c4dfad121eafbef60858346fdb4be5b94937f7d4b449e7f"
-  },
-  {
-   "name": "car_alarm",
-   "what": "a car alarm",
-   "maker": "sebbas414",
-   "from": "freesound.org sound 392881",
-   "licence": "CC0 1.0",
-   "sha256": "8f7216146e8d0782c18de297cc022729b3bee224e7173269d6af8bb12d2bdb7a"
   },
   {
    "name": "motorbike",
@@ -2290,37 +1915,12 @@
    "sha256": "64ccaebde4afe05512b0ff2060c2c8a261005ab2161848d65beca5c7518e067f"
   },
   {
-   "name": "fire_whoosh",
-   "what": "a flame bursting up",
-   "maker": "ken788",
-   "from": "freesound.org sound 386751",
-   "licence": "CC0 1.0",
-   "sha256": "45cd03204cb091dc21f8b239c27627744a1ebb974dd778cf8b99b5835e18a411"
-  },
-  {
    "name": "dog_growl",
    "what": "a dog growling",
    "maker": "strongbot",
    "from": "freesound.org sound 341090",
    "licence": "CC0 1.0",
    "sha256": "839f70831f73d3d94e31dc1435f595f288923c6a617c8bd5078bd19a4d5053b9"
-  },
-  {
-   "name": "bird_wings",
-   "what": "a bird flapping its wings",
-   "maker": "Adam_N",
-   "from": "freesound.org sound 330964",
-   "licence": "CC0 1.0",
-   "sha256": "eefe483ee94c7d08f68523115fc6230d1f59dcbe37505e914938aca926b377f1",
-   "level": 0.6
-  },
-  {
-   "name": "elephant",
-   "what": "an elephant trumpeting",
-   "maker": "benjaminharveydesign",
-   "from": "freesound.org sound 350415",
-   "licence": "CC0 1.0",
-   "sha256": "c36f39ebaa44d9ed53edeed7d3dce0a7b34f486fd5f35d2d02c4a83626215f2c"
   },
   {
    "name": "classroom",
@@ -2341,24 +1941,6 @@
    "sha256": "7d4787d00140c3909b97e066316277708e0de1abe2625d85c9f2ffe9bda14b3c"
   },
   {
-   "name": "rain_street",
-   "place": true,
-   "what": "rain on a street",
-   "maker": "mrtunes",
-   "from": "freesound.org sound 21847",
-   "licence": "CC0 1.0",
-   "sha256": "fa5e1dc7613c404af955c7060f52eea9ec96c01d587d1f266c9bccdb17dee263"
-  },
-  {
-   "name": "building_site",
-   "place": true,
-   "what": "building site",
-   "maker": "ivolipa",
-   "from": "freesound.org sound 337096",
-   "licence": "CC0 1.0",
-   "sha256": "cb0e2465b8ecb8b14e370b96fa282618fd365be50b73e252da115bc45f44c654"
-  },
-  {
    "name": "old_man_laugh",
    "what": "an old man chuckling",
    "maker": "sqeeeek",
@@ -2375,14 +1957,6 @@
    "sha256": "79273da25efc4ba0c212ff894c74965ec00417470046778d43ca544f54e58592"
   },
   {
-   "name": "slap",
-   "what": "a slap on skin",
-   "maker": "BuddyGuyTrask",
-   "from": "freesound.org sound 326954",
-   "licence": "CC0 1.0",
-   "sha256": "c90c8cee4220c8c7ca8757e99b88e5b348adc0d4f92d9d106c904242e970f37a"
-  },
-  {
    "name": "steps_slippers",
    "what": "slippers shuffling",
    "maker": "sturmankin",
@@ -2396,7 +1970,7 @@
    "maker": "CastIronCarousel",
    "from": "freesound.org sound 216881",
    "licence": "CC0 1.0",
-   "sha256": "4fba035f6f69cddf1deeb73c6ed58330aa472dcf4588c949efa0ed5b4d0121cd"
+   "sha256": "6b3751df23e7f5af70cb98aae29ca4b7db4e7702c131a1946f6254761e982c8d"
   },
   {
    "name": "cupboard",
@@ -2415,44 +1989,12 @@
    "sha256": "88506595833059d74d84b7d64c8bf6b032ad05b0c38b0b037218a40962ad72f4"
   },
   {
-   "name": "zip",
-   "what": "a zipper",
-   "maker": "Jonnyhoff91",
-   "from": "freesound.org sound 187264",
-   "licence": "CC0 1.0",
-   "sha256": "e82f879a703d160cfd3f3ae28e54ef721d26f97373e775defe2602afc270b607"
-  },
-  {
-   "name": "egg_crack",
-   "what": "an egg being cracked",
-   "maker": "13FPanska_Cerny_Jan",
-   "from": "freesound.org sound 379010",
-   "licence": "CC0 1.0",
-   "sha256": "f11f702ce145234d2d574e20b3678b965e4a2bc2fda8c68a40cc445cb8c46517"
-  },
-  {
-   "name": "match",
-   "what": "a match being struck",
-   "maker": "CarloVan19",
-   "from": "freesound.org sound 367318",
-   "licence": "CC0 1.0",
-   "sha256": "eefb101ab265616919c4070b1b7d407146e91a788c4ecbac201a42a776105029"
-  },
-  {
    "name": "marker",
    "what": "a marker on a whiteboard",
    "maker": "newagesoup",
    "from": "freesound.org sound 335936",
    "licence": "CC0 1.0",
    "sha256": "b5e59ca6fa4d2e3f440427e7982bf5cb72dea50103e92c1ae5ad45b8d510046a"
-  },
-  {
-   "name": "cash_register",
-   "what": "a cash register",
-   "maker": "guest",
-   "from": "freesound.org sound 351304",
-   "licence": "CC0 1.0",
-   "sha256": "79a2d17c56aa06e620fec3a56c113aebe78462b4149149f3126ff0828cace6f3"
   },
   {
    "name": "basketball_net",
@@ -2487,15 +2029,6 @@
    "sha256": "73d2f5ed21f8f062590497ed617601d4ac49280812f6d6613fd2895ee44783c1"
   },
   {
-   "name": "truck_pass",
-   "what": "a truck driving past",
-   "maker": "jberkuta14",
-   "from": "freesound.org sound 134898",
-   "licence": "CC0 1.0",
-   "sha256": "c089dde39e1ebd4c2f377e9f58da6ad8184c07bd5bbcda5e1d91fc88212f61cf",
-   "level": 0.6
-  },
-  {
    "name": "scooter",
    "what": "a scooter engine",
    "maker": "MarlonHJ",
@@ -2528,28 +2061,12 @@
    "sha256": "c9726145479b63d20787f06a5d91587b93d77017487ca6f087b083f47f9b4931"
   },
   {
-   "name": "dog_howl",
-   "what": "a dog howling",
-   "maker": "taure",
-   "from": "freesound.org sound 380156",
-   "licence": "CC0 1.0",
-   "sha256": "72be9bc3d491447bdbbce872d9908d32fcb28840b95606df6f92745dbe23c545"
-  },
-  {
    "name": "birds_take_off",
    "what": "a flock of birds taking off",
    "maker": "Douglas711",
    "from": "freesound.org sound 427369",
    "licence": "CC0 1.0",
    "sha256": "8946d57a412c6ae3c95966375dc3c5ffe6ecaddbbe5aabae0c20336df30b824e"
-  },
-  {
-   "name": "horse_neigh",
-   "what": "a horse neighing",
-   "maker": "felix.blume",
-   "from": "freesound.org sound 385947",
-   "licence": "CC0 1.0",
-   "sha256": "78edadc9ffda539bd51e5057885c8227aad915bf0ddfbf46a00617ec76fb7ffe"
   },
   {
    "name": "school_yard",
@@ -2568,24 +2085,6 @@
    "from": "freesound.org sound 352631",
    "licence": "CC0 1.0",
    "sha256": "3890c4e9955607d73e6dcbb46f1e4e7864306a401229abb4d59b9172cf2a7f71"
-  },
-  {
-   "name": "lake_night",
-   "place": true,
-   "what": "lake at night with frogs",
-   "maker": "Tito Lahaye",
-   "from": "freesound.org sound 323628",
-   "licence": "CC0 1.0",
-   "sha256": "9bc42ab65e2795fa358e6e10650ac6fbee4c7a0c48c2c4bf9da915692a75899c"
-  },
-  {
-   "name": "rain_window",
-   "place": true,
-   "what": "rain against a window",
-   "maker": "rippinclaws",
-   "from": "freesound.org sound 369398",
-   "licence": "CC0 1.0",
-   "sha256": "df6d7f679c9d3bbfc06115cfa2a3af3c97dc184de6d96c57238c7f91bfecfbc6"
   },
   {
    "name": "server_room",
@@ -2614,14 +2113,6 @@
    "level": 0.6
   },
   {
-   "name": "steps_metal",
-   "what": "footsteps on metal stairs",
-   "maker": "mariiao2",
-   "from": "freesound.org sound 240688",
-   "licence": "CC0 1.0",
-   "sha256": "b58da45799b39042fbbd8185b4afcf7b3aa2545b8298644118ffbf2e1d3daba0"
-  },
-  {
    "name": "door_knock",
    "what": "knocking on a door",
    "maker": "OTBTechno",
@@ -2638,22 +2129,6 @@
    "sha256": "cb0bbbf459dafa57615c3ab77fb53a3e5c38d5f918e0167da2af58199649d5bc"
   },
   {
-   "name": "velcro",
-   "what": "velcro ripping",
-   "maker": "EverydaySounds",
-   "from": "freesound.org sound 125063",
-   "licence": "CC0 1.0",
-   "sha256": "82fcb64136021a6d381448cc61592e5a048182ecc2fcd5a6126a6c20a08a1138"
-  },
-  {
-   "name": "glass_break",
-   "what": "a glass shattering on the floor",
-   "maker": "ngruber",
-   "from": "freesound.org sound 204777",
-   "licence": "CC0 1.0",
-   "sha256": "5f75920674cf2fe985984256aa4d66a6169228f766b34c93d2613ae5ddf127e4"
-  },
-  {
    "name": "chop",
    "what": "chopping vegetables",
    "maker": "SpliceSound",
@@ -2668,22 +2143,6 @@
    "from": "freesound.org sound 383765",
    "licence": "CC0 1.0",
    "sha256": "e05e2a150b620bdb9185dfbb2d4e75175dcd11859a5add2979e500b27266b758"
-  },
-  {
-   "name": "drill",
-   "what": "an electric drill",
-   "maker": "thedapperdan",
-   "from": "freesound.org sound 199929",
-   "licence": "CC0 1.0",
-   "sha256": "c40af7a1c816eb4482d30115e71c1f206ae6ad239a5e701637bb60f7c4cc4f71"
-  },
-  {
-   "name": "rubble",
-   "what": "stones and rubble falling",
-   "maker": "CkSned",
-   "from": "freesound.org sound 132929",
-   "licence": "CC0 1.0",
-   "sha256": "30000101f5078df239fba1066abd16952970de1622ee569478b4bd67e799b85f"
   },
   {
    "name": "phone_dial",
@@ -2726,30 +2185,6 @@
    "sha256": "4d5bef4a17e43b71827ed0f0c942b0fdb09679ed64cb9685f384bb03be2c66b6"
   },
   {
-   "name": "pigeon_coo",
-   "what": "a pigeon cooing",
-   "maker": "squashy555",
-   "from": "freesound.org sound 319512",
-   "licence": "CC0 1.0",
-   "sha256": "9590895bc9189e8b973207cf76206f0dbc7fe687d5b88d7552b58de8264f5354"
-  },
-  {
-   "name": "horse_gallop",
-   "what": "a horse galloping",
-   "maker": "kupper",
-   "from": "freesound.org sound 23500",
-   "licence": "CC0 1.0",
-   "sha256": "c964a1aacb95a164ff16c0b18da3e97ce7b02a8dfd625f4728cf120dec6822c6"
-  },
-  {
-   "name": "wolf",
-   "what": "a wolf howling",
-   "maker": "taure",
-   "from": "freesound.org sound 380156",
-   "licence": "CC0 1.0",
-   "sha256": "7a73620afd78bbc2b99f26d29f375da16ec02e3d64ffa22dacd3cbcffda71918"
-  },
-  {
    "name": "metro",
    "place": true,
    "what": "inside an underground train",
@@ -2759,15 +2194,6 @@
    "sha256": "8a063e0f62e4588f3eca215ff4527be4165e29707f4587454a066958aa56e638"
   },
   {
-   "name": "forest",
-   "place": true,
-   "what": "forest with birds",
-   "maker": "Inkahootz81",
-   "from": "freesound.org sound 388725",
-   "licence": "CC0 1.0",
-   "sha256": "9968de6cf3da210c1734a2b80a621726354fc1e434928bf6952bd18d45bbc35b"
-  },
-  {
    "name": "rain_roof",
    "place": true,
    "what": "rain on a tin roof",
@@ -2775,15 +2201,6 @@
    "from": "freesound.org sound 238012",
    "licence": "CC0 1.0",
    "sha256": "dad885c1a86934cb357c3bfc0428bfef7d6dc53073405e81a62e0fb433131ca6"
-  },
-  {
-   "name": "cave",
-   "place": true,
-   "what": "cave with dripping water",
-   "maker": "northern87",
-   "from": "freesound.org sound 369989",
-   "licence": "CC0 1.0",
-   "sha256": "7905819d55273a064008cbf209c1fbdcb8401dd84490317f6b0a025bb4e6a8d3"
   },
   {
    "name": "baby_laugh",
@@ -2810,28 +2227,12 @@
    "sha256": "d7f37f50d173dc387371f7ed3c8f197791cd8f161c9c684a1b68c7e9ef077478"
   },
   {
-   "name": "hair_dryer",
-   "what": "a hair dryer",
-   "maker": "13FPanska_Piskac_Jan",
-   "from": "freesound.org sound 378620",
-   "licence": "CC0 1.0",
-   "sha256": "32efc8eb86163f03eef1f58170004fab150c931f974fc0bf2c65a203e33c4fe8"
-  },
-  {
    "name": "plate_break",
    "what": "a plate breaking",
    "maker": "Agaxly",
    "from": "freesound.org sound 233606",
    "licence": "CC0 1.0",
    "sha256": "145c743e82b34746a32353c81ccde70b230aa6452dcaca101b9ff47e3394b9a7"
-  },
-  {
-   "name": "knife_sharpen",
-   "what": "sharpening a knife",
-   "maker": "davidou",
-   "from": "freesound.org sound 88458",
-   "licence": "CC0 1.0",
-   "sha256": "0de84591e3c8c5e363593906355ebc1131634153e31d32b24e476a08ef58c8e1"
   },
   {
    "name": "lighter",
@@ -2882,36 +2283,12 @@
    "sha256": "862c8747d8266e42123df5df59b8b6fb1a1b394d1d9a22792e231c5fc46ba243"
   },
   {
-   "name": "splash_small",
-   "what": "a small splash",
-   "maker": "lwdickens",
-   "from": "freesound.org sound 269007",
-   "licence": "CC0 1.0",
-   "sha256": "357a86e295677ce6c1faa1f656223990831fef303e4bd1c7dde6edeea15b1e33"
-  },
-  {
    "name": "wind_whistle",
    "what": "wind whistling through a gap",
    "maker": "raremess",
    "from": "freesound.org sound 238039",
    "licence": "CC0 1.0",
    "sha256": "6f3eff159e143776e1bfd92112008a36b047ca948ad18ad4d8f2b48249ad472f"
-  },
-  {
-   "name": "crow",
-   "what": "a crow cawing",
-   "maker": "davidworksonline",
-   "from": "freesound.org sound 54973",
-   "licence": "CC0 1.0",
-   "sha256": "eb2969b8a75240ebfbcac234d7d4981ea834ca1f6bce2d6e4d18b8d781cf4e33"
-  },
-  {
-   "name": "horse_walk",
-   "what": "a horse walking on a road",
-   "maker": "kupper",
-   "from": "freesound.org sound 23500",
-   "licence": "CC0 1.0",
-   "sha256": "45afcff577dd3aa2ccd9bcba5b853ca9bb04b0891ca0ce39fe76e014b24904cb"
   },
   {
    "name": "car",
@@ -2998,22 +2375,6 @@
    "sha256": "4e2861e903a8c6375ea9d8535dccbe8fbddb31e4e0795b676456ab2adb9fa04b"
   },
   {
-   "name": "clock_tick",
-   "what": "a wall clock ticking",
-   "maker": "GrimGrum",
-   "from": "freesound.org sound 412559",
-   "licence": "CC0 1.0",
-   "sha256": "16d076a37d3e4db26f16f5f2680cf51c6497166f9ffcb4c4a2ebb959d6e9071a"
-  },
-  {
-   "name": "razor",
-   "what": "an electric razor",
-   "maker": "dkcu",
-   "from": "freesound.org sound 168876",
-   "licence": "CC0 1.0",
-   "sha256": "4f37e5fb093c494643c061b34a136431353e2c70611f7b5748260368a34be64d"
-  },
-  {
    "name": "kettle_boil",
    "what": "a kettle boiling and whistling",
    "maker": "sethlind",
@@ -3028,14 +2389,6 @@
    "from": "freesound.org sound 406720",
    "licence": "CC0 1.0",
    "sha256": "36cf6f36c97a600f45c168b05edb6ed54e4fb146bb8051d92d267ea81d99218e"
-  },
-  {
-   "name": "tape",
-   "what": "tape pulled off a roll",
-   "maker": "romulofs",
-   "from": "freesound.org sound 127559",
-   "licence": "CC0 1.0",
-   "sha256": "c6d9c3548a2deee2233021f40ab2609b4fb6f924f6da70de42322e9e13e08f47"
   },
   {
    "name": "bag_plastic",
@@ -3060,14 +2413,6 @@
    "from": "freesound.org sound 45720",
    "licence": "CC0 1.0",
    "sha256": "19a4eeaab54b264b882721575b261abee334d483605b038caebd175e87004f42"
-  },
-  {
-   "name": "car_start",
-   "what": "a car engine starting",
-   "maker": "jacklmurr27",
-   "from": "freesound.org sound 433584",
-   "licence": "CC0 1.0",
-   "sha256": "040c49b7e1df7b63af8d51bcf4a2928332200f31bc1e9d13f9027ab3c731938f"
   },
   {
    "name": "bus_stop",
@@ -3119,45 +2464,12 @@
    "sha256": "19473c96aa1380b4a85959f81eadaa60fefe7265cb8db7d59823ad725c4ae933"
   },
   {
-   "name": "mouse",
-   "what": "a mouse squeaking",
-   "maker": "semccab",
-   "from": "freesound.org sound 154381",
-   "licence": "CC0 1.0",
-   "sha256": "da54d3227bd9dea0b7e4b10262809e57834c54b2d75d9178adf7f5ff50507506",
-   "level": 0.6
-  },
-  {
-   "name": "brush_teeth",
-   "what": "brushing teeth",
-   "maker": "13FPanska_Piskac_Jan",
-   "from": "freesound.org sound 378629",
-   "licence": "CC0 1.0",
-   "sha256": "2f2a4f43df227c8ab2233b0b543f504acbdc83980f0180fe9c6700eaf1c86a57"
-  },
-  {
    "name": "keyboard",
    "what": "typing on a keyboard",
    "maker": "osskr",
    "from": "freesound.org sound 345940",
    "licence": "CC0 1.0",
    "sha256": "6282ceedfaf87c35338e23916216153392c1ab49c3dc6ba86b46190f9a762755"
-  },
-  {
-   "name": "chair_scrape",
-   "what": "a chair scraping over the floor",
-   "maker": "SpliceSound",
-   "from": "freesound.org sound 188204",
-   "licence": "CC0 1.0",
-   "sha256": "eba12702be1b6a1c3ac3984cfc8b56c4dc36316128dde34c2a6f8b3f1173c2a3"
-  },
-  {
-   "name": "chalk",
-   "what": "chalk on a blackboard",
-   "maker": "13FPanska_Stranska_Michaela",
-   "from": "freesound.org sound 378400",
-   "licence": "CC0 1.0",
-   "sha256": "dc1de71457f669e71f816f2bb7bde430270af5b38da6d67861fa17dc320f1a22"
   },
   {
    "name": "steam",

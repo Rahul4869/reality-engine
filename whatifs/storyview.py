@@ -1,8 +1,9 @@
 """The story road: does a viewer who saw nothing but the finished film know what it told? Two viewers who both do not know what happened hold it, and its weakest pictures are made once more. See docs/CURRENT/SYSTEM.md."""
 # THE NET FOR A FILM THAT IS WHOLE AND MEANS NOTHING (24 Dec 2026). The viewer is the stranger every finished Short has (stranger.look), asked three things more in that same call; one short question sets his answer beside the story's
 # own four lines (its field core). He says whether a film is UNDERSTOOD, never whether it wins: no exam against views has proven him, so one viewer alone holds nothing.
-import copy, json
+import copy, json, os
 
+from whatifs import core
 from whatifs.core import S, log, scrub
 from whatifs import storyshort as ST
 
@@ -17,6 +18,11 @@ Answer ONLY with this JSON: {"happened": "yes|no", "wanted": "yes|no", "changed"
 ANEW = f"""A short stylised 3D film is finished, its words are spoken, its length stands. Viewers who saw it once did not understand part of it, because a picture does not SHOW it. Choose the ONE or at most {SHOTS} pictures that would make it understood without a word, and write them anew.
 For each: START = what stands in the picture when the shot begins (at most {{}} letters, complete in itself), END = what stands there when it ends. The same people in the same clothes with their colours in the same capitals, the same place, light and camera; what the missed point needs stands large and is understood at one look: a face that wants, a thing that is given up, a place that is empty now. No writing, no numbers, nothing new that the story does not have, never the end given away earlier than now.
 Answer ONLY with this JSON, an empty list when no picture could help: {{{{"shots": [{{{{"shot": 7, "start": "...", "end": "..."}}}}]}}}}"""
+
+
+WHERE = f"""You look for ONE fault in a finished vertical Short; it is attached. A viewer who saw it said no to it, and this is what was said: <<SAID>>
+Watch it and say at which second of the film that is seen best. "draw" = one short sentence that tells how this very moment looks when it is right, in plain positive words: what IS there, never what is not.
+Return JSON only, exactly this form, at most {SHOTS} places, an empty list when you do not see it: {{"all_over": "yes|no (is it in more than {SHOTS} places, or in the whole film)", "places": [{{"second": 12.5, "what": "<what is wrong there>", "draw": "<how it looks when it is right>", "at_once": "yes|no (is it there from the first moment of that shot; no = it comes while things move)"}}]}}"""
 
 
 def on(): return S("STORY_VIEW_ON", bool)
@@ -58,6 +64,28 @@ def seen(st, path, sg, ep, wd):
     line = f"{sg.get('line') or 'A stranger who saw only the film.'} It missed: {'; '.join(POINTS[k] for k in both)}."
     if not holds(): return dict(sg, line=line + " This is only noted: no story of ours has its first answer from the feed yet.")
     return dict(sg, status="fail", why="two viewers did not understand " + " and ".join(POINTS[k] for k in both), line=line, lost=both)
+
+def piece(st, pl, k, moving=True):
+    """What is made anew when shot k is wrong: the clip it shows, when it has one and the fault comes while things move, else its picture. None = the film's first picture, which has its own look, or one the desk drew."""
+    own = ST.owner(st, ST.turned(st, k) or k); b = ST.base(st, k)
+    if moving and pl["shots"][own - 1].get("type") != "still": return ("clip", own)
+    return ("picture", b) if b > 1 and b in ST.pictures(st) and not ST.laid(st, b) else None
+
+def where(st, pl, path, said, ep, wd):
+    """Where the finished film shows what a viewer said no to: {("clip" | "picture", shot): what to draw instead}, at most SHOTS of them. {} = it is in the whole of it, nobody finds it, or it is in a picture that is not made anew here. One look at
+    its small copy."""
+    from whatifs import models as M, stranger as STRG
+    out = {}
+    try:
+        small = path if core.FAKE else STRG.small_copy(path, os.path.join(wd, f"{ep}_where.mp4"))
+        a = M.ask_video(WHERE.replace("<<SAID>>", " ".join(str(said).split())[:300]), "The video is attached: say where it is seen.", small, episode=ep, role="gem_pro", fake={"all_over": "no", "places": []}, max_tokens=STRG.ANSWER, think=STRG.THINK)
+        if str(a["all_over"]).strip().lower() != "no" or not 0 < len(a["places"]) <= SHOTS: log(f"Short {ep}: what was said no to stands in no one place of it", "WARN", ep); return {}
+        for p in a["places"]:
+            t = float(p["second"]); k = next((k for k, s in enumerate(pl["shots"], 1) if t < float(s["end"])), 0); x = piece(st, pl, k, str(p.get("at_once")).strip().lower() != "yes") if k and t >= 0 else None
+            if not x: return {}
+            out[x] = {"draw": ST._t(p.get("draw"), 160) or "Every face, every hand and every thing is whole and clearly drawn.", "faults": []}
+    except Exception as e: log(f"Short {ep}: nobody said where its fault is seen ({scrub(e)[:120]})", "WARN", ep); return {}
+    return out
 
 def anew(st, sg, ep):
     """The story with one or two of its pictures told so that what was missed is SEEN; its words, its length and its first picture stay. None = nobody has a better one."""

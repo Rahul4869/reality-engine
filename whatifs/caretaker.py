@@ -115,10 +115,11 @@ def expiry_check(now=None):
         left = (d - now.date()).days; done = str(r.get("reminded") or "")
         if renewed(r): continue                                                # FACE2 F6: his Done on this date's card - no further card for this date
         for days, tier, tag in ((14, "week", "14"), (3, "now", "3")):
-            if 0 <= left <= days and tag not in done.split(","):
+            mark = f"{tag}:{d.isoformat()}"
+            if 0 <= left <= days and mark not in done.split(","):
                 NT.send("expiry", f"{r['item']} expires on {d:%d %b %Y} ({left} days). How to renew: {r.get('renew', '')}", [("Done", "RENEWED")], tier=tier, urgent=tier == "now",
-                        default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{tag}")
-                st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [tag])}); sent.append(f"{r['item']}:{tag}")
+                        default="reminder again nearer the date" if tier == "week" else "it may stop working on that day", expires_h=72, dedupe_key=f"expiry|{r['item']}|{mark}")
+                st.update("Expiry_Calendar", "item", r["item"], {"reminded": ",".join([x for x in done.split(",") if x] + [mark])}); sent.append(f"{r['item']}:{tag}")
                 break
     _undated_card(st, [x.rsplit(":", 1)[0] for x in und], NT, now)      # TOOLS PART B W3: ONE card for every key of this pass with no end date
     return sent + und

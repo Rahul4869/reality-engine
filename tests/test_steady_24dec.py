@@ -68,7 +68,7 @@ def test_a_free_machine_that_leaves_a_film_half_made_leaves_none_of_its_clips_in
 def test_he_is_told_about_the_wait_in_its_own_words(monkeypatch):
     from whatifs import notify as NT
     said = []; monkeypatch.setattr(NT, "send", lambda kind, text, **k: said.append(text)); STR._told("SH1", f"{SH.WAITS}: its clips did not all come: no maker gave a clip for shot 4", False); STR._told("SH1", f"{SH.WAITS}: the free machine did not bring everything, Rs 90 left", False)
-    assert "tomorrow" in said[0] and "money" not in said[0] and "free machine" not in said[0] and "free machine" in said[1]
+    assert "at its next try" in said[0] and "money" not in said[0] and "free machine" not in said[0] and "free machine" in said[1]
 
 
 # ------------------------------------------------------------------ d. ONE CEILING A FILM

@@ -191,6 +191,7 @@ ROUTES = {
     "optimizer": ("sonnet", "edit"),          # v12 B8 step 14b: the optimizer's ONE reflective rewrite of a card text (learning.optimize)
     "short_writer": ("script", "creative"),          # v12 V2c: a Short is written (and fixed once) by the model that writes the long script
     "story_writer": ("script", "creative"),          # the story road: a story is found, written and rewritten once by the model that writes the other scripts (whatifs/storyshort.py; priced in storyrun.lines)
+    "story_director": ("script", "creative"),          # 24 Dec 2026: the written story is directed once by the writer's own model, which thinks in movement alone (storydirect.directed; priced in storyrun.lines)
     "viewer_answer": ("sonnet", "edit"),          # 23 Dec 2026 (ships OFF): the answers to viewers under a Short of its first two days (community.answer_viewers)
     "story_words": ("sonnet", "judge"),          # 24 Dec 2026: a fresh reader picks the better of two versions of a line, side by side (storywords.better); never the writer's own model
     "story_draw": ("sonnet", "judge"),          # 24 Dec 2026: can each new picture be drawn at the first try, and a simpler one where not (storydraw.simpler)
@@ -936,7 +937,7 @@ def _held(prov, r=None):
     now = time.monotonic()
     return any(now < _REFUSED.get(k, 0.0) for k in (prov, (prov, r)))
 
-OPUS_ALONE = ("story_writer",)      # the roles that ask no smaller model and no other maker when Opus does not answer
+OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer
 
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.

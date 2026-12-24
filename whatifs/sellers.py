@@ -87,7 +87,12 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
         _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
         raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
     _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
-    with open(path, "wb") as f: f.write(r["data"])
+    for last in (False, True):      # it is paid: written once more, and never called "nothing billed" (it would be bought again)
+        try:
+            with open(path, "wb") as f: f.write(r["data"])
+            break
+        except OSError as e:
+            if last: raise Unsettled(f"{kind}: paid, but its file could not be written ({scrub(e)[:120]})")
     if kind == "pic_google" and r.get("model") not in (None, "", k["model"]): _new_maker(k["model"], r["model"])
     return path
 

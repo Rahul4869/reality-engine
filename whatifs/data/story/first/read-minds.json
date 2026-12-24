@@ -171,11 +171,6 @@
       "at": 0.3
      },
      {
-      "what": "dog_pant",
-      "shot": 1,
-      "at": 1.0
-     },
-     {
       "what": "thud_soft",
       "shot": 1,
       "at": 1.8
@@ -394,7 +389,7 @@
    "shots": [
     {
      "seconds": 4.5,
-     "start": "A bus stop bench under a tall tree: a small boy, chin up, wet eyes; over his head a thought bubble with a red kite; high in the tree above him hangs the real red kite.",
+     "start": "A bus stop bench under a tall tree: a small boy, chin up, wet eyes; over his head a thought bubble with a red kite; high in the tree above him hangs the real red kite. Very small, two branches under it at the edge, one ORANGE sock hangs.",
      "end": "The picture has moved from the boy's face up to the kite bubble.",
      "act": "He thinks of nothing but the kite, so the picture moves from his face up to his bubble.",
      "camera": "rise up slowly",
@@ -438,11 +433,6 @@
       "what": "sniff",
       "shot": 1,
       "at": 2.6
-     },
-     {
-      "what": "bus_door",
-      "shot": 2,
-      "at": 0.2
      },
      {
       "what": "leaves_wind",
@@ -659,7 +649,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 0.2
      },
@@ -669,7 +659,7 @@
       "at": 1.6
      },
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 2.4
      }
