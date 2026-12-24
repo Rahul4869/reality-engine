@@ -7,6 +7,7 @@ import base64, hashlib, io, itertools, json, math, os, re, shutil, threading, zl
 from concurrent.futures import ThreadPoolExecutor
 from whatifs.core import S, cost, cost_mark, iso, log, scrub
 from whatifs import storycover as COVER, storyshort as ST
+from whatifs import storyready as READY
 
 W, H = 768, 1360                # a picture with people, as the edit model makes it (the hand-made film's size)
 SW, SH = 1152, 2048             # a sheet, and a picture without a person
@@ -493,8 +494,10 @@ def _drawn(st, ks, ep, by, refs, tally, gone, had=None):
     return {k: v for k, v in out.items() if k in ks}
 
 def _draw(st, ks, ep, by, refs, tally, gone):
+    from whatifs import samplekinds as SK
+    order = lambda m, k: READY.with_(picture_words(st, k, short=m.name != "machine"), st, k, SK.text_most("pic_google"), _count(ep).get("old", False)); see = lambda k, f: READY.noted(look(f, st, k, _many(refs.get(k))[0] if shots[k - 1]["figures"] and refs.get(k) else None, ep), f, st, k)
     shots = ST.shots(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in ks}
-    return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), lambda m, k: picture_words(st, k, short=m.name != "machine"), lambda k, f: look(f, st, k, _many(refs.get(k))[0] if shots[k - 1]["figures"] and refs.get(k) else None, ep), ep, tally, gone=gone)
+    return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), order, see, ep, tally, gone=gone)
 
 FIRST = "first"                    # the files of the first picture that waits for make: itself, and what was said of it
 
@@ -502,7 +505,7 @@ def frame_zero(st, ep, wd):
     """THE FIRST PICTURE, before a word is spoken or anything else is drawn: looked at for faults, then shown to a stranger who knows nothing (stranger.first). One he does not understand, or that cannot be made whole, gives way to the
     other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither. The picture waits in `wd` for make. Raises Held when none could be made whole."""
     from whatifs import stranger as STRG
-    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st      # an earlier try of this film (back) had settled how it opens
+    os.makedirs(wd, exist_ok=True); by = makers(ep, wd); _counted(by, st, ep); _count(ep)["old"] = _old(wd); tally = {"looked": 0, "again": 0}; brought = lambda t: _waits(t, wd) if os.path.exists(os.path.join(wd, BACK)) else None; o = None if brought(st) else _other(st); st = o if o and brought(o) else st      # an earlier try of this film (back) had settled how it opens
     try:
         for turn in (0, 1):
             gone = {}; was = brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
@@ -536,7 +539,7 @@ def save(st, ep, wd, shelf=True, first=True):
     from whatifs import publish as PUB
     name = ST._name(st, ep)
     try:
-        d, tries = {"pictures": {}, "clips": {}, "by": "", "anew": False}, [dict(t) for t in _count(ep)["tries"]]; mine = os.path.join(wd, PAID + ".json"); older = []
+        d, tries = {"pictures": {}, "clips": {}, "by": "", "anew": False, "rooms": not _old(wd)}, [dict(t) for t in _count(ep)["tries"]]; mine = os.path.join(wd, PAID + ".json"); older = []
         if not tries and not os.path.exists(mine) and (os.path.exists(os.path.join(wd, BACK)) or not (first and os.path.exists(os.path.join(wd, FIRST + ".json")))): return      # a first picture that was understood is kept alone too, unless what an earlier try brought already holds it
         for p in (os.path.join(wd, BACK), mine):
             if not os.path.exists(p): continue
@@ -622,6 +625,12 @@ def once_more(st, secs, ep, wd):
     need = rest_inr(st, {"picture": p, "clip": c_}); ok, why = STR.rest(ep, need)
     if not ok: log(f"Short {ep}: its weak pictures would cost about Rs {need:.0f}, and the money says no ({str(why)[:80]})", "WARN", ep); return False
     c = _count(ep); c.update(st=st, picture=dict(p), clip=dict(c_), most=c["spent"] + need, asked=True); c["tried"] = {t for t in c["tried"] if t[1] in c[t[0]]}; return True
+
+def _old(wd):
+    """Were this film's first pictures paid for before a room was given a colour of its own (storyready.wall)? Then the pictures that are still to come keep the walls as they are."""
+    try:
+        with open(os.path.join(wd, BACK)) as f: return not json.load(f).get("rooms")
+    except (OSError, ValueError): return False
 
 def _paid_by(wd):
     """(who made the clips that back() brought, were they made a second time already)."""
@@ -739,7 +748,7 @@ def make(st, secs, ep, wd):
     shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
-        gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
+        gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again, old=_old(wd)); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
         pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens, no = other, [1], {}; pics.update(draw([1], no)); gone = {k: why for k, why in gone.items() if k > 1} | no
