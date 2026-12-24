@@ -2249,6 +2249,7 @@ def pkg_rescue(now=None):
             if ratio >= S("PKG_RESCUE_RATIO", float): rec["action"] = "kept: on pace"
             elif S("PKG_DIP_GUARD_ON", bool) and len(recent) == 3 and all(p < S("PKG_RESCUE_RATIO", float) * med for p in recent):
                 rec["action"] = "kept: channel-wide dip (the last 3 videos were all behind too), not a packaging problem"
+            elif paused(): continue                                # 24 Dec 2026: nothing on YouTube is changed in a pause, and the one check is not used up: asked again tomorrow, inside its window
             else: rec["action"] = _swap(st, e, rec)
         allhist.append((pace, src, rec["age_h"]))
         st.update("Episodes", "episode_id", e["episode_id"], {"pkg_check": rec, "updated": iso()}); done.append((e["episode_id"], rec["action"]))
@@ -2281,6 +2282,7 @@ def _judge_swaps(st, now):
         rec["after"] = {"views": v, "pace": round(after, 3), "hours": round(hrs, 1), "verdict": "helped" if after > float(rec.get("pace") or 0) else "unclear"}
         if S("ANTI_MYTH_ON", bool) and rec["after"]["verdict"] == "unclear" and rec.get("var") == "title" and "second" not in rec:      # v12 V4b step 2: THE SECOND MOVE, once
             from whatifs import packaging as PK
+            if paused(): continue                                  # ... nor a picture: judged after the pause
             ok, _why = PK.may_edit(e, now); thumb_b = _runner_up(e)[1] if ok else None
             if thumb_b and PUB.yt_thumbnail(e["yt_id"], thumb_b): rec["second"] = {"var": "thumbnail", "at": iso(now)}
             else: log(f"{e['episode_id']}: the new title's effect is unclear and the second move (its runner-up thumbnail) is not made: "      # JOINB J8 (D-e): one plain line, never a silent skip

@@ -214,3 +214,23 @@ def test_4_a_card_he_has_seen_is_not_sent_again_and_one_that_already_says_why_is
         n = NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours.", dedupe_key="pipeline_stop|wrong_channel"); MG.tick(); assert not stops()
         NT.answer(n, "SEEN"); MG.tick(); c, = stops(); NT.answer(c["id"], "SEEN")
     with at(T0 + 40 * H): MG.tick(); assert len(stops()) == 1
+
+
+# ------------------------------------------------------------------ 5. in a pause no comment, title or picture of an old long video is changed (the daily learning job runs on)
+def test_5_the_learning_job_writes_no_title_and_no_picture_in_a_pause_and_does_it_after(monkeypatch, setting, tmp_path):
+    from tests.test_v12_launch import _db_ep, _db_hist, _db_rec
+    from tests.test_v85 import _fakes
+    setting("ANTI_MYTH_ON", "TRUE"); setting("PAUSED", "TRUE"); now = core.now_utc(); calls = _fakes(monkeypatch, 170 * 20, tmp_path); _db_hist(3, 168.0); _db_ep("EPS1", 170)
+    _db_ep("EPS2", 200, json.dumps({"views": 170 * 20, "src": "views", "age_h": 170.0, "pace": 5.0, "at": core.iso(now - 30 * H), "action": "swapped title", "var": "title", "pred": "pace up"}))
+    assert MG.pkg_rescue(now) == [] and calls == {"title": [], "thumb": []}
+    assert not next(r for r in core.store().rows("Episodes") if r["episode_id"] == "EPS1")["pkg_check"] and "after" not in _db_rec("EPS2")      # its one check is not used up
+    setting("PAUSED", "FALSE"); assert sorted(MG.pkg_rescue(now)) == [("EPS1", "swapped title"), ("EPS2", "judged: unclear")] and calls["title"] == ["Title B"] and len(calls["thumb"]) == 1
+
+def test_5_it_posts_no_comment_and_no_answer_in_a_pause_and_does_it_after(monkeypatch, setting):
+    from whatifs import community as CM, publish as PUB
+    said = []; monkeypatch.setattr(PUB, "yt_comment", lambda vid, t: said.append(vid) or "c1"); monkeypatch.setattr(PUB, "yt_reply", lambda cid, t: said.append(cid) or True)
+    monkeypatch.setattr(CM, "fetch_comments", lambda vid: [{"id": "k1", "author": "@viewer", "text": "I predict that the fish survive", "published": core.iso()}]); monkeypatch.setattr(CM, "triage", lambda t: "prediction")
+    e = {"episode_id": "EPS3", "yt_id": "vS3", "title": "t"}; setting("COMMENT_REPLY_MODE", "auto"); setting("PAUSED", "TRUE")
+    assert CM.post_jury_comment(e, {}) is False and not [r for r in core.store().rows("Comment_Queue") if r["kind"] == "jury_comment"]      # no row: it is still owed
+    CM.process_comments(e, {}); assert said == [] and [r["status"] for r in core.store().rows("Comment_Queue")] == ["QUEUED"]
+    setting("PAUSED", "FALSE"); assert CM.post_jury_comment(e, {}) == "c1" and said == ["vS3"]
