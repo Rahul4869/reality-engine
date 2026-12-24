@@ -71,7 +71,6 @@ def one(sc):
 
 FILM_HOLDS = ("length_s", "fade")      # the film judge's code gates a story is held for: a wrong length, an end that fades to dark; its cuts, its pace and the light of its first frame are written down
 
-def ready_ids(): return {x["id"] for x in first_list()} | {str(r.get("id")) for r in rows("ahead")}      # the stories that lie ready: their writing costs nothing
 
 def held(gate, m):
     """Does this code gate of the film judge hold the finished film of a story? Its end does, and a length outside what its paper may have (HOLD_S) and the judge's own most; nothing else."""

@@ -37,7 +37,7 @@ def _gone(c, within):
 # ------------------------------------------------------------------ FIRST: none stays up
 def test_the_machine_goes_when_the_film_ends(film, monkeypatch):
     """At once, not when its wait is over."""
-    c, make = film; c.on(); monkeypatch.setattr(FM, "WAIT_S", dict(FM.WAIT_S, scene=60)); f = make(); assert f.pictures([_scene("a", n=1)])["ok"] and _alive(c) == 1
+    c, make = film; c.on(); monkeypatch.setattr(FM, "WAIT_S", dict(FM.WAIT_S, scene=60)); f = make(); assert f.pictures([_scene("a", n=1)])["ok"] and _alive(c) == 1; time.sleep(0.3)      # a moment of waiting, or a quick PC counts nothing
     r = f.close(); assert r["ok"] and r["usd"] > 0 and r["files"] == []; _gone(c, 2)
 
 
