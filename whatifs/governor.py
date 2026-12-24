@@ -612,12 +612,13 @@ def trial_starts():
     What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts."""
     from whatifs import costguard as CG
     st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r)}
-    past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("episode_id")) in ids)
+    past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids)
     after = sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER)
     _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after})
     return trial_left_inr(making=True)
 
-def _paid_for(ids): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("episode_id")) in ids) if ids else 0.0
+def _film_of(r): return str(r.get("episode_id")).split("|")[0]      # a Short's voice is booked as "<its id>|short"
+def _paid_for(ids): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids) if ids else 0.0
 
 def _film_tap(inr, *_a):
     with _FILM_LOCK:

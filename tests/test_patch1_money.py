@@ -105,7 +105,8 @@ def test_a_gemini_call_that_times_out_leaves_an_input_row(monkeypatch):
     rows = _rows("EPT"); est = (1 + 800) // 4
     assert len(rows) == 1 and rows[0]["item"] == "gemini_flash" and rows[0]["provider"] == "google" and rows[0]["basis"] == "timeout_unread", rows
     assert int(rows[0]["in_tok"]) == est and int(rows[0]["out_tok"]) == 0 and int(rows[0]["units"]) == 0, rows
-    assert float(rows[0]["inr"]) == pytest.approx(_inr(est * M._flash_cells()[0] / 1e6)), rows      # PR11 G3a: the Flash cells of the day (they step on 1 Jan 2027)
+    assert float(rows[0]["inr"]) == pytest.approx(_inr((est * M._flash_cells()[0] + (100 + M.THINK_ROOM) * M._flash_cells()[1]) / 1e6)), rows      # 24 Dec 2026: at the most it can cost, its answer's whole room
+    #      # PR11 G3a: the Flash cells of the day (they step on 1 Jan 2027)
 
 TEXT = "The tide leaves before anyone looks."
 
@@ -121,7 +122,8 @@ def test_a_voice_call_that_times_out_leaves_an_input_row(monkeypatch, setting):
     rows = _rows("EPV"); in_e = int(len(LONG) / 4 + 30)
     assert len(rows) == 1 and rows[0]["item"] == "gemini_tts" and rows[0]["provider"] == "google" and rows[0]["basis"] == "timeout_unread", rows
     assert int(rows[0]["units"]) == 0 and int(rows[0]["in_tok"]) == in_e and int(rows[0]["out_tok"]) == 0, rows
-    assert float(rows[0]["inr"]) == pytest.approx(_inr(in_e * TG.price_in() / 1e6)), rows
+    said = len(LONG.split()) / TG.SLOWEST_WPS * TG.TOK_PER_SEC                                     # 24 Dec 2026: with the sound it may have made
+    assert float(rows[0]["inr"]) == pytest.approx(_inr((in_e * TG.price_in() + said * TG.price_out()) / 1e6)), rows
 
 def test_a_voice_answer_that_cannot_be_read_still_leaves_its_cost_row(monkeypatch, setting):
     _voice(monkeypatch, setting, lambda url, **k: _R(200, {"usage": {"total_output_tokens": 500, "total_input_tokens": 40}}))

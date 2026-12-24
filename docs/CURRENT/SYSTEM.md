@@ -438,6 +438,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | Owner_Input | 1 | input |  |
 | Owner_Desk | 16 | n, ts, sha, verbatim, verdict, how ... |  |
 | HD_Wait | 10 | vid, kind, uploaded, cap_min, ai, state ... |  |
+| Text_Batches | 9 | ts, key, batch_id, episode_id, role, family ... |  |
 | Upload_Hashes | 6 | ts, yt_id, kind, file_sha, script_sha, public_at |  |
 | Appetite_Plans | 12 | ts, ep, role, yt_id, plan, sha ... |  |
 | Appetite | 10 | ts, ep, yt_id, h, views, likes ... |  |

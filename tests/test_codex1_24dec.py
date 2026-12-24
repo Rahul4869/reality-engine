@@ -91,3 +91,141 @@ def test_a_row_that_names_no_video_vouches_for_none_that_is_named(setting):
     DOOR.record("EPCX4", "pass", {"marks": [5]}, "dig1", "j1"); DOOR.record_sent("EPCX4", "dig1"); setting("GROWTH_MAX_LONG_PER_MONTH", "9")
     assert DOOR.may_go_public("EPCX4", "R6", None, "long", NOW, vid="v9") == (False, DOOR.may_go_public("EPCX4", "R6", None, "long", NOW, vid="v9")[1]) and DOOR.sent_digest("EPCX4", "v9") == ""
     DOOR.record_sent("EPCX4", "dig1", "v9"); assert DOOR.sent_digest("EPCX4", "v9") == "dig1"
+
+# ------------------------------------------------------------------ 4. ONE RULE for every seller: a paid order whose answer never came may be billed
+import requests
+from urllib3.exceptions import MaxRetryError, NewConnectionError, ProtocolError, ReadTimeoutError
+from whatifs import eleven as EL, media as MD, models as M, tts_gemini as TG
+RX = requests.exceptions
+LOST = [RX.ReadTimeout("no answer"), RX.ConnectionError(ProtocolError("Connection aborted.")), RX.ConnectionError(MaxRetryError(None, "/", ReadTimeoutError(None, "/", "read"))), RX.ChunkedEncodingError("cut")]
+NEVER = [RX.ConnectTimeout("no connection"), RX.ConnectionError(MaxRetryError(None, "/", NewConnectionError(None, "refused")))]
+def _fails(e):
+    def f(*a, **k): raise e
+    return f
+
+@pytest.mark.parametrize("e, lost", [(e, True) for e in LOST] + [(e, False) for e in (*NEVER, RX.HTTPError("503"), RuntimeError("fal submit 422"), ValueError("no json"))])
+def test_the_one_rule_when_an_order_may_be_billed(e, lost): assert core.lost(e) is lost
+
+@pytest.mark.parametrize("e", LOST[:2])
+def test_a_picture_and_a_clip_whose_order_got_no_answer_are_booked_and_not_ordered_again(monkeypatch, tmp_path, e):
+    from whatifs import steward as STW
+    from PIL import Image
+    K.real(monkeypatch, MD); monkeypatch.setattr(MD, "fal_allowed", lambda: True); monkeypatch.setenv("FAL_KEY", "k-test"); net = K.install(monkeypatch, _fails(e)); K.waits(monkeypatch)
+    monkeypatch.setattr(STW, "report_failure", lambda role, mid, err: "another/model")
+    with pytest.raises(MD.FalUnsettled): MD.still("a quiet harbour", str(tmp_path / "a.jpg"), "EPL1", seed="s")
+    p = str(tmp_path / "b.jpg"); Image.new("RGB", (720, 1280)).save(p)
+    with pytest.raises(MD.FalUnsettled): MD.animate("https://x/y.jpg", p, "it moves", str(tmp_path / "c.mp4"), "EPL1", hero=True)
+    rows = K.cost_rows("fal"); assert len(net.calls) == 2 and [r["basis"] for r in rows] == ["unsettled"] * 2 and all(float(r["inr"]) > 0 for r in rows)
+
+def test_an_order_that_never_left_costs_nothing_and_the_next_model_may_make_it(monkeypatch, tmp_path):
+    K.real(monkeypatch, MD); monkeypatch.setattr(MD, "fal_allowed", lambda: True); monkeypatch.setenv("FAL_KEY", "k-test"); K.install(monkeypatch, _fails(NEVER[1])); K.waits(monkeypatch)
+    with pytest.raises(RX.ConnectionError): MD.still("a quiet harbour", str(tmp_path / "a.jpg"), "EPL2", seed="s")
+    assert K.cost_rows("fal") == []
+
+@pytest.mark.parametrize("e", LOST[:2])
+def test_an_elevenlabs_line_whose_order_got_no_answer_is_booked_in_full_and_ordered_once(monkeypatch, setting, e):
+    K.real(monkeypatch, MD, EL); monkeypatch.setenv("FAL_KEY", "k-test"); setting("ELEVEN_MAX_RETRIES", "3"); setting("TTS_CACHE_ON", "FALSE"); monkeypatch.setattr(EL, "door", lambda *a, **k: (True, "")); monkeypatch.setattr(EL, "resolve", lambda v, *a, **k: v)
+    net = K.install(monkeypatch, _fails(e)); K.waits(monkeypatch)
+    with pytest.raises(EL.ElevenFailed): EL.speak("You wake up in the sky.", "Darian", EL.TTS["v4"], 7, "EPL3", only=True)
+    rows = K.cost_rows("fal"); assert net.count("fal.run", "POST") == 1 and len(rows) == 1 and float(rows[0]["inr"]) == pytest.approx(23 / 1000 * EL.usd_1k(EL.TTS["v4"]) * core.S("USD_INR", float), abs=0.011)
+
+@pytest.mark.parametrize("e", LOST[:2])
+def test_a_google_line_whose_order_got_no_answer_is_booked_with_its_sound_and_ordered_once(monkeypatch, setting, e):
+    monkeypatch.setattr(TG, "FAKE", False); monkeypatch.setattr(TG, "_pace", lambda: None); monkeypatch.setattr(TG, "tts_model", lambda: "fake-tts"); setting("TTS_MAX_RETRIES", "3")
+    net = K.install(monkeypatch, _fails(e)); K.waits(monkeypatch); words = " ".join(["slowly"] * 200)
+    with pytest.raises(TG.TTSFailed): TG.synth([("A", words, "")], {"A": "Kore"}, episode="EPL4")
+    rows = K.cost_rows("google"); spoken_s = 200 / 2.5
+    assert len(net.calls) == 1 and len(rows) == 1 and float(rows[0]["inr"]) >= spoken_s * TG.TOK_PER_SEC * TG.price_out("fake-tts") / 1e6 * core.S("USD_INR", float)
+
+@pytest.fixture
+def brain(monkeypatch):
+    K.real(monkeypatch, M); known = {r: "m-" + r for r in ("opus", "sonnet", "fable", "haiku", "gem_pro", "gem_flash")}; monkeypatch.setattr(M, "_models", known); monkeypatch.setattr(M, "discover_models", lambda **k: known)
+    monkeypatch.setenv("ANTHROPIC_KEY", "k-test"); monkeypatch.setenv("GEMINI_KEY", "k-test"); core.set_setting("BATCH_ON", "FALSE"); return known
+
+GEM_OK = K.Resp(200, {"candidates": [{"content": {"parts": [{"text": '{"ok": 1}'}]}}], "usageMetadata": {"promptTokenCount": 100, "candidatesTokenCount": 20}})
+
+@pytest.mark.parametrize("e", LOST[:2])
+def test_a_text_order_without_an_answer_is_booked_in_full_and_never_sent_again(brain, monkeypatch, e):
+    """The model whose answer was lost is not asked the same thing again in this call: the next one of the chain answers."""
+    sent = []
+    def net(method, url, kw):
+        if "anthropic" in url: sent.append(kw["json"]); raise e
+        return GEM_OK
+    K.install(monkeypatch, net); K.waits(monkeypatch)
+    assert M.ask("opus", "You are a test.", "Say ok.", want_json=True, max_tokens=200, episode="EPL5") == {"ok": 1}
+    assert len({b["model"] for b in sent}) == len(sent) >= 2
+    rows = K.cost_rows("anthropic"); assert len(rows) == len(sent)
+    for b, r in zip(sent, rows): assert float(r["inr"]) == pytest.approx(M.claude_usd(r["item"][7:], {"input_tokens": 0, "output_tokens": b["max_tokens"]}, b["model"])[0] * core.S("USD_INR", float), abs=0.5)
+
+def test_a_look_at_pictures_without_an_answer_is_not_asked_of_the_same_model_again(brain, monkeypatch):
+    net = K.install(monkeypatch, _fails(LOST[1])); K.waits(monkeypatch)
+    assert M.ask_vision("s", "q", [("image/png", "AAAA")], episode="EPL6") is None
+    urls = [c[1] for c in net.calls]; assert len(urls) == len(set(urls)) == 2 and len(K.cost_rows("google")) == 2
+
+# ------------------------------------------------------------------ 5. a batch that is paid is never bought a second time
+@pytest.fixture
+def batch(monkeypatch):
+    """Anthropic's batches at a stand-in: `w` says what each question is answered with; the direct call is counted."""
+    from whatifs import governor as G
+    K.real(monkeypatch, M); monkeypatch.setenv("ANTHROPIC_KEY", "k-test"); monkeypatch.setattr(M, "model", lambda role, *a, **k: "claude-test-1")
+    for f, v in (("claude_allowed", True), ("monthly_cap_reached", False), ("opus_allowed", True)): monkeypatch.setattr(G, f, lambda *a, _v=v, **k: _v)
+    msg = {"content": [{"type": "text", "text": "THE ANSWER"}], "stop_reason": "end_turn", "usage": {"input_tokens": 1000, "output_tokens": 500}}
+    w = {"made": 0, "direct": 0, "create": None, "state": "ended", "result": {"type": "succeeded", "message": msg}, "results": None}
+    def net(method, url, kw):
+        if url.endswith("/cancel"): return K.Resp(200, {})
+        if method == "POST" and url.endswith("messages/batches"): w["made"] += 1; return w["create"]() if w["create"] else K.Resp(200, {"id": f"b{w['made']}"})
+        if "results.example" in url: return w["results"]() if w["results"] else K.Resp(200, json.dumps({"custom_id": "r1", "result": w["result"]}))
+        if "messages/batches/" in url: return w["state"]() if callable(w["state"]) else K.Resp(200, {"processing_status": w["state"], "results_url": "https://results.example/out"})
+        raise AssertionError(url)
+    K.install(monkeypatch, net); K.waits(monkeypatch, clock=True)
+    monkeypatch.setattr(M, "ask", lambda *a, **k: w.__setitem__("direct", w["direct"] + 1) or "DIRECT")
+    w["ask"] = lambda p="p", **k: M.ask_batch("brief", "s", p, want_json=False, force=True, episode="EPB5", **{"max_wait_min": 2, **k}); w["rows"] = lambda: K.cost_rows("anthropic"); return w
+
+def test_a_batch_a_killed_run_left_is_read_by_the_next_one(batch):
+    def killed(): raise Killed()
+    batch["state"] = killed
+    with pytest.raises(Killed): batch["ask"]()
+    batch["state"] = "ended"
+    assert batch["ask"]() == "THE ANSWER" and batch["made"] == 1 and batch["direct"] == 0 and [r["basis"] for r in batch["rows"]()] == ["measured_batch"]
+    batch["ask"](); assert batch["made"] == 2                      # used once: the next question is a new one
+
+def test_a_batch_that_never_ends_is_waited_for_and_not_bought_directly(batch):
+    batch["state"] = "in_progress"
+    with pytest.raises(M.BatchOpen): batch["ask"]()
+    assert batch["direct"] == 0 and [r["basis"] for r in batch["rows"]()] == ["batch_unread"] and float(batch["rows"]()[0]["inr"]) > 0
+    batch["state"] = "ended"; assert batch["ask"]() == "THE ANSWER" and batch["made"] == 1 and batch["direct"] == 0
+    rows = batch["rows"](); most, real = float(rows[0]["inr"]), M.claude_usd("sonnet", {"input_tokens": 1000, "output_tokens": 500}, "claude-test-1")[0] * core.S("PRICE_BATCH_DISCOUNT", float) * core.S("USD_INR", float)
+    assert sum(float(r["inr"]) for r in rows) == pytest.approx(max(most, real), abs=0.02)      # booked once, at the most it can cost
+
+def test_an_answer_that_cannot_be_fetched_is_not_bought_again(batch):
+    batch["results"] = K.cut
+    with pytest.raises(M.BatchOpen): batch["ask"]()
+    batch["results"] = None; assert batch["ask"]() == "THE ANSWER" and batch["made"] == 1 and batch["direct"] == 0
+
+def test_a_batch_order_whose_answer_was_lost_is_booked_and_not_bought_directly(batch):
+    batch["create"] = K.cut
+    with pytest.raises(M.BatchOpen): batch["ask"]()
+    assert batch["direct"] == 0 and [r["basis"] for r in batch["rows"]()] == ["batch_unread"]
+
+@pytest.mark.parametrize("what", ["refused", "cancelled", "errored"])
+def test_a_clear_no_goes_the_normal_way(batch, what):
+    if what == "refused": batch["create"] = lambda: K.Resp(400, {"error": {}})
+    else: batch["result"] = {"type": what}
+    assert batch["ask"]() == "DIRECT" and batch["rows"]() == []
+    batch["create"] = None; batch["ask"](); assert batch["made"] == 2      # nothing is left open
+
+def test_a_batch_nobody_asks_for_again_still_reaches_the_books(batch):
+    def killed(): raise Killed()
+    batch["state"] = killed
+    with pytest.raises(Killed): batch["ask"]("first words")
+    old = core.iso(core.now_utc() - dt.timedelta(hours=25)); core.store().update("Text_Batches", "batch_id", "b1", {"ts": old}); batch["state"] = "ended"
+    assert batch["ask"]("other words") == "THE ANSWER" and batch["made"] == 2 and len(batch["rows"]()) == 2
+
+# ------------------------------------------------------------------ 8. a restarted trial knows what its voice cost
+def test_a_broken_trial_counts_its_voice_when_it_starts_again(monkeypatch, setting):
+    from whatifs import governor as G
+    core.store().append("Specials", [{"id": "SH1", "slate": "story:shoes"}]); monkeypatch.setattr(G, "trial_row", lambda r: True)
+    fresh = G.trial_starts(); G._TRIAL.clear()
+    core.cost("eleven_tts", "fal", 500, 0.2, "SH1|short"); core.cost("image", "fal", 1, 0.1, "SH1"); core.cost("image", "fal", 1, 0.1, "SH10"); core.flush_costs(); core.refresh_spend()
+    assert fresh - G.trial_starts() == pytest.approx(0.3 * core.S("USD_INR", float), abs=0.05)
+    assert G._paid_for({"SH1"}) == pytest.approx(0.3 * core.S("USD_INR", float), abs=0.05)

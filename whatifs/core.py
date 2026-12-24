@@ -235,6 +235,7 @@ TABS = {
  "HD_Wait":         ["vid", "kind", "uploaded", "cap_min", "ai", "state", "public_at", "hd", "minutes", "note"],
  # v12 V4b step 2 (B4 the doors, whatifs/publish.py): one row per upload - its file's and its spoken script's SHA-256 and the minute code first saw it
  # public; a file or script seen public is never uploaded again, and nothing on this tab is ever deleted by code
+ "Text_Batches":    ["ts", "key", "batch_id", "episode_id", "role", "family", "model", "state", "usd"],      # 24 Dec 2026: a half-price text order by its number, before it is waited for (models.ask_batch)
  "Upload_Hashes":   ["ts", "yt_id", "kind", "file_sha", "script_sha", "public_at"],
  # v12 V4b step 6 (memo 3.6, whatifs/org/appetite.py): ONE plan per long video, written before its final gate (`plan` = the JSON of its numbers, `sha` its
  # SHA-256 once frozen, `yt_id` filled after the upload), and the readings of its hours 1 to 48 - one row per (video, hour), never rewritten
@@ -2318,6 +2319,13 @@ def _spend_base():
         _base["v"] = {"life": life, "month": month, "m": m}
     return _base["v"]
 _last_cost_flush = [time.time()]
+def lost(e):
+    """ONE RULE FOR EVERY SELLER (24 Dec 2026): a paid order left and its answer never came - it may have been carried out and billed. So it is booked at its full
+    price and the same order is not sent again in this run. False when no connection was ever made (nothing left), and for a seller's own answer, a refusal too."""
+    X = requests.exceptions
+    if not isinstance(e, (X.ConnectionError, X.Timeout, X.ChunkedEncodingError, X.ContentDecodingError)) or isinstance(e, X.ConnectTimeout): return False
+    return type(getattr(e.args[0] if e.args else None, "reason", None)).__name__ not in ("NewConnectionError", "NameResolutionError", "ConnectTimeoutError")
+
 COST_MARK = threading.local()      # SHORT_FIXES F3: set only inside a cost_mark block (shorts2's opening-line retry); empty, every row is written as before
 class cost_mark:
     """SHORT_FIXES F3: inside this block EVERY Cost_Log row is marked: its role becomes "<name>:<role>" (the item when the row has no role, as the voice's),

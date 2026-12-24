@@ -3,7 +3,7 @@ from __future__ import annotations
 import os, time, json, hashlib, random, subprocess
 import numpy as np, requests
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
-from whatifs.core import env, log, cost, S, FAKE, note_degraded, DEFAULTS
+from whatifs.core import env, log, cost, S, FAKE, note_degraded, DEFAULTS, lost
 from whatifs.governor import fal_allowed
 
 FAL = "https://queue.fal.run/"
@@ -14,7 +14,9 @@ class FalUnsettled(RuntimeError):
 
 def fal_run(model_id, args, timeout=900):
     try: r = requests.post(FAL + model_id, headers=FH(), json=args, timeout=60)
-    except requests.exceptions.ReadTimeout as e: raise FalUnsettled(f"fal submit unread: the job was sent and may be queued and billed ({str(e)[:120]})")      # PATCH2 P2: the buyer writes its row, marked unsettled
+    except requests.exceptions.RequestException as e:                  # PATCH2 P2: the buyer writes its row, marked unsettled; 24 Dec 2026: a line cut after the order left as well (core.lost)
+        if lost(e): raise FalUnsettled(f"fal submit unread: the job was sent and may be queued and billed ({str(e)[:120]})")
+        raise
     if r.status_code >= 400:
         err = RuntimeError(f"fal submit {r.status_code}: {r.text[:300]}")
         from whatifs import steward as STW; STW.tell_account("fal", err)      # JOB 19 (1): fal's balance ran out - one recharge card, never a model's fault
@@ -247,6 +249,7 @@ def still(prompt, path, episode, seed=None, w=None, h=None, premium=False, model
     else:
         from whatifs import steward as STW
         try: out = _run(model)
+        except FalUnsettled: raise                           # it may be billed: no other model is paid for the same picture
         except Exception as e:
             nxt = STW.report_failure("premium" if premium else "still", model, e)      # marks it dead / failing; a model_dead card when no replacement fits
             if not nxt or nxt == model: raise
@@ -308,6 +311,7 @@ def animate(image_url, image_path, prompt, path, episode, hero=False, model=None
             same, words = CL.shape_ok(out, image_path)
             if not same: raise RuntimeError(f"the clip came back in another shape than its start picture ({words})")
         STW.report_success(model); return out
+    except FalUnsettled: raise                               # as for a picture: never a second order while the first may be billed
     except Exception as e:
         if explicit or not S("MODEL_STEWARD_ON", bool): raise
         nxt = STW.report_failure(role, model, e)

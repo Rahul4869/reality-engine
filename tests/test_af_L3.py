@@ -83,10 +83,10 @@ def test_m4_a_batch_never_carries_the_temperature_its_model_refused_and_an_error
     M.ask_batch("auditor", "s", "p", want_json=False, force=True, episode="EPM4C"); assert "temperature" not in sent[1], sent      # the next batch goes without it
 
 
-def test_a_batch_that_never_ends_goes_direct_and_books_the_worst_case_once(monkeypatch):
+def test_a_batch_that_never_ends_is_booked_at_its_most_and_never_bought_directly(monkeypatch):
     """Audit c, the "open" case, through the timeout branch: the wait is over and the batch does not end after its cancel. It is cancelled once and looked at
-    BATCH_CLOSE_LOOKS times (the helper never runs twice), the direct call answers, and ONE row, basis batch_unread, books the batch's worst case: the
-    direct call's measured dollars x PRICE_BATCH_DISCOUNT."""
+    BATCH_CLOSE_LOOKS times (the helper never runs twice); 24 Dec 2026: no direct call is made (it was the same order paid twice) - ONE row, basis
+    batch_unread, books the most the batch can cost, and BatchOpen says that the next run reads it."""
     seen, direct = [], []
     class Net:
         def post(self, url, headers=None, json=None, timeout=None):
@@ -100,13 +100,14 @@ def test_a_batch_that_never_ends_goes_direct_and_books_the_worst_case_once(monke
     monkeypatch.setattr(M, "model", lambda role, *a, **k: "claude-test-1")
     monkeypatch.setattr(G, "claude_allowed", lambda *a, **k: True); monkeypatch.setattr(G, "monthly_cap_reached", lambda *a, **k: False); monkeypatch.setattr(G, "opus_allowed", lambda *a, **k: True)
     monkeypatch.setattr(M, "ask", _direct)
-    out = M.ask_batch("brief", "s", "p", want_json=False, force=True, episode="EPAFL3O", max_wait_min=-1)      # -1: the wait is already over, so the timeout branch runs at once
+    with pytest.raises(M.BatchOpen): M.ask_batch("brief", "s", "p", want_json=False, force=True, episode="EPAFL3O", max_wait_min=-1)      # -1: the wait is already over, so the timeout branch runs at once
     core.flush_costs()
     rows = [r for r in store().rows("Cost_Log") if r["episode_id"] == "EPAFL3O"]
-    assert out == "DIRECT" and len(direct) == 1 and direct[0].get("_direct") is True, (out, direct)      # the same request, once, direct
+    assert direct == [], direct
     assert seen.count(("post", M.ANTH + "messages/batches/b1/cancel")) == 1 and [k for k, _ in seen].count("get") == M.BATCH_CLOSE_LOOKS, seen      # one cancel, a bounded number of looks, never a second close
     assert len(rows) == 1 and rows[0]["basis"] == "batch_unread", rows                                  # the worst case is on the ledger, once
-    assert float(rows[0]["inr"]) == pytest.approx(0.02 * core.S("PRICE_BATCH_DISCOUNT", float) * core.S("USD_INR", float), abs=0.011), rows
+    room = M._claude_body("sonnet", "s", "p", 6000, 0.8, False, M.effort_for("brief", M.route("brief")[1]))[3]
+    assert float(rows[0]["inr"]) == pytest.approx(M.claude_usd("sonnet", {"input_tokens": 0, "output_tokens": room}, "claude-test-1")[0] * core.S("PRICE_BATCH_DISCOUNT", float) * core.S("USD_INR", float), abs=0.05), rows
 
 
 def test_at_the_cap_a_paid_text_call_and_a_paid_picture_send_nothing(monkeypatch, tmp_path):
