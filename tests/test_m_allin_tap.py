@@ -52,6 +52,7 @@ def test_the_tap_writes_exactly_these_cells(his):
     row = _card(); before = _cells()
     out = _tap(row)
     after = _cells(); changed = {k for k in set(before) | set(after) if before.get(k) != after.get(k)}
+    changed -= {"TEXT_MODEL_STATE"}      # the pipeline's own note (drift.base): which model a role ran on when it was first priced
     assert changed == set(SIX) | {"MONTH_CAP_OVERRIDES", "BUDGET_ALL_TAP_AT"}, changed
     assert all(after[k] == v for k, v in SIX.items())
     ov = dict(p.split("=") for p in after["MONTH_CAP_OVERRIDES"].split(","))

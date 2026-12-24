@@ -2378,6 +2378,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
         except Exception: pass
     if due: flush_costs()        # v8.3: spend reaches the Sheet within seconds, so a killed or timed-out job cannot lose it
     return inr
+COSTS_STAND = []      # called when a job's cost rows stand in the Sheet (whatifs/outbook.py puts its own in): core imports no module of the makers, the repair job loads core alone
 _cost_unsure = set()      # JOB 19 (6): ids of rows whose append failed - it may have been written (the answer lost): they are looked up before they are written again
 def flush_costs():
     with _clock:
@@ -2393,7 +2394,7 @@ def flush_costs():
             print("cost flush failed:", scrub(e))
             with _clock: _cost_buf[:0] = rows; _cost_unsure.update(r.get("cid") for r in rows if r.get("cid"))
             return
-    from whatifs import outbook as OB; OB.close()      # 24 Dec 2026: only now, when the cost rows stand, are the orders' own rows closed
+    for _fn in list(COSTS_STAND): _fn()      # 24 Dec 2026: only now, when the cost rows stand, are the orders' own rows closed
 def refresh_spend():
     """v8.3: re-read Cost_Log so spend made by OTHER jobs (research, learning, a parallel run) is counted before the next paid stage.
     Everything this job spent is flushed first, so nothing is counted twice."""

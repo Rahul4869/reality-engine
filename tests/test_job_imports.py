@@ -118,6 +118,7 @@ for scenario in SCEN:
             st.append("Episodes", [{"episode_id": "EPBUSY", "status": "VISUALS", "updated": core.iso(now), "slot_et": core.iso(now)}])
         if scenario == "video_may_start":
             st.update("Episodes", "episode_id", "EPBUSY", {"status": "FAILED"})
+            core.set_setting("STORY_ON", "FALSE")                # 24 Dec 2026: while the story road runs no long video of the older road starts; this path is the older road's
             core.set_setting("PRODUCE_AHEAD_HOURS", "10000"); core.set_setting("OWNER_NEXT_PREMISE", "What if the Moon were twice as close?")      # the next slot in reach; his topic passes the ladder
             from whatifs import publicdoor as D                 # JOB 26 T12: a paid start asks if the film judge is calibrated; this job runs in its own process, where conftest cannot mark it - so its Sheet holds a calibration row, as the rehearsal's does (tools/rehearsal.py)
             D._put("JUDGE-JOBS", D.CALIBRATED, "pass", {"form": "stand-in", "version": D._judge_version() or "stand-in", "mark": 0, "marks": [], "rupees": 0, "run": "test_job_imports"})      # JOB 30 E10: the row names the judge's CURRENT version, as the rehearsal's does - the door counts a pass for that version alone, and the film judge is in this code since main's merge

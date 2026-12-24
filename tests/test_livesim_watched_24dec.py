@@ -10,7 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 @pytest.mark.parametrize("at, rate", [("2026-12-29T06:00:00Z", 9.0), ("2027-01-12T06:00:00Z", 18.0)])
 def test_the_simulated_google_bills_a_voice_as_its_own_reply_says(at, rate):
     sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import livesim_world as W
+    from tools import livesim_world as W
     assert W.voice_usd(core.parse_iso(at).timestamp(), 250) == pytest.approx((250 * rate + 100 * rate / 18) / 1e6)      # ten seconds: 250 tokens of sound, 100 of text at half a dollar, one from January
     src = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert 'self.pay(t, "google", 0.02)' not in src
 
@@ -212,7 +212,7 @@ def test_five_films_at_15_views_are_read_as_15_by_the_pipeline(tmp_path, monkeyp
     for i in range(5):
         c.t = NOW + (i + 6) * D; t = dt.datetime.fromtimestamp(NOW + i * D, dt.timezone.utc); now = t + dt.timedelta(days=6); row = {"yt_id": f"f{i}", "kind": "short"}
         row.update(LIFE._read(row, {"2": [2.1, w.views_at(w.videos[f"f{i}"], c.t)]}, t, now, []))
-        assert sum(d[1] for d in json.loads(row["sources"])["SHORTS"]) == 15 and SC.feed(row) == "left", row
+        assert sum(d[1] for d in json.loads(row["sources"])["SHORTS"]) == 15 and SC.feed(row) == "never", row      # under STORY_UNSHOWN_UNDER (100) feed views it was shown to nobody (24 Dec 2026)
 
 def test_a_film_nobody_opened_has_no_source_and_is_read_as_never_shown(tmp_path, monkeypatch):
     import datetime as dt

@@ -68,6 +68,8 @@ def close():
         print("the orders' book was not closed:", scrub(e))
         with _lock: _done[:0] = todo
 
+core.COSTS_STAND.append(close)
+
 class Numbered:
     """requests, but the seller's answer to an order is read for the order's number (samplekinds.call takes it as `http`)."""
     def __getattr__(self, k): return getattr(requests, k)

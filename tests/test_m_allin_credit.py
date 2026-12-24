@@ -36,7 +36,7 @@ def test_there_is_no_second_tap(cred):
 def test_the_one_tap_sets_the_floor_and_the_cover_while_the_lane_is_open(cred):
     row = _card(); before = _cells(); out = _tap(row); after = _cells()
     assert not out.startswith(NT.UNDONE), out
-    assert {k for k in set(before) | set(after) if before.get(k) != after.get(k)} == set(SIX) | {"MONTH_CAP_OVERRIDES", "BUDGET_ALL_TAP_AT"} | set(CREDIT)
+    assert {k for k in (set(before) | set(after)) - {"TEXT_MODEL_STATE"} if before.get(k) != after.get(k)} == set(SIX) | {"MONTH_CAP_OVERRIDES", "BUDGET_ALL_TAP_AT"} | set(CREDIT)
     assert after["CREDIT_FLOOR_INR"] == "990" and after["MONTH_CAP_OVERRIDES"] == "2026-12=15203"
     assert G.cap_inr() == 15203                                                                   # no cover held out of December's cap
     _at(cred, "2027-01-05 06:00"); assert G.cap_inr() == 10710                                    # January reads the cells
