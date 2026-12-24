@@ -34,7 +34,7 @@ def price(pics, clips, sec, shown, writing=True, spoken=False, ep=""):
         try: had = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if ep and str(r.get("ep")) == ep); free = max(0.0, min(1.0, (S("SET_FILM_USD", float) - had) / usd, (FM.free_usd() - FM.used_usd()) / usd))
         except Exception as x: log(f"set film: the free machines' month was not read ({scrub(x)[:100]}): every picture and clip is counted as bought", "WARN")
     m = MDL.prices("sonnet"); words = 2 * math.ceil(sec / SPL.SCRIPT_S)
-    L = {"pictures": (1 - free) * p * LK.plan_usd() * u, "clips": (1 - free) * c * SK.KINDS["clip_heygen_768_5s"]["bound"] * u, "looks at them": (p + c) * STR.LOOK_INR, "voices": 0.0 if spoken else CG._voice_line(STR.FORM, sec)["inr"], "judge": SJ.looks_inr(shown),
+    L = {"pictures": (1 - free) * p * LK.plan_usd() * u, "clips": (1 - free) * c * SK.KINDS["clip_heygen_768_5s"]["bound"] * u, "looks at them": (p + c) * STR.look_inr(), "voices": 0.0 if spoken else CG._voice_line(STR.FORM, sec)["inr"], "judge": SJ.looks_inr(shown),
          "script": words * (SPL.SCRIPT_TOK[0] * float(m["in"]) + SPL.SCRIPT_TOK[1] * float(m["out"])) / 1e6 * u if writing else 0.0}
     return {"inr": round(sum(L.values()), 1), "lines": {k: round(v, 1) for k, v in L.items()}, "machine_usd": round(usd * free, 2), "credit_inr": round(usd * free * u, 1)}
 
