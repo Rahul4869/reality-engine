@@ -274,10 +274,25 @@ def records(sid=None):
 
 SHUT_OUT = 2                    # so many finished films that YouTube does not take hold the next one back
 
+def _unopened(now):
+    """{id: since when} of the Shorts that are ready and only wait for YouTube to be proven open: approved by his silence (their card's time ran out: specials._ready_silence) or handed over before it was. None of them has a release record that says so."""
+    from whatifs import launch as LA
+    if LA.uploads_open(): return {}
+    st = store(); said = {}
+    for m in st.rows("Owner_Actions"):
+        if m.get("kind") in ("special_ready", "special_review"): said[str(m.get("episode_id"))] = m.get("kind") == "special_ready" and m.get("status") == "DEFAULTED"
+    return {str(r["id"]): parse_iso(r.get("made")) or parse_iso(r.get("ts")) for r in st.rows("Specials") if r.get("kind") == "short"
+            and (r.get("status") == "AWAITING_APPROVAL" and said.get(str(r.get("id"))) or str(r.get("status") or "").startswith("UPLOAD_WAITING (uploads are not"))}
+
+def _shut(now):
+    """{id: since when} of the films of shut_out."""
+    most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
+    out = {str(r.get("id")): parse_iso(r.get("ts")) for r in records() if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(parse_iso(r.get("ts")))}
+    return {**{k: t for k, t in _unopened(now).items() if ok(t)}, **out}
+
 def shut_out(now=None):
-    """The finished films that wait for YouTube itself (a dead or a wrong key, its upload limit), inside the window in which they are still sent: their ids. While SHUT_OUT of them wait nothing new is made (shorts2.cadence, storyrun.run)."""
-    now = now or now_utc(); most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
-    return [str(r.get("id")) for r in records() if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(parse_iso(r.get("ts")))]
+    """The finished films that wait for YouTube itself (a dead or a wrong key, its upload limit, a door not proven open), inside the window in which they are still sent: their ids. While SHUT_OUT of them wait nothing new is made (shorts2.cadence, storyrun.run)."""
+    return list(_shut(now or now_utc()))
 
 def no_way_up(now=None):
     """Why no new film is started, "" = one may be."""
@@ -289,10 +304,10 @@ WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "
 def way_up_tell(now=None):
     """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. A card he has seen is not sent again for the same stop."""
     from whatifs import notify as NT
-    now = now or now_utc(); out = shut_out(now)
+    now = now or now_utc(); out = _shut(now)
     if not out: NT.close_key("pipeline_stop|channel_mute", "no finished film waits any more")
     if len(out) < SHUT_OUT: NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True); return
-    since = sorted(parse_iso(r["ts"]) for r in records() if r.get("platform") == "youtube" and str(r.get("id")) in out)[SHUT_OUT - 1]; key = WAIT_KEY + iso(since)
+    since = sorted(out.values())[SHUT_OUT - 1]; key = WAIT_KEY + iso(since)
     if (now - since).total_seconds() < 24 * 3600 or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
     if any(str(r.get("dedupe_key") or "").startswith((WAIT_KEY, *WHY_CARDS)) for r in NT.open_rows()): return
     NT.send("pipeline_stop", f"{len(out)} finished Shorts have waited for more than a day: YouTube does not take them now. No new Short is made until one of them is up. They are sent again by themselves, and this card closes by itself once that worked. Nothing for you to do.",

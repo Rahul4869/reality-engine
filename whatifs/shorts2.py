@@ -2857,6 +2857,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
             if LA.due_check() and not rehearse: LA.upload_check()      # a trial sends nothing to YouTube, the test clip included; the lock still stops it
             if LA.lock_state() == "on": log("upload lock is on: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
+            if not rehearse and not LA.uploads_open():                            # 24 Dec 2026: a check that could not run says so in words and raises nothing (launch.upload_check): nothing is paid until YouTube is proven open
+                log("the upload check could not run yet: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_check_unread"}
         except Exception as e:                                                    # PATCH1 B5 (MED8): a check that could not run never lets an unproven lock through to the paid work
             try: open_ = bool(LA.uploads_open())                                  # the door the upload itself asks (release.py)
             except Exception: open_ = False

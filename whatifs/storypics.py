@@ -142,12 +142,15 @@ def frames(path, n=None):
     """n pictures of a clip (else A_SECOND a second), evenly from its first frame to its last."""
     import cv2
     from PIL import Image
-    cap = cv2.VideoCapture(path); v = []
-    while True:
-        ok, f = cap.read()
-        if not ok: break
-        v.append(f)
-    n = n or max(5, round(A_SECOND * len(v) / (cap.get(cv2.CAP_PROP_FPS) or 24))); cap.release(); return [Image.fromarray(v[round(i * (len(v) - 1) / (n - 1))][:, :, ::-1]) for i in range(n)] if len(v) >= n else []
+    cap = cv2.VideoCapture(path); many = 0
+    while cap.grab(): many += 1      # counted first, then only the wanted ones are kept: a clip held whole is up to a gigabyte, and six are looked at at once (24 Dec 2026)
+    n = n or max(5, round(A_SECOND * many / (cap.get(cv2.CAP_PROP_FPS) or 24))); cap.release()
+    if many < n: return []
+    at = [round(i * (many - 1) / (n - 1)) for i in range(n)]; cap = cv2.VideoCapture(path); got = {}
+    for i in range(many):
+        if not cap.grab(): break
+        if i in at: ok, f = cap.retrieve(); got.update({i: Image.fromarray(f[:, :, ::-1])} if ok else {})
+    cap.release(); return [got[i] for i in at] if all(i in got for i in at) else []
 
 def side_by_side(ims):
     """A clip's moments as few pictures: three in a row, two rows each, in their order."""

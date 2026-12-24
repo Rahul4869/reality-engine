@@ -814,6 +814,8 @@ def produce(slot_iso, episode_id=None, eps_left=None, fix=False):
         if LA.due_check(): LA.upload_check()
         if LA.lock_state() == "on" and not fix:
             log("upload lock is on: not starting (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
+        if not fix and not LA.uploads_open():                                  # 24 Dec 2026: as shorts2.run - the check could not run, so nobody knows that the film could be shown
+            log("the upload check could not run yet: not starting (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_check_unread"}
     except Exception as e: log(f"upload check skipped: {e}", "WARN")
     pf_ok = False                                                              # PK1 (F4): True only when a health check RAN and passed
     if not fix and S("OWNER_VERDICT_ON", bool) and not str(S("OWNER_VERDICT_SINCE") or "").strip():      # v12 B10 (issue 212): the first tick comes first
