@@ -4,7 +4,7 @@ import os, re, json, time, base64, hashlib
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
-from whatifs.core import gheaders, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, store
+from whatifs.core import gheaders, gmain_headers, google_access, gdrive_headers, env, log, S, FAKE, retry, scrub, WORK, now_utc, iso, store
 
 YT = "https://www.googleapis.com/youtube/v3/"
 UP = "https://www.googleapis.com/upload/youtube/v3/"
@@ -300,6 +300,90 @@ def _label_unconfirmed(vid):
         from whatifs.core import note_degraded; note_degraded(f"AI label set on {vid}, not confirmed by the read")
     except Exception as e: log(f"upload {vid}: the AI-label note was not kept ({e})", "WARN")
 
+def _no_notice(short):
+    """23 Dec 2026: "&notifySubscribers=false" for a Short while the newest subscriber number of tab Scoreboard (read every day, not older than a week) is under NOTIFY_FROM_SUBS: a handful of old subscribers who
+    swipe it away would be its first test. "" = YouTube's own default (they are told): a long video, a channel over the line, or no number read."""
+    if not short: return ""
+    try:
+        import datetime as dt
+        from whatifs import scoreboard as SB
+        week = (now_utc() - dt.timedelta(days=7)).date().isoformat(); n = next((x for r in reversed(SB._rows()) if str(r["date"])[:10] >= week for x in [SB._num(r.get("subs"), int)] if x is not None), None)
+    except Exception as e: log(f"upload: the number of subscribers was not read ({scrub(e)[:80]}): YouTube's default stands", "WARN"); return ""
+    return "&notifySubscribers=false" if n is not None and n < S("NOTIFY_FROM_SUBS", int) else ""
+
+class WrongChannel(RuntimeError):
+    """23 Dec 2026: the YouTube key opens another channel than the one Setup marked. Nothing was sent; release.py counts no try."""
+
+def channel_print(old=False):
+    """A fingerprint of the channel our YouTube key opens (old = the one G_REFRESH opens), ONE free read. None = YouTube did not say, "" = the account has
+    no channel. Never the id itself: the repo and the logs are public."""
+    if FAKE:
+        v = _fault("youtube", "channel_old" if old else "channel", "ours")
+        return None if v == "mute" else hashlib.sha256(str(v).encode()).hexdigest()[:16]
+    try:
+        r = requests.get(YT + "channels?part=id&mine=true", headers={"Authorization": "Bearer " + google_access()} if old else gheaders(), timeout=30)
+        if r.status_code != 200: return None
+        it = r.json().get("items") or []
+    except Exception as e:
+        log(f"YouTube was not asked which channel our key opens: {scrub(e)[:120]}", "WARN")
+        from whatifs import core as C, preflight as PF
+        if isinstance(e, C.GoogleSignInDead): PF.signin_dead(e)      # 24 Dec 2026: he is told by whoever meets it first, once a day's card
+        return None
+    return hashlib.sha256(str(it[0]["id"]).encode()).hexdigest()[:16] if it else ""
+
+def mark_channel():
+    """Setup, or the first film: keeps the fingerprint of the channel its key opens, once. A marked channel is never changed here: the move is meant only when the cell is emptied first. With a channel's own key the old one is
+    asked too, and while it is silent nothing is marked: the new key may open the old channel. "" = marked; else what is wrong: mute, none, same, other."""
+    from whatifs.core import set_setting, status
+    got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
+    if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return "mute"
+    if not got: status(step, False, "the account of our YouTube key has no channel"); return "none"
+    if want: status(step, got == want, "films go to the channel Setup marked" if got == want else "our key opens ANOTHER channel than the marked one: no film is sent. If the move is meant, empty the cell YT_CHANNEL_MARK and run Setup again"); return "" if got == want else "other"
+    old = channel_print(old=True) if env("G_REFRESH_YT") else ""
+    if old is None: status(step, False, "YouTube did not say which channel the old key opens, so it is not proven that the new one opens another: run Setup again"); return "mute"
+    if old == got: status(step, False, "the new key opens the same channel as the old one: make the new key again and pick the new channel at its sign-in"); return "same"
+    set_setting("YT_CHANNEL_MARK", got); status(step, True, "films go to the channel Setup marked"); return ""
+
+UNMARKED = {"same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
+            "none": "The account of our YouTube key has no channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in."}
+
+def ours():
+    """Does our key open the channel Setup marked? Asked before anything is written on the channel itself (seo.py). One key and no mark yet = as before."""
+    want = str(S("YT_CHANNEL_MARK") or "").strip(); return channel_print() == want if want else not env("G_REFRESH_YT")
+
+def channel_check():
+    """The job of the day (manage.money_check): a dead key or another channel is told the same day, not at the next film; a key that gives no answer only when a finished film waits for it. Never raises."""
+    from whatifs import drift as DR, notify as NT, release as REL
+    if not env("G_REFRESH_YT") and not str(S("YT_CHANNEL_MARK") or "").strip(): return
+    try: _right_channel()
+    except WrongChannel: pass                            # he was told
+    except DR.QuotaHeld as e:
+        if REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
+    except Exception as e: log(f"the channel of our YouTube key was not checked today: {scrub(e)[:120]}", "WARN")
+
+def _right_channel():
+    """THE GUARD before every upload. No mark: with the one old key the film goes and it is said once (Setup_Status); with a channel's own key the channel is marked now, and what cannot be proven to be the new one gets no film.
+    Another channel = WrongChannel, he is told. YouTube does not say: with the one old key the film goes as before; with a channel's own key it waits (QuotaHeld: no try is counted)."""
+    from whatifs import drift as DR, notify as NT
+    want = str(S("YT_CHANNEL_MARK") or "").strip()
+    if not want and env("G_REFRESH_YT"):
+        why = mark_channel()
+        if not why: return
+        if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why], dedupe_key=f"pipeline_stop|channel_{why}")
+        raise DR.QuotaHeld("it is not proven yet that our YouTube key opens the new channel - the upload waits, nothing is sent")
+    if not want:
+        if not any(r.get("step") == "youtube_channel" for r in store().rows("Setup_Status")):
+            from whatifs.core import status
+            status("youtube_channel", False, "no channel is marked yet: run Setup once"); log("no YouTube channel is marked yet, films go up unchecked: run Setup once", "WARN")
+        return
+    got = channel_print()
+    if got == want: return
+    if got is None:
+        if not env("G_REFRESH_YT"): return
+        raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
+    NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
+    raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
+
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):
     """privacy: v9.3.1 explicit privacy (e.g. 'unlisted' for the upload check); default = private when scheduled, else public.
     verify: v9.3.1 (L2) read the upload back (lock detector + AI-label read-back).
@@ -313,13 +397,15 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     gate = bool(hd_gate) and not publish_at and (privacy or "public") == "public" and S("HD_GATE_ON", bool)
     from whatifs import drift as DR
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
+    _right_channel()                                                       # 23 Dec 2026: only to the channel Setup marked
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy, category)
+    quiet = _no_notice(short)
     if FAKE:
         if _fault("youtube", "fail"): raise RuntimeError("YouTube start 503: offline fault")
         why = _yt_refusal(body.get("snippet"))                                                              # JOB 24 part C: refused as YouTube refuses it, before any record
         if why: raise RuntimeError(f"YouTube start 400: {why} (offline stand-in)")
         later = bool(_fault("youtube", "refuse_paid")) and body.pop("paidProductPlacementDetails", None) is not None      # v12 DRIFT S7: the stand-in refuses the insert field
-        vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body))
+        vid = "FAKE_" + os.path.basename(path); _fake_put("youtube", vid, sent=body, url=UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet)
         if led: _ledger_add(vid, "short" if short else "long", fsha, script_sha, now)
         if later and not (yt_set_paid(vid) and yt_read(vid).get("paid") is S("YT_PAID_PLACEMENT", bool)): _paid_unset(vid)      # RUL-U3B 3: a set is believed only on its read-back (as release.py:246)
         if gate:
@@ -341,18 +427,19 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
         if not session.get("loc"):
             h = gheaders(); h.update({"Content-Type": "application/json; charset=UTF-8", "X-Upload-Content-Type": "video/mp4", "X-Upload-Content-Length": str(size)})
             _yt_count("upload", "upload")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
-            r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+            r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             if r.status_code == 400 and "containsSyntheticMedia" in r.text:
                 log("upload: YouTube refused the AI label on insert; uploading without it and setting it right after (L2 read-back)", "WARN")
                 body["status"].pop("containsSyntheticMedia", None); later["label"] = bool(ai_label)      # AF-L6 (M8): the label is set right after, as the paid field
                 _yt_count("upload", "upload")
-                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             if r.status_code == 400 and "paidProductPlacement" in r.text and "paidProductPlacementDetails" in body:      # v12 DRIFT S7: as for the AI label
                 log("upload: YouTube refused the paid-placement field on insert; uploading without it and setting it right after (read-back)", "WARN")
                 body.pop("paidProductPlacementDetails", None); later["paid"] = True
                 _yt_count("upload", "upload")
-                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body), headers=h, json=body, timeout=60)
+                r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
             _yt_seen(r, "upload")      # v12 DRIFT S7 step 22
+            if "uploadLimitExceeded" in r.text: raise DR.QuotaHeld("YouTube takes no more uploads from this channel for now (a young channel may send fewer a day) - the upload waits")      # 24 Dec 2026
             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
             session["loc"] = r.headers["Location"]
         loc = session["loc"]
@@ -374,7 +461,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                 if rr.status_code != 308: raise RuntimeError(f"YouTube chunk {rr.status_code}: {rr.text[:300]}")
                 rng = rr.headers.get("Range"); sent = int(rng.split("-")[1]) + 1 if rng else 0; f.seek(sent)
         raise RuntimeError("upload ended without id")
-    try: vid = retry(go, tries=3, wait=30, what="youtube upload", stop=(UploadIdLost,))
+    try: vid = retry(go, tries=3, wait=30, what="youtube upload", stop=(UploadIdLost, DR.QuotaHeld))
     except UploadIdLost:                                                          # JOB 19 (3): the video is on YouTube, its id unknown - held, a ledger row (the next run asks the session first) and ONE alarm
         from whatifs.core import JOB
         _upload_unknown(path, session.get("loc") or "", "short" if short else "long", fsha, script_sha, led, now, body["status"],
@@ -610,10 +697,12 @@ def _thumb_fit(path):
     except Exception as e: log(f"thumbnail size not checked: {e}", "WARN"); return path
 
 def yt_thumbnail(vid, path):
+    """True = YouTube took the cover; False = it refused this one; None = this channel may not set covers yet (24 Dec 2026: a young channel before its phone check)."""
     path = _thumb_fit(path)                                                       # JOB 24 part C: never over YouTube's 2 MB, real or offline
     if FAKE:
         if os.path.isfile(str(path)) and os.path.getsize(path) > YT_THUMB_LIMIT:      # JOB 24 part C: the stand-in refuses as YouTube does (mediaBodyTooBig)
             log(f"thumbnail failed 400: the file is {os.path.getsize(path)} bytes, over 2 MB (offline stand-in)", "WARN"); return False
+        if _fault("youtube", "young"): return None
         ok = "thumbnail" not in (_fault("youtube", "refuse") or ())
         if ok: _fake_put("youtube", vid, thumbnail=os.path.basename(str(path)))
         return ok
@@ -621,7 +710,7 @@ def yt_thumbnail(vid, path):
     _yt_count("main", "thumbnail")
     r = requests.post(UP + f"thumbnails/set?videoId={vid}", headers=h, data=open(path, "rb").read(), timeout=120)
     _yt_seen(r)
-    if r.status_code >= 400: log(f"thumbnail failed {r.status_code}: {r.text[:300]} (is the channel phone-verified?)", "WARN"); return False
+    if r.status_code >= 400: log(f"thumbnail failed {r.status_code}: {r.text[:300]} (is the channel phone-verified?)", "WARN"); return None if r.status_code == 403 and "quota" not in r.text.lower() else False
     return True
 
 def yt_captions(vid, srt_path):
@@ -1180,7 +1269,7 @@ def email(subject, html, kind="essential"):
     if FAKE or not to:
         log(f"EMAIL (not sent): {subject}"); return False
     m = email_mime(to, subject, html)
-    r = requests.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", headers=gheaders(),
+    r = requests.post("https://gmail.googleapis.com/gmail/v1/users/me/messages/send", headers=gmain_headers() if env("G_REFRESH_YT") else gheaders(),
                       json={"raw": base64.urlsafe_b64encode(m.as_bytes()).decode()}, timeout=60)
     if r.status_code >= 400: log(f"email failed {r.status_code}: {r.text[:200]}", "WARN"); return False
     return True

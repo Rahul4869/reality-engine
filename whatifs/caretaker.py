@@ -244,11 +244,11 @@ def sheet_room(now=None):
     return n
 
 def yearly_look(now=None):
-    """Once a year ONE mail: the three things only he can look at, because no free read shows them to us. Never in a pause: it then waits for the first day after it."""
+    """Once a year ONE mail: the three things only he can look at, because no free read shows them to us. Never in a pause: it then waits for the first day after it. Nor in a year's last quarter: January's comes soon enough."""
     from whatifs import notify as NT
     from whatifs.manage import paused
     now = now or now_utc(); y = now.strftime("%Y")
-    if S("YEARLY_LOOK_YEAR") == y or paused(): return ""
+    if S("YEARLY_LOOK_YEAR") == y or now.month > 9 or paused(): return ""
     text = ("Three things only you can look at, once a year. 1. YouTube Studio, Content, column Restrictions: a copyright claim that blocks nothing is shown only there, and it can take a film's money. "
             "2. The bank card at Google, Anthropic, ElevenLabs and fal: its end date, before it ends. 3. The recovery phone and recovery e-mail of the Google account that owns the channel: whoever loses them loses the channel.")
     r = NT.mail("yearly_look", "Three things only you can look at", f"<p>{html.escape(text)}</p>", dedupe_key=f"yearly_look|{y}", text=text)

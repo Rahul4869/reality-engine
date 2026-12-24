@@ -107,6 +107,11 @@ def _google_signin(add):
         return
     except Exception as e: add("google sign-in", False, scrub(e)[:120]); return
     add("google sign-in", True, "token refreshed")
+    if env("G_REFRESH_YT"):                              # 23 Dec 2026: the channel's own key
+        try: C.google_access("yt"); add("youtube sign-in", True, "token refreshed")
+        except Exception as e:
+            add("youtube sign-in", False, scrub(e)[:120])
+            if isinstance(e, C.GoogleSignInDead): signin_dead(e)
     if not C.S("DRIFT_ON", bool): return                  # DRIFT_ON FALSE: the older check - nothing dated, nothing said
     try: signin_dated(C._gtok["main"].get("rt_exp"))
     except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
@@ -115,6 +120,9 @@ def signin_dead(e):
     """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band, once a day). G2 (22 Dec 2026): called by the pre-flight AND by every job
     that dies of it (cli.main) - with the sign-in gone a job dies at its first Sheet read, long before any pre-flight, and he was never told."""
     from whatifs import notify as NT, drift as DR
+    if e.kind == "yt":                                    # the channel's own key: everything of Google's but YouTube still works, so an ordinary card carries it
+        NT.send("pipeline_stop", "The sign-in of the YouTube channel ended: no film goes up until it is made again. Once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the word channel "
+                "in the box and follow its link; the new key goes into the secret G_REFRESH_YT", dedupe_key="pipeline_stop|yt_signin"); return
     if DR.on_cached("DRIFT_ON"):                         # its switch, read from memory only: the Sheet may be what is dead (none in memory = TRUE)
         NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. Once: in GitHub's "
                        "Actions page run \"Google Sign-in (one time)\" with the box empty and follow its link 1; the new key goes into the secret G_REFRESH")

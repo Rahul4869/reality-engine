@@ -9,7 +9,7 @@
 # on video and audio understanding, read 11 Dec 2026: a request is at most 20 MB in all; models.ask_video refuses a larger one).
 from __future__ import annotations
 import json, os, subprocess, time
-from whatifs.core import S, log, store, FAKE, scrub
+from whatifs.core import S, log, quiet, store, FAKE, scrub
 
 IN_TOK = 900                # the fixed form and its few words
 THINK = 8000                # REVIEW1 B1: the thinking room of the one call - the house's room for a look (org/floor.py THINK); was 1,800, and a Pro look that thought more was cut, paid, and read as could not look
@@ -214,6 +214,50 @@ def voice_points(ans):
     v = (ans or {}).get("voice")
     if not isinstance(v, dict): return -1
     return sum(str(v.get(k) or "").strip().lower() == good for k, good in (("person", "yes"), ("same_tone", "no"), ("natural", "yes"), ("clear", "yes"), ("fits", "yes"), ("grabs", "yes")))
+
+FRAMES = 4                   # 23 Dec 2026: what a thumb sees of a story Short: so many stills, evenly spaced, no sound, no title
+FRAME_TOK = (4 * 1120 + 200, 700)      # an ESTIMATE of that look: tokens in (a still at Gemini's full resolution 1,120, and the question) and out
+
+def frames_inr():
+    """What that look is planned at, in rupees."""
+    from whatifs import models as M
+    i, o = M._flash_cells(); return round((FRAME_TOK[0] * i + FRAME_TOK[1] * o) / 1e6 * S("USD_INR", float), 2)
+
+def frames(rec_field, path, words, ep):
+    """FRAMES stills of a finished story Short, no sound, no title: "what is this film about?" - one cheap look of its own, outside the film judge's (whose version stays). Code compares the answer with the title's topic
+    (`words`: the story's own topic words): "pass", "miss" or "unread". It holds nothing: returns the Short's record with the answer as a note ("frames")."""
+    if not S("STORY_FRAMES_ON", bool): return rec_field
+    import base64
+    res = {"status": "unread", "why": "the four stills could not be looked at", "answer": None}
+    try:
+        import cv2
+        from whatifs import models as M, opening as OP, storyshort as STY
+        cap = cv2.VideoCapture(str(path)); sec = cap.get(cv2.CAP_PROP_FRAME_COUNT) / (cap.get(cv2.CAP_PROP_FPS) or 1); cap.release(); ims = [OP._frame(str(path), sec * (2 * k + 1) / (2 * FRAMES)) for k in range(FRAMES)] if sec > 0 else [None]
+        if all(im is not None for im in ims):
+            ans = M.ask_vision("You see four stills of ONE short video, in their order, and nothing else: no sound, no words about it.", 'What is this film about? Answer ONLY with this JSON: {"about": "<one sentence>"}',
+                               [("image/jpeg", base64.b64encode(cv2.imencode(".jpg", im)[1].tobytes()).decode()) for im in ims], episode=ep, roles=("gem_flash",)); about = " ".join(str((ans or {}).get("about") or "").split())[:300]
+            if about:
+                ok = STY.says(words, about); res = {"status": "pass" if ok else "miss", "why": "" if ok else "from four stills alone a stranger does not name what the title promises", "answer": {"about": about}}
+    except Exception as e: log(f"{ep}: the four stills were not looked at: {scrub(e)[:120]}", "WARN", ep)
+    log(f"{ep}: four stills, no sound, no title - {res['status']}" + (f" ({res['why']})" if res["why"] else "") + "; it holds nothing", "INFO" if res["status"] == "pass" else "WARN", ep)
+    return record(rec_field, "frames", res)
+
+def first(path, st, ep):
+    """FRAME ZERO of a story Short: its first picture alone, before a word is spoken, and two questions: what can this person do, and what is odd here? Code sets the answer beside the story: "named" = it says one of the topic's
+    words, two telling words of the power and its rule, or two of what is odd in this picture; "missed"; "unread" = no answer, twice: the film goes on, a silent helper stops nothing."""
+    from PIL import Image
+    from whatifs import models as M, storypics as SPI, storyshort as STY
+    ans, x, img = None, STY.shots(st)[0], SPI._b64(Image.open(path))
+    for _try in (0, 1):
+        try: r = M.ask_vision("You see ONE picture, the first of a short video, and nothing else: no sound, no words about it. You know nothing about it. Say only what you see in it; do not be polite and do not guess.",
+                              'What can this person do that nobody can, and what is odd here? Answer ONLY with this JSON: {"can": "<what the one this is about can do that nobody can, one sentence; empty when the picture shows no such thing>", "odd": "<the ONE thing in it that cannot be so, one sentence; empty when all is as it should be>"}', [img], episode=ep, roles=("gem_flash",))
+        except Exception as e: log(f"{ep}: the first picture was not looked at: {scrub(e)[:120]}", "WARN", ep); r = None
+        if isinstance(r, dict) and {"can", "odd"} & set(r): ans = {k: " ".join(str(r.get(k) or "").split())[:300] for k in ("can", "odd")}; quiet(ans); break      # the job's log is public and the film is not out
+    if not ans: res = {"status": "unread", "why": "nobody answered what is odd in the first picture", "answer": None}
+    else:
+        both = STY.own(ans["can"] + " " + ans["odd"]); ok = STY.says(st["topic_words"], " ".join(ans.values())) or len(both & STY.own(st["power"] + " " + st["rule"])) > 1 or len(STY.own(ans["odd"]) & STY.own(x["start"])) > 1
+        res = {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first picture what is odd: {ans['odd'] or ans['can'] or 'nothing, he says'}", "answer": ans}
+    log(f"{ep}: frame zero {res['status']}", "INFO" if res["status"] == "named" else "WARN", ep); return res
 
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars

@@ -1,6 +1,6 @@
 """Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import datetime as dt, json, re
+import datetime as dt, json, re, threading
 from whatifs.core import S, log, store, iso, now_utc, set_setting, DEFAULTS, FAKE, scrub
 
 ROLE_SETTINGS = {"hero": ("FAL_HERO_MODEL", "PRICE_KLING_USD"), "living": ("FAL_LIVING_MODEL", "PRICE_LIVING_USD"),
@@ -48,6 +48,8 @@ def account_fault(err):
     if re.search(r"\b40[13]\b", t) or any(w in t for w in _KEY_WORDS): return "key"
     return None
 
+_TELLING = threading.Lock()      # the lines of a voice are spoken side by side: each refused one looked for the open card before the first had written it, and each sent its own mail
+
 def tell_account(provider, err):
     """ONE card per provider when its balance ran out (`account_fault` "money"): what stops, the provider's recharge page (dash.recharge_urls) and what
     his silence does. A second refusal while the card is open is the same card (its key). Never raises. Returns True when the refusal was the money's."""
@@ -59,9 +61,9 @@ def tell_account(provider, err):
         from whatifs import notify as NT
         from whatifs.dash import RECHARGE, recharge_urls
         name = RECHARGE[provider][0]
-        NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {_EFFECT.get(provider, '')} Recharge {name}: {recharge_urls()[provider]}",
-                [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
-                expires_h=72, dedupe_key=f"recharge|{provider}")
+        with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {_EFFECT.get(provider, '')} Recharge {name}: {recharge_urls()[provider]}",
+                               [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
+                               expires_h=72, dedupe_key=f"recharge|{provider}")
         log(f"{name}'s balance ran out: the owner is told once ({scrub(err)[:120]})", "WARN")
         _ANSWERED.discard(provider)                                # list R: the next call that works closes this card
         return True

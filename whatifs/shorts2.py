@@ -77,7 +77,7 @@ def _voice_wait(rec, sc, topic, choice, brk, e, now):
         draft = json.dumps({"sc": sc, "topic": topic, "choice": {k: choice.get(k) for k in ("level", "holdout", "p_draws") if k in choice}, "brk": bool(brk),
                             "spent": [k for k, s_ in (("open", _OPEN_RETRIED), ("mend", _GATE_MENDED), ("ear", _EAR_HEARD)) if ep in s_],      # JOB 26 D1: a road spent is spent at the next run too
                             "fallback": getattr(e, "fallback", None)},      # JOB 26 D2: the ear rewrite's passing first version
-                           ensure_ascii=True, default=str)
+                           ensure_ascii=True, default=str, separators=(",", ":"))
         if len(draft) > DRAFT_MAX: raise ValueError(f"its draft has {len(draft)} characters")
         _put(dict(rec, status=VOICE_WAITING + f" (voiced again in {h} h)", voice_tries=tries, draft=draft))
     except Exception as x: log(f"Short {ep}: its script was not kept for the voice's second try ({scrub(x)[:100]})", "WARN", ep); return None
@@ -125,6 +125,10 @@ def _note_missed(ep, missed):
     """Rulings b and c (22 Dec 2026): what a form-D Short missed and was not held for (shortseat.notes) - on its row (column steps, key "missed")."""
     if missed: _STEPS_SEEN.setdefault(str(ep), {})["missed"] = list(missed)
 
+def _note_stood(ep, shots):
+    """STAGE 1 row 15 (24 Dec 2026): the shots of a story whose fault stayed (storypics.SPARED) - on its row (column steps, key "stood_in"), so that how often it happens is seen."""
+    if shots: _STEPS_SEEN.setdefault(str(ep), {})["stood_in"] = list(shots)
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
@@ -146,6 +150,9 @@ def _file_held(r):
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
+UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
+UNSEEN_WAIT_H = 6
+WAITS = "waits for the free machine"      # ... of a film the free machine left half made while the month does not hold the bought rest (storypics): it keeps what it has, and that is no failed try
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
 def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      # ROLES B5: PSH = the push's daily Short on a winner (outside the cadence too)
@@ -162,6 +169,18 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
+def follow_ups_today(now):
+    from whatifs.notify import IST
+    ts = (parse_iso(r.get("ts")) for r in _rows() if _followup(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
+
+def _day_has_its_story(now):
+    """While every Short is a story one film a day is made: does this India day have it already?"""
+    from whatifs import makeup as MU, storyshort as STY
+    from whatifs.notify import IST
+    if not STY.on(): return False
+    made = (parse_iso(r.get("ts")) for r in _rows() if not _followup(r) and not _unmade(r) and not _kept(r))
+    return follow_ups_today(now) + sum(1 for t in made if t and t.astimezone(IST).date() == now.astimezone(IST).date()) >= MU.day_most(now)
+
 def cadence(now=None, skip_wait=False, ahead=False):
     """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
     month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
@@ -170,6 +189,8 @@ def cadence(now=None, skip_wait=False, ahead=False):
     held one; every other door (the week, the month, the money split, the stop after held ones in a row) still asks and refuses. ahead (hit_ahead): a planned Short of
     the month comes early, one a day while a hit is open - the week's rate and the pace step aside, the month's count and every other door stand."""
     now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
+    from whatifs import release as REL
+    if no_way := REL.no_way_up(now): return False, no_way      # 24 Dec 2026
     mine = [(parse_iso(r.get("ts")), _unmade(r) or _kept(r), r) for r in _rows() if not _followup(r)]; mine = [(t, h, r) for t, h, r in mine if t]      # K3 (MEND list): a KEPT Short is not counted - as one the short gate held
     made = [t for t, h, _ in mine if not h]
     if made and not any(h and t > max(made) for t, h, _ in mine):      # CR-B7 10: a Short made after the stop clears its memo at once - before the week, the month and the spacing answer
@@ -185,12 +206,15 @@ def cadence(now=None, skip_wait=False, ahead=False):
     per_w, per_m, gap = MU.short_terms(now, per_w, per_m, month, made=made, apart=min([float(gap_h())] + ([g5] if g5 is not None else [])))      # P1: the own pace counted the cadence's own way
     if ahead: per_w, gap = max(per_w, 7 * MU.OWED_DAY_MAX), float(MU.OWED_GAP_MIN_H)
     owed = MU.on() and gap is not None                       # P1 (job 26): the month owes its count less made - the week's rate and its cap are the cadence's own; owed Shorts ride above them
-    if week >= per_w: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
+    from whatifs import storyshort as STY
+    even = STY.on() and not ahead                            # the stories: evenly over what is left of the month (MU.story_gap); no week's rate, no catching up by several a day
+    if week >= per_w and not even: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
     if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
-    if MU.on():                                              # P1 (G24): at most OWED_DAY_MAX Shorts an India day
+    if MU.on() or STY.on():                                  # P1 (G24): at most OWED_DAY_MAX Shorts an India day
         from whatifs.notify import IST
-        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date())
-        if today >= MU.OWED_DAY_MAX: return False, f"{today} Shorts were made today (India time): at most {MU.OWED_DAY_MAX} a day"
+        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now, per_m, month)
+        if STY.on(): today += follow_ups_today(now)          # a winner's follow-up is the film of its day
+        if today >= most: return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
         one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
         if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
@@ -203,11 +227,18 @@ def cadence(now=None, skip_wait=False, ahead=False):
             if month >= sp["fit"]:
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
+            per_m = min(per_m, sp["fit"])
+    if even:
+        from whatifs import governor as G
+        left, sh = per_m - month, G.share_now(now); left = min(left, sh["pays"]) if sh and sh["pays"] > 0 else left      # 24 Dec 2026: spread the films the money pays, not all that are owed - in the simulated January the last film came on the 27th
+        apart = MU.story_gap(now, left, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
     if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
     fresh = parse_iso(S("RESUMED_AT"))
-    held = [t for t, h, _ in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
+    held = [(t, UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
     run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    run_rows = [(t, r) for t, r in run_rows if r.get("status") != MAKING or _cut(r, now)]      # 24 Dec 2026: a film that is being made at this moment is no failed one
+    if any(STY.missed(r) for _, r in run_rows): ready = STY.ready_ids(); run_rows = [(t, r) for t, r in run_rows if not (STY.missed(r) and str(r.get("slate") or "")[len(STY.MARK):] in ready)]      # 24 Dec 2026: two such misses and one refusal stood the road still for eight days
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
     if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
@@ -215,8 +246,9 @@ def cadence(now=None, skip_wait=False, ahead=False):
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600:
             rows = [r for t, r in run_rows if t in run_]; _breaker(rows) or _stop_told(rows, max(run_))      # K2: told inside the wait only - after it the words would be untrue
             return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
-    if held and not skip_wait and (now - max(held)).total_seconds() < HELD_WAIT_H * 3600 and (not made or max(held) > max(made)):
-        return False, f"a Short was held or failed {(now - max(held)).total_seconds() / 3600:.0f} hours ago (the next try comes {HELD_WAIT_H} hours after it)"
+    waits = [(t, w) for t, w in held if (now - t).total_seconds() < w * 3600 and (not made or t > max(made))]
+    if waits and not skip_wait:
+        t, w = max(waits, key=lambda x: x[0] + dt.timedelta(hours=x[1])); return False, f"a Short was held or failed {(now - t).total_seconds() / 3600:.0f} hours ago (the next try comes {w} hours after it)"
     return True, ""
 
 BREAKER = "shorts_kept"      # K3 (c): the one card when the stop fires because Shorts are being kept
@@ -426,6 +458,7 @@ def extra_due(now=None):
     no planned Short due only: that one tells the follow-up and is paid as the planned Short it is. An order on a long video goes as before."""
     from whatifs import push as PU
     now = now or now_utc(); q = order_due(now)
+    if _day_has_its_story(now): return None                                         # one film a day: the follow-up is tomorrow's
     if q and not any(str(r.get("id")) == str(q.get("video_key")) for r in _rows()): return q
     if (q or open_hit(now)) and planned_today(now): return None
     if q and PU.winner_left(now) < est_inr(_order_form(q)): return q                   # the winner's part pays an extra one FIRST (the ruling); the ladder's own door (the breakout pocket, then the room the planned Shorts live on) only when it cannot pay a whole one
@@ -1735,6 +1768,8 @@ def _frames(shot):
     """The short-repair job (10 Dec): how many frames a shot is on screen - its start and end put on the FPS grid, so the frames of all shots add up to round(total x FPS)."""
     return max(1, int(round(float(shot["end"]) * FPS)) - int(round(float(shot["start"]) * FPS)))
 
+CLEAN = ("-map_metadata", "-1", "-fflags", "+bitexact", "-flags:v", "+bitexact", "-flags:a", "+bitexact", "-metadata:s:v", "encoder= ", "-bsf:v", "filter_units=remove_types=6")      # 24 Dec 2026: the finished file names no program that made it (YouTube reads a file before it shows it)
+
 def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
     """v12 DRAWN-b (L2): the Short's clips, sound and captions joined into its file; `grade` (the house grade, `render.GRADE`) stands UNDER the
     captions, never over them. `ass` and `fd` as `make` quoted them. The short-repair job (10 Dec): every shot is cut by its FRAME count (`_frames`), so the joined
@@ -1755,7 +1790,7 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
     filt.append("".join(f"[v{k}]" for k in range(len(clips))) + f"concat=n={len(clips)}:v=1:a=0[body]")
     filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}{swell + ',' if swell else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
-                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", out], check=True, timeout=900)
+                    "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
     return out
 
 # ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made
@@ -2816,7 +2851,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    one = next((r for r in _rows() if str(r.get("slate") or "").strip() and _made(r) and not _kept(r)), None) if rehearse else None
+    one = next((r for r in _rows() if G.trial_row(r) and _made(r) and not _kept(r)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     from whatifs import storyshort as STY
     if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road

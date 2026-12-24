@@ -620,7 +620,7 @@ def _plan(two, now=None):
     out["lines"] = (brief.get("lines") or []) + (rule.get("plan") or [])
     if S("DASH_TIDY_ON", bool):                                                  # DASH1 P: a few plain lines he reads in ten seconds; the CEO's full brief stays in its own tab and on WhatsApp
         out["lines"] = _section(lambda: {"lines": _plain_plan(now)}).get("lines") or []; out["department_line"] = {"note": ""}      # its note is a builder's line, not his
-    try: out["slots"] = [{"at": s.strftime("%Y-%m-%dT%H:%M:%SZ")} for s in next_slots(5)]
+    try: out["slots"] = [] if OV.next_story(now) else [{"at": s.strftime("%Y-%m-%dT%H:%M:%SZ")} for s in next_slots(5)]
     except Exception as e: log(f"dashboard: the next slots are not available ({type(e).__name__})", "WARN")
     return out
 
@@ -631,7 +631,8 @@ def _plain_plan(now=None):
     from whatifs import allin as AI, governor as G, owner_view as OV, push as PU
     now = now or now_utc(); out = []
     m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
-    out.append(f"This month: {lg.get('done', 0)} of {lg.get('plan', 0)} long videos and {sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
+    stories = bool(OV.next_story(now)) and not lg.get("done")                # the older long videos rest while the stories are made
+    out.append("This month: " + ("" if stories else f"{lg.get('done', 0)} of {lg.get('plan', 0)} long videos and ") + f"{sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
     rec = OV.recommendations(1); t = OV.today(now)
     idea = ((rec.get("next_cases") or [{}])[0]).get("premise") or ""
     slot = (t.get("next_slot") or {}).get("ist") or ""
@@ -739,7 +740,8 @@ def build_snapshot():
     st = store(); eps = st.rows("Episodes")
     nxt = sorted([e for e in eps if parse_iso(e.get("slot_et")) and parse_iso(e.get("slot_et")) > now_utc()], key=lambda e: e.get("slot_et"))
     nr = nxt[0] if nxt else None
-    if not nr:
+    from whatifs import owner_view as OV
+    if not nr and not OV.next_story():                       # while every Short is a story no hour of an older long video is promised
         try: s = next_slots(1)[0]; nr = {"episode_id": "", "title": "next episode (not written yet)", "slot_et": s.strftime("%Y-%m-%dT%H:%M:%SZ")}
         except Exception: nr = None
     mode = G.budget_mode()
@@ -1237,6 +1239,8 @@ def _videos():
         steps = [{"name": n, "state": ("done" if i < at else ("held" if i == at and str(e.get("status")).upper() in ("HELD", "HOLD_QC", "STUCK_PRIVATE") else "now") if i == at else "")}
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
+    from whatifs import owner_view as OV
+    if not nxt and OV.next_story(now): nxt = {"episode": "", "title": OV.next_story(now)[:90], "kind": "short", "slot": "", "steps": []}      # while every Short is a story: the next one, without an hour that nobody has promised
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
     for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)]), life=_life(x["id"]),
                               thumb=f"api/thumb/{x['id']}/A" if THUMB_RX.match(str(x.get("id") or "")) else "")      # finish-7dec 19: the picture `put_thumb` stored; none stored -> the page drops the broken picture (its data-thumb error handler)

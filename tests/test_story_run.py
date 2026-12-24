@@ -55,7 +55,7 @@ def test_no_other_short_carries_the_line_and_its_words_file_is_as_before(tmp_pat
 # ------------------------------------------------------------------ the whole road
 def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, capsys, setting):
     """The real command, the real making, checks, hand-over and door, every maker its own offline stand-in; only the film judge's looks are stood in. Paused: made, judged, on his card, nothing goes out."""
-    looks = _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE"); covers, draw, mk, made = [], SH.cover, SP.make, []; monkeypatch.setattr(SP, "make", lambda *a: made.append(mk(*a)) or made[-1]); monkeypatch.setattr(SH, "cover", lambda frame, text, path: covers.append((frame, text)) or draw(frame, text, path))
+    looks = _looks(monkeypatch, [YES]); setting("PAUSED", "TRUE"); setting("SHORTS_TRACK_ON", "FALSE"); monkeypatch.setattr(SP, "free", lambda ep, wd: True); covers, draw, mk, made = [], SH.cover, SP.make, []; monkeypatch.setattr(SP, "make", lambda *a: made.append(mk(*a)) or made[-1]); monkeypatch.setattr(SH, "cover", lambda frame, text, path: covers.append((frame, text)) or draw(frame, text, path))
     monkeypatch.setattr(sys, "argv", ["whatifs.cli", "special", "--kind", "short", "--rehearse"]); cli.main(); said = capsys.readouterr().out; json.loads(said.strip().splitlines()[-1])
     assert " - the Short is kept" not in said and "skipped for" not in said and "Goku" not in said                    # no bookkeeping step failed
     rows = _shorts(); assert len(rows) == 1; r = rows[0]; L = _ledger(r["id"]); steps = json.loads(r["steps"])
@@ -81,7 +81,7 @@ def _by(shots=None, seconds=None): return {x["key"]: x for x in CG.lines("short"
 def test_a_film_the_free_machine_carries_costs_no_picture_and_no_clip(setting):
     setting("STORY_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); v = spoken(first()); pl = STR.plan(first(), v); L = _by(pl["shots"], v["seconds"])
     assert L["hero_clips"]["n"] == 0 == L["pictures"]["n"] and L["hero_clips"]["most"] > 0 and "rented_machine" not in L
-    assert {"writing", "story_judge", "voice", "story_looks", "stranger", "short_localize", "film_judge"} <= set(L) and 90 <= sum(x["inr"] for x in L.values()) <= 160
+    assert {"writing", "story_judge", "voice", "story_looks", "stranger", "short_localize", "film_judge"} <= set(L) and 90 <= sum(x["inr"] for x in L.values()) <= 162
 
 @pytest.mark.parametrize("n", [0, 1])
 def test_a_film_the_stand_ins_make_costs_every_picture_and_every_clip(setting, n):
@@ -139,7 +139,7 @@ def test_with_the_road_off_nothing_of_it_is_asked(quick, setting, monkeypatch):
     monkeypatch.setattr(SH, "write", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("the older road"))); setting("STORY_ON", "FALSE"); setting("SCENE_FELT_OK", "TRUE")
     r = go(); assert not r.get("ok") and quick == [] and not [x for x in _shorts() if ST.told(x)] and "older road" in str(r.get("why") or _shorts()[-1]["status"])
 
-@pytest.mark.parametrize("door, made", [("drive", []), ("judge", []), ("judge_form", []), ("money", []), ("voice_cell", []), ("record", []), ("story", ["story"]), ("money2", ["story", "voice"]), ("time", ["story", "voice"]), ("paused", ["story", "voice"]), ("pictures", ["story", "voice"])])
+@pytest.mark.parametrize("door, made", [("drive", []), ("judge", []), ("judge_form", []), ("money", []), ("voice_cell", []), ("record", []), ("story", ["story"]), ("money2", ["story", "voice"]), ("time", ["story"]), ("paused", ["story"]), ("pictures", ["story", "voice"])])
 def test_each_door_stops_it_there_and_nothing_after_it_is_paid(quick, monkeypatch, setting, door, made):
     from whatifs import preflight as PF, manage as MG, notify as NT
     sent = []; monkeypatch.setattr(NT, "send", lambda k, *a, **kw: sent.append(k)); real = SH.est_inr
@@ -225,8 +225,14 @@ def test_any_other_short_is_still_set_beside_the_tops(monkeypatch, tmp_path):
     (st, ev), seen = _judged(monkeypatch, tmp_path, slate="s1", tops=False); assert st == "void"
 
 @pytest.mark.parametrize("m, answers, stills, want", [({"words_per_s": 2.1, "frame0_light": 60.0, "first_change_s": 3.4}, (YES,), "pass", "pass"), ({"length_s": 80.0}, (YES,), "pass", "fail"), ({"fade": True}, (YES,), "pass", "fail"),
-    (None, (dict(YES, same_figure=False),), "pass", "fail"), (None, (dict(YES, captions_ok=False),), "pass", "fail"), (None, (YES,), "fail", "fail"), (None, (None,), "pass", "void")])
+    (None, (dict(YES, same_figure=False),), "pass", "pass"), (None, (dict(YES, captions_ok=False),), "pass", "fail"), (None, (YES,), "fail", "fail"), (None, (None,), "pass", "void")])
 def test_a_story_is_failed_only_for_what_is_broken(monkeypatch, tmp_path, m, answers, stills, want): assert _judged(monkeypatch, tmp_path, m, answers, stills=stills)[0][0] == want
+
+def test_a_story_has_no_one_figure_and_two_looks_that_differ_on_it_buy_no_third(monkeypatch, tmp_path):
+    """A story has several people, or a hero nobody can see: "is ONE main figure the same in every shot" is no question for it. Its people are held against their own sheets, picture by picture (storypics.look). Every other Short of form D is asked it as before."""
+    one = [YES, dict(YES, same_figure=False)]
+    (st, ev), seen = _judged(monkeypatch, tmp_path, answers=one); assert st == "pass" and len(seen) == FJ.LIVE_LOOKS
+    (st, ev), seen = _judged(monkeypatch, tmp_path, answers=(dict(YES, same_figure=False),), slate="s1"); assert st == "fail" and "figure" in ev["why"]
 
 
 # ------------------------------------------------------------------ its own two checks of the finished file
@@ -277,4 +283,5 @@ def test_the_extra_topic_search_for_shorts_rests_while_every_short_is_a_story(se
     ready = [{"premise": f"What if {i}?"} for i in range(core.S("PREMISE_BENCH_MIN", int))]; monkeypatch.setattr(PRM, "bench_rows", lambda *a, **k: list(ready)); monkeypatch.setattr(PRM, "own_rows", lambda r: r); setting("TOPIC_ROAD_ON", "FALSE")
     PRM.refill_bench(); assert len(asked) == 1                                         # a full list, a cold channel: asked for the Shorts, as before
     setting("COLD_REFILL_AT", ""); setting("STORY_ON", "TRUE"); PRM.refill_bench(); assert len(asked) == 1      # nobody would use it
-    ready[:] = ready[:2]; PRM.refill_bench(); assert len(asked) == 2                    # the long videos still draw from the list: a low one is filled as ever
+    ready[:] = ready[:2]; PRM.refill_bench(); assert len(asked) == 1                    # and the old long videos rest as well (row 13): a low list waits
+    setting("COLD_REFILL_AT", ""); setting("STORY_ON", "FALSE"); PRM.refill_bench(); assert len(asked) == 2      # the old road again: filled as ever

@@ -334,7 +334,7 @@ def _org_wired_caps():
     from whatifs.org import runner as ORG, registry as REG
     if not ORG.on(): return {}
     caps = REG.caps(); res = S("RESEARCH_ON", bool)
-    return {d: float(caps[d]) for d in caps if _holds(REG, d) and (res or d not in ("D2", "D3"))}
+    return {d: float(caps[d]) for d in caps if _holds(REG, d) and (res or d not in ("D2", "D3")) and not REG.rests(d)}
 
 def org_caps_inr():
     """v12 V4b step 9 (memo 3.9): the sum of the caps of exactly the departments org_left_inr counts - the part of the envelope production already keeps back."""
@@ -442,7 +442,9 @@ def episodes_left_this_month(now=None):
 
 def _long_shut():
     """P1: no long video may start - the public door's list of the kinds a proven judge can pass (publicdoor.JUDGED_KINDS) is there and holds no
-    "long". Without the list nothing stops a long video: not shut."""
+    "long". Without the list nothing stops a long video: not shut. While the story road is on none starts either (publicdoor.OLD_LONGS)."""
+    from whatifs import storyshort as STY
+    if STY.on(): return True
     try:
         from whatifs import publicdoor as PD
         return "long" not in getattr(PD, "JUDGED_KINDS", ("long",)) and not PD.LEGACY
@@ -452,14 +454,16 @@ def long_kept(now=None, left=None):
     """P1 (P1_RULING section 3, breaks 5 a-c): how many long videos the month's money sums keep money for. `left` = those still to come as the reader
     counts them (None: the publishing days left, at most the month's count less those made) - and while no long video may start (_long_shut), at most
     LONG_KEPT_SHUT of them, 0 in the month's last LONG_RELEASE_DAYS days. A door opened inside a month (LONG_SHUT_MONTH holds it) raises nothing
-    before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed."""
+    before the next month, less what was made since. The publishing calendar itself (episodes_left_this_month) is not changed.
+    STAGE 1b row 13: while the story road is on nothing is kept for one - the money goes to the Shorts."""
+    from whatifs import storyshort as STY
     now = now or now_utc()
     if left is None: left = max(0, min(episodes_left_this_month(), max_long_videos() - long_videos_this_month()))
     shut = _long_shut()
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
     import calendar
     days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
-    keep = 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
+    keep = 0 if STY.on() or days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
     return min(left, keep)
 
 def long_shut_note(now=None):
@@ -564,17 +568,27 @@ def _balance(provider):
         if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 117.0)
     return bal
 TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one trial Short costs at most this, all sellers together
+STORY_TRIAL_MOST_INR = 600.0   # his word, item 1274 (24 Dec 2026), for the story road's one trial (the shoe story, made and not posted): "Yes, up to Rs 600". 0 = the line above stands and every Short of the launch slate counts into it
 TRIAL_END_INR = 5.0            # no call starts in the last rupees: one look of the film judge is about Rs 4
 TRIAL_ORDER_INR = 21.0         # the dearest single order to a maker: a 5 s clip at its bound
 TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
 _TRIAL = {}                    # {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
 
+def _story_trial():
+    if STORY_TRIAL_MOST_INR <= 0: return False
+    from whatifs import storyshort as STY
+    return STY.on()
+def trial_most(): return STORY_TRIAL_MOST_INR if _story_trial() else TRIAL_MOST_INR
+def trial_row(r):
+    """Does this row of Specials belong to the trial? Every Short of the launch slate and every story; with a figure of the story road's own, stories alone."""
+    s = str(r.get("slate") or "").strip(); return s.startswith("story:") if _story_trial() else bool(s)
+
 def trial_starts():
     """THE TRIAL SHORT's own stop (called by its run in shorts2, before its first paid call): from here every paid door of this job is shut once the trial
-    has used TRIAL_MOST_INR less TRIAL_END_INR - and the makers' door (pictures, clips, voice, sounds) sooner, by what the looks at the finished film may cost.
+    has used trial_most() less TRIAL_END_INR - and the makers' door (pictures, clips, voice, sounds) sooner, by what the looks at the finished film may cost.
     What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts."""
     from whatifs import costguard as CG
-    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if str(r.get("slate") or "").strip()}
+    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r)}
     past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("episode_id")) in ids)
     after = sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER)
     _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after})
@@ -583,7 +597,7 @@ def trial_starts():
 def trial_left_inr(making=False):
     """What the trial may still spend (making: what a maker may still be paid), None outside a trial."""
     if "from" not in _TRIAL: return None
-    left = TRIAL_MOST_INR - TRIAL_END_INR - (month_spend() - _TRIAL["from"])
+    left = trial_most() - TRIAL_END_INR - (month_spend() - _TRIAL["from"])
     return round(left - (_TRIAL["after"] + (0.0 if _TRIAL.get("fits") else TRIAL_ORDER_INR) if making else 0.0), 2)
 
 def trial_clips(n, inr, sounds=0.0):
@@ -598,7 +612,7 @@ def makers_shut():
     """The trial's makers' door: a picture, a clip, a voice, a sound is never paid with the money of the looks at the finished film. False outside a trial."""
     left = trial_left_inr(making=True)
     if left is None or left > 0: return False
-    if not _TRIAL.get("told_makers"): _TRIAL["told_makers"] = True; log(f"the trial Short: what is left of its Rs {TRIAL_MOST_INR:.0f} is for the looks at its finished film; no new picture, clip or voice is ordered", "WARN")
+    if not _TRIAL.get("told_makers"): _TRIAL["told_makers"] = True; log(f"the trial Short: what is left of its Rs {trial_most():.0f} is for the looks at its finished film; no new picture, clip or voice is ordered", "WARN")
     return True
 
 def monthly_cap_reached(maintenance=False):
@@ -606,7 +620,7 @@ def monthly_cap_reached(maintenance=False):
     maintenance=True (trend scout / policy watch / playbook research, learning, brief) may use the BUDGET_MAINT_RESERVE_INR kept INSIDE the cap (v8.7)."""
     left = trial_left_inr()
     if left is not None and left <= 0:
-        if not _TRIAL.get("told"): _TRIAL["told"] = True; log(f"the trial Short has used its Rs {TRIAL_MOST_INR:.0f}: no new paid call is started", "WARN")
+        if not _TRIAL.get("told"): _TRIAL["told"] = True; log(f"the trial Short has used its Rs {trial_most():.0f}: no new paid call is started", "WARN")
         return True
     return (remaining_inr() if maintenance else production_room_inr()) <= 0      # v8.7: maintenance may use the reserve, never more than the cap itself
 
@@ -913,7 +927,8 @@ def _shorts_owed(now, made, count=None):
     from whatifs import push as PU, makeup as MU, looks as LK, shorts2 as SH
     n = max(0, S("SHORTS_PER_MONTH", int))
     if not MU.on(): return max(0, (int(count) if count is not None else push_shorts(n, now)) - made)
-    days = MU._ist_days_left(now); one = min(days, max(0, LK.FIRST_D - SH.d_made())); can = one + MU.OWED_DAY_MAX * (days - one)
+    days = MU._ist_days_left(now); one = min(days, max(0, LK.FIRST_D - SH.d_made()))
+    most = MU.day_most(now); can = one + most * (days - one)      # while every Short is a story: one a day
     own = (int(count) if count is not None else PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), n)[1]) - made
     if own <= 0 and count is None: own = MU.month_count(now.strftime("%Y-%m"), now) - made
     return max(0, min(own, can))

@@ -221,7 +221,7 @@ def test_his_workspace_and_his_keys_reach_no_log(cloud, monkeypatch, tmp_path):
 def _every_road(cloud, monkeypatch, tmp_path):
     for n, cfg in enumerate(({}, {"refuse": "AuthError"}, {"start_error": "Error"}, {"restart_after": 3}, {"busy": True})):
         cloud.on(**cfg); monkeypatch.setattr(FM, "BUSY_S", 1); FM.clips(f"SHFM21{n}", cloud.jobs("the wind", "CRASHCLIP"), str(tmp_path))
-    with pytest.raises(SystemExit): FM.main(["proof"])
+    with pytest.raises(SystemExit): FM.main(["proof", "clips"])
     core.flush_log()
 
 
@@ -246,11 +246,11 @@ def test_the_switch_ships_off_and_needs_a_passed_proof(cloud, tmp_path):
 
 def test_the_proof_writes_pass_or_fail_and_the_usd(cloud, monkeypatch, tmp_path):
     monkeypatch.chdir(tmp_path); cloud.on(); cloud.setting("FREE_MOTION_ON", "FALSE"); cloud.setting("FREE_MOTION_PROOF", "")
-    with pytest.raises(SystemExit) as e: FM.main(["proof"])
+    with pytest.raises(SystemExit) as e: FM.main(["proof", "clips"])
     p = core.S("FREE_MOTION_PROOF"); r = _rows()[-1]; assert e.value.code == 0 and " pass USD " in p and r["ep"] == "proof" and int(r["used"]) == int(r["asked"]) == 3 == len(os.listdir("out/free_motion"))
     assert float(r["usd_most"]) <= 1.50 == FM.PROOF_USD and not core.S("FREE_MOTION_ON", bool)                  # it proves; it switches nothing on
     cloud.cfg = {"refuse": "AuthError"}
-    with pytest.raises(SystemExit) as e: FM.main(["proof"])
+    with pytest.raises(SystemExit) as e: FM.main(["proof", "clips"])
     assert e.value.code == 1 and " fail USD " in core.S("FREE_MOTION_PROOF") and core.S("FREE_MOTION_PROOF").endswith("refused")
     for name, _w in FM.PROOF_STILLS: assert os.path.isfile(os.path.join(ROOT, "whatifs", *name.split("/")))
 

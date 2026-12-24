@@ -27,8 +27,9 @@ def test_the_other_voices_cards_keep_their_30_and_the_test_is_not_counted_in_it(
     g, *_ = _gate(world, Hub({103: _spent("voices", 30.01)}), card=_card([_voice()], card_id="my-voice-act-1")); assert not g["go"] and "no money is left" in g["why"]      # only a name that begins so
 
 
-def test_the_test_stays_inside_all_runs_500_and_the_month(world):
-    g, *_ = _gate(world, Hub({**PAST, 103: _spent("stills", 60)}), card=_act()); assert g["go"] and g["ceiling_inr"] == pytest.approx(500 - 409.18 - 60)
+def test_the_test_stays_inside_the_month_and_moves_no_other_stop(world):
+    g, *_ = _gate(world, Hub({**PAST, 103: _spent("stills", 95)}), card=_act()); assert g["go"] and g["ceiling_inr"] == 100.0      # 504 are used by the sample runs
+    g, *_ = _gate(world, Hub({**PAST, 103: _spent("stills", 95)}), card=_card([_voice()])); assert not g["go"] and "no money is left" in g["why"]
     assert SMP.ceiling("voices", {}, 12.0, card_id="voice-act-two") == 12.0
     past = {"1": {"inr": 90.0, "step": "voices", "card_id": "voice-act-23dec"}}
     assert SMP.ceiling("r2", past, 5000.0) == 410.0 and SMP.ceiling("stills", past, 5000.0) == 70.0 and SMP.ceiling("voices", past, 5000.0) == 30.0
@@ -57,3 +58,14 @@ def test_the_seller_gets_it_and_half_stays_the_rule(monkeypatch):
     assert [b["stability"] for b in sent] == [0.0, 0.3, 0.5]
     for x in (2, True, "0.3"): assert SK.call("voice_el_v4", "TEST WORDS", voice="Brian", stability=x)["state"] == "failed"
     assert SK.call("music_1min", "TEST WORDS", stability=0.3)["state"] == "failed" and len(sent) == 3
+
+def test_a_used_up_500_no_longer_shuts_the_voice_test_and_its_own_100_still_does(world):
+    """24 Dec 2026: his Rs 100 lay inside the Rs 500 of the sample runs, of which Rs 489 were gone: the test could not buy what he had allowed. His 500 (item 853) was for the sample runs, his 100 (item 1232) for the voices."""
+    full = {"1": {"inr": 500.0, "step": "r2", "card_id": "k12"}}; act = lambda inr: {"2": {"inr": inr, "step": "voices", "card_id": "voice-act-23dec"}}
+    assert SMP.ceiling("voices", {**full, **act(8.92)}, 5000.0, card_id="voice-act-shoes") == pytest.approx(91.08) and SMP.ceiling("voices", {**full, **act(100.0)}, 5000.0, card_id="voice-act-shoes") == 0.0
+    assert SMP.ceiling("voices", full, 40.0, card_id="voice-act-shoes") == 40.0 and SMP.ceiling("voices", full, 0.0, card_id="voice-act-shoes") == 0.0      # never past the month's room
+
+@pytest.mark.parametrize("step, card", [("voices", "voices-22dec"), ("voices", "my-voice-act-1"), ("stills", "first-pictures"), ("r1s1", "voice-act-film"), ("r2", "voice-act-film")])
+def test_every_other_card_stays_inside_the_500_and_the_voice_test_counts_in_it(step, card):
+    past = {"1": {"inr": 490.0, "step": "r2", "card_id": "k12"}, "2": {"inr": 8.0, "step": "voices", "card_id": "voice-act-23dec"}}; assert SMP.ceiling(step, past, 5000.0, card_id=card) <= 2.0
+    past["1"]["inr"] = 500.0; assert SMP.ceiling(step, past, 5000.0, card_id=card) == 0.0      # and the name alone opens nothing: pictures and clips under it stay inside

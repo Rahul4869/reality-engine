@@ -115,6 +115,10 @@ def keep_from(now=None):
     at = iso(parse_iso(S("RESUMED_AT")) or now or now_utc()); core.set_setting("JUDGE_FROM", at)
     log(f"our own films count from {at}: one that was public before it is never called good or bad"); return at
 
+def counted(r):
+    """The public views of one film by its row: the highest public count at a mark, or the sum of the daily views when that is more (the marks are days apart)."""
+    return max([_n(m[1]) for m in _js(r.get("marks")).values()] + [sum(_n(d[1]) for d in _js(r.get("days") or "[]"))])
+
 def shorts_at(line, st=None):
     """[(video_key, yt_id)] of our Shorts with at least `line` public views, by what tab Lifetime holds: the highest public count at a mark, or the sum of the daily views when
     that is more (the marks are days apart). One that was public before JUDGE_FROM is left out (judged). [] when the tab cannot be read."""
@@ -123,7 +127,7 @@ def shorts_at(line, st=None):
     out = []
     for r in rows:
         if r.get("kind") != "short": continue
-        n = max([_n(m[1]) for m in _js(r.get("marks")).values()] + [sum(_n(d[1]) for d in _js(r.get("days") or "[]"))])
+        n = counted(r)
         if n >= line and judged(n, r.get("published")) != "old": out.append((str(r.get("video_key") or ""), str(r.get("yt_id") or "")))
     return out
 

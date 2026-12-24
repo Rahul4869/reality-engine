@@ -1184,7 +1184,7 @@ def film_verdict(film_id, kind, path=None):
     except Exception as e: still = None; log(f"film judge: the still time of {fid} was not read: {scrub(str(e))[:120]}", "WARN", fid)
     ev = {"form": form, "digest": digest, "version": v, "measures": dict(m, still_pct=still)}
     from whatifs import storyshort as STY; story = STY.told(row)
-    bad = [k for k in held_gates(m) if not story or k in STY.FILM_HOLDS]      # a story: its length and its end | list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
+    bad = [k for k in held_gates(m) if not story or STY.held(k, m)]      # a story: its length and its end | list 2, row 1: the pace and the still time are recorded and hold nothing (shorts2._still_again cuts a still film once)
     if bad:
         log(f"film judge: {fid} fails the code gates: {', '.join(bad)}", "WARN", fid)
         return "fail", dict(ev, gates=bad, why="code gates: " + ", ".join(bad))
@@ -1205,7 +1205,8 @@ def film_verdict(film_id, kind, path=None):
         most, room = (LIVE_LOOKS + LIVE_THIRD) * _worst_inr(m["length_s"]) + (0 if story else LIVE_PAIRS) * _worst_inr(m["length_s"] + SECONDS), G.production_room_inr()
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
-    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")); fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, choice = [], None
+    figure = bool((FMT.SHORTS.get(form) or {}).get("figure")) and not story      # a story has several people, or a hero nobody can see: each is held against his own sheet, picture by picture (storypics.look)
+    fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, choice = [], None
     work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4")
     try:
         from whatifs import stranger as ST
