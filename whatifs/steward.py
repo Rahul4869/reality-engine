@@ -36,7 +36,7 @@ _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "
                 "payment required", "out of credit", "balance is too low", "balance too low")
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
 _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
-           "claude": "The writing and checking move to Google's models until it is topped up.",
+           "claude": "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models.",
            "google": "No new Short is made until it is topped up: its pictures and the looks at the finished film are Google's."}
 
 def account_fault(err):

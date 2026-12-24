@@ -1409,7 +1409,10 @@ def opus_allowed(): return claude_allowed() and production_room_inr() > 150
 def runway_days(provider):
     if provider == "anthropic":                                                               # v12 V4: no top-up mail while free Claude credit is left
         from whatifs.org import finance as FIN
-        if FIN.lane(): return 999
+        c = FIN.lane()
+        if c:                                                                                 # row 17a (24 Dec 2026): ... until its end is REFILL_WARN_DAYS away: then to its last day, and as far as his own money goes after it
+            left = (dt.date.fromisoformat(max(l["until"] for l in FIN.lines())) - now_utc().date()).days; own = _balance(provider) - c["left_inr"] / (S("USD_INR", float) or 117.0); burn = FIN._burn_usd_day(provider)
+            return 999 if left > S("REFILL_WARN_DAYS", int) else left + (max(0.0, own) / burn if burn > 0 else 0.0)
     usd = lifetime_spend_usd(provider)
     rows = [r for r in store().rows("Cost_Log") if r.get("provider") == provider]
     if not rows: return 999

@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_card15_24dec.py tests/test_dash1_aged.py tests/test_dash1_held.py tests/test_dash1_lapse.py tests/test_dash1_renew.py tests/test_dash1_yardstick.py tests/test_mend3_lapse_words.py tests/test_mend3_old_default.py tests/test_mend3_protective.py tests/test_mend3_sweeps.py tests/test_mend3_hdwait.py tests/test_asks_22dec.py tests/test_v12_owner.py tests/test_v12_owner_face.py tests/test_m7_dead_ends.py tests/test_rest_w4_old_videos.py tests/test_m28_stale_lines.py tests/test_duet25_mends_t9.py tests/test_onepr_g.py tests/test_v12_floor.py tests/test_v12_look.py tests/test_ow28_away.py tests/test_reaches_him_23dec.py tests/test_docs_current.py tests/test_v10_24dec.py "
+          - "tests/test_claude_end_24dec.py tests/test_af_L3.py tests/test_alarms_24dec.py tests/test_dash_panel.py tests/test_face2.py tests/test_job23_needs.py tests/test_m_allin_credit.py tests/test_m_allin_tap.py tests/test_money_screen.py tests/test_pr11_growth.py tests/test_pr68_mends_24dec.py tests/test_review1_a.py tests/test_row30_24dec.py tests/test_s1f_f2_pause.py tests/test_s1f_visibility.py tests/test_s1z_fit.py tests/test_years_24dec.py tests/test_c2_long_stop.py tests/test_duet_resil_account.py tests/test_duet_resil_guards.py tests/test_m0_kinds.py tests/test_s1f_google_credit.py tests/test_stage1_outages.py tests/test_tj_r_leaves.py "
+          - "tests/test_v12_drift.py tests/test_v12_launch.py tests/test_v12_rnd.py tests/test_v12_strategy.py tests/test_v12_v4c_15.py tests/test_v12_v4c_18.py tests/test_v12_v4c_2.py tests/test_v12_v4c_3.py tests/test_v12_v4c_4.py tests/test_v810.py tests/test_v811.py tests/test_v94a.py tests/test_nofilm_24dec.py "
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
