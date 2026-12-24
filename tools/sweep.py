@@ -460,7 +460,9 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             # (another job, another day) and the tick's pass must send the copy kept in Drive. The Short under test goes out at the first try.
             from whatifs import release as REL, launch as LA
             core.set_setting("SHORTS_REVIEW_FIRST_N", "0"); core.set_setting("UPLOAD_CHECK_AT", core.iso())      # the check 'could not run' a moment ago: it is not tried again for 6 hours
-            r0 = SH.run(force=True, publish=True, episode_id="SHW" + ep[2:]); late = []
+            door = LA.uploads_open; LA.uploads_open = lambda *a, **k: sys._getframe(1).f_globals["__name__"] == "whatifs.shorts2" or door(*a, **k)      # 24 Dec 2026: no Short is begun while uploads are not proven open; here YouTube shuts between the making and the sending
+            try: r0 = SH.run(force=True, publish=True, episode_id="SHW" + ep[2:]); late = []
+            finally: LA.uploads_open = door
             from tools.rehearsal import eye_good                                     # PART O O3 (the desk's ruling at the tools join): with SHORT_EYE_ON a checked Short waits for his eye;
             from whatifs import touches as TOW                                       # his Good goes through the answer route - while uploads are closed it is approved and waits
             if r0.get("ok") and TOW.eye_on():

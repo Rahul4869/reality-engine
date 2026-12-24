@@ -73,7 +73,7 @@ def test_the_alarm_names_the_road_that_stays():
 @pytest.mark.parametrize("at, rate", [("2026-12-29T06:00:00Z", 9.0), ("2027-01-12T06:00:00Z", 18.0)])
 def test_the_simulated_google_bills_a_voice_as_its_own_reply_says(at, rate):
     sys.path.insert(0, os.path.join(ROOT, "tools"))
-    import livesim_world as W
+    from tools import livesim_world as W
     assert W.voice_usd(core.parse_iso(at).timestamp(), 250) == pytest.approx((250 * rate + 100 * rate / 18) / 1e6)      # ten seconds: 250 tokens of sound, 100 of text at half a dollar, one from January
     src = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert 'self.pay(t, "google", 0.02)' not in src
 
