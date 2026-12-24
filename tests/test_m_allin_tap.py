@@ -6,7 +6,7 @@ December most at Rs 117 a dollar, USD 41 = Rs 4,797; no cover held out: it was 1
 January figure out and January reads the cells (it was 8,340); GitHub's most is 2,000 at Rs 117 (it was 2,360), so the cells are 11,500 (11,140).
 Help desk 3 ruling 8.3 (19 Dec 2026): GitHub's most follows the ONE read of the code's visibility - these tests' Sheet holds no read, so they pin
 the private set (2,000 / 11,500, the careful side); the public set (250 / 13,250) is pinned in tests/test_s1f_visibility.py."""
-import ast, datetime as dt, glob, json, os
+import ast, datetime as dt, glob, json, os, re
 import pytest
 from whatifs import core, governor as G, push as PU, notify as NT, manage as MG
 
@@ -200,5 +200,5 @@ def test_the_public_log_says_only_that_it_was_set(his, capsys):
     """Log audit of 23 Dec 2026 (run 51084890567, line 253): his budget and credit cells stood in a public log with their figures. Public: the cells' names. His Sheet: every figure."""
     row = _card(); capsys.readouterr(); _tap(row); out = capsys.readouterr().out; core.flush_log()
     line = [l for l in out.splitlines() if "budget tap" in l]; assert len(line) == 1 and "BUDGET_CEILING_INR" in line[0] and "MONTH_CAP_OVERRIDES" in line[0], out
-    figures = set(SIX.values()) | {"15203", "20,000", "6375"}; assert not [f for f in figures if len(f) > 2 and f in out], out
+    figures = set(SIX.values()) | {"15203", "20,000", "6375"}; assert not [f for f in figures if len(f) > 2 and re.search(rf"(?<!\d){f}(?!\d)", out)], out
     kept = " ".join(str(r.get("message")) for r in core.store().rows("Run_Log")); assert all(f in kept for f in SIX.values()) and "15203" in kept

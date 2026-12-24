@@ -307,11 +307,11 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
             try: st, eye = PICS.frame_zero(st, ep, wd)
-            except PICS.Held as e: return stopped("HELD", scrub(e)[:200])
+            except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD", scrub(e)[:200])
             if st is not sc["story"]: ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
-        if sc["frame_zero"]["status"] == "missed": return stopped("HELD", SH.UNSEEN + ": " + sc["frame_zero"]["why"])
+        if sc["frame_zero"]["status"] == "missed": PICS.save(st, ep, wd, shelf=False, first=False); return stopped("HELD", SH.UNSEEN + ": " + sc["frame_zero"]["why"])
         kept = lambda: PICS.save(st, ep, wd, shelf=False)      # its first picture is paid: a film that stops before the others does not pay for it twice
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
