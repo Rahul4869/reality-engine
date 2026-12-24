@@ -217,6 +217,14 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
+NEXT_DAYS = 14
+def next_day(now=None):
+    """The India day (a time in it) of the next try of a Short as the cadence stands now; None = none in NEXT_DAYS days. The cadence itself is asked, at the last minute of each day; nothing is written."""
+    from whatifs.notify import IST
+    from whatifs.org import repairs as RP
+    now = now or now_utc(); end = now.astimezone(IST).replace(hour=23, minute=59, second=0, microsecond=0).astimezone(dt.timezone.utc)
+    with RP.ahead(): return next((t for t in (end + dt.timedelta(days=k) for k in range(NEXT_DAYS)) if cadence(t)[0]), None)
+
 def follow_ups_today(now):
     from whatifs.notify import IST
     ts = (parse_iso(r.get("ts")) for r in _rows() if tells(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
