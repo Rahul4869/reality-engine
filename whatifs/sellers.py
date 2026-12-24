@@ -1,7 +1,7 @@
 """STAGE 1 D4: the ONE door a form-D Short buys a picture or a clip through - the sample-maker's kinds, the money door first, the Cost_Log row by its state. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import hashlib, os, threading
-from whatifs.core import FAKE, cost, scrub
+from whatifs.core import FAKE, cost, log, scrub, store
 from whatifs import samplekinds as SK
 
 # The seconds a clip kind is asked for (samplekinds.BODY sends them; tests/test_s1d_sellers.py holds the two together): a clip's Cost_Log units.
@@ -78,11 +78,33 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
     from whatifs import governor as G, outbook as OB
-    with G.holding_usd(usd(kind), item(kind), k["provider"], ep): r = SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    ask = lambda: SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    with G.holding_usd(usd(kind), item(kind), k["provider"], ep):
+        r = ask()
+        if kind == "pic_google" and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
     if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     if r["state"] != "paid" or not r.get("data"):
         _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
         raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
     _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
     with open(path, "wb") as f: f.write(r["data"])
+    if kind == "pic_google" and r.get("model") not in (None, "", k["model"]): _new_maker(k["model"], r["model"])
     return path
+
+def _next_picture(gone):
+    """The newest finished picture model on Google's list beside `gone`, which answered 'not found' (the pick of role gem_image: no preview, no lite); None = none. The one maker of a story's pictures is a fixed name: its end must not end the films."""
+    import requests
+    from whatifs import drift as DR
+    try: new = next((m for m in DR.gemini_roles(SK._google_list(requests) or [])["ranked"].get("gem_image") or [] if m != gone), None)
+    except Exception as e: log(f"Google's list of picture models was not read ({type(e).__name__})", "WARN"); new = None
+    if new: SK.NEXT[SK.KINDS["pic_google"]["model"]] = new
+    return new
+
+def _new_maker(old, new):
+    """Row 17c (24 Dec 2026): Google ended the picture maker and its newest one draws now: he is told once, for ever."""
+    key = f"maker|{new}"
+    if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
+    log(f"Google no longer serves {old}: the pictures are drawn by {new}, booked at the kind's bound", "WARN")
+    from whatifs import notify as NT
+    NT.send("model_switch", f"Google ended {old}, which drew our pictures. Its newest picture model, {new}, draws them now; each picture is still checked before it is used. Its price is not known here, so each is counted at USD {usd('pic_google'):.2f}. "
+            "Nothing for you to do.", default="the new one draws", dedupe_key=key)
