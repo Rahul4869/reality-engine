@@ -51,7 +51,7 @@ def test_one_look_a_clip_never_a_second(clip, looked):
     SP._start(clip, 2.5, WORDS, "SD6"); SP._start(clip, 2.5, WORDS, "SD6"); assert len(looked.got) == 1
 
 def test_the_shots_own_words_reach_the_cut():
-    assert "_start(" in inspect.getsource(SP._fit) and "words=" in inspect.getsource(CUT.shown)
+    assert "_start(" in inspect.getsource(SP._fit) and "_words(st, k)" in inspect.getsource(CUT.shown)
 
 def test_its_look_is_a_line_of_the_films_own_bill_before_the_film_is_whole():
     from whatifs import costguard as CG, storyrun as RUN
