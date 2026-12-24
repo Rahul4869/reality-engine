@@ -190,3 +190,27 @@ def test_3_a_long_video_s_cards_name_no_hour_in_a_pause_and_a_warning_keeps_its_
         setting("PAUSED", "TRUE"); MG.tick()
         for i in range(5): t = of(f"t{i}")[0]["text"]; assert re.search(r"[Gg]oes (public|live) after your Resume", t) and h not in t.split("after your Resume")[1], t
         assert h in of("w")[0]["text"]                                                             # YouTube's own schedule asks nobody's pause: that hour is true
+
+
+# ------------------------------------------------------------------ 4. two finished films that YouTube does not take: one card after a day, gone once they are out
+def waits(n, t, i0=0):
+    core.store().append(REL.TAB, [{"ts": core.iso(t), "id": f"SHW{i0 + i}", "platform": "youtube", "kind": "short", "native_id": "", "state": REL.RETRY, "sent": "{}", "got": "{}", "receipts": "{}", "tries": 0,
+                                   "note": "waiting: YouTube takes no more uploads from this channel for now"} for i in range(n)])
+
+def stops(): return [r for r in core.store().rows("Owner_Actions") if str(r["dedupe_key"]).startswith("pipeline_stop|films_wait")]
+
+def test_4_two_films_that_wait_a_day_for_youtube_are_told_once_and_the_card_leaves_by_itself(live):
+    waits(1, T0 - 3 * D); waits(1, T0, 1)
+    def tick(h):
+        with at(T0 + h * H): MG.tick()
+    tick(1); tick(23); assert REL.no_way_up(T0 + 23 * H) and not stops()                               # the second has waited for less than a day
+    tick(25); tick(26); tick(60); c, = stops(); plain(c["text"]); assert c["status"] == "OPEN" and "2 finished Shorts" in c["text"] and "No new Short is made" in c["text"] and str(c["count"]) == "1"
+    core.store().update_where(REL.TAB, {"id": "SHW0"}, {"state": REL.DONE, "native_id": "abc"}); tick(61); c, = stops(); assert c["status"] == "ANSWERED" and c["answer"].startswith("done: ")
+    waits(1, T0 + 62 * H, 2); tick(80); assert len(stops()) == 1; tick(87); assert len(stops()) == 2      # another stop, another day
+
+def test_4_a_card_he_has_seen_is_not_sent_again_and_one_that_already_says_why_is_enough(live):
+    waits(2, T0)
+    with at(T0 + 25 * H):
+        n = NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours.", dedupe_key="pipeline_stop|wrong_channel"); MG.tick(); assert not stops()
+        NT.answer(n, "SEEN"); MG.tick(); c, = stops(); NT.answer(c["id"], "SEEN")
+    with at(T0 + 40 * H): MG.tick(); assert len(stops()) == 1

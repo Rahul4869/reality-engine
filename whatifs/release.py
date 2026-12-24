@@ -283,6 +283,21 @@ def no_way_up(now=None):
     """Why no new film is started, "" = one may be."""
     n = len(shut_out(now)); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
 
+WAIT_KEY = "pipeline_stop|films_wait|"
+WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute"))      # an open one of these says already why no film goes up, and what to do
+
+def way_up_tell(now=None):
+    """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. A card he has seen is not sent again for the same stop."""
+    from whatifs import notify as NT
+    now = now or now_utc(); out = shut_out(now)
+    if not out: NT.close_key("pipeline_stop|channel_mute", "no finished film waits any more")
+    if len(out) < SHUT_OUT: NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True); return
+    since = sorted(parse_iso(r["ts"]) for r in records() if r.get("platform") == "youtube" and str(r.get("id")) in out)[SHUT_OUT - 1]; key = WAIT_KEY + iso(since)
+    if (now - since).total_seconds() < 24 * 3600 or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
+    if any(str(r.get("dedupe_key") or "").startswith((WAIT_KEY, *WHY_CARDS)) for r in NT.open_rows()): return
+    NT.send("pipeline_stop", f"{len(out)} finished Shorts have waited for more than a day: YouTube does not take them now. No new Short is made until one of them is up. They are sent again by themselves, and this card closes by itself once that worked. Nothing for you to do.",
+            default="they are sent again by themselves", dedupe_key=key)
+
 def _recs(rs, sid=None):
     out = []; seen = set()
     for r in rs:
