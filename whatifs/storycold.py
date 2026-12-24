@@ -235,6 +235,7 @@ def new_title(now=None):
         if not new: continue
         n = PUB.yt_views(vid)
         if n is None or n >= S("STORY_NEVER_UNDER", float): continue
+        for old in list(done)[:-60]: done[old] = 1      # an old one keeps only its name: a cell holds 49,000 characters, and a list cut there cannot be read again
         keep = lambda **k: (done.setdefault(sid, {}).update(k), set_setting("STORY_NEW_TITLES", json.dumps(done, separators=(",", ":"))))
         keep(at=iso(now), was=was, sent=new, stands=""); PUB.yt_set_title(vid, new); there = str(PUB.yt_read(vid).get("title") or ""); keep(stands=there)
         if there == new: store().update("Specials", "id", sid, {"title": new})
