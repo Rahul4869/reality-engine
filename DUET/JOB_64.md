@@ -1,0 +1,13 @@
+Create branch duet/job64-true-words from origin/desk/update2-24dec (Duet Job 64; it follows Job 62 in the same Task). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. The money stop of the whole Task stands in Job 62 and is not raised by this one. Ask nobody anything. Push after each part.
+
+WHY: the owner reads only what the pipeline sends him. An outside reader lived two pretend months (24 Dec) and found words that were false, late or said again and again. Five parts, each alone: a test first, seen red, then the least code. Green on the base = the fault is not there: say so, leave the code. Offline, stand-ins only (WI_FAKE=1).
+
+1. THE WEEKLY TEXT (whatifs/notify.py, digest(), the line "This week:"): it counts the Episodes tab only, so it says "no videos yet" in a week in which Shorts went public. It names the week's PUBLIC films, Shorts and long, title and views as last read, newest first, at most six, then "and N more". None = "nothing went public this week" and the reason the silence alarm knows.
+2. A READY NOTICE: a film that is already public is never announced as ready, and a notice that waits closes itself when its film goes public or is dropped.
+3. THE SAME ASK AGAIN: one open request about Google's bill (google_proof, google_credit and their like) is asked once, reminded at most once a week, and never twice in one day by two different roads. Do the same for each kind of card you find that is sent more than once for one cause; list them.
+4. CARDS THAT NEVER CLOSE: live one pretend month (tools/livesim.py, life g, 14 days are enough) and list each card that stays open after its cause is gone. Each closes itself, with one test a kind.
+5. THE WRONG FILE BLAMED (whatifs/silence.py, red(); FAULTS): an error that was caught on purpose (a seller's price that could not be read, whatifs/scout.py) is not named as the cause of a silent week, or the repair bot mends the wrong file. Only what really stopped a film is named; else none.
+
+FILES: whatifs/notify.py, whatifs/silence.py, whatifs/duties.py, whatifs/scout.py (the noting alone), new tests. NEVER a default of a cell, a price, proving/, shim/, whatifs/filmjudge.py, whatifs/builds.py, tools/repair.py. TESTS: yours, then every test file that imports a file you changed. A red one: run it alone on the base first; red there too = name it, leave it. LF line ends, plain ASCII.
+
+THE REPORT, DUET/REPORT_JOB_64.md, at most 40 lines, plain words: each part before and after with the words he would read, what was not there, what is not checked. No name, address, key or Sheet id: the repository is public. Merge nothing.
