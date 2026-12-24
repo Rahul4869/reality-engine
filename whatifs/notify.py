@@ -238,6 +238,7 @@ ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked fo
     "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move")),
     "build_ready": ((r"^(?!.*It merges by itself 24 h)", ONLY_HE, "It merges by itself 24 h after every check is green"),),      # his only where the change may not go in by itself
     "build_wait": ((r"BUDGETSET ", HIS_MONEY, "BUDGETSET "),),
+    "linkpack": ((r"linkpack\|hit\|", ONLY_HE, "linkpack|hit|"),),                                                     # GAP_B 15 (24 Dec 2026): a hit's own card is worth his minute; the weekly list stays optional
     "org_stuck": ((r"Your instruction has not been carried out", ONLY_HE, "Your instruction has not been carried out in time"),),
     "special_ready": ((r"SPECIAL (GOOD|REMAKE short)", OWN, "SPECIAL GOOD "),),                                      # a Short the proven gate passed: Good and Don't publish are his optional taps
 }

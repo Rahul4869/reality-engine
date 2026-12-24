@@ -146,3 +146,32 @@ def credit_end(now=None):
     for f in (shelf_rises, claude_card):
         try: f(now)
         except Exception as e: log(f"the end of the free Claude credit: {f.__name__} did not run: {scrub(e)[:160]}", "WARN")
+
+
+# ------------------------------------------------------------------ GAP_B 15: a hit leads its viewers to a second film
+HIT_KEY = "linkpack|hit|"
+
+def _second_film(key, yt):
+    """(name, address) of the film a hit's viewers are sent to: its own follow-up, else the best long film, else our Short with the most views - public ones of this channel's time only; None while there is none."""
+    from whatifs import growth as GR, lifetime as LIFE, shortslab as SLAB
+    st = store(); names = SLAB._names(); ours = [r for r in st.rows(LIFE.TAB) if r.get("kind") == "short" and r.get("yt_id") and str(r["yt_id"]) != yt and LIFE.judged(0, r.get("published")) != "old"]
+    after = {str(r.get("yt_id")) for r in st.rows("Specials") if key and str(r.get("follow_of") or "") == key and r.get("yt_id")}
+    pick = next((r for r in ours if str(r["yt_id"]) in after), None)
+    long = None if pick else GR.related_episode([e for e in st.rows("Episodes") if LIFE.judged(0, e.get("slot_et"), "long") != "old"], st.rows("Analytics"))
+    if long: return long["title"], long["url"]
+    pick = pick or max(ours, key=LIFE.counted, default=None)
+    return (names.get(str(pick["yt_id"])) or names.get(str(pick.get("video_key"))) or "our other Short", f"https://youtu.be/{pick['yt_id']}") if pick else None
+
+def hit_cards(live=()):
+    """One card a hit, once for ever: a Short at HIT_VIEWS public views (tab Lifetime's counts, and `live` = [(video_key, yt_id)] of this tick's), with its own page in Studio and the film to set as its Related video - no
+    program can set it. While no other film is public there is nothing to link: it is asked again at the next tick."""
+    from whatifs import lifetime as LIFE, notify as NT, shortslab as SLAB
+    line = S("HIT_VIEWS", float); had = {str(r.get("dedupe_key") or "") for r in store().rows("Owner_Actions")}; out = []
+    for key, yt in dict.fromkeys([*live, *(LIFE.shorts_at(line) if line > 0 else [])]):
+        if not yt or HIT_KEY + yt in had: continue
+        two = _second_film(key, yt); had.add(HIT_KEY + yt)
+        if not two: continue
+        name = SLAB._names().get(yt) or SLAB._names().get(key) or "your Short"
+        NT.send("linkpack", f"'{name}' is a hit. One minute sends its viewers on to a second film: open https://studio.youtube.com/video/{yt}/edit , tap Related video, choose '{two[0]}' ({two[1]}) and save. Then tap Done.",
+                [("Done", "LINKED")], tier="now", default="the hit goes on without a second film under it", expires_h=24 * 7, dedupe_key=HIT_KEY + yt); out.append(yt)
+    return out

@@ -387,3 +387,49 @@ def test_the_seller_that_refuses_sends_no_second_card_beside_it(line):
     _end(END + DAY)
     with _at(END + DAY): assert SW.tell_account("claude", RuntimeError("claude 400: Your credit balance is too low to access the Anthropic API"))
     assert len(_cards("recharge")) == 1
+
+
+# ------------------------------------------------------------------ GAP_B 15: a hit leads its viewers to a second film
+def _short(sid, yt, title, views, published="2027-01-20T06:00:00Z", **more):
+    core.store().append("Specials", [dict({"ts": published, "id": sid, "kind": "short", "title": title, "yt_id": yt, "status": "POSTED"}, **more)])
+    core.store().append("Lifetime", [{"yt_id": yt, "video_key": sid, "kind": "short", "published": published, "marks": json.dumps({"48": [published, views]}), "days": "[]"}])
+
+
+def _hits(live=()):
+    from whatifs import unwatched as UNW
+    with _at(T0): UNW.hit_cards(live)
+    return [r for r in core.store().rows("Owner_Actions") if str(r["dedupe_key"]).startswith("linkpack|hit|")]
+
+
+@pytest.fixture
+def films(setting): setting("TWO_SCREENS_ON", "TRUE"); setting("HIT_VIEWS", "20000"); setting("JUDGE_FROM", "2027-01-10T00:00:00Z")
+
+
+def test_a_hit_is_one_card_with_its_own_studio_page_and_the_film_to_choose(films):
+    _short("SH1", "AAAAAAAAAAA", "The first film", 25000); assert not _hits(), "no other film is public: nothing to link yet"
+    _short("SH2", "BBBBBBBBBBB", "The second film", 3000); _short("SH3", "CCCCCCCCCCC", "The third film", 900)
+    c, = _hits(); assert "https://studio.youtube.com/video/AAAAAAAAAAA/edit" in c["text"] and "Related video" in c["text"] and "'The second film' (https://youtu.be/BBBBBBBBBBB)" in c["text"] and c["text"].isascii()
+    assert NT.asks_him(c); _hits()
+    with _at(T0): NT.answer(c["id"], "LINKED")
+    assert len(_hits()) == 1, "once for ever"
+
+
+def test_its_own_follow_up_goes_before_a_long_film_and_that_before_another_short(films):
+    _short("SH1", "AAAAAAAAAAA", "The hit", 100); _short("SH2", "BBBBBBBBBBB", "Another Short", 9000)
+    core.store().append("Episodes", [{"episode_id": "E1", "slot_et": "2027-01-23 10:00", "title": "The long film", "status": "LIVE", "yt_id": "LLLLLLLLLLL"}])
+    c, = _hits([("SH1", "AAAAAAAAAAA")]); assert "'The long film'" in c["text"], "this tick's own views are enough"
+    core.store().d["Owner_Actions"] = []; _short("SH3", "DDDDDDDDDDD", "The follow-up", 10, follow_of="SH1")
+    c, = _hits([("SH1", "AAAAAAAAAAA")]); assert "'The follow-up'" in c["text"]
+
+
+def test_a_film_of_the_old_channel_is_neither_a_hit_nor_the_second_film(films):
+    _short("SH0", "OOOOOOOOOOO", "An old film", 90000, "2026-11-01T06:00:00Z"); _short("SH1", "AAAAAAAAAAA", "The hit", 25000)
+    assert not _hits()
+
+
+def test_the_tick_sends_the_card_of_a_hit(films, setting, monkeypatch):
+    from whatifs import breakout as BR
+    setting("BREAKOUT_MONITOR_ON", "TRUE"); _short("SH1", "AAAAAAAAAAA", "The hit", 100); _short("SH2", "BBBBBBBBBBB", "Another Short", 900)
+    monkeypatch.setattr(BR, "_recent_videos", lambda now: [("SH1", "AAAAAAAAAAA", _z(T0 - DAY), "short")]); monkeypatch.setattr(BR, "_views", lambda ids: {"AAAAAAAAAAA": 21000}); monkeypatch.setattr(BR, "hits", lambda *a: [])
+    with _at(T0): BR.monitor(T0)
+    assert [r["dedupe_key"] for r in _cards("linkpack")] == ["linkpack|hit|AAAAAAAAAAA"]

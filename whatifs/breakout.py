@@ -228,9 +228,10 @@ def monitor(now=None):
     except Exception as e: log(f"the older films were not looked at for a late hit: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     try: reels(now)
     except Exception as e: log(f"the plays on Instagram were not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
-    vids = _recent_videos(now)
+    vids = _recent_videos(now); views = _views([v[1] for v in vids]) if vids else {}
+    try: from whatifs import unwatched as UNW; UNW.hit_cards([(k, y) for k, y, _p, kind in vids if kind == "short" and views.get(y, 0) >= S("HIT_VIEWS", float) > 0])      # GAP_B 15 (24 Dec 2026)
+    except Exception as e: log(f"the card that links a hit to a second film was not sent: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     if not vids: return []
-    views = _views([v[1] for v in vids])
     try: hits(vids, views, now)                                # C5: before the marks - a hit never waits for its 24th hour
     except Exception as e: log(f"the line of a hit was not read: {type(e).__name__}: {scrub(str(e))[:160]}", "WARN")
     snaps = [{"ts": iso(now), "yt_id": y, "video_key": key, "kind": kind, "age_min": int(round((now - parse_iso(pub)).total_seconds() / 60)), "views": views.get(y, 0)}
