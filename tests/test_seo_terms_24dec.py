@@ -1,4 +1,4 @@
-"""Typed YouTube search terms (tab Search_Terms) folded into a story Short's tags and last description line (whatifs/seo.py). Offline, fake mode."""
+"""Typed YouTube search terms (tab Search_Terms) folded into a story Short's tags (whatifs/seo.py), never into its description. Offline, fake mode."""
 import json
 import pytest
 from whatifs import core, publicdoor as DOOR, release as REL, seo as SEO
@@ -69,7 +69,7 @@ def test_one_term_goes_into_tags_only_and_leaves_description_and_title_alone():
     assert "stop time story" in tx["youtube"]["tags"]
     assert tx["youtube"]["tags"][:len(base["youtube"]["tags"])] == base["youtube"]["tags"]
     assert tx["instagram"] == base["instagram"] and tx["facebook"] == base["facebook"]
-def test_two_or_more_terms_add_tags_and_one_last_description_line_without_changing_other_texts():
+def test_two_or_more_terms_add_tags_without_changing_the_description_or_other_texts():
     base = REL.texts(STOP)
     _put([
         ("how to stop time", 90),
@@ -78,8 +78,7 @@ def test_two_or_more_terms_add_tags_and_one_last_description_line_without_changi
     ])
     tx = REL.texts(STOP)
     assert tx["youtube"]["title"] == base["youtube"]["title"]
-    assert tx["youtube"]["description"] == base["youtube"]["description"] + "\nPeople also search: how to stop time, stop time story, stop time animation"
-    assert tx["youtube"]["description"].count("People also search:") == 1
+    assert tx["youtube"]["description"] == base["youtube"]["description"]
     assert REL.text_issues("youtube", tx["youtube"]["description"]) == []
     assert tx["youtube"]["tags"].count("how to stop time") == 1     # already added by twin: never twice
     assert "stop time story" in tx["youtube"]["tags"] and "stop time animation" in tx["youtube"]["tags"]
@@ -90,30 +89,12 @@ def test_no_matching_terms_keeps_story_texts_identical_and_science_short_ignores
     _put([("stop time story", 100), ("moon left story", 90)])
     assert REL.texts(GF) == base_story
     assert REL.texts(SCIENCE) == base_sci
-def test_youtube_description_and_tag_limits_hold(setting):
-    # Description trimming: 3 terms exceed 5000 chars, 2 terms fit.
-    hook = "You can stop time."
-    base = REL.texts(dict(STOP, script=hook))["youtube"]["description"]
-    line2 = "\nPeople also search: stop time story, stop time short"
-    second = "You feel " + "a" * (5000 - len(base) - len(line2) - len("\nYou feel .")) + "."
-    row = dict(STOP, script=hook + "\n" + second)
-    assert len(REL.texts(row)["youtube"]["description"]) == 5000 - len(line2)
-    _put([("stop time story", 90), ("stop time short", 80), ("stop time animated", 70)])
-    tx = REL.texts(row)
-    assert len(tx["youtube"]["description"]) == 5000
-    assert len(tx["youtube"]["description"].encode("utf-8")) <= 5000
-    assert tx["youtube"]["description"].endswith(line2)
-    # Even 2 terms exceed 5000 chars: no line added.
-    row_tight = dict(STOP, script=hook + "\n" + second[:-1] + "b.")
-    tx_tight = REL.texts(row_tight)
-    assert "People also search:" not in tx_tight["youtube"]["description"]
-    assert len(tx_tight["youtube"]["description"]) <= 5000
-    # A term over REL.TAG_MAX (30) is left out of tags (never cut) while kept in the description.
+def test_youtube_tag_limits_hold(setting):
+    # A term over REL.TAG_MAX (30) is left out of tags (never cut).
     _put([("stop time story", 90), ("what if you could stop time forever", 80)])
     tx_long_tag = REL.texts(dict(STOP, title="What If You Could Stop Time Forever?", script="You can stop time."))
     assert all(len(t) <= REL.TAG_MAX for t in tx_long_tag["youtube"]["tags"])
     assert "what if you could stop time forever" not in tx_long_tag["youtube"]["tags"]
-    assert "People also search: stop time story, what if you could stop time forever" in tx_long_tag["youtube"]["description"]
     # Push base tags to ~354 and add 5 fitting terms (~165): total exceeds 500 so the 5th is dropped from tags.
     setting("SHORT_HASHTAGS", " ".join(f"#{'t' * 27}{i:02d}" for i in range(8)))
     long_title = "What If You Could Stop Time Forevermore Today?"
@@ -133,4 +114,4 @@ def test_youtube_description_and_tag_limits_hold(setting):
     assert all(len(t) <= REL.TAG_MAX for t in tx2["youtube"]["tags"])
     assert "stop time forevermore animated" in tx2["youtube"]["tags"]
     assert "stop time stories superpowers" not in tx2["youtube"]["tags"]
-    assert "stop time stories superpowers" in tx2["youtube"]["description"]
+    assert "stop time stories superpowers" not in tx2["youtube"]["description"]

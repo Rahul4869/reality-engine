@@ -50,3 +50,16 @@ SOCK = "the-reply repair double take-back deleted read-minds three-wishes photo-
 def test_the_picture_that_hides_his_other_sock_says_so(n):
     f = json.loads(ST._file(f"first/{n}.json")); flat = [s for b in f["beats"] for s in b["shots"]]; k = f["other_sock"]["shot"] - 1; assert "ORANGE sock" in flat[k]["start"] or n == "the-powers" and "orange light leaks from one of her boots" in flat[k]["start"]
     assert sum(s["seconds"] for s in flat[:k]) >= 3.0 and flat[k]["seconds"] >= 1.5 or n == "fly-unseen"      # seen at 1.6 s there, as version 10 has it
+
+
+# ------------------------------------------------------------------ 7: search terms go into the tags, never as a list under the film
+FILM = {"id": "SHSTOP", "kind": "short", "slate": "story:time", "title": "What If You Could Stop Time For A Day?", "script": "You can stop time. Your tea hangs in the air."}
+
+def test_the_description_holds_no_list_of_search_terms():
+    from whatifs import core, publicdoor as DOOR, release as REL
+    DOOR.LEGACY, was = True, DOOR.LEGACY
+    try:
+        base = REL.texts(FILM)["youtube"]["description"]; terms = ["how to stop time", "stop time story", "stop time animation"]
+        core.store().replace("Search_Terms", [{"ts": "2026-12-24T00:00:00Z", "since": "2026-11-26", "term": t, "views": 90 - k, "engaged": 0} for k, t in enumerate(terms)])
+        yt = REL.texts(FILM)["youtube"]; assert yt["description"] == base and "People also search" not in base and set(terms) <= set(yt["tags"]) and sum(t in base.lower() for t in terms) <= 2
+    finally: DOOR.LEGACY = was

@@ -30,7 +30,7 @@ Animated "what if" stories that start with a question you've secretly asked your
 If one of them makes you smile, subscribe and tell me in the comments: what's YOUR what if?"""
 CHANNEL_KEYWORDS = '"what if" "what if stories" "animated stories" superpowers "love story" "what would you do" animation "short stories"'
 TERMS_DAYS, EVERY_D = 28, 7
-TERMS_MAX, DESC_MAX, TAGS_MAX = 5, 5000, 500
+TERMS_MAX, TAGS_MAX = 5, 500
 
 def is_story(row):
     """THE ONE PLACE that says whether a Short is a story: the story road (branch desk/storyroad-23dec) writes "story:<id>" in its row's column "slate"."""
@@ -108,18 +108,13 @@ def texts(row, title, hook, two):
     desc = "\n".join(x for x in (hook, said, two or None, "", REL.HOW, yt) if x is not None).strip()
     yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
     terms = terms_for(row, title, hook, words)
-    if terms:
+    if terms:      # in the tags alone: a list of them in the description is spam by YouTube's own page; the twin above is its one sentence
         seen = {t.lower() for t in yt_tags}
         cost = sum(len(t) + (2 if " " in t else 0) for t in yt_tags) + max(0, len(yt_tags) - 1)
         for t in terms:
             add = len(t) + (2 if " " in t else 0) + (1 if yt_tags else 0)
             if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
                 yt_tags.append(t); seen.add(t.lower()); cost += add
-        for k in range(len(terms), 1, -1):
-            line = "People also search: " + ", ".join(terms[:k])
-            cand = (desc + "\n" + line) if desc else line
-            if len(cand) <= DESC_MAX and len(cand.encode("utf-8")) <= DESC_MAX:
-                desc = cand; break
     return {"youtube": {"title": title[:100], "description": desc, "tags": yt_tags, "category": CATEGORY},
             "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
             "facebook": {"description": under(row, "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
