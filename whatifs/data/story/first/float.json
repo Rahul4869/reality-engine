@@ -38,6 +38,7 @@
   "float"
  ],
  "send_to": "a son-in-law to his wife: this is me praising your mother's soup",
+ "ask_line": {"beat": 6, "say": "Say you subscribed. Check your feet.", "tone": "amused"},
  "own_question": "Which lie of yours would go through the ceiling?",
  "openings": [
   {
