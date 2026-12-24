@@ -159,15 +159,22 @@ def first_push():
         except (TypeError, ValueError): log(f"the views at 48 hours of {m.get('video_key')} are no number: they count as none", "WARN") if m.get("video_key") not in _NO_48 else None; _NO_48.add(m.get("video_key"))
     return False
 
-def hand_full(follow=False):
+def on_way(rows, now=None):
+    """The finished story films among `rows` that are not on YouTube and can still go there. Not one made longer ago than the window in which films are sent (release.settle sends it no more: after a long pause two of them held every
+    start back for ever), nor one whose YouTube record is closed (its tries are used up): that one kept "UPLOAD_WAITING" for good. 24 Dec 2026."""
+    from whatifs import release as REL, storyshort as STY
+    from whatifs.core import safe_rows
+    shut = {str(x.get("id")) for x in safe_rows(REL.TAB) if x.get("platform") == "youtube" and x.get("state") in REL.FINAL}; now = now or now_utc(); most = max(1, S("LADDER_WINDOW_DAYS", int))
+    return [r for r in rows if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith(("UPLOAD_WAITING", "APPROVED")) and str(r["id"]) not in shut and (t := parse_iso(r.get("made"))) and (now - t).days <= most]
+
+def hand_full(follow=False, now=None):
     """Why no other film is started now, "" = one may be (publicdoor.may_start), while the cell POST_BY_HAND_ON is TRUE (help desk 4, 24 Dec 2026). HAND_MOST films wait for a person: only a hit's next film (`follow`) still starts, HAND_HITS beyond them.
     Before the first push FIRST_MOST finished films may wait, for a person or for their hour: no money for films of a channel that YouTube may be showing to nobody."""
-    from whatifs import publicdoor as DOOR, storyshort as STY
+    from whatifs import publicdoor as DOOR
     if not S("POST_BY_HAND_ON", bool): return ""
-    rows = _rows()
-    if sum(r.get("status") == HAND_WAITS for r in rows) >= HAND_MOST + (HAND_HITS if follow else 0): return DOOR.BY_HAND_WHY
-    wait = sum(1 for r in rows if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith(("UPLOAD_WAITING", "APPROVED")))
-    return DOOR.FIRST_PUSH_WHY if not follow and wait >= FIRST_MOST and not first_push() else ""
+    wait = on_way(_rows(), now)
+    if sum(r.get("status") == HAND_WAITS for r in wait) >= HAND_MOST + (HAND_HITS if follow else 0): return DOOR.BY_HAND_WHY
+    return DOOR.FIRST_PUSH_WHY if not follow and len(wait) >= FIRST_MOST and not first_push() else ""
 
 def file_name(title):
     """The film's file under its own title, for Studio makes its title of the file's name; without the signs no Windows file may bear."""
@@ -288,10 +295,10 @@ def on_youtube(r):
 def _too_late(clear, now):
     """The ONE film the pipeline puts up itself now, or None: the oldest that waits, once its card is POST_BY_HAND_H hours old, not in a pause and not while another film of ours is on its way: the others wait on, a person may still put them up.
     `clear` = the ids that are surely not on the channel."""
-    from whatifs import publicdoor as DOOR, storyshort as STY
+    from whatifs import publicdoor as DOOR
     from whatifs.manage import paused
-    h = S("POST_BY_HAND_H", float); rows = _rows(); on = now - dt.timedelta(days=max(1, S("LADDER_WINDOW_DAYS", int)))
-    if h <= 0 or paused() or any(_made(r) and STY.told(r) and r.get("status") != HAND_WAITS and str(r.get("status")).startswith(("APPROVED", "UPLOAD_WAITING")) and (parse_iso(r.get("made")) or on) > on for r in rows): return None
+    h = S("POST_BY_HAND_H", float); rows = _rows()
+    if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
     r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
     return r if t and (now - t).total_seconds() > h * 3600 else None
 
