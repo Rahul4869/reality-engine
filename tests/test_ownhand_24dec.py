@@ -43,6 +43,12 @@ def test_an_older_copy_of_a_film_on_this_machine_does_not_stand_in_the_way_of_th
     core.store().update("Specials", "id", sid, {"sha": "0" * 64})
     with pytest.raises(RuntimeError, match="not the master"): REL.master(row(sid))      # what Drive holds is not it either: refused as ever
 
+def test_no_other_place_tells_him_to_post_the_film_whole():
+    """The card asks for the file alone, private; the line of its kind still said to post it and to copy every word."""
+    from whatifs import plain
+    said = plain.__dict__; line = next(v["post_film"] for v in said.values() if isinstance(v, dict) and "post_film" in v and isinstance(v["post_film"], tuple))
+    assert "private" in line[2] and "copy" not in line[2] and "post it" not in line[2]
+
 def test_the_card_is_short_and_the_file_bears_the_films_title(film, monkeypatch):
     sid, *_ = film; PD.sweep(TR.NOW, only=sid); named = []; monkeypatch.setattr(PUB, "drive_rename", lambda fid, name: named.append((fid, name)) or True); core.store().update("Specials", "id", sid, {"file": "drive:FILM1", "title": 'What If: "Your" Shoes?'}); SH.hand_cards(TR.NOW); t = cards(sid)[0]["text"]
     assert "drive.google.com/file/d/FILM1/view" in t and "PRIVATE" in t and len(t) < 420 and len(t.splitlines()) <= 3 and cards(sid)[0]["status"] == "OPEN"
