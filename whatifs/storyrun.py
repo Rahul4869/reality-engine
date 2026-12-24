@@ -27,7 +27,7 @@ def lines(base, shots=None, seconds=None):
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
     from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, samplekinds as SK, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
-    pics = sum(1 for s in shots if s["src"] == "picture") if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still") if shots else MEAN["clips"]
+    pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
     left = 1 if shots else max(1, max(1, S("SHORTS_PER_MONTH", int)) - SH.made_this_month()); free = 0.0; cash = 0.0
     if FM.on():
@@ -253,6 +253,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             SH.step(ep, "stills", "h"); out = _ends(ep, key, now, f"held: {why}", rec, status, {"held": True})
             if publish: _told(ep, why, brk)
             return out
+        PICS.back(st, wd)      # what an earlier try of this story had paid for
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
             try: st, eye = PICS.frame_zero(st, ep, wd)
@@ -271,6 +272,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             return r_ or _ends(ep, key, now, "its voices could not be had and its story could not be kept", rec, "FAILED", {"skipped": "voice"})
         pl = plan(st, v); units = v["timeline"]["units"]; SH.step(ep, "gate", "1"); mine = PICS.free(ep, wd)
         for s in pl["shots"]: s["free"] = mine      # settled before its first picture, which has used a little of the credit since
+        p_, c_ = PICS.paid(st, v["secs"], wd)
+        for s in pl["shots"]: s["had"] = ["picture"] * (s["i"] + 1 in p_) + ["clip"] * (s["i"] + 1 in c_)      # paid for by an earlier try: not counted again
         rec.update(script="\n".join(u["text"] for u in units), sec=pl["seconds"], voice=VO.record(v["timeline"]))      # the words as they were spoken: a line left out for the length is no word of the film
         try:
             from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
@@ -285,10 +288,13 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
         try: got = PICS.make(st, v["secs"], ep, wd)
-        except PICS.Held as e: return stopped("FAILED", scrub(e)[:200])
+        except PICS.Held as e: PICS.save(st, ep, wd); return stopped("FAILED", scrub(e)[:200])
+        except Exception: PICS.save(st, ep, wd); raise
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
         if ep in SH._TRIAL: G.trial_clips_paid()
-        made = film(st, v, pl, got, ep, wd)
+        try: made = film(st, v, pl, got, ep, wd)
+        except Exception: PICS.save(st, ep, wd); raise
+        PICS.spent(st)
         CG.reconcile(ep, planned, "short story")
         gf = judged(made, st, v, pl, rec, ep, wd); SH.step(ep, "file", "1" if gf["ok"] else "h")
         return _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now)

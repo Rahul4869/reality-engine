@@ -814,7 +814,7 @@ def shelf(now=None):
     for r in rows("ahead"):
         try: out.append(dict(json.loads(r["json"]), id=str(r["id"])))
         except (ValueError, TypeError, KeyError): log("a story that was written ahead cannot be read and is passed over", "WARN")
-    well = lead(now) if out else ""; return sorted(out, key=lambda st: st.get("well") != well)
+    well = lead(now) if out else ""; paid = {str(r["id"]) for r in rows("paid") if r.get("short_id")}; return sorted(out, key=lambda st: (f"{st['id']}|paid" not in paid, st.get("well") != well))      # one whose pictures are paid (storypics.save) before all
 
 def _late(st, told):
     """May a story of the shelf not be told any more: something like it was told since, or a rule came that it breaks. It stays where it lies."""
