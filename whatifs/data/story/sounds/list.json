@@ -938,6 +938,110 @@
    "from": "freesound.org sound 541117",
    "licence": "CC0 1.0",
    "sha256": "edfd598438dd4fe75bd0a64d1488303e97d664884ad3af0a145fde4a9d19ac5d"
+  },
+  {
+   "name": "shoe_squeak",
+   "what": "one short squeak of a rubber sole on a smooth floor",
+   "maker": "Caboosey1186",
+   "from": "freesound.org sound 218537",
+   "licence": "CC0 1.0",
+   "sha256": "fcf1f4089e97a2b3ef2fc7c10626ded396c304393215ab8cfe85368f0928ba22"
+  },
+  {
+   "name": "shoe_squeak_low",
+   "what": "one slow deep squeak of a big heavy shoe on a smooth floor",
+   "maker": "Caboosey1186",
+   "from": "freesound.org sound 218537",
+   "licence": "CC0 1.0",
+   "sha256": "dbf7bb4a7825afef4da68bb62aae7b6e7bc0d16c0ddf6196520f330aac5fe82b"
+  },
+  {
+   "name": "boots_squeak",
+   "what": "one short squeak of a boot that turns on a smooth floor",
+   "maker": "Caboosey1186",
+   "from": "freesound.org sound 218537",
+   "licence": "CC0 1.0",
+   "sha256": "7966b84932293494a7175c762efc169e685e18d974f8ec332bd4758d59738b4f"
+  },
+  {
+   "name": "boots_squeak_back",
+   "what": "a squeak that goes down and comes up again: a boot turns too far and back",
+   "maker": "Caboosey1186",
+   "from": "freesound.org sound 218537",
+   "licence": "CC0 1.0",
+   "sha256": "78a213d5cb2ca6adb2b37ef5bd880e9b32a436f5da9b6dbef1fb007fdcbe4332"
+  },
+  {
+   "name": "squeak_up",
+   "what": "one small squeak that goes up like a question",
+   "maker": "Caboosey1186",
+   "from": "freesound.org sound 218537",
+   "licence": "CC0 1.0",
+   "sha256": "39dba7689d74eee1d58499c2c5ec9f6fc63800a7d4f2c8abad12e6129ebdb586"
+  },
+  {
+   "name": "ice_glass",
+   "what": "an ice cube clinks in a glass",
+   "maker": "ftpalad",
+   "from": "freesound.org sound 119917",
+   "licence": "CC0 1.0",
+   "sha256": "040b339013a3297dc29d08677eb18eba0ea385c0c599c9518982ae4f7f055a20"
+  },
+  {
+   "name": "gulp",
+   "what": "somebody swallows once, near",
+   "maker": "Wizage",
+   "from": "freesound.org sound 418853",
+   "licence": "CC0 1.0",
+   "sha256": "7559b7df60d7b60e226f0c9bcce5b28ff61ae0590cc1105564c37646230ec97a"
+  },
+  {
+   "name": "snort_laugh",
+   "what": "a laugh that bursts out through the nose",
+   "maker": "RutgerMuller",
+   "from": "freesound.org sound 50917",
+   "licence": "CC0 1.0",
+   "sha256": "22b70625180b8c0d4a18c14823bca28a6f67aafa66eabdf383c8dc69ad4882ca"
+  },
+  {
+   "name": "boots_heavy",
+   "what": "five heavy steps in boots",
+   "maker": "jcdecha",
+   "from": "freesound.org sound 235470",
+   "licence": "CC0 1.0",
+   "sha256": "903e44fb183c9d14a8c6bfa5b234af14bab744d7d9fbf3ac8953d6679427f926"
+  },
+  {
+   "name": "boss_roar",
+   "what": "a man roars without a word and breaks off in the middle",
+   "maker": "RutgerMuller",
+   "from": "freesound.org sound 104038",
+   "licence": "CC0 1.0",
+   "sha256": "54d17e27050a5635b77f5fa8045fb0572422e55bc51bd79113d12989b76a4616"
+  },
+  {
+   "name": "lamp_chain",
+   "what": "a lamp swings and rattles on its chain",
+   "maker": "Andreas.Mustola",
+   "from": "freesound.org sound 84526",
+   "licence": "CC0 1.0",
+   "sha256": "211ff54810d9e431e473abe7dc455b1a65b0712739b47e49c56f23b5bf2e4a5e"
+  },
+  {
+   "name": "floor_creak",
+   "what": "an old floorboard creaks",
+   "maker": "Adam_N",
+   "from": "freesound.org sound 164494",
+   "licence": "CC0 1.0",
+   "sha256": "6cf67b29e848d46215077af8e32ae4ed1e18f5bd657d730493d47d5fe75227ae"
+  },
+  {
+   "name": "hug_cloth",
+   "what": "clothes slide over each other",
+   "maker": "adcbicycle",
+   "from": "freesound.org sound 13849",
+   "licence": "CC0 1.0",
+   "sha256": "fa4e359d6b12520402eb62a9e0a5104fdbe6cdccf2483dbe204b528d199accc0"
   }
  ]
 }
