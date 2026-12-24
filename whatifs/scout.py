@@ -33,7 +33,9 @@ def fal_balance():
     try:
         c = _get(f"{FAL}/account/billing", {"expand": "credits"}, {"Authorization": f"Key {env('FAL_KEY')}"})["credits"]; v = float(c["current_balance"])
         if c["currency"] != "USD": raise ValueError("not in dollars")
-    except Exception as e: log(f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands", "WARN"); return None
+    except Exception as e: unread = f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands"
+    else: unread = ""
+    if unread: log(unread, "WARN"); return None      # Job 64 part 5: noted after the catch, as in prices
     return v if math.isfinite(v) else None
 
 def fal_status(ids):
@@ -87,8 +89,9 @@ def prices(now=None):
     if not env("FAL_KEY") or d.get("day") == day: return
     d["day"] = day; ms = d.setdefault("models", {}); say = []
     for mid, what in _bought().items():
-        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"      # each on its own: one model that left the list hides no other
-        except Exception as e: log(f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before", "WARN"); continue
+        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"; unread = ""      # each on its own: one model that left the list hides no other
+        except Exception as e: unread = f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before"
+        if unread: log(unread, "WARN"); continue      # Job 64 part 5: noted after the catch, so it is no fault of the code (core.FAULTS) and the silent week never blames this file
         e = ms.setdefault(mid, {}); was = e.get("now")
         if not (math.isfinite(usd) and usd > 0) or was and (unit != e["unit"] or not 1 / NONSENSE_X <= usd / was <= NONSENSE_X):
             log(f"fal lists {mid} at {usd:g} {unit} (before: {was} {e.get('unit')}): not taken over", "WARN")
