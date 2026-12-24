@@ -170,7 +170,9 @@ def peak(cmd):
         import resource
         me, kid = (round(resource.getrusage(w).ru_maxrss / 1024) for w in (resource.RUSAGE_SELF, resource.RUSAGE_CHILDREN))
         line = f"highest memory of this {cmd} job: {me} MB in Python, {kid} MB in the largest program it ran"
-        log(line); print(line)
+        from whatifs import core as C      # never on stdout, so never through log(): a job's last printed line is read by its workflow (special --check, the runner's JSON)
+        with C._lock: C._logbuf.append({"ts": C.iso(), "job": JOB["name"], "episode_id": JOB["episode"], "level": "INFO", "message": line})
+        print(line, file=sys.stderr)
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f: f.write(line + "\n")
         return me, kid
