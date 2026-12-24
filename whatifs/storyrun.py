@@ -25,7 +25,7 @@ SLOT_AHEAD_H = 1.0                      # his card stands at least this long bef
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
-    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, samplekinds as SK, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
+    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()

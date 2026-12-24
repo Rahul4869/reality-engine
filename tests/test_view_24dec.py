@@ -1,7 +1,7 @@
 """24 Dec 2026, from the outside readers' attack on the plan: the editor's reading and the story's own four lines before a rupee is paid; a viewer who saw only the finished film; its weak pictures once more. Fake mode, no keys, no money."""
 import copy, json, os
 import pytest
-from whatifs import contract as CON, core, costguard as CG, models as M, storypics as SP, storyrun as RUN, storyshort as ST, storyview as VIEW, stranger as STRG
+from whatifs import contract as CON, core, costguard as CG, models as M, storycold as COLD, storypics as SP, storyrun as RUN, storyshort as ST, storyview as VIEW, stranger as STRG
 from whatifs.storyshort import first_list as shipped
 from tests.test_story_pics import bad, eye, first, scene      # noqa: F401 - fixture
 from tests.test_steady_24dec import shop      # noqa: F401 - fixture
@@ -44,7 +44,7 @@ def say(*no): return {p: "no" if p in no else "yes" for p in VIEW.POINTS}
 @pytest.fixture
 def viewer(monkeypatch, setting):
     """One viewer a look; what the reader who sets his answer beside the story says, look by look."""
-    setting("STORY_VIEW_ON", "TRUE"); v = type("V", (), {"says": [say()], "looks": 0, "asked": []})()
+    setting("STORY_VIEW_ON", "TRUE"); monkeypatch.setattr(COLD, "films", lambda: [("passed", "SH0", 1600)]); v = type("V", (), {"says": [say()], "looks": 0, "asked": []})()
     def ask(role, system, prompt, **k): v.asked.append((role, prompt)); x = v.says.pop(0) if len(v.says) > 1 else v.says[0]; return x if not isinstance(x, Exception) else (_ for _ in ()).throw(x)
     monkeypatch.setattr(M, "ask", ask); monkeypatch.setattr(STRG, "look", lambda *a, **k: setattr(v, "looks", v.looks + 1) or copy.deepcopy(SAW)); return v
 
@@ -59,6 +59,13 @@ def test_who_understood_the_film_costs_one_short_question(viewer):
 def test_it_is_held_only_when_two_viewers_miss_the_same_two_points(viewer, one, two, held):
     viewer.says = [one, two]; out = VIEW.seen(SHOES(), "f.mp4", copy.deepcopy(SAW), "SH1", "."); assert (out["status"] == "fail") is held and bool(out.get("lost")) is held
     if held: assert "what he wanted" in out["line"] and "what it cost him" in out["line"] and viewer.looks == 1
+
+@pytest.mark.parametrize("known, held", [([], False), ([("", "SH0", 700)], False), ([("", "SH0", 700), ("left", "SH00", 900)], True)])
+def test_until_the_feed_has_answered_the_first_story_he_only_reports(viewer, monkeypatch, known, held):
+    """Nobody has proven him against views yet: he may hold a film only when the feed has said something of one story of ours (help desk 4, 24 Dec 2026)."""
+    monkeypatch.setattr(COLD, "films", lambda: known); viewer.says = [say("cost", "wanted")]; out = VIEW.seen(SHOES(), "f.mp4", copy.deepcopy(SAW), "SH1", ".")
+    assert (out["status"] == "fail") is held and bool(out.get("lost")) is held and "what he wanted" in out["line"] and "what it cost him" in out["line"]      # said either way
+    if not held: assert "only noted" in out["line"]
 
 def test_a_film_that_is_broken_already_an_older_story_and_the_switch_off_ask_nobody(viewer, setting):
     st = SHOES(); assert VIEW.seen(st, "f", dict(SAW, status="fail"), "S", ".")["status"] == "fail"; st.pop("core"); VIEW.seen(st, "f", dict(SAW), "S", "."); setting("STORY_VIEW_ON", "FALSE"); VIEW.seen(SHOES(), "f", dict(SAW), "S", "."); assert viewer.asked == []

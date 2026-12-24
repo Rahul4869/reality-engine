@@ -38,6 +38,12 @@ def missed(st, a, ep):
     except Exception as e: log(f"Short {ep}: the viewer's answer was not set beside the story ({scrub(e)[:120]}): it holds nothing", "WARN", ep); return None
     return [k for k in POINTS if got[k] == "no"] if set(got.values()) <= {"yes", "no"} else None
 
+def holds():
+    """May he hold a film? Only once the feed has said something of one story Short of ours (storycold.feed): until then nobody knows whether his word goes with views, and he only reports."""
+    from whatifs import storycold as COLD
+    try: return any(what for what, _sid, _n in COLD.films())
+    except Exception as e: log(f"the feed's answers were not read ({scrub(e)[:100]}): the cold viewer only reports", "WARN"); return False
+
 def seen(st, path, sg, ep, wd):
     """The stranger's answer `sg` to the finished film, held ("fail", with the field lost) when he and a second viewer both miss the same WRONG points of the story."""
     from whatifs import stranger as STRG
@@ -47,7 +53,9 @@ def seen(st, path, sg, ep, wd):
     two = STRG.look(path, st["title"], st["title"], ep, wd, waits=()); both = [k for k in one if k in ((missed(st, two["answer"], ep) if two.get("answer") else None) or [])]
     log(f"Short {ep}: two viewers saw the finished film; missed by both: {len(both)} of {len(POINTS)} points", "WARN", ep)
     if len(both) < WRONG: return sg
-    why = "two viewers did not understand " + " and ".join(POINTS[k] for k in both); return dict(sg, status="fail", why=why, line=f"{sg.get('line') or 'A stranger who saw only the film.'} It missed: {'; '.join(POINTS[k] for k in both)}.", lost=both)
+    line = f"{sg.get('line') or 'A stranger who saw only the film.'} It missed: {'; '.join(POINTS[k] for k in both)}."
+    if not holds(): return dict(sg, line=line + " This is only noted: no story of ours has its first answer from the feed yet.")
+    return dict(sg, status="fail", why="two viewers did not understand " + " and ".join(POINTS[k] for k in both), line=line, lost=both)
 
 def anew(st, sg, ep):
     """The story with one or two of its pictures told so that what was missed is SEEN; its words, its length and its first picture stay. None = nobody has a better one."""

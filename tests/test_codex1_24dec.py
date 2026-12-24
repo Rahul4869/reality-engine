@@ -1,6 +1,6 @@
 """An outside reader's 13 faults of 24 Dec 2026 (NOTES/HELP_DESK/CODEX_HUNT_1_24DEC.md), each seen red here first: one film public twice, a film that is not
 ours passed, an order paid twice, a clock that stops without a word. No keys, no network."""
-import datetime as dt, json
+import datetime as dt, json, time
 import pytest
 from whatifs import core, publish as PUB, publicdoor as DOOR, release as REL
 from tests import duet_outage_kit as K
@@ -361,3 +361,16 @@ def test_a_paid_order_is_written_at_once_and_small_change_waits_until_it_is_a_ru
     core.cost("image", "fal", 1, 3 / RATE(), "EPM6"); assert have() == n + 1
     for _ in range(3): core.cost("gemini_flash", "google", 1, 0.3 / RATE(), "EPM6")
     assert have() == n + 1; core.cost("gemini_flash", "google", 1, 0.3 / RATE(), "EPM6"); assert have() == n + 5
+
+
+# ------------------------------------------------------------------ beside the faults: the end date of the channel's own key
+def test_the_end_of_the_channels_own_key_is_written_and_warned_like_the_main_ones(monkeypatch, setting):
+    """preflight read an end date from the main key only: the key that opens the new channel could die after seven days with nobody told before."""
+    from whatifs import preflight as PF
+    setting("DRIFT_ON", "TRUE"); monkeypatch.setenv("G_REFRESH_YT", "x"); end = {"main": None, "yt": time.time() + 6 * 86400}
+    monkeypatch.setattr(core, "google_access", lambda kind="main": core._gtok[kind].update({"v": "A", "exp": time.time() + 3000, **({"rt_exp": end[kind]} if end[kind] else {})}) or "A")
+    for k in ("main", "yt"): monkeypatch.setitem(core._gtok, k, {"v": "", "exp": 0, "scope": ""})
+    PF._google_signin(lambda *a: None); cal = {r["item"]: r for r in core.store().rows("Expiry_Calendar")}; day = dt.datetime.fromtimestamp(end["yt"], dt.timezone.utc).strftime("%Y-%m-%d")
+    assert cal[PF.YT_ITEM]["expires"] == day and "testing" in cal[PF.YT_ITEM]["reminded"].split(",") and "G_REFRESH_YT" in PF.YT_ITEM
+    cards = [r for r in core.store().rows("Owner_Actions") if r.get("kind") == "google_testing"]; assert len(cards) == 1 and "YouTube" in cards[0]["text"]
+    end["yt"] = None; core._gtok["yt"].pop("rt_exp"); PF._google_signin(lambda *a: None); row = next(r for r in core.store().rows("Expiry_Calendar") if r["item"] == PF.YT_ITEM); assert "noend" in row["reminded"].split(",")      # a new key without an end

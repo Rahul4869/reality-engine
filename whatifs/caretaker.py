@@ -66,7 +66,7 @@ def retired(item):
     """A calendar row of a key or a plan the pipeline no longer rests on (RETIRED_KEYS, RETIRED_ITEMS): it is skipped everywhere."""
     return str(item or "") in RETIRED_ITEMS or row_key(item) in RETIRED_KEYS
 
-READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
+READ_BY_PROBE = ("GH_MERGE_TOKEN", "META_PAGE_KEY", "META_TOKEN", "WA_TOKEN", "G_REFRESH", "G_REFRESH_YT")   # v12 DRIFT S8 step 24: keys a probe dates (drift.probe_tokens; G_REFRESH by preflight.signin_dated)
 _ROW_KEY = re.compile(r"\(([A-Z][A-Z0-9_]+)")
 
 def row_key(item):

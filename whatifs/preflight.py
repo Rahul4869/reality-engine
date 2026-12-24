@@ -113,8 +113,9 @@ def _google_signin(add):
             add("youtube sign-in", False, scrub(e)[:120])
             if isinstance(e, C.GoogleSignInDead): signin_dead(e)
     if not C.S("DRIFT_ON", bool): return                  # DRIFT_ON FALSE: the older check - nothing dated, nothing said
-    try: signin_dated(C._gtok["main"].get("rt_exp"))
-    except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
+    for kind in ("main", "yt") if env("G_REFRESH_YT") and C._gtok["yt"].get("v") else ("main",):
+        try: signin_dated(C._gtok[kind].get("rt_exp"), *((YT_ITEM, YT_RENEW, "the YouTube channel's own sign-in") if kind == "yt" else ()))
+        except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
 
 def signin_dead(e):
     """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band, once a day). G2 (22 Dec 2026): called by the pre-flight AND by every job
@@ -127,14 +128,16 @@ def signin_dead(e):
         NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. Once: in GitHub's "
                        "Actions page run \"Google Sign-in (one time)\" with the box empty and follow its link 1; the new key goes into the secret G_REFRESH")
 
-def signin_dated(rt_exp):
+YT_ITEM, YT_RENEW = "YouTube sign-in (G_REFRESH_YT)", 'run "Google Sign-in (one time)" with the word channel in the box again; for good: the consent screen In production'      # 24 Dec 2026: the channel's own key ends like the main one
+
+def signin_dated(rt_exp, item=SIGNIN_ITEM, renew="Google Sign-in link 1 again; for good: the consent screen In production", whose="the sign-in"):
     """v12 DRIFT S8 step 23 (b): a time-limited sign-in (Google sends refresh_token_expires_in only for a project in Testing) writes / updates its
     Expiry_Calendar row with that date (caretaker.expiry_check cards it at 14 and 3 days) and says ONCE the one step only he can do. No date = a
     sign-in without an end: its row, if any, is tagged noend (caretaker.mark_noend) and never asked for a date. Returns the date written or ""."""
     if not rt_exp:                                       # T-DR-8b (review change 12): read with no end date = the tag noend, no card asks a date
         from whatifs.core import store as _store
         from whatifs import caretaker as CT
-        st = _store(); row = next((r for r in st.rows("Expiry_Calendar") if r.get("item") == SIGNIN_ITEM), None)
+        st = _store(); row = next((r for r in st.rows("Expiry_Calendar") if r.get("item") == item), None)
         if row and "noend" not in str(row.get("reminded") or "").split(","): CT.mark_noend(st, row)
         return ""
     import datetime as dt
@@ -142,16 +145,16 @@ def signin_dated(rt_exp):
     from whatifs import notify as NT
     day = dt.datetime.fromtimestamp(float(rt_exp), dt.timezone.utc).strftime("%Y-%m-%d")
     st = store(); have = {r.get("item"): r for r in st.rows("Expiry_Calendar")}
-    if SIGNIN_ITEM not in have:
-        st.append("Expiry_Calendar", [{"item": SIGNIN_ITEM, "expires": day, "renew": "Google Sign-in link 1 again; for good: the consent screen In production", "reminded": ""}]); told = ""
+    if item not in have:
+        st.append("Expiry_Calendar", [{"item": item, "expires": day, "renew": renew, "reminded": ""}]); told = ""
     else:
-        told = str(have[SIGNIN_ITEM].get("reminded") or "")
-        if have[SIGNIN_ITEM].get("expires") != day: st.update("Expiry_Calendar", "item", SIGNIN_ITEM, {"expires": day})
-        if "noend" in told.split(","): told = ",".join(x for x in told.split(",") if x != "noend"); st.update("Expiry_Calendar", "item", SIGNIN_ITEM, {"reminded": told})
+        told = str(have[item].get("reminded") or "")
+        if have[item].get("expires") != day: st.update("Expiry_Calendar", "item", item, {"expires": day})
+        if "noend" in told.split(","): told = ",".join(x for x in told.split(",") if x != "noend"); st.update("Expiry_Calendar", "item", item, {"reminded": told})
     if "testing" not in told.split(","):
-        NT.send("google_testing", "the Google project is in Testing: the sign-in dies every 7 days until its consent screen is set to In production",
+        NT.send("google_testing", f"the Google project is in Testing: {whose} dies every 7 days until its consent screen is set to In production",
                 tier="week", default="nothing changes: the sign-in keeps ending every 7 days, and each end is an alarm", dedupe_key="google_testing|once")
-        st.update("Expiry_Calendar", "item", SIGNIN_ITEM, {"reminded": ",".join([x for x in told.split(",") if x] + ["testing"])})
+        st.update("Expiry_Calendar", "item", item, {"reminded": ",".join([x for x in told.split(",") if x] + ["testing"])})
     return day
 
 def check(need_voice=True):
