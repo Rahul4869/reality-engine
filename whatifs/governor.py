@@ -568,7 +568,7 @@ def _balance(provider):
         if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 117.0)
     return bal
 TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one trial Short costs at most this, all sellers together
-STORY_TRIAL_MOST_INR = 0.0     # STAGE 1 row 45: the story road's own figure for its one trial. 0 = OFF, the line above stands and every Short of the launch slate counts into it. Only the owner's own word sets a figure here
+STORY_TRIAL_MOST_INR = 600.0   # his word, item 1274 (24 Dec 2026), for the story road's one trial (the shoe story, made and not posted): "Yes, up to Rs 600". 0 = the line above stands and every Short of the launch slate counts into it
 TRIAL_END_INR = 5.0            # no call starts in the last rupees: one look of the film judge is about Rs 4
 TRIAL_ORDER_INR = 21.0         # the dearest single order to a maker: a 5 s clip at its bound
 TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
