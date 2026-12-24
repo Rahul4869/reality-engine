@@ -50,3 +50,33 @@ def test_a_first_picture_that_make_cannot_get_whole_is_the_same_one_too(road, ey
     st = first(); st["openings"] = [{"say": "b", "screen": "", "picture": "A red kettle stands alone on a table in the morning"}]; was = ST.shots(st)[0]["start"]; real = SP.look
     monkeypatch.setattr(SP, "look", lambda p, s, k, sh, ep: {"faults": [("arm", "a third arm")], "appeal": 1.0, "draw": ""} if k == 1 and p.endswith("png") and not SP._count(ep).get("wrong") else real(p, s, k, sh, ep))
     by, go = road(st); r = go(); assert ST.shots(st)[0]["start"] == was and r["stood_in"] == [] and len(drawn(by)) == 2 * SP.ROUNDS + 1 and len([w for _k, w in drawn(by) if w.startswith("Seen at the first look")]) == 1
+
+
+# ------------------------------------------------------------------ row 3: a line that names its shot is spoken in it, never before the silence in front of it
+def _beat(st, n, wps=2.9, long=None):
+    """({its line's number in the beat: (from, to)}, its shots' (from, to)) of beat n of a whole story, spoken at a usual pace or in `long` seconds a line."""
+    from whatifs import storyvoice as SV
+    rows = [(k, l["who"], long or len(l["say"].split()) / wps, l.get("shot", 1)) for k, b in enumerate(st["beats"], 1) for l in b["lines"]]; at, clock, _t = SV.lay(st, rows)
+    mine = [i for i, r in enumerate(rows) if r[0] == n]; return [(at[i], at[i] + rows[i][2]) for i in mine], [(c["start"], c["end"]) for c in clock if c["beat"] == n]
+
+def test_happy_birthday_is_said_when_the_door_is_open_and_the_shot_before_is_not_stretched(shipped):
+    st = shipped("take-back"); assert st["beats"][5]["sound"]["silence"] == 2 and "Happy birthday" in st["beats"][5]["lines"][1]["say"]; said, cut = _beat(st, 6)
+    assert said[0][1] <= cut[0][1] - 0.5 and said[1][0] >= cut[1][0] and said[2][0] >= said[1][1] and cut[0][1] - cut[0][0] < st["beats"][5]["shots"][0]["seconds"] + 0.2      # it was stretched from 1.6 to 3.0 s for two lines
+
+@pytest.mark.parametrize("long", [0.3, 0.6, 1.2])
+def test_hello_comes_after_the_socks_answer_however_short_it_is_spoken(shipped, long):
+    st = shipped("invisible"); assert st["beats"][7]["sound"]["silence"] == 2 and st["beats"][7]["lines"][0]["shot"] == 2; said, cut = _beat(st, 8, long=long); assert said[0][0] >= cut[1][0]
+
+def test_every_line_of_the_list_that_names_its_shot_begins_in_it_and_nobody_speaks_in_the_silence(shipped):
+    for st in ST.first_list():
+        for n, b in enumerate(st["beats"], 1):
+            said, cut = _beat(st, n); q = b["sound"]["silence"]; named = [l.get("shot", 1) for l in b["lines"]]
+            if q > 1:
+                for (a, _e), k in zip(said, named): assert k == 1 or a >= cut[k - 1][0] - 1e-6, (st["id"], n, k)
+                assert not [1 for a, e in said if a < cut[q - 1][0] - 1e-6 and e > cut[q - 1][0] - 0.5 + 1e-6], (st["id"], n)
+
+def test_a_line_two_shots_after_the_silence_waits_for_its_own_and_lines_without_a_shot_are_shared_out_as_ever():
+    from whatifs import storyvoice as SV
+    st = first(); b = st["beats"][0]; b["shots"] = [dict(b["shots"][0], seconds=1.0) for _ in range(4)]; b["sound"]["silence"] = 2; st["beats"] = [b]
+    at, clock, _t = SV.lay(st, [(1, "SHE", 0.3, 4)]); assert clock[3]["start"] == pytest.approx(3.0, abs=0.04) and at[0] >= clock[3]["start"]
+    at, clock, _t = SV.lay(st, [(1, "SHE", 0.3, 1), (1, "SHE", 0.3, 1)]); assert at[0] + 0.3 <= clock[1]["start"] - 0.5 and at[1] >= clock[1]["start"]
