@@ -456,6 +456,10 @@ def _again(words, said):
     """The words of the next try: what to draw instead goes first, in positive words."""
     return " ".join(t for t in (_stop(said["draw"]) if said else "", words, "Everybody has two arms, two hands and two ears." if said and hard(said) and "two arms" in words else "") if t)
 
+def _eye(see, kf):
+    try: return see(*kf)
+    except Exception as e: return e
+
 def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
     """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft
     faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
@@ -468,7 +472,9 @@ def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
             got = bring(m, [(k, _again(words(m, k), note.get(k))) for k in open_]) if open_ else {}
             if not got and m.name == "machine": break                                                       # nothing to do, or it is full or gone: its second try would hear the same
             flat = [(k, f) for k in open_ for f in got.get(k, [])]; paid_ = [{"what": what, "shot": k, "by": m.name, "path": f, "words": _again(words(m, k), note.get(k)), "faults": None} for k, f in flat]; _count(ep)["tries"] += paid_
-            said = dict(zip([f for _k, f in flat], _all(lambda kf: see(*kf), flat))); tally["looked"] += len(flat)
+            said = dict(zip([f for _k, f in flat], _all(lambda kf: _eye(see, kf), flat))); tally["looked"] += len(flat)
+            if out := next((x for x in said.values() if isinstance(x, Exception)), None):      # one look got no answer: what the others found whole is kept for the next try, then the film stops
+                _count(ep)[what].update({k: (f, said[f]) for k, f in flat if not isinstance(said[f], Exception) and not said[f]["faults"]}); raise out
             for t in paid_: t["faults"] = said[t["path"]]["faults"]
             for k in open_:
                 files = got.get(k)

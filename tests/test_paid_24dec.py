@@ -81,3 +81,18 @@ def test_the_road_keeps_the_first_picture_when_it_stops_before_the_others(quick,
     else:
         real, n = STR._pays, []; monkeypatch.setattr(STR, "_pays", lambda ep, est, now: (n.append(est), real(ep, est, now) if len(n) == 1 else (False, "the month is full"))[1]); most = SH.est_inr; monkeypatch.setattr(SH, "est_inr", lambda f, pl=None, **k: most(f, pl, **k) + (500 if pl else 0))
     TR.go(); assert kept == [(first()["id"], False)]
+
+# ------------------------------------------------------------------ 24 Dec: one look that got no answer stopped the film and forgot the good clips of the same order: the next try bought them again (one story: six clips, Rs 143)
+@pytest.mark.parametrize("silence", [{}, OSError("the line broke")], ids=["no answer", "a broken line"])
+def test_a_look_that_gets_no_answer_costs_none_of_the_other_clips_of_its_order(pics, eye, tmp_path, monkeypatch, silence):
+    from whatifs import models as M
+    st = first(); n = len(ST.shots(st)); k = ST.filmed(st)[0]; mark = ST.seen(ST.shots(st)[k - 1]).replace('"', "'"); look = M.ask_vision
+    def out(system, prompt, images, **kw):
+        if "faults in one clip" not in prompt or mark not in prompt: return look(system, prompt, images, **kw)
+        if isinstance(silence, Exception): raise silence
+        return silence
+    monkeypatch.setattr(M, "ask_vision", out); by, go = pics(st)
+    with pytest.raises(Exception): go()
+    bought = set(_asked(by, "clips")); assert len(bought) > 2; SP.save(st, "SHST", str(tmp_path / "wd")); monkeypatch.setattr(M, "ask_vision", look)
+    new = tmp_path / "wd2"; new.mkdir(); SP.back(st, str(new)); by, _go = pics(st); r = SP.make(st, [2.0] * n, "SHS2", str(new)); again = set(_asked(by, "clips"))
+    assert k in again and again & bought <= {j for j in bought if ST.seen(ST.shots(st)[j - 1]).replace('"', "'") == mark} and all(os.path.isfile(p) for p in r["clips"])
