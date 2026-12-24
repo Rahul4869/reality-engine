@@ -166,7 +166,7 @@ def read(raw):
     q = _dict(raw.get("one_question"), "one_question"); st["one_question"] = {"question": _need(q.get("question"), "one_question.question", 200), "asked": _i(q.get("asked"), 1, n, "one_question.asked"), "answered": _i(q.get("answered"), 1, n, "one_question.answered")}
     st["figures"] = []
     for f in _list(raw.get("figures"), "figures", 1, 8):
-        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), (*VOICES, ""), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 700), **({"animal": True} if f.get("animal") is True else {})})
+        f = _dict(f, "a figure"); st["figures"].append({"id": _id(f.get("id"), "a figure's id"), "who": _need(f.get("who"), "a figure's who", 60), "voice": _pick(f.get("voice"), (*VOICES, ""), "a figure's voice", ""), "words": _need(f.get("words"), "a figure's words", 700), **({"animal": True} if f.get("animal") is True else {}), **({"sign": s} if (s := _t(f.get("sign"), 200)) else {})})      # sign: what of him is the same in every picture, asked for by name (storypics._sign)
     ids = [f["id"] for f in st["figures"]]
     if len(set(ids)) != len(ids): raise Unread("two figures have one id")
     st["places"] = [{"id": _id(_dict(x, "a place").get("id"), "a place's id"), "words": _need(x.get("words"), "a place's words", 260)} for x in _list(raw.get("places"), "places", 1, 12)]
@@ -924,20 +924,45 @@ def first_list():
         except Exception as e: log(f"the story {name} of the first list cannot be read and is passed over ({type(e).__name__}: {scrub(e)[:160]})", "WARN")
     return out
 
+def _tried(now=None):
+    """[(a story that lies ready, the films made of it)]: the first list in its order, then the shelf (written ahead)."""
+    by = {str(r.get("id")): r for r in store().rows("Specials")}; mine = {}
+    for r in rows(): mine.setdefault(str(r.get("id")), []).append(by.get(str(r.get("short_id"))))
+    return [(st, [r for r in mine.get(st["id"], []) if r]) for st in first_list() + shelf(now)]
+
+def _used_up(had):
+    """Are the tries of a story used up: FIRST_TRIES films that were refused or could not be made, or twice FIRST_MISSES first pictures nobody understood?"""
+    from whatifs import shorts2 as SH
+    return sum(not missed(r) and SH.WAITS not in str(r.get("status")) for r in had) >= FIRST_TRIES or sum(missed(r) for r in had) >= 2 * FIRST_MISSES
+
+def drawer(now=None):
+    """A story whose tries are used up is not told and never vanishes without a word: one line to him, once, and its row (kind "drawer") says so for good. Never raises."""
+    from whatifs import notify as NT, shorts2 as SH
+    try:
+        lies = {r["id"] for r in rows("drawer")}
+        for st, had in _tried(now):
+            if st["id"] in lies or not _used_up(had) or any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had): continue
+            store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "drawer", "id": st["id"], "short_id": str(had[-1].get("id")), "note": f"{len(had)} tries, none good enough: it is not made again", "json": "{}"}])
+            NT.send("slot_skipped", f"The story '{st['title']}' lies in the drawer: {len(had)} tries of it were not good enough, and nothing of them was posted. The next story is made. Nothing for you to do.", dedupe_key=f"drawer|{st['id']}")
+    except Exception as e: log(f"the drawer was not looked through ({scrub(e)[:120]})", "WARN")
+
+def _otherwise(st):
+    """A story whose film the judge refused is told with another of its openings: the film nobody saw is not made a second time as it was."""
+    from whatifs import shorts2 as SH, storypics as PICS
+    had = next((h for x, h in _tried() if x["id"] == st.get("id")), [])
+    return (PICS._other(st, "the film that opened the first way was refused") if any(SH._row_no(r) for r in had) else None) or st
+
 def first(now=None):
     """The next story that lies ready, or None when all are told: the first list in its order, then the shelf (written ahead), each made once. One that is in the making is waited for by its own Short, one that
     could not be made FIRST_TRIES times is passed over. A film that waits for its maker is no such try; a first picture nobody understood neither: FIRST_MISSES of them and the others go first, twice as many and it is passed over."""
     from whatifs import shorts2 as SH
-    by = {str(r.get("id")): r for r in store().rows("Specials")}; mine = {}
-    for r in rows(): mine.setdefault(str(r.get("id")), []).append(by.get(str(r.get("short_id"))))
     behind = None; laid = shelf(now); told = past() if laid else []
-    for st in first_list() + laid:
-        had = [r for r in mine.get(st["id"], []) if r]
-        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or sum(not missed(r) and SH.WAITS not in str(r.get("status")) for r in had) >= FIRST_TRIES: continue
-        if any(st is x for x in laid) and _late(st, told): continue
+    for st, had in _tried(now):
+        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or _used_up(had): continue
+        if st["id"] in {x["id"] for x in laid} and _late(st, told): continue
         m = sum(missed(r) for r in had); w = sum(SH.WAITS in str(r.get("status")) for r in had)      # one that waited twice for its maker lets the others go first (24 Dec 2026)
         if m < FIRST_MISSES and w < 2: return st
-        if m < 2 * FIRST_MISSES: behind = behind or st
+        behind = behind or st
     return behind
 
 def untold(now=None):
@@ -1049,9 +1074,9 @@ def story(ep, order=None, now=None, own=False):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready."""
     from whatifs import storycold as COLD
-    his = None if order or own else wish(now); st = None if order or his or own else untold(now); notes = []
+    his = None if order or own else wish(now); st = None if order or his or own else untold(now); notes = []; drawer(now)
     if st is not None and not st.get("set") and COLD.plan()["left"]: st = None
-    if st is not None: notes = [f"{c}: {say}" for c, say in faults(st)]
+    if st is not None: st = _otherwise(st); notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
         his = None if order or own else his or open_idea(); key = str((order or {}).get("after") or (his or {}).get("id") or "own"); n, draft = _unjudged(key)
         try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS)
