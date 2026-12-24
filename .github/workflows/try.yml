@@ -1,0 +1,37 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_ai_answer_24dec.py tests/test_clipstart_22dec.py tests/test_look_g19_title.py tests/test_mendonce_24dec.py tests/test_peak_25dec.py tests/test_s1z_fit.py tests/test_story_run.py tests/test_tools_clip_sound.py tests/test_update_views.py tests/test_v12_look.py tests/test_view_24dec.py"
+          - "tests/test_alarms_24dec.py tests/test_free_takes.py tests/test_looks_24dec.py tests/test_onepr_d.py tests/test_picture_mend_15dec.py tests/test_sound_stems.py tests/test_story_sound.py tests/test_tools_v_eleven.py tests/test_v102.py tests/test_v12_money.py tests/test_years_24dec.py"
+          - "tests/test_audit_15dec.py tests/test_hit_22dec.py tests/test_lostpaid_24dec.py tests/test_onepr_g.py tests/test_pr14_short_pictures.py tests/test_stage1b.py tests/test_t3_winner_seven.py tests/test_tracks_24dec.py tests/test_v12_exec.py tests/test_v12_release.py tests/test_docs_current.py"
+          - "tests/test_batch2_join_22dec.py tests/test_hitjoin_22dec.py tests/test_m0_workflow.py tests/test_ow11_road.py tests/test_review1_s.py tests/test_stage1b_oldrests.py tests/test_tabs_24dec.py tests/test_update2_d6.py tests/test_v12_f318.py tests/test_v12_short.py tests/test_judge_here.py"
+          - "tests/test_beat_22dec.py tests/test_job3_short_formats.py tests/test_m6_picture_stop.py tests/test_paid_24dec.py tests/test_roles_b3.py tests/test_steady_24dec.py tests/test_third_bridged_short.py tests/test_update_shorts.py tests/test_v12_floor.py tests/test_v12_strategy.py tests/test_v12_b0b.py"
+          - "tests/test_checker_24dec.py tests/test_job54_short_mends.py tests/test_m_t1b_scene_mend.py tests/test_patch2_shipped_s2.py tests/test_s1d_look.py tests/test_story_pics.py tests/test_third_margin.py tests/test_update_sound.py tests/test_v12_learn_11.py tests/test_v91_flaky_root.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
