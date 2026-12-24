@@ -50,9 +50,9 @@ def _runs(secs, mine, waits, lead, end):
     c = min(waits[a], len(secs)) - 1; return [(secs[:c], mine[:a], lead, TAIL_S), (secs[c:], mine[a:], lead, end)]
 
 def lay(st, lines, left_out=(), share=1.0):
-    """THE CLOCK: ({line: its start}, [{beat, start, end} a shot], total). lines = [(beat, speaker, seconds, and the shot of its beat it waits for)] in the story's order. A shot lasts as planned, or as long as its words need;
+    """THE CLOCK: ({line: its start}, [{beat, start, end} a shot], total). lines = [(beat, speaker, seconds, the shot of its beat it waits for, and how many seconds before its beat it may begin)] in the story's order. A shot lasts as planned, or as long as its words need;
     before the shot that a silence stands in front of, nobody speaks for its half second. share = how much of the planned time without words is kept."""
-    starts, clock, t, beats, still = {}, [], 0.0, st["beats"], SS.SILENCE_S + 0.03
+    starts, clock, t, beats, still = {}, [], 0.0, st["beats"], SS.SILENCE_S + 0.03; early = lambda i: float(lines[i][4] or 0) if len(lines[i]) > 4 else 0.0; said, by = 0.0, ""      # where the last words ended, and whose they were
     for k, b in enumerate(beats, 1):
         mine = [(i, row[1], row[2]) for i, row in enumerate(lines) if row[0] == k and i not in left_out]; waits = [row[3] if len(row) > 3 else 1 for i, row in enumerate(lines) if row[0] == k and i not in left_out]; secs = [float(x["seconds"]) * share for x in b["shots"]]; n, m = len(mine), len(secs); cut = max(0, b["sound"]["silence"] - 1)
         end = still if k < len(beats) and beats[k]["sound"]["silence"] == 1 else TAIL_S; lead = FIRST_S if k == 1 else LEAD_S
@@ -61,12 +61,31 @@ def lay(st, lines, left_out=(), share=1.0):
             else: a = min(n, max(1, round(n * cut / m))) if n > 1 else int(n == 1 and lead + mine[0][2] + still <= sum(secs[:cut]))
             runs = _runs(secs[:cut], mine[:a], waits[:a], lead, still) + _runs(secs[cut:], mine[a:], [x - cut for x in waits[a:]], LEAD_S, end)
         else: runs = _runs(secs, mine, waits, lead, end)
-        for run in runs:
+        for r, run in enumerate(runs):
+            ahead = 0.0
+            if not r and run[1] and early(run[1][0][0]) and b["sound"]["silence"] != 1:      # its first line begins over the shot before, as far as the words before it leave room
+                i, w, d = run[1][0]; ahead = max(0.0, min(early(i), t - said - (SAME_S if w == by else OTHER_S)))
+                if ahead: run = (run[0], [(i, w, max(0.0, d - ahead - run[2])), *run[1][1:]], *run[2:])
             at, real = _part(*run)
-            for (i, _w, _d), x in zip(run[1], at): starts[i] = t + x
+            for (i, w, _d), x in zip(run[1], at): starts[i] = t + x if not ahead or i != run[1][0][0] else t - ahead; said, by = starts[i] + lines[i][2], w
             for x in real: clock.append({"beat": k, "start": SS.frame(t), "end": SS.frame(t + x)}); t += x
             t = clock[-1]["end"]
     return starts, clock, t
+
+FLOOR_DB, LIFT_DB = 4.0, 5.0      # board L27 (help desk 4, 24 Dec 2026): a line may lie so far under the narrator's others, and is lifted by so much at most
+def _heard_db(x):
+    """How loud a line is where somebody speaks: its pauses do not count. None = nothing is there."""
+    from whatifs import voice as V
+    w = int(0.02 * V.SR); n = len(x) // w; f = np.mean(np.asarray(x, np.float64)[:n * w].reshape(n, w) ** 2, 1)
+    top = f.max(initial=0.0); return 10 * float(np.log10(f[f > top * 10 ** -2.8].mean())) if top > 1e-9 else None
+
+def lifts(parts, who):
+    """The gain (dB) of each line: 0 for one that is loud enough; one more than FLOOR_DB under the middle of the narrator's other lines is lifted to there, by LIFT_DB at most. A whisper stays a whisper that a phone still gives out."""
+    db = [_heard_db(x) for x in parts]; out = []
+    for i, d in enumerate(db):
+        others = [y for j, y in enumerate(db) if j != i and who[j] == ST.NARRATOR and y is not None]
+        out.append(min(LIFT_DB, max(0.0, float(np.median(others)) - FLOOR_DB - d)) if others and d is not None else 0.0)
+    return out
 
 def _faster(x, pace, base):
     """A line spoken `pace` times as fast, its pitch kept."""
@@ -89,10 +108,12 @@ def speak(st, ep, wd):
             raise V.NewVoiceOnce(f"the Shorts' voice could not speak: {scrub(e)[:160]}") from e
     parts, words = [], []; level = {w: VQ.take_gain([V._trim(np.asarray(be.parts[i], np.float32)) for i, u in enumerate(units) if u.speaker == w]) for w in {u.speaker for u in units}}      # each speaker levelled as one: a whisper stays a whisper
     for i, u in enumerate(units):
-        a, w = be.take(i, u); a, lead = V._trim(a, info=True); parts.append(VQ.limiter(a * np.float32(10 ** ((level[u.speaker] or 0.0) / 20)), V.SR, S("VOICE_PEAK_DBFS", float)))
+        a, w = be.take(i, u); a, lead = V._trim(a, info=True); parts.append(a * np.float32(10 ** ((level[u.speaker] or 0.0) / 20)))
         words.append([(x["w"], max(0.0, x["s"] - lead), max(0.0, x["e"] - lead)) for x in w])
-    spare = [i for i, (_u, s) in enumerate(us) if s]; waits = [l.get("shot", 1) for l in ST.spoken(st)]; most = ST.LEN_S[1]
-    timed = lambda pace, share, out: lay(st, [(u.beat, u.speaker, len(a) / V.SR / pace, s) for u, a, s in zip(units, parts, waits)], out, share)
+    up = lifts(parts, [u.speaker for u in units]); parts = [VQ.limiter(a * np.float32(10 ** (g / 20)), V.SR, S("VOICE_PEAK_DBFS", float)) for a, g in zip(parts, up)]
+    if any(up): log(f"Short {ep}: lifted, for they lay too far under the narrator: " + "; ".join(f"'{u.text}' by {g:.1f} dB" for u, g in zip(units, up) if g), "INFO", ep)
+    spare = [i for i, (_u, s) in enumerate(us) if s]; early = [l.get("early", 0) for l in ST.spoken(st)]; waits = [l.get("shot", 1) for l in ST.spoken(st)]; most = ST.LEN_S[1]
+    timed = lambda pace, share, out: lay(st, [(u.beat, u.speaker, len(a) / V.SR / pace, s, e) for u, a, s, e in zip(units, parts, waits, early)], out, share)
     for pace, share, cut in [(1.0, *p) for p in PRESS] + [(p, *PRESS[-1]) for p in (1.04, 1.07, PACE_MOST)]:      # too long: the wordless moments a little shorter, then the spare line, then shorter still, then all of it a little faster
         out = spare if cut else []
         if timed(pace, share, out)[2] <= most: break

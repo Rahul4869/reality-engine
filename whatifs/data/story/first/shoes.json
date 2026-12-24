@@ -485,8 +485,9 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "breaking",
-     "say": "They point at... Tom."
+     "tone": "soft",
+     "say": "They point at... Tom.",
+     "early": 0.8
     },
     {
      "who": "NARRATOR",
