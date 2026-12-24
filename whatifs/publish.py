@@ -324,23 +324,53 @@ def channel_print(old=False):
         r = requests.get(YT + "channels?part=id&mine=true", headers={"Authorization": "Bearer " + google_access()} if old else gheaders(), timeout=30)
         if r.status_code != 200: return None
         it = r.json().get("items") or []
-    except Exception as e: log(f"YouTube was not asked which channel our key opens: {scrub(e)[:120]}", "WARN"); return None
+    except Exception as e:
+        log(f"YouTube was not asked which channel our key opens: {scrub(e)[:120]}", "WARN")
+        from whatifs import core as C, preflight as PF
+        if isinstance(e, C.GoogleSignInDead): PF.signin_dead(e)      # 24 Dec 2026: he is told by whoever meets it first, once a day's card
+        return None
     return hashlib.sha256(str(it[0]["id"]).encode()).hexdigest()[:16] if it else ""
 
 def mark_channel():
-    """Setup: keeps the fingerprint of the channel its key opens, once. A marked channel is never changed here: the move is meant only when the cell is emptied first."""
+    """Setup, or the first film: keeps the fingerprint of the channel its key opens, once. A marked channel is never changed here: the move is meant only when the cell is emptied first. With a channel's own key the old one is
+    asked too, and while it is silent nothing is marked: the new key may open the old channel. "" = marked; else what is wrong: mute, none, same, other."""
     from whatifs.core import set_setting, status
     got = channel_print(); want = str(S("YT_CHANNEL_MARK") or "").strip(); step = "youtube_channel"
-    if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return
-    if not got: status(step, False, "the account of our YouTube key has no channel"); return
-    if want: status(step, got == want, "films go to the channel Setup marked" if got == want else "our key opens ANOTHER channel than the marked one: no film is sent. If the move is meant, empty the cell YT_CHANNEL_MARK and run Setup again"); return
-    if env("G_REFRESH_YT") and channel_print(old=True) == got: status(step, False, "the new key opens the same channel as the old one: make the new key again and pick the new channel at its sign-in"); return
-    set_setting("YT_CHANNEL_MARK", got); status(step, True, "films go to the channel Setup marked")
+    if got is None: status(step, False, "YouTube did not say which channel our key opens: run Setup again"); return "mute"
+    if not got: status(step, False, "the account of our YouTube key has no channel"); return "none"
+    if want: status(step, got == want, "films go to the channel Setup marked" if got == want else "our key opens ANOTHER channel than the marked one: no film is sent. If the move is meant, empty the cell YT_CHANNEL_MARK and run Setup again"); return "" if got == want else "other"
+    old = channel_print(old=True) if env("G_REFRESH_YT") else ""
+    if old is None: status(step, False, "YouTube did not say which channel the old key opens, so it is not proven that the new one opens another: run Setup again"); return "mute"
+    if old == got: status(step, False, "the new key opens the same channel as the old one: make the new key again and pick the new channel at its sign-in"); return "same"
+    set_setting("YT_CHANNEL_MARK", got); status(step, True, "films go to the channel Setup marked"); return ""
+
+UNMARKED = {"same": "The new YouTube key opens the same channel as the old one, so no film is sent. Make the YouTube key again and pick the new channel at its sign-in.",
+            "none": "The account of our YouTube key has no channel, so no film is sent. Make the YouTube key again and pick our channel at its sign-in."}
+
+def ours():
+    """Does our key open the channel Setup marked? Asked before anything is written on the channel itself (seo.py). One key and no mark yet = as before."""
+    want = str(S("YT_CHANNEL_MARK") or "").strip(); return channel_print() == want if want else not env("G_REFRESH_YT")
+
+def channel_check():
+    """The job of the day (manage.money_check): a dead key or another channel is told the same day, not at the next film; a key that gives no answer only when a finished film waits for it. Never raises."""
+    from whatifs import drift as DR, notify as NT, release as REL
+    if not env("G_REFRESH_YT") and not str(S("YT_CHANNEL_MARK") or "").strip(): return
+    try: _right_channel()
+    except WrongChannel: pass                            # he was told
+    except DR.QuotaHeld as e:
+        if REL.shut_out(): NT.send("pipeline_stop", f"A finished film waits because {scrub(e)[:140]}. It is tried again by itself.", dedupe_key="pipeline_stop|channel_mute")
+    except Exception as e: log(f"the channel of our YouTube key was not checked today: {scrub(e)[:120]}", "WARN")
 
 def _right_channel():
-    """THE GUARD before every upload. No mark = the film goes and it is said once (Setup_Status). Another channel = WrongChannel, he is told. YouTube does not
-    say: with the one old key the film goes as before; with a channel's own key it waits (QuotaHeld: no try is counted)."""
+    """THE GUARD before every upload. No mark: with the one old key the film goes and it is said once (Setup_Status); with a channel's own key the channel is marked now, and what cannot be proven to be the new one gets no film.
+    Another channel = WrongChannel, he is told. YouTube does not say: with the one old key the film goes as before; with a channel's own key it waits (QuotaHeld: no try is counted)."""
+    from whatifs import drift as DR, notify as NT
     want = str(S("YT_CHANNEL_MARK") or "").strip()
+    if not want and env("G_REFRESH_YT"):
+        why = mark_channel()
+        if not why: return
+        if why in UNMARKED: NT.send("pipeline_stop", UNMARKED[why], dedupe_key=f"pipeline_stop|channel_{why}")
+        raise DR.QuotaHeld("it is not proven yet that our YouTube key opens the new channel - the upload waits, nothing is sent")
     if not want:
         if not any(r.get("step") == "youtube_channel" for r in store().rows("Setup_Status")):
             from whatifs.core import status
@@ -350,10 +380,8 @@ def _right_channel():
     if got == want: return
     if got is None:
         if not env("G_REFRESH_YT"): return
-        from whatifs import drift as DR
         raise DR.QuotaHeld("YouTube did not say which channel our key opens - the upload waits, nothing is sent")
-    from whatifs import notify as NT
-    NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours, so no film is sent. Make the YouTube key again and pick our channel at its sign-in.", dedupe_key="pipeline_stop|wrong_channel")
+    NT.send("pipeline_stop", "The YouTube sign-in opens another channel than ours, so no film is sent. If that was not meant: make the YouTube key again and pick our channel at its sign-in. If the channel was changed on purpose: empty the cell YT_CHANNEL_MARK in the Sheet and run Setup.", dedupe_key="pipeline_stop|wrong_channel")
     raise WrongChannel("our YouTube key opens another channel than the one Setup marked - nothing is sent")
 
 def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=False, ai_label=True, short=False, privacy=None, verify=True, hd_gate=True, now=None, script_sha="", ledger=True, category=None):

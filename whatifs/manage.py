@@ -2485,6 +2485,7 @@ def money_check():
     urls = recharge_urls()
     failure_watch()
     from whatifs import drift as DR                              # v12 DRIFT S10 step 29: the drift book's daily looks (the store first); a run that fails is "blind", never "ok"
+    from whatifs import publish as PUB; PUB.channel_check()      # 24 Dec 2026: the channel's own key and whose channel it opens, once a day (never raises)
     try: DR.run("daily")
     except Exception as e: log(f"drift run skipped: {scrub(e)[:120]}", "WARN"); DR.blind_all("daily", e)
     try:                                                         # v12 RULINGS_U3n 2: the weekly book's catch-up - a Monday the trends job missed or waited on is looked at the first day its look is 8 days old; never twice, never with the book off

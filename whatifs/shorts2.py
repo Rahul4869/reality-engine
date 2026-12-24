@@ -152,6 +152,7 @@ def _file_held(r):
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
 UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
 UNSEEN_WAIT_H = 6
+WAITS = "waits for the free machine"      # ... of a film the free machine left half made while the month does not hold the bought rest (storypics): it keeps what it has, and that is no failed try
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
 def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      # ROLES B5: PSH = the push's daily Short on a winner (outside the cadence too)
@@ -188,6 +189,8 @@ def cadence(now=None, skip_wait=False, ahead=False):
     held one; every other door (the week, the month, the money split, the stop after held ones in a row) still asks and refuses. ahead (hit_ahead): a planned Short of
     the month comes early, one a day while a hit is open - the week's rate and the pace step aside, the month's count and every other door stand."""
     now = now or now_utc(); per_w, per_m = max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int))
+    from whatifs import release as REL
+    if no_way := REL.no_way_up(now): return False, no_way      # 24 Dec 2026
     mine = [(parse_iso(r.get("ts")), _unmade(r) or _kept(r), r) for r in _rows() if not _followup(r)]; mine = [(t, h, r) for t, h, r in mine if t]      # K3 (MEND list): a KEPT Short is not counted - as one the short gate held
     made = [t for t, h, _ in mine if not h]
     if made and not any(h and t > max(made) for t, h, _ in mine):      # CR-B7 10: a Short made after the stop clears its memo at once - before the week, the month and the spacing answer

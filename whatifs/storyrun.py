@@ -202,10 +202,18 @@ def _pays(ep, est, now):
     from whatifs import governor as G, push as PU, shorts2 as SH
     return G.extras_allowed(est, kind=PU.kind(ep)) if SH._followup({"id": ep}) else SH._budget_ok(est, now)
 
+def rest(ep, need):
+    """May the bought makers make what the free machine did not bring of a film that was let in as free? Asked once, before the first bought thing (storypics.StandIn): the month as for any film, in a trial its own stop too. (ok, why)"""
+    from whatifs import governor as G, shorts2 as SH
+    ok, why = _pays(ep, need, now_utc()); have = G.trial_left_inr(making=True) if ok and ep in SH._TRIAL else None
+    return (False, f"the trial's own stop leaves Rs {have:.0f}") if have is not None and need > have else (ok, why)
+
 def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
     """shorts2.run for a story. Returns its record, or {"ok": False, "skipped" or "held" ...}."""
     from whatifs import governor as G, ladder as LAD, preflight as PF, publicdoor as DOOR, push as PU, shorts2 as SH, voice as VO
-    now = now or now_utc(); wait = None if episode_id else SH.voice_waiting(now, slate=rehearse)
+    from whatifs import release as REL
+    now = now or now_utc(); wait = None if episode_id else SH.voice_waiting(now, slate=rehearse); no_way = "" if rehearse or wait else REL.no_way_up(now)
+    if no_way: log(f"Shorts: {no_way}", "WARN"); return {"ok": False, "skipped": "uploads", "why": no_way}
     order = {} if wait or rehearse else (SH.order_due(now) if episode_id else SH.extra_due(now)) or {}
     if not wait and not order and not force and not SH.cadence(now, skip_wait)[0] and not SH.hit_ahead(now): return {"ok": False, "skipped": "not due", "why": SH.cadence(now, skip_wait)[1]}
     hit = None if wait or order or episode_id or rehearse else SH.planned_follow(now); brk = bool(order); draft = json.loads(wait["draft"]) if wait else {}
@@ -305,6 +313,9 @@ def _told(ep, why, brk):
     """One line to him about a story whose pictures or clips kept a fault: it is not posted, and its place is owed. A first picture nobody understood is tried again by itself hours later: no word, until the story steps back behind the others."""
     try:
         from whatifs import notify as NT, shorts2 as SH
+        if why.startswith(SH.WAITS):
+            NT.send("slot_skipped", f"The free machine stopped in the middle of a film, and the month's money does not hold the bought rest ({why.split(': ', 1)[-1]}). The film keeps what it has and is tried again by itself. Nothing for you to do.",
+                    episode=ep, dedupe_key=f"special|waits|{now_utc():%Y-%m}"); return
         if why.startswith(SH.UNSEEN):
             name = next((str(r.get("id")) for r in ST.rows() if str(r.get("short_id")) == ep), ""); st = next((x for x in ST.first_list() if x["id"] == name), None)
             if st:

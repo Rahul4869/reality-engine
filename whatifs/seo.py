@@ -141,7 +141,7 @@ def channel_film(now=None):
     if FAKE or not S("CHANNEL_PAGE_ON", bool): return False
     from whatifs import lifetime as LIFE, publish as PUB
     from whatifs.manage import paused
-    if paused(): return False
+    if paused() or not PUB.ours(): return False
     try: have = json.loads(S("CHANNEL_PAGE_FILMS") or "{}")
     except ValueError: have = {}
     day = iso(now or now_utc())[:10]; ours = {str(r.get("yt_id")): LIFE.counted(r) for r in store().rows(LIFE.TAB) if LIFE.judged(LIFE.counted(r), r.get("published")) != "old"}
@@ -167,6 +167,7 @@ def channel_words():
     empty description, the known old one or ours is written over; any other text is the owner's own: nothing is written and he is told once."""
     if not S("CHANNEL_WORDS_ON", bool): return False
     from whatifs import publish as PUB
+    if not PUB.ours(): return False
     it = requests.get(PUB.YT + "channels?part=brandingSettings&mine=true", headers=PUB.gheaders(), timeout=30).json()["items"][0]
     bs = it["brandingSettings"]; ch = bs.get("channel") or {}
     cur = _norm(ch.get("description"))

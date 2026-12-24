@@ -266,6 +266,17 @@ def records(sid=None):
     except Exception: return []
     return _recs(rs, sid)
 
+SHUT_OUT = 2                    # so many finished films that YouTube does not take hold the next one back
+
+def shut_out(now=None):
+    """The finished films that wait for YouTube itself (a dead or a wrong key, its upload limit), inside the window in which they are still sent: their ids. While SHUT_OUT of them wait nothing new is made (shorts2.cadence, storyrun.run)."""
+    now = now or now_utc(); most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
+    return [str(r.get("id")) for r in records() if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(parse_iso(r.get("ts")))]
+
+def no_way_up(now=None):
+    """Why no new film is started, "" = one may be."""
+    n = len(shut_out(now)); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
+
 def _recs(rs, sid=None):
     out = []; seen = set()
     for r in rs:
