@@ -511,7 +511,7 @@ def may_start(kind, now=None, form=None, follow=False):
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
     from whatifs import shorts2 as SH
-    full = SH.hand_full(follow)
+    full = SH.hand_full(follow, now)
     if full: return False, full      # row B22: no card, the films' own cards stand
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
