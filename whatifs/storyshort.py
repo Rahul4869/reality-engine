@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "17df6a1d6d42b25bb151561725d106aa1d44dd84a12ed04c4cea5c23fcdd57c3",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "d0a34c871a4dff0f1620780f74b3120acd175e2b4c0768a15489f1646d759b79",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order
@@ -47,7 +47,7 @@ FIGURES, SPEAKERS, CHANGES = 4, 3, 4
 PLACES, SITUATIONS = (4, 8), 5  # MANY SITUATIONS, ONE POWER (the book's section 3): so many different places, and at least so many times we are somewhere else than before
 TOPIC_WORDS = (2, 4)            # the everyday words that name the film's topic, the same in its title, first line, first words on the screen and first line of the description
 OPENINGS, SCREEN_WORDS = 5, 6   # so many ways into beat 1 the writer hands in with the story; so many words may stand on the screen with one
-FIRST_S = 2.0                  # nothing cuts away before this second; a shorter first shot is a note
+FIRST_S = 2.5                  # nothing cuts away before this second (24 Dec 2026: his two shown films hold their first picture 2.4 and 4.0 s); a shorter first shot is a note
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 CORE = ("want", "choice", "cost", "ending")      # the story in four short lines (24 Dec 2026): no new one shares three of them with the last eight (again), and a viewer of the finished film is asked for all four (storyview)
 FACT_KEYS = ("title", "moment", "well", "power", "rule", "sign", "why_twice")
@@ -398,7 +398,7 @@ def faults(st, past=()):
     if not HOLD_S[0] <= sec <= HOLD_S[1]: add("length", f"the story runs {sec:g} s; it must run {LEN_S[0]:g} to {LEN_S[1]:g}")
     elif sec > LEN_S[1]: add("long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")
-    if beats[0]["shots"][0]["seconds"] < FIRST_S: add("first_shot", f"the first shot lasts {beats[0]['shots'][0]['seconds']:g} s; 2.0 to 2.7 is right: nothing cuts away before second 2")
+    if beats[0]["shots"][0]["seconds"] < FIRST_S: add("first_shot", f"the first shot lasts {beats[0]['shots'][0]['seconds']:g} s; 2.5 to 4 is right: one whole thing with the deed in it, and nothing cuts away before it ends")
     for k, b in enumerate(beats, 1):
         s, w = beat_s(b) - mute_s(b), beat_words(b)
         if not BEAT_S[0] <= beat_s(b) <= BEAT_S[1]: add("beat_s", f"beat {k} lasts {beat_s(b):g} s; 4 to 7 is right")
@@ -512,7 +512,7 @@ OPENINGS: five DIFFERENT ways into the same beat 1 (somebody says a thing that s
 So each one is spoken by the voice of beat 1's first line, stands in beat 1's place with its people and the plant, lets the first shot's act and end follow from it, and gives away nothing of the end.
 ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one. A title says it in 45 letters where it can: a phone cuts the rest off.
 A PERSON IS NEVER PAINTED ON: no blush, tear, sweat or steam laid over a face; what he feels he ACTS with eyes, mouth, shoulders and hands, and light only helps. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap and quiet: use two to five, never two shots in a row that show nobody.
-CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move: nothing cuts away before second 2. Later too a joke's cause is seen on the screen before its effect, never only said.
+CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move. Later too a joke's cause is seen on the screen before its effect, never only said.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC COMES ONCE: "out" from beat 1, then "bed" from the one beat where the heart turns, to the end.
 WHAT A PICTURE MAKER CAN HOLD: never more than four things that are counted, no writing, number or small drawing one has to read, no mirror, no fingers on a thread, a lace or a string, no crowd near enough to see its faces; in one picture one person does ONE thing. Somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
@@ -521,7 +521,7 @@ THE FILM IS MADE OF AT MOST @@PICTURES@@ NEW PICTURES AND AT MOST @@CLIPS@@ CLIP
 what fell flies up again (back), what was funny comes back at the worst moment (again), a look goes on after the word (on), a breath stops (held), a face alone in the same picture (picture, near). Such a shot must MEAN something new where it stands, never fill. A clip lasts 5 seconds: a shot and those that go "on" with it share them.
 A new picture is a clip when a person is seen in it for longer than a second, unless it says take "picture"; nobody stands still in a picture for more than 4 seconds.
 COUNT BEFORE YOU HAND IT IN: 43 to 48 seconds in all and @@WORDS@@ spoken words; 2.5 to 2.6 words a second over the whole film, its silences counted, and about 3 words a second while somebody speaks, never more in any beat; a shot 1.5 to 6 seconds; one to three shots a beat; at most @@PICTURES@@ shots without "same"; at most @@CLIPS@@ shots that are clips of their own; at most three voices with the narrator; one or two shots with "hero": true; one stretch of
-one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.0 to 2.7 seconds. The pictures hold no writing. Write plain ASCII."""
+one to three beats with "inside_of" for the built feeling; one "silence"; the words of every seed, carry and plant stand in the pictures or sounds of the beats they name. The first shot lasts 2.5 to 4 seconds: ONE whole thing, large, with the deed of the title already going on in it; nothing cuts away before it ends. The pictures hold no writing. Write plain ASCII."""
 
 def form():
     from whatifs import storysound as SS

@@ -1,7 +1,7 @@
 """v12 V2c-b2a THE PLATFORMS: the release sheet as data, pure request bodies, one master file sent natively to YouTube Shorts, Instagram Reels and
 Facebook Reels under Publishing's own run, a receipt for every row read back from the platform, the pass that finishes what waits, check
 release_sheet, and 'made' as a field of a Short's record. Each rule both ways. No keys, no network."""
-import datetime as dt, json, os
+import sys, datetime as dt, json, os
 import pytest
 from whatifs import core, shorts2 as SH, ladder as LAD, release as REL, publish as PUB, notify as NT, specials as SP, launch as LA, manage as MG, contract as CON
 
@@ -43,7 +43,9 @@ def _short(monkeypatch, setting, sid, review="0", now=NOW, premise="What if the 
     _quiet(monkeypatch); _bench(premise); setting("SHORTS_REVIEW_FIRST_N", review)
     _shipped_cells(setting)                                    # K1: the same shipped cells for the files that import this helper (launch, f302, f314)
     if closed: setting("UPLOAD_CHECK_AT", core.iso())
-    r = SH.run(force=True, now=now, episode_id=sid); assert r["ok"], r
+    with monkeypatch.context() as m:      # 24 Dec 2026: nothing is made while uploads are not proven open - in these tests YouTube shuts between the making and the sending
+        shut = LA.uploads_open; m.setattr(LA, "uploads_open", lambda *a, **k: sys._getframe(1).f_globals["__name__"] == "whatifs.shorts2" or shut(*a, **k))
+        r = SH.run(force=True, now=now, episode_id=sid); assert r["ok"], r
     return r
 
 def _count(monkeypatch):

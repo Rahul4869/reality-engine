@@ -117,8 +117,8 @@ PAPER = {      # id: the paper's rows, (seconds, the words said in that row; "" 
         (4.2, "Don't use this power to impress your girlfriend or boyfriend though!"),
     ],
     "take-back": [
-        (2.1, "You drop your mother's birthday cake."),
-        (3.1, "So you take it back. Nobody saw a thing."),
+        (2.5, "You drop your mother's birthday cake."),
+        (2.7, "So you take it back. Nobody saw a thing."),
         (2.9, "Now her day must be perfect. Broken window?"),
         (1.7, "Take it back. Easy."),
         (3.5, "Then her door. Happy birthday comes out as a squeak."),
@@ -273,7 +273,7 @@ def tale(n): return ST.read(raw(n))
 @pytest.mark.parametrize("n", FIFTEEN)
 def test_it_reads_whole_and_nothing_in_it_is_broken(n):
     st = tale(n); assert st["id"] == n and ST.broken(ST.faults(st)) == [], ST.faults(st)
-    assert len(ST.pictures(st)) <= 8 and len(ST.filmed(st)) <= 7 and ST.shots(st)[0]["seconds"] >= 2.0 and ST.shots(st)[0]["hero"] and SP._other_opening(st) and st["own_question"]
+    assert len(ST.pictures(st)) <= 8 and len(ST.filmed(st)) <= 7 and ST.shots(st)[0]["seconds"] >= ST.FIRST_S == 2.5 and ST.shots(st)[0]["hero"] and SP._other_opening(st) and st["own_question"]
     a = ST.shots(st)[0]["start"]; o = st["openings"]; assert len(o) == 2 and o[0]["say"] == o[1]["say"] == ST.spoken(st)[0]["say"] and o[0]["picture"] == a and o[1]["picture"] != a
 
 @pytest.mark.parametrize("n", FIFTEEN)

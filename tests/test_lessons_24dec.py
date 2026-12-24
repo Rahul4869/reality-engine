@@ -78,3 +78,6 @@ def test_four_that_end_with_her_and_somebody_else_finds_him():
 
 def _ready():
     here = os.path.join(ST.DATA, "first"); return [json.load(open(os.path.join(here, x), encoding="ascii")) for x in json.loads(ST._file("first.json"))["stories"]]
+
+def test_the_writer_is_told_that_a_trouble_is_felt_in_the_body_and_then_soothed_and_that_the_picture_is_the_answer():
+    book = " ".join(ST.book().split()); assert "THE BODY FEELS IT, THEN THE BODY IS SOOTHED" in book and "Never pain without relief, never relief without a new question" in book and "SOUND OFF: is the trouble understood from the picture alone? PICTURE OFF:" in book

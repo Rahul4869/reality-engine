@@ -46,14 +46,15 @@ def test_the_road_says_so_itself():
 def _card(sid, at): core.store().append("Owner_Actions", [{"id": "A" + sid, "kind": "special_ready", "episode_id": sid, "status": "OPEN", "expires_at": core.iso(at)}])
 
 def test_two_films_are_never_promised_the_same_hour_nor_hours_too_near():
-    assert STR.slot(NOW) == NY(26, 9); _card("SH1", NY(26, 9)); assert STR.slot(NOW) == NY(26, 13)
-    _card("SH2", NY(26, 13)); assert STR.slot(NOW) == NY(26, 18); _card("SH3", NY(26, 18)); assert STR.slot(NOW) == NY(27, 9)      # 21 is three hours after 18: they must be four apart
+    assert core.DEFAULTS["PUBLIC_GAP_H"][0] == "20"                                              # one film a day (his desk, 24 Dec 2026)
+    assert STR.slot(NOW) == NY(26, 9); _card("SH1", NY(26, 9)); assert STR.slot(NOW) == NY(27, 9)
+    _card("SH2", NY(27, 13)); assert STR.slot(NOW) == NY(28, 9)
 
 def test_a_card_he_answered_holds_no_hour():
     _card("SH1", NY(26, 13)); core.store().update("Owner_Actions", "id", "ASH1", {"status": "ANSWERED"}); assert STR.slot(NOW + H(3)) == NY(26, 13)
 
 def test_the_public_films_are_read_where_the_door_reads_them(monkeypatch):
-    monkeypatch.setattr(REL, "public_times", lambda sid="": [NY(26, 11)]); assert STR.slot(NOW + H(3)) == NY(26, 18)
+    monkeypatch.setattr(REL, "public_times", lambda sid="": [NY(26, 11)]); assert STR.slot(NOW + H(3)) == NY(27, 9)
     def away(sid=""): raise RuntimeError("the Sheet is away")
     monkeypatch.setattr(REL, "public_times", away); assert STR.slot(NOW + H(3)) == NY(26, 13)      # unread: the next hour, and the door itself keeps the distance
 
@@ -77,4 +78,4 @@ def test_the_yearly_look_is_not_sent_twice_around_new_year(setting):
 
 def test_words_nobody_looks_for_are_no_hashtag():
     for st in ST.first_list(): ST.keep(st, "SH" + st["id"])
-    tall, minds = (SEO.story_words({"id": "SH" + k, "title": "x"}) for k in ("hundred-feet-tall", "read-minds")); assert tall[0] == "giant" and "feet tall" not in tall and minds == ["read minds", "read her mind"]
+    tall, minds = (SEO.story_words({"id": "SH" + k, "title": "x"}) for k in ("hundred-feet-tall", "read-minds")); assert tall[0] == "giant" and "feet tall" not in tall and minds == ["read minds"]
