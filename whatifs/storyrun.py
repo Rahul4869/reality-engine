@@ -33,6 +33,7 @@ def look_inr():
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
+    from whatifs import storypics as SPI
     from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, leavelook as LL, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
@@ -56,6 +57,7 @@ def lines(base, shots=None, seconds=None):
          ln("story_retell", "a stranger tells the new story back from its pictures alone, before one is paid", 1 if S("STORY_RETELL_ON", bool) else 0, p(RETELL_TOK, h["in"], h["out"]), "ai_writing", "", None, {"text:story_retell": 1}),
          ln("story_judge", "one judge reads the story and its five openings", 1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),
+         ln("deed_looks", "one cheap look a clip that is longer than its shot: where its deed begins and ends, so the cut follows it", most_c, SPI.deed_inr(), "ai_writing", "", None, {"vision": 1}),      # JOB 62 part 5: storypics._start
          ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
     if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
@@ -68,7 +70,7 @@ def lines(base, shots=None, seconds=None):
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 
 
-BEFORE = ("writing", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
+BEFORE = ("deed_looks", "writing", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
 
 def carried():
     """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people
