@@ -25,7 +25,7 @@ def started(clock):
 
 def test_the_cells_ship_off_with_their_dates_and_off_is_the_old_bytes(clock):
     D = core.DEFAULTS
-    assert [D[k][0] for k in ("PUSH_ON", "PUSH_UNTIL", "PUSH_SHORTS_PER_WEEK", "PUSH_WINNER_DAYS", "PUSH_WINNER_SHORTS_MONTH")] == ["FALSE", "2027-01-31", "5", "7", "5"]
+    assert [D[k][0] for k in ("PUSH_ON", "PUSH_UNTIL", "PUSH_SHORTS_PER_WEEK", "PUSH_WINNER_DAYS")] == ["FALSE", "2027-01-31", "5", "7"]
     assert json.loads(D["PUSH_MONEY"][0]) == {"2026-12": {"add": 1400, "winner": 550}, "2027-01": {"limit": 9000, "winner": 900}}
     cap0, room0 = G.cap_inr(), G.production_room_inr()
     assert PU.terms(NOW, 3, 12) == (3, 12, None) and PU.order_due(NOW) is None and PU.winner_left(NOW) == 0 and PU.limit_all_in(NOW) is None
@@ -53,7 +53,7 @@ def test_the_shorts_run_at_the_pushs_rate_and_the_months_count_follows(clock):
     w = core.S("PUSH_SHORTS_PER_WEEK", int)
     assert PU.terms(NOW, 3, 12) == (w, -(-w * 31 // 7), 24.0 * max(1, 7 // w)) and SH.cadence(NOW) == (True, "")
 
-def test_the_winners_daily_short_on_its_format_at_most_one_a_day_and_a_month_s_count(clock):
+def test_the_winners_daily_short_on_its_format_at_most_one_a_day(clock):
     st = core.store()
     st.append("Specials", [{"ts": iso(T("2026-12-10 12:00")), "id": "SHW", "kind": "short", "format": "S2", "premise": "a winner", "status": "POSTED", "made": iso(T("2026-12-10 12:10"))}])
     st.append(LAD.QUEUE, [{"ts": iso(T("2026-12-11 12:00")), "video_key": "SHW", "status": "DONE", "plan": "1 follow-up Short", "left": 0, "due": "", "done": "BRK1"}])
@@ -63,10 +63,9 @@ def test_the_winners_daily_short_on_its_format_at_most_one_a_day_and_a_month_s_c
     st.append("Specials", [{"ts": iso(T("2026-12-12 01:00")), "id": "PSH202612120100", "kind": "short", "status": "POSTED", "made": iso(T("2026-12-12 01:10"))}])
     assert PU.order_due(NOW) is None                                                                 # one a day
     assert PU.order_due(T("2026-12-13 06:00"))["video_key"] == "SHW"
-    assert PU.order_due(T("2026-12-18 13:00")) is None                                               # PUSH_WINNER_DAYS after the winner: over
-    n = max(core.S("PUSH_WINNER_SHORTS_MONTH", int), core.S("PUSH_WINNER_DAYS", int))               # item 640: never under one winner's seven days
-    st.append("Specials", [{"ts": iso(T(f"2026-12-0{d} 01:00")), "id": f"PSH20261200{d}", "kind": "short", "status": "POSTED", "made": "x"} for d in range(1, n)])
-    assert PU.order_due(T("2026-12-13 06:00")) is None                                               # the month's count of winner Shorts reached
+    assert PU.order_due(T("2026-12-18 13:00"))["video_key"] == "SHW"                                  # no last day (the desk, 24 Dec 2026)
+    st.append("Specials", [{"ts": iso(T(f"2026-12-0{d} 01:00")), "id": f"PSH20261200{d}", "kind": "short", "status": "POSTED", "made": "x"} for d in range(1, 9)])
+    assert PU.order_due(T("2026-12-13 06:00"))["video_key"] == "SHW"                                  # and no month's count of winner Shorts
     assert PU.kind("PSH1") == "push" and PU.kind("BRK1") == "breakout" and SH._followup({"id": "PSH1"})
 
 def test_the_winners_part_is_the_only_money_of_its_shorts_and_production_never_spends_it(clock):

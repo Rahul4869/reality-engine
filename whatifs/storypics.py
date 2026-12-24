@@ -288,12 +288,12 @@ def _counted(by, st, ep, pics=None, clips=None):
     """This film is `st`, and these pictures and clips of it are there: what the bought makers may cost it is counted from here."""
     c = _count(ep); c.update(st=st, beside=len(by) > 1); c["picture"].update(pics or {}); c["clip"].update(clips or {})
 
-def rest_inr(st, home=None):
-    """What the bought makers take for the pictures and clips that are still missing, counted as the plan of a bought film counts them (storyrun.lines)."""
+def rest_inr(st, home=None, whole=False):
+    """What the bought makers take for the pictures and clips that are still missing, counted as the plan of a bought film counts them (storyrun.lines); whole: the film with all that belongs to it."""
     from whatifs import costguard as CG
     home = home or {}; own, film = set(ST.pictures(st)), set(ST.filmed(st))
     shots = [{"src": "picture" if k in own else "same", "type": "kling" if k in film else "still", "free": False, "start": 0.0, "end": x["seconds"], "had": [w for w in ("picture", "clip") if k in home.get(w, ())]} for k, x in enumerate(ST.shots(st), 1)]
-    return sum(x["inr"] for x in CG.lines("short", fmt="D", shots=shots) if x["key"] in ("pictures", "hero_clips"))
+    return sum(x["inr"] for x in CG.lines("short", fmt="D", shots=shots) if whole or x["key"] in ("pictures", "hero_clips"))
 
 class StandIn:
     """The bought makers, through the sellers' door (its money stop is asked before each buy). One try each time it is asked. Two stops of the film's own come first: a film that was let in as free asks the month before its first
@@ -459,7 +459,7 @@ def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
     """{shot: (its file, what was said of it)}: each shot from the first maker that brings it home without a fault. A maker has ROUNDS tries at it, the second one told what to draw instead; a shot with only soft
     faults stands after its second try. must: a shot without a file, or with a hard fault that stays, raises Held; else it is left out. gone: a dict that takes such shots instead, {shot: why}."""
     from whatifs import samplekinds as SK, storytries as TRY
-    best, note, tried = {}, {}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else "clip_heygen_768_5s"); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
+    best, note, tried = {}, {k: said for (w, k), said in _count(ep).get("wrong", {}).items() if w == what}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else "clip_heygen_768_5s"); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS):
@@ -641,15 +641,32 @@ def paid(st, secs, wd):
         if k in own and words == picture_words(st, k) and os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
     return pics, {k: (at(n), said) for k, (n, said, words, long) in ((int(k), x) for k, x in d["clips"].items()) if k in film and ST.base(st, k) in pics and words == clip_words(st, k) and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
 
-def once_more(st, secs, ep, wd):
-    """A finished film of which some pictures are told anew (storyview.anew): all the others come back from what was paid, and only the changed ones and what stands on them are open again. The month and the film's own ceiling are asked
-    for them first. False = they say no, or what was paid did not come back."""
+def brought(st, wd):
+    """What the pictures and clips of a MADE film were paid as, on this job's disk: its row is closed (spent), its archive still lies in Drive. False = it is not there any more."""
+    from whatifs import storycut as CUT
+    try: f = next(iter(CUT._in_store(_archive(ST._name(st, "")))), "")
+    except Exception as e: log(f"Drive was not asked for what a film was made of ({scrub(e)[:120]})", "WARN"); return False
+    return bool(f) and _unpacked(f, wd)
+
+def _dropped(wrong, wd):
+    """These pictures and clips of what back() brought are not taken again: they are what is wrong with the film."""
+    p = os.path.join(wd, BACK)
+    if not wrong or not os.path.exists(p): return
+    with open(p) as f: d = json.load(f)
+    for what, k in wrong: d[what + "s"].pop(str(k), None)
+    with open(p, "w") as f: json.dump(d, f)
+
+def once_more(st, secs, ep, wd, wrong=None):
+    """A finished film of which some pictures are told anew (storyview.anew), or of which some pictures or clips are wrong ({("picture" | "clip", shot): what to draw instead}): all the others come back from what was paid, and only those and what
+    stands on them are open again. The month and the film's own ceiling are asked for them first. False = they say no, it would cost more than a third of a new film, or what was paid did not come back."""
     from whatifs import storyrun as STR
-    back(st, wd); p, c_ = paid(st, secs, wd)
+    back(st, wd); _dropped(wrong, wd); p, c_ = paid(st, secs, wd)
     if not p: log(f"Short {ep}: what was paid for it did not come back: its weak pictures are not made anew", "WARN", ep); return False
-    need = rest_inr(st, {"picture": p, "clip": c_}); ok, why = STR.rest(ep, need)
+    need = rest_inr(st, {"picture": p, "clip": c_}); new = rest_inr(st, whole=True)
+    if need > new / 3: log(f"Short {ep}: to mend it would cost about Rs {need:.0f}, more than a third of a new film (Rs {new:.0f}): it is left", "WARN", ep); return False
+    ok, why = STR.rest(ep, need)
     if not ok: log(f"Short {ep}: its weak pictures would cost about Rs {need:.0f}, and the money says no ({str(why)[:80]})", "WARN", ep); return False
-    c = _count(ep); c.update(st=st, picture=dict(p), clip=dict(c_), most=c["spent"] + need, asked=True); c["tried"] = {t for t in c["tried"] if t[1] in c[t[0]]}; return True
+    c = _count(ep); c.update(st=st, picture=dict(p), clip=dict(c_), most=c["spent"] + need, asked=True, wrong=dict(wrong or {})); c["tried"] = {t for t in c["tried"] if t[1] in c[t[0]]}; return True
 
 def _old(wd):
     """Were this film's first pictures paid for before a room was given a colour of its own (storyready.wall)? Then the pictures that are still to come keep the walls as they are."""
