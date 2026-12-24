@@ -261,14 +261,15 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if not sc.get("frame_zero"):      # a story that waited for its voice was shown to him before it waited
             if out := shut(""): return out
             try: st, eye = PICS.frame_zero(st, ep, wd)
-            except PICS.Held as e: return stopped("HELD", scrub(e)[:200])
+            except PICS.Held as e: PICS.save(st, ep, wd, first=False); return stopped("HELD", scrub(e)[:200])
             if st is not sc["story"]: ST.reopened(st, ep, notes)
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
-        if sc["frame_zero"]["status"] == "missed": return stopped("HELD", SH.UNSEEN + ": " + sc["frame_zero"]["why"])
+        if sc["frame_zero"]["status"] == "missed": PICS.save(st, ep, wd, first=False); return stopped("HELD", SH.UNSEEN + ": " + sc["frame_zero"]["why"])
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
         except VO.NewVoiceOnce as e:
+            PICS.save(st, ep, wd)      # its first picture is paid
             if SH._voice_tries(rec) > len(SH.VOICE_WAIT_H):      # its last try: set aside, never spoken by another voice
                 from whatifs import eleven as EL; EL.short_unheard(ep, SH._voice_tries(rec))
                 return _ends(ep, key, now, "its voices could not be had", rec, "FAILED", {"skipped": "voice"})
@@ -283,12 +284,12 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
             from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
         except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
         est2 = SH.est_inr(FORM, pl); ok, why = _pays(ep, est2, now) if est2 > est + 0.05 else (True, "")
-        if not ok: return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"})
+        if not ok: PICS.save(st, ep, wd); return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"})
         if ep in SH._TRIAL:
             from whatifs import costguard as CG
             need, have = sum(x["inr"] for x in CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"]) if x["stage"] == "visuals"), G.trial_left_inr(making=True)
-            if have is not None and need > have: return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and the trial's own stop leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money"})
-        if out := shut("other "): return out
+            if have is not None and need > have: PICS.save(st, ep, wd); return _ends(ep, key, now, f"its pictures and clips cost about Rs {need:.0f} and the trial's own stop leaves Rs {have:.0f} for them: none is paid", rec, "FAILED", {"skipped": "trial_money"})
+        if out := shut("other "): PICS.save(st, ep, wd); return out
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
         try: got = PICS.make(st, v["secs"], ep, wd)
