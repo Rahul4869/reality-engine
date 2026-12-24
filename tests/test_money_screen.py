@@ -57,7 +57,7 @@ def test_december_after_the_tap_is_15203_and_githubs_4797_and_never_13500(his):
     assert "Google AI Ultra: from January. Rs 6,500 a month from January; you buy it yourself." in said, said      # named in December too
 
 
-@pytest.mark.parametrize("vis,ai,gh", [("public", 13250, 250), ("private", 10710, 2790), ("", 10710, 2790)])
+@pytest.mark.parametrize("vis,ai,gh", [("public", 13250, 250), ("private", 11500, 2000), ("", 11500, 2000)])
 def test_january_after_the_tap_is_the_cap_githubs_most_and_ultra_6500(his, vis, ai, gh):
     core.set_setting("REPO_VISIBILITY", vis); MT._VIS.clear(); _tap(); his["now"] = T("2027-01-05 06:00")
     p = AI.month_parts(his["now"])
