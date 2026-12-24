@@ -57,6 +57,27 @@ def month_override_inr(mk=None):
             except ValueError: return None
     return None
 
+def unreadable_money():
+    """[(cell, what stands in it)] of the money cells whose text is no sum: the pipeline would go on with the shipped figure, or without that month's cap, and nobody would know. Empty = the shipped figure, by design."""
+    from whatifs.core import DEFAULTS, MONTH_CELLS, plain_money, settings
+    num = r"-?\d+(\.\d+)?"; ok = lambda k, v: all(re.fullmatch(rf"\d{{4}}-\d{{2}}\s*=\s*{num}", p.strip()) for p in v.split(",") if p.strip()) if k in MONTH_CELLS else re.fullmatch(num, v)
+    return [(k, str(v).strip()) for k, v in settings().items() if k in DEFAULTS and (k in MONTH_CELLS or k.endswith("_INR") and re.fullmatch(num, str(DEFAULTS[k][0]).strip())) and str(v).strip() and not ok(k, plain_money(v).strip())]
+
+def tell_unreadable():
+    """Every tick, in a pause too: one card a money cell that cannot be read, once for each thing typed; it leaves by itself when the cell can be read. Returns how many were sent."""
+    from whatifs import notify as NT
+    from whatifs.core import DEFAULTS, MONTH_CELLS
+    bad = unreadable_money(); n = 0
+    for r in NT.open_rows():
+        k = str(r.get("dedupe_key") or "")
+        if k.startswith("money_cell|") and k not in {f"money_cell|{c}|{v}"[:200] for c, v in bad}: NT.close_key(k, "the cell can be read again")
+    for c, v in bad:
+        key = f"money_cell|{c}|{v}"[:200]
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue
+        left = "Until then that month has no limit of its own." if c == "MONTH_CAP_OVERRIDES" else "Until then it counts as not typed." if c in MONTH_CELLS else f"Until then Rs {float(DEFAULTS[c][0]):,.0f} counts, the figure it came with."
+        NT.send("money_cell", f"I cannot read a sum of money in your Sheet: tab Settings, cell {c}, says '{v[:60]}'. Please type it as digits, for example {'2027-01=13250' if c in MONTH_CELLS else '13250'}. {left}", tier="now", default="the figure named here counts", dedupe_key=key); n += 1
+    return n
+
 def breakout_fund_inr():
     """v11: last month's unspent money carried in as a BREAKOUT FUND (capped at BREAKOUT_FUND_CAP_INR), usable only by breakout follow-ups and extra long
     episodes on proven topics (kind 'breakout'); 0 when off or not set for this month (set once at the month's first tick by rollover_month())."""

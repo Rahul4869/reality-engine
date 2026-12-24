@@ -3,12 +3,12 @@ import datetime as dt, os
 from whatifs.core import FAULTS, S, crash_file, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
 
 KEY = "pipeline_stop|silence"                       # an alarm of the kind "Production stopped": his mail, his WhatsApp and the dashboard at once
-CLAUDE = "Open Claude, paste this message and ask it to find out why and to mend it."
+MEND = "Send this message to the pipeline on WhatsApp, ask it to find the cause and mend it, and tap Build it on its answer."      # he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
 ITSELF = "Nothing for you to do yet: it is tried again by itself."
 STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own word) -> (why, what he can do)
-    "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your panel: if it asks for a new Google sign-in, do that. Else " + CLAUDE[:1].lower() + CLAUDE[1:]),
-    "record": ("the Google Sheet could not be written, so no Short is started", "Check that your Google Sheet opens and is not full. Else " + CLAUDE[:1].lower() + CLAUDE[1:]),
-    "time": ("the job that makes a Short runs out of time before it is finished", CLAUDE),
+    "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your panel: if it asks for a new Google sign-in, do that. Else " + MEND[:1].lower() + MEND[1:]),
+    "record": ("the Google Sheet could not be written, so no Short is started", "Check that your Google Sheet opens and is not full. Else " + MEND[:1].lower() + MEND[1:]),
+    "time": ("the job that makes a Short runs out of time before it is finished", MEND),
     "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your panel; new ones are looked for by themselves too."),
     "voice": ("the last Short waits for its voice: the voice could not speak", "Check that your ElevenLabs plan is paid and has credits left.")}
 QUIET_STOPS = ("not due", "paused")                 # no stop at all: nothing is written
@@ -73,17 +73,17 @@ def _doors(now, start):
     d = "D" in FMT.short_shares()
     if ok and d: ok, why = DOOR.judge_ready("D")
     if not ok and any(str(r.get("dedupe_key") or "").startswith("judge_small|") for r in NT.open_rows()): yield f"{why}, so no film may start or go out", "Open your panel and tap Run the full check on its card."
-    if not ok: yield f"{why}, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or open Claude and paste this message."
-    if not STY.on() and TG.proven() and not TG.ready()[0]: yield f"{TG.ready()[1]}, so no topic is let through", CLAUDE
+    if not ok: yield f"{why}, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or s" + MEND[1:]
+    if not STY.on() and TG.proven() and not TG.ready()[0]: yield f"{TG.ready()[1]}, so no topic is let through", MEND
     if DOOR.felt_lock(): yield "no Short is made until you have felt a scene", "Open your Sheet, tab Settings, and look for the row about the felt scene."
     if DOOR.google_short(): yield "the money counted with Google does not cover one more Short, so none is started", "Recharge Google if its page shows too little; then tap 'I have recharged' on your dashboard's Money tab and type the balance that page shows."      # these two shut the tick before the Short's job runs, so that job can note nothing
     if DOOR.youtube_refuses(): yield "YouTube refuses our channel, so no Short is started", "Open YouTube Studio with the channel's own account and do the step it names; the pipeline asks again by itself."
     n = sum(1 for r in safe_rows("Specials") if r.get("kind") == "short" and r.get("status") == "AWAITING_APPROVAL")
     if n: yield f"{'a finished Short waits' if n == 1 else f'{n} finished Shorts wait'} for your Approve", "Open your panel and tap Approve (or Reject) on the card."
     b = [r for r in safe_rows("HD_Wait") if str(r.get("kind")) == "short" and (parse_iso(r.get("uploaded")) or start) > start]
-    if b and b[-1].get("state") in ("BLOCKED", "LOCKED"): yield "the last finished Short was stopped at the public door by its last check", CLAUDE
-    if any(r.get("dedupe_key") == "pipeline_stop|github|special.yml" for r in NT.open_rows()): yield "GitHub refuses to start the job that makes the Shorts", "The GitHub key has most likely ended: make a new key as your panel says under keys. Else " + CLAUDE[:1].lower() + CLAUDE[1:]
-    if d and not STY.on() and LK.ready(): yield "a setting of the Shorts' look, voice or pictures cannot be read", CLAUDE
+    if b and b[-1].get("state") in ("BLOCKED", "LOCKED"): yield "the last finished Short was stopped at the public door by its last check", MEND
+    if any(r.get("dedupe_key") == "pipeline_stop|github|special.yml" for r in NT.open_rows()): yield "GitHub refuses to start the job that makes the Shorts", "The GitHub key has most likely ended: make a new key as your panel says under keys. Else " + MEND[:1].lower() + MEND[1:]
+    if d and not STY.on() and LK.ready(): yield "a setting of the Shorts' look, voice or pictures cannot be read", MEND
     ok, why = MT.room("short", now)
     if not ok: yield f"the month's machine time at GitHub is used up ({why})", "Raise the limit in GitHub's settings, or wait: it starts again by itself on the day named."
     if G.monthly_cap_reached() or not SH2._budget_ok(G.short_inr(), now)[0]: yield "this month's money is used up: one more Short does not fit in the plan", "Nothing, if that is right: it starts again by itself on the 1st. More money for this month is your word on the panel."
@@ -110,19 +110,19 @@ def reason(now=None, start=None):
         bad = [r for r in tries if str(r.get("status") or "").startswith(("HELD", "FILE_HELD", "FAILED", SH2.MAKING))]
         if tries and bad and bad[-1] is tries[-1]:
             s = str(bad[-1]["status"]); many = f"{len(bad)} Shorts were tried and none came out" if len(bad) > 1 else "the last Short did not come out"
-            if "HELD" in s.split("(")[0]: return f"{many}: {SP.held_words(s)}"[:300].replace("_", " "), "Nothing for you to do yet: the next one is tried by itself. If this card comes a second time, " + CLAUDE[:1].lower() + CLAUDE[1:]
+            if "HELD" in s.split("(")[0]: return f"{many}: {SP.held_words(s)}"[:300].replace("_", " "), "Nothing for you to do yet: the next one is tried by itself. If this card comes a second time, " + MEND[:1].lower() + MEND[1:]
             what = s.split("(", 1)[1].rstrip(")") if "(" in s else "it was cut off"
-            return f"{many}: the making broke off ({' '.join(what.replace('_', ' ').split())})"[:300].encode("ascii", "ignore").decode(), CLAUDE
+            return f"{many}: the making broke off ({' '.join(what.replace('_', ' ').split())})"[:300].encode("ascii", "ignore").decode(), MEND
     except Exception as x: log(f"the last Shorts could not be read for the silence card: {scrub(x)[:120]}", "WARN")
     p = str(S("SILENCE_STOP") or "").split("|", 2)
     if len(p) == 3 and (parse_iso(p[0]) or start) > start:
         if p[1] in STOPS: return STOPS[p[1]]
-        return f"the job that makes a Short stopped before it began ({' '.join((p[2] or p[1]).replace('_', ' ').split())})"[:300].encode("ascii", "ignore").decode(), CLAUDE
+        return f"the job that makes a Short stopped before it began ({' '.join((p[2] or p[1]).replace('_', ' ').split())})"[:300].encode("ascii", "ignore").decode(), MEND
     try:
         due, why = SH2.cadence(now)
         if not due and why: return f"the plan itself waits: {why}"[:300].replace("_", " "), ITSELF
     except Exception as x: log(f"the cadence could not be read for the silence card: {scrub(x)[:120]}", "WARN")
-    return "no single cause was found: every door is open and no try is on record", CLAUDE
+    return "no single cause was found: every door is open and no try is on record", MEND
 
 
 def text(now, start, resumed):

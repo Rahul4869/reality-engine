@@ -2129,6 +2129,11 @@ def settings(refresh=False) -> dict:
 SAFETY_CELLS = ("CONTRACT_ON", "HOLD_ON_QC_FAIL", "QC_VISION_REQUIRED", "KIDS_GUARD_ON", "KILL_CHECK", "UPLOAD_VERIFY_ON", "AD_SAFE_ON", "SIMILARITY_STRICT_ON",
                 "SLOP_GUARD_ON", "PHOTOSENSITIVITY_QC_ON", "SPECIALS_REVIEW_ON", "ANTI_MYTH_ON", "SHORTS_GUARD_ON", "MASTER_FLOOR_ON")      # T15 (job 26, F54): a gate whose TRUE holds or refuses and buys nothing
 _SAFETY_SAID = set()
+MONTH_CELLS = ("MONTH_CAP_OVERRIDES", "OWN_PLANS_INR", "OWED_MONEY_TAPS", "GOOGLE_CREDIT_MONTHS")      # "YYYY-MM=rupees,...": a comma stands between two months AND, as he may type it, between thousands
+_THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)")
+def plain_money(v):
+    """A sum as he may type it, "Rs 13,500" or "1,00,000", without its sign and its thousands' commas; the comma between two months stays."""
+    return _THOUSANDS.sub(lambda m: m[0].replace(",", ""), re.sub(r"(?i)(?<![a-z])(?:rs\.?|inr|\u20b9)\s*(?=\d)", "", str(v)))
 def S(key, cast=str):
     v = settings().get(key, DEFAULTS.get(key, ("",))[0])
     if cast is bool and key in SAFETY_CELLS and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"):      # T15: blank or unreadable -> the shipped default
@@ -2136,8 +2141,13 @@ def S(key, cast=str):
         if said not in _SAFETY_SAID: _SAFETY_SAID.add(said); log(f"Settings: {key} is blank or unreadable ({str(v)[:20]!r}) - its gate stays on (the shipped default)", "WARN")
         v = DEFAULTS[key][0]
     if cast is bool: return str(v).strip().upper() in ("TRUE", "YES", "1", "ON")
+    if key in MONTH_CELLS and cast is str: return plain_money(v)
     try: return cast(v)
-    except Exception: return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
+    except Exception:
+        if cast in (int, float):
+            try: return cast(plain_money(v))
+            except ValueError: pass
+        return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
 CHANNEL_IS = "<<CHANNEL_IS>>"      # STAGE 1b row 13: where a prompt says what this channel is (channel_is)
 CHANNEL_TOKEN = "<<CHANNEL>>"
 _CHANNEL_WARNED = []          # RULING_B10D D12: the empty-name warning is given once per process

@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "3cd73d23846c75d7a0763bad083997e1fa398cb65160cef286e9695b43b1c5e0",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "476b097aac6981c3a80b0d98eb26923c9e1d56881533e77f48f0e1037d2f3553",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "4c3129c21d398bc47e911373c860813d32a48335d7bfd3be2bbab0cd6d14e4eb"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING")      # the wells of the book's section 1, in its order
@@ -220,6 +220,7 @@ def read(raw):
     st["send_to"] = _t(raw.get("send_to"), 160) if isinstance(raw.get("send_to"), str) else ""
     st["other_title"] = _t(raw.get("other_title"), 100) if isinstance(raw.get("other_title"), str) else ""      # the plain title beside the fresh one: storycold tries it first, storyrun.topic_line takes it when the title is too long for the picture
     st["own_question"] = own_question(raw.get("own_question"), st)
+    if raw.get("built") in ("rule", "chain"): st["built"] = raw["built"]      # the mix of the book's section 3 is counted by it (_mix)
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")
     return st
@@ -397,9 +398,10 @@ def faults(st, past=()):
     if sum(beats[k]["feeling"].lower() != beats[k - 1]["feeling"].lower() for k in range(1, n)) < CHANGES: add("feeling", f"the feeling changes less than {CHANGES} times")
     if len(st["figures"]) > FIGURES: add("figures", f"{len(st['figures'])} figures; at most {FIGURES}")
     where = trip(st); spots = len(set(where))
-    if spots < 3: add("one_room", f"the whole film plays in {spots} place{'s' * (spots > 1)}: show the power from every side, {SITUATIONS} to 8 different situations in {PLACES[0]} to {PLACES[1]} places")
+    if S("STORY_FORM").strip().upper() == "B": pass      # one thing, one place: that is the form
+    elif spots < 3: add("one_room", f"the whole film plays in {spots} place{'s' * (spots > 1)}: show the power from every side, {SITUATIONS} to 8 different situations in {PLACES[0]} to {PLACES[1]} places")
     elif not PLACES[0] <= spots <= PLACES[1]: add("places", f"{spots} places; {PLACES[0]} to {PLACES[1]} is right")
-    if spots >= 3 and len(where) < SITUATIONS: add("situations", f"only {len(where)} situations; {SITUATIONS} to 8 different ones are right, each with its own fun, danger or feeling")
+    if spots >= 3 and len(where) < SITUATIONS and S("STORY_FORM").strip().upper() != "B": add("situations", f"only {len(where)} situations; {SITUATIONS} to 8 different ones are right, each with its own fun, danger or feeling")
     if len(filmed(st)) > S("STORY_CLIPS", int): add("clips", f"{len(filmed(st))} shots show a person for longer than a second; at most {S('STORY_CLIPS', int)}: join two that stand in one place, or show a thing or the place instead (figures [])")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     if len(who) > SPEAKERS: add("speakers", f"{len(who)} voices ({', '.join(who)}); at most {SPEAKERS} with the narrator")
@@ -441,6 +443,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "one_question": {"question": "the ONE question that runs through all situations and keeps him watching", "asked": <the beat where he first asks it: 1, 2 or 3>, "answered": <the beat where it is answered: one of the last three>}, "sign": "what is seen of it on a body, in nearly every picture", "never": "what must not be seen in any picture of this story, else empty; a title may name a known character, but no figure ever looks like one: name here what would make him look so",
  "mood": {"main": "one of @@MOODS@@", "second": "one of them or empty", "turn_beat": <the beat where the second one begins, else 0>, "back_beat": <the later beat where the main one returns, else 0>},
  "plant": {"what": "the thing itself, in three to eight words", "first": "how it stands in the first picture, unmentioned", "pays": <the beat, one of the last two, where it is understood>}, "why_twice": "",
+ "built": "rule when it is one of the stories whose rule is the twist (section 3), else chain",
  "shape": "the id of the shape you follow when SHAPES THAT BROKE OUT are given, else empty",
  "topic_words": ["two to four words in which people themselves name what this film is about: girlfriend, feel; never a term"],
  "send_to": "who sends this film to whom, one person to one person, a colon, and the words he writes with it (my girlfriend: this is us); never friends, never anyone",
@@ -493,7 +496,7 @@ def past(ahead=False):
     for r in rows() + (rows("ahead") if ahead else []):
         try: st = json.loads(r.get("json") or "{}")
         except ValueError: st = {}
-        out.append({"id": r.get("id"), "title": r.get("title"), "well": r.get("well"), "power": r.get("power"), "text": text(st) if st.get("beats") else "", "short": r.get("short_id")})
+        out.append({"id": r.get("id"), "title": r.get("title"), "well": r.get("well"), "power": r.get("power"), "text": text(st) if st.get("beats") else "", "short": r.get("short_id"), "built": st.get("built", ""), "ends_with": (st["beats"][-1].get("figures") or []) if st.get("beats") else []})
     return out[-PAST_N:]
 
 def _stock():
@@ -549,18 +552,36 @@ def views():
         out[sid] = (yt, far, False) if far > (at48 or 0) else (yt, at48, True)
     return out
 
+STAY_VIEWS = 300                 # a share of viewers is told from so many views on
+COUNT_LEAST, COUNT_VIEWS = 3, 900      # a kind of story is counted from so many films on, and a film from so many views on
+
+def _counts(seen):
+    """One line, counted by code and new each time: for each well, shape and kind of opening how many of our films with COUNT_VIEWS views or more came from it, and their middle views. "" while none has COUNT_LEAST of them."""
+    by = {}
+    for r in rows():
+        n = (seen.get(str(r.get("short_id") or "")) or ("", 0, True))[1] or 0
+        if n < COUNT_VIEWS: continue
+        try: st = json.loads(r.get("json") or "{}")
+        except ValueError: st = {}
+        for k in (f"well {r.get('well')}" if r.get("well") else "", f"shape {st['shape']}" if st.get("shape") else "", f"opened by '{st['opens_as']}'" if st.get("opens_as") else ""): by.setdefault(k, []).append(n)
+    by.pop("", None); mid = lambda v: sorted(v)[len(v) // 2] if len(v) % 2 else sum(sorted(v)[len(v) // 2 - 1:len(v) // 2 + 1]) // 2
+    got = sorted(((k, v) for k, v in by.items() if len(v) >= COUNT_LEAST), key=lambda x: -mid(x[1]))
+    return f"COUNTED OVER ALL our films with {COUNT_VIEWS} views or more (a hint, never a rule): " + "; ".join(f"{k}: {len(v)} films, middle views {mid(v):,}" for k, v in got) if got else ""
+
 def came_back(now=None):
     """Section 9 of the book, filled in: for each of the last stories that is public its moment, power, plant, ending, its views, where viewers left and
     stayed, and the most liked comments. "" while nothing is public. Reading only; whatever cannot be read is left out and logged."""
-    from whatifs import community as COM, storycold as COLD
+    from whatifs import community as COM, lifetime as LIFE, storycold as COLD
     from whatifs.org import learning as LRN
-    st = store(); seen = views(); out = []; heard = 0; unseen = COLD.never()      # a film nobody was shown teaches nothing
+    st = store(); life = {str(x.get("yt_id")): x for x in safe_rows(LIFE.TAB)}; seen = views(); out = []; heard = 0; unseen = COLD.never()      # a film nobody was shown teaches nothing
     num = lambda x: float(x) if re.fullmatch(r"-?\d+(\.\d+)?", str(x).strip()) else None; subs = {str(a.get("yt_id")): (num(a.get("subs")), num(a.get("views"))) for a in safe_rows("Analytics") if a.get("yt_id")}
     for r in reversed(rows()):
         yt, n, at48 = seen.get(str(r.get("short_id") or "")) or ("", None, True)
         if not yt or str(r.get("short_id")) in unseen: continue
         word = "views not read yet" if n is None else f"{n:,} views {'at 48 hours' if at48 else 'so far'} ({'pushed on' if n >= PUSHED else 'passed' if n >= PASSED else 'not passed' if n >= 900 else 'not fully tried'})"; s, of = subs.get(yt) or (None, None)
         if s is not None and (of or 0) >= 900: word += f", {1000 * s / of:.1f} new subscribers per 1,000 views"
+        stay = LIFE.standin(life[yt]) if yt in life and (n or 0) >= STAY_VIEWS else {}
+        if stay: word += f", of 100 viewers {stay['glance']} watched past the first moment" + (f", {stay['at3']} were there at second 3" if stay["at3"] != "" else "")
         part = [f"- '{r.get('title')}' | well {r.get('well')} | moment: {r.get('moment')} | power: {r.get('power')} | plant: {r.get('plant')} | end: {r.get('end')} | {word}"]
         try: part += ["  viewers " + _t(x, 200) for x in LRN.teach_lines(yt, st) if x.startswith(("lost", "held"))]
         except Exception as e: log(f"story road: where viewers left was not read: {scrub(e)[:100]}", "WARN")
@@ -571,7 +592,7 @@ def came_back(now=None):
             part += [f"  a viewer wrote: \"{_clean(c['text'])}\"" for c in said]
         out.append("\n".join(part))
         if len(out) >= BACK_N: break
-    return "\n".join(out)
+    return "\n".join(out + [x for x in [_counts(seen)] if x])
 
 def lead(now=None):
     """The well a new story is asked from first, or "": the well of the best story that became a hit (HIT_VIEWS, `views`) and has had no story from its well since. A passed test (1,500) is a note for the writer, it leads nothing."""
@@ -643,6 +664,16 @@ def _shown(order=None, now=None):
     from whatifs import storycold as COLD
     return ([], "it moves as the hit it follows") if _hit(order)[0] else shapes(_idea(order, now), COLD.plan(order)["but"])
 
+MIX_N, MIX_MOST = 9, 4             # the book's section 3: of ten films in a row at most four are built on a rule whose catch is the twist, and at most four end with him and Maya
+
+def _mix(order=None):
+    """What the next story must not be again, counted over the last MIX_N, those written ahead too; "" = it is free. A hit's next film keeps what the hit had."""
+    if (order or {}).get("after"): return ""
+    last = past(True)[-MIX_N:]; rule, her = sum(q["built"] == "rule" for q in last), sum("MAYA" in q["ends_with"] for q in last); out = []
+    if rule >= MIX_MOST: out.append(f"NOT THIS TIME: {rule} of our last {len(last)} stories were built on a rule whose catch is the twist: tell this one as a chain of troubles, each way out making the next.")
+    if her >= MIX_MOST: out.append(f"NOT THIS TIME: {her} of our last {len(last)} stories end with him and MAYA: here somebody else finds him, or he finds somebody else.")
+    return "\n".join(out)
+
 def ask_words(order=None, now=None):
     """The prompt of a first draft: what came back, the kept figures, what was told already, and what is asked this time."""
     from whatifs import storycold as COLD
@@ -655,7 +686,7 @@ def ask_words(order=None, now=None):
          + "\n".join(map(_shape, shown))) if shown else "",
         outside(now),
         follow or (f"THIS TIME begin with the well {well}: a story from it was watched by very many people. A new one, never the same." if well else ""),
-        cold["say"],
+        cold["say"], _mix(order),
         "Find the story and write it now. Do sections 1, 2 and 6 for yourself in silence; hand in the JSON object alone.") if x)
 
 

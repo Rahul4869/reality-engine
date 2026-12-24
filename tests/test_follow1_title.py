@@ -25,7 +25,7 @@ def test_a_film_nobody_was_shown_gets_one_other_title_of_its_own_and_both_are_wr
     kept = json.loads(core.S("STORY_NEW_TITLES"))["SH1"]; assert (kept["was"], kept["sent"], kept["stands"]) == (RAW["title"], t, t) and core.store().rows("Specials")[0]["title"] == t
     assert COLD.new_title(NOW + dt.timedelta(days=5)) == "" and len(yt.sent) == 1
 
-@pytest.mark.parametrize("k", [dict(feed=2), dict(feed=300, total=320), dict(total=400), dict(hours=47)])
+@pytest.mark.parametrize("k", [dict(feed=100), dict(feed=300, total=320), dict(total=400), dict(hours=47)])
 def test_a_film_with_feed_views_or_views_or_a_young_one_is_never_touched(yt, k): film(**k); assert COLD.new_title(NOW) == "" and yt.sent == []
 
 @pytest.mark.parametrize("views", [20, None])

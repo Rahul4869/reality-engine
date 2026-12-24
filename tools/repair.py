@@ -213,7 +213,7 @@ def main():
     else:
         why = ("the fix adds new network/key/shell code: " + ", ".join(risky)) if risky else ("this file guards money, quality or publishing, so it is never merged automatically" if protected else "AUTO_MERGE_REPAIRS is FALSE")
         print("not auto-merged:", why)
-        subprocess.run(["gh", "pr", "comment", br, "--body", "Waiting for the owner: " + why + ". Open Files changed, then Merge if it looks right (or ask Claude)."], check=False)
+        subprocess.run(["gh", "pr", "comment", br, "--body", "Waiting for the owner: " + why + ". Open Files changed, then Merge when all checks have passed."], check=False)
         _tell_owner(rel, why, url if url.startswith("https://") else "")
     return 0
 
@@ -236,7 +236,7 @@ def _tell_owner(rel, why, url=""):
     try:
         from whatifs import notify as NT
         NT.mail("repair_waiting", "A code repair is waiting for you", f"<p>The Repair Bot fixed <b>{rel}</b> and all tests passed, but it was not merged automatically because {why}.</p>"
-                + (f"<p><a href='{url}'>Open the change</a>, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>" if url else "<p>Open the repo, Pull requests tab, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>"), buttons=DONE, default=LEFT, dedupe_key=NT.said_key("repair_waiting", f"{rel}|{NT._india_day()}", f"{why} {url}".strip()))
+                + (f"<p><a href='{url}'>Open the change</a>. If the page says that all checks have passed, press Merge. Nothing else is needed.</p>" if url else "<p>Open the repo, tab Pull requests, and the change. If the page says that all checks have passed, press Merge. Nothing else is needed.</p>"), buttons=DONE, default=LEFT, dedupe_key=NT.said_key("repair_waiting", f"{rel}|{NT._india_day()}", f"{why} {url}".strip()))
     except Exception as e: print("email failed:", str(e)[:120])
 
 if __name__ == "__main__":

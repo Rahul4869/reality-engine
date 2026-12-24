@@ -17,10 +17,11 @@ NONE = {"left": 0, "opens": "", "form": "", "well": "", "but": (), "wells": (), 
 
 def feed(r):
     """What the Shorts feed did with one film, from its row of tab Lifetime: "never", "left", "between", "passed", "breakout", or "" (not read yet, or YouTube has not said). YouTube counts views by source for each
-    PACIFIC day, days late, and leaves out a source under a count it does not publish: no SHORTS row is no zero. Only a film whose public count, too, is under STORY_NEVER_UNDER was shown to nobody."""
+    PACIFIC day, days late, and leaves out a source under a count it does not publish: no SHORTS row is no zero. Only a film whose public count, too, is under STORY_NEVER_UNDER was shown to nobody.
+    Fewer feed views than STORY_UNSHOWN_UNDER are a handful of people: nobody LEFT it, and it teaches nothing."""
     if LIFE._n(r.get("covered")) < 2 or not str(r.get("sources") or "").strip(): return ""
     n = sum(LIFE._n(d[1]) for d in LIFE._js(r["sources"]).get("SHORTS") or [])
-    if n > 1: return "left" if n < LIFE.STEP_TESTED else "between" if n < LIFE.STEP_PASSED else "passed" if n < ST.PUSHED else "breakout"
+    if n > 1: return "never" if n < S("STORY_UNSHOWN_UNDER", float) else "left" if n < LIFE.STEP_TESTED else "between" if n < LIFE.STEP_PASSED else "passed" if n < ST.PUSHED else "breakout"
     late = [LIFE._n(m[1]) for k, m in LIFE._js(r.get("marks")).items() if int(k) >= 2]      # his public count, taken when it was two days old or older
     return "never" if late and max(late + [sum(LIFE._n(d[1]) for d in LIFE._js(r.get("days") or "[]"))]) < S("STORY_NEVER_UNDER", float) else ""
 
@@ -54,9 +55,10 @@ def resting(now=None):
 
 def _unshown():
     """[(the Short's id, did the feed show it to fewer than STORY_UNSHOWN_UNDER?)] of our story Shorts whose first two days are read, in publishing order. One with views and no word from YouTube on where
-    they came from is left out: it counts for no run and resets none, as in run()."""
-    line = S("STORY_UNSHOWN_UNDER", float); rows = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; out = []
+    they came from is left out: it counts for no run and resets none, as in run(). So is one sent before the last rest ended: what the rest answered is not held against the films after it."""
+    line = S("STORY_UNSHOWN_UNDER", float); rows = {str(r.get("video_key")): r for r in safe_rows(LIFE.TAB)}; since = parse_iso(_told().get("rested")); out = []
     for _what, sid, n in films():
+        if since and (parse_iso(rows[sid].get("published")) or since) < since: continue
         r = rows[sid]; src = LIFE._js(r.get("sources")); late = any(int(k) >= 2 for k in LIFE._js(r.get("marks")))
         if LIFE._n(r.get("covered")) < 2 or not str(r.get("sources") or "").strip(): continue
         if src.get("SHORTS"): out.append((sid, sum(LIFE._n(d[1]) for d in src["SHORTS"]) < line))
@@ -76,7 +78,7 @@ def rest(now=None):
     until = now + dt.timedelta(days=days); day = f"{until:%a} {until.day} {until:%b}"
     text = (f"YouTube showed our last {REST_N} Shorts to almost nobody{' again' if before else ''}, so no Short goes out until {day}. "
             + (FRESH + f"New Shorts are still made and wait; if you do nothing, posting goes on here by itself on {day}." if before else "Recommended: do nothing, posting goes on by itself on that day; new Shorts are still made and wait. If the next ones fare the same, a fresh channel is the better way and you get its steps. To post earlier, tap Post again now."))
-    set_setting("POSTING_RESTS_UNTIL", iso(until)); told["rest"] = (before + ids)[-60:]; told["never"] = list(dict.fromkeys((told.get("never") or []) + ids))[-200:]
+    set_setting("POSTING_RESTS_UNTIL", iso(until)); told["rest"] = (before + ids)[-60:]; told["rested"] = iso(until); told["never"] = list(dict.fromkeys((told.get("never") or []) + ids))[-200:]
     set_setting("STORY_COLD_TOLD", json.dumps(told, separators=(",", ":"))); NT.close_key("story_cold|never|", "posting rests", prefix=True)
     log(f"{REST_N} Shorts in a row were shown to almost nobody ({', '.join(ids)}): posting rests until {iso(until)}", "WARN")
     return NT.send("posting_rest", text, [("Post again now", "REST END")], tier="now", default=f"posting goes on by itself on {day}", expires_h=days * 24, dedupe_key=f"{REST_KEY}|{ids[-1]}")
@@ -84,6 +86,7 @@ def rest(now=None):
 def end_rest(row, choice):
     """His tap on that card."""
     if str(choice).strip().upper() != "REST END": return "nothing changed"
+    set_setting("STORY_COLD_TOLD", json.dumps(dict(_told(), rested=iso()), separators=(",", ":")))
     set_setting("POSTING_RESTS_UNTIL", ""); return "posting goes on again: the Shorts that wait go out one after the other"
 
 def register():
@@ -145,7 +148,7 @@ def tell(now=None):
     new = [(sid, v) for what, sid, v in films() if what == "never" and sid not in (told.get("never") or [])]
     if new:
         rest = f" and {len(new) - 2} more" if len(new) > 2 else ""
-        NT.send("cold_start", f"YouTube has shown {'this Short' if len(new) == 1 else f'these {len(new)} Shorts'} to nobody yet: " + ", ".join(f"\"{name.get(sid, 'a Short')}\" ({v} views)" for sid, v in new[:2]) + rest
+        NT.send("cold_start", f"YouTube has shown {'this Short' if len(new) == 1 else f'these {len(new)} Shorts'} to almost nobody yet: " + ", ".join(f"\"{name.get(sid, 'a Short')}\" ({v} views)" for sid, v in new[:2]) + rest
                 + ". That says nothing about the film, so nothing is changed.", tier="now", expires_h=24 * 7, dedupe_key=f"story_cold|never|{new[0][0]}")
         told["never"] = ((told.get("never") or []) + [sid for sid, _v in new])[-200:]; n += 1
     r = run(); six = r["kind"] == "left" and len(r["ids"]) >= LEFT_FORM_N

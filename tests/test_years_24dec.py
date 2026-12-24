@@ -189,7 +189,7 @@ def test_25_a_story_is_not_held_by_the_topic_judge_it_never_asks(judges, monkeyp
 
 
 # ------------------------------------------------------------------ row 27: one card on the 1st holds all that needs him; no answer lowers the count, never to 0
-def _jan(day, hour=6): return _utc(2027, 1, day, hour)
+def _jan(day, hour=6): return _utc(2027, 1, 1, hour) + (day - 1) * D
 
 @pytest.fixture
 def month1(live, setting):
@@ -258,8 +258,8 @@ def test_26_three_in_a_row_rest_the_posting_with_one_card_and_it_goes_on_by_itse
     assert [b[1] for b in json.loads(c["buttons"])] == ["REST END"] and "3 Feb" in NT.phone(c) and "do nothing" in NT.phone(c) and all(len(s) <= 160 for s in NT.sentences(t))
     with _at(T26 + 13 * D): assert COLD.resting() and cards("posting_rest", "OPEN")
     with _at(T26 + 14 * D + H): assert not COLD.resting() and not COLD.rest() and not cards("posting_rest", "OPEN") and not core.S("POSTING_RESTS_UNTIL"), "over, and the same three films rest it no second time"
-    for i in (21, 22, 23): _seen(i, 10)
-    with _at(T26 + 15 * D): assert COLD.rest()
+    for i in (35, 36, 37): _seen(i, 10)      # sent after it (3 to 5 February)
+    with _at(T26 + 20 * D): assert COLD.rest()
     c, = cards("posting_rest", "OPEN"); t = c["text"]; plain(t.replace("G_REFRESH_YT", "").replace("YT_CHANNEL_MARK", ""))
     assert "Recommended: a fresh channel" in t and "20 minutes" in t and "Google Sign-in (one time)" in t and "if you do nothing, posting goes on" in t and len(t) <= 1500, t
 

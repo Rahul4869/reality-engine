@@ -651,6 +651,9 @@ def tick():
     try:                                                        # desk M1 (22 Dec 2026): every video measured for its whole life - only reads YouTube, in a pause too (above)
         from whatifs import lifetime as LIFE; LIFE.tick()
     except Exception as x: log(f"lifetime reading skipped: {scrub(x)}", "WARN")
+    try:                                                        # 24 Dec 2026: a money cell that holds no sum is told him, in a pause too
+        from whatifs import governor as GMC; GMC.tell_unreadable()
+    except Exception as x: log(f"the money cells were not looked at: {scrub(x)}", "WARN")
     try:                                                        # 23 Dec 2026: the stories' cold start, right after the numbers it reads: what he is told of it (a story reads the rest itself)
         from whatifs import storycold as COLDS; COLDS.rest(); COLDS.tell(); COLDS.new_title()      # row 26: rest first (one card, not two); the last ships OFF
     except Exception as x: log(f"the stories' cold start was not told: {scrub(x)}", "WARN")

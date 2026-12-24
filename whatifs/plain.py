@@ -111,6 +111,7 @@ TABLE = {
     "posting_rest": (DEADLINE, "Posting rests for now", "Post again now ends the rest; without it the Shorts wait and go out by themselves", FREE, "{default}"),
     "month_card": (MONEY, "What this month needs", "{labels}, from your dashboard", "only what you recharge yourself", "{default}"),
     "judge_small": (DEADLINE, "The film check needs you", "One tap runs the full check of the model that judges your films", "the check only, at most the sum the message names", "{default}"),
+    "money_cell": (MONEY, "A sum in your Sheet cannot be read", "type it as digits in your Sheet, tab Settings", FREE, "{default}"),
     "push_end": (DEADLINE, "Keep this pace of Shorts", "No end date keeps it; the other button lets it end on its day", "nothing more: the month's money limit stays as it is", "{default}"),
     "old_private": (DEADLINE, "An old video is kept private", "{labels}", FREE, "{default}"),
     "cold_start": (DEADLINE, "Shorts are not shown yet", "{labels}", FREE, "{default}"),

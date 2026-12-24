@@ -36,6 +36,7 @@ And in one line: WHO WANTS WHAT, and what stands in the way? That want, shown fa
 - nobody can be won or lost.
 - it is pain for its own sake, or a lesson.
 - one drawing without sound cannot make a stranger ask what happens next; or any other film could have the same scenes; or you know nobody you would send it to.
+- the viewer would have to READ a phone or a slip of paper to understand it: let the message fly as a thing, or be spoken. And first the joy of the power, then its price.
 Keep the five that make YOU want to know what happens. Then keep the one you would tell a friend tonight.
 
 ## 3. BUILD
@@ -74,6 +75,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
   (6) It stops there, on a line of one to four words. No after-glow, no moral. 40 to 50 seconds.
   Test: tell it without the rule. If a story is left, the rule was only decoration. Then: what does he HIDE, and who will see it?
 - HIS ONE WEAKNESS, the same in every film: HE THINKS NOBODY COULD LIKE HIM AS HE IS. So he hides, polishes, saves, buys, tries again. The power of the day pulls the cover off, and it is the hidden, clumsy part that somebody loves. Never said aloud, never a moral. WHO finds him differs in each film (Maya, a street, a grandmother, his mother, a child, a boss), so the endings are never the same.
+- THE LOST ORANGE SOCK lies or hangs somewhere once in every film, doing something a little impossible. The viewer sees it, he does not, and nobody speaks of it.
 
 ## 4. THE END is the best moment of the film, and it sends him back to the start
 - The last line changes what the first picture meant. Plant it in the first second in plain sight, unmentioned. A viewer who goes back must find it there.
@@ -100,4 +102,4 @@ PRIVATE MOMENT (one line). TITLE (no "for one day", no "24 hours"). THE PLANT (w
 
 ## 9. WHAT COMES BACK FROM THE VIEWERS (filled in by the pipeline, read by you every time)
 For each of our Shorts: private moment, power, plant, ending; the share that stayed past the first seconds; the second where most left and the beat that stood there; views at 48 hours (under 900 not fully tried, 1,500 passed, 20,000 pushed on); the three comments with most likes.
-Use it so: a beat where many left is never built that way again. A private moment that passed 1,500 gets a NEW story from the same well within days, and one that passed 20,000 gets one a day for a week. Never the same story again.
+Use it so: One film is a hint, never a rule. Avoid a way of building a beat only when viewers left at it in two or more of our films with 900 views or more. A private moment that passed 1,500 gets a NEW story from the same well within days, and one that passed 20,000 gets one a day for a week. Never the same story again.
