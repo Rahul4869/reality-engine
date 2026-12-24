@@ -1299,16 +1299,45 @@ def digest_at():
         except Exception: return None
     return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
 
-def _films(now=None):
-    """The Shorts of the last seven days for the evening message, each by its title and what became of it: those that are public (by the time they went out), then those that are finished and wait or are kept. A try that made no film is no video."""
-    from whatifs import ladder as LAD
-    now = now or now_utc(); posted = LAD.posted_at(); out = []; new = lambda t: bool(t) and dt.timedelta(0) <= now - t < dt.timedelta(days=7)
-    for r in store().rows("Specials"):
-        s, made = str(r.get("status") or "").upper(), when(r.get("made"))
-        if r.get("kind") != "short" or not made: continue
-        out_ = s.startswith("POSTED"); t = (when(posted.get(r.get("id"))) or made) if out_ else made
-        if new(t): out.append((not out_, t, f"{str(r.get('title') or r.get('id'))[:50]} [{'public' if out_ else 'finished, kept: a check said no' if 'HELD' in s else 'finished, waits to go out'}]"))
-    return [x[2] for x in sorted(out)]
+WEEK_FILMS = 6      # Job 64 part 1: the evening message names at most so many of the week's public films, then "and N more"
+
+def _views_read(rows):
+    """{key: the highest view count on record} of rows (key, count): a count only grows, so the highest is the last one read. Empty and unreadable cells are left out."""
+    out = {}
+    for k, v in rows:
+        try: n = int(float(str(v).replace(",", "")))
+        except (TypeError, ValueError): continue
+        if k and n >= 0: out[k] = max(n, out.get(k, -1))
+    return out
+
+def _week_public(now=None):
+    """Job 64 part 1: the films that went PUBLIC in the last seven days, Shorts and long, newest first, each as (when, title, views as last read or None). Public as the silence alarm counts it
+    (silence.last_public): a long video by its public status and slot, a Short by its posted status and the day on its ladder row, a film the gate keeps private (tab HD_Wait) from the hour it opened."""
+    from whatifs import dash as DS, ladder as LAD
+    now = now or now_utc(); st = store(); hd = {str(r.get("vid")): r for r in st.rows("HD_Wait")}; posted = LAD.posted_at(); out = []
+    mon = _views_read((r.get("yt_id"), r.get(c)) for r in st.rows("Monitor48") for c in ("v24", "v48"))
+    ana = _views_read((r.get("episode_id"), r.get("views")) for r in st.rows("Analytics")); lad = _views_read((r.get("id"), r.get("views")) for r in st.rows("Ladder"))
+    def gate(vid, else_):
+        r = hd.get(str(vid))
+        return else_ if r is None else (r.get("public_at") if str(r.get("state")) in ("PUBLIC", "CAP") else "")
+    def add(t, title, *counts):
+        t = when(t); seen = [c for c in counts if c is not None]
+        if t and dt.timedelta(0) <= now - t < dt.timedelta(days=7): out.append((t, str(title)[:50], max(seen) if seen else None))
+    for e in st.rows("Episodes"):
+        if str(e.get("yt_id") or "").strip() and str(e.get("status") or "").upper() in DS.PUBLIC_LONG: add(gate(e["yt_id"], e.get("slot_et")), e.get("title") or e.get("episode_id"), ana.get(e.get("episode_id")), mon.get(e["yt_id"]))
+    for r in st.rows("Specials"):
+        if str(r.get("yt_id") or "").strip() and str(r.get("status") or "").upper().startswith("POSTED"):
+            add(gate(r["yt_id"], posted.get(r.get("id")) or r.get("made") or r.get("ts")), r.get("title") or r.get("id"), lad.get(r.get("id")), mon.get(r["yt_id"]), _views_read([(1, r.get("views_7d"))]).get(1))
+    return sorted(out, key=lambda x: x[0], reverse=True)
+
+def week_line(now=None):
+    """The words after "This week:": the week's public films (_week_public) by title and views, at most WEEK_FILMS, then "and N more"; none = that, and the reason the silence alarm knows (silence.reason)."""
+    now = now or now_utc(); films = _week_public(now)
+    if films:
+        said = ", ".join(f"{title} ({'views not read yet' if v is None else f'{v:,} views'})" for _t, title, v in films[:WEEK_FILMS])
+        return said + (f" and {len(films) - WEEK_FILMS} more" if len(films) > WEEK_FILMS else "")
+    from whatifs import silence as SIL
+    return "nothing went public this week: " + SIL.reason(now, now - dt.timedelta(days=7))[0].rstrip(". ") + "."
 
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
@@ -1316,8 +1345,6 @@ def digest(now=None, force=False):
     from whatifs import governor as G
     raw = str(S("DIGEST_SENT_AT") or ""); prev = digest_at()      # PK1 (R6): the last digest, BEFORE anything is written
     if prev is None and raw.strip(): log("digest: DIGEST_SENT_AT not read - the self-closed alarms of the last 7 days are listed", "WARN")      # CR-PKMS SF5
-    st = store(); eps = st.rows("Episodes"); week_ago = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    recent = [e for e in eps if str(e.get("slot_et", "")) >= week_ago]
     opens = [r for r in open_rows("week") + open_rows("now") if r.get("kind") not in INFORM_KINDS]      # v12 V4: "Nothing to do" is never shown as waiting
     if _on(): opens = [x for r in waiting() for x in r.get("rows") or [r]]                                                          # v12 B-OWNER: "Waiting for you" is "Needs you" - one definition (notify.needs)
     try: spent = G.own_spend_inr()                                                     # v12 V4: his own money (= the list-price spend with STRATEGY_ON FALSE)
@@ -1338,10 +1365,9 @@ def digest(now=None, force=False):
         from whatifs import allin as AI
         lines.append("<p>" + "<br>".join(AI.month_lines(now)) + "</p>")
     except Exception as e: log(f"digest: the month's whole money was not listed: {scrub(e)[:120]}", "WARN")
-    films = [f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent]
-    try: films += _films(now)                                                              # 24 Dec 2026: the Shorts stand on a tab of their own; without them a week of six films read "no videos yet"
-    except Exception as e: log(f"digest: the week's Shorts were not read: {scrub(e)[:120]}", "WARN"); films += ["the week's Shorts could not be read"]
-    lines.append("<p><b>This week:</b> " + (", ".join(films) or "no videos yet").replace("&", "&amp;").replace("<", "&lt;") + "</p>")
+    try: films = week_line(now)                                                            # Job 64 part 1: the week's PUBLIC films, Shorts and long, with their views (a week of public Shorts read "no videos yet")
+    except Exception as e: log(f"digest: the week's public films were not read: {scrub(e)[:120]}", "WARN"); films = "the week's films could not be read"
+    lines.append("<p><b>This week:</b> " + films.replace("&", "&amp;").replace("<", "&lt;") + "</p>")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:
             from html import escape as _esc
