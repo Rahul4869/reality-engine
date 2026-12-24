@@ -169,11 +169,15 @@ def film(st, v, pl, got, ep, wd, under=0.0):
 def gate(ep, stage, said):
     """[(check, what is broken or "", what was found, what it promises)] as one gate's answer, written to the ledger as contract.run writes it."""
     from whatifs import contract as CON
-    rows = [{"ts": iso(), "episode_id": ep, "stage": stage, "feature": n, "status": CON.FAIL if bad else CON.PASS, "evidence": str(bad or found)[:300], "promise": what} for n, bad, found, what in said]
+    from whatifs import badrule as BR
+    note = lambda n, bad: bool(bad) and stage == "short_file" and BR.is_note(n) and not BR.protected(n, bad)      # JOB 62 part 6: a check that stopped three films in a row is a note now
+    rows = [{"ts": iso(), "episode_id": ep, "stage": stage, "feature": n, "status": CON.FAIL if bad and not note(n, bad) else CON.PASS, "evidence": (f"NOTE (its rule stopped {BR.RUN_N} films in a row): {bad}" if note(n, bad) else str(bad or found))[:300], "promise": what} for n, bad, found, what in said]
     try: store().append("Feature_Ledger", rows)
     except Exception as e: log(f"ledger not written: {scrub(e)}", "WARN", ep)
     failed = [(r["feature"], r["evidence"]) for r in rows if r["status"] == CON.FAIL]
     for f, e in failed: log(f"Short {ep}: {f}: {e}", "WARN", ep)
+    if failed: BR.stopped(ep, failed, "storyrun")
+    elif stage == "short_file": BR.went(ep)
     return {"ok": not failed, "failed": failed, "rows": rows}
 
 def seen(made, script, ep):

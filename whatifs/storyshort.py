@@ -499,6 +499,15 @@ def faults(st, past=()):
 
 def broken(found): return [f"{say}" for code, say in found if code in BROKEN]
 
+def _stops(found, ep):
+    """JOB 62 part 6: the BROKEN faults that hold this story - a rule that stopped three stories or films in a row is a note now (badrule.is_note); each stop is counted for its rule."""
+    from whatifs import badrule as BR
+    bad = [(c, say) for c, say in found if c in BROKEN]; held = [(c, say) for c, say in bad if not BR.is_note(c)]
+    for c, say in bad:
+        if (c, say) not in held: log(f"story {ep}: '{say[:120]}' is only written down - its rule stopped {BR.RUN_N} in a row", "WARN", ep)
+    if held: BR.stopped(ep, held, "storyshort")
+    return held
+
 
 # ------------------------------------------------------------------ what the writer reads
 FORM = """HAND IN one JSON object and nothing else, with exactly these fields (this form takes the place of the list in section 8):
@@ -972,7 +981,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
             if notes:
                 three, found3 = mended(st, found + notes, "THIS IS YOUR REWRITE, AND A NEW READER FOUND A HOLE IN IT. Every beat that is not named here stays word for word as it is.")
                 if three and (len(broken(found3)), len(found3)) <= (len(broken(found)), len(found) + len(notes)): st, found, notes = three, found3, read_by(three, hold) if any(c in hold for c, _x in notes) else []      # is it still there? one more reading, only when it was one that holds
-    if broken(found): raise Held(_refused(st, ep, "; ".join(broken(found))[:300], now))
+    if stops := _stops(found, ep): raise Held(_refused(st, ep, "; ".join(say for _c, say in stops)[:300], now))
     if still := [say for c, say in hold.items() if c in [n for n, _x in notes]]: raise Unforgiven(_refused(st, ep, f"after its last mend a reader still finds in it {', '.join(still)}: it is not filmed", now))
     return ends(st, found + notes)
 
