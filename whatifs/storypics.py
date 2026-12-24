@@ -161,6 +161,18 @@ def side_by_side(ims):
         for j, im in enumerate(some): sheet.paste(im.resize((TILE_W, h)), (TILE_W * (j % 3), h * (j // 3)))
     return out
 
+DOUBT = """These are the pictures of one {what} of an animated story. Somebody says there is a grave fault in it: {faults}. Go to that very place in every picture. Is it really so? Or is it something right: a limb of somebody else, the leg of a chair or a table, a
+part hidden behind a thing or outside the picture, a shadow, a light on glasses, a closing eye, a simple cartoon hand with four or five fingers? Answer ONLY with this JSON: {{"so": true or false, "why": "what is really there, short"}}"""
+
+def _sure(bad, what, send, ep):
+    """The faults without the grave ones a second look finds to be something right (ruled 24 Dec 2026: a grave fault counts only when a second look agrees). No answer, or no plain no: they stand."""
+    from whatifs.models import ask_vision
+    if not any(k in HARD for k, _w in bad): return bad
+    try:
+        with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", DOUBT.format(what=what, faults="; ".join(f"{k}: {w}" for k, w in bad if k in HARD)), send, episode=ep)
+    except Exception as e: log(f"Short {ep}: the second look failed ({scrub(e)[:100]})", "WARN", ep); r = None
+    return [f for f in bad if f[0] not in HARD] if isinstance(r, dict) and r.get("so") is False else bad
+
 def look(path, st, k, sheet, ep):
     """What is wrong with shot k's picture or clip: {faults: [(kind, what)], appeal, draw}. A look that gives no answer is asked once more; then it raises Held: nothing is made again, nor bought, for a look that is out."""
     from PIL import Image
@@ -182,7 +194,7 @@ def look(path, st, k, sheet, ep):
             bad = [(str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]) for f in r["faults"] if isinstance(f, dict) and str(f.get("kind")) in HARD + SOFT and str(f.get("kind")) not in off]
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
             except (TypeError, ValueError): appeal = 0.0
-            return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160]}
+            return {"faults": _sure(bad, "clip" if clip else "picture", send, ep), "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160]}
     raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for")
 
 def hard(said): return [f for f in said["faults"] if f[0] in HARD]
@@ -229,7 +241,7 @@ class Machine:
 _FILM = {}      # {film: what is home of it and what was bought for it}: its own money stop (24 Dec 2026)
 _LOCK = threading.Lock()
 
-def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "gone": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, for the film's proof (storyproof); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
+def _count(ep): return _FILM.setdefault(ep, {"st": None, "beside": False, "asked": False, "most": 0.0, "spent": 0.0, "picture": {}, "clip": {}, "tried": set(), "gone": set(), "grave": set(), "tries": [], "by": "", "anew": False})      # tries: every file a maker brought, for the film's proof (storyproof); by: who makes its clips, one for all of them; anew: a second maker has made them all once more
 
 def _counted(by, st, ep, pics=None, clips=None):
     """This film is `st`, and these pictures and clips of it are there: what the bought makers may cost it is counted from here."""
@@ -266,12 +278,14 @@ class StandIn:
         return SL.usd(kind) * S("USD_INR", float)
 
     def _may(self, kind, key):
-        """Its price, taken from the film's own money; None = the film has no more for it. A second try leaves the first try of every shot that has had none."""
+        """Its price, taken from the film's own money; None = the film has no more for it. A second try leaves the first try of every shot that has had none. A grave fault (HARD) would hold the film: past the plan's money its second
+        try is paid out of what the film's own ceiling still has (governor.film_starts); a small one never is."""
+        from whatifs import governor as G
         c = _count(self.ep); p = self._price(kind); what = "picture" if kind == "pic_google" else "clip"
         if c["st"] is None: return p
         with _LOCK:
             first = (what, key) not in c["tried"]; open_ = lambda w, ks, one: one * sum(1 for k in ks if k not in c[w] and (w, k) not in c["tried"]); owed = 0.0 if first else open_("picture", ST.pictures(c["st"]), self._price("pic_google")) + open_("clip", ST.filmed(c["st"]), self._price(c["by"] or self.order[0]))
-            if c["spent"] + p + owed > c["most"] + 0.01: return None
+            if c["spent"] + p + owed > c["most"] + 0.01 and not ((what, key) in c["grave"] and (G.trial_left_inr(making=True) or 0.0) - G._OUT["inr"] >= p + owed): return None
             c["spent"] += p; c["tried"].add((what, key)); return p
 
     def _buy(self, kind, key, words, ext, start=None, refs=()):
@@ -410,7 +424,7 @@ def _rounds(what, todo, by, make, words, see, ep, tally, must=True, gone=None):
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
         for _r in range(ROUNDS):
-            open_ = [k for k in todo if not stands(k)]; _count(ep)[what].update({k: best[k] for k in todo if stands(k)})
+            grave = [k for k in todo if k in best and hard(best[k][1])]; open_ = grave + [k for k in todo if k not in grave and not stands(k)]; _count(ep)[what].update({k: best[k] for k in todo if stands(k)}); _count(ep)["grave"] = {(what, k) for k in grave}      # the grave ones are asked first
             got = make(m, [(k, _again(words(m, k), note.get(k))) for k in open_]) if open_ else {}
             if not got and m.name == "machine": break                                                       # nothing to do, or it is full or gone: its second try would hear the same
             flat = [(k, f) for k in open_ for f in got.get(k, [])]; said = dict(zip([f for _k, f in flat], _all(lambda kf: see(*kf), flat))); tally["looked"] += len(flat)
@@ -459,6 +473,8 @@ def _draw(st, ks, ep, by, refs, tally, gone):
 
 FIRST = "first"                    # the files of the first picture that waits for make: itself, and what was said of it
 
+LATER = 1.0                        # seconds: where a first shot laid by code stands when its first picture alone was not understood
+
 def frame_zero(st, ep, wd):
     """THE FIRST PICTURE, before a word is spoken or anything else is drawn: looked at for faults, then shown to a stranger who knows nothing (stranger.first). One he does not understand, or that cannot be made whole, gives way to the
     other opening with that one's own words, once. (the story as it opens now, the stranger's answer): "missed" = he understood neither. The picture waits in `wd` for make. Raises Held when none could be made whole."""
@@ -468,7 +484,9 @@ def frame_zero(st, ep, wd):
         for turn in (0, 1):
             gone = {}; was = brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
             if 1 in got:
-                with cost_mark(MARK): said = STRG.first(_laid(st, 1, wd, got[1][0]), st, ep)
+                with cost_mark(MARK):
+                    said = STRG.first(_laid(st, 1, wd, got[1][0]), st, ep)
+                    if said["status"] == "missed" and ST.laid(st, 1): said = STRG.first(_laid(st, 1, wd, got[1][0], LATER), st, ep)      # what code moves in the first second is seen by everybody who sees the first picture
                 p = os.path.join(wd, FIRST + ".png"); None if was else shutil.copyfile(got[1][0], p)
                 with open(os.path.join(wd, FIRST + ".json"), "w") as f: json.dump({"start": ST.shots(st)[0]["start"], "said": got[1][1], "tally": tally}, f)
                 if said["status"] != "missed": return st, said
@@ -571,10 +589,10 @@ def _paid_by(wd):
         with open(os.path.join(wd, BACK)) as f: d = json.load(f); return str(d.get("by") or ""), bool(d.get("anew"))
     except (OSError, ValueError): return "", False
 
-def _laid(st, k, wd, drawn=""):
-    """The picture shot k opens with when code lays it together (storylayer): on the desk's own ground, or on its own picture `drawn`; `drawn` itself when it is no such shot."""
+def _laid(st, k, wd, drawn="", t=0.0):
+    """The picture shot k opens with when code lays it together (storylayer): on the desk's own ground, or on its own picture `drawn`; `drawn` itself when it is no such shot. t: as it stands so many seconds later."""
     from whatifs import storylayer as LAY
-    lay = ST.laid(st, k); return LAY.still(lay, LAY.file(lay["ground"]) if lay["ground"] else drawn, os.path.join(wd, f"laid_{k}.png")) if lay else drawn
+    lay = ST.laid(st, k); return LAY.still(lay, LAY.file(lay["ground"]) if lay["ground"] else drawn, os.path.join(wd, f"laid_{k}{'_later' if t else ''}.png"), t) if lay else drawn
 
 def _whole(st, wd):
     """{shot: (its picture, no fault)} of the shots that lie on a ground of the desk's own: nothing of them is drawn or looked at here."""
