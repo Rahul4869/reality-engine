@@ -186,3 +186,55 @@ def test_25_a_story_is_not_held_by_the_topic_judge_it_never_asks(judges, monkeyp
     from whatifs import topicgate as TPG
     monkeypatch.setattr(TPG, "proven", lambda: True); monkeypatch.setattr(TPG, "ready", lambda: (False, "the topic gate changed since its last calibration")); monkeypatch.setattr(DOOR, "google_short", lambda form=None: ""); monkeypatch.setattr(DOOR, "youtube_refuses", lambda: "")
     assert DOOR.may_start("short")[0]; setting("STORY_ON", "FALSE"); setting("SCENE_FELT_OK", "TRUE"); assert not DOOR.may_start("short")[0]
+
+
+# ------------------------------------------------------------------ row 27: one card on the 1st holds all that needs him; no answer lowers the count, never to 0
+def _jan(day, hour=6): return _utc(2027, 1, day, hour)
+
+@pytest.fixture
+def month1(live, setting):
+    """His cells on 1 January: the Ultra credit claimed in December and not proven this month, fal nearly empty, Google's balance never told, a sign-in that ends on the 20th."""
+    rate = core.S("USD_INR", float)
+    for k, v in (("GOOGLE_CREDIT_MONTH_INR", "4680"), ("GEMINI_FUNDED_USD", "0"), ("FAL_FUNDED_USD", "30"), ("ANTHROPIC_FUNDED_USD", "900"), ("SCENE_FELT_OK", "TRUE")): setting(k, v)
+    core.store().append("Owner_Actions", [{"id": "OLDCLAIM", "kind": "google_credit", "status": "ANSWERED", "created": _z(_utc(2026, 12, 20)), "answered_at": _z(_utc(2026, 12, 20)), "dedupe_key": "google_credit"}])
+    core.store().append("Cost_Log", [{"ts": _z(_utc(2026, 12, 20 + k)), "provider": "fal", "item": "clip", "role": "x", "inr": 2.6 * rate, "units": 1} for k in range(11)])
+    core.store().append("Expiry_Calendar", [{"item": "The YouTube sign-in", "expires": "2027-01-20"}]); core.refresh_spend()
+
+def test_27_one_card_on_the_first_holds_all_that_needs_him_and_comes_once_more(month1):
+    from whatifs.org import finance as FIN
+    with _at(_utc(2026, 12, 29, 6)): assert not FIN.month_card(), "a month is asked about at its start"
+    with _at(_jan(1)):
+        assert FIN.month_card() and not FIN.month_card(); c, = cards("month_card"); t = c["text"]; plain(re.sub(r"https?://\S+", "", t))
+        assert t.startswith("January needs 4 things from you") and all(w in t for w in ("fal", "Google", "Ultra credit", "The YouTube sign-in", "20 Jan", "only fewer")), t
+        assert [b[1] for b in json.loads(c["buttons"])] == ["GPROOF YES", "GPROOF NO"] and "January needs" in NT.phone(c) and "only fewer" in NT.phone(c)
+    with _at(_jan(2)): assert not FIN.month_card()
+    with _at(_jan(3, 7)): assert FIN.month_card() and [r["status"] for r in cards("month_card")][1:] == ["OPEN"] and len(cards("month_card", "OPEN")) == 1
+    with _at(_jan(6)): assert not FIN.month_card() and not FIN.google_proof_card() and not cards("google_proof"), "twice, and no second card asks the same"
+
+def test_27_his_one_tap_ends_it_and_counts_the_credit_and_nothing_to_do_is_no_card(month1, setting):
+    from whatifs.org import finance as FIN
+    with _at(_jan(1)):
+        FIN.month_card(); c, = cards("month_card"); assert "January" in str(NT.answer(c["id"], "GPROOF YES", who="dash")) and FIN.google_credit_inr() == 4680
+    with _at(_jan(4)): assert not FIN.month_card()
+    with _at(_utc(2027, 2, 1, 6)): setting("PAUSED", "TRUE"); assert not FIN.month_card(); setting("PAUSED", "FALSE")
+    for k, v in (("GOOGLE_CREDIT_MONTH_INR", "0"), ("GEMINI_FUNDED_USD", "900"), ("FAL_FUNDED_USD", "900")): setting(k, v)
+    core.refresh_spend()
+    with _at(_utc(2027, 2, 1, 6)): assert not FIN.month_card(), "nothing needs him: no card"
+
+def test_27_no_tap_at_all_and_shorts_are_made_all_month(month1, setting, monkeypatch):
+    from whatifs import makeup as MU, steward as STW
+    from whatifs.org import finance as FIN
+    monkeypatch.setattr(DOOR, "youtube_refuses", lambda: "")
+    for day in range(1, 32):
+        with _at(_jan(day)): FIN.month_card(); assert DOOR.may_start("short") == (True, "ready") and FIN.google_credit_inr() == 0 and MU.month_count("2027-01") > 0, day
+    with _at(_utc(2027, 2, 1, 6)):                                                 # an amount he told once and that the count has used up: he is asked, and after two days without an answer Google's own word decides
+        setting("GEMINI_FUNDED_USD", "0.01"); ok, why = DOOR.may_start("short"); assert not ok and why.startswith(DOOR.GOOGLE_WHY) and len(cards(DOOR.GOOGLE_KEY)) == 1
+    with _at(_utc(2027, 2, 3, 7)): assert DOOR.may_start("short")[0]
+    with _at(_utc(2027, 2, 5, 6)):
+        STW.tell_account("google", "Gemini 402: payment required"); assert not DOOR.may_start("short")[0]                                        # Google itself refuses: a Short would be paid for and never judged
+        STW.account_ok("google"); assert DOOR.may_start("short")[0]; STW.tell_account("google", "Gemini 402: payment required")
+    with _at(_utc(2027, 2, 6, 7)): assert DOOR.may_start("short")[0], "it is tried again a day later, whatever he did"
+
+def test_27_the_daily_job_sends_it(live, monkeypatch):
+    import inspect
+    src = inspect.getsource(MG.learn); assert "FIN9.month_card()" in src and src.index("FIN9.month_card()") < src.index("FIN9.google_proof_card()")
