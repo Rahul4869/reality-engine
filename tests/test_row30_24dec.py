@@ -13,12 +13,14 @@ def other(n, **k):
     st = raw() | {"title": title(n), "power": f"power{tail(n)} glows{tail(n)} softly{tail(n)}"} | k
     for b in st["beats"]:
         for l in b["lines"]: l["say"] = " ".join(w.strip(".,!?") + tail(n) for w in l["say"].split())
+    st["core"] = {k: " ".join(w.strip(".,!?") + tail(n) for w in v.split()) for k, v in st["core"].items()}      # what he wants, chooses and ends with is its own too (24 Dec 2026)
     return st
 
 @pytest.fixture
 def road(setting, monkeypatch, asked):
     _open(setting, monkeypatch); setting("STORY_ON", "TRUE"); setting("STORY_AHEAD_N", "3")
     monkeypatch.setattr(ST, "ideas", lambda: []); monkeypatch.setattr(ST, "first_list", lambda: []); monkeypatch.setattr(ST, "broken", lambda found: [s for c, s in found if c in ("again", "unsafe", "json")])
+    monkeypatch.setattr(ST, "STOCK_LEAST", 0)      # what the month's own money keeps in stock has tests of its own (test_steady_24dec.py): here it is the free credit alone
     asked.eps = []; from whatifs import models as M; real = M.ask
     def ask(role, system, prompt, **k): asked.eps.append(k.get("episode")); return real(role, system, prompt, **k)
     monkeypatch.setattr(M, "ask", ask)

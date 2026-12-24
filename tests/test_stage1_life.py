@@ -39,7 +39,7 @@ def test_three_of_them_in_a_row_still_stop_the_shorts(due, setting, monkeypatch)
     ok, why = SH.cadence(NOW); assert not ok and "3 Shorts in a row" in why      # a stranger who understands nothing is a fault of ours: no fourth story is written
 
 def test_the_road_says_so_itself():
-    assert 'stopped("HELD", SH.UNSEEN + ' in inspect.getsource(STR.run)
+    assert 'stopped("HELD", SH.UNSEEN + ' in inspect.getsource(STR._run)
 
 
 # ---------------------------------------------------------------- the hour a film is promised

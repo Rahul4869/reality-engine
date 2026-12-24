@@ -1014,15 +1014,15 @@ def story(ep, order=None, now=None):
             row = {"ts": iso(now or now_utc()), "kind": "unjudged", "id": key, "short_id": ep, "title": e.draft["title"], "note": n + 1, "json": json.dumps(e.draft, separators=(",", ":"))}
             if not draft or not store().update_where(TAB, {"kind": "unjudged", "id": key}, row): store().append(TAB, [row])
             raise
-        except RuntimeError as e:
-            if isinstance(e, Held) or "all models failed" not in str(e) and "no Opus" not in str(e): raise
-            st = None if order else first(now)      # THE WRITER NEVER FALLS to a smaller model (24 Dec 2026): a story that lies ready is filmed instead
-            if st is None: raise Held(f"the writer did not answer, and no story lies ready ({scrub(e)[:120]})")
-            log(f"Short {ep}: the writer did not answer ({scrub(e)[:120]}): a story that lies ready is made", "WARN", ep); his = draft = None; notes = ["writer: it did not answer; this story lay ready"] + [f"{c}: {say}" for c, say in faults(st)]
         except Held as e:
             _judged(key, draft)
             if his: store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "idea", "id": his["id"], "short_id": ep, "note": f"could not be written: {_t(e, 300)}", "json": "{}"}])
             raise
+        except RuntimeError as e:
+            if "all models failed" not in str(e) and "no Opus" not in str(e): raise
+            st = None if order else first(now)      # THE WRITER NEVER FALLS to a smaller model (24 Dec 2026): a story that lies ready is filmed instead
+            if st is None: raise Held(f"the writer did not answer, and no story lies ready ({scrub(e)[:120]})")
+            log(f"Short {ep}: the writer did not answer ({scrub(e)[:120]}): a story that lies ready is made", "WARN", ep); his = draft = None; notes = ["writer: it did not answer; this story lay ready"] + [f"{c}: {say}" for c, say in faults(st)]
         _judged(key, draft)
         if his: st["idea"] = his["id"]
         if his and his.get("premise"): from whatifs import premise as PRM; PRM.bench_mark_used(ep, his["premise"])

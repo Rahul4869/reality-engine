@@ -40,6 +40,7 @@ class Maker:
     def sheets(self, figs): self.asked.append(("sheets", [f["id"] for f in figs])); return {} if "sheets" in self.gone else {f["id"]: [self._file(f["id"], "png") for _ in range(3)] for f in figs}
     def pictures(self, st, want, refs): self.asked.append(("pictures", want)); return {k: [self._file(k, "png") for _ in range(n if self.tries else 1)] for k, _w, n in want if ("p", k) not in self.gone and "pictures" not in self.gone}
     def clips(self, want, pics): self.asked.append(("clips", want)); return {k: [self._file(k, "mp4")] for k, _w, _s in want if ("c", k) not in self.gone and "clips" not in self.gone}
+    def anew(self): self.asked.append(("anew", []))      # every clip of the film from this one (storypics.StandIn.anew)
     def booked(self, item): self.rows.append(item)
     def close(self): self.closed += 1
 
