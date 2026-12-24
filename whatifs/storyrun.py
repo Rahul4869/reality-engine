@@ -7,7 +7,7 @@ from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, st
 from whatifs import storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
-MEAN = {"pictures": 21, "clips": 17, "clip_s": 59.0, "people": 2, "seconds": 69.0}      # the five stories of the first list, counted 23 Dec 2026: what a story is priced at before it is written
+MEAN = {"pictures": 17, "clips": 13, "people": 2, "seconds": 48.0}      # the six films of the first list, counted 24 Dec 2026: what a story is priced at before it is written
 AGAIN = 0.3                             # an ASSUMPTION until films are made: so many of its pictures and clips are made a second time
 SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
 WRITE_TOK, JUDGE_TOK, RETELL_TOK = (22000, 24000), (16500, 2600), (3000, 1500)      # two drafts, the one judge and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
