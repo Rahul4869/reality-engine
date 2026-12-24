@@ -147,6 +147,7 @@ def test_03_unsettled_from_first_clip_maker_does_not_block_second_maker_after_an
 # 4. [A] storyshort.write() second-reader mend accepts a BROKEN third draft over a clean rewrite
 def test_04_second_reader_mend_rejects_broken_third_draft(setting, monkeypatch):
     _shipped_story(setting)
+    setting("STORY_FILM_MAX_INR", "0")      # its old story has 15 pictures and 16 clips: dear, and not what is asked here
     setting("STORY_SECOND_WORDS_ON", "FALSE")
     setting("STORY_DRAW_ON", "FALSE")
     setting("STORY_RETELL_ON", "FALSE")
@@ -311,6 +312,7 @@ def test_12_trial_kept_and_voice_waiting_do_not_trip_shorts_breaker(setting):
 # 13. [A / B] storyshort.ready_n() and _room() count a failed, unmade try as already told
 def test_13_failed_first_try_does_not_reduce_ready_n_or_free_shelf_room(setting, monkeypatch):
     _shipped_story(setting)
+    setting("STORY_FILM_MAX_INR", "0")      # its old story has 15 pictures and 16 clips: dear, and not what is asked here
     setting("STORY_AHEAD_N", "1")
     st = _story(1)
     st["id"] = "ready-story-1"

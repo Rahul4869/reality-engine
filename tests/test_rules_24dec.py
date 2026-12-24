@@ -40,7 +40,7 @@ def test_what_the_form_lets_the_writer_leave_empty_is_no_answer_that_cannot_be_r
     r = raw(); r[k] = [] if k == "seeds" else {} if k == "plant" else ""; assert ST.broken(ST.faults(ST.read(r))) == []; r.pop(k); assert ST.broken(ST.faults(ST.read(r))) == []
 
 def test_what_holds_is_a_short_list():
-    assert set(ST.BROKEN) == {"json", "unsafe", "again", "length"} and set(ST.HOLD_HEAVY) == {"unsafe"} and VIEW.HOLDS == "happened"
+    assert set(ST.BROKEN) == {"json", "unsafe", "again", "length", "price"} and set(ST.HOLD_HEAVY) == {"unsafe"} and VIEW.HOLDS == "happened"
     r = raw(); r["beats"] = r["beats"] * 2; r["plant"]["pays"] = r["one_question"]["answered"] = len(r["beats"]); assert any("59.5 is the most" in x for x in ST.broken(ST.faults(ST.read(r))))
 
 def test_none_of_our_eighteen_ready_stories_is_held(monkeypatch):
