@@ -403,7 +403,7 @@
      "seconds": 3.8,
      "start": "The park path: the young man stands, arms out, stiff, duck bread stuck all over his wet MOSS-GREEN cardigan, a pigeon on each shoulder and one on his curls; behind him the flags of a small fair.",
      "end": "One more pigeon has landed on his open hand and he holds quite still.",
-     "act": "He is covered in bread, so one more pigeon lands on his hand while he stands frozen with his arms out.",
+     "act": "He is covered in bread, so one more pigeon lands on his hand while he stands frozen with his arms out, and his nose itches and twitches.",
      "camera": "from the front, whole figure",
      "hero": false,
      "figures": [
@@ -411,10 +411,10 @@
      ]
     },
     {
-     "seconds": 3.8,
+     "seconds": 4.3,
      "start": "Closer on the young man holding the gold cup, the pigeon on his curls, the mayor beside him, the photo come alive, no phone.",
-     "end": "The mayor's lips are on his cheek and a white flash fills the picture.",
-     "act": "He won first prize, so the mayor leans in and kisses his cheek while he holds the cup.",
+     "end": "After the kiss and a white flash he rubs his nose on the gold cup, eyes shut.",
+     "act": "He won first prize, so the mayor leans in and kisses his cheek; then he rubs his nose on the gold cup, eyes shut.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -424,7 +424,7 @@
      "same": 2,
      "take": "clip",
      "near": "the cup, the pigeon and the kiss",
-     "by_code": "a white flash"
+     "by_code": "a white flash at the kiss"
     }
    ],
    "sound": {

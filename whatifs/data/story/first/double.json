@@ -281,10 +281,10 @@
    ],
    "shots": [
     {
-     "seconds": 1.3,
-     "start": "The young man lies head first in the red tulip bed at the young woman's feet, both legs in the air, the grass and flowers all round.",
-     "end": "The picture has landed with a jolt and the two legs have wobbled to one side.",
-     "act": "The heavy head pulls him over, so he lands head first in the tulips and his two legs wobble.",
+     "seconds": 1.8,
+     "start": "The young man lies head first in the red tulip bed at the young woman's feet, both legs in the air, the cold rain of a lawn sprinkler falling on him, the grass and flowers all round.",
+     "end": "The picture has landed with a jolt and the two legs have wobbled and gone slack.",
+     "act": "The heavy head pulls him over, so he lands head first in the tulips and his two legs wobble, then go slack.",
      "camera": "shake, one jolt",
      "hero": false,
      "figures": [

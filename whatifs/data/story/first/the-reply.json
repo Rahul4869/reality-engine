@@ -193,8 +193,8 @@
     {
      "seconds": 3.2,
      "start": "Closer: the young man sits down on the sofa over the buzzing cushion, the phone beneath him.",
-     "end": "He holds himself very upright, his cardigan pulled straight, while the cushion has crept along the sofa under him.",
-     "act": "He sits on the buzzing cushion and pulls his cardigan straight with both hands, elbows out, chin up, while the cushion creeps along the sofa under him.",
+     "end": "He holds himself very upright, his cardigan pulled straight, then his shoulders drop; the cushion has crept along the sofa under him and lies still.",
+     "act": "He sits on the buzzing cushion and pulls his cardigan straight with both hands, elbows out, chin up, while the cushion creeps along the sofa under him, then lies still, and his shoulders drop.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -271,7 +271,7 @@
    "shots": [
     {
      "seconds": 3.4,
-     "start": "The phone again: at the top the round photo of the brother, the same black curls and a short beard; one bubble with a small waving hand; under it a small window hidden by a little gold curtain; the young man's thumb hangs over it.",
+     "start": "The phone again: at the top the round photo of the brother, the same black curls and a short beard, a small cobweb grown across it; one bubble with a small waving hand; under it a small window hidden by a little gold curtain; the young man's thumb hangs over it.",
      "end": "The thumb's shadow has moved across the gold curtain and the picture is closer to it.",
      "act": "He has typed only hello, so his thumb hangs shaking over the gold curtain.",
      "camera": "slow push",
@@ -354,7 +354,7 @@
    "shots": [
     {
      "seconds": 3.0,
-     "start": "The same phone screen, the bubble now holding one old photo: two small boys with the same black curls, arms round each other, one with a tooth missing; the young man's thumb a finger above the little gold curtain.",
+     "start": "The same phone screen, at the top the brother's round photo with its small cobweb torn, the bubble now holding one old photo: two small boys with the same black curls, arms round each other, one with a tooth missing; the young man's thumb a finger above the little gold curtain.",
      "end": "The old photo sits in the bubble and his thumb has come down and stopped just above the curtain.",
      "act": "He deletes hello, so the old photo drops into the bubble and his thumb comes down and stops.",
      "camera": "close, from the front",

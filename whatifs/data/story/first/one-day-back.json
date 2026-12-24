@@ -279,8 +279,8 @@
     {
      "seconds": 3.6,
      "start": "The grandfather, wet to the chest, kneels before the bench and ties the brown shoe in a huge double knot, tongue between his teeth; the young man looks down on the white head.",
-     "end": "He has pulled the knot tight and the young man still looks down.",
-     "act": "He saw the loose lace, so he kneels and pulls a double knot tight with both hands.",
+     "end": "He has pulled the knot tight and pushes himself up with a hand on his own knee.",
+     "act": "He saw the loose lace, so he pulls a double knot tight with both hands, shivers once, and pushes himself up with a hand on his own knee.",
      "camera": "from above, over the young man's shoulder",
      "hero": false,
      "figures": [
@@ -359,7 +359,7 @@
      ],
      "same": 6,
      "take": "picture",
-     "by_code": "day to gold evening; one second with no word"
+     "by_code": "day to gold evening; the thin gold edge of light round the grandfather slowly brightens; one second with no word"
     }
    ],
    "sound": {

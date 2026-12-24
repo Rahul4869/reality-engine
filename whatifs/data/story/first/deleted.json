@@ -201,9 +201,9 @@
    "shots": [
     {
      "seconds": 3.0,
-     "start": "Under a street lamp: the young man in pajamas and the MOSS-GREEN cardigan, one brown shoe, one ORANGE sock, in mid-leap with a paper plane in each fist; the blue flock passes high above.",
-     "end": "He has landed with both fists closed round crumpled planes.",
-     "act": "He wants them back, so he leaps under the lamp and comes down with a plane in each fist.",
+     "start": "Under a street lamp: the young man in pajamas and the MOSS-GREEN cardigan, one brown shoe, one ORANGE sock, in mid-leap, two paper planes crushed in one fist, the other hand wide open, reaching; the blue flock passes high above.",
+     "end": "He has landed, two crushed planes in one fist, the other hand still wide open, reaching up.",
+     "act": "He wants them back, so he leaps under the lamp and comes down with two planes crushed in one fist, the other hand open, reaching.",
      "camera": "low, from the side, whole figure",
      "hero": false,
      "figures": [
@@ -213,8 +213,8 @@
     {
      "seconds": 5.0,
      "start": "Closer on the young man's open hand reaching up under the street lamp.",
-     "end": "His hand has closed on nothing and comes down past a gray plane that glides away.",
-     "act": "A gray plane glides a finger above his hand, so the hand closes on nothing and comes down.",
+     "end": "His hand, still wide open, has come down slowly past a gray plane that glides away.",
+     "act": "A gray plane glides a finger above his hand, so the hand could take it, stays wide open, and comes down slowly.",
      "camera": "sink down",
      "hero": false,
      "figures": [
@@ -368,7 +368,7 @@
    "shots": [
     {
      "seconds": 2.8,
-     "start": "One unfolded sheet fills the picture like a window: left, the young woman under cinema lamps in the rain with a yellow umbrella, waiting; right, a hospital room, his mother small in a white bed, the young man on a chair holding her hand, his phone dark on his knee.",
+     "start": "One unfolded sheet fills the picture like a window: left, the young woman under cinema lamps in the rain with a yellow umbrella, waiting; right, a hospital room, his mother asleep in a white bed, her cheek on his hand so that he cannot get up, the young man on a chair beside her, his phone dark on his knee.",
      "end": "The rain on the left half is falling and she still waits under the umbrella.",
      "act": "She waited that night, so rain falls over the left half while she stands under her umbrella.",
      "camera": "still",
@@ -624,8 +624,8 @@
     {
      "seconds": 3.6,
      "start": "The blue door open, warm light over the step: the young woman, barefoot, a COBALT-BLUE coat over her nightdress, sits down beside the young man; pink planes land on his curls and on Biscuit's nose.",
-     "end": "She sits close beside him, his hands rest at the cardigan and pink planes lie on both.",
-     "act": "She comes out to him, so she sits down beside him, his hands go to his cardigan and stop, and planes land.",
+     "end": "She sits close beside him, half of her blue coat round his shoulders, his hands rest at the cardigan and pink planes lie on both.",
+     "act": "She comes out to him, so she sits down beside him and throws half of her blue coat round him, his hands go to his cardigan and stop, and planes land.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [

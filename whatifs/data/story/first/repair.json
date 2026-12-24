@@ -223,8 +223,8 @@
     {
      "seconds": 3.1,
      "start": "Rain. A small stone footbridge over a stream, broken in the middle; on the bank the young man snaps a yellow umbrella over his knee; a few people wait behind him under one coat.",
-     "end": "The umbrella is broken in two in his hands, the fallen stones are back in place and the arch is closed.",
-     "act": "He snaps his umbrella over his knee, so the fallen stones rise dripping out of the stream and the arch closes.",
+     "end": "The umbrella is broken in two in his hands, the fallen stones are back in place, the arch is closed, and he grins with rain on his glasses.",
+     "act": "He snaps his umbrella over his knee, so the fallen stones rise dripping out of the stream, the arch closes, and he blinks in the rain and grins.",
      "camera": "from the side, whole picture",
      "hero": false,
      "figures": [
@@ -401,7 +401,7 @@
    "shots": [
     {
      "seconds": 3.6,
-     "start": "Seen over an open old violin case with dark red velvet: in it an old honey-brown violin; in the lid a photo of an old man with a white moustache playing it; above the lid the young man's face looks down, both hands on the rim of the case; plain dark behind.",
+     "start": "Seen over an open old violin case with dark red velvet: in it an old honey-brown violin; in the lid a photo of an old man with a white moustache playing it; above the lid the young man's face looks down, lips parted, eyes wet, both hands on the rim of the case; plain dark behind.",
      "end": "The picture has moved in on the photo in the lid.",
      "act": "He knows what must be given, so the picture moves slowly in on the photo of the old man.",
      "camera": "slow push",
@@ -833,14 +833,15 @@
      "seconds": 3.4,
      "start": "The open violin case seen from above: the old violin whole in the red velvet, the photo of the old man with a white moustache in the lid, and above it the young man's face, in his MOSS-GREEN cardigan.",
      "end": "The picture has risen from the violin up to his face.",
-     "act": "The violin is whole again, so the picture moves slowly from it up to his face.",
+     "act": "The violin is whole again, so the picture moves slowly from it up to his face and warm light rises over it from the case.",
      "camera": "rise up slowly",
      "hero": false,
      "figures": [
       "YOU"
      ],
      "same": 6,
-     "take": "picture"
+     "take": "picture",
+     "by_code": "warm light rises from the case over his face"
     }
    ],
    "sound": {

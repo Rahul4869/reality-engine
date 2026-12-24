@@ -201,13 +201,14 @@
      "figures": [
       "LADY",
       "MAYA"
-     ]
+     ],
+     "like": 1
     },
     {
      "seconds": 2.8,
      "start": "Closer: the dark-green cherry hat in the air over the empty seat, the young woman beside it.",
-     "end": "The hat has dropped and stopped at the height of a head, on nothing.",
-     "act": "The lady runs, so her hat falls and stops in the air at the height of a head.",
+     "end": "The hat has dropped, stopped at the height of a head, on nothing, and sunk a finger.",
+     "act": "The lady runs, so her hat falls, stops in the air at the height of a head and sinks a finger as he breathes out.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -534,7 +535,7 @@
      "seconds": 2.9,
      "start": "Rain. The young woman, seen from the front, holds a yellow umbrella over a man of raindrops left only from the waist down; above him dry empty air. She smiles up at where his face would be, the ORANGE sock below.",
      "end": "The last drops have slid from his legs and nothing of the man is left but the sock.",
-     "act": "Under her umbrella no rain reaches him, so the last drops slide down and are gone while she holds it up with her right hand.",
+     "act": "Under her umbrella no rain reaches him, so the curled toes of the wet sock spread and the last drops slide down and are gone while she holds it up with her right hand.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [

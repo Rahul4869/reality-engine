@@ -179,7 +179,8 @@
      "figures": [
       "YOU",
       "LILY"
-     ]
+     ],
+     "like": 1
     },
     {
      "seconds": 2.4,
@@ -312,7 +313,8 @@
      "hero": false,
      "figures": [
       "YOU"
-     ]
+     ],
+     "like": 2
     }
    ],
    "sound": {
@@ -454,15 +456,16 @@
     {
      "seconds": 3.3,
      "start": "A road from above: his giant brown shoe on tiptoe at the roadside; its untied lace lies across the road like a barrier; small cars queue before it.",
-     "end": "The picture has moved along the lace to the first car.",
-     "act": "He tiptoes now, so the picture moves slowly along the lace past the waiting cars.",
+     "end": "The giant shoe stands on the ground, no car has hopped, and the picture has moved along the lace to the first car.",
+     "act": "He tiptoes now, so his giant shoe comes down the last bit as softly as a cat and the picture moves along the lace past the waiting cars.",
      "camera": "slow push",
      "hero": false,
      "figures": [
       "YOU"
      ],
      "take": "picture",
-     "part": "one giant brown shoe and its untied lace"
+     "part": "one giant brown shoe and its untied lace",
+     "by_code": "the giant shoe (cut-out) comes down the last bit, softly; no car hops"
     }
    ],
    "sound": {
@@ -595,7 +598,8 @@
      "figures": [
       "YOU",
       "LILY"
-     ]
+     ],
+     "like": 2
     }
    ],
    "sound": {
@@ -638,7 +642,7 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "You tiptoe her home. Not one car jumps."
+     "say": "You tiptoe her home. Where will you sleep?"
     },
     {
      "who": "LILY",

@@ -344,7 +344,7 @@
      "seconds": 3.2,
      "start": "The young man floats high above his empty chair by the lamp, legs dangling, the mother beneath him with her ladle.",
      "end": "He sits back in his chair at the table with the grey soup before him and the mother has lowered the ladle.",
-     "act": "He tells the truth about the soup, so he drops straight back into his chair with a bump.",
+     "act": "He tells the truth about the soup, so he drops straight back, sits in his chair with one jolt, and for half a second nothing moves.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
@@ -352,7 +352,8 @@
       "MOTHER"
      ],
      "same": 1,
-     "take": "back"
+     "take": "back",
+     "by_code": "the last hand's breadth: he (cut-out) comes down into the seat with one jolt"
     },
     {
      "seconds": 2.6,

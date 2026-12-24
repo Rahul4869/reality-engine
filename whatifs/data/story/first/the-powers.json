@@ -191,7 +191,7 @@
     {
      "who": "NARRATOR",
      "tone": "smile",
-     "say": "Up through the clouds. One loop, because you can."
+     "say": "Up here it's freezing. One loop, because you can."
     }
    ],
    "shots": [
@@ -554,7 +554,8 @@
      ],
      "same": 11,
      "take": "picture",
-     "near": "him sinking past the church tower"
+     "near": "him sinking past the church tower",
+     "by_code": "far below him, on one dark balcony, a second small orange light comes on"
     }
    ],
    "sound": {

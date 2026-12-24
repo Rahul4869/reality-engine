@@ -127,7 +127,8 @@
       "YOU"
      ],
      "same": 1,
-     "take": "back"
+     "take": "back",
+     "by_code": "the last hand's breadth: the cake (cut-out) rises level into his two hands"
     }
    ],
    "sound": {
@@ -206,7 +207,8 @@
       "YOU"
      ],
      "same": 3,
-     "take": "back"
+     "take": "back",
+     "by_code": "the ball (cut-out) flies the last way back from the glass to his shoe"
     }
    ],
    "sound": {
@@ -302,7 +304,7 @@
     {
      "seconds": 2.6,
      "start": "The same open blue door, the mother laughing with her head back.",
-     "end": "The laugh has run back into a polite face with closed lips.",
+     "end": "The laugh has run back to its first breath, her hand still on her chest.",
      "act": "He takes it back, so her laugh runs backwards into a polite face.",
      "camera": "close, from the front",
      "hero": false,

@@ -50,7 +50,8 @@ def test_whoever_reads_the_story_is_told_what_is_in_a_bubble_far_behind_and_worn
     line = ST.in_words(x); assert line.startswith(ST.seen(x)) and all(w in line for w in ("in the thought bubble: a dog as a king", "far behind, small: ten small dancers", "worn here: a yellow raincoat"))
     assert line in ST._plain(st); got = []; setting("STORY_RETELL_ON", "TRUE"); monkeypatch.setattr(M, "ask", lambda role, system, prompt, **k: got.append(prompt) or "five sentences"); ST.retell(st, "SHST"); assert line in got[0]
 
-def test_the_invisible_man_is_seen_once_behind_a_thin_tree_while_we_hear_what_he_never_dared():
-    st = ST.read(json.loads(ST._file("first/invisible.json"))); seen = [k for k, x in enumerate(ST.shots(st), 1) if "YOU" in x["figures"]]; x = ST.shots(st)[3]
-    assert seen == [4] and x["place"] == "PARK" and "broomstick" in x["start"] and x["figures"] == ["YOU", "MAYA"] and 4 in ST.filmed(st)
-    b = st["beats"][2]; words = b["lines"][0]["say"].split(); before = words[:words.index("you", 2)]; assert len(before) / len(words) == pytest.approx(b["shots"][0]["seconds"] / sum(y["seconds"] for y in b["shots"][:2]), abs=0.06) and b["lines"][1]["shot"] == 3
+def test_the_invisible_man_is_never_seen_only_what_lies_on_him():
+    """Version 10 (24 Dec 2026): no thin tree any more; a hat, pigeons, water and rain show where he is, and the sock is in every picture of his."""
+    st = ST.read(json.loads(ST._file("first/invisible.json"))); assert not [k for k, x in enumerate(ST.shots(st), 1) if "YOU" in x["figures"]] and ST.like(st, 3) == 1
+    assert "cherry hat in the air" in ST.shots(st)[3]["start"] and "breathes out" in ST.shots(st)[3]["act"] and "raindrops" in ST.shots(st)[10]["start"]
+
