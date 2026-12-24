@@ -17,7 +17,7 @@ PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures
         ("NARRATOR", "So you walk past Maya like this."),
         ("NARRATOR", "You hide your foot in a bin."),
         ("NARRATOR", "Then you look at Maya's."),
-        ("NARRATOR", "They point at Tom. Of course. Tom."),
+        ("NARRATOR", "They point at... Tom. Of course. Tom."),
         ("NARRATOR", "Tom leaves."),
         ("YOU", "Oh."),
         ("MAYA", "Don't. My turn.")]),
@@ -61,6 +61,14 @@ def test_every_line_is_the_papers_word_for_word_in_its_own_voice(n):
     st = tale(n); said = ST.spoken(st); rows = PAPER[n][5]; assert " ".join(l["say"] for l in said) == " ".join(t for _w, t in rows) and (st["title"], st["other_title"]) == PAPER[n][0]
     assert {w: " ".join(l["say"] for l in said if l["who"] == w) for w in {l["who"] for l in said}} == {w: " ".join(t for v, t in rows if v == w) for w in {v for v, _t in rows}} and all(o["say"] == rows[0][1] for o in st["openings"])
     assert all(next(f["voice"] for f in st["figures"] if f["id"] == l["who"]) in ST.VOICES for l in said if l["who"] != ST.NARRATOR)
+
+def test_the_shoes_open_a_second_time_in_the_same_doorway():
+    """When the first picture is not understood only the picture changes, never its act: another scene there would order a clip of a hand on a door frame that is not in the picture."""
+    st = SP._other(tale("shoes")); x = ST.shots(st)[0]; assert "door frame" in x["end"] and "frame of the open door" in x["start"] and "doorway" in x["start"] and x["start"] != ST.shots(tale("shoes"))[0]["start"]
+
+def test_four_lines_of_the_shoes_are_spoken_as_they_were_chosen_by_ear():
+    """24 Dec 2026: heard alone in several tones (the voice test); a warning, his dignity, a little hope, and the name that hurts."""
+    tone = {l["say"]: l["tone"] for l in ST.spoken(tale("shoes"))}; assert [tone[s] for s in ("And anyone can look down.", "So you walk past Maya like this.", "Then you look at Maya's.", "They point at... Tom.")] == ["calm", "calm", "soft", "breaking"]
 
 @pytest.mark.parametrize("n", TWO)
 def test_it_is_long_enough_to_be_let_out_and_no_second_of_it_is_too_full(n):
