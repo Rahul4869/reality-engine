@@ -108,3 +108,8 @@ def test_the_second_drawing_is_bought_inside_the_film_s_own_money_and_never_past
     _got, said = SP.frame_zero(film, "SHM1", str(tmp_path / "a")); assert said["status"] == "missed" and len(stranger.asked) == 2 and len([p for p in asked if p]) >= 2 and "both drawings" in said["why"]
     asked.clear(); stranger.asked.clear(); monkeypatch.setattr(SP, "rest_inr", lambda st, home=None, whole=False: 1.0 * sum(SP.StandIn("SHM2", "")._price(k) * n for k, n in (("pic_google", len(ST.pictures(st))), (SP.StandIn.CLIPS[0], len(ST.filmed(st))))))
     _got, said = SP.frame_zero(film, "SHM2", str(tmp_path / "b")); assert said["status"] == "missed" and len(stranger.asked) == 1 and asked[-1] is None      # the first try of every shot is kept free: no second one of this
+
+def test_a_sent_back_answer_that_cannot_be_read_gives_way_to_the_next_story_and_his_own_idea_stays(two):
+    two.say.update(story_writer=[other(1), "no story"], story_reader=[DULL])
+    with pytest.raises(ST.Unforgiven): ST.write("S1")
+    two.say.update(story_writer=[other(2), "no story", "no story", "no story", other(2)]); st, notes = ST.write("S2", {"id": "sun", "wish": "one percent of the sun"}); assert st["title"] == title(2) and any(n.startswith("idea: ") for n in notes)

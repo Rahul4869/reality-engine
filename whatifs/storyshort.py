@@ -1018,11 +1018,9 @@ def undull(st, found, ep, prompt, order, now):
         why = dull(st, ep)
         if not why: return st, found, [] if why == "" else ["idea: nobody asked whether it is dull"]
         if not his: _refused(st, ep, f"its idea is dull: {why}", now)
-        if turn == IDEA_BACK or not _another_fits(ep, now):
-            if his: return st, found, [f"idea: {why}"]
-            raise Unforgiven(f"the idea of a new story is dull: {why[:200]}")
-        new, bad = _draft(prompt + f"\n\nYOUR STORY '{st['title']}' ({st['power']}) CAME BACK before it was filmed: {why}. " + ("Keep what is his in it and find the side of it that everybody knows and nobody expects." if his else "Hand in ANOTHER idea: a thing everybody knows, with a side nobody expects.") + " The whole JSON object again.", ep)
-        if not new: raise Unwritten("the writer's next idea could not be read: " + bad[0][1][:160])
+        new, bad = (None, []) if turn == IDEA_BACK or not _another_fits(ep, now) else _draft(prompt + f"\n\nYOUR STORY '{st['title']}' ({st['power']}) CAME BACK before it was filmed: {why}. " + ("Keep what is his in it and find the side of it that everybody knows and nobody expects." if his else "Hand in ANOTHER idea: a thing everybody knows, with a side nobody expects.") + " The whole JSON object again.", ep)
+        if not new and his: return st, found, [f"idea: {why}"]
+        if not new: raise Unforgiven(f"the idea of a new story is dull: {why[:200]}")      # the last one, no money for another, or an answer nobody can read
         st, found = new, bad
 
 def write(ep, order=None, now=None, draft=None, patient=False):
