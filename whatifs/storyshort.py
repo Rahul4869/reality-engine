@@ -544,9 +544,10 @@ def cast():
 def rows(kind="story"): return [r for r in store().rows(TAB) if str(r.get("kind") or "") == kind]
 
 def past(ahead=False):
-    """The last PAST_N stories that were told, newest last: {id, title, well, power, text}; ahead = with those that are written and wait for their turn."""
-    out = []
-    for r in rows() + (rows("ahead") if ahead else []):
+    """The last PAST_N stories that were told, newest last: {id, title, well, power, text}; ahead = with those that are written and wait for their turn, in that turn: the first list's, then the shelf's."""
+    out = []; mine = rows(); had = {str(r.get("id")) for r in mine}
+    wait = [{**{k: st[k] for k in ("id", "title", "well", "power")}, "json": json.dumps(st)} for st in first_list() if st["id"] not in had] + rows("ahead") if ahead else []
+    for r in mine + wait:
         try: st = json.loads(r.get("json") or "{}")
         except ValueError: st = {}
         out.append({"id": r.get("id"), "title": r.get("title"), "well": r.get("well"), "power": r.get("power"), "core": st.get("core") or {}, "text": text(st) if st.get("beats") else "", "short": r.get("short_id"), "built": st.get("built", ""), "ends_with": (st["beats"][-1].get("figures") or []) if st.get("beats") else []})
@@ -715,8 +716,8 @@ def wish(now=None):
     return {"id": i, "wish": own_["premise"], "premise": own_["premise"]} if own_ and _tried(i) < IDEA_TRIES else None
 
 def open_idea():
-    """The first of his open ideas that no story told yet and that was not tried IDEA_TRIES times, as an order for the writer; None = all are told."""
-    done = set()
+    """The first of his open ideas that no story told yet, whose film does not lie ready (a paper of the first list names it in "idea") and that was not tried IDEA_TRIES times, as an order for the writer; None = all are told."""
+    done = {st["idea"] for st in first_list() if st.get("idea")}
     for r in rows() + rows("ahead"):
         try: done.add(str(json.loads(r.get("json") or "{}").get("idea") or ""))
         except (ValueError, AttributeError): pass
@@ -920,7 +921,7 @@ def first_list():
     """The stories first.json names, in their order, each a file of its own in data/story/first. One that cannot be read stops only itself, with one line."""
     out = []
     for name in json.loads(_file("first.json"))["stories"]:
-        try: x = json.loads(_file(os.path.join("first", name))); out.append(read(x) | {"id": x["id"]})
+        try: x = json.loads(_file(os.path.join("first", name))); out.append(read(x) | {"id": x["id"]} | ({"idea": x["idea"]} if x.get("idea") else {}))
         except Exception as e: log(f"the story {name} of the first list cannot be read and is passed over ({type(e).__name__}: {scrub(e)[:160]})", "WARN")
     return out
 
