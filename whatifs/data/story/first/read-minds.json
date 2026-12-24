@@ -503,6 +503,11 @@
       "what": "shoes_scuff",
       "shot": 1,
       "at": 0.3
+     },
+     {
+      "what": "chair_fall",
+      "shot": 1,
+      "at": 2.2
      }
     ]
    },

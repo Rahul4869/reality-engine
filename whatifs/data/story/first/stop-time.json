@@ -364,6 +364,11 @@
       "at": 0.2
      },
      {
+      "what": "ladder_hit",
+      "shot": 1,
+      "at": 0.7
+     },
+     {
       "what": "breath_in",
       "shot": 2,
       "at": 0.0
@@ -416,7 +421,13 @@
     "breath": "",
     "music": "out",
     "silence": 0,
-    "hits": []
+    "hits": [
+     {
+      "what": "trolley",
+      "shot": 1,
+      "at": 0.1
+     }
+    ]
    },
    "question": "Will a cake do?",
    "because": "BECAUSE the painter hangs too high for his arms, he needs something soft under him",
@@ -472,6 +483,11 @@
      },
      {
       "what": "splat",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "thud_soft",
       "shot": 1,
       "at": 0.3
      },
@@ -537,6 +553,11 @@
     "music": "out",
     "silence": 0,
     "hits": [
+     {
+      "what": "bus_horn",
+      "shot": 1,
+      "at": 0.5
+     },
      {
       "what": "tyres",
       "shot": 2,

@@ -126,7 +126,7 @@
     }
    ],
    "sound": {
-    "room": "",
+    "room": "an office behind glass",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -210,7 +210,7 @@
     }
    ],
    "sound": {
-    "room": "",
+    "room": "an office behind glass",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -345,6 +345,11 @@
       "what": "whooping",
       "shot": 1,
       "at": 0.1
+     },
+     {
+      "what": "chant",
+      "shot": 2,
+      "at": 0.3
      }
     ]
    },
