@@ -38,6 +38,7 @@ def h01(*k):
 
 # ------------------------------------------------------------------ the sellers' OWN price list, read on their pages on 24 Dec 2026 and typed here by hand. Nothing of it is read from the pipeline (its cells, its tables): only so a wrong price there can be seen
 NEW_YEAR = 1798761600                       # 1 January 2027, 00:00 UTC: Google's Flash and Flash voice double
+UNBILLED = ("meta", "modal")               # sellers of the pipeline's books that send no bill here: WhatsApp's messages, the rented machine over its free credit
 BANK, RUPEE = 92.2, 117.0                   # rupees for a dollar: what the bank says, and what his card pays with its fee and both taxes. Both stand still in this world
 CLAUDE = {"opus": (4.0, 20.0, 0.05), "sonnet": (2.0, 10.0, 0.05), "haiku": (0.10, 0.50, 0.10), "fable": (10.0, 50.0, 0.025)}      # the newest of each family: USD a million tokens in and out, a cache read as a share of in; a write is 1.25 of in for 5 minutes, 2 for an hour; a batch is half
 SEARCH = 0.01                               # one web search of Claude's

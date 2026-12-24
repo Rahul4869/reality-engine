@@ -66,7 +66,7 @@ def test_the_film_of_a_question_is_read_from_the_pipelines_own_frames(monkeypatc
 
 def _memory(tmp_path, w, **tabs):
     """A life's folder as Life.save leaves it, with a few rows."""
-    keep = {k: getattr(w, k) for k in ("tabs", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "looks", "asks")}; keep["tabs"] = {k: [list(v[0])] + [[str(r.get(c, "")) for c in v[0]] for r in v] for k, v in tabs.items()}
+    keep = {k: getattr(w, k) for k in ("tabs", "videos", "mails", "wa", "runs", "public_log", "paid", "unknown", "looks", "asks", "bill", "no_price", "machine")}; keep["tabs"] = {k: [list(v[0])] + [[str(r.get(c, "")) for c in v[0]] for r in v] for k, v in tabs.items()}
     keep.update(name="g", said="a test", days=4, breaks={}, lines=[], jobs={}, seen={}, resume=NOW - 86400, end=NOW + 3 * 86400)
     with open(tmp_path / "world.pkl", "wb") as f: pickle.dump(keep, f)
     return str(tmp_path)
@@ -136,6 +136,15 @@ def test_a_price_that_is_a_fifth_wrong_turns_the_day_red(tmp_path, share, kind):
     w = _world(tmp_path); w.paid = {"2026-12": {"claude": 20.0, "fal": 10.0}}; w.tabs["Cost_Log"] = [["ts", "episode_id", "item", "provider", "inr", "basis"], ["2026-12-26T09:00:00Z", SH, "x", "anthropic", str(30 * 117 * share), ""]]
     got = _day(_Life(w), 0, usd=140.0); assert set(got) == ({kind} if kind else set()), got
     if kind: assert "Rs 3510 billed" in got[kind][0]
+
+def test_what_the_world_never_bills_is_neither_a_hole_nor_a_cover(tmp_path):
+    """WhatsApp's messages and the rented machine over its free credit are booked by the pipeline and billed by nobody here: they make no wrong book, and they hide none."""
+    from tools import livesim_sheet as O
+    row = lambda who, inr: ["2026-12-26T09:00:00Z", SH, "x", who, str(inr), ""]; head = ["ts", "episode_id", "item", "provider", "inr", "basis"]
+    for claude, kind in ((1170, None), (900, "money")):
+        w = _world(tmp_path); w.paid = {"2026-12": {"claude": 10.0}}; w.bill = [{"t": NOW, "who": "claude", "usd": 10.0, "what": "words", "role": "x", "ep": SH}]; w.tabs["Cost_Log"] = [head, row("anthropic", claude), row("modal", 250), row("meta", 20)]
+        got = _day(_Life(w), 0, usd=140.0); assert set(got) == ({kind} if kind else set()), got
+        words = O.sheet(_memory(tmp_path, w, Cost_Log=[dict(zip(head, r)) for r in w.tabs["Cost_Log"][1:]])); assert ("were billed and stand in no book" in words) is bool(kind) and "more than was billed" not in words, words
 
 
 def test_the_banks_answer_the_worlds_own_rate(tmp_path, monkeypatch):

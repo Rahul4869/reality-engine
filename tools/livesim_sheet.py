@@ -5,7 +5,7 @@ from __future__ import annotations
 import argparse, calendar, collections, datetime as dt, json, os, pickle, re, sys
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from tools.livesim_world import RUPEE       # rupees his card pays for a dollar in the simulated world
+from tools.livesim_world import RUPEE, UNBILLED       # rupees his card pays for a dollar in the simulated world
 
 DAY = 86400.0
 FIVE = ("what", "cost", "maker", "judge", "asked")      # what must be known of every made film: which story, what it cost by seller, who drew and spoke it, the judge's word on that very file, what was asked for it
@@ -227,6 +227,7 @@ def _q14(w, F, out):
             if str(r.get("ts", "")).startswith(mk): k[BOOKED.get(r.get("provider"), r.get("provider"))] += num(r.get("inr"))
         tb, tk, cap = sum(b.values()), sum(k.values()), num((caps.get(mk) or {}).get("cap")); out.append(f"{mk}: billed Rs {tb:.2f} ({per(b)}); booked Rs {tk:.2f} ({per(k)}); cap Rs {cap:.0f}")
         if cap and max(tb, tk) > cap + 1: out.append(f"FAULT: {mk} is Rs {max(tb, tk) - cap:.0f} over its cap")
+        tk = sum(x for who, x in k.items() if who not in UNBILLED)      # these two send no bill in this world
         if pay and tb > tk * 1.01 + 10: out.append(f"FAULT: {mk}: Rs {tb - tk:.0f} were billed and stand in no book")
         if pay and tk > tb * 1.01 + 10: out.append(f"FAULT: {mk}: the books say Rs {tk - tb:.0f} more than was billed")
     day = collections.defaultdict(collections.Counter)
