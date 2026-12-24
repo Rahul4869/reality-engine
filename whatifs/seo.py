@@ -30,6 +30,7 @@ Animated "what if" stories that start with a question you've secretly asked your
 If one of them makes you smile, subscribe and tell me in the comments: what's YOUR what if?"""
 CHANNEL_KEYWORDS = '"what if" "what if stories" "animated stories" superpowers "love story" "what would you do" animation "short stories"'
 TERMS_DAYS, EVERY_D = 28, 7
+TERMS_MAX, DESC_MAX, TAGS_MAX = 5, 5000, 500
 
 def is_story(row):
     """THE ONE PLACE that says whether a Short is a story: the story road (branch desk/storyroad-23dec) writes "story:<id>" in its row's column "slate"."""
@@ -56,6 +57,41 @@ def story_words(row):
     except Exception as e: log(f"the film's own topic words were not read: {scrub(e)[:100]}", "WARN"); own = []
     return [w for w in list(dict.fromkeys(_plain(x) for x in own)) or REL.topic_words({"title": row.get("title")}, 9) if w and w not in NO_TOPIC][:3]
 
+def _term_words(t): return set(re.findall(r"[a-z0-9]+", _plain(t)))
+
+def _views(r):
+    try: return int(float(r.get("views") or 0))
+    except (ValueError, TypeError): return 0
+
+def terms_for(row, title=None, hook=None, words=None, n=TERMS_MAX):
+    """Up to n typed search terms from tab Search_Terms that fit this film, most views first.
+    A term counts only when it shares a real word (4+ letters, not a stop word) with the film's title, hook or topic words,
+    and every 4+ letter word of it stands in the film's own words or the channel's fixed words. Empty/missing tab or fault -> []."""
+    try:
+        from whatifs import release as REL
+        rows = store().rows("Search_Terms") or []
+        if not rows: return []
+        row = row or {}
+        if title is None: title = row.get("title") or ""
+        if hook is None: hook = REL._hook(row)
+        if words is None: words = story_words(row)
+        stop = REL.TOPIC_STOP | set(NO_TOPIC)
+        own = _term_words(" ".join([str(title or ""), str(hook or "")] + list(words or ())))
+        real = {w for w in own if len(w) >= 4 and w not in stop}
+        if not real: return []
+        allowed = own | _term_words(CHANNEL_KEYWORDS) | REL.TOPIC_STOP
+        out, seen = [], set()
+        for r in sorted((x for x in rows if isinstance(x, dict)), key=_views, reverse=True):
+            t = _plain(r.get("term"))
+            if not t or t in seen: continue
+            ws = {w for w in _term_words(t) if len(w) >= 4}
+            if not (ws & real) or not ws <= allowed: continue
+            seen.add(t); out.append(t)
+            if len(out) >= max(0, n): break
+        return out
+    except Exception as e:
+        log(f"the search terms were not read: {scrub(e)[:100]}", "WARN"); return []
+
 def texts(row, title, hook, two):
     """release.texts for a story: no science word, no line about a law of nature, category 24, the typed twin once."""
     from whatifs import release as REL
@@ -69,8 +105,22 @@ def texts(row, title, hook, two):
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
-    return {"youtube": {"title": title[:100], "description": "\n".join(x for x in (hook, said, two or None, "", REL.HOW, yt) if x is not None).strip(),
-                        "tags": list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX)), "category": CATEGORY},
+    desc = "\n".join(x for x in (hook, said, two or None, "", REL.HOW, yt) if x is not None).strip()
+    yt_tags = list(dict.fromkeys(t for t in tags if len(t) <= REL.TAG_MAX))
+    terms = terms_for(row, title, hook, words)
+    if terms:
+        seen = {t.lower() for t in yt_tags}
+        cost = sum(len(t) + (2 if " " in t else 0) for t in yt_tags) + max(0, len(yt_tags) - 1)
+        for t in terms:
+            add = len(t) + (2 if " " in t else 0) + (1 if yt_tags else 0)
+            if len(t) <= REL.TAG_MAX and t.lower() not in seen and cost + add <= TAGS_MAX:
+                yt_tags.append(t); seen.add(t.lower()); cost += add
+        for k in range(len(terms), 1, -1):
+            line = "People also search: " + ", ".join(terms[:k])
+            cand = (desc + "\n" + line) if desc else line
+            if len(cand) <= DESC_MAX and len(cand.encode("utf-8")) <= DESC_MAX:
+                desc = cand; break
+    return {"youtube": {"title": title[:100], "description": desc, "tags": yt_tags, "category": CATEGORY},
             "instagram": {"caption": under(row, "\n".join(x for x in (hook, said, "", title, REL.HOW, " ".join(marks(REL.LIMITS["instagram"]))) if x is not None).strip())},
             "facebook": {"description": under(row, "\n".join(x for x in (title, hook, REL.HOW, " ".join(marks(REL.LIMITS["facebook"]))) if x is not None).strip())}}
 
