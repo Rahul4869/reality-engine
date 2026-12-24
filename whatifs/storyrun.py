@@ -33,7 +33,7 @@ def look_inr():
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
-    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
+    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, leavelook as LL, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
@@ -59,6 +59,7 @@ def lines(base, shots=None, seconds=None):
          ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
     if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
+    if LL.on(): L.append(ln(LL.LINE, "one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note", 1, LL.inr(sec), "ai_writing", "", None, {"video:gem_flash": 1}))
     if S("STORY_FRAMES_ON", bool): L.append(ln("four_frames", "one cheap look at four stills of the finished film, no sound, no title: what is it about", 1, STRG.frames_inr(), "ai_writing", "", None, {"vision": 1}))
     if S("SHORT_ANSWERS_ON", bool):
         from whatifs import community as COM
