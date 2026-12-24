@@ -89,6 +89,53 @@ def end_rest(row, choice):
     set_setting("STORY_COLD_TOLD", json.dumps(dict(_told(), rested=iso()), separators=(",", ":")))
     set_setting("POSTING_RESTS_UNTIL", ""); return "posting goes on again: the Shorts that wait go out one after the other"
 
+def after_rest():
+    """Does posting rest, or has no story of ours gone public since the last rest ended?"""
+    from whatifs import ladder as LAD
+    end = parse_iso(_told().get("rested"))
+    if not end: return False
+    ours = {str(r.get("id")) for r in safe_rows("Specials") if ST.told(r)}; return not any((parse_iso(at) or end) > end for sid, at in LAD.posted_at().items() if str(sid) in ours)
+
+def after_rest_title(row):
+    """The row of a finished story about to be sent: the first one after a rest goes out under the story's other title, when it has one (_other_title). Written on its row first, so that a second try sends the same."""
+    st = dict(_stories()).get(str(row.get("id"))) if after_rest() else None; was = str(row.get("title") or "")
+    new = _other_title(st, was) if st and was == str(st.get("title") or "") else ""
+    if not new: return row
+    store().update("Specials", "id", row["id"], {"title": new}); log(f"Short {row['id']}: the first after the rest, so it goes out as '{new}', not as '{was}'", "INFO", row["id"]); return dict(row, title=new)
+
+ASKS = {2: "TRUE", 3: "FALSE", 4: "TRUE", 5: "FALSE"}      # the desk, 24 Dec 2026, a small trial: which of the new channel's films ask their viewer to subscribe (column `ask` of the film's row; "" = not in the trial)
+ASK_WORDS = 6      # two seconds of the narrator
+ASK_DAYS, ASK_TELLS = 7, 10000      # ... read from each film's seventh day on; under so many views a side its few subscribers are chance
+ASK_SAY = (f"ONE ASK, in this film only: give in the field ask_line one line of the NARRATOR of at most {ASK_WORDS} words that asks the viewer to subscribe and is a joke of THIS story: it could stand in no other film. "
+           "Name the beat at whose end he says it: near the end, never the last line that is spoken. Write it nowhere else.")
+
+def ask(slate=""):
+    """Does the story `slate` ask its viewer to subscribe: "TRUE", "FALSE", or "" when it is not in the trial? Its number = the stories made before it that go out or went out; one that failed leaves its number to the
+    next one, and a story made again keeps what it was."""
+    from whatifs import shorts2 as SH
+    rows = [r for r in safe_rows("Specials") if ST.told(r)]; was = [str(r.get("ask")).upper() for r in rows if slate and r.get("slate") == slate and str(r.get("ask")).upper() in ("TRUE", "FALSE")]
+    if was: return was[-1]
+    return ASKS.get(1 + len({r["slate"] for r in rows if r["slate"] != slate and SH._made(r) and (not SH._kept(r) or r.get("status") == SH.TRIAL_KEPT)}), "")
+
+def asked(st, slate):
+    """(what stands on the film's row, the story as it is told): with "TRUE" the story's own ask_line is spoken at the end of its beat, in the film's second half and never last. A story without a line that fits is told as it is and is not in the trial."""
+    a = ask(slate); line = st.get("ask_line") or {}; k = int(line.get("beat") or 0); beats = st["beats"]
+    if a != "TRUE" or any(l["say"] == line.get("say") for l in ST.spoken(st)): return a, st
+    if not line.get("say") or not len(beats) / 2 < k <= len(beats) or not any(b["lines"] for b in beats[k:]): log("the trial of one short ask: this film was to carry one, and its story has no line that fits; it is told without", "WARN"); return "", st
+    b = beats[k - 1]; new = {"who": ST.NARRATOR, "tone": ST._pick(line.get("tone"), ST.TONES, "", ST.TONES[0]), "say": line["say"], "spare": True, **({"shot": len(b["shots"])} if len(b["shots"]) > 1 else {})}      # spare: left out before a film would be too long
+    return a, dict(st, beats=[*beats[:k - 1], dict(b, lines=[*b["lines"], new]), *beats[k:]])
+
+def ask_said(now=None):
+    """A line of the weekly mail: the new subscribers per 1,000 views of the films that ask, beside those of the trial that do not. [] until both have a film that is ASK_DAYS old."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); at = LAD.posted_at(); read = {str(a.get("yt_id")): a for a in safe_rows("Analytics") if a.get("yt_id")}; got = {"TRUE": [], "FALSE": []}
+    for r in safe_rows("Specials"):
+        a, t, k = read.get(str(r.get("yt_id") or "")), parse_iso(at.get(r.get("id"))), str(r.get("ask")).upper()
+        if ST.told(r) and k in got and a and t and now - t >= dt.timedelta(days=ASK_DAYS) and LIFE._n(a.get("views")) > 0: got[k].append((LIFE._n(a.get("subs")), LIFE._n(a["views"])))
+    if not all(got.values()): return []
+    n = {k: sum(v for _s, v in x) for k, x in got.items()}; said = lambda k: f"{1000 * sum(s for s, _v in got[k]) / n[k]:.1f} (films: {len(got[k])}, views: {n[k]:,.0f})"
+    return [f"One short ask to subscribe, tried on two films: new subscribers per 1,000 views with it {said('TRUE')}, without it {said('FALSE')}." + (" Too few views yet to tell." if min(n.values()) < ASK_TELLS else "")]
+
 def register():
     from whatifs import notify as NT
     NT.register("posting_rest", on_answer=end_rest)
@@ -122,6 +169,9 @@ def plan(order=None):
     if r["kind"] == "passed" and n >= PASSED_N and not (order or {}).get("after"):      # a hit's follow-up keeps the hit's own feeling
         wells = tuple(dict.fromkeys(st["well"] for st in ours)); well = _turn([w for w in ST.WELLS if w not in wells] or list(ST.WELLS), [st["well"] for _s, st in told])
         return dict(NONE, well=well, wells=wells, say=f"THIS TIME take the story from the well {well}. The last {n} films ({', '.join(wells)}) passed their first test and none was carried further: write it as well as those were written, about something else that people secretly wish or dread.")
+    if after_rest():
+        opens = _turn(OPENS, [st.get("opens_as") for _s, st in told])
+        return dict(NONE, opens=opens, say=f"THE LAST {REST_N} FILMS WERE SHOWN TO ALMOST NOBODY. So this time beat 1 and all five openings are of this ONE kind: {opens}, in five different ways.")
     return NONE
 
 def missed(st, p):
@@ -131,8 +181,8 @@ def missed(st, p):
 
 def mark(st, p):
     """The story with what the plan changed on it: the next stories turn on by it, and its row says it."""
-    if not p["left"]: return st
-    return dict(st, opens_as=p["opens"], told_as=p["form"], followed=f"{st['followed']}; after {p['left']} films that were left it opens another way ({p['opens']})" + (f" and is {p['form']}" if p["form"] else ""))
+    if not p["opens"]: return st
+    return dict(st, opens_as=p["opens"], told_as=p["form"], followed=f"{st['followed']}; after {str(p['left']) + ' films that were left' if p['left'] else 'a rest'} it opens another way ({p['opens']})" + (f" and is {p['form']}" if p["form"] else ""))
 
 def _told():
     try: v = json.loads(S("STORY_COLD_TOLD") or "{}")

@@ -42,19 +42,19 @@ def walk(box, days, step_h):
 
 
 @pytest.mark.parametrize("step_h", [0.5, 6.5])
-def test_one_winner_gets_its_seven_daily_shorts(box, step_h):
+def test_one_winner_gets_its_daily_short_and_no_last_one(box, step_h):
     winner(); made = walk(box, 9, step_h)
-    assert len(made) == 6, made                                                      # with the follow-up of the first day: seven in seven days
+    assert len(made) == 8, made                                                      # one a day after the first day's; what ends them: tests/test_ow13_follow.py (24 Dec 2026)
     assert all(b - a >= 24 for a, b in zip([0.0] + made, made)), made               # never two within a day
 
 
-def test_a_second_winner_shares_the_months_count(box):
+def test_a_second_winner_gets_its_own_with_no_months_count(box):
     winner(); walk(box, 7, 0.5)
     winner("SHX", T("2027-01-20 12:00"), "another"); n = 0
     for d in range(1, 7):
         box["now"] = T("2027-01-20 12:30") + dt.timedelta(days=d)
         if PU.order_due(box["now"]): n += 1; core.store().append("Specials", [{"ts": iso(box["now"]), "id": f"PSHX{d}", "kind": "short", "format": "S2", "premise": "another", "status": "POSTED"}])
-    assert n == 1                                                                    # its own first follow-up and the one the count of 7 has left
+    assert n == 6
 
 
 def told(): return [r for r in core.store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith("push|winner_fit|")]
@@ -64,7 +64,7 @@ def test_the_count_that_fits_is_made_and_said_once(box):
     winner(); box["pays"] = 2; made = walk(box, 7, 6.5)
     assert len(made) == 2 and all(k == "push" for _, k in box["asked"])
     rows = told(); assert len(rows) == 1, rows
-    assert "3 of its 7 daily follow-up Shorts" in rows[0]["text"] and "a winner" in rows[0]["text"] and rows[0]["buttons"] == "[]"
+    assert "3 follow-up Shorts are made" in rows[0]["text"] and "a winner" in rows[0]["text"] and rows[0]["buttons"] == "[]"
 
 
 def test_an_order_the_money_refuses_never_stands_before_the_planned_shorts(box, monkeypatch):
@@ -162,9 +162,9 @@ def test_the_stop_button_stays_as_long_as_the_daily_ones_run(box, setting):
     def card(k): return next(r for r in core.store().rows("Owner_Actions") if r.get("dedupe_key") == f"breakout|yt{k}")
     def open_h(k): return round((core.parse_iso(card(k)["expires_at"]) - core.parse_iso(card(k)["created"])).total_seconds() / 3600)
     LAD.order_followup("SHW", "ytSHW", 9000, 1000, 24, FOUND)
-    assert open_h("SHW") == 9 * 24 and "on any of those days" in card("SHW")["text"] and "BREAKOUT NO SHW" in card("SHW")["buttons"]
+    assert open_h("SHW") == 24 * LAD.HIT_CARD_DAYS and "on any day ends them" in card("SHW")["text"] and "BREAKOUT NO SHW" in card("SHW")["buttons"]
     setting("PUSH_ON", "FALSE"); LAD.order_followup("SHV", "ytSHV", 9000, 1000, 24, FOUND)
-    assert open_h("SHV") == 9 * 24 and "on any of those days" in card("SHV")["text"]      # the hit join (22 Dec, BY DESIGN; was one follow-up only, 24 h): push on or off, the planned Shorts of its 7 days (2 more to catch up) tell its follow-ups
+    assert open_h("SHV") == 24 * LAD.HIT_CARD_DAYS and "on any day ends them" in card("SHV")["text"]      # push on or off: it goes on while it pulls, and hits_over takes the card away
 
 
 def test_a_hits_card_promises_no_short_while_the_scene_lock_is_shut(box, setting):

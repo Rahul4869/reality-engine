@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_posting_24dec.py tests/test_ow13_follow.py tests/test_ask_24dec.py tests/test_story_noask_24dec.py tests/test_byhand_counts_24dec.py tests/test_byhand_24dec.py tests/test_hitjoin_22dec.py tests/test_monthcount_24dec.py tests/test_stage1_pace.py tests/test_t3_winner_seven.py tests/test_hit_22dec.py tests/test_g2b_hit_23dec.py tests/test_g2b_mends_23dec.py tests/test_roles_b5.py tests/test_m_allin_tap.py tests/test_row21_24dec.py tests/test_stock_24dec.py tests/test_stage1_life.py tests/test_years_24dec.py tests/test_b_years_24dec.py"
+          - "tests/test_follow1_cold.py tests/test_ow10_cold_order.py tests/test_partb_d_release.py tests/test_patch1_publish.py tests/test_patch2_publish.py tests/test_rest_w6_cold_words.py tests/test_update_cold.py tests/test_v12_ladder.py tests/test_v12_release.py tests/test_g2b_topics_23dec.py tests/test_ow20_ourfilms.py tests/test_ow21_factafter.py tests/test_paused_learn_22dec.py tests/test_shown_24dec.py tests/test_v12_c18_f9.py tests/test_v12_f301.py tests/test_v12_learn_3.py tests/test_v12_strategy.py tests/test_v12_v4c_12.py tests/test_v12_v4c_13.py tests/test_v12_v4c_8.py tests/test_v12_v4c_9.py"
+          - "tests/test_pr2_mends_24dec.py tests/test_read69_24dec.py tests/test_follow1_question.py tests/test_second_channel_key.py tests/test_update_comment.py tests/test_story_run.py tests/test_life4_24dec.py tests/test_nolostday_24dec.py tests/test_docs_current.py tests/test_v12_drift.py tests/test_v12_owner.py tests/test_v12_b0b.py tests/test_ow24_cells.py tests/test_paper_24dec.py tests/test_closed_24dec.py tests/test_partb_words.py tests/test_third_t8.py tests/test_review1_s.py tests/test_short_fixes.py tests/test_rehearse_22dec.py tests/test_learn_trial.py tests/test_forever_silence.py tests/test_v12_pk.py tests/test_join_11dec.py tests/test_v12_repair_5.py tests/test_nofilm_24dec.py tests/test_watched_24dec.py tests/test_alarms_24dec.py tests/test_ow2_remake.py tests/test_s1f_winner_room.py tests/test_m9_public_door.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
