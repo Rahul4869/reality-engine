@@ -36,7 +36,7 @@ _MONEY_WORDS = ("credit balance", "exhausted balance", "insufficient balance", "
                 "payment required", "out of credit", "balance is too low", "balance too low")
 _KEY_WORDS = ("invalid api key", "invalid x-api-key", "api key not valid", "authentication_error", "unauthorized", "permission_denied")
 _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up.",
-           "claude": "The writing and checking move to Google's models until it is topped up.",
+           "claude": "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models.",
            "google": "No new Short is made until it is topped up: its pictures and the looks at the finished film are Google's."}
 
 def account_fault(err):
@@ -63,6 +63,7 @@ def tell_account(provider, err):
         from whatifs import notify as NT
         from whatifs.dash import RECHARGE, recharge_urls
         name = RECHARGE[provider][0]
+        if provider == "claude" and any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in NT.open_rows()): return True      # C11 (24 Dec 2026): the card of the free credit's end asks for it already
         with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {_EFFECT.get(provider, '')} Recharge {name}: {recharge_urls()[provider]}",
                                [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
                                expires_h=72, dedupe_key=f"recharge|{provider}")

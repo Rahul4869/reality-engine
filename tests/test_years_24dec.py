@@ -81,8 +81,9 @@ MONEY = ("PUSH_MONEY", "PUSH_WROTE", "PUSH_SAVED", "MONTH_CAP_OVERRIDES", "BUDGE
 
 @pytest.fixture
 def his_cells(live, setting):
-    """The cells as they stand in his Sheet: the push on since December, his Rs 20,000 tap made, 12 a month in the plan's own cell, paused until his Resume."""
-    for k, v in (("PUSH_ON", "TRUE"), ("PUSH_OFFERED", "2026-12-14 A1"), ("PUSH_WROTE", "2026-12=6400,2027-01=9000"), ("PUSH_SAVED", ""), ("MONTH_CAP_OVERRIDES", "2026-12=15203"), ("BUDGET_ALL_IN_INR", "13500"), ("GITHUB_MONTH_MOST_INR", "250"),
+    """The cells as they stand in his Sheet: the push on since December, his Rs 20,000 tap made, 12 a month in the plan's own cell, paused until his Resume. The older road: while every Short is a story no count ends a month and
+    the card asks him nothing (board row 5: tests/test_monthcount_24dec.py)."""
+    for k, v in (("STORY_ON", "FALSE"), ("PUSH_ON", "TRUE"), ("PUSH_OFFERED", "2026-12-14 A1"), ("PUSH_WROTE", "2026-12=6400,2027-01=9000"), ("PUSH_SAVED", ""), ("MONTH_CAP_OVERRIDES", "2026-12=15203"), ("BUDGET_ALL_IN_INR", "13500"), ("GITHUB_MONTH_MOST_INR", "250"),
                  ("BUDGET_FLOOR_INR", "13250"), ("BUDGET_CEILING_INR", "13250"), ("BUDGET_ALL_TAP_AT", "2026-12-20T10:00:00Z 20000"), ("SPLIT_ON", "TRUE"), ("PAUSED", "TRUE")): setting(k, v)
 
 def _resume():
@@ -350,10 +351,10 @@ def test_29_ten_in_a_row_that_were_left_take_another_well_too(live):
     from whatifs import storycold as COLD, storyshort as ST
     from tests.test_follow1_cold import film
     for i in range(9): film(f"SH{i}", 300, i=i, well=("SAVING", "LOVE")[i % 2])
-    assert not COLD.plan()["well"] and not _turns(T29); film("SH9", 300, i=9, well="LOVE")
+    assert not COLD.plan()["well"] and _turns(T29) == ["form"]; film("SH9", 300, i=9, well="LOVE")
     p = COLD.plan(); assert p["left"] == 10 and p["opens"] and p["well"] in ST.WELLS and p["well"] not in ("SAVING", "LOVE") and p["wells"] == ("LOVE", "SAVING") and f"from the well {p['well']}" in ST.ask_words()
     assert not COLD.plan({"after": "SH3"})["well"], "a hit's follow-up keeps the hit's own feeling"
-    assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
+    assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn|well"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
 
 def _long(i, views, day=1):
     core.store().append("Lifetime", [{"yt_id": f"ytL{i}", "video_key": f"L{i}", "kind": "long", "published": _z(_jan(day)), "covered": 14, "days": "[]", "sources": "{}", "marks": json.dumps({"14": [14.1, views]})}])

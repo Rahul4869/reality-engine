@@ -17,6 +17,14 @@ def _mk(t): return t.strftime("%Y-%m")
 def _prev(mk):
     y, m = int(mk[:4]), int(mk[5:7]); return f"{y - 1}-12" if m == 1 else f"{y}-{m - 1:02d}"
 
+def _days(now): return calendar.monthrange(now.year, now.month)[1]
+
+def no_count():
+    """While every Short is a story no count of films ends a month (board row 5, his items 1115 and 1146): the month's money, one film an India day and the hours between two do. SHORTS_PER_MONTH, PUSH_MONTH_SHORTS and January's
+    23 or 27 are then what the pace aims at when the money was not read (story_gap), never a lid - and a month without a count owes and carries nothing."""
+    from whatifs import storyshort as STY
+    return STY.on()
+
 def days_left(now): return calendar.monthrange(now.year, now.month)[1] - now.day + 1
 
 def carried(mk=None, now=None):
@@ -84,8 +92,10 @@ def short_terms(now, per_w, per_m, made_month, made=None, apart=None):
     file). While the cadence at its own pace (own_pace, when the cadence gives its Shorts and gap) cannot reach that count in the days left, the Shorts owed ride above the week's rate (the week and its cap
     are the cadence's own) at as many a day as the days left need - never more than OWED_DAY_MAX an India day (shorts2.cadence), each at least
     OWED_GAP_MIN_H hours after the last. HELD_WAIT_H after a held try and every money door still ask. MAKEUP_ON FALSE: the counts as given (old bytes)."""
+    if on(): turn(now)
+    if no_count(): return per_w, _days(now), None             # one a day: the most any month has
     if not on(): return per_w, per_m, None
-    turn(now); mk = _mk(now)
+    mk = _mk(now)
     per_m = _carry_m(mk, now, per_w, per_m)                   # T4 (job 26): the month's count with its carry - the same helper as month_count
     need = max(0, per_m - made_month); left = days_left(now)
     room = own_pace(now, per_w, apart, made) if made is not None and apart else int(per_w * left / 7)
@@ -94,16 +104,29 @@ def short_terms(now, per_w, per_m, made_month, made=None, apart=None):
 
 OWED_DAY_MAX = 3                 # G24 (the desk, 18 Dec): at most 3 Shorts an India day while the month owes
 OWED_GAP_MIN_H = 4               # G24b (the desk, 18 Dec): each at least 4 hours after the last (it was 7; no evidence was found for a longer gap)
-def day_most(now, count=0, made=0):
-    """The most Shorts of an India day: OWED_DAY_MAX - but while every Short is a story ONE (the desk, 24 Dec 2026). A second only in a month that counts (`count`) more films than days, on the days on which those `made` lie behind an even count."""
-    from whatifs import storyshort as STY
-    if not STY.on(): return OWED_DAY_MAX
-    days = calendar.monthrange(now.year, now.month)[1]; return 2 if count > days and made < count * now.day // days else 1
+def day_most(now):
+    """The most Shorts of an India day: OWED_DAY_MAX - but while every Short is a story ONE (the desk, 24 Dec 2026)."""
+    return 1 if no_count() else OWED_DAY_MAX
 
-def story_gap(now, left, made):
-    """The hours from the last story to the next: what is `left` of the month's count, evenly over what is left of the month since that last one."""
+def _paid_for(now):
+    """How many more films the month's money pays, asked as if the month made one a day (governor.motion_share: the live reading holds the count of the plan's own cell); not read: what is left of the pace's aim."""
+    from whatifs import governor as G, push as PU, shorts2 as SH
+    try: sh = G.motion_share(now, _days(now))
+    except Exception as e: log(f"the films the month's money pays were not read ({scrub(e)[:100]}): the pace goes by its aim", "WARN"); sh = None
+    if sh: return sh["pays"]
+    return max(0, PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[1] - SH.made_this_month(now))
+
+def story_gap(now, left, made, ready=0):
+    """The hours from the last story to the next: the films still to come, evenly over what is left of the month since that last one - as many as wait finished (`ready`) and the month's money still pays, `left` at most. When
+    neither is one the pace adds no wait of its own: the money door refuses."""
     end = dt.datetime(now.year + now.month // 12, now.month % 12 + 1, 1, tzinfo=dt.timezone.utc); last = max((t for t in made if t.strftime("%Y-%m") == _mk(now)), default=now)
-    return max(float(OWED_GAP_MIN_H), (end - last).total_seconds() / 3600 / (max(1, left) + 0.5))
+    left = min(left, ready + _paid_for(now) or left); return max(float(OWED_GAP_MIN_H), (end - last).total_seconds() / 3600 / (max(1, left) + 0.5))
+
+def due_from(last, apart):
+    """From when the next story is due, `apart` hours after the `last` one: from the first minute of the India day on which they are over, never under OWED_GAP_MIN_H after it. The clock really passes three to five times a day: a wait
+    to the hour was over an hour after a pass, the next two came in the night, and the day had no film (24 Dec 2026: 5, 8 and 5 films in three simulated lives of 14 days)."""
+    from whatifs.notify import IST
+    return max(last + dt.timedelta(hours=OWED_GAP_MIN_H), (last + dt.timedelta(hours=apart)).astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0))
 
 OWED_KIND = "owed_money"         # the card of before the open rows, row 9 (23 Dec 2026): it asked him for more money; close_old takes an open one away
 
@@ -139,7 +162,7 @@ def close_old():
 def short_left_over(mk):
     """P1 (job 26): what month mk owed and did not make - its count (month_count, with its own carry) less what was made, whatever the reason. A month
     in which the cadence never ran (not one Short of it, made or not) owes nothing: there was no channel to owe to (before the Shorts began)."""
-    if not _cadence_rows(mk) and not carried(mk)[0]: return 0
+    if no_count() or not _cadence_rows(mk) and not carried(mk)[0]: return 0
     return max(0, month_count(mk) - short_made(mk))
 
 def _carry_m(mk, now, per_w, per_m):
@@ -150,8 +173,10 @@ def _carry_m(mk, now, per_w, per_m):
 
 def month_count(mk, now=None):
     """T4 (job 26): THE count of Shorts of month mk - SHORTS_PER_MONTH, the push's count while it runs (push.terms) and its carry (P1: until made). The
-    cadence (short_terms), what the month left over (short_left_over) and the release rule's door for a kept Short read it. A past month: its last day."""
+    cadence (short_terms), what the month left over (short_left_over) and the release rule's door for a kept Short read it. A past month: its last day.
+    While every Short is a story: its days (no_count)."""
     from whatifs import push as PU
+    if no_count(): return calendar.monthrange(int(mk[:4]), int(mk[5:7]))[1]
     now = now or now_utc()
     if _mk(now) != mk: y, m = int(mk[:4]), int(mk[5:7]); now = dt.datetime(y, m, calendar.monthrange(y, m)[1], 12, tzinfo=dt.timezone.utc)
     per_w, per_m, _g = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))

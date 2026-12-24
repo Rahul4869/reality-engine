@@ -493,6 +493,9 @@ def may_start(kind, now=None, form=None):
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == "short":
+        from whatifs import unwatched as UNW
+        why_c = UNW.claude_waits(now)
+        if why_c: log(f"short: not started - {why_c}", "WARN"); return False, why_c      # C11: with its recharge card, never half made
         why_f = felt_lock()
         if why_f:
             log(f"short: not started - {why_f}", "WARN")

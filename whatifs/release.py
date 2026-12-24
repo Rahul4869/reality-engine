@@ -861,6 +861,8 @@ def _release(sid, path, cov, now):
         why = f"another film of ours went public less than {S('PUBLIC_GAP_H', float):g} h ago"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     if not any(map(_out, have.values())) and _same_day(sid, now):
         why = "one film a day: it goes out on the next"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
+    from whatifs import shown as SHOWN; may, why = (True, "") if any(map(_out, have.values())) else SHOWN.may_follow(now)      # row B8 (24 Dec 2026): the first films of a new channel wait for each other
+    if not may: st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     try: path, digest = master(row, path)
     except Unread as e:                                                             # K2 (S1): one bad moment of Drive's costs no platform: what is not out yet waits, no try is counted
         if _busy(_fresh(sid).values(), now): return _left_alone(sid, row)
@@ -1118,6 +1120,10 @@ def looked_not(sid, word=False):
     return [f for f, x in last.items() if not (x.get("status") == "PASS" or (word and judged(x))
                                                or (x.get("status") == "N/A" and str(x.get("evidence") or "").startswith(NOT_PART)))]
 
+def _by_hand(row):
+    """Row B2 (24 Dec 2026): a posted Short with no release record of its own: a person put it up (shorts2.posted_by_hand)."""
+    return row.get("status") == "POSTED" and bool(str(row.get("yt_id") or "").strip()) and not records(row.get("id"))
+
 def rule(sid, word=False):
     """LIST D (D1, D2; K13): THE RELEASE RULE, read fresh AT THE MOMENT a Short is sent, by every path that sends one (his Good or Approve, his silence,
     ready_sweep, his Post it, settle, the hand-over: all reach `_release`). '' = it may go out now; else why not, in plain words. A Short goes out
@@ -1130,6 +1136,7 @@ def rule(sid, word=False):
     if not row: return "it is not on record"
     if not str(row.get("made") or "").strip(): return "it was never made"
     if str(row.get("status") or "").startswith("HELD (his word"): return "you said Don't publish"
+    if _by_hand(row): return "it was posted by hand already"
     if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
@@ -1180,7 +1187,7 @@ def approved(sid, kept_ok=False):
     if not row: return f"{sid} not found"
     if _busy(records(sid)): return f"{sid} is approved and waits: {_left_alone(sid, row)['waiting']}"      # a tick is sending it at this moment: his tap changes nothing on its records
     from whatifs import shorts2 as SH
-    if row.get("status") == SH.TRIAL_KEPT: return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
+    if row.get("status") == SH.TRIAL_KEPT or _by_hand(row): return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
     now = now_utc(); why = rule(sid, word=kept_ok)
     if why:
         log(f"Short {sid} is not posted on a tap: {why} (the release rule, K13)", "WARN", sid)

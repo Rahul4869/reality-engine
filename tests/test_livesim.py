@@ -46,10 +46,11 @@ def test_what_must_hold_every_day_holds_in_the_short_life(life):
     assert not kinds(life, "judge"), kinds(life, "judge")            # never public without the judge's yes
     assert life["seen"]["months"]["2026-12"]["cap"] == 15203 and life["seen"]["months"]["2027-01"]["cap"] == 13250      # each month's own cap (his tap), read in that month
     # never over the month's cap, and every payment in the books - but for one: the clip the killed job had ordered and was waiting for (a clip is booked when it is there; a fault of the pipeline's, small, seen 24 Dec 2026)
-    kill = [r for r in life["runs"] if r["concl"] == "failure"]; assert len(kill) == 1, kill
-    flight = 117 * sum(p["usd"] for p in life["bill"] if p["who"] == "fal" and abs(p["t"] - kill[0]["end"]) < 1)
+    told = [b for b in kinds(life, "job") if "fal refused the job (404)" in b["why"]]      # row 4 (24 Dec 2026): the one film the life's other trouble stopped - the clip maker answers 404 - ends red and says so
+    kill = [r for r in life["runs"] if r["concl"] == "failure"]; assert len(kill) == 1 + len(told) == 2, (kill, told)
+    flight = 117 * sum(p["usd"] for p in life["bill"] if p["who"] == "fal" and abs(p["t"] - kill[-1]["end"]) < 1)
     for b in kinds(life, "money"): x = re.match(r"fal billed more than the books say \(\S+: Rs (\d+) billed, Rs (\d+) written\)$", b["what"]); assert x and int(x[1]) - int(x[2]) <= flight + 1, (b, flight)
-    assert not kinds(life, "job"), kinds(life, "job")                # no job red but the one the life itself killed
+    assert kinds(life, "job") == told, kinds(life, "job")            # no job red but the one the life itself killed and the film its dead clip maker stopped
     assert not kinds(life, "observer"), kinds(life, "observer")      # every day's figures were read
 
 

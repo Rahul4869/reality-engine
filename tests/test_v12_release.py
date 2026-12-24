@@ -43,9 +43,9 @@ def _short(monkeypatch, setting, sid, review="0", now=NOW, premise="What if the 
     _quiet(monkeypatch); _bench(premise); setting("SHORTS_REVIEW_FIRST_N", review)
     _shipped_cells(setting)                                    # K1: the same shipped cells for the files that import this helper (launch, f302, f314)
     if closed: setting("UPLOAD_CHECK_AT", core.iso())
-    with monkeypatch.context() as m:      # 24 Dec 2026: nothing is made while uploads are not proven open - in these tests YouTube shuts between the making and the sending
-        shut = LA.uploads_open; m.setattr(LA, "uploads_open", lambda *a, **k: sys._getframe(1).f_globals["__name__"] == "whatifs.shorts2" or shut(*a, **k))
-        r = SH.run(force=True, now=now, episode_id=sid); assert r["ok"], r
+    shut = LA.uploads_open; LA.uploads_open = lambda *a, **k: sys._getframe(1).f_globals["__name__"] == "whatifs.shorts2" or shut(*a, **k)      # 24 Dec 2026: nothing is made while uploads are not proven open - in these tests YouTube shuts between the making and the sending
+    try: r = SH.run(force=True, now=now, episode_id=sid); assert r["ok"], r
+    finally: LA.uploads_open = shut      # by hand: the proof's serial runner gives `monkeypatch` no `context` (tests/test_v12_floor.py)
     return r
 
 def _count(monkeypatch):

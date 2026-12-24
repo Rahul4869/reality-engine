@@ -431,6 +431,9 @@ def tick():
     try:                                                               # READ_69 (24 Dec 2026): the trial film the desk posted by hand, paused or not
         from whatifs import shorts2 as SH2; SH2.posted_by_hand()
     except Exception as x: log(f"the trial film's address was not read: {scrub(x)[:160]}", "WARN")
+    try:                                                               # row B8 (24 Dec 2026): a film that YouTube shows to nobody is found two hours after it went public, paused or not
+        from whatifs import shown as SHOWN; SHOWN.look()
+    except Exception as x: log(f"our newest films were not looked at: {scrub(x)[:160]}", "WARN")
     if S("TWO_SCREENS_ON", bool):
         try:                                                           # FINISHED BY FABLE (CA3-19, R1-113): the weekly check marked a policy finding and was cut before it told him -
             cell = S("GUARDIAN_SEEN").split("|"); late = [x for x in cell if x.startswith("untold@") and (now_utc() - (parse_iso(x[7:]) or now_utc())).total_seconds() > 45 * 60]
@@ -465,6 +468,7 @@ def tick():
             try:                                                       # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
                 from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
             except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+            from whatifs import unwatched as UNWP; UNWP.credit_end()      # C11 (24 Dec 2026): the free Claude credit's end is in the code; never raises
             try:                                                       # K12 (MEND list): a Merge card whose pull request GitHub merged or closed is closed before the docket is drawn
                 from whatifs import builds as BDS; BDS.sweep()
             except Exception as x: log(f"merge card sweep skipped: {scrub(x)}", "WARN")
@@ -560,6 +564,9 @@ def tick():
         try:                                                    # TODAY'S PRICE (24 Dec 2026): the seller's own list once a day, before the next film is counted
             from whatifs import scout as SCTP; SCTP.prices()
         except Exception as x: log(f"today's prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
+            from whatifs import unwatched as UNWB; UNWB.balances()
+        except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
@@ -658,6 +665,7 @@ def tick():
     try:                                                        # PR11 G0a: a credit line he expects is asked about on its days (cell CLAUDE_CREDIT_PENDING); G6: a lost FIX click
         from whatifs.org import finance as FINA; FINA.arrivals(); fix_sweep()
     except Exception as x: log(f"pr11 tick steps skipped: {scrub(x)}", "WARN")
+    from whatifs import unwatched as UNWE; UNWE.credit_end()      # C11 (24 Dec 2026): the free Claude credit's end is in the code; never raises
     try:                                                        # UPDATE 1 U18: the channel's own first comment under each new Short (never while paused)
         if S("SHORT_OWN_COMMENT_ON", bool): from whatifs import ladder as LADO; LADO.own_comment()
     except Exception as x: log(f"own comment skipped: {scrub(x)}", "WARN")
@@ -2558,7 +2566,7 @@ def money_check():
         name, what, url = RECHARGE[k][0], RECHARGE[k][1], urls[k]; days = 0.0 if word.get(k) == "EMPTY" else G.runway_days(prov)
         if low(k):
             due.append((days, name, what, url, f"about <b data-n='{name} credit'>{days:.0f} days</b> of credit left."))
-    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; the writing moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
+    if (msgs or due) and not advised: NT.mail("topup", "Top-up reminder", dedupe_key="topup|" + NT._india_day(), html=_recharge_html(due, msgs, "<p>If you do nothing: videos already scheduled still publish, but no new video can be made once the fal or Claude credit runs out (pictures have no free stand-in; without Claude no new story is written, only the stories that lie ready are filmed, and the checking moves to Gemini). If you switch on automatic recharge on a provider's own page, also switch on \"Automatic recharge\" in your dashboard's Money tab: these reminders then stop.</p>"))
 
 def monthly_brief():
     JOB["name"] = "brief"; st = store()

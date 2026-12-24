@@ -6,7 +6,7 @@
 # a ready film with a measured record behind it. (5) Every day the promises of CHECKS are held against the store, the videos and his messages.
 #   python tools/livesim.py --life a [--days 70] [--money before|after] [--ref <git ref>] [--out <file>] | --life all --out DUET | --life s
 from __future__ import annotations
-import argparse, calendar, collections, copy, heapq, io, json, os, re, shutil, subprocess, sys, tempfile, traceback
+import base64, argparse, calendar, collections, copy, heapq, io, json, os, re, shutil, subprocess, sys, tempfile, traceback
 import threading, queue, concurrent.futures, socket, ssl, select, signal, random, uuid, email, http.client      # their own clock is bound here, before the life's
 import time as _time
 import datetime as _dt
@@ -87,7 +87,6 @@ def CLOCK_time(): return CLOCK.now()
 TICKS = """0011 0749 1716 2344|0657 1601 2235|0325 1139 1903 2344|0628 1449 2059|0131 0940 2158|0552 1727|0131 1021 2005|0245 1212 2151|0403 1343 2236|0411 1329 2113|0233 1054 1907|0134 1030 2337|1549|1345|1627|0859 1752|0050 0855 1753 2357|0711 1632 2253|0409 1603|0456 1630|0203 1439|0537 2223|1144|0544 2157|0932|0117 1617|1257|0626 1730 2331|0328 1025 1651 2105|0025 0549 1228 1750 2149|0109 0652 1304 1732 2028 2322|0215 0840 1510 1931 2242|0157 0842 1849""".split("|")
 SPECIALS = "2212 1847 1846 1914 1917 2219 1915 1948 1940 1840".split()      # cron 14:40
 LEARNS = "1923 1524 1508 1555 1600 1936 1530 1659 1717 1629".split()         # cron 09:41
-PREPRODS = "0123 0852 1856|0202 0852 1318 2222|0823 1821".split("|")          # cron every hour at :17
 WEEKLY, MONTHLY = "1307", "1315"                                             # trends (Mondays), brief (the 1st)
 KEEPS, AHEAD = {1: "2012", 15: "2226"}, "0940"                                # Keep Alive (cron 03:00: its hours of 1 and 15 Dec 2026), Look Ahead (cron 02:40 on the 3rd: it has not run yet, the hour is a guess)
 BACKUP_MIN = 50                                                              # --backup: the watchdog's repository_dispatch, every 50 minutes (29 a day on 21 Dec 2026)
@@ -104,7 +103,7 @@ def env_of(Y, job):
     for e in [Y.get("env")] + [J_.get("env")] + [s.get("env") for s in J_.get("steps") or []]:
         for k, v in (e or {}).items():
             v = str(v)
-            if "secrets." in v or "vars." in v or "github.token" in v: out[k] = "stand-in-" + k.lower().replace("_", "-")
+            if "secrets." in v or "vars." in v or "github.token" in v: out[k] = base64.b64encode(bytes(range(32))).decode() if k == "WA_RELAY_KEY" else "stand-in-" + k.lower().replace("_", "-")
             elif "${{" not in v: out[k] = v
     return out
 
@@ -204,7 +203,6 @@ class Life:
             if self.backup:
                 for k in range(86400 // (BACKUP_MIN * 60)): self.put(t0 + 600 + k * BACKUP_MIN * 60, self.start_run, "pipeline.yml", "repository_dispatch", {})
             self.put(hm(SPECIALS[d % len(SPECIALS)]), self.start_run, "special.yml", "schedule", {}); self.put(hm(LEARNS[d % len(LEARNS)]), self.start_run, "learn.yml", "schedule", {})
-            for x in PREPRODS[d % len(PREPRODS)].split(): self.put(hm(x), self.start_run, "preprod.yml", "schedule", {})
             if D.weekday() == 0: self.put(hm(WEEKLY), self.start_run, "trends.yml", "schedule", {})
             if D.day == 1: self.put(hm(MONTHLY), self.start_run, "brief.yml", "schedule", {})
             if D.day in KEEPS: self.put(hm(KEEPS[D.day]), self.start_run, "keepalive.yml", "schedule", {})
@@ -445,7 +443,8 @@ TROUBLES = [T("mail is down", 2, 1, make=False, set={"mail": 1}), T("the Sheet i
             T("the YouTube sign-in is refused for good", 67, 0, set={"yt_dead": 1})]
 ALONE = [T("the whole Google sign-in has ended", 9, 0, set={"google_dead": 1}), T("the film judge's model gives way to a newer one", 9, 0, do=_retire("gem_pro", "pro"), set={"successor": 1}),
          T("Google's balance is not told", 9, 0, do=_untold)]      # YouTube, the Sheet, Drive and Gmail in one: after it nothing else could be seen, so it is no day of life d
-OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same three)
+NOES = [T(f"the film judge says no to one film ({i})", day, 0, set={"judge_no": {"n": 1, "films": set()}}) for i, day in enumerate((5, 10, 21, 33, 46, 60), 1)]      # the story road's ordinary losses: one film in ten or so, on known days
+OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
 
 def cells_of(special):
     """The cells a life begins with, beside what ships."""
@@ -459,7 +458,7 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          "e": {"said": "he taps Resume, and then nothing at all", "views": lambda *a: steady(200, 900)(*a), "taps": 0, "money": "before"},
          "f": {"said": "he answers every card for nine days, and from day 10 nothing", "views": lambda *a: steady(200, 900)(*a), "taps": 10},
          # the story road (24 Dec 2026): what ships since then, his Sheet with nothing helped along; everything else as life a. short_min: special.yml's own clock since that road (the older lives keep the hour they were lived with)
-         "g": {"said": "the story road: every Short is a story between people", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90},
+         "g": {"said": "the story road: every Short is a story between people", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90, "troubles": NOES},
          "h": {"said": "the story road with the free machines at work; a stranger does not understand two of the first pictures", "views": lambda *a: steady(200, 900)(*a), "story": True, "machine": True, "missed": {"read-minds": 1, "boss": 2}, "short_min": 90, "cells": {"FREE_MOTION_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
          "i": {"said": "the story road with every trouble of the brief, one at a time", "views": lambda *a: steady(200, 900)(*a), "story": True, "short_min": 90, "troubles": TROUBLES},
          "s": {"said": "the short life of the ordinary checks: two troubles", "views": lambda *a: steady(200, 900)(*a), "troubles": [T("the clip maker answers 404", 1, 1, set={"clip404": 1}), T("a job is killed in the middle of a make", 3, 0, set={"arm": ("make", "kill")})]}}

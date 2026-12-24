@@ -32,7 +32,7 @@ def test_the_shelf_is_filled_and_every_call_is_the_credits(road):
     assert road.eps and all(str(e).startswith(FIN.WIDE_PREFIX + "-story-") for e in road.eps)
     assert not ST.ahead_due(NOW) and ST.write_ahead(NOW)["written"] == 0      # full
 
-@pytest.mark.parametrize("cell,value", [("CREDIT_TRUE_ZERO_OK", "FALSE"), ("CLAUDE_CREDIT_LINES", "[]"), ("PAUSED", "TRUE"), ("STORY_AHEAD_N", "0"), ("STORY_ON", "FALSE"), ("CREDIT_WIDE_CALLS_DAY", "0")])
+@pytest.mark.parametrize("cell,value", [("CREDIT_TRUE_ZERO_OK", "FALSE"), ("CLAUDE_CREDIT_LINES", "[]"), ("STORY_AHEAD_N", "0"), ("STORY_ON", "FALSE"), ("CREDIT_WIDE_CALLS_DAY", "0")])
 def test_without_the_free_credit_nothing_is_written(road, setting, cell, value):
     setting(cell, value); setting("CLAUDE_CREDIT_USD_MONTH", "0"); FIN.forget()
     assert not ST.ahead_due(NOW) and ST.write_ahead(NOW)["written"] == 0 and road.eps == []

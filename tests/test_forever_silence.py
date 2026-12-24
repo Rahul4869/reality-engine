@@ -138,7 +138,7 @@ def test_a_slower_plan_waits_longer(live, setting):
 
 REASONS = [
     ("lock", "YouTube keeps", "Studio"), ("judge", "film judge", "Calibrate the film judge"), ("approve", "waits for your Approve", "Approve"), ("github", "GitHub", "key"),
-    ("money", "money", "1st"), ("topic", "no what-if", "what-if"), ("failed", "broke off", "WhatsApp"), ("held", "did not pass", "by itself"), ("unknown", "no single cause", "WhatsApp")]
+    ("money", "money", "1st"), ("topic", "no what-if", "what-if"), ("failed", "broke off", "dashboard"), ("held", "did not pass", "by itself"), ("unknown", "no single cause", "dashboard")]
 
 @pytest.mark.parametrize("case,word,act", REASONS)
 def test_the_reason_is_the_door_that_is_shut_in_plain_words(live, setting, monkeypatch, case, word, act):

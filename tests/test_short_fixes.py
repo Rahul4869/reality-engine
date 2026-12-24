@@ -355,7 +355,7 @@ def test_f4_skip_wait_leaves_out_the_two_time_questions_alone_and_every_other_do
     asks = [l.strip()[:90] for l in src.splitlines() if "skip_wait" in l]
     assert len(asks) == 4 and "due(now, skip_wait)" in asks[1] and "STR.run(" in asks[2] and "cadence(now, skip_wait)[0]" in asks[3], asks          # run() passes it to the two door questions and hands it to the story road, nowhere else (a pin moved BY DESIGN, 23 Dec 2026)
     from whatifs import storyrun as STR
-    asks = [l.strip()[:90] for l in __import__("inspect").getsource(STR._run).splitlines() if "skip_wait" in l]; assert len(asks) == 2 and "SH.cadence(now, skip_wait)[0]" in asks[1] and "_run(force, publish, now, episode_id, skip_wait, rehearse)" in __import__("inspect").getsource(STR.run), asks          # there it reaches the same one question
+    asks = [l.strip()[:90] for l in __import__("inspect").getsource(STR._run).splitlines() if "skip_wait" in l]; assert len(asks) == 2 and "SH.cadence(now, skip_wait)[0]" in asks[1] and "_run(force, publish, now, episode_id, skip_wait, rehearse, own)" in __import__("inspect").getsource(STR.run), asks          # there it reaches the same one question
 
 
 def test_f4_run_with_skip_wait_still_stops_at_the_upload_lock_and_the_long_slots_money(monkeypatch):

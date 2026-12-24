@@ -3,7 +3,7 @@
 # merges it once its own checks are green. Rs 0: GitHub's data calls and its free machines. It takes back repairs only - never a change of his - and never guesses over a later change of the same file.
 from __future__ import annotations
 import datetime as dt, re
-from whatifs.core import FAKE, S, env, log, now_utc, parse_iso, scrub, set_setting
+from whatifs.core import FAKE, S, env, iso, log, now_utc, parse_iso, scrub, set_setting
 
 LOOK_BACK_H = 24      # a repair merged longer ago than this is not looked at: what turned red since has another cause
 
@@ -46,7 +46,7 @@ def _find(now):
         return (n.group(1), top, c["sha"], before, log_[0]["sha"]) if _tests(c["sha"]) == "red" and _tests(before) == "green" else None
     return None
 
-def _make(n, top, sha, before, head):
+def _make(n, top, sha, before, head, why="turned the tests of main red"):
     """The pull request that puts every file of the repair back as it was; '' when a later change touched one of them."""
     from whatifs import builds as BLD
     was, bad = _files(before), _files(sha); here = bad if head == sha else _files(head); mine = sorted(p for p in {*was, *bad} if was.get(p) != bad.get(p))
@@ -55,19 +55,44 @@ def _make(n, top, sha, before, head):
     title = f"Take back #{n}: {top[:80]}"; br = f"claude/take-back-{n}"
     tree = _api("POST", "git/trees", {"base_tree": _api("GET", f"git/commits/{head}")["tree"]["sha"], "tree": entries})["sha"]
     new = _api("POST", "git/commits", {"message": title, "tree": tree, "parents": [head]})["sha"]; _api("POST", "git/refs", {"ref": "refs/heads/" + br, "sha": new})
-    pr = _api("POST", "pulls", {"title": title, "head": br, "base": "main", "body": f"The repair #{n} turned the tests of main red. Every file it touched is as it was before. Rs 0. To undo: revert this pull request."})["number"]
+    pr = _api("POST", "pulls", {"title": title, "head": br, "base": "main", "body": f"The repair #{n} {why}. Every file it touched is as it was before. Rs 0. To undo: revert this pull request."})["number"]
     if not env("GH_MERGE_TOKEN"): BLD.dispatch("checks.yml", {}, ref=br)      # GitHub starts Checks by itself only for a pull request made with a person's key
     return str(pr)
 
+def ask(n):
+    """His tap Take it back on a repair that went live by itself (builds.told_live): look makes the pull request, also while cell REPAIR_TAKE_BACK is FALSE. Returns what he reads."""
+    from whatifs import builds as BLD
+    had = (S("REPAIR_TAKEN_BACK").split("|") + ["", ""])[:2]
+    if had[0] == str(n) and had[1]: return f"the repair #{n} is already taken back by change #{had[1]}"
+    d = BLD._live(); d["back"].setdefault(str(n), iso()); BLD._live_put(d); look()
+    return f"the repair #{n} is being taken back; you get one line when it is out, or when the pipeline cannot do it"
+
+def _his(n, since, now):
+    """The pull request his tap asked for. When code cannot make it - a later change touched the same file, the repair is not found, or GitHub refused for a day - he is told, once."""
+    from whatifs import builds as BLD
+    try:
+        log_ = _api("GET", "commits?sha=main&per_page=100"); c = next((c for c in log_ if str(c["commit"]["message"]).split("\n", 1)[0].endswith(f"(#{n})")), None)
+        pr = _make(n, str(c["commit"]["message"]).split("\n", 1)[0], c["sha"], c["parents"][0]["sha"], log_[0]["sha"], "is taken back by the owner's tap") if c else ""
+    except Exception:
+        if now - (parse_iso(since) or now) < dt.timedelta(hours=LOOK_BACK_H): raise
+        pr = ""
+    d = BLD._live(); d["back"].pop(n, None); BLD._live_put(d); set_setting("REPAIR_TAKEN_BACK", f"{n}|{pr}|{'his' if pr else 'done'}")
+    if not pr: _tell(n, f"The repair #{n} could not be taken back by the pipeline itself, because a later change touched the same file or GitHub refused it: give this number to a coding assistant.")
+    return "made" if pr else "done"
+
 def look(now=None):
-    """Asked at every tick, in a pause too. REPAIR_TAKEN_BACK keeps "repair | pull request | waits or done". Never raises."""
-    if not S("REPAIR_TAKE_BACK", bool): return ""
+    """Asked at every tick, in a pause too. REPAIR_TAKEN_BACK keeps "repair | pull request | waits, his (he tapped Take it back: ask) or done". Never raises."""
     from whatifs import builds as BLD
     try:
         n, pr, st = (S("REPAIR_TAKEN_BACK").split("|") + ["", "", ""])[:3]
-        if st == "waits":
-            ok, why = BLD.merge_pr(pr, "a repair that broke the tests is taken back")
-            if ok: words = f"The repair #{n} broke the pipeline's own tests, so it was taken back by change #{pr}: every file is as it was before it."
+        his = next(iter(BLD._live()["back"].items()), None) if st not in ("waits", "his") else None
+        if his: return _his(*his, now or now_utc())
+        if not S("REPAIR_TAKE_BACK", bool) and st != "his": return ""
+        if st in ("waits", "his"):
+            ok, why = BLD.merge_pr(pr, "a repair that broke the tests is taken back" if st == "waits" else "his tap: Take it back")
+            if ok and st == "his": words = f"As you asked, the repair #{n} was taken back by change #{pr}: every file is as it was before it."
+            elif st == "his" and "pending" not in why: words = f"You asked to take the repair #{n} back, and the change #{pr} that does it could not go in ({BLD._plain(why)}): give both numbers to a coding assistant."
+            elif ok: words = f"The repair #{n} broke the pipeline's own tests, so it was taken back by change #{pr}: every file is as it was before it."
             elif "pending" in why: return "waits"
             else: words = f"The repair #{n} broke the pipeline's own tests, and the change #{pr} that takes it back could not go in ({BLD._plain(why)}): give both numbers to a coding assistant."
             set_setting("REPAIR_TAKEN_BACK", f"{n}|{pr}|done"); _tell(n, words, back=ok); return "done"

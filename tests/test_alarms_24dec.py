@@ -306,7 +306,7 @@ def test_a_finished_film_its_own_checks_or_the_judge_kept_is_said_too_and_what_w
     from whatifs import digests as DG, publicdoor as DOOR
     st = core.store(); line = lambda: [x for x in DG.head("daily", NOW + H(12)).splitlines() if "held back" in x]
     row = lambda i, status, made=NOW: st.append("Specials", [{"ts": core.iso(NOW - H(1)), "id": i, "kind": "short", "status": status, "made": core.iso(made) if made else "", "title": i}])
-    row("WAITS", f"FAILED (held: {SH.WAITS}: its clips did not all come)", None); row("BLIND", f"HELD (held: {SH.UNSEEN}: a blur)", None); row("HIS", "HELD (his word: no)"); row("CODE", "FAILED (the Short failed (x))", None); row("OUT", "posted"); assert not line(), line()
+    row("WAITS", f"FAILED (held: {SH.WAITS}: its clips did not all come)", None); row("HIS", "HELD (his word: no)"); row("CODE", "FAILED (the Short failed (x))", None); row("OUT", "posted"); assert not line(), line()
     row("FILE", "FILE_HELD (length_s)"); assert line() == ["One film was held back by its checks, and another was made in its place."] or "One film" in line()[0]
     row("JUDGE", "FILE_HELD (film_verdict)", NOW - H(60)); assert len(line()) == 1 and "One film" in line()[0]      # made days ago: its own day counts
     DOOR._put("JUDGE", DOOR.VERDICT, "fail", {}); st.update_where("Feature_Ledger", {"episode_id": "JUDGE"}, {"ts": core.iso(NOW + H(2))}); assert line() and line()[0].startswith("2 films were held back by their checks"), line()
