@@ -1,0 +1,33 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_asks_22dec.py tests/test_audit_15dec.py tests/test_dash1_figures.py tests/test_evenjan_23dec.py tests/test_face2.py tests/test_forever_silence.py tests/test_g2b_hit_23dec.py tests/test_g2b_mends_23dec.py tests/test_job23_needs.py tests/test_job23_plain_words.py tests/test_job40_linkpack.py tests/test_job53_janfit.py tests/test_job_imports.py tests/test_k2_losses.py tests/test_m3_thirteenth.py tests/test_m_allin_credit.py tests/test_m_p1_owed.py tests/test_m_p2_long_owed.py tests/test_m_p4_january.py tests/test_m_t5d_december.py tests/test_ow17_noraise.py tests/test_p1_share.py tests/test_partb_to.py tests/test_pr10_machine_time.py tests/test_rehearse_22dec.py tests/test_roles_b5.py tests/test_slate_back_22dec.py tests/test_stage1_life.py tests/test_stage1_miss.py tests/test_stage1_pace.py tests/test_third_t14.py tests/test_tools_partb_money.py tests/test_v10_future.py tests/test_v12_desk9_2.py tests/test_v12_drift.py tests/test_v12_owner.py tests/test_v12_owner_face.py tests/test_v12_rnd.py tests/test_v12_u1fix_200.py tests/test_v12_u1fix_237.py tests/test_v12_u3fix_320.py tests/test_v94b.py tests/test_years_24dec.py "
+          - "tests/s1j_kit.py tests/test_af_L7b.py tests/test_audit_15dec_makeup.py tests/test_b1b_second_look.py tests/test_c2_long_stop.py tests/test_cutmap.py tests/test_dash1_lapse.py tests/test_dash1_renew.py tests/test_desk_q1_quiet.py tests/test_duet25_mends_t9.py tests/test_duet_settled_faces.py tests/test_finish_7dec.py tests/test_finish_7dec_b.py tests/test_fm5_ffmpeg_fault.py tests/test_job2b_quiet.py tests/test_job2b_tick.py tests/test_job4b_face.py tests/test_job55_own_pair.py tests/test_join6_originality.py tests/test_joinb.py tests/test_judge_here.py tests/test_lifetime.py tests/test_livesim.py tests/test_long_l5.py tests/test_long_l6.py tests/test_long_l7.py tests/test_look_ahead.py tests/test_m28_stale_lines.py tests/test_m7_dead_ends.py tests/test_m_allin_tap.py tests/test_m_judge_ready.py tests/test_mend2_11dec.py tests/test_mend3_old_default.py tests/test_mend3_sweeps.py tests/test_mend3_tap.py tests/test_mend_11dec.py tests/test_money_screen.py tests/test_onepr_g.py tests/test_partb_d_release.py tests/test_paused_learn_22dec.py"
+          - "tests/test_pr11_growth.py tests/test_repair_hears_shorts.py tests/test_rest_w4_old_videos.py tests/test_review1_b.py tests/test_rft1_22dec.py tests/test_roles_b1.py tests/test_roles_o.py tests/test_s1e_first_films.py tests/test_second_channel_key.py tests/test_short_fixes.py tests/test_stage1_five.py tests/test_stage1_sounds.py tests/test_story_run.py tests/test_story_sound.py tests/test_story_voice.py tests/test_story_write.py tests/test_tableread.py tests/test_third_t13.py tests/test_tools_clip_sound.py tests/test_tools_v_eleven.py tests/test_tv_bad_day.py tests/test_update_notdone.py tests/test_v11_audit.py tests/test_v11_stage_a.py tests/test_v12_afb_bowner.py tests/test_v12_b10.py tests/test_v12_c18_f9.py tests/test_v12_creative.py tests/test_v12_cutdowns.py tests/test_v12_desk9_4.py tests/test_v12_desk9_7.py tests/test_v12_desk9_8.py tests/test_v12_drawn.py tests/test_v12_drawn_b.py tests/test_v12_exec.py tests/test_v12_f301.py tests/test_v12_f318.py tests/test_v12_floor.py tests/test_v12_floor_report.py tests/test_v12_hdgate.py tests/test_v12_launch.py tests/test_v12_motion.py tests/test_v12_org.py tests/test_v12_palace.py tests/test_v12_release.py tests/test_v12_repairb_2.py tests/test_v12_short.py tests/test_v12_strategy.py tests/test_v12_u1fix_236.py tests/test_v12_u1fix_239.py tests/test_v12_v4c_17.py tests/test_v810.py tests/test_v83.py tests/test_v891.py tests/test_v94a.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
