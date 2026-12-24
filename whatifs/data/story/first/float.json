@@ -171,7 +171,7 @@
       "at": 0.1
      },
      {
-      "what": "chair_scrape",
+      "what": "chair_creak",
       "shot": 1,
       "at": 0.5
      },
@@ -186,7 +186,7 @@
       "at": 0.8
      },
      {
-      "what": "splash_small",
+      "what": "plop",
       "shot": 2,
       "at": 1.6
      }
@@ -419,7 +419,7 @@
       "at": 1.0
      },
      {
-      "what": "dog_pant",
+      "what": "yap",
       "shot": 2,
       "at": 1.8
      }
@@ -790,7 +790,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "chair_scrape",
+      "what": "chair_creak",
       "shot": 1,
       "at": 0.5
      },

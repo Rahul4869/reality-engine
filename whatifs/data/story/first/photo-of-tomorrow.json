@@ -225,13 +225,7 @@
     "breath": "",
     "music": "out",
     "silence": 0,
-    "hits": [
-     {
-      "what": "clock_tick",
-      "shot": 2,
-      "at": 0.2
-     }
-    ]
+    "hits": []
    },
    "question": "What is in the black one?",
    "because": "BECAUSE two photos show strange things to come",
@@ -440,7 +434,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "pigeon_coo",
+      "what": "pigeons",
       "shot": 1,
       "at": 0.3
      },
@@ -736,13 +730,7 @@
     "breath": "",
     "music": "bed",
     "silence": 0,
-    "hits": [
-     {
-      "what": "horse_neigh",
-      "shot": 1,
-      "at": 2.4
-     }
-    ]
+    "hits": []
    },
    "question": "Would you look at it?",
    "because": "BECAUSE every midnight brings three more",

@@ -419,11 +419,6 @@
     "silence": 0,
     "hits": [
      {
-      "what": "church_bells",
-      "shot": 1,
-      "at": 0.4
-     },
-     {
       "what": "thunder_far",
       "shot": 1,
       "at": 2.0

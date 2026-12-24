@@ -222,7 +222,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "ball_kick",
+      "what": "ball_bounce",
       "shot": 1,
       "at": 0.3
      },
@@ -489,11 +489,6 @@
       "what": "breath_out",
       "shot": 1,
       "at": 0.3
-     },
-     {
-      "what": "bird_song",
-      "shot": 1,
-      "at": 0.8
      },
      {
       "what": "mum_giggle",

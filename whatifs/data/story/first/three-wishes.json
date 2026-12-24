@@ -145,7 +145,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "horse_gallop",
+      "what": "steps_run",
       "shot": 1,
       "at": 0.2
      },
@@ -153,11 +153,6 @@
       "what": "whooping",
       "shot": 1,
       "at": 1.2
-     },
-     {
-      "what": "steps_run",
-      "shot": 1,
-      "at": 2.4
      }
     ]
    },
@@ -231,11 +226,6 @@
       "what": "metal_scrape",
       "shot": 1,
       "at": 0.8
-     },
-     {
-      "what": "dog_pant",
-      "shot": 1,
-      "at": 1.8
      },
      {
       "what": "breath_in_deep",
@@ -553,11 +543,6 @@
       "what": "breath_out",
       "shot": 2,
       "at": 0.3
-     },
-     {
-      "what": "bird_song",
-      "shot": 2,
-      "at": 1.4
      }
     ]
    },

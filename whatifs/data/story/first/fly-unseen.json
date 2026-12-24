@@ -267,11 +267,6 @@
     "silence": 0,
     "hits": [
      {
-      "what": "owl",
-      "shot": 1,
-      "at": 0.4
-     },
-     {
       "what": "cloth_flap",
       "shot": 1,
       "at": 1.4
@@ -615,7 +610,7 @@
       "at": 1.2
      },
      {
-      "what": "pigeon_coo",
+      "what": "pigeons",
       "shot": 2,
       "at": 0.5
      }
@@ -865,7 +860,7 @@
       "at": 2.0
      },
      {
-      "what": "pigeon_coo",
+      "what": "pigeons",
       "shot": 2,
       "at": 3.2
      }

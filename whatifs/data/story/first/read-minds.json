@@ -171,11 +171,6 @@
       "at": 0.3
      },
      {
-      "what": "dog_pant",
-      "shot": 1,
-      "at": 1.0
-     },
-     {
       "what": "thud_soft",
       "shot": 1,
       "at": 1.8
@@ -440,11 +435,6 @@
       "at": 2.6
      },
      {
-      "what": "bus_door",
-      "shot": 2,
-      "at": 0.2
-     },
-     {
       "what": "leaves_wind",
       "shot": 2,
       "at": 1.0
@@ -659,7 +649,7 @@
     "silence": 0,
     "hits": [
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 0.2
      },
@@ -669,7 +659,7 @@
       "at": 1.6
      },
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 2.4
      }

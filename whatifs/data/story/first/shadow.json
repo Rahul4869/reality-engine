@@ -183,7 +183,7 @@
       "at": 0.2
      },
      {
-      "what": "shuffle",
+      "what": "shoes_scuff",
       "shot": 1,
       "at": 1.4
      },
@@ -360,14 +360,9 @@
     "silence": 0,
     "hits": [
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 1,
       "at": 0.2
-     },
-     {
-      "what": "steps_stone",
-      "shot": 1,
-      "at": 1.2
      },
      {
       "what": "dog_bark",
@@ -452,7 +447,7 @@
       "at": 0.4
      },
      {
-      "what": "chair_scrape",
+      "what": "chair_creak",
       "shot": 1,
       "at": 2.2
      },

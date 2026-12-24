@@ -169,14 +169,9 @@
       "at": 1.6
      },
      {
-      "what": "steps_stone",
+      "what": "road_steps",
       "shot": 2,
       "at": 0.5
-     },
-     {
-      "what": "steps_stone",
-      "shot": 2,
-      "at": 1.4
      }
     ]
    },
@@ -238,7 +233,7 @@
       "at": 0.5
      },
      {
-      "what": "truck_pass",
+      "what": "truck_by",
       "shot": 1,
       "at": 1.4
      }
@@ -326,7 +321,7 @@
       "at": 1.0
      },
      {
-      "what": "man_scream",
+      "what": "gasp_man",
       "shot": 1,
       "at": 1.5
      },
