@@ -1,5 +1,6 @@
 """STAGE 1, row 15 (23 Dec 2026): one shot whose fault stays does not lose the film. It goes on from the last frame of the clip before it, closer, moved by code; the first shot takes the story's other opening; more than
 two such shots, or two in a row, are no film. Stand-in makers and eyes only."""
+import copy
 import pytest
 from PIL import Image
 from whatifs import storypics as SP, storyshort as ST
@@ -45,12 +46,13 @@ def test_a_picture_nobody_brings_is_such_a_shot_too(road):
     st = first(); k, = _mids(st, 1); by, go = road(st, free={"gone": {("p", k)}}, paid={"gone": {("p", k)}}); assert go()["stood_in"] == [k]
 
 def test_the_first_shot_takes_the_other_opening_or_the_film_is_held(road, eye):
+    def first(): st = dict(copy.deepcopy(ST.first_list()[0]), id="invented-1"); ST.shots(st)[0].update(start="A red kettle stands on a table", act="The kettle begins to sing.", end="The kettle sings.", camera="still"); st["beats"][0]["sound"]["hits"] = []; return st      # of no list, and its first act belongs to both pictures (tests/test_hands_24dec.py)
     st = first(); st["openings"] = [{"say": "a", "screen": "", "picture": ST.shots(st)[0]["start"]}, {"say": "b", "screen": "", "picture": "A red kettle stands alone on a table in the morning"}]; spoil(eye, st, [1]); by, go = road(st); r = go()
     assert r["stood_in"] == [1] and ST.shots(st)[0]["start"] == "A red kettle stands alone on a table in the morning" and 1 not in r["by_code"] and any(x[0] == 1 and "red kettle" in x[1] for a in by[0].asked if a[0] == "pictures" for x in a[1])
     for left in ([], [{"say": "a", "screen": "", "picture": scene(first(), 1)}]):      # no other one is there
         st = first(); st["openings"] = left; spoil(eye, st, [1]); by, go = road(st)
         with pytest.raises(SP.Held, match="picture of shot 1 "): go()
-    st = first(); st["openings"] = [{"say": "b", "screen": "", "picture": "A red kettle stands alone"}]; spoil(eye, st, [1]); eye.says("A red kettle", bad("hand")); by, go = road(st)
+    st = first(); st["openings"] = [{"say": "b", "screen": "", "picture": "A blue kettle sings alone"}]; spoil(eye, st, [1]); eye.says("A blue kettle", bad("hand")); by, go = road(st)
     with pytest.raises(SP.Held, match="picture of shot 1 "): go()
 
 def test_a_person_whose_clip_stays_faulty_keeps_his_own_picture_moved_by_code(road, eye):
