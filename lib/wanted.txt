@@ -481,3 +481,16 @@ snowball|a snowball hitting a coat
 giant_step*2|one heavy giant footstep, a deep boom
 rock_grind|stones grinding against each other
 kite_paper|paper fluttering in the wind
+breath_quick*7|a person taking a quick sharp breath in
+gasp_more*7|a person gasping in surprise
+exhale*7|a person breathing out heavily
+chuckle_man*5|a young man chuckling briefly
+chuckle_woman*4|a young woman laughing softly
+breath_shaky*3|a nervous trembling breath
+relief*5|a man letting out a loud breath of relief, phew
+window_rattle*1|a window rattling in the storm
+shush*1|a person shushing
+sprinkle*1|a garden sprinkler spraying water
+blow_air*2|a person blowing hard, blowing out candles
+dog_tail*1|a dog tapping on a wooden floor
+chair_scrape_more*1|a wooden chair scraping over the floor
