@@ -332,10 +332,10 @@ def word_list(ts):
     """The reply's timestamps as [(word, start, end)]: word items or character items (a list, or ElevenLabs' characters / *_times_seconds arrays);
     the audio tags taken out. [] when there are none."""
     if not ts: return []
-    if isinstance(ts, dict):
-        a = ts.get("alignment") if isinstance(ts.get("alignment"), dict) else ts
-        items = [{"text": c, "start": s, "end": e} for c, s, e in zip(a.get("characters") or [], a.get("character_start_times_seconds") or [], a.get("character_end_times_seconds") or [])]
-    else: items = [x for x in ts if isinstance(x, dict)]
+    parts = [x["alignment"] if isinstance(x.get("alignment"), dict) else x for x in ([ts] if isinstance(ts, dict) else ts) if isinstance(x, dict)]
+    if isinstance(ts, dict) or any("characters" in x for x in parts):      # the real reply is a LIST of such pieces, one text with times that run on (24 Dec 2026)
+        items = [{"text": c, "start": s, "end": e} for x in parts for c, s, e in zip(x.get("characters") or [], x.get("character_start_times_seconds") or [], x.get("character_end_times_seconds") or [])]
+    else: items = parts
     def get(x, *ks): return next((x[k] for k in ks if x.get(k) is not None), None)
     rows = []
     for x in items:
