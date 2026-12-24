@@ -74,3 +74,17 @@ def test_a8_a_film_of_the_older_kind_and_a_pipeline_without_stories_go_as_before
     road("SHA8C", story); setting("STORY_ON", on); _opens("UC-old"); REL.settle(road.T + H); assert road.row("SHA8C")["yt_id"] and road.n["youtube"] == 1 and not cards("pipeline_stop")
 
 def test_a8_a_marked_channel_gets_its_story(road, setting): road("SHA8D"); _opens("UC-one"); setting("YT_CHANNEL_MARK", PUB.channel_print()); REL.settle(road.T + H); assert road.row("SHA8D")["yt_id"]
+
+
+# ------------------------------------------------------------------ B10: a film put up by hand keeps the next one a day away
+def _by_hand(sid, at): core.store().append(LAD.TAB, [{"id": sid, "topic": sid, "yt_id": "yt" + sid, "posted": z(at), "state": "POSTED"}])
+
+@pytest.mark.parametrize("hours, waits", [(1, True), (19, True), (21, False)])
+def test_b10_a_story_waits_a_day_after_a_film_that_was_put_up_by_hand(road, setting, hours, waits):
+    setting("PUBLIC_GAP_H", "20"); road("SHB10"); _by_hand("SHHAND", road.T - hours * H); assert REL._near("SHB10", road.T) is waits and REL._same_day("SHB10", road.T) is waits
+    setting("PUBLIC_GAP_H", "0"); assert REL._near("SHB10", road.T) is False
+
+def test_b10_it_counts_once_and_never_against_itself(road):
+    """The month's even spread counts these times: a film with a record on the release sheet and a step on the ladder is one film."""
+    t = road.T - 3 * H; _by_hand("SHA", t); _by_hand("SHB", t - D); REL._save("SHB", "youtube", t - D, state=REL.DONE, native_id="ytSHB")
+    assert sorted(REL.public_times()) == [t - D, t] and REL.public_times("SHA") == [t - D] and REL.public_times("SHB") == [t]
