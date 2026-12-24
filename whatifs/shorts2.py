@@ -223,12 +223,13 @@ def _look(r, own=""):
     try:
         known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; up = {v: (t, at) for v, t, at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known}; new = [(v, t) for v, (t, _at) in up.items()]; mine = PUB.plain(_hand_title(r)); ids = [v for v, t in new if PUB.plain(t) == mine]
         if len(ids) > 1: return "", f"{len(ids)} videos on the channel bear its title: {' and '.join(map(link, ids))}. Delete all but one, then it goes on."
-        if ids: return ids[0] if _fits(r, ids[0]) else "", ""
+        if ids: return (ids[0], "") if _fits(r, ids[0]) else ("", "" if PUB.yt_duration_s(ids[0]) else f"The video {link(ids[0])} bears its title, and YouTube has not read its length yet.")
         wait = [x for x in _rows() if x.get("status") == HAND_WAITS and x["id"] != r["id"]]; names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x in wait or _made(x) and STY.told(x))} if new else set()      # a second copy of a film that is out already is never taken for this one
-        ids = [v for v, t in new if PUB.plain(t) not in names and _fits(r, v) and (PUB.yt_read(v) or {}).get("privacy") == "private"]
+        fit = {v: (PUB.yt_read(v) or {}).get("privacy") for v, t in new if PUB.plain(t) not in names and _fits(r, v)}; ids = [v for v, p in fit.items() if p == "private"]; seen = [v for v, p in fit.items() if p == "public"]
         if len(ids) > 1: return "", f"{len(ids)} private videos are as long as this film: {' and '.join(map(link, ids))}. Give the right one the film's title, then it goes on."
         other = next((x for x in wait for v in ids if _fits(x, v) and not (up[v][1] and str(x.get("made")) > iso(up[v][1]))), None)      # a film made after the video went up is not in it
         if other: return "", f"The private video {link(ids[0])} may be this film or '{_hand_title(other)}'. Give it its film's title, then it goes on."
+        if seen and not ids: return "", f"The public video {link(seen[0])} is as long as this film. If it is this film, write its address into the film's row (tab Specials, column yt_id); if not, put this one up as private and it goes on."
         return ids[0] if ids else "", ""
     except Exception as e: log(f"Short {r['id']}: the channel was not asked whether it was posted ({scrub(e)[:120]})", "WARN", r["id"]); return "", None
 
