@@ -25,7 +25,7 @@ def test_anything_else_is_refused(said):
 
 def test_the_last_frame_comes_first_and_a_clip_that_cannot_be_turned_is_none(tmp_path):
     a = _brighter(tmp_path / "a.mp4"); (b,) = SP._back([a], 0.75, "SHST"); was, now = _light(a, 24), _light(b, 6)
-    assert was == sorted(was) and now == sorted(now, reverse=True) and now[-1] == pytest.approx(was[0], abs=3) and now[0] == pytest.approx(was[17], abs=12)      # the 0.75 s the film shows, never the clip's own last frame first
+    assert was == sorted(was) and now == sorted(now, reverse=True) and now[-1] == pytest.approx(was[0], abs=3) and now[0] == pytest.approx(was[23], abs=12)      # all of it, its end first: the clip is played faster to its 0.75 s after this (_fit), no end is lost (24 Dec 2026)
     assert "audio" not in subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type", b], capture_output=True, text=True).stdout
     p = tmp_path / "no.mp4"; p.write_bytes(b"no clip"); assert SP._back([str(p), a], 0.75, "SHST") == [b]
 
