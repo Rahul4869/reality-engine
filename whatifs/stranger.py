@@ -245,7 +245,8 @@ def frames(rec_field, path, words, ep):
 
 def first(path, st, ep):
     """FRAME ZERO of a story Short: its first picture alone, before a word is spoken, and three questions: what goes on, what can this person do, and what is odd here? Code sets the answer beside the story: "named" = it says one of the topic's
-    words, two telling words of the power and its rule, or two of what is odd in this picture; "missed" = none of that, or he cannot say what goes on; "unread" = no answer, twice: the film goes on, a silent helper stops nothing."""
+    words, two telling words of the power and its rule, or two of what is odd in this picture. Where code finds none of them and he said what goes on, one short question asks whether it is the same thing in other words (storyview.same_odd, 25 Dec 2026). "missed" = it is not, or he cannot say what goes on;
+    "unread" = no answer, twice, or nobody could say: the film goes on, a silent helper stops nothing."""
     from PIL import Image
     from whatifs import models as M, storypics as SPI, storyshort as STY
     ans, x, img = None, STY.shots(st)[0], SPI._b64(Image.open(path))
@@ -257,7 +258,10 @@ def first(path, st, ep):
     if not ans: res = {"status": "unread", "why": "nobody answered what is odd in the first picture", "answer": None}
     else:
         both = STY.own(ans["can"] + " " + ans["odd"]); ok = ans.get("on") != "" and (STY.says(st["topic_words"], ans["can"] + " " + ans["odd"]) or len(both & STY.own(st["power"] + " " + st["rule"])) > 1 or len(STY.own(ans["odd"]) & STY.own(x["start"])) > 1)
-        res = {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first picture what is odd: {ans['odd'] or ans['can'] or 'nothing, he says'}", "answer": ans}
+        if not ok and ans.get("on"):
+            from whatifs import storyview as VIEW
+            ok = VIEW.same_odd(st, ans, ep)
+        res = {"status": "unread", "why": "nobody could say whether a stranger saw what is odd in the first picture", "answer": ans} if ok is None else {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first picture what is odd: {ans['odd'] or ans['can'] or 'nothing, he says'}", "answer": ans}
     log(f"{ep}: frame zero {res['status']}", "INFO" if res["status"] == "named" else "WARN", ep); return res
 
 def record(rec_field, moment, res):

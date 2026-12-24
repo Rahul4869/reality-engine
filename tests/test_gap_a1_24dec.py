@@ -1,5 +1,4 @@
-"""GAP A, row 1 (24 Dec 2026): the free Claude credit ends on a day of its own, so the stories are written ahead on it in his pause too - the lane "story" alone, never his money, never past the day's room; each order is written three times
-and the one with the fewest faults is kept. Fake mode, a fixed clock, no keys."""
+"""GAP A, row 1 (24 Dec 2026): the free Claude credit ends on a day of its own, so the stories are written ahead on it in his pause too - the lane "story" alone, never his money, never past the day's room; each order is written once. Fake mode, a fixed clock, no keys."""
 import json, re, sys
 import pytest
 from whatifs import cli, core, models as M, preprod as PP, storyshort as ST
@@ -66,7 +65,7 @@ def test_the_floor_does_not_hold_the_stories_back_on_a_line_that_ends_within_thi
     long = [{"usd": 200, "from": "2026-12-10", "until": "2027-01-11"}]; setting("CREDIT_WINDOW_MAX_D", "40"); _open(setting, monkeypatch, long); assert FIN.wide_room(NOW, "story") == FIN.wide_room(NOW)      # 31 days left: it holds
 
 
-# ------------------------------------------------------------------ three tries an order, and the best one is kept
+# ------------------------------------------------------------------ one order is one story (25 Dec 2026: nobody chooses, so three writings of it bought nothing)
 def _tries(road, monkeypatch, *stories):
     left = list(stories)
     def write(ep, order, now, **k):
@@ -75,20 +74,18 @@ def _tries(road, monkeypatch, *stories):
         return dict(ST.read(other(x[0]))), ["a note"] * x[1]
     monkeypatch.setattr(ST, "write", write); return left
 
-def test_each_order_is_written_three_times_and_the_one_with_the_fewest_faults_is_kept_with_nobody_asked(road, setting, monkeypatch):
-    setting("STORY_AHEAD_N", "1"); left = _tries(road, monkeypatch, (1, 2), (2, 0), (3, 1)); monkeypatch.setattr(M, "ask", lambda *a, **k: pytest.fail("nobody chooses between stories")); got = ST.write_ahead(NOW)
-    assert got["written"] == 1 and left == [] and [r["title"] for r in ST.rows("ahead")] == [title(2)]
-
-def test_one_order_is_one_story_also_when_a_try_is_refused_or_the_room_ends(road, setting, monkeypatch):
-    setting("STORY_AHEAD_N", "1"); _tries(road, monkeypatch, ST.Held("again"), (2, 0), (3, 0)); assert ST.write_ahead(NOW)["written"] == 1 and len(ST.rows("ahead")) == 1
+def test_one_order_is_one_story_also_when_it_is_refused_or_the_room_ends(road, setting, monkeypatch):
+    setting("STORY_AHEAD_N", "1"); left = _tries(road, monkeypatch, ST.Held("again"), (2, 0), (3, 0)); assert ST.write_ahead(NOW)["written"] == 1 and len(ST.rows("ahead")) == 1 and len(left) == 1
     setting("STORY_AHEAD_N", "3"); left = _tries(road, monkeypatch, (4, 0), (5, 0), (6, 0)); real = FIN.wide_run; k = []
     monkeypatch.setattr(FIN, "wide_run", lambda *a: k.append(1) or (("no room", "the day's share is used") if len(k) > 1 else real(*a))); got = ST.write_ahead(NOW)
     assert got["written"] == 1 and len(left) == 2 and ST.rows("ahead")[-1]["title"] == title(4) and "no room" in got["why"]      # what was paid for is kept
 
-def test_his_idea_is_one_order_and_counted_once_when_no_try_of_it_stands(road, setting, monkeypatch):
-    monkeypatch.setattr(ST, "ideas", lambda: [{"id": "sun", "idea": "one percent of the sun"}]); setting("STORY_AHEAD_N", "1"); _tries(road, monkeypatch, ST.Held("again"), ST.Held("again")); got = ST.write_ahead(NOW)
-    assert got["written"] == 0 and "refused" in got["why"] and [r["id"] for r in ST.rows("idea")] == ["sun"]
-    _tries(road, monkeypatch, (1, 0), (2, 0), (3, 0)); ST.write_ahead(NOW); assert json.loads(ST.rows("ahead")[0]["json"])["idea"] == "sun" and ST.open_idea() is None
+def test_his_idea_is_written_once_an_order_and_each_refusal_counts(road, setting, monkeypatch):
+    monkeypatch.setattr(ST, "ideas", lambda: [{"id": "sun", "idea": "one percent of the sun"}]); setting("STORY_AHEAD_N", "1"); left = _tries(road, monkeypatch, ST.Held("again"), (1, 0), (2, 0)); assert ST.write_ahead(NOW)["written"] == 1
+    assert [r["id"] for r in ST.rows("idea")] == ["sun"] and len(left) == 1 and json.loads(ST.rows("ahead")[0]["json"])["idea"] == "sun" and ST.open_idea() is None
+
+def test_two_refused_in_a_row_end_the_round(road, setting, monkeypatch):
+    left = _tries(road, monkeypatch, ST.Held("again"), ST.Held("again"), (1, 0)); got = ST.write_ahead(NOW); assert got["written"] == 0 and "refused" in got["why"] and len(left) == 1
 
 def test_the_months_own_money_still_writes_one_story_once(road, setting, monkeypatch):
     from whatifs import storyrun as STR
