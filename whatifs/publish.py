@@ -1,6 +1,6 @@
 """Publishing: YouTube upload (scheduled, verified), thumbnail, captions, playlist, AI label; Instagram and Facebook Reels; Drive archive; Gmail notices. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, re, json, time, base64, functools, hashlib
+import os, re, json, time, base64, functools, hashlib, html as _html
 from email.mime.text import MIMEText            # v8.9.3: imported by name; the module-level email() function below would hide the `email` package
 from email.mime.multipart import MIMEMultipart
 import requests
@@ -218,7 +218,7 @@ def on_channel(title, since=None):
 
 def uploads():
     """The channel's last 50 uploads, newest first: [(id, title, when it was published)]. Raises when they cannot be read. A channel that has no film has no list either: YouTube answers 404 playlistNotFound
-    (its tracker, issue 252506302), and the first film of a new channel would wait for ever. That 404 is an empty channel only when the channel itself counts no video; it also comes by mistake (issue 581922005)."""
+    (its tracker, issue 252506302), and the first film of a new channel would wait for ever. That 404 also comes by mistake (issue 581922005): it is believed only when the channel counts no public film, and the private ones, which that count leaves out, are then searched for (search.list forMine)."""
     if FAKE: return _fake_uploads()
     def ask(what, **q):
         r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
@@ -226,7 +226,11 @@ def uploads():
         if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
         return r.json().get("items") or []
     none = False; ch = ask("channels", part="contentDetails,statistics", mine="true")[0]; pl = ch["contentDetails"]["relatedPlaylists"]["uploads"]; none = str((ch.get("statistics") or {}).get("videoCount")) == "0"
-    return [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)]
+    got = ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)
+    if none and not got:
+        _yt_count("search", "search")
+        return [(i["id"]["videoId"], _html.unescape(str(i["snippet"].get("title") or "")), i["snippet"].get("publishedAt")) for i in ask("search", part="snippet", forMine="true", type="video", order="date", maxResults=50)]
+    return [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in got]
 
 def unheld(title, since=None):
     """`on_channel` with the time it was published: (id, time or None), ("", None) = none."""
