@@ -34,3 +34,7 @@ def test_no_ceiling_no_price(setting):
 
 def test_of_our_own_only_the_shoes_are_dear_and_most_of_theirs_is_paid(shipped):
     assert [st["id"] for st in SHIPPED() if [1 for c, _t in ST.faults(st) if c == "price"]] == ["shoes"]
+
+def test_a_shelf_story_with_paid_pictures_is_finished_though_prices_rose(shipped):
+    st = dict(_dear(copy.deepcopy(SHIPPED()[1])), id="SHA20261224"); assert ST._late(st, [])      # nothing of it is paid: it stays on the shelf
+    ST.store().append(ST.TAB, [{"ts": "2026-12-24T06:00:00Z", "kind": "paid", "id": "SHA20261224|paid", "short_id": "SH202612240600", "json": "{}"}]); assert not ST._late(st, [])      # what is still missing is asked by the run itself, which knows what is paid
