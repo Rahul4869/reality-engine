@@ -632,10 +632,23 @@ def back(st, wd):
     if row and not fid: return      # its film was made
     try: new = next(iter(MASK._in_store(_archive(name))), "")
     except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); new = ""
+    if new and fid and new != fid and (b := _pieces(fid, wd)) is not None and not b <= (_pieces(new, wd) or set()): new = ""      # a newer one that holds less, or does not open, never wins over the fuller one
     for f in dict.fromkeys(x for x in (new, fid) if x):      # the newest first: when the Sheet did not answer while the clips were kept, its row still names the archive without them
         if not _unpacked(f, wd): continue
         if f != fid: _paid_row(name, f); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
         return
+
+def _pieces(fid, wd):
+    """What the archive `fid` holds: its pictures, clips and sheets. None = it is gone or does not open."""
+    import zipfile
+    from whatifs import publish as PUB
+    z = os.path.join(wd, "look.zip")
+    try:
+        PUB.drive_download(fid, z)
+        with zipfile.ZipFile(z) as f: d = json.loads(f.read(BACK)); return {(w, k) for w in ("pictures", "clips") for k in d[w]} | {n for n in f.namelist() if n.startswith("sheet_")}
+    except Exception as e: log(f"an archive of paid pictures was not read ({scrub(e)[:120]})", "WARN"); return None
+    finally:
+        if os.path.exists(z): os.remove(z)
 
 def _unpacked(fid, wd):
     """The archive `fid` on this job's disk: True when it is."""
