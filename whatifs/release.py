@@ -858,7 +858,11 @@ def _release(sid, path, cov, now):
     if not any(map(_out, have.values())):                                           # 24 Dec 2026, A SHEET PUT BACK to an older copy of itself does not know what went out since: the channel is asked before the first send (two quota units a film)
         try: _look_for(row, have.get("youtube") or {}, now)
         except Exception as e:
-            log(f"Short {sid} waits: YouTube could not be asked whether it is on the channel already ({scrub(e)[:160]})", "WARN", sid)
+            from whatifs import core as C, preflight as PF
+            log(f"Short {sid} waits: YouTube could not be asked whether it is on the channel already ({scrub(e)[:160]})", "WARN", sid); rec = have.get("youtube") or {}
+            if isinstance(e, C.GoogleSignInDead): PF.signin_dead(e)                 # told by whoever meets it first
+            if rec.get("state") not in FINAL: _save(sid, "youtube", now, state=RETRY, note=f"waiting: {scrub(e)[:200]}")      # no try is counted; `shut_out` counts it: two such films hold the next one back and are told
+            st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (YouTube could not be asked)"})
             return {"id": sid, "waiting": "YouTube could not be asked whether it is on the channel already; it is asked again by itself", "states": {}, "yt_id": str(row.get("yt_id") or "")}
         have = {r["platform"]: r for r in records(sid)}
         if _out(have.get("youtube")):

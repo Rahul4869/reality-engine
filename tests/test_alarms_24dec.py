@@ -296,7 +296,18 @@ def test_when_the_channel_cannot_be_asked_a_film_waits_and_loses_no_try(monkeypa
     monkeypatch.setattr(PUB, "on_channel", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("YouTube playlistItems 503")))
     for m in (5, 65, 130, 200): REL.settle(_clock(monkeypatch, m))
     assert sent == dict.fromkeys(ONCE, 0) and not int(float(_recs("SHPUT2")["youtube"].get("tries") or 0)) and _recs("SHPUT2")["youtube"]["state"] not in REL.FINAL
+    assert REL.shut_out(T + dt.timedelta(minutes=200)) == ["SHPUT2"]      # it counts as a film YouTube does not take: two of them hold the next one back, and he is told after a day
     monkeypatch.setattr(PUB, "on_channel", real); REL.settle(_clock(monkeypatch, 260)); assert sent == ONCE
+
+def test_an_ended_sign_in_met_by_that_question_is_told_at_once(monkeypatch, setting, sent, his):
+    """The life of 24 Dec 2026 with a dead sign-in: two films waited three days and no word came, because the new question stood before the door that tells him."""
+    from tests.test_fm1_one_sender import _clock
+    from tests.test_m9_public_door import _made
+    from tests.test_v12_release import NOW as T
+    from whatifs import publicdoor as DOOR
+    DOOR.record("SHPUT3", "pass", {"marks": [5]}, _made(monkeypatch, setting, "SHPUT3"), "j1"); REL.queue("SHPUT3", T); e = core.GoogleSignInDead("invalid_grant"); e.kind = "yt"
+    monkeypatch.setattr(PUB, "on_channel", lambda *a, **k: (_ for _ in ()).throw(e)); REL.settle(_clock(monkeypatch, 5))
+    assert [c["dedupe_key"] for c in CARDS("pipeline_stop")] == ["pipeline_stop|yt_signin"] and len(his.pushes) == 1 and sent == dict.fromkeys(ONCE, 0)
 
 def test_a_story_told_since_the_copy_was_made_is_not_paid_a_second_time_and_the_next_one_is_told(quick, monkeypatch):
     old = _copy(); a, b = ST.first_list()[:2]; assert go()["title"] == a["title"]; paid = [d for d in quick if d[0] == "pictures"]
