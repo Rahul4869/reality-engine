@@ -67,3 +67,22 @@ def check_spend(cmd, now=None):
         if less: _say_once(f"In your Sheet, tab Cost_Log, this month's costs were made smaller by Rs {less:,.0f}. Your figures stay as you typed them; the monthly stop still goes by the larger sum, because that is what was paid.",
                            f"spend_lowered|{cell}", "the stop goes by the larger sum")
     except Exception as e: log(f"the month's cost rows were not compared with the ones kept outside the Sheet: {scrub(e)[:160]}", "WARN")
+
+
+# ------------------------------------------------------------------ BOARD row 17b: what we count beside what the seller says
+GAP, GAP_USD = 0.10, 1.0        # told from more than a tenth apart, and never for less than a dollar
+
+def balances(now=None):
+    """Once a day: the counted balance beside the seller's own, where the seller tells it to a program: fal (scout.fal_balance). Claude and Google tell it on their pages alone. A gap above GAP is told once a month at most,
+    with the step that sets the count right; its line leaves when the two agree again."""
+    from whatifs import dash as D, governor as G, notify as NT, scout as SC
+    now = now or now_utc(); day = now.strftime("%Y-%m-%d")
+    if S("BALANCE_READ_AT") == day or not core.env("FAL_KEY"): return ""
+    set_setting("BALANCE_READ_AT", day); ours = G._balance("fal"); theirs = SC.fal_balance() if ours is not None else None
+    if theirs is None: return ""
+    key = f"balance_gap|fal|{day[:7]}"; apart = abs(ours - theirs)
+    if apart <= max(GAP_USD, GAP * abs(theirs)): NT.close_key("balance_gap|fal|", "the count and the seller's own balance agree again", prefix=True); return ""
+    log(f"fal says USD {theirs:.2f} is left, the count says USD {ours:.2f}", "WARN", public="a counted balance is more than a tenth away from the seller's own")
+    if any(str(r.get("dedupe_key") or "") == key for r in store().rows("Owner_Actions")): return ""
+    return NT.send("advice", f"fal's own account says USD {theirs:,.2f} is left; the pipeline counted USD {max(0.0, ours):,.2f}. To set the count right: your dashboard, tab Money, fal, tap I have recharged and type {theirs:.2f}. No money moves by that.",
+                   tier="now", default="the pipeline goes on with its own count", dedupe_key=key)

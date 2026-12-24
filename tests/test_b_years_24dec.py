@@ -270,3 +270,37 @@ def test_with_nothing_outside_to_compare_with_the_work_goes_on_and_it_is_said_on
 def test_a_store_that_does_not_answer_says_nothing_while_the_sheet_is_fresh(job, setting):
     setting("TWO_SCREENS_ON", "TRUE"); job(T0, fal=100); job.kv.get = lambda key: None
     assert job(T0 + H)[1] and job(T0 + 20 * H)[1] and not _cards() and not _restored()
+
+
+# ------------------------------------------------------------------ BOARD row 17b: the counted balance beside the seller's own
+@pytest.fixture
+def fal(setting, monkeypatch):
+    """fal's own answer as its page shows it (https://fal.ai/docs/platform-apis/v1/account/billing); left[0] = the dollars, or the error it gives."""
+    from whatifs import scout as SC
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("USD_INR", "100"), ("FAL_FUNDED_USD", "50")): setting(k, v)
+    monkeypatch.setenv("FAL_KEY", "the-key"); left, asked = [50.0, "USD"], []
+    def get(url, params=None, headers=None, **k):
+        asked.append((url, params, headers))
+        if isinstance(left[0], Exception): raise left[0]
+        return {"username": "a-team", "credits": {"current_balance": left[0], "currency": left[1]}}
+    monkeypatch.setattr(SC, "_get", get); return left, asked
+
+
+def _look(day):
+    from whatifs import unwatched as UNW
+    with _at(T0 + day * DAY): return UNW.balances()
+
+
+def test_a_balance_more_than_a_tenth_away_from_fals_own_is_told_once(fal):
+    left, asked = fal; left[0] = 46.0
+    _look(0); _look(0); assert not _cards() and len(asked) == 1, "8 percent apart is no news; asked once a day"
+    assert asked[0] == ("https://api.fal.ai/v1/account/billing", {"expand": "credits"}, {"Authorization": "Key the-key"})
+    left[0] = 30.0; _look(1)
+    c, = _cards("advice"); assert "USD 30.00" in c["text"] and "USD 50.00" in c["text"] and "I have recharged" in c["text"] and c["text"].isascii()
+    left[0] = 20.0; _look(2); assert len(_cards("advice", ("OPEN", "QUEUED", "ANSWERED", "CLOSED"))) == 1
+    D.funded("fal", "20"); _look(3); assert not _cards("advice"), "he set the count right: the line leaves"
+
+
+@pytest.mark.parametrize("answer", [(RuntimeError("403 authorization_error"), "USD"), (30.0, "EUR"), (float("nan"), "USD"), (None, "USD")])
+def test_an_answer_that_is_no_balance_says_nothing(fal, answer):
+    fal[0][:] = answer; _look(0); assert len(fal[1]) == 1 and not _cards()

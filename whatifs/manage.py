@@ -560,6 +560,9 @@ def tick():
         try:                                                    # TODAY'S PRICE (24 Dec 2026): the seller's own list once a day, before the next film is counted
             from whatifs import scout as SCTP; SCTP.prices()
         except Exception as x: log(f"today's prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
+            from whatifs import unwatched as UNWB; UNWB.balances()
+        except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
         try:                                                    # v11 (K159): start a standalone Short when one is due (one dispatch per 50 min at most)
             from whatifs import shorts2 as SH2
             last = parse_iso(S("SHORTS_LAST_DISPATCH"))
