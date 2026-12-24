@@ -51,7 +51,7 @@ FIRST_S = 1.0                  # a first shot shorter than this is a note: nobod
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 CORE = ("want", "choice", "cost", "ending")      # the story in four short lines (24 Dec 2026): no new one shares three of them with the last eight (again), and a viewer of the finished film is asked for all four (storyview)
 FACT_KEYS, MAY_KEYS = ("title", "moment", "well", "power", "rule"), ("sign", "why_twice")      # what a story must say, and what it says when it has it: the form allows both to stay empty
-BROKEN = ("json", "unsafe", "again", "length")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, or it cannot be told inside LEN_S. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
+BROKEN = ("json", "unsafe", "again", "length", "price")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, it cannot be told inside LEN_S, or one film's money does not carry it. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
 UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab\w*|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
 _STOP = set("the and you your yours she her hers him his they them their has had have was were are its for from with into onto over under out off this that these those one two who whom what when where why how "
             "not but all any own very again still now then than there here only more most same another other others some every each both beside behind before after across around through down about".split())
@@ -452,6 +452,8 @@ def faults(st, past=()):
     act = [f["id"] for f in st["figures"] if not f.get("animal") and (any(l["who"] == f["id"] for l in spoken(st)) or sum(f["id"] in b["figures"] for b in beats) > 1)]      # who only passes by does not count
     if len(act) > FIGURES: add("figures", f"{len(act)} figures act; {FIGURES} are easier to follow")
     if nc > c_: add("clips", f"{nc} shots are clips of their own; {c_} are planned for ({prices()}): keep each one that makes the film better, and else let one take an earlier clip (take: on, again, back, held), be a picture the camera moves (take: picture), or show a thing (figures [])")
+    from whatifs import storyrun as RUN
+    if over := RUN.dear(np, nc): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     much = [w for w in who if w not in (NARRATOR, st["figures"][0]["id"]) and sum(l["who"] == w for l in spoken(st)) > 2] if len(who) > 4 else []
     if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two short lines at the most" + (f": {', '.join(much)} says more" if much else ""))

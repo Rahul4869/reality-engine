@@ -72,11 +72,20 @@ BEFORE = ("writing", "story_director", "second_words", "second_reader", "story_d
 def carried():
     """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people
     too. None = no ceiling. The writer is told: a story past it is written and spoken, and then not begun."""
-    from whatifs import governor as G, looks as LK
-    most = S("STORY_FILM_MAX_INR", float)
-    if most <= 0: return None
-    have = most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in BEFORE)
-    return max(0.0, have / (1 + AGAIN) - MEAN["people"] * LK.plan_usd() * S("USD_INR", float))
+    from whatifs import looks as LK
+    have = _leaves(); return None if have is None else max(0.0, have / (1 + AGAIN) - MEAN["people"] * LK.plan_usd() * S("USD_INR", float))
+
+def _leaves():
+    from whatifs import governor as G
+    most = S("STORY_FILM_MAX_INR", float); return None if most <= 0 else most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in BEFORE)
+
+def dear(p, c):
+    """By how many rupees p new pictures and c clips are past what the ceiling of one film leaves for them, by the sum _run makes before the first is paid; 0 = they fit, or no ceiling stands. Asked before a word is spoken:
+    a practice life paid Rs 86 to 96 for the words and voices of each story that was then too dear (24 Dec 2026)."""
+    have = _leaves()
+    if have is None: return 0.0
+    shots = [{"src": "picture" if i < p else "", "type": "clip" if i < c else "still"} for i in range(max(p, c))]
+    return max(0.0, sum(x["inr"] for x in lines([], shots=shots) if x["stage"] == "visuals") - max(0.0, have))
 
 
 # ------------------------------------------------------------------ the plan and the film
