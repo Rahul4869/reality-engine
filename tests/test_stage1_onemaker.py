@@ -46,7 +46,7 @@ def test_the_plan_of_the_film_says_who_makes_it(quick, cloud, monkeypatch, tmp_p
     cloud.on(meter=1.0); assert SP.free("SHONE8", str(tmp_path)) is True; cloud.on(meter=27.0); assert SP.free("SHONE8", str(tmp_path)) is True and SP.free("SHONE9", str(tmp_path)) is False
     from whatifs import costguard as CG
     seen = []; real = CG.lines; monkeypatch.setattr(CG, "lines", lambda kind, **k: (seen.append(k.get("shots")), real(kind, **k))[1]); monkeypatch.setattr(SP, "free", lambda ep, wd: True)
-    monkeypatch.setattr(SP, "rest_inr", lambda *a: 0.0); assert go()["ok"]      # what the bought makers would take for the rest is another count, always at the bought price
+    rest = SP.rest_inr; monkeypatch.setattr(SP, "rest_inr", lambda *a: (rest(*a), seen.pop())[0]); assert go()["ok"]      # what the bought makers would take for the rest is another count, always at the bought price
     own = [x for x in seen if x]; assert own and all(s["free"] is True for x in own for s in x)
 
 def test_the_made_film_is_held_against_the_plan_it_was_begun_with(quick, monkeypatch):
