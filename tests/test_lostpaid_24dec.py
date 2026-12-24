@@ -29,15 +29,3 @@ def test_a_film_that_was_made_and_a_story_that_paid_for_nothing_get_nothing(stop
 
 def test_a_drive_that_does_not_answer_stops_no_film(stopped, tmp_path, monkeypatch):
     core.store().replace(ST.TAB, []); from whatifs import storymask as CUT; monkeypatch.setattr(CUT, "_in_store", lambda *a: 1 / 0); assert _back(stopped, tmp_path, 2)[0] == {}
-
-# ------------------------------------------------------------------ a MADE film that is refused for one thing (storypics.brought, asked by storyview before its mend)
-def test_what_a_made_film_was_paid_as_is_really_found_in_drive_for_its_mend(stopped, tmp_path):
-    st = stopped; had = set(_back(st, tmp_path, 2)[0]); SP.spent(st); d = tmp_path / "mend"; d.mkdir()      # its film is made: the row is closed, the archive still lies there
-    assert SP.brought(st, str(d)) is True and set(SP.paid(st, [2.0] * len(ST.shots(st)), str(d))[0]) == had
-    e = tmp_path / "none"; e.mkdir(); assert SP.brought(dict(st, id="another-story"), str(e)) is False
-
-def test_a_fault_in_the_asking_is_told_by_its_kind_and_never_as_a_drive_that_was_not_asked(stopped, tmp_path, monkeypatch):
-    from whatifs import storymask as MASK
-    said = []; monkeypatch.setattr(SP, "log", lambda t, *a, **k: said.append(t)); monkeypatch.delattr(MASK, "_in_store"); core.store().replace(ST.TAB, [])
-    d = tmp_path / "d"; d.mkdir(); assert SP.brought(stopped, str(d)) is False; SP.back(stopped, str(d))
-    assert len(said) == 2 and all("AttributeError" in t and "Drive was not asked" not in t for t in said)

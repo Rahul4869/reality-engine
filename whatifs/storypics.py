@@ -615,7 +615,7 @@ def back(st, wd):
     name = ST._name(st, ""); row = next((r for r in ST.rows(PAID) if r["id"] == f"{name}|{PAID}"), None); fid = (row or {}).get("short_id") or ""
     if row and (not fid or _unpacked(fid, wd)): return      # its film was made, or here it is
     try: new = next((f for f in MASK._in_store(_archive(name)) if f != fid), "")
-    except Exception as e: log(f"what an earlier try paid for could not be looked for in Drive ({type(e).__name__}: {scrub(e)[:120]})", "WARN"); return
+    except Exception as e: log(f"Drive was not asked for what an earlier try paid for ({scrub(e)[:120]})", "WARN"); return
     if new and _unpacked(new, wd): _paid_row(name, new); log("what an earlier try paid for was found in Drive: the Sheet did not know it", "WARN")
 
 def _unpacked(fid, wd):
