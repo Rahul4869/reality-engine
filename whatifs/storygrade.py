@@ -48,7 +48,7 @@ def gain(paths):
 def shot(path, cube, out):
     """One shot, a clip or a picture: the table, then the shade."""
     light = shade(_small(path)); w, h = SMALL; pic = path.lower().endswith((".png", ".jpg")); size = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height,r_frame_rate", "-of", "csv=p=0", path], capture_output=True, text=True, check=True, timeout=60).stdout.strip().split(",")
-    names = f"[0:v]format=gbrp,lut3d=file={os.path.basename(cube)}:interp=tetrahedral,format=gbrp12[a];[1:v]scale={size[0]}:{size[1]}:flags=bicubic,format=gbrp12[b];[a][b]blend=all_mode=multiply:shortest=1,format={'rgb24' if pic else 'yuv420p'}[v]"
+    names = f"[0:v]format=gbrp12,lut3d=file={os.path.basename(cube)}:interp=tetrahedral,format=gbrp12[a];[1:v]scale={size[0]}:{size[1]}:flags=bicubic,format=gbrp12[b];[a][b]blend=all_mode=multiply:shortest=1,format={'rgb24' if pic else 'yuv420p'}[v]"
     end = ["-frames:v", "1"] if pic else ["-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16"]
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.abspath(path), "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}", "-r", size[2] if not pic else "25", "-i", "-", "-filter_complex", names, "-map", "[v]", *end, os.path.abspath(out)],
                    input=(light * 255 + 0.5).astype(np.uint8).tobytes(), check=True, timeout=600, cwd=os.path.dirname(os.path.abspath(cube)))

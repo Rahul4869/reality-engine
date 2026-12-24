@@ -93,6 +93,12 @@ def test_a_pale_film_is_graded_whole_a_strong_one_not_at_all(tmp_path, monkeypat
     b = write(tmp_path / "c1.mp4", [_office(True)] * 12); raw = open(b, "rb").read(); assert GRADE.film([b], [], str(tmp_path)) == 1.0 and open(b, "rb").read() == raw
     monkeypatch.setattr(GRADE, "S", lambda k, _t=str: 1.0); c = write(tmp_path / "c2.mp4", [_office()] * 12); raw = open(c, "rb").read(); assert GRADE.film([c], [], str(tmp_path)) == 1.0 and open(c, "rb").read() == raw
 
+def test_the_right_edge_of_a_shot_as_wide_as_the_film_is_not_black(tmp_path, monkeypatch):
+    """24 Dec 2026, seen on GitHub's machine (ffmpeg 8.0.1) and not on the PC (9.0.2): 8 bits before the table painted the columns 1072 to 1079 black at 1080 wide."""
+    import cv2
+    monkeypatch.setattr(core, "log", lambda *a, **k: None); pic = str(tmp_path / "f0.png"); cv2.imwrite(pic, cv2.resize(_office(), (1080, 1920))); assert GRADE.film([], [pic], str(tmp_path)) > 1; x = cv2.imread(pic).astype(int)
+    assert x.shape == (1920, 1080, 3) and np.abs(x[:, 1072:].mean((0, 2)) - x[:, 1060:1068].mean()).max() < 12
+
 def test_a_shot_that_cannot_be_graded_stays_and_is_told(tmp_path, monkeypatch):
     said = []; monkeypatch.setattr(GRADE, "log", lambda m, *a: said.append((m, a))); a = write(tmp_path / "c0.mp4", [_office()] * 6); bad = tmp_path / "f1.png"; bad.write_bytes(b"no picture"); assert GRADE.film([a], [str(bad)], str(tmp_path)) > 1 and "not done for f1.png" in said[0][0] and said[0][1] == ("WARN",) and bad.read_bytes() == b"no picture"
 

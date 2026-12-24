@@ -12,6 +12,7 @@ HEART_IN, HEART_OUT = 0.67, 0.3      # the heart's peak on the bed's scale (shor
 ROOM_UNDER, HIT_PEAK, BREATH_PEAK = 0.18, 0.4, 0.12      # the room beside the music; a hit; a breath
 ALONE = 0.55                    # ... and where the music is out: there the place carries the film, still under the sounds placed in it
 UNDER_DB = 4.5                  # where nobody speaks the music lies this far under the voice (shortab.mix's under_db for a story): the finished coffee date's own balance, whose quiet half seconds are music and heart
+TAIL_S, TAIL_LEFT, TAIL_NEAR_S = 0.25, 0.15, 0.3      # a sound that outlasts its own picture falls to this share, in this time, when somebody speaks then; one that begins so near the cut belongs to the next picture
 DUCK_DB, DUCK_HITS = 10.5, 0.62 # ... and under every word the music goes this much lower, heart and hits by this share of it (measured in the hand-made film's mix)
 RECORDED = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "sounds")      # real recordings, CC0 (list.json: name, what, maker, source, licence; "place": true = it goes round as a room): the ONLY sounds
 # of places, things and bodies. A sound made by code is none: of nine, a blind ear named one (24 Dec 2026). A new recording is a file and its line in list.json ("level": how loud, 1 = as the others; a stand-in lies lower), no code
@@ -324,6 +325,8 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         if what[0] == "<": x = x[::-1][-max(1, int(t * _SR)):]; t -= len(x) / _SR
         end = next((a for a, _b in sc["dead"] if a > t + 1e-6), None) if what not in BODY else None      # what still sounds when all is cut dead ends there
         if end is not None and int((end - t) * _SR) < len(x): x = x[:max(1, int((end - t) * _SR))]; x = x * _gate(len(x), [(0.0, len(x) / _SR - 0.003)], 0.003, 0.003)
+        gone = next((float(c["end"]) for c in clock if float(c["end"]) > t + TAIL_NEAR_S), float(total)) if what not in BODY and what[0] != "<" else t; i, j = int((gone - t) * _SR), int(gone * _SR)
+        if 0 < i < len(x) and j < n and low[j:j + len(x) - i].min() < 0.9: x = x * np.interp(np.arange(len(x)) / _SR, [i / _SR, i / _SR + TAIL_S], [1.0, TAIL_LEFT])
         _put(body, t, x, g * library().get(what.lstrip("<"), {}).get("level", 1.0))
     if none: from whatifs.core import log; log(f"a story's sound: no recording of {', '.join(sorted(none))}: left out", "WARN")
     out += body * (1.0 - (1.0 - low) * DUCK_HITS); out *= hush(sc, n); ramp = max(1, int(0.004 * _SR)); out[:ramp] *= np.linspace(0, 1, ramp)
