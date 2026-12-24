@@ -51,7 +51,7 @@ def day(life, d, pr):
     # 3. the month's money
     cap = num(pr.get("cap"))
     if cap and month > cap + 1: life.brk("money", f"the month's spend is over its cap ({mk}: Rs {month:.0f} of Rs {cap:.0f})")
-    if true_ > month * 1.25 + 150: life.brk("money", f"the services billed more than the books say ({mk}: about Rs {true_:.0f} billed, Rs {month:.0f} written)")
+    if true_ > month * 1.01 + 10: life.brk("money", f"the services billed more than the books say ({mk}: about Rs {true_:.0f} billed, Rs {month:.0f} written)")
     # 4. a Short at least every 4 days, or an alarm with the reason
     last = max([t for t, _f in S_.get("public", [])] + [L.RESUME]); gap = (t1 - last) / 86400
     if gap >= 4:

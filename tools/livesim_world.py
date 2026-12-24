@@ -26,6 +26,12 @@ def h01(*k):
     return int(hashlib.sha256("|".join(map(str, k)).encode()).hexdigest()[:12], 16) / float(16 ** 12)
 
 
+def voice_usd(t, out):
+    """What Google's page asks for one voice reply (flash): the tokens of its sound, 25 a second, and 100 of text. Both rates double on 1 January 2027. (Until 24 Dec 2026 this was 2 cents a call, and Rs 129 of a December
+    seemed billed and not booked: the pipeline's books were right.)"""
+    old = t < 1798761600; return (out * (9.0 if old else 18.0) + 100 * (0.5 if old else 1.0)) / 1e6
+
+
 class Wire(Exception):
     """The connection itself failed: name = the class of requests.exceptions the child raises."""
     def __init__(self, name, note=""): super().__init__(f"{name}: {note}"); self.name = name
@@ -309,7 +315,7 @@ class World:
                            "usage": {"total_input_tokens": 1500, "total_output_tokens": 1520, "total_thought_tokens": 80}}, 200, 14 + 10 * h01(key))
             if img == "video":
                 self.pay(t, "google", 0.2 * double); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
-            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", 0.02)
+            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920))
             return js({"steps": [{"type": "model_output", "content": [{"type": "audio", "mime_type": "audio/L16;rate=24000", "data": base64.b64encode(pcm).decode()}]}], "usage": {"total_input_tokens": 100, "total_output_tokens": len(pcm) // 1920}}, 200, 15)
         g = re.match(r"/v1beta/models/([^:]+):(\w+)$", p)
         if g and m == "POST":
