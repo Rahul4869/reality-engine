@@ -35,7 +35,7 @@ def lines(base, shots=None, seconds=None):
         except Exception as e: log(f"story road: the free machines' month was not read ({scrub(e)[:100]}): every picture and clip is counted as bought", "WARN")
     n_p, n_c = round(most_p * (1 - free), 1), round(most_c * (1 - free), 1); own = SL.SECONDS["clip_heygen_768_5s"]
     fam = MDL.route("story_writer")[0]; w, h, s = MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus"), MDL.prices("haiku"), MDL.prices("sonnet"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
-    L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SK.KINDS["clip_heygen_768_5s"]["bound"] / own * u, "visuals", "s", "hero_clip", {"sell:clip_heygen_768_5s": n_c}, most=most_c * own),
+    L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SL.usd("clip_heygen_768_5s") / own * u, "visuals", "s", "hero_clip", {"sell:clip_heygen_768_5s": n_c}, most=most_c * own),
          ln("pictures", "the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach", n_p, LK.plan_usd() * u, "visuals", "", "image", {"sell:pic_google": n_p}, most=most_p),
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),
          *([ln("second_words", "a second version of the story's weakest lines, and a reader who picks old or new side by side", 1, p(SECOND_TOK, w["in"], w["out"]) + p(PICK_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_writer": 1, "text:story_words": 1})] if S("STORY_SECOND_WORDS_ON", bool) else []),
@@ -60,6 +60,7 @@ def lines(base, shots=None, seconds=None):
 def topic_line(st):
     """The film's own question in at most eight words, for the small line in the picture: the title, else its other_title, else one of the two without its "What if you were" (the other one first); "" when none of them says
     every topic word that title says. Never a list, never another subject: only words of one of this film's titles in their own order."""
+    if 0 < len(str(st.get("first_frame") or "").split()) <= TOPIC_MOST: return st["first_frame"]      # the paper's own
     t, o = (" ".join(str(st.get(k) or "").split()) for k in ("title", "other_title")); two = [o, t] if ST.says(st["topic_words"], o) else [t]
     for x, cut in [(x, "") for x in two[::-1]] + [(x, c) for x in two for c in (r"what if ", r"what if (you|your|the) ((were|are|had|have|got|could) )?", r"what if \w+ \w+ ")]:
         s = re.sub("(?i)^" + cut, "", x)
@@ -89,6 +90,7 @@ def swell(times, w, h, most=0.012, least_gap=0.35):
 
 def cover_of(st):
     """(the shot whose picture is the cover, its words): ONE moment with one near face, from the first half so that it gives nothing of the end away, and at most COVER_WORDS words or none (the desk, 23 Dec 2026: nothing else on it)."""
+    if t := st.get("thumb"): return ST.base(st, t["shot"]), t["words"] if len(t["words"].split()) <= COVER_WORDS else ""      # the paper's own
     k, best = 0, (0, 1); own = set(ST.pictures(st))
     for i, b in enumerate(st["beats"], 1):
         for x in b["shots"]:

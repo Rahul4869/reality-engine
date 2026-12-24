@@ -200,10 +200,11 @@ def read(raw):
             if x.get("reverse") is not None:
                 if not isinstance(x["reverse"], bool): raise Unread(f"{at}: a shot's reverse is neither true nor false")
                 y.update({"reverse": True} if x["reverse"] else {})      # its finished clip runs backwards (storypics._back)
-            take = _pick(x.get("take"), (*TAKES, ""), f"{at}: take", ""); y.update({"near": _t(x["near"], 80)} if _t(x.get("near")) else {}); y.update({"flip": True} if x.get("flip") is True else {})
+            take = _pick(x.get("take"), (*TAKES, "clip", ""), f"{at}: take", ""); y.update({"near": _t(x["near"], 80)} if _t(x.get("near")) else {}); y.update({"flip": True} if x.get("flip") is True else {})
             if light := _pick(x.get("light"), (*LIGHTS, ""), f"{at}: light", ""): y["light"] = light
             if take and take != "picture" and not y.get("same"): raise Unread(f"{at}: shot {shots} takes '{take}' and stands on no earlier shot (same)")
-            if take == "back": y["reverse"] = True
+            if take == "clip": pass      # only in a paper of the desk's: that earlier picture is filmed a second time, a clip of its own (filmed), and may be seen nearer
+            elif take == "back": y["reverse"] = True
             elif take or (y.get("same") and not y.get("reverse") and {"near", "flip", "light"} & set(y)): y["take"] = take or "picture"      # taken again by code, nothing is bought (storytake)
             if x.get("layers"):
                 from whatifs import storylayer as LAY
@@ -233,6 +234,8 @@ def read(raw):
     st["other_title"] = _t(raw.get("other_title"), 100) if isinstance(raw.get("other_title"), str) else ""      # the plain title beside the fresh one: storycold tries it first, storyrun.topic_line takes it when the title is too long for the picture
     st["own_question"] = own_question(raw.get("own_question"), st)
     if raw.get("built") in ("rule", "chain"): st["built"] = raw["built"]      # the mix of the book's section 3 is counted by it (_mix)
+    if 0 < _words(raw.get("first_frame")) <= SCREEN_WORDS + 3: st["first_frame"] = " ".join(_t(raw["first_frame"], 80).replace("/", " ").split())      # a paper of the desk's: the words of the first frame (storyrun.topic_line) and the cover (storyrun.cover_of)
+    if isinstance(t := raw.get("thumb"), dict) and t.get("shot") in range(1, shots + 1): st["thumb"] = {"shot": t["shot"], "words": _t(t.get("words"), 40)}
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")
     return st

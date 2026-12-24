@@ -46,7 +46,7 @@ def never(): return {sid for what, sid, _n in films() if what == "never"}
 
 REST_N, REST_KEY = 3, "posting_rest"
 FRESH = ("Recommended: a fresh channel, about 20 minutes of yours. 1. Open youtube.com/channel_switcher and create a channel. 2. On GitHub, tab Actions, open 'Google Sign-in (one time)', type the word channel in the box, "
-         "follow its link and pick the new channel. 3. Paste the address of the last page into the same box and run it again. 4. Save the key you get by mail on GitHub as the secret G_REFRESH_YT. 5. On your Sheet, tab Settings, empty the cell YT_CHANNEL_MARK. "
+         "follow its link and pick the new channel. 3. Paste the address of the last page into the same box and run it again. 4. Save the key you get by mail on GitHub as the secret G_REFRESH_YT. 5. On your Sheet, tab Settings, empty the cell YT_CHANNEL_MARK and write the new channel's id (youtube.com/account_advanced shows it) into the cell YT_CHANNEL_OURS. "
          "6. On GitHub run Setup, then tap Post again now here. ")
 
 def resting(now=None):
