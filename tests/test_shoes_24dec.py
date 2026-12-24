@@ -10,7 +10,7 @@ from whatifs.storyshort import cast, first_list      # as they ship (tests/conft
 ORDER = ["shoes", "stop-time", "float", "invisible", "the-reply", "repair", "double", "take-back", "deleted", "read-minds", "three-wishes", "photo-of-tomorrow", "one-day-back", "hundred-feet-tall", "boss", "the-powers", "shadow", "fly-unseen"]      # help desk 4, 24 Dec, version 10
 SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "read-minds", "hundred-feet-tall", "boss"}
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures the music runs through, the small line, who is drawn once for the film, the paper's rows
-    "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (58, 35.6, 17), (11, 14), "What If Your Shoes Gave Away Your Crush?", {"COLLEAGUE"}, [
+    "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (58, 35.6, 17), (11, 14), "YOUR SHOES POINT AT YOUR CRUSH", {"COLLEAGUE"}, [
         ("NARRATOR", "Your shoes always point at the one you love."),
         ("NARRATOR", "And anyone can look down."),
         ("NARRATOR", "His point at the boss."),
@@ -135,3 +135,7 @@ def test_the_shoes_drag_him_in_the_first_picture_and_the_sock_is_named_where_it_
 def test_in_shoes_the_last_squeak_is_alone():
     st = tale("shoes"); sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[16]["start"]; dont = SS.plain_clock(st)[14]["start"]; last = sc["hits"][-1]
     assert last[1] == "squeak_up" and [h[1] for h in sc["hits"] if h[0] >= dont] == ["chair_creak", "squeak_up"] and last[0] - begins == pytest.approx(1.32, abs=0.02) and sc["dead"] == [(pytest.approx(dont, abs=0.05), ST.seconds(st))] and all(b <= dont + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(dont, abs=0.05)
+
+def test_words_too_long_for_the_first_seconds_leave_the_title_there():
+    r = raw("shoes"); r["first_frame"] = "one two three four five six seven eight nine ten"; st = ST.read(r)
+    assert "first_frame" not in st and STR.topic_line(st) == "What If Your Shoes Gave Away Your Crush?"
