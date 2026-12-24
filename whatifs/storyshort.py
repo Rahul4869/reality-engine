@@ -62,7 +62,7 @@ READ_SHORTS = 3                 # ... of the last so many public Shorts
 SHAPE_SAYS = ("feeling", "fits", "opens", "question", "beats", "turn", "end")      # what the writer sees of a shape, and nothing else of it: no seconds, one film's clock is no rule (24 Dec 2026)
 SHAPES_N, SHAPE_REST = 3, 3     # the writer sees so many shapes of films that broke out; one that a story followed rests for so many stories
 PASSED, PUSHED = 1500, 20000    # the book's section 9: views at 48 hours
-FIRST_TRIES = 2                 # a story of the first list that could not be made this often is passed over
+FIRST_TRIES, MOST_TRIES = 2, 5  # a story whose film was refused for a fault of its own this often is passed over; one stopped by an outage, the money or a crash only after so many tries in all (24 Dec 2026)
 
 
 def on(): return S("STORY_ON", bool)
@@ -966,9 +966,9 @@ def _films(now=None):
     return [(st, [r for r in mine.get(st["id"], []) if r]) for st in first_list() + shelf(now)]
 
 def _used_up(had):
-    """Are the tries of a story used up: FIRST_TRIES films that were refused or could not be made?"""
+    """Are the tries of a story used up: FIRST_TRIES noes of its own (its text, its pictures, a finished film), or MOST_TRIES films that ended for any reason? An outage, the money or a crash is no fault of the story."""
     from whatifs import shorts2 as SH
-    return sum(SH.WAITS not in str(r.get("status")) for r in had) >= FIRST_TRIES
+    tried = [r for r in had if SH.WAITS not in str(r.get("status"))]; return sum(bool(SH.story_no(r) or SH._made(r)) for r in tried) >= FIRST_TRIES or len(tried) >= MOST_TRIES
 
 def drawer(now=None):
     """A story whose tries are used up is not told and never vanishes without a word: one line to him, once, and its row (kind "drawer") says so for good. Never raises."""
@@ -989,13 +989,13 @@ def _otherwise(st):
 
 def first(now=None):
     """The next story that lies ready, or None when all are told: the first list in its order, then the shelf (written ahead), each made once. One that is in the making is waited for by its own Short, one that
-    could not be made FIRST_TRIES times is passed over. A film that waits for its maker is no such try. A first picture nobody understood holds no film (storypics.frame_zero)."""
+    has used up its tries (_used_up) is passed over. A film that waits for its maker is no such try. A first picture nobody understood holds no film (storypics.frame_zero)."""
     from whatifs import shorts2 as SH
     behind = None; laid = shelf(now); told = past() if laid else []
     for st, had in _films(now):
         if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or _used_up(had): continue
         if st["id"] in {x["id"] for x in laid} and _late(st, told): continue
-        w = sum(SH.WAITS in str(r.get("status")) for r in had)      # one that waited twice for its maker lets the others go first (24 Dec 2026)
+        w = sum(SH.WAITS in str(r.get("status")) or SH._failed(r) for r in had)      # one that waited twice for its maker, or was stopped twice from outside, lets the others go first (24 Dec 2026)
         if w < 2: return st
         behind = behind or st
     return behind
