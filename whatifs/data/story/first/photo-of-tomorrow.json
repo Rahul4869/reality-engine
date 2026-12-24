@@ -1,47 +1,54 @@
 {
  "id": "photo-of-tomorrow",
  "set": "set-two",
- "title": "What If Tomorrow's Photo Showed You Hugging Your Boss?",
- "other_title": "What If Your Phone Showed Tomorrow's Photos?",
- "moment": "I'd know tonight what tomorrow brings, and I'd steer around the bad part.",
+ "title": "What If Your Phone Showed Tomorrow's Photos?",
+ "other_title": "What If You Could See Tomorrow's Photos?",
+ "moment": "I could see what is coming, and still not stop it.",
  "well": "BELONGING",
- "power": "his phone shows three photos that will only be taken tomorrow",
- "rule": "Every photo comes true exactly as it is seen, and whatever he does to steer around it leads him into it.",
- "sign": "the phone with the photo on its glass, and later the same picture in front of us",
- "why_twice": "Every photo can be found again in the picture where it is taken, and the last one is black because somebody was waiting in the dark.",
+ "power": "Every midnight his phone holds three photos that it will take tomorrow.",
+ "rule": "All three come true by the next midnight; whatever he does to steer round one is what makes it. Then three new ones come.",
+ "sign": "a photo of tomorrow on the glass of the phone",
+ "why_twice": "The black photo, the one he feared, is his own birthday party.",
  "never": "",
  "one_question": {
-  "question": "Can he get the kiss and dodge the boss and the black photo?",
-  "asked": 2,
-  "answered": 11
+  "question": "What is the black photo?",
+  "asked": 1,
+  "answered": 8
  },
  "mood": {
-  "main": "PLAYFUL",
-  "second": "MYSTERY",
+  "main": "MYSTERY",
+  "second": "PLAYFUL",
   "turn_beat": 8,
-  "back_beat": 11
+  "back_beat": 0
  },
  "plant": {
-  "what": "the photo with the boss on his phone",
-  "first": "he and his boss, soaked, in each other's arms",
-  "pays": 13
+  "what": "his phone",
+  "first": "it fills the first picture",
+  "pays": 9
  },
+ "core": {
+  "want": "To get round a shame he has seen coming, and to know the black photo.",
+  "choice": "He could stay outside; he goes into the dark house.",
+  "cost": "He is hugged and kissed as foretold, and walks into what he feared.",
+  "ending": "His mother and everybody he met that day stand round his cake."
+ },
+ "built": "chain",
  "topic_words": [
-  "tomorrow",
-  "photo"
+  "photos",
+  "tomorrow"
  ],
  "send_to": "one colleague to the one at the next desk: this is you and the boss",
  "own_question": "Which photo of tomorrow would you delete?",
  "openings": [
   {
-   "say": "There's a photo on your phone. Taken tomorrow.",
+   "say": "Midnight. Your phone shows tomorrow's three photos. You, hugging your boss.",
    "screen": "",
-   "picture": "Bright morning sun on a white pillow. A phone leans upright on the pillow, so near and so large that it fills nearly the whole picture. Its glass shows one bright photo, without any writing: the young man and the boss, both soaked to the skin, water dripping from their hair and their clothes, hug each other tight and grin from ear to ear, on the boss a wide WINE-RED necktie with small yellow ducks."
+   "picture": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss in a duck tie on a pond bank, the boss beaming, the young man stiff with horror."
   },
   {
-   "say": "There's a photo of tomorrow on your phone. You're in it.",
+   "say": "Midnight. Your phone shows tomorrow's three photos. You, hugging your boss.",
    "screen": "",
-   "picture": "Very near: the bright glass of a phone, which leans on a white pillow in the morning sun, fills nearly the whole picture. It shows one photo, without any writing: the faces of the young man and the boss, cheek to cheek, both soaked to the skin, water dripping from the black curls and from the big moustache, both grinning from ear to ear, a wide WINE-RED necktie with small yellow ducks between them."
+   "picture": "Seen from the side in a dark bedroom: very large and near, the young man's face lit by the phone he holds close, eyes wide; on the edge of the phone's screen the photo of him, soaked, hugged by his soaked boss in a duck tie."
   }
  ],
  "figures": [
@@ -58,16 +65,22 @@
    "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
   },
   {
-   "id": "MAYA",
-   "who": "the young woman",
-   "voice": "SHE",
-   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
+   "id": "MAYOR",
+   "who": "the mayor",
+   "voice": "",
+   "words": "The mayor: a big, tall woman of about sixty, a round smiling face, rosy cheeks, gray curls under a wide EMERALD-GREEN hat, a heavy gold mayor's chain over a cream dress, flat black shoes."
   },
   {
    "id": "MUM",
    "who": "his mother",
-   "voice": "",
+   "voice": "WOMAN",
    "words": "His mother: a small, round woman of about sixty-five, grey hair in a bun, warm light-brown skin, big dark-brown eyes with many laughter lines, thick grey eyebrows, small gold earrings, a SUNFLOWER-YELLOW knitted cardigan over a white blouse, a long dark-blue skirt, soft brown house shoes."
+  },
+  {
+   "id": "LILY",
+   "who": "the little sister",
+   "voice": "SHE",
+   "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
   },
   {
    "id": "BISCUIT",
@@ -80,87 +93,55 @@
  "places": [
   {
    "id": "ROOM",
-   "words": "a small bright bedroom, a bed with white pillows and a white blanket, one window, a lamp beside the bed"
-  },
-  {
-   "id": "PATH",
-   "words": "a sunny city park, a pale gravel path between green lawns, round trees"
+   "words": "a small dark bedroom at midnight lit only by a phone's screen"
   },
   {
    "id": "POND",
-   "words": "a pond in a sunny park, a low green bank, one big willow, blue sky"
+   "words": "a quiet pond in a sunny park with a willow on its shore and ducks"
   },
   {
-   "id": "FAIR",
-   "words": "a small wooden stage at a sunny fair, striped tents and strings of small colored flags behind it"
-  },
-  {
-   "id": "STREET",
-   "words": "a quiet street of old houses in the evening, a low red sun at its end"
+   "id": "PATH",
+   "words": "a sunny park path before the striped tents and flags of a small fair"
   },
   {
    "id": "HALL",
-   "words": "the long hall of an old house, a wooden floor, a white wall with one light switch, the front door at its end"
-  }
- ],
- "seeds": [
-  {
-   "what": "the boss",
-   "first_beat": 1,
-   "matters_beat": 4
+   "words": "a dark hallway with an open front door to a street at night, one street lamp outside"
   },
   {
-   "what": "the young woman",
-   "first_beat": 2,
-   "matters_beat": 7
+   "id": "PARTY",
+   "words": "the same small hallway and living room lit warm and bright, streamers and balloons"
   }
  ],
+ "seeds": [],
  "beats": [
   {
-   "feeling": "horrified",
+   "feeling": "alarm",
    "place": "ROOM",
    "figures": [
     "YOU",
-    "GRUBB",
-    "BISCUIT"
+    "GRUBB"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "close",
-     "say": "There's a photo on your phone. Taken tomorrow."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "You, hugging your boss.",
-     "shot": 2
+     "tone": "surprised",
+     "say": "Midnight. Your phone shows tomorrow's three photos. You, hugging your boss."
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
-     "start": "Bright morning sun on a white pillow. A phone leans upright on the pillow, so near and so large that it fills nearly the whole picture. Its glass shows one bright photo, without any writing: the young man and the boss, both soaked to the skin, water dripping from their hair and their clothes, hug each other tight and grin from ear to ear, on the boss a wide WINE-RED necktie with small yellow ducks.",
-     "end": "The phone leans a little askew on the pillow, and the two in the photo still hug and grin.",
-     "act": "The phone trembles on the white pillow, as if it buzzed, and slides a little to one side; the photo on its glass stays the same.",
-     "camera": "close, from the front, a slow push in",
+     "seconds": 3.8,
+     "start": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss in a duck tie on a pond bank, the boss beaming, the young man stiff with horror.",
+     "end": "The phone has shaken in the hand and the photo is nearer.",
+     "act": "He sees what is coming, so the phone shakes in his hand and the picture pushes in.",
+     "camera": "shake, then a slow push",
      "hero": true,
      "figures": [
       "YOU",
       "GRUBB"
-     ]
-    },
-    {
-     "seconds": 1.6,
-     "start": "A small bright bedroom in the morning sun: the young man sits bolt upright in his bed, near, seen from the front, his black curls on end, his eyes huge behind his round glasses, his mouth wide open, and holds a phone before his chest with both hands, its dark back turned to us. Beside him on the white blanket sits Biscuit and looks at the phone.",
-     "end": "The phone is right before his nose, only his huge eyes look over it, and Biscuit's head is tilted.",
-     "act": "He pulls the phone nearer to his face with both hands, his eyes grow even wider, and Biscuit tilts his head.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "BISCUIT"
-     ]
+     ],
+     "take": "picture",
+     "part": "a thumb at the edge of the phone and the two men in the photo"
     }
    ],
    "sound": {
@@ -173,23 +154,13 @@
     "silence": 0,
     "hits": [
      {
-      "what": "phone_vibrate",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "bed_springs",
-      "shot": 2,
-      "at": 0.0
-     },
-     {
       "what": "breath_in",
-      "shot": 2,
-      "at": 0.2
+      "shot": 1,
+      "at": 1.4
      }
     ]
    },
-   "question": "Why would he ever hug his boss?",
+   "question": "How can it know tomorrow?",
    "because": "",
    "carry": {
     "kind": "",
@@ -197,48 +168,52 @@
    }
   },
   {
-   "feeling": "tempted, then uneasy",
+   "feeling": "dread",
    "place": "ROOM",
    "figures": [
     "YOU",
-    "MAYA"
+    "MAYOR"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "rising",
-     "say": "Swipe. A pigeon, a gold cup, and her kiss."
+     "tone": "amused",
+     "say": "Swipe. A gold cup. And a stranger's kiss."
     },
     {
      "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "Swipe. The last one is black.",
+     "tone": "low",
+     "say": "Swipe. The last one: black.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.1,
-     "start": "Bright morning sun on a white pillow. A phone leans upright on the pillow, so near and so large that it fills nearly the whole picture. Its glass shows one bright photo, without any writing: the young man stands stiff as a statue, a big shining GOLD cup in his arms, one grey pigeon on top of his black curls, and the young woman kisses him on the cheek.",
-     "end": "The photo fills the glass, the young man, the gold cup, the pigeon and the kiss.",
-     "act": "The photo glides the last bit into its place on the glass and stands still, and the gold cup in it glints.",
-     "camera": "close, from the front, a slow push in",
+     "seconds": 2.8,
+     "start": "The phone again, filling the picture: on its screen a photo of the young man holding a gold cup, a pigeon on his black curls, a big lady in a mayor's gold chain kissing his cheek.",
+     "end": "The new photo has slid in from the right and fills the phone.",
+     "act": "He swipes, so the next photo slides in from the right.",
+     "camera": "slide right",
      "hero": false,
      "figures": [
       "YOU",
-      "MAYA"
-     ]
+      "MAYOR"
+     ],
+     "take": "picture",
+     "part": "the edge of the phone and the two people in the photo"
     },
     {
      "seconds": 2.4,
-     "start": "Very near: a phone, so large that it fills nearly the whole picture, its glass quite BLACK and shining like a dark mirror, bright morning sun round its edges. In the black glass one sees, faint and small, the mirrored face of the young man, his round glasses and his wide eyes.",
-     "end": "Two wide eyes behind round glasses look out of the black glass.",
-     "act": "The mirrored face in the black glass comes nearer and nearer, until only his two wide eyes are seen in it.",
-     "camera": "very close, from the front, still",
+     "start": "The same phone, filling the picture, its screen now black where the photo was.",
+     "end": "The black screen has slid in and the picture has moved close to it.",
+     "act": "The last photo is black, so it slides in and the picture pushes closer.",
+     "camera": "slow push",
      "hero": false,
-     "figures": [
-      "YOU"
-     ]
+     "figures": [],
+     "same": 1,
+     "take": "picture",
+     "light": "night",
+     "by_code": "the phone's photo painted black"
     }
    ],
    "sound": {
@@ -251,75 +226,21 @@
     "silence": 0,
     "hits": [
      {
-      "what": "breathe_out",
+      "what": "clock_tick",
       "shot": 2,
-      "at": 1.5
+      "at": 0.2
      }
     ]
    },
-   "question": "What is in the black photo?",
-   "because": "BECAUSE one photo is a horror, he has to look at the next one",
+   "question": "What is in the black one?",
+   "because": "BECAUSE two photos show strange things to come",
    "carry": {
     "kind": "object",
-    "what": "the phone with the photo"
+    "what": "phone"
    }
   },
   {
-   "feeling": "determined",
-   "place": "PATH",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quick",
-     "say": "The plan: kiss, yes. Boss, no. Dark, never."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.0,
-     "start": "A sunny park path: the young man marches straight towards us, large, whole from head to foot, seen from the front, his chin high, the collar of his moss-green cardigan turned up to his ears, his phone pressed to his chest with one hand, his eyes turned to the side like a spy's. Far behind him over the trees stands one tall office tower of glass.",
-     "end": "He is near and large, looks back over his shoulder at the glass tower, and grins.",
-     "act": "He marches towards us with long stiff steps, and his eyes go quickly to the left and to the right.",
-     "camera": "from the front, whole figure, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the park",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "steps_gravel",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "steps_gravel",
-      "shot": 1,
-      "at": 1.4
-     }
-    ]
-   },
-   "question": "Will the plan work?",
-   "because": "BECAUSE he knows what comes, he makes a plan and walks the other way",
-   "carry": {
-    "kind": "object",
-    "what": "his phone"
-   }
-  },
-  {
-   "feeling": "trapped",
+   "feeling": "hiding",
    "place": "POND",
    "figures": [
     "GRUBB",
@@ -328,39 +249,21 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "wicked",
-     "say": "You sneak around the pond. Guess who's feeding the ducks."
-    },
-    {
-     "who": "NARRATOR",
      "tone": "quick",
-     "say": "He falls in. Somebody has to jump.",
-     "shot": 2
+     "say": "So you skip work. Your boss comes looking."
     }
    ],
    "shots": [
     {
      "seconds": 3.4,
-     "start": "A pond in a sunny park: on the very edge of the bank, large in the middle, seen from the side, the boss stands on one leg in his grey suit and leans far out over the water, a paper bag of bread in his outstretched hand, his duck necktie hanging down to the water, and before him swim five ducks. On the left, near, the young man looks out from behind the trunk of a willow, frozen, his eyes wide.",
-     "end": "The boss hangs over the water like a tipped tree, his arms rowing in the air.",
-     "act": "The boss leans further and further out over the water to the ducks, his lifted leg swings up behind him; the young man behind the tree does not move.",
-     "camera": "from the side, whole figures, still",
+     "start": "A park pond: the boss on the very edge, one hand over his eyes, leaning far out to look across the water; behind a willow the young man, collar up, dark glasses over his own glasses, frozen.",
+     "end": "The boss leans farther out over the water and the young man holds still.",
+     "act": "He hides from the boss, so the boss leans farther and farther to look across the pond.",
+     "camera": "from the side, whole figures",
      "hero": false,
      "figures": [
       "GRUBB",
       "YOU"
-     ]
-    },
-    {
-     "seconds": 2.7,
-     "start": "Over a pond in a sunny park, seen from the side: the young man hangs in the air in the middle of a high leap from the bank, large, whole, his arms and legs flung out, his eyes squeezed shut. Below him in the splashing water sits the boss up to his chest, his bald head wet, a slice of bread on it, both arms stretched up.",
-     "end": "Both sit in the water side by side up to their chests, soaked, and look at each other.",
-     "act": "The young man drops out of his leap into the pond right beside the boss, and a big white splash goes up over both of them.",
-     "camera": "from the side, wide, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "GRUBB"
      ]
     }
    ],
@@ -376,34 +279,24 @@
      {
       "what": "duck",
       "shot": 1,
-      "at": 0.2
+      "at": 0.4
      },
      {
-      "what": "duck",
+      "what": "shoes_scuff",
       "shot": 1,
-      "at": 1.8
-     },
-     {
-      "what": "splash",
-      "shot": 2,
-      "at": 0.0
-     },
-     {
-      "what": "splash_big",
-      "shot": 2,
-      "at": 1.0
+      "at": 2.2
      }
     ]
    },
-   "question": "Will the boss forgive him that?",
-   "because": "BECAUSE he has gone the other way round, he runs right into the one he wants to avoid",
+   "question": "Will the boss find him?",
+   "because": "BECAUSE he is trying to steer round the hug",
    "carry": {
     "kind": "figure",
-    "what": "the young man in the park"
+    "what": "young man"
    }
   },
   {
-   "feeling": "hugged",
+   "feeling": "brave",
    "place": "POND",
    "figures": [
     "YOU",
@@ -412,22 +305,44 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "laughing",
-     "say": "He hugs you so hard, your phone takes the photo."
+     "tone": "surprised",
+     "say": "He falls in. Somebody has to jump."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "He hugs you so hard your phone takes it.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
-     "start": "On the green bank of a pond in a sunny park, near, seen from the front: the young man and the boss, both soaked to the skin, water dripping from their hair and their clothes, hug each other tight and grin from ear to ear, on the boss a wide WINE-RED necktie with small yellow ducks. In his one fist, stretched out to the side, the boss squeezes a phone, large and near, its glass turned to the two.",
-     "end": "The young man hangs in the air in his arm, his cheeks squashed, and both grin into the phone.",
-     "act": "The boss squeezes the young man so hard that his feet lift off the grass, and the phone in his fist lights up once, white.",
-     "camera": "from the front, near, still",
+     "seconds": 2.8,
+     "start": "The young man in mid-air over the pond, his glasses flying off; below him the boss's two arms and a floating hat.",
+     "end": "He has hit the water with a great splash.",
+     "act": "The boss falls in, so the young man jumps after him with both arms forward and splashes down.",
+     "camera": "from the side, whole figure",
      "hero": false,
      "figures": [
       "YOU",
       "GRUBB"
      ]
+    },
+    {
+     "seconds": 3.6,
+     "start": "Closer on the hug itself in the pond water: the soaked boss hugs the soaked young man, the photo come alive, no phone.",
+     "end": "The boss squeezes him tighter, water pours off both and a white flash fills the picture.",
+     "act": "He saved him, so the boss hugs him hard with both arms while water pours off them, and a white flash comes.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "GRUBB"
+     ],
+     "same": 1,
+     "take": "clip",
+     "near": "the hug itself",
+     "by_code": "a white flash"
     }
    ],
    "sound": {
@@ -440,115 +355,76 @@
     "silence": 0,
     "hits": [
      {
-      "what": "drip",
+      "what": "splash",
       "shot": 1,
-      "at": 0.2
+      "at": 1.4
      },
      {
-      "what": "hug_cloth",
+      "what": "splash",
       "shot": 1,
-      "at": 0.5
+      "at": 2.2
      },
      {
-      "what": "camera",
-      "shot": 1,
-      "at": 2.0
+      "what": "water_pour",
+      "shot": 2,
+      "at": 0.8
      }
     ]
    },
-   "question": "Do the other two come true as well?",
-   "because": "BECAUSE he has pulled him out of the water, the boss does not let go of him",
+   "question": "Has the photo come true?",
+   "because": "BECAUSE the boss fell into the pond",
    "carry": {
     "kind": "figure",
-    "what": "the boss, soaked"
+    "what": "boss"
    }
   },
   {
-   "feeling": "holding still",
+   "feeling": "stiff",
    "place": "PATH",
    "figures": [
-    "YOU"
+    "YOU",
+    "MAYOR"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "You're wet and covered in bread. Ten pigeons land. You don't move."
+     "say": "You're wet and covered in bread. Pigeons land. You freeze."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "The fair thinks you're a statue. First prize: the mayor's kiss.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.2,
-     "start": "A sunny park path: the young man stands there stiff as a statue, large, whole, seen from the front, soaked, both arms stretched straight out to the sides, white bread crumbs all over his curls, his shoulders and his arms. Grey pigeons sit close together on both his arms, and one sits on top of his black curls. Far behind him stand the striped tents of a small fair.",
-     "end": "All the pigeons sit still on him, and his eyes look straight ahead again, quite round.",
-     "act": "One more grey pigeon flutters down and lands on his outstretched arm; only his eyes move and go to it.",
-     "camera": "from the front, whole figure, still",
+     "seconds": 3.8,
+     "start": "The park path: the young man stands, arms out, stiff, duck bread stuck all over his wet MOSS-GREEN cardigan, a pigeon on each shoulder and one on his curls; behind him the flags of a small fair.",
+     "end": "One more pigeon has landed on his open hand and he holds quite still.",
+     "act": "He is covered in bread, so one more pigeon lands on his hand while he stands frozen with his arms out.",
+     "camera": "from the front, whole figure",
      "hero": false,
      "figures": [
       "YOU"
      ]
-    }
-   ],
-   "sound": {
-    "room": "the park",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "drip",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "wing_flap",
-      "shot": 1,
-      "at": 1.2
-     },
-     {
-      "what": "pigeons",
-      "shot": 1,
-      "at": 2.2
-     }
-    ]
-   },
-   "question": "How long can he stand like that?",
-   "because": "BECAUSE the bag of bread came out of the pond with them, every pigeon in the park finds him",
-   "carry": {
-    "kind": "figure",
-    "what": "the young man, soaked"
-   }
-  },
-  {
-   "feeling": "rewarded",
-   "place": "FAIR",
-   "figures": [
-    "YOU",
-    "MAYA"
-   ],
-   "lines": [
+    },
     {
-     "who": "NARRATOR",
-     "tone": "rising",
-     "say": "The fair thinks you're a statue. First prize."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.2,
-     "start": "On a small wooden stage at a sunny fair, near, seen from the front: the young man stands stiff as a statue, a big shining GOLD cup in his arms, one grey pigeon on top of his black curls, and the young woman kisses him on the cheek. In her one hand she holds a phone out towards us at arm's length.",
-     "end": "She smiles at him from close by, and he stands there with the gold cup and a wide grin.",
-     "act": "The young woman kisses his cheek, the phone in her outstretched hand lights up once, white, and his eyes go quite round.",
-     "camera": "from the front, near, still",
-     "hero": true,
+     "seconds": 3.8,
+     "start": "Closer on the young man holding the gold cup, the pigeon on his curls, the mayor beside him, the photo come alive, no phone.",
+     "end": "The mayor's lips are on his cheek and a white flash fills the picture.",
+     "act": "He won first prize, so the mayor leans in and kisses his cheek while he holds the cup.",
+     "camera": "close, from the front",
+     "hero": false,
      "figures": [
       "YOU",
-      "MAYA"
+      "MAYOR"
      ],
-     "crowd": "people before the striped tents who clap their hands"
+     "same": 2,
+     "take": "clip",
+     "near": "the cup, the pigeon and the kiss",
+     "by_code": "a white flash"
     }
    ],
    "sound": {
@@ -561,37 +437,37 @@
     "silence": 0,
     "hits": [
      {
+      "what": "pigeon_coo",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "wings",
+      "shot": 1,
+      "at": 2.4
+     },
+     {
+      "what": "drip",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
       "what": "applause_small",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "kiss",
-      "shot": 1,
-      "at": 0.6
-     },
-     {
-      "what": "camera",
-      "shot": 1,
-      "at": 1.3
-     },
-     {
-      "what": "pigeons",
-      "shot": 1,
-      "at": 2.1
+      "shot": 2,
+      "at": 0.4
      }
     ]
    },
-   "question": "And what about the black one?",
-   "because": "BECAUSE he does not move for the pigeons, the fair takes him for a work of art",
+   "question": "Is the black one next?",
+   "because": "BECAUSE the fair mistakes him for a statue",
    "carry": {
-    "kind": "object",
-    "what": "the pigeon on his curls"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "uneasy",
-   "place": "STREET",
+   "feeling": "scared",
+   "place": "HALL",
    "figures": [
     "YOU"
    ],
@@ -599,20 +475,21 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "One photo left. The black one. Sun's going down."
+     "say": "The black one is left. Your house is dark. You could stay outside."
     }
    ],
    "shots": [
     {
-     "seconds": 3.1,
-     "start": "A quiet street of old houses in the evening, seen from behind the young man, near, over his shoulder: a shining GOLD cup under one arm, he holds up a phone in his other hand, its glass quite BLACK, large in the middle of the picture, right beside the big low red sun at the end of the street.",
-     "end": "Only a red edge of the sun is left, and the black phone stands dark against the evening sky.",
-     "act": "The red sun sinks behind the roofs beside the black phone, and the long shadows of the houses come up the street.",
-     "camera": "from behind his shoulder, near, still",
+     "seconds": 4.6,
+     "start": "Seen from inside his dark hall: the young man stands in the open front door, street light behind him, his face lit only by the phone, eyes two white rings; near us in the dark, dim round shapes.",
+     "end": "He has pocketed the phone and pulled his cardigan straight, and he looks into the dark.",
+     "act": "He could stay outside; he looks back at the street, then into the dark, pockets the phone and pulls his cardigan straight with both hands, elbows out, chin up.",
+     "camera": "from inside the dark hall, near",
      "hero": false,
      "figures": [
       "YOU"
-     ]
+     ],
+     "near": "his face"
     }
    ],
    "sound": {
@@ -625,80 +502,21 @@
     "silence": 0,
     "hits": [
      {
-      "what": "breathe_out",
-      "shot": 1,
-      "at": 2.0
-     }
-    ]
-   },
-   "question": "Can he keep out of the dark?",
-   "because": "BECAUSE two of the photos have come true, he knows that the third one will",
-   "carry": {
-    "kind": "object",
-    "what": "the gold cup"
-   }
-  },
-  {
-   "feeling": "afraid",
-   "place": "HALL",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "Home is dark. You try the light. Click. Nothing."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.2,
-     "start": "The long hall of an old house in deep blue light. Through the open front door behind him one strong wide beam of warm street light falls in, and in it, large and clear, seen from the front, stands the young man, a shining GOLD cup under one arm, the other hand on a light switch on the wall, his eyes wide.",
-     "end": "His hand still lies on the switch, and his wide eyes look past us into the dark.",
-     "act": "He presses the light switch down, up and down once more; nothing lights up, and he slowly turns his eyes to the dark end of the hall.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "a quiet hall, a clock on its wall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "light_switch",
-      "shot": 1,
-      "at": 1.3
-     },
-     {
-      "what": "light_switch",
-      "shot": 1,
-      "at": 2.0
-     },
-     {
       "what": "floor_creak",
       "shot": 1,
-      "at": 2.6
+      "at": 2.2
      }
     ]
    },
-   "question": "Is somebody there?",
-   "because": "BECAUSE the sun is gone and he is home, there is only the light switch between him and the dark",
+   "question": "Will he go in?",
+   "because": "BECAUSE only the black photo is left to come",
    "carry": {
     "kind": "object",
-    "what": "the gold cup under his arm"
+    "what": "phone"
    }
   },
   {
-   "feeling": "terrified",
+   "feeling": "frozen",
    "place": "HALL",
    "figures": [
     "YOU"
@@ -707,21 +525,36 @@
     {
      "who": "NARRATOR",
      "tone": "whisper",
-     "say": "Something breathes. Your thumb slips. Black."
+     "say": "You go in. Something breathes. Your thumb slips."
     }
    ],
    "shots": [
     {
      "seconds": 3.0,
-     "start": "Very near, in the deep blue dark of a hall: the face of the young man, seen from the front, lit bright white from below by the phone in his hand, his curls on end, his eyes huge, his mouth open.",
-     "end": "His lit face stands quite still in the dark, only his eyes have turned to the side.",
-     "act": "The white light on his face jumps once, very bright, and he holds his breath and does not move any more; the round shapes behind him do not move.",
-     "camera": "very close, from the front, still",
+     "start": "Seen from inside the dark hall: the young man in the open front door, the light behind him, dim round shapes near us in the dark.",
+     "end": "The door's light has narrowed to nothing and one white flash has filled the hall.",
+     "act": "He goes in, so the light from the door narrows to nothing and one white flash comes.",
+     "camera": "still",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "crowd": "a row of round dark shapes, close together, like the heads of people who hold still"
+     "same": 9,
+     "take": "picture",
+     "by_code": "the door's light narrows to nothing; one white flash"
+    },
+    {
+     "seconds": 1.2,
+     "start": "The hall in black, two dim round shapes just to be seen.",
+     "end": "The two shapes have swayed a little to one side.",
+     "act": "Somebody stands in the dark, so two round shapes sway.",
+     "camera": "slide left",
+     "hero": false,
+     "figures": [],
+     "same": 9,
+     "take": "picture",
+     "light": "night",
+     "by_code": "painted black; two dim round shapes sway"
     }
    ],
    "sound": {
@@ -731,125 +564,88 @@
     "event": "",
     "breath": "",
     "music": "out",
-    "silence": 0,
+    "silence": 1,
     "hits": [
      {
-      "what": "breath_in_deep",
+      "what": "latch",
       "shot": 1,
-      "at": 0.1
+      "at": 0.2,
+      "turn": true
      },
      {
-      "what": "camera",
+      "what": "gasp",
       "shot": 1,
-      "at": 1.7
+      "at": 0.9
      },
      {
-      "what": "stop",
-      "shot": 1,
-      "at": 2.0
+      "what": "mum_giggle",
+      "shot": 2,
+      "at": 0.2
      }
     ]
    },
-   "question": "What is behind him?",
-   "because": "BECAUSE the light does not work, he holds up his phone, and his thumb slips",
+   "question": "What breathes in the dark?",
+   "because": "BECAUSE his thumb slipped on the button",
    "carry": {
     "kind": "figure",
-    "what": "the young man in the dark hall"
+    "what": "young man"
    }
   },
   {
-   "feeling": "overjoyed",
-   "place": "HALL",
+   "feeling": "joy",
+   "place": "PARTY",
    "figures": [
     "MUM",
-    "MAYA",
-    "GRUBB"
+    "LILY",
+    "MAYOR",
+    "GRUBB",
+    "BISCUIT",
+    "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "laughing",
+     "tone": "surprised",
      "say": "Then thirty candles."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "You forgot your birthday. Tomorrow didn't.",
+     "shot": 2
     }
    ],
    "shots": [
     {
      "seconds": 2.6,
-     "start": "The long hall of an old house, bright and warm now: in the middle, large, seen from the front, his mother holds out a big white birthday cake towards us with both hands, thick with small burning candles, their gold light on her laughing face. On her left the young woman, on her right the boss with a small paper hat on his bald head, both with their arms thrown up. Colored paper streamers hang in the air over them.",
-     "end": "Streamers lie on their shoulders, and three laughing faces look at us over the candles.",
-     "act": "The colored streamers sail down over the three, and his mother holds the cake with all its candles out further to us.",
-     "camera": "from the front, near, still",
-     "hero": true,
+     "start": "Bright light: the mother holds a cake blazing with candles; beside her the little sister Lily, the mayor in her chain and the boss in a towel and a paper hat; Biscuit in a paper hat; streamers in the air.",
+     "end": "The streamers have come down over them and everybody cheers with mouths open.",
+     "act": "They waited in the dark for him, so the light comes on, streamers fall and everybody cheers round the mother's cake.",
+     "camera": "from the front, near",
+     "hero": false,
      "figures": [
       "MUM",
-      "MAYA",
-      "GRUBB"
+      "LILY",
+      "MAYOR",
+      "GRUBB",
+      "BISCUIT"
      ]
-    }
-   ],
-   "sound": {
-    "room": "the party",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "go",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "chant",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "crowd_cheer",
-      "shot": 1,
-      "at": 0.1
-     },
-     {
-      "what": "party_horn",
-      "shot": 1,
-      "at": 0.9
-     }
-    ]
-   },
-   "question": "How could he forget that?",
-   "because": "BECAUSE somebody was holding his breath behind him in the dark, the light comes from thirty candles",
-   "carry": {
-    "kind": "figure",
-    "what": "the people in the hall"
-   }
-  },
-  {
-   "feeling": "loved",
-   "place": "HALL",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
+    },
     {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "You forgot your birthday. Tomorrow didn't."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.7,
-     "start": "Very near, in warm gold candle light: the young man, seen from the front, bends over a big white birthday cake thick with small burning candles, his cheeks blown up quite round, his eyes shut, a paper streamer on his black curls. Beside the cake shines the big GOLD cup.",
-     "end": "The last candles are out, and he looks up with shining eyes and laughs.",
-     "act": "He blows over the cake, and the small flames lean away from him and go out, one row after the other.",
-     "camera": "close, from the front, still",
+     "seconds": 3.0,
+     "start": "Closer on the young man's face, warm candle light in both lenses of his glasses.",
+     "end": "The light flickers in his glasses and the picture has pushed closer.",
+     "act": "He understands, so the picture moves slowly in on his face in the flickering warm light.",
+     "camera": "slow push",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "crowd": "happy people with paper hats"
+     "place": "PARTY",
+     "same": 9,
+     "take": "picture",
+     "near": "his face",
+     "by_code": "tinted warm; the light flickers"
     }
    ],
    "sound": {
@@ -862,51 +658,59 @@
     "silence": 0,
     "hits": [
      {
-      "what": "candle_blow",
+      "what": "children_cheer",
       "shot": 1,
-      "at": 0.3
+      "at": 0.4
+     },
+     {
+      "what": "breath_out",
+      "shot": 2,
+      "at": 0.4
      },
      {
       "what": "applause_small",
-      "shot": 1,
-      "at": 1.6
+      "shot": 2,
+      "at": 1.4
      }
     ]
    },
-   "question": "What does tomorrow bring now?",
-   "because": "BECAUSE the black photo was only his own surprise, he can laugh and blow",
+   "question": "Who took the black photo?",
+   "because": "BECAUSE the black photo was his dark party",
    "carry": {
-    "kind": "object",
-    "what": "the cake with its candles"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "horrified once more",
+   "feeling": "surprise",
    "place": "ROOM",
    "figures": [
+    "YOU",
     "GRUBB",
-    "YOU"
+    "BISCUIT"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "wicked",
-     "say": "At midnight, a new photo. You, your boss, one horse."
+     "tone": "amused",
+     "say": "Midnight again. Three new photos. You, your boss, one horse."
     }
    ],
    "shots": [
     {
-     "seconds": 3.8,
-     "start": "Night, warm lamplight on a white pillow; behind the pillow, softly blurred, shines a GOLD cup. A phone leans upright on the pillow, so near and so large that it fills nearly the whole picture. Its glass shows one bright photo, without any writing: the boss and the young man ride together on ONE white horse at full gallop, the boss in front with the reins in his hands, his duck necktie flying over his shoulder, the young man behind him, both arms round his belly, his mouth wide open.",
-     "end": "The phone leans askew on the pillow, and the gold cup shines behind it.",
-     "act": "The phone trembles on the white pillow, as if it buzzed, and slides a little to one side; the photo on its glass stays the same.",
-     "camera": "close, from the front, a slow push in",
+     "seconds": 4.0,
+     "start": "A phone fills the picture: on its screen a photo of the young man and the boss, both in pajamas, on one white horse, the boss in front; Biscuit runs behind.",
+     "end": "The new photo has slid in and the phone has begun to shake again.",
+     "act": "It is midnight again, so the new photo slides in and the phone starts to shake.",
+     "camera": "slide right, then shake",
      "hero": false,
      "figures": [
+      "YOU",
       "GRUBB",
-      "YOU"
+      "BISCUIT"
      ],
-     "like": 1
+     "take": "picture",
+     "part": "the phone's edge and the two men and the dog in the photo"
     }
    ],
    "sound": {
@@ -919,23 +723,27 @@
     "silence": 0,
     "hits": [
      {
-      "what": "phone_vibrate",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
       "what": "horse_neigh",
       "shot": 1,
-      "at": 2.3
+      "at": 2.4
      }
     ]
    },
-   "question": "How in the world does it come to that?",
-   "because": "BECAUSE one tomorrow is over, the next one is already on his phone",
+   "question": "Would you look at it?",
+   "because": "BECAUSE every midnight brings three more",
    "carry": {
-    "kind": "object",
-    "what": "the shining gold cup"
+    "kind": "figure",
+    "what": "boss"
    }
   }
- ]
+ ],
+ "first_frame": "TOMORROW'S PHOTOS / ALREADY ON YOUR PHONE",
+ "thumb": {
+  "shot": 1,
+  "words": "TAKEN TOMORROW"
+ },
+ "other_sock": {
+  "shot": 12,
+  "where": "hanging among the streamers on the lamp"
+ }
 }

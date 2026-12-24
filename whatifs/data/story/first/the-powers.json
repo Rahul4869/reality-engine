@@ -1,19 +1,19 @@
 {
  "id": "the-powers",
  "set": "set-two",
- "title": "What If You Fired An Energy Beam Right Round The Earth?",
- "other_title": "What If You Woke Up With An Anime Hero's Powers?",
- "moment": "I'd find out how strong I am, and I'd be there when it counts.",
+ "title": "What If You Woke Up With An Anime Hero's Powers?",
+ "other_title": "What If You Woke Up With Superpowers?",
+ "moment": "I want to know how strong I am.",
  "well": "SAVING",
- "power": "he wakes up with a hero's powers: he flies, and light shoots out of his hands",
- "rule": "He is exactly as strong as his own light: what he lets go comes back around the Earth, and only he can catch it.",
- "sign": "the orange light that streams from one sock",
- "why_twice": "The light always comes from the sock and never from him, and the last picture says where the other sock is.",
+ "power": "He can fly and throw light from his hands; the light is orange and streams from his one sock.",
+ "rule": "What he throws is exactly as strong as he is, and the world is round: whatever he sends out comes back to him.",
+ "sign": "orange light from the one sock",
+ "why_twice": "The hidden sock of every film turns out to be the pair's other half.",
  "never": "",
  "one_question": {
   "question": "How strong is he?",
-  "asked": 2,
-  "answered": 10
+  "asked": 1,
+  "answered": 7
  },
  "mood": {
   "main": "EPIC",
@@ -22,14 +22,20 @@
   "back_beat": 0
  },
  "plant": {
-  "what": "the orange sock that blazes with light",
-  "first": "a long flame of orange light streams out of it",
-  "pays": 12
+  "what": "the orange light",
+  "first": "it streams from his sock in the first picture",
+  "pays": 8
  },
+ "core": {
+  "want": "To find out how strong he is.",
+  "choice": "He flies between his own light and Maya's house and catches it.",
+  "cost": "He is shoved over every roof and spent.",
+  "ending": "Maya is safe, and begins to rise: she wears the other sock."
+ },
+ "built": "chain",
  "topic_words": [
   "powers",
-  "hero",
-  "energy beam"
+  "hero"
  ],
  "send_to": "a boy to his brother: check your socks first",
  "own_question": "What would you aim your first beam at?",
@@ -37,12 +43,12 @@
   {
    "say": "You jump out of bed. And you don't come down.",
    "screen": "",
-   "picture": "Bright morning sky, seen from high above a small town with red roofs: the young man shoots straight up towards us, large in the middle, whole, both arms spread wide, his mouth wide open, his black curls blown flat. Out of the thick ORANGE sock on his left foot a long flame of soft ORANGE light streams down to one open window far below."
+   "picture": "A bright morning sky over the town: the young man in pajamas shoots straight up out of his open window, arms wide, mouth open, a flame of orange light streaming from his ORANGE sock; the red roofs fall away."
   },
   {
-   "say": "You wake up with powers. One jump, and you're over the roofs.",
+   "say": "You jump out of bed. And you don't come down.",
    "screen": "",
-   "picture": "Bright morning sky over a small town with red roofs, seen from the side, wide: the young man shoots up out of the open window of a small house, large in the middle, whole, both arms stretched up over his head, his mouth wide open, and out of the thick ORANGE sock on his left foot a long flame of soft ORANGE light streams down to the window."
+   "picture": "Seen from the side, very large and near: the young man in pajamas rising past his own open bedroom window over the town, mouth open, a flame of orange light streaming from his ORANGE sock, the red roofs below."
   }
  ],
  "figures": [
@@ -62,43 +68,41 @@
  "places": [
   {
    "id": "SKY",
-   "words": "the wide bright morning sky over a small old town with red roofs, a few small white clouds"
+   "words": "a bright morning sky over red roofs, white clouds"
   },
   {
    "id": "CLOUDS",
-   "words": "above a white sea of clouds, a deep-blue sky, a very big gold sun"
+   "words": "high above a white sea of cloud with a huge sun"
   },
   {
    "id": "SEA",
-   "words": "a wide empty blue sea under an open sky, the long straight line of the horizon"
+   "words": "the wide open sea under a pale sky"
   },
   {
    "id": "SPACE",
-   "words": "the dark-blue sky far above the Earth, the first small stars"
+   "words": "very high above the blue curve of the Earth, deep dark sky"
   },
   {
    "id": "TOWN",
-   "words": "a small old town with red roofs and one church tower in gold evening light, low round hills behind it"
+   "words": "a small town with a church tower in the evening, hills behind"
+  },
+  {
+   "id": "ROOFS",
+   "words": "high over the red roofs of a small town at evening"
+  },
+  {
+   "id": "NIGHT",
+   "words": "a night sky over a small town with first stars"
   },
   {
    "id": "BALCONY",
-   "words": "a small balcony with an iron rail and one flower pot on the front of an old house, gold evening light"
-  },
-  {
-   "id": "RIDGE",
-   "words": "the red tiled ridge of a roof high over a small old town, a wide evening sky full of soft gold light"
+   "words": "a small stone balcony with a flower pot at night under soft orange light"
   }
  ],
- "seeds": [
-  {
-   "what": "the young woman",
-   "first_beat": 7,
-   "matters_beat": 12
-  }
- ],
+ "seeds": [],
  "beats": [
   {
-   "feeling": "thrilled",
+   "feeling": "wonder",
    "place": "SKY",
    "figures": [
     "YOU"
@@ -106,21 +110,42 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "rising",
+     "tone": "surprised",
      "say": "You jump out of bed. And you don't come down."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "No wings. No cape. So how strong are you?",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
-     "start": "Bright morning sky, seen from high above a small town with red roofs: the young man shoots straight up towards us, large in the middle, whole, both arms spread wide, his mouth wide open, his black curls blown flat. Out of the thick ORANGE sock on his left foot a long flame of soft ORANGE light streams down to one open window far below.",
-     "end": "He is very near and large, his arms spread wide, and the town under him is as small as a toy.",
-     "act": "He shoots up towards us, his cardigan flutters, and the red roofs under him get smaller and smaller.",
-     "camera": "from above, whole figure, rises with him",
+     "seconds": 3.6,
+     "start": "A bright morning sky over the town: the young man in pajamas shoots straight up out of his open window, arms wide, mouth open, a flame of orange light streaming from his ORANGE sock; the red roofs fall away.",
+     "end": "He is high above the town with his pajama jacket pulled straight and his chin up.",
+     "act": "He jumps out of bed and does not come down, so he rises and pulls his pajama jacket straight with both hands, elbows out, chin up, as if he had meant to fly.",
+     "camera": "low, from below, a slow push in",
      "hero": true,
      "figures": [
       "YOU"
      ]
+    },
+    {
+     "seconds": 3.2,
+     "start": "Closer on the ORANGE sock in its flame of orange light.",
+     "end": "The flame streams longer and white cloud rushes down past him.",
+     "act": "The light drives him up, so the flame streams out of the sock and the clouds rush down past.",
+     "camera": "close, from below",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "the sock in its flame of light",
+     "part": "the foot in the orange sock"
     }
    ],
    "sound": {
@@ -133,23 +158,23 @@
     "silence": 0,
     "hits": [
      {
+      "what": "door_slam",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "wind_whistle",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
       "what": "burner",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "wind_gust",
-      "shot": 1,
-      "at": 0.4
-     },
-     {
-      "what": "whooping",
-      "shot": 1,
-      "at": 1.6
+      "shot": 2,
+      "at": 0.2
      }
     ]
    },
-   "question": "Where does this power come from?",
+   "question": "Why does he not come down?",
    "because": "",
    "carry": {
     "kind": "",
@@ -157,61 +182,7 @@
    }
   },
   {
-   "feeling": "curious",
-   "place": "SKY",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quick",
-     "say": "Your sock is on fire. So: how strong are you?"
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.3,
-     "start": "High in the bright morning sky, seen from below his feet: very large and near, the foot in the thick bright ORANGE knitted sock, soft ORANGE light streaming out of the whole sock like long tongues of flame, the wool quite whole. Beyond it, smaller, the young man himself hangs in the air, bends over his own knee and looks at the sock with round eyes.",
-     "end": "The light blazes brighter, and he grins from ear to ear and makes a fist.",
-     "act": "The orange light streams out of the sock, its toes wiggle in the wool, and the young man begins to grin.",
-     "camera": "low, from below, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "high wind",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "burner_sputter",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "burner",
-      "shot": 1,
-      "at": 1.8
-     }
-    ]
-   },
-   "question": "How strong is he?",
-   "because": "BECAUSE he does not come down again, he looks at what holds him up",
-   "carry": {
-    "kind": "object",
-    "what": "the orange sock"
-   }
-  },
-  {
-   "feeling": "carefree",
+   "feeling": "brave",
    "place": "CLOUDS",
    "figures": [
     "YOU"
@@ -221,32 +192,15 @@
      "who": "NARRATOR",
      "tone": "smile",
      "say": "Up through the clouds. One loop, because you can."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "rising",
-     "say": "One punch. Every cloud for a mile runs away.",
-     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.1,
-     "start": "Above a white sea of clouds, a very big gold sun behind him: the young man flies on his back along the top of a great circle, large, whole, laughing, his arms spread, and behind him the orange sock has drawn one thick shining ORANGE line of light through the blue sky, nearly a whole ring.",
-     "end": "One great orange ring of light stands in the blue sky, and he hangs in the middle of it with his arms up.",
-     "act": "He flies the last bit of the circle, and the shining orange line closes behind him into one great ring.",
-     "camera": "wide, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 3.2,
-     "start": "High in the sky, seen from behind, near: the back and the black curls of the young man, his right fist stretched straight out before him, the orange sock blazing below. Before his fist a wall of thick white cloud, and in the middle of it one round hole full of clear BLUE sky.",
-     "end": "Clear blue sky all round, the white clouds are only a far ring at the edge, and he looks at his own fist.",
-     "act": "The round blue hole opens wider and wider from his fist, and the white clouds roll away from it to all sides.",
-     "camera": "from behind, near, still",
+     "seconds": 3.4,
+     "start": "Above a white sea of cloud, the sun huge: the young man, tiny, fists on his hips like a hero on a poster, has begun to draw one orange loop of light across the sky.",
+     "end": "The orange loop is drawn right round and closed.",
+     "act": "He flies a loop because he can, so a line of orange light draws itself round.",
+     "camera": "wide, from the front",
      "hero": false,
      "figures": [
       "YOU"
@@ -263,31 +217,21 @@
     "silence": 0,
     "hits": [
      {
-      "what": "whooping",
+      "what": "wind_whistle",
       "shot": 1,
-      "at": 0.7
-     },
-     {
-      "what": "thunder",
-      "shot": 2,
-      "at": 0.4
-     },
-     {
-      "what": "wind_gust",
-      "shot": 2,
-      "at": 1.2
+      "at": 0.6
      }
     ]
    },
-   "question": "What else can he do?",
-   "because": "BECAUSE he wants to know how strong he is, he tries it on the clouds first",
+   "question": "How strong is that light?",
+   "because": "BECAUSE he can fly and nothing holds him down",
    "carry": {
-    "kind": "light",
-    "what": "the orange light from his sock"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "daring",
+   "feeling": "power",
    "place": "SEA",
    "figures": [
     "YOU"
@@ -296,33 +240,16 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "Your hands glow. So you aim at the empty sea."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "You let go.",
-     "shot": 2
+     "say": "Your hands glow. You aim at the empty sea. And let go."
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
-     "start": "Over a wide empty sea: the young man hangs in the air, large, seen from the front from the knees up, both arms stretched out towards us, his palms open and flat side by side as if he pushed a door, and before his palms hangs one round ball of ORANGE light, as big as his head, that lights his face from below.",
-     "end": "The huge orange ball of light hides his chest, and only his wide eyes look over it.",
-     "act": "The orange ball of light grows before his flat palms until it is as wide as his shoulders, and he leans back against it, his teeth clenched.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 2.2,
-     "start": "A wide empty sea, seen from high behind him: near in front the back of the young man, who hangs in the air, both arms stretched out before him, and from his palms one straight thick beam of ORANGE light runs low over the sea to the horizon. Left and right of the beam the water stands up in two long white walls.",
-     "end": "The beam stands bright from his palms to the edge of the sea, between two high white walls of water.",
-     "act": "The orange beam shoots out to the horizon, and the two white walls of water rise along both its sides.",
-     "camera": "high, from behind, still",
+     "seconds": 4.2,
+     "start": "Over the open sea: from the young man's two flat palms one beam of orange light runs to the horizon; the water stands up in two white walls beside it.",
+     "end": "The beam reaches the horizon and the two white walls of water stand high.",
+     "act": "He aims both palms at the sea and lets go, so the beam shoots out and the walls of water rise.",
+     "camera": "from behind his shoulder, wide",
      "hero": false,
      "figures": [
       "YOU"
@@ -339,103 +266,67 @@
     "silence": 0,
     "hits": [
      {
+      "what": "burner",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
       "what": "burner_sputter",
       "shot": 1,
-      "at": 0.1
+      "at": 2.2
      },
      {
-      "what": "gas_burner",
+      "what": "splash_many",
       "shot": 1,
-      "at": 1.2
-     },
-     {
-      "what": "rocket",
-      "shot": 2,
-      "at": 0.0
-     },
-     {
-      "what": "splash_big",
-      "shot": 2,
-      "at": 0.6
+      "at": 3.0
      }
     ]
    },
-   "question": "Where does it stop?",
-   "because": "BECAUSE the clouds were no match for him, he looks for a place where he can hurt nobody",
+   "question": "Where does the beam go?",
+   "because": "BECAUSE his hands glow with what he has",
    "carry": {
     "kind": "figure",
-    "what": "the young man high in the air"
+    "what": "young man"
    }
   },
   {
-   "feeling": "awed",
+   "feeling": "awe",
    "place": "SPACE",
    "figures": [],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "It runs to the edge of the world."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.0,
-     "start": "Seen from far above, very large in the middle of the picture: the whole round Earth like a big blue ball with white clouds, and round its middle runs one thick shining ORANGE line of light, like a ribbon round a ball. The ribbon comes from the left and ends in one bright point in the middle of the ball.",
-     "end": "The shining orange line lies across the whole round Earth from edge to edge, and its bright point is gone behind it.",
-     "act": "The bright point of the orange line runs on along the round Earth to its right edge and goes out of sight round the back of it.",
-     "camera": "wide, from the front, still",
-     "hero": true,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "high wind",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "wind_whistle",
-      "shot": 1,
-      "at": 0.1
-     }
-    ]
-   },
-   "question": "And what comes after the edge?",
-   "because": "BECAUSE nothing stands in its way over the empty sea, the beam runs on and on",
-   "carry": {
-    "kind": "light",
-    "what": "the beam of orange light"
-   }
-  },
-  {
-   "feeling": "caught out",
-   "place": "SEA",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
+     "tone": "warm",
+     "say": "Your light runs to the edge of the world."
+    },
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "Then you remember. The world is round."
+     "tone": "quiet",
+     "say": "Then you remember. The world is round.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.7,
-     "start": "High over a wide sea, very near: the face and the shoulders of the young man, seen from the front, a wide proud grin on his face, his hands on his hips. Far behind him, small, over the straight line of the horizon, stands one bright ORANGE star of light.",
-     "end": "He looks back over his shoulder, and the orange star behind him has grown.",
-     "act": "His grin goes out, his eyes grow round, and he slowly turns his head to look over his shoulder at the orange star behind him.",
-     "camera": "very close, from the front, still",
+     "seconds": 3.2,
+     "start": "From very high: the blue curve of the Earth, and one orange line running along it and on round it.",
+     "end": "The line has run round the far side of the curve and out of sight.",
+     "act": "The beam goes on and on, so the orange line runs round the curve of the Earth.",
+     "camera": "wide, from very high",
+     "hero": true,
+     "figures": []
+    },
+    {
+     "seconds": 2.8,
+     "start": "Closer on the far edge of the blue Earth, where the orange line comes back into sight.",
+     "end": "The line has come round the near side and is bright again.",
+     "act": "The world is round, so the line comes back into sight at the far edge.",
+     "camera": "close, from very high",
      "hero": false,
-     "figures": [
-      "YOU"
-     ]
+     "figures": [],
+     "same": 5,
+     "take": "on",
+     "near": "the far edge, where the line comes back"
     }
    ],
    "sound": {
@@ -449,42 +340,62 @@
     "hits": [
      {
       "what": "thunder_far",
-      "shot": 1,
-      "at": 1.3
+      "shot": 2,
+      "at": 0.8
      }
     ]
    },
-   "question": "Who stands in its way now?",
-   "because": "BECAUSE the beam went off to the front, it has to come back from behind",
+   "question": "Is it coming back?",
+   "because": "BECAUSE the world is round",
    "carry": {
     "kind": "light",
-    "what": "the orange light far away"
+    "what": "beam"
    }
   },
   {
-   "feeling": "alarmed",
-   "place": "BALCONY",
+   "feeling": "danger",
+   "place": "TOWN",
    "figures": [
     "MAYA"
    ],
    "lines": [
     {
      "who": "NARRATOR",
+     "tone": "rising",
+     "say": "Your light is coming back. Straight at Maya's house."
+    },
+    {
+     "who": "NARRATOR",
      "tone": "quick",
-     "say": "It's coming back. From behind. Straight at her house."
+     "say": "You race your own light home.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.2,
-     "start": "Gold evening over a small old town, seen from behind the young woman: she stands at the iron rail of her small balcony, large, near, whole, her blue coat blowing. Straight before her, over the hills behind the red roofs, one huge ORANGE ball of light comes flying low towards the town, a long bright tail behind it.",
-     "end": "The orange light fills half the sky before her, and her coat and her hair are blown back.",
-     "act": "The huge orange ball of light grows and grows over the hills, and she lifts one arm before her eyes.",
-     "camera": "from behind, near, still",
-     "hero": false,
+     "seconds": 3.4,
+     "start": "Evening: the town small below with its church tower; over the hills behind it an orange star, growing; on one balcony, small, a blue coat: the young woman.",
+     "end": "The orange star is larger and glows over the whole hill.",
+     "act": "The light comes back toward her house, so the orange star grows bigger and bigger over the hills.",
+     "camera": "wide, from above the roofs",
+     "hero": true,
      "figures": [
       "MAYA"
      ]
+    },
+    {
+     "seconds": 2.6,
+     "start": "Closer on the young woman on her balcony, orange light rising on her face.",
+     "end": "The light is bright on her face and the picture has shaken.",
+     "act": "He races his light home, so the picture pushes in on her and shakes.",
+     "camera": "shake, then a slow push",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 7,
+     "take": "picture",
+     "near": "her on her balcony"
     }
    ],
    "sound": {
@@ -499,129 +410,71 @@
      {
       "what": "church_bells",
       "shot": 1,
-      "at": 0.2
+      "at": 0.4
      },
      {
       "what": "thunder_far",
       "shot": 1,
-      "at": 0.8
-     },
-     {
-      "what": "window_rattle",
-      "shot": 1,
       "at": 2.0
+     },
+     {
+      "what": "wind_whistle",
+      "shot": 2,
+      "at": 0.1
      }
     ]
    },
-   "question": "Can he get there first?",
-   "because": "BECAUSE the world is round, the light comes over the hills behind the town",
+   "question": "Will he get there first?",
+   "because": "BECAUSE whatever he sends out comes back to him",
    "carry": {
     "kind": "light",
-    "what": "the orange light over the horizon"
+    "what": "orange light"
    }
   },
   {
-   "feeling": "racing",
-   "place": "TOWN",
+   "feeling": "strain",
+   "place": "ROOFS",
    "figures": [
     "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "breathless",
-     "say": "You race it. Somebody loses a hat."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.6,
-     "start": "Low over the red roofs of a small town in the evening: the young man flies straight towards us, large, flat on the air, both arms stretched forward, his curls and his cardigan blown flat, his orange sock blazing. Close behind him, filling the sky, comes one huge ORANGE ball of light. Near in front, whirled up, a brown hat turns in the air.",
-     "end": "He is very near, his teeth clenched, and the orange light behind him lights up all the roofs.",
-     "act": "He shoots towards us over the roofs, and the brown hat whirls up past him and away.",
-     "camera": "low, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "crowd": "people in the street below who hold on to their hats"
-    }
-   ],
-   "sound": {
-    "room": "high wind over the roofs",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "wind_gust",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "rocket",
-      "shot": 1,
-      "at": 0.3
-     },
-     {
-      "what": "window_rattle",
-      "shot": 1,
-      "at": 1.0
-     }
-    ]
-   },
-   "question": "Is he as strong as his own light?",
-   "because": "BECAUSE it flies at her house, he has to be faster than his own beam",
-   "carry": {
-    "kind": "light",
-    "what": "the huge ball of orange light"
-   }
-  },
-  {
-   "feeling": "straining",
-   "place": "TOWN",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "rising",
-     "say": "Both hands out. You catch your own light."
+     "tone": "close",
+     "say": "Both hands out. You catch it."
     },
     {
      "who": "NARRATOR",
-     "tone": "breathless",
-     "say": "It shoves you over every roof. You shove back.",
+     "tone": "quick",
+     "say": "It shoves you back over every roof.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.2,
-     "start": "Over the red roofs of a small town in the evening, seen from the side: on the right the young man hangs in the air, large, whole, leaning forward with all his weight, both palms out flat, his teeth clenched, his orange sock blazing. From the left one thick beam of ORANGE light hits his palms and splashes round him on all sides like water off a wall.",
-     "end": "He has stopped the beam, and round his palms stands a high bright fan of orange light.",
-     "act": "The orange light splashes off his flat palms to all sides, his cardigan flaps, and he leans into it with his whole body.",
-     "camera": "from the side, whole figure, still",
-     "hero": true,
+     "seconds": 3.6,
+     "start": "Over the roofs: the young man braced in the air, the beam slamming into his two palms and splashing round him like water, the ORANGE sock blazing, pajamas flapping.",
+     "end": "He has slid back through the air and the light splashes round both hands.",
+     "act": "He puts both hands out and takes his own light, so it splashes round him and pushes him back.",
+     "camera": "from the side, near",
+     "hero": false,
      "figures": [
       "YOU"
      ]
     },
     {
-     "seconds": 3.1,
-     "start": "On the red ridge of a roof in the evening, seen from the street below: the young man slides backwards along the ridge, large, whole, both palms against one thick beam of ORANGE light, both heels dug into the red tiles, broken tiles jumping up behind them. Beside him on a chimney an iron weathercock spins.",
-     "end": "He stands fast at the very end of the ridge, his knees bent, his palms against the light.",
-     "act": "The beam pushes him backwards along the ridge, tiles jump away under his heels; then he leans in and comes to a stop.",
-     "camera": "low, from below, whole figure, still",
+     "seconds": 3.0,
+     "start": "Closer on the young man's face and hands in the splash of orange light.",
+     "end": "His arms are bent and his teeth are set as he is shoved farther.",
+     "act": "It shoves him, so he shoves back with both palms while the light pours round his face.",
+     "camera": "close, from the front",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "crowd": "people in the street who look up, their faces lit orange"
+     "same": 9,
+     "take": "on",
+     "near": "his face and hands in the splash"
     }
    ],
    "sound": {
@@ -631,50 +484,36 @@
     "event": "",
     "breath": "",
     "music": "out",
-    "silence": 0,
+    "silence": 1,
     "hits": [
      {
-      "what": "splash_big",
+      "what": "splash",
       "shot": 1,
-      "at": 0.0
+      "at": 0.2,
+      "turn": true
      },
      {
-      "what": "gas_burner",
-      "shot": 1,
+      "what": "water_pour",
+      "shot": 2,
       "at": 0.2
      },
      {
-      "what": "grunt",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "tiles_slide",
+      "what": "gate_creak",
       "shot": 2,
-      "at": 0.0
-     },
-     {
-      "what": "metal_scrape",
-      "shot": 2,
-      "at": 0.6
-     },
-     {
-      "what": "grunt",
-      "shot": 2,
-      "at": 1.9
+      "at": 1.4
      }
     ]
    },
-   "question": "Where can he put it?",
-   "because": "BECAUSE he has got there first, he stands between the light and her house",
+   "question": "Can he hold it?",
+   "because": "BECAUSE he cannot let it reach her house",
    "carry": {
-    "kind": "light",
-    "what": "the beam of orange light"
+    "kind": "object",
+    "what": "light"
    }
   },
   {
-   "feeling": "triumphant",
-   "place": "RIDGE",
+   "feeling": "relief",
+   "place": "NIGHT",
    "figures": [
     "YOU"
    ],
@@ -682,38 +521,40 @@
     {
      "who": "NARRATOR",
      "tone": "rising",
-     "say": "Then you throw it straight up."
+     "say": "Then you throw it up. Fingers wide, to spread it thin."
     },
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "The town cheers. You float down like you planned it.",
+     "tone": "warm",
+     "say": "The whole town looks up.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.7,
-     "start": "A wide evening sky over a small old town with red roofs: on the ridge of a roof stands the young man, whole, seen from the front, both arms thrown straight up, and out of his palms one thick beam of ORANGE light goes up into the first stars, where it opens like a fountain into a wide curtain of soft gold light.",
-     "end": "The whole evening sky over the town hangs full of soft gold light, and his arms are still up.",
-     "act": "The orange light runs up out of his palms, and high above the curtain of gold light unrolls over the whole sky.",
-     "camera": "low, wide, from the front, still",
+     "seconds": 3.8,
+     "start": "Night: the beam bent upward into the first stars and opened into a slow orange-gold curtain of light over the whole town; under it, small, the young man sinks, arms loose.",
+     "end": "The curtain of light has unrolled across the whole sky and he is lower.",
+     "act": "He spreads his fingers as he throws it up, so the beam fans out and unrolls as a curtain across the sky.",
+     "camera": "wide, from below",
      "hero": false,
      "figures": [
       "YOU"
      ]
     },
     {
-     "seconds": 3.4,
-     "start": "Before a church tower, under a wide curtain of soft gold light: the young man sinks down through the air, large, whole, seen from the front, his arms crossed behind his head as if he lay in a hammock, his eyes shut, a very pleased little smile, his orange sock glowing only faintly.",
-     "end": "He hangs just over the red roofs, one eye open to see who is looking.",
-     "act": "He sinks slowly down past the church tower, turning a little, his arms behind his head and his eyes shut.",
-     "camera": "from the front, whole figure, still",
+     "seconds": 2.6,
+     "start": "Closer on the young man sinking past the church tower, eyes shut, smiling.",
+     "end": "He is lower beside the tower and still smiling.",
+     "act": "He is spent, so he sinks slowly past the tower.",
+     "camera": "sink down",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "crowd": "people at the windows and in the street who wave both arms"
+     "same": 11,
+     "take": "picture",
+     "near": "him sinking past the church tower"
     }
    ],
    "sound": {
@@ -726,107 +567,74 @@
     "silence": 0,
     "hits": [
      {
-      "what": "firework",
+      "what": "thunder",
       "shot": 1,
-      "at": 0.8
+      "at": 0.6
      },
      {
-      "what": "crowd_aah",
+      "what": "gasp",
       "shot": 1,
-      "at": 1.4
+      "at": 2.0
      },
      {
-      "what": "crowd_cheer",
+      "what": "whooping",
       "shot": 2,
-      "at": 0.0
-     },
-     {
-      "what": "children_cheer",
-      "shot": 2,
-      "at": 0.5
+      "at": 0.4
      }
     ]
    },
-   "question": "Is he a hero now?",
-   "because": "BECAUSE he cannot hold it for ever and must not let it go, there is only one way left: up",
-   "carry": {
-    "kind": "figure",
-    "what": "the young man on the ridge of the roof"
-   }
-  },
-  {
-   "feeling": "humbled",
-   "place": "RIDGE",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "The power was never yours. It's the sock."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.0,
-     "start": "On the red ridge of a roof under a wide sky of soft gold light, near, seen from the front: the young man sits there, one leg pulled up, and holds his own foot in the thick ORANGE sock up before his face with both hands. The whole sock glows from inside like a coal, and he stares at it, his nose nearly on it.",
-     "end": "The glow lies on his whole face, and he looks up from the sock, his mouth a little open.",
-     "act": "The glow in the orange sock swells and sinks slowly, as if it breathed, and his eyes grow rounder and rounder.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "town bells, far away",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "burner_sputter",
-      "shot": 1,
-      "at": 0.5
-     }
-    ]
-   },
-   "question": "Where is the other one?",
-   "because": "BECAUSE he is floating without doing anything, he looks at what still glows",
+   "question": "Where will he come down?",
+   "because": "BECAUSE the light is spread thin over the town",
    "carry": {
     "kind": "object",
-    "what": "the glowing orange sock"
+    "what": "light"
    }
   },
   {
-   "feeling": "held breath",
-   "place": "BALCONY",
+   "feeling": "love",
+   "place": "NIGHT",
    "figures": [
+    "YOU",
     "MAYA"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "And socks come in pairs."
+     "tone": "soft",
+     "say": "Socks come in pairs.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.0,
-     "start": "On a small balcony under a wide sky of soft gold light, seen low from its floor: very large and near in front two black ankle boots hang in the air, a hand's breadth over the floor, and out of the top of the left boot, over a strip of thick ORANGE knitted sock, streams soft ORANGE light. Above them the young woman, whole, looks down at her own boots with wide eyes, and a yellow pencil hangs in the air beside her.",
-     "end": "The two black boots hang higher over the floor, the orange light is brighter, and she looks up at the sky and begins to smile.",
-     "act": "The orange light streams out of the left boot, and the young woman rises slowly a little higher off the floor, her arms a little out.",
-     "camera": "low, from the front, whole figure, still",
+     "seconds": 1.5,
+     "start": "Closer on the ORANGE sock at night, only an ember of orange light on his foot.",
+     "end": "The ember has grown a little brighter and dimmed again.",
+     "act": "His strength is used up, so the glow only breathes slowly.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "place": "NIGHT",
+     "same": 1,
+     "take": "picture",
+     "near": "the sock, now only an ember",
+     "light": "night",
+     "part": "the foot in the orange sock"
+    },
+    {
+     "seconds": 3.4,
+     "start": "The young woman on her balcony under the curtain of light, looking up: orange light leaks from one of her boots, and her heels are a hand above the floor.",
+     "end": "She has risen a little higher above the floor and looks at her boot.",
+     "act": "She wears the other sock, so she begins to rise, and the picture rises slowly with her.",
+     "camera": "rise up slowly",
      "hero": false,
      "figures": [
       "MAYA"
-     ]
+     ],
+     "place": "BALCONY",
+     "take": "picture"
     }
    ],
    "sound": {
@@ -839,23 +647,37 @@
     "silence": 0,
     "hits": [
      {
-      "what": "burner",
+      "what": "whooping",
       "shot": 1,
       "at": 0.2
      },
      {
+      "what": "pencil",
+      "shot": 2,
+      "at": 0.6
+     },
+     {
       "what": "gasp",
-      "shot": 1,
-      "at": 1.0
+      "shot": 2,
+      "at": 1.8
      }
     ]
    },
-   "question": "Who has had the other sock all this time?",
-   "because": "BECAUSE it is the sock and not he, somebody else can fly as well",
+   "question": "What will she do with it?",
+   "because": "BECAUSE socks come in pairs",
    "carry": {
     "kind": "object",
-    "what": "the thick orange sock"
+    "what": "light"
    }
   }
- ]
+ ],
+ "first_frame": "YOU WOKE UP / WITH A HERO'S POWERS",
+ "thumb": {
+  "shot": 4,
+  "words": "YOUR OWN POWER"
+ },
+ "other_sock": {
+  "shot": 14,
+  "where": "on Maya's foot, glowing through her boot"
+ }
 }
