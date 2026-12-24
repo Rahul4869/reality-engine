@@ -112,7 +112,7 @@ def head(kind="daily", now=None):
     name = NT.first_card(now) if need else ""; whose = PL.words(min((first or {}).get("rows") or [first], key=lambda r: str(r.get("expires_at") or "9999")))["title"] if first else ""
     lines.append(f"Needs you: {len(need)}" + (f" - first: {name}" if need else "") + (f" ({'the first' if whose == name else whose} closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r) and not NT.hushed(r)]:      # DASH1 L: one past its lapse is listed nowhere
-        lines.append("ALARM open: " + NT.whole((NT.headline(r) + ": " if NT.stand(r) else "") + str(r.get("text") or ""), 120))
+        name, says = NT.headline(r), str(r.get("text") or ""); lines.append("ALARM open: " + NT.subject((name + ": " if NT.stand(r) and says[:8] != name[:8] else "") + says, 120))      # whole words; a name its text begins with is not said twice
     try:                                                                              # 24 Dec 2026: a day on which a film was held is never passed over
         from whatifs import remake as RMK
         if (hl := RMK.morning(now)): lines.append(hl)

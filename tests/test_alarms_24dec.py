@@ -216,6 +216,11 @@ def test_on_a_digest_evening_the_list_is_one_mail_not_two(his, evening):
     with at(EVE(0)): ASK("token_undated", tier="week", dedupe_key="a"); NT.digest(force=True); assert evening.needs_tick() is True and len(his.mails) == 1 and len(his.pushes) == 1, his.mails
     with at(EVE(1)): ASK("token_undated", tier="week", dedupe_key="b"); assert evening.needs_tick() is True and len(his.mails) == 2 and len(his.pushes) == 2      # no digest today: its own mail
 
+def test_an_open_alarm_in_the_morning_line_is_never_cut_inside_a_word_and_never_says_its_name_twice(quiet_brief):
+    with at(1): NT.send("pipeline_stop", "Nothing has gone public since Sat 26 Dec: 3 Shorts were tried and none came out: it did not pass these checks: the film judge's own look at the film. Nothing for you to do yet.", dedupe_key="pipeline_stop|silence")
+    with at(2): line, = [x for x in quiet_brief.head("daily").splitlines() if x.startswith("ALARM open")]
+    assert line == "ALARM open: Nothing has gone public since Sat 26 Dec: 3 Shorts were tried and none came out: it did not pass these checks: the..." and len(line) <= 132, line
+
 def test_the_date_beside_the_first_card_is_that_cards_own_or_names_the_other(quiet_brief):
     with at(1): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); ASK("token_undated", tier="week", dedupe_key="a", expires_h=48)
     with at(2): top = quiet_brief.head("daily").splitlines()[1]
@@ -274,7 +279,7 @@ def test_the_morning_says_in_one_sentence_that_a_film_was_held_and_how_it_goes_o
     held = lambda *a: (_ for _ in ()).throw(SP.Held("picture 3: the shoe has two left feet"))
     line = lambda h: [x for x in DG.head("daily", NOW + H(h)).splitlines() if "held back" in x]
     was = SP.make; monkeypatch.setattr(SP, "make", held); r = go(); assert r["held"]
-    assert line(12) == ["One film was held back by its checks and is being made again."], DG.head("daily", NOW + H(12))      # storyshort.first tells the same story once more
+    assert line(12) == ["One film was held back by its checks and is tried again next."], DG.head("daily", NOW + H(12))      # storyshort.first tells the same story once more
     assert line(40) == [] and line(-1) == []                                                  # said on its own morning only
     monkeypatch.setattr(M, "paused", lambda: True); assert line(12) == ["One film was held back by its checks. It goes on when you resume."]; monkeypatch.setattr(M, "paused", lambda: False)
     monkeypatch.setattr(ST, "FIRST_TRIES", 1); assert line(12) == ["One film was held back by its checks, and another is made in its place."]      # this story is passed over

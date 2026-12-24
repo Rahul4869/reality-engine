@@ -167,7 +167,7 @@ def morning(now=None):
     if paused(): return said + (". It goes on" if one else ". They go on") + " when you resume."
     if one:
         nxt = (ST.first(now) or {}).get("id") if ST.on() else None; mine = {str(x.get("id")) for x in ST.rows() if str(x.get("short_id")) in held}
-        if nxt in mine or not ST.on() and (topic(now=now) or {}).get("again_of") in held: return said + " and is being made again."
+        if nxt in mine or not ST.on() and (topic(now=now) or {}).get("again_of") in held: return said + " and is tried again next."
     return said + (", and another is made in its place." if one else ", and others are made in their place.")
 
 
