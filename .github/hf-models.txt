@@ -1,3 +1,0 @@
-hexgrad/Kokoro-82M
-facebook/wav2vec2-base-960h
-depth-anything/Depth-Anything-V2-Small-hf
