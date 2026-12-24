@@ -21,6 +21,15 @@ def item(kind):
 
 def units(kind): return SECONDS.get(kind, 1)
 
+def _today(kind):
+    """What the seller asks today against the day our price was typed (scout.moved: fal's own list, read once a day)."""
+    from whatifs import scout as SC
+    return SC.moved(SK.KINDS[kind]["model"]) if SK.KINDS[kind]["provider"] == "fal" else 1.0
+
+def usd(kind):
+    """USD one piece of the kind is counted at before it is bought: its bound, at today's price."""
+    return float(SK.KINDS[kind]["bound"]) * _today(kind)
+
 def door(kind):
     """(ok, why) BEFORE the seller is asked - the door media's own calls ask: fal's (the month's cap, fal's balance) for a kind fal sells, the
     month's cap for a kind Google sells."""
@@ -68,8 +77,8 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     r = SK.call(kind, text, start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
     if r["state"] != "paid" or not r.get("data"):
-        cost(item(kind), k["provider"], units(kind), k["bound"], ep, model=r.get("model") or k["model"], basis="unsettled")
-        raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {k['bound']:g}")
-    cost(item(kind), k["provider"], units(kind), float(r["usd"]), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
+        cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
+        raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
+    cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
     with open(path, "wb") as f: f.write(r["data"])
     return path

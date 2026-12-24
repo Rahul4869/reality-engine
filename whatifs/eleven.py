@@ -463,8 +463,9 @@ def spoke(seed):
     except Exception as e: log(f"the voice's month line was not written: {scrub(e)[:120]}", "WARN"); return ""
 
 def usd_1k(mid):
-    """USD per 1,000 characters of the voice model `mid` (price cells from fal's pages)."""
-    return S("PRICE_ELEVEN_TURBO_USD_1K", float) if "turbo" in str(mid) else S("PRICE_ELEVEN_V4_USD_1K", float)
+    """USD per 1,000 characters of the voice model `mid`: the price cells from fal's pages, at today's price (scout.moved)."""
+    from whatifs import scout as SC
+    return (S("PRICE_ELEVEN_TURBO_USD_1K", float) if "turbo" in str(mid) else S("PRICE_ELEVEN_V4_USD_1K", float)) * SC.moved(mid)
 
 def chars(seconds):
     """Characters of `seconds` of narration: WPM_ESTIMATE words a minute, ELEVEN_CHARS_PER_WORD characters a word (the tags inside the margin)."""

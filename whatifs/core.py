@@ -1007,6 +1007,7 @@ DEFAULTS = {
  "REPLAN_MAX_SHORTS_PER_WEEK": ("4", "v12 V2c-b: the most Shorts a week the re-planner may propose (4 = the top of the band in which a Short does best per post)"),
  "REPLAN_LAST": ("", "auto"), "REPLAN_PENDING": ("[]", "auto"), "REPLAN_ORIGINALS": ("{}", "auto"), "REPLAN_MONTH": ("", "auto"),
  "SCOUT_ON": ("TRUE", "v11 (K165): weekly tool scout (fal catalog + prices, deprecation watch, Artificial Analysis ranking if AA_API_KEY is set)"),
+ "PRICES_LISTED": ("", "auto - TODAY'S PRICE (24 Dec 2026): what our seller fal lists for the clips and the voice, read once a day - the first price seen and the last one. Our own prices follow the change between the two, in the plan, at the money stops and in the book. Empty it after a price was typed anew by hand: the next list read is then the new start"),
  "SCOUT_WEEKDAY": ("2", "v11: 0=Mon"), "SCOUT_LAST": ("", "auto"),
  "DEEP_TRIAL_ON": ("FALSE", "v11 (K163): one long slot a month becomes a ~20-minute Deep Trial (three acts + a Jury Room segment). v12 V4: PAUSED, not built - it comes back only rebuilt (a lever of D1 that needs the owner to switch on)"),
  "DEEP_TRIAL_DAY": ("18", "v11: the first long slot on or after this day of the month"),

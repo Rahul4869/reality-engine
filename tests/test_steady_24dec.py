@@ -69,3 +69,88 @@ def test_1_a_newer_version_on_the_seller_s_list_never_speaks_and_is_told_once(mo
     EL.newer(); EL.newer(); r, = said(); plain(r["text"]); assert "version 5" in r["text"] and "nothing changes" in r["text"].lower() and EL.model_id() == "elevenlabs/tts/eleven-v4"
     core.store().replace("Owner_Actions", [dict(x, status="EXPIRED") for x in core.store().rows("Owner_Actions")]); EL.newer(); assert len(said()) == 1      # once for each version, read or not
     ids.append(("elevenlabs/tts/eleven-v7", "active")); EL.newer(); assert len(said()) == 2
+
+
+# ------------------------------------------------------------------ 2. today's price: the seller's own list, once a day, before the next film is counted
+HEYGEN, VOICE = "heygen/heygen-video/image-to-video", "elevenlabs/tts/eleven-v4"
+
+@pytest.fixture
+def fal(monkeypatch, setting):
+    """fal's price list as a dict the test turns: {model: (price, unit)}; a price that is an error is raised."""
+    from whatifs import scout as SC
+    p = {HEYGEN: (0.035, "second"), "minimax/h3-max-turbo/image-to-video": (0.05, "second"), VOICE: (0.08, "1000 characters")}
+    def prices(ids):
+        for i in ids:
+            if isinstance(p.get(i, (None,))[0], Exception): raise p[i][0]
+        return {i: {"endpoint_id": i, "unit_price": p[i][0], "unit": p[i][1], "currency": "USD"} for i in ids if i in p}
+    monkeypatch.setattr(SC, "fal_prices", prices); monkeypatch.setenv("FAL_KEY", "made-up"); return p
+
+def day(k):
+    from whatifs import scout as SC
+    with at(T0 + k * D): SC.prices()
+
+def price_cards(): return [r for r in core.store().rows("Owner_Actions") if r["kind"] == "scout_price"]
+
+def test_2_a_clip_listed_at_twice_its_base_is_counted_and_booked_at_twice(fal, monkeypatch, tmp_path, setting):
+    from whatifs import costguard as CG, governor as G, sellers as SL
+    from tests.test_s1d_sellers import _answer, _paid_road, _png, _rows
+    for k, v in (("STORY_ON", "FALSE"), ("SHORT_SHARE_D", "100"), ("SHORT_SHARE_A", "0"), ("SHORT_SHARE_B", "0"), ("SHORT_SHARE_C", "0"), ("BUDGET_FLOOR_INR", "20000"), ("BUDGET_CEILING_INR", "20000"), ("PAUSED", "FALSE")): setting(k, v)
+    line = lambda: next(l for l in CG.lines("short", fmt="D", seconds=60, shots=[{"i": 0, "type": "kling", "src": "picture", "start": 0.0, "end": 5.0}]) if l["key"] == "hero_clips")["unit_inr"]
+    def fits():
+        with at(T0 + D): getattr(G, "_SHARE", {}).clear(); G._YMEMO.clear(); return G.split()["more"]
+    day(0); one, n, v = line(), fits(), EL.usd_1k(VOICE); assert LK.clip_usd() == SL.usd("clip_heygen_768_5s") == 0.175
+    fal[HEYGEN] = (0.07, "second"); fal[VOICE] = (0.16, "1000 characters"); day(1)
+    assert LK.clip_usd() == SL.usd("clip_heygen_768_5s") == pytest.approx(0.35) and line() == pytest.approx(2 * one, rel=1e-3) and fits() < n and EL.usd_1k(VOICE) == pytest.approx(2 * v) == pytest.approx(0.16)
+    start = str(tmp_path / "f.png"); open(start, "wb").write(_png()); u = core.S("USD_INR", float)
+    _paid_road(monkeypatch, _answer("paid", usd=0.175, data=b"clip")); SL.buy("clip_heygen_768_5s", "she runs", "SHP1", str(tmp_path / "c.mp4"), start=start)
+    _paid_road(monkeypatch, _answer("unsettled"))
+    with pytest.raises(SL.Unsettled): SL.buy("clip_heygen_768_5s", "she runs", "SHP2", str(tmp_path / "d.mp4"), start=start)
+    assert [round(float(_rows(e)[0]["inr"]) / u, 3) for e in ("SHP1", "SHP2")] == [0.35, 0.35]
+    voice_of(script("A"), "SHP3", tmp_path); r, = rows("eleven_tts"); assert float(r["inr"]) == pytest.approx(int(r["units"]) / 1000 * 0.16 * u, abs=0.01)
+    fal[HEYGEN] = (0.0175, "second"); day(2); assert LK.clip_usd() == pytest.approx(0.0875)      # down is taken too, against the first listing seen
+
+def test_2_he_is_told_once_a_change_above_fifteen_percent(fal):
+    day(0); fal[HEYGEN] = (0.039, "second"); day(1); assert not price_cards() and LK.clip_usd() == pytest.approx(0.195)      # 11 percent: counted, not said
+    fal[HEYGEN] = (0.042, "second"); day(2); day(3); c, = price_cards(); plain(c["text"]); assert "20 percent more" in c["text"] and "HeyGen" in c["text"]      # with the step before it is 20
+    core.store().replace("Owner_Actions", [dict(r, status="EXPIRED") for r in core.store().rows("Owner_Actions")]); day(4); assert len(price_cards()) == 1
+    fal[HEYGEN] = (0.021, "second"); day(5); assert "50 percent less" in price_cards()[-1]["text"]; plain(price_cards()[-1]["text"])
+
+@pytest.mark.parametrize("bad", [(0, "second"), (-1, "second"), (0.2, "second"), (0.005, "second"), (float("nan"), "second"), (0.035, "video")])
+def test_2_a_nonsense_listing_is_not_taken_over_and_is_told(fal, bad):
+    day(0); fal[HEYGEN] = bad; day(1); day(2); assert LK.clip_usd() == 0.175
+    c, = price_cards(); plain(c["text"]); assert "cannot be right" in c["text"] and "HeyGen" in c["text"]
+    fal[HEYGEN] = (0.042, "second"); day(3); assert LK.clip_usd() == pytest.approx(0.21)
+
+def test_2_an_unreadable_list_changes_nothing_and_is_said_in_the_log(fal):
+    day(0); fal[HEYGEN] = (0.07, "second"); day(1); fal[HEYGEN] = (RuntimeError("503 (fake)"), ""); fal[VOICE] = (0.1, "1000 characters"); day(2); core.flush_log()
+    assert LK.clip_usd() == pytest.approx(0.35) and EL.usd_1k(VOICE) == pytest.approx(0.1)      # one model that cannot be read hides no other
+    assert any("price list" in r["message"] and "503" in r["message"] for r in core.store().rows("Run_Log")) and len(price_cards()) == 2
+    core.set_setting("PRICES_LISTED", "broken"); assert LK.clip_usd() == 0.175; day(3); assert json.loads(core.S("PRICES_LISTED"))["day"] == "2027-01-01"
+
+def test_2_the_weekly_look_at_the_clip_market_does_not_tell_the_same_change_in_other_words(fal, monkeypatch, setting):
+    """Its card says "the estimates keep the price": untrue for a clip whose price is followed every day."""
+    from whatifs import clips as CL
+    setting("CLIP_VALUE_ON", "TRUE"); other = next(r["id"] for r in CL.table() if r["id"] not in fal); monkeypatch.setattr(CL, "refresh", lambda *a, **k: [dict(r, stale="fal's listing moved its base price") if r["id"] in (HEYGEN, other) else r for r in (k.get("rows") or CL.table())])
+    day(0); CL.review(); c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "clip_price"]; assert other in c["dedupe_key"]
+
+def test_2_every_maker_a_short_buys_from_is_read(fal):
+    from whatifs import scout as SC, storypics as SP
+    assert SC.STAND_INS == SP.StandIn.CLIPS and set(SC._bought()) == set(fal)
+
+def test_2_the_tick_reads_it_once_a_day_before_it_starts_a_short(live, fal, setting, monkeypatch):
+    from whatifs import builds as BLD, scout as SC
+    did = []; real = SC.fal_prices; monkeypatch.setattr(SC, "fal_prices", lambda ids: did.append("list") or real(ids)); monkeypatch.setattr(SH, "due", lambda *a, **k: did.append("due") or False)
+    for t in (T0, T0 + 2 * H):
+        with at(t): MG.tick()
+    assert did.index("list") < did.index("due") and did.count("list") == 3 and "due" in did[did.index("due") + 1:]
+
+def test_2_the_story_road_counts_and_holds_its_clips_at_today_s_price(fal, setting):
+    from whatifs import costguard as CG, governor as G, storypics as SP, storyrun as STR
+    if not all("usd" in f.__code__.co_names for f in (STR.lines, SP.StandIn._price)): pytest.skip("the desk's own two lines (sellers.usd in storyrun.lines and in storypics.StandIn._price) are not in yet")
+    for k, v in (("STORY_ON", "TRUE"), ("FREE_MOTION_ON", "FALSE"), ("SHORT_SHARE_D", "100"), ("SHORT_SHARE_A", "0"), ("SHORT_SHARE_B", "0"), ("SHORT_SHARE_C", "0"), ("BUDGET_FLOOR_INR", "20000"), ("BUDGET_CEILING_INR", "20000"), ("PAUSED", "FALSE")): setting(k, v)
+    def now():
+        with at(T0 + D):
+            getattr(G, "_SHARE", {}).clear(); G._YMEMO.clear(); by = SP.StandIn("SHP4", "x")
+            return next(l for l in CG.lines("short", fmt="D") if l["key"] == "hero_clips")["unit_inr"], by._price("clip_heygen_768_5s"), by._price("pic_google"), G.split()["more"]
+    day(0); a = now(); fal[HEYGEN] = (0.07, "second"); day(1); b = now()
+    assert b[0] == pytest.approx(2 * a[0], rel=1e-3) and b[1] == pytest.approx(2 * a[1]) and b[2] == a[2] and b[3] < a[3], (a, b)
