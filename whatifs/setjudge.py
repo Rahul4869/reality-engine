@@ -192,6 +192,8 @@ def verdict(film_id, path=None):
     def void(why, **ev): log(f"set judge: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid, public=f"set judge: {fid} is not judged (the reason is in the run log)"); return "void", dict(ev, why=scrub(str(why))[:160], version=v)
     row = next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid and r.get("kind") == KIND), None)
     if not row: return void("no long film of a set has this id")
+    if str(row.get("format") or "") == "joined":      # Job 61: a joined film of our Shorts, each judged already: its joins, opening, end, loudness and length are checked by code (joinfilm.verdict)
+        from whatifs import joinfilm as JF; return JF.verdict(row, path)
     ok, why = ready()
     if not ok: return void(f"NOT CHECKED: {why} ({SAYS})")
     try: p, digest = REL.master(row, path)

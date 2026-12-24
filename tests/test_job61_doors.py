@@ -67,8 +67,8 @@ def test_a_long_film_whose_texts_name_the_old_show_is_never_sent(monkeypatch):
 
 def test_no_card_or_text_of_a_long_film_names_the_old_show(p):
     """Every line of words in the long film's own code that a card or a description can carry (string pieces with a space), the cards of the door about it, and the film's own texts."""
-    import ast, whatifs.setfilm as mod, whatifs.setjudge as jud
-    said = [n.value for m in (mod, jud) for n in ast.walk(ast.parse(inspect.getsource(m))) if isinstance(n, ast.Constant) and isinstance(n.value, str) and " " in n.value and not n.value.startswith(("\\b", "(?"))]
+    import ast, whatifs.setfilm as mod, whatifs.setjudge as jud, whatifs.joinfilm as joi
+    said = [n.value for m in (mod, jud, joi) for n in ast.walk(ast.parse(inspect.getsource(m))) if isinstance(n, ast.Constant) and isinstance(n.value, str) and " " in n.value and not n.value.startswith(("\\b", "(?"))]
     said += [n.value for n in ast.walk(ast.parse(inspect.getsource(DOOR._set_failed))) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
     cards = [t for t in said if not t.lstrip().startswith(('"""', "THE ", "(")) and "\n" not in t]
     assert SPL.old_show(*SPL.shown_texts(p)) == [] and SPL.old_show(SF.describe(p, SPL.record(p))) == [] and [t for t in cards if SPL.old_show(t) and "judge" not in t] == []

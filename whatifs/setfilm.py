@@ -341,6 +341,7 @@ def again(sid, why):
     """THE ONE MEND of a long film its judge said no to (publicdoor.sweep, as a Short's storyrun.again): when the no is about its sound, it is mixed once more from what is kept, softer under the voices, and its new file is
     handed back to be judged again; "" = nothing to mend, or it was mended once already: the no stands and he gets one plain card."""
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == str(sid) and r.get("kind") == KIND), None); p = next((x for x in SPL.sets() if x.get("over") == sid), None)
+    if row and str(row.get("format") or "") == "joined": from whatifs import joinfilm as JF; return JF.again(row, why)      # Job 61: a joined film is mended by its own road
     if not row or not p or "mended" in str(row.get("checks") or "") or not any(m in str(why).lower() for m in MENDS): return ""
     wd = os.path.join(WORK, str(sid)); os.makedirs(wd, exist_ok=True); _back(p, wd)
     with open(os.path.join(wd, "voice.json"), encoding="utf-8") as f: v = json.load(f)
@@ -400,7 +401,10 @@ def due(now=None):
     if unsent():
         from whatifs import contract as CON
         if not CON._channel_lock(): return "send"
-    p = SPL.current(); now = now or now_utc()
+    from whatifs import joinfilm as JF
+    now = now or now_utc()
+    if JF.due(now): return "join"      # Job 61: each time twelve finished story Shorts stand in no joined film yet, one is made, beside the sets and their month
+    p = SPL.current()
     if not p: return "plan" if SPL.may_plan(now) else ""
     how = [x[0] for x in SPL.standing(p).values()]; least = S("SET_SHORTS_MIN", int)
     if len(how) - how.count("lost") < least: return "end"
@@ -418,6 +422,7 @@ def run(now=None):
     now = now or now_utc(); what = "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:
         if what == "send": return {"ok": True, "did": what, "sent": [send(r).get("status") for r in unsent()[:1]]}
+        if what == "join": from whatifs import joinfilm as JF; r = JF.run(now); return {"ok": bool(r.get("ok")), "did": what, "film": r.get("id") or r.get("why") or r.get("waits")}
         if what == "plan": q = SPL.plan(ep, now); return {"ok": bool(q), "did": what}
         if what == "prove": r = SJ.prove(p["id"]); return {"ok": r["status"] == "pass", "did": what, "proof": r["status"]}
         if what == "end": st = SPL.standing(p); return _none(p, f"fewer than {S('SET_SHORTS_MIN', int)} of its Shorts could be made" if SPL.go(p, st, now)[0] or SPL.numbers(p, st) is None else SPL.go(p, st, now)[1], now)
