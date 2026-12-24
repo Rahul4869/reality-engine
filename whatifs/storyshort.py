@@ -1028,8 +1028,8 @@ def shelf(now=None):
     well = lead(now) if out else ""; paid = {str(r["id"]) for r in rows("paid") if r.get("short_id")}; return sorted(out, key=lambda st: (f"{st['id']}|paid" not in paid, st.get("well") != well))      # one whose pictures are paid (storypics.save) before all
 
 def _late(st, told):
-    """May a story of the shelf not be told any more: something like it was told since, or a rule came that it breaks. It stays where it lies."""
-    try: return bool(broken(faults(st, [q for q in told if q["id"] != st["id"]])))
+    """May a story of the shelf not be told any more: something like it was told since, or a rule came that it breaks. It stays where it lies. Its price holds it only while nothing of it is paid: the run knows what is still to buy (storyrun._run)."""
+    try: begun = any(str(r["id"]) == f"{st['id']}|paid" and r.get("short_id") for r in rows("paid")); return bool(broken([x for x in faults(st, [q for q in told if q["id"] != st["id"]]) if not (begun and x[0] == "price")]))
     except Exception as e: log(f"a story that was written ahead no longer fits the road and is passed over ({type(e).__name__})", "WARN"); return True
 
 def _told_ids():
