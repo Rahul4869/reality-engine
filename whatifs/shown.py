@@ -122,7 +122,9 @@ def _card(f, x, kind, key, text, now):
     from whatifs import notify as NT
     if any(r.get("dedupe_key") == key for r in safe_rows("Owner_Actions")): return
     name = " ".join(str(((x or {}).get("snippet") or {}).get("title") or next((r.get("title") for r in safe_rows("Specials") if str(r.get("id")) == f[0]), "") or f[0]).split())[:80]
-    NT.send(kind, f"\"{name}\": {text}", [("Seen", "SEEN")] if kind == "film_changed" else (), tier="now", default="nothing changes: the other films go on", expires_h=24 * 7, dedupe_key=key)
+    said, how = f"\"{name}\": {text}", dict(tier="now", default="nothing changes: the other films go on", expires_h=24 * 7, dedupe_key=key)
+    if kind == "kids_flag": NT.send("kids_flag", said, (), **how)
+    else: NT.send("film_changed", said, [("Seen", "SEEN")], **how)
     what = key.rsplit("|", 1)[1]
     if what in ("private", "limited"):
         from whatifs.org import risk as RISK
