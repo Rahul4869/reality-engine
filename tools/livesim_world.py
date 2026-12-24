@@ -103,7 +103,7 @@ class World:
         self.videos, self.uploads, self.drive, self.files, self.jobs, self.batches = {}, {}, {}, {}, {}, {}
         self.mails, self.wa, self.dispatched, self.issues, self.vars, self.kv, self.unknown, self.playlists = [], [], [], [], {}, {}, {}, {}
         self.paid = {}; self.calls = {}; self.faults = {}; self.n = 0; self.runs = []; self.looks = {}; self.down = {}; self.cache = None; self.public_log = []; self.retired = set(); self.trace = []
-        self.ids = {}; self.born = self.aired = 0; self.young = {}; self.hot = {}
+        self.roles = {}; self.ids = {}; self.born = self.aired = 0; self.young = {}; self.hot = {}
 
     # --- names of models: built, never typed (Plan Guard); the newest of each family, and the older one it follows
     def anthropic_models(self):
@@ -122,6 +122,7 @@ class World:
     def handle(self, t, job, method, url, headers, body, hint):
         self.n += 1; u = urlsplit(url); host, path = u.hostname or "", unquote(u.path); self.qs = parse_qs(u.query, keep_blank_values=True); q = {k: v[-1] for k, v in self.qs.items()}; self.t = t
         self.calls[host] = self.calls.get(host, 0) + 1
+        if hint.get("role"): self.roles.setdefault(hint["role"], []).append(int(t))      # which writer or judge of the pipeline was asked, and when
         if self.f("down:" + host): raise Wire(self.f("down:" + host), host)
         fn = {"oauth2.googleapis.com": self.oauth, "sheets.googleapis.com": self.sheets, "api.anthropic.com": self.anthropic, "generativelanguage.googleapis.com": self.gemini,
               "queue.fal.run": self.fal, "fal.ai": self.falpage, "v3.fal.media": self.falfile, "api.fal.ai": self.falapi, "api.github.com": self.github, "gmail.googleapis.com": self.gmail,
