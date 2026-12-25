@@ -36,7 +36,8 @@ SHEET_A = ("Character reference picture, one single animal, whole body from nose
 NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, extra person, the same person twice, third hand, third arm, extra ear, extra leg, extra fingers, fused fingers, deformed hands, melted face, "
             "text, letters, logo, watermark, blurry, low quality")
 STILL_CAMERA, WHOLE = "The camera stays still.", "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move"
-CLIP_ALWAYS = (f"Character animation of a modern animated feature film, movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
+CLIP_STYLE, CLIP_MOST = "Character animation of a modern animated feature film, ", 900      # samplekinds.text_most of the clip makers
+CLIP_ALWAYS = (f"{CLIP_STYLE}movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
                f"{WHOLE}; nobody and nothing comes in from the edges.")
 ENTERS = re.compile(r"\b(?:enter|arriv|appear|join)\w*|\b(?:com|walk|run|step|fl(?:y|i)|burst|storm|rush|jump|roll|slid|crash|swing|climb|fall|lean|reach|press|pour)\w* (?:in|into|through|down)\b(?! the air)|\bhands? (?:com|reach)\w* up\b", re.I)      # somebody or something comes in, and the clip is not told that nothing may
 CLIP_ANIMAL = CLIP_ALWAYS.replace("faces, hair, clothes, hands and the place", "face, fur and the place").replace(WHOLE, "the animal keeps its four legs, its ears and its tail")
@@ -132,7 +133,7 @@ def clip_words(st, k):
     if x.get("crowd"): always += f" Far behind, small: {_stop(x['crowd'])}"
     w = " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", always) if t)
     for rx, say in CLIP_SAYS: w = rx.sub(say, w)
-    return w
+    return w if len(w) <= CLIP_MOST else w.replace(CLIP_STYLE + "m", "M", 1)      # an order longer than its maker reads loses its end there: what its picture shows already goes first
 
 
 # ------------------------------------------------------------------ the look at every picture and every clip
@@ -905,13 +906,29 @@ def _dressed(st, k, clip, files, secs, still, wd, ep, tally, uncut):
         except Exception as e: log(f"Short {ep}: shot {k} goes without its {what} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
     return now
 
+def _first_clip(st, had, by, film, words, see, ep, tally):
+    """((the first clip, what was said of it), a stranger's answer to it): one he does not understand is filmed once more with the reason in front of its order, when the film's money holds one more try; the new one is taken when it is whole and he
+    understands it. It holds nothing: else the first stays, with a note (25 Dec 2026)."""
+    from whatifs import stranger as STRG
+    with cost_mark(MARK): one = STRG.first_clip(had[0], st, ep)
+    if one["status"] != "missed": return had, one
+    try:
+        x = ST.shots(st)[0]; told = {"draw": f"Seen at the first look, large and clear, from beginning to end: {_stop(st['power'])} It goes to this and nowhere else: {_stop(x['end'])}", "faults": []}
+        new = next(iter(film(by[0], [(1, _again(words(by[0], 1), told))]).get(1) or []), None)
+        if new:
+            by[0].booked("hero_clip"); said = see(1, new); tally["looked"] += 1; tally["again"] += 1
+            with cost_mark(MARK): two = STRG.first_clip(new, st, ep) if not hard(said) else one
+            if two["status"] == "named": return (new, said), two
+    except Exception as e: log(f"Short {ep}: the first clip was not filmed once more ({scrub(e)[:120]})", "WARN", ep)
+    log(f"Short {ep}: {one['why']}; it stays as it is", "WARN", ep); return had, one
+
 def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip, or when the last shot or a hero shot has no whole picture."""
     from PIL import Image
     from whatifs import shorts2 as SH2, storycut as CUT, storygrade as GRADE, storylayer as LAY, storytake as TK
     if bad := LAY.missing(st): raise Held(bad)
-    ST.marked(st, ep); shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
+    ST.marked(st, ep); seen_ = None; shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
         gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again, old=_old(wd)); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
@@ -940,6 +957,7 @@ def make(st, secs, ep, wd):
             else: no.update({k: f"the free machine gave no clip for shot {k}" for k in lack()})
         else: buy()
         if _many_spared(stood + list(no)) and none() and whose in by[-1].CLIPS and shot and not c["anew"]: over()      # its maker did not bring them yesterday and does not today
+        if 1 in done and 1 not in shot and S("STORY_FIRST_CLIP_ON", bool): done[1], seen_ = _first_clip(st, done[1], [m for m in by if m.name == c["by"]] or by[-1:], film, say, see, ep, tally)
         _note_paid(st, wd, pics, done, secs, hands())
         if _many_spared(stood + list(no)) and none() and not c["anew"]:
             raise Held(f"{SH2.WAITS}: its clips did not all come: {_whys(no)}")
@@ -970,4 +988,4 @@ def make(st, secs, ep, wd):
         for m in by: m.close()
     usd = by[0].film.told if by[0].name == "machine" else 0.0
     log(f"Short {ep}: {len(own)} pictures and {len(done)} clips, {len(code)} shots moved by code; {tally['looked']} looks, {tally['again']} made again, {bought} bought, USD {usd:.2f} of the free machines" + (f"; {len(had) - bool(zero)} pictures and {len(shot)} clips from the try before" if shot or len(had) > bool(zero) else "") + (f"; {len(stood)} not whole after every try, mended from the shot before or its own picture: {_whys({**gone, **no})}" if stood else "") + ("; it opens the other way" if opens else ""), "WARN" if stood or opens else "INFO", ep)
-    return {"clips": [show[k] for k in range(1, n + 1)], "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, "stood_in": sorted(opens + stood), "uncut": uncut, **tally}
+    return {"clips": [show[k] for k in range(1, n + 1)], "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, "first_clip": seen_, "stood_in": sorted(opens + stood), "uncut": uncut, **tally}

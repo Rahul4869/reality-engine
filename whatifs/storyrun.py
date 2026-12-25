@@ -58,6 +58,7 @@ def lines(base, shots=None, seconds=None):
          ln("story_judge", "one judge reads the story and its five openings", *((len(ST.SIDES), p(SIDE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float))) if S("STORY_JUDGE_SPLIT_ON", bool) else (1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)))), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),
          ln("first_same", "did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures", 2, p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 2}),
+         *([ln("first_clip", "does a stranger understand the first clip: five of its pictures and one short question, for at most two clips", 2, look_inr() + p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"vision": 2, "text:story_view": 2})] if S("STORY_FIRST_CLIP_ON", bool) else []),
          ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
     if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
@@ -70,7 +71,7 @@ def lines(base, shots=None, seconds=None):
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 
 
-BEFORE = ("writing", "story_idea", "first_same", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
+BEFORE = ("writing", "story_idea", "first_same", "first_clip", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
 
 def carried():
     """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people
@@ -471,7 +472,9 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
         from whatifs import storytries as TRY
-        try: got = PICS.make(st, v["secs"], ep, wd)
+        try:
+            got = PICS.make(st, v["secs"], ep, wd)
+            if got.get("first_clip"): rec["stranger"] = STRG.record(rec.get("stranger"), "first_clip", got["first_clip"])
         except PICS.Held as e: PICS.save(st, ep, wd); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])      # HELD = the story's own fault, FAILED = the machine's, a seller's or the money's (shorts2.story_no)
         except Exception: PICS.save(st, ep, wd); raise
         finally: TRY.note(ep, v)
