@@ -91,18 +91,32 @@ def writing_inr(no8=False, most=False):
     return out
 
 ORDER = ("script", "voice", "pictures", "check", "door")
+ORDER_S = (570.0, 630.0)        # Job 80: the paper is ordered at so many seconds (comicwrite.ORDER_S); before there is a voice the plan reckons with the top of it (the hold stays SECONDS)
+PICTURES_LEAST = 10             # a cut for the money takes the pictures from COMIC_PICTURES_MOST down to so many, the places seen for the shortest time first (they are drawn flat)
+CUTS = ("step 8 of the writer", "a picture (the place seen least)", "one mend round instead of two")      # the cuts, in their order; never the second look, never the cheaper voice
+
+def pictures_most(p):
+    """The pictures this film buys at most: the cell, or fewer where the money cut them (flags["pictures"])."""
+    n = S("COMIC_PICTURES_MOST", int); f = (p.get("flags") or {}).get("pictures"); return min(n, int(f)) if isinstance(f, int) and not isinstance(f, bool) else n
 
 def _left(p, after):
-    """What is still to come after the step `after` ("" = all of it): (script, voice, pictures, looks). The looks: the door's judge (its one verdict, always), and our own check before it (the second
-    look, which lets a mend come before the door's verdict) unless it was given up for the money; a mend round's look is asked when it comes."""
-    i = ORDER.index(after) if after in ORDER else -1; f = p.get("flags") or {}
-    looks = (0 if p.get("door") or i >= 4 else 1) + (0 if f.get("nosecond") or p.get("verdict") or i >= 3 else 1)
-    return i < 0, i < 1, max(0, int(p.get("pictures_left", S("COMIC_PICTURES_MOST", int)))) if i < 2 else 0, looks
+    """What is still to come after the step `after` ("" = all of it): (script, voice, pictures, looks). The looks: our own check (the second look: without it nothing is mended) and the door's
+    judge (its one verdict, always); a mend round's look is asked when it comes."""
+    i = ORDER.index(after) if after in ORDER else -1
+    looks = (0 if p.get("door") or i >= 4 else 1) + (0 if p.get("verdict") or i >= 3 else 1)
+    return i < 0, i < 1, max(0, int(p["pictures_left"]) if "pictures_left" in p else pictures_most(p)) if i < 2 else 0, looks
 
 def rest_inr(p, after):
-    """THE STEPS AND LOOKS STILL TO COME after the step `after`: the writing, the voices and the pictures at today's usual prices, the check's looks at their most (the first, and the second unless it was given up)."""
-    w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1])
-    return (writing_inr(f.get("no8")) if w else 0.0) + (voice_inr(sec, f.get("cheap")) if v else 0.0) + n * picture_inr() + looks * look_inr(sec, most=True)
+    """THE STEPS AND LOOKS STILL TO COME after the step `after`, at today's USUAL prices (Job 80): the writing, the voices (of the film's seconds, before there is a voice the top of ORDER_S),
+    the pictures and the two looks."""
+    w, v, n, looks = _left(p, after); f = p.get("flags") or {}; sec = float(p.get("seconds") or ORDER_S[1])
+    return (writing_inr(f.get("no8")) if w else 0.0) + (voice_inr(sec) if v else 0.0) + n * picture_inr() + looks * look_inr(sec)
+
+def plan_inr(sec=None, no8=False, pictures=None):
+    """{step: rupees} of a whole film at today's usual prices, as the plan before the script reckons it (sec = ORDER_S[1] when None)."""
+    sec = float(sec or ORDER_S[1]); n = S("COMIC_PICTURES_MOST", int) if pictures is None else pictures
+    out = {"writing": writing_inr(no8), "voices": voice_inr(sec), "pictures": n * picture_inr(), "second look": look_inr(sec), "door's look": look_inr(sec)}
+    return dict(out, all=round(sum(out.values()), 2))
 
 def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already: its writing, its voices, every picture it buys and every look of its check, each call at its own stop, at today's prices."""
@@ -118,24 +132,32 @@ def _had(fid): return _spent(fid) + _out(fid)
 
 def stop(p, after=""): return min(price_inr(p), S("COMIC_FILM_MAX_INR", float))
 
-def _may(flag, after):
-    i = ORDER.index(after) if after in ORDER else -1
-    return {"cheap": i < 1, "no8": i < 0, "nosecond": i < 3}[flag]
+def _cuts(p, after):
+    """The cuts the money may still make before the step `after`, in their order, each one step: step 8 (before the script), a picture at a time down to PICTURES_LEAST (before the pictures are
+    chosen). One mend round instead of two is decided at the check (mend_rounds)."""
+    i = ORDER.index(after) if after in ORDER else -1; f = p.get("flags") or {}; out = []
+    if i < 0 and not f.get("no8"): out.append(("no8", True))
+    if i < 2 and "pictures_left" not in p: out += [("pictures", n) for n in range(pictures_most(p) - 1, PICTURES_LEAST - 1, -1)]
+    return out
+
+def _fits(p, need, after):
+    """Does the call fit: spent + open orders + the most this call can cost + the steps and looks still to come <= the stop."""
+    n = need(p) if callable(need) else float(need); return _had(p["id"]) + n + rest_inr(p, after) <= stop(p, after) + 1e-9
 
 def _pays(p, what, need, after):
-    """THE MONEY STOP before EVERY paid call: what is spent + the open orders of this film + the most this call can cost + the steps and looks still to come <= the smaller of today's price of the whole film and
-    COMIC_FILM_MAX_INR. No room: in this order the cheaper voice, no step 8, no second look; then Held. And the month's own door (governor.extras_allowed): no room there = Waits. need = rupees, or a function of the paper."""
+    """THE MONEY STOP before EVERY paid call: what is spent + the open orders of this film + the most this call can cost + the steps and looks still to come (usual prices, rest_inr) <= the smaller of
+    today's price of the whole film and COMIC_FILM_MAX_INR. No room: the cuts one at a time in their order (_cuts: step 8, then the pictures from 14 down to 10, the places seen least first); never the
+    second look, never the cheaper voice. Still no room: Held, with the reason in one line. And the month's own door (governor.extras_allowed): no room there = Waits. need = rupees, or a function of the paper."""
     from whatifs import governor as G
-    f = p.setdefault("flags", {}); was = dict(f)
-    for flag in (None, "cheap", "no8", "nosecond"):
-        if flag:
-            if f.get(flag) or not _may(flag, after): continue
-            f[flag] = True
-        n = need(p) if callable(need) else float(need); had, rest, top = _had(p["id"]), rest_inr(p, after), stop(p, after)
-        if had + n + rest <= top: break
+    f = p.setdefault("flags", {}); was = dict(f); tried = []
+    for flag, v in [(None, None)] + _cuts(p, after):
+        if flag: f[flag] = v; tried.append("step 8 left out" if flag == "no8" else f"{v} pictures")
+        if _fits(p, need, after): break
     else:
-        p["flags"] = was; raise Held(f"money: Rs {had:.0f} are spent or out, {what} costs Rs {n:.0f} at most and Rs {rest:.0f} are still to come; Rs {top:.0f} is the most")
-    if f != was: log(f"comic film {p['id']}: for its money it goes on with {', '.join(k for k in f if f[k] and not was.get(k))}", "INFO", p["id"]); _keep(p)
+        n = need(p) if callable(need) else float(need); had, rest, top = _had(p["id"]), rest_inr(p, after), stop(p, after); p["flags"] = was
+        raise Held(f"money: Rs {had:.0f} are spent or out, {what} costs Rs {n:.0f} at most and Rs {rest:.0f} are still to come; Rs {top:.0f} is the most" + (f" (tried: {', '.join(tried)})" if tried else ""))
+    n = need(p) if callable(need) else float(need); rest = rest_inr(p, after)
+    if f != was: log(f"comic film {p['id']}: for its money it goes on with {', '.join(tried)}", "INFO", p["id"]); _keep(p)
     ok, why = G.extras_allowed(n + rest, kind="spinoff")
     if not ok: raise Waits(f"money: {why}")
 
@@ -150,6 +172,14 @@ def _no8(on):
     if on: CW.Purse.call = call
     try: yield
     finally: CW.Purse.call = was
+
+def mend_rounds(p, sec):
+    """The mend rounds this film may still take: ROUNDS, or one instead of two when the money has no room for the look of a second (the last cut; then the first round's verdict stands)."""
+    f = p.setdefault("flags", {})
+    if f.get("onemend"): return 1
+    if int(p.get("rounds") or 0) >= 1 and not _fits(p, look_inr(sec, most=True), "check"):
+        f["onemend"] = True; log(f"comic film {p['id']}: for its money it goes on with one mend round instead of two", "INFO", p["id"]); _keep(p); return 1
+    return ROUNDS
 
 def _sent(p, what):
     """A paid call goes out now: the paper says so first, so that a job killed in it never pays it twice."""
@@ -230,7 +260,7 @@ def clock_of(units):
 # ------------------------------------------------------------------ the pictures
 def _slug(s): return re.sub(r"[^a-z0-9]+", "_", str(s).lower()).strip("_")[:40] or "x"
 
-def wanted(script, clock):
+def wanted(script, clock, most=None):
     """[{"key", "file", "words", "who", "uses"}] of the pictures the film would buy: each place, each "picture" row; the most used first (seconds on screen)."""
     from whatifs import comicshots as CS
     rows, plan = script["rows"], script.get("plan") or {}; sp = CS.spans(rows, clock, FPS); out = {}
@@ -241,7 +271,7 @@ def wanted(script, clock):
         if not key: continue
         x = out.setdefault(key, {"key": key, "file": ("pic_" + key[4:] if key.startswith("pic:") else "place_" + _slug(key)) + ".png", "words": words, "who": [], "uses": 0.0}); x["uses"] += n
         x["who"] += [w["person"] for w in r.get("who") or [] if isinstance(w, dict) and w.get("person") and w["person"] not in x["who"]]
-    return sorted(out.values(), key=lambda x: -x["uses"])[:max(0, S("COMIC_PICTURES_MOST", int))]
+    return sorted(out.values(), key=lambda x: -x["uses"])[:max(0, S("COMIC_PICTURES_MOST", int) if most is None else most)]      # the least seen go first when the money cuts (Job 80)
 
 def refs(who):
     """The library's own pictures of these people (comicfig), as the seller's example pictures: at most six."""
@@ -405,7 +435,7 @@ def make(p, wd, now):
         SF._store(p, "voice", wd, ["voice.wav", "voice.json"])
     v = load("voice.json"); p["seconds"] = v["seconds"]
     if "pictures" not in script:
-        script["pictures"] = wanted(script, v["clock"]); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
+        script["pictures"] = wanted(script, v["clock"], pictures_most(p)); dump("script.json", script); SF._store(p, "script", wd, ["script.json"])
     p["pictures_all"] = len(script["pictures"]); lost = set(p.get("lost") or []); todo = [x for x in script["pictures"] if f"pic-{x['file'][:-4]}" not in have and x["file"][:-4] not in lost]; p["pictures_left"] = len(todo)
     for x in todo:                                                         # 4. the pictures, the most used first, each kept at once
         p["step"] = "pictures"; SF._clock(MINUTES["pictures"]); p["pictures_left"] -= 1; _pays(p, f"the picture {x['file']}", picture_inr(), "pictures")
@@ -420,7 +450,7 @@ def make(p, wd, now):
             rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
-        if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < (0 if (p.get("flags") or {}).get("nosecond") else ROUNDS):
+        if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
             p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = max(under, mend(p, script, ev, wd)); continue
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked")}]; _back_in(p)
     status, ev = p["verdict"]

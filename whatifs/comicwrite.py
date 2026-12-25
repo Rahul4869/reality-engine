@@ -4,8 +4,9 @@ import re
 # ------------------------------------------------------------------ part 1: the counts (Rs 0, before any picture)
 WPS = 2.8                       # words a second of the voice, for the clock that stands in before there is a voice
 LINE_MOST = 14                  # words in one line
-ALL_WORDS = (1700, 2000)        # words in all
-VOICE_S = (540, 840)            # the voice's length, 9 to 14 minutes (the arc)
+ALL_WORDS = (1596, 2000)        # words in all (Job 80: from ORDER_S[0] at WPS, was 1700)
+VOICE_S = (540, 840)            # the voice's length, 9 to 14 minutes (the arc): the hold
+ORDER_S = (570, 630)            # Job 80: the words are ordered at so many seconds of voice (comicfilm's plan reckons with the top)
 NEW_GAP_S = 9.0                 # the most seconds between two "new" lines (aim 4 to 8)
 BEAT_GAP_S = 12.0               # the most seconds without a joke, a hurt or a fact
 PLACE_MOST_S, PLACE_MEAN_S = 35.0, 20.0
@@ -393,7 +394,7 @@ STRANGER = """You are a stranger. You know nothing of this story but the scenes 
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay"}"""
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
-WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words. Write the lines, each marked. Answer ONLY with this JSON:
+WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
 {{"lines": [{{"say": "at most 14 words", "who": "the person speaking, empty for the narrator", "place": "one word", "new": true if something new happens, "joke": 0 or the joke kind 1-4,
   "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
   "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
@@ -433,7 +434,7 @@ def words_step(spine, purse, ask, book):
     sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters = [], []
     for a in range(3):
         before = "THE END OF THE ACT BEFORE\n" + json.dumps(lines[-8:]) if lines else ""
-        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=ALL_WORDS[0] // 3 + 50)),
+        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=round(sum(ORDER_S) / 2 * WPS / 3), s0=ORDER_S[0], s1=ORDER_S[1])),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]
     return lines, chapters

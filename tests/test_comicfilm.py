@@ -131,23 +131,62 @@ def test_the_open_orders_of_the_film_count_before_every_paid_call(road, monkeypa
     core.store().append("Orders_Out", [{"cid": "deadjob1", "ts": core.iso(NOW), "episode_id": f"{fid}|place_kitchen", "item": "picture", "provider": "google", "inr": 400.0, "number": "", "state": "out", "job": "x"}])
     r = CF.run(NOW); assert not r["ok"] and "out" in r["why"] and road.bought == []
 
-def test_the_looks_still_to_come_are_counted_at_their_most(road, monkeypatch):
-    from whatifs import comicfilm as CF, setjudge as SJ
-    monkeypatch.setattr(SJ, "looks_inr", lambda sec: 500.0); r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and road.calls == [] and spent(r["id"]) == 0
+def test_the_looks_still_to_come_are_counted_at_their_usual_price(road, monkeypatch):
+    """Job 80: the plan reckons the steps to come at their usual prices, two looks included (a look's own call is still asked at its most when it comes)."""
+    from whatifs import comicfilm as CF, filmjudge as FJ
+    monkeypatch.setattr(FJ, "_worst_inr", lambda sec: 500.0); r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and road.calls == [] and spent(r["id"]) == 0
 
-@pytest.mark.parametrize("look, flags", [(113.0, {"cheap": True}), (118.0, {"cheap": True, "no8": True}), (200.0, {"cheap": True, "no8": True, "nosecond": True}), (300.0, None)])
-def test_no_room_takes_the_cheaper_voice_then_no_step_8_then_no_second_look_then_it_is_held(road, monkeypatch, setting, look, flags):
-    """At the made-up prices of this test: the usual script Rs 189 (step 8 Rs 14), the voices of 60 s Rs 10 (turbo Rs 5), 4 pictures; two looks."""
-    from whatifs import comicfilm as CF, comicwrite as CW, looks as LK, setjudge as SJ
-    monkeypatch.setattr(CF, "voice_inr", lambda sec, cheap=False, most=False: 5.0 if cheap else 10.0); monkeypatch.setattr(CF, "picture_inr", lambda: 7.0); setting("COMIC_PICTURES_MOST", "4")
-    monkeypatch.setattr(SJ, "looks_inr", lambda sec: look); left_out = []; was = CW.run
-    picks = []; sp = SV.speak; monkeypatch.setattr(SV, "speak", lambda st, ep, wd: picks.append(LK.voice_pick()[0]) or sp(st, ep, wd))
-    def write(idea, ep, **k):
-        bored = CW.Purse(ep).call(lambda *a, **kw: "asked", "bored", "", ""); left_out.append(bored is None); return was(idea, ep, **k)
-    monkeypatch.setattr(CW, "run", write); r = CF.run(NOW)
-    if flags is None: assert not r["ok"] and r["why"].startswith("money") and road.calls == []; return
-    (_r, p), = paper(); assert p["flags"] == flags and (picks[0] == "voice_el_turbo") and left_out == [bool(flags.get("no8"))]
-    assert [c[0] for c in road.calls].count("check") == (0 if flags.get("nosecond") else 1) and [c[0] for c in road.calls].count("door") == 1      # without a second look the door's judge is its one look
+# Job 80 part 8: the money order. The old order (the cheaper voice, no step 8, no second look) is gone: the second look and the voice are never cut.
+def _plan(monkeypatch, k=1.0, spent=0.0):
+    """The money of a fresh film at k times today's usual prices (writing, voices, pictures, looks): the paper before its script."""
+    from whatifs import comicfilm as CF
+    for name in ("writing_inr", "voice_inr", "picture_inr", "look_inr"):
+        f = getattr(CF, name); monkeypatch.setattr(CF, name, (lambda f: lambda *a, **kw: k * f(*a, **kw))(f))
+    monkeypatch.setattr(CF, "_had", lambda fid: spent); monkeypatch.setattr(CF, "_keep", lambda p, now=None: None)
+    return CF, {"id": "SC0", "plan": {}, "flags": {}}
+
+def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
+    CF, p = _plan(monkeypatch); CF._pays(p, "the script", 0.0, "")
+    assert p["flags"] == {} and CF.ORDER_S == (570.0, 630.0) and CW.ORDER_S == (570, 630) and CF.SECONDS == (540.0, 840.0)
+    pl = CF.plan_inr(); assert pl["all"] <= 450 and set(pl) == {"writing", "voices", "pictures", "second look", "door's look", "all"} and pl["voices"] == pytest.approx(CF.voice_inr(630.0))
+    assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(600.0)["all"] < pl["all"]
+
+@pytest.mark.parametrize("k, flags", [(1.06, {"no8": True}), (1.105, {"no8": True, "pictures": 12}), (1.15, {"no8": True, "pictures": 10})])
+def test_the_cuts_come_one_at_a_time_in_their_order(monkeypatch, k, flags):
+    CF, p = _plan(monkeypatch, k); CF._pays(p, "the script", 0.0, ""); assert p["flags"] == flags, (k, p["flags"], CF.plan_inr())
+
+def test_at_1_3_times_the_cuts_come_in_their_order_and_then_it_is_held_and_never_the_voice_or_the_second_look(monkeypatch):
+    CF, p = _plan(monkeypatch, 1.3)
+    with pytest.raises(CF.Held, match=r"money: .*\(tried: step 8 left out, 13 pictures, 12 pictures, 11 pictures, 10 pictures\)"): CF._pays(p, "the script", 0.0, "")
+    assert p["flags"] == {} and "cheap" not in CF._pays.__doc__.split("never")[0] and CF._cuts({"flags": {}}, "")[0] == ("no8", True)
+    assert [c for c, _v in CF._cuts({"flags": {}}, "voice")] == ["pictures"] * 4 and CF._cuts({"flags": {}, "pictures_left": 9}, "check") == []      # no step 8 after the script; no pictures once chosen
+
+def test_one_mend_round_instead_of_two_is_the_last_cut(monkeypatch):
+    CF, p = _plan(monkeypatch, 1.0, spent=430.0); p.update(rounds=1, seconds=600.0, pictures_left=0)
+    assert CF.mend_rounds(dict(p, rounds=0), 600.0) == CF.ROUNDS == 2                 # the first mend round is asked at its look's own stop
+    assert CF.mend_rounds(p, 600.0) == 1 and p["flags"] == {"onemend": True}           # no room for a second round's look: the first round's verdict stands
+    CF, q = _plan(monkeypatch, 1.0, spent=200.0); q.update(rounds=1, seconds=600.0, pictures_left=0); assert CF.mend_rounds(q, 600.0) == 2 and q["flags"] == {}
+
+def test_at_2_times_the_prices_it_is_held_before_the_voices(monkeypatch):
+    CF, p = _plan(monkeypatch, 2.0)
+    with pytest.raises(CF.Held, match="money"): CF._pays(p, "the script", 0.0, "")
+
+@pytest.mark.parametrize("k", [0.5, 0.8, 1.0, 1.06, 1.1, 1.13, 1.2, 1.3, 1.6, 2.0, 2.5])
+def test_no_road_ends_over_450(monkeypatch, k):
+    """Each paid step at its most is asked first and then paid at its most (the worst case): what the road spent never passes the stop."""
+    from whatifs import comicfilm as CF, comicwrite as CW
+    spent = [0.0]; CF2, p = _plan(monkeypatch, k); monkeypatch.setattr(CF, "_had", lambda fid: spent[0])
+    road = [("the script", lambda q: CF.writing_inr((q.get("flags") or {}).get("no8")), "")]
+    road += [("the voices", lambda q: CF.voice_inr(600.0, most=True), "voice")]
+    try:
+        CF._pays(p, "the script", 0.0, ""); spent[0] += CF.writing_inr(p["flags"].get("no8"))           # the writer's own stop holds its calls (comicwrite.Purse)
+        CF._pays(p, "the voices", CF.voice_inr(600.0), "voice"); spent[0] += CF.voice_inr(600.0); p["seconds"] = 600.0
+        p["pictures_left"] = CF.pictures_most(p)
+        while p["pictures_left"]: p["pictures_left"] -= 1; CF._pays(p, "a picture", CF.picture_inr(), "pictures"); spent[0] += CF.picture_inr()
+        p["pictures_left"] = 0; CF._pays(p, "a look", CF.look_inr(600.0), "check"); spent[0] += CF.look_inr(600.0); p["verdict"] = ["pass", {}]
+        CF._pays(p, "the door's look", CF.look_inr(600.0), "door"); spent[0] += CF.look_inr(600.0)
+    except CF.Held: pass
+    assert spent[0] <= 450.0 + 1e-6, (k, spent[0])
 
 def test_the_film_never_costs_more_than_its_own_price_of_today(road, monkeypatch, setting):
     from whatifs import comicfilm as CF
