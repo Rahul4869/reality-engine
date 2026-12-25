@@ -33,9 +33,17 @@ def test_a_film_that_answered_no_passes_the_gate_without_a_label_being_set(monke
     set_ = []; monkeypatch.setattr(PUB, "yt_set_label", lambda *a, **k: set_.append(a) or True); monkeypatch.setattr(PUB, "yt_status_full", lambda vid: {"privacyStatus": "private", "containsSyntheticMedia": False}); monkeypatch.setattr(PUB, "FAKE", False)
     assert PUB.verify_upload("v", "private", None, False) == [] and set_ == []
 
-def test_the_long_film_of_a_story_set_is_drawn_too_and_the_old_long_films_are_not():
-    """Row L52: the look of the film decides, not its road."""
-    assert REL.ai_answer({"id": "SET1", "kind": "set"}) is False and REL.ai_answer({"id": "C1", "kind": "compilation"}) is True and REL.ai_answer({"id": "C2", "kind": "casefiles"}) is True
+@pytest.mark.parametrize("kind", ["long", "compilation", "casefiles"])
+def test_the_look_of_a_long_film_decides_not_its_road(setting, kind):
+    """Row L52. A compilation is cut from our own long films, so it has their look (25 Dec 2026)."""
+    assert REL.ai_answer({"id": "SET1", "kind": "set"}) is False and REL.ai_answer({"id": "C1", "kind": kind}) is False
+    setting("ART_STYLE", "photoreal"); assert REL.ai_answer({"id": "C1", "kind": kind}) is True and REL.ai_answer({"id": "SET1", "kind": "set"}) is False
+
+@pytest.mark.parametrize("style,asked", [("toybox_noir", False), ("photoreal", True)])
+def test_a_compilation_goes_up_with_the_answer_of_its_look(monkeypatch, setting, style, asked):
+    from whatifs import publicdoor as DOOR, spinoff as SO
+    setting("ART_STYLE", style); sent = []; monkeypatch.setattr(SO, "FAKE", False); monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "")); monkeypatch.setattr(DOOR, "record_sent", lambda *a, **k: None); monkeypatch.setattr(REL, "sha", lambda p: "x")
+    monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append(k["ai_label"]) or "vid"); assert SO._publish_long("x.mp4", "t", "d", "CP1")["yt_id"] == "vid" and sent == [asked]
 
 @pytest.fixture
 def upload(monkeypatch):
