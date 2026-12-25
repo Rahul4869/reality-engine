@@ -93,6 +93,8 @@ def short_terms(now, per_w, per_m, made_month, made=None, apart=None):
     are the cadence's own) at as many a day as the days left need - never more than OWED_DAY_MAX an India day (shorts2.cadence), each at least
     OWED_GAP_MIN_H hours after the last. HELD_WAIT_H after a held try and every money door still ask. MAKEUP_ON FALSE: the counts as given (old bytes)."""
     if on(): turn(now)
+    from whatifs import governor as G
+    if G.long_first(): return per_w, G.shorts_plan(now), None      # long films first: the month has a count (0 allowed); nothing is owed
     if no_count(): return per_w, _days(now), None             # one a day: the most any month has
     if not on(): return per_w, per_m, None
     mk = _mk(now)
@@ -174,11 +176,12 @@ def _carry_m(mk, now, per_w, per_m):
 def month_count(mk, now=None):
     """T4 (job 26): THE count of Shorts of month mk - SHORTS_PER_MONTH, the push's count while it runs (push.terms) and its carry (P1: until made). The
     cadence (short_terms), what the month left over (short_left_over) and the release rule's door for a kept Short read it. A past month: its last day.
-    While every Short is a story: its days (no_count)."""
-    from whatifs import push as PU
-    if no_count(): return calendar.monthrange(int(mk[:4]), int(mk[5:7]))[1]
+    While every Short is a story: its days (no_count); long films first: governor.shorts_plan."""
+    from whatifs import governor as G, push as PU
     now = now or now_utc()
     if _mk(now) != mk: y, m = int(mk[:4]), int(mk[5:7]); now = dt.datetime(y, m, calendar.monthrange(y, m)[1], 12, tzinfo=dt.timezone.utc)
+    if G.long_first(): return G.shorts_plan(now)
+    if no_count(): return calendar.monthrange(int(mk[:4]), int(mk[5:7]))[1]
     per_w, per_m, _g = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))
     return _carry_m(mk, now, per_w, per_m) if on() else per_m
 
@@ -249,8 +252,9 @@ def long_missed(mk, eps=None, now=None):
     return n
 
 def _target(mk, eps, cap):
-    """P2 (job 26): how many long videos month mk is to have - cap, or, when LONG_OWED_FROM names a day for it, its publishing days from that day on and
+    """P2 (job 26): how many long videos month mk is to have (0 while stories run: the counts are tops, not promises) - cap, or, when LONG_OWED_FROM names a day for it, its publishing days from that day on and
     the days before it that hold a row (a lost row is owed whatever its day), no more than cap: the days before his start with no row are not owed."""
+    if no_count(): return 0
     start = _owed_from(mk)
     if not start: return cap
     y, m = int(mk[:4]), int(mk[5:7]); day, pd, n = max(dt.date(y, m, 1), start), _publish_days(), 0
@@ -261,7 +265,8 @@ def _target(mk, eps, cap):
 
 def long_lost(mk, eps=None, now=None):
     """Slots of month mk whose long video failed (never uploaded), was held, or was held and dropped, whose time has passed, and for which no video
-    went up: a place each. A held video is never made again - it keeps its own row and his tap; the make-up is a new video for a new slot."""
+    went up: a place each. A held video is never made again - it keeps its own row and his tap; the make-up is a new video for a new slot. While stories run: none."""
+    if no_count(): return 0
     now = now or now_utc(); eps = store().rows("Episodes") if eps is None else eps
     return sum(1 for s, es in _by_slot(eps, mk).items() if _lost(s, es, now)) + long_missed(mk, eps, now)      # P2 (job 26): + the days that passed with no row
 
@@ -299,6 +304,7 @@ def long_slots(eps=None, now=None):
     if not on(): return []
     from whatifs import governor as G
     now = now or now_utc(); turn(now); eps = store().rows("Episodes") if eps is None else eps; mk = _mk(now); _c, l = carried(mk)
+    if no_count(): return []      # no long video is owed while stories run
     try: _tell_refused(mk, eps, now)
     except Exception as e: log(f"make-up: the refused film's line was not sent: {scrub(e)[:100]}", "WARN")
     mu1 = min(l, _made_up(mk, eps))
@@ -326,6 +332,7 @@ def long_slots(eps=None, now=None):
 def long_left_over(mk, eps=None, now=None):
     """What month mk lost and did not make up: its lost places (P2: and its days missed) and its carry not made, no more than its count (with that carry) was short of its maximum."""
     from whatifs import governor as G
+    if no_count(): return 0
     eps = store().rows("Episodes") if eps is None else eps; l = carried(mk)[1]
     went = sum(1 for es in _by_slot(eps, mk).values() if any(str(x.get("status") or "").upper() not in MADE_LONG_BAD + ("HOLD_QC",) for x in es))
     return min(long_lost(mk, eps, now or now_utc()) + l, max(0, _target(mk, eps, G.max_long_videos()) + l - went))      # P2 (job 26): a carry not made is carried again

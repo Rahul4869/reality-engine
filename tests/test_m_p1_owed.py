@@ -85,14 +85,14 @@ def _december_of(made_n, lost=()):
     core.store().append("Specials", rows)
 
 def test_what_a_month_does_not_make_is_carried_until_made(his_plan):
-    """31 Dec owes 5 (13 of 18 made, none of them lost to a gate): January's count is its own 23 (MOVED BY JOB 53: was 27) and the 5. On 15 Jan, 2 of them still owed are still
+    """31 Dec owes 5 (13 of 18 made, none of them lost to a gate): January's count is its own 27 (the rate's sum) and the 5. On 15 Jan, 2 of them still owed are still
     owed. RED: only LOST places were carried, and only through the first week."""
     _december_of(13)
     jan = T("2027-01-01 02:00")
     assert MU.turn(jan)[0] == 5 and MU.carried("2027-01")[0] == 5      # P2: this fixture has no long video in December - 19 and 26 Dec are P2's
-    assert MU.month_count("2027-01", jan) == 23 + 5      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 27 + 5
+    assert MU.month_count("2027-01", jan) == 27 + 5      # 25 Dec 2026: the code's own 23-or-27 for January is out (long films first, point 15): 27 by the rate
     core.store().append("Specials", [{"kind": "short", "id": f"J{d}", "ts": iso(T(f"2027-01-{d:02d} 06:00")), "status": "POSTED", "made": iso(T(f"2027-01-{d:02d} 06:40"))} for d in range(1, 4)])
-    assert MU.month_count("2027-01", T("2027-01-15 12:00")) == 23 + 5      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27 (push.jan_count; nothing is measured here); was 27 + 5
+    assert MU.month_count("2027-01", T("2027-01-15 12:00")) == 27 + 5      # 25 Dec 2026: the code's own 23-or-27 for January is out (long films first, point 15): 27 by the rate
 
 def _owed_cards(): return [r for r in core.store().rows("Owner_Actions") if r.get("kind") == MU.OWED_KIND]
 
@@ -100,7 +100,7 @@ def test_a_carried_short_the_money_cannot_hold_waits_and_nobody_is_asked(his_pla
     """month_fit false: the 5 are still owed (carried through January) and no card asks for money (the open rows, row 9, 23 Dec 2026; his items 814, 830). It was one card with one figure and its tap."""
     _december_of(13); his_plan["fits"] = False
     jan = T("2027-01-01 02:00")
-    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 28      # MOVED BY JOB 53 item 2 (his item 873): January counts 23 until December's first tries earn 27
+    assert MU.turn(jan)[0] == 5 and MU.month_count("2027-01", jan) == 32      # 25 Dec 2026: the code's own 23-or-27 for January is out (long films first, point 15): 27 by the rate
     assert _owed_cards() == []
 
 def test_the_week_cap_gives_way_only_to_owed_shorts(his_plan):
