@@ -90,7 +90,8 @@ def words(raw, n):
     except (TypeError, ValueError): raise Held("the writer's answer could not be read")
     out = {"title": " ".join(str(w.get("title") or "").split())[:70], "opening": " ".join(str(w.get("opening") or "").split()), "ending": " ".join(str(w.get("ending") or "").split()), "links": [" ".join(str(x or "").split()) for x in w.get("links") or []]}
     t = w.get("thumb") if isinstance(w.get("thumb"), dict) else {}; out["thumb"] = {"story": t["story"] if isinstance(t.get("story"), int) and 1 <= t["story"] <= n else 1, "words": " ".join(str(t.get("words") or "").split()[:3]) or "WHAT IF"}
-    if not out["title"]: raise Held("the writer gave no title")
+    from whatifs import publish as PUB
+    if not out["title"] or PUB.raw(out["title"]): raise Held("the writer gave no title")      # row L109: order text is none
     if len(out["links"]) != n - 1: raise Held(f"the writer gave {len(out['links'])} links for {n} stories; {n - 1}")
     for what, say in [("opening", out["opening"]), ("ending", out["ending"])] + [("link", x) for x in out["links"]]:
         lo, hi = WORDS[what]; c = len(say.split())

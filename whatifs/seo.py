@@ -103,7 +103,7 @@ def texts(row, title, hook, two):
             if (h := "#" + re.sub(r"[^a-z0-9]", "", w)) not in [x.lower() for x in have]: have.append(h)      # a hashtag has no space: #stoptime
         return have
     if typed and typed in _plain(" ".join((title, hook, two))): said = ""      # it stands there already: never twice
-    how = f"Original story and characters by {channel_name()}.\n{REL.HOW}"
+    how = f"Original story and characters by {channel_name()}."      # row L109: the line about AI tools stands once, on the channel's own page
     said = said or None; yt = " ".join(marks(REL.LIMITS["youtube"]))
     tags = ([typed] if typed else []) + [t.lstrip("#") for t in marks(8)] + ["what if"] + REL.search_phrases({"title": title, "subject": (words or [""])[0]}) + words
     desc = "\n".join(x for x in (hook, said, two or None, "", how, yt) if x is not None).strip()

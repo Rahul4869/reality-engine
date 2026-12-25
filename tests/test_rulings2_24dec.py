@@ -72,7 +72,7 @@ def test_the_text_beside_a_story_says_whose_it_is(setting):
         if name: setting("CHANNEL_NAME", name)
         from whatifs.core import channel_name
         line = f"Original story and characters by {channel_name()}."; assert name is None or name in line
-        tx = REL.texts(FILM); all3 = (tx["youtube"]["description"], tx["instagram"]["caption"], tx["facebook"]["description"]); assert all(t.split("\n").count(line) == 1 and t.split("\n").index(line) + 1 == t.split("\n").index(REL.HOW) for t in all3)
+        tx = REL.texts(FILM); all3 = (tx["youtube"]["description"], tx["instagram"]["caption"], tx["facebook"]["description"]); assert all(t.split("\n").count(line) == 1 and REL.HOW not in t for t in all3)
     science = REL.texts({"id": "SHSCI", "kind": "short", "title": "The Day the Moon Left", "format": "S1", "script": "The Moon just left. You felt it in your knees."}); assert "Original story" not in str(science)
 
 
