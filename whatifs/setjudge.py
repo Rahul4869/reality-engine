@@ -194,6 +194,8 @@ def verdict(film_id, path=None):
     if not row: return void("no long film of a set has this id")
     if str(row.get("format") or "") == "joined":      # Job 61: a joined film of our Shorts, each judged already: its joins, opening, end, loudness and length are checked by code (joinfilm.verdict)
         from whatifs import joinfilm as JF; return JF.verdict(row, path)
+    if str(row.get("format") or "") == "comic":       # Job 73: a comic film: code on its file and record first, then two looks that ask only what is broken (comiccheck.verdict)
+        from whatifs import comiccheck as CC; return CC.verdict(row, path)
     ok, why = ready()
     if not ok: return void(f"NOT CHECKED: {why} ({SAYS})")
     try: p, digest = REL.master(row, path)

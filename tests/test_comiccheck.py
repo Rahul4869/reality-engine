@@ -290,3 +290,18 @@ def test_what_no_code_and_no_look_can_see_stands_not_checked(film, short, tmp_pa
 def test_a_void_leaves_the_round_as_it_was(film, short, tmp_path, room):
     row = film_row("SC0304", film, checks="code: mend 1"); s, _ev = CC.verdict(row, str(film)); assert s == "void" and row_of("SC0304")["checks"] == "code: mend 1"
 
+
+
+# ------------------------------------------------------------------ part 5: one branch in setjudge.verdict
+def test_a_comic_film_goes_to_the_comic_check_before_the_proof_of_the_sets_looks(film, monkeypatch):
+    from whatifs import joinfilm as JF, setjudge as SJ
+    asked = []; monkeypatch.setattr(CC, "verdict", lambda row, path=None: asked.append((row["id"], path)) or ("pass", {"why": "stand-in"}))
+    monkeypatch.setattr(JF, "verdict", lambda row, path=None: asked.append(("joined", row["id"])) or ("fail", {"why": "joined stand-in"}))
+    film_row("SC0400", film); assert SJ.verdict("SC0400", str(film)) == ("pass", {"why": "stand-in"}) and asked == [("SC0400", str(film))]      # no proof of the sets' looks is asked of it
+    film_row("SJ0400", film, format="joined"); assert SJ.verdict("SJ0400", str(film))[1]["why"] == "joined stand-in" and asked[-1] == ("joined", "SJ0400")      # a joined film as before
+    film_row("SF0400", film, format=""); s, ev = SJ.verdict("SF0400", str(film)); assert s == "void" and ev["why"].startswith("NOT CHECKED: ") and len(asked) == 2      # a set's film as before: its looks not proven
+    film_row("SC0401", film, kind="short"); assert SJ.verdict("SC0401", str(film))[0] == "void" and len(asked) == 2      # only a film of kind setfilm
+
+def test_the_version_of_the_sets_judge_is_unchanged():
+    from whatifs import setjudge as SJ
+    assert SJ.version() == "98210e8ceb9c"      # as at 4b3928b9: the branch hashes nothing new
