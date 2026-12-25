@@ -44,7 +44,7 @@ def test_a_long_silence_outside_the_two_lines_never_wins_the_cut(off):
     assert lo <= got <= hi, "the cut lies between the middles of the two words it was asked for"
     b = np.zeros(int(3.0 * SR), np.float32); b[int(0.6 * SR):int(0.75 * SR)] = b[int(0.85 * SR):int(2.0 * SR)] = 0.2; assert 0.75 <= EL._quiet_at(b, 0.55, 1.0) <= 0.85      # 0.05 s of the silence before the line lies inside, and the whole 0.1 s after it
 
-@pytest.mark.parametrize("start, end", [(0.05, 0.24), (0.23, 0.52), (-0.03, 0.05), (0.0, 0.0)])      # reported less real, 112 takes of ours with 104 pauses beyond doubt: the middle, late, early; exact
+@pytest.mark.parametrize("start, end", [(0.05, 0.24), (0.23, 0.52), (-0.03, 0.05), (0.0, 0.0)])      # reported less real, 76 real takes of ours with 98 pauses beyond doubt: the middle, late, early; exact
 @pytest.mark.parametrize("gaps", [(0.12, 0.5), (0.5, 0.12), (0.2, 0.2)])
 def test_a_line_of_one_short_word_keeps_its_word_with_the_errors_the_seller_really_makes(monkeypatch, start, end, gaps):
     """L83: the seller's times come late, the ends most of all: looked for from the middle of a word to the middle of the next, the pause AFTER "Go." was often the longer one, and the line lost its word."""
