@@ -196,7 +196,7 @@ def test_b20_a_story_from_no_comment_thanks_nobody(named, cell): _q, r = _asked_
 @pytest.fixture
 def day(setting):
     """A month of 12, every Short a story; film(id, hours ago) = one that was made."""
-    for k, v in (("STORY_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("PUSH_ON", "FALSE"), ("HIT_DAILY_ON", "TRUE"), ("LAST_MONTH_CAP", "13250"), ("JUDGE_FROM", z(NOW - 15 * D))): setting(k, v)
+    for k, v in (("SHORTS_BESIDE_LONG", "31"), ("STORY_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("PUSH_ON", "FALSE"), ("HIT_DAILY_ON", "TRUE"), ("LAST_MONTH_CAP", "13250"), ("JUDGE_FROM", z(NOW - 15 * D))): setting(k, v)
     def film(sid, hours, **kw): t = z(NOW - hours * H); core.store().append("Specials", [dict({"ts": t, "made": t, "id": sid, "kind": "short", "slate": f"story:{sid.lower()}", "status": "POSTED", "yt_id": "y" + sid, "premise": sid, "title": sid}, **kw)])
     film("SHWIN", 80); core.store().append(LAD.QUEUE, [{"ts": z(NOW - 2 * H), "video_key": "SHWIN", "status": "ORDERED", "plan": "1 follow-up Short", "premise": "SHWIN"}]); return film
 
