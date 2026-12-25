@@ -394,18 +394,18 @@ def _look_for(row, rec, now):
     read that fails raises: nothing is sent this pass. True = found, and everyone sees it already."""
     from whatifs import publish as PUB
     from whatifs.org import audience as AUD
-    from whatifs import publicdoor as DOOR, shorts2 as SH, storyshort as ST
-    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if S("POST_BY_HAND_ON", bool) else "") or PUB.orphan(said, kind="short", now=now)      # row L36: a person put its file up
+    from whatifs import handback as HB, publicdoor as DOOR, shorts2 as SH, storyshort as ST
+    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if HB.by_hand(row) else "") or PUB.orphan(said, kind="short", now=now)      # row L36: a person put its file up
     if not vid:
         vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
-        if vid and S("POST_BY_HAND_ON", bool) and ST.told(row):      # row L54: its title on a video of another length, or on one YouTube never read to its end, is not it
+        if vid and HB.by_hand(row) and ST.told(row):      # row L54: its title on a video of another length, or on one YouTube never read to its end, is not it
             f = PUB.yt_file(vid)
             if f is None: raise RuntimeError(f"YouTube did not say how long {vid} is")
             if not SH._as_long(row, f.get("sec")): vid = ""
         if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
     if not vid: return False
     out = (rec or {}).get("state") != SENDING and (PUB.yt_read(vid) or {}).get("privacy") == "public"      # everyone sees it already (a Sheet put back to an older copy): there is no door left to ask
-    if not out and S("POST_BY_HAND_ON", bool) and ST.told(row) and not DOOR.hand_vid(sid): DOOR.record_hand(sid, vid, own=True)      # the late upload of a job that died: hand_late has just looked, no other one is there
+    if not out and HB.by_hand(row) and ST.told(row) and not DOOR.hand_vid(sid): DOOR.record_hand(sid, vid, own=True)      # the late upload of a job that died: hand_late has just looked, no other one is there
     if out: PUB.seen_public(vid, now)
     else: _adopted(sid, vid, ai_answer(row))
     _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",
@@ -669,7 +669,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
         vid = PUB.orphan(PUB.spoken_sha(AUD.spoken(row.get("script"))), kind="short", now=now)      # PATCH2 M7 (the Short's half): an upload of this Short that went through and no record holds - adopted, never uploaded again (a read error raises: nothing is uploaded this pass)
         if vid: _adopted(row["id"], vid, ai)
     if first and not vid:
-        from whatifs import shorts2 as SH, storyshort as ST; late = S("POST_BY_HAND_ON", bool) and ST.told(row)      # row L36: nobody put its file up in time
+        from whatifs import handback as HB, shorts2 as SH, storyshort as ST; late = HB.by_hand(row) and ST.told(row)      # row L36: nobody put its file up in time
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
         vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=ai, now=now,
                             script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"), **({"privacy": "private"} if late and not S("HD_GATE_ON", bool) else {}))

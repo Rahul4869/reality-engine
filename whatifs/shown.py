@@ -175,7 +175,8 @@ COPIES_H = 6      # hours between two looks for a second copy (two units each)
 def copies(now=None):
     """NO FILM TWICE (24 Dec 2026): YouTube holds copies back. A video on the channel that no record knows and that bears the title of a film of ours that is up already, or two of them while it is on its way, is ONE card a video;
     nothing here opens or deletes one, and its card leaves once it is gone. Returns how many stand there. Asked by the tick, paused or not."""
-    if not S("SHOWN_LOOK_ON", bool) or not S("POST_BY_HAND_ON", bool): return 0
+    from whatifs import handback as HB
+    if not S("SHOWN_LOOK_ON", bool) or not HB.by_hand(): return 0
     from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, release as REL, shorts2 as SH, storyshort as STY
     now = now or now_utc(); told = _told(); last = parse_iso(told.get("copies"))
     if last and now - last < dt.timedelta(hours=COPIES_H): return 0
