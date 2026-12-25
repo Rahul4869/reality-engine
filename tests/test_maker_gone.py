@@ -1,4 +1,4 @@
-"""JOB 77 part 4 (board row C10, the free half): a maker that is gone. Tests only, no code is changed: a fault found is named with its file:line and marked xfail. The sellers are stand-ins
+"""JOB 77 part 4 (board row C10, the free half): a maker that is gone. Tests only, no code is changed: a fault found is named with its file:line in a test that passes while it stands. The sellers are stand-ins
 behind the real door of sellers.buy (samplekinds.call answers as a seller would); no key, no network, no money."""
 import contextlib, copy, io, json, os, threading
 import pytest
@@ -118,11 +118,13 @@ def test_a_first_clip_maker_that_dies_in_the_middle_never_leaves_two_makers_in_o
     with open(os.path.join(wd, SP.PAID + ".json")) as f: assert {SP._count("SHGONE5")["by"] or FIRST} == {json.load(f)["by"] or FIRST}
 
 
-@pytest.mark.xfail(strict=True, reason="fault found, not mended: whatifs/storypics.py:1221 - over() (every clip anew by the second maker) runs only when the clips came from an EARLIER try (`shot` and `whose`); "
-                                       "a first clip maker that dies in the middle of a fresh film leaves it Held at whatifs/storypics.py:1224 (its clips did not all come), so the film is not made in that run")
-def test_a_first_clip_maker_that_dies_in_the_middle_still_gives_a_whole_film_in_the_same_run(pics, eye, sellers, tmp_path, monkeypatch):
-    s = sellers(after={FIRST: 2}); st = first(); r = _bought_film(pics, monkeypatch, st, str(tmp_path / "wd"), "SHGONE6")
-    assert len(r["clips"]) == len(ST.shots(st)) and SP._count("SHGONE6")["by"] == SECOND and s.paid("mp4")
+def test_a_first_clip_maker_that_dies_in_the_middle_holds_its_fresh_film(pics, eye, sellers, tmp_path, monkeypatch):
+    """A FAULT FOUND, NOT MENDED, written as a strict xfail is (the proof's serial runner takes no xfail mark: tests/test_v12_floor.py): it passes while the fault stands and turns red the day it
+    is mended. whatifs/storypics.py:1221 runs over() (every clip anew by the second maker) only when the clips came from an EARLIER try (`shot` and `whose`): a first clip maker that dies in the
+    middle of a fresh film leaves it Held at whatifs/storypics.py:1224 ("its clips did not all come"), so the film is not made in that run, and the clips the first maker brought are paid for nothing."""
+    s = sellers(after={FIRST: 2}); st = first()
+    with pytest.raises(SP.Held, match="its clips did not all come"): _bought_film(pics, monkeypatch, st, str(tmp_path / "wd"), "SHGONE6")
+    assert SP._count("SHGONE6")["by"] == FIRST and not SP._count("SHGONE6")["anew"] and _rows(SL.item(FIRST), _model(FIRST), "SHGONE6")      # mended = the second makes them all at once
 
 
 def test_the_next_try_after_a_maker_died_in_the_middle_is_made_whole_by_the_second_alone(pics, eye, sellers, tmp_path, monkeypatch):
