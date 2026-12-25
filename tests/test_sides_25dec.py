@@ -33,7 +33,7 @@ def test_the_hop_says_what_stays_and_what_goes_on_inside_what_its_maker_takes():
 def test_no_order_of_any_story_is_longer_than_its_maker_takes_and_none_loses_a_word_of_what_happens():
     for st in ST.first_list():
         for k in ST.filmed(st):
-            w, o = SP.clip_words(st, k), SP.clip_order(st, k); assert o.isascii() and len(o) <= max(len(w), SK.text_most(SP.StandIn.CLIPS[0]) - SP.DONE_BY) and o.startswith(w.split(SP.BEGINS)[0]) and all(t in o for t in (SP.stays(st, k), SP.goes_on(st, k))), (st["id"], k)
+            w, o = SP.clip_words(st, k), SP.clip_order(st, k); assert o.isascii() and len(o) <= max(0 if SP.follow(st, k) else len(w), SK.text_most(SP.StandIn.CLIPS[0]) - SP.DONE_BY) and (SP.follow(st, k) or o.startswith(w.split(SP.BEGINS)[0]) and all(t in o for t in (SP.stays(st, k), SP.goes_on(st, k)))), (st["id"], k)      # a clip that others go on with: tests/test_cliporder_25dec.py
 
 def test_only_what_is_in_the_picture_and_worn_on_one_side_is_named():
     assert "same foot" not in SP.stays(shot(start="His face fills the picture."), HOP) and SP._worn_on_one_side({"words": "black ankle boots, a watch on his left wrist. A handbag on one arm, buckled shoes"}) == ["watch"]

@@ -167,15 +167,40 @@ def goes_on(st, k):
     """What the figures of shot k go on doing until its clip ends, where the scene's end names no movement and does not hold them still on purpose; "" = nothing to say."""
     x = ST.shots(st)[k - 1]; return "" if not x["figures"] or x.get("part") or MOVING.search(x["end"]) or ON_PURPOSE.search(f"{x['start']} {x['act']} {x['end']}") else GOES_ON.format(who[0] if len(who := _who(st, x["figures"])) == 1 else "everybody")
 
+def follow(st, k):
+    """The numbers of the shots that go on with shot k's own clip ("on"), in their order: the one clip that is bought has to show their deeds too (ST.used counts their seconds)."""
+    ln = ST.shots(st); return [j for j in range(k + 1, len(ln) + 1) if ln[j - 1].get("take") == "on" and ST.owner(st, j) == k]
+
+def _as_one(st, k, deeds, end):
+    """The story with all the deeds of shot k's clip in shot k itself, in their order, and the last one's end as its end: what is said from a shot's words is then said from all of them."""
+    ln = ST.shots(st); x = ln[k - 1]; figs = list(dict.fromkeys(i for j in (k, *follow(st, k)) for i in ln[j - 1]["figures"])); one = dict(x, figures=figs, act=" Then: ".join(_stop(d[:1].upper() + d[1:]) for d in deeds), end=end)
+    return dict(st, beats=[dict(b, shots=[one if y is x else y for y in b["shots"]]) for b in st["beats"]])
+
+def _less(deeds):
+    """The deeds one step shorter: first the reason goes ("the bus skids, so it runs into the rail": what is seen stays), then the longest one's last part, never a word in the middle and never a whole deed; [] = nothing more can go."""
+    why = next((i for i, d in enumerate(deeds) if ", so " in d), None)
+    if why is not None: return [d.split(", so ", 1)[1] if i == why else d for i, d in enumerate(deeds)]
+    long = max((i for i, d in enumerate(deeds) if re.search(r"[,;] ", d)), key=lambda i: len(deeds[i]), default=None)
+    return [] if long is None else [re.split(r"[,;] (?!.*[,;] )", d)[0] if i == long else d for i, d in enumerate(deeds)]
+
+LEFT = re.compile(r"\b(?:out of|leaves|left) (?:the picture|sight)\b|\bis (?:gone|empty)\b", re.I)      # somebody is no longer there at the clip's end, and nobody is told to breathe to the end
+
 def clip_order(st, k):
     """What goes out for shot k's clip: its words (clip_words), and before what every clip hears what stays on its side and what goes on. Never longer than its maker takes: what every clip hears is said shorter first, then a sentence is left out.
+    The shots that go on with this clip (follow) are in the order too, deed after deed, with the last one's end alone (25 Dec 2026: the maker was told the first deed only, and the son who rises to his father was never ordered); for them everything else gives way.
     A paid clip is known by clip_words alone (_note_paid, paid): these sentences never make one be bought again."""
     from whatifs import samplekinds as SK
-    w = clip_words(st, k); most = SK.text_most("clip_heygen_768_5s") - DONE_BY; side, on = stays(st, k), goes_on(st, k)
+    most = SK.text_most("clip_heygen_768_5s") - DONE_BY; after = follow(st, k); own, ln = st, ST.shots(st)
+    if after: end = ln[after[-1] - 1]["end"]; deeds = [ln[j - 1]["act"] for j in (k, *after)]; st = _as_one(own, k, deeds, end)
+    w = clip_words(st, k); side, on = stays(st, k), "" if after and LEFT.search(f"{ST.shots(st)[k - 1]['act']} {end}") else goes_on(st, k)
     for more in dict.fromkeys((" ".join(t for t in (side, on) if t), side, on)):
         t = w.replace(BEGINS, f"{more} {BEGINS}", 1) if more else w
         for long, short in SHORTER: t = t if len(t) <= most else t.replace(long, short)
         if more and len(t) <= most: return t
+    while after:
+        for long, short in SHORTER: w = w if len(w) <= most else w.replace(long, short)
+        if len(w) <= most or not (less := _less(deeds)): break
+        deeds = less; w = clip_words(_as_one(own, k, deeds, end), k)
     return w
 
 
@@ -234,13 +259,20 @@ def _sign(st, k):
     """What of the people of shot k has to be the same all through the film (a figure's "sign"), as the look is asked for it; "" = nothing."""
     x = ST.shots(st)[k - 1]; return "" if x.get("wears") else " ".join(SIGN.format(f["who"], _stop(f["sign"])[:-1]) for f in st["figures"] if f.get("sign") and f["id"] in x["figures"])
 
+GOES_WITH = ("The clip does not stop at the end of that scene. After it the same clip shows, in this order and wanted just as much: {} "
+             "Whoever leaves the picture by these words is rightly missing from then on, and whatever comes in by them is rightly there. What the clip has to show begins with the scene and is done with the last of these.")      # the shots that go on with it (follow), for both looks
+
+def _goes_with(st, k):
+    """What a look at shot k's clip is told of the shots that go on with it, a line of its own; "" = none does."""
+    ln = ST.shots(st); return GOES_WITH.format(" Then: ".join(f"{_stop(ln[j - 1]['act'])} {_stop(ln[j - 1]['end'])}" for j in after)).replace('"', "'") + "\n" if (after := follow(st, k)) else ""
+
 def _sure(fault, moment, ims, send, sheet, st, k, ep):
     """(does this grave fault stand, what the second look says). It sees the named moment large, the one before and the one after it (all of them when none was named, or when a side is held against the first moment), and knows what the scene wants. Only a plain no takes the first look back."""
     from whatifs.models import ask_vision
     x = ST.shots(st)[k - 1]; near = ims[max(0, moment - 2):moment + 1] if 1 <= moment <= len(ims) and fault[0] != "swapped" else []; clip = len(ims) > 1; pics = [_b64(im, 1080) for im in near] if near else send
     shows = "You see one picture of an animated story, large." if not clip else f"You see {len(near)} moments of a clip of an animated story, large, a quarter of a second apart." if near else "You see the moments of a clip of an animated story in their order."
     if near and sheet: pics.append(sheet); shows += " The last picture is the sheet of how its people look."
-    ask = SURE.format(shows=shows, fault=f"{fault[0]}: {fault[1]}".replace('"', "'"), scene=" ".join(_stop(x[w]) for w in ("start", "act", "end")).replace('"', "'"), aside=(f"{s}\n" if (s := _sign(st, k)) else "") + (f"{SWAPPED} Hold every moment against the first one.\n" if fault[0] == "swapped" else ""))
+    ask = SURE.format(shows=shows, fault=f"{fault[0]}: {fault[1]}".replace('"', "'"), scene=" ".join(_stop(x[w]) for w in ("start", "act", "end")).replace('"', "'"), aside=(_goes_with(st, k) if clip else "") + (f"{s}\n" if (s := _sign(st, k)) else "") + (f"{SWAPPED} Hold every moment against the first one.\n" if fault[0] == "swapped" else ""))
     try:
         with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. You are fair: you neither excuse a fault nor invent one. Answer with JSON only.", ask, pics, episode=ep)
     except Exception as e: return True, f"the second look failed ({scrub(e)[:80]})"
@@ -257,7 +289,7 @@ def look(path, st, k, sheet, ep):
     shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: {held}a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
     off = {k for c, ks in NO_FAULT.items() if x.get(c) for k in ks} | ({"hand", "finger", "arm"} if alone else set())
     off |= (set() if sign else {"sign"}) | (set() if clip and x["figures"] else {"swapped"})
-    aside = (f"{sign}\n" if sign else "") + (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
+    aside = (_goes_with(st, k) if clip else "") + (f"{sign}\n" if sign else "") + (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
     ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
                       moment=', "moment": <the number of the moment where it is seen best>' if clip else "", deed=DEED_ASK if clip else "", sign=(" sign = the sign of the film is missing or otherwise." if sign else "") + ("" if "swapped" in off else f" {SWAPPED}"),
                       kinds=", ".join(i for i in HARD + SOFT + (CAMERA,) if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
