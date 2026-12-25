@@ -747,6 +747,14 @@
   }
  ],
  "first_frame": "IF YOU LIE / YOU FLOAT",
+ "cover": {
+  "draw": "In a warm family dining room the young man is squashed flat under the ceiling like a balloon, his soup spoon flying, and stares down in panic at his big father, who sits at the table right below him and looks up at him quite calmly over his plate.",
+  "words": "LIE = FLY",
+  "figures": [
+   "YOU",
+   "FATHER"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

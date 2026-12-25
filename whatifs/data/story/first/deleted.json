@@ -41,12 +41,12 @@
  "own_question": "Which deleted message would land first?",
  "openings": [
   {
-   "say": "Tonight, every message you ever deleted gets sent.",
+   "say": "Tonight, every deleted message gets sent.",
    "screen": "",
    "picture": "His bedroom, the lamp bright: the young man bolts upright in bed and presses his pillow down on the phone; round the pillow a fountain of small blue paper planes shoots out of the open window; Biscuit snaps at one. Against the foot of the bed leans a YELLOW umbrella."
   },
   {
-   "say": "Tonight, every message you ever deleted gets sent.",
+   "say": "Tonight, every deleted message gets sent.",
    "screen": "",
    "picture": "A bedroom at night in bright lamplight: very large and near in front, a phone lies on a white blanket and out of its glass a thick stream of small blue paper planes shoots straight up; behind it the young man sits bolt upright, face lit blue; beside him Biscuit stares up."
   }
@@ -113,12 +113,12 @@
     {
      "who": "NARRATOR",
      "tone": "breathless",
-     "say": "Tonight, every message you ever deleted gets sent."
+     "say": "Tonight, every deleted message gets sent."
     },
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "All two hundred. To Maya, who left.",
+     "say": "Your two hundred too. To Maya, who left.",
      "shot": 2
     }
    ],
@@ -567,7 +567,7 @@
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "Tonight works both ways!"
+     "say": "Wait. Hers too!"
     }
    ],
    "shots": [
@@ -771,6 +771,14 @@
   }
  ],
  "first_frame": "EVERY DELETED TEXT / JUST GOT SENT",
+ "cover": {
+  "draw": "In an ordinary bedroom the young man, bolt upright in bed, presses his pillow with both hands on his phone, but a fountain of small blue paper planes shoots out from under it and away through the open window over the roofs, and he stares after them in horror, while Biscuit on the blanket beside him looks calmly at one plane before his nose.",
+  "words": "200 SENT",
+  "figures": [
+   "YOU",
+   "BISCUIT"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "MISS YOU",

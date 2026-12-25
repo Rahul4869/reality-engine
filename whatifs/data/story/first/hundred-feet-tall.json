@@ -743,6 +743,14 @@
   }
  ],
  "first_frame": "YOU'RE 100 FEET TALL / THE ROOF CAME TOO",
+ "cover": {
+  "draw": "In a street of small family houses the young man, as tall as a church tower, has sat up through a roof, which now sits on his curls like a red hat, tiles flying, and stares with round eyes at a hot-air balloon right before his nose, in whose basket his little sister leans on her elbows and looks calmly back at him.",
+  "words": "100 FEET",
+  "figures": [
+   "YOU",
+   "LILY"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

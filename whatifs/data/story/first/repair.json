@@ -42,12 +42,12 @@
  "own_question": "What would you break to fix one thing?",
  "openings": [
   {
-   "say": "You break your toaster. Your neighbor's dent pops out.",
+   "say": "You break the toaster you love. Your neighbor's dent pops out.",
    "screen": "",
    "picture": "A sunny street. Large in front, waist up: the young man in his MOSS-GREEN cardigan brings a silver toaster down over his knee, it bursts in two, springs fly. Behind him a red car with a crumpled hood and a fallen branch across it; beside it the neighbor, hands on his bald head."
   },
   {
-   "say": "You break your toaster. Your neighbor's dent pops out.",
+   "say": "You break the toaster you love. Your neighbor's dent pops out.",
    "screen": "",
    "picture": "A sunny street seen from the side, very large and near: a silver toaster bursts in two over the young man's knee, springs flying, his MOSS-GREEN sleeves round it; behind, a red car with a crumpled hood and a fallen branch, and the neighbor with his hands on his bald head."
   }
@@ -112,12 +112,12 @@
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "You break your toaster. Your neighbor's dent pops out."
+     "say": "You break the toaster you love. Your neighbor's dent pops out."
     },
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "He rips a button off for you.",
+     "say": "He gives you his button.",
      "shot": 2
     }
    ],
@@ -290,7 +290,7 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Your watch? One splinter. You have to love it."
+     "say": "Your watch? One splinter. You never loved it."
     }
    ],
    "shots": [
@@ -861,6 +861,14 @@
   }
  ],
  "first_frame": "BREAK YOUR OWN / TO FIX ANYTHING",
+ "cover": {
+  "draw": "On the sofa of an ordinary living room the young man has just sat down on a small violin, which bursts under him, its strings flying, and he stares down at it in horror, while his little sister in a white concert dress stands before him with the bow in her hand and looks at the violin quite calmly.",
+  "words": "1 HOUR LEFT",
+  "figures": [
+   "YOU",
+   "LILY"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

@@ -23,7 +23,7 @@ def test_the_writer_is_told_of_it_in_two_lines():
     assert all(w in two for w in (*ST.FIND_WHERE, *ST.FIND_SIZE, "never the first or the last", "leave it out")) and len(two) < 700
 
 def test_the_shipped_stories_that_can_bear_it_name_a_floor_that_is_seen():
-    has = {st["id"]: st["find"] for st in shipped() if st.get("find")}; assert set(has) == {"fly-unseen", "repair", "shadow"}
+    has = {st["id"]: st["find"] for st in shipped() if st.get("find")}; assert set(has) == {"fly-unseen", "repair", "shadow", "talk-to-animals"}
     for st in shipped():
         if not (f := st.get("find")): continue
         xs = ST.shots(st); x = xs[f["shot"] - 1]; words = x["start"] + x["act"] + x["end"]; assert 1 < f["shot"] < len(xs) and x["take"] == "picture" and x["seconds"] >= 2 and not x.get("near") and not x.get("flip"), st["id"]

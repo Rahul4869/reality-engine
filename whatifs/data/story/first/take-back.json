@@ -706,6 +706,14 @@
   }
  ],
  "first_frame": "CAKE DOWN? / UNDO IT",
+ "cover": {
+  "draw": "On a sunny garden path the young man snaps his fingers, a gold spark jumps, and from the flat pink splat at his feet the cream streams up in a gold swirl into a big birthday cake that hangs whole again in the air before his face, one candle lit; he stares at it with his mouth wide open, while behind him his mother at her open front door looks at it calmly.",
+  "words": "TAKE 31",
+  "figures": [
+   "YOU",
+   "MUM"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

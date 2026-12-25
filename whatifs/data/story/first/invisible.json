@@ -835,6 +835,15 @@
   }
  ],
  "first_frame": "INVISIBLE / EXCEPT ONE SOCK",
+ "cover": {
+  "draw": "Down the aisle of a sunny city bus runs somebody one cannot see, only a flowered hat at a man's height and far below it one thick ORANGE sock in mid-stride with empty air between them, sketches flying up behind him; the young woman stares at the sock with her mouth wide open, while the old lady beside her looks calmly up at the hat that was hers.",
+  "words": "1 SOCK LEFT",
+  "figures": [
+   "YOU",
+   "MAYA",
+   "LADY"
+  ]
+ },
  "thumb": {
   "shot": 3,
   "words": "",

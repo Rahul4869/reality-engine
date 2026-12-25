@@ -112,7 +112,7 @@
     {
      "who": "NARRATOR",
      "tone": "wicked",
-     "say": "Any part. I know what you're thinking. Don't!",
+     "say": "Any part. Water undoes it. I know what you're thinking. Don't!",
      "shot": 2
     }
    ],
@@ -130,7 +130,7 @@
      ]
     },
     {
-     "seconds": 2.9,
+     "seconds": 3.1,
      "start": "Closer on the young man over the wash basin, his nose as big as a plum, one finger in the air.",
      "end": "His finger is up before his face again and wags at us, his ears are red, and Biscuit has laid a paw over his eyes.",
      "act": "His finger sinks slowly towards the lower edge of the picture; then his eyes meet ours, he stops, the finger comes back up and wags at us, his ears go red, and Biscuit lays one paw over his own eyes.",
@@ -280,7 +280,7 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "Water turns you back."
+     "say": "The sprinkler! Just you again."
     },
     {
      "who": "NARRATOR",
@@ -777,6 +777,14 @@
   }
  ],
  "first_frame": "TAP IT / IT DOUBLES",
+ "cover": {
+  "draw": "On a sunny park path the slim young man has one thin arm and one arm just doubled, as thick as a tree trunk, the sleeve bursting off it, and with that one arm he lifts a whole park bench over his head; he smiles up at it calmly and proudly, her pencils flying, while the young woman on the bench holds on with both hands and stares down at the arm with her mouth wide open.",
+  "words": "TAP = X2",
+  "figures": [
+   "YOU",
+   "MAYA"
+  ]
+ },
  "thumb": {
   "shot": 3,
   "words": "",

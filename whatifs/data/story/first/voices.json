@@ -42,6 +42,14 @@
  "own_question": "Whose hand would you shake first?",
  "other_title": "What If You Could Swap Voices With Your Boss?",
  "first_frame": "ONE HANDSHAKE / YOUR VOICE IS GONE",
+ "cover": {
+  "draw": "In a bright big office the slim young man and the very tall, thin boss shake hands, and through their joined arms two balls of light change places, so that the big RED one already glows in the young man's throat and the small BLUE one in the boss's long neck; the boss stares down at the young man with his mouth wide open, his glasses flying, and the young man looks up at him quite calmly.",
+  "words": "1 HANDSHAKE",
+  "figures": [
+   "YOU",
+   "GRUBB"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

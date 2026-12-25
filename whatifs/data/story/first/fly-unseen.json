@@ -40,6 +40,13 @@
  "send_to": "a granddaughter to her grandfather: I would have peeked too",
  "own_question": "Where would you fly first?",
  "first_frame": "FLIES UNTIL SOMEBODY LOOKS",
+ "cover": {
+  "draw": "High over the red roofs of a small sunny town the old man in the tied RED dressing gown lies on the air with his arms spread like wings, white hair flying, and the gray pigeon beside him has just turned its head and looks at him quite calmly, so that very second he sinks a hand's breadth and looks back at the pigeon with round eyes.",
+  "words": "DON'T LOOK!",
+  "figures": [
+   "OTTO"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

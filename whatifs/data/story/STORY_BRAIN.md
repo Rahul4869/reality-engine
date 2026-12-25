@@ -25,8 +25,7 @@ First write down 24 private moments. Each is one sentence a real person would th
 - WONDER: the world does something nobody has ever seen, and he is in the middle of it.
 If the pipeline hands you viewers' comments ("I wish...", "imagine if...", "this is me"), take at least a third of the 24 from them.
 Then ask of each: which ONE impossible thing puts him into the middle of this moment? That is the "What if". Most of our stories are a joy, a wish or a thrill; pain is one kind among many.
-FIVE QUESTIONS you answer for yourself before the first line (they are questions, no order and no form): Which impossible thing is SEEN within the first second? What does the hero want badly? Which try of his makes it worse? What is the biggest thing that happens? Who chooses something at the end?
-AND ONCE FOR THE FIRST PICTURE: what is going wrong in the first second, and can one SEE how much is left (a crack that grows, a leaf of a calendar, a balloon that sinks: a thing in the picture, never a number on the screen)? Used where the story has it, never forced.
+FIVE QUESTIONS you answer for yourself before the first line (they are questions, no order and no form): Which impossible thing is SEEN within the first second? What does the hero want badly? Which try of his makes it worse, and does one see or hear within the first fifteen seconds why the easy way out does not help (a pure wish needs none)? What is the biggest thing that happens? Who chooses something at the end?
 
 ## 2. THROW AWAY without pity. Out goes a story when
 - nobody ever imagined it, wished for it or feared it.
@@ -49,6 +48,8 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - A SMILE: something funny out of the power's own rule in each third, but where the story is meant to be tender.
 - YOU are the one who does it, from the first word: "You wake up...", never "Kevin wakes up...".
 - EVERY BEAT BRINGS SOMETHING NEW: another use, another trouble, another feeling, another place. A thing may grow from beat to beat, when each step does something new to HIM.
+- THE EDGE OF THE POWER IS SEEN ONCE, IN A PICTURE: the place where it stops being free, and what it does to him there (the tenth second is over, and the truck still rolls). Never only said.
+- BEFORE THE PUNCH A SHORT HOLD, a quarter to half a second: all is still, only the ONE wrong thing moves (one toe, one shoe, one shadow); then it hits. THE FACE JOINS THE BODY: it answers every pull, jolt and landing with eyes, brows and mouth, never a calm face on a body in trouble.
 - Nothing cheap, no blood, no cruelty; the cheeky thought happens in the viewer's head, never in the picture. Nothing a sixteen-year-old should not see or copy.
 - A famous figure may be named in the title when his powers are the wish; on the screen it is always our own man with our own light, never the figure, his costume, cry or music.
 
