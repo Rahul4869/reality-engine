@@ -372,6 +372,7 @@ def discover(dead=(), get=None):
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
     _note_retired(found["dead"]); _expiry((found["claude"] or {}).get("retiring") or {}, cur)
+    _expiry(judge_ends(cur), cur)                                     # JOB 66 part 1: the two judges' end days, from Google's own page, once a week
     return found
 
 NEW_LINE = "new line"          # PATCH1 C4: the role (and, with "_", the kind) of a Model_Changes row that only records a model line no role runs on - never a switch
@@ -402,6 +403,50 @@ def _expiry(retiring, cur):
         item, day = f"Text model {role} ({cur.get(role) or '?'}) is retired by its maker", str(when)[:10]
         if item not in have: st.append("Expiry_Calendar", [{"item": item, "expires": day, "renew": "DRIFT prices and tests a newer model", "reminded": ""}])
         elif have[item].get("expires") != day: st.update("Expiry_Calendar", "item", item, {"expires": day})
+
+ENDS_PAGE = "https://ai.google.dev/gemini-api/docs/deprecations"      # JOB 66 part 1: Google's own page of ending models (read free, once a week)
+_MONTHS = "january|february|march|april|may|june|july|august|september|october|november|december"
+_DAY = re.compile(r"\b(" + _MONTHS + r")\s+(?:(\d{1,2}),\s*)?(\d{4})\b", re.I)
+_ENDS_HEAD = re.compile(r"\bmodel\b.*\brelease date\b.*\bshutdown date\b.*\breplacement\b", re.I)
+
+def ends_of(text, mid):
+    """JOB 66 part 1, pure: the shutdown day ("YYYY-MM-DD") that Google's page of ending models gives the model `mid`, "" = none named, None = the page
+    is not of the form we know (its table head is missing). Only the row whose FIRST cell is the id itself counts: a day on another model's row, or a
+    row that names `mid` only as its replacement, is not its end. Cells: model, release date, shutdown date, replacement. "No shutdown date announced"
+    or "N/A" is no end; a month without a day is read as its first day (the page's days are the earliest possible anyway)."""
+    lines = str(text or "").splitlines()
+    if not any(_ENDS_HEAD.search(x) for x in lines): return None
+    mid = str(mid or "").split("/")[-1].strip().lower()
+    if not mid: return ""
+    for line in lines:
+        cells = line.replace("`", " ").split()
+        if not cells or cells[0].lower() != mid: continue
+        rest = " ".join(cells[1:]); low = rest.lower()
+        if "no shutdown date" in low or re.search(r"(?<![\w/])n/a(?![\w/])", low): return ""
+        days = list(_DAY.finditer(rest))
+        if not days: return ""
+        m = days[1] if len(days) >= 2 else days[0]                     # release, shutdown; a row without a release day holds the shutdown alone
+        month = _MONTHS.split("|").index(m.group(1).lower()) + 1
+        return f"{int(m.group(3)):04d}-{month:02d}-{int(m.group(2) or 1):02d}"
+    return ""
+
+def judge_ends(cur, now=None, fetch=None):
+    """JOB 66 part 1: ONCE an ISO week (cell JUDGE_ENDS_READ), Google's page of ending models is read through _fetch_page, free; returns {role: day}
+    for the models of gem_pro and gem_flash that the page names an end for (what _expiry writes into Expiry_Calendar). A page not read, or of a form
+    we do not know, gives {} and one log line - never "no end": nothing already written is taken away. A page not read is read again at the next
+    look; one of another form waits for the next week."""
+    now = now or now_utc(); week = "%04d-W%02d" % now.isocalendar()[:2]
+    if str(S("JUDGE_ENDS_READ") or "") == week: return {}
+    try: page = (fetch or _fetch_page)(ENDS_PAGE)
+    except Exception as e:
+        log(f"drift: Google's page of ending models was not read ({scrub(e)[:120]}); nothing changed", "WARN"); return {}
+    set_setting("JUDGE_ENDS_READ", week); out = {}
+    for role in sorted(PROOFS):
+        day = ends_of(page, cur.get(role))
+        if day is None:
+            log("drift: Google's page of ending models has a form we do not know; nothing changed", "WARN"); return {}
+        if day: out[role] = day
+    return out
 
 def _tstate():
     """The cell TEXT_MODEL_STATE: {role: {"state", "cand", "cur", "since", "rejected", ...}}; an unreadable cell is an empty state."""
