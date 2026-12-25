@@ -1,4 +1,5 @@
-"""The desk's own tool: a long film's script as the rows of tab Stories that storyshort.paper_of reads. python tools/paper_rows.py <kind> <id> <file.json> writes <file.json>.rows.json beside it; nothing of it is printed."""
+"""The desk's own tool: a long film's script as the rows of tab Stories that storyshort.paper_of reads. See docs/CURRENT/SYSTEM.md."""
+# python tools/paper_rows.py <kind> <id> <file.json> writes <file.json>.rows.json beside it; nothing of the script is printed.
 import json, os, sys
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import storyshort as ST
