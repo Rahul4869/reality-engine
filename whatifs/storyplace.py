@@ -1,5 +1,6 @@
-"""25 Dec 2026, after the first finished film: where the two kinds of words of a story film stand on its picture. The words of the opening stand LARGE over the first picture, clear of a face; the small line of the film's
-own search words stands once, in a calm shot where nobody speaks, on an empty place: never in the first or the last shot, never on a face, never beside a caption. Read from the finished clips by code, Rs 0."""
+"""THE STORY ROAD, where the two kinds of words of a film stand on its picture: the opening's large ones and the small line of its search words. See docs/CURRENT/SYSTEM.md."""
+# 25 Dec 2026, after the first finished film. The words of the opening stand LARGE over the first picture, clear of a face; the small line stands once, in a calm shot where nobody speaks, on an empty place: never in the
+# first or the last shot, never on a face, never beside a caption. Read from the finished clips by code, Rs 0.
 import os, subprocess
 import numpy as np
 from whatifs.core import log, scrub
