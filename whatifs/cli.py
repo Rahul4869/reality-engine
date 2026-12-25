@@ -187,6 +187,7 @@ def main():
     if cmd == "special" and _special_kind(sys.argv) not in SPECIAL_KINDS:      # M0: an unknown kind is refused before the pause, an import or a key is read
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
+    lone = rehearse and cmd == "special" and _special_kind(sys.argv) == "set"      # the one long film that LONG_ALONE names, by hand while he is paused (setfilm.run)
     fig, _, tale = (sys.argv[sys.argv.index("--own") + 1:] or [""])[0].partition(" ") if "--own" in sys.argv else ("0", "", "")      # "450 <id>" = that story of the shelf (storyshort.PICKED); "450" = one it writes now
     try: own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
     except ValueError: own = -1.0
@@ -195,15 +196,15 @@ def main():
     from whatifs import unwatched as UNW; UNW.check_spend(cmd)      # BOARD row 18 (24 Dec 2026): a Sheet restored from a backup never makes the month's spent money look unspent
     try:                                                       # v10.1b: PAUSED also stops the paid side jobs that run on their own schedule
         from whatifs.manage import paused as _paused           # (hand-started ones still run: cast intro, Script Preview, sheets, upload check)
-        if rehearse and not (trial and _paused()):
-            _refuse("--rehearse makes one trial Short (special --kind short) and only while the pipeline is paused"); return
+        if rehearse and not ((trial or lone) and _paused()):
+            _refuse("--rehearse makes one trial Short (special --kind short) or the one long film the cell LONG_ALONE names (--kind set), and only while the pipeline is paused"); return
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
             if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
             from whatifs.publicdoor import felt_lock; why_t = felt_lock()
             if why_t: _refuse(why_t); return
-        if _paused() and not trial and ((cmd == "preprod" and not _stories_in_pause()) or (cmd == "special" and "--if-due" in sys.argv)
+        if _paused() and not trial and not lone and ((cmd == "preprod" and not _stories_in_pause()) or (cmd == "special" and "--if-due" in sys.argv)
                           or (cmd in ("special", "produce") and "--check" not in sys.argv and "--force" not in sys.argv)):      # PATCH2 O7: no `pilot` - main has no such command (its step was dropped); T18 (job 26, F48): every paid kind and produce wait in a pause unless he runs it by hand with --force
             print("paused - nothing to do"); return
     except Exception:
@@ -369,7 +370,7 @@ def main():
                 from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
             if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
                 from whatifs import judgejob as JJ, setfilm as SF
-                out_f = SF.run(); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
+                out_f = SF.run(**({"by_hand": True} if lone else {})); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2, storyshort as STY; STY.PICKED[0] = tale.strip() if trial and own > 0 else ""
                 out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}), **({"own": own} if trial and own > 0 else {}))

@@ -4,7 +4,7 @@ from whatifs import core, publish as PUB, release as REL, storyshort as ST
 from tests.test_job61_doors import p      # noqa: F401 - a set as the planner hands it in
 
 RAW = ["[whispers] You wake up.", "What if {title} came true?", "@@TOPIC@@", "TODO: the hook", "NARRATOR: You wake up.", "Shot 3: the dog looks up", "```json", "None", "Insert the question here", "Beat 2 - she turns", "Write a title of at most 60 characters.", "Here is the description:", "As an AI language model, I cannot say."]
-FINE = ["What If Your Dog Could Talk (For One Day)?", "None of them saw you.", "Your shoes: 40 years old.", "One shot. You take it.", "She says: run!", "#whatif #dog", "He beat 3 men at chess.", "It costs 5 - 6 coins", "What would you insert in the machine?", "Write your name on the door.", "Here is the key.", "She writes the title of the book."]
+FINE = ["Part 2: <https://youtu.be/x>", "What If Your Dog Could Talk (For One Day)?", "None of them saw you.", "Your shoes: 40 years old.", "One shot. You take it.", "She says: run!", "#whatif #dog", "He beat 3 men at chess.", "It costs 5 - 6 coins", "What would you insert in the machine?", "Write your name on the door.", "Here is the key.", "She writes the title of the book."]
 ROW = {"id": "SH1", "slate": "story:dog", "title": "What If Your Dog Could Talk?", "script": "Your dog says your name. You drop the cup.", "premise": "x"}
 
 @pytest.mark.parametrize("t", RAW)

@@ -67,7 +67,7 @@ def _clock(need):
     from whatifs import shorts2 as SH
     from whatifs.manage import paused
     left = SH.time_left_min()
-    if paused(): raise Waits("the engine is paused")
+    if paused() and not _BY_HAND: raise Waits("the engine is paused")
     if left is not None and left < need: raise Waits(f"{left:.0f} minutes are left of this job, the next step needs {need}: the next job goes on from here")
 
 
@@ -395,6 +395,7 @@ def send(row):
         except Exception as x: log(f"set film {row['id']} is up; its thumbnail or its words are not: {scrub(x)[:160]}", "WARN", row["id"])
     return got
 
+_BY_HAND = set()                 # the job that the desk started by hand in his pause, for the one long film the cell LONG_ALONE names (run): nothing else of the sets moves in it
 ALONE = "alone"                  # the format of the row of a long film without Shorts (setplan.alone)
 
 def _alone_may():
@@ -409,10 +410,10 @@ def _alone_up():
     if not str(S("LONG_ALONE") or "").strip(): return None
     return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == ALONE and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT), None)
 
-def _alone_due(now):
+def _alone_due(now, paused=False):
     """What a job would do for the one long film without Shorts: "up" (it is made: to YouTube, private), "alone" (made as far as the job carries it), "" = nothing."""
-    from whatifs import contract as CON
-    if _alone_up(): return "" if CON._channel_lock() else "up"
+    from whatifs import contract as CON, launch as LA
+    if _alone_up(): return "" if (not LA.uploads_open() if paused else CON._channel_lock()) else "up"      # private: in a pause only the uploads' own lock holds it
     p = SPL.alone(); after = parse_iso(p["film"].get("after")) if p else None
     return "alone" if p and not (after and now < after) else ""
 
@@ -457,10 +458,11 @@ def due(now=None):
     if not SJ.may_start(now)[0] or (after and now < after): return ""
     return "film" if p["film"]["script"] else "write"
 
-def run(now=None):
-    """One job of the sets (python -m whatifs.cli special --kind set). Never raises."""
+def run(now=None, by_hand=False):
+    """One job of the sets (python -m whatifs.cli special --kind set). by_hand (--rehearse, only while he is paused): the one long film that LONG_ALONE names and nothing else - made, kept, put up private; its money stop, its ceiling and the month's door
+    are the same. Never raises."""
     from whatifs.manage import paused
-    now = now or now_utc(); what = "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
+    now = now or now_utc(); _BY_HAND.clear(); _BY_HAND.update([1] if by_hand else []); what = _alone_due(now, paused=True) if by_hand else "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:
         if what == "alone": return _film(SPL.alone(), now)
         if what == "up": r = send_private(_alone_up()); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}

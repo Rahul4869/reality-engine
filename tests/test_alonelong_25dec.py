@@ -1,7 +1,8 @@
 """ONE LONG FILM WITHOUT SHORTS (help desk 4, 25 Dec 2026): a paper file of the desk's, named once in the cell LONG_ALONE with the most rupees it may cost, made by the long film's own maker over as many jobs as it needs, put on YouTube PRIVATE; the sets stay off."""
-import datetime as dt, json, shutil
+import datetime as dt, json
 import pytest
 from whatifs import builds as BLD, core, governor as G, manage as MG, publicdoor as DOOR, publish as PUB, setfilm as SF, setplan as SPL, shorts2 as SH, storypics as PICS
+from tools.paper_rows import paper_rows
 from tests.test_set_film import NOW, made, small      # noqa: F401 - fixture
 from tests.test_story_run import road      # noqa: F401 - fixture
 
@@ -44,16 +45,35 @@ def test_the_sum_beside_its_name_is_the_most_it_may_cost(one):
 
 def test_the_ceiling_of_every_long_film_stands_above_that_sum(one): one("SET_COST_MAX_INR", "50"); assert SF.due(NOW) == "" and not SF.run(NOW)["ok"] and row() is None
 
-def test_its_script_can_lie_in_drive_alone_and_its_words_stay_out_of_the_public_log(one, leaf, monkeypatch, tmp_path, capsys):
-    """The repository is public: the script of a film that is not out lies in his Drive, its id in the cell alone."""
-    (tmp_path / "alone" / "the-photo.json").unlink(); fid = "1" + "a" * 32; got = []; src = tmp_path / "kept.json"; src.write_text(json.dumps(leaf), encoding="utf-8")
-    monkeypatch.setattr(PUB, "drive_download", lambda f, p: got.append(f) or shutil.copy(src, p)); one("LONG_ALONE", f"the-photo 3000 drive:{fid}"); assert SF.due(NOW) == "alone" and got == [fid]
-    core.log(leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"]); out = capsys.readouterr().out; assert leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] not in out and fid not in out
-    monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; n = len(got); assert SPL.alone() and len(got) == n      # once it is begun its row holds it
-    assert fid not in capsys.readouterr().out
+def _lay(leaf, cut=None, change=None):
+    """The paper as the desk lays it into tab Stories, in no order; cut = that row is missing, change = what a row says wrongly."""
+    rows = paper_rows("alone", "the-photo", json.dumps(leaf), most=-(-len(json.dumps(leaf)) // 4)); assert len(rows) == 4
+    if change: rows[1] = change(rows[1])
+    core.store().append("Stories", [dict(r, ts=core.iso(NOW)) for i, r in enumerate(rows) if i != cut][::-1])
 
-def test_a_script_that_drive_does_not_give_makes_nothing_and_says_no_id(one, monkeypatch, capsys):
-    fid = "1" + "b" * 32; one("LONG_ALONE", f"other-film 900 drive:{fid}"); monkeypatch.setattr(PUB, "drive_download", lambda f, p: (_ for _ in ()).throw(RuntimeError(f"Drive has no file {f}"))); assert SF.due(NOW) == "" and fid not in capsys.readouterr().out
+def test_its_script_lies_in_his_own_sheet_in_parts_and_its_words_stay_out_of_the_public_log(one, leaf, monkeypatch, tmp_path, capsys):
+    """The repository is public, and the pipeline's Drive key opens only what it made itself (help desk 4, 25 Dec 2026): the script of a film that is not out lies in tab Stories, a cell holds 50,000 characters."""
+    (tmp_path / "alone" / "the-photo.json").unlink(); assert SF.due(NOW) == ""; _lay(leaf); assert SF.due(NOW) == "alone" and SPL.alone()["film"]["title"] == leaf["film"]["title"]
+    say = leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"]; core.log(say); assert say not in capsys.readouterr().out
+    monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; core.store().update("Stories", "kind", "alone", {"json": "gone"}); assert SPL.alone()      # once it is begun its own row holds it
+    assert say not in capsys.readouterr().out
+
+@pytest.mark.parametrize("how, why", [({"cut": 2}, "part 3 of 4 is missing"), ({"change": lambda r: dict(r, json=r["json"][:-1])}, "characters"), ({"twice": True}, "stands there twice"),
+                                      ({"change": lambda r: dict(r, json=r["json"].replace("e", "a", 1))}, "not letter for letter"), ({"change": lambda r: dict(r, note="")}, "does not say which part it is")])
+def test_a_paper_that_is_not_whole_makes_nothing_and_says_why(one, leaf, tmp_path, capsys, how, why):
+    (tmp_path / "alone" / "the-photo.json").unlink(); how = dict(how); two = how.pop("twice", False); _lay(leaf, **how)
+    if two: _lay(leaf)
+    assert SF.due(NOW) == ""; out = capsys.readouterr().out; assert why in out and leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] not in out
+
+def test_the_desks_rows_fit_a_cell_and_give_the_text_back(one):
+    from whatifs import storyshort as ST
+    text = json.dumps({"a": "word " * 32000}); rows = paper_rows("proof", "snore", text); assert len(rows) == 4 and all(len(r["json"]) <= 45000 for r in rows)
+    core.store().append("Stories", rows); assert ST.paper_of("proof", "snore") == json.loads(text) and ST.paper_of("alone", "snore") is None and ST.paper_of("proof", "snor") is None
+
+def test_a_laid_paper_is_no_story_of_the_shorts(one, leaf):
+    """It is never picked, never counted as stock, never told as past."""
+    from whatifs import storyshort as ST
+    was = (len(ST.shelf()), ST.ready_n(NOW), len(ST.past(ahead=True))); _lay(leaf); assert (len(ST.shelf()), ST.ready_n(NOW), len(ST.past(ahead=True))) == was
 
 def test_nothing_while_he_paused(one): one("PAUSED", "TRUE"); assert SF.run(NOW).get("skipped") and row() is None
 
@@ -69,3 +89,27 @@ def test_the_tick_starts_its_job_with_the_sets_off(one, monkeypatch):
 
 def test_a_long_film_of_a_set_is_filed_as_entertainment_too():
     import inspect; from whatifs import spinoff as SPO; assert 'category="24" if kind == "setfilm" else None' in inspect.getsource(SPO._publish_long)
+
+# ------------------------------------------------------------------ in the pause (help desk 4, 25 Dec 2026): the desk starts this one film by hand, nothing else moves
+def _cli(monkeypatch, capsys, *a):
+    import sys
+    from whatifs import cli
+    monkeypatch.setattr(sys, "argv", ["whatifs.cli", *a]); cli.main(); return capsys.readouterr().out.strip().splitlines()[-1]
+
+def test_in_the_pause_a_start_by_hand_makes_the_named_film_and_puts_it_up_private(one, monkeypatch, capsys):
+    sent = []; up = PUB.yt_upload; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append(k) or up(*a, **k))
+    monkeypatch.setattr("whatifs.contract._channel_lock", lambda: "the pipeline is paused"); monkeypatch.setattr("whatifs.launch.uploads_open", lambda: True); one("PAUSED", "TRUE")
+    a = json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse")); assert a["ok"] and row()["format"] == "alone" and not sent
+    b = json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse")); assert b["ok"] and b["did"] == "up" and [k["privacy"] for k in sent] == ["private"]
+    assert core.S("PAUSED", bool) and not json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse"))["ok"] and len(sent) == 1
+
+def test_in_the_pause_everything_else_stands_still(one, monkeypatch, capsys):
+    """The sets are on and a set is due: neither the job by itself, nor the tick, nor a start by hand touches it; with no film named the start by hand makes nothing; when he is not paused it is refused."""
+    monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: pytest.fail("a job was started")); one("PAUSED", "TRUE"); one("SET_ON", "TRUE"); assert not SF.start(NOW)
+    assert _cli(monkeypatch, capsys, "special", "--kind", "set") == "paused - nothing to do" and SF.run(NOW).get("skipped") and row() is None
+    one("LONG_ALONE", ""); monkeypatch.setattr(SPL, "may_plan", lambda *a, **k: True); monkeypatch.setattr(SPL, "plan", lambda *a, **k: pytest.fail("a set was planned")); assert SF.due(NOW) == "plan"
+    assert not json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse"))["ok"] and row() is None
+    one("LONG_ALONE", "the-photo 3000"); one("PAUSED", "FALSE"); assert _cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse").startswith("refused: ") and row() is None
+
+def test_a_pause_still_stops_the_film_of_a_job_that_started_before_it(one, monkeypatch):
+    real = SF._clock; monkeypatch.setattr(SF, "_clock", lambda need: one("PAUSED", "TRUE") or real(need)); r = SF.run(NOW); assert "paused" in r["waits"] and row() is None

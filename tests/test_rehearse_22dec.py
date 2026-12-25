@@ -128,7 +128,7 @@ def test_not_paused_or_another_kind_is_refused_in_plain_words_and_nothing_is_pai
     for kind in ("short", "special", "cast_intro", "casefiles", "compilation", "judge", "set"):
         assert _cli(monkeypatch, capsys, "special", "--kind", kind, "--rehearse").startswith("refused: "), kind
     setting("PAUSED", "TRUE")
-    for kind in ("special", "cast_intro", "casefiles", "compilation", "judge", "set"):
+    for kind in ("special", "cast_intro", "casefiles", "compilation", "judge"):      # "set" in a pause: the one long film the desk named (tests/test_alonelong_25dec.py)
         assert _cli(monkeypatch, capsys, "special", "--kind", kind, "--rehearse").startswith("refused: "), kind
     monkeypatch.setattr(MG, "paused", lambda: (_ for _ in ()).throw(RuntimeError("the Sheet did not answer")))      # the pause was not READ: no trial
     with pytest.raises(RuntimeError): _cli(monkeypatch, capsys, "special", "--kind", "short", "--rehearse")
@@ -354,12 +354,12 @@ def test_only_a_hand_start_of_special_yml_can_ask_for_it():
     bash = next(p for p in (r"C:\Program Files\Git\bin\bash.exe", "/bin/bash", "/usr/bin/bash") if os.path.exists(p))
     for kind, re_, sw, want in (("short", "true", "false", "special --kind short --rehearse"), ("short", "true", "true", "special --kind short --rehearse"), ("short", "false", "false", "special --kind short"),
                                 ("short", "", "true", "special --kind short --skip-wait"), ("short", "TRUE", "", "special --kind short"), ("cast_intro", "true", "", "special --kind cast_intro"),
-                                ("special", "true", "", "special --kind special"), ("", "", "", "special --kind special --if-due")):
+                                ("special", "true", "", "special --kind special"), ("set", "true", "", "special --kind set --rehearse"), ("set", "", "", "special --kind set"), ("set", "false", "", "special --kind set"), ("", "", "", "special --kind special --if-due")):
         out = subprocess.run([bash, "-c", "python() { echo \"$@\"; }\n" + step], env=dict(os.environ, SPECIAL_KIND=kind, SPECIAL_REHEARSE=re_, SPECIAL_SKIP_WAIT=sw), capture_output=True, text=True)
         assert out.stdout.strip() == "-m whatifs.cli " + want, (kind, re_, sw, out.stdout, out.stderr)
     files = [f for g in (".github/workflows/*.yml", ".github/actions/*/*.yml", "whatifs/**/*.py", "tools/**/*.py", "mission_control/*") for f in glob.glob(os.path.join(ROOT, *g.split("/")), recursive=True) if os.path.isfile(f)]
     names = {os.path.relpath(f, ROOT).replace(os.sep, "/") for f in files if "rehearse" in open(f, encoding="utf-8", errors="replace").read().lower()}
-    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/storyrun.py", "whatifs/shorts2.py", "tools/livesim.py"}, names      # no schedule, tick, repair, dashboard or message hands it on
+    assert names <= {".github/workflows/special.yml", "whatifs/cli.py", "whatifs/judgejob.py", "whatifs/storyrun.py", "whatifs/shorts2.py", "whatifs/setfilm.py", "tools/livesim.py"}, names      # setfilm: only the words that say what the hand start does (25 Dec 2026). No schedule, tick, repair, dashboard or message hands it on
     # G2 (22 Dec 2026): tools/livesim.py plays special.yml against a pretend world, so it reads the same input: its one sender is replaced, a raw socket is refused - and nothing that runs live starts it
     world = open(os.path.join(ROOT, "tools", "livesim_world.py"), encoding="utf-8").read(); assert "requests.sessions.Session.send = send" in world and "socket.socket.connect = refuse" in world
     assert not [f for f in files if "livesim" in open(f, encoding="utf-8", errors="replace").read() and os.sep + "tools" + os.sep not in f]
