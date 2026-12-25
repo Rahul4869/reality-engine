@@ -1284,12 +1284,20 @@ def _begun(order):
     from whatifs import shorts2 as SH
     return next((st for st, had in _films() if had and not _used_up(had) and SH.away(had[-1]) and str(had[-1].get("follow_of") or "") == str(order.get("after") or "-")), None)
 
+PICKED = [""]                   # 25 Dec 2026: the id of the one story a trial films (cli --own "450 <id>"): one of the shelf that was read on paper first, or one of the first list once more
+def listed(): return PICKED[0] if PICKED[0] in {x["id"] for x in first_list()} else ""      # the named story when it is the desk's own: a trial of it may be a second film (governor.trial_row, shorts2.run)
+def _picked(id_):
+    """That story, or Unwritten before anything is paid: no other is written or filmed in its place."""
+    st = next((x for x in first_list() if x["id"] == id_), None) or next((_carried(x) for x in shelf() if x["id"] == id_), None)
+    if st is None: raise Unwritten(f"no story '{_t(id_, 80)}' lies on the shelf (tab Stories, kind 'ahead') or stands on the first list: nothing is written or filmed in its place")
+    return st
+
 def story(ep, order=None, now=None, own=False):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
-    A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready."""
+    A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready, or the one story that was named (PICKED)."""
     from whatifs import storycold as COLD, storydirect as DIR
-    his = None if order or own else wish(now); st = None if order or his or own else untold(now); notes = []; drawer(now)
-    if st is not None and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
+    his = None if order or own else wish(now); pick = PICKED[0] if own else ""; st = _picked(pick) if pick else None if order or his or own else untold(now); notes = []; drawer(now)
+    if st is not None and not pick and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
     if order and (begun := _begun(order)): st = begun
     paper = None
     if st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]

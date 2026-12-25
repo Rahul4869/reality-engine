@@ -3118,8 +3118,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
     one = next((r for r in _rows() if G.trial_row(r, bool(own)) and _made(r) and (not _kept(r) or r.get("status") == TRIAL_KEPT)), None) if rehearse else None
-    if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     from whatifs import storyshort as STY
+    if one and not (own and STY.listed()): return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}      # a story of the desk's list that was named goes again: its figure counts all its films
     if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road
         from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse, **({"own": own} if own else {}))
     wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,

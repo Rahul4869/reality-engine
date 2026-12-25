@@ -36,3 +36,27 @@ def test_the_figure_is_his_and_never_over_600(monkeypatch, capsys, setting, figu
 def test_the_job_hands_the_figure_over():
     steps = yaml.safe_load(open(os.path.dirname(os.path.dirname(os.path.abspath(__file__))) + "/.github/workflows/special.yml", encoding="utf-8"))["jobs"]["special"]["steps"]; run = next(s["run"] for s in steps if "--rehearse" in str(s.get("run")))
     assert '"${SPECIAL_REHEARSE#own }"' in run and "--rehearse --own" in run and "inputs." not in run
+
+def test_a_story_that_was_read_on_paper_is_the_one_that_is_filmed(monkeypatch):
+    """25 Dec 2026 (help desk 4, his item 1371: idea and script are closed on paper before anything is made): own 450 <id> films that story of the shelf, and no other when it is not there."""
+    monkeypatch.setattr(ST, "write", lambda *a, **k: pytest.fail("a new story was written though one was chosen")); two = [dict(copy.deepcopy(first_list()[n]), id="", title=t, set="") for n, t in ((1, "What If Your Shadow Went First?"), (2, "What If Doors Told The Truth?"))]
+    for st in two: ST.keep(st, "CRD-story-20261225-1", kind="ahead")
+    ids = [st["id"] for st in ST.shelf()]; assert ids == ["what-if-your-shadow-went-first", "what-if-doors-told-the-truth"]
+    monkeypatch.setattr(ST, "PICKED", [ids[1]]); got = ST.story("SHPICK", own=True)["story"]; assert (got["id"], got["title"]) == (ids[1], two[1]["title"])
+    monkeypatch.setattr(ST, "PICKED", ["no-such-story"])
+    with pytest.raises(ST.Unwritten, match="no-such-story"): ST.story("SHPICK2", own=True)
+
+@pytest.mark.parametrize("said,goes,story", [("450 what-if-doors-told-the-truth", True, "what-if-doors-told-the-truth"), ("450", True, ""), ("601 what-if-doors-told-the-truth", False, ""), ("what-if-doors-told-the-truth", False, "")])
+def test_the_figure_may_name_its_story(monkeypatch, capsys, setting, said, goes, story):
+    ran = []; monkeypatch.setattr(ST, "PICKED", [""]); monkeypatch.setattr(SH, "run", lambda **k: ran.append((k["own"], ST.PICKED[0])) or {"ok": True}); setting("PAUSED", "TRUE"); setting("STORY_ON", "TRUE")
+    monkeypatch.setattr(sys, "argv", ["cli", "special", "--kind", "short", "--rehearse", "--own", said]); cli.main(); assert ran == ([(450.0, story)] if goes else [])
+
+def test_a_story_of_the_desk_s_list_may_be_filmed_again_by_name_inside_one_figure_for_all_its_tries(topic, monkeypatch, setting):
+    """25 Dec 2026 (board L68): the shoe film is made and its second film could not start at all ("trial_made"). Named, it starts again; what its earlier films cost counts into the figure, another story's film does not."""
+    from whatifs import storyrun as STR
+    setting("STORY_ON", "TRUE"); ran = []; monkeypatch.setattr(STR, "run", lambda *a, **k: ran.append(k.get("own")) or {"ok": True}); t = core.iso(); row("SHSHOES", ST.MARK + "shoes", SH.TRIAL_KEPT, made=t); row("SHMINE", ST.MARK + "new", SH.TRIAL_KEPT, made=t)
+    _spend("SHSHOES", "fal", 430); _spend("SHMINE", "fal", 40); core.flush_costs()
+    monkeypatch.setattr(ST, "PICKED", ["shoes"]); assert SH.run(force=True, rehearse=True, own=600.0)["ok"] and ran == [600.0]
+    G.trial_starts(600.0); assert G.trial_left_inr() == 600 - 5 - 430
+    assert ST.story("SHAGAIN", own=True)["story"]["id"] == "shoes"
+    monkeypatch.setattr(ST, "PICKED", ["what-if-doors-told-the-truth"]); assert SH.run(force=True, rehearse=True, own=450.0)["skipped"] == "trial_made" and ran == [600.0]      # the pipeline's own film stays one

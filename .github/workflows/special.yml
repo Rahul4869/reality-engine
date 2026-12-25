@@ -17,7 +17,7 @@ on:
         default: "false"
         type: string
       rehearse:                         # THE TRIAL SHORT (his item 1021): kind short only, by hand only - no schedule, tick or repair sets it (tests/test_rehearse_22dec.py)
-        description: "kind short only: true = the one trial Short, made and judged WHILE PAUSED (it costs a Short; nothing is posted before Resume); refused when not paused. own 500 = the one trial Short the pipeline invents itself, for at most the rupees the owner said for it"
+        description: "kind short only: true = the one trial Short, made and judged WHILE PAUSED (it costs a Short; nothing is posted before Resume); refused when not paused. own 500 = the one trial Short the pipeline invents itself, for at most the rupees the owner said for it; own 500 <story id> = that story and no other (tab Stories, kind ahead; or one of the first list once more, all its films inside the figure)"
         required: false
         default: "false"
         type: string
