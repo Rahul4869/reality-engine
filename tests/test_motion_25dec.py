@@ -72,7 +72,7 @@ def test_the_whole_deed_and_every_whole_head_stay_in_the_picture():
     wide = [(t, p, (0.03, 0.05, 0.97, 0.95) if b else None) for t, p, b in MOVED]; assert len(CAM.way([(1.0, "deed")], wide, none, 3.0)[0]) == 1      # a deed as large as the picture: no push at all
 
 def test_a_near_face_the_first_picture_and_a_figure_nobody_sees_hold_the_camera_back():
-    big = lambda a, b: [(0.1, 0.05, 0.9, 0.7)]; assert len(CAM.way([(1.0, "face")], MOVED, big, 3.0)[0]) == 1 and len(CAM.way([(1.0, "deed")], MOVED, none, 3.0, first=True)[0]) == 1
+    big = lambda a, b: [(0.1, 0.05, 0.9, 0.7)]; assert len(CAM.way([(1.0, "face")], MOVED, big, 3.0)[0]) == 1 and len(CAM.way([(1.0, "deed")], MOVED, none, 3.0, calm=True)[0]) == 1
     zoom = lambda n: shown(CAM.way([(1.0, "deed")], MOVED, none, 3.0, named=n)[0], 1.0 + CAM.IN_S)["zoom"]; assert zoom(1) <= CAM.FEW < zoom(0)
 
 def test_a_soft_sound_calls_the_camera_only_when_the_picture_moves_with_it():
@@ -83,6 +83,14 @@ def test_the_film_is_put_together_from_the_moved_shots_and_the_bare_ones_stay(tm
     clips = [str(tmp_path / f"c{i}.mp4") for i in range(n)]; write(clips[k - 1], acts(s["end"] - s["start"], 0.6, 1.2)); bare = open(clips[k - 1], "rb").read()
     out = CAM.over(st, pl, clips, [(s["start"] + 0.7, "splash")], str(tmp_path)); assert [i for i in range(n) if out[i] != clips[i]] == [k - 1] and open(clips[k - 1], "rb").read() == bare and STR._long(out[k - 1]) == pytest.approx(STR._long(clips[k - 1]), abs=0.05)
     clips[k - 1] = str(tmp_path / "none.mp4"); assert CAM.over(st, pl, clips, [(s["start"] + 0.7, "splash")], str(tmp_path)) == clips      # never a reason to stop a film
+
+
+def test_the_writers_own_camera_words_are_laid_over_a_filmed_shot_and_a_third_push_in_a_row_is_left_out(monkeypatch, tmp_path):
+    st = copy.deepcopy(first()); pl = _plan(st); n = len(pl["shots"]); laid = {}; monkeypatch.setattr(CAM, "moves", lambda c: MOVED); monkeypatch.setattr(CAM, "_faces", lambda *a: []); monkeypatch.setattr(CAM, "_write", lambda c, keys, jolts, slow, out: laid.update({int(c): keys}) or out)
+    for x in ST.shots(st): x["move"] = ""; x["figures"] = []; x["seconds"] = 3.0
+    pl = _plan(st); k = next(k for k in range(2, n) if k in CAM.causes(st, pl, [])); monkeypatch.setattr(ST, "filmed", lambda st: [k]); ST.shots(st)[k - 1]["move"] = "a slow push in"; clips = [str(i) for i in range(1, n + 1)]
+    CAM.over(st, pl, clips, [], str(tmp_path)); assert list(laid) == [k] and laid[k][0]["zoom"] == 1.0 and laid[k][-1]["zoom"] > 1.1 and CAM.over(st, pl, clips, [], str(tmp_path))[k - 1].endswith(f"cam{k - 1}.mp4")
+    laid.clear(); ST.shots(st)[k - 1]["move"] = ""; CAM.over(st, pl, clips, [(s["start"] + 1.0, "splash") for s in pl["shots"]], str(tmp_path)); on = [i in laid for i in range(2, n + 1)]; assert any(on) and True not in [a and b and c for a, b, c in zip(on, on[1:], on[2:])] and any(a and b for a, b in zip(on, on[1:]))
 
 
 # ------------------------------------------------------------------ a cut-out shoots in and lands
