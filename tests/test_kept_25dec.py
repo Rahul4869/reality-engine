@@ -45,6 +45,19 @@ def test_a_job_killed_in_the_middle_of_its_orders_has_lost_none_that_came(market
     now = [x for x in market.got if x[1].isdigit()]; assert len(set(now)) == len(now), f"bought twice: {sorted(x for x in set(now) if now.count(x) > 1)}"
     assert all(os.path.isfile(p) for p in r["clips"] + r["pictures"])
 
+def test_a_clip_that_was_on_its_way_when_the_job_died_is_fetched_from_its_seller_and_not_bought_again(market, eye, tmp_path, monkeypatch):
+    """The life of 25 Dec 2026: two clips of Rs 20 each were paid and on their way; fal keeps them under the order's number."""
+    st = first(); ST.keep(st, "SHK1"); buy = SL.buy; market.die = {"clip": 3}; lost = []
+    def dying(kind, text, ep, path, **k):
+        try: return buy(kind, text, ep, path, **k)
+        except Killed: lost.append(k["seed"].split("|")[1]); OB.now_is(OB.write(20.0, "hero_clip", "fal", ep)); OB.number("https://queue.fal.run/x/requests/r1/status"); raise
+    monkeypatch.setattr(SL, "buy", dying); asked = []; monkeypatch.setattr(OB, "brought", lambda url: asked.append(url) or b"the clip of the dead job", raising=False)
+    with pytest.raises(Killed): _try(st, "SHK1", tmp_path / "a")
+    market.die = {}; r = _try(st, "SHK2", tmp_path / "b"); assert ("clip", lost[0]) not in market.got and len(asked) == 1 and all(os.path.isfile(p) for p in r["clips"])
+
+def test_the_seller_is_asked_for_the_file_by_the_orders_number(shop):
+    assert OB.brought(TO.QUEUE["status_url"] + "#clip|3") == b"film" and shop["net"].calls; shop["status"] = "IN_PROGRESS"; assert OB.brought(TO.QUEUE["status_url"]) == b""
+
 def test_a_clip_nobody_had_looked_at_is_looked_at_before_it_is_used_and_a_faulty_one_is_made_again(market, eye, tmp_path):
     st = first(); market.die = {"clip": 3}
     with pytest.raises(Killed): _try(st, "SHK1", tmp_path / "a")
