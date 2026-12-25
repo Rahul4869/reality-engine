@@ -91,7 +91,7 @@ def test_a_pause_the_story_wants_stays_whole_and_a_clip_that_is_merely_done_stil
     ends = [round(s["end"] - s["start"], 2) for s in pl2["shots"]]; assert 2.1 <= ends[0] <= 2.4 and ends[2] == 10.0, ends
 
 def test_which_words_hold_a_picture_still_on_purpose():
-    yes = ("Nothing moves at all.", "He stands frozen with his arms out.", "She holds her breath.", "He still stands stiff.", "for half a second nothing moves", "Then he holds quite still."); no = ("The black boot never moves.", "He still smiles.", "His breath runs out.", "both his hands and the sock do not move", "For a moment nothing moves; then the toes twitch.", "The boss notices nothing.")
+    yes = ("Nothing moves at all.", "He stands frozen with his arms out.", "She holds her breath.", "He still stands stiff.", "for half a second nothing moves", "Then he holds quite still."); no = ("The black boot never moves.", "He still smiles.", "His breath runs out.", "both his hands and the sock do not move", "For a moment nothing moves; then the toes twitch.", "The boss notices nothing.", "and his smile freezes.")
     assert [bool(CUT.STANDS.search(t)) for t in yes + no] == [True] * len(yes) + [False] * len(no)
 
 SHOES_CUTS = [0, 4.0, 6.0, 7.8, 10.433, 13.633, 16.233, 17.533, 18.633, 21.833, 23.133, 24.333, 25.533, 28.733, 31.533, 33.133, 33.733, 35.833]

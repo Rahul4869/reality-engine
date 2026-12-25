@@ -92,7 +92,7 @@ STEP, GRID = 10, (27, 48)         # pictures a second that are compared, in so m
 CHANGED, MOVES = 6.0, 5.0         # a square has changed by so many of 255 levels; under so many per cent of changed squares (the mean of 0.3 s) nothing moves. MEASURED on that film: the faint sway of a clip that is done 0 to 3.5, the softest real movement at the end of a shot 6.6
 SHARP, SMALL = 20.0, 1.5          # in a shot laid together by code nothing sways of itself: there one small thing that moves much counts too, so many per cent of the squares by so many levels at once (the boss's boots jolt: 1.8 to 3.0)
 VOICE_DB = -50.0
-STANDS = re.compile(r"\b(?:froz\w*|freez\w*|motionless|statues?|turn\w* to (?:stone|ice)|(?:nothing|nobody) moves|hold\w* (?:his |her |their |its )?breath|stands? (?:quite )?stiff|(?:stands?|holds?|stays?|keeps?) (?:quite|very) still)\b(?!; then\b)", re.I)      # the scene's own words for a stillness it wants: the pause before the joke. One that ends inside its shot ("...; then") is none
+STANDS = re.compile(r"\b(?:(?<!smile )(?<!grin )(?:froz\w*|freez\w*)|motionless|statues?|turn\w* to (?:stone|ice)|(?:nothing|nobody) moves|hold\w* (?:his |her |their |its )?breath|stands? (?:quite )?stiff|(?:stands?|holds?|stays?|keeps?) (?:quite|very) still)\b(?!; then\b)", re.I)      # the scene's own words for a stillness it wants: the pause before the joke. One that ends inside its shot ("...; then") is none
 
 def _squares(clip, slow, secs):
     """The clip as the film shows it, STEP pictures a second in small grey squares."""
