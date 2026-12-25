@@ -65,8 +65,8 @@ def test_the_month_at_a_scripts_true_price_before_and_after_his_tap(setting, mon
 
 
 def test_in_form_d_the_pushs_january_does_not_fit_after_his_tap(setting, monkeypatch):
-    """23 Shorts at a script's true price need Rs 17,930 (Rs 18,020 while every Short was translated, Rs 15,930 before row 6), over the cap: their clips shrink, none leaves the plan. December and February fit."""
+    """27 Shorts (January by its rate since 25 Dec 2026: the code no longer decides 23 or 27) need Rs 19,830; 23 at a script's true price needed Rs 17,930 (Rs 18,020 while every Short was translated, Rs 15,930 before row 6), over the cap: their clips shrink, none leaves the plan. December and February fit."""
     from tests.test_s1z_fit import _his, _tap, _clock, _forget, DEC, JAN, FEB
     from whatifs import governor as G
     _his(setting, monkeypatch); setting("SHORT_SCRIPT_INR", core.DEFAULTS["SHORT_SCRIPT_INR"][0]); setting("LOCALIZE_AFTER_HIT_ON", core.DEFAULTS["LOCALIZE_AFTER_HIT_ON"][0]); setting("SHORT_MOTION_ON", "TRUE"); _clock(monkeypatch, DEC); _forget(); _tap(monkeypatch, DEC)
-    for w, need, fits in ((DEC, 12350, True), (JAN, 17930, False), (FEB, 11490, True)): _clock(monkeypatch, w); _forget(); assert (G.month_need_inr(), G.yields(w)["fits"]) == (need, fits), (w, G.month_need_inr())
+    for w, need, fits in ((DEC, 12350, True), (JAN, 19830, False), (FEB, 11490, True)): _clock(monkeypatch, w); _forget(); assert (G.month_need_inr(), G.yields(w)["fits"]) == (need, fits), (w, G.month_need_inr())
