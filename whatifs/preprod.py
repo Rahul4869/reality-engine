@@ -27,6 +27,7 @@ PREPROD_MAX_H = 5.0      # JOB 19 (12, job 6): preprod.yml's job stops at 330 mi
 def run(force=False, check_only=False):
     """python -m whatifs.cli preprod [--check] [--force]: the next long video's draft, else stories written ahead on the free credit (storyshort.write_ahead). --check prints yes/no and spends nothing."""
     from whatifs import governor as G, manage as MG, storyshort as ST, unwatched as UNW
+    if JOB["name"] == "learn": log("pre-production: left to its own hourly job, which has the hours for it"); return {"ok": True, "due": False}      # 25 Dec 2026 (the 70-day life): the credit's sweep (finance.sweep) wrote stories for up to three hours in the nightly job's 60 minutes; it was cut, and a paid call stood in no book
     ahead = lambda: G.opus_allowed() and ST.ahead_due()      # row 17a (24 Dec 2026): no money for the story's writer = nothing is due (it asks no smaller model, and the job ended red every hour)
     if MG.paused():                                          # GAP A row 1 (24 Dec 2026): in his pause the free credit's stories alone, forced or not; never a long video's draft
         from whatifs.org import finance as FIN

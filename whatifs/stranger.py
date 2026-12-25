@@ -264,6 +264,20 @@ def first(path, st, ep):
         res = {"status": "unread", "why": "nobody could say whether a stranger saw what is odd in the first picture", "answer": ans} if ok is None else {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first picture what is odd: {ans['odd'] or ans['can'] or 'nothing, he says'}", "answer": ans}
     log(f"{ep}: frame zero {res['status']}", "INFO" if res["status"] == "named" else "WARN", ep); return res
 
+def first_clip(path, st, ep):
+    """THE FIRST CLIP, five of its pictures in their order, without a sound or a word: what happens, and to whom or what does it pull? Set beside the story's power as the first picture's answer is (storyview.same_odd). The same three words as first()."""
+    from whatifs import models as M, storypics as SPI, storyshort as STY, storyview as VIEW
+    x = STY.shots(st)[0]; ans = None
+    try:
+        ims = SPI.frames(path, 5); r = M.ask_vision("You see five pictures of the first seconds of ONE short video, in their order, and nothing else: no sound, no words about it. You know nothing about it. Say only what you see; do not be polite and do not guess.",
+                                                    'What happens here, from the first picture to the last? Does something pull or drive somebody, and to whom or to what does it go? Answer ONLY with this JSON: {"happens": "<what happens, one sentence; empty when one cannot tell>", "pulls": "<what pulls or drives, and to whom or what it goes, one sentence; empty when nothing does>"}',
+                                                    [SPI._b64(im) for im in ims], episode=ep, roles=("gem_flash",)) if ims else None
+        if isinstance(r, dict) and "happens" in r: ans = {k: " ".join(str(r.get(k) or "").split())[:300] for k in ("happens", "pulls")}; quiet(ans)
+    except Exception as e: log(f"{ep}: the first clip was not looked at: {scrub(e)[:120]}", "WARN", ep)
+    ok = None if not ans else False if not ans["happens"] else VIEW.same_odd(st, {"on": ans["happens"], "can": "", "odd": ans["pulls"]}, ep, STY.seen(x))
+    res = {"status": "unread", "why": "nobody could say what happens in the first clip", "answer": ans} if ok is None else {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first clip what happens and to whom it goes: {'; '.join(v for v in ans.values() if v) or 'nothing, he says'}", "answer": ans}
+    log(f"{ep}: the first clip {res['status']}", "INFO" if res["status"] == "named" else "WARN", ep); return res
+
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars
     from real views later."""

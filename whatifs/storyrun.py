@@ -20,7 +20,7 @@ SHIFT_S = 0.15                          # a spoken line found further than this 
 HEARD_MIN = 0.25                        # least normalised correlation for a voice line to be found in the finished file under bed and limiter
 BED_MIN = 0.18                          # ... and for a non-silent bed (lower than a voice: music sits under speech)
 BED_SILENT_DB = -60.0                   # a bed softer than this is treated as silent and not searched for in the finished file
-TOPIC_S, TOPIC_END_S, TOPIC_MOST = 4.0, 3.0, 8      # the small line of the film's own topic words: so long from the first frame, so long before the end, so many words at most (ruling 13)
+OPEN_S, TOPIC_MOST = 2.2, 8      # so long the large words of the opening stand over the first picture; so many words at most they and the small line of the film's own topic words have
 MAKE_MIN = 55                           # the least time its pictures, clips, film and checks need. THE SUM: about 35 pictures at 44 to 68 s and 26 clips at 16 s on one machine each, the waits for them, 6 minutes for the film and its looks
 SLOT_AHEAD_H = 1.0                      # his card stands at least this long before its slot
 
@@ -58,6 +58,7 @@ def lines(base, shots=None, seconds=None):
          ln("story_judge", "one judge reads the story and its five openings", *((len(ST.SIDES), p(SIDE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float))) if S("STORY_JUDGE_SPLIT_ON", bool) else (1, p(JUDGE_TOK, S("PRICE_GEM_PRO_IN", float), S("PRICE_GEM_PRO_OUT", float)))), "ai_writing", "", None, None),
          CG._voice_line(FORM, sec),
          ln("first_same", "did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures", 2, p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 2}),
+         *([ln("first_clip", "does a stranger understand the first clip: five of its pictures and one short question, for at most two clips", 2, look_inr() + p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"vision": 2, "text:story_view": 2})] if S("STORY_FIRST_CLIP_ON", bool) else []),
          ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
     if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
@@ -70,7 +71,7 @@ def lines(base, shots=None, seconds=None):
     return L + [x for x in base if x["key"] in ("short_localize", "stranger")] + [ln("film_judge", f"the film judge before the finished Short may go public: at most {n} looks at it, none beside other films", n, FJ._look_inr(), "ai_writing", "", None, {"video:gem_pro": n})]
 
 
-BEFORE = ("writing", "story_idea", "first_same", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
+BEFORE = ("writing", "story_idea", "first_same", "first_clip", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
 
 def carried():
     """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people
@@ -108,9 +109,19 @@ def plan(st, v):
     own, must, f = set(ST.pictures(st)), set(ST.filmed(st)), FMT.SHORTS[FORM]
     shots = [{"i": i, "beat": c["beat"] - 1, "start": c["start"], "end": c["end"], "slow": 1.0, "src": "picture" if i + 1 in own else "same", "type": "kling" if i + 1 in must else "still", "picture": x["start"], **({"near": True} if x.get("near") else {}), **({"move": x["move"]} if x.get("move") else {}), **({"lifted": n} if (n := LIFT.looks(x)) else {}), **({"cover": n} if i == 0 and (n := COVER.pictures(st)) else {})}
              for i, (x, c) in enumerate(zip(ST.shots(st), v["clock"]))]
-    return {"format": FORM, "story": True, "seconds": v["seconds"], "loop_at": v["seconds"], "scenes": [], "shots": shots, "promise": {"text": st["screen"]},
-            "topic": {"text": topic_line(st), "at": [[0.0, TOPIC_S], [max(TOPIC_S, v["seconds"] - TOPIC_END_S), v["seconds"]]]}, "top_s": max(1.2, shots[0]["end"]), "premise": st["title"],
+    return {"format": FORM, "story": True, "seconds": v["seconds"], "loop_at": v["seconds"], "scenes": [], "shots": shots, "promise": {"text": st.get("first_frame") or st["screen"] or topic_line(st)},
+            "topic": {"text": topic_line(st), "at": []}, "top_s": OPEN_S, "premise": st["title"],
             "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)}}
+
+def _line_map(rec, units, pl, ep):
+    try:
+        from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
+    except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
+
+def _tight(st, v, pl, got, rec, ep, wd):
+    """What stands still when its deed is done is taken out of the film (storycut.tight), and its record follows."""
+    from whatifs import storycut as CUT
+    if CUT.tight(st, v, pl, got, ep, wd): rec["sec"] = pl["seconds"]; _line_map(rec, v["timeline"]["units"], pl, ep)
 
 def _long(path): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60).stdout.strip() or 0)
 
@@ -148,18 +159,18 @@ def cover_file(st, got, ep, wd):
 
 def film(st, v, pl, got, ep, wd, under=0.0):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}. under = so many dB further below the voices than ever lies the rest (_mended)."""
-    from whatifs import shorts2 as SH, shortab as AB, specials as SP
+    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycut as CUT, storyplace as WORDS
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
-    t = SS.track(st, v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
+    t = SS.track(CUT.sounds(st, pl), v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
     try: g, soft, twin = SS.softer(snd, units)
     except Exception as e: log(f"Short {ep}: whether a line is drowned was not measured before its film was put together ({scrub(e)[:120]})", "WARN", ep)
     SS.loud(snd, twin); mst = AB.master(snd, units, [twin] if twin else None)
     try: twin and SS.laid(snd, g, twin)      # before the pictures are joined to it: they are encoded once, with the sound that stays
     except Exception as e: soft = []; log(f"Short {ep}: its softer mix was not laid in ({scrub(e)[:120]}): its sound stays as it was mixed first", "WARN", ep)
     SS.tracks(t, snd, wd, g if soft else None)
-    ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
-    if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
+    WORDS.place(pl, got["clips"], *AB.story_words(units, pl, W, H)); ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
+    if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
     cov = cover_file(st, got, ep, wd)
     return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
@@ -450,9 +461,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         for s in pl["shots"]: s["had"] = ["picture"] * (s["i"] + 1 in p_) + ["clip"] * (s["i"] + 1 in c_)      # paid for by an earlier try: not counted again
         rec.update(script="\n".join(u["text"] for u in units), sec=pl["seconds"], voice=VO.record(v["timeline"]))      # the words as they were spoken: a line left out for the length is no word of the film
         if rec["ask"] == "TRUE" and st["ask_line"]["say"] not in rec["script"]: rec["ask"] = "FALSE"      # left out for the length: nobody heard it
-        try:
-            from whatifs.org import learning as LRN; rec["line_map"] = json.dumps(LRN.line_map(units, pl["shots"]), separators=(",", ":"))
-        except Exception as x: log(f"line map skipped for {ep}: {scrub(x)}", "WARN")
+        _line_map(rec, units, pl, ep)
         est2 = SH.est_inr(FORM, pl); ok, why = _pays(ep, est2, now) if est2 > est + 0.05 else (True, "")
         if not ok: kept(); return _ends(ep, key, now, f"money: Rs {est2:.0f} for its pictures and clips ({str(why)[:80]})", rec, "FAILED", {"skipped": "budget"}, say("money"))
         if G.trial_left_inr() is not None:
@@ -463,13 +472,15 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         from whatifs import costguard as CG
         planned = CG.lines("short", fmt=FORM, shots=pl["shots"], seconds=pl["seconds"])      # before its clips: the film itself uses the free credit up
         from whatifs import storytries as TRY
-        try: got = PICS.make(st, v["secs"], ep, wd)
+        try:
+            got = PICS.make(st, v["secs"], ep, wd)
+            if got.get("first_clip"): rec["stranger"] = STRG.record(rec.get("stranger"), "first_clip", got["first_clip"])
         except PICS.Held as e: PICS.save(st, ep, wd); return stopped("HELD" if isinstance(e, PICS.Spoilt) else "FAILED", scrub(e)[:200])      # HELD = the story's own fault, FAILED = the machine's, a seller's or the money's (shorts2.story_no)
         except Exception: PICS.save(st, ep, wd); raise
         finally: TRY.note(ep, v)
         if ST.shots(st)[0]["start"] != pl["shots"][0]["picture"]: pl["shots"][0]["picture"] = ST.shots(st)[0]["start"]; ST.reopened(st, ep, notes)
         SH.step(ep, "stills", "m" if got["again"] else "1"); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut")); DOOR.record_stills(ep, "pass", {"by": "storypics.look", "looked": got["looked"], "again": got["again"], "soft": {str(k): x for k, x in got["soft"].items()}, "stood_in": got.get("stood_in") or []})      # each picture and clip was looked at beside its people's sheet: a shot whose fault stayed was mended (SPARED), more than two have raised
-        G.trial_clips_paid()
+        G.trial_clips_paid(); _tight(st, v, pl, got, rec, ep, wd)
         try: made = film(st, v, pl, got, ep, wd)
         except Exception: PICS.save(st, ep, wd); raise
         gf = judged(made, st, v, pl, rec, ep, wd)
@@ -509,10 +520,19 @@ def _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes):
     two = m.get("story") or copy.deepcopy(st); low = {"under": m["under"]} if "under" in m else {}
     if not low and not PICS.once_more(two, v["secs"], ep, wd, m.get("wrong")): return first
     keep = {p: p + ".first" for p in dict.fromkeys([made["path"], made.get("cover") or "", os.path.join(wd, "bed.wav"), os.path.join(wd, "mix.wav"), os.path.join(wd, "captions.ass"), *((made.get("stems") or {}).values()), *(os.path.join(wd, f"sound_{x}.flac") for x in ("voice", "music", "effects"))]) if p and os.path.exists(p)}
+    from whatifs import storycut as CUT
+    if not low and os.path.exists(v.get("wav") or ""): keep[v["wav"]] = v["wav"] + ".first"      # its clock is laid anew too
+    was = copy.deepcopy((v, pl))
     for src, dst in keep.items(): shutil.copyfile(src, dst)
-    restore = lambda: [os.replace(dst, src) for src, dst in keep.items() if os.path.exists(dst)]; RMK.note(ep, m["said"])
+    def restore():
+        for src, dst in keep.items():
+            if os.path.exists(dst): os.replace(dst, src)
+        if (v, pl) == was: return
+        for now, old in zip((v, pl), was): now.clear(); now.update(old)
+        rec["sec"] = pl["seconds"]; _line_map(rec, v["timeline"]["units"], pl, ep)
+    RMK.note(ep, m["said"])
     try:
-        if not low: got = PICS.make(two, v["secs"], ep, wd); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut"))
+        if not low: CUT.whole(v, pl, wd); got = PICS.make(two, v["secs"], ep, wd); _tight(two, v, pl, got, rec, ep, wd); SH._note_stood(ep, got.get("stood_in")); SH._note_uncut(ep, got.get("uncut"))
         film2 = film(two, v, pl, got, ep, wd, **low)
         if gf.get("lost"): rec["stranger"] = STRG.record(rec.get("stranger"), "first_film", gf["lost"])
         gf2 = judged(film2, two, v, pl, rec, ep, wd)
@@ -560,7 +580,7 @@ def _archived(footage, wd):
     os.makedirs(wd, exist_ok=True); z = os.path.join(wd, "kept.zip"); PUB.drive_download(footage, z); p = lambda n: os.path.join(wd, n)
     with zipfile.ZipFile(z) as f:
         for n in f.namelist():
-            if re.fullmatch(r"c\d+(_laid)?\.mp4|f\d+\.png|voice\.wav|short\.json", n): f.extract(n, wd)
+            if re.fullmatch(r"c\d+(_laid|_rest)?\.mp4|f\d+\.png|voice\.wav|short\.json", n): f.extract(n, wd)
     d = json.load(open(p("short.json"), encoding="utf-8")); st, pl = (d.get("script") or {}).get("story"), d["plan"]
     if not st: raise ValueError("it is no story of the story road")
     if not os.path.exists(p("voice.wav")): raise ValueError("its voices are not in its archive")
