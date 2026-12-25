@@ -104,7 +104,9 @@ def _mood(st, k):
 def _present(text, st, figs):
     """The words without the parts that name somebody who is not in the picture: the clip model puts such a person into it."""
     away = [re.compile(rf"\b{re.escape(w)}\b", re.I) for w in _who(st, [f["id"] for f in st["figures"] if f["id"] not in figs])]
-    parts = [p for p in re.split(r"(?<=[,;:.!?])\s+", str(text or "")) if not any(rx.search(p) for rx in away)]
+    text = str(text or "")
+    for rx in away: text = re.sub(rx.pattern + r"'s (?:own )?(?=(?:\w+ )?voice\b)", "a ", text, flags=re.I)      # "with the young man's light voice" names nobody who has to be seen: the deed that stands with it is not dropped
+    parts = [p for p in re.split(r"(?<=[,;:.!?])\s+", text) if not any(rx.search(p) for rx in away)]
     return " ".join(parts).rstrip(" ,;:")
 
 def light(st, k):
@@ -168,6 +170,11 @@ def goes_on(st, k):
     """What the figures of shot k go on doing until its clip ends, where the scene's end names no movement and does not hold them still on purpose; "" = nothing to say."""
     x = ST.shots(st)[k - 1]; return "" if not x["figures"] or x.get("part") or MOVING.search(x["end"]) or ON_PURPOSE.search(f"{x['start']} {x['act']} {x['end']}") else GOES_ON.format(who[0] if len(who := _who(st, x["figures"])) == 1 else "everybody")
 
+def picture_order(st, k, count, short=True, seen=None):
+    """What goes out for shot k's picture before the first-try book adds its sentences (_made): the scene's words, and what every order hears on top (storyready.with_), which leaves room for that book: a lesson of earlier films comes before our own last sentences."""
+    from whatifs import samplekinds as SK, storytries as TRY
+    return READY.with_(picture_words(st, k, short=short), seen or st, k, SK.text_most("pic_google") - TRY.room("picture", count), count.get("old", False))
+
 def follow(st, k):
     """The numbers of the shots that go on with shot k's own clip ("on"), in their order: the one clip that is bought has to show their deeds too (ST.used counts their seconds)."""
     ln = ST.shots(st); return [j for j in range(k + 1, len(ln) + 1) if ln[j - 1].get("take") == "on" and ST.owner(st, j) == k]
@@ -177,10 +184,14 @@ def _as_one(st, k, deeds, end):
     ln = ST.shots(st); x = ln[k - 1]; figs = list(dict.fromkeys(i for j in (k, *follow(st, k)) for i in ln[j - 1]["figures"])); one = dict(x, figures=figs, act=" Then: ".join(_stop(d[:1].upper() + d[1:]) for d in deeds), end=end)
     return dict(st, beats=[dict(b, shots=[one if y is x else y for y in b["shots"]]) for b in st["beats"]])
 
+WHY = re.compile(r"(^|[;.] (?:then )?)[^;.]*?, so ")      # a reason inside its own part of the sentence: what is seen before a ";" is never taken with the reason after it (25 Dec 2026: VOICES lost the hand that flies to the mouth)
+
+WHOSE = re.compile(r"(?:his|her|he|she|they|their)\b", re.I)      # what then stays begins with "his" or "she": without the reason nobody hears who that is, so such a reason goes last
+
 def _less(deeds):
     """The deeds one step shorter: first the reason goes ("the bus skids, so it runs into the rail": what is seen stays), then the longest one's last part, never a word in the middle and never a whole deed; [] = nothing more can go."""
-    why = next((i for i, d in enumerate(deeds) if ", so " in d), None)
-    if why is not None: return [d.split(", so ", 1)[1] if i == why else d for i, d in enumerate(deeds)]
+    all_ = [i for i, d in enumerate(deeds) if WHY.search(d)]; why = next((i for i in all_ if not WHOSE.match(deeds[i][WHY.search(deeds[i]).end():])), all_[0] if all_ else None)
+    if why is not None: return [WHY.sub(r"\1", d, count=1) if i == why else d for i, d in enumerate(deeds)]
     long = max((i for i, d in enumerate(deeds) if re.search(r"[,;] ", d)), key=lambda i: len(deeds[i]), default=None)
     return [] if long is None else [re.split(r"[,;] (?!.*[,;] )", d)[0] if i == long else d for i, d in enumerate(deeds)]
 
@@ -670,7 +681,7 @@ def _eyed(st, k, f, refs, ep):
 def _draw(st, ks, ep, by, refs, tally, gone):
     from whatifs import samplekinds as SK
     refs = {k: r for k, r in refs.items() if not ST.staged(st, k)}; of = lambda k: SF.bare(st, k)      # the empty place of a stage: nobody's page goes with it, and nobody is looked for in it
-    order = lambda m, k: READY.with_(picture_words(st, k, short=m.name != "machine"), of(k), k, SK.text_most("pic_google"), _count(ep).get("old", False)); see = lambda k, f: _eyed(st, k, f, refs, ep)
+    order = lambda m, k: picture_order(st, k, _count(ep), m.name != "machine", of(k)); see = lambda k, f: _eyed(st, k, f, refs, ep)
     shots = ST.shots(st); more = max(1, min(3, S("STORY_TRIES", int))); tries = {k: min(3, more + 1) if k == 1 or shots[k - 1]["hero"] else more for k in ks}
     return _rounds("picture", ks, by, lambda m, want: m.pictures(st, [(k, w, tries[k]) for k, w in want], refs), order, see, ep, tally, gone=gone)
 

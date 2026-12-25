@@ -33,10 +33,22 @@ def test_every_deed_of_a_clip_is_in_its_order_whole_and_only_the_last_end_is_the
     for st in ST.first_list():
         if not (st["id"] == name or name not in named and st["id"] not in named): continue
         for k, on in clips(st):
-            seen += 1; o, ln = SP.clip_order(st, k), ST.shots(st); all_ = [said(ln[j - 1]["act"]) for j in (k, *on)]
-            assert o.startswith(" Then: ".join(all_) + " At the end: ") and o.count("At the end:") == 1 and said(ln[on[-1] - 1]["end"]) in o.split("At the end: ")[1] and len(o) <= MOST and o.isascii(), (st["id"], k, len(o), o)
-            assert said(ln[k - 1]["end"]) not in o and "two arms and two hands" in o or not ln[k - 1]["figures"], (st["id"], k)
+            seen += 1; o, ln = SP.clip_order(st, k), ST.shots(st); parts = o.split(" At the end: ")[0].split(" Then: ")
+            here = {i for j in (k, *on) for i in ln[j - 1]["figures"]}; gone = [f["who"].split(",")[0] for f in st["figures"] if f["id"] not in here]      # whose voice is spoken of and who is not in the picture is not named: the deed beside it stays
+            acts = [re.sub(rf"\b(?:{'|'.join(map(re.escape, gone))})'s (?=(?:\w+ )?voice\b)", "a ", ln[j - 1]["act"], flags=re.I) if gone else ln[j - 1]["act"] for j in (k, *on)]; all_ = [said(t) for t in acts]
+            if parts != all_:      # too long with every word: the reasons alone are gone ("..., so "), and every part that is seen stands in its order
+                assert len(o) + len(" Then: ".join(all_)) - len(" Then: ".join(parts)) > MOST and len(parts) == len(all_), (st["id"], k, o)
+                for act, p in zip(acts, parts): assert all(said(t.split(", so ")[-1]).rstrip(".").lower() in p.lower() for t in re.split(r"[;.] (?:then )?", act) if t), (st["id"], k, p)
+            assert " At the end: " in o and o.count("At the end:") == 1 and said(ln[on[-1] - 1]["end"]) in o.split("At the end: ")[1] and len(o) <= MOST and o.isascii(), (st["id"], k, len(o), o)
+            assert said(ln[k - 1]["end"]) not in o and ("two arms and two hands" in o or "the animal keeps its four legs" in o) or not ln[k - 1]["figures"], (st["id"], k)
     assert seen >= 2
+
+def test_a_reason_goes_first_where_what_stays_still_tells_who_moves():
+    """"The boss's voice comes out of the young man, so his hand flies up" without its reason follows a sentence about the boss: the wrong man's hand would fly."""
+    his, bus = "The boss's voice comes out of him, so his left hand flies up.", "The bus skids, so it runs into the rail."
+    assert SP._less([his, bus]) == [his, "it runs into the rail."] and SP._less([his]) == ["his left hand flies up."]      # the last way out, before anything that is seen is lost
+    st = next(s for s in ST.first_list() if s["id"] == "voices"); o = SP.clip_order(st, 1)
+    assert "Then: The young man's left hand flies up and covers his mouth" in o and "the boss's glasses jump off his nose" in o and "The boss's arms pump up and down" in SP.clip_order(st, 3)
 
 def test_what_a_later_deed_wants_is_not_forbidden_by_what_every_clip_hears():
     held = {"start": "The young man stands whole before us, a cup in his right hand.", "act": "He listens.", "end": "He still listens."}; o = SP.clip_order(two({"act": "He nods.", "end": "He looks at us."}, **held), HOP)

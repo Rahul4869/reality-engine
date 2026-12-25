@@ -18,8 +18,9 @@ def test_the_writer_hands_in_want_choice_cost_and_ending_and_a_story_without_the
 
 @pytest.mark.parametrize("same, again", [(("want", "choice", "ending"), True), (("want", "ending"), False), (("choice", "ending", "cost"), False)])
 def test_no_new_story_shares_want_choice_and_ending_with_one_of_the_last_eight(same, again):
+    """A hit's next film too (kin): its title and power may stay, its want, choice and ending together may not (25 Dec 2026)."""
     st = ST.read(raw()); q = {"title": "What If Your Dog Could Drive?", "well": "FUN", "power": "a dog drives", "text": "", "core": {k: st["core"][k] if k in same else "something else entirely happens here" for k in CORE}}
-    assert ("again" in codes(st, [q])) is again and "again" not in codes(st, [dict(q, kin=True)]) and "again" not in codes(st, [q] + [{"title": f"Other {i}", "well": "X", "power": f"power {i}", "text": ""} for i in range(8)])
+    assert ("again" in codes(st, [q])) is again and ("again" in codes(st, [dict(q, kin=True)])) is again and "again" not in codes(st, [q] + [{"title": f"Other {i}", "well": "X", "power": f"power {i}", "text": ""} for i in range(8)])
 
 def test_the_writer_reads_what_the_told_stories_wanted_and_how_they_ended(asked):
     ST.keep(ST.read(raw()), "SH1"); p = ST.ask_words(); c = ST.read(raw())["core"]; assert c["want"] in p and c["ending"] in p
