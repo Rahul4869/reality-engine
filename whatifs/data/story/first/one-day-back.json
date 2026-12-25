@@ -8,11 +8,11 @@
  "power": "One ring of a small brass bell brings his grandfather back until sunset, as his servant.",
  "rule": "Grandpa must serve every wish, even one only thought; and one wish he cannot serve.",
  "sign": "a thin gold edge of light round the grandfather",
- "why_twice": "He loses him again, and the knot he tied still holds.",
+ "why_twice": "The knot is the one thing he did that nobody had wished for, and it holds.",
  "never": "",
  "one_question": {
   "question": "How do you give a rest to a man who must serve you?",
-  "asked": 2,
+  "asked": 3,
   "answered": 7
  },
  "mood": {
@@ -42,12 +42,12 @@
  "own_question": "Who would you ring the bell for?",
  "openings": [
   {
-   "say": "You ring a small bell. Your grandfather walks in.",
+   "say": "Grandpa died years ago. You ring his old bell.",
    "screen": "",
    "picture": "A bright morning kitchen: the young man at the table, a small brass bell in his hand, mouth open; in the doorway the grandfather, small, white moustache, braces, a tea towel over his arm and a tray, a thin gold edge of light round him."
   },
   {
-   "say": "You ring a small bell. Your grandfather walks in.",
+   "say": "Grandpa died years ago. You ring his old bell.",
    "screen": "",
    "picture": "A bright morning kitchen seen from the side, very large and near: a small brass bell in the young man's hand above a wooden table, and behind it the grandfather walking in through the doorway with a tray and a tea towel, a thin gold edge of light round him."
   }
@@ -83,6 +83,10 @@
    "words": "a sunny river with a shallow bank, green grass and one wooden bench"
   },
   {
+   "id": "ORCHARD",
+   "words": "an old apple tree with red apples on a green river bank in the afternoon sun"
+  },
+  {
    "id": "HILL",
    "words": "a wide low green hill at sunset with a round orange-gold sun resting on it"
   },
@@ -103,22 +107,22 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "soft",
-     "say": "You ring a small bell. Your grandfather walks in."
+     "tone": "calm",
+     "say": "Grandpa died years ago. You ring his old bell."
     },
     {
      "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "Back until sunset. As your servant.",
+     "tone": "warm",
+     "say": "In he walks. With tea. Until sunset.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
+     "seconds": 3.2,
      "start": "A bright morning kitchen: the young man at the table, a small brass bell in his hand, mouth open; in the doorway the grandfather, small, white moustache, braces, a tea towel over his arm and a tray, a thin gold edge of light round him.",
-     "end": "The grandfather stands at the table, the tea is poured and he has winked.",
-     "act": "He rings the bell, so the grandfather walks in and pours the tea in one move, with a wink.",
+     "end": "The grandfather stands at the table, the tea is poured and the grandfather has winked.",
+     "act": "The young man rings the bell, so the grandfather walks in and pours the tea in one move, with a wink.",
      "camera": "from the side, whole figures, a slow push in",
      "hero": true,
      "figures": [
@@ -127,7 +131,7 @@
      ]
     },
     {
-     "seconds": 2.6,
+     "seconds": 2.4,
      "start": "Closer on the grandfather's wink over the teapot, the young man beside him.",
      "end": "The napkin is out of the collar and the young man's cardigan is pulled straight.",
      "act": "He tucks a napkin into the young man's collar, so the young man pulls it out and pulls his cardigan straight with both hands, elbows out, chin up, too grown up for napkins.",
@@ -138,7 +142,7 @@
       "GRANDPA"
      ],
      "same": 1,
-     "take": "on",
+     "take": "picture",
      "near": "the grandfather's wink over the teapot"
     }
    ],
@@ -176,30 +180,24 @@
    }
   },
   {
-   "feeling": "surprise",
+   "feeling": "surprised",
    "place": "RIVER",
    "figures": [
     "GRANDPA",
-    "BISCUIT"
+    "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "By the river your hat blows off. You only think: oh no."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "calm",
-     "say": "Grandpa serves every wish. Even a thought.",
-     "shot": 2
+     "say": "Your hat blows into the river. You only think it. He's in!"
     }
    ],
    "shots": [
     {
-     "seconds": 4.3,
+     "seconds": 4.0,
      "start": "A sunny river: the grandfather stands in it to the waist, holds the hat up in triumph, moustache dripping; on the bank a bench, two fishing rods, Biscuit.",
-     "end": "He has waded back to the bank and water pours off the hat.",
+     "end": "The grandfather has waded back to the bank and water pours off the hat.",
      "act": "The hat went into the river, so the grandfather wades back with it held high and water pours off it.",
      "camera": "from the front, near",
      "hero": false,
@@ -207,20 +205,6 @@
       "GRANDPA",
       "BISCUIT"
      ]
-    },
-    {
-     "seconds": 2.8,
-     "start": "Closer on the grandfather's dripping grin and wet white moustache.",
-     "end": "The picture has moved closer to the grin while drops run off his moustache.",
-     "act": "He heard only a thought, so the picture moves slowly in on his dripping grin.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "GRANDPA"
-     ],
-     "same": 3,
-     "take": "picture",
-     "near": "his dripping grin"
     }
    ],
    "sound": {
@@ -233,24 +217,188 @@
     "silence": 0,
     "hits": [
      {
-      "what": "wade_heavy",
+      "what": "splash",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "dog_bark",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
+      "what": "wade",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "laugh_short",
+      "shot": 1,
+      "at": 3.0
+     }
+    ]
+   },
+   "question": "What else has he heard?",
+   "because": "BECAUSE until sunset he serves every wish",
+   "carry": {
+    "kind": "figure",
+    "what": "grandfather"
+   }
+  },
+  {
+   "feeling": "in danger",
+   "place": "ORCHARD",
+   "figures": [
+    "GRANDPA",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "breathless",
+     "say": "You look at an apple. No! Grandpa! He's eighty!"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.2,
+     "start": "An old apple tree, seen from below: high up on a thin bent branch hangs the small old grandfather by one arm and one knee, braces, white moustache, wet trousers, a red apple held out in triumph; right under him, large, the young man with both arms spread out to catch him; Biscuit barks up.",
+     "end": "The branch has bent lower, the apple has dropped into the young man's hand and the grandfather winks upside down.",
+     "act": "The young man's eyes have rested on an apple, so the grandfather is up the tree already and holds it out; the branch bends and the young man runs to and fro under him with open arms.",
+     "camera": "low, from the front, looking up",
+     "hero": false,
+     "figures": [
+      "GRANDPA",
+      "YOU",
+      "BISCUIT"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "wind in the leaves",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "branch_snap",
       "shot": 1,
       "at": 0.3
      },
      {
-      "what": "old_man_laugh",
+      "what": "gasp",
       "shot": 1,
-      "at": 2.4
+      "at": 0.8
      },
      {
-      "what": "drip",
-      "shot": 2,
-      "at": 0.6
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 1.7
+     },
+     {
+      "what": "bite",
+      "shot": 1,
+      "at": 2.6
      }
     ]
    },
-   "question": "Can he wish for nothing?",
-   "because": "BECAUSE the grandfather walked in as his servant",
+   "question": "How do you make him rest?",
+   "because": "BECAUSE even a look at an apple is a wish",
+   "carry": {
+    "kind": "figure",
+    "what": "grandfather"
+   }
+  },
+  {
+   "feeling": "funny",
+   "place": "BENCH",
+   "figures": [
+    "YOU",
+    "GRANDPA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "So you sit still and want nothing."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Your stomach growls. He's up!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.3,
+     "start": "The bench from the front: the young man sits on both hands, cheeks blown out, eyes shut tight; beside him the grandfather leans back at last, his hat over his eyes.",
+     "end": "The grandfather's boots are stretched out long and the young man still sits on his hands.",
+     "act": "The young man wants nothing, so the grandfather leans back and stretches his boots out.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "GRANDPA"
+     ],
+     "near": "the young man"
+    },
+    {
+     "seconds": 2.1,
+     "start": "The same bench: the young man on his hands, eyes shut tight, the grandfather asleep under his hat.",
+     "end": "The grandfather, eyes still shut, is on his feet with a frying pan in his hand, and the young man holds him back by his braces.",
+     "act": "The young man's stomach growls, so the grandfather gets up with his eyes still shut, a small frying pan in his hand, and marches off; the young man just catches him by the braces.",
+     "camera": "from the front",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "GRANDPA"
+     ],
+     "same": 5,
+     "take": "on"
+    }
+   ],
+   "sound": {
+    "room": "the river",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "snoring_old",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "dog_growl",
+      "shot": 2,
+      "at": 0.2
+     },
+     {
+      "what": "floor_creak",
+      "shot": 2,
+      "at": 0.9
+     },
+     {
+      "what": "grunt",
+      "shot": 2,
+      "at": 1.7
+     }
+    ]
+   },
+   "question": "Can he ever sit still?",
+   "because": "BECAUSE he can stop nothing but his own wishes",
    "carry": {
     "kind": "figure",
     "what": "grandfather"
@@ -267,21 +415,37 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "Then he ties your shoe. Like when you were six."
+     "say": "He kneels and ties your shoe. That, you never wished."
     }
    ],
    "shots": [
     {
-     "seconds": 3.6,
-     "start": "The grandfather, wet to the chest, kneels before the bench and ties the brown shoe in a huge double knot, tongue between his teeth; the young man looks down on the white head.",
-     "end": "He has pulled the knot tight and pushes himself up with a hand on his own knee.",
-     "act": "He saw the loose lace, so he pulls a double knot tight with both hands, shivers once, and pushes himself up with a hand on his own knee.",
-     "camera": "from above, over the young man's shoulder",
+     "seconds": 3.4,
+     "start": "Low evening sun behind the hill: the grandfather, small and still damp, kneels before the bench and ties the brown shoe in a huge double knot, tongue between his teeth, a thin gold edge of light round him; the young man on the bench looks down on the white head.",
+     "end": "The grandfather has pulled the knot tight and looks up.",
+     "act": "The grandfather has seen the open lace, so he kneels down and ties it in a huge double knot, as he did when the boy was six.",
+     "camera": "from the side, near",
      "hero": false,
      "figures": [
       "GRANDPA",
       "YOU"
-     ]
+     ],
+     "place": "BENCH"
+    },
+    {
+     "seconds": 1.5,
+     "start": "Closer on the brown shoe with the huge double knot and the grandfather's old hand on it.",
+     "end": "The hand has patted the knot twice and the picture is close on the knot.",
+     "act": "The knot sits, so his old hand pats it twice, as one pats a child.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "GRANDPA"
+     ],
+     "same": 7,
+     "take": "picture",
+     "near": "the huge double knot and his hand",
+     "part": "the grandfather's hand and the shoe"
     }
    ],
    "sound": {
@@ -294,113 +458,40 @@
     "silence": 0,
     "hits": [
      {
-      "what": "drip",
+      "what": "cloth_flap",
       "shot": 1,
-      "at": 1.6
+      "at": 0.8
      },
      {
-      "what": "joint_crack",
-      "shot": 1,
-      "at": 2.6
+      "what": "thud_soft",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "thud_soft",
+      "shot": 2,
+      "at": 0.8
      }
     ]
    },
-   "question": "Will Grandpa ever rest?",
-   "because": "BECAUSE he serves every wish, even a shoelace",
+   "question": "What is it that he does want?",
+   "because": "BECAUSE an open lace needs no wish",
    "carry": {
     "kind": "figure",
     "what": "grandfather"
    }
   },
   {
-   "feeling": "trying",
+   "feeling": "longing",
    "place": "BENCH",
    "figures": [
-    "YOU",
-    "GRANDPA"
+    "GRANDPA",
+    "YOU"
    ],
    "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "So you sit on your hands. And want nothing."
-    },
     {
      "who": "NARRATOR",
      "tone": "quiet",
-     "say": "It works. He rests. A whole hour.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.3,
-     "start": "The bench from the front: the young man sits on both hands, cheeks blown out, eyes shut tight; beside him the grandfather leans back at last, his hat over his eyes.",
-     "end": "The grandfather's boots are stretched out long and the young man still sits on his hands.",
-     "act": "He wants nothing, so the grandfather leans back and stretches his boots out.",
-     "camera": "from the front, near",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "GRANDPA"
-     ],
-     "near": "the young man"
-    },
-    {
-     "seconds": 3.6,
-     "start": "The same bench in gold evening light, the two sitting side by side, the river behind.",
-     "end": "The picture has drawn very slowly back and the light has grown deeper gold.",
-     "act": "An hour passes while nothing is wanted, so the picture pulls very slowly back.",
-     "camera": "pull back very slowly",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "GRANDPA"
-     ],
-     "same": 6,
-     "take": "picture",
-     "by_code": "day to gold evening; the thin gold edge of light round the grandfather slowly brightens; one second with no word",
-     "effect": "dusk"
-    }
-   ],
-   "sound": {
-    "room": "the river",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "chair_creak",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "breath_out",
-      "shot": 1,
-      "at": 2.4
-     }
-    ]
-   },
-   "question": "How long can he keep it up?",
-   "because": "BECAUSE a wish would send Grandpa to work",
-   "carry": {
-    "kind": "figure",
-    "what": "young man"
-   }
-  },
-  {
-   "feeling": "longing",
-   "place": "HILL",
-   "figures": [
-    "GRANDPA"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "low",
      "say": "The sun touches the hill. You want one thing."
     },
     {
@@ -412,30 +503,32 @@
    ],
    "shots": [
     {
-     "seconds": 3.3,
-     "start": "The grandfather on his feet, hat in his hand, the gold edge round him brighter; behind his shoulder the sun sits on the hill; he looks down at us with a small smile.",
-     "end": "The sun has sunk one finger behind the hill and the grandfather still looks at us.",
-     "act": "The sun is going, so it sinks a finger while the grandfather stands and waits.",
-     "camera": "sink down",
+     "seconds": 3.0,
+     "start": "The young man's face, very near, looking down, gold light in his glasses.",
+     "end": "His eyes are wet and his lips have opened without a word.",
+     "act": "He does not say it, he only thinks it, so his lips open and nothing comes.",
+     "camera": "slow push",
      "hero": false,
      "figures": [
-      "GRANDPA"
+      "YOU"
      ],
+     "same": 7,
      "take": "picture",
-     "near": "the sun on the hill"
+     "near": "the young man's face"
     },
     {
-     "seconds": 2.8,
-     "start": "The same: the grandfather with his hat in his hands before the setting sun.",
-     "end": "He turns the hat in his hands and has shaken his head a little.",
-     "act": "He cannot serve that wish, so he turns the hat in his hands and shakes his head a little.",
-     "camera": "from the front, near",
+     "seconds": 2.2,
+     "start": "Closer on the grandfather's face, looking up from the shoe, gold light round his white hair.",
+     "end": "The grandfather has shaken his head a little and smiles.",
+     "act": "The grandfather has heard this wish too, so he looks up, smiles and shakes his head a little.",
+     "camera": "close, from the front",
      "hero": false,
      "figures": [
       "GRANDPA"
      ],
-     "same": 8,
-     "take": "clip"
+     "same": 7,
+     "take": "on",
+     "near": "the grandfather's face"
     }
    ],
    "sound": {
@@ -445,95 +538,54 @@
     "event": "",
     "breath": "",
     "music": "out",
-    "silence": 0,
-    "hits": []
+    "silence": 2,
+    "hits": [
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "breath_out",
+      "shot": 2,
+      "at": 1.6
+     }
+    ]
    },
-   "question": "What can he not give?",
-   "because": "BECAUSE the sun has reached the hill",
+   "question": "What can he still give him?",
+   "because": "BECAUSE the bell said until sunset",
    "carry": {
     "kind": "figure",
     "what": "grandfather"
    }
   },
   {
-   "feeling": "brave",
-   "place": "KITCHEN",
+   "feeling": "kind",
+   "place": "BENCH",
    "figures": [
-    "YOU"
+    "YOU",
+    "GRANDPA"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "So you ring the bell. For him."
+     "say": "So you ring the bell. For him. And pour his tea."
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
-     "start": "Closer on the small brass bell in the young man's hand, gold evening light.",
-     "end": "The picture has swung once like the bell.",
-     "act": "Because one wish cannot be served, he rings the bell for the grandfather, so the picture swings once.",
-     "camera": "slide left, then slide right",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "same": 1,
-     "take": "picture",
-     "near": "the bell in the young man's hand"
-    }
-   ],
-   "sound": {
-    "room": "the river",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 1,
-    "hits": [
-     {
-      "what": "bell_small",
-      "shot": 1,
-      "at": 0.3,
-      "turn": true
-     }
-    ]
-   },
-   "question": "Whom is it for now?",
-   "because": "BECAUSE he cannot have the one thing he wants",
-   "carry": {
-    "kind": "figure",
-    "what": "grandfather"
-   }
-  },
-  {
-   "feeling": "moved",
-   "place": "BENCH",
-   "figures": [
-    "GRANDPA",
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "soft",
-     "say": "You pour his tea. Your coat goes over his knees."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.6,
+     "seconds": 3.7,
      "start": "The grandfather sits on the bench, a flask cup in both hands, the young man's coat over his knees, eyes shut, smiling; the young man kneels and tucks the coat in.",
-     "end": "Steam rises from the cup and the coat is tucked round his knees.",
-     "act": "Now he serves him, so he pours the tea and tucks the coat round the grandfather's knees while steam rises.",
+     "end": "Steam rises from the cup and the coat is tucked round the grandfather's knees.",
+     "act": "Now the young man serves his grandfather, so he pours the tea and tucks the coat round the grandfather's knees while steam rises.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
       "GRANDPA",
       "YOU"
-     ]
+     ],
+     "place": "BENCH"
     }
    ],
    "sound": {
@@ -546,17 +598,27 @@
     "silence": 0,
     "hits": [
      {
-      "what": "water_pour",
+      "what": "bell_small",
       "shot": 1,
-      "at": 0.3
+      "at": 0.2
+     },
+     {
+      "what": "coffee_pour",
+      "shot": 1,
+      "at": 1.5
+     },
+     {
+      "what": "sigh",
+      "shot": 1,
+      "at": 2.8
      }
     ]
    },
-   "question": "Will Grandpa stay?",
-   "because": "BECAUSE the bell rang for the grandfather",
+   "question": "Does he rest now?",
+   "because": "BECAUSE there is one thing a servant never gets",
    "carry": {
     "kind": "figure",
-    "what": "grandfather"
+    "what": "young man"
    }
   },
   {
@@ -575,7 +637,7 @@
    ],
    "shots": [
     {
-     "seconds": 3.6,
+     "seconds": 3.0,
      "start": "The bench in blue dusk: the coat lies flat, the cup steams on the wood, one rod leans; the young man sits beside it, Biscuit's head on the coat. Very small, the toe of one ORANGE sock looks out of the coat's pocket.",
      "end": "The picture has moved in on the steaming cup.",
      "act": "The grandfather is gone, so the picture moves slowly in on his cup that still steams.",
@@ -586,21 +648,6 @@
       "BISCUIT"
      ],
      "take": "picture"
-    },
-    {
-     "seconds": 1.5,
-     "start": "Closer on the young man's face, Biscuit's head on the coat below.",
-     "end": "His eyes are wet and the picture has moved closer.",
-     "act": "He feels it, so the picture moves slowly in on his face.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "BISCUIT"
-     ],
-     "same": 12,
-     "take": "picture",
-     "near": "his face and the dog's head on the coat"
     }
    ],
    "sound": {
@@ -611,13 +658,7 @@
     "breath": "",
     "music": "bed",
     "silence": 0,
-    "hits": [
-     {
-      "what": "breath_in",
-      "shot": 2,
-      "at": 0.2
-     }
-    ]
+    "hits": []
    },
    "question": "Is anything left of him?",
    "because": "BECAUSE the sun went down behind the hill",
@@ -642,7 +683,7 @@
    ],
    "shots": [
     {
-     "seconds": 3.6,
+     "seconds": 3.4,
      "start": "Morning light in the kitchen, the small brass bell on the table: Biscuit pulls with all four paws at the brown shoe on the young man's foot, the big double knot shining; he laughs with wet eyes. A napkin is tucked into his collar.",
      "end": "Biscuit has slid on the tiles and the knot still holds.",
      "act": "The knot is grandpa's, so Biscuit pulls and slides on the tiles and cannot undo it while the young man laughs.",

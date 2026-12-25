@@ -6,14 +6,14 @@
  "moment": "Everybody has dreamed of flying, and of the face of the one who would never believe it.",
  "well": "POWER_OR_WISH",
  "power": "An old man can fly, but only while nobody looks.",
- "rule": "As soon as somebody looks at him who does not believe it, he drops; so he may fly every night, and nobody will ever know.",
+ "rule": "As soon as somebody looks at him who does not believe it, he drops; who believes it may look.",
  "sign": "the hem of his red dressing gown lifts before he does",
- "why_twice": "She had one eye open the whole time, and he did not fall.",
+ "why_twice": "She looked the whole time and he did not fall; and now it is we who are looking.",
  "never": "a cape, a mask or a suit of a known hero",
  "one_question": {
-  "question": "Will anybody ever see him fly?",
-  "asked": 2,
-  "answered": 9
+  "question": "Will she ever believe that he can fly?",
+  "asked": 3,
+  "answered": 8
  },
  "mood": {
   "main": "EPIC",
@@ -30,7 +30,7 @@
   "want": "That his granddaughter believes him.",
   "choice": "He asks a thousand people to close their eyes, so nobody will ever know that it was him.",
   "cost": "The one proof he ever wanted.",
-  "ending": "She looked the whole time, and now two of them fly."
+  "ending": "She looked, believed it and he stayed up; and at night she rides on his back and tells us to close our eyes."
  },
  "built": "rule",
  "topic_words": [
@@ -61,7 +61,7 @@
    "picture": "Bright blue sky high over a small town of red roofs: large in the middle the old man in the RED dressing gown lies flat on the air, arms spread like wings, white hair blown back, laughing; well apart from him at the left edge one gray pigeon flies along, its head turned away."
   },
   {
-   "say": "You are seventy-eight, and since Tuesday you can fly.",
+   "say": "You can fly. But only when nobody looks.",
    "screen": "",
    "picture": "Seen from above, very large: the old man in the RED dressing gown flies toward us with both arms stretched out, one tartan slipper hanging from his toes, his mouth wide open with joy; far below him small red roofs, and off to one side a gray pigeon with its head turned away."
   }
@@ -107,7 +107,7 @@
   {
    "what": "the gray pigeon",
    "first_beat": 1,
-   "matters_beat": 6
+   "matters_beat": 9
   }
  ],
  "beats": [
@@ -132,7 +132,7 @@
    ],
    "shots": [
     {
-     "seconds": 3.2,
+     "seconds": 2.9,
      "start": "Bright blue sky high over a small town of red roofs: large in the middle the old man in the RED dressing gown lies flat on the air, arms spread like wings, white hair blown back, laughing; well apart from him at the left edge one gray pigeon flies along, its head turned away.",
      "end": "The gown flaps wide, the pigeon has turned its head to him, and his laugh has stopped.",
      "act": "The wind carries him, so his arms tilt like wings and the gown flaps; then the pigeon turns its head and looks, and his smile freezes.",
@@ -143,7 +143,7 @@
      ]
     },
     {
-     "seconds": 1.6,
+     "seconds": 1.5,
      "start": "A sunny back garden seen from high above: a washing line with white sheets and one single ORANGE sock, and in the middle a thick round green hedge.",
      "end": "The hedge has closed over him and a few leaves fly up.",
      "act": "The pigeon looked at him, so he drops out of the sky into the hedge.",
@@ -203,9 +203,11 @@
    }
   },
   {
-   "feeling": "free",
+   "feeling": "alarm",
    "place": "NIGHT",
-   "figures": [],
+   "figures": [
+    "OTTO"
+   ],
    "lines": [
     {
      "who": "NARRATOR",
@@ -214,14 +216,14 @@
     },
     {
      "who": "NARRATOR",
-     "tone": "close",
-     "say": "The whole sky is yours. And nobody to tell.",
+     "tone": "low",
+     "say": "And nobody would ever believe you.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.0,
+     "seconds": 2.4,
      "start": "Night, clear and blue: a huge pale moon low over the sleeping town, a silver river between dark roofs, all windows dark.",
      "end": "He has crossed the moon and is gone on the right.",
      "act": "Nobody is awake, so he glides across the whole moon.",
@@ -241,20 +243,16 @@
      ]
     },
     {
-     "seconds": 3.0,
-     "start": "Closer on the old man's laughing face in the night wind, white hair blown back.",
-     "end": "The picture has gone nearer and his eyes shine.",
-     "act": "He is alone up there, so he laughs out loud and nobody hears it.",
-     "camera": "a slow push in",
+     "seconds": 2.3,
+     "start": "Night, high on the church tower, large and near: the old man in the RED dressing gown hangs by both hands from the big hand of the tower clock, slippers kicking over the dark roofs, white hair on end; on the stone ledge right beside his nose a fat gray cat lies curled up, one yellow eye open, looking at him.",
+     "end": "The clock's hand has sunk under him from three to half past, and the cat has both eyes open.",
+     "act": "The cat looks, so he drops and grabs the clock's hand; it sinks slowly under his weight, and the cat watches with interest.",
+     "camera": "from the side, near, one jolt",
      "hero": false,
      "figures": [
       "OTTO"
      ],
-     "place": "SKY",
-     "same": 1,
-     "take": "picture",
-     "near": "his laughing face",
-     "light": "night"
+     "take": "picture"
     }
    ],
    "sound": {
@@ -263,22 +261,32 @@
     "heart": [],
     "event": "",
     "breath": "",
-    "music": "bed",
+    "music": "out",
     "silence": 0,
     "hits": [
      {
       "what": "cloth_flap",
       "shot": 1,
-      "at": 1.4
+      "at": 0.8
      },
      {
-      "what": "old_man_laugh",
+      "what": "gasp_man",
       "shot": 2,
-      "at": 0.8
+      "at": 0.1
+     },
+     {
+      "what": "metal_clang",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "bell_small",
+      "shot": 2,
+      "at": 1.4
      }
     ]
    },
-   "question": "Whom will he tell?",
+   "question": "Is there anywhere he can fly in peace?",
    "because": "BECAUSE by day somebody always looks",
    "carry": {
     "kind": "figure",
@@ -302,13 +310,13 @@
     {
      "who": "NORA",
      "tone": "amused",
-     "say": "Grandpa. Nobody can fly.",
+     "say": "Grandpa. Only balloons can fly.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.4,
+     "seconds": 1.9,
      "start": "A green garden in the morning: the old man in the RED dressing gown lies in the air over a small round pond, arms spread like wings, beaming; at the edge of the pond the small girl in the YELLOW boots stands with folded arms and looks straight at him.",
      "end": "He lies on his belly in the pond with a water lily on his head, and the girl has not moved.",
      "act": "She looks and does not believe it, so he drops flat into the pond and the water jumps over the edge.",
@@ -320,7 +328,7 @@
      ]
     },
     {
-     "seconds": 2.0,
+     "seconds": 1.9,
      "start": "Closer on the small girl with folded arms, drops on her freckles.",
      "end": "She has shaken her head and blown a drop off her nose.",
      "act": "He is wet and she is not surprised, so she shakes her head.",
@@ -357,7 +365,7 @@
      {
       "what": "duck",
       "shot": 1,
-      "at": 2.1
+      "at": 1.6
      },
      {
       "what": "sigh",
@@ -384,7 +392,7 @@
     {
      "who": "NARRATOR",
      "tone": "breathless",
-     "say": "Sunday, at the fair, the balloon tears loose. She is in it."
+     "say": "So she gets into one. And its rope tears!"
     },
     {
      "who": "NARRATOR",
@@ -395,7 +403,7 @@
    ],
    "shots": [
     {
-     "seconds": 3.8,
+     "seconds": 2.8,
      "start": "A fairground in full sun seen from high above: coloured tents, and far below small people with their heads back; large in front, alone in the air, a big striped YELLOW-and-white hot-air balloon with a torn rope hanging down, in its basket the small girl in the YELLOW boots, both hands on the edge.",
      "end": "The balloon is higher and the tents are smaller.",
      "act": "The rope has torn, so the balloon rises with her and the tents fall away below.",
@@ -408,7 +416,7 @@
      "crowd": "small people far below with their heads back"
     },
     {
-     "seconds": 2.4,
+     "seconds": 2.2,
      "start": "On the grass of the fairground among many legs and shoes: the old man in the RED dressing gown sits where he fell, one slipper gone, grass in his white hair, his face turned up to the sky.",
      "end": "The picture has shaken with his fall and stands still on his face.",
      "act": "They all look at him, so he drops back on the grass.",
@@ -432,12 +440,12 @@
      {
       "what": "rope_snap",
       "shot": 1,
-      "at": 0.3
+      "at": 0.9
      },
      {
       "what": "crowd_scream",
       "shot": 1,
-      "at": 1.0
+      "at": 1.5
      },
      {
       "what": "thud",
@@ -452,7 +460,7 @@
     ]
    },
    "question": "Who can fetch her down?",
-   "because": "BECAUSE the girl who does not believe him is up there",
+   "because": "BECAUSE she believes in balloons and not in him",
    "carry": {
     "kind": "figure",
     "what": "small girl"
@@ -493,7 +501,7 @@
      "near": "his face turned up to the sky"
     },
     {
-     "seconds": 3.4,
+     "seconds": 3.0,
      "start": "The fairground in full sun, seen from a little above: a great crowd stands quite still, every one with both hands over the eyes; in the middle, large, the old man in the RED dressing gown with his arms half lifted, his feet a hand's breadth above the grass, the hem of the gown floating up.",
      "end": "He hangs a whole step above the grass, the gown wide open round him, and not one hand has left its eyes.",
      "act": "Nobody looks any more, so the hem of his gown lifts, then his heels, then all of him; the crowd stands still.",
@@ -547,20 +555,14 @@
      "who": "NARRATOR",
      "tone": "rising",
      "say": "You go up. Past the tents, past the birds."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "laughing",
-     "say": "Even the pigeon shuts its eyes.",
-     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.6,
+     "seconds": 3.0,
      "start": "The fairground in full sun seen from high above, the tents small below.",
      "end": "He has gone up through the whole picture and out at the top.",
-     "act": "Nobody looks, so he shoots up past the tents.",
+     "act": "Nobody looks, so the old man shoots up past the tents and the birds.",
      "camera": "rises with him",
      "hero": false,
      "figures": [],
@@ -577,17 +579,6 @@
        "how": "rises"
       }
      ]
-    },
-    {
-     "seconds": 2.4,
-     "start": "Bright blue sky, very large and near: the gray pigeon hangs in the air and holds both wings over its eyes, its little red feet stretched out.",
-     "end": "The picture stands very near at the wings over its eyes.",
-     "act": "It has learned from the hedge, so it covers its eyes with both wings.",
-     "camera": "a quick push in",
-     "hero": true,
-     "figures": [],
-     "place": "SKY",
-     "take": "picture"
     }
    ],
    "sound": {
@@ -611,8 +602,8 @@
      },
      {
       "what": "pigeons",
-      "shot": 2,
-      "at": 0.5
+      "shot": 1,
+      "at": 1.8
      }
     ]
    },
@@ -624,7 +615,7 @@
    }
   },
   {
-   "feeling": "tender",
+   "feeling": "afraid",
    "place": "SKY",
    "figures": [
     "NORA",
@@ -638,16 +629,28 @@
     },
     {
      "who": "OTTO",
-     "tone": "soft",
-     "say": "Keep them shut."
+     "tone": "breathless",
+     "say": "Don't look! I'd fall!"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "One eye opens.",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "You wait for the fall. It doesn't come.",
+     "shot": 3
     }
    ],
    "shots": [
     {
-     "seconds": 3.0,
+     "seconds": 2.9,
      "start": "High in the bright blue beside the basket of the striped balloon: the small girl in the YELLOW boots stands in it with both hands over her eyes; outside, free in the air, the old man in the RED dressing gown holds the thick torn rope in both hands.",
      "end": "The rope is tight and the basket has tilted a little toward him.",
-     "act": "He has the rope, so he leans back in the air and pulls; she keeps her hands on her eyes.",
+     "act": "He has the rope and leans back in the air to pull; she turns her head to his voice, and he begs her not to look.",
      "camera": "from the side, near",
      "hero": false,
      "figures": [
@@ -666,7 +669,21 @@
       "NORA"
      ],
      "take": "picture",
-     "like": 13
+     "like": 12
+    },
+    {
+     "seconds": 2.7,
+     "start": "Closer on the old man in the air with the rope in both fists, his eyes squeezed shut, his shoulders up to his ears.",
+     "end": "One of his eyes has opened, and he is still in the air.",
+     "act": "He has seen her eye, so he waits for the fall with his eyes shut; nothing pulls at him, and he dares to look down.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "OTTO"
+     ],
+     "same": 12,
+     "take": "picture",
+     "near": "the old man's face"
     }
    ],
    "sound": {
@@ -675,31 +692,36 @@
     "heart": [],
     "event": "",
     "breath": "",
-    "music": "bed",
-    "silence": 0,
+    "music": "out",
+    "silence": 2,
     "hits": [
-     {
-      "what": "rope_snap",
-      "shot": 1,
-      "at": 0.2
-     },
      {
       "what": "wicker",
       "shot": 1,
-      "at": 1.4
+      "at": 0.6
+     },
+     {
+      "what": "rope_snap",
+      "shot": 1,
+      "at": 2.4
      },
      {
       "what": "breath_in",
       "shot": 2,
-      "at": 0.6
+      "at": 0.4
+     },
+     {
+      "what": "wind_whistle",
+      "shot": 3,
+      "at": 0.2
      }
     ]
    },
-   "question": "She is looking: why does he not fall?",
+   "question": "Why does he not fall?",
    "because": "BECAUSE he has reached the balloon",
    "carry": {
-    "kind": "object",
-    "what": "eyes"
+    "kind": "figure",
+    "what": "old man"
    }
   },
   {
@@ -718,13 +740,13 @@
     {
      "who": "NORA",
      "tone": "whisper",
-     "say": "I looked. The whole time.",
+     "say": "I looked. And I believed you.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.6,
+     "seconds": 3.0,
      "start": "On the green meadow of the fairground: the basket stands in the grass, in front of it the small girl in the YELLOW boots with her head back, beside her the old man in the RED dressing gown, who looks at nothing at all with his hands behind his back; far behind, small, the crowd takes the hands from its eyes.",
      "end": "The picture has moved in on the two.",
      "act": "Nobody may know, so he looks at the clouds as if he had always stood there.",
@@ -795,37 +817,22 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "soft",
-     "say": "You did not fall. Because she believed you."
+     "tone": "smile",
+     "say": "Tonight there are two of you."
     },
     {
-     "who": "NARRATOR",
-     "tone": "smile",
-     "say": "Tonight there are two of you. The pigeon looks away.",
+     "who": "NORA",
+     "tone": "surprised",
+     "say": "Hey! You! Close your eyes!",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.4,
-     "start": "Beside the basket again: the old man free in the air with the rope in both hands.",
-     "end": "The rope is tight and the basket has tilted toward him.",
-     "act": "She looked and believed it, so the air held him.",
-     "camera": "from the side, near",
-     "hero": false,
-     "figures": [
-      "NORA",
-      "OTTO"
-     ],
-     "place": "SKY",
-     "same": 13,
-     "take": "again"
-    },
-    {
-     "seconds": 3.8,
-     "start": "Night, clear and blue: across the huge pale moon over the sleeping town fly, large and side by side, the old man in the RED dressing gown and the small girl in the YELLOW boots, hand in hand, arms spread; in front on a dark chimney sits the gray pigeon, its head turned away.",
-     "end": "They are smaller and higher, still hand in hand, and the pigeon has put its head under its wing.",
-     "act": "She believes him, so nothing pulls them down; they glide up across the moon while the pigeon politely hides its head.",
+     "seconds": 2.8,
+     "start": "Night, clear and blue: before the huge pale moon over the sleeping town flies, large, the old man in the RED dressing gown, arms spread, and on his back, holding on to his collar, rides the small girl in the YELLOW boots, laughing; in front on a dark chimney sits the gray pigeon, its head turned away.",
+     "end": "They are nearer and larger before the moon, and the girl's head has turned to us.",
+     "act": "She believes him, so they glide across the moon together while the pigeon politely looks away; then she notices us.",
      "camera": "wide, from below, slowly away",
      "hero": true,
      "figures": [
@@ -833,6 +840,21 @@
       "NORA"
      ],
      "like": 3
+    },
+    {
+     "seconds": 2.2,
+     "start": "Closer on the small girl on his back, her eyes right on us, one finger pointed at us.",
+     "end": "They have dropped a whole length, his gown and her hair fly up, and she holds one hand over our eyes.",
+     "act": "We are looking, so the two of them drop with a jerk; she stretches out her hand and it comes over the picture.",
+     "camera": "quick push, one jolt",
+     "hero": false,
+     "figures": [
+      "NORA",
+      "OTTO"
+     ],
+     "same": 17,
+     "take": "on",
+     "near": "the small girl's face and her finger"
     }
    ],
    "sound": {
@@ -846,23 +868,23 @@
     "hits": [
      {
       "what": "cloth_flap",
-      "shot": 2,
+      "shot": 1,
       "at": 0.3
      },
      {
       "what": "child_laugh",
-      "shot": 2,
+      "shot": 1,
       "at": 1.2
-     },
-     {
-      "what": "old_man_laugh",
-      "shot": 2,
-      "at": 2.0
      },
      {
       "what": "pigeons",
       "shot": 2,
-      "at": 3.2
+      "at": 0.2
+     },
+     {
+      "what": "cloth_flap",
+      "shot": 2,
+      "at": 1.2
      }
     ]
    },

@@ -94,7 +94,7 @@ def test_the_whole_picture_is_taken_as_it_is(tmp_path): assert COV.cropped("a.pn
 # ------------------------------------------------------------------ 2: the one look, in the same call
 def test_the_look_at_the_shots_picture_judges_the_cover_in_the_same_call(eye, tmp_path):
     st = tale("the-reply"); p = _pic(tmp_path / "a.png", size=(768, 1360)); eye.line = [fine(word="UNSENT", box=[0.1, 0.2, 0.9, 0.8])]; said = SP.look(p, st, 1, p, "SHCOV")
-    assert len(eye.asked) == 1 and len(eye.sent[0]) == 3 and "Picture 3 is the COVER" in eye.asked[0] and "UNSENT should stand there" in eye.asked[0] and "The word UNSENT stands written in it, and that is right" in eye.asked[0] and "the boss's purple face" in eye.asked[0]
+    assert len(eye.asked) == 1 and len(eye.sent[0]) == 3 and "Picture 3 is the COVER" in eye.asked[0] and "UNSENT should stand there" in eye.asked[0] and "The word UNSENT stands written in it, and that is right" in eye.asked[0] and "the brother's face in the round window" in eye.asked[0]
     import base64, io
     assert Image.open(io.BytesIO(base64.b64decode(eye.sent[0][2][1]))).size == (339, 510) and said["cover"] == {"clear": True, "huge": True, "whole": True, "sees": "a thing", "word": "UNSENT", "box": [0.1, 0.2, 0.9, 0.8], "draw": ""} and json.loads(json.dumps(said)) == said
     SP.look(p, st, 2, None, "SHCOV"); assert "COVER" not in eye.asked[1] and len(eye.sent[1]) == 1 and "written in it" not in eye.asked[1]      # another shot is looked at as before

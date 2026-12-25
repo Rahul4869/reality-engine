@@ -2,10 +2,11 @@
 # A shot's field "effect" names one of EFFECTS. Each is drawn for its own second of the shot, small and soft, in the warm look of the film: a light has a side it comes from and leaves the shadows deep, rain and snow have
 # a near and a far layer. Nobody is painted on: an effect lies over the whole picture. "slow" is no drawing: the clip plays at half its speed (slowed).
 from __future__ import annotations
-import functools, math, random, subprocess
+import functools, math, random, re, subprocess
 
 EFFECTS = ("white flash", "into white", "goes dark", "warm", "warm from below", "pink", "grey", "flicker", "pulse", "shiver", "squeeze", "rain", "snow", "sparks", "slow", "dawn", "dusk", "rush then still")
 FPS = 30
+WRITTEN, WRITTEN_MOST = ("stands", "typed", "deleted", "typed then deleted"), 32      # how words of our own stand over a shot (written), and the most letters they have
 RUSH_S = 0.7                    # so long the street rushes before it stands still
 BEAT = 72                       # a pulse without a heart of its own beats so often a minute
 
@@ -154,12 +155,37 @@ def frame(f, what, t, secs):
     import numpy as np
     return np.clip(DRAW[what](f.astype(np.float32), min(1.0, t / max(0.1, secs)), t, secs), 0, 255).astype(np.uint8)
 
-def over(clip, what, out, secs):
-    """The finished clip of a shot once more, with its effect, as long as the film shows it (`secs`; a clip that goes on in the next shot is longer)."""
+def letters(n, how, u):
+    """How many of n letters stand at u, 0 to 1 of the shot: they come and go one by one, as on a phone."""
+    come = min(1.0, max(0.0, (u - 0.05) / (0.30 if how == "typed then deleted" else 0.60))); go = min(1.0, max(0.0, (u - 0.60) / 0.30))
+    return n if how == "stands" else round(n * come) if how == "typed" else round(n * (1 - go)) if how == "deleted" else min(round(n * come), round(n * (1 - go)))
+
+@functools.lru_cache(maxsize=64)
+def _plate(h, w, words, n):
+    """The first n letters of the words, at the top of the picture, under the app's own bar and far over the captions and the buttons: (their color, how much of it, the shadow under it), each letter where it stands in the whole text. A shot that carries words keeps that strip free of faces."""
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFilter
+    from whatifs.media import font
+    from whatifs.specials import _wrap
+    ink = Image.new("L", (w, h), 0); d = ImageDraw.Draw(ink); f = font(max(12, w // (10 if len(words) <= 14 else 15)), bold=False); y = int(h * 0.11); left = n
+    for line in [x for said in re.split(r"(?<=[.?!]) ", words) for x in _wrap(d, said, f, int(w * 0.84))]:      # a new sentence begins on a line of its own
+        d.text(((w - d.textlength(line, font=f)) / 2, y), line[:max(0, left)], font=f, fill=255); left -= len(line) + 1; y += int(f.size * 1.25)
+    a = np.asarray(ink, dtype=np.float32)[:, :, None] / 255; soft = np.asarray(ink.filter(ImageFilter.GaussianBlur(max(2, w // 90))), dtype=np.float32)[:, :, None] / 255
+    return a * np.float32([232, 246, 255]), a, np.minimum(1.0, soft * 1.6) * 0.75
+
+def written(clip, say, out, secs):
+    """The finished clip of a shot with the words `say` = {"words", "how"} over it; every maker of pictures is told to write nothing, so what is to be read is ours."""
+    import numpy as np
+    def each(f, t):
+        ink, a, dark = _plate(*f.shape[:2], say["words"], letters(len(say["words"]), say["how"], min(1.0, t / max(0.1, secs)))); return np.clip(f.astype(np.float32) * (1 - dark) * (1 - a) + ink, 0, 255).astype(np.uint8)
+    return over(clip, "words", out, secs, each)
+
+def over(clip, what, out, secs, each=None):
+    """The finished clip of a shot once more, with its effect (or what `each` makes of a picture and its second), as long as the film shows it (`secs`; a clip that goes on in the next shot is longer)."""
     import cv2, os
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or FPS; secs = min(secs, max(1, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))) / fps); w, h = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT)); tmp = out[:-4] + "_fx.mp4"
     p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{w}x{h}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", tmp], stdin=subprocess.PIPE); i = 0
-    while i / fps < secs + 0.1 and (r := cap.read())[0]: p.stdin.write(frame(r[1], what, i / fps, secs).tobytes()); i += 1
+    while i / fps < secs + 0.1 and (r := cap.read())[0]: p.stdin.write((each(r[1], i / fps) if each else frame(r[1], what, i / fps, secs)).tobytes()); i += 1
     cap.release(); p.stdin.close()
     if p.wait() or not i: raise RuntimeError(f"the effect '{what}' could not be written")
     os.replace(tmp, out); return out

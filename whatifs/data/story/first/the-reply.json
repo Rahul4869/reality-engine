@@ -5,50 +5,50 @@
  "other_title": "What If You Saw The Reply Before You Hit Send?",
  "moment": "I want to know what he will say before I risk sending it.",
  "well": "ONE_MORE_TIME",
- "power": "Before he sends a text, his phone shows a small window: the face of the one who will read it, answering.",
- "rule": "Looking at the reply sends the text: nobody can look first and then not send it.",
- "sign": "the small round window under the message",
- "why_twice": "The word he never sent is the word his brother says at the door.",
+ "power": "Before anybody sends a word, a round window on his phone shows the face of the one he thinks of, answering.",
+ "rule": "The window shows what the other one does with a message, his own as well; nothing is sent until a thumb taps, on either side.",
+ "sign": "the round window on the phone",
+ "why_twice": "Both of them typed the same three words, and neither of them sent them.",
  "never": "",
  "one_question": {
   "question": "What will his brother answer after three years?",
-  "asked": 2,
-  "answered": 8
+  "asked": 1,
+  "answered": 7
  },
  "mood": {
   "main": "MYSTERY",
   "second": "TENDER",
-  "turn_beat": 8,
+  "turn_beat": 6,
   "back_beat": 0
  },
  "plant": {
   "what": "the old photo of the two boys",
-  "first": "it hangs over the sofa, unmentioned",
-  "pays": 8
+  "first": "it sits in the bubble that he never sends",
+  "pays": 7
  },
  "core": {
   "want": "His brother back, after three years of silence.",
-  "choice": "He deletes the safe hello and shows him the old photo of the two of them.",
-  "cost": "He sees his brother put the phone down and turn off the light.",
-  "ending": "His brother stands at the door in the morning and says the hello he had never sent."
+  "choice": "He stops looking for the safe word and runs to his brother's door.",
+  "cost": "He must stand there with no answer to look at first.",
+  "ending": "His brother opens with his own words unsent in his hand: he had wanted the same all along."
  },
  "built": "rule",
  "topic_words": [
   "reply",
   "text"
  ],
- "send_to": "a sister to her brother: I would have sent the photo",
- "own_question": "What would you send if you could see the reply first?",
+ "send_to": "a sister to her brother: you live three streets away, idiot",
+ "own_question": "Which text have you typed and never sent?",
  "openings": [
   {
-   "say": "You type: I want a raise. You see his reply first.",
+   "say": "You type to your brother. You see his reply first.",
    "screen": "",
-   "picture": "A phone fills the picture, two thumbs at its edge, one of them over a green button; on the screen one message bubble with a money bag, right under it in red the word UNSENT, and below that a round window as wide as the screen: the boss's face, purple, shouting, his moustache bristling."
+   "picture": "A phone fills the picture, two thumbs at its edge. On its screen, at the top, one message bubble with an old photo: two small boys with the same black curls, arms round each other's necks; right under it in red the word UNSENT; below that a round window as wide as the screen, and in it, large, the brother: the same black curls, a short beard, a MUSTARD-YELLOW scarf, looking down at the photo in his own hand, a fork forgotten in the air."
   },
   {
-   "say": "You type: I want a raise. You see his reply first.",
+   "say": "You type to your brother. You see his reply first.",
    "screen": "",
-   "picture": "Seen from the side on his sofa: the young man sits close over his phone, both thumbs on it, its glow on his glasses; on the screen a bubble with a money-bag sign and under it a small round window with the boss's face, purple and bristling."
+   "picture": "Seen from the side on his sofa: the young man bends close over his phone, both thumbs on it, its glow on his glasses; out of the screen a round window as big as a plate leans towards him, and in it his brother with the mustard scarf looks at an old photo of two small boys."
   }
  ],
  "figures": [
@@ -57,12 +57,6 @@
    "who": "the young man",
    "voice": "HE",
    "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
-  },
-  {
-   "id": "GRUBB",
-   "who": "the boss",
-   "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
   },
   {
    "id": "BISCUIT",
@@ -85,42 +79,66 @@
   },
   {
    "id": "KITCHEN",
-   "words": "a small bright kitchen far away, a wooden table, one plate, a door behind"
+   "words": "a small kitchen in the evening, a wooden table, one plate, one lamp, a door behind"
+  },
+  {
+   "id": "STREET",
+   "words": "a narrow old street at night, wet cobbles, warm street lamps, small houses close together"
   },
   {
    "id": "DOOR",
-   "words": "the front door and stone step of a small house on a quiet street, early morning light"
+   "words": "the front door and stone step of a small old house at night, warm light in the hall behind"
   }
  ],
  "seeds": [],
  "beats": [
   {
-   "feeling": "greedy",
+   "feeling": "curious",
    "place": "HOME",
    "figures": [
-    "GRUBB",
+    "BROTHER",
     "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "calm",
-     "say": "You type: I want a raise. You see his reply first."
+     "say": "You type to your brother. You see his reply first."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Three years, and he looks away.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.7,
-     "start": "A phone fills the picture, two thumbs at its edge, one of them over a green button; on the screen one message bubble with a money bag, right under it in red the word UNSENT, and below that a round window as wide as the screen: the boss's face, purple, shouting, his moustache bristling.",
-     "end": "The boss's face in the round window has swelled and turned darker purple.",
-     "act": "He has not sent it yet, but the round window shows the answer, so the boss's face swells and goes darker.",
+     "seconds": 3.3,
+     "start": "A phone fills the picture, two thumbs at its edge. On its screen, at the top, one message bubble with an old photo: two small boys with the same black curls, arms round each other's necks; right under it in red the word UNSENT; below that a round window as wide as the screen, and in it, large, the brother: the same black curls, a short beard, a MUSTARD-YELLOW scarf, looking down at the photo in his own hand, a fork forgotten in the air.",
+     "end": "The fork has sunk, the brother's smile has not come, and he looks up out of the window at us.",
+     "act": "Nothing is sent yet, but the round window already shows the answer: the brother lifts the old photo closer, the fork sinks, and the brother looks up.",
      "camera": "close, from the front",
      "hero": true,
      "figures": [
-      "GRUBB",
+      "BROTHER",
       "YOU"
      ],
-     "part": "the two thumbs of the young man and the boss's face in the round window"
+     "part": "two thumbs and the brother's face in the round window"
+    },
+    {
+     "seconds": 2.3,
+     "start": "Closer on the brother's face in the round window, his eyes on us.",
+     "end": "The brother has turned his face to the dark side and only his curls and his scarf are seen.",
+     "act": "The brother holds our eyes for one moment, then he turns his face away.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "BROTHER"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "the brother's face"
     }
    ],
    "sound": {
@@ -138,13 +156,23 @@
       "at": 0.3
      },
      {
-      "what": "grunt",
+      "what": "message_ping",
       "shot": 1,
-      "at": 2.2
+      "at": 1.6
+     },
+     {
+      "what": "cutlery",
+      "shot": 1,
+      "at": 2.6
+     },
+     {
+      "what": "sigh",
+      "shot": 2,
+      "at": 0.8
      }
     ]
    },
-   "question": "What did the boss say?",
+   "question": "What did he do to his brother?",
    "because": "",
    "carry": {
     "kind": "",
@@ -152,51 +180,51 @@
    }
   },
   {
-   "feeling": "panic",
+   "feeling": "silly",
    "place": "HOME",
    "figures": [
     "YOU",
-    "GRUBB",
+    "BROTHER",
     "BISCUIT"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "surprised",
-     "say": "But looking sends it."
+     "tone": "quick",
+     "say": "Delete! Try a joke. He yawns."
     },
     {
      "who": "NARRATOR",
-     "tone": "quick",
-     "say": "It slips. Onto your brother's chat. Don't look!",
+     "tone": "amused",
+     "say": "Forty tries. Not one smile.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.2,
-     "start": "On his sofa: the young man holds the ringing phone at arm's length like a hot pan, the boss's purple face on its whole screen; Biscuit dives under a cushion. On the wall over the sofa hangs a photo of him and his brother, two small boys with the same black curls, one arm round the other's neck. Very small, at the lower edge, the toe of one ORANGE sock looks out from under the sofa.",
-     "end": "The phone has jumped out of his hand and turns in the air over the sofa, and the dog's tail sticks out of a cushion.",
-     "act": "He looked, so it is sent and the boss is calling: the phone jumps in his hand like a hot fish and slips out of it.",
+     "seconds": 2.4,
+     "start": "On his sofa: the young man holds his phone at arm's length and pulls a face of horror at it; on its whole screen his brother with the mustard scarf yawns, mouth as wide as a hippo's; Biscuit dives under a cushion. Very small, at the lower edge, the toe of one ORANGE sock looks out from under the sofa.",
+     "end": "The young man has pulled the phone back to his nose, his thumbs race over it, and the dog's tail sticks out of a cushion.",
+     "act": "The young man has typed a joke, and his brother yawns at it; so the young man pulls the phone back and his thumbs race to rub it out and try the next.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
       "YOU",
-      "GRUBB",
+      "BROTHER",
       "BISCUIT"
      ]
     },
     {
-     "seconds": 3.0,
-     "start": "Closer: the phone in the air before the young man's face, both his hands snatching at it.",
-     "end": "He has caught it with both hands, squeezes one eye shut and holds his thumb flat over the screen.",
-     "act": "He snatches at the falling phone, catches it, sees whose chat has opened, turns his face away and covers the screen with his thumb.",
+     "seconds": 2.2,
+     "start": "Closer on the young man, thumbs racing, his curls standing up on one side.",
+     "end": "The young man's curls stand up on both sides, his glasses hang crooked, and he lets his head drop onto the phone.",
+     "act": "One try after the other goes wrong, so the young man's curls stand up more and more, his glasses slip, and at last his forehead drops onto the phone.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "same": 2,
+     "same": 3,
      "take": "on",
      "near": "him and the phone"
     }
@@ -211,151 +239,42 @@
     "silence": 0,
     "hits": [
      {
-      "what": "phone_ring_old",
+      "what": "keyboard",
       "shot": 1,
-      "at": 0.1
+      "at": 0.0
+     },
+     {
+      "what": "yawn",
+      "shot": 1,
+      "at": 0.8
      },
      {
       "what": "yap",
       "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "error_beep",
+      "shot": 2,
+      "at": 0.6
+     },
+     {
+      "what": "error_beep",
+      "shot": 2,
       "at": 1.2
      },
      {
       "what": "thud_soft",
       "shot": 2,
-      "at": 1.2
-     },
-     {
-      "what": "gasp",
-      "shot": 2,
-      "at": 1.6
+      "at": 1.8
      }
     ]
    },
-   "question": "Why not his brother?",
-   "because": "BECAUSE looking at the answer has sent the question",
-   "carry": {
-    "kind": "figure",
-    "what": "young man"
-   }
-  },
-  {
-   "feeling": "careful",
-   "place": "HOME",
-   "figures": [
-    "BROTHER",
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "Three years of silence. One hello, never sent."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.2,
-     "start": "The phone again: at the top the round photo of the brother, the same black curls and a short beard, a cobweb grown across it; one bubble with a small waving hand, never sent; under it the reply's small window, hidden by a little gold curtain; the young man's thumb hangs over it.",
-     "end": "The thumb's shadow has moved across the gold curtain and the picture is closer to it.",
-     "act": "The old hello still lies there unsent, so his thumb hangs shaking over the gold curtain: one look behind it, and it goes off.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "BROTHER",
-      "YOU"
-     ],
-     "take": "picture",
-     "part": "the young man's thumb over the screen and the brother's face in his round photo",
-     "by_code": "the thumb's shadow trembles over the curtain"
-    }
-   ],
-   "sound": {
-    "room": "the living room",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "breath_in",
-      "shot": 1,
-      "at": 0.6
-     },
-     {
-      "what": "gulp",
-      "shot": 1,
-      "at": 2.4
-     }
-    ]
-   },
-   "question": "Will he look?",
-   "because": "BECAUSE the phone has opened the one chat he never touches",
+   "question": "Which word will make him smile?",
+   "because": "BECAUSE his brother looked away, so he must find a better word",
    "carry": {
     "kind": "object",
     "what": "phone"
-   }
-  },
-  {
-   "feeling": "honest",
-   "place": "HOME",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "close",
-     "say": "Hello is too small. So you pick the old photo."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.8,
-     "start": "The same phone screen, at the top the brother's round photo with its small cobweb torn, the bubble now holding one old photo: two small boys with the same black curls, arms round each other, one with a tooth missing; the young man's thumb a finger above the little gold curtain.",
-     "end": "The old photo sits in the bubble, his thumb has pushed the gold curtain half open and bright light comes out of the gap.",
-     "act": "He takes the hello out, so the old photo drops into the bubble; then his thumb comes down and pushes the curtain slowly aside.",
-     "camera": "close, from the front",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "part": "the young man's thumb over the screen"
-    }
-   ],
-   "sound": {
-    "room": "the living room",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "keyboard",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "plop",
-      "shot": 1,
-      "at": 1.8
-     },
-     {
-      "what": "cloth_flap",
-      "shot": 1,
-      "at": 3.2
-     }
-    ]
-   },
-   "question": "Does he dare to look?",
-   "because": "BECAUSE a hello would not say what he means",
-   "carry": {
-    "kind": "object",
-    "what": "gold curtain"
    }
   },
   {
@@ -367,41 +286,21 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "You can't look. So you peek. Through your fingers."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Peeking counts.",
-     "shot": 2
+     "tone": "close",
+     "say": "One left. The true one: I miss you. You peek."
     }
    ],
    "shots": [
     {
-     "seconds": 3.0,
+     "seconds": 3.4,
      "start": "His face near, lit blue by the phone: one hand flat over his round glasses, two fingers parting; one wide eye between them.",
      "end": "His two fingers are wider apart and the eye between them is bigger.",
-     "act": "The reply lies open before him and he does not dare to see it, so he holds his hand over his glasses and lets two fingers part, a little more and a little more.",
+     "act": "The true words stand on the screen and he does not dare to see the answer, so he claps a hand over his glasses; two fingers part, a little more and a little more.",
      "camera": "very close, from the front",
      "hero": false,
      "figures": [
       "YOU"
      ]
-    },
-    {
-     "seconds": 1.6,
-     "start": "Closer on the little gold curtain on the phone screen, light coming out behind it.",
-     "end": "The curtain is gone in a bright white flash and the picture has jolted upward.",
-     "act": "A look through two fingers is a look, so the photo is sent and the window behind the curtain jumps open in white light.",
-     "camera": "shake, one jolt",
-     "hero": false,
-     "figures": [],
-     "same": 5,
-     "take": "picture",
-     "near": "the gold curtain",
-     "by_code": "the curtain is wiped away in a white flash",
-     "effect": "into white"
     }
    ],
    "sound": {
@@ -417,21 +316,31 @@
     "silence": 0,
     "hits": [
      {
-      "what": "message_ping",
-      "shot": 2,
-      "at": 0.3
+      "what": "keyboard",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "gulp",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 2.6
      }
     ]
    },
-   "question": "What will his brother do?",
-   "because": "BECAUSE the window with the answer is open now",
+   "question": "How will he take it?",
+   "because": "BECAUSE after forty clever tries only the true words are left",
    "carry": {
-    "kind": "figure",
-    "what": "young man"
+    "kind": "object",
+    "what": "phone"
    }
   },
   {
-   "feeling": "waiting",
+   "feeling": "ashamed",
    "place": "KITCHEN",
    "figures": [
     "BROTHER"
@@ -439,22 +348,22 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "soft",
-     "say": "Your brother looks at it. He doesn't smile."
+     "tone": "low",
+     "say": "He covers his face. Turns off the light."
     },
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "He puts it down. Turns off the light.",
+     "tone": "quiet",
+     "say": "So you send nothing.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
-     "start": "A small round window fills the picture: the brother at a kitchen table far away, phone in both hands, a fork forgotten in the air, eyes wide.",
-     "end": "The fork has sunk to the plate, his mouth has closed and he looks at the phone without a smile.",
-     "act": "He sees the old photo, so the fork sinks to the plate, his mouth closes, and he does not smile.",
+     "seconds": 3.0,
+     "start": "A round window fills the picture: the brother at his kitchen table, phone in both hands, mouth open, eyes wide, his plate before him.",
+     "end": "The kitchen is dark; only the edge of his curls and one hand over his face can be seen.",
+     "act": "He reads the three words, so his mouth closes and he lays one hand over his whole face; with the other he reaches up and pulls the lamp's cord, and the kitchen goes dark.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
@@ -462,18 +371,17 @@
      ]
     },
     {
-     "seconds": 2.8,
-     "start": "Closer on the brother at his kitchen table, the phone in his hand, his face still.",
-     "end": "The kitchen is dark, the chair is empty and the phone lies face down beside the plate.",
-     "act": "He lays the phone face down beside the plate, gets up and switches off the lamp, so the kitchen goes dark.",
-     "camera": "from the front, still",
+     "seconds": 1.8,
+     "start": "Closer on the bubble with the old photo and the red word UNSENT under it.",
+     "end": "The picture has moved close to the two small boys, and UNSENT still stands under them.",
+     "act": "He sends nothing, so the picture only moves close to the old photo that nobody will get.",
+     "camera": "slow push",
      "hero": false,
-     "figures": [
-      "BROTHER"
-     ],
-     "same": 8,
-     "take": "on",
-     "near": "the brother and his plate"
+     "figures": [],
+     "same": 1,
+     "take": "picture",
+     "near": "the old photo in its bubble",
+     "place": "HOME"
     }
    ],
    "sound": {
@@ -488,83 +396,175 @@
      {
       "what": "cutlery",
       "shot": 1,
-      "at": 1.2
-     },
-     {
-      "what": "cup_down",
-      "shot": 2,
       "at": 0.6
      },
      {
-      "what": "chair_creak",
-      "shot": 2,
-      "at": 1.2
+      "what": "light_switch",
+      "shot": 1,
+      "at": 2.2
      },
      {
-      "what": "light_switch",
+      "what": "sigh",
       "shot": 2,
-      "at": 2.2
+      "at": 0.6
      }
     ]
    },
-   "question": "Was that his answer?",
-   "because": "BECAUSE the photo has reached him",
+   "question": "Has he lost his brother for good?",
+   "because": "BECAUSE a face behind a hand looks like a no",
    "carry": {
     "kind": "object",
     "what": "phone"
    }
   },
   {
-   "feeling": "longing",
-   "place": "HOME",
+   "feeling": "moved",
+   "place": "KITCHEN",
    "figures": [
-    "YOU",
-    "GRUBB"
+    "BROTHER"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "Midnight. No answer."
+     "tone": "soft",
+     "say": "Midnight. He's typing to you: I miss you."
     },
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "Three o'clock. It rings! ...It's your boss.",
+     "say": "And he deletes it!",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 1.8,
-     "start": "Closer on the young man's one wide eye between two fingers, the blue phone light on his face, the room dark.",
-     "end": "The picture is nearer to the eye, and the eye is wet.",
-     "act": "No answer comes, so the picture moves slowly closer to the one open eye.",
-     "camera": "slow push",
+     "seconds": 3.0,
+     "start": "The round window again: the lamp is on once more, the brother at his kitchen table, phone in both hands, eyes wide on it, the plate untouched.",
+     "end": "His thumbs have stopped and one thumb hangs over the screen.",
+     "act": "He types slowly with both thumbs, stops, reads what he has written and holds one thumb over it, shaking.",
+     "camera": "still",
      "hero": false,
      "figures": [
-      "YOU"
+      "BROTHER"
      ],
      "same": 6,
-     "take": "picture",
-     "near": "his one eye between the fingers",
-     "light": "night"
+     "written": {
+      "words": "I miss you",
+      "how": "typed"
+     }
     },
     {
+     "seconds": 1.8,
+     "start": "The same round window: his thumb hangs over the screen, his eyes on what he has written.",
+     "end": "His thumb has come down and his eyes are shut.",
+     "act": "He does not dare to send it, so his thumb presses the words away and he shuts his eyes.",
+     "camera": "still",
+     "hero": false,
+     "figures": [
+      "BROTHER"
+     ],
+     "same": 8,
+     "take": "on",
+     "written": {
+      "words": "I miss you",
+      "how": "deleted"
+     }
+    }
+   ],
+   "sound": {
+    "room": "the kitchen",
+    "inside_of": "",
+    "heart": [
+     90,
+     110
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "light_switch",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "keyboard",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "keyboard",
+      "shot": 1,
+      "at": 1.3
+     },
+     {
+      "what": "gasp",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "error_beep",
+      "shot": 2,
+      "at": 0.9
+     }
+    ]
+   },
+   "question": "What will he do now?",
+   "because": "BECAUSE he could not sleep on it either",
+   "carry": {
+    "kind": "object",
+    "what": "phone"
+   }
+  },
+  {
+   "feeling": "brave",
+   "place": "STREET",
+   "figures": [
+    "YOU",
+    "BISCUIT",
+    "BROTHER"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "Three years. Three streets. You run!"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "You knock. He jumps.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
      "seconds": 2.6,
-     "start": "Night on the sofa: the phone rings in the young man's outstretched hand, and on its whole screen shouts the boss's face.",
-     "end": "The shouting boss fills the picture and the hand with the phone shakes.",
-     "act": "It rings at last and he snatches it up, but it is only the boss, so the phone shakes in his hand and shouts at him.",
-     "camera": "shake, one jolt",
+     "start": "The narrow old street at night, seen from low in front: the young man runs straight at us over the wet cobbles, one brown shoe, one soaked ORANGE sock, his cardigan flying, the glowing phone in his fist; Biscuit races beside him, both ears up.",
+     "end": "He is so near that his fist with the glowing phone fills the picture.",
+     "act": "No word will do, so the young man runs himself: he comes straight at us, water jumps from the cobbles, and he shoots past with the dog at his heels.",
+     "camera": "low, from the front",
      "hero": false,
      "figures": [
       "YOU",
-      "GRUBB"
+      "BISCUIT"
+     ]
+    },
+    {
+     "seconds": 1.6,
+     "start": "On the glowing phone in his fist, in the round window: the brother at his kitchen table jerks his head up, eyes wide, mouth open.",
+     "end": "The picture has jolted with the knocks and he stares past us at the door.",
+     "act": "The knocks at his door shake the very window in which we see him, so the picture jolts three times.",
+     "camera": "shake, three jolts",
+     "hero": false,
+     "figures": [
+      "BROTHER"
      ],
-     "same": 2,
+     "same": 6,
      "take": "picture",
-     "near": "the ringing phone with the boss's face",
-     "light": "night"
+     "near": "the brother's startled face",
+     "place": "KITCHEN"
     }
    ],
    "sound": {
@@ -573,23 +573,38 @@
     "heart": [],
     "event": "",
     "breath": "",
-    "music": "out",
+    "music": "bed",
     "silence": 0,
     "hits": [
      {
-      "what": "phone_ring_old",
-      "shot": 2,
-      "at": 0.9
+      "what": "run_off",
+      "shot": 1,
+      "at": 0.0
      },
      {
-      "what": "boss_roar",
+      "what": "puddle_step",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "puddle_step",
+      "shot": 1,
+      "at": 1.3
+     },
+     {
+      "what": "door_knock",
       "shot": 2,
-      "at": 1.7
+      "at": 0.1
+     },
+     {
+      "what": "gasp",
+      "shot": 2,
+      "at": 0.7
      }
     ]
    },
-   "question": "Has he lost his brother for good?",
-   "because": "BECAUSE his brother put the phone down and answered nothing",
+   "question": "Will he dare to knock?",
+   "because": "BECAUSE a deleted word can still be answered on foot",
    "carry": {
     "kind": "object",
     "what": "phone"
@@ -604,19 +619,30 @@
    ],
    "lines": [
     {
+     "who": "YOU",
+     "tone": "breathless",
+     "say": "I miss you too."
+    },
+    {
      "who": "BROTHER",
-     "tone": "warm",
-     "say": "Hello.",
+     "tone": "surprised",
+     "say": "But... I never sent it!",
      "shot": 2
+    },
+    {
+     "who": "YOU",
+     "tone": "warm",
+     "say": "I know.",
+     "shot": 3
     }
    ],
    "shots": [
     {
-     "seconds": 2.2,
-     "start": "The front door open on a grey morning street: the brother stands on the step, unshaven, a travel bag on his shoulder, the same black curls, a crooked grin; before him in the hall the young man, both arms coming up.",
-     "end": "He has let the bag slide down from his shoulder onto the step.",
-     "act": "Instead of an answer he came himself; the door is open, he lets the bag slide down from his shoulder and the young man's arms come up.",
-     "camera": "from the front, near, whole figure",
+     "seconds": 1.7,
+     "start": "The door of the small old house stands open at night, warm light in the hall: the brother in the doorway, his phone in his hand, eyes wide, mouth open; before him on the step the young man, soaked and out of breath, one ORANGE sock dripping, his own phone in his fist, a crooked smile.",
+     "end": "The young man has got it out, his chest still heaving, and the brother stares at him.",
+     "act": "The young man is out of breath, so he says it before he can be afraid of it.",
+     "camera": "from the side, near, whole figure",
      "hero": false,
      "figures": [
       "BROTHER",
@@ -624,25 +650,25 @@
      ]
     },
     {
-     "seconds": 1.8,
-     "start": "Closer on the brother's face in the open door, unshaven, eyes wet, crooked grin.",
-     "end": "The picture is nearer to his face and his grin is the same.",
-     "act": "He says the one word that was never sent, so the picture moves slowly closer to him.",
-     "camera": "slow push",
+     "seconds": 2.0,
+     "start": "Closer on the brother in the doorway, his phone in his hand, his eyes on the young man.",
+     "end": "The brother has looked from his phone to the young man and his mouth trembles into a grin.",
+     "act": "The brother looks at his own phone, at the young man, at the phone again, and a crooked grin comes.",
+     "camera": "close, from the front",
      "hero": false,
      "figures": [
       "BROTHER"
      ],
      "same": 12,
-     "take": "picture",
+     "take": "on",
      "near": "the brother's face"
     },
     {
-     "seconds": 2.6,
-     "start": "The two brothers on the doorstep, arms wide, one step from each other, the travel bag on the floor.",
-     "end": "They hold each other, one arm round the other's neck, just as the two small boys in the old photo, and the phone has dropped onto the doormat.",
-     "act": "They fall into each other's arms and each throws one arm round the other's neck, as in the old photo; the phone drops onto the mat and nobody looks at it.",
-     "camera": "from the front, near",
+     "seconds": 1.9,
+     "start": "The two brothers in the open door, one step from each other.",
+     "end": "They hold each other, each with one arm round the other's neck, just like the two small boys in the old photo, and both phones lie on the doormat.",
+     "act": "The young man says it, so his brother lets the phone drop and pulls him in; each throws one arm round the other's neck, exactly as in the old photo.",
+     "camera": "from the side, near",
      "hero": false,
      "figures": [
       "BROTHER",
@@ -653,48 +679,38 @@
     }
    ],
    "sound": {
-    "room": "the street",
+    "room": "the night street",
     "inside_of": "",
     "heart": [],
     "event": "",
     "breath": "",
     "music": "bed",
-    "silence": 2,
+    "silence": 1,
     "hits": [
      {
-      "what": "knock",
+      "what": "door_creak",
       "shot": 1,
       "at": 0.0
      },
      {
-      "what": "breath_in",
+      "what": "panting",
       "shot": 1,
-      "at": 1.2
-     },
-     {
-      "what": "thud_soft",
-      "shot": 1,
-      "at": 1.8
+      "at": 0.3
      },
      {
       "what": "hug_cloth",
       "shot": 3,
-      "at": 0.5
-     },
-     {
-      "what": "thud_soft",
-      "shot": 3,
-      "at": 1.0
+      "at": 0.6
      },
      {
       "what": "laugh_short",
       "shot": 3,
-      "at": 1.5
+      "at": 1.2
      }
     ]
    },
-   "question": "Whom would you send the old photo?",
-   "because": "BECAUSE his brother had turned off the light and left at once",
+   "question": "What did I never send?",
+   "because": "BECAUSE he saw the words that were never sent",
    "carry": {
     "kind": "object",
     "what": "phone"
@@ -705,7 +721,7 @@
  "thumb": {
   "shot": 1,
   "words": "UNSENT",
-  "thing": "the boss's purple face on the phone and the red word above it",
+  "thing": "the brother's face in the round window and the red word above it",
   "crop": {
    "x": 0.5,
    "y": 0.5,
@@ -713,7 +729,7 @@
   }
  },
  "other_sock": {
-  "shot": 2,
+  "shot": 3,
   "where": "its toe looking out from under the sofa"
  }
 }
