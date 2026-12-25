@@ -84,6 +84,7 @@ def test_b_no_pause_without_a_claimed_credit_and_not_for_a_model_fault(jan):
 
 
 def test_a_his_claim_tap_sets_the_credit_and_nothing_else_does(jan):
+    jan("GOOGLE_CREDIT_CARD_FROM", "2027-01-01")      # item 1414: it ships as never
     assert FIN.google_card(dt.datetime(2026, 12, 20, 6, 0, tzinfo=dt.timezone.utc)) == ""       # before January: no card
     aid = FIN.google_card(NOW); assert aid and FIN.google_card(NOW) == ""                       # once
     row = _card("google_credit")[0]
