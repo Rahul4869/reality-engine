@@ -5,9 +5,9 @@ from whatifs import storystage as G
 
 W, H = 1080, 1920
 
-@pytest.fixture(scope="module")
-def cuts(tmp_path_factory):
-    d = tmp_path_factory.mktemp("cuts"); out = {}
+@pytest.fixture
+def cuts(tmp_path):
+    d = tmp_path / "cuts"; d.mkdir(); out = {}
     def save(i, a): cv2.imwrite(str(d / f"{i}.png"), a); out[i] = str(d / f"{i}.png")
     man = np.zeros((400, 200, 4), np.uint8); cv2.ellipse(man, (100, 70), (60, 65), 0, 0, 360, (90, 150, 230, 255), -1); cv2.rectangle(man, (60, 130), (140, 395), (60, 120, 40, 255), -1); save("MAN", man)
     two = man.copy(); cv2.circle(two, (100, 95), 20, (0, 0, 0, 255), -1); save("MAN2", two)
@@ -255,8 +255,8 @@ def test_random_papers_never_raise(cuts):
 
 
 # ---- time and memory, measured on GitHub's free machine
-@pytest.mark.skipif("1" not in (os.environ.get("FILMSIZE"), os.environ.get("WI_NO_SKIPS")), reason="long: online only")
 def test_a_long_shot_with_four_pieces_takes_under_a_minute(cuts, tmp_path):
+    if "1" not in (os.environ.get("FILMSIZE"), os.environ.get("WI_NO_SKIPS")): pytest.skip("long: online only")
     import time, warnings
     big = {i: str(tmp_path / f"{i}.png") for i in cuts}
     for i in cuts: a = cv2.imread(cuts[i], -1); k = (400 if i == "COIN" else 2200) / a.shape[0]; b = cv2.resize(a, None, fx=k, fy=k); b[..., :3] = np.clip(b[..., :3].astype(int) + np.random.default_rng(1).integers(-20, 20, b.shape[:2] + (3,)), 0, 255); cv2.imwrite(big[i], b)
