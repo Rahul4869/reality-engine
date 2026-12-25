@@ -165,3 +165,30 @@ def judge(got, ask, episode=None):
         except (TypeError, ValueError): return 0.0
     stand = [(n, v) for n, v in said.items() if all(_yes(v.get(q)) for q in ASKED)]
     return [got[n - 1] for n, v in sorted(stand, key=lambda x: (-best(x[1]), x[0]))]
+
+
+# ------------------------------------------------------------------ part 4: the taken titles
+TAKEN = 3                       # so many films found for the title in double quotes: it is taken
+SEARCHES = 6                    # never more searches a round (each is YouTube's search: 100 quota units, and 1 for the counts)
+
+
+def untaken(stand, views=None, waiting=None):
+    """The ideas to keep, best first, until WAIT wait: a search of the title in double quotes (demand._views_for) finds fewer than TAKEN films. A search that raises
+    = not checked: that idea is not kept this time. At most SEARCHES searches."""
+    from whatifs import demand as DM
+    from whatifs.core import log, scrub
+    views = views or DM._views_for; have = len(ideas("waiting")) if waiting is None else waiting; out, n = [], 0
+    for i in stand:
+        if have + len(out) >= WAIT or n >= SEARCHES: break
+        n += 1
+        try: found = views('"' + i["title"] + '"')
+        except Exception as e: log(f"comic ideas: a title was not searched ({scrub(e)[:80]}) - that idea waits for another round", "WARN"); continue
+        if len(found or []) >= TAKEN: log(f"comic ideas: a title is taken ({len(found)} films)"); continue
+        out.append(i)
+    return out
+
+
+def file_ideas(got, now=None):
+    """Each idea as a row of kind IDEA, state "waiting"."""
+    from whatifs import setplan as SPL
+    for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS}, state="waiting")))

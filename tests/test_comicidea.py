@@ -185,3 +185,32 @@ def test_ideas_are_made_only_while_fewer_than_three_wait():
     assert CI.needed()
     for n in range(3): kept_idea("waiting", title=f"What If You Waited {n}")
     assert not CI.needed()
+
+
+# ------------------------------------------------------------------ part 4: the taken titles
+def test_a_title_with_three_films_is_taken_and_a_search_that_raises_keeps_nothing():
+    got = [idea(title=f"What If You Odd Thing {n}") for n in range(1, 5)]
+    asked = []
+    def views(q):
+        asked.append(q)
+        if q.endswith(' 2"'): return [10, 20, 30]           # three films: taken
+        if q.endswith(' 3"'): raise RuntimeError("quota kept")
+        return [5, 6]                                        # two films: free
+    kept = CI.untaken(got, views)
+    assert [i["title"] for i in kept] == [got[0]["title"], got[3]["title"]] and asked == ['"' + i["title"] + '"' for i in got], (kept, asked)
+
+
+def test_never_more_than_six_searches_and_none_once_three_wait():
+    got = [idea(title=f"What If You Odd Thing {n}") for n in range(1, 10)]
+    asked = []
+    kept = CI.untaken(got, lambda q: asked.append(q) or [1, 2, 3])
+    assert kept == [] and len(asked) == 6, asked
+    asked.clear(); kept = CI.untaken(got, lambda q: asked.append(q) or [])
+    assert len(kept) == 3 and len(asked) == 3                # three wait: no fourth search
+    asked.clear(); assert CI.untaken(got, lambda q: asked.append(q) or [], waiting=2) == got[:1] and len(asked) == 1
+
+
+def test_a_kept_idea_waits_on_tab_stories_with_the_closed_words():
+    CI.file_ideas([idea()], NOW)
+    rows = [r for r in core.store().rows("Stories") if r.get("kind") == CI.IDEA]
+    assert len(rows) == 1 and json.loads(rows[0]["json"]) == dict(idea(), state="waiting") and CI.ideas("waiting") == [dict(idea(), state="waiting")]
