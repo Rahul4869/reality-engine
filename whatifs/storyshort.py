@@ -1408,7 +1408,7 @@ def _rejudge(t, FIN):
         rid = f"{REJUDGE} {len(rows(REJUDGE)) + 1}"; d = {"films": ten, "stories": waiting, "asked": [], "said": {}, "weak": None, "tried": [], "replaced": [], "done": False}
         store().append(TAB, [{"ts": iso(t), "kind": REJUDGE, "id": rid, "short_id": "", "title": "the shelf judged once more", "note": "the ten films: " + ", ".join(ten), "json": json.dumps(d, separators=(",", ":"))}])      # before anything is paid
         log(f"story road: {REJUDGE_FILMS} films have numbers, the {len(waiting)} stories that wait on the shelf are judged once more with what they taught ({rid})")
-        open_ = next((r, x) for r, x in _rounds() if str(r.get("id")) == rid)
+        open_ = ({"id": rid}, d)      # not read back: a Sheet keeps a tab it read for some seconds
     row, d = open_; rid = str(row["id"]); save = lambda: store().update_where(TAB, {"kind": REJUDGE, "id": rid}, {"json": json.dumps(d, separators=(",", ":"))}); est = S("STORY_AHEAD_EST_INR", float)
     told = _told_ids(); lies = {st["id"]: st for st in shelf(t) if _waits(st, told)}; taught = came_back(t); n = [0]; out = {"round": rid, "why": ""}
     others = lambda st: [q for q in past() if q.get("id") != st["id"]]
