@@ -100,7 +100,7 @@ def test_a_figure_refused_at_its_second_picture_is_refused_itself_and_never_trie
     assert P.refused(st, words(st, "CALM"), "the line was busy", ["BOSS"]) is None and P.refused(st, words(st, "CALM"), [{"say": "six fingers"}], ["BOSS"]) is None
 
 def test_a_refusal_is_told_apart_from_a_failure():
-    assert SK.DECLINES.search("could not be generated due to interests of third-party content providers") and SK.DECLINES.search("IMAGE_SAFETY") and not SK.DECLINES.search("the server is busy, try later") and SK.declined("pic_google: declined: x") and not SK.declined("Google answered 500") and issubclass(sellers.Declined, RuntimeError)
+    assert SK._declines("could not be generated due to interests of third-party content providers") and SK._declines("IMAGE_SAFETY") and not SK._declines("the server is busy, try later") and SK.declined("pic_google: declined: x") and not SK.declined("Google answered 500") and issubclass(sellers.Declined, RuntimeError)
 
 
 @pytest.mark.parametrize("state, why, kind, booked", [("failed", "declined (400): interests of third-party content providers", sellers.Declined, False), ("unsettled", "declined: IMAGE_SAFETY", sellers.Declined, True), ("unsettled", "the answer holds no file that could be fetched", sellers.Unsettled, True)])
