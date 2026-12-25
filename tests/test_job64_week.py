@@ -15,11 +15,11 @@ def test_the_week_names_its_public_films_newest_first_with_their_views(monkeypat
     short("SHC", "UPLOAD_WAITING (one film a day)", now - D, title="Film SHC")                 # finished, not public: never named as one of the week's films
     short("SHE", "POSTED", now - 20 * D, posted=now - 9 * D, title="Film SHE")                 # public, but last week
     short("SHG", "POSTED", now - 2 * D, posted=now - D, title="Film SHG"); st.append("HD_Wait", [{"vid": "ySHG", "kind": "short", "uploaded": z(now - D), "state": "WAITING"}])      # uploaded, kept private by the gate
-    st.append("Episodes", [{"episode_id": "EP9", "title": "Reality on Trial: the Moon", "slot_et": z(now - 3 * D - H), "status": "LIVE", "yt_id": "yEP9"},
+    st.append("Episodes", [{"episode_id": "EP9", "title": "The Moon, a long film", "slot_et": z(now - 3 * D - H), "status": "LIVE", "yt_id": "yEP9"},
                            {"episode_id": "EP8", "title": "A film that failed", "slot_et": z(now - D), "status": "FAILED", "yt_id": ""}])
     st.append("Analytics", [{"episode_id": "EP9", "yt_id": "yEP9", "pulled": z(now - D), "views": "4321"}])
     assert NT.digest(force=True)
-    assert week(box[-1]) == "The last bus home (views not read yet), Reality on Trial: the Moon (4,321 views), What if socks &lt;could> talk? (1,250 views)", week(box[-1])
+    assert week(box[-1]) == "The last bus home (views not read yet), The Moon, a long film (4,321 views), What if socks &lt;could> talk? (1,250 views)", week(box[-1])
 
 
 def test_more_than_six_end_with_and_n_more(monkeypatch):
