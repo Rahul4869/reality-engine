@@ -63,6 +63,18 @@ def _new_faults(r, who):
                 if b.get("pose") is not None and b["pose"] not in POSE_NAMES: out.append(f"a beat's pose {b['pose']!r} is not a pose")
                 if b.get("face") is not None and b["face"] not in FACE_NAMES: out.append(f"a beat's face {b['face']!r} is not a face")
                 if b.get("look") is not None and b["look"] not in LOOKS: out.append(f"a beat's look {b['look']!r} is not left, right, you or null")
+    ps = r.get("props")
+    if ps is not None:
+        if not isinstance(ps, list) or len(ps) > PROPS_MOST: out.append(f"props are no list of 0 to {PROPS_MOST}")
+        else:
+            for q in ps:
+                if not isinstance(q, dict) or not str(q.get("what") or "").strip(): out.append("a prop names nothing"); continue
+                if not (_xy(q.get("at")) and all(0.0 <= v <= 1.0 for v in q["at"])): out.append(f"the prop {q['what']} stands at {q.get('at')!r}, outside the frame")
+                sc = q.get("scale", 1.0)
+                if not isinstance(sc, (int, float)) or isinstance(sc, bool) or not 0 < sc <= 3: out.append(f"the prop {q['what']} has no scale above 0")
+                if not isinstance(q.get("keep", False), bool): out.append(f"the prop {q['what']} has a keep that is neither true nor false")
+    for p in who:
+        if isinstance(p, dict) and p.get("to") is not None and not (_xy(p["to"]) and all(0.0 <= v <= 1.0 for v in p["to"])): out.append(f"{p.get('person')} goes to {p['to']!r}, outside the frame")
     th = r.get("thing")
     if isinstance(th, dict) and th.get("path") is not None:
         ps = th["path"]
@@ -75,6 +87,35 @@ def _new_faults(r, who):
                 last = q["at"]
                 if not str(q.get("state") or "").strip(): out.append("a key of the thing's path names no state")
                 if q.get("motion") not in THING_MOTIONS: out.append(f"a key's motion {q.get('motion')!r} is not one of {', '.join(THING_MOTIONS)}")
+    return out
+
+PROPS_MOST = 2
+
+def _name(what):
+    """The plain name of a thing or prop: "things/note_open.png" -> "note"."""
+    import os
+    b = os.path.splitext(os.path.basename(str(what or "")))[0].lower(); return re.split(r"[_\s]+", b.strip())[0] if b.strip() else ""
+
+def kept(rows):
+    """The names of the objects that carry the idea: every prop marked "keep" in any row."""
+    return sorted({_name(q.get("what")) for r in rows if isinstance(r, dict) for q in (r.get("props") or []) if isinstance(q, dict) and q.get("keep") is True and _name(q.get("what"))})
+
+def _said(r, clock):
+    """The words of a row's line (by the clock) and its "wants", lower case."""
+    ln = (clock.get("lines") or [])[r["line"]] if _int(r.get("line")) and 0 <= r["line"] < len(clock.get("lines") or []) else None
+    ws = clock.get("words") or []; line = " ".join(str(w.get("w") or "") for w in ws[int(ln["first"]):int(ln["last"]) + 1]) if ln else ""
+    return f"{line} {r.get('wants') or ''}".lower()
+
+def kept_faults(rows, clock):
+    """[(row, why)] of each row whose line or "wants" names an object that carries the idea while it is not in the picture (no prop, no thing of that name; a picture row: not in its draw)."""
+    out = []
+    for name in kept(rows):
+        pat = re.compile(rf"\b{re.escape(name)}s?\b")
+        for i, r in enumerate(rows):
+            if not isinstance(r, dict) or not pat.search(_said(r, clock)): continue
+            here = {_name(q.get("what")) for q in r.get("props") or [] if isinstance(q, dict)} | ({_name((r.get("thing") or {}).get("what"))} if isinstance(r.get("thing"), dict) else set())
+            if r.get("kind") == "picture": here |= {name} if pat.search(str(r.get("draw") or "").lower()) else set()
+            if name not in here: out.append((i, f"the line or wants names the {name}, the object that carries the idea, and it is not in the picture"))
     return out
 
 def check(rows, clock):
@@ -115,6 +156,7 @@ def check(rows, clock):
         if s and known is not None and s not in known: say(i, at, f"sound {s!r}: the library has no recording of that name")
         if "words" in r and not isinstance(r["words"], str): say(i, at, "missing: words are no text")
         if who and r.get("kind") not in FREE_OF_WANTS and not str(r.get("wants") or "").strip(): say(i, at, "missing: wants (what somebody in the picture wants or fears right now)")
+    for i, why in kept_faults(rows, clock): say(i, starts[i] if starts[i] is not None else 0.0, why)
     total = end(clock); timed = [(i, t) for i, t in enumerate(starts) if t is not None]
     for (i, a), (j, b) in zip(timed, timed[1:]):
         if b <= a: say(j, b, f"rows out of order: it starts at or before row {i} ({a:.2f} s)")
@@ -626,6 +668,22 @@ class Stage:
 
     def motion(self, kind, tau, dur): return thing_motion(kind, tau, dur)
 
+    def props(self, dst, C, r, k, tau, dur):
+        """The row's props (Job 80), each on its place at its scale, through the camera: a paper or sign with "text" writes itself letter by letter as the row's line is spoken."""
+        for q in (r.get("props") or [])[:PROPS_MOST]:
+            if not isinstance(q, dict) or not _xy(q.get("at")): continue
+            spr = self.thing_sprite(str(q.get("what") or ""), r["light"], max(8, int(round(320 * float(q.get("scale") or 1.0)))))
+            txt = str(q.get("text") or "").strip()
+            if txt:
+                n = int(round(len(txt) * self.spoken(r, k, tau)))
+                if n: spr = self.labelled(spr, txt[:n])
+            h, w = spr.shape[:2]; _lay(dst, spr, _then(C, _aff(at=(w / 2, h - 1), to=(float(q["at"][0]) * W, float(q["at"][1]) * H))))
+
+    def spoken(self, r, k, tau):
+        """The share (0 to 1) of the words of row k's line that have begun by its second tau."""
+        ln = (self.clock.get("lines") or [])[int(r["line"])]; ws = (self.clock.get("words") or [])[int(ln["first"]):int(ln["last"]) + 1]; t = self.starts[k] / self.fps + tau
+        return sum(1 for w in ws if float(w["t0"]) <= t) / len(ws) if ws else 1.0
+
     def state_sprite(self, what, state, light, h):
         """The picture of a thing in one of its states: things/<what>_<state>.png in the library folder (else its plain picture, noted once)."""
         import os
@@ -820,6 +878,7 @@ class Stage:
         dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self._backC = None
         {"pair": self.k_pair, "face": self.k_face, "hand": self.k_hand, "crowd": self.k_crowd, "walk": self.k_walk, "map": self.k_map, "count": self.k_count, "split": self.k_split,
          "word": self.k_word, "sign": self.k_sign, "thought": self.k_thought, "picture": self.k_picture}[r["kind"]](dst, C, r, k, tq, tauq, tau, dur)
+        if r.get("props") and r["kind"] != "picture": self.props(dst, C, r, k, tau, dur)
         if r["kind"] in ("pair", "hand", "crowd", "walk", "split", "thought"): self.front(r, dst)
         if r["kind"] not in ("word", "sign", "count"): self.words(dst, r, tau)
         self.border(dst, nq)

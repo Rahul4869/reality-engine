@@ -190,14 +190,14 @@ import json, os
 
 LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
 DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": its call goes by the Board's own Google chain, whose only model is Gemini Pro (the same model price() reads)
-SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people")
+SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people", "carrier")      # Job 80: the carrier, the one object that carries the idea
 SCENES, PEOPLE = (9, 12), (3, 4)
 JOINS = ("BUT", "SO")
 AGREE = 0.34                    # two tellings of a rule (or of the loss) are the same when a third of the telling words of the shorter one are in the other
 WINDOW_S = 20.0                 # the windows the weak pass and the readers look at
 WEAK = (3, 6)                   # so many of the worst windows are written again
 LINE = {"say": "", "who": "", "place": "", "new": False, "joke": 0, "hurt": False, "fact": False, "source": "", "danger": False, "plant": "", "pay": "",
-        "ask": False, "answer": False, "face": "calm", "tone": "", "name": []}
+        "ask": False, "answer": False, "face": "calm", "tone": "", "name": [], "strike": False}      # Job 80: strike = the idea strikes here (the rule hits its maker, the count changes, the wish turns)
 ONLY_JSON = "Answer ONLY with the JSON asked, nothing before or after it."
 AGAIN = "\n\nYOUR LAST REPLY COULD NOT BE USED ({why}). Answer once more, ONLY with the JSON asked, every field filled."
 
@@ -256,6 +256,7 @@ def read_spine(d):
     miss = [k for k in SPINE_KEYS if k not in d]
     if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
     for k in ("want", "secret", "rule", "bill", "first", "last"): _text(d[k], k)
+    d["carrier"] = carrier_of(d["carrier"])
     _text((d["reasons"] or {}).get("funny"), "the funny reason"); _text(d["reasons"].get("true"), "the true reason")
     sc = d["scenes"]
     if not isinstance(sc, list) or not SCENES[0] <= len(sc) <= SCENES[1]: raise ValueError(f"{len(sc) if isinstance(sc, list) else 0} scenes, not {SCENES[0]} to {SCENES[1]}")
@@ -272,6 +273,13 @@ def read_spine(d):
     if not isinstance(pp, list) or not PEOPLE[0] <= len(pp) <= PEOPLE[1]: raise ValueError(f"{len(pp) if isinstance(pp, list) else 0} people, not {PEOPLE[0]} to {PEOPLE[1]}")
     for p in pp: _text(p.get("name"), "a name"); _text(p.get("thing"), f"{p.get('name')}'s thing"); _text(p.get("lack"), f"{p.get('name')}'s lack")
     return d
+
+
+def carrier_of(v):
+    """The object that carries the idea as one plain word a picture can show (a note, a number, a list, the thing wished for): the first word of letters of the text."""
+    m = re.search(r"[A-Za-z][A-Za-z-]+", str(v or ""))
+    if not m: raise ValueError("the carrier is empty: name the one object that carries the idea")
+    return m.group(0).lower()
 
 
 def tell(spine):
@@ -309,7 +317,7 @@ def read_line(d):
     l = dict(LINE, **{k: d[k] for k in LINE if k in d}); l["say"] = _text(l["say"], "a line"); l["place"] = _text(l["place"], "a line's place")
     l["joke"] = _int(l["joke"])
     if l["joke"] not in (0, *JOKE_KINDS): raise ValueError(f"joke kind {l['joke']}")
-    for k in ("new", "hurt", "fact", "danger", "ask", "answer"): l[k] = bool(l[k]) and str(l[k]).lower() not in ("false", "0", "no")
+    for k in ("new", "hurt", "fact", "danger", "ask", "answer", "strike"): l[k] = bool(l[k]) and str(l[k]).lower() not in ("false", "0", "no")
     for k in ("who", "source", "plant", "pay", "face", "tone"): l[k] = " ".join(str(l[k] or "").split())
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
     return l
@@ -378,7 +386,8 @@ SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answ
  "bill": "the bill that comes out of the power's own logic: what it takes from the hero", "reasons": {"funny": "the first reason, the funny one", "true": "the later, deeper, true one"},
  "scenes": [{"what": "one or two sentences", "join": "BUT or SO (the first scene: empty)", "has": {"name": "what this person has after the scene"}}],
  "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
- "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)", "people": [{"name": "", "thing": "the one thing this person has", "lack": "the one thing this person lacks"}]}
+ "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)", "people": [{"name": "", "thing": "the one thing this person has", "lack": "the one thing this person lacks"}],
+ "carrier": "ONE plain word: the object that carries the idea and that a picture can show (a note with the rule on it, a number, a list, the thing wished for)"}
 9 to 12 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid."""
 STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
@@ -388,7 +397,8 @@ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). A
 {{"lines": [{{"say": "at most 14 words", "who": "the person speaking, empty for the narrator", "place": "one word", "new": true if something new happens, "joke": 0 or the joke kind 1-4,
   "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
   "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
-  "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice", "name": ["names said in the line"]}}],
+  "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice", "name": ["names said in the line"],
+  "strike": true where the idea STRIKES (the rule hits its maker, the count changes, the wish turns)}}],
  "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
 Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed.
 8 to 12 chapters in the whole film. In act 3, the last 12 seconds speak into the next film: write NEXT_FILM where its name goes."""
@@ -495,7 +505,8 @@ WORDS = {"kind": ("pair","face","hand","crowd","walk","map","count","split","wor
          "move": ("walk","run","turn","point","grab","lift","throw","fall","jump","hug","shiver","laugh","hide","freeze","sneak","panic","celebrate"),
          "camera": ("snap","whip","follow","pull","jolt","drift"),
          "motion": ("still","comes","goes","flies","drops","leans","nods","hops","shakes","becomes","blows","bursts","drains","covers")}
-POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate")
+POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate",
+         "walk3", "walk4", "sneak2", "run2", "windup", "hit")      # Job 80: comicfig.POSES
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 MOUTHS = ("shut", "half", "open")
 ROW_KEYS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # "word" may be absent: 0
@@ -544,6 +555,8 @@ def _row_faults(r, lines, people):
         w = r.get("wants")
         if not isinstance(w, str) or not WANTS[0] <= len(w.split()) <= WANTS[1] or not WANT_WORDS.search(w):
             F.append(f"wants {w!r} does not say in {WANTS[0]} to {WANTS[1]} words what somebody wants or fears now (want, must, needs, hopes, fears, tries, dreads, before, unless, so that ...)")
+    from whatifs import comicshots as CS
+    F += CS._new_faults(r, r["who"] if isinstance(r["who"], list) else [])      # Job 80: beats, a person's "to", props, a thing's path: comicshots holds their interface
     d = r.get("draw", "")
     if not isinstance(d, str): F.append("draw must be text")
     elif r["kind"] == "picture":
@@ -645,7 +658,37 @@ def shots_step(lines, spine, purse, ask, book):
             i = r.get("line") if isinstance(r, dict) and isinstance(r.get("line"), int) and 0 <= r["line"] < n else 0; w = r.get("word") if isinstance(r.get("word"), int) else 0
             r = stand_in(i, w if 0 <= w < len(lines[i]["say"].split()) else 0, lines, r)
         out.append(r)
-    return fill(out, lines)
+    return keep_idea(fill(out, lines), lines, spine)
+
+
+def _names(text, name): return bool(name) and re.search(rf"\b{re.escape(name)}s?\b", str(text or "").lower()) is not None
+
+
+def keep_idea(rows, lines, spine):
+    """Job 80: the object that carries the idea (the spine's carrier) stays in view. It is a prop with "keep": true in the row that shows it first and again in every row of a line
+    where the idea strikes; every other row whose line or "wants" names it shows it too (a prop, "keep" false). A picture row says it in its draw. Code, not the writer, puts it there."""
+    name = carrier_of((spine or {}).get("carrier")) if (spine or {}).get("carrier") else ""
+    if not name: return rows
+    from whatifs import comicshots as CS
+    shows = lambda r: name in {CS._name(q.get("what")) for q in r.get("props") or [] if isinstance(q, dict)} | ({CS._name((r.get("thing") or {}).get("what"))} if isinstance(r.get("thing"), dict) else set())
+    said = lambda r: _names(lines[r["line"]]["say"] if 0 <= _int(r.get("line")) < len(lines) else "", name) or _names(r.get("wants"), name)
+    first = next((i for i, r in enumerate(rows) if shows(r)), None)
+    if first is None: first = next((i for i, r in enumerate(rows) if said(r) and r.get("kind") != "picture"), next((i for i, r in enumerate(rows) if r.get("kind") != "picture"), None))
+    strikes = {i for i, r in enumerate(rows) if 0 <= _int(r.get("line")) < len(lines) and lines[r["line"]].get("strike")}
+    out = []
+    for i, r in enumerate(rows):
+        r = dict(r); keep = i == first or i in strikes
+        if not (keep or said(r)): out.append(r); continue
+        if r.get("kind") == "picture":
+            if not _names(r.get("draw"), name): r["draw"] = f"{str(r.get('draw') or '').rstrip('. ')}, the {name} in plain view".strip(", ")
+            out.append(r); continue
+        props = [dict(q) for q in r.get("props") or [] if isinstance(q, dict)]; mine = next((q for q in props if CS._name(q.get("what")) == name), None)
+        if mine: mine["keep"] = bool(mine.get("keep")) or keep
+        else:
+            th = r.get("thing") if isinstance(r.get("thing"), dict) else {}; at = [0.82, 0.62] if not th or abs(float((th.get("at") or [0, 0])[0]) - 0.82) > 0.15 else [0.18, 0.62]
+            props = props[:1] + [{"what": name, "at": at, "scale": 0.45, "keep": keep}]
+        r["props"] = props; out.append(r)
+    return out
 
 
 def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title=""):

@@ -815,3 +815,31 @@ def test_the_reach_shows_the_windup_then_its_end_pose_and_the_thing_hit_gives_wa
     laid = []; wl = CS._lay; monkeypatch.setattr(CS, "_lay", lambda dst, spr, M: (laid.append(np.float32(M)), wl(dst, spr, M))[1]); h = CS.hit_at(r, 2.0)
     def where(t): laid.clear(); st.thing(np.zeros((CS.H, CS.W, 3), np.uint8), CS._aff(), r, t, 2.0); return laid[-1][:, 2]
     assert np.allclose(where(h), where(h + 0.04), atol=2.0) and where(h + 0.13)[0] > where(h)[0] + 30                               # held (a still thing breathes), then it gives way, away from who hit it
+
+
+# ------------------------------------------------------------------ Job 80 part 6: what carries the idea stays in view
+NOTE = {"what": "note", "at": [0.8, 0.62], "scale": 0.4, "keep": True}
+
+def test_a_paper_whose_kept_note_is_out_of_the_picture_is_reported_and_a_good_one_is_not():
+    c = clock(); c["words"][c["lines"][9]["first"] + 1]["w"] = "notes"; rs = good()
+    rs[2]["props"] = [NOTE]; rs[5]["wants"] = "the man wants the note gone before dawn"
+    bad = faults(rs, c); hit = [f for f in bad if "the note, the object that carries the idea" in f]
+    assert [f.split(" at ")[0] for f in hit] == ["row 5", "row 9"], hit                                    # its wants names it; its line says it
+    rs[5]["props"] = [dict(NOTE, keep=False)]; rs[9]["thing"] = {"what": "note", "at": [0.5, 0.5], "motion": "still"}
+    assert not [f for f in faults(rs, c) if "carries the idea" in f]
+    rs[9] = dict(rs[9], kind="picture", who=[], thing=None, draw="the note pinned to a door"); assert not [f for f in faults(rs, c) if "carries the idea" in f]      # a picture row: in its draw
+
+def test_props_outside_the_interface_are_faults():
+    base = good()
+    for bad, why in (([NOTE] * 3, "0 to 2"), ([dict(NOTE, what="")], "names nothing"), ([dict(NOTE, at=[1.2, 0.5])], "outside the frame"), ([dict(NOTE, scale=0)], "scale"), ([dict(NOTE, keep="yes")], "keep")):
+        rs = copy.deepcopy(base); rs[4]["props"] = bad; assert any(f.startswith("row 4 ") and why in f for f in faults(rs)), (why, faults(rs))
+    rs = copy.deepcopy(base); rs[4]["who"][0]["to"] = [1.3, 0.9]; assert any("goes to" in f for f in faults(rs))
+
+def test_a_prop_is_drawn_where_it_stands_and_a_paper_writes_itself_on_the_spoken_words(fig, tmp_path):
+    c = clock(); pl = places(tmp_path); r = dict(good(3)[1], kind="pair", move="point", camera="drift", thing=None, words="", props=[dict(NOTE, what="paper", text="NO LIES")])
+    st = CS.Stage([good(3)[0], r], pl, c, str(tmp_path), 30); a, b = st.sp[1]; dur = (b - a) / 30
+    plain = CS.Stage([good(3)[0], dict(r, props=[])], pl, c, str(tmp_path), 30)
+    box = lambda im: im[int(0.62 * CS.H) - 140:int(0.62 * CS.H), int(0.8 * CS.W) - 140:int(0.8 * CS.W) + 140]
+    assert diff(box(st.frame(a + 2)), box(plain.frame(a + 2))) > 5                                        # it is there
+    shares = [st.spoken(r, 1, t) for t in (0.0, 0.41, dur - 0.01)]; assert shares[0] < shares[1] < shares[2] == 1.0
+    early, late = st.frame(a + 1), st.frame(b - 1); assert diff(box(early), box(late)) > 2                   # more letters later

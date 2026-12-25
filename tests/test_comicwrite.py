@@ -149,7 +149,7 @@ def spine():
             "reasons": {"funny": "the kettle hates tea bags", "true": "the kettle was his mother's"},
             "scenes": [{"what": f"scene {i} with the kettle", "join": "" if i == 0 else ("BUT" if i % 2 else "SO"), "has": {"man": f"thing {i}"}} for i in range(10)],
             "planted": [{"id": "kettle", "plant": 1, "pay": 9}], "first": "a kettle on a cold stove", "last": "the kettle on a warm stove",
-            "people": [{"name": "man", "thing": "a kettle", "lack": "quiet"}, {"name": "sister", "thing": "a cup", "lack": "trust"}, {"name": "dog", "thing": "a bone", "lack": "a name"}]}
+            "people": [{"name": "man", "thing": "a kettle", "lack": "quiet"}, {"name": "sister", "thing": "a cup", "lack": "trust"}, {"name": "dog", "thing": "a bone", "lack": "a name"}], "carrier": "a note"}
 
 
 class Writer:
@@ -260,7 +260,7 @@ def a_row(line=0, word=0, **kw):
 
 
 def test_the_closed_words_stand_word_for_word_as_in_the_interface():
-    assert CW.WORDS == THE_WORDS and CW.POSES == tuple("stand walk1 walk2 run sit point reach grab lift throw fall jump hug crouch sneak panic celebrate".split())
+    assert CW.WORDS == THE_WORDS and CW.POSES == tuple("stand walk1 walk2 run sit point reach grab lift throw fall jump hug crouch sneak panic celebrate walk3 walk4 sneak2 run2 windup hit".split())
     assert CW.FACES == tuple("calm happy laugh surprised sad angry scared sly blink".split()) and CW.MOUTHS == ("shut", "half", "open")
 
 
@@ -415,3 +415,24 @@ def test_a_row_refused_for_its_wants_is_mended_once_then_stood_in_for(tmp_path):
     w = Wantless(); got = CW.run(IDEA, "E11", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
     assert steps(w).count("reshoot") == 1 and CW.rows_faults(got["rows"], got["lines"]) == []
     assert not any(r.get("wants") == "he walks to the fridge" for r in got["rows"])
+
+
+# ------------------------------------------------------------------ Job 80 part 6: the object that carries the idea stays in view
+def test_the_spine_names_its_carrier_as_one_plain_word_and_without_one_it_is_refused():
+    assert CW.read_spine(spine())["carrier"] == "note" and "carrier" in CW.SPINE and "strike" in CW.WORDS_ASK
+    with pytest.raises(ValueError, match="lacks carrier"): d = spine(); d.pop("carrier"); CW.read_spine(d)
+    with pytest.raises(ValueError, match="carrier is empty"): CW.read_spine(dict(spine(), carrier="  12 "))
+    assert CW.read_line({"say": "the rule hits him", "place": "kitchen", "strike": True})["strike"] is True
+
+def test_code_puts_the_carrier_in_the_first_row_that_shows_it_in_every_strike_and_where_it_is_named():
+    from whatifs import comicshots as CS
+    lines = good(); lines[20]["say"] = "he pins the note on the kettle and waits for it"; lines[90]["strike"] = True; lines[120]["say"] = "the note burns before his eyes now"
+    rows = [a_row(i, thing=None) for i in range(0, 150, 10)] + [a_row(120, 2, kind="picture", who=[], draw="a kitchen at night")]
+    rows[5]["wants"] = "the man wants the note gone before dawn"
+    got = CW.keep_idea(rows, lines, spine()); keep = lambda r: [q for q in r.get("props") or [] if q["what"] == "note"]
+    first = next(i for i, r in enumerate(got) if keep(r))
+    assert got[first]["line"] == 20 and keep(got[first])[0]["keep"] is True                              # the row that shows it first: marked
+    assert keep(got[9]) and keep(got[9])[0]["keep"] is True                                               # line 90: the idea strikes
+    assert keep(got[5]) and keep(got[5])[0]["keep"] is False and keep(got[12]) and "note" in got[-1]["draw"]      # named: in the picture too
+    assert not keep(got[1]) and CW.rows_faults(got, lines, CW.cast(lines, spine())) == []
+    clock = CW.estimate(lines); assert CS.kept_faults(got, clock) == [] and CS.kept_faults(rows[:-1] + [dict(got[2], props=[{"what": "note", "at": [0.5, 0.5], "scale": 0.4, "keep": True}])], clock) != []
