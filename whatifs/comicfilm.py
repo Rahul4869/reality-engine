@@ -153,6 +153,8 @@ def _sent(p, what):
     """A paid call goes out now: the paper says so first, so that a job killed in it never pays it twice."""
     p["out"] = what; _keep(p)
 
+def _book_n(wk): return len([n for n in os.listdir(wk) if n.endswith(".json")]) if os.path.isdir(wk) else 0
+
 def _back_in(p):
     p.pop("out", None); _keep(p)
 
@@ -380,14 +382,15 @@ def make(p, wd, now):
     def dump(n, v):
         with open(at(n), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
     out = p.get("out")                                                    # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
+    if out and (out in have or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
     if out and out.startswith("pic-"): p.setdefault("lost", []).append(out[4:]); _back_in(p); log(f"comic film {p['id']}: the picture {out[4:]} was paid by a job that was killed: it is not bought again, its place is drawn flat", "WARN", p["id"])
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
     if "script" not in have:                                              # 1. the script
-        p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, ""); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {}
+        p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, ""); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
         def keep_book():
-            done = {n: os.path.getmtime(os.path.join(wk, n)) for n in os.listdir(wk) if n.endswith(".json")}
-            if done and done != kept: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.clear(); kept.update(done)
-        def spent(ep): keep_book(); _sent(p, "write"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
+            done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
+            if done - kept: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
+        def spent(ep): keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
         try:
             with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), p["id"], spent=spent, keep=rest_inr(p, "script"), stop=stop(p, ""), work=wk)
         except CW.Held as x: keep_book(); _back_in(p); raise Held(f"its script: {x}")
@@ -406,9 +409,11 @@ def make(p, wd, now):
         _sent(p, "pic-" + x["file"][:-4]); buy(p, x, wd); SF._store(p, "pic-" + x["file"][:-4], wd, [x["file"]], {"key": x["key"]}); _back_in(p)
     p["pictures_left"] = 0; under = 0.0
     while not p.get("verdict"):
-        p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
-        p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
-        rec = record(p, script, v, made); dump("comic.json", rec); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
+        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"]}; have.pop("film")      # kept by a job that ended
+        else:
+            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd)                  # 5. the scenes
+            p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)       # 6. the sound and the music
+            rec = record(p, script, v, made); dump("comic.json", rec); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < (0 if (p.get("flags") or {}).get("nosecond") else ROUNDS):
@@ -418,8 +423,10 @@ def make(p, wd, now):
     if status == "void": p.pop("verdict"); _keep(p); raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
     if DOOR.verdict(p["id"])[0] != status: DOOR.record(p["id"], status, ev, REL.sha(at("film.mp4")))
     if status != "pass": raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
-    rec = load("comic.json"); cv = covers(p, script, wd)                                              # 8. the cover, the title, the chapters
-    SF._store(p, "rec", wd, ["comic.json"]); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+    rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
+    if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
+    else: cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
+    if "rec" not in have: SF._store(p, "rec", wd, ["comic.json"])
     SPL._row(REC, p["id"], now, json=SPL._js({"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}}))
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
     if row: return row
