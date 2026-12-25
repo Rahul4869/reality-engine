@@ -107,7 +107,17 @@ ASKS = {2: "TRUE", 3: "FALSE", 4: "TRUE", 5: "FALSE"}      # the desk, 24 Dec 20
 ASK_WORDS = 6      # two seconds of the narrator
 ASK_DAYS, ASK_TELLS = 7, 10000      # ... read from each film's seventh day on; under so many views a side its few subscribers are chance
 ASK_SAY = (f"ONE ASK, in this film only: give in the field ask_line one line of the NARRATOR of at most {ASK_WORDS} words that asks the viewer to subscribe and is a joke of THIS story: it could stand in no other film. "
-           "Name the beat at whose end he says it: near the end, never the last line that is spoken. Write it nowhere else.")
+           "Name the beat at whose end he says it: one in which all goes well for the one we follow, never in the first eight seconds, more than two pictures away from the turning point and from any deadline, never the last line that is spoken. Write it nowhere else.")
+ASK_FREE, ASK_FROM_S = 2, 8      # so many pictures before and after the turn no ask is heard, and none before this second: "New rule: you subscribe" on the stroke of midnight killed the one tense moment of a film (two strangers, 25 Dec 2026)
+
+def ask_fits(st, k):
+    """May beat k of the story end with an ask: never before second ASK_FROM_S, never last, and more than ASK_FREE pictures away from every turn (a beat's held breath, and the first picture of the beat that answers the story's question)."""
+    at, ends, turns = 0, [], []
+    for i, b in enumerate(st["beats"], 1):
+        if i == int((st.get("one_question") or {}).get("answered") or 0): turns.append(at + 1)
+        if b["sound"].get("silence"): turns.append(at + int(b["sound"]["silence"]))
+        at += len(b["shots"]); ends.append(at)
+    return 0 < k <= len(ends) and sum(ST.beat_s(b) for b in st["beats"][:k]) >= ASK_FROM_S and any(b["lines"] for b in st["beats"][k:]) and all(abs(t - ends[k - 1]) > ASK_FREE for t in turns)
 
 def ask(slate=""):
     """Does the story `slate` ask its viewer to subscribe: "TRUE", "FALSE", or "" when it is not in the trial? Its number = the stories made before it that go out or went out; one that failed leaves its number to the
@@ -118,10 +128,10 @@ def ask(slate=""):
     return ASKS.get(1 + len({r["slate"] for r in rows if r["slate"] != slate and SH._made(r) and (not SH._kept(r) or r.get("status") == SH.TRIAL_KEPT)}), "")
 
 def asked(st, slate):
-    """(what stands on the film's row, the story as it is told): with "TRUE" the story's own ask_line is spoken at the end of its beat, in the film's second half and never last. A story without a line that fits is told as it is and is not in the trial."""
+    """(what stands on the film's row, the story as it is told): with "TRUE" the story's own ask_line is spoken at the end of its beat, where it fits (ask_fits). A story without a line that fits is told as it is and is not in the trial."""
     a = ask(slate); line = st.get("ask_line") or {}; k = int(line.get("beat") or 0); beats = st["beats"]
     if a != "TRUE" or any(l["say"] == line.get("say") for l in ST.spoken(st)): return a, st
-    if not line.get("say") or not len(beats) / 2 < k <= len(beats) or not any(b["lines"] for b in beats[k:]): log("the trial of one short ask: this film was to carry one, and its story has no line that fits; it is told without", "WARN"); return "", st
+    if not line.get("say") or not ask_fits(st, k): log("the trial of one short ask: this film was to carry one, and its story has no line that fits; it is told without", "WARN"); return "", st
     b = beats[k - 1]; new = {"who": ST.NARRATOR, "tone": ST._pick(line.get("tone"), ST.TONES, "", ST.TONES[0]), "say": line["say"], "spare": True, **({"shot": len(b["shots"])} if len(b["shots"]) > 1 else {})}      # spare: left out before a film would be too long
     return a, dict(st, beats=[*beats[:k - 1], dict(b, lines=[*b["lines"], new]), *beats[k:]])
 
