@@ -10,7 +10,7 @@ from whatifs.storyshort import cast, first_list      # as they ship: tests/conft
 @pytest.fixture(autouse=True)
 def as_shipped(monkeypatch): monkeypatch.setattr(ST, "cast", cast); monkeypatch.setattr(ST, "first_list", first_list)
 
-ORDER = ["shoes", "float", "stop-time", "invisible", "the-reply", "repair", "double", "take-back", "deleted", "read-minds", "three-wishes", "photo-of-tomorrow", "one-day-back", "hundred-feet-tall", "boss", "the-powers", "shadow", "fly-unseen"]      # version 10, 24 Dec: each story word for word in tests/test_v10_24dec.py
+ORDER = ["shoes", "float", "stop-time", "invisible", "repair", "double", "the-reply", "take-back", "deleted", "read-minds", "three-wishes", "photo-of-tomorrow", "one-day-back", "hundred-feet-tall", "boss", "the-powers", "shadow", "fly-unseen"]      # version 10, 24 Dec: each story word for word in tests/test_v10_24dec.py
 SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "read-minds", "hundred-feet-tall", "boss"}
 
 def names(): return json.loads(ST._file("first.json"))["stories"]

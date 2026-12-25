@@ -883,8 +883,8 @@ def seen(x):
     return " -> ".join((x["end"], x["start"]) if x.get("reverse") else (x["start"], x["end"]))
 
 def in_words(x):
-    """seen() for whoever reads the story instead of a picture: with what stands inside a thought bubble, far behind and on somebody's body, which the makers get in fields of their own."""
-    more = "; ".join(f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here")) if x.get(c)); return seen(x) + (f" ({more})" if more else "")
+    """seen() for whoever reads the story instead of a picture: with what stands inside a thought bubble, far behind, on somebody's body and what our code lays over the whole picture, which the makers get in fields of their own."""
+    more = "; ".join(f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here"), ("effect", "over the whole picture")) if x.get(c)); return seen(x) + (f" ({more})" if more else "")
 
 def _plain(st):
     """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""

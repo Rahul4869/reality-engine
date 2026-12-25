@@ -5,7 +5,7 @@
  "other_title": "What If You Floated Every Time You Lied?",
  "moment": "I want to know if my father misses me, without him being able to hide it.",
  "well": "LOVE",
- "power": "Every lie lifts whoever says it off the floor, a bigger lie higher.",
+ "power": "Every lie yanks whoever says it off the floor, a bigger lie higher.",
  "rule": "Only a truth you say yourself brings you down; it holds for everybody.",
  "sign": "feet with air under them",
  "why_twice": "His hand was on the tablecloth all along: he was holding himself down.",
@@ -46,12 +46,12 @@
  "own_question": "Which lie of yours would go through the ceiling?",
  "openings": [
   {
-   "say": "How do you like my soup?",
+   "say": "Mmm! Delicious!",
    "screen": "",
    "picture": "A lamp-lit table end with grey soup. Large: the young man floats in a sitting pose a hand above his empty chair, spoon in mouth, false grin, wet eyes, one brown shoe and one thick ORANGE sock dangling; beside him the mother, ladle up, hopeful."
   },
   {
-   "say": "How do you like my soup?",
+   "say": "Mmm! Delicious!",
    "screen": "",
    "picture": "Low over the wooden floor beside a long table with a white tablecloth, warm lamp light. Very large: an empty wooden chair, and over it in the air the young man in a sitting pose, a spoon in his mouth, a huge false grin, eyes full of tears, his brown shoe and ORANGE sock hanging; close beside him the mother, a ladle at her cheek."
   }
@@ -117,11 +117,6 @@
    ],
    "lines": [
     {
-     "who": "MOTHER",
-     "tone": "warm",
-     "say": "How do you like my soup?"
-    },
-    {
      "who": "YOU",
      "tone": "quick",
      "say": "Mmm! Delicious!"
@@ -141,10 +136,10 @@
    ],
    "shots": [
     {
-     "seconds": 3.0,
+     "seconds": 2.6,
      "start": "A lamp-lit table end with grey soup. Large: the young man floats in a sitting pose a hand above his empty chair, spoon in mouth, false grin, wet eyes, one brown shoe and one thick ORANGE sock dangling; beside him the mother, ladle up, hopeful.",
-     "end": "He is up level with the big lamp, legs still pedalling, and the mother stares at the gap under him.",
-     "act": "Because he said delicious, he rises slowly towards the lamp, his legs pedalling in the air, one hand holding the spoon at his mouth; the mother follows him with her eyes.",
+     "end": "He is up level with the big lamp, one arm flung out, the spoon still in his mouth, and the mother stares at the gap under him.",
+     "act": "He says that it is delicious, and that very second something yanks him up off his place towards the lamp like a cork out of a bottle; his legs kick, one arm flies out, and the mother's ladle follows him up.",
      "camera": "from the front, near, a slow push in",
      "hero": true,
      "figures": [
@@ -155,8 +150,8 @@
     {
      "seconds": 2.0,
      "start": "Closer on the young man's false grin and the soup spoon held in his fist, up near the warm lamp.",
-     "end": "He has shot up out of the picture and the spoon is falling towards the grey soup below.",
-     "act": "He denies it, so he shoots straight up out of the picture, his fist opens and the spoon drops into the soup.",
+     "end": "One jerk has pulled him higher, up out of the picture, and the spoon is falling towards the grey soup below.",
+     "act": "He denies it, so one more jerk pulls him up out of the picture, his fist opens and the spoon drops into the soup.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -179,12 +174,17 @@
      {
       "what": "gulp",
       "shot": 1,
-      "at": 0.1
+      "at": 0.0
+     },
+     {
+      "what": "squeak_up",
+      "shot": 1,
+      "at": 0.7
      },
      {
       "what": "chair_creak",
       "shot": 1,
-      "at": 0.5
+      "at": 0.9
      },
      {
       "what": "plop",
@@ -302,69 +302,34 @@
    }
   },
   {
-   "feeling": "seen",
+   "feeling": "in danger",
    "place": "ROOM",
    "figures": [
-    "MOTHER",
-    "LILY",
-    "GRANDMOTHER",
+    "YOU",
     "FATHER"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "The bigger the lie, the higher."
-    },
-    {
-     "who": "NARRATOR",
      "tone": "quiet",
-     "say": "Only your father stays down. He's never once said he misses you.",
-     "shot": 2
+     "say": "Only your father stays down. He's never once said he misses you."
     }
    ],
    "shots": [
     {
-     "seconds": 2.0,
-     "start": "The whole height of the room: the mother and the little sister Lily float in sitting poses, slippers dangling; highest of all the grandmother, chin up and proud, her white curls at the ceiling; far below, alone at the table, the father sits, slippers flat on the floor, still eating.",
-     "end": "The picture has raced up past the dangling slippers to the grandmother, whose curls have bumped into the plaster; white dust falls round her head.",
-     "act": "Her lie was the biggest, so the picture races up past the mother and Lily to the grandmother, whose curls bump the ceiling.",
-     "camera": "rise up quickly",
+     "seconds": 4.0,
+     "start": "The whole height of the dining room from the side. At the top, large: the young man hangs flat under the white ceiling like a balloon, one hand and one cheek against the plaster, eyes wide on his foot: the thick ORANGE sock dangles a finger above the hot open top of the big lamp shade, and a thin thread of steam rises from its toe. At the edges the dangling slippers of the others. Far below, small, alone at the long table: the father, big, grey bearded, eats, both checked slippers flat on the floor.",
+     "end": "The picture has dropped past the hot lamp to the father alone at the table, his two slippers flat on the floorboards.",
+     "act": "He hangs over the hot lamp and cannot get down, so the picture drops from his steaming sock past the lamp, down to the one who has not left his chair.",
+     "camera": "one jolt, then sink down",
      "hero": false,
      "figures": [
-      "MOTHER",
-      "LILY",
-      "GRANDMOTHER",
+      "YOU",
       "FATHER"
      ],
      "take": "picture",
-     "lifted": [
-      {
-       "what": "his two feet in one brown shoe and one orange sock",
-       "of": 1,
-       "from": "above",
-       "to": "above",
-       "size": "half",
-       "how": "sinks",
-       "hidden": "above"
-      }
-     ]
-    },
-    {
-     "seconds": 4.0,
-     "start": "The whole room again, three women floating high up and the father far below at the table, slippers flat on the floor.",
-     "end": "The picture has dropped past the dangling slippers to the father's two checked slippers flat on the floorboards.",
-     "act": "All of them float but one, so the picture drops past their dangling slippers down to the father and his own two slippers, flat on the floor.",
-     "camera": "sink down",
-     "hero": false,
-     "figures": [
-      "MOTHER",
-      "LILY",
-      "GRANDMOTHER",
-      "FATHER"
-     ],
-     "same": 4,
-     "take": "picture"
+     "place": "ROOM",
+     "crowd": "the dangling slippers of the mother, the little sister and the grandmother at the edges"
     }
    ],
    "sound": {
@@ -379,27 +344,32 @@
      {
       "what": "thud",
       "shot": 1,
-      "at": 1.3
+      "at": 0.0
      },
      {
-      "what": "slippers",
-      "shot": 2,
-      "at": 0.3
+      "what": "gasp",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "steam",
+      "shot": 1,
+      "at": 0.8
      },
      {
       "what": "cutlery",
-      "shot": 2,
-      "at": 1.4
+      "shot": 1,
+      "at": 2.2
      },
      {
       "what": "cutlery",
-      "shot": 2,
-      "at": 3.0
+      "shot": 1,
+      "at": 3.3
      }
     ]
    },
-   "question": "Will his father ever say it?",
-   "because": "BECAUSE one after the other they told a lie",
+   "question": "Why does his father never go up?",
+   "because": "BECAUSE one after the other they told a lie and only one of them did not",
    "carry": {
     "kind": "figure",
     "what": "father"
@@ -518,10 +488,10 @@
    "shots": [
     {
      "seconds": 2.4,
-     "start": "The father near, seen from the front, eyes down; his big hand has pulled the white tablecloth up into a small tent.",
-     "end": "The cloth is higher in his fist and a plate has slid one finger towards him.",
-     "act": "He hears the question, so his spoon stops, and his hand pulls the cloth up higher until the plate slides towards him.",
-     "camera": "close, from the front",
+     "start": "The father at the corner of the table, seen from the side, whole, from his grey beard down to the legs of his chair, eyes down on his plate: one big fist has pulled the white tablecloth up into a small tent, the other hand is clamped round the table's edge, knuckles white, and his two checked slippers are pressed flat on the floor.",
+     "end": "The cloth is higher in his fist, a plate has slid one finger towards him and both his arms are stiff.",
+     "act": "He hears the question, so his spoon drops, and he holds on to the cloth with one hand and to the table's edge with the other, as one holds on in a storm.",
+     "camera": "near, from the side",
      "hero": false,
      "figures": [
       "FATHER"
@@ -529,17 +499,17 @@
     },
     {
      "seconds": 2.2,
-     "start": "Closer on the father's eyes and grey beard, the small tent of cloth at the bottom edge.",
-     "end": "He has raised his eyes from the plate and looks straight at us.",
-     "act": "He says it, lifts his eyes from the plate, looks straight at us and holds the cloth tighter.",
-     "camera": "very close, from the front",
+     "start": "Closer: the father's face and his two big hands, one in the cloth, one round the table's edge, knuckles white.",
+     "end": "His eyes look straight at us, both hands hold on to the table, and under him the chair stands a finger above the floor.",
+     "act": "He says it and looks straight at us; at that word something pulls him up, so the chair under him leaves the floor by a finger and he holds on to the table with all his strength.",
+     "camera": "close, from the side",
      "hero": false,
      "figures": [
       "FATHER"
      ],
-     "same": 8,
+     "same": 7,
      "take": "on",
-     "near": "the father's eyes and beard"
+     "near": "his face and his two hands"
     }
    ],
    "sound": {
@@ -557,9 +527,19 @@
       "at": 0.2
      },
      {
-      "what": "breath_out",
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "chair_creak",
       "shot": 2,
-      "at": 1.2
+      "at": 0.9
+     },
+     {
+      "what": "cup_rattle",
+      "shot": 2,
+      "at": 1.4
      }
     ]
    },
@@ -654,7 +634,7 @@
    "shots": [
     {
      "seconds": 3.2,
-     "start": "Seen from the floor, looking up: the long dining table with its white cloth hangs in the air and one end has broken through the white ceiling, stars in the hole. Large at its near end the father hangs on to the table's edge with both hands, grey beard up, eyes wide, his two blue checked slippers kicking in the air. Below, small, the young man on his chair, mouth open, looks up at him.",
+     "start": "Seen from the floor, looking up: the long dining table with its white cloth hangs in the air and one end has broken through the white ceiling, stars in the hole. Large at its near end the father hangs on to the table's edge with both hands, grey beard up, eyes wide, his two blue checked slippers kicking in the air. From the chain of the lamp hangs, very small, an ORANGE sock. Below, small, the young man on his chair, mouth open, looks up at him.",
      "end": "The table has gone up another step with the father on it, and bowls and spoons slide off the white cloth.",
      "act": "His No was the biggest lie of all, so the father goes up with the whole table he was holding on to; his slippers kick, plaster and spoons rain down.",
      "camera": "low, looking up, whole picture",
@@ -675,7 +655,7 @@
       "FATHER",
       "YOU"
      ],
-     "same": 11,
+     "same": 10,
      "take": "on",
      "near": "the young man"
     }
@@ -740,7 +720,7 @@
     {
      "who": "GRANDMOTHER",
      "tone": "laughing",
-     "say": "Forty-six!",
+     "say": "Thirty-nine!",
      "shot": 2
     }
    ],
@@ -762,13 +742,13 @@
      "seconds": 1.8,
      "start": "Closer on the big round moon with the grandmother floating tiny before it in her TURQUOISE suit.",
      "end": "She has shot up past the moon and out of the picture.",
-     "act": "She puts her age right by one year, so she shoots up past the moon.",
+     "act": "She takes six more years off her age, a bigger lie than the first, so she shoots up past the moon.",
      "camera": "sink down quickly",
      "hero": false,
      "figures": [
       "GRANDMOTHER"
      ],
-     "same": 13,
+     "same": 12,
      "take": "picture",
      "near": "the moon and the grandmother",
      "by_code": "the grandmother (cut from P5) shoots up past the moon"
@@ -822,7 +802,7 @@
   "place": "a cozy dining room in the evening, a white plaster ceiling, warm honey light from one big lamp"
  },
  "other_sock": {
-  "shot": 4,
+  "shot": 10,
   "where": "hanging from the chain of the ceiling lamp"
  }
 }

@@ -223,6 +223,12 @@ def test_an_effect_is_soft():
     f = cv2.GaussianBlur(np.random.default_rng(1).integers(60, 160, (480, 270, 3), dtype=np.uint8), (0, 0), 6)
     for e in ("warm", "pink", "grey", "flicker", "pulse", "rain", "snow", "sparks"): assert abs(float(FX.frame(f, e, 1.0, 2.0).mean()) - float(f.mean())) < 34, e
 
+def test_the_street_rushes_and_then_stands_dead_still():
+    """STOP TIME, 25 Dec 2026: without its sound nobody saw that he stopped the street, for nothing was seen to move first."""
+    f = cv2.GaussianBlur(np.random.default_rng(1).integers(0, 255, (480, 270, 3), dtype=np.uint8), (0, 0), 2); at = lambda t: FX.frame(f, "rush then still", t, 2.8).astype(int); side = lambda t: float(np.abs(at(t)[:, :40] - f[:, :40]).mean()); him = lambda t: float(np.abs(at(t)[190:250, 115:155] - f[190:250, 115:155]).mean())
+    assert all(side(t) > 8 and him(t) < 1.5 for t in (0.0, 0.3, 0.66)) and float(np.abs(at(0.2)[:, :40] - at(0.3)[:, :40]).mean()) > 1.5      # all round him rushes, he is seen
+    assert (at(FX.RUSH_S) == f).all() and (at(2.0) == f).all() and ST.shots(ST.read(json.loads(ST._file("first/stop-time.json"))))[0]["effect"] == "rush then still"
+
 def test_slow_is_the_first_half_in_the_whole_time(tmp_path):
     c = grey(tmp_path / "c.mp4", 4.0); out = str(tmp_path / "o.mp4"); FX.slowed(c, 3.0, out); assert TK.length(out) == pytest.approx(3.1, abs=0.2) and light(out, 1.0)[0] == pytest.approx(light(c, 1.5 / 4)[0], abs=10)
 
@@ -230,7 +236,7 @@ def test_an_effect_that_fails_leaves_the_shot_as_it_was(way, eye, monkeypatch):
     st = ST.read(last(effect="rain", take="picture")); n = len(ST.shots(st)); _by, go = way(st); assert go()["clips"][n - 1].endswith("_laid.mp4"); monkeypatch.setattr(FX, "over", lambda *a: (_ for _ in ()).throw(RuntimeError("no"))); _by, go = way(st); r = go(); assert r["clips"][n - 1].endswith(f"c{n - 1}.mp4") and r["uncut"] == {}
 
 # ------------------------------------------------------------------ the fifteen stories
-NOT_BUILT = {("deleted", 4): "the gray plane is seen in no picture before this one", ("float", 14): "she floats in this very picture already: one would see two", ("invisible", 13): "the sock turns on its own place: what lay under it was never drawn",
+NOT_BUILT = {("deleted", 4): "the gray plane is seen in no picture before this one", ("float", 13): "she floats in this very picture already: one would see two",
              ("photo-of-tomorrow", 11): "two round shapes in the dark are in no picture", ("stop-time", 15): "his head is free only where his cheeks are blown round", ("the-reply", 4): "one shadow alone trembles", ("three-wishes", 11): "a spark is light and no solid thing",
              ("take-back", 2): "the cake is in this very clip already", ("take-back", 4): "the ball is in this very clip already", ("hundred-feet-tall", 8): "the shoe is drawn in this very picture, and in no other so large",
              ("the-powers", 12): "a small light on a balcony is no solid thing, and no effect knows one place"}
