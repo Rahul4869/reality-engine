@@ -141,7 +141,7 @@ def old_stories(monkeypatch):
 
 SHIPPED_BEFORE = {**OLD_ROADS, "PUBLIC_GAP_H": "4"}      # what stood in core.DEFAULTS before update 2 shipped the story road (24 Dec 2026)
 SHIPPED_BEFORE_FILES = {f"test_{x}.py" for x in ("evenjan_23dec", "format_c", "g2b_hit_23dec", "google_balance_22dec", "hitjoin_22dec", "joinb", "onepr_g", "ow6_bill", "p1_credit", "p1_share", "patch2_shipped_s2", "patch2_whole", "s1e_hears", "s1z_fit",
-                                                  "slate_back_22dec", "tools_partb_money", "v12_b10", "v12_drawn_b", "v12_floor_his_word", "v12_money", "v12_opening_e2e", "v12_v5_9", "v91_flaky_root")}
+                                                  "slate_back_22dec", "tools_partb_money", "v12_b10", "v12_drawn_b", "v12_floor_his_word", "v12_money", "v12_opening_e2e", "v12_strategy", "v12_v5_9", "v91_flaky_root")}
 @pytest.fixture(autouse=True)
 def old_shipped(monkeypatch):
     """The older files that open a Sheet of their own, as it ships: the older road's figures are what they pin. What ships today has its own tests (test_story_write.py, test_freemotion.py, test_follow1_title.py)."""
