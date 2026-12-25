@@ -838,6 +838,9 @@ def fake_reply(key, prompt):
         if "pictures made for ONE short vertical video" in prompt: return json.dumps({"answers": {k: "yes" for k in re.findall(r"^(\w+) - ", prompt, re.M)}, "remake": []})      # STAGE 1B J4/J5: the look over all of a Short's pictures offline - one set unless a test drives it
         if "You look for faults in one " in prompt: return json.dumps({"count": "all is whole", "faults": [], "appeal": 7, "draw": "", **({"cover": {"sees": "the one thing", "clear": "yes", "huge": "yes", "whole": "yes", "word": m[1] if (m := re.search(r"one too; (.+?) should stand there", prompt)) else "", "box": [0.1, 0.1, 0.9, 0.9], "draw": ""}} if "is the COVER of this film" in prompt else {})})      # the story road (whatifs/storypics.py): the look at one picture or clip offline
         if "a rough sketch of a short film" in prompt: return json.dumps({"moved": "somebody walks", "cause": "he wanted it", "wanted": "he wants to be liked", "changed": "she likes him", "cost": "his pride"})      # the ugly film offline (storyugly)
+        if "Where does the thing of each shot lie?" in prompt:
+            from whatifs.storyclear import _cell
+            return json.dumps({"shots": [{"shot": int(k), "thing": "the thing", "boxes": [[round(1000 * (y + 0.3 * h)), round(1000 * (x + 0.3 * w)), round(1000 * (y + 0.6 * h)), round(1000 * (x + 0.6 * w))] for i in range(int(a) - 1, int(b or a)) for x, y, w, h in [_cell(i)]]} for a, b, k in re.findall(r"^Pictures? (\d+)(?: to (\d+))?: shot (\d+)", prompt, re.M)]})      # where a shot's thing lies, offline (storyclear)
         if "are tries of ONE person of an animated story" in prompt: return json.dumps({"best": 1})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})

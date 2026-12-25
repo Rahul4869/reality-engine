@@ -83,7 +83,7 @@ def test_a_push_never_goes_over_the_crown_of_somebody_the_finder_of_faces_missed
     bare, kept = go(None), go(lambda t: [(0.45, 0.03, 0.51, 0.07)]); assert top(bare) > 0.05 and (top(kept) <= 0.03 or kept["zoom"] == 1.0)
     import cv2; from whatifs import storymask as MASK, storyplace as WORDS; m = np.zeros((640, 360), np.uint8); cv2.circle(m, (200, 100), 60, 255, -1); cv2.rectangle(m, (0, 0), (60, 300), 255, -1); monkeypatch.setattr(WORDS, "_frames", lambda *a: [np.zeros((640, 360, 3), np.uint8)]); monkeypatch.setattr(MASK, "masked", lambda pic, out: (cv2.imwrite(out, m), out)[1])
     (c,) = CAM._crowns("x", 1.0, str(tmp_path)); assert c[0] < 200 / 360 < c[2] and c[1] == pytest.approx(40 / 640, abs=0.005)      # who is cut off by the edge already has no crown to keep
-    monkeypatch.setattr(MASK, "masked", lambda *a: 1 / 0); assert CAM._crowns("x", 1.0, str(tmp_path)) == []
+    monkeypatch.setattr(MASK, "masked", lambda *a: 1 / 0); assert CAM._crowns("x", 1.0, str(tmp_path)) is None
 
 def test_a_soft_sound_calls_the_camera_only_when_the_picture_moves_with_it():
     assert len(CAM.way([(1.1, "")], MOVED, none, 3.0)[0]) > 1 and len(CAM.way([(2.5, "")], MOVED, none, 3.0)[0]) == 1 and len(CAM.way([], MOVED, none, 3.0)[0]) == 1
