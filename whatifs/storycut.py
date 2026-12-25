@@ -156,7 +156,7 @@ def tight(st, v, pl, got, ep, wd):
         shots = [(float(c["start"]), float(c["end"])) for c in v["clock"]]; paper = ST.shots(st); slow = [max(1.0, (b - a) / max(0.1, STR._long(c))) for (a, b), c in zip(shots, got["clips"])]
         x = [_squares(c, z, b - a) for (a, b), c, z in zip(shots, got["clips"], slow)]; moves = [moving(y, k in (got.get("by_code") or [])) for k, y in enumerate(x, 1)]; joined = [bool(k) and float(np.abs(x[k][0] - x[k - 1][-1]).mean()) < 1.0 for k in range(len(x))]
         sc = SS.score(st, v["clock"], v["seconds"]); busy = [(a, b, WORD_S) for a, b in _spoken(v["wav"], v["timeline"]["units"])] + [(t, t, AFTER_S) for t, _w in sc["hits"] + sc["backwards"]] + [(a, b, 0.0) for (a, b), s in zip(shots, paper) if s.get("take") == "held" or STANDS.search(f"{s.get('act') or ''} {s.get('end') or ''}")]      # a picture its paper holds on purpose
-        busy += [(a, b, 0.0) for a, b in sc["dead"] if b < v["seconds"] - 1e-6]      # the hush it orders
+        busy += [(a, b, 0.0) for a, b in sc["dead"] if b < v["seconds"] - 1e-6] + [(a, b, 0.0) for a, b in sc["silences"]]      # the hush and the silences it orders
         cuts = rests(shots, moves, joined, busy, ST.LEN_S[0])
         if not cuts: return False
         files, off, new = list(got["clips"]), [], [(round(_moved(cuts, a) * FPS) / FPS, round(_moved(cuts, b) * FPS) / FPS) for a, b in shots]
