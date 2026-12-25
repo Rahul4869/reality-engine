@@ -62,7 +62,7 @@ def test_a_price_google_raised_is_booked_as_it_is_billed_and_told_in_one_line(go
 def test_a_lower_price_is_taken_over_too_and_the_page_is_read_once_a_week(google):
     look(MON); n = google["asked"]; google["text"] = page(flash=.5)
     assert look("2027-01-12T06:00:00Z") == "" and look("2027-01-17T23:00:00Z") == "" and google["asked"] == n
-    assert "50 percent less for the looks" in look(NEXT_MON)
+    assert look(NEXT_MON) == "" and "50 percent less for the looks" in look("2027-01-19T06:00:00Z"), "a fall of more than a fifth: read again the next day, taken when the page says the same"
     with at(NEXT_MON): assert M._gem_prices("gem_flash", FLASH)[:2] == (.75, 3.75)
 
 def test_a_price_named_ahead_counts_from_its_own_day_without_a_word(google, setting):
@@ -81,19 +81,97 @@ def test_a_step_we_know_of_stays_when_the_page_no_longer_names_it(google, times,
     with at("2027-01-01T06:00:00Z"): assert M._gem_prices("gem_flash", FLASH)[0] == 1.5, "read again on that day: the page decides"
 
 @pytest.mark.parametrize("bad", [None, "A page that says the same every day.", "x40", "/40"])
-def test_a_page_that_cannot_be_right_changes_nothing_and_is_told_after_two_weeks_once(google, bad):
+def test_a_page_that_cannot_be_right_changes_nothing_and_is_told_after_three_days_once(google, bad):
     look(MON); before = {k: core.S(k) for k in ("MODEL_PRICES", "PRICE_GEM_FLASH_IN", "PRICE_GEM_PRO_IN", "PRICE_GEM_TTS_OUT", "PRICE_GEM_IMAGE_USD")}
     google["text"] = page(40, 40, 40, 40) if bad == "x40" else page(1 / 40, 1 / 40, 1 / 40, 1 / 40) if bad == "/40" else bad
-    for d in range(18, 32): assert look(f"2027-01-{d:02d}T06:00:00Z") == ""
+    for d in range(18, 21): assert look(f"2027-01-{d:02d}T06:00:00Z") == ""
     assert not told() and {k: core.S(k) for k in before} == before
-    with at("2027-01-31T06:00:00Z"): assert SL._today("pic_google") == 1.0
-    for d in range(1, 6): look(f"2027-02-{d:02d}T06:00:00Z")
+    with at("2027-01-20T06:00:00Z"): assert SL._today("pic_google") == 1.0
+    for d in range(21, 30): look(f"2027-01-{d:02d}T06:00:00Z")
     r, = told(); assert "no price that can be right for the looks at pictures and films, the second judge, Google's voice, the pictures" in r["text"]
     google["text"] = page(); look("2027-02-06T06:00:00Z"); assert json.loads(core.S("PRICES_LISTED"))["google"]["read"] == "2027-02-06" and len(told()) == 1
 
 def test_the_tick_asks_it_beside_fals_list_and_without_a_key_nothing_is_asked(google, monkeypatch):
     import inspect; src = inspect.getsource(MG); assert src.index("SCTP.prices()") < src.index("GPR.read()") < src.index("if SH2.due()")
     monkeypatch.delenv("GEMINI_KEY"); assert look(MON) == "" and not google["asked"]
+
+STEP_DAY = "2027-01-01T06:00:00Z"
+def then(a, b): return page().replace("$1.5 starting", f"${a:g} starting", 1).replace("$7.5 starting", f"${b:g} starting", 1)
+def flash(s, m=FLASH):
+    with at(s): return M._gem_prices("gem_pro" if m == PRO else "gem_flash", m)[:2]
+
+@pytest.mark.parametrize("a,b", [(150, 750), (0.0, 0.0), (0.015, 0.075), (0.6, 3.0)])
+def test_a_wrong_price_of_a_later_day_is_not_kept(google, a, b):
+    google["text"] = then(a, b); assert look("2026-12-28T06:00:00Z") == "" and flash("2027-01-01T00:00:01Z") == (1.5, 7.5), "the step we know of stands"
+    google["text"] = page(); look("2026-12-29T06:00:00Z"); look(STEP_DAY); assert flash(STEP_DAY) == (1.5, 7.5) and core.S("PRICE_GEM_FLASH_IN_2027", float) == 1.5 and not told()
+
+def test_a_later_price_inside_the_limits_that_was_a_slip_is_replaced_by_the_next_reading(google):
+    google["text"] = then(4.5, 22.5); look("2026-12-28T06:00:00Z"); assert flash("2027-01-01T00:00:01Z") == (4.5, 22.5)
+    google["text"] = page(); look(STEP_DAY); assert flash(STEP_DAY) == (1.5, 7.5) and M._flash_cells(core.parse_iso(STEP_DAY)) == (1.5, 7.5)
+
+@pytest.mark.parametrize("month", ["Jan", "Jan.", "January"])
+def test_a_short_month_name_is_read(google, month):
+    google["text"] = page(flash=1.2).replace("January 1, 2027", f"{month} 1, 2027").replace("December 31, 2026", "Dec. 31, 2026"); look("2026-12-28T06:00:00Z")
+    assert flash("2026-12-28T06:00:00Z") == pytest.approx((.9, 4.5)) and flash(STEP_DAY) == pytest.approx((1.8, 9.0)) and TG.price_out() is not None
+
+@pytest.mark.parametrize("frm,to", [("starting January 1, 2027", "starting January 32, 2027"), ("starting January 1, 2027", "starting 1/1/2027"), ("starting January 1, 2027", "starting January 1"), ("$7.5 starting January 1, 2027.", "")])
+def test_a_line_that_cannot_be_read_costs_its_own_model_alone_and_is_told_after_three_days(google, frm, to):
+    t = page(flash=1.5, pro=2); i = t.index("## A Pro"); frm = frm.replace("$7.5", "$11.25"); assert frm in t[:i]; google["text"] = t[:i].replace(frm, to) + t[i:]
+    for d in (28, 29, 30): look(f"2026-12-{d}T06:00:00Z")
+    assert flash("2026-12-30T07:00:00Z", PRO) == (4.0, 24.0) and len(told()) == 1, "the other model's new price counts from the first reading"
+    look("2026-12-31T06:00:00Z"); look(STEP_DAY); cards = [r["text"] for r in told() if "three days" in r["text"]]
+    assert len(cards) == 1 and "the looks at pictures and films" in cards[0] and "second judge" not in cards[0]
+
+def _batch_first(t, name="Standard"):
+    out = []
+    for s in t.split("## ")[1:]: head, rest = s.split("Standard\n", 1); std, slow = rest.split("Batch\n", 1); out.append(f"## {head}Batch\n{slow.replace('$0.01', '$0.4').replace('$0.02', '$2').replace('$0.0001', '$0.0168')}{name}\n{std}")
+    return "".join(out)
+
+def test_only_the_table_headed_standard_is_read_wherever_it_stands(google):
+    before = core.S("MODEL_PRICES"); google["text"] = _batch_first(page(pro=2)); assert "100 percent more for the second judge than before" in look(MON) and flash(MON) == (1.5, 7.5)
+    from whatifs import googleprices as GPR
+    day = core.parse_iso(MON).date(); assert GPR.listed(page(), PICTURE, "1k", day)["out"] == .0336 and GPR.listed(_batch_first(page(), "Paid"), FLASH, "text", day) is None
+    cut = page().replace("Input price\nFree of charge\n$2,", "Price\n$2,"); assert GPR.listed(cut, PRO, "text", day) is None, "a line missing under Standard is never filled from the table behind it"
+
+def test_no_heading_standard_takes_nothing_over(google):
+    look(MON); before = core.S("MODEL_PRICES"); google["text"] = page(2, 2, 2, 2).replace("Standard\n", "Paid\n"); look(NEXT_MON); assert core.S("MODEL_PRICES") == before and SL._today("pic_google") == 1.0
+
+def test_two_picture_sizes_on_one_line(google):
+    google["text"] = page().replace("Equivalent to $0.0336 per 1K image,", "Equivalent to $0.0225 per 0.5K image, $0.0336 per 1K image,"); assert look(MON) == ""
+    with at(MON): assert SL._today("pic_google") == 1.0
+
+def test_a_fall_counts_when_two_days_say_the_same_and_falls_do_not_add_up(google):
+    look("2027-01-04T06:00:00Z"); d = lambda n: f"2027-01-{n:02d}T06:00:00Z"
+    google["text"] = page(flash=.85); assert "15 percent less" in look(d(11)), "a small fall at once"
+    google["text"] = page(flash=.5); assert look(d(18)) == "" and flash(d(18)) == pytest.approx((1.275, 6.375))
+    google["text"] = page(flash=.6); assert look(d(19)) == "" and flash(d(19))[0] == pytest.approx(1.275), "another figure on the second day is not the same word"
+    assert look("2027-01-19T18:00:00Z") == "" and "less" in look(d(20)) and flash(d(20)) == pytest.approx((.9, 4.5))
+    google["text"] = page(flash=.3); [look(d(n)) for n in (27, 28, 29)]; assert flash(d(29))[0] == pytest.approx(.9), "half of what counts now, and more than 60 percent under what shipped: never by itself"
+    google["text"] = page(); look(d(30)); assert flash(d(30)) == (1.5, 7.5), "a rise counts at once"
+
+def test_a_model_that_rises_on_one_side_and_falls_on_the_other_counts_the_rise_at_once(google):
+    look(MON); google["text"] = page().replace("$1.5 starting", "$0.75 starting", 1).replace("$7.5 starting", "$15 starting", 1); look(NEXT_MON); assert flash(NEXT_MON) == (1.5, 15.0)
+    look("2027-01-19T06:00:00Z"); assert flash("2027-01-19T06:00:00Z") == (.75, 15.0)
+
+def test_a_deep_fall_asks_him_once_and_his_yes_takes_it_over(google, setting):
+    setting("TWO_SCREENS_ON", "TRUE"); look(MON); google["text"] = page(flash=.3, picture=.3)
+    for d in range(18, 25): look(f"2027-01-{d}T06:00:00Z")
+    with at("2027-01-24T07:00:00Z"):
+        assert flash("2027-01-24T07:00:00Z") == (1.5, 7.5) and SL._today("pic_google") == 1.0; cards = told(); assert len(cards) == 2, [c["text"] for c in cards]
+        c = next(r for r in cards if "looks at pictures" in r["text"]); assert "70 percent less" in c["text"] and "not taken over" in c["text"] and c["id"] in [r["id"] for r in NT.needs()]
+        yes = next(v for _l, v in json.loads(c["buttons"]) if v.endswith("YES")); assert "next reading" in NT.answer(c["id"], yes)
+        assert "70 percent less for the looks" in look("2027-01-24T08:00:00Z") and flash("2027-01-24T08:00:00Z") == pytest.approx((.45, 2.25)) and SL._today("pic_google") == 1.0
+    assert look("2027-01-25T06:00:00Z") == "" and len([r for r in told() if "taken over" in r["text"]]) == 2
+
+def test_the_start_pictures_first_reading_has_a_bound(google):
+    mid = "gem" + "ini-3.1-flash-image"; core.store().update("Models", "role", "gem_image", {"model": mid}); sec = lambda v: f"## A Start {{#{mid}}}\nStandard\nInput price\n$0.5 (text)\nOutput price\nEquivalent to ${v:g} per 1K image,\n"
+    google["text"] = page() + sec(.0335); look("2027-01-04T06:00:00Z"); google["text"] = page() + sec(.067); look("2027-01-05T06:00:00Z"); look(MON); assert core.S("PRICE_GEM_IMAGE_USD", float) == .067
+
+def test_with_the_clip_trials_off_a_price_that_was_read_is_not_called_unread(monkeypatch, setting):
+    from whatifs import steward as ST
+    setting("MODEL_AUTO_UPGRADE_ON", "FALSE"); setting("MODEL_SCOUT_ON", "FALSE"); mid = "fal-ai/kling-video/v3.5/pro/image-to-video"; monkeypatch.setattr(SC, "fal_licence", lambda ids: {i: "commercial" for i in ids})
+    ST.watch(fetch=lambda url: f'<a href="/models/{mid}">x</a>' if "explore" in url else "For 5s video your request will cost $0.35", now=core.parse_iso("2026-12-06T00:00:00Z"))
+    r, = told("model_new"); assert "$0.35/5 s clip" in r["text"] and "could not be read" not in r["text"] and "that switch is off" in r["text"]
 
 
 # ------------------------------------------------------------------ 17b: the counted balances are the sellers' own
@@ -110,6 +188,42 @@ def test_fals_own_figure_is_the_count_every_day_and_a_recharge_there_needs_no_ta
     left[0] = None
     with at("2027-01-13T06:00:00Z"): UNW.balances(); assert _row("fal")["v"] == 50.5 and "Counted by the pipeline" in _row("fal")["note"], "it does not answer: our count stands"
 
+def _fal(setting, monkeypatch, funded, left):
+    setting("USD_INR", "100"); core.cost("image", "fal", 1, 3.0, "EPB3"); core.flush_costs(); setting("FAL_FUNDED_USD", str(funded)); monkeypatch.setenv("FAL_KEY", "made-up"); asked = []
+    monkeypatch.setattr(SC, "fal_balance", lambda: (asked.append(1), left[0])[1]); return asked
+
+def test_one_old_or_wrong_zero_of_fals_never_shuts_the_door_for_a_day(setting, monkeypatch):
+    from whatifs import unwatched as UNW
+    left = [0.0]; asked = _fal(setting, monkeypatch, 43, left)
+    with at("2027-01-11T00:10:00Z"): UNW.balances(); assert G._balance("fal") == pytest.approx(0) and not G.fal_allowed()
+    left[0] = 40.0
+    with at("2027-01-11T00:40:00Z"): UNW.balances(); assert G._balance("fal") == pytest.approx(40) and G.fal_allowed(), "asked again at the next tick"
+    with at("2027-01-11T01:10:00Z"): UNW.balances(); assert len(asked) == 2, "well again: once a day"
+
+def test_a_recharge_he_records_at_fal_is_read_there_at_the_next_tick(setting, monkeypatch):
+    from whatifs import unwatched as UNW
+    left = [5.0]; asked = _fal(setting, monkeypatch, 8, left)
+    with at("2027-01-11T06:00:00Z"): UNW.balances()
+    left[0] = 44.5
+    with at("2027-01-11T09:00:00Z"): assert DS.funded("fal", "45")[0] and G._balance("fal") == pytest.approx(45)
+    with at("2027-01-11T09:30:00Z"): UNW.balances(); assert G._balance("fal") == pytest.approx(44.5) and len(asked) == 2; UNW.balances(); assert len(asked) == 2
+
+@pytest.mark.parametrize("low,closed", [((), 0), (("Google",), 0), (("fal",), 1), (("fal", "Google"), 0)])
+def test_fals_daily_figure_closes_fals_reminder_alone(setting, monkeypatch, low, closed):
+    from whatifs import unwatched as UNW
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("OWNER_ACT_ONLY_ON", "FALSE")): setting(k, v)
+    _fal(setting, monkeypatch, 8, [47.0]); what = {"fal": "pictures and clips", "Google": "the looks"}
+    with at("2027-01-11T05:00:00Z"):
+        html = MG._recharge_html([(2.0, n, what[n], "https://x.example", "about 2 days of credit left.") for n in low], [] if low else ["<li>Something else.</li>"], "<p>If you do nothing: no new video can be made once the fal or Claude credit runs out.</p>")
+        NT.mail("topup", "Top-up reminder", html, dedupe_key="topup|2027-01-11"); n = lambda: len([r for r in NT.open_rows() if r["kind"] == "topup"]); assert n() == 1
+        UNW.balances(); assert G._balance("fal") == pytest.approx(47) and n() == 1 - closed
+        if low == ("Google",): assert DS.funded("fal", "47")[0] and n() == 1, "nor does his own tap for fal"
+
+@pytest.mark.parametrize("k,prov", [("fal", "fal"), ("google", "google"), ("claude", "anthropic")])
+def test_a_typed_zero_is_told_also_when_nothing_was_spent_yet(setting, k, prov):
+    assert DS.funded(k, "0")[0] and _row(k)["v"] is not None and _row(k)["state"] in ("LOW", "EMPTY")
+    if k != "google": assert not G._left_ok(prov)
+
 @pytest.mark.parametrize("k,prov", [("google", "google"), ("claude", "anthropic")])
 def test_where_no_program_may_read_it_one_number_on_the_card_sets_it_from_zero_up(setting, k, prov):
     setting("USD_INR", "100"); core.cost("x", prov, 1, 7.0, "EPB2"); core.flush_costs()
@@ -117,9 +231,33 @@ def test_where_no_program_may_read_it_one_number_on_the_card_sets_it_from_zero_u
         assert DS.funded(k, typed)[0] and _row(k)["v"] == pytest.approx(float(typed)), typed
     assert not DS.funded(k, "-1")[0] and not DS.funded(k, "1001")[0] and not DS.funded("github", "0")[0]
 
-def test_the_card_asks_for_the_number_alone():
-    page_ = open("mission_control/mission_control.html", encoding="utf-8").read(); f = page_.split("async function fund(id)")[1].split("document.addEventListener")[0]
-    assert "const okc = !gh || await confirmSheet(" in f and 'raw === ""' in f and "0 to 1,000" in f
+TYPED = {"33,4": 33.4, "33.4": 33.4, "1,000": 1000, "1,000.50": 1000.5, "0": 0, "0.40": .4, " $ 12,50 ": 12.5, "USD 7": 7,
+         "33,400": 33400, "0,500": None, "1.000": None, "1,00,0": None, "12abc": None, "Rs 900": None, "-5": None, "1e3": None, "": None, "3,4,5": None}
+def _js(tmp_path, body):
+    """The page's own words of the box, run by node: its reading of the number, and the box he sees."""
+    import shutil, subprocess
+    if not shutil.which("node"): pytest.skip("node not installed")
+    page_ = open("mission_control/mission_control.html", encoding="utf-8").read(); f = tmp_path / "box.mjs"
+    parts = page_[page_.index("const typedUsd"):page_.index("function balancesBlock()")], page_[page_.index("async function fund(id"):page_.index("document.addEventListener(\"input\"")]
+    f.write_text("const said = {}, sent = [], toasts = []; let funding = 'google', fundAsk = null, box = null; const esc = String, usd = n => 'USD ' + Number(n).toFixed(2), render = () => {}, toast = t => toasts.push(t);\n"
+                 "const balRows = () => [{ id: 'google', name: 'Google' }, { id: 'github', name: 'GitHub' }], send = async v => { sent.push(v); return true; }, document = { querySelectorAll: () => box ? [box] : [] };\n"
+                 + "\n".join(parts) + "\n" + body, encoding="utf-8")
+    r = subprocess.run(["node", str(f)], capture_output=True, text=True, encoding="utf-8", timeout=60); assert r.returncode == 0, r.stderr[-800:]; return json.loads(r.stdout)
+
+def test_a_typed_number_is_read_as_he_means_it_or_refused(tmp_path):
+    got = _js(tmp_path, f"console.log(JSON.stringify({json.dumps(list(TYPED))}.map(typedUsd)))"); assert dict(zip(TYPED, got)) == TYPED      # NaN is null in JSON
+
+def test_the_sum_is_shown_on_the_same_card_and_booked_with_one_more_tap(tmp_path):
+    got = _js(tmp_path, """const see = []; const type = v => { said["fund:google"] = v; box = { dataset: { fundAmt: "google" }, value: v }; };
+type("abc"); await fund("google"); see.push([sent.length, toasts.length, fundAsk]);
+type("33,4"); await fund("google"); see.push([sent.length, fundBox(balRows()[0])]);
+fundAsk = null; see.push(fundBox(balRows()[0])); await fund("google"); await fund("google", true); see.push([sent, fundAsk, funding]);
+funding = "github"; box = { dataset: { fundAmt: "github" }, value: "0,5" }; await fund("github"); see.push([toasts.length, fundAsk]);
+box.value = "3"; await fund("github"); see.push(fundBox(balRows()[1])); console.log(JSON.stringify(see));""")
+    assert got[0] == [0, 1, None], "refused with a word, nothing asked, nothing booked"
+    assert got[1][0] == 0 and "USD 33.40 for Google: right?" in got[1][1] and "<input" not in got[1][1] and "data-fund-yes" in got[1][1] and "data-fund-no" in got[1][1]
+    assert "<input" in got[2] and 'type="text" inputmode="decimal"' in got[2] and 'value="33,4"' in got[2], "his number stands in the box again"
+    assert got[3] == [["FUNDED|google|33.40"], None, ""] and got[4] == [2, None] and "USD 3.00 more of GitHub's budget: right?" in got[5]
 
 def test_an_open_free_claude_line_is_named_so_it_is_not_typed_with_the_rest(setting, monkeypatch):
     from whatifs.org import finance as FIN

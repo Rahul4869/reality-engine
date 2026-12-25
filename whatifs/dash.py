@@ -1319,7 +1319,7 @@ def _balance_rows():
         if S(FUND_CELLS[k], float) <= 0 and not lane: out.append(row(k, None, None, "UNTRACKED", "not counted: no recharge recorded yet")); continue
         bal, days = G._balance(prov), G.runway_days(prov)
         if auto and bal > 0: days = None                      # the provider tops it up itself: no day it runs out, so never LOW
-        st = balance_word(bal, days)
+        st = balance_word(bal, days, bal <= 0.4)      # governor._left_ok: nothing is bought from here on
         out.append(row(k, bal, days, st, (f"the recharges recorded for {RECHARGE[k][0]}, minus its spending in Cost_Log" + (", plus the open Claude credit line" if lane else ""))
                        if G.fund_told(FUND_CELLS[k]) else f"the open Claude credit line only: no {RECHARGE[k][0]} recharge recorded yet", ours(k)))      # REVIEW1 A2: never a shipped default beside the line
     left = G.gemini_left_usd(); days = MG._pace_days("google", left)
@@ -1402,8 +1402,9 @@ def funded(svc, amount):
     if svc == "google":
         from whatifs.org import finance as FIN
         old -= FIN.google_credit_paid_usd()      # group 2b, f: gemini_left_usd leaves out what his Ultra credit paid, so what is left stays what he typed
-    if svc == "claude": from whatifs import governor as GOVC; old -= GOVC.claude_credit_paid_usd(); set_setting("ANTHROPIC_FUNDED_AT", f"{iso()}|{old + usd:.2f}")      # C11: governor._balance leaves out what the free lines paid
-    set_setting(cell, f"{old + usd:.2f}")
+    if svc == "claude": from whatifs import governor as GOVC; old -= GOVC.claude_credit_paid_usd(); set_setting("ANTHROPIC_FUNDED_AT", f"{iso()}|{max(0.01, old + usd):.2f}")      # C11: governor._balance leaves out what the free lines paid
+    set_setting(cell, f"{max(0.01, old + usd):.2f}")      # 0.00 in the cell reads as "not told" (governor.fund_told): a typed 0 with nothing spent yet is a cent
+    if svc == "fal": set_setting("BALANCE_READ_AT", "")      # fal's own figure is read again at the next tick (unwatched.balances)
     if svc != "github": _close_topups(svc)
     else:
         try: _machine_raise_told(old + usd)      # T14 (F44): the raise he told withdraws this month's "nearly used" and "over" messages
@@ -1426,13 +1427,14 @@ def _fund_told(cell):
     or empty - S() would then read core.DEFAULTS (10 and 25 USD), an amount nobody loaded."""
     return any(r.get("key") == cell and str(r.get("value") or "").strip() for r in store().rows("Settings"))
 
-def _close_topups(svc):
+def _close_topups(svc, alone=False):
     """FACE2 F2: his recorded recharge closes the open top-up reminders that name this service (the success point closes its own rows, as
-    manage.kill_check does); what is still due is told again by the next daily money check, in fresh numbers. Returns how many closed."""
+    manage.kill_check does); what is still due is told again by the next daily money check, in fresh numbers. The mail's last words name fal and Claude whatever is low: they are not looked at.
+    alone (25 Dec 2026, fal's own daily figure): only a reminder that names no other service. Returns how many closed."""
     from whatifs import notify as NT
-    word = re.compile(r"\b" + re.escape(RECHARGE[svc][0]) + r"\b", re.I); n = 0
+    named = lambda k, r: re.search(r"\b" + re.escape(RECHARGE[k][0]) + r"\b", str(r.get("text") or "").partition("If you do nothing")[0], re.I); n = 0
     for r in NT.open_rows():
-        if r.get("kind") == "topup" and word.search(str(r.get("text") or "")):
+        if r.get("kind") == "topup" and named(svc, r) and not (alone and any(named(k, r) for k in RECHARGE if k != svc)):
             store().update("Owner_Actions", "id", r["id"], {"status": "ANSWERED", "answered_at": iso(), "answer": f"done: you recorded a {RECHARGE[svc][0]} recharge"}); n += 1
     return n
 
