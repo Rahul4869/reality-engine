@@ -91,6 +91,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
         if r["state"] != "paid" or not r.get("data"):
             _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine())
             raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
+        OB.landed(r["data"])
         _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())      # booked before the file is written, as media's own calls
     for last in (False, True):      # it is paid: written once more, and never called "nothing billed" (it would be bought again)
         try:
