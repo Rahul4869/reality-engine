@@ -1,0 +1,147 @@
+"""Job 73: the comic check (whatifs/comiccheck.py). Code finds a comic film's faults first; a model is only asked what is broken and where. Every film here is made up by ffmpeg (a test picture that turns
+negative every few seconds, a pink noise), every word is invented and trivial, every look is a faked answer: offline, no key, nothing is paid (WI_FAKE=1)."""
+import json, os, pathlib, subprocess
+
+import numpy as np
+import pytest
+
+from whatifs import comiccheck as CC, core, release as REL, setfilm as SF
+
+SEC, CUT = 64, 3.0
+FAST = ("-c:v", "libx264", "-preset", "ultrafast", "-crf", "30", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "96k", "-ar", "48000")
+ff = lambda *a: subprocess.run(["ffmpeg", "-y", "-loglevel", "error", *map(str, a)], check=True, capture_output=True, timeout=600)
+WORDS_ROW, SOUND_ROW = 10, 1          # the row with words on its picture, the row with a sound
+KINDS = ("pair", "face", "hand", "crowd", "walk", "map", "split", "thought")
+
+
+# ------------------------------------------------------------------ a made-up comic film and its record
+def clock(sec=SEC, cut=CUT):
+    """A line every cut seconds, two words each; the last word ends with the film."""
+    words, lines, t, n = [], [], 0.0, 0
+    while t < sec - 1e-9:
+        lines.append({"first": len(words), "last": len(words) + 1, "who": "hero"}); e = min(sec, t + cut)
+        words += [{"w": f"w{n}a", "t0": round(t, 3), "t1": round(t + 0.4, 3)}, {"w": f"w{n}b", "t0": round(t + 0.5, 3), "t1": round(e if e >= sec else t + 1.2, 3)}]; t += cut; n += 1
+    return {"words": words, "lines": lines}
+
+def rows(n=None, words="HELLO THERE"):
+    c = clock(); n = n or len(c["lines"]); out = []
+    for i in range(n):
+        out.append({"line": i, "word": 0, "kind": KINDS[i % len(KINDS)], "place": "abc"[i % 3], "crop": ("whole", "left", "middle", "right")[i % 4], "light": ("day", "night", "dusk")[(i // 3) % 3],
+                    "who": [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.4, 0.9], "scale": 1.0}], "move": "walk", "camera": "drift", "thing": None,
+                    "words": words if i == WORDS_ROW else "", "sound": "cafe" if i == SOUND_ROW else "", "wants": "he wants the cup back", "draw": ""})
+    return out
+
+def rec(**kw):
+    c = clock(); rs = rows()
+    return dict({"id": "SC0001", "seconds": float(SEC), "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "lines": [{"say": "a b", "who": "hero", "place": "abc"[i % 3]} for i in range(len(c["lines"]))],
+                 "clock": c, "rows": rs, "chapters": [[0, "One"]], "sounds": [[CUT * SOUND_ROW, "cafe"]], "missed": []}, **kw)
+
+def box(path, s, px=64, ink=(20, 20, 20), paper=(250, 250, 245)):
+    """A box of words as comicshots draws it (drawn.font, its paper, its pad)."""
+    from PIL import Image, ImageDraw
+    from whatifs import drawn as DR
+    f = DR.font(px); x0, y0, x1, y1 = f.getbbox(s); pad = px // 3
+    im = Image.new("RGB", (x1 - x0 + 2 * pad, y1 - y0 + 2 * pad), paper); ImageDraw.Draw(im).text((pad - x0, pad - y0), s, font=f, fill=ink); im.save(path); return path
+
+def make(out, sec=SEC, cut=CUT, vf="", af="", words=("HELLO THERE", 64, (20, 20, 20), (250, 250, 245)), y=40, size="1920x1080"):
+    """The film: a test picture that turns negative every cut seconds (a picture change) and moves all the time, pink noise at -14 LUFS, a box of words over the words row's shot (none: words=None)."""
+    text = box(str(out) + ".png", words[0], *words[1:]) if words else None
+    pic = f"testsrc2=size={size}:rate=10:duration={sec},negate=enable='lt(mod(t\\,{2 * cut})\\,{cut})'" + (f",{vf}" if vf else "")
+    snd = "loudnorm=I=-14:TP=-3:LRA=7" + (f",{af}" if af else "")
+    a, b = CUT * WORDS_ROW, CUT * (WORDS_ROW + 1)
+    if text: ff("-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", f"anoisesrc=color=pink:duration={sec}:sample_rate=48000:seed=7", "-i", text, "-filter_complex", f"[0:v][2:v]overlay=x=(W-w)/2:y={y}:enable='between(t,{a},{b})'[v]", "-map", "[v]", "-map", "1:a", "-af", snd, *FAST, "-shortest", out)
+    else: ff("-f", "lavfi", "-i", pic, "-f", "lavfi", "-i", f"anoisesrc=color=pink:duration={sec}:sample_rate=48000:seed=7", "-af", snd, *FAST, "-shortest", out)
+    return pathlib.Path(out)
+
+@pytest.fixture(scope="module")
+def dir_():
+    from tests.conftest import _TMP
+    d = pathlib.Path(_TMP) / "comic_check"; d.mkdir(exist_ok=True); return d
+
+@pytest.fixture(scope="module")
+def film(dir_):
+    p = dir_ / "clean.mp4"
+    return p if p.exists() else make(p)
+
+@pytest.fixture
+def short(monkeypatch):
+    monkeypatch.setattr(CC, "LENGTH_S", (60.0, 70.0))      # the length bound injected: a film of 64 s, every other bound stands
+
+def faults(path, r=None):
+    return [f for f, _m in CC.code_faults(path, r or rec())[0]]
+
+def one(path, word, r=None):
+    got = faults(path, r); assert got and any(word in f for f in got), got
+    assert all(f.startswith("at ") and " s: " in f for f in got), got
+    return got
+
+
+# ------------------------------------------------------------------ part 1: code on the film
+def test_the_clean_short_film_has_no_fault(film, short):
+    found, m = CC.code_faults(film, rec()); assert found == [], found
+    assert m["size"] == CC.SIZE and m["changes"] >= 20 and m["longest_still_s"] <= 0.2, m
+
+def test_its_length_outside_540_to_840_s(film):
+    got = one(film, "length: 64 s"); assert got[0].startswith("at 0 s: length")
+
+def test_a_film_not_1920_by_1080(dir_, short):
+    one(make(dir_ / "small.mp4", size="1280x720"), "size: 1280x720")
+
+def test_black_bars(dir_, short):
+    one(make(dir_ / "bars.mp4", vf="scale=1920:800,pad=1920:1080:0:140"), "bars:")
+
+def test_frozen_for_1_6_s(dir_, short):
+    p = make(dir_ / "frozen.mp4", vf="split[a][b];[a][b]freezeframes=first=201:last=215:replace=200")      # 1.6 s at 10 frames a second, from 20 s
+    got = one(p, "frozen: nothing changes for 1.6 s"); assert any(f.startswith("at 20 s: frozen") for f in got), got
+    assert not any("frozen" in f for f in faults(make(dir_ / "frozen_15.mp4", vf="split[a][b];[a][b]freezeframes=first=201:last=214:replace=200"), rec())), "1.5 s is not over 1.5 s"
+
+def test_silent_for_1_s(dir_, short):
+    got = one(make(dir_ / "silent.mp4", af="volume=enable='between(t,20,21.3)':volume=0"), "silent: nothing is heard"); assert any(f.startswith("at 20 s: silent") for f in got), got
+    assert not any("silent" in f for f in faults(make(dir_ / "silent_07.mp4", af="volume=enable='between(t,20,20.7)':volume=0"))), "under a second is no silence"
+
+def test_nine_picture_changes_a_minute(dir_, short):
+    got = one(make(dir_ / "nine.mp4", cut=6.6), "picture changes in the minute from here, under 17"); assert any(" 9 picture changes" in f or ": 9 picture" in f for f in got), got
+
+def test_still_for_over_3_per_cent(dir_, short):
+    vf = ";".join(f"{'' if k == 0 else f'[c{k - 1}]'}split[a{k}][b{k}];[a{k}][b{k}]freezeframes=first={f + 1}:last={f + 7}:replace={f}" + (f"[c{k}]" if k < 3 else "") for k, f in enumerate((50, 150, 250, 450)))
+    p = make(dir_ / "still.mp4", vf=vf)      # four stills of 0.8 s each: none of them frozen, 3.2 s of 64 together
+    got = one(p, "still:"); assert not any("frozen" in f for f in got), got
+
+def test_black_loud_and_peak(dir_, short):
+    one(make(dir_ / "black.mp4", vf="drawbox=c=black:t=fill:enable='between(t,40,43.5)'"), "black: the picture is black")
+    one(make(dir_ / "quiet.mp4", af="volume=-20dB"), "loudness:")
+    one(make(dir_ / "loud.mp4", af="volume=14dB"), "loudness: its peak is")
+
+def test_spoken_words_missing_and_a_sound_never_placed(film, short):
+    got = one(film, "line 3 is not heard", rec(missed=[3])); assert any(f.startswith(f"at {CUT * 3:.0f} s: line 3") for f in got), got
+    got = one(film, "its sound 'cafe' is never placed", rec(sounds=[])); assert any(f.startswith(f"at {CUT * SOUND_ROW:.0f} s: row {SOUND_ROW}") for f in got), got
+    one(film, "never placed", rec(sounds=[[SEC + 5.0, "cafe"]]))      # placed after the film ends is not placed
+
+def test_words_code_cannot_read(dir_, film, short):
+    one(make(dir_ / "w_small.mp4", words=("HELLO THERE", 24, (20, 20, 20), (250, 250, 245))), "pixels high, under 40")
+    one(make(dir_ / "w_grey.mp4", words=("HELLO THERE", 64, (120, 120, 120), (160, 160, 160))), "contrast of 1.")
+    one(make(dir_ / "w_low.mp4", y=930), "lowest fifth, under a caption")
+    one(make(dir_ / "w_none.mp4", words=None), "the words 'HELLO THERE' cannot be read by code")
+    r = rec(); r["rows"][WORDS_ROW]["words"] = "GOOD NIGHT"; one(film, "the words 'GOOD NIGHT' cannot be read by code", r)      # the words of the row are not on its picture
+
+def test_the_rows_are_checked_by_comicshots(film, short):
+    r = rec(); r["rows"][5]["kind"], r["rows"][5]["crop"] = r["rows"][4]["kind"], r["rows"][4]["crop"]
+    got = one(film, "the same kind and crop as the row before", r); assert any(f.startswith(f"at {CUT * 5:.0f} s: row 5") for f in got), got
+
+def store_rec(fid, r, tmp_path):
+    wd = tmp_path / "rec"; wd.mkdir(exist_ok=True); (wd / "comic.json").write_text(json.dumps(r), encoding="utf-8"); SF._store({"id": fid}, "rec", str(wd), ["comic.json"])
+
+def film_row(fid, path, **kw):
+    row = dict({"id": fid, "kind": "setfilm", "format": "comic", "sha": REL.sha(str(path)), "file": f"drive:{fid}.mp4", "checks": "", "status": "", "title": "x"}, **kw)
+    core.store().append("Specials", [row]); return row
+
+def test_a_film_or_record_that_cannot_be_read_is_void_never_pass(film, short, tmp_path):
+    row = film_row("SC0002", film); assert CC.verdict(row, str(film))[0] == "void"      # no record in Drive
+    store_rec("SC0002", rec(id="SC0002"), tmp_path); s, ev = CC.verdict(row, str(film)); assert s in ("pass", "fail") and ev["faults"] == [], ev
+    bad = tmp_path / "bad.mp4"; bad.write_bytes(b"not a film"); s, ev = CC.verdict(dict(row, sha=REL.sha(str(bad))), str(bad)); assert s == "void" and "could not be measured" in ev["why"], ev
+    s, ev = CC.verdict(dict(row, sha="0" * 64), str(film)); assert s == "void" and "could not be had" in ev["why"]
+    store_rec("SC0003", {"id": "SC0003"}, tmp_path); s, ev = CC.verdict(film_row("SC0003", film), str(film)); assert s == "void" and "record" in ev["why"]
+
+def test_a_fault_fails_the_film_and_names_its_second(film, short, tmp_path):
+    store_rec("SC0004", rec(id="SC0004", missed=[2]), tmp_path); s, ev = CC.verdict(film_row("SC0004", film), str(film))
+    assert s == "fail" and ev["faults"] == [f"at {CUT * 2:.0f} s: line 2 is not heard: its words are missing in the finished sound"] and CC.SAYS in ev["why"], ev
