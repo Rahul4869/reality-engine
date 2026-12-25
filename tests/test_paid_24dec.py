@@ -135,3 +135,11 @@ def test_after_two_such_starts_another_story_is_made_and_after_five_this_one_is_
 def test_pictures_made_ahead_are_not_bought_again_when_the_archive_cannot_be_read(pics, eye, tmp_path, monkeypatch):
     st = first(); by, _go = pics(st); monkeypatch.setattr(SP, "StandIn", lambda ep, wd: by[0]); monkeypatch.setattr(SP, "back", lambda *a: False)
     assert SP.ahead(st, "SHA1", str(tmp_path / "wd")) == 0 and _asked(by, "pictures") == []
+
+def test_a_wrong_piece_is_dropped_under_the_number_it_was_paid_for(tmp_path, monkeypatch):
+    """AG11 find 7: a shot before it was left out, so the pieces lie one number later: the broken one was kept and the healthy one beside it bought again. SHOES' second run is that case."""
+    monkeypatch.setattr(SP, "picture_words", lambda st, k, short=False: f"picture {k}"); monkeypatch.setattr(SP, "clip_words", lambda st, k: f"clip {k}"); monkeypatch.setattr(ST, "shots", lambda st: [{}] * 5); monkeypatch.setattr(ST, "pictures", lambda st: [1, 2, 3, 4, 5])
+    was = lambda what, now: {str(n): [f"{what}{n}", "", f"{what} {k}", 5.0][: 4 if what == "clip" else 3] for n, k in now.items()}; now = {1: 1, 2: 2, 3: 3, 5: 4, 6: 5}      # the paid number: today's
+    put = lambda: (tmp_path / SP.BACK).write_text(json.dumps({"pictures": was("picture", now), "clips": was("clip", now)})); left = lambda: {w: sorted(map(int, json.loads((tmp_path / SP.BACK).read_text())[w])) for w in ("pictures", "clips")}
+    put(); SP._dropped({}, {("clip", 5): "x"}, str(tmp_path)); assert left() == {"pictures": [1, 2, 3, 5, 6], "clips": [1, 2, 3, 5]}
+    put(); SP._dropped({}, {("clip", 4): "x", ("picture", 5): "y", ("clip", 2): "z"}, str(tmp_path)); assert left() == {"pictures": [1, 2, 3, 5], "clips": [1, 3, 6]}

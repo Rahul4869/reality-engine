@@ -763,19 +763,20 @@ def brought(st, wd):
     except Exception as e: log(f"what a film was made of could not be looked for in Drive ({type(e).__name__}: {scrub(e)[:120]})", "WARN"); return False
     return bool(f) and _unpacked(f, wd)
 
-def _dropped(wrong, wd):
-    """These pictures and clips of what back() brought are not taken again: they are what is wrong with the film."""
+def _dropped(st, wrong, wd):
+    """These pictures and clips of what back() brought are not taken again: they are what is wrong with the film. Each goes under the number it was PAID for (_found), which is another one than today's when a shot before it was left out."""
     p = os.path.join(wd, BACK)
     if not wrong or not os.path.exists(p): return
     with open(p) as f: d = json.load(f)
-    for what, k in wrong: d[what + "s"].pop(str(k), None)
+    n = range(1, len(ST.shots(st)) + 1); has = {w: _found(d[w + "s"], n if w == "clip" else ST.pictures(st), lambda k, f=f: f(st, k)) for w, f in (("picture", picture_words), ("clip", clip_words))}
+    for what, k in wrong: d[what + "s"] = {j: x for j, x in d[what + "s"].items() if x is not has[what].get(k)}
     with open(p, "w") as f: json.dump(d, f)
 
 def once_more(st, secs, ep, wd, wrong=None):
     """A finished film of which some pictures are told anew (storyview.anew), or of which some pictures or clips are wrong ({("picture" | "clip", shot): what to draw instead}): all the others come back from what was paid, and only those and what
     stands on them are open again. The month and the film's own ceiling are asked for them first. False = they say no, it would cost more than a third of a new film, or what was paid did not come back."""
     from whatifs import storyrun as STR
-    back(st, wd); _dropped(wrong, wd); p, c_ = paid(st, secs, wd)
+    back(st, wd); _dropped(st, wrong, wd); p, c_ = paid(st, secs, wd)
     if not p: log(f"Short {ep}: what was paid for it did not come back: its weak pictures are not made anew", "WARN", ep); return False
     need = rest_inr(st, {"picture": p, "clip": c_}); new = rest_inr(st, whole=True)
     if need > new / 3: log(f"Short {ep}: to mend it would cost about Rs {need:.0f}, more than a third of a new film (Rs {new:.0f}): it is left", "WARN", ep); return False
