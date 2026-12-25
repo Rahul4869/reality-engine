@@ -231,7 +231,7 @@ def run(now=None):
         if not due(now): return {"ok": False, "skipped": "nothing is due"}
         rows = finished()[:N]; stories = [(r, story_of(r["id"])) for r in rows]; ep = f"SJ{now:%Y%m%d%H%M}"; most = price(sum(WORDS[w][1] for w in ("opening", "ending")) / ST.WPS + (N - 1) * WORDS["link"][1] / ST.WPS)
         if most["inr"] > MOST_INR: raise Held(f"it would cost Rs {most['inr']:.0f}; Rs {MOST_INR:.0f} is the most")
-        ok, why = G.extras_allowed(most["inr"], kind="spinoff")
+        ok, why = G.extras_allowed(most["inr"], kind="film")
         if not ok: log(f"joined film: waits for money ({why})", "INFO"); return {"ok": False, "waits": f"money: {why}"}
         from whatifs.models import ask
         w = words(ask("story_writer", _fill(N), told(stories), max_tokens=ST.MOST_TOKENS, temperature=0.9, episode=ep, fake_key="join_writer"), N)

@@ -74,7 +74,7 @@ def _pays(p, ep, pics, clips, sec, spoken=True, have=()):
     from whatifs import governor as G
     from whatifs.core import flush_costs
     flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep, **extra(p, have))["inr"]; most = _most(p)
-    ok, why = (False, f"Rs {had:.0f} are spent on it and Rs {rest:.0f} are to come; Rs {most:.0f} is the most") if had + rest > most else G.extras_allowed(rest, kind="spinoff")
+    ok, why = (False, f"Rs {had:.0f} are spent on it and Rs {rest:.0f} are to come; Rs {most:.0f} is the most") if had + rest > most else G.extras_allowed(rest, kind="film")
     if not ok: _no_money(p, ep, rest, why)
 
 def _no_money(p, ep, rest, why):
