@@ -76,6 +76,7 @@ def test_a_near_face_the_first_picture_and_a_figure_nobody_sees_hold_the_camera_
     big = lambda a, b: [(0.1, 0.05, 0.9, 0.7)]; assert len(CAM.way([(1.0, "face")], MOVED, big, 3.0)[0]) == 1 and len(CAM.way([(1.0, "deed")], MOVED, none, 3.0, calm=True)[0]) == 1
     way = lambda n: CAM.way([(1.0, "deed")], MOVED, none, 3.0, named=n)[0]; assert len(way(1)) == 1 and len(way(0)) > 1
     seen = lambda n: next(k["zoom"] for k in CAM.way([(1.0, "deed")], MOVED, lambda a, b: [(0.5, 0.45, 0.7, 0.6)], 3.0, named=n)[0] if k.get("how") == "over"); assert seen(1) <= CAM.FEW < seen(0)      # gently with a figure in it
+    him, her = (0.1, 0.05, 0.4, 0.3), (0.75, 0.3, 0.95, 0.5); looks = lambda a, b: [her] if b - a < 1 else [her, him]; keys, _j = CAM.way([(1.0, "deed")], MOVED, looks, 3.0, named=2); v = keys[-1]; assert len(keys) > 1 and v["at"][1] - 0.5 / v["zoom"] <= him[1] and v["at"][0] - 0.5 / v["zoom"] <= him[0]      # who is not found just then is kept whole too
 
 def test_a_soft_sound_calls_the_camera_only_when_the_picture_moves_with_it():
     assert len(CAM.way([(1.1, "")], MOVED, none, 3.0)[0]) > 1 and len(CAM.way([(2.5, "")], MOVED, none, 3.0)[0]) == 1 and len(CAM.way([], MOVED, none, 3.0)[0]) == 1
