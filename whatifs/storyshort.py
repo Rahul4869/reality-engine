@@ -300,17 +300,18 @@ def used(st, k, secs=None):
 
 def most_clips(): return min(CLIPS, S("STORY_CLIPS", int))
 
+_AHEAD = [False]                # True while a story is written for another day (write_ahead): its writing is no cost of its film (storyrun.WRITTEN)
 def planned():
     """So many new pictures and clips the writer plans a film with: the size rule, and less when the money of one film no longer carries it (a new cost line, a dearer maker): first a picture fewer, at most two, then a clip fewer. A story too dear for its film would be refused after it was written."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
-    p, c, most, u = PICTURES, most_clips(), RUN.carried(), S("USD_INR", float)
+    p, c, most, u = PICTURES, most_clips(), RUN.carried(_AHEAD[0]), S("USD_INR", float)
     if most is None: return p, c
     a, b = LK.plan_usd() * u, SL.usd("clip_heygen_768_5s") * u; return next(((x, y) for y in range(c, 0, -1) for x in (p, p - 1, p - 2) if x * a + y * b <= most), (p - 2, 1))
 
 def prices():
     """What one picture and one clip more cost, in the writer's words: a price to plan with, and where the money of one film ends."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
-    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd('clip_heygen_768_5s') * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried()) is not None else "")
+    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd('clip_heygen_768_5s') * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried(_AHEAD[0])) is not None else "")
 
 MOVES = re.compile(r"\b(?<!not )(?:push|pull|tilt|pan|track|follow|mov|glid|ris|sink|orbit|dolly|zoom|drift|circl|punch|shake|whip)\w*\b", re.I)      # a camera's words that say how it moves
 
@@ -483,7 +484,7 @@ def faults(st, past=()):
     if len(act) > FIGURES: add("figures", f"{len(act)} figures act; {FIGURES} are easier to follow")
     if nc > c_: add("clips", f"{nc} shots are clips of their own; {c_} are planned for ({prices()}): keep each one that makes the film better, and else let one take an earlier clip (take: on, again, back, held), be a picture the camera moves (take: picture), or show a thing (figures [])")
     from whatifs import storyrun as RUN
-    if over := RUN.dear(np, nc): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
+    if over := RUN.dear(np, nc, bool(st.get("id")) or _AHEAD[0]): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     much = [w for w in who if w not in (NARRATOR, st["figures"][0]["id"]) and sum(l["who"] == w for l in spoken(st)) > 2] if len(who) > 4 else []
     if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two short lines at the most" + (f": {', '.join(much)} says more" if much else ""))
@@ -1248,8 +1249,10 @@ def write_ahead(now=None):
     while on() and _room() > 0 and bad < 2 and time.monotonic() - t0 < AHEAD_S:
         t = now or now_utc(); his = open_idea()
         def job():
+            _AHEAD[0] = True
             try: return write(ep, his, t, patient=True)
             except Held as e: return None, e      # no fault of the lane (a fault shuts it until tomorrow): this story alone is not kept
+            finally: _AHEAD[0] = False
         ep = FIN.wide_id("story", t, f"{t:%H%M}.{k}"); k += 1; status, got = FIN.wide_run("story", S("STORY_AHEAD_EST_INR", float), job, t)
         if status != "ran":
             why = f"{status}: {got}"

@@ -81,21 +81,22 @@ def lines(base, shots=None, seconds=None):
 
 
 BEFORE = ("writing", "story_idea", "first_same", "first_clip", "story_director", "second_words", "second_reader", "story_draw", "story_retell", "story_judge", "voice", "ugly_film", "answers", "story_looks")      # the cost lines a film pays beside its pictures and clips before it is whole; what is paid after that: governor.TRIAL_AFTER. A new line stands in one of the two (tests/test_rules_24dec.py)
+WRITTEN = ("writing", "story_idea", "second_words", "second_reader", "story_draw", "story_retell", "story_judge")      # those of BEFORE that are paid when a story is written: a story of the list or of the shelf, or one that is written for another day, does not pay them out of the ceiling of its film (25 Dec 2026)
 
-def carried():
+def carried(written=False):
     """The rupees that the ceiling of one film (STORY_FILM_MAX_INR) leaves for its new pictures and its clips, each counted once at its price: what _run asks for them before the first is paid holds their second tries and the sheets of its people
-    too. None = no ceiling. The writer is told: a story past it is written and spoken, and then not begun."""
+    too. None = no ceiling. The writer is told: a story past it is written and spoken, and then not begun. written = its writing is no cost of its film (WRITTEN)."""
     from whatifs import looks as LK
-    have = _leaves(); return None if have is None else max(0.0, have / (1 + AGAIN) - MEAN["people"] * LK.plan_usd() * S("USD_INR", float))
+    have = _leaves(written); return None if have is None else max(0.0, have / (1 + AGAIN) - MEAN["people"] * LK.plan_usd() * S("USD_INR", float))
 
-def _leaves():
+def _leaves(written=False):
     from whatifs import governor as G
-    most = S("STORY_FILM_MAX_INR", float); return None if most <= 0 else most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in BEFORE)
+    most = S("STORY_FILM_MAX_INR", float); return None if most <= 0 else most - G.TRIAL_END_INR - G.TRIAL_ORDER_INR - G._after_inr() - sum(x["inr"] for x in lines([]) if x["key"] in BEFORE and not (written and x["key"] in WRITTEN))
 
-def dear(p, c):
+def dear(p, c, written=False):
     """By how many rupees p new pictures and c clips are past what the ceiling of one film leaves for them, by the sum _run makes before the first is paid; 0 = they fit, or no ceiling stands. Asked before a word is spoken:
     a practice life paid Rs 86 to 96 for the words and voices of each story that was then too dear (24 Dec 2026)."""
-    have = _leaves()
+    have = _leaves(written)
     if have is None: return 0.0
     shots = [{"src": "picture" if i < p else "", "type": "clip" if i < c else "still"} for i in range(max(p, c))]
     return max(0.0, sum(x["inr"] for x in lines([], shots=shots) if x["stage"] == "visuals") - max(0.0, have))

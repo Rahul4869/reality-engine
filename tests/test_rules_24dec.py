@@ -85,7 +85,7 @@ def test_the_form_tells_a_price_and_one_range_for_length_and_pace(setting):
 def test_a_room_that_grows_too_tight_takes_from_the_plan_the_writer_is_told_and_never_a_story_that_is_written(setting, monkeypatch):
     assert ST.planned() == (8, 7); _ships(setting); assert ST.planned() == (8, 7); full = _dear(8, 7)      # no ceiling, and today's prices
     for less, size in ((1, (7, 7)), (8, (6, 7)), (16, (8, 6)), (23, (7, 6))):
-        monkeypatch.setattr(RUN, "carried", lambda: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
+        monkeypatch.setattr(RUN, "carried", lambda *a: full - less); assert ST.planned() == size and _dear(*size) <= full - less, less
         assert f"THE PRICE TO PLAN WITH: {size[0]} NEW PICTURES AND {size[1]} CLIPS" in " ".join(ST.form().split())
     st = ST.read(raw()); n = len(ST.pictures(st)); monkeypatch.setattr(ST, "planned", lambda: (n - 1, 7)); say = dict(ST.faults(st)); assert f"{n} new pictures; {n - 1} are planned for" in say["pictures"] and ST.broken(ST.faults(st)) == []
 
