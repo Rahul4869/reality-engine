@@ -79,3 +79,12 @@ def test_a_red_word_stands_under_the_words_as_long_as_one_letter_stands():
 def test_the_word_under_it_is_kept_and_told_to_the_judge():
     raw = _story("the-reply"); raw["beats"][0]["shots"][0]["written"] = {"words": "I miss you", "how": "typed", "under": "UNSENT"}; x = ST.shots(ST.read(raw))[0]
     assert x["written"]["under"] == "UNSENT" and "typed: I miss you, and under it in red UNSENT" in ST.in_words(x)
+
+
+def test_a_red_word_may_stand_alone_and_comes_in_the_first_half_of_the_shot(tmp_path):
+    """The last picture of THE REPLY: the old photograph, and over it only UNSENT."""
+    ink, a, _dark = FX._plate(1920, 1080, "", 1, "UNSENT"); rows = np.where((ink[:, :, 2] - ink[:, :, 0] > 100).any(axis=1))[0]; assert 0.10 * 1920 < rows.min() and rows.max() < 0.27 * 1920 and rows.max() - rows.min() > 60 and not FX._plate(1920, 1080, "", 0, "UNSENT")[1].any()
+    raw = _story("the-reply"); x = ST.shots(ST.read(raw))[-1]; assert x["written"] == {"words": "", "how": "typed", "under": "UNSENT"} and "by our code, typed: in red UNSENT)" in ST.in_words(x)
+    src, out = tmp_path / "a.mp4", tmp_path / "b.mp4"; _clip(src); FX.written(str(src), x["written"], str(out), 2.0); assert _bright(out, 0.1) == 0 and _bright(out, 1.9) > 100
+    raw["beats"][0]["shots"][0]["written"] = {"words": "", "how": "typed"}
+    with pytest.raises(ST.Unread): ST.read(raw)
