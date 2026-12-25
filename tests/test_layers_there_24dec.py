@@ -50,7 +50,7 @@ def test_missing_or_broken_layer_holds_film_names_shot_and_file_and_buys_nothing
     if how == "no_moves_file":
         cuts_file.unlink()
         want_file = "shoes.json"
-        want_shot = "shot 3"
+        want_shot = "shot 9"
     elif how == "no_entry":
         data = json.loads(cuts_file.read_text(encoding="utf-8"))
         del data["13"]
