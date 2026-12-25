@@ -1304,14 +1304,31 @@ def proof(tale):
     try: return read(json.loads(_file(os.path.join("proof", tale + ".json")))) | {"id": tale}
     except OSError: return None
 
+CUT = "FAILED (its job was cut off"      # how the row of a film ends whose job GitHub stopped: written by the job after it, never by its own
+def cut_off(ep, order=None, now=None):
+    """The story of a film whose job was cut off (shorts2._cut: its row still says it is being made): it goes on before any other, ONCE, with what was paid for it (storypics.back), as the film of `ep`. A story the writer had just written lay on no
+    list and was never found again (25 Dec 2026). Cut off a second time it is set aside: it lies on the shelf, where the others go first (first). A winner's follow-up goes on for its own order alone. None = there is none."""
+    from whatifs import shorts2 as SH
+    for r in reversed(SH._rows()):
+        if not told(r) or SH._made(r) or not SH._cut(r, now) or str(r.get("follow_of") or "") != str((order or {}).get("after") or ""): continue
+        mine = next((x for x in reversed(rows()) if str(x.get("short_id")) == str(r["id"])), None); end = lambda why: store().update("Specials", "id", r["id"], {"status": f"{CUT}{why})"})
+        if mine is None: end(" before it had a story"); continue
+        films = {str(x.get("short_id")) for x in rows() if x["id"] == mine["id"]}
+        if any(str(x.get("id")) in films and str(x.get("status")).startswith(CUT) for x in SH._rows()):
+            end(" a second time: set aside, the other stories go first")
+            if mine["id"] not in {x["id"] for x in first_list() + shelf(now)}: store().append(TAB, [dict(mine, kind="ahead", short_id="")])
+            continue
+        end(f"; its story goes on as {ep}"); log(f"Short {ep}: the job of {r['id']} was cut off: its story goes on", "WARN", ep); return dict(json.loads(mine["json"]), id=str(mine["id"]))
+    return None
+
 def story(ep, order=None, now=None, own=False, tale=""):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready; with a tale it is that story (proof), directed and filmed like one of the shelf."""
     from whatifs import storycold as COLD, storydirect as DIR
-    his = None if order or own else wish(now); st = proof(tale) if tale else None if order or his or own else untold(now); notes = []; drawer(now)
+    cut = None if own else cut_off(ep, order, now); his = None if order or own or cut else wish(now); st = proof(tale) if tale else None if order or his or own or cut else untold(now); notes = []; drawer(now)
     if tale and st is None: raise Held(f"there is no story '{tale}' in data/story/proof")
     if st is not None and not tale and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
-    if order and (begun := _begun(order)): st = begun
+    if cut or order and (begun := _begun(order)): st = cut or begun
     paper = None
     if st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]
     else:

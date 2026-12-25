@@ -193,7 +193,7 @@ def _write(wd, d):
 
 def files(wd):
     """What of the pieces goes into the archive of a stopped film (storypics.save): the list and every raw drawing. They come back with the archive as they are."""
-    return sorted(n for n in (os.listdir(wd) if os.path.isdir(wd) else []) if n == KEPT or re.fullmatch(r"piece_\w+\.png", n))
+    return sorted(n for n in (os.listdir(wd) if os.path.isdir(wd) else []) if n == KEPT or re.fullmatch(r"piece_(?!picture_)\w+\.png", n))      # piece_picture_3.png is a whole picture that lay alone (storypics._keeper)
 
 def new(ep):
     """Was a piece bought in this job?"""

@@ -50,11 +50,10 @@ def month_override_inr(mk=None):
     """v11 (owner 2026-11-09): a one-month cap set by the owner, e.g. MONTH_CAP_OVERRIDES = '2026-11=5226' (Rs 1,226 spent + Rs 4,000 approved for the
     rest of November). None when this month has no override."""
     mk = mk or now_utc().strftime("%Y-%m")
-    for part in str(S("MONTH_CAP_OVERRIDES") or "").split(","):
-        k, _, v = part.strip().partition("=")
-        if k.strip() == mk:
-            try: return float(v)
-            except ValueError: return None
+    from whatifs.core import month_entries
+    for part in month_entries(S("MONTH_CAP_OVERRIDES")):
+        k, _, v = part.partition("=")
+        if k.strip() == mk: return float(v) if re.fullmatch(r"-?\d+(\.\d+)?", v.strip()) else None      # no sum: no limit of its own, as its card says (tell_unreadable); the month's ordinary limit holds
     return None
 
 def unreadable_money():
@@ -639,7 +638,10 @@ def trial_starts(own=0.0, tale=""):
     return trial_left_inr(making=True)
 
 def _film_of(r): return str(r.get("episode_id")).split("|")[0]      # a Short's voice is booked as "<its id>|short"
-def _paid_for(ids): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids) if ids else 0.0
+def _paid_for(ids):
+    from whatifs import outbook as OB
+    rows = [r for r in store().rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids] if ids else []
+    return sum(float(r.get("inr") or 0) for r in rows) + (OB.unbooked_inr(ids, {r.get("cid") for r in rows}) if ids else 0.0)
 
 def _film_tap(inr, *_a):
     with _FILM_LOCK:
@@ -654,6 +656,8 @@ def film_starts(ids=()):
     if "film" not in _TRIAL: _TRIAL.clear(); _TRIAL.update({"from": 0.0, "film": most, "past": 0.0, "mine": 0.0, "ids": set(), "after": _after_inr()})
     if _film_tap not in core.COST_TAPS: core.COST_TAPS.append(_film_tap)
     new = {str(i) for i in ids} - _TRIAL["ids"]; _TRIAL["past"] += _paid_for(new); _TRIAL["ids"] |= new
+
+def film_past(): return _TRIAL.get("past", 0.0)      # what the tries before this job cost the film
 
 def film_over():
     """The film of this job is done with, made or not: its stop ends. A trial's stands until its job ends."""
@@ -697,9 +701,9 @@ def fits(inr):
     return min(left, left if film is None else film + TRIAL_END_INR) - _OUT["inr"] >= float(inr or 0) - 0.005
 
 @contextlib.contextmanager
-def holding(inr, item="", provider="", ep=None):
+def holding(inr, item="", provider="", ep=None, says=False):
     """One order goes out and holds its highest price until its answer is back; NoRoom when that does not fit. A named one (item) is written down before it leaves (outbook): it is counted although this machine dies, and near the
-    month's end what the other jobs hold is read again once our own row stands, so two of them never both take the last rupees."""
+    month's end what the other jobs hold is read again once our own row stands, so two of them never both take the last rupees. says = its buyer says when the order leaves (outbook.sent): one that never left costs nothing when this machine dies."""
     from whatifs import outbook as OB
     inr = float(inr or 0); cid = ""
     with _OUT_LOCK:
@@ -707,9 +711,9 @@ def holding(inr, item="", provider="", ep=None):
         _OUT["inr"] += inr
     try:
         if item and inr >= OB.FROM_INR:
-            cid = OB.write(inr, item, provider, ep)
+            cid = OB.write(inr, item, provider, ep, OB.HELD if says else "out")
             if cid and not _still_fits(): OB.back(cid); cid = ""; raise NoRoom(f"another job took the last of the month's budget cap: an order of up to Rs {inr:.0f} is not sent")
-        OB.now_is(cid); yield
+        OB.now_is(cid, says); yield
     except Exception: OB.back(cid); raise      # answered, refused or cut off: its buyer books what it may cost. A job that is stopped here (no Exception) leaves its row: outbook.settle
     else: OB.back(cid)
     finally:
@@ -734,7 +738,7 @@ def film_holds(ep, inr):
 
 _HOLDS = []
 
-def holding_usd(usd, item="", provider="", ep=None): return holding(float(usd or 0) * S("USD_INR", float), item, provider, ep)
+def holding_usd(usd, item="", provider="", ep=None, says=False): return holding(float(usd or 0) * S("USD_INR", float), item, provider, ep, says)
 
 def _after_inr():
     """What a film must keep for the looks at it once it is made: their counted price, and the difference to the dearest look, so the last one still fits."""

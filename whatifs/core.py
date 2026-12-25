@@ -2197,6 +2197,9 @@ _THOUSANDS = re.compile(r"(?<![\d.,])\d{1,3}(?:,\d{2,3})*,\d{3}(?!\d)")
 def plain_money(v):
     """A sum as he may type it, "Rs 13,500" or "1,00,000", without its sign and its thousands' commas; the comma between two months stays."""
     return _THOUSANDS.sub(lambda m: m[0].replace(",", ""), re.sub(r"(?i)(?<![a-z])(?:rs\.?|inr|\u20b9)\s*(?=\d)", "", str(v)))
+def month_entries(v):
+    """The entries of such a cell, one a month. A comma with no "month=" behind it belongs to the sum before it: "2027-01=9,26" is one entry that is no sum, never a limit of Rs 9 (25 Dec 2026)."""
+    return [p.strip(", ") for p in re.split(r",(?=[^,=]*=)", str(v or "")) if p.strip(", ")]
 def S(key, cast=str):
     v = settings().get(key, DEFAULTS.get(key, ("",))[0])
     if cast is bool and key in SAFETY_CELLS and str(v).strip().upper() not in ("TRUE", "YES", "1", "ON", "FALSE", "NO", "0", "OFF"):      # T15: blank or unreadable -> the shipped default
@@ -2279,6 +2282,11 @@ def code_lost(at=0):
     said = _code_fault()
     if said and not machine_fault(said): return said
     return next((t for _line, t in reversed(FAULTS[at:]) if (t.strip().splitlines() or [""])[-1].split(":")[0].strip() in OUR_FAULTS), "")
+
+DISK_FULL = "the machine's disk is full"
+def disk_full(e):
+    import errno
+    return isinstance(e, OSError) and e.errno == errno.ENOSPC
 
 def _swallowed(said=None):
     """desk I1: such a crash leaves its traceback where cli leaves its own (crash_file), so the job can turn red and the Repair Bot has a file to read - only
@@ -2408,7 +2416,7 @@ def cost(item, provider, units, usd, episode=None, **detail):
     _spend_base()
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
-                              job=paid_by(), cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
+                              job=paid_by(), cid=detail.get("cid") or uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id; an order's charge has the order's (outbook.mine)
         _session[provider] = _session.get(provider, 0) + inr
         due = sum(float(r["inr"]) for r in _cost_buf) >= 1.0 or len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45      # 24 Dec 2026: never more than a rupee unwritten when a job is killed
     for _fn in COST_TAPS:

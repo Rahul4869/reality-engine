@@ -20,6 +20,7 @@ def install(life, job, clock, put):
     REC = {}                                                    # finished file -> its shots' starts and its length
     def small(img, out): shutil.copyfile(life.kit.small_clip(), out); return out
     def assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
+        if getattr(life, "_stage", None): life._stage("cut")
         with open(standing(life.kit, total), "rb") as f: data = f.read()
         ep = os.path.splitext(os.path.basename(out))[0]; note = (f"LIVESIM:{ep}:{float(total):.2f}:" + ",".join(f"{float(s['start']):.2f}" for s in shots) + f"|{grade[:12]}|{lift}|{len(clips)}").encode()
         if getattr(life, "special", {}).get("story"):           # a story is measured by ear as well (storyrun.heard): its own mix stands under the ready picture
