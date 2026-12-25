@@ -290,7 +290,7 @@ def _render():
     A("`tests/test_docs_current.py` fails when this file differs from what the code says, or when any current doc names a retired concept.")
     A("")
     A("## 1. Facts (read from the code)")
-    A(f"- Channel: \"Reality on Trial\" (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.")
+    A(f"- Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.")
     A(f"- Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Google AI Ultra's Rs 6,500 inside it from January 2027 (`OWN_PLANS_INR`); every screen says it part by part "
       f"from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs {int(float(val('BUDGET_CEILING_INR'))):,}); extras pause at {val('BUDGET_GUARD_PCT')}% of the cap; "
       f"breakout fund carries over at most Rs {int(float(val('BREAKOUT_FUND_CAP_INR'))):,}. One month can be overridden in `MONTH_CAP_OVERRIDES`.")

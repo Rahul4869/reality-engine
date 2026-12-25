@@ -61,6 +61,11 @@ def google_usd(t, mid, tin, tout):
 def picture_usd(size, tin, tout):
     """One picture of Google's: 1,120 tokens of its answer are a 1K picture (1,680 a 2K one) at 30 dollars a million, the rest of the answer is words and thinking at 7.50."""
     pic = 1680 if size == "2K" else 1120; return (tin * 1.5 + pic * 30.0 + max(0, tout - pic) * 7.5) / 1e6
+def google_page(t, k):
+    """Google's price page in its own form (read 25 Dec 2026), with the prices this world bills, times k."""
+    of = lambda mid: [google_usd(t, mid, *x) * 1e4 * k for x in ((100, 0), (0, 100))]; v = 2 if t >= NEW_YEAR else 1
+    rows = [(m, *of(m)) for m in ("gemini-3.8-flash", "gemini-3.1-pro-preview")] + [("gemini-3.1-flash-tts", 0.5 * v, f"{9.0 * v:g} (audio)")] + [(m, 1.5 * k, f"{7.5 * k:g} (text and thinking)\nEquivalent to ${0.0336 * k:g} per 1K image,") for m in ("gemini-nano-banana-3", "gemini-3.1-flash-image")]
+    return "\n".join(f"## {m} {{#{m}}}\nStandard\nInput price\n${a:g}\nOutput price\n${b if isinstance(b, str) else format(b, 'g')}\nUsed to improve our products\nBatch" for m, a, b in rows)
 def fal_usd(mid, args, sec):
     """What fal's page of this model asks for one order; None = this list has no price for it."""
     chars = len(str(args.get("text") or "")); size = args.get("image_size") if isinstance(args.get("image_size"), dict) else {}; mp = max(1, -(-int(size.get("width") or 720) * int(size.get("height") or 1280) // 1000000))
@@ -576,6 +581,7 @@ class World:
     def rate(self, *a): return js({"base": "USD", "rates": {"INR": BANK}})
     def page(self, t, job, m, p, q, h, b, hint):
         if self.host not in PAGES or m not in ("GET", "HEAD"): return None
+        if p.endswith("/docs/pricing") and "goog" in self.host: return 200, {"Content-Type": "text/html"}, google_page(t, 2.0 if self.f("google_double") else 1.0).encode(), 0.6
         return 200, {"Content-Type": "text/html"}, b"<html><body><p>A page that says the same every day.</p></body></html>", 0.6
 
     # --- Drive

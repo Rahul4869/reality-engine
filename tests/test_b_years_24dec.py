@@ -291,14 +291,15 @@ def _look(day):
     with _at(T0 + day * DAY): return UNW.balances()
 
 
-def test_a_balance_more_than_a_tenth_away_from_fals_own_is_told_once(fal):
+def test_fals_own_balance_becomes_the_count_and_a_tenth_that_went_unbooked_is_told_once(fal):
     left, asked = fal; left[0] = 46.0
-    _look(0); _look(0); assert not _cards() and len(asked) == 1, "8 percent apart is no news; asked once a day"
+    from whatifs import governor as G
+    _look(0); _look(0); assert not _cards() and len(asked) == 1 and G._balance("fal") == pytest.approx(46), "8 percent apart is no news; asked once a day; the count is fal's (row 17b, 25 Dec 2026)"
     assert asked[0] == ("https://api.fal.ai/v1/account/billing", {"expand": "credits"}, {"Authorization": "Key the-key"})
     left[0] = 30.0; _look(1)
-    c, = _cards("advice"); assert "USD 30.00" in c["text"] and "USD 50.00" in c["text"] and "I have recharged" in c["text"] and c["text"].isascii()
-    left[0] = 20.0; _look(2); assert len(_cards("advice", ("OPEN", "QUEUED", "ANSWERED", "CLOSED"))) == 1
-    D.funded("fal", "20"); _look(3); assert not _cards("advice"), "he set the count right: the line leaves"
+    c, = _cards("advice"); assert "USD 30.00" in c["text"] and "USD 46.00" in c["text"] and "Nothing for you to do" in c["text"] and c["text"].isascii() and G._balance("fal") == pytest.approx(30)
+    left[0] = 20.0; _look(2); assert len(_cards("advice", ("OPEN", "QUEUED", "ANSWERED", "CLOSED"))) == 1 and G._balance("fal") == pytest.approx(20)
+    _look(3); assert not _cards("advice"), "the two agree again: the line leaves"
 
 
 @pytest.mark.parametrize("answer", [(RuntimeError("403 authorization_error"), "USD"), (30.0, "EUR"), (float("nan"), "USD"), (None, "USD")])
@@ -452,9 +453,9 @@ def test_the_shipped_values_are_the_new_channels():
     assert core.DEFAULTS["CHANNEL_NAME"][0] == truth.PERSONAL[-1] and "Trial" not in core.DEFAULTS["CHANNEL_NAME"][0]
 
 
-def test_what_the_departments_remember_is_the_new_kind_of_film():
-    d = json.load(open("whatifs/org/seed/owner.json", encoding="utf-8")); rows = {r["key"]: r for r in (d["items"] if isinstance(d, dict) else d)}
-    c = rows["owner.concept"]; said = c["title"] + c["summary"]; assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
-    assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
+def test_what_the_departments_remember_is_the_new_kind_of_film(setting):
     from whatifs.org import palace as PAL
+    setting("STORY_ON", "TRUE"); setting("CHANNEL_NAME", core.DEFAULTS["CHANNEL_NAME"][0]); d = PAL.seed_items()[0]
+    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = c["title"] + c["summary"]; assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
+    assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
     assert PAL.seed_issues() == [], "an item its own check refuses reaches no department"

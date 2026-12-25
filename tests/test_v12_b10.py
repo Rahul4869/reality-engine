@@ -2038,7 +2038,7 @@ def test_a_buyers_channel_never_shows_the_sellers_name(tmp_path, monkeypatch):
         raw = open(os.path.join(seed, f), "rb").read(); out = PK.seed_rewrite(raw)
         (packed / f).write_bytes(out)
         assert not [w for w in names if w in out.decode("utf-8").lower()], ("a packed seed file still holds the seller's channel name", f)
-        if f in ("owner.json", "golden.json"): assert any(w in raw.decode("utf-8").lower() for w in names) and core.CHANNEL_TOKEN in out.decode("utf-8"), f
+        if f in ("owner.json", "golden.json"): assert not any(w in raw.decode("utf-8").lower() for w in names) and core.CHANNEL_TOKEN in raw.decode("utf-8") and core.CHANNEL_TOKEN in out.decode("utf-8"), f      # B19 (25 Dec 2026): the token stands in the repo itself
     assert core.CHANNEL_TOKEN in (packed / "owner.json").read_text(encoding="utf-8")
     pk = PK.packed_files(strict=False)                                                             # a whole pack of his tree reads and rewrites nothing of it
     txt = {p: b for p, b in pk.items() if p.startswith(PK.SEED_DIR) and not p.endswith(".json")}   # RULING_B10C row 6: the packer rewrites only .json - a .txt seed file goes out as it is

@@ -14,21 +14,18 @@ REQUIRED_DOCS = ("SYSTEM.md", "CONCEPT.md", "OWNER_REQUIREMENTS_LEDGER.md", "ENF
 # the cell CHANNEL_NAME. It may only shrink: an entry above the real count fails, and so does a sum above the ceiling.
 PERSONAL = ("Reality on Trial", "RealityOnTrial", "What If One Day")
 PERSONAL_BASELINE = {
-    "CLAUDE.md": 1,
     "docs/CURRENT/CONCEPT.md": 1,
-    "docs/CURRENT/SYSTEM.md": 3,
+    "docs/CURRENT/SYSTEM.md": 1,
     "tests/test_docs_current.py": 1,
     "tests/test_v12_formats.py": 2,
     "tests/test_v12_release.py": 2,
     "tests/test_v9_render.py": 1,
     "tests/test_v9_show.py": 2,
-    "tools/gen_docs.py": 1,
-    "whatifs/__init__.py": 1,
     "whatifs/core.py": 3,
     "whatifs/show.py": 1,
     "whatifs/truth.py": 3,
 }
-PERSONAL_BASELINE_MAX = 22
+PERSONAL_BASELINE_MAX = 17
 # (file, kind) -> (count, reason): a hit of the other scans (e-mail, telephone, path, key shapes) that is named and explained; may only shrink too.
 SCAN_BASELINE = {
     ("tests/test_v12_drawn.py", "phone"): (8, "a count of people (eight thousand million) in a counter graphic of the tests, never a telephone"),

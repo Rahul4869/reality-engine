@@ -22,9 +22,9 @@ def item(kind):
 def units(kind): return SECONDS.get(kind, 1)
 
 def _today(kind):
-    """What the seller asks today against the day our price was typed (scout.moved: fal's own list, read once a day)."""
+    """What the seller asks today against the day our price was typed (scout.moved: fal's own list, read once a day; Google's price page, once a week)."""
     from whatifs import scout as SC
-    return SC.moved(SK.KINDS[kind]["model"]) if SK.KINDS[kind]["provider"] == "fal" else 1.0
+    return SC.moved(SK.KINDS[kind]["model"])
 
 def usd(kind):
     """USD one piece of the kind is counted at before it is bought: its bound, at today's price."""
