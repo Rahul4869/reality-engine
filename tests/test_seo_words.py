@@ -22,7 +22,7 @@ def test_a_story_sends_no_science_word_and_category_24_and_a_science_short_is_un
     assert SEO.is_story(STORY) and not SEO.is_story(SCIENCE) and not SEO.is_story(dict(SCIENCE, slate="7")) and not SEO.is_story(None)
     tx = REL.texts(STORY); d = tx["youtube"]["description"]
     assert "science" not in _all(tx).lower() and "law of nature" not in _all(tx).lower(), tx
-    assert d.split("\n")[0] == "Your girlfriend can feel everything you feel." and d.split("\n")[-2:] == [REL.HOW, "#whatif #girlfriend #feel"], d
+    assert d.split("\n")[0] == "Your girlfriend can feel everything you feel." and d.split("\n")[-1] == "#whatif #girlfriend #feel" and REL.HOW not in d, d
     body, want = REL.want_youtube(tx)
     assert body["snippet"]["categoryId"] == want["category"] == "24"
     assert all(REL.text_issues(p, x) == [] for p, x in (("youtube", d), ("instagram", tx["instagram"]["caption"]), ("facebook", tx["facebook"]["description"])))

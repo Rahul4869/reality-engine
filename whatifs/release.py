@@ -187,6 +187,11 @@ def yt_hashtags(row):
     return have[:LIMITS["youtube"]]
 
 def texts(row):
+    """What stands next to a Short on each platform (_texts), without a line of order text (row L109, 25 Dec 2026)."""
+    from whatifs import publish as PUB
+    return {p: {k: PUB.unraw(v) if k in ("description", "caption") else v for k, v in x.items()} for p, x in _texts(row).items()}
+
+def _texts(row):
     """What stands next to a Short on each platform, built by code from the Short's own record (title, script) - never one text for all three:
     {'youtube': {title, description, tags}, 'instagram': {caption}, 'facebook': {description}}. YouTube: the title is the title, the description
     opens on the hook. Instagram: the caption opens on the hook (its first line is what shows before 'more'); no link (a caption cannot carry one).
@@ -216,6 +221,8 @@ def text_issues(platform, text):
     if re.search(r"https?://|\bwww\.", t, re.I): out.append("a link")
     n = len(re.findall(r"#\w+", t))
     if n > LIMITS.get(platform, 3): out.append(f"{n} hashtags (at most {LIMITS.get(platform, 3)})")
+    from whatifs import publish as PUB
+    if PUB.raw(t): out.append(f"order text ('{PUB.raw(t)[:20]}')")
     return out
 
 def _same(a, b): return " ".join(str(a or "").split()) == " ".join(str(b or "").split())
