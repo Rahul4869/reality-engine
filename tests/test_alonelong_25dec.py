@@ -28,11 +28,12 @@ def test_nothing_happens_while_no_film_is_named_or_no_sum_stands_beside_it(one):
     for cell in ("", "the-photo", "3000", "another-film 900"): one("LONG_ALONE", cell); assert SF.due(NOW) == "", cell
     assert core.DEFAULTS["LONG_ALONE"][0] == "" and SPL.current() is None
 
-def test_it_is_made_and_goes_up_private_and_never_a_second_time(one, monkeypatch):
+def test_it_is_made_and_goes_up_private_and_never_a_second_time(one, monkeypatch, capsys):
     sent = []; up = PUB.yt_upload; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append((a, k)) or up(*a, **k))
     assert SF.due(NOW) == "alone"; r = SF.run(NOW); assert r["ok"], r; assert row()["format"] == "alone" and SF.unsent() == [] and SF.due(NOW) == "up"      # the road that makes a film public never takes it
     assert SF.run(NOW)["ok"] and len(sent) == 1; a, k = sent[0]; assert k["privacy"] == "private" and k["category"] == "24" and k["ai_label"] is False and "0:00" in a[2] and "The Shorts about" not in a[2]
     assert row()["yt_id"] and row()["status"].startswith("PRIVATE") and SF.due(NOW) == "" and not SF.run(NOW)["ok"] and len(sent) == 1
+    assert "SIT or STAND" not in capsys.readouterr().out      # the log is public, the film is not yet
 
 def test_it_goes_on_in_the_next_job_and_buys_nothing_twice(one, monkeypatch):
     bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); monkeypatch.setattr(SF, "BATCH", 4)

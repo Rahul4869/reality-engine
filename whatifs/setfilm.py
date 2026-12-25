@@ -428,7 +428,7 @@ def send_private(row):
         try: NT.send("slot_skipped", f"The long film '{row['title']}' is made but did not reach YouTube. It is kept in your Drive, and it is not sent again by itself, so that it can never be there twice.", episode=row["id"], dedupe_key=f"set_up|{row['id']}")
         except Exception as y: log(f"the line about the long film's upload was not sent: {scrub(y)[:120]}", "WARN")
         return {"status": "HELD"}
-    got = {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)"}; store().update("Specials", "id", row["id"], got); log(f"long film {row['id']} is on YouTube, private; its first comment: {p['film'].get('comment') or '-'}", "INFO", row["id"])
+    got = {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)"}; store().update("Specials", "id", row["id"], got); log(f"long film {row['id']} is on YouTube, private; {'its first comment stands in its script' if p['film'].get('comment') else 'it has no first comment'}", "INFO", row["id"])
     try:
         DOOR.record_sent(row["id"], REL.sha(path), vid)
         if str(row.get("cover") or "").startswith("drive:"): PUB.yt_thumbnail(vid, PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
