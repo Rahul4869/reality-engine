@@ -776,6 +776,11 @@ def _budget_ok(est, now=None):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected. now = the run's own day (None = the
     governor's clock): the Saturdays still to come are counted from it, not from the real calendar (desk A3, 22 Dec)."""
     from whatifs import governor as G
+    if G.long_first():      # 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
+        try:
+            if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
+            kept = G.long_kept(now); room = G.film_room_inr(now=now) - est; return room >= kept * G.long_price(), f"Rs {room:.0f} left after this, Rs {kept * G.long_price():.0f} kept for {kept} long film(s)"
+        except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
     left = G.long_kept(now, left)                            # P1: while no long video may start, one long video's money is kept, not each slot's
