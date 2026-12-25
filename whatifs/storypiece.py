@@ -246,10 +246,11 @@ _BY_REF = re.compile(r"Exactly as(?: they stand)? in the reference pictures?: sa
 
 def again(st, order, why, had=()):
     """The one second order for a picture that failed, or None: then the road goes on without it (a twin: the first drawing stays; a figure: cut from its own kept sheet by storymask; a small thing: the shot does without it). why = the maker's own
-    refusal (sellers.Declined, samplekinds.declined) or the faults that check and look found. had = the ids of orders whose pictures are there already. A figure
+    refusal (sellers.Declined, samplekinds.declined) or the faults that check and look found. had = the ids of the orders, or of their pieces, whose pictures are there already. A figure
     of the kept cast (data/story/cast) stays recognisable in it; only one who was made up for this film may get another head, and not when another picture of him stands in the film."""
     from whatifs import samplekinds as SK
     if order.get("second"): return None
+    there_ = lambda o: bool({o["id"], *o["ids"]} & set(had))
     faults = why if isinstance(why, (list, tuple)) else None; words = order["words"]
     if faults is not None:
         say = " ".join(dict.fromkeys(_stop(_text(f.get("say"), 160)) for f in faults if f.get("say")))
@@ -257,12 +258,12 @@ def again(st, order, why, had=()):
     if not (type(why).__name__ == "Declined" or SK.declined(str(why))): return dict(order, second=True)      # the seller was out, not unwilling: the same order once more
     if order["kind"] == "twin": return None      # it would be declined with its first drawing beside it once more
     from whatifs import storyshort as ST
-    kept = {c["id"] for c in ST.cast()}; who = {w for p in _pieces(st, order["ids"]) for w in _whos(p)}; ours = who & kept; there = next((o["id"] for o in orders(st) if ours and o["id"] in had and o["id"] != order["id"] and o["kind"] != "twin" and {w for p in _pieces(st, o["ids"]) for w in _whos(p)} == who), None)
+    kept = {c["id"] for c in ST.cast()}; who = {w for p in _pieces(st, order["ids"]) for w in _whos(p)}; ours = who & kept; there = next((o["id"] for o in orders(st) if ours and there_(o) and o["id"] != order["id"] and o["kind"] != "twin" and {w for p in _pieces(st, o["ids"]) for w in _whos(p)} == who), None)
     words = words.replace(STYLE, STYLE_PLAIN); refs = [f"piece:{there}"] if there else [r for r in order["refs"] if not r.startswith("sheet:")]
     if not refs: words = _BY_REF.sub("", words)
     if ours or not who: return dict(order, second=True, refs=refs, words=words)      # a figure of the kept cast stays himself: his own words in full, and beside them a picture our maker drew of him already, if there is one
     face = any(rx.search(words) and w.search(words) for rx, w, _n in _LIKE)
-    if face and any(set(o["refs"]) & set(order["refs"]) for o in orders(st) if o["id"] != order["id"] and o["id"] in had): return None
+    if face and any(set(o["refs"]) & set(order["refs"]) for o in orders(st) if o["id"] != order["id"] and there_(o)): return None
     for rx, with_, new in _LIKE: words = rx.sub(new, words) if with_.search(words) else words
     return dict(order, second=True, refs=refs, words="A new figure of our own invention who looks like nobody known from any film, book or game. " + words)
 

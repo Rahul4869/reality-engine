@@ -77,6 +77,7 @@ def test_a_second_order_only_for_a_fault_and_never_a_third():
     assert P.again(st, o, []) is None      # lady and birds were bought twice for no fault anybody could name
     a = P.again(st, o, [{"say": "the left hand has six fingers"}]); assert a["words"].startswith("MIND THIS") and "six fingers" in a["words"] and o["words"] in a["words"] and P.again(st, a, [{"say": "again"}]) is None
     b = P.again(st, o, no); assert b["refs"] == [] and "in the reference picture" not in b["words"] and "bald" in b["words"] and "ducks" in b["words"] and "our own invention" not in b["words"] and P.again(st, b, no) is None      # one of the kept cast stays himself
+    two = story(shot("OFFICE", [BOSS]), shot("OFFICE", [dict(BOSS, id="CALM", what="from the belt up, smiling")])); assert P.again(two, words(two, "BOSS"), no, ["CALM"])["refs"] == ["piece:CALM"] and P.again(two, words(two, "BOSS"), no, ["OTHER"])["refs"] == []
     assert P.again(st, t, no) is None and P.again(st, o, "the line was busy")["words"] == o["words"]
     st["figures"][0] = dict(CAST["GRUBB"], id="UNCLE"); st["beats"][0]["shots"][0]["stage"]["pieces"][0]["who"] = "UNCLE"; c = P.again(st, words(st, "BOSS"), no); assert "our own invention" in c["words"] and "bald" not in c["words"]
 
