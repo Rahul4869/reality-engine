@@ -1124,13 +1124,13 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; and where the thing of each shot lies | 26 | 1.32 | 34.32 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
 | one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.65 | 1.65 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 428.17 |
+| one video | | | 425.53 |
 ### short S2
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1148,13 +1148,13 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; and where the thing of each shot lies | 26 | 1.32 | 34.32 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
 | one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.65 | 1.65 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.48 | 4.48 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 428.29 |
+| one video | | | 425.65 |
 ### short S3
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
@@ -1172,23 +1172,23 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | one judge reads the story and its five openings | 1 | 7.5114 | 7.51 |
 | the guide's voice, by the second | 1 | 4.1214 | 4.12 |
 | did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures | 2 | 0.3042 | 0.61 |
-| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; and where the thing of each shot lies | 26 | 1.32 | 34.32 |
+| one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies | 24 | 1.32 | 31.68 |
 | the film's own cover, after it passed its check: the pictures bought for it, a look at each | 1 | 7.2051 | 7.21 |
 | one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note | 1 | 1.65 | 1.65 |
 | one cheap look at four stills of the finished film, no sound, no title: what is it about | 1 | 1.44 | 1.44 |
 | a stranger who sees only the finished film, with its sound: one call (his item 623) | 1 | 4.36 | 4.36 |
 | the film judge before the finished Short may go public: at most 3 looks at it, none beside other films | 3 | 2.6813 | 8.04 |
-| one video | | | 428.17 |
+| one video | | | 425.53 |
 ### the month at the shipped settings
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 428.93 | 5576.09 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 426.29 | 5541.77 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 121.99 |
-| one month | | | 9843.94 |
+| one month | | | 9809.62 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

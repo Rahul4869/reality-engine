@@ -13,15 +13,13 @@ PART, LONG = 1 / 3, 1 / 3          # a thing lies under it when more than this p
 LIFT, STRIP, TOP = 0.18, 0.08, 0.02      # so far a picture goes up at most; the strip its floor is made longer from; so much room stays over a head
 AT_ONCE, SHORT_S, SAME = 24, 1.2, 3.0    # so many pictures in one look; a shorter shot is looked at once; and one whose pictures differ by less (of 255)
 ACROSS, DOWN, SMALL, BAND = 3, 2, (360, 640), 28      # small pictures on one sheet, each under a white band with its number: a sheet costs what one picture costs, and three pictures of every shot sent alone would have taken a new picture out of each story
-SHEET_TOK, SHOT_TOK = 1120, 200      # tokens of a sheet at the most, and of the words that tell of one shot: an ESTIMATE
+SHEET_TOK, SHOT_TOK, SAY_TOK = 1120, 200, (1000, 85)      # tokens of a sheet at the most, of the words that tell of one shot, and of the answer: its thinking, and each shot of it. An ESTIMATE
 MARK = "Where does the thing of each shot lie?"
 ASK = MARK + """ You see {n} small pictures out of a finished animated film, each under its number, three beside each other and three below, on one sheet or more:
 {shows}
 THE THING of a shot is what its deed is done with or done to, the one thing a viewer has to see to understand the shot or to laugh at it. Where it is named, it is that one. Name it in the scene's own words, at most five.
 Answer ONLY with this JSON, every shot once: {{"shots": [{{"shot": 4, "thing": "the orange sock", "boxes": [[top, left, bottom, right]]}}]}}: one box for each picture of that shot, in their order, whole numbers from 0 to 1000 of the height or width of the WHOLE SHEET it lies on, tight around all of the thing that is seen; [] for a picture in which it is not seen."""
 
-
-def looks(shots): return math.ceil((math.ceil(3 * shots / (ACROSS * DOWN)) * SHEET_TOK + shots * SHOT_TOK) / 6000)      # what where() costs a film of so many shots at the most, in looks as storyrun.look_inr counts them (LOOK_TOK)
 
 def zones(wide=None):
     from whatifs import storylayer as LAY
@@ -113,13 +111,27 @@ def _mine(i, b):
     x, y, w, h = _cell(i); top, left, low, right = (float(v) / 1000 for v in b); assert x <= (left + right) / 2 <= x + w and y <= (top + low) / 2 <= y + h, "the box lies in another picture"
     got = [min(1.0, max(0.0, v)) for v in ((left - x) / w, (top - y) / h, (right - x) / w, (low - y) / h)]; return [round(v, 4) for v in got] if got[2] - got[0] >= 0.01 and got[3] - got[1] >= 0.01 else None
 
+def _price(shots, pics):
+    """Rupees of one look for so many shots and small pictures, at Flash's price of the day."""
+    from whatifs import models as MDL
+    from whatifs.core import S
+    i, o = MDL._flash_cells(); return ((math.ceil(pics / (ACROSS * DOWN)) * SHEET_TOK + shots * SHOT_TOK + 400) * i + (SAY_TOK[0] + shots * SAY_TOK[1]) * o) / 1e6 * S("USD_INR", float)
+
+def _left(pl, ep):
+    """What the looks at this film's pictures and clips have left of their own money (storyrun.lines plans a third more of them than it needs, for second tries). The things are found with that or not at all: a look on top would have taken a
+    clip out of every story, for the ceiling of a film leaves Rs 0.18 (measured 25 Dec 2026)."""
+    from whatifs import storypics as PICS, storyrun as RUN
+    from whatifs.core import flush_costs, store
+    flush_costs(); plan = next(x["inr"] for x in RUN.lines([], shots=[{**s, "had": ()} for s in pl["shots"]]) if x["key"] == "story_looks")
+    return plan - sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("episode_id") == ep and str(r.get("role") or "").startswith(PICS.MARK + ":"))
+
 def where(st, pl, clips, wd, ep=None):
     """Writes into the plan of each shot what its thing is and where it lies in its bare clip ("thing": {"of", "what", "at": [[second, [left, top, right, bottom] or None]]}). The same clip is not looked at again. Never a reason to stop a film."""
     from PIL import Image
     from whatifs import storypics as PICS, storyshort as ST
     from whatifs.core import cost_mark
     from whatifs.models import ask_vision
-    todo, xs, blind = [], ST.shots(st), []
+    todo, xs, blind, poor = [], ST.shots(st), [], []
     for k, (s, c) in enumerate(zip(pl["shots"], clips), 1):
         try:
             secs = float(s["end"]) - float(s["start"]); of = [PICS._print(c), round(secs, 2)]
@@ -128,7 +140,11 @@ def where(st, pl, clips, wd, ep=None):
             if not todo or sum(len(g) for _k, _o, g in todo[-1]) + len(got) > AT_ONCE: todo.append([])
             todo[-1].append((k, of, got))
         except Exception: blind.append(k)
+    try: left = _left(pl, ep) if todo else 0.0
+    except Exception as e: left = 0.0; log(f"Short {ep}: what its looks have cost so far was not read ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
     for some in todo:
+        left -= _price(len(some), sum(len(g) for _k, _o, g in some))
+        if left < 0: poor += [k for k, _o, _g in some]; continue
         ims, shows, first = [], [], {}
         for k, _of, got in some:
             x = xs[k - 1]; own = word(x); n = first[k] = len(ims); scene = " ".join(f"{x['start']} -> {x['act']}".split()).replace('"', "'"); ims += [im for _t, im in got]
@@ -142,6 +158,7 @@ def where(st, pl, clips, wd, ep=None):
                 bs = said[k]["boxes"]; assert len(bs) == len(got); marks = [[t, _mine(first[k] + j, q)] for j, ((t, _im), q) in enumerate(zip(got, bs))]
                 pl["shots"][k - 1]["thing"] = {"of": of, "what": " ".join(str(said[k].get("thing") or word(xs[k - 1])).split())[:60], "at": marks}
             except Exception: blind.append(k)
+    if poor: log(f"Short {ep}: NOT CHECKED: whether the app's own text lies over the thing of the shots {', '.join(map(str, poor))}: the money of this film's looks is used up", "WARN", ep)
     if blind: log(f"Short {ep}: NOT CHECKED: whether the app's own text lies over the thing of the shots {', '.join(map(str, sorted(blind)))}: nobody said where it is", "WARN", ep)
 
 def _on_and_on(a, b, n):
