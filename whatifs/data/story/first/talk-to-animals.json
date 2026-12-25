@@ -1,0 +1,766 @@
+{
+ "id": "talk-to-animals",
+ "set": "set-two",
+ "title": "What If You Could Talk To Animals?",
+ "other_title": "What If You Could Talk To Your Dog?",
+ "moment": "I petted somebody else's dog today, and I swear mine knew it the second I came home.",
+ "well": "JEALOUSY",
+ "power": "He understands every word an animal says, and every animal understands him.",
+ "rule": "He can talk with every animal and every animal can hear him; but none of them keeps a secret, and none talks to him that does not want to.",
+ "sign": "the candy-pink thought bubble that shows whom somebody smells of, and one orange sock",
+ "why_twice": "Walter stands between the elephant's legs from the moment the lights are on, and the old man of the last bubble was seen on the pavement.",
+ "never": "human lips or human clothes on an animal, bared teeth, a hurt or frightened animal, a leash, a lion that frightens, any writing",
+ "one_question": {
+  "question": "Will his jealous dog forgive him and come home?",
+  "asked": 3,
+  "answered": 8
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "EPIC",
+  "turn_beat": 5,
+  "back_beat": 6
+ },
+ "plant": {
+  "what": "the gray pigeon behind the window",
+  "first": "It sits outside on the sill, small behind the glass, and watches the two of them.",
+  "pays": 2
+ },
+ "core": {
+  "want": "He wants his dog to forgive him and come home.",
+  "choice": "He gives up his pride and shouts the truth from the roof.",
+  "cost": "His dignity: the whole city hears what he did, and the wrong half of it turns up at his door.",
+  "ending": "At the start the dog catches him; at the end he catches the dog, with the same words and the same excuse."
+ },
+ "built": "chain",
+ "topic_words": [
+  "talk",
+  "animals",
+  "dog"
+ ],
+ "send_to": "my sister: your dog knows you petted mine",
+ "own_question": "Whose dog would yours smell on you?",
+ "openings": [
+  {
+   "say": "You smell of another dog.",
+   "screen": "ANOTHER DOG?",
+   "picture": "Bright morning living room. The young man stands bent forward, one open hand held down. Walter presses his nose into that palm and glares up, the wicker basket behind him. From Walter's head rises a big candy-pink thought bubble: in it the young man hugs a fluffy white poodle. The young man's eyes are huge, caught. Behind the window the gray pigeon watches."
+  },
+  {
+   "say": "You smell of another dog.",
+   "screen": "ANOTHER DOG?",
+   "picture": "Bright morning living room, seen from the side, very near: Walter's big black nose pressed into the young man's open palm, one long ear hanging, his eyes rolled up at him. Over the dog a big candy-pink thought bubble: in it the young man, cheek to cheek with a fluffy white poodle. The young man bends down to him, his eyes huge behind the round glasses."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "WALTER",
+   "who": "Walter",
+   "voice": "MAN",
+   "animal": true,
+   "words": "Walter: an elderly basset hound, long and low, very short thick legs, white paws, a chestnut-brown back, a white chest, huge soft ears that sweep the floor, heavy drooping eyelids over sad amber eyes, deep folds on the brow, a big black nose, and always a bright SKY-BLUE cotton scarf knotted round his neck."
+  },
+  {
+   "id": "PIGEON",
+   "who": "the pigeon",
+   "voice": "WOMAN",
+   "animal": true,
+   "words": "The pigeon: a plump gray city pigeon with a small head, round orange eyes, a neck that shines green and violet, pink feet, and one snow-WHITE feather that sticks straight up on top of her head."
+  }
+ ],
+ "places": [
+  {
+   "id": "HOUSE",
+   "words": "A sunny ground-floor living room: honey light, cream walls, a warm wooden floor, a fat yellow sofa, one window with a wide sill, wide BLUE double garden doors as high as the ceiling."
+  },
+  {
+   "id": "STREET",
+   "words": "A quiet cobbled pavement in low orange evening light, a cream house wall, long soft shadows, nobody passing."
+  },
+  {
+   "id": "ROOF",
+   "words": "The red-tiled roof of the small house, one chimney, below it a sea of roofs, above it a gigantic sky of gold and deep teal with towering clouds."
+  }
+ ],
+ "seeds": [],
+ "beats": [
+  {
+   "feeling": "caught",
+   "place": "HOUSE",
+   "figures": [
+    "YOU",
+    "WALTER",
+    "PIGEON"
+   ],
+   "lines": [
+    {
+     "who": "WALTER",
+     "tone": "low",
+     "say": "You smell of another dog."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Now you can talk to animals.",
+     "shot": 2
+    },
+    {
+     "who": "YOU",
+     "tone": "quick",
+     "say": "It was one pat!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.2,
+     "start": "Bright morning living room. The young man stands bent forward, one open hand held down. Walter presses his nose into that palm and glares up, the wicker basket behind him. From Walter's head rises a big candy-pink thought bubble: in it the young man hugs a fluffy white poodle. The young man's eyes are huge, caught. Behind the window the gray pigeon watches.",
+     "end": "Walter's nose has moved up to the wrist, his eyes are narrow slits, the bubble has swollen above him; the young man has pulled his shoulders up to his ears.",
+     "act": "Walter sniffs along the palm with quick jerks of his nose because he smells the poodle; the young man's held hand begins to shake, his other hand flies to his own chest.",
+     "camera": "low, at the dog's height, a quick push in towards nose and palm",
+     "hero": true,
+     "bubble": "YOU hugging a fluffy white poodle"
+    },
+    {
+     "seconds": 2.8,
+     "start": "The young man bent over Walter, his hand still at the dog's nose, his eyes huge behind the round glasses, the bubble glowing pink beside his face, the gray pigeon behind the window.",
+     "end": "He stands bolt upright, the sniffed hand hidden behind his back, the other one held up flat, with a grin far too wide.",
+     "act": "Because Walter will not stop staring, he pulls the sniffed hand away and hides it behind his back; his other hand comes up flat, his eyebrows climb, his mouth stretches into a false grin.",
+     "camera": "snaps to his face, then stands still",
+     "hero": false,
+     "same": 1,
+     "take": "on",
+     "near": "the young man's face",
+     "bubble": "YOU hugging a fluffy white poodle"
+    }
+   ],
+   "sound": {
+    "room": "the living room",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "sniff",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "sniff",
+      "shot": 1,
+      "at": 1.1
+     },
+     {
+      "what": "gasp_man",
+      "shot": 2,
+      "at": 0.1
+     }
+    ]
+   },
+   "question": "Does the dog believe him?",
+   "because": "",
+   "carry": {
+    "kind": "object",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "betrayed",
+   "place": "HOUSE",
+   "figures": [
+    "YOU",
+    "WALTER",
+    "PIGEON"
+   ],
+   "lines": [
+    {
+     "who": "PIGEON",
+     "tone": "wicked",
+     "say": "Four pats."
+    },
+    {
+     "who": "PIGEON",
+     "tone": "wicked",
+     "say": "He called her gorgeous!",
+     "heard": "far"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "Animals keep no secrets."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "The gray pigeon behind the window has stepped over the sill of the open window and leans far into the room, chest out, white feather up. The young man stands right beside the window, both hands already on its frame, horrified. On the floor Walter sits next to the wicker basket and looks up at the pigeon.",
+     "end": "The window is shut, the young man leans on it with his back and both arms spread; behind the glass the pigeon still leans forward, beak at the pane; Walter now looks at the young man.",
+     "act": "Because she tells, he pushes the window shut with both hands and throws his back against it; the pigeon hops back outside and presses her chest to the glass; Walter slowly turns his head from her to him.",
+     "camera": "starts close on the pigeon, whips back until all three are seen",
+     "hero": false
+    }
+   ],
+   "sound": {
+    "room": "the living room",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "pigeons",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "thud",
+      "shot": 1,
+      "at": 1.1
+     },
+     {
+      "what": "gulp",
+      "shot": 1,
+      "at": 2.7
+     }
+    ]
+   },
+   "question": "What will the dog do now that he knows?",
+   "because": "BECAUSE he said it was one pat, and she had seen it all.",
+   "carry": {
+    "kind": "figure",
+    "what": "the gray pigeon behind the window"
+   }
+  },
+  {
+   "feeling": "abandoned, and funny",
+   "place": "HOUSE",
+   "figures": [
+    "WALTER"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "He moves out. It takes a while."
+    },
+    {
+     "who": "YOU",
+     "tone": "breaking",
+     "say": "Walter, talk to me!",
+     "shot": 2,
+     "heard": "unseen"
+    },
+    {
+     "who": "WALTER",
+     "tone": "stiff",
+     "say": "I'm not talking to you.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.2,
+     "start": "Seen from the floor: Walter walks backwards on his very short legs, the edge of the wicker basket between his teeth, and drags it over the wooden floor towards the open blue garden doors, sunlight pouring in. His ears sweep the boards, his bottom is high in the air.",
+     "end": "The basket is one hand's width further, Walter has let go of it and stands beside it before the open doors, chin high.",
+     "act": "Because he is deeply hurt he pulls with his whole body; at each tug the four short legs slide, the ears swing, the basket jerks forward a finger's width; at the last tug he lets it go, lifts his chin and looks back over his shoulder.",
+     "camera": "locked, low on the floor, so that one sees how little he moves",
+     "hero": false
+    },
+    {
+     "seconds": 2.4,
+     "start": "Closer on Walter before the open blue garden doors, his chin high, looking back over his shoulder with heavy, offended eyes.",
+     "end": "He has turned his head away again and only one long ear is seen.",
+     "act": "He says that he does not talk, holds the look for a moment and turns his head slowly away.",
+     "camera": "very slow push in to his eyes",
+     "hero": false,
+     "same": 4,
+     "take": "on",
+     "near": "the dog's face"
+    }
+   ],
+   "sound": {
+    "room": "the garden",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "wicker",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "wicker",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 3.0
+     }
+    ]
+   },
+   "question": "Will he come back?",
+   "because": "BECAUSE the pigeon told him about the four pats.",
+   "carry": {
+    "kind": "object",
+    "what": "the wicker basket"
+   }
+  },
+  {
+   "feeling": "proud, then wrong",
+   "place": "HOUSE",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "He'll be back in five minutes."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "Five hours later. He must be heartbroken.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.8,
+     "start": "The young man stands at the left in the living room, chin up, both hands pulling his green cardigan straight, as if he did not care, but his eyes slide sideways to the closed blue garden doors at the right. On the floor before the doors a round, pale, EMPTY spot where the basket always stood.",
+     "end": "The same room in blue dusk, the empty spot on the floor now the brightest thing in it.",
+     "act": "He holds his cardigan with both hands and does not move, because he will not be the first to give in; the day goes by over him.",
+     "camera": "slow sink from his lifted chin to the empty spot on the floor",
+     "hero": false,
+     "take": "picture",
+     "effect": "dusk"
+    },
+    {
+     "seconds": 2.8,
+     "start": "A cobbled pavement in orange evening light. Large in the middle Walter lies on his back in his wicker basket, belly up, four short legs in the air, ears spread wide, eyes closed in bliss. Beside him kneels an old window washer with a full WHITE beard, a flat gray cap and rolled-up white sleeves and rubs his belly with one hand, laughing; at his knee a RED bucket with a sponge. The stone ground at the right is empty.",
+     "end": "Closer on Walter's blissful face, tongue tip out, the old man's hand on his belly.",
+     "act": "Because the hand has found the right place, he lies there with all four paws up and lets it happen.",
+     "camera": "begins on the lonely-looking basket's rim, rises over it and finds him",
+     "hero": false,
+     "figures": [
+      "WALTER"
+     ],
+     "place": "STREET",
+     "take": "picture"
+    }
+   ],
+   "sound": {
+    "room": "the living room",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "cricket",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "old_man_laugh",
+      "shot": 2,
+      "at": 1.5
+     }
+    ]
+   },
+   "question": "What will he do to get him back?",
+   "because": "BECAUSE Walter would not talk to him, he is too proud to run after him.",
+   "carry": {
+    "kind": "object",
+    "what": "the blue garden doors"
+   }
+  },
+  {
+   "feeling": "all pride gone",
+   "place": "ROOF",
+   "figures": [
+    "YOU",
+    "PIGEON"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "So you give up. Loudly."
+    },
+    {
+     "who": "YOU",
+     "tone": "rising",
+     "say": "I petted another dog! I'm sorry! Come home!"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4.8,
+     "start": "Orange evening light. The young man stands with both feet on the ridge of the red-tiled roof, seen from his feet upward: one brown shoe, one orange sock, cardigan blown open, both hands at his mouth like a funnel, chest full of air. Beside him on the chimney sits the pigeon. Behind him a gigantic gold and teal sky.",
+     "end": "He is a tiny figure with arms thrown wide on a small roof before the giant sky; the pigeon and her flock stream away over the city; far below window after window glows yellow.",
+     "act": "Because five hours are too many, he shouts with his whole body: he bends back, then throws himself forward, and his arms fly open; the gust of the shout lifts the pigeon and her flock off the roofs; windows light up below.",
+     "camera": "starts at his feet, rises past his face and pulls away for ever over the roofs",
+     "hero": true,
+     "crowd": "a flock of pigeons far behind"
+    }
+   ],
+   "sound": {
+    "room": "high wind over the roofs",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "breath_in_deep",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "birds_take_off",
+      "shot": 1,
+      "at": 2.5
+     },
+     {
+      "what": "light_switch",
+      "shot": 1,
+      "at": 3.3
+     },
+     {
+      "what": "lion",
+      "shot": 1,
+      "at": 3.9
+     }
+    ]
+   },
+   "question": "Who has heard it?",
+   "because": "BECAUSE five hours have gone by and the basket is not back.",
+   "carry": {
+    "kind": "light",
+    "what": "the orange evening light"
+   }
+  },
+  {
+   "feeling": "hope, fright, relief",
+   "place": "HOUSE",
+   "figures": [
+    "YOU",
+    "WALTER"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "surprised",
+     "say": "Walter?",
+     "heard": "unseen"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Everybody came home. The zoo too.",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "So you do what always works.",
+     "shot": 3
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.6,
+     "start": "The closed blue garden doors in the night-blue living room, the empty spot on the floor before them.",
+     "end": "The doors tremble in their frame.",
+     "act": "Something outside knocks so hard that the whole room shakes.",
+     "camera": "locked, close on the doors",
+     "hero": false,
+     "same": 6,
+     "take": "picture",
+     "near": "the closed blue garden doors",
+     "light": "night",
+     "effect": "shiver",
+     "figures": []
+    },
+    {
+     "seconds": 2.4,
+     "start": "The living room in warm lamplight, crammed full. Large in front on the yellow sofa the young man is squeezed into the corner, knees up, and right beside him sits a huge male lion with a gigantic GOLDEN mane, mouth closed, nose to nose with him. Behind them an enormous gray elephant, its ears PINK inside, stands in the open blue double doors, its trunk already in the room; small in the shadow between its two front legs stands Walter beside his wicker basket.",
+     "end": "The lion's nose has pushed the young man's glasses crooked; the elephant's trunk lies round his shoulders like an arm.",
+     "act": "Because everybody was called home the lion leans in and sniffs the young man's face; the trunk comes down round his shoulders; he presses back into the sofa, both hands up, eyes huge.",
+     "camera": "whips from the elephant in the doors to the sofa and stops dead on the two noses",
+     "hero": true
+    },
+    {
+     "seconds": 2.4,
+     "start": "The young man on the sofa, glasses crooked, the lion nose to nose with him, the elephant's trunk round his shoulders, one hand lifted in the air above the golden mane.",
+     "end": "The lion lies on his back across the young man's lap, paws in the air, eyes closed; the young man has both hands deep in the golden belly and beams.",
+     "act": "Because nothing else comes to his mind, his right hand comes down on the lion's head and scratches; the lion's eyes fall shut, he tips over like a tree into the young man's lap; his left hand joins in.",
+     "camera": "sinks with the falling lion",
+     "hero": false,
+     "same": 10,
+     "take": "on"
+    }
+   ],
+   "sound": {
+    "room": "the living room",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "door_knock_hard",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "lion",
+      "shot": 2,
+      "at": 0.1
+     },
+     {
+      "what": "gulp",
+      "shot": 2,
+      "at": 1.8
+     },
+     {
+      "what": "thud_soft",
+      "shot": 3,
+      "at": 1.3
+     }
+    ]
+   },
+   "question": "What could go wrong now?",
+   "because": "BECAUSE he shouted 'Come home!' to every animal in the city.",
+   "carry": {
+    "kind": "sound",
+    "what": "the lion's call"
+   }
+  },
+  {
+   "feeling": "caught again, far worse",
+   "place": "HOUSE",
+   "figures": [
+    "WALTER"
+   ],
+   "lines": [
+    {
+     "who": "WALTER",
+     "tone": "stiff",
+     "say": "Five hours."
+    },
+    {
+     "who": "WALTER",
+     "tone": "stiff",
+     "say": "I was gone five hours.",
+     "shot": 2,
+     "heard": "unseen"
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.8,
+     "start": "Closer on Walter between the elephant's two gigantic front legs, the wicker basket beside him, his eyelids heavy, not one hair moving.",
+     "end": "The picture stands close on his heavy, unbelieving eyes.",
+     "act": "He has seen everything from there, so he stands stock-still while the picture snaps closer.",
+     "camera": "snaps in from the giant legs to the small face",
+     "hero": false,
+     "same": 10,
+     "take": "picture",
+     "near": "Walter between the elephant's front legs"
+    },
+    {
+     "seconds": 1.8,
+     "start": "The young man on the sofa, the lion on his back across his lap, both hands deep in the golden belly, the trunk round his shoulders.",
+     "end": "The same picture, closer on his face: the beam still on it, the eyes no longer smiling.",
+     "act": "Nobody moves, because Walter is looking at exactly these two hands.",
+     "camera": "creeps in on his frozen grin",
+     "hero": false,
+     "same": 11,
+     "take": "held",
+     "near": "the young man's face",
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 1,
+    "hits": [
+     {
+      "what": "wicker",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "thud_soft",
+      "shot": 2,
+      "at": 0.6
+     }
+    ]
+   },
+   "question": "Has he lost him for good?",
+   "because": "BECAUSE Walter came home too, and the pat that tames the lion is the very thing he left for.",
+   "carry": {
+    "kind": "figure",
+    "what": "the lion across his lap"
+   }
+  },
+  {
+   "feeling": "love, and then: hey",
+   "place": "HOUSE",
+   "figures": [
+    "YOU",
+    "WALTER"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "quiet",
+     "say": "You smell of another man."
+    },
+    {
+     "who": "WALTER",
+     "tone": "quiet",
+     "say": "It was one pat.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.0,
+     "start": "Warm lamplight. The young man kneels on the floor, both arms round Walter, his face pressed deep into the fur of the dog's neck, eyes closed, happy. The wicker basket stands beside them. High above the young man's head floats a big candy-pink thought bubble: in it the same old window washer with the full WHITE beard and the flat gray cap, the RED bucket beside him, rubs Walter's belly.",
+     "end": "The young man's nose is still in the fur, but both eyes are open and one thick eyebrow is up; the whole bubble is in the picture.",
+     "act": "He holds Walter tight and breathes in; because of what he smells his nose twitches, his eyes open, one eyebrow climbs; his arms stay round the dog.",
+     "camera": "starts very close on his closed eyes in the fur, then pulls back until the bubble fills the top of the picture",
+     "hero": true,
+     "bubble": "an old window washer with a white beard rubbing WALTER's belly",
+     "like": 7
+    },
+    {
+     "seconds": 1.8,
+     "start": "Walter in the young man's arms, chin on his shoulder, eyes straight ahead, the young man's raised eyebrow right beside him.",
+     "end": "Walter's eyes have slid all the way to the side, away from him; his chin has sunk; one ear hangs over his face.",
+     "act": "Because he is caught, only his eyes move: they slide slowly away from the young man, then the chin sinks.",
+     "camera": "locked, close on the dog's guilty eyes",
+     "hero": false,
+     "same": 14,
+     "take": "on",
+     "near": "the dog's face",
+     "bubble": "an old window washer with a white beard rubbing WALTER's belly"
+    }
+   ],
+   "sound": {
+    "room": "a quiet living room",
+    "inside_of": "",
+    "heart": [
+     0,
+     0
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "hug_cloth",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "sniff",
+      "shot": 1,
+      "at": 0.9
+     },
+     {
+      "what": "sniff",
+      "shot": 1,
+      "at": 1.3
+     }
+    ]
+   },
+   "question": "And what did YOURS do today?",
+   "because": "BECAUSE Walter heard him from the roof and came home, straight from the other man.",
+   "carry": {
+    "kind": "object",
+    "what": "the wicker basket"
+   }
+  }
+ ],
+ "first_frame": "YOUR DOG CAN SMELL / WHO YOU PETTED",
+ "cover": {
+  "draw": "In a bright ordinary living room a long, low basset hound presses his big black nose calmly into the young man's open palm, and over the dog's head floats a huge PINK thought bubble in which the same young man hugs a fluffy white poodle; the young man, bent down to him, stares up at the bubble in horror, white dog hairs flying off his green sleeve.",
+  "words": "ONLY 1 PAT",
+  "figures": [
+   "YOU",
+   "WALTER"
+  ]
+ },
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the dog's nose in his palm and the pink bubble with the white poodle over it",
+  "crop": {
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.94
+  }
+ },
+ "find": {
+  "shot": 7,
+  "where": "floor right",
+  "size": "small"
+ },
+ "note": "open, 25 Dec 2026: won a blind choice 3 to 0; cut from 11 to 8 new pictures (the cat and the zoo wall are gone, the whole city hears him and the zoo comes too); two strangers read it: watch 8 and 8, send 7 and 7; then the wait was halved, 'Woof' became 'I'm not talking to you.', the window washer is met on the pavement"
+}

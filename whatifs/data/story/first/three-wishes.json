@@ -288,7 +288,7 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Tie! Quick! Unfinished doesn't count."
+     "say": "Tie! Quick! Before he finishes!"
     }
    ],
    "shots": [
@@ -800,6 +800,15 @@
   }
  ],
  "first_frame": "3 WISHES TO GIVE / NONE FOR YOU",
+ "cover": {
+  "draw": "In a street of small family houses a sandy puppy as big as a horse sits on a small red car like on a cushion, tongue out, one wheel flying off, and between his ears sits the little sister, calm as a queen, and looks down at the very tall, thin boss, who stands before his car with both arms up and stares at it with his mouth wide open.",
+  "words": "2 WISHES LEFT",
+  "figures": [
+   "LILY",
+   "BISCUIT",
+   "GRUBB"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

@@ -42,12 +42,12 @@
  "own_question": "Who would you ring the bell for?",
  "openings": [
   {
-   "say": "Grandpa died years ago. You ring his old bell.",
+   "say": "Grandpa died years ago. You ring his bell.",
    "screen": "",
    "picture": "A bright morning kitchen: the young man at the table, a small brass bell in his hand, mouth open; in the doorway the grandfather, small, white moustache, braces, a tea towel over his arm and a tray, a thin gold edge of light round him."
   },
   {
-   "say": "Grandpa died years ago. You ring his old bell.",
+   "say": "Grandpa died years ago. You ring his bell.",
    "screen": "",
    "picture": "A bright morning kitchen seen from the side, very large and near: a small brass bell in the young man's hand above a wooden table, and behind it the grandfather walking in through the doorway with a tray and a tea towel, a thin gold edge of light round him."
   }
@@ -108,12 +108,12 @@
     {
      "who": "NARRATOR",
      "tone": "calm",
-     "say": "Grandpa died years ago. You ring his old bell."
+     "say": "Grandpa died years ago. You ring his bell."
     },
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "In he walks. With tea. Until sunset.",
+     "say": "You think: tea. He has it. Until sunset.",
      "shot": 2
     }
    ],
@@ -690,6 +690,14 @@
   }
  ],
  "first_frame": "GRANDPA IS BACK / UNTIL SUNSET",
+ "cover": {
+  "draw": "On the wall of a bright morning kitchen hangs a large gray photo, and out of it the small grandfather leans to the waist, in full warm color and edged with gold light, a tea towel over his arm, and calmly pours tea in a high bow into the cup of the young man at the table, who jumps up from his chair and looks at him with his mouth wide open.",
+  "words": "1 DAY ONLY",
+  "figures": [
+   "YOU",
+   "GRANDPA"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

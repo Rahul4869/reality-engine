@@ -40,6 +40,14 @@
  "send_to": "one sister to the other: our shadows would have made up years ago",
  "own_question": "What would your shadow be doing right now?",
  "first_frame": "YOUR SHADOW DOES WHAT YOU WANT",
+ "cover": {
+  "draw": "In a bright office lift the woman in the SUNFLOWER-YELLOW coat stands stiff as a post beside her tall sister in the wide BLUE feather hat, and on the wall behind them, twice as large, her own dark shadow leaps and dances with one leg kicked high, its handbag flying; she looks sideways at it in horror, her sister looks calmly at her.",
+  "words": "0 CONTROL",
+  "figures": [
+   "VERA",
+   "ILSE"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",
@@ -56,12 +64,12 @@
  },
  "openings": [
   {
-   "say": "You stand still in the lift. Your shadow is dancing.",
+   "say": "You stand still. Your shadow is dancing.",
    "screen": "",
    "picture": "A bright lift with plain cream walls: large in front the woman stands stiff as a post in her SUNFLOWER-YELLOW coat, both hands on her handbag; on the wall behind her, big and dark, her own shadow dances wildly, both arms up, one leg kicked high. At the left edge of the wall a narrow strip of bright light: the lift door has begun to open."
   },
   {
-   "say": "You stand still in the lift. Your shadow is dancing.",
+   "say": "You stand still. Your shadow is dancing.",
    "screen": "",
    "picture": "A bright lift with plain cream walls, seen from the side: on the wall, very large and dark, a shadow with a bun leaps with both arms thrown up; small beneath it the woman in the SUNFLOWER-YELLOW coat stands stiff and stares straight ahead."
   }
@@ -122,12 +130,12 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "You stand still in the lift. Your shadow is dancing."
+     "say": "You stand still. Your shadow is dancing."
     },
     {
      "who": "NARRATOR",
      "tone": "wicked",
-     "say": "It does what you really want.",
+     "say": "It does what you really want. By force.",
      "shot": 2
     }
    ],
