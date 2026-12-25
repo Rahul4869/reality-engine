@@ -18,8 +18,9 @@ def forget():
     """A new job begins (the tests' word for another machine)."""
     _mine.clear(); _done.clear(); _seen.update(inr=0.0, at=0.0); _now.cid = None
 
+HELD = "held"        # the state of an order that is written down and has not left yet; "out" = it may have left
 def _open():
-    return [r for r in core.safe_rows(TAB) if r.get("state") == "out"]
+    return [r for r in core.safe_rows(TAB) if r.get("state") in ("out", HELD)]
 
 def _age_h(r, now): t = parse_iso(r.get("ts")); return (now - t).total_seconds() / 3600 if t else 0.0
 def _inr(r):
@@ -39,14 +40,20 @@ def others_inr(again=False):
         by[ep] = max(by.get(ep, 0.0), _inr(r) - paid)
     with _lock: _seen.update(inr=round(sum(by.values()), 2), at=time.time()); return _seen["inr"]
 
-def write(inr, item, provider, ep=None):
-    """Our row, before anything is sent. "" when the Sheet could not take it: the order goes out as it did before there was this book."""
+def write(inr, item, provider, ep=None, state="out"):
+    """Our row, before anything is sent; state HELD only for a buyer that says itself when its order leaves (sent). "" when the Sheet could not take it: the order goes out as it did before there was this book."""
     cid = uuid.uuid4().hex[:16]; _mine.add(cid)
-    try: store().append(TAB, [{"cid": cid, "ts": iso(), "episode_id": ep or JOB["episode"], "item": item or "an order", "provider": provider, "inr": round(float(inr), 2), "number": "", "state": "out", "job": paid_by()}])
+    try: store().append(TAB, [{"cid": cid, "ts": iso(), "episode_id": ep or JOB["episode"], "item": item or "an order", "provider": provider, "inr": round(float(inr), 2), "number": "", "state": state, "job": paid_by()}])
     except Exception as e: log(f"an order of up to Rs {inr:.0f} could not be written down before it left: {scrub(e)[:120]}", "WARN"); return ""
     return cid
 
-def now_is(cid): _now.cid = cid
+def now_is(cid, held=False): _now.cid, _now.held = cid, held
+def sent():
+    """The order of this thread leaves now: from here on its job may die and it is booked (settle). When this could not be written, the number it gets says the same."""
+    if not getattr(_now, "cid", None) or not getattr(_now, "held", False): return
+    _now.held = False
+    try: store().update_many(TAB, "cid", {_now.cid: {"state": "out"}})
+    except Exception as e: log(f"it was not written down that an order leaves: {scrub(e)[:120]}", "WARN")
 def number(url):
     """The seller took the order of this thread and named the address at which it is asked how it stands: written down before the wait."""
     cid = getattr(_now, "cid", None)
@@ -74,7 +81,7 @@ class Numbered:
     """requests, but the seller's answer to an order is read for the order's number (samplekinds.call takes it as `http`)."""
     def __getattr__(self, k): return getattr(requests, k)
     def post(self, *a, **k):
-        r = requests.post(*a, **k)
+        sent(); r = requests.post(*a, **k)
         try: number(r.json().get("status_url"))
         except Exception: pass
         return r
@@ -87,12 +94,12 @@ def _refused(url):
     except Exception: return False
 
 def settle(now=None):
-    """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed; a dead job's film holds nothing any more. Returns how many rows were closed."""
+    """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed or it never left; a dead job's film holds nothing any more. Returns how many rows were closed."""
     now = now or now_utc(); n = 0
     for r in _open():
         film = r.get("item") == FILM
         if r.get("cid") in _mine or _age_h(r, now) <= (FILM_H if film else DEAD_H): continue
-        word = "over" if film else "not billed" if _refused(str(r.get("number") or "")) else "booked"
+        word = "over" if film else "never sent" if r.get("state") == HELD and not str(r.get("number") or "") else "not billed" if _refused(str(r.get("number") or "")) else "booked"
         if not store().update(TAB, "cid", r["cid"], {"state": word}): continue      # closed first: a second tick never books it again
         if word == "booked":
             cost(str(r.get("item")), str(r.get("provider")), 1, _inr(r) / S("USD_INR", float), r.get("episode_id"), basis="unsettled")

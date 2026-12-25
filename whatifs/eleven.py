@@ -15,7 +15,7 @@
 from __future__ import annotations
 import datetime as dt, difflib, hashlib, io, json, math, os, re, subprocess, threading
 import numpy as np
-from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, now_utc, iso, parse_iso, store, set_setting, safe_append, flush_costs, DEFAULTS
+from whatifs.core import S, env, log, cost, FAKE, WORK, scrub, month_entries, now_utc, iso, parse_iso, store, set_setting, safe_append, flush_costs, DEFAULTS
 
 SR = 24000
 TTS = {"v4": "elevenlabs/tts/eleven-v4", "turbo": "elevenlabs/tts/eleven-v4-turbo"}      # the models that speak: pinned (model_id)
@@ -1048,8 +1048,8 @@ def _budget_answer(row, choice):
     for k in ("BUDGET_FLOOR_INR", "BUDGET_CEILING_INR"): set_setting(k, str(y))      # the cells governor.cap_inr reads, as every budget change of his
     mk = now_utc().strftime("%Y-%m"); ov = G.month_override_inr(mk)
     if ov is not None and ov < y:                                            # this month's own cap of his, if one stands below the offer
-        set_setting("MONTH_CAP_OVERRIDES", ",".join(f"{mk}={y}" if part.strip().partition("=")[0].strip() == mk else part.strip()
-                                                     for part in str(S("MONTH_CAP_OVERRIDES") or "").split(",") if part.strip()))
+        set_setting("MONTH_CAP_OVERRIDES", ",".join(f"{mk}={y}" if part.partition("=")[0].strip() == mk else part
+                                                     for part in month_entries(S("MONTH_CAP_OVERRIDES"))))
     try: G._YMEMO.clear(); G.yield_tell()                                    # what yields is read again at the new limit: its line leaves now when nothing yields
     except Exception as e: log(f"what yields was not read again after his tap: {scrub(e)[:100]}", "WARN")
     return f"the month's budget is Rs {y:,}"

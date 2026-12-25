@@ -1,7 +1,7 @@
 """His one tap "Set Rs 20,000 a month" (T27 of job 26, his items 795, 826-830): one card, one tap of his on the dashboard writes six cells, and after it no month's cap is above its figure. JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"): there is no second tap - the Claude credit's floor and month cover are written by this one tap while the credit's lane is open, and no cover is held out of a month's cap. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import datetime as dt, functools, json
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting, scrub
+from whatifs.core import S, log, store, iso, month_entries, now_utc, parse_iso, set_setting, scrub
 
 KIND = "budget_all"
 CHOICE = "BUDGETALL 20000"
@@ -52,7 +52,7 @@ def done():
 
 def _parse(v):
     out = {}
-    for part in str(v or "").split(","):
+    for part in month_entries(v):
         k, _, x = part.strip().partition("=")
         if k.strip(): out[k.strip()] = x.strip()
     return out
