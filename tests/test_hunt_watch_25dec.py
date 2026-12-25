@@ -6,6 +6,7 @@ from whatifs import builds as BLD, core, drift as DR, governor as G, hdgate as H
 from whatifs.org import finance as FIN
 from tests import test_story_run as TR
 from tests.test_ownhand_24dec import cards as post_cards, film, judge, private, ready, row, title, LATER, VID      # noqa: F401 - fixtures
+from tests.test_steady2_24dec import HEYGEN, day, fal, price_cards      # noqa: F401 - fixture
 from tests.test_stock_24dec import T, _film, january      # noqa: F401 - fixture
 from tests.test_story_run import quick, road      # noqa: F401 - fixtures
 from tests.test_years_24dec import _at, _utc, live      # noqa: F401 - fixture
@@ -128,6 +129,17 @@ def test_a_film_too_old_to_be_sent_is_not_taken_from_the_person(ready, setting):
     sid, _c, sent = ready; core.store().update("Specials", "id", sid, {"made": core.iso(LATER - dt.timedelta(days=core.S("LADDER_WINDOW_DAYS", int) + 2))}); SH.posted_by_hand(LATER + TR.H(30))
     assert row(sid)["status"] == SH.HAND_WAITS and post_cards(sid)[0]["status"] == "OPEN" and "yt_upload" not in sent
 
+def test_the_card_of_a_film_too_old_to_be_sent_promises_nothing(ready):
+    """Row L82: after its 30 days it still said that the pipeline puts it up itself, and that it opens a private one: it does neither."""
+    sid, channel, sent = ready; c, = post_cards(sid); assert "the pipeline puts it up itself" in c["default_action"]; core.store().update("Specials", "id", sid, {"made": core.iso(LATER - dt.timedelta(days=40))}); SH.posted_by_hand(LATER); c, = post_cards(sid)
+    said = c["text"] + c["default_action"]; assert c["status"] == "OPEN" and "itself" not in said and "PRIVATE" not in said and "The pipeline then" not in said and "PUBLIC" in c["text"] and "more than 30 days ago" in c["text"] and title(sid) in c["text"] and "drive.google.com" in c["text"], said
+    from whatifs import plain; w = plain.words(c); assert "public" in w["tap"] and "pipeline" not in w["tap"] + w["leave"], w      # and so do both screens
+    private(channel, title(sid), at=LATER - TR.H(1)); SH.posted_by_hand(LATER + TR.H(1)); assert row(sid)["status"] == SH.HAND_WAITS and post_cards(sid)[0]["status"] == "OPEN"      # a private one is not taken over: nobody would open it
+    PUB._fake_put("youtube", VID, sent={"snippet": {"title": title(sid)}, "status": {"privacyStatus": "public"}}); SH.posted_by_hand(LATER + TR.H(2)); assert row(sid)["status"] == "POSTED" and post_cards(sid)[0]["status"] != "OPEN" and "yt_upload" not in sent
+
+def test_a_card_first_written_after_the_thirty_days_says_the_same(ready):
+    sid, *_ = ready; r = dict(row(sid), made=core.iso(LATER - dt.timedelta(days=31))); assert "PUBLIC" in SH.hand_text(r, LATER) and "itself" not in SH.hand_words(r, LATER) and "itself" in SH.hand_words(row(sid), LATER)
+
 def test_a_younger_film_behind_it_still_goes(ready, setting):
     sid, _c, _s = ready; old = dict(row(sid), id="SHOLD", made=core.iso(LATER - dt.timedelta(days=40))); core.store().append("Specials", [old]); from whatifs import publicdoor as PD
     v = PD.verdict; PD_ = pytest.MonkeyPatch(); PD_.setattr(PD, "verdict", lambda f: v(sid) if f == "SHOLD" else v(f))
@@ -170,3 +182,30 @@ def test_an_order_whose_first_try_nobody_judged_leaves_the_others_their_line():
     c["tries"] = [t(1, "a", None), t(1, "a2", []), t(2, "b", []), t(3, "c", None), t(3, "c", [("finger", "six")])]; TRY.note("SU1")
     from whatifs import storyshort as ST
     r, = [x for x in ST.rows(TRY.KIND) if x["id"].startswith("SU1|")]; assert json.loads(r["json"])["picture"] == [2, 1, {"finger": 1}]
+
+
+# ------------------------------------------------------------------ fal's own price list: a fall is believed by the rule of Google's
+def _clip():
+    from whatifs import looks as LK
+    return round(LK.clip_usd() / 0.175, 3)      # against the price that shipped
+
+def test_a_fall_of_fals_list_counts_when_a_second_day_says_the_same(fal):
+    day(0); fal[HEYGEN] = (0.03, "second"); day(1); assert _clip() == round(0.03 / 0.035, 3)      # up to 20 percent: at once
+    fal[HEYGEN] = (0.02, "second"); day(2); assert _clip() == round(0.03 / 0.035, 3) and not price_cards(); fal[HEYGEN] = (0.021, "second"); day(3); assert _clip() == round(0.03 / 0.035, 3)      # another figure: from the start
+    day(4); assert _clip() == 0.6 and "less" in price_cards()[-1]["text"]; fal[HEYGEN] = (0.035, "second"); day(5); assert _clip() == 1.0      # up again: at once
+
+def test_small_falls_do_not_add_up(fal):
+    day(0)
+    for k, usd in ((1, 0.030), (2, 0.0255)): fal[HEYGEN] = (usd, "second"); day(k)
+    assert _clip() == round(0.030 / 0.035, 3)      # 15 percent under the day before, 27 under what shipped
+
+def test_a_deep_fall_of_fals_list_is_his_tap(fal):
+    say = lambda: [c for c in price_cards() if c["dedupe_key"].startswith("fal_low|")]
+    day(0); fal[HEYGEN] = (0.0105, "second"); day(1); day(2); day(3); c, = say(); assert _clip() == 1.0 and "70 percent less" in c["text"] and "HeyGen" in c["text"] and "fal" in c["text"] and "Google" not in c["text"], c["text"]
+    NT.answer(c["id"], "GOOGLEPRICE NO"); day(4); assert _clip() == 1.0 and len(say()) == 1
+    from whatifs import googleprices as GP
+    GP.answer(c, "GOOGLEPRICE YES"); day(4); assert _clip() == 0.3; day(5); assert _clip() == 0.3 and len(say()) == 1
+
+def test_his_yes_counts_for_the_sum_he_saw_alone(fal):
+    from whatifs import googleprices as GP
+    day(0); fal[HEYGEN] = (0.0105, "second"); day(1); c = next(c for c in price_cards() if c["dedupe_key"].startswith("fal_low|")); GP.answer(c, "GOOGLEPRICE YES"); fal[HEYGEN] = (0.008, "second"); day(2); assert _clip() == 1.0
