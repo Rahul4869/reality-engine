@@ -121,7 +121,7 @@ def month_films():
     18, and the card asked for too little.) On the old road the cell counts."""
     from whatifs import costguard as CG, governor as G, storyrun as STR, storyshort as STY
     if not STY.on(): return max(1, S("SHORTS_PER_MONTH", int))
-    long = min(S("SET_FILMS_MONTH", int), G.max_long_videos()) * S("SET_COST_MAX_INR", float) if S("SET_ON", bool) else 0.0
+    long = G.max_long_videos() * G.long_price() if G.long_first() else min(S("SET_FILMS_MONTH", int), G.max_long_videos()) * S("SET_COST_MAX_INR", float) if S("SET_ON", bool) else 0.0
     return max(1, min(31, int((G.month_room_inr() - S("MONTH_RESERVE_INR", float) - long) / max(1.0, CG.total(CG.lines("short", fmt=STR.FORM))))))
 
 def month_need_usd():

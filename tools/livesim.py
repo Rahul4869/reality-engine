@@ -283,7 +283,7 @@ class Life:
                     if out.get("action", "").startswith("release"): T.queue(Job(r, "release", [out["action"], out.get("episode", "")], "release", 60, lead=60))
             add("tick", ["tick"], "tick", 15, True, 25, after)
         elif wf == "special.yml":
-            kind = inputs.get("kind") or ""; g = "special-" + ("compilation" if kind == "compilation" else "reel")
+            kind = inputs.get("kind") or ""; g = "special-" + ("compilation" if kind == "compilation" else "film" if kind == "set" else "reel")
             h_ = inputs.get("rehearse") or ""; argv = ["special", "--kind", kind] + (["--rehearse"] if h_ == "true" else ["--rehearse", "--own", h_[4:]] if h_.startswith("own ") else ["--skip-wait"] if inputs.get("skip_wait") == "true" else []) if kind else ["special", "--kind", "special", "--if-due"]
             if event == "schedule":
                 def due(job, code, out, text=""):
