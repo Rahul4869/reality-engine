@@ -305,3 +305,8 @@ def test_a_comic_film_goes_to_the_comic_check_before_the_proof_of_the_sets_looks
 def test_the_version_of_the_sets_judge_is_unchanged():
     from whatifs import setjudge as SJ
     assert SJ.version() == "98210e8ceb9c"      # as at 4b3928b9: the branch hashes nothing new
+
+def test_the_maker_may_hand_over_the_full_record_with_the_film_at_hand(film, short, tmp_path, room):
+    lk = Looks(); s, ev = CC.verdict(rec(id="SC0500"), str(film), see=lk.see, watch=lk.watch); assert s == "pass" and len(lk.asked) == 2, ev      # comicfilm (Job 74) calls it so, before its row is written
+    assert CC.verdict(rec(id="SC0501", missed=[1]), str(film), see=lk.see, watch=lk.watch)[1]["mend"] == [{"line": 1}]
+    assert CC.verdict(rec(id="SC0502"), None)[0] == "void" and CC.verdict(rec(id="SC0502"), str(tmp_path / "none.mp4"))[0] == "void"

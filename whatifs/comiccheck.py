@@ -352,6 +352,8 @@ def _mends(found):
 # ------------------------------------------------------------------ part 4: mending, and what nobody checks
 ROUNDS = 2                      # at most so many rounds of mends; after the second a fault is final
 
+def given(row): return isinstance(row, dict) and isinstance(row.get("rows"), list) and isinstance(row.get("clock"), dict)      # a full record, not a row of tab Specials
+
 def round_of(row):
     """The round of mends a film is in, by its row's field "checks": 0, 1 ("mend 1") or 2 ("mend 2")."""
     ch = str((row or {}).get("checks") or ""); return max([k for k in range(1, ROUNDS + 1) if f"mend {k}" in ch] or [0])
@@ -365,7 +367,9 @@ def not_checked(rec):
 
 def _mark(fid, row, said, nc):
     """The film's field "checks": what the check said, its round of mends, and NOT CHECKED with those words."""
-    text = f"{said} | NOT CHECKED: {', '.join(nc)} ({SAYS})"; store().update("Specials", "id", fid, {"checks": text}); row["checks"] = text; return text
+    text = f"{said} | NOT CHECKED: {', '.join(nc)} ({SAYS})"
+    if not given(row): store().update("Specials", "id", fid, {"checks": text}); row["checks"] = text      # a record handed over by its maker has no row yet: its maker counts its rounds
+    return text
 
 def _ruled(fid, row, status, ev, found, nc):
     """The verdict with its round, written on the row before it is said: a fail at round ROUNDS, or with a fault no mend reaches, is final (no mend asked); else the next round of mends is asked."""
@@ -381,11 +385,16 @@ def verdict(row, path=None, see=None, watch=None):
     from whatifs import release as REL
     fid = str((row or {}).get("id") or ""); nc = list(NOT_CHECKED)
     def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
-    try: p, digest = REL.master(row, path)
-    except Exception as e: return void(f"its film could not be had: {e}")
-    with tempfile.TemporaryDirectory(prefix="comic_check_") as wd:
-        try: rec = record(row, wd)
-        except Exception as e: return void(f"its record could not be read: {type(e).__name__}: {e}", digest=digest)
+    if given(row):      # the maker hands over the full record itself, with the film at hand, before any row of tab Specials is written (comicfilm, Job 74)
+        rec = row
+        if not (path and os.path.isfile(str(path))): return void("its film is not at hand")
+        p, digest = str(path), REL.sha(str(path))
+    else:
+        try: p, digest = REL.master(row, path)
+        except Exception as e: return void(f"its film could not be had: {e}")
+        with tempfile.TemporaryDirectory(prefix="comic_check_") as wd:
+            try: rec = record(row, wd)
+            except Exception as e: return void(f"its record could not be read: {type(e).__name__}: {e}", digest=digest)
     try: found, m = code_faults(p, rec)
     except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
     nc = not_checked(rec); ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
