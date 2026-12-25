@@ -122,8 +122,8 @@ class Answer(io.TextIOWrapper):
 
 def streams(fd, log_path, argv):
     """(the printed channel, the error channel) of a job, both into its log."""
-    kw = dict(write_through=True, encoding="utf-8", errors="replace"); out = (Answer if "--check" in argv else io.TextIOWrapper)(os.fdopen(fd, "wb", 0), **kw)
-    if "--check" in argv: out.beside = log_path + ".answer"
+    check = isinstance(argv, list) and "--check" in argv; kw = dict(write_through=True, encoding="utf-8", errors="replace"); out = (Answer if check else io.TextIOWrapper)(os.fdopen(fd, "wb", 0), **kw)
+    if check: out.beside = log_path + ".answer"
     return out, io.TextIOWrapper(os.fdopen(fd, "wb", 0, closefd=False), **kw)
 
 
