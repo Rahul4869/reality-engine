@@ -329,9 +329,9 @@ def test_a_film_that_moves_is_given_nothing_more_to_do(seen, monkeypatch): monke
 # ------------------------------------------------------------------ what a public film teaches the next one
 def test_the_next_story_is_told_which_moves_stood_where_the_viewers_left(parts, monkeypatch):
     from whatifs.org import learning as LRN
-    st = two(); shots = [{"i": 0, "start": 0.0, "end": 2.0, "type": "still", **SF.planned(st, 1)}, {"i": 1, "start": 2.0, "end": 4.0, "type": "kling"}]; units = [{"i": 0, "start": 0.2, "end": 1.8, "text": "You snore."}, {"i": 1, "start": 2.1, "end": 3.0, "text": "It stops."}]
+    st = two(); shots = [{"i": 0, "start": 0.0, "end": 2.0, "type": "still", **SF.planned(st, 1)}, {"i": 1, "start": 2.0, "end": 4.0, "type": "kling"}]; units = [{"i": 0, "start": 0.2, "end": 1.8, "text": "You wait."}, {"i": 1, "start": 2.1, "end": 3.0, "text": "It stops."}]
     rec = {}; RUN._line_map(rec, units, {"shots": shots}, "SH1"); assert [r[3] for r in json.loads(rec["line_map"])] == ["2 loose pieces: drops, becomes", "kling"] and shots[0]["type"] == "still"
-    core.store().append("Line_Marks", [{"yt_id": f"y{i}", "mark": m, "shot": "2 loose pieces: drops, becomes", "start": 1.0, "end": 2.0, "x": 3, "rate": 0.1, "text": "You snore."} for i, m in enumerate(("lost", "held", "held"))])
+    core.store().append("Line_Marks", [{"yt_id": f"y{i}", "mark": m, "shot": "2 loose pieces: drops, becomes", "start": 1.0, "end": 2.0, "x": 3, "rate": 0.1, "text": "You wait."} for i, m in enumerate(("lost", "held", "held"))])
     assert "(2 loose pieces: drops, becomes)" in LRN.teach_lines("y0")[0] and "drops: stayed 2, left 1" in SF.told() and "2 loose pieces: stayed 2, left 1" in SF.told()
 
 
