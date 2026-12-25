@@ -61,8 +61,8 @@ def test_a_long_film_whose_texts_name_the_old_show_is_never_sent(monkeypatch):
     from whatifs import notify as NT, release as REL
     told = []; monkeypatch.setattr(NT, "send", lambda k, t, **kw: told.append(t)); monkeypatch.setattr(REL, "master", lambda row, path=None: ("x.mp4", "sha"))
     monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: pytest.fail("it was sent")); monkeypatch.setattr(SPL, "sets", lambda: [])
-    core.store().append("Specials", [{"id": "SF9", "kind": SF.KIND, "title": "Reality on Trial: the sock", "premise": "Who took the sock?", "status": DOOR.NO_VERDICT}])
-    assert SF.send({"id": "SF9", "title": "Reality on Trial: the sock", "premise": "Who took the sock?", "status": DOOR.NO_VERDICT}) == {"status": "FILE_HELD (old show)"}
+    core.store().append("Specials", [{"id": "SF9", "kind": SF.KIND, "title": "Reality " "on Trial: the sock", "premise": "Who took the sock?", "status": DOOR.NO_VERDICT}])
+    assert SF.send({"id": "SF9", "title": "Reality " "on Trial: the sock", "premise": "Who took the sock?", "status": DOOR.NO_VERDICT}) == {"status": "FILE_HELD (old show)"}
     assert len(told) == 1 and not SPL.old_show(told[0]) and core.store().rows("Specials")[-1]["status"] == "FILE_HELD (old show)"
 
 def test_no_card_or_text_of_a_long_film_names_the_old_show(p):

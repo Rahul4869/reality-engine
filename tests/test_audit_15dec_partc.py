@@ -30,7 +30,7 @@ def test_c_youtube_stand_in_refuses_a_title_or_description_youtube_refuses_and_t
     with pytest.raises(RuntimeError, match="invalidDescription"):
         PUB.yt_upload(_file(tmp_path, "e.mp4"), "fine", big_d, [], short=True)
     with pytest.raises(RuntimeError, match="'<' or '>'"):
-        PUB.yt_upload(_file(tmp_path, "f.mp4"), "a <b> title", "d", [], short=True)
+        PUB.yt_upload(_file(tmp_path, "f.mp4"), "a < b title", "d", [], short=True)
     assert PUB._fake_get("youtube", "FAKE_d.mp4") == {} and PUB._fake_get("youtube", "FAKE_f.mp4") == {}      # a refused upload left no video behind
     assert PUB.yt_set_title(vid, long_t) is False and PUB.yt_set_description(vid, big_d) is False
     assert (PUB._fake_get("youtube", vid).get("fixed") or {}).get("description") != big_d                 # a refused change recorded nothing
