@@ -106,3 +106,150 @@ def check(rows, clock):
             shown += dur[i]
             if total and shown / total > WORDS_MOST: say(i, ts[i], f"words stand on the picture {shown:.1f} s of {total:.1f} s, over {WORDS_MOST:.0%}".replace("%", " per cent")); break
     return out
+
+
+# ------------------------------------------------------------------ the frame and the cut
+W, H = 1920, 1080
+PIECE_PX = 648                  # a piece drawn at scale 1.0 is so many pixels high (comicfig)
+FIG_FPS = 15                    # the figures are drawn so many times a second; the camera moves every frame
+TINT = {"day": (1.0, 1.0, 1.0), "dusk": (0.66, 0.74, 1.0), "night": (0.62, 0.44, 0.34)}      # BGR factors of the place, the things and the people
+FLAT = (196, 210, 222)          # a place with no picture is this colour (BGR), tinted by its light
+
+def spans(rows, clock, fps=30):
+    """[(first frame, frame after the last)] of every shot: a shot starts on the frame of its word's t0 and ends where the next starts; the first runs from the film's first frame, the last to the clock's end."""
+    f = [round(_start(r, clock) * fps) for r in rows]; f[0:1] = [0] if f else []; f.append(round(end(clock) * fps))
+    return list(zip(f, f[1:]))
+
+def _line_of(clock):
+    out = [None] * len(clock.get("words") or [])
+    for k, ln in enumerate(clock.get("lines") or []):
+        for j in range(int(ln["first"]), int(ln["last"]) + 1):
+            if 0 <= j < len(out): out[j] = k
+    return out
+
+def mouth(person, clock, t, _lines=None):
+    """The mouth of `person` at second t: half or open while a word of a line that is said by him sounds (they change FIG_FPS / 2 times a second), shut between the words and for everybody else."""
+    import bisect
+    ws = clock.get("words") or []; k = bisect.bisect_right([w["t0"] for w in ws], t) - 1
+    if k < 0 or not ws[k]["t0"] <= t < ws[k]["t1"]: return "shut"
+    ln = (_lines or _line_of(clock))[k]
+    if ln is None or not person or (clock["lines"][ln].get("who") or "") != person: return "shut"
+    return "open" if int((t - ws[k]["t0"]) * FIG_FPS / 2) % 2 == 0 else "half"
+
+def _fig():
+    import importlib
+    return importlib.import_module("whatifs.comicfig")
+
+def _lay(dst, spr, M):
+    """Lays the BGRA sprite onto the BGR frame dst through M (2x3: sprite pixels to frame pixels), only where it falls."""
+    import cv2, numpy as np
+    h, w = spr.shape[:2]; c = np.float32([[0, 0, 1], [w, 0, 1], [0, h, 1], [w, h, 1]]) @ np.float32(M).T
+    x0, y0 = max(0, int(math.floor(c[:, 0].min()))), max(0, int(math.floor(c[:, 1].min()))); x1, y1 = min(dst.shape[1], int(math.ceil(c[:, 0].max())) + 1), min(dst.shape[0], int(math.ceil(c[:, 1].max())) + 1)
+    if x1 <= x0 or y1 <= y0: return
+    m = np.float32(M).copy(); m[:, 2] -= (x0, y0)
+    q = cv2.warpAffine(spr, m, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    a = q[:, :, 3:].astype(np.float32) * (1 / 255.0)
+    if not a.any(): return
+    roi = dst[y0:y1, x0:x1]; roi[:] = (roi * (1 - a) + q[:, :, :3] * a + 0.5).astype(np.uint8)
+
+def _aff(z=1.0, ang=0.0, sx=1.0, sy=1.0, shear=0.0, at=(0.0, 0.0), to=(0.0, 0.0)):
+    """2x3: a point `at` of the sprite goes to `to`; about it the sprite is sheared (x by -shear * y), scaled (sx, sy, z) and turned (degrees, with the clock)."""
+    import numpy as np
+    r = math.radians(ang); c, s = math.cos(r), math.sin(r)
+    A = np.array([[c, -s], [s, c]]) @ np.array([[z * sx, 0], [0, z * sy]]) @ np.array([[1, -shear], [0, 1]])
+    b = np.array(to) - A @ np.array(at); return np.hstack([A, b[:, None]]).astype(np.float32)
+
+def _then(C, M):
+    """C after M, both 2x3."""
+    import numpy as np
+    a = np.vstack([C, [0, 0, 1]]); b = np.vstack([M, [0, 0, 1]]); return (a @ b)[:2].astype(np.float32)
+
+
+class Stage:
+    """Draws the frames of a set of rows: one per process, with what it composed kept in memory (places, figures, words)."""
+    def __init__(self, rows, places, clock, lib, fps=30, notes=None):
+        self.rows, self.places, self.clock, self.lib, self.fps = rows, dict(places or {}), clock, lib, fps
+        self.notes = notes if notes is not None else []; self.sp = spans(rows, clock, fps); self.starts = [a for a, _ in self.sp]; self._lines = _line_of(clock); self._memo = {}
+
+    def _note(self, x):
+        if x not in self.notes: self.notes.append(x)
+
+    def memo(self, key, make):
+        if key not in self._memo: self._memo[key] = make()
+        return self._memo[key]
+
+    # ---- the place
+    def ground(self, place, light):
+        """(the place's picture, tinted, BGR uint8; or None = a flat colour)."""
+        def make():
+            import cv2, numpy as np
+            p = self.places.get(place); im = cv2.imread(p) if p and __import__("os").path.isfile(p) else None
+            if im is None: self._note(f"place {place}: no picture, drawn as a flat colour"); return None
+            f = max(W / im.shape[1], H / im.shape[0]) * 1.5
+            if f < 1: im = cv2.resize(im, (round(im.shape[1] * f), round(im.shape[0] * f)), interpolation=cv2.INTER_AREA)
+            return np.clip(im.astype(np.float32) * np.float32(TINT[light]), 0, 255).astype(np.uint8)
+        return self.memo(("ground", place, light), make)
+
+    def back(self, r, C, dst):
+        """The place behind the shot, in its crop, through the camera C."""
+        import cv2, numpy as np
+        from whatifs.setfilm import ZOOM
+        im = self.ground(r["place"], r["light"])
+        if im is None: dst[:] = np.clip(np.float32(FLAT) * np.float32(TINT[r["light"]]), 0, 255).astype(np.uint8); return
+        h, w = im.shape[:2]; z, xc = ZOOM[r["crop"]]; b = max(W / w, H / h) * z; half = W / 2 / b; x = min(w - half, max(half, w * xc)); y = h / 2
+        M = _then(C, np.float32([[b, 0, W / 2 - b * x], [0, b, H / 2 - b * y]]))
+        cv2.warpAffine(im, M, (W, H), dst=dst, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+    # ---- the people
+    def piece(self, person, pose, face, mo, scale, flip, light):
+        """One figure as BGRA and its feet, tinted by the light: comicfig composes it, it is kept here."""
+        def make():
+            import numpy as np
+            a, (ax, ay) = _fig().draw(person, pose, face, mo, scale, flip=flip, lib=self.lib); a = np.ascontiguousarray(np.asarray(a, np.uint8)[:, :, [2, 1, 0, 3]])
+            if light != "day": a[:, :, :3] = np.clip(a[:, :, :3] * np.float32(TINT[light]), 0, 255).astype(np.uint8)
+            return a, (float(ax), float(ay))
+        return self.memo(("piece", person, pose, face, mo, round(scale, 2), bool(flip), light), make)
+
+    def person(self, dst, C, r, k, j, p, tq, tau, dur):
+        """One person of row k: its pose, face and mouth at the figure's own time tq, laid through the camera."""
+        cf = _fig(); seed = 7 * k + j; live = cf.alive(tq, seed); face = "blink" if live.get("blink") and p.get("face") != "blink" else p["face"]
+        mo = mouth(p["person"], self.clock, tq, self._lines); pose, flip = p["pose"], bool(p.get("flip"))
+        spr, (ax, ay) = self.piece(p["person"], pose, face, mo, float(p["scale"]), flip, r["light"])
+        x, y = float(p["at"][0]) * W, float(p["at"][1]) * H; br = float(live.get("breath") or 1.0)
+        _lay(dst, spr, _then(C, _aff(sy=br, sx=2.0 - br, at=(ax, ay), to=(x, y))))
+
+    # ---- the words
+    def text(self, s, px, ink=(20, 20, 20), paper=(250, 250, 245)):
+        """A box of words as BGRA."""
+        def make():
+            import numpy as np
+            from PIL import Image, ImageDraw
+            from whatifs import drawn as DR
+            f = DR.font(px); x0, y0, x1, y1 = f.getbbox(s); pad = px // 3; im = Image.new("RGBA", (x1 - x0 + 2 * pad, y1 - y0 + 2 * pad), (*paper[::-1], 255 if paper else 0))
+            ImageDraw.Draw(im).text((pad - x0, pad - y0), s, font=f, fill=(*ink[::-1], 255)); a = np.asarray(im)[:, :, [2, 1, 0, 3]].copy()
+            if paper: a[:3, :, :3] = a[-3:, :, :3] = a[:, :3, :3] = a[:, -3:, :3] = 20
+            return a
+        return self.memo(("text", s, px, ink, paper), make)
+
+    def words(self, dst, r, tau):
+        s = str(r.get("words") or "").strip()
+        if not s: return
+        spr = self.text(s, 64); h, w = spr.shape[:2]; _lay(dst, spr, _aff(at=(w / 2, 0), to=(W / 2, 40)))
+
+    # ---- a frame
+    def camera(self, r, tau, dur): return _aff()
+
+    def frame(self, n):
+        """Frame n of the film, BGR uint8 (H, W, 3)."""
+        import bisect, numpy as np
+        k = max(0, bisect.bisect_right(self.starts, n) - 1); a, b = self.sp[k]; r = self.rows[k]; dur = (b - a) / self.fps; tau = (n - a) / self.fps
+        nq = math.floor(n * FIG_FPS / self.fps); tq = nq / FIG_FPS; tauq = max(0.0, tq - a / self.fps)
+        dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self.back(r, C, dst)
+        for j, p in enumerate(r.get("who") or []): self.person(dst, C, r, k, j, p, tq, tauq, dur)
+        self.words(dst, r, tau)
+        return dst
+
+
+def picture(rows, places, clock, lib, n, fps=30, notes=None):
+    """Frame n of the film of these rows, alone (a still, a test): BGR uint8 1920 x 1080."""
+    return Stage(rows, places, clock, lib, fps, notes).frame(n)

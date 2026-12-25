@@ -100,3 +100,106 @@ def test_the_second_is_the_rows_start():
     rs = good(); rs[13]["who"][0]["at"] = [-0.1, 0.9]; c = clock()
     t = c["words"][c["lines"][13]["first"] + 13 % 3]["t0"]
     assert faults(rs, c)[0].startswith(f"row 13 at {t:.2f} s: ")
+
+
+# ------------------------------------------------------------------ a stand-in for whatifs.comicfig (Job 69's file is not here): plain coloured round-head figures
+import numpy as np
+
+COLOUR = {"hero": (210, 70, 60), "dog": (120, 90, 50)}
+
+def standin():
+    m = types.ModuleType("whatifs.comicfig"); m.MISSING = []; m.CALLS = []
+    def draw(person, pose, face, mouth, scale, flip=False, lib=None):
+        import cv2
+        m.CALLS.append((person, pose, face, mouth)); h = max(16, int(round(648 * scale))); w = max(8, h // 2); a = np.zeros((h, w, 4), np.uint8); c = COLOUR.get(person, (60, 120, 200))
+        cv2.rectangle(a, (w // 4, int(0.3 * h)), (3 * w // 4, int(0.97 * h)), (*c, 255), -1)
+        cv2.circle(a, (w // 2, int(0.16 * h)), int(0.13 * h), (250, 235, 215, 255), -1)
+        arm = (hash(pose) % 7 - 3) * h // 20; cv2.line(a, (w // 4, int(0.4 * h)), (0, int(0.4 * h) + arm), (*c, 255), max(2, h // 40))
+        if face == "blink": cv2.line(a, (w // 2 - h // 20, int(0.13 * h)), (w // 2 + h // 20, int(0.13 * h)), (0, 0, 0, 255), 2)
+        else: cv2.circle(a, (w // 2 - h // 30, int(0.13 * h)), max(1, h // 80), (0, 0, 0, 255), -1); cv2.circle(a, (w // 2 + h // 30, int(0.13 * h)), max(1, h // 80), (0, 0, 0, 255), -1)
+        mh = {"shut": 1, "half": h // 60, "open": h // 30}[mouth]; cv2.ellipse(a, (w // 2, int(0.21 * h)), (h // 25, mh), 0, 0, 360, (90, 20, 20, 255), -1)
+        if flip: a = np.ascontiguousarray(a[:, ::-1])
+        return a, (w // 2, h - 1)
+    def people(lib): return {"poses": {"hero": ["stand", "walk1", "walk2"], "dog": ["stand"]}, "faces": ["calm", "happy", "blink"]}
+    def move(kind, t, dur):
+        u = max(0.0, min(1.0, t / max(1e-6, dur)))
+        return {"dx": 0.4 * u if kind in ("walk", "run") else 0.0, "dy": -0.3 * math.sin(math.pi * u) if kind == "jump" else 0.0, "angle": 80.0 * u if kind == "fall" else 0.0,
+                "lean": 8.0 * math.sin(6 * t) if kind == "laugh" else 0.0, "squash": 1.0 - 0.1 * math.sin(math.pi * u) if kind == "lift" else 1.0}
+    def alive(t, seed): return {"breath": 1.0 + 0.012 * math.sin(2 * math.pi * t / 3.1 + seed), "blink": (t + seed) % 3.7 < 0.12}
+    def crowd(n, seed, lib): return [draw("p%d" % (k % 3), "stand", "calm", "shut", 0.6) for k in range(n)]
+    m.draw, m.people, m.move, m.alive, m.crowd = draw, people, move, alive, crowd
+    return m
+
+import math
+
+@pytest.fixture
+def fig(monkeypatch):
+    m = standin(); monkeypatch.setitem(sys.modules, "whatifs.comicfig", m); return m
+
+def places(tmp, names="abc"):
+    import cv2
+    out, cols = {}, [(40, 40, 200), (200, 80, 30), (40, 160, 40), (180, 180, 40)]
+    for k, n in enumerate(names):
+        im = np.zeros((720, 1280, 3), np.uint8); im[:] = cols[k % 4]; cv2.rectangle(im, (100, 400), (500, 700), (255, 255, 255), -1); cv2.circle(im, (900, 200), 120, (0, 0, 0), -1)
+        p = os.path.join(str(tmp), f"{n}.png"); cv2.imwrite(p, im); out[n] = p
+    return out
+
+def diff(a, b): return float(np.abs(a.astype(np.int16) - b.astype(np.int16)).mean())
+
+
+# ------------------------------------------------------------------ part 2: the frame and the cut
+def test_the_cut_falls_on_the_words_frame(fig, tmp_path):
+    c = clock(); rs = good(12)
+    for r in rs: r["camera"] = "drift"; r["move"] = "freeze"; r["thing"] = None; r["kind"] = "pair" if r["kind"] != "pair" else "pair"
+    pl = places(tmp_path)
+    for k in (1, 4, 7):
+        f = round(CS._start(rs[k], c) * 30)
+        before, at, after = (CS.picture(rs, pl, c, str(tmp_path), n) for n in (f - 1, f, f + 1))
+        assert before.shape == (1080, 1920, 3)
+        assert diff(before, at) > 25, k                 # the new place is there on the word's very frame
+        assert diff(at, after) < 6, k                   # and not a frame later
+
+def test_the_first_shot_runs_from_the_first_frame(fig, tmp_path):
+    c = clock(); rs = good(4); rs[0]["word"] = 2; pl = places(tmp_path)
+    assert CS.spans(rs, c, 30)[0][0] == 0
+    assert diff(CS.picture(rs, pl, c, str(tmp_path), 0), CS.picture(rs, pl, c, str(tmp_path), 5)) < 25
+
+def test_spans_end_on_the_clocks_end():
+    c = clock(); sp = CS.spans(good(), c, 30)
+    assert sp[-1][1] == round(CS.end(c) * 30) and all(a < b for a, b in sp) and all(sp[k][1] == sp[k + 1][0] for k in range(len(sp) - 1))
+    assert [a for a, _ in sp[1:]] == [round(CS._start(r, c) * 30) for r in good()[1:]]
+
+def test_the_mouth_of_the_running_line(fig):
+    c = clock(who=("hero",))                               # every line is the hero's
+    w = c["words"][7]; mid, gap = (w["t0"] + w["t1"]) / 2, w["t1"] + 0.02
+    assert CS.mouth("hero", c, mid) in ("half", "open") and CS.mouth("hero", c, gap) == "shut" and CS.mouth("dog", c, mid) == "shut"
+    seen = {CS.mouth("hero", c, w["t0"] + k / 15) for k in range(5)}; assert seen == {"half", "open"}
+    n = clock(who=("",)); assert CS.mouth("hero", n, mid) == "shut"      # the narrator's line moves nobody's mouth
+
+def test_the_drawn_mouths_follow_the_voice(fig, tmp_path):
+    c = clock(who=("hero",)); rs = good(6)
+    for r in rs: r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.3, 0.9], "scale": 1.0}, {"person": "dog", "pose": "stand", "face": "calm", "at": [0.7, 0.9], "scale": 0.6}]; r["kind"] = "pair" if r["kind"] in ("crowd", "face") else r["kind"]
+    w = c["words"][3]; w["t1"] = round(w["t0"] + 0.2, 3); fig.CALLS.clear(); CS.picture(rs, places(tmp_path), c, str(tmp_path), int(((w["t0"] + w["t1"]) / 2) * 30))
+    got = {p: mo for p, _, _, mo in fig.CALLS}; assert got["hero"] in ("half", "open") and got["dog"] == "shut"
+    fig.CALLS.clear(); CS.picture(rs, places(tmp_path), c, str(tmp_path), int((w["t1"] + 0.05) * 30) + 1)      # a frame in the quiet between two words
+    assert {p: mo for p, _, _, mo in fig.CALLS}["hero"] == "shut"
+
+def test_a_place_without_a_picture_is_flat_and_noted(fig, tmp_path):
+    c = clock(); rs = good(3); notes = []
+    im = CS.picture(rs, {}, c, str(tmp_path), 3, notes=notes)
+    assert any("no picture" in x and "place a" in x for x in notes)
+    assert im[5:60, 5:200].reshape(-1, 3).std(0).max() < 4                    # a corner of plain colour
+
+def test_night_and_dusk_tint_the_place(fig, tmp_path):
+    c = clock(); pl = places(tmp_path); ims = {}
+    for light in WORDS_LIGHT:
+        rs = good(3)
+        for r in rs: r["light"] = light; r["who"] = []; r["thing"] = None; r["kind"] = "pair"; r["camera"] = "drift"
+        ims[light] = CS.picture(rs, pl, c, str(tmp_path), 2)
+    assert ims["night"].mean() < ims["dusk"].mean() < ims["day"].mean() + 1e-9 and diff(ims["night"], ims["day"]) > 20
+
+WORDS_LIGHT = ("day", "night", "dusk")
+
+def test_comicfig_is_imported_inside_the_functions():
+    src = open(CS.__file__, encoding="utf-8").read(); top = src.split("\ndef ", 1)[0]
+    assert "comicfig" not in top.replace("whatifs.comicfig (Job 69)", "")
