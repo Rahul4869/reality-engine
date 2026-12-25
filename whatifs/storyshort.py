@@ -1245,6 +1245,19 @@ def first(now=None):
         behind = behind or st
     return behind
 
+def half_paid(now=None):
+    """The stories that lie ready with pictures kept from an earlier try (storypics.save) and are not made, nor their tries used up."""
+    from whatifs import shorts2 as SH
+    paid = {str(r["id"]) for r in rows("paid") if r.get("short_id")}
+    return [st for st, had in _films(now) if f"{st['id']}|paid" in paid and not any(SH._made(r) for r in had) and not used_up(had)] if paid else []
+
+def goes_on(now=None):
+    """The half-paid story that `story` takes up next, or None: a topic he sent, a set in the making and another way to open (storycold) go before it."""
+    from whatifs import setplan as SPL, storycold as COLD
+    half = {st["id"] for st in half_paid(now)}
+    if not half or wish(now) or S("SET_ON", bool) and SPL.current() or COLD.plan()["left"] and not stuck(): return None
+    st = first(now); return st if st and st["id"] in half else None
+
 def untold(now=None):
     """`first`, for the film job alone: a story whose film stands on our channel with no record of it - the Sheet was put back to an older copy of itself, or the film was put up by hand - is written down as told, and the next one is taken: it is
     never paid, made or posted a second time. A channel that cannot be read stops no film (release asks it again before anything is sent)."""

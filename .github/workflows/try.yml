@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_longbegun_25dec.py tests/test_longfirst_25dec.py tests/test_alonelong_25dec.py tests/test_set_film.py tests/test_set_plan.py tests/test_job61_month.py tests/test_monthcount_24dec.py tests/test_docs_current.py"
+          - "tests/test_a3_clock.py tests/test_audit_15dec.py tests/test_batch2_join_22dec.py tests/test_beat_22dec.py tests/test_clipwords_22dec.py tests/test_duet20_f18_short_revoice.py tests/test_fm2_void_look.py tests/test_forever_silence.py tests/test_hands_24dec.py tests/test_hitjoin_22dec.py tests/test_hunt_money_24dec.py tests/test_hunt_outside_25dec.py tests/test_hunt_outside_b_25dec.py tests/test_job54_short_mends.py tests/test_job61_maker.py tests/test_job63_repairs.py tests/test_kept_25dec.py tests/test_learn_trial.py tests/test_m_p1_owed.py tests/test_m_t1b_scene_mend.py tests/test_monthcount_24dec.py tests/test_newmodel_24dec.py tests/test_onepr_d.py tests/test_orders_out_24dec.py tests/test_ow16_drive.py tests/test_ow18_ear.py tests/test_ow29_insert.py tests/test_p1_share.py tests/test_picture_mend_15dec.py tests/test_qc_mend_15dec.py tests/test_rehearse_22dec.py tests/test_roles_o.py tests/test_rulings_22dec.py tests/test_setjoin_25dec.py tests/test_short_fixes.py tests/test_slate_22dec.py tests/test_stage1b.py tests/test_steady_24dec.py tests/test_story_run.py tests/test_twice_roads_24dec.py tests/test_v11_shorts.py tests/test_v12_hdgate.py tests/test_v12_money.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
