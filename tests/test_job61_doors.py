@@ -43,8 +43,8 @@ def test_a_refused_long_film_is_mended_once_then_held_with_one_card(monkeypatch)
     assert real("SF2", "its lines are drowned") == "" and real("SF3", "a hand has six fingers") == ""      # mended once already; a no that a second mix cannot mend stands
     src = inspect.getsource(DOOR.sweep); assert 'kind in ("short", SETFILM) and (new := _mended(fid, ev, kind))' in src and "_set_failed(fid)" in src
 
-def test_its_upload_carries_the_label_altered_or_synthetic():
-    assert "ai_label=True" in inspect.getsource(SPO._publish_long) and "SPO._publish_long(" in inspect.getsource(SF.send)
+def test_its_upload_answers_youtubes_question_by_the_one_rule_of_all_films():
+    assert 'ai_label=REL.ai_answer({"kind": kind})' in inspect.getsource(SPO._publish_long) and "SPO._publish_long(" in inspect.getsource(SF.send)
 
 
 # ------------------------------------------------------------------ NO OLD SHOW
@@ -53,8 +53,8 @@ def test_a_planted_word_of_the_old_show_holds_the_long_film(p, where):
     q = json.loads(json.dumps(p)); f = q["film"]
     if where == "title": q["title"] = "The Verdict Of One Sock"
     if where == "part": f["parts"][3]["name"] = "Wednesday: the courtroom"
-    if where == "line": f["script"]["beats"][5]["lines"][0]["say"] += " Order in the court."
-    if where == "thumb": f["thumb"] = {"shot": 1, "words": "GUILTY"}
+    if where == "line": f["script"]["beats"][5]["lines"][0]["say"] += " Order in the courtroom."
+    if where == "thumb": f["thumb"] = {"shot": 1, "words": "THE JURY"}
     assert "oldshow" not in {c for c, _s in SPL.faults(p)} and "oldshow" in {c for c, _s in SPL.faults(q)} and "oldshow" not in SPL.SOFT
 
 def test_a_long_film_whose_texts_name_the_old_show_is_never_sent(monkeypatch):
