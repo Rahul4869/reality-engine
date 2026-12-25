@@ -22,7 +22,7 @@ def test_the_story_with_a_cover_gets_one_picture_of_its_own_from_it():
     w = SP.picture_words(COV._alone(story(), t, t["own"]), 1, short=True); assert w.startswith(SCENE) and COV.COVER_FRAME in w and "no text, no letters" in w and "SOCK LEFT" not in w
 
 def test_the_switch_and_a_story_without_the_field_leave_the_cover_as_it_was(setting):
-    assert "words" not in COV.wanted(tale("invisible")); setting("STORY_COVER_ON", "FALSE"); assert COV.wanted(story()) == COV.wanted(tale("invisible"))
+    bare = {k: v for k, v in story().items() if k != "cover"}; assert "words" not in COV.wanted(bare); setting("STORY_COVER_ON", "FALSE"); assert COV.wanted(story()) == COV.wanted(bare)
 
 def test_code_sets_the_letters_on_the_bought_picture(job, eye):
     p, note = job.go(story()); assert note["status"] == "good" and note["bought"] == 1 == len(job.bought) == len(eye.asked)
