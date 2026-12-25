@@ -167,6 +167,13 @@ def _then(C, M):
     a = np.vstack([C, [0, 0, 1]]); b = np.vstack([M, [0, 0, 1]]); return (a @ b)[:2].astype(np.float32)
 
 
+def body(m, way, br=1.0):
+    """(angle, sx, sy, shear, dx, dy) of comicfig's move m for a figure whose drawn side is `way` (+1 right or front, -1 left; a flip turns it): angle and lean go toward where
+    it faces, dx too; dy < 0 is up (shares of the height); squash scales the height by squash and the width by 1 / squash, as comicfig.stretch; br is the breath (height)."""
+    sq = max(0.2, float(m.get("squash") or 1.0))
+    return way * float(m.get("angle") or 0.0), (2.0 - br) / sq, br * sq, way * math.tan(math.radians(float(m.get("lean") or 0.0))), way * float(m.get("dx") or 0.0), float(m.get("dy") or 0.0)
+
+
 class Stage:
     """Draws the frames of a set of rows: one per process, with what it composed kept in memory (places, figures, words)."""
     def __init__(self, rows, places, clock, lib, fps=30, notes=None):
@@ -213,23 +220,24 @@ class Stage:
         return self.memo(("piece", person, pose, face, mo, round(scale, 2), bool(flip), light), make)
 
     def figure(self, r, k, j, p, tq, tauq, dur, walking=False):
-        """(BGRA, feet, breath) of one person of row k at the figure's own time tq: its pose (the row's move for the first person), its face (a blink now and then), its mouth on the voice."""
+        """(BGRA, feet, breath, pose, flip) of one person of row k at the figure's own time tq: its pose (the row's move for the first person), its face (a blink now and then), its mouth on the voice."""
         cf = _fig(); live = cf.alive(tq, 7 * k + j); mv = r.get("move") if j == 0 else ""; face, pose = p["face"], p["pose"]
         if mv: pose = pose_of(mv, tauq, dur, pose); face = FACE_OF.get(mv, face) if face == "calm" else face
         if walking and pose in ("stand", "walk1", "walk2"): pose = ("walk1", "walk2")[int(tq * 4) % 2]
         if live.get("blink") and face != "blink": face = "blink"
-        flip = bool(p.get("flip")) ^ (mv == "turn" and tauq > 0.45 * dur)
+        flip = bool(p.get("flip")) ^ (mv == "turn" and tauq > 0.5 * dur)      # turn: comicfig's move swings, the shot mirrors at half
         spr, feet = self.piece(p["person"], pose, face, mouth(p["person"], self.clock, tq, self._lines), float(p["scale"]), flip, r["light"])
-        return spr, feet, 1.0 if mv == "freeze" else float(live.get("breath") or 1.0)
+        return spr, feet, 1.0 if mv == "freeze" else float(live.get("breath") or 1.0), pose, flip
 
     def person(self, dst, C, r, k, j, p, tq, tau, dur, walking=False):
         """One person of row k, laid through the camera: moved by comicfig.move (the first person, by the row's move), breathing, its line trembling FIG_FPS times a second."""
-        spr, (ax, ay), br = self.figure(r, k, j, p, tq, tau, dur, walking); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
-        m = _fig().move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
-        dx, dy = float(m.get("dx") or 0.0) * hp + rng.uniform(-1.5, 1.5), float(m.get("dy") or 0.0) * hp + rng.uniform(-1.5, 1.5)
+        spr, (ax, ay), br, pose, flip = self.figure(r, k, j, p, tq, tau, dur, walking); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
+        cf = _fig(); m = cf.move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
+        way = (float(cf.way(p["person"], pose, self.lib)) if hasattr(cf, "way") else 1.0) * (-1.0 if flip else 1.0)
+        ang, sx, sy, shear, dx, dy = body(m, way, br); dx, dy = dx * hp + rng.uniform(-1.5, 1.5), dy * hp + rng.uniform(-1.5, 1.5)
         if mv == "shiver": dx += 0.012 * hp * math.sin(2 * math.pi * 11 * tq)
-        sq = float(m.get("squash") or 1.0); x, y = float(p["at"][0]) * W + dx, float(p["at"][1]) * H + dy
-        _lay(dst, spr, _then(C, _aff(ang=float(m.get("angle") or 0.0) + rng.uniform(-0.35, 0.35), sy=br * sq, sx=(2.0 - br) / math.sqrt(max(0.2, sq)), shear=math.tan(math.radians(float(m.get("lean") or 0.0))), at=(ax, ay), to=(x, y))))
+        x, y = float(p["at"][0]) * W + dx, float(p["at"][1]) * H + dy
+        _lay(dst, spr, _then(C, _aff(ang=ang + rng.uniform(-0.35, 0.35), sy=sy, sx=sx, shear=shear, at=(ax, ay), to=(x, y))))
 
     # ---- the words
     def text(self, s, px, ink=(20, 20, 20), paper=(250, 250, 245)):
@@ -302,7 +310,7 @@ class Stage:
         self.back(r, _then(C, _aff(z=1.9, at=(W / 2, H * 0.45), to=(W / 2, H / 2))), dst); self.vignette(dst)
         who = r.get("who") or []
         if not who: return
-        p = who[0]; spr, (ax, ay), live = self.figure(r, k, 0, p, tq, tauq, dur); h = spr.shape[0]; z = 0.8 * H / (0.42 * h)
+        p = who[0]; spr, (ax, ay), live = self.figure(r, k, 0, p, tq, tauq, dur)[:3]; h = spr.shape[0]; z = 0.8 * H / (0.42 * h)
         x = min(0.68, max(0.32, float(p["at"][0]))) * W
         _lay(dst, spr, _then(C, _aff(z=z, sy=live, sx=2.0 - live, at=(ax, 0.2 * h), to=(x, 0.52 * H))))
 

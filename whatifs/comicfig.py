@@ -29,7 +29,8 @@ MISSING: list = []              # each replacement once, in words: what was aske
 COMPOSED = 0                    # how many times a pose + face + mouth was put together (each only once: then it is kept)
 LOG = logging.getLogger(__name__)
 _LIBS: dict = {}                # folder -> its read library
-_MADE: dict = {}                # (folder, piece file, face file) -> (RGBA, (ax, ay)) at the piece's own size
+_MADE: dict = {}                # (folder, piece file, face file) -> (RGBA, (ax, ay)) at the piece's own size, the oldest first
+KEEP = 400                      # compositions kept at most: past it the oldest goes (Job 72)
 _IMGS: dict = {}                # file -> RGBA or None
 _WAY: dict = {}                 # what was asked -> what is drawn
 
@@ -182,6 +183,7 @@ def _compose(lib, person, pose, face, mouth):
             im = _img(os.path.join(d, piece["file"])); h, w = im.shape[:2]; anc = (piece["feet"][0] * w, piece["feet"][1] * h)
             im = _lay_face(im, _img(os.path.join(d, fr["file"])) if fr is not None else _plain_face(), piece["head"])
         _MADE[key] = (im, anc, piece)
+        while len(_MADE) > KEEP: _MADE.pop(next(iter(_MADE)))
     return _MADE[key]
 
 
@@ -195,6 +197,12 @@ def draw(person, pose, face, mouth, scale, flip=False, lib=None):
     ax, ay = ax * nw / w, ay * k
     if flip: out = np.ascontiguousarray(out[:, ::-1]); ax = nw - ax
     return out, (int(round(ax)), int(round(ay)))
+
+
+def way(person, pose, lib=None):
+    """+1.0 when the piece drawn for (person, pose) faces right or front, -1.0 when it faces left: the sign of dx, angle and lean of move() before any flip."""
+    piece = _find(lib, person, pose, "calm", "shut")[0]
+    return -1.0 if piece and piece.get("facing") == "left" else 1.0
 
 
 def people(lib=None):

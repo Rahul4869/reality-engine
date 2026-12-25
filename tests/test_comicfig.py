@@ -254,3 +254,13 @@ def test_the_time_draws_three_figures_15_a_second_on_frames_of_30(tmp_path):
     lib = _lib(tmp_path); got = CF.timing(lib, secs=1.0)
     assert got["frames"] == 30 and got["pictures"] == 45 and got["s_frame"] > 0 and got["size"] == (1920, 1080)
     assert got["changed"] > 0.02                                                                # the figures are on the frame
+
+
+# ------------------------------------------------------------------ Job 72 part 1: compositions kept are limited to 400, the oldest go
+def test_the_401st_composition_drops_the_oldest(tmp_path):
+    faces = [(f"f{i}", "shut") for i in range(401)]; lib = _lib(tmp_path, people={"hero": ["stand"]}, faces=faces)
+    for i in range(401): CF.draw("hero", "stand", f"f{i}", "shut", 0.2, lib=lib)
+    assert CF.KEEP == 400 and len(CF._MADE) == 400
+    keys = [k[2] for k in CF._MADE]; assert "face_f0_shut.png" not in keys and keys[0] == "face_f1_shut.png" and keys[-1] == "face_f400_shut.png"
+    n = CF.COMPOSED; CF.draw("hero", "stand", "f0", "shut", 0.2, lib=lib); assert CF.COMPOSED == n + 1      # the oldest is composed again
+    CF.draw("hero", "stand", "f400", "shut", 0.2, lib=lib); assert CF.COMPOSED == n + 1                    # a kept one is not

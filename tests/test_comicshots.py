@@ -397,3 +397,43 @@ def test_python_m_time_prints_seconds_a_frame(tmp_path):
 def test_the_eight_stills_are_kept_small():
     d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "job70_stills"); ps = sorted(n for n in os.listdir(d) if n.endswith(".png"))
     assert len(ps) == 8 and all(os.path.getsize(os.path.join(d, n)) < 400_000 for n in ps)
+
+
+# ------------------------------------------------------------------ Job 72 part 1: the figure and the shots meet (the real whatifs.comicfig, its own words)
+from whatifs import comicfig as CFIG
+
+def _real(tmp):
+    CFIG.forget(); return CS.demo_library(str(tmp / "lib"))
+
+def _low(dst):
+    ys = np.nonzero(dst.any(axis=2))[0]; return int(ys.max()) if len(ys) else -1
+
+@pytest.mark.parametrize("mv", MV)
+def test_every_move_through_the_real_figure_keeps_its_feet(tmp_path, mv):
+    lib = _real(tmp_path); c = clock(); r = dict(good(3)[1], move=mv, kind="pair"); p = {"person": "hero", "pose": "stand", "face": "calm", "at": [0.5, 0.9], "scale": 0.6}
+    st = CS.Stage([r], {}, c, lib, 30); C = CS._aff(); dur = 2.0; hp = 0.6 * CS.PIECE_PX; ground = 0.9 * CS.H; lows = []
+    for i in range(31):
+        tau = dur * i / 30; dst = np.zeros((CS.H, CS.W, 3), np.uint8); st.person(dst, C, r, 1, 0, p, tau, tau, dur); lows.append(_low(dst))
+    assert min(lows) > 0, mv                                                                       # the figure is drawn all the shot long
+    if mv in ("walk", "laugh", "point", "freeze"): assert all(abs(y - ground) <= 0.03 * hp + 4 for y in lows), (mv, lows)      # stand (freeze), walk, laugh, point: on the ground line
+    if mv == "jump": assert min(lows) < ground - 0.3 * hp and abs(lows[0] - ground) <= 4 and abs(lows[-1] - ground) <= 0.03 * hp + 4, lows      # up off it, and back
+
+def test_the_body_follows_comicfig_squash_lean_and_dy():
+    m = {"dx": 0.1, "dy": -0.2, "angle": 8.0, "lean": 10.0, "squash": 0.8}
+    ang, sx, sy, shear, dx, dy = CS.body(m, 1.0, 1.0)
+    assert sy == pytest.approx(0.8) and sx == pytest.approx(1 / 0.8) and shear == pytest.approx(math.tan(math.radians(10))) and ang == 8.0 and dx == 0.1 and dy == -0.2      # 1 / squash, not its root
+    l = CS.body(m, -1.0, 1.0); assert l[0] == -8.0 and l[3] == pytest.approx(-shear) and l[4] == -0.1 and l[5] == -0.2      # facing left (or flipped): lean, angle and dx mirror; dy < 0 is up either way
+
+def test_lean_goes_toward_where_the_figure_faces_and_mirrors_with_flip(tmp_path):
+    lib = _real(tmp_path); c = clock(); r = dict(good(3)[1], move="grab", kind="pair"); st = CS.Stage([r], {}, c, lib, 30); C = CS._aff()
+    def top_x(flip):
+        tau = 0.7; dst = np.zeros((CS.H, CS.W, 3), np.uint8); st.person(dst, C, r, 1, 0, {"person": "hero", "pose": "stand", "face": "calm", "at": [0.5, 0.95], "scale": 0.8, "flip": flip}, tau, tau, 2.0)
+        ys, xs = np.nonzero(dst.any(axis=2)); top = xs[ys < ys.min() + 40]; return float(top.mean())
+    assert top_x(False) > 0.5 * CS.W + 5 and top_x(True) < 0.5 * CS.W - 5      # the head leans right, flipped left
+
+def test_turn_mirrors_at_half(fig, tmp_path):
+    c = clock(); r = dict(good(3)[1], move="turn"); st = CS.Stage([r], {}, c, str(tmp_path), 30); p = r["who"][0]
+    flips = []
+    for tau in (0.98, 1.02):
+        fig.CALLS.clear(); got = st.figure(r, 1, 0, p, tau, tau, 2.0); flips.append(got[4])
+    assert flips == [False, True]
