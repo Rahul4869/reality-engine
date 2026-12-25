@@ -111,7 +111,7 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Touch her hand, and you fall right in.",
+     "say": "Touch her hand, you're in. Her dream, her rules.",
      "shot": 2
     }
    ],
@@ -362,7 +362,7 @@
     {
      "who": "NARRATOR",
      "tone": "wicked",
-     "say": "It's her dream. So now you are one."
+     "say": "Her rules. So now you are one."
     },
     {
      "who": "NARRATOR",
@@ -777,6 +777,15 @@
   }
  ],
  "first_frame": "SHE DREAMS / OF ANOTHER MAN",
+ "cover": {
+  "draw": "On the red seats of a sunny city bus the young woman sleeps with a calm smile, and over her head hangs a huge GOLD dream bubble in which she dances with a tall man in a wide hat, seen from behind; the young man beside her has only touched her hand and is already pulled up into the bubble to the waist, one shoe flying, his eyes on the man in the hat, his mouth wide open.",
+  "words": "DON'T WAKE HER",
+  "figures": [
+   "YOU",
+   "MAYA",
+   "HAT"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

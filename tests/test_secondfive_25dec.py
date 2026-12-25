@@ -10,7 +10,7 @@ def roles(a): return [x[0] for x in a.log]
 
 LAW = ("AT EVERY SECOND the viewer has to keep only ONE thing in mind; if he must remember who has what, simplify.",
        "BY SECOND 4 he SEES what can be lost or won, in the same picture as the first joke.",
-       "THE SAME JOKE never three times; the voice never says what the picture has just shown.")
+       "THE SAME JOKE never three times, and a joke in a picture stands one full second, until it is read; the voice never says what the picture has just shown.")
 
 
 def test_the_law_is_these_three_lines_and_the_three_of_l102_and_no_more():

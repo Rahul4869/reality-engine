@@ -701,6 +701,14 @@
   }
  ],
  "first_frame": "HOLD YOUR BREATH / THE WORLD STOPS",
+ "cover": {
+  "draw": "In the middle of a busy morning street everything hangs quite still in the air, two pigeons, a falling cup and a red ball, and the young man, the only one who moves, on tiptoe, his cheeks blown round like a balloon, has just taken Biscuit with both hands out of mid-leap, right before the grille of a blue truck; Biscuit grins calmly, he stares at the truck with round eyes.",
+  "words": "1 BREATH LEFT",
+  "figures": [
+   "YOU",
+   "BISCUIT"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

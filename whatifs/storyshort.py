@@ -8,12 +8,13 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "e2bf1d7a7223038780deff15598945a9bd4817d66fe9b5a083a54015b9c6ed5d",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "3d5485eb2044a8b762dae4bdf651e08e9176c6075a807da8c592e9a715e69aed",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order
 MOODS = ("PLAYFUL", "EPIC", "TENDER", "MYSTERY")
 NARRATOR = "NARRATOR"
+COVER_DRAW = 420                # the longest sentence of a story's cover
 KIN = "mother father mum dad sister brother grandmother grandfather grandma grandpa wife husband son daughter"
 MARK = "story:"                 # a story's Short carries this and the story's id in the column "slate" of its row on Specials (told)
 VOICES = {                      # the voices a figure may speak with, as the writer reads them; a new kind is one line here and one in storysound.CAST
@@ -241,6 +242,8 @@ def read(raw):
     if raw.get("built") in ("rule", "chain", "wishes"): st["built"] = raw["built"]      # the mix of the book's section 4 is counted by it (_mix)
     if 0 < _words(raw.get("first_frame")) <= SCREEN_WORDS + 3: st["first_frame"] = " ".join(_t(raw["first_frame"], 80).replace("/", " ").split())      # a paper of the desk's: the words of the first frame (storyrun.topic_line) and the cover (storyrun.cover_of)
     if isinstance(t := raw.get("thumb"), dict) and t.get("shot") in range(1, shots + 1): st["thumb"] = {"shot": t["shot"], "words": _t(t.get("words"), 40)}
+    if isinstance(c := raw.get("cover"), dict) and isinstance(c.get("draw"), str) and len(_t(c["draw"], COVER_DRAW)) >= 40:      # the cover in one sentence, for the cover step (board L107); its words are set by code
+        w, ids = _t(c.get("words"), 24), {f["id"] for f in st["figures"]}; st["cover"] = {"draw": _t(c["draw"], COVER_DRAW), "words": w if len(w.split()) <= 3 else "", "figures": [f for f in c.get("figures") or [] if f in ids][:3]}
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")
     if layers_bad: st["_layers_bad"] = layers_bad
@@ -517,7 +520,7 @@ def _stops(found, st, ep):
 
 # ------------------------------------------------------------------ what the writer reads
 FORM = """HAND IN one JSON object and nothing else, with exactly these fields (this form takes the place of the list in section 8):
-{"title": "", "moment": "the private moment, one sentence", "well": "one of @@WELLS@@", "power": "the one impossible thing, one sentence", "rule": "what the power does and what it does NOT do, one sentence; every turn of the story follows from it, and it is shown before the middle",
+{"title": "", "moment": "the private moment, one sentence", "well": "one of @@WELLS@@", "power": "the one impossible thing, one sentence", "rule": "what the power does and what it does NOT do, one sentence; it is SEEN in the first five seconds, and NO NEW RULE comes after them: every trouble grows out of this one",
  "one_question": {"question": "the ONE question, or the ONE promise, that runs through the film and keeps him watching", "asked": <the beat where he first asks it: 1, 2 or 3>, "answered": <the beat where it is answered: one of the last three>}, "sign": "what is seen of it on a body when it grows with the story, else empty", "never": "what must not be seen in any picture of this story, else empty; a title may name a known character, but no figure ever looks like one: name here what would make him look so",
  "mood": {"main": "one of @@MOODS@@", "second": "one of them or empty", "turn_beat": <the beat where the second one begins, else 0>, "back_beat": <the later beat where the main one returns, else 0>},
  "plant": {"what": "only when the story plants something: the thing itself, in three to eight words, else empty", "first": "how it stands in the first picture, unmentioned", "pays": <the beat where it is understood>}, "why_twice": "",
@@ -530,6 +533,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "other_title": "a second title for the same film, the plainest way people type this question, with one of the topic_words in it; at most 60 letters (What If You Could Stop Time?)",
  "first_frame": "the words that stand small over the first picture: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
  "thumb": {"shot": <the shot whose picture is the cover: its number, counted through the whole film from 1; the power and what it does in one look, a near calm or grinning face, nothing of the end>, "words": "THE COVER'S RULE: one number or two words standing IN the scene, as on a sign or a stamp, never a sentence, never the title; they are put in later, so no start names them; empty when the picture says it alone"},
+ "cover": {"draw": "ONE sentence a picture maker can draw: the impossible thing stands in a real place everybody knows and is PROVEN in one look; two faces, one calm, one beside himself, look at it or at each other, never at us; the very second it happens, things flying; nothing of the end, nothing that means something else at first sight", "words": "two or three words with a number or a hard rule; code sets them, so draw never names them", "figures": [<the ids seen in it, three at the most>]},
  "from_comment": "when the story came from ONE of the lines after 'a viewer wrote' above: that line, copied word for word; else empty",
  "ask_line": <leave it out unless ONE ASK is asked for above; then {"beat": <the beat at whose end it is said>, "say": "the line", "tone": "one of the tones"}>,
  "find": <THE LOST SOCK: one orange sock lies hidden in one film and our first comment asks for it. {"shot": <its number, counted from 1>, "where": "floor left | floor middle | floor right", "size": "tiny | small | plain"}.
@@ -563,13 +567,13 @@ WHAT HE FEELS HE ACTS, with eyes, mouth, shoulders and hands; a blush, a tear or
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move. Later too a joke's cause is seen on the screen before its effect, never only said.
 AT EVERY SECOND the viewer has to keep only ONE thing in mind; if he must remember who has what, simplify.
 BY SECOND 4 he SEES what can be lost or won, in the same picture as the first joke.
-THE SAME JOKE never three times; the voice never says what the picture has just shown.
+THE SAME JOKE never three times, and a joke in a picture stands one full second, until it is read; the voice never says what the picture has just shown.
 IN THE FIRST SECOND one SEES one tiny wrong thing in an ordinary picture, also without sound; where the story has it, one sees too how much is left (a crack that grows, never a number).
 THE VOICE NEVER EXPLAINS THE TRICK before the eye has found it.
 ONE SIGN of the first five seconds (a thing, a gesture, a word) comes back near the end and means something else there.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound, at least 8 in the film. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC: "bed" where it plays, "out" where only the place is heard; it begins with beat 1 or at the one beat where the heart turns (a guess: our first films try both).
 WHAT A PICTURE MAKER CAN HOLD: never more than four things that are counted, no writing, number or small drawing one has to read, no mirror, no fingers on a thread, a lace or a string, no crowd near enough to see its faces; in one picture one person does ONE thing. Somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
-EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
+EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, each thing it names (say ladder, show the ladder), so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
 expects, said as a friend says it aloud ("He eats the trophy during the photo", never "This would have many consequences"). And A SMILE: one thing at least in each third of the film, out of the power's own rule, but where the story is meant to be tender.
 THE PRICE TO PLAN WITH: @@PICTURES@@ NEW PICTURES AND @@CLIPS@@ CLIPS for the 10 to 17 shots of a film (@@PRICE@@). It is a price and no rule: a story that is better with more of them has more of them. Choose those pictures FIRST, each one rich enough to be used twice: a whole place with everybody in it, of which another shot shows one face near. The other shots stand on them ("same" with "take", "near", "flip", "light"):
 what fell flies up again (back), what was funny comes back at the worst moment (again), a look goes on after the word (on), a breath stops (held), a face alone in the same picture (picture, near). Such a shot must MEAN something new where it stands, never fill. A clip lasts 5 seconds: a shot and those that go "on" with it share them.

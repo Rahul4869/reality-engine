@@ -48,6 +48,8 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - A SMILE: something funny out of the power's own rule in each third, but where the story is meant to be tender.
 - YOU are the one who does it, from the first word: "You wake up...", never "Kevin wakes up...".
 - EVERY BEAT BRINGS SOMETHING NEW: another use, another trouble, another feeling, another place. A thing may grow from beat to beat, when each step does something new to HIM.
+- THE EDGE OF THE POWER IS SEEN ONCE, IN A PICTURE: the place where it stops being free, and what it does to him there (the tenth second is over, and the truck still rolls). Never only said.
+- BEFORE THE PUNCH A SHORT HOLD, a quarter to half a second: all is still, only the ONE wrong thing moves (one toe, one shoe, one shadow); then it hits. THE FACE JOINS THE BODY: it answers every pull, jolt and landing with eyes, brows and mouth, never a calm face on a body in trouble.
 - Nothing cheap, no blood, no cruelty; the cheeky thought happens in the viewer's head, never in the picture. Nothing a sixteen-year-old should not see or copy.
 - A famous figure may be named in the title when his powers are the wish; on the screen it is always our own man with our own light, never the figure, his costume, cry or music.
 

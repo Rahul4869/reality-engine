@@ -649,6 +649,14 @@
   }
  ],
  "first_frame": "YOU WOKE UP / WITH A HERO'S POWERS",
+ "cover": {
+  "draw": "High over the balconies of a sunny town street the young man in pajamas shoots straight up on a jet of orange light that roars out of his one ORANGE sock like out of a rocket, and stares down at it in panic, while the young woman on her balcony, cup in hand, looks calmly up at the sock and all the washing flies off her line.",
+  "words": "DAY 1",
+  "figures": [
+   "YOU",
+   "MAYA"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

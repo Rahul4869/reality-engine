@@ -112,7 +112,7 @@
     {
      "who": "NARRATOR",
      "tone": "wicked",
-     "say": "Any part. I know what you're thinking. Don't!",
+     "say": "Any part. Water undoes it. I know what you're thinking. Don't!",
      "shot": 2
     }
    ],
@@ -280,7 +280,7 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "Water turns you back."
+     "say": "The sprinkler! Just you again."
     },
     {
      "who": "NARRATOR",
@@ -777,6 +777,14 @@
   }
  ],
  "first_frame": "TAP IT / IT DOUBLES",
+ "cover": {
+  "draw": "On a sunny park path the slim young man has one thin arm and one arm just doubled, as thick as a tree trunk, the sleeve bursting off it, and with that one arm he lifts a whole park bench over his head; he smiles up at it calmly and proudly, while the young woman on the bench holds on with both hands and stares down at the arm with her mouth wide open.",
+  "words": "TAP = X2",
+  "figures": [
+   "YOU",
+   "MAYA"
+  ]
+ },
  "thumb": {
   "shot": 3,
   "words": "",

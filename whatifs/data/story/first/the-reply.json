@@ -857,6 +857,14 @@
   }
  ],
  "first_frame": "SEE THE REPLY / BEFORE YOU HIT SEND",
+ "cover": {
+  "draw": "On a sofa in an ordinary living room the young man's thumb still hangs over his phone, yet out of its bright screen his brother already leans to the waist as out of a window, a napkin in his collar and a bowl of noodles in his hand, one noodle flying, and looks at him with a calm, bored face, while the young man jerks back with round eyes.",
+  "words": "NOT SENT YET",
+  "figures": [
+   "YOU",
+   "BROTHER"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "UNSENT",

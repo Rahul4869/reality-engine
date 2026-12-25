@@ -739,6 +739,14 @@
   }
  ],
  "first_frame": "YOU'RE THE BOSS / FOR ONE DAY",
+ "cover": {
+  "draw": "The glass meeting room of an ordinary office is a swimming pool now, blue water up to the tabletops, papers flying, and on it the young man lies calmly on a pink flamingo ring with one arm stretched out, while his very tall, thin boss, wet to the belt, balances a tray with one cup of coffee before him and stares at it in panic.",
+  "words": "HE MUST OBEY",
+  "figures": [
+   "YOU",
+   "GRUBB"
+  ]
+ },
  "thumb": {
   "shot": 3,
   "words": "",

@@ -113,7 +113,7 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "In he walks. With tea. Until sunset.",
+     "say": "You think of tea. He has it. Until sunset.",
      "shot": 2
     }
    ],
@@ -690,6 +690,14 @@
   }
  ],
  "first_frame": "GRANDPA IS BACK / UNTIL SUNSET",
+ "cover": {
+  "draw": "On the wall of a bright morning kitchen hangs a large gray photo, and out of it the small grandfather leans to the waist, in full warm color and edged with gold light, a tea towel over his arm, and calmly pours tea in a high bow into the cup of the young man at the table, who jumps up from his chair and looks at him with his mouth wide open.",
+  "words": "1 DAY ONLY",
+  "figures": [
+   "YOU",
+   "GRANDPA"
+  ]
+ },
  "thumb": {
   "shot": 1,
   "words": "",

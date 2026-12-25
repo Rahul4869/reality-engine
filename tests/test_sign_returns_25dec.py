@@ -41,3 +41,14 @@ def test_the_first_picture_shows_how_much_is_left_where_the_story_has_it(name, f
 
 def test_the_story_book_asks_the_same_question_once(): assert ST._file("STORY_BRAIN.md").count("can one SEE how much is left") == 1
 def test_his_breath_is_seen_to_run_out(): assert "his blown cheeks go redder and redder" in __import__("json").loads(ST._file("first/stop-time.json"))["beats"][0]["shots"][0]["act"]
+
+RULE_BY_FIVE = {"deleted": ("every deleted message", "Wait. Hers too!"), "dreams": ("Her dream, her rules.", "Her rules. So now you are one."), "repair": ("the toaster you love", "You never loved it."), "shadow": ("By force.", "It won't let go of the door!"),
+                "one-day-back": ("You think of tea. He has it.", "You only think it. He's in!"), "double": ("Water undoes it.", "The sprinkler! Just you again."), "three-wishes": ("wishes said near you", "Before he finishes!")}
+@pytest.mark.parametrize("name", sorted(RULE_BY_FIVE))
+def test_no_new_rule_after_the_first_five_seconds(name):
+    """A film of ours lost its viewers at 11 to 14 s, where a new rule came from nowhere. The rule is said or seen in beat 1; what happens later grows out of it."""
+    d = ST.read(__import__("json").loads(ST._file(f"first/{name}.json"))); first, later = RULE_BY_FIVE[name]; say = lambda bs: " ".join(l["say"] for b in bs for l in b["lines"])
+    assert first in say(d["beats"][:1]) and later in say(d["beats"][1:]) and sum(x["seconds"] for x in d["beats"][0]["shots"]) <= 6.2 and d["openings"][0]["say"] == d["beats"][0]["lines"][0]["say"]
+
+def test_the_writer_hears_it_in_lines_that_were_there_already():
+    f = ST.form(); assert all(f.count(x) == 1 for x in ("it is SEEN in the first five seconds, and NO NEW RULE comes after them", "a joke in a picture stands one full second, until it is read", "say ladder, show the ladder")) and "shown before the middle" not in f
