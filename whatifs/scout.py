@@ -177,6 +177,11 @@ def makers_week():
             elif s != "missing":
                 NT.send("text_model_new", f"fal says the clip maker {FMD._name(k)} is {s}: the day it stops, your films' clips are made by the other maker by themselves. Nothing for you to do.",
                         default="the other maker takes over by itself", dedupe_key=f"clip_ending|{k}|{s}")
+        from whatifs import eleven as EL, looks as LK                    # JOB 66 part 4: the pinned voice model of the story films, on the same list
+        eng, ver = LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", None)
+        if eng == "eleven":
+            v = EL.TTS["turbo" if ver == "turbo" else "v4"]; s = fal_status([v]).get(v, "active"); out["voice"] = s
+            if s != "active": FMD.voice_ended(v, s)
         cat = fal_catalog(); dates = {m.get("endpoint_id"): str((m.get("metadata") or {}).get("date") or "") for m in cat}
         for mid, k in ids.items():
             mine = dates.get(mid, "")

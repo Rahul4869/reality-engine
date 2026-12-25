@@ -76,3 +76,55 @@ def clip_back(kind):
     from whatifs import notify as NT
     NT.close_key("clip_gone|both", f"{kind} is listed again", prefix=True)
     log(f"clip maker {kind} is listed again on fal: films may ask it", "WARN"); return True
+
+
+# ------------------------------------------------------------------ part 4: what a story film cannot be made without (storyrun.film and what it calls)
+# One row a model. lines / calls: the keys of the story film's lines in the one cost model (costguard.lines("short", fmt="D") on the story road) that this model
+# pays - tests/test_job66_switches.py turns red when a paid line of a story film stands in no row. names: the cell or line that names the model; notices: who
+# sees its end; day: what the film does that day; told: who tells him. mend: what JOB 66 changed for that day ("" = it was already handled).
+TABLE = (
+    {"model": "writer", "what": "the story found, written, rewritten once, and directed (roles story_writer, story_director: OPUS_ALONE)", "names": "models.ROUTES story_writer / story_director -> tab Models (script family)",
+     "lines": ("writing", "story_idea"), "calls": ("text:story_writer", "text:story_director"), "notices": "models.ask: its 404 -> drift.revive (the newest id of the tier that answers one token)",
+     "day": "the film is written by that id, on probation; none answers = no film until one does", "told": "drift.switch_text (one card), else drift.gone (one card a day, one open)", "mend": ""},
+    {"model": "readers", "what": "the second words, the second reader, the drawing check, the viewer's view, the retelling (sonnet and haiku roles)", "names": "models.ROUTES story_words, story_reader, story_draw, story_view, story_retell -> tab Models",
+     "lines": ("second_words", "second_reader", "story_draw", "story_view", "ugly_film", "story_retell", "first_same"), "calls": ("text:story_words", "text:story_reader", "text:story_draw", "text:story_view", "text:story_retell"),
+     "notices": "models.ask: its 404 -> drift.revive; the role's chain asks its backup meanwhile", "day": "the film goes on (backup, then the revived id)", "told": "drift.switch_text or drift.gone", "mend": ""},
+    {"model": "gem_pro", "what": "the film judge, the story's judge and the finished film's own looks (Google Pro)", "names": "tab Models gem_pro (filmjudge.LOOK_ROLE)",
+     "lines": ("film_judge", "story_judge", "stranger"), "calls": ("video:gem_pro",), "notices": "Google's page of ending models, weekly (drift.judge_ends); models.ask's 404 on the day",
+     "day": "the successor that passed the small proof before the end takes over (judgenext); none = films wait until one passes", "told": "one line; one card under 14 days with none proven", "mend": "parts 1 and 2"},
+    {"model": "gem_flash", "what": "the look at every picture and clip, the stills look, the bored stranger, the four frames, the film's marks (Google Flash)", "names": "tab Models gem_flash (stillsproof._model)",
+     "lines": ("story_looks", "leave_look", "four_frames", "film_marks"), "calls": ("vision", "video:gem_flash"), "notices": "as gem_pro", "day": "as gem_pro", "told": "as gem_pro", "mend": "parts 1 and 2"},
+    {"model": "picture maker", "what": "every picture, every new person's sheet and the cover (sellers kind pic_google)", "names": "samplekinds.KINDS pic_google (newpicture.py, another helper's, is to name it)",
+     "lines": ("pictures", "cover"), "calls": ("sell:pic_google",), "notices": "sellers.buy: a 404 -> sellers._next_picture (the newest on Google's list)", "day": "the newest picture model draws, booked at the kind's bound",
+     "told": "sellers._new_maker (one line, once)", "mend": ""},
+    {"model": "clip makers", "what": "the moving clips, one maker a film (storypics.StandIn.CLIPS)", "names": "storypics.StandIn.CLIPS; cell CLIP_GONE",
+     "lines": ("hero_clips", "first_clip"), "calls": tuple(f"sell:{k}" for k in ("clip_heygen_768_5s", "clip_h3turbo_768_3s")), "notices": "StandIn.clips: a 404 / 410 / 'not found' answer; scout.makers_week weekly",
+     "day": "the next film is made by the other maker; both gone = the film waits with its pictures kept", "told": "one line; both gone = one card", "mend": "part 3"},
+    {"model": "voice", "what": "every line spoken (ElevenLabs on fal, pinned version; or Google's voice when his cell says so)", "names": "cell SHORT_VOICE_D (kind and voice), cell ELEVEN_MODEL -> eleven.TTS; gem_tts for voice_google",
+     "lines": ("voice",), "calls": ("voice_job",), "notices": "eleven.speak reads a 404 of a Short as a refusal of its voice; JOB 66: the weekly look at fal's list (scout.makers_week)",
+     "day": "the Short waits for its voice (three days, then the next of his three voices is asked, which a gone model refuses too); no picture is paid before the voice",
+     "told": "eleven.voice_card names the voices only; JOB 66: one card that names the model when fal no longer lists it", "mend": "part 4: the weekly look and its card (the voice is never changed by it)"},
+    {"model": "sounds and music", "what": "the sound under a story film", "names": "storysound: our own recordings (data) and tune() by code; eleven.SFX / eleven.MUSIC are bought only for the older Short forms (shortab.short_bed)",
+     "lines": (), "calls": (), "notices": "nothing to notice: no model is called for a story film's sound", "day": "unchanged", "told": "nobody", "mend": ""},
+    {"model": "translator", "what": "a film's title and description in its first languages", "names": "models.ROUTES localize -> tab Models",
+     "lines": ("short_localize",), "calls": ("text:localize",), "notices": "models.ask -> drift", "day": "the film goes out in English; its languages wait", "told": "drift", "mend": ""},
+    {"model": "viewer answers", "what": "answers to viewers in a film's first two days (after it is public)", "names": "models.ROUTES viewer_answer",
+     "lines": ("answers",), "calls": ("text:viewer_answer",), "notices": "models.ask -> drift", "day": "the film is already out; answers wait", "told": "drift", "mend": ""},
+)
+
+
+def row_of(key):
+    """The row that pays a story film's cost line `key` (or one of its call keys), or None."""
+    return next((r for r in TABLE if key in r["lines"] or key in r["calls"]), None)
+
+
+def unlisted(lines):
+    """Pure: the paid lines of a story film (the one cost model's) that stand in no row of TABLE - each is a model whose end nobody has thought through."""
+    return sorted({x["key"] for x in lines if (x.get("inr") or x.get("calls")) and not row_of(x["key"]) and not any(row_of(c) for c in (x.get("calls") or {}))})
+
+
+def voice_ended(mid, status):
+    """JOB 66 part 4: fal's list no longer has the pinned voice model as active. ONE card that names the model; the voice is never changed by it."""
+    from whatifs import notify as NT
+    return NT.send("model_ended", f"The voice model of your films ({mid}) is {status} on fal's list. No other voice speaks in its place by itself, so the films wait for it; "
+                   "a new voice model is chosen only by ear. Nothing is paid meanwhile.", default="the films wait for their voice", dedupe_key=f"voice_model|{mid}")

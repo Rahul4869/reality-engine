@@ -255,3 +255,100 @@ def test_66_3_the_money_plan_counts_with_the_maker_that_will_be_asked_and_nothin
     hero2, words2, most2, plan2 = figures()
     assert list(hero2["calls"]) == [f"sell:{SECOND}"] and hero2["calls"][f"sell:{SECOND}"] == n and abs(hero2["inr"] - n * SL.usd(SECOND) * u) < 0.05, "the plan counts with the maker that will be asked"
     assert f"one more clip about Rs {SL.usd(SECOND) * u:.0f}" in words2 and most2 == SK.text_most(SECOND)
+
+
+# ------------------------------------------------------------------ part 4: every other model the films use, on one list
+def _cards(): return [r for r in core.store().rows("Owner_Actions") if r["status"] == "OPEN"]
+def _two_days(fn):
+    """The model answers 'not found' on two days running: what the code does each day (a new job: what one job keeps in memory is gone)."""
+    out = []
+    for d in (0, 1):
+        DR._REVIVED.clear()
+        with _at(_utc(2027, 2, 10 + d, 6)): out.append(fn())
+    return out
+
+def _text(role, monkeypatch):
+    """A text role whose model ends: drift walks the role's tier (models.discover_models -> drift.revive), the next id that answers writes the film."""
+    from whatifs import models as M
+    core.store().replace("Models", [{"role": role, "provider": "anthropic" if role in M.CLAUDE_FAMILIES else "google", "model": f"{role}-a"}])
+    found = {"claude": {"ranked": {role: [f"{role}-b", f"{role}-a"]}}, "gemini": {"ranked": {role: [f"{role}-b", f"{role}-a"]}}}
+    probe = lambda r, mid: (mid != f"{role}-a", "" if mid != f"{role}-a" else "404 model not found")
+    def day():
+        cur = DR._current().get(role)
+        if cur == f"{role}-a": DR.revive(role, cur, found, probe=probe)
+        return DR._current().get(role)
+    return day
+
+def _walk_text(role):
+    def walk(monkeypatch):
+        got = _two_days(_text(role, monkeypatch)); assert got == [f"{role}-b"] * 2, got
+        return "made"
+    return walk
+
+def _walk_judge(role):
+    def walk(monkeypatch):
+        got = _two_days(_text(role, monkeypatch)); assert got == [f"{role}-b"] * 2
+        return "made, or waits for the small proof of the new model (smallproof)"
+    return walk
+
+def _walk_picture(monkeypatch):
+    from whatifs import sellers as SL, samplekinds as SK
+    monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(SL, "door", lambda kind: (True, "")); monkeypatch.setattr(SK, "NEXT", {})
+    old = SK.KINDS["pic_google"]["model"]
+    def call(kind, text, http=None, start=None, refs=(), voice=None, seed=None):
+        mid = SK.NEXT.get(old, old)
+        return {"state": "failed", "usd": 0.0, "data": None, "model": mid, "why": "Google refused (404)"} if mid == old else {"state": "paid", "usd": 0.04, "data": b"png", "model": mid, "why": ""}
+    monkeypatch.setattr(SK, "call", call); monkeypatch.setattr(SK, "_google_list", lambda http: [{"name": "models/pic-flash-image-b", "baseModelId": "pic-flash-image-b", "supportedGenerationMethods": ["generateContent"]}])
+    import tempfile
+    out = _two_days(lambda: SL.buy("pic_google", "a picture", "SH1", os.path.join(tempfile.mkdtemp(), "p.png")))
+    assert all(os.path.exists(p) for p in out); return "made"
+
+def _walk_clips(monkeypatch):
+    from whatifs import sellers as SL, storypics as PICS
+    monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(PICS, "_FILM", {}); asked = []
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+        asked.append(kind)
+        if kind == FIRST: raise RuntimeError(f"{kind}: fal refused the job (404) - nothing billed")
+        open(path, "wb").write(b"clip"); return path
+    monkeypatch.setattr(SL, "buy", buy)
+    import tempfile
+    got = _two_days(lambda: PICS.StandIn(f"SH{len(asked)}", tempfile.mkdtemp()).clips([(1, "moves", 4.0)], {1: "p.png"}))
+    assert all(len(g) == 1 for g in got) and asked.count(FIRST) == 1, asked; return "made"
+
+def _walk_voice(monkeypatch):
+    from whatifs import eleven as EL, scout as SC
+    monkeypatch.setattr(EL, "_call", lambda mid, args, usd: (_ for _ in ()).throw(RuntimeError("fal refused the job (404)"))); monkeypatch.setattr(EL, "door", lambda usd, what: (True, ""))
+    def day():
+        try: EL.speak("A line.", "Darian", EL.TTS["v4"], 1, episode="SH1|short", only=True); return "spoken"
+        except EL.ElevenFailed: return "waits"
+    got = _two_days(day); assert got == ["waits", "waits"], got
+    monkeypatch.setattr(SC, "fal_status", lambda ids: {i: "missing" if "eleven" in i else "active" for i in ids})
+    SC.makers_week(); SC.makers_week()
+    c, = [r for r in _cards() if r["kind"] == "model_ended"]; plain(c["text"]); assert EL.TTS["v4"] in c["text"]
+    assert core.S("SHORT_VOICE_D") == core.DEFAULTS["SHORT_VOICE_D"][0], "the voice never changes by itself"
+    return "waits"
+
+def _walk_sound(monkeypatch):
+    import inspect
+    from whatifs import storyrun as STR, storysound as SS
+    src = inspect.getsource(STR.film)
+    assert "SS.piece(" in src and "EL." not in src and "eleven" not in inspect.getsource(SS).split("def piece")[1].split("\ndef ")[0], "a story film's sound buys nothing"
+    return "made"
+
+WALKS = {"writer": _walk_text("opus"), "readers": _walk_text("sonnet"), "gem_pro": _walk_judge("gem_pro"), "gem_flash": _walk_judge("gem_flash"), "picture maker": _walk_picture,
+         "clip makers": _walk_clips, "voice": _walk_voice, "sounds and music": _walk_sound, "viewer answers": _walk_text("haiku"), "translator": _walk_text("fable")}
+
+@pytest.mark.parametrize("row", [r["model"] for r in __import__("whatifs.filmmodels", fromlist=["x"]).TABLE])
+def test_66_4_each_model_in_turn_ends_for_two_days_the_film_is_made_or_waits_with_at_most_one_card(row, monkeypatch, setting):
+    setting("DRIFT_ON", "TRUE"); monkeypatch.setattr(DR, "_answers", lambda role, mid: (True, ""))
+    assert row in WALKS, "a new row of the table needs its walk here"
+    assert WALKS[row](monkeypatch) in ("made", "waits", "made, or waits for the small proof of the new model (smallproof)")
+    assert len(_cards()) <= 1, [(r["kind"], r["text"][:80]) for r in _cards()]
+
+def test_66_4_a_paid_model_on_a_story_film_s_road_without_a_line_in_the_table_turns_this_red(setting):
+    from whatifs import costguard as CG, filmmodels as FMD
+    for k in ("STORY_ON", "STORY_DIRECT_ON", "STORY_FIRST_CLIP_ON", "SHORT_ANSWERS_ON"): setting(k, "TRUE")
+    L = CG.lines("short", fmt="D")
+    assert FMD.unlisted(L) == [], "every paid line of a story film stands in the table"
+    assert FMD.unlisted(L + [CG._line("new_maker", "a new paid model", 1, 3.0, "visuals", "", None, {"sell:pic_new": 1})]) == ["new_maker"], "and a new one is caught"
+    assert {r["model"] for r in FMD.TABLE} >= {"writer", "gem_pro", "gem_flash", "picture maker", "clip makers", "voice", "sounds and music"}
