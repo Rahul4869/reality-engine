@@ -58,6 +58,8 @@ def _bad_piece(p, lib):
     if not (isinstance(hd, (list, tuple)) and len(hd) == 2 and all(_pt(x) for x in hd)): return "has hands outside 0 to 1"
     if not _pt(p.get("feet")): return "has feet outside 0 to 1"
     if p.get("facing") not in FACING: return 'has no "facing" of left, right, front'
+    tl = p.get("tilt", 0)
+    if not (isinstance(tl, (int, float)) and not isinstance(tl, bool) and math.isfinite(tl) and -90 <= tl <= 90): return "has a tilt that is no number of degrees -90 to 90"
     if not os.path.isfile(os.path.join(lib, p["file"])): return f"names a file that is not there ({p['file']})"
     return ""
 
@@ -66,6 +68,8 @@ def _bad_face(f, lib):
     if not isinstance(f, dict): return "is no object"
     for k in ("face", "mouth", "file"):
         if not isinstance(f.get(k), str) or not f[k].strip(): return f'has no "{k}"'
+    if "person" in f and (not isinstance(f["person"], str) or not f["person"].strip()): return 'has a "person" that names nobody'
+    if not isinstance(f.get("whole", False), bool): return 'has a "whole" that is neither true nor false'
     if not os.path.isfile(os.path.join(lib, f["file"])): return f"names a file that is not there ({f['file']})"
     return ""
 
@@ -111,17 +115,36 @@ def _over(dst, src):
     dst[..., :3] = rgb; dst[..., 3:] = o * 255
 
 
-def _lay_face(body, face, head):
-    """The square face laid on the head circle: its width on 2 r, its middle on the centre, kept inside the circle."""
+def _turned(im, tilt):
+    """im turned by tilt degrees about its middle, the top going right (with the clock) for plus, on a canvas that holds it all."""
+    import cv2
+    if not tilt: return im
+    h, w = im.shape[:2]; M = cv2.getRotationMatrix2D((w / 2, h / 2), -float(tilt), 1.0); c, s_ = abs(M[0, 0]), abs(M[0, 1]); nw, nh = int(math.ceil(w * c + h * s_)), int(math.ceil(w * s_ + h * c))
+    M[0, 2] += (nw - w) / 2; M[1, 2] += (nh - h) / 2
+    return cv2.warpAffine(im, M, (nw, nh), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+
+
+def _lay_face(body, face, head, whole=False, tilt=0.0):
+    """(the body with its face, (dx, dy) the body moved by inside it). A square face: its width on 2 r, its middle on the centre, kept inside the circle.
+    A whole head (hair, ears, glasses): 2 r wide in its own shape, its middle on the centre, over the body and NOT cut; the canvas grows where it reaches past the piece.
+    tilt: the face or head turned by so many degrees about the head's centre, its top toward where the piece faces for plus."""
     import cv2
     h, w = body.shape[:2]; cx, cy, r = head[0] * w, head[1] * h, head[2] * h; n = max(2, int(round(2 * r)))
-    f = cv2.resize(face, (n, n), interpolation=cv2.INTER_AREA if face.shape[0] > n else cv2.INTER_LINEAR).astype(np.float32)
-    x0, y0 = int(round(cx - n / 2)), int(round(cy - n / 2)); yy, xx = np.mgrid[0:n, 0:n]
-    f[..., 3] *= np.clip(r - np.hypot(x0 + xx + .5 - cx, y0 + yy + .5 - cy) + .5, 0, 1)        # a soft round edge one dot wide
-    a, b = max(0, x0), max(0, y0); c, d = min(w, x0 + n), min(h, y0 + n)
-    if c <= a or d <= b: return body
-    out = body.astype(np.float32); _over(out[b:d, a:c], f[b - y0:d - y0, a - x0:c - x0])
-    return np.clip(out + .5, 0, 255).astype(np.uint8)
+    if whole:
+        fh, fw = face.shape[:2]; nh = max(2, int(round(n * fh / fw)))
+        f = cv2.resize(face, (n, nh), interpolation=cv2.INTER_AREA if fw > n else cv2.INTER_LINEAR); f = _turned(f, tilt).astype(np.float32)
+    else:
+        f = cv2.resize(face, (n, n), interpolation=cv2.INTER_AREA if face.shape[0] > n else cv2.INTER_LINEAR); f = _turned(f, tilt)
+        if f.shape[0] != n: m = (f.shape[0] - n) // 2; f = f[m:m + n, m:m + n]
+        f = f.astype(np.float32); yy, xx = np.mgrid[0:n, 0:n]; x0, y0 = int(round(cx - n / 2)), int(round(cy - n / 2))
+        f[..., 3] *= np.clip(r - np.hypot(x0 + xx + .5 - cx, y0 + yy + .5 - cy) + .5, 0, 1)        # a soft round edge one dot wide
+    fh, fw = f.shape[:2]; x0, y0 = int(round(cx - fw / 2)), int(round(cy - fh / 2))
+    px, py = max(0, -x0), max(0, -y0); qx, qy = max(0, x0 + fw - w), max(0, y0 + fh - h)
+    out = body.astype(np.float32)
+    if px or py or qx or qy: out = np.pad(out, ((py, qy), (px, qx), (0, 0))); x0 += px; y0 += py
+    a, b = max(0, x0), max(0, y0); c, d = min(out.shape[1], x0 + fw), min(out.shape[0], y0 + fh)
+    if c > a and d > b: _over(out[b:d, a:c], f[b - y0:d - y0, a - x0:c - x0])
+    return np.clip(out + .5, 0, 255).astype(np.uint8), (px, py)
 
 
 def _stand_in():
@@ -160,39 +183,42 @@ def _find(lib, person, pose, face, mouth):
     got = next(q for q in order if q in mine)
     if got != pose: _miss(f"{person} {pose} is missing in {d}: {who} {got} is drawn")
     fr = None
-    for f_, m_ in ((face, mouth), (face, "shut"), ("calm", mouth), ("calm", "shut")):
-        fr = next((f for f in faces if f["face"] == f_ and f["mouth"] == m_), None)
+    for pool in ([f for f in faces if f.get("person") == who], [f for f in faces if not f.get("person")]):      # that person's own faces first (all the way down), then those for all
+        for f_, m_ in ((face, mouth), (face, "shut"), ("calm", mouth), ("calm", "shut")):
+            fr = next((f for f in pool if f["face"] == f_ and f["mouth"] == m_), None)
+            if fr: break
+        fr = fr or next((f for f in pool if f["mouth"] == mouth), None) or (pool[0] if pool else None)
         if fr: break
-    fr = fr or next((f for f in faces if f["mouth"] == mouth), None) or (faces[0] if faces else None)
-    if fr is None: _miss(f"no faces in {d}: a plain drawn face")
-    elif (fr["face"], fr["mouth"]) != (face, mouth): _miss(f"face {face} {mouth} is missing in {d}: {fr['face']} {fr['mouth']} is drawn")
+    if fr is None: _miss(f"no faces in {d} for {who}: a plain drawn face")
+    elif (fr["face"], fr["mouth"]) != (face, mouth): _miss(f"face {face} {mouth} of {who} is missing in {d}: {fr['face']} {fr['mouth']} is drawn")
     _WAY[way] = (mine[got], fr)
     return _WAY[way]
 
 
 def _compose(lib, person, pose, face, mouth):
-    """(RGBA at the piece's own size, (ax, ay), piece row or None): composed once, then kept."""
+    """(RGBA at the piece's own size (a whole head may make it larger), (ax, ay), piece row or None, the piece's own height): composed once, then kept."""
     global COMPOSED
     d = _folder(lib); piece, fr = _find(lib, person, pose, face, mouth)
     key = (d, piece["file"] if piece else "", fr["file"] if fr else "")
     if key not in _MADE:
         COMPOSED += 1
         if piece is None:
-            _miss(f"no piece for {person} {pose} in {d}: a plain stand-in figure"); im, anc = _stand_in()
+            _miss(f"no piece for {person} {pose} in {d}: a plain stand-in figure"); im, anc = _stand_in(); base = im.shape[0]
         else:
-            im = _img(os.path.join(d, piece["file"])); h, w = im.shape[:2]; anc = (piece["feet"][0] * w, piece["feet"][1] * h)
-            im = _lay_face(im, _img(os.path.join(d, fr["file"])) if fr is not None else _plain_face(), piece["head"])
-        _MADE[key] = (im, anc, piece)
+            im = _img(os.path.join(d, piece["file"])); h, w = im.shape[:2]; base = h
+            im, (px, py) = _lay_face(im, _img(os.path.join(d, fr["file"])) if fr is not None else _plain_face(), piece["head"], bool(fr and fr.get("whole")), piece.get("tilt", 0))
+            anc = (piece["feet"][0] * w + px, piece["feet"][1] * h + py)
+        _MADE[key] = (im, anc, piece, base)
         while len(_MADE) > KEEP: _MADE.pop(next(iter(_MADE)))
     return _MADE[key]
 
 
 def draw(person, pose, face, mouth, scale, flip=False, lib=None):
-    """(RGBA numpy array in R,G,B,A order, (ax, ay) = the feet in its pixels). scale 1.0 = 648 pixels high; flip mirrors the figure and its anchor."""
+    """(RGBA numpy array in R,G,B,A order, (ax, ay) = the feet in its pixels). scale 1.0 = the piece 648 pixels high (a whole head over its top adds to that); flip mirrors the figure and its anchor."""
     import cv2
-    im, (ax, ay), _p = _compose(lib, person, pose, face, mouth)
+    im, (ax, ay), _p, base = _compose(lib, person, pose, face, mouth)
     s = scale if isinstance(scale, (int, float)) and math.isfinite(scale) and scale > 0 else 1.0
-    h, w = im.shape[:2]; nh = max(2, int(round(HIGH * min(s, 8.0)))); k = nh / h; nw = max(2, int(round(w * k)))
+    h, w = im.shape[:2]; k = max(2, int(round(HIGH * min(s, 8.0)))) / base; nh, nw = max(2, int(round(h * k))), max(2, int(round(w * k)))      # the piece's own height is 648 x scale
     out = cv2.resize(im, (nw, nh), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR) if (nw, nh) != (w, h) else im.copy()
     ax, ay = ax * nw / w, ay * k
     if flip: out = np.ascontiguousarray(out[:, ::-1]); ax = nw - ax

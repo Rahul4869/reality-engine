@@ -264,3 +264,69 @@ def test_the_401st_composition_drops_the_oldest(tmp_path):
     keys = [k[2] for k in CF._MADE]; assert "face_f0_shut.png" not in keys and keys[0] == "face_f1_shut.png" and keys[-1] == "face_f400_shut.png"
     n = CF.COMPOSED; CF.draw("hero", "stand", "f0", "shut", 0.2, lib=lib); assert CF.COMPOSED == n + 1      # the oldest is composed again
     CF.draw("hero", "stand", "f400", "shut", 0.2, lib=lib); assert CF.COMPOSED == n + 1                    # a kept one is not
+
+
+# ------------------------------------------------------------------ Job 72 part 2: whole heads, faces of one person, a body with no head, the head's tilt
+def _head(path, rgb, w=64, h=80):
+    """A whole head (hair to chin) fully opaque to its corners, a black dot at its top middle."""
+    im = np.zeros((h, w, 4), np.uint8); im[:] = tuple(int(v) for v in rgb[::-1]) + (255,); cv2.circle(im, (w // 2, 6), 4, (0, 0, 0, 255), -1); cv2.imwrite(str(path), im)
+
+
+def _headless(path, rgb, w=200, h=400):
+    """A body with no head drawn at all (normal for whole heads)."""
+    im = np.zeros((h, w, 4), np.uint8); c = tuple(int(v) for v in rgb[::-1]) + (255,)
+    cv2.rectangle(im, (w // 2 - 40, int(0.25 * h)), (w // 2 + 40, h - 1), c, -1); cv2.imwrite(str(path), im)
+
+
+def _whole_lib(tmp, head=(0.5, 0.15, 0.1), tilt=None, faces=None):
+    _headless(tmp / "hero_stand.png", BODY["hero"]); _head(tmp / "hero_head.png", (250, 120, 0)); _face(tmp / "calm.png", FACE_RGB["calm"]); _face(tmp / "happy.png", FACE_RGB["happy"])
+    piece = {"person": "hero", "pose": "stand", "file": "hero_stand.png", "head": list(head), "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "facing": "right"}
+    if tilt is not None: piece["tilt"] = tilt
+    dog = dict(piece, person="dog", tilt=0)
+    faces = faces if faces is not None else [{"face": "calm", "mouth": "shut", "file": "hero_head.png", "person": "hero", "whole": True},
+                                              {"face": "calm", "mouth": "shut", "file": "calm.png"}, {"face": "happy", "mouth": "shut", "file": "happy.png"}]
+    (tmp / "library.json").write_text(json.dumps({"pieces": [piece, dog], "faces": faces}))
+    return str(tmp)
+
+
+def _orange(im): return (im[..., 0] > 200) & (im[..., 1] > 90) & (im[..., 1] < 150) & (im[..., 2] < 40) & (im[..., 3] > 200)
+
+
+def test_a_whole_head_is_laid_2r_wide_on_the_heads_centre_not_cut_to_the_circle(tmp_path, caplog):
+    with caplog.at_level("WARNING"): lib = _whole_lib(tmp_path); im, (ax, ay) = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib)
+    assert not [r for r in caplog.records if r.name == "whatifs.comicfig"]                        # a body without a drawn head is normal: no fault
+    h, w = im.shape[:2]; k = 648 / 400; cx, cy, r = 0.5 * w, 0.15 * 400 * k, 0.1 * 400 * k
+    ys, xs = np.nonzero(_orange(im)); assert len(xs)
+    assert abs((xs.max() - xs.min() + 1) - 2 * r) <= 3 and abs((xs.max() + xs.min()) / 2 - cx) <= 2 and abs((ys.max() + ys.min()) / 2 - cy) <= 2      # 2 r wide, its middle on the centre
+    assert abs((ys.max() - ys.min() + 1) - 2 * r * 80 / 64) <= 3                                   # its own shape kept: taller than wide
+    assert (np.hypot(xs + .5 - cx, ys + .5 - cy) > r + 3).sum() > 200                             # hair and corners outside the circle show: not cut
+    assert abs(ay - 648) <= 1 and im.shape[0] == 648
+
+
+def test_a_whole_head_over_the_top_of_its_piece_is_not_cut_off(tmp_path):
+    lib = _whole_lib(tmp_path, head=(0.5, 0.06, 0.1)); im, (ax, ay) = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib)
+    ys, xs = np.nonzero(_orange(im)); k = 648 / 400
+    assert abs((ys.max() - ys.min() + 1) - 2 * 0.1 * 400 * k * 80 / 64) <= 3                       # the whole head, though it reaches above the piece
+    assert abs((ay - ys.min()) - (0.94 * 400 * k + 0.1 * 400 * k * 80 / 64)) <= 3 and im.shape[0] > 648      # the body keeps its size: 648 from its top to the feet
+
+
+def test_faces_are_looked_for_with_that_person_first_then_those_for_all(tmp_path):
+    lib = _whole_lib(tmp_path)
+    hero, _ = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib); dog, _ = CF.draw("dog", "stand", "calm", "shut", 1.0, lib=lib)
+    assert _orange(hero).sum() > 500 and _orange(dog).sum() == 0                                  # the hero's own head; not the dog's, which takes the face for all
+    red = (dog[..., 0] > 150) & (dog[..., 1] < 90) & (dog[..., 2] < 90); assert red.sum() > 500
+    happy, _ = CF.draw("hero", "stand", "happy", "shut", 1.0, lib=lib); assert _orange(happy).sum() > 500      # the hero's own heads first, even for a face only the others have
+    assert any("happy" in m and "hero" in m for m in CF.MISSING)
+
+
+def test_the_head_tilts_by_its_bodys_degrees(tmp_path):
+    def dot(tilt):
+        CF.forget(); lib = _whole_lib(tmp_path, tilt=tilt); im, _ = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib)
+        ys, xs = np.nonzero((im[..., :3].max(axis=2) < 40) & (im[..., 3] > 200)); return float(xs.mean()), float(ys.mean())
+    x0, y0 = dot(0); x1, y1 = dot(30); x2, _ = dot(-30)
+    assert x1 > x0 + 8 and x2 < x0 - 8 and y1 > y0                                                # its top goes toward where it faces (right) for plus, back for minus
+
+
+def test_a_tilt_that_is_no_number_leaves_the_row_out(tmp_path, caplog):
+    with caplog.at_level("WARNING"): lib = _whole_lib(tmp_path, tilt="much"); got = CF.people(lib)
+    assert "hero" not in got["poses"] and any("tilt" in r.getMessage() for r in caplog.records if r.name == "whatifs.comicfig")
