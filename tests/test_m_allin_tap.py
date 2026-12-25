@@ -59,7 +59,7 @@ def test_the_tap_writes_exactly_these_cells(his):
     assert ov == {"2026-12": "15203", "2027-03": "5000"}, ov                                  # JOB 34A A1: December 15,203; January's entry is taken out (it reads the cells); his own month is kept
     assert all(before.get(k) == after.get(k) for k in NOT_TOUCHED)
     assert out == ("Rs 20,000 a month for everything is set. December: AI and services Rs 15,203, GitHub's machines at most Rs 4,797. "
-                   "From January: AI and services Rs 11,500, GitHub's machines at most Rs 2,000, Google AI Ultra Rs 6,500."), out      # MONEY SCREEN (his item 1014): every part is named
+                   "From January: AI and services Rs 11,500, GitHub's machines at most Rs 2,000. Rs 13,500 of your Rs 20,000 are the pipeline's; the rest is yours."), out      # MONEY SCREEN (his item 1014): every part is named
     assert next(r for r in core.store().rows("Owner_Actions") if r["id"] == row["id"])["text"] == out                      # the answered card says what was set
 
 

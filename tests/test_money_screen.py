@@ -51,41 +51,41 @@ def _most(p): return {x["id"]: x["most"] for x in p["parts"]}
 # ------------------------------------------------------------------ the parts add up to his Rs 20,000, in every month and state
 def test_december_after_the_tap_is_15203_and_githubs_4797_and_never_13500(his):
     _tap(); p = AI.month_parts(his["now"])
-    assert _most(p) == {"ai": 15203, "github": 4797, "ultra": 0} and p["most"] == p["total"] == 20000, p
+    assert _most(p) == {"ai": 15203, "github": 4797} and p["most"] == p["total"] == 20000, p
     said = " ".join(AI.month_lines(his["now"]) + [AI.month_sum(his["now"])])
     assert "15,203" in said and "20,000" in said and "13,500" not in said, said
-    assert "Google AI Ultra: from January. Rs 6,500 a month from January; you buy it yourself." in said, said      # named in December too
+    assert "Ultra" not in said and "6,500" not in said, said      # item 1414: the plan he dropped is named nowhere
 
 
 @pytest.mark.parametrize("vis,ai,gh", [("public", 13250, 250), ("private", 11500, 2000), ("", 11500, 2000)])
-def test_january_after_the_tap_is_the_cap_githubs_most_and_ultra_6500(his, vis, ai, gh):
+def test_january_after_the_tap_is_the_cap_githubs_most_and_the_rest_is_his(his, vis, ai, gh):
     core.set_setting("REPO_VISIBILITY", vis); MT._VIS.clear(); _tap(); his["now"] = T("2027-01-05 06:00")
     p = AI.month_parts(his["now"])
-    assert _most(p) == {"ai": ai, "github": gh, "ultra": 6500} and p["most"] == p["total"] == 20000, p
-    s = AI.month_sum(his["now"]); assert s == f"Your Rs 20,000 for January: AI and services Rs {ai:,}, GitHub's machines at most Rs {gh:,}, Google AI Ultra Rs 6,500.", s
+    assert _most(p) == {"ai": ai, "github": gh, "yours": 6500} and p["most"] == p["total"] == 20000, p
+    s = AI.month_sum(his["now"]); assert s == f"Your Rs 20,000 for January: AI and services Rs {ai:,}, GitHub's machines at most Rs {gh:,}. Rs 13,500 of your Rs 20,000 are the pipeline's; the rest is yours.", s
 
 
 def test_before_the_tap_the_part_that_waits_is_named_and_the_sum_is_still_20000(his):
     AI.card(); p = AI.month_parts(his["now"])
-    assert _most(p) == {"ai": 7775, "github": 4797, "ultra": 0, "rest": 7428} and p["most"] == 20000, p
+    assert _most(p) == {"ai": 7775, "github": 4797, "rest": 7428} and p["most"] == 20000, p
     assert AI.month_sum(his["now"]).endswith(", kept for your Rs 20,000 tap Rs 7,428.") and p["parts"][-1]["note"] == "Not in use until you tap Set Rs 20,000/month."
     his["now"] = T("2027-01-05 06:00"); p = AI.month_parts(his["now"])
-    assert _most(p) == {"ai": 9260, "github": 250, "ultra": 6500, "rest": 3990} and p["most"] == 20000, p
+    assert _most(p) == {"ai": 9260, "github": 250, "rest": 3990, "yours": 6500} and p["most"] == 20000, p
     his["now"] = T("2027-03-05 06:00"); p = AI.month_parts(his["now"])
-    assert p["most"] == 20000 and _most(p)["ultra"] == 6500, p                                          # every later month too
+    assert p["most"] == 20000 and _most(p)["yours"] == 6500, p                                          # every later month too
 
 
 def test_the_plan_he_stops_leaves_the_sum_by_its_cell(his):
     _tap(); core.set_setting("OWN_PLANS_INR", "2027-01=6500,2027-06=0")
     assert [AI.own_plans(m) for m in ("2026-12", "2027-01", "2027-05", "2027-06", "2028-01")] == [0, 6500, 6500, 0, 0]
     his["now"] = T("2027-06-05 06:00"); p = AI.month_parts(his["now"])
-    assert _most(p) == {"ai": 13250, "github": 250, "ultra": 0, "rest": 6500} and p["most"] == 20000, p
-    assert AI.month_sum(his["now"]).endswith(", not set for anything Rs 6,500.") and "tap" not in p["parts"][-1]["note"]
+    assert _most(p) == {"ai": 13250, "github": 250, "yours": 6500} and p["most"] == 20000, p
+    assert AI.month_sum(his["now"]).endswith(" Rs 13,500 of your Rs 20,000 are the pipeline's; the rest is yours.") and "tap" not in p["parts"][-1]["note"]
     core.set_setting("OWN_PLANS_INR", "2027-01=6500,2027-02=abc"); assert AI.own_plans("2027-03") == 6500      # a misspelt entry is not read as Rs 0
 
 
 def test_a_month_above_his_20000_says_by_how_much(his, monkeypatch):
-    _tap(); his["now"] = T("2027-01-05 06:00"); monkeypatch.setattr(G, "cap_inr", lambda: 14000.0)
+    _tap(); his["now"] = T("2027-01-05 06:00"); monkeypatch.setattr(G, "cap_inr", lambda: 14000.0); core.set_setting("OWN_PLANS_INR", "2027-01=6500")
     p = AI.month_parts(his["now"]); assert p["over"] == 750 and "rest" not in _most(p)
     assert "Rs 750 above your Rs 20,000" in AI.month_sum(his["now"])
 
@@ -124,8 +124,8 @@ def test_without_a_bill_the_count_is_marked_counted_and_never_above_githubs_most
     assert "GitHub's machines not counted yet" in AI.month_parts(his["now"])["tile"]
 
 
-def test_ultra_is_his_own_purchase_and_the_pipeline_says_it_cannot_see_that_bill(his):
-    _tap(); his["now"] = T("2027-01-05 06:00"); u = next(x for x in AI.month_parts(his["now"])["parts"] if x["id"] == "ultra")
+def test_a_plan_he_types_is_his_own_purchase_and_the_pipeline_says_it_cannot_see_that_bill(his):
+    _tap(); core.set_setting("OWN_PLANS_INR", "2027-01=6500"); his["now"] = T("2027-01-05 06:00"); u = next(x for x in AI.month_parts(his["now"])["parts"] if x["id"] == "own")
     assert u["spent"] == u["most"] == 6500 and "you buy it yourself" in u["note"] and "cannot see" in u["note"], u
 
 
@@ -149,8 +149,8 @@ def _page(snap_money, tmp_path, name, monkeypatch, setting):
 
 @pytest.mark.parametrize("when,tap,has,never", [
     ("2026-12-22 05:00", False, ("7,775", "4,797", "7,428", "Waits for your tap", "20,000"), ("13,500", "Your all-in")),
-    ("2026-12-22 05:00", True, ("15,203", "4,797", "20,000", "from January"), ("13,500", "7,775", "Waits for your tap")),
-    ("2027-01-05 06:00", True, ("13,250", "250", "6,500", "20,000", "Google AI Ultra"), ("13,500", "Waits for your tap"))])
+    ("2026-12-22 05:00", True, ("15,203", "4,797", "20,000"), ("13,500", "7,775", "Waits for your tap", "Ultra", "6,500")),
+    ("2027-01-05 06:00", True, ("13,250", "250", "13,500", "20,000", "the rest is yours"), ("6,500", "Ultra", "Waits for your tap"))])
 def test_the_money_tab_and_the_home_tile_show_every_part_and_the_total(his, monkeypatch, setting, tmp_path, when, tap, has, never):
     his["now"] = T(when)
     if tap: _tap()
@@ -197,10 +197,10 @@ def test_a_sentence_that_cannot_be_read_never_stops_an_alarm(his, monkeypatch):
 def test_the_open_card_is_kept_to_todays_words(his):
     AI.card(); row = _acts("budget_all")[0]; core.store().update("Owner_Actions", "id", row["id"], {"text": "the words of the day it was sent"})
     assert AI.fresh() == 1 and _acts("budget_all")[0]["text"] == AI.card_text() and len(_acts("budget_all")) == 1 and AI.fresh() == 0 and AI.card() == ""
-    t = AI.card_text(); assert "December: AI and services Rs 15,203, GitHub's machines at most Rs 4,797." in t and "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250, Google AI Ultra Rs 6,500." in t, t
-    lines, _cut = NT.phone_lines(t); assert all(len(l) <= NT.PHONE_LINE_CHARS for l in lines) and "6,500" in " ".join(lines), lines
+    t = AI.card_text(); assert "December: AI and services Rs 15,203, GitHub's machines at most Rs 4,797." in t and "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250. Rs 13,500 of your Rs 20,000 are the pipeline's; the rest is yours." in t, t
+    lines, _cut = NT.phone_lines(t); assert all(len(l) <= NT.PHONE_LINE_CHARS for l in lines) and "13,500" in " ".join(lines), lines
     from whatifs import plain as PL
-    w = PL.words(_acts("budget_all")[0]); assert w["cost"] == "Rs 20,000 a month in all. " + t.partition(". ")[2] and "Google AI Ultra Rs 6,500" in w["cost"], w      # the Home list says the parts too
+    w = PL.words(_acts("budget_all")[0]); assert w["cost"] == "Rs 20,000 a month in all. " + t.partition(". ")[2] and "Rs 13,500 of your Rs 20,000 are the pipeline's; the rest is yours." in w["cost"], w      # the Home list says the parts too
     his["now"] = T("2027-01-02 06:00"); assert "December" not in AI.card_text() and "Every month: AI and services Rs 13,250" in AI.card_text()
 
 
@@ -247,10 +247,10 @@ def test_the_balance_row_follows_the_bill_and_no_gate_does(his):
 
 
 # ------------------------------------------------------------------ the roles' own rule row, moved once by the daily job
-def test_the_roles_rule_row_says_20000_with_ultra_inside_and_the_live_row_moves_by_itself(his):
+def test_the_roles_rule_row_says_20000_with_the_pipelines_part_and_the_live_row_moves_by_itself(his):
     from whatifs.org import palace as PAL
     PAL.ensure_seed(); row = next(r for r in core.store().rows("Palace_Items") if "owner.budget_all_in" in str(r.get("body_ref")))
-    assert "Rs 20,000 a month for everything" in row["title"] and "Google AI Ultra" in row["title"] and "Rs 6,500 of it" in row["summary"] and "No new subscriptions" in row["summary"], row
+    assert "Rs 20,000 a month for everything" in row["title"] and "Rs 13,500 of it" in row["title"] and "Rs 13,500 of it are" in row["summary"] and "No new subscriptions" in row["summary"], row
     core.store().update("Palace_Items", "id", row["id"], {"title": "Money: Rs 5,800 a month for AI and services; Rs 6,500 all-in ceiling", "summary": "Rs 6,500 all-in", "content_hash": "the-old-one"})
     assert PAL.ensure_seed()["updated"] == 1; row = next(r for r in core.store().rows("Palace_Items") if r["id"] == row["id"])
     assert "Rs 20,000" in row["title"] and "6,500 all-in" not in row["summary"] and row["status"] == "accepted", row
@@ -262,7 +262,7 @@ def test_the_one_time_move_writes_the_plan_and_decembers_bill_once_and_no_money_
     cells = lambda: {r["key"]: r["value"] for r in core.store().rows("Settings")}
     before = cells(); caps = (G.cap_inr(), G.cells_most_inr(), AI.cells(True), AI.cells(False), dict(AI.OVERRIDES))
     assert MG.money_screen_move(core.store()) == ["OWN_PLANS_INR", "GITHUB_BILL"]; after = cells()
-    assert {k for k in after if after[k] != before.get(k)} == {"OWN_PLANS_INR", "GITHUB_BILL", "MONEY_SCREEN_DONE"} and after["OWN_PLANS_INR"] == "2027-01=6500"
+    assert {k for k in after if after[k] != before.get(k)} == {"OWN_PLANS_INR", "GITHUB_BILL", "MONEY_SCREEN_DONE"} and after["OWN_PLANS_INR"] == ""
     assert (G.cap_inr(), G.cells_most_inr(), AI.cells(True), AI.cells(False), dict(AI.OVERRIDES)) == caps       # no limit moved
     core.set_setting("OWN_PLANS_INR", "2027-01=0"); assert MG.money_screen_move(core.store()) == [] and core.S("OWN_PLANS_INR") == "2027-01=0"      # never twice; his own word stays
     core.set_setting("MONEY_SCREEN_DONE", ""); core.set_setting("GITHUB_BILL", ""); his["now"] = T("2027-01-03 06:00")

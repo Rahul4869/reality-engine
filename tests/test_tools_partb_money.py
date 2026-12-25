@@ -374,7 +374,7 @@ def test_count_never_reduced_his_5800_in_january_the_reserve_bridges_and_the_car
     assert "money pays" not in SH.cadence(JAN, skip_wait=True)[1]
     aid = G.yield_tell(JAN); t = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)["text"]
     assert f"Rs 5,800 this month is Rs {br['gap_inr']:,.0f} short of the plan" in t and f"all 12 Shorts and 4 long videos are still planned, but Rs {br['short_inr']:,.0f} stays uncovered" in t, t
-    assert "it also brings back" not in t and "Tap Set Rs 6,375 to cover Rs 575 of it" in t and "Your Rs 20,000 for January: AI and services Rs 6,375," in t and "Google AI Ultra Rs 6,500" in t, t
+    assert "it also brings back" not in t and "Tap Set Rs 6,375 to cover Rs 575 of it" in t and "Your Rs 20,000 for January: AI and services Rs 6,375," in t and "Rs 13,500 of your Rs 20,000 are the pipeline's; the rest is yours." in t, t
     need = G.month_need_inr(); _cap(setting, need - 200)                                                 # a gap under the reserve: the reserve alone, no cut
     y = G.yields(); br = y["bridge"]; sp = G.split(JAN)
     assert y["fits"] and br and 0 < br["reserve_inr"] == br["gap_inr"] < res and br["cut_s"] == 0 and br["clip_s_max"] is None and br["short_inr"] == 0, y

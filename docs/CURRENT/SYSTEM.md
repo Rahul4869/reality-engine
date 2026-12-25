@@ -5,7 +5,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 
 ## 1. Facts (read from the code)
 - Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
-- Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Google AI Ultra's Rs 6,500 inside it from January 2027 (`OWN_PLANS_INR`); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
+- Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Rs 13,500 of it the pipeline's from January 2027 and the rest his (item 1414); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
 - Quality: 103 HARD contract checks (52 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
 - Animated scenes: 4 per long video on `heygen/heygen-video/image-to-video`; stills on `fal-ai/flux/schnell`; look `toybox_noir`; voice: the pick `eleven` (eleven = ElevenLabs `v4` on fal while fal's key is set and the month's ElevenLabs money is under USD 10; Google's voice, engine `gemini`, is the long videos' whole stand-by; a Short waits for its own voice, `voice_el_v4|Darian`).
@@ -38,7 +38,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Version labels and rule numbers inside code comments are history labels, not instructions.
 - Retired concepts (18 rules). Naming one in a current doc, a module docstring or a prompt fails Plan Guard, the tests and check `docs_current`:
   - `brand_what_ifs`: the brand is Reality Engine; the show's name is the cell CHANNEL_NAME.
-  - `old_month_cap`: the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Google AI Ultra's Rs 6,500 inside it from January 2027 (his items 814 and 830, 18 Dec 2026), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226.
+  - `old_month_cap`: the cap is Rs 6,370 a month as shipped (the tools join part B, h6: the month's standing need for a new Sheet; was Rs 5,350, his item 395); the ceiling is Rs 20,000 a month for everything, Rs 13,500 of it the pipeline's and the rest his (his items 814, 830 and 1414), and until his tap Set Rs 20,000/month the cap cells stand lower; November 2026 only: Rs 5,226.
   - `kling_v3_path`: the hero clip model is the cell FAL_HERO_MODEL, picked by value from the table CLIP_MODELS (whatifs/clips.py); that old path was never a model fal lists.
   - `kling_25_hero`: the hero clip model is picked by value from the table CLIP_MODELS (whatifs/clips.py): the best-ranked model the month's plan can pay; older Kling models exist only as fallback rungs of MODEL_LADDERS.
   - `table_read_room`: the writers' room is v2 (diverse drafts + blind cross-family jury + one checklist revision); the table read belongs to the optional room v1.
@@ -740,8 +740,8 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 - Every wired department run loads its playbook (section 11); the creative runs (D4 write and draft, D5 package, D6 plan) put it INTO their model
   prompts and cite what they applied (v12 B6a). Not yet wired (later batches): the Librarian's merges, outcome scores.
 
-**Founding knowledge** (254 items in `whatifs/org/seed/`; 0 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 31, platform.json 15, title_habits.json 13.
-By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, policy_rule 12, strategy 52, style_rule 6, takeaway 26, technique 79, tool_fact 28.
+**Founding knowledge** (253 items in `whatifs/org/seed/`; 1 invalid): breakout.json 15, build.json 165, feel.json 15, owner.json 30, platform.json 15, title_habits.json 13.
+By kind: audience_insight 15, failure_lesson 7, owner_preference 27, plan 2, policy_rule 11, strategy 52, style_rule 6, takeaway 26, technique 79, tool_fact 28.
 **Pinned core** (12 rows of `whatifs/enforce.py:CORE`, served as Palace items of priority 3 while CORE_PIN_ON is TRUE; v12 V4c step 6, owner's item 146): ai_label, not_for_kids, no_reused_or_repetitive, no_reupload_no_delete, c6_no_bait, slop_guard, accuracy_and_sources, his_taste, the_cast, money_caps, the_floor, breakout_test.
 
 **Life cycle** (`palace.MOVES`; a move that is not listed is illegal for everyone)

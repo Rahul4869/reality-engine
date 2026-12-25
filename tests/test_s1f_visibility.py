@@ -72,7 +72,7 @@ def test_the_tap_writes_the_cells_of_the_read(sheet):
     assert all(c[k] == v for k, v in PUBLIC.items()), c
     assert G.cells_most_inr() == 13250 and int(c["BUDGET_ALL_IN_INR"]) + 6500 == 20000                # Rs 13,250 + GitHub 250 + Ultra 6,500 = his Rs 20,000
     assert out == ("Rs 20,000 a month for everything is set. December: AI and services Rs 15,203, GitHub's machines at most Rs 4,797. "
-                   "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250, Google AI Ultra Rs 6,500."), out      # MONEY SCREEN (his item 1014): every part is named
+                   "From January: AI and services Rs 13,250, GitHub's machines at most Rs 250. Rs 13,500 of your Rs 20,000 are the pipeline's; the rest is yours."), out      # MONEY SCREEN (his item 1014): every part is named
     sheet["now"] = dt.datetime(2027, 1, 5, 6, 0, tzinfo=dt.timezone.utc); assert G.cap_inr() == 13250
 
 
