@@ -13,7 +13,8 @@ WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "spli
          "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
          "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
          "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
-FIELDS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # every row has them; "word" may be absent (0)
+FIELDS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # every row has them; "word" may be absent (0), "draw" too ("")
+FREE_OF_WANTS = ("count", "map", "word", "sign")      # every other row with somebody in it says in "wants" what somebody wants or fears right now (Job 72)
 PERSON = ("person", "pose", "face", "at", "scale")
 THING = ("what", "at", "motion")
 SHOT_MOST = 4.5                 # seconds a shot may last at most
@@ -81,6 +82,7 @@ def check(rows, clock):
         s = r.get("sound") or ""
         if s and known is not None and s not in known: say(i, at, f"sound {s!r}: the library has no recording of that name")
         if "words" in r and not isinstance(r["words"], str): say(i, at, "missing: words are no text")
+        if who and r.get("kind") not in FREE_OF_WANTS and not str(r.get("wants") or "").strip(): say(i, at, "missing: wants (what somebody in the picture wants or fears right now)")
     total = end(clock); timed = [(i, t) for i, t in enumerate(starts) if t is not None]
     for (i, a), (j, b) in zip(timed, timed[1:]):
         if b <= a: say(j, b, f"rows out of order: it starts at or before row {i} ({a:.2f} s)")
@@ -936,7 +938,8 @@ def demo_set(seconds=40.0):
             if kind in ("pair", "split", "thought", "crowd"): who.append({"person": "dog" if kind != "split" else "man", "pose": "stand", "face": "happy", "at": [0.74, 0.95], "scale": 0.7, "flip": True})
             if kind == "picture": who = []
             rows.append({"line": ln + lap, "word": wd, "kind": kind, "place": place, "crop": crop, "light": light, "who": who, "move": mv, "camera": cam,
-                         "thing": {"what": th[0], "at": [0.62, 0.62], "motion": th[1]} if th else None, "words": txt if not lap else "", "sound": snd})
+                         "thing": {"what": th[0], "at": [0.62, 0.62], "motion": th[1]} if th else None, "words": txt if not lap else "", "sound": snd,
+                         "wants": "" if not who or kind in FREE_OF_WANTS else "the man wants his kettle to boil before the guests come", "draw": "a kettle on a table under the moon" if kind == "picture" else ""})
     return rows, {"words": words, "lines": lines}
 
 def demo_places(folder, rows=()):

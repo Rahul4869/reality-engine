@@ -21,7 +21,8 @@ def clock(lines=30, per=5, step=0.4, who=("", "hero")):
 def row(i, **kw):
     r = {"line": i, "word": i % 3, "kind": K[i % len(K)], "place": "abc"[i % 3], "crop": CROPS[i % 4], "light": "day",
          "who": [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.4, 0.9], "scale": 1.0}], "move": MV[i % len(MV)], "camera": CAM[i % len(CAM)],
-         "thing": {"what": "kettle", "at": [0.65, 0.75], "motion": MO[i % len(MO)]} if i % 2 else None, "words": "a kettle" if i == 0 else "", "sound": "thud_soft" if i % 5 == 1 else ""}
+         "thing": {"what": "kettle", "at": [0.65, 0.75], "motion": MO[i % len(MO)]} if i % 2 else None, "words": "a kettle" if i == 0 else "", "sound": "thud_soft" if i % 5 == 1 else "",
+         "wants": "the man wants his kettle to boil", "draw": ""}
     r.update(kw); return r
 
 def good(n=30): return [row(i) for i in range(n)]
@@ -582,3 +583,10 @@ def test_never_two_pictures_side_by_side():
 def test_a_film_under_five_minutes_keeps_no_mix_bounds():
     rs = good(); assert sum(r["kind"] == "picture" for r in rs) <= 3 and faults(rs) == []
 
+
+# ------------------------------------------------------------------ Job 72 part 6: the check names a row with somebody in it that does not say what somebody wants
+def test_the_check_reports_a_missing_wants():
+    rs = good(); rs[7]["wants"] = ""; got = _one(rs, clock(), "wants"); assert any(f.startswith("row 7 at ") for f in got)
+    rs = good(); del rs[10]["wants"]; _one(rs, clock(), "wants")
+    rs = good(); rs[5]["kind"] = "count"; rs[5]["wants"] = ""; assert faults(rs) == []                 # count, map, word and sign are free of it
+    rs = good(); rs[6]["who"] = []; rs[6]["wants"] = ""; assert faults(rs) == []                       # so is a row with nobody in it

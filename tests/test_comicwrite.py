@@ -255,7 +255,7 @@ THE_WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "
 def a_row(line=0, word=0, **kw):
     r = {"line": line, "word": word, "kind": "pair", "place": f"place{line // 7}", "crop": "whole", "light": "day",
          "who": [{"person": "hero", "pose": "walk1", "face": "happy", "at": [0.4, 0.9], "scale": 1.0}], "move": "walk", "camera": "follow",
-         "thing": {"what": "kettle", "at": [0.6, 0.7], "motion": "shakes"}, "words": "", "sound": ""}
+         "thing": {"what": "kettle", "at": [0.6, 0.7], "motion": "shakes"}, "words": "", "sound": "", "wants": "the hero wants the kettle to boil before dawn", "draw": ""}
     r.update(kw); return r
 
 
@@ -377,3 +377,41 @@ def test_a_split_picture_never_stands_beside_a_picture():
     lines = good(); rows = CW.fill([a_row(0), a_pic(3)] + [a_row(i) for i in range(9, N, 3)], lines)
     assert not any(a["kind"] == b["kind"] == "picture" for a, b in zip(rows, rows[1:])) and sum(r["kind"] == "picture" for r in rows) == 1
 
+
+# ------------------------------------------------------------------ Job 72 part 6: intent - every row with somebody in it says what somebody wants or fears now
+@pytest.mark.parametrize("wants, ok", [("the hero wants the kettle to boil before dawn", True), ("he fears the lid will fly", True), ("she must get there before the shop shuts", True),
+                                        ("he walks to the fridge", False), ("", False), ("wants tea", False), (" ".join(["he", "wants"] + ["very"] * 13), False),
+                                        ("he hides so that nobody sees the cup", True), ("the dog is desperate for the bone", True), ("he dreads the knock", True)])
+def test_a_row_with_somebody_must_say_what_somebody_wants_or_fears(wants, ok):
+    lines = good(); r = a_row(3, wants=wants); got = CW.rows_faults([a_row(2), r], lines)
+    assert (got == []) == ok, (wants, got)
+    if not ok: assert any("wants" in f for f in got), got
+    r = a_row(3, kind="count", who=[], thing=None, wants="", words="300 cups"); assert CW.rows_faults([a_row(2), r], lines) == []      # count, map, word, sign and pictures without people are free of it
+    assert CW.rows_faults([a_row(2), a_row(3, kind="map", wants="")], lines) == []
+
+
+def test_a_row_without_wants_is_refused_and_a_stand_in_makes_its_own_that_passes():
+    lines = good(); r = a_row(3); r.pop("wants"); got = CW.rows_faults([r], lines); assert got and "wants" in " ".join(got)
+    st = CW.stand_in(5, 0, lines); assert CW.rows_faults([st], lines) == [] and 3 <= len(st["wants"].split()) <= 14
+
+
+def test_the_writers_order_asks_wants_and_the_mix():
+    s = CW._shots_system(CW.cast(good()))
+    assert '"wants"' in s and "half" in s and "a quarter" in s and "15 per cent" in s and "3 to 6" in s and "so that" in s
+
+
+class Wantless(Writer):
+    """A shot table whose rows never say what anybody wants, even after the mend."""
+    def __call__(self, role, prompt, **kw):
+        got = super().__call__(role, prompt, **kw)
+        if kw["step"] == "shots": return {"rows": [dict(r, wants="he walks to the fridge") if k % 3 == 1 else r for k, r in enumerate(got["rows"])]}
+        if kw["step"] == "reshoot":
+            asked = json.loads(prompt.split("REFUSED ROWS\n", 1)[1].split("\n\n")[0])
+            return {"rows": [dict(x["row"], i=x["i"]) for x in asked]}
+        return got
+
+
+def test_a_row_refused_for_its_wants_is_mended_once_then_stood_in_for(tmp_path):
+    w = Wantless(); got = CW.run(IDEA, "E11", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert steps(w).count("reshoot") == 1 and CW.rows_faults(got["rows"], got["lines"]) == []
+    assert not any(r.get("wants") == "he walks to the fridge" for r in got["rows"])

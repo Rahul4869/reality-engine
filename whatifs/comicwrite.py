@@ -501,6 +501,9 @@ MOUTHS = ("shut", "half", "open")
 ROW_KEYS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # "word" may be absent: 0
 LONGEST_S, MEAN_S, MEAN_MOST = 4.5, 2.9, 3.4      # no shot over 4.5 s; about 21 a minute (mean 2.9 s), never a mean over 3.4 s
 PARTS = 3
+WANT_WORDS = re.compile(r"\b(?:want|wants|must|needs|hopes|fears|afraid|tries|trying|dreads|longs|desperate|before|unless|so that)\b", re.I)
+WANTS = (3, 14)                 # a row's "wants": so many words, holding one of WANT_WORDS - what somebody in the picture wants or fears right now (Job 72)
+FREE_OF_WANTS = ("count", "map", "word", "sign")      # and a row with nobody in it
 DRAW_MOST = 60                  # words of a picture row's "draw" (the order words for the picture maker) at most (Job 72)
 
 
@@ -537,6 +540,10 @@ def _row_faults(r, lines, people):
     else:
         m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", r["words"]))
         if m: F.append(f"unsafe: the picture says '{m.group(0)}'")
+    if isinstance(r["who"], list) and r["who"] and r["kind"] not in FREE_OF_WANTS:
+        w = r.get("wants")
+        if not isinstance(w, str) or not WANTS[0] <= len(w.split()) <= WANTS[1] or not WANT_WORDS.search(w):
+            F.append(f"wants {w!r} does not say in {WANTS[0]} to {WANTS[1]} words what somebody wants or fears now (want, must, needs, hopes, fears, tries, dreads, before, unless, so that ...)")
     d = r.get("draw", "")
     if not isinstance(d, str): F.append("draw must be text")
     elif r["kind"] == "picture":
@@ -562,7 +569,7 @@ def stand_in(line, word, lines, like=None):
     l = lines[line]; who = l.get("who") or "hero"
     return {"line": line, "word": word, "kind": "pair", "place": l["place"], "crop": "whole", "light": (like or {}).get("light") if (like or {}).get("light") in WORDS["light"] else "day",
             "who": [{"person": who, "pose": "stand", "face": l.get("face") if l.get("face") in FACES else "calm", "at": [0.5, 0.9], "scale": 1.0}],
-            "move": "freeze", "camera": "drift", "thing": None, "words": "", "sound": ""}
+            "move": "freeze", "camera": "drift", "thing": None, "words": "", "sound": "", "wants": f"{' '.join(str(who).split()[:4])} wants to see what comes next", "draw": ""}
 
 
 def _start(r, clock):
@@ -599,7 +606,10 @@ a shot of 2.9 seconds on average and never over 4.5 seconds. A row starts on a w
 {"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place",
   "crop": "%(crop)s", "light": "%(light)s", "who": [{"person": "%(people)s", "pose": "%(poses)s", "face": "%(faces)s", "at": [x, y shares of the frame where the feet stand], "scale": 1.0}],
   "move": "%(move)s", "camera": "%(camera)s", "thing": {"what": "a file or one plain word", "at": [x, y], "motion": "%(motion)s"} or null, "words": "text on the picture or empty", "sound": "a recording's name or empty",
-  "draw": "kind picture only: the order words for the picture maker, what the whole drawn picture shows, at most 60 words; else empty"}]}
+  "draw": "kind picture only: the order words for the picture maker, what the whole drawn picture shows, at most 60 words; else empty",
+  "wants": "3 to 14 words: what somebody in the picture wants or fears RIGHT NOW (want, must, needs, hopes, fears, afraid, tries, dreads, longs, desperate, before, unless, so that); empty only for count, map, word, sign or a row with nobody in it"}]}
+A picture shows an intention, not a situation: not "he walks to the fridge" but "he must reach the fridge before his sister wakes".
+The mix: about half of the shots plain telling; a quarter large faces and reactions (face, hand, thought); about 15 per cent rich moments; and 3 to 6 whole pictures in a long film.
 A "picture" row is one whole drawn picture shown large, no figure laid on it: a rich moment that deserves its own drawing. Never two picture rows side by side.
 Use ONLY these words; any other word refuses the row."""
 RESHOOT = """STEP: THE REFUSED ROWS. The rows below were refused, each with why. Write each again, in the same form, keeping its i. Answer ONLY with this JSON: {"rows": [{"i": row number, ...the row}]}"""
