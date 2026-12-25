@@ -1,0 +1,28 @@
+{
+ "card_id": "voice-act-invisible-c1",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "voice.el.invis.nar.t1",
+   "kind": "voice_el_v4",
+   "text": "[amused] You're invisible. Clothes and all. Except one sock you missed. [warm] You never said hello to her. [surprised] Then a lady sits down on you. [quick] She runs. Her hat stays. On your head. [amused] You hide. Pigeons find the hat. So does she. [soft] She draws the man who isn't there. [quick] In you go. [low] But water sticks. Now you have legs. [quiet] Then it rains. And everybody sees you. And runs. [warm] She doesn't. She holds her umbrella over you. [soft] So you dry. And you're gone again.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.invis.he.t1",
+   "kind": "voice_el_v4",
+   "text": "[stiff, polite, squashed] Sorry! [surprised] What sock? [small, understanding] ...Oh. [alarmed] Oh no. [shy, breath catching] ...Hello.",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.invis.she.t1",
+   "kind": "voice_el_v4",
+   "text": "[puzzled, to nobody] ...Thank you? [dry, smiling] Nice sock. [warm, relieved, smiling] Took you long enough.",
+   "voice": "WQP7cQUF5aAS6Axh5yaa",
+   "stability": 0.3
+  }
+ ]
+}
