@@ -68,7 +68,7 @@ def test_every_cut_of_shoes_fits_its_clip_and_its_shot():
     for k in mine: c = CUT.read(raw[str(k)], str(k)); assert c["play"][-1][0] == ST.shots(st)[k - 1]["seconds"] and all(0 <= b <= 5.1 for _a, b in c["play"])      # a bought clip is 5.17 s long
     laugh = CUT.read(raw["15"], "15")["play"]; assert max(b for _a, b in laugh) < 2.3 and laugh[-1][1] < 0.5      # her look turns to worry at 2.4: the shot ends on the smile she holds back
 
-WORDS = {2: "a51d31669c5b", 6: "b98eca1b8bc5", 7: "8dd0c028f782", 8: "c7a345bcd565", 12: "654cab468749", 14: "7204eeba6508", 15: "cfa165dc6058"}
+WORDS = {2: "a51d31669c5b", 5: "3411384d1d97", 6: "b98eca1b8bc5", 7: "8dd0c028f782", 8: "c7a345bcd565", 12: "654cab468749", 14: "7204eeba6508", 15: "cfa165dc6058"}
 def test_the_words_of_what_is_paid_do_not_change():
     """A paid picture or clip is found again by the very words it was made from (storypics.paid): one letter more and it is bought twice."""
     st = tale(); assert {k: hashlib.sha256((SP.picture_words(st, k) + SP.clip_words(st, k)).encode()).hexdigest()[:12] for k in WORDS} == WORDS
@@ -104,7 +104,7 @@ def test_a_shot_that_cannot_be_graded_stays_and_is_told(tmp_path, monkeypatch):
 
 def test_what_lies_on_the_desks_own_ground_is_not_graded_again():
     import inspect
-    st = tale(); assert 'ours = [k for k in range(1, n + 1) if not (ST.laid(st, k) or {}).get("ground")]' in inspect.getsource(SP.make) and [k for k in range(1, 18) if not (ST.laid(st, k) or {}).get("ground")] == [1, 2, 5, 6, 7, 8, 12, 14, 15]
+    st = tale(); assert 'ours = [k for k in range(1, n + 1) if not (ST.laid(st, k) or {}).get("ground")]' in inspect.getsource(SP.make) and [k for k in range(1, 18) if not (ST.laid(st, k) or {}).get("ground")] == [1, 2, 3, 4, 5, 6, 7, 8, 12, 14, 15]
 
 
 # ------------------------------------------------------------------ what the laid shots of SHOES show
@@ -117,14 +117,14 @@ def test_a_foot_of_tom_that_stands_does_not_slide():
     st = tale(); left = [now(st, 10, "tom_shoe_left", t)["at"] for t in (0.0, 0.05, 0.1)]; assert max(abs(a[0] - left[0][0]) * LAY.W for a in left) < 2
     b = [p for p in shot(st, 10)["pieces"] if p["file"] == "shoes/tom_shoe_right.png"][1]["keys"]; stood = [LAY._now(b, t)["at"][0] for t in (0.37, 0.45, 0.53, 0.62)]; assert (max(stood) - min(stood)) * LAY.W < 6
 
-def test_tom_goes_in_three_steps_that_one_sees_and_hears_and_the_words_fall_on_the_first():
+def test_tom_goes_in_three_steps_that_one_sees_and_hears_and_nobody_says_so():
     """A cold viewer did not see him go in half a second and took the hero for Tom."""
     st = tale(); b = st["beats"][4]; lands = [h["at"] for h in b["sound"]["hits"] if h["what"] == "dress_step" and h["shot"] == 2]; assert len(lands) == 3 and "steps_back" not in [h["what"] for h in b["sound"]["hits"]]
     feet = [[p["keys"] for p in shot(st, 10)["pieces"] if p["file"] == f"shoes/tom_shoe_{n}.png"][-1] for n in ("right", "left", "right")]; high = lambda keys, t: LAY._now(keys, 0.0)["at"][1] - LAY._now(keys, t)["at"][1]
     for foot, t in zip(feet, lands): f = round(t * 30) / 30; assert high(foot, f - 0.1) > 0.02 and high(foot, f + 0.001) < 0.001      # in the air just before, down on the frame of its sound
     alone = picture(st, 10, 1.29).astype(int); there = lambda t: (np.abs(picture(st, 10, t) - alone).max(2) > 24).mean(); assert there(0.93) > 0.02 and there(1.07) < 0.001      # begun at 0.14, gone after about 0.9 s
     cam = ST.laid(st, 11); up = next(k["t"] for k in shot(st, 11)["view"] if k["t"] > 0); assert cam and 0.6 < 1.3 - 1.05 + up < 0.8      # then the sock stands alone for about 0.7 s
-    rows = [(k, l["who"], 0.87, l.get("shot", 1)) for k, x in enumerate(st["beats"], 1) for l in x["lines"]]; at, clock, _t = SV.lay(st, rows); i = [l["say"] for l in ST.spoken(st)].index("Tom leaves."); assert 0.05 < at[i] - clock[9]["start"] < 0.2
+    rows = [(k, l["who"], 0.87, l.get("shot", 1)) for k, x in enumerate(st["beats"], 1) for l in x["lines"]]; at, clock, _t = SV.lay(st, rows); assert "Tom leaves." not in [l["say"] for l in ST.spoken(st)] and not [t for t in at if clock[9]["start"] - 0.1 < t < clock[9]["end"]]      # 25 Dec: the picture says it, his half second is his
 
 def test_in_the_dance_her_boots_point_at_him_after_every_step_one_later_than_the_other():
     """Measured in dots from the drawing, never typed: the heel, the toe, and the place between his two feet."""
@@ -142,16 +142,16 @@ def test_the_end_is_quite_still_then_two_toes_touch():
         o = orange(im); x = int(np.median(np.where(o)[1])); y = np.where(o[:, x])[0].max(); return int(np.argmax(im[y + 1:, x].max(1) < 90))
     assert gap(a) > 200 and gap(picture(st, 17, 1.32)) < 12 and gap(picture(st, 17, 2.08)) < 14
 
-def test_she_has_the_last_word_and_it_comes_into_the_silence():
-    st = tale(); b = st["beats"][-1]; assert [(l["who"], l["say"], l.get("shot", 1), l.get("heard", "")) for l in b["lines"]] == [("MAYA", "Don't.", 1, ""), ("MAYA", "My turn.", 3, "unseen")] and b["sound"]["silence"] == 3 and b["sound"]["music"] == "out"
-    rows = [(k, l["who"], 0.7, l.get("shot", 1)) for k, x in enumerate(st["beats"], 1) for l in x["lines"]]; at, clock, _t = SV.lay(st, rows); assert clock[-2]["start"] + 0.5 < at[len(rows) - 1] < clock[-1]["start"] + 0.2 and at[len(rows) - 2] + 0.7 < clock[-2]["start"]
+def test_she_has_the_last_word_and_it_comes_after_a_still_moment():
+    st = tale(); b = st["beats"][-1]; assert [(l["who"], l["say"], l.get("shot", 1), l.get("heard", "")) for l in b["lines"]] == [("MAYA", "Don't move.", 1, ""), ("MAYA", "My turn.", 3, "unseen")] and b["sound"]["silence"] == 0 and b["sound"]["music"] == "out"
+    rows = [(k, l["who"], 0.7, l.get("shot", 1)) for k, x in enumerate(st["beats"], 1) for l in x["lines"]]; at, clock, _t = SV.lay(st, rows); assert clock[-2]["start"] + 0.35 < at[len(rows) - 1] < clock[-1]["start"] + 0.2 and at[len(rows) - 2] + 0.7 < clock[-2]["start"]
 
 # ------------------------------------------------------------------ a film of half a minute is let out
 def test_a_story_of_35_seconds_passes_the_paper_the_voice_and_both_gates_of_the_finished_film(seller, tmp_path, monkeypatch):
     """It was made, paid and then held: the least was 42 s on paper and 40 s for the finished file, and rested on nothing (in 6 of 7 counted channels the film that went far was the shorter one)."""
     from tests.test_story_run import GOODM, _judged
-    st = tale(); st["beats"][5]["shots"][0]["seconds"] -= 0.4; st["beats"][6]["shots"][0]["seconds"] -= 0.6; assert ST.seconds(st) == 34.6 and [c for c, _say in ST.faults(st) if c in ("length", "long")] == [] and ST.broken(ST.faults(st)) == []
-    v = SV.speak(st, "SHCUT", str(tmp_path)); assert v["left_out"] == [] and v["pace"] == 1.0 and 34.0 <= v["seconds"] <= 38.0 and len(v["timeline"]["units"]) == len(ST.spoken(st))
+    st = tale(); st["beats"][5]["shots"][0]["seconds"] -= 0.4; st["beats"][6]["shots"][0]["seconds"] -= 0.6; assert ST.seconds(st) == 33.8 and [c for c, _say in ST.faults(st) if c in ("length", "long")] == [] and ST.broken(ST.faults(st)) == []
+    v = SV.speak(st, "SHCUT", str(tmp_path)); assert v["left_out"] == [] and v["pace"] == 1.0 and 33.0 <= v["seconds"] <= 38.0 and len(v["timeline"]["units"]) == len(ST.spoken(st))
     monkeypatch.setattr(FJ, "still_time", lambda p: 10.0)
     for sec in (34.6, v["seconds"]): monkeypatch.setattr(FJ, "measures", lambda p, script="": dict(GOODM, length_s=sec)); assert STR.seen({"path": "x"}, "a b", "SHCUT")[0] == ""
     assert _judged(monkeypatch, tmp_path, {"length_s": 34.6})[0][0] == "pass" and _judged(monkeypatch, tmp_path, {"length_s": 25.0})[0][0] == "fail"

@@ -180,7 +180,7 @@ def read(raw):
         got = []
         for x in _list(b.get("shots"), f"{at}: shots", 1, SHOTS_A_BEAT + 1):
             x = _dict(x, f"{at}: a shot"); shots += 1
-            y = {"seconds": _f(x.get("seconds"), 0.4, 10.0, f"{at}: a shot's seconds"), "start": _need(x.get("start"), f"{at}: a shot's start"), "end": _need(x.get("end"), f"{at}: a shot's end", 400), "act": _need(x.get("act"), f"{at}: a shot's act", 400),
+            y = {"seconds": _f(x.get("seconds"), 0.4, 10.0, f"{at}: a shot's seconds"), "start": _need(x.get("start"), f"{at}: a shot's start", 800), "end": _need(x.get("end"), f"{at}: a shot's end", 400), "act": _need(x.get("act"), f"{at}: a shot's act", 500),
                  "camera": _need(x.get("camera"), f"{at}: a shot's camera", 120), "hero": x.get("hero") is True,
                  "figures": [_id(v, f"{at}: a shot's figure") for v in _list(x.get("figures"), f"{at}: a shot's figures", 0, 6)] if x.get("figures") is not None else list(mine), "place": _pick(x.get("place"), spots, f"{at}: a shot's place", spot)}
             if set(y["figures"]) - set(ids): raise Unread(f"{at}: a shot shows a figure that is not in figures: {', '.join(sorted(set(y['figures']) - set(ids)))}")
@@ -226,7 +226,7 @@ def read(raw):
                             "sound": {"room": _t(s.get("room"), 60), "inside_of": inside, "heart": h or ([72, 72] if inside else []), "event": _pick(s.get("event"), EVENTS, f"{at}: event", ""), "breath": breath,
                                       "music": _pick(s.get("music"), MUSIC, f"{at}: music", "bed"), "silence": _i(s.get("silence") or 0, 0, len(got), f"{at}: silence"), "hits": hits},
                             "question": _t(b.get("question"), 200), "because": _t(b.get("because"), 240), "carry": {"kind": _pick(c.get("kind"), CARRIES + ("",), f"{at}: carry", ""), "what": _t(c.get("what"), 120)}})
-    st["openings"] = [{"say": _t(x.get("say"), 300), "screen": _t(x.get("screen"), 60) if _words(x.get("screen")) <= SCREEN_WORDS else "", "picture": _t(x.get("picture"))}      # never a reason to refuse a story: without them its own beat 1 stands
+    st["openings"] = [{"say": _t(x.get("say"), 300), "screen": _t(x.get("screen"), 60) if _words(x.get("screen")) <= SCREEN_WORDS else "", "picture": _t(x.get("picture"), 800)}      # never a reason to refuse a story: without them its own beat 1 stands
                       for x in (raw.get("openings") if isinstance(raw.get("openings"), list) else []) if isinstance(x, dict) and _t(x.get("say")) and _t(x.get("picture"))][:OPENINGS]
     w = [" ".join(re.findall(r"[a-z0-9']+", x.lower())) for x in (raw.get("topic_words") if isinstance(raw.get("topic_words"), list) else []) if isinstance(x, str)]; w = [x for x in w if x]
     st["topic_words"] = w if TOPIC_WORDS[0] <= len(w) <= TOPIC_WORDS[1] else []
