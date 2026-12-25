@@ -1,4 +1,4 @@
-"""THE STORY ROAD, a film's cover: one picture, cut from the film or bought for it, that is understood as small as a phone shows it. No word is ever printed on it by code. See docs/CURRENT/SYSTEM.md."""
+"""THE STORY ROAD, a film's cover: one picture, cut from the film or bought for it, that is understood as small as a phone shows it. A story with the field "cover" gets one picture from it and its words set by code (board L107, set_words); else no word is printed by code. See docs/CURRENT/SYSTEM.md."""
 # A story's `thumb` (a paper of the desk's: data/story/first; the writer hands in shot and words) names the shot whose picture is used and the word that stands in it, and in the paper also:
 #   thing    the one thing that is huge on it
 #   crop     {"x", "y", "w"}: the middle of that thing's place and its width, in parts of the picture; "box": [left, top, right, bottom] says the same (a look's answer)
@@ -35,9 +35,30 @@ def _paper(st):
     while shots[k - 1].get("same"): k = shots[k - 1]["same"]
     return dict(own, words=t["words"], start=shots[k - 1])
 
+COVER_FRAME = ("The place is a real one everybody knows, clear to see behind them. The upper quarter is calm background with room for large letters. Nothing that counts stands in the lowest fifth or at the right edge.")
+TOP, ACROSS, LOW = 0.10, 0.78, 0.80      # the letters begin here, are no wider than this, and end above the lowest fifth (parts of the picture)
+CAP_110 = 9                              # the least height of a capital, in dots, when the cover is 110 dots wide
+WHITE, YELLOW = (255, 255, 255), (255, 225, 0)
+
+def said_words(words):
+    """How many words stand in it: a sign alone, as = , is none."""
+    return sum(any(c.isalnum() for c in w) for w in str(words or "").split())
+
+def _step(st):
+    """The cover of a story that says it in one sentence (field "cover": draw, words, figures; cell STORY_COVER_ON), or None."""
+    c = st.get("cover")
+    if not (isinstance(c, dict) and str(c.get("draw") or "").strip() and S("STORY_COVER_ON", bool)): return None
+    from whatifs import storyrun as STR
+    paper = _paper(st); ids = {f["id"] for f in st["figures"]}; words = " ".join(str(c.get("words") or "").split())
+    if not 0 < said_words(words) <= WORDS: words = str((st.get("thumb") or {}).get("words") or "")
+    k = ST.base(st, paper["shot"]) if paper else STR.cover_of(st)[0]
+    own = {"start": " ".join(str(c["draw"]).split()), "camera": "from the front, near", "figures": [f for f in c.get("figures") or [] if f in ids][:3], "place": "the one the first sentence names"}
+    return {"shot": k, "word": "", "words": words, "thing": "the one impossible thing", "area": WHOLE, "own": own, "frame": {"box": paper["box"]} if paper.get("box") else paper.get("crop") or WHOLE}
+
 def wanted(st):
     """What the cover is, or None when the story names none: {"shot", "word", "thing", "area", "own": its own picture order as a shot, or None}. A film that opens another way than its paper, or whose picture was told anew, has not got the
     paper's picture: the cover is then a picture of its own, in the paper's words."""
+    if new := _step(st): return new
     t = _paper(st)
     if not t: return None
     k = ST.base(st, t["shot"]); x = ST.shots(st)[k - 1]; ids = {f["id"] for f in st["figures"]}; was = t.get("start"); own = None
@@ -101,6 +122,32 @@ def small(im, a):
     p = cut(im, a); m = round(p.height * EDGE); return p.crop((0, m, p.width, p.height - m)).resize(SMALL).resize((3 * SMALL[0], 3 * SMALL[1]))
 
 
+# ------------------------------------------------------------------ the letters, set by code
+def _lines(words):
+    """The words on one row, and on two rows cut at each gap."""
+    w = words.split(); return [[words]] + [[" ".join(w[:i]), " ".join(w[i:])] for i in range(1, len(w))]
+
+def set_words(path, words):
+    """The words at the top of the cover's file, as large as they go: white, the last row yellow, a black edge. -> what is wrong ([] = they are set and pass: three words at the most, capitals that read when the cover is 110 dots wide,
+    the lowest fifth and the right edge left free); with a fault the file is not touched."""
+    from PIL import Image, ImageDraw
+    from whatifs.media import font
+    words = " ".join(str(words or "").split()).upper()
+    if not 0 < said_words(words) <= WORDS: return [f"the words are not one to {WORDS}"]
+    im = Image.open(path).convert("RGB"); W, H = im.size; d = ImageDraw.Draw(im); probe = font(200)
+    def fits(rows):
+        wide = max(d.textlength(r, font=probe) for r in rows); size = int(200 * min(ACROSS * W / (wide + 36), (0.30 if H > W else 0.55) * H / (len(rows) * 210), 0.32 * min(W, H) / 200)); return size, rows
+    size, rows = max(fits(r) for r in _lines(words)); f = font(max(8, size)); box = f.getbbox("H"); cap = box[3] - box[1]; edge = max(2, size * 9 // 100); step = cap + 2 * edge + size // 8
+    y = int(TOP * H); wide = max(d.textlength(r, font=f) for r in rows) + 2 * edge; low = y + step * len(rows)
+    bad = ([f"the letters are too small to read at 110 dots ({cap * 110 / W:.0f})"] if cap * 110 / W < CAP_110 else []) + (["the letters reach into the lowest fifth"] if low > LOW * H else []) + (["the letters reach the right edge"] if (W + wide) / 2 > 0.9 * W else [])
+    if bad: return bad
+    for i, row in enumerate(rows):
+        x = (W - d.textlength(row, font=f)) / 2; at = y - box[1] + i * step
+        d.text((x + edge, at + edge), row, font=f, fill=(0, 0, 0), stroke_width=edge, stroke_fill=(0, 0, 0))
+        d.text((x, at), row, font=f, fill=YELLOW if i == len(rows) - 1 else WHITE, stroke_width=edge, stroke_fill=(0, 0, 0))
+    im.save(path, "JPEG", quality=92); return []
+
+
 # ------------------------------------------------------------------ the one look (storypics.look asks it in its own call)
 def asked(st, k, im, n):
     """(the question about the cover, the small cover, which is picture n) when the cover is cut from the picture of shot k as it is drawn, else None."""
@@ -124,13 +171,15 @@ def _spelled(t, said):
 def _wrong(t, said):
     """What is wrong with a cover that was looked at, [] = it is good."""
     from whatifs import storypics as PICS
-    c = said["cover"]; return [f"{a}: {b}" for a, b in said["faults"] if a in PICS.HARD or a == "text"] + ([] if _spelled(t, said) else [f"the word is not {t['word']}"]) + [w for k, w in (("clear", "not understood so small"), ("huge", "its one thing is not large"), ("whole", "its one thing is cut off")) if not c[k]]
+    c = said["cover"]; asks = (("clear", "not understood so small"), ("huge", "its one thing is not large"), ("whole", "its one thing is cut off"))
+    if "words" in t: asks = asks[:1]      # a scene with two faces is not one huge thing
+    return [f"{a}: {b}" for a, b in said["faults"] if a in PICS.HARD or a == "text"] + ([] if _spelled(t, said) else [f"the word is not {t['word']}"]) + [w for k, w in asks if not c[k]]
 
 def _nearer(t, said):
     """The place the look saw the one thing at, when a new cut of the same picture can mend what is wrong with it; else None."""
     from whatifs import storypics as PICS
     c = said["cover"]
-    if not c["box"] or PICS.hard(said) or any(a == "text" for a, _b in said["faults"]) or (c["whole"] and c["huge"]) or not (_spelled(t, said) or not c["whole"]): return None
+    if "words" in t or not c["box"] or PICS.hard(said) or any(a == "text" for a, _b in said["faults"]) or (c["whole"] and c["huge"]) or not (_spelled(t, said) or not c["whole"]): return None
     x0, y0, x1, y1 = c["box"]; m = 0.03; mid = (x0 + x1) / 2; half = max((x1 - x0) / 2 + m, CLOSEST / 2); a = {"box": [max(0.0, mid - half), max(0.0, y0 - m), min(1.0, mid + half), min(1.0, y1 + m)]}
     size = (900, 1600); return a if max(abs(p - q) for p, q in zip(window(size, a), window(size, t["area"]))) > 45 else None
 
@@ -142,8 +191,8 @@ def _alone(st, t, own=None, a=None):
     """The story as one shot, the cover's picture: every word, sheet and look of the film's pictures serves it as it is."""
     x = own or _of(st, ST.shots(st)[t["shot"] - 1]); place = [p for p in st["places"] if p["id"] != "COVER"] + [{"id": "COVER", "words": x["place"]}]
     shot = {"seconds": 2.0, "end": "", "act": "", "hero": True, **x, "place": "COVER"}
-    if own: shot["start"] = f"{str(x['start']).strip()} {FRAME}"
-    return dict(st, places=place, beats=[dict(st["beats"][0], shots=[shot], lines=[])], thumb={"shot": 1, "words": t["word"], "thing": t["thing"], **({"box": a["box"]} if a and a.get("box") else {"crop": a or WHOLE})})
+    if own: shot["start"] = f"{str(x['start']).strip()} {COVER_FRAME if 'words' in t else FRAME}"
+    return dict({k: v for k, v in st.items() if k != "cover"}, places=place, beats=[dict(st["beats"][0], shots=[shot], lines=[])], thumb={"shot": 1, "words": t["word"], "thing": t["thing"], **({"box": a["box"]} if a and a.get("box") else {"crop": a or WHOLE})})
 
 def _may(ep):
     """The film's own ceiling, the month, his pause and the job's time, asked before each picture of a cover. Raises _No."""
@@ -184,7 +233,10 @@ def finish(st, ep, wd, now):
     if not t: return now, None
     film = lambda k: os.path.join(wd, f"f{k - 1}.png"); said = page = None; pic, a, why, bought = "", t["area"], [], 0
     def note(status): log(f"Short {ep}: its cover: {status}{' (' + '; '.join(why)[:200] + ')' if why else ''}; {bought} pictures bought for it", "INFO" if status == "good" else "WARN", ep, public=f"Short {ep}: its cover: {status}; {bought} pictures bought for it"); return {"status": status, "why": "; ".join(why)[:300], "answer": said and said["cover"], "bought": bought}
-    def done(p, where, status): return SH.cover(cropped(p, where, wd), "", os.path.join(wd, "cover.jpg")), note(status)
+    def done(p, where, status):
+        out = SH.cover(cropped(p, where, wd), "", os.path.join(wd, "cover.jpg"))
+        if "words" in t: why.extend(set_words(out, t["words"]))
+        return out, note(status)
     try:
         if t["own"]:
             pic, page = _draw(_alone(st, t, t["own"]), ep, wd); bought += bool(pic); said = _look(pic, _alone(st, t, t["own"]), page, ep) if pic else None
@@ -202,5 +254,6 @@ def finish(st, ep, wd, now):
         why.append("second try: " + ", ".join(bad))
     except _No as e: why.append(str(e))
     except Exception as e: why.append(f"it broke off ({type(e).__name__}: {scrub(e)[:120]})")
+    if "words" in t: return done(film(t["shot"]), t["frame"], "the film's frame with the words")
     k = next((k for k in [1, *ST.pictures(st)] if not t["word"] or t["word"].lower() not in ST.shots(st)[k - 1]["start"].lower()), 1)
     return done(film(k), None, "the film's first picture")
