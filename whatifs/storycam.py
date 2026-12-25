@@ -14,7 +14,7 @@ HEAVY = re.compile(r"^(?:thud(?!_soft)|table_bang|.*_slam|.*crash|.*_break|(?!ic
 SHARP = re.compile(r"^(?:splash|splat|plop|.*snap|.*crack|.*squeak|.*rip$|.*tear$|dive|balloon|ball_bounce|.*_drop$|.*roar|.*scream|car_brake|bus_brakes|firework|clap_one|bite|camera_shutter|wing_flap|birds_take_off|cloth_flap|squeak_up|icecream_fall)")
 FACE = re.compile(r"^(?:gasp|shriek|gulp|sneeze|.*laugh|.*giggle|grunt|yawn|crowd_gasp)")
 JOLTS, APART_S = 3, 2.5            # so many jolts in a film at most, and so far from one another
-PUSH, TRAVEL = (1.08, 1.24), 0.17  # how near a push goes, at least and at most; a clip whose own camera takes the picture so far (of its width) gets none: measured 25 Dec on 32 shots, those that stand 0 to 0.14, those that travel 0.19 to 1.07
+PUSH, FEW, TRAVEL = (1.08, 1.24), 1.12, 0.17      # how near a push goes, at least and at most, and at most with a figure in it; a clip whose own camera takes the picture so far (of its width) gets none: measured 25 Dec on 32 shots, those that stand 0 to 0.14, those that travel 0.19 to 1.07
 CREEP = 0.045                      # ... and so much nearer it creeps in a second before the push, to make room for it, and after it
 IN_S, CLOSE = 0.18, 0.38           # the way in; a head that fills so much of the height is near enough
 EDGE, HAIR = 0.02, 0.35            # so much room stays round a head; so much of a face its hair stands above it
@@ -128,16 +128,16 @@ def aimed(at, faces, deed, most):
 
 def way(why, moved, faces, secs, base=None, named=0, calm=False):
     """The camera of one shot: (keys as storylayer reads them, [seconds of a jolt]). why = its causes, moved = moves() of it in its own seconds, faces = a function of (from, to), base = the way its paper names, named = how many figures it names,
-    calm = only a blow moves it: it opens the film, whose first picture was chosen as it is, the two shots before it were pushed already, or its own camera travels. The deed first: the sharp sound, or the strongest movement of the shot when any sound stands on it; then a person's own sound. A blow only shakes the picture: a push made the fall before it small (the bed, SNORE). A figure whose face is not found may be cut: no push."""
+    calm = only a blow moves it: it opens the film, whose first picture was chosen as it is, the two shots before it were pushed already, or its own camera travels. The deed first: the sharp sound, or the strongest movement of the shot when any sound stands on it; then a person's own sound. A blow only shakes the picture: a push made the fall before it small (the bed, SNORE). Where none of its figures is found by a face, nobody knows what the push would cut: none."""
     from whatifs import storylayer as LAY
     jolts = [t for t, w in why if w == "jolt"]; keys = list(base or [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}]); top = max(moved, key=lambda m: m[1], default=(0.0, 0.0, None)); mid = lambda q: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]
     what, t = next(((w, a) for w in ("deed", "face") for a, w_ in why if w_ == w), ("", 0.0))
     if not what and top[1] >= 1.0 and any(abs(a - top[0]) <= 0.35 for a, w in why if w != "jolt"): what, t = "deed", top[0]
     if calm or not what or t < 0.12 or secs - t < 0.45: return keys, jolts
     fs = faces(max(0.0, t - 0.1), min(secs, t + 0.3)); big = max(fs, key=lambda f: (f[2] - f[0]) * (f[3] - f[1]), default=None)
-    if len(fs) < named or big and big[3] - big[1] >= CLOSE: return keys, jolts
+    if named and not fs or big and big[3] - big[1] >= CLOSE: return keys, jolts
     near = [b for a, p, b in moved if b and p >= NONE and t - 0.1 <= a <= t + 1.0]; deed = tuple(f(b[i] for b in near) for i, f in enumerate((min, min, max, max))) if near else None; now = max((m for m in moved if m[2] and abs(m[0] - t) <= 0.25), key=lambda m: m[1], default=None)
-    to = mid(big) if what == "face" and big else mid(now[2]) if now else mid(big) if big else None; got = aimed(to, fs, deed, PUSH[1]) if to else None
+    to = mid(big) if what == "face" and big else mid(now[2]) if now else mid(big) if big else None; got = aimed(to, fs, deed, FEW if named else PUSH[1]) if to else None
     if not got: return keys, jolts
     was = LAY._now(keys, t); on = was["zoom"] if base else 1 + min(CREEP * t, (got["zoom"] - 1) / 3); u = 0.0 if base else (on - 1) / (got["zoom"] - 1)      # the wind-up: it leans towards the place before it goes there
     keys = [k for k in keys if k["t"] < t - 1e-6] + [{"t": round(t, 3), "at": [round(p + (q - p) * u, 4) for p, q in zip(was["at"], got["at"])], "zoom": round(on, 4), "how": "even"}, {"t": round(t + IN_S, 3), **got, "how": "over"}]
@@ -153,28 +153,32 @@ def jolt(t, at):
     return x, y
 
 def _write(clip, keys, jolts, slow, out):
-    """The clip once more under this camera, as long and with as many pictures as it was; slow = how much slower the film plays it, the keys are the shot's own seconds."""
+    """The clip once more under this camera, as long and with as many pictures as it was; a blow throws it a little nearer too, which is the room it shakes in, and it goes back to its own size at once; slow = how much slower the film plays it, the keys are the shot's own seconds."""
     import cv2
     from whatifs import storylayer as LAY
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; p = LAY.pipe(out, fps); i = 0
     try:
         while (r := cap.read())[0]:
-            t = i / fps * slow; v = LAY._now(keys, t); x, y = jolt(t, jolts); z = max(1.045, v["zoom"]) if jolts else v["zoom"]; i += 1; at = [min(max(c, 0.5 / z), 1 - 0.5 / z) + d for c, d in zip(v["at"], (x, y))]
+            t = i / fps * slow; v = LAY._now(keys, t); x, y = jolt(t, jolts); z = max(v["zoom"], 1 + 0.045 * max((math.exp((a - t) / 0.17) for a in jolts if t >= a), default=0.0)); i += 1; at = [min(max(c, 0.5 / z), 1 - 0.5 / z) + d for c, d in zip(v["at"], (x, y))]
             p.stdin.write(LAY.frame({"view": [{"t": 0.0, "at": at, "zoom": z}], "pieces": []}, r[1], 0.0).tobytes())
     finally: cap.release(); p.stdin.close(); bad = p.wait()
     if bad or not i: raise RuntimeError("the shot could not be written")
     return out
 
 def over(st, pl, clips, hits, wd, ep=None):
-    """The film's shots under this camera, as files beside the bare ones, in their order; a shot nothing calls the camera to is its bare clip. Never a reason to stop a film."""
-    from whatifs import storyshort as ST, storytake as TK
+    """The film's shots under this camera, as files beside the bare ones, in their order; a shot nothing calls the camera to is its bare clip. The way of each stays with
+    the plan of the shots ("cam"): the same clip, as long as it was, gets the same camera when only the film's sound is made anew. Never a reason to stop a film."""
+    from whatifs import storypics as PICS, storyshort as ST, storytake as TK
     out, xs, did, near = list(clips), ST.shots(st), [], set(); why, clip_ = causes(st, pl, hits), set(ST.filmed(st))
     for k, c in enumerate(clips, 1):
         if k not in why: continue
         try:
             s = pl["shots"][k - 1]; secs = float(s["end"]) - float(s["start"]); slow = float(s.get("slow") or 1.0); base = TK.moves(xs[k - 1]["move"], {"at": [0.5, 0.5], "zoom": 1.0}, secs) if k in clip_ and xs[k - 1].get("move") else None
-            if not why[k] and not base: continue
-            keys, jolts = way(why[k], [(t * slow, p, b) for t, p, b in moves(c) if t * slow <= secs], lambda a, b: _faces(c, a / slow, b / slow), secs, base, len(xs[k - 1]["figures"]), k == 1 or {k - 1, k - 2} <= near or travels(c) > TRAVEL)
+            of, had = [PICS._print(c), round(secs, 2)], s.get("cam") or {}
+            if had.get("of") == of: keys, jolts = had["keys"], had["jolts"]
+            elif not why[k] and not base: keys, jolts = [], []
+            else: keys, jolts = way(why[k], [(t * slow, p, b) for t, p, b in moves(c) if t * slow <= secs], lambda a, b: _faces(c, a / slow, b / slow), secs, base, len(xs[k - 1]["figures"]), k == 1 or {k - 1, k - 2} <= near or travels(c) > TRAVEL)
+            s["cam"] = {"of": of, "keys": keys, "jolts": jolts}
             if any(q.get("how") == "over" for q in keys): near.add(k)
             if len(keys) > 1 or jolts: out[k - 1] = _write(c, keys, jolts, slow, os.path.join(wd, f"cam{k - 1}.mp4")); did.append(k)
         except Exception as e: log(f"shot {k} keeps the camera it was made with ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)

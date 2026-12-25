@@ -302,7 +302,7 @@ def test_the_morning_says_in_one_sentence_that_a_film_was_held_and_how_it_goes_o
     monkeypatch.setattr(M, "paused", lambda: True); assert line(12) == ["One film was held back by its checks. It goes on when you resume."]; monkeypatch.setattr(M, "paused", lambda: False)
     monkeypatch.setattr(ST, "FIRST_TRIES", 1); assert line(12) == ["One film was held back by its checks and is tried again next."]      # a fault of the machine or the seller uses up no try of the story
     core.store().update("Specials", "id", r["id"], {"status": "HELD (held: picture 3: the shoe has two left feet)"}); assert line(12) == ["One film was held back by its checks, and another is made in its place."]      # this story is passed over
-    monkeypatch.setattr(SP, "make", was); assert go(now=NOW + H(6))["ok"]; assert line(12) == ["One film was held back by its checks, and another was made in its place."]
+    monkeypatch.setattr(STR, "STANDS_MOST", 101.0); monkeypatch.setattr(SP, "make", was); assert go(now=NOW + H(6))["ok"]; assert line(12) == ["One film was held back by its checks, and another was made in its place."]      # its stand-in clips are pictures that only the camera moves
 
 def test_a_finished_film_its_own_checks_or_the_judge_kept_is_said_too_and_what_waits_or_he_stopped_is_not(road):
     from whatifs import digests as DG, publicdoor as DOOR

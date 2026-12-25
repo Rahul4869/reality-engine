@@ -101,8 +101,8 @@ def test_a_line_begins_on_its_shot_and_words_that_need_longer_get_the_time():
     st = first(); b = st["beats"][0]; b["shots"] = [dict(b["shots"][0], seconds=2.0), dict(b["shots"][0], seconds=3.0)]; b["sound"]["silence"] = 0; st["beats"] = [b]
     at, clock, total = SV.lay(st, [(1, "NARRATOR", 1.0), (1, "SHE", 1.0)]); assert total == 5.0 and at == {0: SV.FIRST_S, 1: 2.0 + SV.FIRST_S}
     at, clock, total = SV.lay(st, [(1, "NARRATOR", 4.0), (1, "SHE", 3.0)]); assert at[1] == pytest.approx(4.0 + SV.FIRST_S + SV.OTHER_S) and total >= at[1] + 3.0
-    a, b = (c["end"] - c["start"] for c in clock); assert b / a == pytest.approx(1.5, abs=0.03)
-    at, clock, total = SV.lay(st, [(1, "NARRATOR", 1.0), (1, "SHE", 4.0)]); assert at[1] == pytest.approx(1.0 + SV.FIRST_S + SV.OTHER_S) and total < 5.6      # no room to wait for its shot: it follows at once, and the beat grows by no more than its words need
+    a, b = (c["end"] - c["start"] for c in clock); assert a == pytest.approx(4.0 + SV.FIRST_S, abs=0.05) and 3.0 <= b < 3.7      # each shot is as long as its own words need: the second keeps its line (25 Dec, L24)
+    at, clock, total = SV.lay(st, [(1, "NARRATOR", 1.0), (1, "SHE", 4.0)]); assert at[1] == pytest.approx(2.0 + SV.FIRST_S) and total < 6.3      # a line longer than its own shot stays on it, and that shot alone grows, by no more than its words need
 
 def test_a_film_that_runs_long_gives_up_wordless_time_and_then_its_spare_line(seller, tmp_path, monkeypatch):
     st = next(x for x in ST.first_list() if any(l.get("spare") for b in x["beats"] for l in b["lines"])); full = SV.speak(st, "SHV5", str(tmp_path)); spare = [i for i, l in enumerate(ST.spoken(st)) if l.get("spare")]
