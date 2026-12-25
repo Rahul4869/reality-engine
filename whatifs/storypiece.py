@@ -26,6 +26,9 @@ _SPOILS = {
     "magenta": ((3, r"\b(?:red|pink|purple|magenta|fuchsia|violet|crimson|scarlet|lilac|plum|rosy?|roses|burgundy|maroon|ruby|raspberr\w*|cherr\w+|strawberr\w+|lipstick|blush\w*|hearts?|lips|tongue|roar\w*|rage|raging|furious)\b"), (1, r"\b(?:black curls|(?:grey|white|silver) (?:hair|curls)|fur|glasses)\b")),
 }
 
+def _aloud(t):
+    from whatifs import core
+    core.log(t, "WARN")
 def _text(v, n=600): return _own_design(" ".join(str(v or "").replace('"', "'").split())[:n])
 
 # NOBODY ELSE'S FIGURE. 25 Dec 2026: the boss in a white shirt and tie, his whole face bright red with rage, was declined by Google's maker ("interests of third-party content providers"): as drawn by those words he is a studio's well-known figure
@@ -42,8 +45,11 @@ def _fig(st, i): return next((f for f in st["figures"] if f["id"] == i), None)
 
 def ground(words):
     """The colour of the flat ground for a drawing of these words: the one that spoils least of it. Red, pink and purple never stand on magenta, green never on green, blue never on blue, as long as one ground is left that is free of it."""
-    w = _text(words, 6000).lower(); cost = {g: sum(n for n, rx in rules if re.search(rx, w)) for g, rules in _SPOILS.items()}
-    return min(GROUNDS, key=lambda g: (cost[g], list(GROUNDS).index(g)))
+    cost = _spoilt(words); return min(GROUNDS, key=lambda g: (cost[g], list(GROUNDS).index(g)))
+def _spoilt(words): w = _text(words, 6000).lower(); return {g: sum(n for n, rx in rules if re.search(rx, w)) for g, rules in _SPOILS.items()}
+def _other(order):
+    """The next best ground, for a picture whose ground lay in the figure; the same one when every other would spoil it for certain (3)."""
+    cost = _spoilt(" ".join((order.get("said") or {}).values())); free = [g for g in GROUNDS if g != order["ground"] and cost[g] < 3]; return min(free, key=lambda g: (cost[g], list(GROUNDS).index(g))) if free else order["ground"]
 
 
 # ------------------------------------------------------------------ the words of a body
@@ -221,6 +227,7 @@ def paper(st):
     os_ = orders(st); d = [o for o in os_ if o["kind"] != "place"]; there = {i for o in d for i in o["ids"]}; out = [i for i in _all(st)[0] if i not in there]; n = len(d)
     return {"orders": n, "places": len(os_) - n, "left_out": out, "say": "" if n <= AIM and not out else f"this film needs {n} drawings and {len(os_) - n} places, more than the {AIM} aimed at" + (f"; no room for {', '.join(out)}" if out else "")}
 
+_TOLD = set()
 def orders(st):
     """What is to be drawn for the shots that carry a stage: at most MOST orders and the empty places. The figures first, then their twins, the small things together on as few pictures as their size allows. An order that found no room is left out,
     a twin before a figure: then the first drawing stays."""
@@ -254,6 +261,9 @@ def orders(st):
     out = _room(st, out, got); places = {}
     for k, x in enumerate(_shots(st), 1):
         if x.get("stage"): places.setdefault((x["place"], x.get("light") or "", bool(re.search(r"\b(?:from (?:straight )?above|overhead|bird)", x["camera"] + " " + x["start"], re.I))), []).append(k)
+    lost = [i for i in got if i not in {j for o in out for j in o["ids"]}]; far = [k for ks in list(places.values())[PLACES:] for k in ks]
+    if (lost or far) and (key := (str(st.get("id")), *lost, *far)) not in _TOLD:      # once, and aloud: nobody would miss them before the film is seen
+        _TOLD.add(key); _aloud(f"the loose pieces of {st.get('id')} need more than {MOST} drawings or {PLACES} places: " + "; ".join(t for t in (f"never drawn: {', '.join(lost)}" if lost else "", f"no place for the shots {', '.join(map(str, far))}" if far else "") if t))
     return out + [{"id": f"PLACE_{ks[0]}", "shots": ks, "kind": "place", "ids": [f"PLACE_{ks[0]}"], "words": _place(st, ks), "refs": [], "ground": "", "cells": cells(1), "open": {}, "said": {}} for ks in list(places.values())[:PLACES]]
 
 
@@ -262,26 +272,42 @@ _LIKE = ((re.compile(r"\b(?:completely |all )?bald(?: on top| head)?\b", re.I), 
 
 _BY_REF = re.compile(r"Exactly as(?: they stand)? in the reference pictures?: same face, same hair, same clothes, same colours\. ?")
 
+def _who(st, o): return {w for p in _pieces(st, o["ids"]) for w in _whos(p)}
+def _no(why):
+    from whatifs import samplekinds as SK
+    return not isinstance(why, (list, tuple)) and (type(why).__name__ == "Declined" or SK.declined(str(why)))
+
+def refused(st, order, why, had=()):
+    """The maker drew this figure once and declined its second picture: then it is the figure that is refused, and no words mend that. {"figure", "say", "skip": the ids of the orders of this figure alone that are not to be bought any more}, or None: it
+    is the picture (the first of this figure, or two are there already), or no refusal at all. had = as in again(), which gives no second order in this case."""
+    who = _who(st, order); here = lambda o: bool({o["id"], *o["ids"]} & set(had))
+    if not _no(why) or len(who) != 1: return None
+    mine = [o for o in orders(st) if o["kind"] != "place" and _who(st, o) == who]; there = [o for o in mine if o["id"] != order["id"] and here(o)]
+    if len(there) != 1: return None
+    i = next(iter(who)); return {"figure": i, "say": f"this figure is refused, not this picture: {i} was drawn once ({there[0]['id']}) and declined at the second picture ({order['id']}); nothing more is ordered of {i}, the film needs another figure in this part or does with what is there",
+                                 "skip": [o["id"] for o in mine if o["id"] == order["id"] or not here(o)]}
+
 def again(st, order, why, had=()):
     """The one second order for a picture that failed, or None: then the road goes on without it (a twin: the first drawing stays; a figure: cut from its own kept sheet by storymask; a small thing: the shot does without it). why = the maker's own
     refusal (sellers.Declined, samplekinds.declined) or the faults that check and look found. had = the ids of the orders, or of their pieces, whose pictures are there already. A figure
     of the kept cast (data/story/cast) stays recognisable in it; only one who was made up for this film may get another head, and not when another picture of him stands in the film."""
-    from whatifs import samplekinds as SK
     if order.get("second"): return None
     there_ = lambda o: bool({o["id"], *o["ids"]} & set(had))
-    faults = why if isinstance(why, (list, tuple)) else None; words = order["words"]
+    faults = why if isinstance(why, (list, tuple)) else None; words, _g0 = order["words"], order["ground"]
     if faults is not None:
         say = " ".join(dict.fromkeys(_stop(_text(f.get("say"), 160)) for f in faults if f.get("say")))
-        return dict(order, second=True, words=f"MIND THIS ABOVE ALL, the last try had this fault: {say} {words}") if say else None
-    if not (type(why).__name__ == "Declined" or SK.declined(str(why))): return dict(order, second=True)      # the seller was out, not unwilling: the same order once more
-    if order["kind"] == "twin": return None      # it would be declined with its first drawing beside it once more
+        if not say: return None
+        if order["ground"] and any(f.get("kind") == "ground_seen" for f in faults) and (g := _other(order)) != order["ground"]:      # the same ground would lie in the figure once more
+            order = dict(order, ground=g); words = words.replace(_ground_words(_g0), _ground_words(g)); say = " ".join(dict.fromkeys([_stop(_text(f.get("say"), 160)) for f in faults if f.get("say") and f.get("kind") != "ground_seen"] + [f"the colour of the ground lay in the figure; the ground is pure {g} now."]))
+        return dict(order, second=True, words=_fit(f"MIND THIS ABOVE ALL, the last try had this fault: {say} {words}"))
+    if not _no(why): return dict(order, second=True)      # the seller was out, not unwilling: the same order once more
+    if order["kind"] == "twin" or refused(st, order, why, had): return None      # it would be declined with its first drawing beside it once more
     from whatifs import storyshort as ST
-    kept = {c["id"] for c in ST.cast()}; who = {w for p in _pieces(st, order["ids"]) for w in _whos(p)}; ours = who & kept; there = next((o["id"] for o in orders(st) if ours and there_(o) and o["id"] != order["id"] and o["kind"] != "twin" and {w for p in _pieces(st, o["ids"]) for w in _whos(p)} == who), None)
+    kept = {c["id"] for c in ST.cast()}; who = _who(st, order); ours = who & kept; there = next((o["id"] for o in orders(st) if who and there_(o) and o["id"] != order["id"] and o["kind"] != "twin" and _who(st, o) == who), None)
     words = words.replace(STYLE, STYLE_PLAIN); refs = [f"piece:{there}"] if there else [r for r in order["refs"] if not r.startswith("sheet:")]
     if not refs: words = _BY_REF.sub("", words)
-    if ours or not who: return dict(order, second=True, refs=refs, words=words)      # a figure of the kept cast stays himself: his own words in full, and beside them a picture our maker drew of him already, if there is one
-    face = any(rx.search(words) and w.search(words) for rx, w, _n in _LIKE)
-    if face and any(set(o["refs"]) & set(order["refs"]) for o in orders(st) if o["id"] != order["id"] and there_(o)): return None
+    stands = there or any(set(o["refs"]) & set(order["refs"]) for o in orders(st) if o["id"] != order["id"] and there_(o))
+    if ours or not who or stands: return dict(order, second=True, refs=refs, words=words)      # a figure of the kept cast, and one of whom another picture stands in the film, stays himself: his own words in full, and beside them a picture our maker drew of him already, if there is one
     for rx, with_, new in _LIKE: words = rx.sub(new, words) if with_.search(words) else words
     return dict(order, second=True, refs=refs, words="A new figure of our own invention who looks like nobody known from any film, book or game. " + words)
 
@@ -366,7 +392,7 @@ def cut(path, order, outdir):
     im = cv2.imread(path)
     if im is None: return {}
     os.makedirs(outdir, exist_ok=True); H, W = im.shape[:2]; ids = order["ids"]; n = len(ids); g, even, right = CUT.ground_of(im, order["ground"]); rgba = CUT.matte(im, order["ground"], g); lab, found = CUT.parts(rgba[:, :, 3], n); rgba[:, :, 3][lab == 0] = 0; size = {k: int(((lab == k) & (rgba[:, :, 3] > 128)).sum()) for k in range(1, found + 1)}
-    note = {"raw": os.path.abspath(path), "size": [W, H], "ground": [round(float(v)) for v in g], "even": round(even, 3), "right": right, "found": found, "wanted": n, "mark": mark, "base": base, "alone": n == 1}; out = {}; lay = None
+    note = {"raw": os.path.abspath(path), "size": [W, H], "ground": [round(float(v)) for v in g], "even": round(even, 3), "right": right, "found": found, "wanted": n, "mark": mark, "base": base, "alone": n == 1}; out = {}; home = {}; lay = None
     if n == 1:      # whatever is on the picture belongs to it; a second one nearly as large is a fault, said by check
         note["second"] = round(sorted(size.values())[-2] / max(size.values()), 3) if found > 1 else 0.0; lab = np.uint8(lab > 0); who = {ids[0]: 1} if found else {}
         if of and first and found:
@@ -377,14 +403,14 @@ def cut(path, order, outdir):
             both = (rgba[:, :, 3] > 200) & (whole[:, :, 3] > 200); note["new"] = round(float((np.abs(rgba[:, :, :3] - whole[:, :, :3]).mean(2)[both] > 22).mean()) if both.any() else 1.0, 4); note["alike"] = round(float(both.sum() / max(1, ((rgba[:, :, 3] > 200) | (whole[:, :, 3] > 200)).sum())), 3); lab = np.uint8(rgba[:, :, 3] > 2)
     else:
         big = sorted(size, key=lambda k: -size[k])[:n]; mid = {k: (lambda ys, xs: (float(xs.mean()) / W, float(ys.mean()) / H))(*np.where((lab == k) & (rgba[:, :, 3] > 128))) for k in big}; c = [((q[0] + q[2]) / 2, (q[1] + q[3]) / 2) for q in order["cells"]]
-        best = min(itertools.permutations(range(n), len(big)), key=lambda per: sum((mid[k][0] - c[j][0]) ** 2 * (H > W and n == 4) + (mid[k][1] - c[j][1]) ** 2 for k, j in zip(big, per))) if big else (); who = {ids[j]: k for k, j in zip(big, best)}
+        best = min(itertools.permutations(range(n), len(big)), key=lambda per: sum((mid[k][0] - c[j][0]) ** 2 * (H > W and n == 4) + (mid[k][1] - c[j][1]) ** 2 for k, j in zip(big, per))) if big else (); who = {ids[j]: k for k, j in zip(big, best)}; home = {ids[j]: bool(q[0] - ASTRAY <= mid[k][0] <= q[2] + ASTRAY and q[1] - ASTRAY <= mid[k][1] <= q[3] + ASTRAY) for k, j in zip(big, best) for q in [order["cells"][j]]}
     for i in ids:
         if i not in who: continue
         on = (lab == who[i]) & (rgba[:, :, 3] > 2); ys, xs = np.where(on)
         if not len(ys): continue
         x0, y0, x1, y1 = int(xs.min()), int(ys.min()), int(xs.max()) + 1, int(ys.max()) + 1; one = rgba[y0:y1, x0:x1].copy(); one[:, :, 3] *= on[y0:y1, x0:x1]; hard = (one[:, :, 3] > 128); e = max(2, W // 400); run = lambda v: float(v.any(axis=0).sum() if v.shape[0] <= e else v.any(axis=1).sum())
         full = np.zeros((H, W), bool); full[y0:y1, x0:x1] = hard; edges = [s for s, v, most in (("top", full[:e], W), ("bottom", full[-e:], W), ("left", full[:, :e], H), ("right", full[:, -e:], H)) if run(v) > 0.012 * most]
-        out[i] = _keep(_file(outdir, i), one, {**note, "at": [x0, y0, x1, y1], "on": [0, 0], "own": [0.0, 0.0, 1.0, 1.0], "share": round(float(hard.sum()) / (H * W), 4), "edges": edges, "shine": round(CUT.shine(one, order["ground"]), 5), **({"of": of} if of else {})})
+        out[i] = _keep(_file(outdir, i), one, {**note, "at": [x0, y0, x1, y1], "on": [0, 0], "own": [0.0, 0.0, 1.0, 1.0], "share": round(float(hard.sum()) / (H * W), 4), "edges": edges, "shine": round(CUT.shine(one, order["ground"]), 5), **({"of": of} if of else {}), **({"home": home[i]} if i in home else {})})
     if of and of not in out and out:
         kin = [f[:-5] for f in sorted(os.listdir(outdir)) if f.endswith(".json") and told(os.path.join(outdir, f[:-5] + ".png")).get("of") == of]; _same_canvas(outdir, of, kin)
     for b in dict.fromkeys((order.get("kin") or {}).values()): _one_scale(outdir, [i for i in [b] + [j for j, o in order["kin"].items() if o == b] if i in out])
@@ -395,6 +421,8 @@ def cut(path, order, outdir):
 LEAST = {1: 0.06, 2: 0.02, 3: 0.012, 4: 0.008}      # the least share of the picture for a piece that shares it with so many: under it, it was drawn as a speck
 RIVAL = 0.22                    # a second thing on a picture of one, at least so large beside the first: it was drawn twice, or a stranger stands there
 SHINE, EVEN = 0.004, 0.80       # so much of the piece still has the ground's color; so little of the edge has it: no flat ground
+ASTRAY = 0.06                   # so far outside its own part of the picture (shares) a piece's middle may lie; past it, it is a bit of its neighbour or bears another's name. The nine sheets drawn on 25 Dec 2026: every middle inside its part
+LAID = 0.99                     # a twin that could not be laid on its first drawing must cover it so well: measured on five figures, less means that it lies off by a five-hundredth of the picture's height, and jumps
 SAME, NEW = 0.62, 0.0015        # a twin that covers less of its first drawing is another picture; one in which less is new says nothing new
 
 def _fault(order, i, kind, say): return {"shot": (order.get("shots") or [0])[0], "piece": i, "kind": kind, "second": 0.0, "say": say}
@@ -413,8 +441,10 @@ def check(order, files):
         if t.get("share", 1) < LEAST[min(4, n)]: say(i, "too_small", f"{i} was drawn far too small: it fills its part of the picture")
         if not t.get("right", True) or t.get("even", 1) < EVEN: say(i, "ground_seen", f"the ground was not one flat pure {order['ground']} up to every edge")
         elif t.get("shine", 0) > SHINE: say(i, "ground_seen", f"the {order['ground']} of the ground lay on {i} itself: no {order['ground']} light and no {order['ground']} part on it")
+        if t.get("home") is False: say(i, "not_understood", f"{i} was not in its own part of the picture: each thing whole, alone and in its own part, with a wide gap to the next")
         if t.get("of") and "alike" in t:
             if t["alike"] < SAME: say(i, "not_understood", f"{i} was drawn as another picture: the same figure in the same place and the same size, only what is named is new")
+            elif "moved" in t and t["moved"] is None and t["alike"] < LAID: say(i, "not_understood", f"{i} could not be laid on its first drawing: the same figure in the same place, of the same size, dot for dot, only what is named is new")
             elif t.get("new", 1) < NEW: say(i, "not_understood", f"nothing was new in {i}: {(order.get('said') or {}).get(i, '')[:120]}")
     if n > 1 and out == [] and files and (t := told(next(iter(files.values())))).get("found", n) > n: say(order["ids"][0], "doubled", f"there were {t['found']} things on the picture, not {n}: exactly {n} and nothing else")
     return out
@@ -435,6 +465,10 @@ For EACH number answer:
 "say": for every false one short line: what is wrong and where; else "".
 "boxes": where in the WHOLE picture these are, as [top, left, bottom, right] in thousandths of the whole picture's height and width: "nose", "mouth", "left_hand" and "right_hand" (the hand on the LEFT and the hand on the RIGHT side as you see the drawing), "foot" (the lowest foot, or the lowest point it stands on), "face" (from the hairline to the chin). Leave out what is not seen or what a thing does not have.
 Answer: {{"pieces": [{{"n": 1, "belongs": true, "one_body": true, "whole": true, "shows": true, "say": "", "boxes": {{"nose": [0, 0, 0, 0]}}}}]}}"""
+
+ASKED = (("belongs", "wrong_owner"), ("one_body", "doubled"), ("whole", "cut_off"), ("shows", "not_understood"))
+def _list_of(r, key): v = r.get(key) if isinstance(r, dict) else None; return [x for x in v if isinstance(x, dict)] if isinstance(v, list) else None      # None = that was no answer
+def _unseen(what): _aloud(f"NOT LOOKED AT: {what}: the eye was asked twice and gave no answer; only code has checked it")
 
 def _b64(im, q=90):
     import base64, cv2
@@ -470,20 +504,25 @@ def _sense(got):
     return got
 
 def look(files, orders, ask):
-    """(boxes, [fault]) of up to eight cut pieces from ONE question (more pieces: one question for every eight). files = {piece: its cut file}. A fault counts only when the eye says what it is; no answer is no fault and no box. The eye never holds a film."""
+    """(boxes, [fault]) of up to eight cut pieces from ONE question (more pieces: one question for every eight). files = {piece: its cut file}. A fault counts only when the eye says what it is. An empty answer is no yes:
+    what had none is asked about once more, and then it counts as not looked at (no box, no fault) and is said aloud. The eye never holds a film."""
     boxes, faults = {}, []; of = {i: o for o in orders for i in o["ids"] if o["kind"] != "place"}; ids = [i for i in of if files.get(i) and os.path.exists(files[i])]
-    for a in range(0, len(ids), A_LOOK):
-        some = ids[a:a + A_LOOK]; page, at = _spread([files[i] for i in some]); size = page.shape[1], page.shape[0]
+    def once(some):
+        """One question about these; those that had no answer."""
+        page, at = _spread([files[i] for i in some]); size = page.shape[1], page.shape[0]; open_ = list(some)
         def said(i):
             o = of[i]; w = _text((o.get("said") or {}).get(i) or i, 420); twin = o.get("of") or (o.get("kin") or {}).get(i); return (f"the same as number {some.index(twin) + 1}, only this is new: " if twin in some else "") + w + (" Its lower end was ordered outside the picture." if i in (o.get("open") or {}) else "")
         r = ask(EYE, LOOK.format(n=len(some), owner=OWNER, said="\n".join(f"{k}: {said(i)}" for k, i in enumerate(some, 1))), [("image/jpeg", _b64(page))])
-        for x in (r.get("pieces") if isinstance(r, dict) else None) or []:
+        for x in _list_of(r, "pieces") or []:
             try: k = int(x["n"]) - 1; i = some[k]
             except (KeyError, TypeError, ValueError, IndexError): continue
-            if k < 0: continue
-            got = _sense({p: b for p in PARTS if (b := _box((x.get("boxes") or {}).get(p) if isinstance(x.get("boxes"), dict) else None, at[k], size))}); boxes[i] = {**got, **{p.replace("_", " "): b for p, b in got.items() if "_" in p}}; why = _text(x.get("say"), 200)
-            bad = next((kind for key, kind in (("belongs", "wrong_owner"), ("one_body", "doubled"), ("whole", "cut_off"), ("shows", "not_understood")) if x.get(key) is False), "")
-            if bad and why: faults.append(_fault(of[i], i, bad, why))
+            why = _text(x.get("say"), 200); bad = next((kind for key, kind in ASKED if x.get(key) is False), "")
+            if k < 0 or i not in open_ or not (bad and why or all(x.get(key) is True for key, _kind in ASKED)): continue      # a no without a word, or a question left out, is no answer
+            open_.remove(i); got = _sense({p: b for p in PARTS if (b := _box((x.get("boxes") or {}).get(p) if isinstance(x.get("boxes"), dict) else None, at[k], size))}); boxes[i] = {**got, **{p.replace("_", " "): b for p, b in got.items() if "_" in p}}
+            if bad: faults.append(_fault(of[i], i, bad, why))
+        return open_
+    for a in range(0, len(ids), A_LOOK):
+        if (none := once(ids[a:a + A_LOOK])) and (none := once(none)): _unseen(", ".join(none))
     return boxes, faults
 
 
@@ -524,9 +563,12 @@ def place(stage, files, boxes, ground_picture, found):
         if _whos(p) and on(p) == "floor" and ("bottom" in told(files[p["id"]]).get("edges", []) or _cutoff(p) or _flat(files[p["id"]]) > 0.6): p["on"] = "lower edge"; notes.append(f"{p['id']} has no feet in its picture: it stands at the lower edge")
     stand = [p for p in real if on(p) == "floor"]
     if stand:
-        try: b = found(ground_picture, "the free floor or ground on which somebody could stand")
-        except Exception: b = None
-        top, low = (b[1], b[3]) if b and 0.4 < b[3] <= 1.001 and b[3] - b[1] > 0.04 else (None, None); line = min(0.95, max(0.80, top + 0.6 * (low - top))) if top is not None else FLOOR
+        def seen(what):
+            try: b = found(ground_picture, what); return (b[1], b[3]) if b and 0.4 < b[3] <= 1.001 and b[3] - b[1] > 0.04 else None
+            except Exception: return None
+        top, low = seen("the free floor or ground on which somebody could stand") or seen("the ground in the lower part of the picture: floor, carpet, road, grass or sand") or (None, None)
+        if top is None: notes.append(f"NOT MEASURED: no floor was found in the place, {', '.join(p['id'] for p in stand)} may float"); _aloud(notes[-1])
+        line = min(0.95, max(0.80, top + 0.6 * (low - top))) if top is not None else FLOOR
         for p in stand:
             y = p.get("y"); good = y is not None and (top + 0.12 * (low - top) <= y <= min(0.97, low) if top is not None else 0.70 <= y <= 0.97)
             if not good: notes.append(f"{p['id']} has its foot on the floor at {line:.2f}"); shift(p, 0, line - y) if y is not None else p.update(y=round(float(line), 4))
@@ -589,7 +631,7 @@ KINDS = ("floats", "wrong_owner", "covers_face", "out_of_picture", "too_small", 
 
 def look_page(stills, stage, ask):
     """[fault] of up to four laid shots from one question (more shots: one for every four). stills = {shot: [(second, picture: a file or its dots), first, middle, last]}, stage = {shot: its stage}. A fault that names no piece of its shot, or says
-    nothing, is none; no answer is no fault."""
+    nothing, is none; an answer without the list is asked for once more, then said aloud."""
     import cv2, numpy as np
     out = []; ks = sorted(k for k in stills if stills[k])
     for a in range(0, len(ks), A_PAGE):
@@ -598,8 +640,9 @@ def look_page(stills, stage, ask):
             row = [cv2.resize(p if not isinstance(p, str) else cv2.imread(p), (w, h), interpolation=cv2.INTER_AREA)[:, :, :3] for _t, p in list(stills[k])[:3]]; row += [np.full((h, w, 3), 128, np.uint8)] * (3 - len(row)); band = np.full((h, 110, 3), 235, np.uint8); cv2.putText(band, str(k), (12, h // 2), cv2.FONT_HERSHEY_SIMPLEX, 2.0, (0, 0, 0), 5); rows.append(np.vstack([np.hstack([band, *row]), np.full((8, 110 + 3 * w, 3), 235, np.uint8)]))
         page = np.vstack(rows) if len(rows) < 3 else np.vstack([np.hstack(rows[i:i + 2] + [np.full_like(rows[0], 235)] * (2 - len(rows[i:i + 2]))) for i in range(0, len(rows), 2)])      # three or four shots: two and two side by side, so that none is shrunk to nothing
         line = lambda p, s: f"{p['id']} = {_text(p.get('what') or p.get('letters'), 150)}, on: {p.get('on')}" + "".join(f"; it {d['do']}" for d in s.get("do") or [] if d.get("who") == p["id"])
-        r = ask(EYE, PAGE.format(n=len(some), owner=OWNER, said="\n".join(f"Shot {k}: " + " | ".join(line(p, stage[k]) for p in stage[k].get("pieces") or []) for k in some)), [("image/jpeg", _b64(page))])
-        for f in (r.get("faults") if isinstance(r, dict) else None) or []:
+        look_ = lambda: _list_of(ask(EYE, PAGE.format(n=len(some), owner=OWNER, said="\n".join(f"Shot {k}: " + " | ".join(line(p, stage[k]) for p in stage[k].get("pieces") or []) for k in some)), [("image/jpeg", _b64(page))]), "faults"); r = look_()
+        if r is None and (r := look_()) is None: _unseen(f"the laid shots {', '.join(map(str, some))}")
+        for f in r or []:
             try: k = int(f["shot"]); t = float(list(stills[k])[max(0, min(2, int(f.get("picture") or 1) - 1))][0])
             except (KeyError, TypeError, ValueError, IndexError): continue
             say, name = _text(f.get("say"), 200), str(f.get("piece") or "").upper(); ids = [p["id"] for p in stage[k].get("pieces") or []] + [x["id"] for x in stage[k].get("twins") or []] if k in some else []; i = next((i for i in sorted(ids, key=len, reverse=True) if re.search(rf"(?<![A-Z0-9_]){re.escape(i.upper())}(?![A-Z0-9_])", name)), "")

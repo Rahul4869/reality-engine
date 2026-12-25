@@ -2,7 +2,7 @@
 # Main fixes the model, the size and the seconds of every kind; a card names only the kind, the words, the start picture, the references and the voice.
 # call() never books, never writes to the store, never asks a money door, reads only FAL_KEY and GEMINI_KEY, and imports nothing of whatifs.samples.
 from __future__ import annotations
-import base64, io, os, re, time, wave
+import base64, io, os, time, wave
 from urllib.parse import urlsplit
 import requests
 
@@ -168,7 +168,10 @@ def _fal(model, args, http):
     return "unsettled", None, "fal result unreadable"
 
 
-DECLINES = re.compile(r"third.party|content provider|copyright|intellectual property|trademark|recitation|prohibited|safety|blocklist|polic(?:y|ies)|\bspii\b|(?:can(?:'|no)t|can not|unable to|not able to|won't) (?:generate|create|draw|make|help|fulfil)", re.I)
+DECLINES = ("third party", "third-party", "content provider", "copyright", "intellectual property", "trademark", "recitation", "prohibited", "safety", "blocklist", "policy", "policies", "spii",
+            *(f"{no} {do}" for no in ("can't", "cannot", "can not", "unable to", "not able to", "won't") for do in ("generate", "create", "draw", "make", "help", "fulfil")))
+LATER = ("try again later", "overloaded", "temporarily", "high demand", "rate limit", "quota", "too many requests", "currently unavailable")      # a crowd in the words of a refusal: the same order may be drawn in an hour
+def _declines(said): t = str(said).lower(); return any(w in t for w in DECLINES) and not any(w in t for w in LATER)
 
 def _says(j):
     """What a reply without a file says instead: its errors, its status and its words, short. The seller's page names status and errors[] {code, message} and shows no blocked picture (read 25 Dec 2026), so its plain words are read too."""
@@ -188,7 +191,7 @@ def _gem(body, http):
     if 400 <= r.status_code < 500:
         try: said = _says(r.json())
         except Exception: said = ""
-        return "failed", None, ("declined (%d): %s" % (r.status_code, said) if r.status_code in (400, 403, 422) and DECLINES.search(said) else "Google refused the request (%d)" % r.status_code)
+        return "failed", None, ("declined (%d): %s" % (r.status_code, said) if r.status_code in (400, 403, 422) and _declines(said) else "Google refused the request (%d)" % r.status_code)
     if r.status_code >= 500: return "failed", None, "Google answered %d" % r.status_code
     if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
     try:
@@ -310,7 +313,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
             if not raw and kind == "clip_omni_720_3s": raw = _fetch_google(_link(j, "video"), http or requests)
-        if not raw and k["provider"] == "google" and DECLINES.search(said := _says(j)): return _out(kind, "unsettled", "declined: " + said, model=mid)      # it may be billed, but it is no lost answer
+        if not raw and k["provider"] == "google" and _declines(said := _says(j)): return _out(kind, "unsettled", "declined: " + said, model=mid)      # it may be billed, but it is no lost answer
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps")} if kind in RATE else None

@@ -197,6 +197,49 @@ def test_mend_takes_all_in_one_pass_and_never_raises():
     for bad in (None, [], "x", 5, {"pieces": 3}): assert G.mend(bad, bad)[0]["pieces"] == []
 
 
+# ---- the frame comes from the kind of the film: a Short is what it was, a long film is wide
+LONG, SKY = (1920, 1080), np.full((1080, 1920, 3), (200, 120, 60), np.uint8)
+ALL = {"pieces": [MAN, dict(BOX, x=.75), COIN, QUILT, WORD], "twins": [{"id": "MAN2", "of": "MAN"}], "do": [{"who": "QUILT", "do": "covers", "from": "lens", "at": 0}, {"who": "MAN", "do": "comes", "from": "left", "at": .3}, {"who": "WORD", "do": "drops", "at": .6}, {"who": "MAN", "do": "blows", "from": "nose", "at": .9, "secs": .8, "holds": "COIN", "tall": .2},
+       {"who": "BOX", "do": "hops", "at": 1.0}, {"who": "BOX", "do": "bursts", "with": "COIN", "n": 14, "at": 1.5}, {"who": "MAN", "do": "leans", "to": "right", "at": 1.7}, {"who": "MAN", "do": "becomes", "to": "MAN2", "at": 1.9}, {"who": "COIN", "do": "flies", "to": "MAN nose", "at": 2.0}, {"who": "BOX", "do": "shakes", "at": 2.1, "secs": .6}, {"who": "WORD", "do": "drains", "to": "MAN nose", "at": 2.4}, {"who": "MAN", "do": "goes", "to": "near", "at": 3.4}]}
+CROWD = {"pieces": [COIN], "do": [{"who": "COIN", "do": "drains", "to": [.5, .5], "n": 60, "at": .3, "secs": 1.4}, {"who": "COIN", "do": "covers", "at": 2.0, "secs": .5}]}
+def coarse(p): return [round(float(v), 1) for v in cv2.resize(p, (3, 4), interpolation=cv2.INTER_AREA).reshape(-1, 3).mean(1)]
+# measured on the stage as it was before it knew a second frame
+WAS_PLACES = [('MAN', 0.35, 441.5, 1728.0, 1152.0, 0.0), ('MAN', 0.5, 540.0, 1728.0, 1152.0, 0.0), ('MAN', 1.6, 540.0, 1728.0, 1152.0, 0.0), ('MAN', 1.9, 540.0, 1728.0, 1152.0, 0.0), ('MAN', 2.3, 540.0, 1728.0, 1152.0, 0.0), ('MAN', 3.6, 540.0, 1781.91, 1221.12, 0.0), ('BOX', 1.2, 810.0, 1656.74, 384.0, 0.0), ('BOX', 1.4, 810.0, 1697.67, 384.0, 0.0), ('BOX', 2.2, 809.18, 1726.83, 384.0, -0.13), ('COIN', 1.8, 454.73, 891.43, 153.6, 0.49), ('COIN', 2.2, 548.67, 771.77, 153.6, 1.4), ('COIN', 2.6, 638.9, 834.3, 153.6, 9.59), ('QUILT', 0.1, 540.0, 980.17, 2065.91, -0.01), ('QUILT', 0.2, 540.0, 1208.69, 1703.06, -0.13), ('WORD', 0.7, 227.19, -67.51, 153.6, 6.86), ('WORD', 0.8, 227.19, 68.23, 153.6, 3.92)]
+WAS_SEEN = [[[70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0, 70.0], [126.7, 126.7, 126.7, 129.7, 140.3, 126.7, 126.7, 90.0, 120.7, 126.7, 101.0, 105.7], [122.3, 122.7, 123.3, 126.7, 143.0, 126.7, 126.7, 89.3, 120.7, 126.7, 100.7, 106.0], [122.3, 121.3, 124.0, 128.3, 143.3, 126.7, 127.3, 95.7, 131.3, 126.7, 102.3, 112.0], [125.0, 121.3, 123.3, 127.3, 125.3, 130.7, 126.7, 91.7, 120.3, 127.3, 102.3, 106.7], [126.7, 125.3, 125.3, 126.7, 129.0, 130.3, 126.7, 91.7, 120.3, 126.7, 101.0, 105.7], [126.7, 126.7, 126.7, 126.7, 132.3, 131.3, 126.7, 91.3, 119.7, 126.7, 96.0, 105.7]], [[134.3, 137.0, 137.7, 135.0, 135.7, 136.3, 132.7, 136.0, 135.3, 138.7, 136.3, 135.3], [129.3, 134.0, 129.7, 127.3, 107.0, 128.0, 124.3, 118.0, 127.7, 130.0, 131.0, 128.3], [127.3, 127.0, 126.7, 131.7, 126.3, 129.7, 129.0, 126.3, 127.3, 126.7, 127.7, 126.7], [142.0, 148.3, 142.3, 135.0, 144.0, 133.3, 134.7, 127.3, 123.7, 140.3, 148.3, 146.3]]]
+
+def test_a_short_is_what_it_was(cuts):
+    assert G.frame() == G.frame("short") == G.frame(None) == (W, H); sh = G._Shot(G.read(ALL)[0], cuts, BOXES, 4, 4); sh.picture(BLUE.copy(), 0)
+    for i, t, *was in WAS_PLACES: s = pose(sh, i, t); assert max(abs(a - b) for a, b in zip((s.x, s.y, s.h, s.turn), was)) < (2 if i == "WORD" else .05), (i, t)      # letters: the font files of the machine move them by a tenth of a dot
+    seen = [(st, ts) for st, ts in ((ALL, [.1, .5, 1.0, 1.6, 2.2, 2.8, 3.6]), (CROWD, [.1, 1.0, 1.4, 2.3]))]
+    for k, (st, ts) in enumerate(seen):
+        old, said = G.stills(st, cuts, BOXES, BLUE, 4, 4, ts), G.stills(st, cuts, BOXES, BLUE, 4, 4, ts, size=(W, H)); assert all((a == b).all() for a, b in zip(old, said)); assert max(abs(a - b) for p, was in zip(old, WAS_SEEN[k]) for a, b in zip(coarse(p), was)) < 1.0
+
+def test_a_long_film_has_the_frame_of_the_long_road(cuts, tmp_path):
+    from whatifs import render
+    assert G.frame("long") == render.work_size()
+    for size, want in ((LONG, LONG), (None, (W, H)), ("x", (W, H)), ((0, 5), (W, H))): v = cv2.VideoCapture(G.lay(ALL, cuts, BOXES, None, .4, .2, str(tmp_path / "w.mp4"), size=size)); assert (v.get(3), v.get(4)) == want and int(v.get(7)) == 6
+    assert G.stills(ALL, cuts, BOXES, BLUE, 4, 4, [1.0], size=LONG)[0].shape == (1080, 1920, 3)
+
+def test_places_and_sizes_in_a_wide_film(cuts):
+    sh = G._Shot(G.read(ALL)[0], cuts, BOXES, 4, 4, size=LONG); s = pose(sh, "MAN", 1.6); assert near(s.x, 960, 3) and near(s.y, 972, 3) and near(s.h, 648, 12)      # foot on its line, tall = a share of the height
+    assert pose(sh, "MAN", .301).x < 0 and near(pose(sh, "BOX", .5).x, 1440, 1); m = sh.bub[0]; sh.picture(SKY.copy(), 0); x, y, r = sh.blow(m, m.hit - 1e-4); assert r < x < 1920 - r and .07 * 1080 < r < .13 * 1080
+    sh = G._Shot(G.read({"pieces": [MAN, BOX], "do": [{"who": "MAN", "do": "goes", "to": "right", "at": .2}, {"who": "BOX", "do": "comes", "from": "right", "at": .2}]})[0], cuts, BOXES, 3, 3, size=LONG); assert not pose(sh, "MAN", 1.5).show and pose(sh, "BOX", .201).x > 1920
+
+def test_covers_drains_and_rain_fill_a_wide_picture(cuts):
+    free = lambda im: (np.abs(im.astype(int) - SKY).max(2) < 12); laid = lambda st, ts, n=3.0: G.stills(st, cuts, {}, SKY, n, n, ts, size=LONG)
+    for p in (QUILT, COIN):
+        a, b = laid({"pieces": [p], "do": [{"who": p["id"], "do": "covers", "at": 2.0, "secs": .5}]}, [1.0, 2.97]); assert free(a).mean() > .5 and free(b).mean() < .001
+        a, b = laid({"pieces": [p], "do": [{"who": p["id"], "do": "covers", "from": "lens", "at": 0}]}, [0, 2.9]); assert free(a).mean() < .001 and free(b).mean() > .95
+    a, b = laid({"pieces": [COIN], "do": [{"who": "COIN", "do": "drains", "to": [.5, .5], "n": 150, "at": .3, "secs": 1.6}]}, [0, 2.9]); assert free(b).all() and all((np.abs(a[:, k:k + 480].astype(int) - SKY[:, :480]).max(2) > 30).mean() > .3 for k in range(0, 1920, 480))
+    a, = laid({"pieces": [dict(COIN, on="floor", y=.9)], "do": [{"who": "COIN", "do": "drops", "n": 24, "at": .1}]}, [2.9]); x = np.nonzero((~free(a)).any(0))[0]; assert x.min() < 200 and x.max() > 1720
+
+def test_mend_in_a_wide_film():
+    one = lambda kind, p, **f: {q["id"]: q for q in G.mend(dict(BASE, pieces=[MAN, p]), [dict({"piece": "BOX", "kind": kind, "say": ""}, **f)], size=LONG)[0]["pieces"]}["BOX"]
+    p = one("out_of_picture", dict(BOX, x=1.1)); assert .92 < p["x"] and p["x"] + .1 * 1080 / 1920 <= 1.001      # a thing takes less of the width here, so it may stand nearer to the side
+    p = one("covers_face", dict(BOX, x=.5)); assert .08 < abs(p["x"] - .5) < .2
+    p = one("covers_words", dict(BOX, on="air", y=.86)); assert p["y"] + .1 <= G.WORDS_WIDE[0]; p = one("covers_words", BOX); assert p["y"] == BOX["y"]      # what stands on the ground is not lifted off it for them
+
+
 # ---- garbage in, a film out
 def test_garbage_gives_a_film(cuts, tmp_path):
     raw = {"pieces": [dict(MAN, x="left", y=float("nan"), tall=-3, keys="no"), {"id": "BROKEN", "on": "MAN left ear"}, dict(BOX, id="GONE", keys=[{"t": "x", "x": None}]), dict(COIN, tall=99)], "twins": "none", "do": [{"who": "MAN", "do": "becomes"}, {"who": "COIN", "do": "blows", "holds": "COIN", "n": -4}, {"who": "COIN", "do": "flies", "to": "COIN"}, {"who": "GONE", "do": "hops"}, {"who": "MAN", "do": "drains", "secs": 1e9}, 7]}
@@ -219,8 +262,8 @@ def test_a_long_shot_with_four_pieces_takes_under_a_minute(cuts, tmp_path):
     for i in cuts: a = cv2.imread(cuts[i], -1); k = (400 if i == "COIN" else 2200) / a.shape[0]; b = cv2.resize(a, None, fx=k, fy=k); b[..., :3] = np.clip(b[..., :3].astype(int) + np.random.default_rng(1).integers(-20, 20, b.shape[:2] + (3,)), 0, 255); cv2.imwrite(big[i], b)
     quiet = {"pieces": [BOX, MAN, dict(COIN, on="MAN right hand"), QUILT], "twins": [{"id": "MAN2", "of": "MAN"}], "do": [{"who": "MAN", "do": "comes", "from": "left", "at": .1}, {"who": "MAN", "do": "leans", "to": "right", "at": .8}, {"who": "BOX", "do": "drops", "at": 1.4}, {"who": "MAN", "do": "becomes", "to": "MAN2", "at": 1.8}, {"who": "MAN", "do": "hops", "n": 2, "at": 2.0}, {"who": "COIN", "do": "flies", "to": "BOX", "at": 2.8}, {"who": "QUILT", "do": "covers", "at": 3.5}]}
     crowd = {"pieces": [COIN, dict(MAN, on="air", y=.5)], "do": [{"who": "COIN", "do": "drains", "to": "MAN", "n": 150, "at": .5, "secs": 3.0}]}
-    for name, st in (("four pieces", quiet), ("150 coins drain", crowd)):
-        t = time.time(); G.lay(G.read(st)[0], big, BOXES, BLUE, 4.0, 4.0, str(tmp_path / "a.mp4")); t = time.time() - t
+    for name, st, size in (("four pieces", quiet, None), ("150 coins drain", crowd, None), ("150 coins drain, wide", crowd, LONG)):
+        t = time.time(); G.lay(G.read(st)[0], big, BOXES, BLUE, 4.0, 4.0, str(tmp_path / "a.mp4"), size=size); t = time.time() - t
         try: import resource; mb = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
         except ImportError: mb = 0
         warnings.warn(f"MEASURED {name}: {t:.1f} s for 4 s of film, {os.cpu_count()} processors, {mb} MB at most"); assert t < 60 or os.cpu_count() < 2, (name, t); assert mb < 3000
