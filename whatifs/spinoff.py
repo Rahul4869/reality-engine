@@ -189,7 +189,7 @@ def _publish_long(path, title, desc, ep, kind="compilation", tags=("science", "w
         return {"status": DOOR.NO_VERDICT if why.endswith("no film verdict") else "HELD", "yt_id": "", "premise": f"held at the public door: {why}"[:400]}
     if FAKE:
         DOOR.record_sent(ep, REL.sha(path), "fake" + ep); return {"status": "POSTED", "yt_id": "fake" + ep}
-    vid = PUB.yt_upload(path, title, desc, [channel_name(), *tags], publish_at=None, ai_label=REL.ai_answer({"kind": kind}))      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
+    vid = PUB.yt_upload(path, title, desc, [channel_name(), *tags], publish_at=None, ai_label=REL.ai_answer({"kind": kind}), category="24" if kind == "setfilm" else None)      # v12 B-OWNER (R17 (3 b)): no privacy argument - the body's default is public, so the HD gate takes it like every direct upload
     try: DOOR.record_sent(ep, REL.sha(path), vid)                        # T11 of job 26: the cut that went up
     except Exception as x: log(f"{ep}: the door's sent row was not written: {scrub(x)[:120]}", "WARN", ep)      # (job 26: a row that fails never loses the id of a video that went up)
     return {"status": "POSTED", "yt_id": vid}

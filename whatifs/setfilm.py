@@ -51,10 +51,10 @@ def _pays(p, ep, pics, clips, sec, spoken=True):
     has room for the rest. Raises Waits; told once."""
     from whatifs import governor as G, notify as NT
     from whatifs.core import flush_costs
-    flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep)["inr"]; most = S("SET_COST_MAX_INR", float)
+    flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep)["inr"]; most = min(S("SET_COST_MAX_INR", float), float(p["film"].get("most") or "inf"))
     ok, why = (False, f"Rs {had:.0f} are spent on it and Rs {rest:.0f} are to come; Rs {most:.0f} is the most") if had + rest > most else G.extras_allowed(rest, kind="spinoff")
     if ok: return
-    try: NT.send("slot_skipped", f"The long film of the set '{p['title']}' waits for money: Rs {rest:.0f} are needed for the rest of it. Nothing of it is lost, and the Shorts go on.", episode=ep, dedupe_key=f"set_money|{p['id']}")
+    try: NT.send("slot_skipped", f"The long film {'' if p.get('alone') else 'of the set '}'{p['title']}' waits for money: Rs {rest:.0f} are needed for the rest of it. Nothing of it is lost, and the Shorts go on.", episode=ep, dedupe_key=f"set_money|{p['id']}")
     except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
     raise Waits(f"money: {why}")
 
@@ -307,7 +307,7 @@ def describe(p, rec):
 def _film(p, now):
     """The long film of a set: made as far as this job carries it, then kept, on record, judged, and handed to the door."""
     from whatifs import publicdoor as DOOR, shorts2 as SH
-    ok, why = DOOR.may_start(KIND, now)
+    ok, why = _alone_may() if p.get("alone") else DOOR.may_start(KIND, now)
     if not ok: return {"ok": False, "skipped": "door", "why": why}
     f = p["film"]; f["jobs"] = int(f.get("jobs") or 0) + 1; f["ep"] = ep = f.get("ep") or f"SF{now:%Y%m%d%H%M}"; script = f["script"]; SPL.keep({k: v for k, v in p.items() if k != "over"}, now); quiet(script)
     from whatifs import governor as G
@@ -317,13 +317,13 @@ def _film(p, now):
         if not G.film_holds(ep, price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, _shown(p, sec), writing=False, ep=ep)["inr"]): raise Waits("money: another job holds the last of this month's money")
         made, v = make(p, ep, os.path.join(WORK, ep))
     except Waits as x:
-        log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.current()
+        log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.alone() if p.get("alone") else SPL.current()
         if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith("money") else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money or for his Resume is no job lost
         return {"ok": False, "waits": str(x), "id": ep}
     except (Held, ST.Held) as x: return _none(p, scrub(x)[:200], now)
     finally: G.film_over()
     shorts = {n for n, (how, _i) in SPL.standing(p).items() if how == "made"}; rec = SPL.record(p, v["clock"], shorts)
-    row = {"ts": iso(now), "id": ep, "kind": KIND, "title": f["title"], "format": "set", "status": DOOR.NO_VERDICT, "checks": SJ.not_proven(), "premise": p["question"]["ask"], "script": "\n".join(u["text"] for u in v["units"]), "sec": round(v["seconds"], 1), "line_map": SPL._js(rec), "yt_id": "", **SH._keep_master(ep, made["path"], made["cover"], now)}
+    row = {"ts": iso(now), "id": ep, "kind": KIND, "title": f["title"], "format": ALONE if p.get("alone") else "set", "status": DOOR.NO_VERDICT, "checks": SJ.not_proven(), "premise": p["question"]["ask"], "script": "\n".join(u["text"] for u in v["units"]), "sec": round(v["seconds"], 1), "line_map": SPL._js(rec), "yt_id": "", **SH._keep_master(ep, made["path"], made["cover"], now)}
     store().append("Specials", [row]); _store(p, "words", os.path.dirname(made["srt"]), ["words.srt"]); SPL.end(p, ep, now); log(f"set film {ep}: {v['seconds']:.0f} s, made", "INFO", ep)
     return dict(row, ok=True, path=made["path"])
 
@@ -331,7 +331,7 @@ def _none(p, why, now):
     """There will be no long film for this set: told once; its Shorts stand by themselves."""
     from whatifs import notify as NT
     SPL.end(p, f"none: {why}", now); log(f"set {p['id']}: no long film: {why}", "WARN")
-    try: NT.send("slot_skipped", f"The set '{p['title']}' gets no long film: {why}. Its Shorts stand as they are, and nothing more is spent on it.", dedupe_key=f"set_none|{p['id']}")
+    try: NT.send("slot_skipped", f"The long film '{p['title']}' was given up: {why}. Nothing more is spent on it." if p.get("alone") else f"The set '{p['title']}' gets no long film: {why}. Its Shorts stand as they are, and nothing more is spent on it.", dedupe_key=f"set_none|{p['id']}")
     except Exception as x: log(f"the line about the set's film was not sent: {scrub(x)[:120]}", "WARN")
     return {"ok": False, "why": why}
 
@@ -368,7 +368,7 @@ def bar(now=None):
 def unsent():
     """The made long films that their judge passed and that are not on YouTube yet."""
     from whatifs import publicdoor as DOOR
-    return [r for r in store().rows("Specials") if r.get("kind") == KIND and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"]
+    return [r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") != ALONE and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"]
 
 def send(row):
     """A passed long film goes to YouTube: the road every long special goes, with its chapters, its words and its thumbnail. An upload that broke is not tried again by itself (it may be up already): held, told once."""
@@ -395,14 +395,55 @@ def send(row):
         except Exception as x: log(f"set film {row['id']} is up; its thumbnail or its words are not: {scrub(x)[:160]}", "WARN", row["id"])
     return got
 
+ALONE = "alone"                  # the format of the row of a long film without Shorts (setplan.alone)
+
+def _alone_may():
+    """May the one long film without Shorts be made now: as every start, but its judge need not be proven - it goes up private, and the desk looks at it before anybody else."""
+    from whatifs import publicdoor as DOOR
+    if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"
+    said = DOOR.youtube_refuses(); return not said, said or ""
+
+def _alone_up():
+    """The made long film without Shorts that is not on YouTube yet, or None. Asked only while the cell LONG_ALONE names one."""
+    from whatifs import publicdoor as DOOR
+    if not str(S("LONG_ALONE") or "").strip(): return None
+    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == ALONE and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT), None)
+
+def _alone_due(now):
+    """What a job would do for the one long film without Shorts: "up" (it is made: to YouTube, private), "alone" (made as far as the job carries it), "" = nothing."""
+    from whatifs import contract as CON
+    if _alone_up(): return "" if CON._channel_lock() else "up"
+    p = SPL.alone(); after = parse_iso(p["film"].get("after")) if p else None
+    return "alone" if p and not (after and now < after) else ""
+
+def send_private(row):
+    """The long film without Shorts goes to YouTube PRIVATE, with its chapters, its words and its thumbnail: only the desk opens it. An upload that broke may be up already: it is held and told once, never sent again by itself."""
+    from whatifs import drift as DR, notify as NT, publicdoor as DOOR, publish as PUB, release as REL
+    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next(x for x in SPL.sets() if x["over"] == row["id"]); path, sha = REL.master(row)
+    try: vid = PUB.yt_upload(path, row["title"], describe(p, SJ.record(row)), ["what if", *p["film"]["topic_words"]], privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24")
+    except DR.QuotaHeld as x: log(f"long film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); return {"status": row["status"]}      # no request was sent: the next job asks again
+    except Exception as x:
+        store().update("Specials", "id", row["id"], {"status": "HELD"}); log(f"long film {row['id']}: its upload failed: {scrub(x)[:160]}", "WARN", row["id"])
+        try: NT.send("slot_skipped", f"The long film '{row['title']}' is made but did not reach YouTube. It is kept in your Drive, and it is not sent again by itself, so that it can never be there twice.", episode=row["id"], dedupe_key=f"set_up|{row['id']}")
+        except Exception as y: log(f"the line about the long film's upload was not sent: {scrub(y)[:120]}", "WARN")
+        return {"status": "HELD"}
+    got = {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)"}; store().update("Specials", "id", row["id"], got); log(f"long film {row['id']} is on YouTube, private; its first comment: {p['film'].get('comment') or '-'}", "INFO", row["id"])
+    try:
+        DOOR.record_sent(row["id"], REL.sha(path), vid)
+        if str(row.get("cover") or "").startswith("drive:"): PUB.yt_thumbnail(vid, PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
+        if _back(p, wd, "words"): PUB.yt_captions(vid, os.path.join(wd, "words.srt"))
+    except Exception as x: log(f"long film {row['id']} is up; its thumbnail or its words are not: {scrub(x)[:160]}", "WARN", row["id"])
+    return got
+
 def due(now=None):
     """What a job of the sets would do now, "" = nothing: send a passed film, plan a set, prove the looks of its judge, write or make the long film, or end a set that has too few Shorts. Reading only."""
+    now = now or now_utc()
+    if one := _alone_due(now): return one
     if not SPL.on(): return ""
     if unsent():
         from whatifs import contract as CON
         if not CON._channel_lock(): return "send"
     from whatifs import joinfilm as JF
-    now = now or now_utc()
     if JF.due(now): return "join"      # Job 61: each time twelve finished story Shorts stand in no joined film yet, one is made, beside the sets and their month
     p = SPL.current()
     if not p: return "plan" if SPL.may_plan(now) else ""
@@ -421,6 +462,8 @@ def run(now=None):
     from whatifs.manage import paused
     now = now or now_utc(); what = "" if paused() else due(now); p = SPL.current() if what else None; ep = f"SF{now:%Y%m%d%H%M}"
     try:
+        if what == "alone": return _film(SPL.alone(), now)
+        if what == "up": r = send_private(_alone_up()); return {"ok": bool(r.get("yt_id")), "did": what, "id": r.get("yt_id") or ""}
         if what == "send": return {"ok": True, "did": what, "sent": [send(r).get("status") for r in unsent()[:1]]}
         if what == "join": from whatifs import joinfilm as JF; r = JF.run(now); return {"ok": bool(r.get("ok")), "did": what, "film": r.get("id") or r.get("why") or r.get("waits")}
         if what == "plan": q = SPL.plan(ep, now); return {"ok": bool(q), "did": what}
@@ -437,7 +480,7 @@ def start(now=None):
     """The tick: one job of special.yml when something is due, never while he is paused, never beside another run of that workflow, GAP_H apart. True when started."""
     from whatifs import builds as BLD, manage as MG
     now = now or now_utc(); last = parse_iso(S("SET_LAST_DISPATCH"))
-    if not S("SET_ON", bool) or MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600) or not due(now): return False
+    if not (S("SET_ON", bool) or str(S("LONG_ALONE") or "").strip()) or MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600) or not due(now): return False
     if any(r.get("status") != "completed" for r in (MG._gh("/actions/workflows/special.yml/runs?per_page=20") or {}).get("workflow_runs") or []): return False
     if not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True

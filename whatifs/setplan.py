@@ -4,13 +4,14 @@
 # letters. Its Shorts are ordinary Shorts of the story road: storyshort.story asks next_story which one is due. The long film is made by setfilm.py. The first wave of Shorts goes out alone; the rest and the
 # long film wait for its numbers (go). A Short of a file may be a film of the first list, named by its file: the first list makes it.
 from __future__ import annotations
-import json, os, re, zlib
+import json, os, re, tempfile, zlib
 
 from whatifs.core import S, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import storyshort as ST
 
 KIND, PART, SHORT, TRY, MARK = "set", "setpart", "setshort", "settry", "set-"
 REST_H = 24.0                   # after a plan of the writer that did not hold
+ALONE = os.path.join(ST.DATA, "alone")      # ONE LONG FILM WITHOUT SHORTS (25 Dec 2026): a paper file of the desk's in the same form, with "alone": true and no Shorts
 DOOR = os.path.join(ST.DATA, "sets")      # THE PLACE for a set that is written by hand: one JSON file a set, in the form README.md there names
 SHORTS_MOST = 7
 HERO = "YOU"                    # ONE HERO in all our films (the desk's pick, 24 Dec 2026; the owner's item 1202 asked): cast.json has the words for him
@@ -51,7 +52,8 @@ def read(raw):
     p["hero"] = ST._id(raw.get("hero"), "hero")
     if p["hero"] not in [x["id"] for x in p["figures"]]: raise ST.Unread(f"the hero {p['hero']} is not in figures")
     p["shorts"] = []
-    for n, x in enumerate(ST._list(raw.get("shorts"), "shorts", 1, SHORTS_MOST), 1):
+    if raw.get("alone") is True: p["alone"] = True
+    for n, x in enumerate(ST._list(raw.get("shorts"), "shorts", 0 if p.get("alone") else 1, SHORTS_MOST), 1):
         x = ST._dict(x, f"Short {n}"); y = {"n": n, "wave": ST._i(x.get("wave"), 1, 2, f"Short {n}: wave"), "turn": ST._i(x.get("turn") or n, 1, SHORTS_MOST, f"Short {n}: turn"), "leaves": ST._need(x.get("leaves"), f"Short {n}: leaves", 400), "tries": 0, "story": None}
         if x.get("film"):
             y["film"] = re.sub(r"[^a-z0-9-]", "", str(x["film"]).lower())
@@ -69,6 +71,7 @@ def read(raw):
                              "mood": ST._pick(x.get("mood"), ST.MOODS, f"part {k}: mood"), **({} if any(whole) else {"seconds": ST._f(x.get("seconds"), 10, 200, f"part {k}: seconds"), "fresh": ST._f(x.get("fresh"), 0, 200, f"part {k}: fresh")})} for k, x in enumerate(parts, 1)])
     t = f.get("thumb") if isinstance(f.get("thumb"), dict) else {}; words = " ".join(str(t.get("words") or "").split()[:3])
     if isinstance(t.get("shot"), int) and t["shot"] >= 1 and words: p["film"]["thumb"] = {"shot": t["shot"], "words": ST._t(words, 40)}      # THE PLANNER'S THUMBNAIL: which shot's picture, which two or three words (setfilm.thumb)
+    if f.get("comment"): p["film"]["comment"] = ST._t(f["comment"], 300)      # the first comment under it, as the desk posts it
     if any(whole): p["film"]["script"] = script(p, whole)
     else: p["film"].update({k: ST._need(f.get(k), f"film.{k}", 600) for k in ("line", "picture")})
     return p
@@ -161,8 +164,8 @@ def faults(p, before=()):
         for x in parts: sec += x["seconds"]; ends.append((sec, x["what"]))
     if not lo <= sec <= hi: add("length", f"the long film runs {sec:.0f} s; it must run {lo:.0f} to {hi:.0f}, and {AIM_S[0]:.0f} to {AIM_S[1]:.0f} is right")
     elif not AIM_S[0] <= sec <= AIM_S[1]: add("aim", f"the long film runs {sec:.0f} s; {AIM_S[0]:.0f} to {AIM_S[1]:.0f} is right")
-    if len(p["shorts"]) < S("SET_SHORTS_MIN", int): add("shorts", f"{len(p['shorts'])} Shorts; at least {S('SET_SHORTS_MIN', int)}")
-    if not any(s["wave"] == 1 for s in p["shorts"]): add("waves", "no Short is in the first wave: two to four go out first")
+    if not p.get("alone") and len(p["shorts"]) < S("SET_SHORTS_MIN", int): add("shorts", f"{len(p['shorts'])} Shorts; at least {S('SET_SHORTS_MIN', int)}")
+    if not p.get("alone") and not any(s["wave"] == 1 for s in p["shorts"]): add("waves", "no Short is in the first wave: two to four go out first")
     if len(parts) < S("SET_PARTS_MIN", int): add("parts", f"the long film has {len(parts)} parts; at least {S('SET_PARTS_MIN', int)}")
     text = lambda k: " ".join([parts[k]["name"], parts[k]["what"]] + ([ST.shown(fs, i) for i, b in enumerate(fs["beats"], 1) if b["part"] == k + 1] if fs else []))
     for k, x in enumerate(parts[1:], 1):
@@ -226,6 +229,8 @@ def faults(p, before=()):
     if cost > S("SET_COST_MAX_INR", float): add("money", f"its {len(drawn(fs))} pictures and {len(film)} clips make it cost Rs {cost:.0f}; Rs {S('SET_COST_MAX_INR', float):.0f} is the most: at most {SF.room(len(film), sec)} pictures. First put moments of the Shorts side by side (beside)")
     for u in ST.unsafe(fs): add("unsafe", f"the long film: {u}")
     if bad := old_show(*shown_texts(p)): add("oldshow", f"the long film says {', '.join(repr(w) for w in bad)}: no word of the old court show, in no title, chapter, line or thumbnail")
+    from whatifs import publish as PUB
+    if bad := [PUB.raw(t) for t in (p["title"], p["film"]["title"], p["question"]["ask"], *(x["name"] for x in p["film"]["parts"])) if PUB.raw(t)]: add("raw", f"its title, question or chapters hold order text ('{bad[0][:20]}'): write them as a viewer reads them")      # row L109
     bad = ST.slop(ST.text(fs))
     if bad: add("slop", "the long film sounds like a machine: " + ", ".join(f"'{x}'" for x in dict.fromkeys(bad)))
     return out
@@ -260,7 +265,25 @@ def load(row):
 
 def _full(): return [r for r in ST.rows(KIND) if '"film"' in str(r.get("json") or "")]      # a set's row may stand there with nothing in it: storyshort.keep writes it with the first story that was planned in a set
 def sets(): return [load(r) for r in _full()]
-def current(): return next((load(r) for r in reversed(_full()) if not str(r.get("short_id") or "").strip()), None)      # the set that is in the making: its long film is still to come
+def current(): return next((p for r in reversed(_full()) if not str(r.get("short_id") or "").strip() for p in [load(r)] if not p.get("alone")), None)      # the set that is in the making: its long film is still to come
+def alone():
+    """THE ONE LONG FILM WITHOUT SHORTS that is to be made, or None: the cell LONG_ALONE names it and the most rupees it may cost ("the-photo 900"); without a sum nothing is made. Its paper is data/story/alone/the-photo.json, or a private file of Drive ("the-photo 900 drive:<its id>"): this repository is public. Once it was made, or given up, it is
+    never made again. Nothing is written here."""
+    m = re.fullmatch(r"\s*([a-z0-9-]+)\s+(\d+)(?:\s+drive:([\w-]+))?\s*", str(S("LONG_ALONE") or ""))
+    if not m: return None
+    row = next((r for r in _full() if r["id"] == MARK + m[1]), None)
+    if row and str(row.get("short_id") or "").strip(): return None
+    try:
+        if row: p = load(row)
+        else:
+            with tempfile.TemporaryDirectory() as box:
+                from whatifs import publish as PUB
+                with open(PUB.drive_download(m[3], os.path.join(box, "film.json")) if m[3] else os.path.join(ALONE, m[1] + ".json"), encoding="utf-8") as f: raw = json.load(f)
+            quiet(raw); p = read(raw)
+            bad = broken(faults(p, sets()))
+            if bad or not p.get("alone") or not p["film"]["script"] or p["id"] != MARK + m[1]: log(f"the long film {m[1]} is not made: {'; '.join(bad)[:400] or 'its file is no finished long film without Shorts'}", "WARN"); return None
+    except Exception as e: log(f"the long film {m[1]} is not made: its file could not be read: {scrub(str(e))[:200]}", "WARN"); return None
+    quiet({k: v for k, v in p.items() if k != "id"}); p["film"]["most"] = float(m[2]); return p
 def end(p, how, now=None): _row(KIND, p["id"], now, short_id=how[:200])      # the long film that was made, or why there will be none
 
 

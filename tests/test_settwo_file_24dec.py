@@ -2,6 +2,10 @@
 import json, os, re
 import pytest
 from whatifs import freemotion as FM, setplan as SPL, storyshort as ST, storysound as SS
+from whatifs.storyshort import cast, first_list      # as they ship: its Shorts are those of the first list, not the five older stories tests/conftest.py gives the older tests
+
+@pytest.fixture(autouse=True)
+def as_shipped(monkeypatch): monkeypatch.setattr(ST, "cast", cast); monkeypatch.setattr(ST, "first_list", first_list)
 
 FILMS = ["dreams", "she-feels-it", "deleted", "double", "one-day-back", "photo-of-tomorrow", "the-powers"]
 WAIT = {"balloon_squeak", "camera", "dog_paws", "duck", "goose", "horse_gallop", "message_ping", "ring_box", "rope_creak", "window_open"}      # asked for in the library's list, not in it yet: left out until they are
