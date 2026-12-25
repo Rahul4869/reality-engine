@@ -19,7 +19,7 @@ def bot(monkeypatch, tmp_path):
 
 def test_a_fault_that_comes_back_is_repaired_again_and_the_builder_sees_the_earlier_repair(bot):
     bot.had(20); bot.prs = [pr(7)]; assert bot.RP.main() == 0; spec, = bot.specs
-    assert "came back" in spec and "pull/7" in spec and "+new line 7" in spec and bot.sig in spec and len(spec) < 6000 and not bot.cards
+    assert "CAME BACK" in spec and "pull/7" in spec and "+new line 7" in spec and bot.sig in spec and len(spec) < 6000 and not bot.cards
 
 def test_a_long_log_and_a_long_repair_leave_room_for_the_tag(bot):
     e = open("last_error.txt").read(); open("last_error.txt", "w").write("x" * 9000 + "\n" + e); bot.sig = BLD.fault_sig(open("last_error.txt").read()); bot.had(20); bot.prs = [pr(7), pr(5, days=40)]
@@ -30,9 +30,11 @@ def test_the_fourth_time_in_90_days_he_is_told_that_he_is_needed_and_for_what(bo
 
 def test_an_older_repair_no_longer_counts(bot): bot.had(100, 95, 20); bot.RP.main(); assert len(bot.specs) == 1 and not bot.cards
 
-def test_one_on_its_way_is_waited_for_and_one_that_waits_for_him_is_named(bot):
+def test_one_on_its_way_is_waited_for(bot):
     bot.had(2); bot.RP.main(); assert not bot.specs and not bot.cards
-    bot.prs = [pr(7, "OPEN", 9)]; bot.RP.main(); card, = bot.cards; assert not bot.specs and "waits for your Merge" in card and "pull/7" in card
+
+def test_one_that_waits_for_his_merge_is_named(bot):
+    bot.had(9); bot.prs = [pr(7, "OPEN", 9)]; bot.RP.main(); card, = bot.cards; assert not bot.specs and "waits for your Merge" in card and "pull/7" in card
 
 def test_one_that_went_in_yesterday_and_did_not_hold_is_not_waited_for_a_week(bot):
     bot.had(2); bot.prs = [pr(7, days=1)]; bot.RP.main(); assert len(bot.specs) == 1
