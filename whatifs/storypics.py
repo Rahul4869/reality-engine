@@ -357,6 +357,7 @@ class StandIn:
     def __init__(self, ep, wd):
         from whatifs import filmmodels as FMD
         self.ep, self.wd, self.no, self.bought, self.order = ep, wd, itertools.count(1), [], FMD.clip_order(self.CLIPS)      # JOB 66 part 3: a maker that answered 'gone' is not asked
+        if not self.order and not _FREE.get(ep): FMD.both_gone(); raise Held("no clip maker is there: both answered that their model is gone, so no picture is bought for a film that cannot be finished")      # JOB 66 part 4: nothing paid before its clips can be made; a free machine's film goes on
 
     def _let(self):
         c = _count(self.ep)

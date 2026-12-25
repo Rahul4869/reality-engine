@@ -223,6 +223,8 @@ def test_66_3_both_gone_no_clip_is_ordered_the_film_waits_and_one_card(sellers):
     for ep in ("SH2", "SH3"):
         with pytest.raises(PICS.Held): sellers.film(ep)
     assert len(sellers.asked) == n, "no clip is ordered"
+    with pytest.raises(PICS.Held): PICS.StandIn("SH4", "x")                                   # the next film's bought maker: nothing is bought for it, no picture either (part 4)
+    PICS._FREE["SH5"] = True; PICS.StandIn("SH5", "x"); PICS._FREE.pop("SH5")                  # a film the free machine makes goes on
     c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_ended"]; plain(c["text"]); assert "pictures already made are kept" in c["text"]
     assert not [r for r in core.store().rows("Owner_Actions") if r["dedupe_key"].startswith("clip_gone|clip_") and r["status"] == "OPEN"], "the line of the first end does not stay beside the card"
 
