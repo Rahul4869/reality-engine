@@ -1,4 +1,4 @@
-"""The desk's ruling of 23 Dec 2026 on his item 867 ("Make it 23"): January makes its own 23 Shorts, spread over the month; what December did not make is not laid on top (cell
+"""The desk's ruling of 23 Dec 2026 on his item 867 ("Make it 23"): January makes its own Shorts (27 by the rate since 25 Dec 2026), spread over the month; what December did not make is not laid on top (cell
 MAKEUP_FROM ships as 2027-01). A Sheet seeded with the old empty cell is moved once, and a first look of January taken under the old rule carries nothing any more."""
 import datetime as dt
 import pytest, time_machine
@@ -30,7 +30,7 @@ def seeded(ships):
 def test_what_december_did_not_make_is_not_laid_on_january(ships):
     shorts("2026-12", (7, 10))
     with time_machine.travel(JAN4):
-        assert MU.short_left_over("2026-12") > 0 and MU.turn(JAN4) == (0, 0) and MU.month_count("2027-01") == PU.JAN_LOW == 23 and notices() == []
+        assert MU.short_left_over("2026-12") > 0 and MU.turn(JAN4) == (0, 0) and MU.month_count("2027-01") == 27 and notices() == []
 
 def test_what_january_does_not_make_is_carried_into_february_as_before(ships):
     shorts("2027-01", range(1, 21))
@@ -56,10 +56,10 @@ def test_the_first_job_after_the_merge_moves_it(seeded, monkeypatch):
 def test_the_first_look_of_january_under_the_old_rule_carries_nothing_any_more(seeded, row):
     shorts("2026-12", (7, 10))
     with time_machine.travel(JAN4):
-        took = MU.turn(JAN4); assert took[0] > 0 and MU.month_count("2027-01") == 23 + took[0] and [r["status"] in ("OPEN", "QUEUED") for r in notices()] == [True]
+        took = MU.turn(JAN4); assert took[0] > 0 and MU.month_count("2027-01") == 27 + took[0] and [r["status"] in ("OPEN", "QUEUED") for r in notices()] == [True]
         if not row: forget("MAKEUP_FROM")                                                # the Sheet of the version before that: no such cell at all
         MG.makeupfrom_upgrade(core.store())
-        assert cell("MAKEUP_CARRY") == "2027-01:0:0" and MU.turn(JAN4) == (0, 0) and MU.month_count("2027-01") == 23      # the turn is not taken a second time
+        assert cell("MAKEUP_CARRY") == "2027-01:0:0" and MU.turn(JAN4) == (0, 0) and MU.month_count("2027-01") == 27      # the turn is not taken a second time
         assert [r["status"] for r in notices()] == ["ANSWERED"]                            # the line that promised them leaves his screen
         core.set_setting("MAKEUP_CARRY", "2027-01:1:0"); MG.makeupfrom_upgrade(core.store()); assert MU.carried("2027-01") == (1, 0)      # once: a Short given up later is still made up
 
@@ -74,11 +74,12 @@ def his_money():
 
 def days(): return sorted(core.parse_iso(r["ts"]) for r in rows() if str(r["ts"]).startswith("2027-01") and SH._made(r))
 
-def test_january_walked_makes_its_23_spread_to_the_26th(world):
+def test_january_walked_makes_26_of_its_27_spread_to_the_26th(world):
+    """25 Dec 2026: the code no longer decides 23 or 27 - January counts 27 by its rate, and on the older road Rs 13,250 pays 26 of them."""
     shorts("2026-12", (7, 10)); world.now = JAN; PU.start(JAN); his_money(); world.walk(JAN, 31); d = days()
-    assert planned("2027-01") == len(d) == 23 and d[-1].day >= 25 and gaps("2027-01") <= 6 and len({t.date() for t in d}) == 23, [t.strftime("%d %H:%M") for t in d]
+    assert planned("2027-01") == len(d) == 26 and d[-1].day >= 25 and gaps("2027-01") <= 6 and len({t.date() for t in d}) == 26, [t.strftime("%d %H:%M") for t in d]
 
-def test_january_begun_under_the_old_rule_ends_at_23_without_ten_silent_days(world, setting):
+def test_january_begun_under_the_old_rule_ends_at_26_without_ten_silent_days(world, setting):
     setting("MAKEUP_FROM", ""); setting("MAKEUPFROM_FLIPS_DONE", ""); shorts("2026-12", (7, 10)); world.now = JAN; PU.start(JAN); his_money()
     world.walk(JAN, 2); assert MU.carried("2027-01")[0] > 0; MG.makeupfrom_upgrade(core.store()); world.walk(JAN + dt.timedelta(days=2), 29); d = days()
-    assert planned("2027-01") == len(d) == 23 and gaps("2027-01") <= 7, [t.strftime("%d %H:%M") for t in d]
+    assert planned("2027-01") == len(d) == 26 and gaps("2027-01") <= 7, [t.strftime("%d %H:%M") for t in d]

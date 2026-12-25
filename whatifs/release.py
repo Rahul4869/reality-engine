@@ -839,21 +839,25 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
 def outs(sid="", recs=None, long=True):
     """[(id, when)], a long video with no id: when every film of ours but `sid` went public or will. A Short: its minute on tab HD_Wait when it went up private (still waiting for HD =
     its upload; one that stays private never counts), else the ladder's clock, else the upload ledger's row (a job cut off between the two). A long video (not when long is False): its public time or its slot. Only films that are or will be
-    public count, so a wait for them always ends."""
+    public count, so a wait for them always ends. A long film is also a row of tab Specials of kind setfilm that is posted; with long=False none of those either."""
     from whatifs import hdgate as HG, ladder as LAD, publish as PUB
     st = store(); recs = _others(sid) if recs is None else recs
     up = {r.get("yt_id"): r.get("public_at") or r.get("ts") for r in st.rows(PUB.LEDGER)}; up.update({r.get("yt_id"): r["posted"] for r in LAD.rows() if r.get("posted")})
     up.update({r.get("vid"): r.get("public_at") if r.get("state") in (HG.PUBLIC, HG.CAP) else r.get("uploaded") if r.get("state") == HG.WAITING else "" for r in st.rows(HG.TAB)})
     sent = {str(r.get("id")) for r in recs if _out(r)} | {str(sid)}; hand = [(str(r.get("id")), r["posted"]) for r in LAD.rows() if r.get("posted") and str(r.get("id")) not in sent]      # 24 Dec 2026: put up by hand, so no record of ours sent it
     ts = [(str(r.get("id")), up.get(r["native_id"])) for r in recs if _out(r)] + hand + [("", e.get("public_at") or e.get("slot_et")) for e in (st.rows("Episodes") if long else []) if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
-    return [(i, t) for i, x in ts if (t := parse_iso(x))]
+    films = _long_films(); had = {i for i, _x in ts} | {str(sid)}
+    if long: ts += [(i, up.get(r["yt_id"], r.get("ts"))) for i, r in films.items() if i not in had and str(r.get("yt_id") or "").strip() and r.get("status") == "POSTED"]
+    return [(i, t) for i, x in ts if (long or i not in films) and (t := parse_iso(x))]
+
+def _long_films(): return {str(r.get("id")): r for r in store().rows("Specials") if r.get("kind") == "setfilm"}
 
 def gap_to(hit):
-    """The desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day. {hit} = is the film one that follows a hit? Returns f(id) = the hours it keeps from that film of ours: PUBLIC_GAP_H from its own kind and
-    from a long video, makeup.OWED_GAP_MIN_H from a Short of the other kind."""
+    """The desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day. {hit} = is the Short one that follows a hit? Returns f(id) = the hours it keeps from that film of ours: PUBLIC_GAP_H from a Short of its own
+    kind, makeup.OWED_GAP_MIN_H from a Short of the other kind, LONG_SHORT_GAP_H from a long film (an older long video has no id)."""
     from whatifs import makeup as MU, shorts2 as SH
-    h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}
-    return lambda i: h if not i or (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
+    h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}; films = _long_films(); lg = S("LONG_SHORT_GAP_H", float)
+    return lambda i: lg if not i or i in films else h if (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
 
 def _hits(sid):
     from whatifs import shorts2 as SH

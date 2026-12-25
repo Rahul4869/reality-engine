@@ -25,7 +25,7 @@ def test_an_earlier_picture_may_be_filmed_a_second_time_and_be_seen_nearer():
 def test_at_a_months_end_the_alarm_of_silence_goes_by_the_days_that_are_left(setting, monkeypatch):
     """Six Shorts in the last six days of December: a week went by without one and he heard nothing, for the alarm counted six over a whole month."""
     from whatifs import makeup as MU, shorts2 as SH, silence as SIL
-    setting("STORY_ON", "TRUE"); setting("SPLIT_ON", "FALSE"); monkeypatch.setattr(MU, "month_count", lambda mk, now=None: 6 if mk == "2026-12" else 22); monkeypatch.setattr(SH, "made_this_month", lambda now=None: 0)
+    setting("SHORTS_BESIDE_LONG", "31"); setting("STORY_ON", "TRUE"); setting("SPLIT_ON", "FALSE"); monkeypatch.setattr(MU, "month_count", lambda mk, now=None: 6 if mk == "2026-12" else 22); monkeypatch.setattr(SH, "made_this_month", lambda now=None: 0)
     assert SIL.limit_days(dt.datetime(2026, 12, 26, 9, tzinfo=dt.timezone.utc)) == 3 == SIL.limit_days(dt.datetime(2027, 1, 10, 9, tzinfo=dt.timezone.utc))
     monkeypatch.setattr(MU, "month_count", lambda mk, now=None: 4); assert SIL.limit_days(dt.datetime(2027, 1, 1, 9, tzinfo=dt.timezone.utc)) > 7      # four in a whole month: a week without one is the plan
 

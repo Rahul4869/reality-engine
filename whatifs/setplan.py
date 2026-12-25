@@ -403,8 +403,8 @@ def _ask(system, prompt, ep):
 
 def _pays(tok, n, what):
     """The money door before n calls of the writer: (ok, why)."""
-    from whatifs import governor as G, models as MDL
-    w = MDL.prices("sonnet"); inr = n * (tok[0] * float(w["in"]) + tok[1] * float(w["out"])) / 1e6 * S("USD_INR", float); ok, why = G.extras_allowed(inr, kind="extra")
+    from whatifs import governor as G, storyrun as STR
+    w = STR.writer_prices(); inr = n * (tok[0] * float(w["in"]) + tok[1] * float(w["out"])) / 1e6 * S("USD_INR", float); ok, why = G.extras_allowed(inr, kind="extra")
     if not ok: log(f"sets: {what} waits for money: about Rs {inr:.0f} ({why})", "WARN", public=f"sets: {what} waits for money")
     return ok
 
