@@ -64,9 +64,9 @@ def test_the_same_words_are_one_drawing_and_small_things_share_one():
     st = story(shot("ROOM", [SON, COIN]), shot("ROOM", [dict(SON), dict(COIN, id="C2"), {"id": "SLIPPER", "what": "one brown slipper", "on": "floor", "tall": 0.12}])); os_ = P.orders(st)
     assert [(o["kind"], o["ids"]) for o in os_] == [("figure", ["SON"]), ("sheet", ["COIN", "SLIPPER"]), ("place", ["PLACE_1"])] and os_[0]["shots"] == [1, 2] and P.names(st, 2) == {"SON": "SON", "C2": "COIN", "SLIPPER": "SLIPPER"} and P.for_shot(st, 2, {"COIN": "c.png"}) == {"C2": "c.png"}
 
-def test_at_most_thirteen_orders_and_five_places_and_a_twin_goes_before_a_figure():
+def test_at_most_thirteen_orders_and_seven_places_and_a_twin_goes_before_a_figure():
     st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}], light=f"light {k}") for k in range(8)]); os_ = [o for o in P.orders(st) if o["kind"] != "place"]
-    assert len(P.orders(st)) - len(os_) == P.PLACES == 5 and len(os_) == P.MOST == 13 and sum(o["kind"] == "figure" for o in os_) == 8 and all(o["refs"] == [f"piece:{o['of']}"] and "ONLY THIS IS NEW" in o["words"] for o in os_ if o["kind"] == "twin")
+    assert len(P.orders(st)) - len(os_) == P.PLACES == 7 and len(os_) == P.MOST == 13 and sum(o["kind"] == "figure" for o in os_) == 8 and all(o["refs"] == [f"piece:{o['of']}"] and "ONLY THIS IS NEW" in o["words"] for o in os_ if o["kind"] == "twin")
 
 def test_the_last_face_of_the_joke_finds_room_first_and_no_order_is_too_long():
     st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}]) for k in range(15)]); os_ = [o for o in P.orders(st) if o["kind"] != "place"]; assert len(os_) == 13 and [o["ids"] for o in os_ if o["kind"] == "twin"] == [["T14"]] and "P14" in [o["id"] for o in os_] and "P0" in [o["id"] for o in os_]
