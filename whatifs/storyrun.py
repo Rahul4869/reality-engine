@@ -380,6 +380,14 @@ def _pays(ep, est, now):
     from whatifs import governor as G, push as PU, shorts2 as SH
     return G.extras_allowed(est, kind=PU.kind(ep)) if SH._followup({"id": ep}) else SH._budget_ok(est, now)
 
+def price_now(key, other, now):
+    """What this Short may still cost: a whole one; long films first: a begun one its rest. key = the hit it follows, other = its story is chosen another way (by hand, a retry, a trial)."""
+    from whatifs import governor as G, shorts2 as SH
+    est = SH.est_inr(FORM)
+    try: half = None if key or other or not G.long_first() else G.begun_next(now)
+    except Exception as e: log(f"what a begun Short still costs was not read, it is asked as a whole one: {scrub(e)[:100]}", "WARN"); half = None
+    return min(est, half[2]) if half else est
+
 def rest(ep, need):
     """May the bought makers make what the free machine did not bring of a film that was let in as free? Asked once, before the first bought thing (storypics.StandIn): the month as for any film, in a trial its own stop too. (ok, why)"""
     from whatifs import governor as G, shorts2 as SH
@@ -421,7 +429,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         if why: log(f"Shorts: a story is not started, nothing spent ({why})", "WARN"); return {"ok": False, "skipped": word, "why": why}
     ok_j, why_j = DOOR.may_start("short", now, form=FORM, follow=bool(key))
     if not ok_j: return {"ok": False, "skipped": DOOR.skipped(why_j), "why": why_j}
-    est = SH.est_inr(FORM); ok, why = _pays(ep, est, now)
+    est = price_now(key, bool(episode_id or own or rehearse), now); ok, why = _pays(ep, est, now)
     if not ok:
         if wait: SH._put(dict(wait, status=("FAILED (set aside: no money for its voice again - " + str(why)[:70] + ")")[:120]))
         if key and brk: LAD.order_tried(key, f"no money ({str(why)[:100]})", now)
