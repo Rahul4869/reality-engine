@@ -8,7 +8,7 @@ from whatifs import core, models as M, sellers as SL, shorts2 as SH, stagefilm a
 from whatifs.storyshort import first_list as SHIPPED
 from tests.stage_stand import A, B, Piece, Stage, staged
 from tools.paper_rows import paper_rows
-from tests.test_checker_24dec import looks, shop as shop_      # noqa: F401 - fixtures
+from tests.test_checker_24dec import looks, shop      # noqa: F401 - fixtures
 from tests.test_director_24dec import asks, film, paper
 from tests.test_kept_25dec import Killed, _try, market      # noqa: F401 - a fixture
 from tests.test_rehearse_22dec import ready, topic      # noqa: F401 - fixtures
@@ -27,9 +27,6 @@ def parts(monkeypatch, setting, tmp_path):
         with open(out, "wb") as f: f.write(b"another cut of a clip")
         return out
     monkeypatch.setattr(TK, "taken", taken); monkeypatch.setattr(RUN, "rest", lambda ep, need, **k: (True, "")); return p
-
-@pytest.fixture
-def shop(shop_, tmp_path): shop_.wd = lambda day: str(tmp_path / f"d{day}"); return shop_
 
 def two(st=None): return staged(st or plain(), {1: A, 3: B})
 def row(ep="SHC1"): return SH._STEPS_SEEN[ep]["stage"]
@@ -70,9 +67,10 @@ def test_every_stage_is_laid_and_the_films_row_says_so(parts, shop):
 def test_a_piece_is_counted_before_it_is_paid_kept_and_never_bought_twice(parts, shop, monkeypatch):
     st = two(); need = SP.rest_inr(st); less = copy.deepcopy(st); [x.pop("stage", None) for x in ST.shots(less)]; unit = next(x["unit_inr"] for x in RUN.lines([], shots=[{"src": "picture", "type": "still", "free": False, "start": 0.0, "end": 2.0}]) if x["key"] == "pictures")
     assert SF.n_pieces(st) == 4 and need < SP.rest_inr(less) and 4 * unit - 0.01 <= need - SP.rest_inr(st, {"piece": {o["id"] for o in SF.needs(st)}}) <= 5.4 * unit      # with the share of second tries every picture is counted with
-    with monkeypatch.context() as m:
-        m.setattr(SP.StandIn, "clips", lambda self, want, pics: {})      # no clip comes: the film stops
+    m = pytest.MonkeyPatch(); m.setattr(SP.StandIn, "clips", lambda self, want, pics: {})      # no clip comes: the film stops
+    try:
         with pytest.raises(SP.Held): shop(st)
+    finally: m.undo()
     assert len(bought(shop)) == 4; again = two(); r = shop(again, 2); assert bought(shop) == [] and row("SHC2") == {"laid": [1, 3]} and len(r["clips"]) == len(ST.shots(st))
 
 @pytest.mark.parametrize("dies, left", [("cut", ["piece_YOU2"]), ("pictures", [])])
@@ -80,9 +78,10 @@ def test_a_machine_that_is_killed_after_the_buy_leaves_the_pieces_to_the_next_tr
     """Killed: nothing that waits for an error runs any more, and its disk is gone. What was bought lies in Drive already."""
     class Killed(BaseException): pass
     def dead(*a, **k): raise Killed()
-    with monkeypatch.context() as m:
-        m.setattr(*((type(parts.P), "cut") if dies == "cut" else (SP, "_drawn")), dead)
+    m = pytest.MonkeyPatch(); m.setattr(*((type(parts.P), "cut") if dies == "cut" else (SP, "_drawn")), dead)
+    try:
         with pytest.raises(Killed): shop(two())
+    finally: m.undo()
     assert len(bought(shop)) == 4 - len(left); shop(two(), 2); assert bought(shop) == left and row("SHC2") == {"laid": [1, 3]}
 
 def test_a_film_of_pieces_too_has_each_clip_in_drive_the_moment_it_comes(parts, market, eye, tmp_path):
@@ -99,7 +98,7 @@ def test_what_is_kept_early_puts_no_proof_story_and_no_story_at_fault_on_the_she
 
 def fault(): return {"count": "all whole", "faults": [{"kind": "leg", "what": "an extra leg", "moment": 9}], "appeal": 7, "draw": ""}
 
-def test_when_every_piece_fails_it_is_a_film_all_the_same_and_its_row_says_why(parts, shop, caplog):
+def test_when_every_piece_fails_it_is_a_film_all_the_same_and_its_row_says_why(parts, shop):
     parts.P.none = {"YOU", "COIN", "BAG"}; st = two(); r = shop(st); assert row()["laid"] == [] and set(row()["fell"]) == {"1", "3"} and "no whole drawing of" in row()["fell"]["1"]
     assert parts.S.laid == [] and ST.filmed(st) == ST.filmed(plain()) and sorted(shop.clips) == ST.filmed(plain()) and len(r["clips"]) == len(ST.shots(st))      # the old road, the whole of it: its people act in clips again
 

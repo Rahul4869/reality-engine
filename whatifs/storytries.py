@@ -56,6 +56,10 @@ def with_(what, words, count, most):
         if len(words) + 1 + len(text) <= most: words = f"{words} {text}"
     return words
 
+def room(what, count):
+    """The letters its sentences take in an order; three of them at most are waited for."""
+    return sum(len(t) + 1 for t in list(dict.fromkeys(t for _kind, t in told(count).get(what, ())))[:3])
+
 def note(ep, v=None):
     """One film's orders, written down once: what each came home with at its FIRST try. Several files of one try are one order; one good one is enough. Never raises."""
     from whatifs import storypics as SP
