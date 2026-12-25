@@ -163,7 +163,7 @@ def bakeoff_refresh(st, n=3, clip_s=5):
     if not keep or (ms == str(S("BAKEOFF_CLIP_MODELS") or "") and ps == str(S("BAKEOFF_CLIP_PRICES") or "")): return []
     set_setting("BAKEOFF_CLIP_MODELS", ms); set_setting("BAKEOFF_CLIP_PRICES", ps); return [k for k, _ in keep]
 
-def makers_week():
+def makers_week(cat=None):
     """JOB 66 part 3 (c, g): both clip makers of the story films looked up on fal's own list, free. An announced end is told once; a maker that answered 'gone'
     and is listed again is forgotten (filmmodels.clip_back), and it is asked again in no other way. A NEWER clip model of either maker on fal's list is one
     plain line for each version - never used by itself: a clip maker is chosen by looking at its clips. Never raises."""
@@ -182,7 +182,7 @@ def makers_week():
         if eng == "eleven":
             v = EL.TTS["turbo" if ver == "turbo" else "v4"]; s = fal_status([v]).get(v, "active"); out["voice"] = s
             if s != "active": FMD.voice_ended(v, s)
-        cat = fal_catalog(); dates = {m.get("endpoint_id"): str((m.get("metadata") or {}).get("date") or "") for m in cat}
+        cat = fal_catalog() if cat is None else cat; dates = {m.get("endpoint_id"): str((m.get("metadata") or {}).get("date") or "") for m in cat}
         for mid, k in ids.items():
             mine = dates.get(mid, "")
             for m in cat:
@@ -207,7 +207,6 @@ def weekly(now=None):
             NT.send("scout_deprecated", "URGENT: a model the pipeline uses is " + ", ".join(f"{i} ({s})" for i, s in res["deprecated"])
                     + ". The Steward will fall back down the ladder; tell me if you want a replacement chosen now.",
                     [("OK", "OK")], tier="now", urgent=True, default="ok", expires_h=72, dedupe_key="dep|" + ",".join(i for i, _ in res["deprecated"]))
-        res["makers"] = makers_week()                                          # JOB 66 part 3: both clip makers of the story films, every week
         from whatifs import clips as CL
         if CL.on():                                                            # v12 V2d: the listing's price is a BASE figure, wrong for our setting in four of five models read on 13 Nov 2026 -
             res["clips"] = CL.review(now)                                      # it is watched (a move marks the row stale and tells the owner) and never written into the estimate
@@ -221,10 +220,11 @@ def weekly(now=None):
                 from whatifs import notify as NT
                 NT.send("scout_price", f"Price update: {hero} now costs ${real5:.3f} per 5-second scene (the cost model said ${cur:.3f}). The budget plan now uses "
                         "the real price.", [("OK", "OK")], tier="digest", default="ok", expires_h=72, dedupe_key=f"price|{hero}|{real5}")
-        cats = categories()                                                    # PR11 G3b: SCOUT_CATEGORIES (default image-to-video = today's one read)
+        cats = categories(); whole = None                                      # PR11 G3b: SCOUT_CATEGORIES (default image-to-video = today's one read)
         for cn in cats:
             one = cn == "image-to-video"; seen |= set(res["new"]); before = len(res["new"])
-            cat = [m for m in (fal_catalog() if one else fal_catalog(cn)) if m.get("endpoint_id") not in seen]
+            got = fal_catalog() if one else fal_catalog(cn); whole = got if one else whole
+            cat = [m for m in got if m.get("endpoint_id") not in seen]
             prices = fal_prices([m["endpoint_id"] for m in cat]); aa = aa_ranking() if one else aa_ranking(cn); rows = []
             for m in cat:
                 md = m.get("metadata") or {}; p = prices.get(m["endpoint_id"], {})
@@ -234,6 +234,7 @@ def weekly(now=None):
                              "note": ("Data: Artificial Analysis" if elo else "") if one else vs_price(cn, p, elo)})
             if rows: st.append("Tool_Scout", rows); res["new"] += [r["endpoint_id"] for r in rows]      # desk ruling S4: one Sheet write a category, all its rows
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
+        makers_week(whole)                                                     # JOB 66 part 3: both clip makers of the story films, on the list just read
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
     from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
