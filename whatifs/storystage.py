@@ -9,7 +9,7 @@ from types import SimpleNamespace as NS
 
 import numpy as np
 
-W, H = 1080, 1920
+from whatifs.storylayer import W, H      # the picture of a Short; every function that draws takes another as size = frame(kind)
 PIECES, LETTERS, TWINS, DOS, KEYS, MOST = 4, 12, 6, 14, 12, 640      # the most drawn pieces of a shot, letters of a word, twins, moves, keys of a piece, things of a crowd
 SHUTTER = 0.5                   # how long the picture is open, as a share of a frame: what is fast in it is smeared
 NEAR_S = 0.15                   # a sound of the paper so near a move is that move's own
@@ -20,6 +20,17 @@ WHERE = {"nose": (0.0, 0.76), "mouth": (0.0, 0.70), "face": (0.0, 0.78), "left h
 COIN = re.compile(r"\b(?:coins?|medals?|discs?|tokens?|buttons?|badges?|pennies|penny|dimes?)\b", re.I)      # flat and round: turns about itself in the air and lies flat
 CLOTH = re.compile(r"\b(?:blankets?|quilts?|cloths?|curtains?|bed ?sheets?|flags?|towels?|capes?|scarf|scarves|duvets?|tablecloths?|coats?|veils?|sails?)\b", re.I)
 ALIVE = re.compile(r"\b(?:man|woman|men|women|boy|girl|kid|child|baby|dad|mum|mother|father|son|daughter|boss|lady|person|somebody|he|she|sheep|dog|puppy|cat|kitten|bird|pigeon|duck|horse|cow|fish|animal|hands?|face|head)\b", re.I)
+
+
+def frame(kind="short"):
+    """(width, height) of the pictures of a film of this kind: the long road's own for a long one, else a Short's."""
+    if str(kind).strip().lower() != "long": return W, H
+    from whatifs import render
+    return render.work_size()
+
+def _size(size):
+    try: w, h = (int(v) for v in size); return (w, h) if w > 63 and h > 63 else (W, H)
+    except (TypeError, ValueError): return W, H
 
 
 # ------------------------------------------------------------------ the twelve words, each with its law: the ONE table. words() prints the director's text from it, read() knows no other word, _pose and the crowds obey its numbers
@@ -345,7 +356,7 @@ def _bubble(C, x, y, r, t, wob=.02, rot=0.0):
     if r < 3: return
     P = _once("skin", _skin); i = 0
     while i + 1 < len(P) and r / 251. * 2 ** i < .6: i += 1
-    s = P[i]; k = s.shape[0] / 2.; m = r * 1.12 + 4; x0, y0, x1, y1 = max(0, int(x - m)), max(0, int(y - m)), min(W, int(x + m)), min(H, int(y + m))
+    s = P[i]; k = s.shape[0] / 2.; m = r * 1.12 + 4; x0, y0, x1, y1 = max(0, int(x - m)), max(0, int(y - m)), min(C.shape[1], int(x + m)), min(C.shape[0], int(y + m))
     if x1 <= x0 or y1 <= y0: return
     g = 12; gx, gy = np.meshgrid(x0 + np.arange((x1 - x0) // g + 3, dtype=np.float32) * g, y0 + np.arange((y1 - y0) // g + 3, dtype=np.float32) * g); dx, dy = gx - x, gy - y; p = np.arctan2(dy, dx)
     d = np.hypot(dx, dy) / (1 + wob * (np.cos(2 * p + t * 23) * .6 + np.cos(3 * p - t * 31 + 1) * .4 + np.cos(4 * p + t * 41) * .25)) / r * (k * 251 / 258.); a = math.radians(rot)
@@ -357,14 +368,14 @@ def _bent(s, u, v, w, h, g=12):
     grid = _once(("net", w, h, g), lambda: cv2.convertMaps(*np.meshgrid(np.arange(w, dtype=np.float32) / g, np.arange(h, dtype=np.float32) / g), cv2.CV_16SC2)) if len(_C) < 60 else cv2.convertMaps(*np.meshgrid(np.arange(w, dtype=np.float32) / g, np.arange(h, dtype=np.float32) / g), cv2.CV_16SC2)
     u, v = (cv2.remap(q.astype(np.float32), grid[0], grid[1], cv2.INTER_LINEAR) for q in (u, v)); return cv2.remap(s, u, v, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
 
-def _pop(C, x, y, r, k, seed=0):
+def _pop(C, x, y, r, k, seed=0, dot=1.0):
     """k seconds after a bubble burst: a torn skin for two frames, a ring of fine spray, drops that fall."""
     if not 0 <= k <= .55: return
     if k < .067: v = k / .067; _put(C, _once(("torn", seed % 3), lambda: _skin(1 + seed % 3)), _T(x, y) @ _S(r * (1.05 + .35 * v) / 251.) @ _T(-258, -258), 1 - .55 * v); _blob(C, x, y, r * 1.25, r * 1.25, .5 * (1 - v), 2.0, (255, 255, 255))
-    g = _rng("pop", seed); P = _once("drop", _drop); n = 8 + int(10 * min(2., r / 200.)); e = (1 - math.exp(-5 * k)) / 5
+    g = _rng("pop", seed); P = _once("drop", _drop); n = 8 + int(10 * min(2., r / (200. * dot))); e = (1 - math.exp(-5 * k)) / 5
     for i in range(n):
         an = (i + g.uniform(-.3, .3)) * 2 * math.pi / n; sp = g.uniform(1.5, 3.2) * r * 2; z = g.uniform(.5, 1) if i % 3 else 1.5; q = r * .98 + sp * e
-        _put(C, P, _T(x + math.cos(an) * q, y + math.sin(an) * q + 1500 * k * k) @ _R(math.degrees(an)) @ _S(z * .26 * (r / 220.) ** .5) @ _T(-34, -34), _cl(1.2 - k / .42))
+        _put(C, P, _T(x + math.cos(an) * q, y + math.sin(an) * q + 1500 * dot * k * k) @ _R(math.degrees(an)) @ _S(z * .26 * dot * (r / (220. * dot)) ** .5) @ _T(-34, -34), _cl(1.2 - k / .42))
 
 def _dust(C, x, y, w, k, seed, col):
     """Little clouds that run out along the ground from under what landed."""
@@ -430,9 +441,9 @@ def _shadowed(a):
 
 class _Piece:
     """One piece: its drawings, where its foot, its middle and its parts are, and its moves."""
-    def __init__(self, p, files, boxes, twins, most):
+    def __init__(self, p, files, boxes, twins, most, size=(W, H)):
         import cv2
-        self.p, self.id, self.kind, self.z = p, p["id"], _kind(p), 0.0; self.soft = self.kind == "alive"; self.stand = _stands(p) and not _letters(p); self.imgs, self.ok = {}, True; self.big = p["tall"] * max([1.0] + [q["tall"] / max(.01, p["tall"]) for q in p.get("keys", []) if "tall" in q]); self.spun = None; self.dim = {}; self.parts = [(0.0, 0.0)]; self.moves = []; self.kicks = []; self.wide = 1.0; self.many = False
+        W, H = self.size = size; self.p, self.id, self.kind, self.z = p, p["id"], _kind(p), 0.0; self.soft = self.kind == "alive"; self.stand = _stands(p) and not _letters(p); self.imgs, self.ok = {}, True; self.big = p["tall"] * max([1.0] + [q["tall"] / max(.01, p["tall"]) for q in p.get("keys", []) if "tall" in q]); self.spun = None; self.dim = {}; self.parts = [(0.0, 0.0)]; self.moves = []; self.kicks = []; self.wide = 1.0; self.many = False
         if _letters(p):
             g, wide = _glyphs(p["letters"]); fit = min(1.0, .94 * W / max(1., wide * self.big * H)); self.fit = fit; self.parts = []; self.ok = bool(g); self.wide = wide * fit
             for i, (a, x, (top, tall)) in enumerate(g): self.imgs[str(i)] = NS(P=_pyr(_pm(a)), cx=a.shape[1] / 2., by=top + tall, hs=tall, box=None, a=a.shape); self.parts.append(((x - wide / 2) * fit, 0.0))
@@ -461,7 +472,7 @@ class _Piece:
         import cv2
         m = cv2.resize(((a[sol[1]:sol[3], sol[0]:sol[2], 3] > 200) * 255).astype(np.uint8), (max(2, int(160 * self.wide)), 160), interpolation=cv2.INTER_AREA) > 250; I = np.pad(np.cumsum(np.cumsum(m.astype(np.int32), 0), 1), ((1, 0), (1, 0))); hh, ww = m.shape
         for h in range(158, 8, -2):
-            w = max(1, int(math.ceil(h * W / H)))
+            w = max(1, int(math.ceil(h * self.size[0] / self.size[1])))
             if w > ww: continue
             S = I[h:, w:] - I[:-h, w:] - I[h:, :-w] + I[:-h, :-w]; k = np.argwhere(S == h * w)
             if len(k): y, x = k[np.argmin(np.hypot(k[:, 0] + h / 2 - hh / 2, k[:, 1] + w / 2 - ww / 2))]; return ((x + w / 2) - ww / 2) / 160., 1 - (y + h / 2) / 160., h / 160.
@@ -477,12 +488,13 @@ class _Piece:
 
 # ------------------------------------------------------------------ the shot as it is laid: every time is a real second from here on
 class _Shot:
-    def __init__(self, stage, files, boxes, planned, secs, fps=30):
+    def __init__(self, stage, files, boxes, planned, secs, fps=30, size=(W, H)):
+        self.W, self.H = size; self.k = self.H / 1920; self.U = 1080 * self.k; self.much = self.W / self.H / .5625      # k = what a dot of a Short is here; U = the width a Short of this height has: sizes and ways go by the height, only places go by the width; much = so many Shorts lie side by side in it
         self.secs, self.fps = max(0.1, secs), fps; planned = max(0.1, planned); self.r = r = self.secs / planned; q = min(1.0, r); twins = {}
         for t in stage["twins"]: twins.setdefault(t["of"], []).append(t["id"])
         far = {d["who"]: 1.3 for d in stage["do"] if d["do"] in ("comes", "covers")}; self.ps, self.order = {}, []
         for k, p in enumerate(stage["pieces"]):
-            x = _Piece(p, files, boxes, twins.get(p["id"], []), far.get(p["id"], 1.0))
+            x = _Piece(p, files, boxes, twins.get(p["id"], []), far.get(p["id"], 1.0), size)
             if x.ok: x.z = float(k); self.ps[x.id] = x; self.order.append(x)
         for x in self.order: x.keys = [dict(k, t=k["t"] * r) for k in x.p.get("keys", [])]; x.seed = zlib.crc32(x.id.encode()) % 997
         self.bub, self.crowd, self.fx, self.blown = [], [], [], {}
@@ -522,7 +534,7 @@ class _Shot:
             if b is a: return True
         return False
     def _goal(self, g):
-        if isinstance(g, (list, tuple)): return "place", g[0] * W, g[1] * H
+        if isinstance(g, (list, tuple)): return "place", g[0] * self.W, g[1] * self.H
         if not g or g in SIDES + ("lens", "up", "around", "back"): return ("side", g) if g else None
         i, part = split(g); return ("piece", self.ps[i], part) if i in self.ps else None
 
@@ -553,7 +565,7 @@ class _Shot:
             if not was: a, z = {"t": 0.0, n: b[n] / f}, said[0]      # from where it stands to its first key
             else: a = was[-1]; z = next((k for k in said if k["t"] > t + 1e-6), None)
             b[n] = f * (a[n] if z is None else _lerp(a[n], z[n], (_ss if z["t"] - a["t"] > .3 else lambda v: _back(v, 1.5))((t - a["t"]) / max(1e-6, z["t"] - a["t"]))))      # a quick key goes a little beyond itself and back
-        return b["x"] * W, b["y"] * H, b["tall"] * H, b["turn"], b["show"]
+        return b["x"] * self.W, b["y"] * self.H, b["tall"] * self.H, b["turn"], b["show"]
 
     def pose(self, x, t, part=0, deep=0):
         """Everything that is true of one piece at the real second t."""
@@ -574,7 +586,7 @@ class _Shot:
         if word: s.x += ox * h / max(.01, x.fit)
         n = x.seed * .37 + part * 1.7
         if x.soft: s.br = math.sin(t * 5.0 + n); s.bend += .55 * math.sin(t * 2.3 + n)
-        elif not s.stuck and x.p["on"] == "air" and not x.keys and not any(m.do == "drains" for m in x.moves): s.y += (.0012 if word else .0035) * H * math.sin(t * 2.6 + n); s.turn += (.8 if word else 1.6) * math.sin(t * 1.9 + n)
+        elif not s.stuck and x.p["on"] == "air" and not x.keys and not any(m.do == "drains" for m in x.moves): s.y += (.0012 if word else .0035) * self.H * math.sin(t * 2.6 + n); s.turn += (.8 if word else 1.6) * math.sin(t * 1.9 + n)
         if x.kind == "cloth": s.wave = .35
         if x.kind == "coin": s.spin = .035 + .03 * math.sin(t * 2.1 + n) if x.p["on"] == "air" else 0.0; s.flat = 0.0 if x.p["on"] == "air" and s.stuck is None or s.stuck is not None and " " in x.p["on"] else 1.0
         first = next((m for m in x.moves if m.do not in ("leans", "nods", "shakes", "becomes")), None)
@@ -587,7 +599,7 @@ class _Shot:
             if 0 <= k < 1.2:
                 e = amp * _press(k); s.sy *= 1 - .055 * e; s.sx *= 1 + .035 * e
                 if v is not None: s.dent += e; s.du = (u, v); s.bend += 3.2 * amp * _ring(k, 2.8, 5) * (1 if u <= 0 else -1)
-                else: s.lift += 9 * amp * abs(math.sin(k * 14)) * math.exp(-7 * k)
+                else: s.lift += 9 * self.k * amp * abs(math.sin(k * 14)) * math.exp(-7 * k)
         return s
 
     def rest(self, x):
@@ -597,14 +609,14 @@ class _Shot:
     # ---- the twelve words: s = what is true now, k = seconds since the move began (its own, unstretched)
     def _out(self, s, x, side):
         """How far it is from here to where nobody sees it."""
-        w, hh = .5 * x.wide * s.h + 60, s.h + 80; mid = .5 if x.stand else 0.0
-        return {"left": (-s.x - w, 0), "right": (W - s.x + w, 0), "above": (0, -s.y - (60 if x.stand else hh / 2)), "below": (0, H - s.y + (hh if x.stand else hh / 2)), "far": (0, 0), "near": (0, 0)}.get(side, (0, 0)) + (mid,)
+        w, hh = .5 * x.wide * s.h + 60 * self.k, s.h + 80 * self.k; mid = .5 if x.stand else 0.0
+        return {"left": (-s.x - w, 0), "right": (self.W - s.x + w, 0), "above": (0, -s.y - (60 * self.k if x.stand else hh / 2)), "below": (0, self.H - s.y + (hh if x.stand else hh / 2)), "far": (0, 0), "near": (0, 0)}.get(side, (0, 0)) + (mid,)
 
     def _comes(self, s, x, m, k, part):
         side = m.d["from"]; dx, dy, _m = self._out(s, x, side); a = m.secs * .4; u = _cl(k / a); e = 1 - _back(u, 2.1); q = k - a
         if side == "below" and s.stuck is not None and x.stand: s.clip = s.y; dy = 1.02 * s.h; e = 1 - _back(u, .9)      # up from behind the edge of what it stands on, not from under the picture
         if side in ("far", "near"): z = _lerp(.06 if side == "far" else 4.0, 1.0, _back(u, 1.6) if side == "far" else _eo(u)); h0 = s.h; s.h *= max(.03, z * (1 + .05 * _ring(q, 4, 8))); self._faces(s, x, h0, _cl((z - 1) / 3)) if side == "near" else None; s.alpha = _cl(u * 4) if side == "near" else 1.0; return
-        g = .035 * min(s.h, 1100) * (1 if x.stand or part else .8); r = _ring(q, 4.6, 8.5); s.x += dx * e - (g * r * np.sign(dx) if dx else 0); s.y += dy * e - (g * r * np.sign(dy) if dy else 0)
+        g = .035 * min(s.h, 1100 * self.k) * (1 if x.stand or part else .8); r = _ring(q, 4.6, 8.5); s.x += dx * e - (g * r * np.sign(dx) if dx else 0); s.y += dy * e - (g * r * np.sign(dy) if dy else 0)
         w = np.sign(dx) * _cl(5.0 / max(.1, x.p["tall"]), 6.5, 13) * (1.0 if q <= 0 else math.exp(-6.5 * q) * math.cos(q * 17)); s.bend += w * (1.0 if x.soft else 0.0); s.turn += 0.0 if x.soft else w * (.45 if x.stand else .9); s.lag += w * .0008
         if dy: s.sy *= 1 + (.10 * (1 - u) if q <= 0 else -.07 * _press(q)); s.sx *= 1 - (.05 * (1 - u) if q <= 0 else -.045 * _press(q))
         if x.kind == "coin": s.spin += 2.0 * (1 - _eo(u, 1.5)); s.flat *= u
@@ -616,13 +628,13 @@ class _Shot:
         else:
             side = g[1] if g else "right"; dx, dy, _m = self._out(s, x, side); u = _cl((k - w) / (m.secs - w)); e = u ** 2.1
             if side in ("far", "near", "lens"): h0 = s.h; s.h *= (1 + .06 * wind) * (_lerp(1, .04, e) if side == "far" else _lerp(1, 7, e)); v = 0.0; self._faces(s, x, h0, _cl(3 * e)) if side != "far" else None
-            else: b = .07 * min(s.h, 900) * wind * (1 - u); s.x += dx * e - np.sign(dx) * b; s.y += dy * e - np.sign(dy) * b; v = -np.sign(dx) * (10 * wind * (1 - _cl(u * 3)) * -.6 + 15 * _cl(u * 2.5)); s.sy *= 1 - .07 * wind * (1 - _cl(u * 4)); s.sx *= 1 + .045 * wind * (1 - _cl(u * 4))
+            else: b = .07 * min(s.h, 900 * self.k) * wind * (1 - u); s.x += dx * e - np.sign(dx) * b; s.y += dy * e - np.sign(dy) * b; v = -np.sign(dx) * (10 * wind * (1 - _cl(u * 3)) * -.6 + 15 * _cl(u * 2.5)); s.sy *= 1 - .07 * wind * (1 - _cl(u * 4)); s.sx *= 1 + .045 * wind * (1 - _cl(u * 4))
             if u >= 1: s.show = False
         s.bend += v if x.soft else 0.0; s.turn += 0.0 if x.soft else v * .5
 
     def _faces(self, s, x, h0, e):
         """It grows at the lens round its face (a thing: its middle), not round its foot, and comes to the middle: e = how far."""
-        u, v = x.at("face") if x.soft else (0.0, .5); v -= 0.0 if x.stand else .5; fx, fy = s.x + u * h0, s.y - v * h0; s.top = s.top or e > .03; s.x, s.y = _lerp(fx, W / 2, e) - u * s.h, _lerp(fy, .44 * H, e) + v * s.h
+        u, v = x.at("face") if x.soft else (0.0, .5); v -= 0.0 if x.stand else .5; fx, fy = s.x + u * h0, s.y - v * h0; s.top = s.top or e > .03; s.x, s.y = _lerp(fx, self.W / 2, e) - u * s.h, _lerp(fy, .44 * self.H, e) + v * s.h
 
     def _to(self, g, x, t, s=None):
         """The goal as a place of the picture now, and how it is turned there; s = the state of who sits there already: it is seen as long as its goal is."""
@@ -634,16 +646,16 @@ class _Shot:
     def _flies(self, s, x, m, k, part):
         g = m.goal or ("side", "lens"); u = _cl(k / m.secs); s.top = True; flip = 1 if x.kind == "coin" else 0
         if g[0] == "side":
-            if g[1] == "lens": z = 1 / (1 - .90 * u ** 1.1); s.x = _lerp(s.x, W / 2, .5 * u); s.y = _lerp(s.y, H * .46, .6 * u) - .05 * H * 4 * u * (1 - u); s.h *= min(z, 9)
-            else: dx, dy, _m = self._out(s, x, g[1]); x1, y1 = s.x + dx, s.y + dy; s.x, s.y = _arc(u, (s.x, s.y), (x1, y1), .10 * H) if g[1] in ("left", "right", "below") else (s.x + 60 * math.sin(3 * u), s.y + dy * u ** 1.3)
+            if g[1] == "lens": z = 1 / (1 - .90 * u ** 1.1); s.x = _lerp(s.x, self.W / 2, .5 * u); s.y = _lerp(s.y, self.H * .46, .6 * u) - .05 * self.H * 4 * u * (1 - u); s.h *= min(z, 9)
+            else: dx, dy, _m = self._out(s, x, g[1]); x1, y1 = s.x + dx, s.y + dy; s.x, s.y = _arc(u, (s.x, s.y), (x1, y1), .10 * self.H) if g[1] in ("left", "right", "below") else (s.x + 60 * self.k * math.sin(3 * u), s.y + dy * u ** 1.3)
             s.spin += flip * 2.4 * u; s.turn += (0 if flip else 200 * u if not x.soft else -14 * u); s.flat *= 1 - _cl(u * 4)
             if u >= 1: s.show = False
             return
         tx, ty, ta = self._to(g, x, k * m.c + m.t0, s if u >= 1 else None); far = math.hypot(tx - s.x, ty - s.y); on = g[0] == "piece"; h = s.h; rest = .5 * h * (.42 if flip and on else 1.0)
         ty -= (0 if x.stand else rest * .75) if on else 0      # it sits on its goal, it is not sunk into it
-        x0 = s.x; s.x, s.y = _arc(u, (s.x, s.y), (tx, ty), _cl(.35 * far, .03 * H, .12 * H)) if u < 1 else (tx, ty); q = k - m.secs; dirn = 1 if tx >= x0 else -1
+        x0 = s.x; s.x, s.y = _arc(u, (s.x, s.y), (tx, ty), _cl(.35 * far, .03 * self.H, .12 * self.H)) if u < 1 else (tx, ty); q = k - m.secs; dirn = 1 if tx >= x0 else -1
         s.flat = _lerp(s.flat * (1 - _cl(u * 5)), 1.0 if on else s.flat, _ss((u - .72) / .28)); end = .355 if on else 2 * s.spin; s.spin = (end - (1 - u) * (round(2 + m.secs * 2) + end - 2 * s.spin)) / 2 if flip else 0.0      # it comes down with its face to us, never on its edge
-        if not flip: s.turn += dirn * (-10 * math.sin(math.pi * u) if x.soft else 360 * round(max(1, far / 900)) * _ss(u) if u < 1 and x.p["tall"] < .3 and not _letters(x.p) else -14 * math.sin(math.pi * u))
+        if not flip: s.turn += dirn * (-10 * math.sin(math.pi * u) if x.soft else 360 * round(max(1, far / (900 * self.k))) * _ss(u) if u < 1 and x.p["tall"] < .3 and not _letters(x.p) else -14 * math.sin(math.pi * u))
         s.lag -= dirn * .02 * math.sin(math.pi * u)
         if on and u >= 1: s.stuck = g[1]; s.turn += ta
         if q >= 0: s.y -= .10 * h * abs(math.sin(q * 15)) * math.exp(-9 * q); s.turn += 9 * _ring(q, 5, 7); s.sy *= 1 - .16 * _press(q) * (0 if flip else 1); s.sx *= 1 + .10 * _press(q) * (0 if flip else 1); s.wob = _ring(q, 7, 9)
@@ -655,7 +667,7 @@ class _Shot:
         if x.kind == "coin": s.spin = .1775 - 1.5 * (1 - u); s.flat = _ss((u - .8) / .2)
         if x.kind == "cloth": s.wave += 1.2 * (1 - _cl(q / .5)); s.sx *= 1 - .12 * (1 - u)
         if q < 0: s.sy *= 1 + .12 * u; s.sx *= 1 - .06 * u; s.turn += 0 if heavy else 10 * (1 - u); return
-        b = .015 * H if heavy else .034 * H * _cl(1.3 - x.p["tall"] * 2, .4, 1); T1 = .13 if heavy else .20
+        b = .015 * self.H if heavy else .034 * self.H * _cl(1.3 - x.p["tall"] * 2, .4, 1); T1 = .13 if heavy else .20
         for j, (a, z, f) in enumerate(((0, T1, 1.0), (T1, T1 + .6 * T1, .3))):
             if a < q < z: v = (q - a) / (z - a); up = 4 * b * f * v * (1 - v); s.y -= up; s.lift += up
         e = (.13 if heavy else .20) * _press(q, 8.5, 3.8); s.sy *= 1 - e; s.sx *= 1 + .7 * e; s.nod += 1.6 * _press(q, 7, 2.6) if x.soft else 0; s.turn += 0 if heavy else 6 * _ring(q, 4, 8)
@@ -673,7 +685,7 @@ class _Shot:
         else: s.turn += 6 * e
 
     def _hops(self, s, x, m, k, part):
-        n = int(m.d.get("n", 1)); one = m.secs; j = min(n - 1, int(k / one)); v = k - j * one; c = one * .24; hgt = _cl(.22 * s.h, .02 * H, .09 * H)
+        n = int(m.d.get("n", 1)); one = m.secs; j = min(n - 1, int(k / one)); v = k - j * one; c = one * .24; hgt = _cl(.22 * s.h, .02 * self.H, .09 * self.H)
         if j or v > c: q = v if j and v < c else 9; s.sy *= 1 - .12 * _press(q, 9, 4)
         if v < c: e = _ss(v / c); s.sy *= 1 - .13 * e; s.sx *= 1 + .08 * e; return
         u = (v - c) / (one - c)
@@ -683,7 +695,7 @@ class _Shot:
     def _shakes(self, s, x, m, k, part):
         if k >= m.secs: return
         k = (math.floor((k * m.c + m.t0) * self.fps + .01) / self.fps - m.t0) / m.c      # one place in each picture: a tremble that smears is only unsharp
-        dx, dy = _shk(k, .0052 * W * (1 - k / m.secs) ** .7 * _cl(x.p["tall"] / .3, .6, 1.4), x.seed); s.x += dx; s.y += dy * .5; s.turn += dx * .16; s.lag += dx * .0006
+        dx, dy = _shk(k, .0052 * self.U * (1 - k / m.secs) ** .7 * _cl(x.p["tall"] / .3, .6, 1.4), x.seed); s.x += dx; s.y += dy * .5; s.turn += dx * .16; s.lag += dx * .0006
 
     def _becomes(self, s, x, m, k, part):
         if m.d["to"] in x.imgs: s.img = m.d["to"]
@@ -703,12 +715,12 @@ class _Shot:
 
     def _covers(self, s, x, m, k, part):
         if self._small(x): s.show = False; return
-        u = _cl(k / m.secs); s.top = True; back = m.d.get("from") == "lens"; e = _ss(1 - _cl((k - .04) / (m.secs - .04))) if back else _ss((u - .22) / .78); cu, cv, ch = getattr(x, "clear", (0, .5, .5)); full = 1.10 * H / max(.05, ch) / 1.0
+        u = _cl(k / m.secs); s.top = True; back = m.d.get("from") == "lens"; e = _ss(1 - _cl((k - .04) / (m.secs - .04))) if back else _ss((u - .22) / .78); cu, cv, ch = getattr(x, "clear", (0, .5, .5)); full = 1.10 * self.H / max(.05, ch) / 1.0
         if back and u >= 1: s.show = False; return
-        if back: s.y += (1 - e) ** 1.3 * 1.4 * H
-        elif m.new: s.y += 1.05 * H * (1 - _eo(u / .30, 2.2))
+        if back: s.y += (1 - e) ** 1.3 * 1.4 * self.H
+        elif m.new: s.y += 1.05 * self.H * (1 - _eo(u / .30, 2.2))
         else: e = max(0.0, e - .04 * _bump(u, 0, .12, .3))
-        h1 = _lerp(s.h, full, e * e if not back else e); pv = 0.0 if x.stand else .5; gx, gy = W / 2 - cu * h1, H / 2 + (cv - pv) * h1; s.x, s.y = _lerp(s.x, gx, e), _lerp(s.y, gy, e) if not back else s.y + (gy - s.y) * e; s.h = h1; s.turn *= 1 - e; s.bend *= 1 - e; s.br *= 1 - e; s.wave = (1.6 if x.kind == "cloth" else 0) * (1 - .8 * e) + s.wave * (1 - e); s.full = e
+        h1 = _lerp(s.h, full, e * e if not back else e); pv = 0.0 if x.stand else .5; gx, gy = self.W / 2 - cu * h1, self.H / 2 + (cv - pv) * h1; s.x, s.y = _lerp(s.x, gx, e), _lerp(s.y, gy, e) if not back else s.y + (gy - s.y) * e; s.h = h1; s.turn *= 1 - e; s.bend *= 1 - e; s.br *= 1 - e; s.wave = (1.6 if x.kind == "cloth" else 0) * (1 - .8 * e) + s.wave * (1 - e); s.full = e
 
     # ---- a place on a piece, and the piece drawn: soft bodies bend, breathe and give way; a net carries it
     def _give(self, x, s, u, v):
@@ -734,7 +746,7 @@ class _Shot:
         for s, t in zip(S, ts): s.t = t
         s = S[0]
         if not s.show or s.alpha <= 0 or s.h < 3: return
-        if s.clip is not None and s.clip < H:
+        if s.clip is not None and s.clip < self.H:
             y = int(max(0, s.clip)); low = C[y:].copy(); s.clip = None; self._piece(C, x, S, part); C[y:] = low; return
         self._piece(C, x, S, part)
 
@@ -755,7 +767,7 @@ class _Shot:
         sc = s.h / im.hs; i = 0
         while i + 1 < len(im.P) and sc * 2 ** i < .6: i += 1
         L = im.P[i]; fx, fy = L.shape[1] / im.P[0].shape[1], L.shape[0] / im.P[0].shape[0]; pad = .06; c = [M @ np.array([[-im.cx / im.hs - pad, (im.a[1] - im.cx) / im.hs + pad] * 2, [(im.by - im.a[0]) / im.hs - .05] * 2 + [im.by / im.hs + pad] * 2, [1, 1, 1, 1.]]) for M in Ms]; lean = max(abs(q.bend) for q in S) / 57 * s.h; q = np.hstack(c)
-        x0, y0, x1, y1 = max(0, int(q[0].min() - lean - 4)), max(0, int(q[1].min() - 8)), min(W, int(q[0].max() + lean + 5)), min(H, int(q[1].max() + 9))
+        x0, y0, x1, y1 = max(0, int(q[0].min() - lean - 4)), max(0, int(q[1].min() - 8)), min(self.W, int(q[0].max() + lean + 5)), min(self.H, int(q[1].max() + 9))
         if x1 <= x0 or y1 <= y0: return
         n = 2 if len(S) > 2 and (x1 - x0) * (y1 - y0) > 100000 else 1; g = 16; w, h = (x1 - x0) // n, (y1 - y0) // n; acc = None      # what is smeared far needs half the dots
         if w < 2 or h < 2: return
@@ -771,10 +783,10 @@ class _Shot:
         """The shadow where it stands: narrow and dark on the ground, wide and pale when it is off it. What is cut by the lower edge has a soft one behind it."""
         if s.full or s.alpha < .5: return
         if x.p["on"] == "floor" and x.stand and s.stuck is None or s.stuck is not None and x.stand and not x.soft and x.kind != "coin":
-            a, b = x.span; up = max(0.0, s.lift) / H; w = max(.10 * s.h, .5 * (b - a) * s.h * 1.25); g = s.y + s.lift; mid = s.x + (a + b) / 2 * s.h
-            if up < .45: _blob(C, mid + .03 * w, g - .02 * w, w * (1 + 1.2 * up), min(.20 * w, .035 * H) * (1 + up), .66 * max(.0, 1 - 2.2 * up), 1.0)
-            if up < .02: _blob(C, mid + .02 * w, g, w * .86, min(.09 * w, .016 * H), .55, .8)
-        elif x.p["on"] == "lower edge" and x.soft: _blob(C, s.x + .02 * s.h, s.y - .42 * s.h, .62 * x.wide * s.h + 60, .66 * s.h, .24)
+            a, b = x.span; up = max(0.0, s.lift) / self.H; w = max(.10 * s.h, .5 * (b - a) * s.h * 1.25); g = s.y + s.lift; mid = s.x + (a + b) / 2 * s.h
+            if up < .45: _blob(C, mid + .03 * w, g - .02 * w, w * (1 + 1.2 * up), min(.20 * w, .035 * self.H) * (1 + up), .66 * max(.0, 1 - 2.2 * up), 1.0)
+            if up < .02: _blob(C, mid + .02 * w, g, w * .86, min(.09 * w, .016 * self.H), .55, .8)
+        elif x.p["on"] == "lower edge" and x.soft: _blob(C, s.x + .02 * s.h, s.y - .42 * s.h, .62 * x.wide * s.h + 60 * self.k, .66 * s.h, .24)
         elif x.kind == "coin" and s.stuck is not None and s.flat > .5: _blob(C, s.x, s.y + .16 * s.h, .56 * s.h, .20 * s.h, .45)
         elif x.p["on"] == "air" and any(m.do == "drains" and m.goal and m.goal[0] == "piece" and m.goal[1] is x for m in self.crowd):      # seen from above: it lies over the gold
             im = x.imgs.get(s.img) or x.imgs[x.id]
@@ -782,7 +794,7 @@ class _Shot:
                 import cv2
                 a = cv2.resize(im.P[0][..., 3], None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA); a = cv2.GaussianBlur(cv2.copyMakeBorder(a, 24, 24, 24, 24, cv2.BORDER_CONSTANT, value=0), (0, 0), 6); o = np.zeros(a.shape + (4,), np.uint8); o[..., 3] = a; o[..., 0] = a // 10; return [o]
             if not hasattr(x, "dark"): x.dark = make()
-            _over_far(C, x.dark, _T(.018 * s.h + 4, .022 * s.h + 6) @ self._mat(x, s) @ np.linalg.inv(_T(im.cx, im.by) @ _S(im.hs, -im.hs)) @ _S(4) @ _T(-24, -24), .6)
+            _over_far(C, x.dark, _T(.018 * s.h + 4 * self.k, .022 * s.h + 6 * self.k) @ self._mat(x, s) @ np.linalg.inv(_T(im.cx, im.by) @ _S(im.hs, -im.hs)) @ _S(4) @ _T(-24, -24), .6)
 
     # ---- bubbles
     def _pushes(self, v):
@@ -793,12 +805,12 @@ class _Shot:
 
     def blow(self, m, t):
         """(x, y, radius) of the bubble at second t: it hangs at the mouth on the side with more room; a large one comes to the middle."""
-        x = m.who; s = self.pose(x, t, 0, 1); u, v = x.at(m.d["from"], s.img); px, py, _a = self.point(x, s, u, v); k = (t - m.t0) / m.c; g, _e = self._pushes(k / m.secs); full = m.d["tall"] * H / 2; r = full * (.05 + .95 * g) + .012 * full * math.sin(t * 33) + .05 * full * sum(_ring(k - q * m.secs, 7, 9) for q in (.16, .50, .86))
-        d = m.dir; big = _cl((r - .10 * W) / (.32 * W)); return _lerp(px + d * r * .90, W / 2, big ** .8), _lerp(py + r * .24, _cl(py + .12 * H, .3 * H, .5 * H), big), r
+        x = m.who; s = self.pose(x, t, 0, 1); u, v = x.at(m.d["from"], s.img); px, py, _a = self.point(x, s, u, v); k = (t - m.t0) / m.c; g, _e = self._pushes(k / m.secs); full = m.d["tall"] * self.H / 2; r = full * (.05 + .95 * g) + .012 * full * math.sin(t * 33) + .05 * full * sum(_ring(k - q * m.secs, 7, 9) for q in (.16, .50, .86))
+        d = m.dir; big = _cl((r - .10 * self.U) / (.32 * self.U)); mid = self.W / 2 if self.much <= 1 else _cl(px + d * r * .9, 1.05 * r, max(1.05 * r, self.W - 1.05 * r)); return _lerp(px + d * r * .90, mid, big ** .8), _lerp(py + r * .24, _cl(py + .12 * self.H, .3 * self.H, .5 * self.H), big), r
 
     def _held(self, m, t, x, y, r):
         """The things in a bubble: one turns in its middle; many go round one another, each its own way."""
-        n = m.d["n"]; n = max(1, math.ceil(n * (.3 + .7 * _cl(r / (m.d["tall"] * H / 2))))); out = []
+        n = m.d["n"]; n = max(1, math.ceil(n * (.3 + .7 * _cl(r / (m.d["tall"] * self.H / 2))))); out = []
         for i in range(n):
             if n == 1: out.append((0, x + .02 * r * math.sin(t * 9), y + .06 * r + .02 * r * math.sin(t * 13), 1.16 * r, t * .8, -12 + 8 * math.sin(t * 5), 1.0)); continue
             an = i * 2.39996 + t * (2.6 + .5 * (i % 3)) * (1 if i % 2 else .7); q = math.sqrt((i + .6) / n) * .70 * r; z = math.sin(i * 1.7 + t * 4); d = _lerp(1.0, .42, _cl((n - 1) / 9.)) * r * (1 + .16 * z)
@@ -807,7 +819,7 @@ class _Shot:
 
     def _thing(self, C, x, px, py, d, spin, turn, gain=1.0, a=1.0, smear=None, lies=False):
         """One of a crowd: d = its height; a coin turns about itself, anything else only turns; smear = how far it goes while the picture is open; lies = with the shadow round it, drawn once and for all."""
-        if d < 2 or px < -d or px > W + d or py < -d or py > H + d: return
+        if d < 2 or px < -d or px > self.W + d or py < -d or py > self.H + d: return
         if x.spun: i = int(round((spin * 2 % 1) * 24)) % 24; P, base = x.spun[i], _R(turn) @ _S(d / 300.) @ _T(-170, -170)
         else: i = 0; im = x.imgs[x.id] if not _letters(x.p) else x.imgs["0"]; P, base = im.P, _R(turn) @ _S(d / im.hs) @ _T(-im.cx, -im.by + im.hs / 2)
         if lies:
@@ -820,32 +832,32 @@ class _Shot:
     def _bubbles(self, C, t):
         for m in self.bub:
             k = (t - m.t0) / m.c; q = t - m.hit
-            if not hasattr(m, "dir"): s = self.rest(m.who); u, v = m.who.at(m.d["from"]); px = self.point(m.who, s, u, v)[0]; m.dir = -1 if px >= .42 * W else 1
+            if not hasattr(m, "dir"): s = self.rest(m.who); u, v = m.who.at(m.d["from"]); px = self.point(m.who, s, u, v)[0]; m.dir = -1 if px >= .42 * self.W else 1
             if k >= 0 and q < 0:
                 x, y, r = self.blow(m, t)
                 if m.held is not None:
                     for _z, px, py, d, sp, tu, ga in self._held(m, t, x, y, r): self._thing(C, m.held, px, py, d, sp, tu, ga)
                 _bubble(C, x, y, r, t, .02 + .016 * self._pushes(k / m.secs)[1], 6 * math.sin(t * 6) + t * 30)
-                if r > 50: _glint(C, x - r * .52, y - r * .62, r * .32, .5 + .35 * math.sin(t * 19), t * 40)
+                if r > 50 * self.k: _glint(C, x - r * .52, y - r * .62, r * .32, .5 + .35 * math.sin(t * 19), t * 40)
             elif 0 <= q < .6:
-                x, y, r = self.blow(m, m.hit - 1e-4); _pop(C, x, y, r, q, m.who.seed)
+                x, y, r = self.blow(m, m.hit - 1e-4); _pop(C, x, y, r, q, m.who.seed, self.k)
             if q >= 0 and m.held is not None and (not m.free or m.d["n"] > 1): self._burst(C, m, m.held, q, t, m.d.get("to", "around"), m.d["n"], self.blow(m, m.hit - 1e-4), skip=1 if m.free else 0)
 
     # ---- crowds: every one its own start, way, turn and size
     def _burst(self, C, m, x, k, t, to, n, src, skip=0, size=None):
         """k = seconds since it burst; src = (x, y, radius) of the place it comes from."""
-        sx, sy, r = src; c = .5 * SHUTTER / self.fps * 2; full = m.d["do"] == "blows"; d0 = size or (_lerp(1.0, .42, _cl((n - 1) / 9.)) * r if full else _cl(x.p["tall"] * H, .03 * H, .10 * H)); L = []
+        sx, sy, r = src; c = .5 * SHUTTER / self.fps * 2; full = m.d["do"] == "blows"; d0 = size or (_lerp(1.0, .42, _cl((n - 1) / 9.)) * r if full else _cl(x.p["tall"] * self.H, .03 * self.H, .10 * self.H)); L = []
         for i in range(skip, n):
             g = _rng(m.who.id, "burst", i); an = i * 2.39996 + 1.1; q = math.sqrt((i + .6) / n) * .70 * r; a = [g.random() for _ in range(8)]; w0, w1 = i * .137 + t * (1.3 + .2 * (i % 4)), i * 47 + (t + 2 * k) * 90 * (1 if i % 2 else -1)
             def way(k):
                 if to == "lens":
                     late = 0.0 if i < 22 else .02 + .34 * a[0]; T_ = .22 + .16 * a[1]; v = (k - late) / T_
                     if v < 0 or v >= 1: return None
-                    z = 1 - .86 * v ** .95; f = 1 / z; return sx + q * math.cos(an) * (1 + .9 * (f - 1)) + (a[2] - .5) * 160 * (f - 1), sy + q * math.sin(an) * .92 * (1 + 1.2 * (f - 1)) + (a[3] - .5) * 160 * (f - 1) + 900 * v * v * T_ * T_, d0 * min(f, 4.2) * (.8 + .4 * a[4])
+                    z = 1 - .86 * v ** .95; f = 1 / z; return sx + q * math.cos(an) * (1 + .9 * (f - 1)) + (a[2] - .5) * 160 * self.k * (f - 1), sy + q * math.sin(an) * .92 * (1 + 1.2 * (f - 1)) + (a[3] - .5) * 160 * self.k * (f - 1) + 900 * self.k * v * v * T_ * T_, d0 * min(f, 4.2) * (.8 + .4 * a[4])
                 late = .55 * a[0] * (n > 6) if to == "up" else .03 * a[0]; v = k - late
                 if v < 0: return None
-                if to == "up": vx, vy, gr = (a[1] - .5) * 1100, 1500 + 1100 * a[2], 3000
-                else: b = 2 * math.pi * (i + a[1] * .8) / n; sp = 500 + 1300 * a[2]; vx, vy, gr = math.cos(b) * sp, -math.sin(b) * sp * .8 + 500 * (a[3] + .2), 3600
+                if to == "up": vx, vy, gr = (a[1] - .5) * 1100 * self.k, (1500 + 1100 * a[2]) * self.k, 3000 * self.k
+                else: b = 2 * math.pi * (i + a[1] * .8) / n; sp = (500 + 1300 * a[2]) * self.k; vx, vy, gr = math.cos(b) * sp, -math.sin(b) * sp * .8 + 500 * self.k * (a[3] + .2), 3600 * self.k
                 e = (1 - math.exp(-1.6 * v)) / 1.6; return sx + q * math.cos(an) * (to != "up") + vx * e, sy + q * math.sin(an) * (to != "up") - vy * e + .5 * gr * v * v, d0 * (.75 + .5 * a[4])
             p = way(k)
             if p is None: continue
@@ -856,44 +868,44 @@ class _Shot:
         """Where a burst comes from: the middle of the piece; of a figure that stays, its mouth, and of a thing that stays, its top."""
         x = m.who; s = self.pose(x, max(0.0, m.hit - 1e-3)); s.t = m.hit
         if not m.d.get("with"): u, v, r = 0.0, .5, .5 * min(1.0, x.wide) * s.h
-        else: (u, v), r = x.at("mouth") if x.soft else (0.0, x.top * .9 if not _letters(x.p) else 1.0), .05 * W
+        else: (u, v), r = x.at("mouth") if x.soft else (0.0, x.top * .9 if not _letters(x.p) else 1.0), .05 * self.U
         a = self.point(x, s, u, v); return a[0], a[1], r
 
     def _whirl(self, C, m, t):
         """All of it drains: over the whole picture first, then round the goal, the nearer the quicker; each its own turn, size and start. Sucked in at a nose, a mouth or a hand."""
-        x = m.who; T_ = m.secs; k = _ph(t, m.t0, m.t0 + T_ * m.c); g = m.goal or ("place", W / 2, H / 2); c = SHUTTER / self.fps
+        x = m.who; T_ = m.secs; k = _ph(t, m.t0, m.t0 + T_ * m.c); g = m.goal or ("place", self.W / 2, self.H / 2); c = SHUTTER / self.fps
         if g[0] == "piece": s = self.pose(g[1], t, 0, 1); s.t = t; u, v = g[1].at(g[2]) if g[2] else (0.0, .5); cx, cy, _a = self.point(g[1], s, u, v)
         else: cx, cy = g[1], g[2]
         if t >= m.t0 + T_ * m.c: return
         if _letters(x.p) or g[0] == "piece" and g[2] in ("nose", "mouth", "left hand", "right hand"): self._sucked(C, m, t, cx, cy); return
-        n = int(m.d.get("n", 150)); rm = 1.12 * math.hypot(max(cx, W - cx), max(cy, H - cy)); total = int(min(MOST, n * math.pi * rm * rm / (W * H) if n >= 50 else n)); d0 = _cl(x.p["tall"] * H, .02 * H, .12 * H); hole = .5 * g[1].p["tall"] * H * min(.42, .5 * g[1].wide) if g[0] == "piece" else .02 * H
+        n = int(m.d.get("n", 150)); rm = 1.12 * math.hypot(max(cx, self.W - cx), max(cy, self.H - cy)); total = int(min(MOST * self.much, n * self.much * math.pi * rm * rm / (self.W * self.H) if n >= 50 else n)); d0 = _cl(x.p["tall"] * self.H, .02 * self.H, .12 * self.H); hole = .5 * g[1].p["tall"] * self.H * min(.42, .5 * g[1].wide) if g[0] == "piece" else .02 * self.H
         if not hasattr(m, "own"):
             r = _rng(x.id, "whirl"); own = []; ga = math.pi * (3 - math.sqrt(5))
-            for i in range(total): rr = rm * math.sqrt((i + .5) / total); own.append((max(8., rr + r.uniform(-.03, .03) * rm), i * ga + r.uniform(-.1, .1), d0 * r.uniform(.78, 1.27), r.uniform(0, 360), r.uniform(-700, 700), r.uniform(0, .075), r.uniform(.93, 1.15)))
+            for i in range(total): rr = rm * math.sqrt((i + .5) / total); own.append((max(8. * self.k, rr + r.uniform(-.03, .03) * rm), i * ga + r.uniform(-.1, .1), d0 * r.uniform(.78, 1.27), r.uniform(0, 360), r.uniform(-700, 700), r.uniform(0, .075), r.uniform(.93, 1.15)))
             r.shuffle(own); m.last = [(r.uniform(.80, .90) + .05 * j, r.uniform(0, 6.28), r.uniform(.9, 1.1)) for j in range(3)]; m.own = own
-        if k > 0: _blob(C, cx, cy, max(1.5 * hole, .3 * W) * 1.6, max(1.5 * hole, .3 * W) * 2, .55 * _bump(k, 0, .5, 1.0), 1.2, (26, 14, 8))      # the hole under it
+        if k > 0: _blob(C, cx, cy, max(1.5 * hole, .3 * self.U) * 1.6, max(1.5 * hole, .3 * self.U) * 2, .55 * _bump(k, 0, .5, 1.0), 1.2, (26, 14, 8))      # the hole under it
         def way(q, k):
             r0, a0, d, ro, sp, le, j = q; Q = (rm * 1.02) ** 2 * k ** 1.4; q2 = r0 * r0 - Q * j
             if q2 < (.55 * hole) ** 2 and k > 0 or q2 <= 1: return None
             rr = math.sqrt(q2); a = a0 - 2.5 * k ** 1.4 - 1.15 * math.log(max(1., r0 / rr)); return cx + rr * math.cos(a), cy + rr * math.sin(a), rr
-        sh = 2.0 * (t > m.t0 - .03) * (1 - _ph(k, .1, .3)) + 1.2 * _bump(t, m.t0 - .25, m.t0 - .02, m.t0 + .05); run = min(1., 2.2 * k) if k > 0 else 0.0
+        sh = 2.0 * self.k * (t > m.t0 - .03) * (1 - _ph(k, .1, .3)) + 1.2 * self.k * _bump(t, m.t0 - .25, m.t0 - .02, m.t0 + .05); run = min(1., 2.2 * k) if k > 0 else 0.0
         for q in m.own:
             p = way(q, k)
             if p is None: continue
             X, Y, rr = p; dn = float(_smooth(2.2 * hole, .7 * hole, rr)) * run; d = q[2] * (1 - .42 * dn)
-            if not (-d < X < W + d and -d < Y < H + d): continue
+            if not (-d < X < self.W + d and -d < Y < self.H + d): continue
             X += sh * math.sin(t * 70 + q[3]); Y += sh * math.cos(t * 63 + q[3]); p2 = way(q, min(1., k + c / (T_ * m.c))) or p
             self._thing(C, x, X, Y, d, q[5] + .055 * run * (1 + math.sin(t * (15 + q[4] * .008) + q[3])), q[3] + q[4] * .9 * k * k, 1.0, 1.0, (p2[0] - p[0], p2[1] - p[1]), True)
         for te, fr, tu in m.last:      # the last ones run after the others in big hops
             u = (k - (te - .42)) / .42
-            if 0 < u < 1: rr = _lerp(.75 * rm, .6 * hole, u ** .8); a = fr - 2 * math.pi * tu * u ** 1.3; b = (u * 4) % 1; h = 4 * b * (1 - b) * (1 - .35 * u); X, Y = cx + rr * math.cos(a), cy + rr * math.sin(a); _blob(C, X + 16 + 60 * h, Y + 20 + 80 * h, d0 * .6, d0 * .5, .6 - .25 * h); self._thing(C, x, X, Y - 46 * h, d0 * (1 + .42 * h), .05 + u * 3.1, u * 620)
+            if 0 < u < 1: rr = _lerp(.75 * rm, .6 * hole, u ** .8); a = fr - 2 * math.pi * tu * u ** 1.3; b = (u * 4) % 1; h = 4 * b * (1 - b) * (1 - .35 * u); X, Y = cx + rr * math.cos(a), cy + rr * math.sin(a); _blob(C, X + (16 + 60 * h) * self.k, Y + (20 + 80 * h) * self.k, d0 * .6, d0 * .5, .6 - .25 * h); self._thing(C, x, X, Y - 46 * self.k * h, d0 * (1 + .42 * h), .05 + u * 3.1, u * 620)
 
     def _rain(self, C, m, t):
         """The others of many that fall: each its own place, start, size and turn; they lie where they fell. (The first of them is the piece itself.)"""
-        x = m.who; n = m.d["n"]; px, py, h, _t, _s = self._keyed(x, t); g = m.goal; c = .5 / self.fps; L = []; coin = bool(x.spun); fall = m.secs * m.c; long = min(1.1, .25 + .03 * n) * m.c
-        if g is not None: px, py, _a = self._to(g, x, t); wide = .30 * g[1].wide * g[1].p["tall"] * H if g[0] == "piece" else .1 * W
+        x = m.who; g = m.goal; n = m.d["n"]; n = round(n * self.much) if g is None and n > 12 else n; px, py, h, _t, _s = self._keyed(x, t); c = .5 / self.fps; L = []; coin = bool(x.spun); fall = m.secs * m.c; long = min(1.1, .25 + .03 * n) * m.c
+        if g is not None: px, py, _a = self._to(g, x, t); wide = .30 * g[1].wide * g[1].p["tall"] * self.H if g[0] == "piece" else .1 * self.U
         for i in range(1, n):
-            r = _rng(x.id, "rain", i); k = t - m.t0 - .05 - long * r.random(); d = h * r.uniform(.78, 1.15); X = px + r.uniform(-1, 1) * wide if g is not None else (.04 + .92 * (i - .5 + r.uniform(-.4, .4)) / (n - 1)) * W; Y = py + (r.uniform(-.035, .03) * H if g is None else r.uniform(-.2, .3) * d); ro, sp = r.uniform(-14, 14), r.uniform(1, 2.4)
+            r = _rng(x.id, "rain", i); k = t - m.t0 - .05 - long * r.random(); d = h * r.uniform(.78, 1.15); X = px + r.uniform(-1, 1) * wide if g is not None else (.04 + .92 * (i - .5 + r.uniform(-.4, .4)) / (n - 1)) * self.W; Y = py + (r.uniform(-.035, .03) * self.H if g is None else r.uniform(-.2, .3) * d); ro, sp = r.uniform(-14, 14), r.uniform(1, 2.4)
             if k < 0: continue
             v = k / fall; low = (.24 if coin else .5) * d; y = lambda w: _lerp(-d, Y - low, min(1.0, w) ** 2)
             b = 0.0 if not 1 < v < 1.6 else .35 * d * 4 * ((v - 1) / .6) * (1 - (v - 1) / .6); L.append((Y, X, y(v) - b, d, sp * (1 - v) + .1775 if coin and v < 1 else .1775, (90 + ro if v > .85 else ro * 8 * (1 - v) + 90) if coin else ro + (0 if v > 1 else (1 - v) * sp * 200), (0, y(v + c / fall) - y(v)) if v < 1 else None, v))
@@ -903,14 +915,14 @@ class _Shot:
 
     def _sucked(self, C, m, t, cx, cy):
         """One after the other into a small goal: held back first, then drawn long and quick."""
-        x = m.who; word = _letters(x.p); n = len(x.parts) if word else int(m.d.get("n", 150)); n = 0 if word and t < m.t0 else n; T_ = m.secs * m.c; one = min(.42 * T_, .24) if word or n > 12 else .5 * T_; px, py, h, _t, _s = self._keyed(x, t); gap = (T_ - one) / max(1, n - 1); d0 = h if word else _cl(h, .02 * H, .12 * H)
+        x = m.who; word = _letters(x.p); n = len(x.parts) if word else int(m.d.get("n", 150)); n = 0 if word and t < m.t0 else n if word or n <= 12 else min(MOST, round(n * self.much)); T_ = m.secs * m.c; one = min(.42 * T_, .24) if word or n > 12 else .5 * T_; px, py, h, _t, _s = self._keyed(x, t); gap = (T_ - one) / max(1, n - 1); d0 = h if word else _cl(h, .02 * self.H, .12 * self.H)
         for i in range(n - 1, -1, -1):
             v = (t - m.t0 - i * gap) / one
             if v >= 1: continue
             g = _rng(x.id, "suck", i)
             if word: X, Y = px + x.parts[i][0] * h / max(.01, x.fit), py
-            else: X, Y = g.uniform(.04, .96) * W, g.uniform(.04, .96) * H
-            pull = _ss((t - m.t0) / max(.05, i * gap)) * (1 - _cl(v * 5)) if t > m.t0 and i else 0.0; v = _cl(v); e = v ** 1.7; a = math.atan2(cy - Y, cx - X); qx = _lerp(X, cx, e) - 90 * math.sin(v * math.pi) * math.cos(a + 1.2) * .6 + 5 * pull * math.sin(t * 75 + i * 2); qy = _lerp(Y, cy, e) + (.10 * d0) * pull + 3 * pull * math.cos(t * 67 + i)
+            else: X, Y = g.uniform(.04, .96) * self.W, g.uniform(.04, .96) * self.H
+            pull = _ss((t - m.t0) / max(.05, i * gap)) * (1 - _cl(v * 5)) if t > m.t0 and i else 0.0; v = _cl(v); e = v ** 1.7; a = math.atan2(cy - Y, cx - X); qx = _lerp(X, cx, e) - 90 * self.k * math.sin(v * math.pi) * math.cos(a + 1.2) * .6 + 5 * self.k * pull * math.sin(t * 75 + i * 2); qy = _lerp(Y, cy, e) + (.10 * d0) * pull + 3 * self.k * pull * math.cos(t * 67 + i)
             z = _lerp(1, .22, v ** 1.3); st = 1 + .75 * math.sin(_cl(v * 1.15) * math.pi) + .10 * pull
             if word: im = x.imgs[str(i)]; dg = math.degrees(a) - 90; dg = (dg + 180) % 360 - 180; _put(C, im.P, _T(qx, qy) @ _R(dg * (.10 * pull + .9 * _ss(v * 1.6))) @ _S(h / im.hs * z / st ** .5, h / im.hs * z * st) @ _T(-im.cx, -im.by + im.hs / 2), 1 - _ph(v, .94, 1))
             else: d = d0 * g.uniform(.8, 1.25) * z; self._thing(C, x, qx, qy, d, .05 + 2.2 * e, g.uniform(0, 360) + 500 * e * g.uniform(-1, 1), 1.0, 1 - _ph(v, .94, 1), None, True)
@@ -919,7 +931,7 @@ class _Shot:
         """Small things fill the whole picture, each on its own second; from the lens: they fall away from it."""
         x = m.who; k = (t - m.t0) / m.c; back = m.d.get("from") == "lens"; n = int(m.d.get("n", 54))
         if k < 0 and not back: return
-        cell = math.sqrt(1.32 * W * H / max(12, n)); d = cell * 1.95; cols, rows = int(W / cell) + 2, int(H / (cell * 1.06)) + 2; r = _rng(x.id, "wall"); L = []
+        cell = math.sqrt(1.32 * self.W * self.H / max(12, n)); d = cell * 1.95; cols, rows = int(self.W / cell) + 2, int(self.H / (cell * 1.06)) + 2; r = _rng(x.id, "wall"); L = []
         for j in range(rows):
             for i in range(cols): L.append(((i + (j % 2) * .5 - .3) * cell + r.uniform(-.14, .14) * cell, j * cell * 1.06 + r.uniform(-.14, .14) * cell, r.uniform(0, .105) * (1 if r.random() < .5 else -1), r.uniform(0, 360), r.uniform(0, 1), r.uniform(.94, 1.1) * d, r.uniform(-1, 1), r.random()))
         body = (x.spun[0][0] if x.spun else x.imgs[x.id].P[0]); body = body[body[..., 3] > 200][:, :3]; dark = tuple(int(v) for v in (_deep(body.mean(0)) * .72 if len(body) else (20, 90, 140))); full = m.secs
@@ -928,10 +940,10 @@ class _Shot:
             if not back:
                 v = _eo((k - dl * (full - .26)) / .2, 2)
                 if v <= 0: continue
-                px, py, q, sp = _lerp(W / 2, X, v), _lerp(.5 * H, Y, v), _lerp(.25, 1, v), th + (1 - v) * .8; ro += (1 - v) * 120
-            else: v = max(0., k - .04 - .07 * dl - .05 * (1 - Y / H)); px, py, q, sp = X + vr * 260 * v, Y + 700 * v + 7000 * v * v, 1.0, th + v * vr * 2.2; ro += vr * 300 * v
-            if py - dd > H: continue
-            _blob(C, px + 16, py + 30, dd * .62 * q, dd * .62 * q, .8, .6, dark); self._thing(C, x, px, py, dd * q, sp, ro, .93 + .09 * g, 1.0, (0, (700 + 14000 * v) * SHUTTER / self.fps) if back and v > 0 else None)
+                px, py, q, sp = _lerp(self.W / 2, X, v), _lerp(.5 * self.H, Y, v), _lerp(.25, 1, v), th + (1 - v) * .8; ro += (1 - v) * 120
+            else: v = max(0., k - .04 - .07 * dl - .05 * (1 - Y / self.H)); px, py, q, sp = X + vr * 260 * self.k * v, Y + (700 * v + 7000 * v * v) * self.k, 1.0, th + v * vr * 2.2; ro += vr * 300 * v
+            if py - dd > self.H: continue
+            _blob(C, px + 16 * self.k, py + 30 * self.k, dd * .62 * q, dd * .62 * q, .8, .6, dark); self._thing(C, x, px, py, dd * q, sp, ro, .93 + .09 * g, 1.0, (0, (700 + 14000 * v) * self.k * SHUTTER / self.fps) if back and v > 0 else None)
 
     # ---- one picture
     def picture(self, base, i):
@@ -952,10 +964,10 @@ class _Shot:
         for kind, at, m, size in self.fx:
             k = t - at
             if not 0 <= k < .5: continue
-            x = m.who; s = self.pose(x, t); s.t = t; w = _cl(x.wide * s.h, .05 * W, .8 * W)
+            x = m.who; s = self.pose(x, t); s.t = t; w = _cl(x.wide * s.h, .05 * self.U, .8 * self.U)
             if kind == "dust": _dust(C, s.x, s.y + (0 if x.stand else .5 * s.h), .62 * w, k, x.seed, self._ground(base, s.x, s.y))
             elif k < .24 and s.show:
-                u, v = x.at("face") if x.soft else (.10, .5); b = _cl(.24 * x.wide, .05, .2) if x.soft else 0.0; a = self.point(x, s, u + b, v + .6 * b) if not x.kind == "coin" else (s.x + .2 * s.h, s.y - .15 * s.h); _glint(C, a[0], a[1], size * _cl(.9 * s.h, .05 * W, .16 * W) * _eo(k / .06), 1 - k / .24, 20 + k * 200)
+                u, v = x.at("face") if x.soft else (.10, .5); b = _cl(.24 * x.wide, .05, .2) if x.soft else 0.0; a = self.point(x, s, u + b, v + .6 * b) if not x.kind == "coin" else (s.x + .2 * s.h, s.y - .15 * s.h); _glint(C, a[0], a[1], size * _cl(.9 * s.h, .05 * self.U, .16 * self.U) * _eo(k / .06), 1 - k / .24, 20 + k * 200)
         self._bubbles(C, t)
         for m in self.crowd:
             k = t - m.hit
@@ -963,7 +975,7 @@ class _Shot:
             if m.do == "covers": self._wall(C, m, t)
         return C
 
-    def _ground(self, base, x, y): y, x = int(_cl(y, 4, H - 5)), int(_cl(x, 4, W - 5)); c = base[y - 4:y + 5, x - 4:x + 5].reshape(-1, 3).mean(0); return tuple(int(v) for v in np.clip(c * .45 + 140, 0, 255) // 8 * 8)
+    def _ground(self, base, x, y): y, x = int(_cl(y, 4, self.H - 5)), int(_cl(x, 4, self.W - 5)); c = base[y - 4:y + 5, x - 4:x + 5].reshape(-1, 3).mean(0); return tuple(int(v) for v in np.clip(c * .45 + 140, 0, 255) // 8 * 8)
 
 for _word, _how in {"comes": _Shot._comes, "goes": _Shot._goes, "flies": _Shot._flies, "drops": _Shot._drops, "leans": _Shot._leans, "nods": _Shot._nods, "hops": _Shot._hops, "shakes": _Shot._shakes, "becomes": _Shot._becomes, "blows": _Shot._blows, "bursts": _Shot._bursts, "drains": _Shot._drains, "covers": _Shot._covers}.items(): MOVES[_word].how = _how      # the hand that obeys each law
 
@@ -971,24 +983,24 @@ def _over_far(C, P, M, a): _put(C, P, M @ _T(2, 2), a)      # a layer without th
 
 
 # ------------------------------------------------------------------ what the others call
-def _base(ground):
+def _base(ground, size=(W, H)):
     """The empty place, filled to the picture from its middle; a plain warm wall when it cannot be read."""
     import cv2
-    im = ground if isinstance(ground, np.ndarray) else None
+    W, H = size; im = ground if isinstance(ground, np.ndarray) else None
     if im is None and ground:
         try: im = cv2.imdecode(np.fromfile(str(ground), np.uint8), cv2.IMREAD_COLOR)
         except Exception: im = None
     if im is None or im.ndim != 3 or min(im.shape[:2]) < 2: v = np.linspace(0, 1, H, dtype=np.float32)[:, None, None]; return np.broadcast_to(np.array([206, 226, 240]) * (1 - v) + np.array([150, 186, 214]) * v, (H, W, 3)).astype(np.uint8).copy()
     im = im[..., :3]; h, w = im.shape[:2]; s = max(W / w, H / h); im = cv2.resize(im, (max(W, round(w * s)), max(H, round(h * s))), interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_CUBIC); h, w = im.shape[:2]; return im[(h - H) // 2:(h - H) // 2 + H, (w - W) // 2:(w - W) // 2 + W].copy()
 
-def _shot(stage, files, boxes, planned, secs, fps):
-    stage, _n = read(stage); return _Shot(stage, files or {}, boxes or {}, float(planned), float(secs), fps)
+def _shot(stage, files, boxes, planned, secs, fps, size):
+    stage, _n = read(stage); return _Shot(stage, files or {}, boxes or {}, float(planned), float(secs), fps, size)
 
-def lay(stage, files, boxes, ground, planned, secs, out, fps=30):
-    """The silent film of the shot, `secs` long, without a camera: its path. planned = the paper's seconds of it."""
+def lay(stage, files, boxes, ground, planned, secs, out, fps=30, size=None):
+    """The silent film of the shot, `secs` long, without a camera: its path. planned = the paper's seconds of it; size = frame(the kind of the film), a Short's when it is not said."""
     from concurrent.futures import ThreadPoolExecutor
     from whatifs import storylayer as LAY
-    sh, base, n = _shot(stage, files, boxes, planned, secs, fps), _base(ground), max(2, round(float(secs) * fps)); p = LAY.pipe(out, fps)
+    sh, base, n = _shot(stage, files, boxes, planned, secs, fps, _size(size)), _base(ground, _size(size)), max(2, round(float(secs) * fps)); p = LAY.pipe(out, fps, _size(size))
     try:
         with ThreadPoolExecutor(2) as two:      # two pictures at a time: most of it is small, and small work is not shared between processors inside OpenCV
             for i in range(0, n, 8):
@@ -997,17 +1009,18 @@ def lay(stage, files, boxes, ground, planned, secs, out, fps=30):
     if bad: raise RuntimeError("the stage could not be written")
     return out
 
-def stills(stage, files, boxes, ground, planned, secs, ts, fps=30):
+def stills(stage, files, boxes, ground, planned, secs, ts, fps=30, size=None):
     """The pictures at the seconds ts (real ones, of the shot as it is seen)."""
-    sh, base = _shot(stage, files, boxes, planned, secs, fps), _base(ground); return [sh.picture(base, int(_cl(round(_num(t, 0, 60, 0.0) * fps), 0, max(1, round(float(secs) * fps) - 1)))) for t in ts]
+    sh, base = _shot(stage, files, boxes, planned, secs, fps, _size(size)), _base(ground, _size(size)); return [sh.picture(base, int(_cl(round(_num(t, 0, 60, 0.0) * fps), 0, max(1, round(float(secs) * fps) - 1)))) for t in ts]
 
 
 # ------------------------------------------------------------------ what numbers can mend, all in one pass
-WORDS_AT = (0.52, 0.63)         # the rows in which the captions stand (REEL_CAPTION_MARGIN_PCT)
+WORDS_AT, WORDS_WIDE = (0.52, 0.63), (0.80, 0.94)      # the rows in which the captions stand: a Short's own (REEL_CAPTION_MARGIN_PCT); in a wide film those the player lays over its lower edge (an estimate: a long film burns none in)
 UNMENDED = {"ground_seen": "the cut must be made anew", "cut_off": "it must be drawn anew", "not_understood": "it is the story's, not a number's", "wrong_owner": "nobody else here has one like it", "sound_off": "no move of it lies near"}
 
-def mend(stage, faults):
-    """(the stage, its notes): every fault that a number can mend, all together; what none can is said. The stage that came in stays as it was."""
+def mend(stage, faults, size=None):
+    """(the stage, its notes): every fault that a number can mend, all together; what none can is said. The stage that came in stays as it was. size as in lay."""
+    W, H = _size(size); a_w = .5625 * H / W; words_at = WORDS_AT if W < H else WORDS_WIDE      # a_w: how much of the width the same figure takes, against a Short
     st, notes = read(copy.deepcopy(stage)); ps = {p["id"]: p for p in st["pieces"]}; done = set()
     def shift(p, dx=0.0, dy=0.0):
         for q in [p] + p.get("keys", []):
@@ -1045,12 +1058,12 @@ def mend(stage, faults):
             if hit and q: hit[0]["to"] = f"{q['id']} right hand"; say = f"goes to the hand of {q['id']} instead"
             elif q:
                 qa, _qb = spans(q); face = qa + .42 * q["tall"]; away = 1 if p["x"] > q["x"] or p["x"] == q["x"] and p["x"] <= .5 else -1; room = abs((.92 if away > 0 else .08) - q["x"])
-                if _stands(p) and p["on"] in ONS: d = min(.30, max(.12, room)); shift(p, away * round(max(0.0, d - abs(p["x"] - q["x"])) + .04, 4), 0); say = f"stands beside {q['id']}, not before it"
+                if _stands(p) and p["on"] in ONS: d = min(.30 * a_w, max(.12 * a_w, room)); shift(p, away * round(max(0.0, d - abs(p["x"] - q["x"])) + .04 * a_w, 4), 0); say = f"stands beside {q['id']}, not before it"
                 else: shift(p, 0, round(max(.03, face - a), 4)); say = f"hangs below the face of {q['id']}"
-            else: shift(p, .15 if p["x"] < .5 else -.15); say = "moved aside"
+            else: shift(p, round(.15 * a_w, 4) if p["x"] < .5 else -round(.15 * a_w, 4)); say = "moved aside"
         elif kind == "covers_words":
-            if _stands(p) and p["tall"] > .3: no("a figure stands behind the words: they are moved"); continue
-            up = (a + b) / 2 < sum(WORDS_AT) / 2 and p["tall"] < WORDS_AT[0]; shift(p, 0, round(WORDS_AT[0] - .01 - b if up else WORDS_AT[1] + .01 - a, 4)); say = f"moved {'above' if up else 'below'} the words"
+            if _stands(p) and (p["tall"] > .3 or W > H): no("a figure stands behind the words: they are moved"); continue
+            up = (a + b) / 2 < sum(words_at) / 2 and p["tall"] < words_at[0]; shift(p, 0, round(words_at[0] - .01 - b if up else words_at[1] + .01 - a, 4)); say = f"moved {'above' if up else 'below'} the words"
         elif kind in ("out_of_picture", "cut_off"):
             if kind == "cut_off" and _kind(p) == "alive" and p["on"] == "floor": p["on"] = "lower edge"; shift(p, 0, round(1.03 - p["y"], 4)); say = "stands at the edge that cuts it"
             elif kind == "cut_off" and .06 < p["x"] < .94 and a > 0 and b < 1: no(); continue
