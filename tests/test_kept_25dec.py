@@ -26,6 +26,17 @@ def market(pics, monkeypatch):
 def _try(st, ep, wd):
     wd.mkdir(); SP._FILM.clear(); SP.back(st, str(wd)); return SP.make(st, [2.0] * len(ST.shots(st)), ep, str(wd))
 
+def test_a_first_shot_that_was_drawn_again_is_in_the_archive_before_a_clip_is_ordered(market, eye, tmp_path, monkeypatch):
+    """The archive was saved from the list written before the second drawing: a job killed at its clips paid that picture twice (a hunt of 25 Dec 2026)."""
+    st = first(); real, n = SP._drawn, []; monkeypatch.setattr(SP, "_the_same", lambda *a: True); monkeypatch.setattr(SP, "_other_opening", lambda *a: ""); monkeypatch.setattr(SP, "_keeper", lambda *a: None)
+    def drawn(st_, ks, ep, by, refs, tally, gone, had=None):
+        out = real(st_, ks, ep, by, refs, tally, gone, had); n.append(ks)
+        if len(n) == 1: out.pop(1); gone[1] = "a third arm"
+        return out
+    monkeypatch.setattr(SP, "_drawn", drawn); market.die = {"clip": 1}
+    with pytest.raises(Killed): _try(st, "SHK1", tmp_path / "a")
+    assert n[1] == [1]; (tmp_path / "b").mkdir(); SP.back(st, str(tmp_path / "b")); assert 1 in SP.paid(st, [2.0] * len(ST.shots(st)), str(tmp_path / "b"))[0]
+
 @pytest.mark.parametrize("what, n", [("clip", 3), ("picture", 4)])
 def test_a_job_killed_in_the_middle_of_its_orders_has_lost_none_that_came(market, eye, tmp_path, what, n):
     st = first(); market.die = {what: n}
