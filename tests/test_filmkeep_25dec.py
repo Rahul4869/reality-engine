@@ -29,7 +29,8 @@ def _job(tmp_path):
     try: return SF.run(NOW)
     except RuntimeError as e: return {"ok": False, "why": str(e)}
 
-def test_few_pictures_are_open_at_a_time(): assert SF.BATCH <= 8
+def test_few_bought_pictures_are_open_at_a_time_and_the_free_machine_is_not_loaded_for_eight(setting):
+    assert SF._batch() == SF.BATCH <= 8; setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); assert SF._batch() == 36
 
 def test_a_look_without_an_answer_loses_no_picture_but_its_own(made, monkeypatch, tmp_path):
     monkeypatch.setattr(SH, "time_left_min", lambda: None); fs = SF.SPL.current()["film"]["script"]; pics = SF.SPL.drawn(fs); bought = _wide(monkeypatch); _dies(monkeypatch, pics[2]); a = _job(tmp_path); assert not a.get("ok"); one = [k for kind, k in bought if kind == "pic_google_wide"]; assert len(one) >= 5

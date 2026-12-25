@@ -11,6 +11,7 @@ from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun 
 KIND, MADE = SJ.KIND, "setmade"
 W, H, FPS = 1920, 1080, 30
 BATCH = 8                       # so many pictures are made and kept in one go: a job that dies in the middle loses no more than these (it was 36, about Rs 270, 25 Dec 2026)
+FREE_BATCH = 36                 # ... and on the free machine
 PICTURES_MIN, CLIPS_MIN, FILM_MIN = 40, 35, 65      # minutes the job must still have for the next pictures, for the clips, for the film with its look: an ESTIMATE: a wide film of 560 s took 16 minutes to cut offline, enlarging a picture takes 14 s (both measured online 25 Dec 2026)
 VOICE_S = 50.0                  # so much of the film is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 LOST_MOST = 3                   # so many pictures may stay without a faultless one: the picture before it is shown instead, from another side; never the first, a hero or a clip
@@ -21,6 +22,11 @@ ZOOM = {"whole": (1.0, 0.5), "left": (1.4, 0.36), "middle": (1.4, 0.5), "right":
 
 class Held(RuntimeError): pass
 
+def _batch():
+    """How many pictures go in one go: few where they are bought; many on the free machine, which is loaded anew for each go and is no money of his."""
+    from whatifs import freemotion as FM
+    return FREE_BATCH if FM.on() else BATCH
+
 
 # ------------------------------------------------------------------ the money
 def price(pics, clips, sec, shown, writing=True, spoken=False, ep="", sheets=0, asks=0, letters=None):
@@ -28,7 +34,7 @@ def price(pics, clips, sec, shown, writing=True, spoken=False, ep="", sheets=0, 
     dollars reach; the rest is bought. sheets = the people drawn for it, asks = the looks that find what its near shots go near to, letters = what its voices speak (extra). credit_inr = what the free share would cost: it is no money of his and is said beside the sum. Wide clips are not measured on the machine (cloud_motion.GEN)."""
     from whatifs import freemotion as FM, looks as LK, samplekinds as SK
     u = S("USD_INR", float); p, c = math.ceil(pics * (1 + STR.AGAIN)), math.ceil(clips * (1 + STR.AGAIN)); w, h = Wide.EDIT; e = FM.CP.MODELS["edit"]
-    usd = (FM.CP.pictures_s("edit", [{"w": w, "h": h, "tries": 1, "refs": [1]}] * p) + (math.ceil(pics / BATCH) - 1) * FM.CP.pictures_s("edit", [])) * e["usd_s"] if p else 0.0
+    usd = (FM.CP.pictures_s("edit", [{"w": w, "h": h, "tries": 1, "refs": [1]}] * p) + (math.ceil(pics / _batch()) - 1) * FM.CP.pictures_s("edit", [])) * e["usd_s"] if p else 0.0
     usd += FM.CM.RATE * FM.CM.takes_s([{"w": Wide.CLIP[0], "h": Wide.CLIP[1], "n": 125, "tries": 1}] * c, False) if c else 0.0; free = 0.0
     if FM.on() and usd:
         try: had = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if ep and str(r.get("ep")) == ep); free = max(0.0, min(1.0, (S("SET_FILM_USD", float) - had) / usd, (FM.free_usd() - FM.used_usd()) / usd))
@@ -380,7 +386,7 @@ def make(p, ep, wd):
             counted(p, ep, by, todo, film_, sec)      # its people are there: from here every picture and clip is counted against the film's own price
         see = lambda k, f: PICS.look(f, fs, k, refs.get(k), ep, width=1360)
         while todo:
-            some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec, have=have); whole -= len(some); tries = max(1, min(3, S("STORY_TRIES", int)))
+            some = todo[:_batch()]; _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec, have=have); whole -= len(some); tries = max(1, min(3, S("STORY_TRIES", int)))
             got, left = {}, list(some)
             while left:      # one that is "like" an earlier picture comes after it and is drawn from it too, as a Short's is (storypics._drawn)
                 now_ = [k for k in left if ST.like(fs, k) not in left]; left = [k for k in left if k not in now_]; page_ = {**refs, **{k: PICS._many(refs.get(k)) + [at(f"p{m:03d}.png")] for k in now_ if (m := ST.like(fs, k)) and os.path.exists(at(f"p{m:03d}.png"))}}
