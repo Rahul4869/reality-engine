@@ -77,11 +77,12 @@ def balances(now=None):
     (their own papers, read 25 Dec 2026: no address gives the prepaid sum): there one tap on the card takes the number (dash.funded). Money that went and stands in no book, more than GAP of it, is told once a month at most."""
     from whatifs import dash as D, governor as G, notify as NT, scout as SC
     now = now or now_utc(); day = now.strftime("%Y-%m-%d")
-    if S("BALANCE_READ_AT").split("|")[0] == day or not core.env("FAL_KEY"): return ""
-    set_setting("BALANCE_READ_AT", day); ours = G._balance("fal"); theirs = SC.fal_balance()
+    ours = G._balance("fal")
+    if not core.env("FAL_KEY") or S("BALANCE_READ_AT").split("|")[0] == day and G._left_ok("fal"): return ""      # an empty balance is asked again at every tick: one old or wrong 0 never shuts the door for a day (a recharge he records empties the cell: dash.funded)
+    set_setting("BALANCE_READ_AT", day); theirs = SC.fal_balance()
     if theirs is None: return ""
-    set_setting("FAL_FUNDED_USD", f"{core.lifetime_spend_usd('fal') + max(0.0, theirs):.2f}")      # as dash.funded writes it: what was spent so far and what is left
-    if theirs > (ours or 0.0) + GAP_USD: D._close_topups("fal")                                    # he recharged there: the reminder leaves without a tap
+    set_setting("FAL_FUNDED_USD", f"{max(0.01, core.lifetime_spend_usd('fal') + max(0.0, theirs)):.2f}")      # as dash.funded writes it: what was spent so far and what is left
+    if theirs > (ours or 0.0) + GAP_USD: D._close_topups("fal", alone=True)                                    # he recharged there: the reminder leaves without a tap
     set_setting("BALANCE_READ_AT", f"{day}|fal"); key = f"balance_gap|fal|{day[:7]}"
     if ours is None or ours - theirs <= max(GAP_USD, GAP * abs(theirs)): NT.close_key("balance_gap|fal|", "the count and the seller's own balance agree again", prefix=True); return ""
     log(f"fal says USD {theirs:.2f} is left, the count says USD {ours:.2f}", "WARN", public="a counted balance is more than a tenth away from the seller's own")

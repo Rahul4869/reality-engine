@@ -627,6 +627,7 @@ const ruled = {};           // card id -> { label, note }
 const said = {};            // what he is typing (card id, "_box", "fund:<id>" -> text), so a re-read never wipes it
 const opened = new Set();   // the folds he opened, kept open through each re-read
 let funding = "";           // the balance whose "I have recharged" box is open
+let fundAsk = null;         // { id, v }: the sum he typed, shown on the same card for one more tap before it is booked
 const expanded = new Set(); // the rows of Needs you he opened: the full card shows in place
 
 /* ------------------------------------------------------------------ health and status */
@@ -1020,9 +1021,16 @@ function balanceLeft(b) {
 function rechargeLink(b) {    // a plain link to the provider's own page: https only, from the snapshot's one table
   return /^https:\/\//.test(b.url || "") ? `<a class="btn ${b.state === "LOW" || b.state === "EMPTY" ? "warn" : ""}" href="${esc(b.url)}" target="_blank" rel="noopener">${b.id === "github" ? "Raise budget" : "Recharge"} ${ICON.ext}</a>` : "";
 }
+const typedUsd = raw => {     // the number he means, or NaN: "33,4" and "33.4" are 33.40, "1,000" is a thousand; anything that could be two numbers is refused
+  const s = String(raw).replace(/\s/g, "").replace(/^(USD|\$)/i, "");
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d{1,2})?$/.test(s)) return Number(s.replace(/,/g, ""));
+  return /^\d+([.,]\d{1,2})?$/.test(s) ? Number(s.replace(",", ".")) : NaN;
+};
 function fundBox(b) {
   const k = "fund:" + b.id;
-  return `<div class="fund"><input type="number" inputmode="decimal" min="${b.id === "github" ? 1 : 0}" max="1000" step="0.01" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "Balance its page shows, USD"}" aria-label="Amount in US dollars">
+  if (fundAsk && fundAsk.id === b.id) return `<p style="margin-top:8px"><b>${usd(fundAsk.v)} ${b.id === "github" ? "more of GitHub's budget" : "for " + esc(b.name)}: right?</b></p>
+    <div class="actions"><button class="btn primary" data-fund-yes="${esc(b.id)}">Yes, record it</button><button class="btn" data-fund-no="${esc(b.id)}">No, change it</button></div>`;
+  return `<div class="fund"><input type="text" inputmode="decimal" autocomplete="off" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "Balance its page shows, USD"}" aria-label="Amount in US dollars">
     <button class="btn primary" data-fund-go="${esc(b.id)}">Save</button></div>${b.hint ? `<p class="small muted">${esc(b.hint)}</p>` : ""}`;
 }
 function balancesBlock() {
@@ -1334,16 +1342,13 @@ async function sendWords(text, card, clear) {      // his words reach the desk; 
   if (r.ok && (API.demo || (r.stored && r.id))) { clear(); toast("Saved word for word. The answer comes on both screens" + (API.demo ? " (sample)." : ".")); if (!API.demo) { sentIds[r.id] = Date.now(); setTimeout(load, 75e3); } }
   else toast(r.error || "That did not go through.", 4000);
 }
-async function fund(id) {     // "I have recharged": the balance the provider's own page shows now (REVIEW1 A2; "I raised it": the USD added), through the tap FUNDED|<service>|<USD> (dash.route)
+async function fund(id, sure) {     // "I have recharged": the balance the provider's own page shows now (REVIEW1 A2; "I raised it": the USD added), through the tap FUNDED|<service>|<USD> (dash.route); it is money: the sum is shown first, `sure` = his second tap
   const b = balRows().find(x => x.id === id); if (!b) return;
-  const box = [...document.querySelectorAll("input[data-fund-amt]")].find(i => i.dataset.fundAmt === id);
-  const raw = (box && box.value) || said["fund:" + id] || "", v = Math.round(Number(raw) * 100) / 100;
-  const gh = id === "github";
-  if (raw === "" || !(v >= (gh ? 1 : 0) && v <= 1000)) { toast(gh ? "Type the US dollars you added: 1 to 1,000." : `Type the balance ${b.name}'s own page shows now, in US dollars: 0 to 1,000.`, 3500); return; }
-  const okc = !gh || await confirmSheet(`Count USD ${v.toFixed(2)} more of GitHub budget?`,      // a balance is only the number its page shows, typed again at any time: it asks nothing more
-    "The pipeline counts with your raised GitHub budget from now on. GitHub's own page stays the final word.", "Record it");
-  if (!okc) return;
-  if (await send(`FUNDED|${id}|${v.toFixed(2)}`, "Recorded")) { funding = ""; delete said["fund:" + id]; render(); }
+  const box = [...document.querySelectorAll("input[data-fund-amt]")].find(i => i.dataset.fundAmt === id), gh = id === "github";
+  const v = sure ? (fundAsk && fundAsk.id === id ? fundAsk.v : NaN) : typedUsd((box && box.value) || said["fund:" + id] || "");
+  if (!(v >= (gh ? 1 : 0) && v <= 1000)) { toast(gh ? "Type the US dollars you added: 1 to 1,000." : `Type the balance ${b.name}'s own page shows now, in US dollars: 0 to 1,000.`, 3500); return; }
+  if (!sure) { fundAsk = { id, v }; return render(); }
+  if (await send(`FUNDED|${id}|${v.toFixed(2)}`, "Recorded")) { funding = ""; fundAsk = null; delete said["fund:" + id]; render(); }
 }
 document.addEventListener("input", ev => {          // keep what he types through each re-read
   const t = ev.target; if (!t || !t.dataset) return;
@@ -1373,8 +1378,10 @@ document.addEventListener("click", async ev => {
     const box = $("#inputBox");
     return sendWords(((box && box.value) || "").trim(), "", () => { if (box) box.value = ""; delete said._box; });
   }
-  if (t.dataset.fund) { funding = funding === t.dataset.fund ? "" : t.dataset.fund; render(); const i = [...document.querySelectorAll("input[data-fund-amt]")].find(x => x.dataset.fundAmt === funding); if (i) i.focus(); return; }
+  if (t.dataset.fund) { fundAsk = null; funding = funding === t.dataset.fund ? "" : t.dataset.fund; render(); const i = [...document.querySelectorAll("input[data-fund-amt]")].find(x => x.dataset.fundAmt === funding); if (i) i.focus(); return; }
   if (t.dataset.fundGo) return fund(t.dataset.fundGo);
+  if (t.dataset.fundYes) return fund(t.dataset.fundYes, true);
+  if (t.dataset.fundNo) { fundAsk = null; return render(); }
   if (t.dataset.pick) { picked[t.dataset.pick] = t.dataset.key; return render(); }
   if (t.dataset.rule) {
     const c = (S.docket || []).concat((S.optional || []).map(o => o.card).filter(Boolean)).find(x => x.id === t.dataset.rule), key = c && picked[c.id]; if (!key) return;

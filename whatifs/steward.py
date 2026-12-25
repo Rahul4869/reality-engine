@@ -384,6 +384,9 @@ def discover(fetch, now=None):
             set_setting("MODEL_CANDIDATES", json.dumps(cand[-6:]))
             NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). It will be tested automatically (capped) and only adopted if it looks clearly better.",
                     [("OK", "OK"), ("Skip it", f"SKIPMODEL {mid}")], tier="week", default="tested automatically", expires_h=24 * 6, dedupe_key=f"new|{mid}")
+        elif usd and _price_ok("hero", current("hero"), usd):      # 25 Dec 2026: the price was read; the trial of newer clip models is switched off (MODEL_AUTO_UPGRADE_ON)
+            NT.send("model_new", f"A newer video model appeared: {mid} (${usd}/5 s clip vs ${cur} now). Newer clip models are not tested by themselves (that switch is off), so nothing changes. Want it tested? (Discuss)",
+                    [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
         else:
             NT.send("model_new", f"A newer video model appeared: {mid}, but its price or inputs could not be read safely. Want it tested? (Discuss)",
                     [("Discuss", f"DISCUSS model {mid}")], tier="week", default="ignored for now", expires_h=24 * 6, dedupe_key=f"new|{mid}")
