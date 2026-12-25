@@ -1,6 +1,6 @@
 """THE STORY ROAD, the stage: cut-out pieces, twins and letters moved by twelve words over an empty place, with wind-up, overshoot, squash, breath and shadow, at no cost. See docs/CURRENT/SYSTEM.md."""
 # WHY (25 Dec 2026): by hand a story Short is made from few pictures and loose pieces moved by our own code; the pipeline could not do it. The director writes a shot's field "stage" in closed words, no Python; this module moves the pieces.
-# Pure: no money, no model, no network. A wrong word is dropped with a note and a gap is filled: a stage never holds a film. The laws were taken over from the hand film's engine (HELLO v8).
+# Pure: no money, no model, no network. A wrong word is dropped with a note and a gap is filled: a stage never holds a film. The laws were taken over from the hand film's engine (its 8th cut).
 # TIMES: "at" and "t" are the paper's seconds. The moment a move is about (it lands, it leaves, it pops) is its HIT: it is stretched with the shot exactly as storysound stretches a sound and lies on a whole frame, so the two fall together.
 # How long a fall takes is not stretched: a shot that became longer has more rest, not slow motion. What lasts (a whirl, a bubble that grows) is stretched with it. No camera here: storycam lays it over.
 from __future__ import annotations
@@ -642,7 +642,7 @@ class _Shot:
         tx, ty, ta = self._to(g, x, k * m.c + m.t0, s if u >= 1 else None); far = math.hypot(tx - s.x, ty - s.y); on = g[0] == "piece"; h = s.h; rest = .5 * h * (.42 if flip and on else 1.0)
         ty -= (0 if x.stand else rest * .75) if on else 0      # it sits on its goal, it is not sunk into it
         x0 = s.x; s.x, s.y = _arc(u, (s.x, s.y), (tx, ty), _cl(.35 * far, .03 * H, .12 * H)) if u < 1 else (tx, ty); q = k - m.secs; dirn = 1 if tx >= x0 else -1
-        s.flat = _lerp(s.flat, 1.0 if on else s.flat, _ss((u - .72) / .28)); s.spin = s.spin * (1 - u) + flip * (1 - u) * round(2 + m.secs * 2) * -.5 if flip else 0.0
+        s.flat = _lerp(s.flat * (1 - _cl(u * 5)), 1.0 if on else s.flat, _ss((u - .72) / .28)); end = .355 if on else 2 * s.spin; s.spin = (end - (1 - u) * (round(2 + m.secs * 2) + end - 2 * s.spin)) / 2 if flip else 0.0      # it comes down with its face to us, never on its edge
         if not flip: s.turn += dirn * (-10 * math.sin(math.pi * u) if x.soft else 360 * round(max(1, far / 900)) * _ss(u) if u < 1 and x.p["tall"] < .3 and not _letters(x.p) else -14 * math.sin(math.pi * u))
         s.lag -= dirn * .02 * math.sin(math.pi * u)
         if on and u >= 1: s.stuck = g[1]; s.turn += ta
@@ -652,7 +652,7 @@ class _Shot:
         u = _cl(k / m.secs); q = k - m.secs; g = m.goal; heavy = x.p["tall"] >= .3 or x.soft; s.a = 0.0
         if g is not None: x0, y0 = s.x, s.y; tx, ty, ta = self._to(g, x, k * m.c + m.t0, s if u >= 1 else None); on = g[0] == "piece"; ty -= (0 if x.stand else .5 * s.h * (.32 if x.kind == "coin" else .75)) if on else 0; s.x = _lerp(x0, tx, _ss(u)); s.y = _lerp(y0, ty, u * u); s.turn += ta if u >= 1 and on else 0; s.stuck = g[1] if u >= 1 and on else s.stuck; s.top = True
         else: _dx, dy, _m = self._out(s, x, "above"); s.y += dy * (1 - u * u); s.lift = -dy * (1 - u * u)
-        if x.kind == "coin": s.spin += 1.5 * (1 - u); s.flat = _ss((u - .8) / .2)
+        if x.kind == "coin": s.spin = .1775 - 1.5 * (1 - u); s.flat = _ss((u - .8) / .2)
         if x.kind == "cloth": s.wave += 1.2 * (1 - _cl(q / .5)); s.sx *= 1 - .12 * (1 - u)
         if q < 0: s.sy *= 1 + .12 * u; s.sx *= 1 - .06 * u; s.turn += 0 if heavy else 10 * (1 - u); return
         b = .015 * H if heavy else .034 * H * _cl(1.3 - x.p["tall"] * 2, .4, 1); T1 = .13 if heavy else .20
@@ -747,7 +747,7 @@ class _Shot:
         k = 1 if far < _cl(.007 * s.h, 4, 13) or len(S) == 1 else min(len(S), 2 + int(far / 14)); pick = [round(i * (len(S) - 1) / max(1, k - 1)) for i in range(k)]; S, Ms = [S[i] for i in pick], [Ms[i] for i in pick]
         self._shade(C, x, s)
         if x.spun and s.full == 0:
-            P = [(x.spun[int(round((q.spin * 2 % 1) * 24)) % 24] if q.flat < .02 else x.spun[int(round(_lerp(q.spin * 2 % 1, .355, q.flat) * 24)) % 24]) for q in S]; f = s.flat
+            P = [(x.spun[int(round((q.spin * 2 % 1) * 24)) % 24] if q.flat < .02 else x.spun[int(round(_lerp(q.spin * 2, .355, q.flat) * 24)) % 24]) for q in S]; f = s.flat
             D = [_T(q.x, q.y) @ _R(q.turn * (1 - f) + (90 + q.turn + 9 * getattr(q, "wob", 0)) * f) @ _S(q.h * q.sx / 300., q.h * q.sy / 300.) @ _T(-170, -170) for q in S]; sit = -.5 * s.h + .235 * s.h if x.stand else 0.0; D = [_T(0, sit * (1 if x.stand else 0)) @ m for m in D]
             _put(C, P[len(P) // 2], D, s.alpha); return
         px = _T(im.cx, im.by) @ _S(im.hs, -im.hs)      # (u, v) -> dots of the drawing
