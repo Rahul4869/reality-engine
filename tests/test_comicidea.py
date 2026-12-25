@@ -66,3 +66,52 @@ def test_the_daily_read_files_the_same_shorts_rows_and_reads_each_channel_once(s
     rows = core.store().rows(SW.TAB)
     assert out == {"read": 1, "listed": 1, "filed": 1, "missing": []} and reads == [UC] and spent == [2], (out, reads, spent)
     assert [r["video_id"] for r in rows] == ["v2"] and [r["video_id"] for r in core.store().rows("Demand_Signals")] == ["v2"]
+
+
+# ------------------------------------------------------------------ part 2: the wish
+from whatifs import comicidea as CI      # noqa: E402
+
+
+def asker(*replies):
+    """A model stand-in: each call gets the next reply (a dict); every call is kept as (role, prompt, system, max_tokens)."""
+    calls, left = [], list(replies)
+    def ask(role, prompt, system="", max_tokens=6000, episode=None, step=""):
+        calls.append({"role": role, "prompt": prompt, "system": system, "max_tokens": max_tokens, "step": step})
+        r = left.pop(0) if left else {}
+        if isinstance(r, Exception): raise r
+        return r
+    ask.calls = calls
+    return ask
+
+
+def test_the_model_gets_the_title_once_and_answers_with_the_wish_alone():
+    ask = asker({"wish": "to never be late"})
+    assert CI.wish_of("I Fixed Every Clock In Town", ask) == "to never be late"
+    c = ask.calls[0]; assert len(ask.calls) == 1 and (c["prompt"] + c["system"]).count("I Fixed Every Clock In Town") == 1, c
+
+
+def test_a_wish_of_more_than_eight_words_or_none_is_refused_and_the_title_is_not_asked_again():
+    for bad in ({"wish": "to be on time for every single thing all day"}, {"wish": ""}, {"nothing": 1}, "not json"):
+        ask = asker(bad); assert CI.wish_of("A Made Up Film", ask) is None and len(ask.calls) == 1, bad
+    assert CI.wish_of("A Made Up Film", asker({"wish": "to be on time for every single thing"})) == "to be on time for every single thing"      # eight words stand
+
+
+def test_a_wish_that_shares_three_words_in_a_row_with_its_title_is_refused():
+    title = "How To Never Be Late Again"
+    assert CI.wish_of(title, asker({"wish": "to never be late"})) is None                  # "never be late" stands in the title
+    assert CI.wish_of(title, asker({"wish": "to be never late"})) == "to be never late"     # the same words, never three in a row
+
+
+def test_an_unsafe_wish_is_refused():
+    assert CI.wish_of("A Made Up Film", asker({"wish": "to own a gun"})) is None
+
+
+def test_the_stored_wish_row_holds_nothing_of_the_film():
+    film = vid(7, 3, 777_777, title="I Fixed Every Clock In Town")
+    CI.file_wishes(["to never be late"], NOW)
+    rows = [r for r in core.store().rows("Stories") if r.get("kind") == CI.WISH]
+    assert len(rows) == 1 and __import__("json").loads(rows[0]["json"]) == {"wish": "to never be late"}, rows
+    text = repr(rows[0]).lower()
+    assert not any(str(x).lower() in text for x in (film["title"], film["video_id"], "777777", "777,777", UC.lower())), rows[0]
+    assert set(k for k, v in rows[0].items() if str(v or "")) <= {"ts", "kind", "id", "json"}, rows[0]
+    CI.file_wishes(["to never be late"], NOW); assert len([r for r in core.store().rows("Stories") if r.get("kind") == CI.WISH]) == 1      # once
