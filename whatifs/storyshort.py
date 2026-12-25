@@ -53,7 +53,7 @@ FIRST_S = 1.0                  # a first shot shorter than this is a note: nobod
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 CORE = ("want", "choice", "cost", "ending")      # the story in four short lines (24 Dec 2026): no new one shares three of them with the last eight (again), and a viewer of the finished film is asked for all four (storyview)
 FACT_KEYS, MAY_KEYS = ("title", "moment", "well", "power", "rule"), ("sign", "why_twice")      # what a story must say, and what it says when it has it: the form allows both to stay empty
-BROKEN = ("json", "unsafe", "again", "length", "price")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, it cannot be told inside LEN_S, or one film's money does not carry it. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
+BROKEN = ("json", "unsafe", "again", "length", "price", "raw")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, it cannot be told inside LEN_S, or one film's money does not carry it. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
 UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab\w*|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
 _STOP = set("the and you your yours she her hers him his they them their has had have was were are its for from with into onto over under out off this that these those one two who whom what when where why how "
             "not but all any own very again still now then than there here only more most same another other others some every each both beside behind before after across around through down about".split())
@@ -436,6 +436,8 @@ def faults(st, past=()):
     from whatifs import storysound as SS
     from whatifs.org import shortseat as SEAT
     out = []; add = lambda code, say: out.append((code, say)); beats = st["beats"]; n = len(beats); sec = seconds(st); p = st["plant"]
+    from whatifs import publish as PUB
+    if PUB.raw(st["title"]): add("raw", f"the title holds order text ('{PUB.raw(st['title'])[:20]}'): write the title as a viewer reads it")
     if sec > LEN_S[1]: add("length" if sec > HOLD_S[1] else "long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     elif sec < LEN_S[0]: add("length" if sec < HOLD_S[0] else "short", f"the story runs {sec:g} s; {LEN_S[0]:g} is the least: is a wish or a trouble missing?")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")

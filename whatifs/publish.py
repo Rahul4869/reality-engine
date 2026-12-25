@@ -31,13 +31,27 @@ def _hands_off(no):
         return ask
     return wrap
 
+RAW = re.compile(r"[\[\]{}]|@@|```|</?[a-z]|\b(?:TODO|TBD|FIXME)\b|(?i:\bplaceholder\b|\blorem ipsum\b|\binsert (?:the|your|a|an) \w+(?: \w+)? here\b)|(?i:^\s*(?:none|null|nan|undefined|n/a)\s*$)"
+                 r"|^\s*(?:NARRATOR|VOICE ?OVER|VO|SFX|PROMPT|CAPTION|HOOK|TITLE|SCRIPT)\s*:|(?i:^\s*(?:shot|beat|scene)\s+\d+\s*(?::|-\s))"
+                 r"|(?i:^\s*(?:write|return|generate|output|respond with)\b.*\b(?:json|title of|description of|hashtags|at most \d+|\d+ (?:characters|words))\b|^\s*here is the (?:title|description|caption|script|text)\b|\bas an ai (?:language )?model\b)", re.M)
+
+def raw(text):
+    """Row L109 (25 Dec 2026): the piece of order text, bracket or placeholder a public text holds, "" = none. Only what no real title, line or comment of ours ever carries is named."""
+    m = RAW.search(str(text or "")); return m.group(0).strip() if m else ""
+
+def unraw(text):
+    """A text without its lines of order text: such a line is left out and noted, the rest goes out."""
+    ls = str(text or "").split("\n"); bad = [l for l in ls if raw(l)]
+    if bad: log(f"a public text held order text ('{raw(bad[0])[:20]}'): {len(bad)} line(s) left out", "WARN")
+    return "\n".join(l for l in ls if not raw(l)) if bad else str(text or "")
+
 def clean_meta(title, description, tags):
     """v8.3: YouTube rejects '<' and '>' and over-long fields with a 400 AFTER all the money is spent (and a retry with the same plan fails the same way). Clean them first."""
     t = re.sub(r"\s+", " ", re.sub(r"[<>]", "", str(title or ""))).strip()[:100] or "Untitled simulation"
-    d = re.sub(r"[<>]", "", str(description or "")).strip()
+    d = re.sub(r"[<>]", "", unraw(description)).strip()
     while len(d.encode("utf-8")) > 4900: d = d[:-50]                       # the limit is in BYTES, not characters
     out, seen, total = [], set(), 0
-    for g in tags or []:
+    for g in (g for g in tags or [] if not raw(g)):
         g = re.sub(r"\s+", " ", re.sub(r'[<>",]', "", str(g))).strip()[:30]
         cost = len(g) + (2 if " " in g else 0) + 1
         if not g or g.lower() in seen or total + cost > 450 or len(out) >= 30: continue
@@ -524,6 +538,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
     from whatifs import drift as DR
     if DR.yt_exceeded("upload", now): raise DR.QuotaHeld(f"YouTube's upload quota is used up until {DR.yt_reset()} - the upload waits, no request is sent")      # v12 DRIFT S7 step 22: never hammered
     _right_channel()                                                       # 23 Dec 2026: only to the channel Setup marked
+    if said := raw(clean_meta(title, "", ())[0]): raise RuntimeError(f"upload refused: its title holds order text ('{said[:20]}') - nothing was sent")      # row L109
     body = yt_body(title, description, tags, publish_at, made_for_kids, ai_label, "private" if gate else privacy, category)
     quiet = _no_notice(short)
     if FAKE:
@@ -981,6 +996,7 @@ def yt_comment(vid, text):
     empty text (nothing is posted; no caller may record a comment without an id). Offline the stand-in appends {"id", "text"} to the record's
     `comments` (the id: "FAKEC_" + the first 8 hex of the text's SHA-1) and the fault refuse "comment" refuses it."""
     if not str(text or "").strip(): return None
+    if raw(text): log(f"a comment held order text ('{raw(text)[:20]}'): not posted", "WARN"); return None      # row L109
     if FAKE:
         if "comment" in (_fault("youtube", "refuse") or ()): return None
         cid = "FAKEC_" + hashlib.sha1(str(text).encode("utf-8")).hexdigest()[:8]
