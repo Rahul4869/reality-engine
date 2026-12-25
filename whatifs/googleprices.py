@@ -134,9 +134,9 @@ def _weigh(page, was, ship, e, tag, day):
         if not (math.isfinite(x) and x > 0) or known and not any(1 / SC.NONSENSE_X <= x / r <= SC.NONSENSE_X for r in known): return None
         falls = bool(w and s) and x < w - 1e-9 and x < s * (1 - FALL) - 1e-9; deep = deep or falls and x < s * (1 - DEEP) - 1e-9; out.append(w if falls else x)
     if tuple(out) == tuple(page): return tuple(page), ""
-    low = e.setdefault("low", {}); said = low.get(tag) or [None, None, ""]
-    if said[:2] != list(page): low[tag] = said = [*page, day.isoformat()]
-    if (e.get("yes") == list(page)) if deep else said[2] != day.isoformat(): return tuple(page), ""
+    low = e.setdefault("low", {}); said = low.get(tag) or [""]
+    if said[:-1] != list(page): low[tag] = said = [*page, day.isoformat()]
+    if (e.get("yes") == list(page)) if deep else said[-1] != day.isoformat(): return tuple(page), ""
     return tuple(out), "deep" if deep else "wait"
 
 def _known_step(mid, p, day):
@@ -216,25 +216,29 @@ def read(now=None):
 
 
 # ------------------------------------------------------------------ a fall too deep to be believed: his tap
-def _ask(what, mid, page, was, on, e, day, tell):
+GOOGLE = ("google_low", "Google's price page shows", f"slip of the page, so it is not taken over by itself. The page: {PAGES[0]}")
+FAL = ("fal_low", "The price list of our seller fal shows", "slip of the list, so it is not taken over by itself. The page: https://fal.ai/models/{mid}")
+def _ask(what, mid, page, was, on, e, day, tell, seller=GOOGLE):
     """One card a model: the page asks more than DEEP less than what shipped. Until he says yes the old price counts - too dear a count makes fewer films, too cheap a one spends past his month."""
     from whatifs import notify as NT
-    last = e.get("asked") or [None, None, ""]
-    if last[:2] == list(page) and (day - (_day(last[2]) or day)).days < AGAIN_D: return
+    last = e.get("asked") or [""]; key, shows, slip = seller
+    if last[:-1] == list(page) and (day - (_day(last[-1]) or day)).days < AGAIN_D: return
     k = max(1 - v / w for v, w in zip(page, was) if w); e["asked"] = [*page, day.isoformat()]
     if not tell: return
-    NT.send("scout_price", f"Google's price page shows {k * 100:.0f} percent less for {what}{f' from {on.day} {on:%B %Y} on' if on else ''}. A fall this deep may be a slip of the page, so it is not taken over by itself. "
-            f"The page: {PAGES[0]} - if it is not surely right, leave it: your films are then counted too dear, never too cheap.", [("Count the lower price", "GOOGLEPRICE YES"), ("Leave it as it is", "GOOGLEPRICE NO")],
-            tier="week", default="the price of before stays", expires_h=24 * 14, dedupe_key=f"google_low|{mid}|{page[0]:g}|{page[1]:g}")
+    NT.send("scout_price", f"{shows} {k * 100:.0f} percent less for {what}{f' from {on.day} {on:%B %Y} on' if on else ''}. A fall this deep may be a {slip.replace('{mid}', mid)} - "
+            "if it is not surely right, leave it: your films are then counted too dear, never too cheap.", [("Count the lower price", "GOOGLEPRICE YES"), ("Leave it as it is", "GOOGLEPRICE NO")],
+            tier="week", default="the price of before stays", expires_h=24 * 14, dedupe_key="|".join([key, mid, *(f"{x:g}" for x in page)]))
 
 def answer(row, choice):
     """His tap on that card: the sum he saw, of that model, is taken over at the next reading - if the page still says it."""
     from whatifs import scout as SC
     key = str(row.get("dedupe_key") or "").split("|")
-    if key[0] != "google_low" or str(choice).upper() != "GOOGLEPRICE YES": return "the price of before stays" if key[0] == "google_low" else ""
-    d = SC._listed(); g = d.get("google") or {}
+    if key[0] not in ("google_low", "fal_low") or str(choice).upper() != "GOOGLEPRICE YES": return "the price of before stays" if key[0] in ("google_low", "fal_low") else ""
+    d = SC._listed(); g = d.setdefault("google", {})
+    if key[0] == "fal_low":
+        e = (d.get("models") or {}).get(key[1]) or {}; e["yes"] = (e.get("asked") or [""])[:-1]; d["day"] = ""      # scout.prices reads it again at the next tick
     for k, e in (g.get("odd") or {}).items():
-        if k.partition("|")[2] == key[1] and e.get("asked"): e["yes"] = e["asked"][:2]
+        if k.partition("|")[2] == key[1] and e.get("asked"): e["yes"] = e["asked"][:-1]
     g["try"] = ""; set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":"))); return "the lower price is taken over at the next reading, if the page still says it"
 
 def register():

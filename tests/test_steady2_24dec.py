@@ -107,13 +107,13 @@ def test_2_a_clip_listed_at_twice_its_base_is_counted_and_booked_at_twice(fal, m
     with pytest.raises(SL.Unsettled): SL.buy("clip_heygen_768_5s", "she runs", "SHP2", str(tmp_path / "d.mp4"), start=start)
     assert [round(float(_rows(e)[0]["inr"]) / u, 3) for e in ("SHP1", "SHP2")] == [0.35, 0.35]
     voice_of(script("A"), "SHP3", tmp_path); r, = rows("eleven_tts"); assert float(r["inr"]) == pytest.approx(int(r["units"]) / 1000 * 0.16 * u, abs=0.01)
-    fal[HEYGEN] = (0.0175, "second"); day(2); assert LK.clip_usd() == pytest.approx(0.0875)      # down is taken too, against the first listing seen
+    fal[HEYGEN] = (0.0175, "second"); day(2); assert LK.clip_usd() == pytest.approx(0.35); day(3); assert LK.clip_usd() == pytest.approx(0.0875)      # down is taken too, against the first listing seen, once a second day says so (25 Dec 2026)
 
 def test_2_he_is_told_once_a_change_above_fifteen_percent(fal):
     day(0); fal[HEYGEN] = (0.039, "second"); day(1); assert not price_cards() and LK.clip_usd() == pytest.approx(0.195)      # 11 percent: counted, not said
     fal[HEYGEN] = (0.042, "second"); day(2); day(3); c, = price_cards(); plain(c["text"]); assert "20 percent more" in c["text"] and "HeyGen" in c["text"]      # with the step before it is 20
     core.store().replace("Owner_Actions", [dict(r, status="EXPIRED") for r in core.store().rows("Owner_Actions")]); day(4); assert len(price_cards()) == 1
-    fal[HEYGEN] = (0.021, "second"); day(5); assert "50 percent less" in price_cards()[-1]["text"]; plain(price_cards()[-1]["text"])
+    fal[HEYGEN] = (0.021, "second"); day(5); day(6); assert "50 percent less" in price_cards()[-1]["text"]; plain(price_cards()[-1]["text"])
 
 @pytest.mark.parametrize("bad", [(0, "second"), (-1, "second"), (0.2, "second"), (0.005, "second"), (float("nan"), "second"), (0.035, "video")])
 def test_2_a_nonsense_listing_is_not_taken_over_and_is_told(fal, bad):
