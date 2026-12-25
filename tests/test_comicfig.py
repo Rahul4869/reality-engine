@@ -330,3 +330,39 @@ def test_the_head_tilts_by_its_bodys_degrees(tmp_path):
 def test_a_tilt_that_is_no_number_leaves_the_row_out(tmp_path, caplog):
     with caplog.at_level("WARNING"): lib = _whole_lib(tmp_path, tilt="much"); got = CF.people(lib)
     assert "hero" not in got["poses"] and any("tilt" in r.getMessage() for r in caplog.records if r.name == "whatifs.comicfig")
+
+
+# ------------------------------------------------------------------ Job 72 part 3: the drawn view faces right; three more poses and moves
+NEW = ("sneak", "panic", "celebrate")
+
+
+def test_three_more_poses_and_moves_beside_the_fourteen():
+    assert CF.POSES[:14] == ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch") and CF.POSES[14:] == NEW
+    assert CF.WORDS["move"][-3:] == NEW and len(CF.WORDS["move"]) == 17
+    assert CF.NEAR["sneak"] == ("sneak", "crouch", "walk1", "stand") and CF.NEAR["panic"] == ("panic", "run", "reach", "stand") and CF.NEAR["celebrate"] == ("celebrate", "jump", "lift", "stand")
+
+
+@pytest.mark.parametrize("mv", NEW)
+def test_each_new_move_has_its_pose_in_the_middle_and_stands_at_its_ends(mv):
+    assert CF.pose_at(mv, 0.0, 2.0) in ("stand", "crouch") and CF.pose_at(mv, 2.0, 2.0) == "stand" and CF.pose_at(mv, 1.0, 2.0) == mv
+    got = _run(mv); assert max(abs(m["lean"]) for m in got) > 3 or min(m["dy"] for m in got) < -0.05, mv          # it really moves its body
+
+
+def test_sneak_is_low_and_slow_panic_shakes_and_celebrate_goes_up():
+    s = _run("sneak", 4.0, 481)[60:420]; assert max(m["squash"] for m in s) < 0.95 and min(m["lean"] for m in s) > 0      # crouched and leaning on, all the way
+    p = _run("panic"); assert sum(1 for a, b in zip(p, p[1:]) if (a["angle"] < 0) != (b["angle"] < 0)) >= 8               # a shake that goes both ways many times
+    c = _run("celebrate"); assert min(m["dy"] for m in c) < -0.2                                                          # up in the air
+
+
+@pytest.mark.parametrize("mv,near", [("sneak", "crouch"), ("panic", "run"), ("celebrate", "jump")])
+def test_a_missing_new_pose_takes_its_nearest(tmp_path, mv, near):
+    lib = _lib(tmp_path, people={"hero": ["stand", "crouch", "run", "jump"]})
+    assert np.array_equal(CF.draw("hero", mv, "calm", "shut", 1.0, lib=lib)[0], CF.draw("hero", near, "calm", "shut", 1.0, lib=lib)[0])
+    assert any(f"hero {mv}" in m and near in m for m in CF.MISSING)
+
+
+def test_the_drawn_view_faces_right_and_a_flip_gives_left(tmp_path):
+    lib = _lib(tmp_path, people={"hero": ["stand"]}, extra=[{"person": "man", "pose": "stand", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0]},
+                                                         {"person": "dog", "pose": "stand", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "facing": "left"}])
+    assert "man" in CF.people(lib)["poses"]                                                                     # no "facing": the drawn view, right
+    assert CF.way("man", "stand", lib) == 1.0 and CF.way("hero", "stand", lib) == 1.0 and CF.way("dog", "stand", lib) == -1.0

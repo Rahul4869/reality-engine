@@ -492,10 +492,10 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
 WORDS = {"kind": ("pair","face","hand","crowd","walk","map","count","split","word","sign","thought"),
          "crop": ("whole","left","middle","right"),
          "light": ("day","night","dusk"),
-         "move": ("walk","run","turn","point","grab","lift","throw","fall","jump","hug","shiver","laugh","hide","freeze"),
+         "move": ("walk","run","turn","point","grab","lift","throw","fall","jump","hug","shiver","laugh","hide","freeze","sneak","panic","celebrate"),
          "camera": ("snap","whip","follow","pull","jolt","drift"),
          "motion": ("still","comes","goes","flies","drops","leans","nods","hops","shakes","becomes","blows","bursts","drains","covers")}
-POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch")
+POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate")
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 MOUTHS = ("shut", "half", "open")
 ROW_KEYS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # "word" may be absent: 0

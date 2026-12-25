@@ -32,7 +32,7 @@ def faults(rows, c=None): return CS.check(rows, c or clock())
 # ------------------------------------------------------------------ part 1: the check
 def test_words_are_the_interface():
     assert CS.WORDS == {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"), "crop": ("whole", "left", "middle", "right"),
-                        "light": ("day", "night", "dusk"), "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
+                        "light": ("day", "night", "dusk"), "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
                         "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
                         "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
 
@@ -437,3 +437,13 @@ def test_turn_mirrors_at_half(fig, tmp_path):
     for tau in (0.98, 1.02):
         fig.CALLS.clear(); got = st.figure(r, 1, 0, p, tau, tau, 2.0); flips.append(got[4])
     assert flips == [False, True]
+
+
+# ------------------------------------------------------------------ Job 72 part 3: three more moves (sneak, panic, celebrate) with their poses
+@pytest.mark.parametrize("mv", ("sneak", "panic", "celebrate"))
+def test_the_three_new_moves_take_their_own_pose_and_face(tmp_path, mv):
+    lib = _real(tmp_path); assert mv in CS.WORDS["move"] and mv in CS.POSE_NAMES and CS.FACE_OF[mv] in CS.FACE_NAMES
+    assert CS.pose_of(mv, 1.0, 2.0, "stand") == mv                                                      # the real comicfig's pose_at: its own pose in the middle
+    r = dict(good(3)[1], move=mv, kind="pair"); st = CS.Stage([r], {}, clock(), lib, 30); p = r["who"][0]
+    spr, feet, br, pose, flip = st.figure(r, 1, 0, p, 1.0, 1.0, 2.0); assert pose == mv and spr.shape[2] == 4
+    d = json.load(open(os.path.join(lib, "library.json"))); assert {q["pose"] for q in d["pieces"] if q["person"] == "hero"} >= {mv}      # the demo art has it

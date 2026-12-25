@@ -11,20 +11,21 @@ from whatifs.storystage import _cl, _eo, _lerp, _over as _layer, _pm, _ss      #
 
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "comic")
 HIGH = 648                      # scale 1.0 = a piece drawn so many pixels high
-POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch")
+POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate")      # Job 72: three more beside the 14
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 MOUTHS = ("shut", "half", "open")
-FACING = ("left", "right", "front")
+FACING = ("left", "right", "front")      # the drawn view is "right" (three-quarter, looking right; a row without "facing" is so): a flip gives left
 WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"),
          "crop": ("whole", "left", "middle", "right"),
          "light": ("day", "night", "dusk"),
-         "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
+         "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
          "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
          "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
 NEAR = {"stand": ("stand",), "walk1": ("walk1", "walk2", "stand"), "walk2": ("walk2", "walk1", "stand"), "run": ("run", "walk2", "walk1", "stand"),
         "sit": ("sit", "crouch", "stand"), "point": ("point", "reach", "stand"), "reach": ("reach", "point", "grab", "stand"), "grab": ("grab", "reach", "point", "stand"),
         "lift": ("lift", "grab", "reach", "stand"), "throw": ("throw", "point", "reach", "stand"), "fall": ("fall", "crouch", "sit", "stand"),
-        "jump": ("jump", "run", "walk2", "walk1", "stand"), "hug": ("hug", "reach", "grab", "stand"), "crouch": ("crouch", "sit", "stand")}      # a missing pose takes the first there is; an unknown word: stand; no stand: the first pose of the person
+        "jump": ("jump", "run", "walk2", "walk1", "stand"), "hug": ("hug", "reach", "grab", "stand"), "crouch": ("crouch", "sit", "stand"),
+        "sneak": ("sneak", "crouch", "walk1", "stand"), "panic": ("panic", "run", "reach", "stand"), "celebrate": ("celebrate", "jump", "lift", "stand")}      # a missing pose takes the first there is; an unknown word: stand; no stand: the first pose of the person
 MISSING: list = []              # each replacement once, in words: what was asked, what was drawn instead
 COMPOSED = 0                    # how many times a pose + face + mouth was put together (each only once: then it is kept)
 LOG = logging.getLogger(__name__)
@@ -57,7 +58,7 @@ def _bad_piece(p, lib):
     hd = p.get("hands")
     if not (isinstance(hd, (list, tuple)) and len(hd) == 2 and all(_pt(x) for x in hd)): return "has hands outside 0 to 1"
     if not _pt(p.get("feet")): return "has feet outside 0 to 1"
-    if p.get("facing") not in FACING: return 'has no "facing" of left, right, front'
+    if p.get("facing", "right") not in FACING: return 'has a "facing" that is not left, right, front'
     tl = p.get("tilt", 0)
     if not (isinstance(tl, (int, float)) and not isinstance(tl, bool) and math.isfinite(tl) and -90 <= tl <= 90): return "has a tilt that is no number of degrees -90 to 90"
     if not os.path.isfile(os.path.join(lib, p["file"])): return f"names a file that is not there ({p['file']})"
@@ -246,7 +247,7 @@ def people(lib=None):
 # ------------------------------------------------------------------ the moves: every value is an offset from rest; angle and lean are degrees toward where the figure faces (mirror them with it)
 # dx, dy: shares of the figure's height (dy < 0 = up); angle turns the whole figure round its feet; lean slants it (feet stay, head goes); squash 1.0 = none, its width is 1 / squash (stretch()).
 # Each move: a small wind-up the other way, the action, an overshoot past rest and a settling. walk and run stay on their place: the shot carries the figure across.
-STEPS = {"walk": 2.0, "run": 3.0}                      # steps a second
+STEPS = {"walk": 2.0, "run": 3.0, "sneak": 1.2}        # steps a second
 REST = {"dx": 0.0, "dy": 0.0, "angle": 0.0, "lean": 0.0, "squash": 1.0}
 
 
@@ -290,10 +291,12 @@ ONESHOT = {"point": {"lean": (-3, 7, .15, .45), "squash": (-.03, .03, .15, .45)}
 
 def _cycle(kind, u, tc, d):
     sps = STEPS[kind]; big = kind == "run"; w = min(.1, .35 / d); e = min(.1, .4 / d); p = tc * sps; env = _env(u, w, e) if u > w else 0.0
+    top = {"run": 12, "sneak": 8}.get(kind, 6)
     if u < w: lean = -2 * math.sin(math.pi * u / w)
-    elif u < 1 - e: lean = (12 if big else 6) * _ss((u - w) / w)
-    else: lean = (12 if big else 6) * _set((u - 1 + e) / e)
+    elif u < 1 - e: lean = top * _ss((u - w) / w)
+    else: lean = top * _set((u - 1 + e) / e)
     step = abs(math.sin(math.pi * p))
+    if kind == "sneak": return {"dy": -.01 * step * env, "lean": lean, "squash": 1 - (.12 + .02 * (1 - step)) * env}      # low, slow, on tiptoe
     return {"dy": -(.04 if big else .022) * step * env, "lean": lean, "squash": 1 - (.06 if big else .03) * (1 - step) * env}
 
 
@@ -320,6 +323,16 @@ def move(kind, t, dur):
     elif kind == "shiver":
         env = _env(u, min(.15, .3 / d), min(.15, .3 / d)); q = 2 * math.pi * tc
         out.update(angle=(2.5 * math.sin(13 * q) + 1.5 * math.sin(7.3 * q + 1)) * env, dx=.006 * math.sin(11 * q) * env, lean=-3 * env, squash=1 + .015 * math.sin(17 * q) * env)
+    elif kind == "panic":                                                     # a jerk forward, then thrown back and shaking, arms up (its pose)
+        w = min(.1, .3 / d); e = min(.15, .4 / d); env = _env(u, w, e) if u > w else 0.0; q = 2 * math.pi * tc
+        lean = 3 * math.sin(math.pi * u / w) if u < w else (-10 * _ss((u - w) / w) if u < 1 - e else -10 * _set((u - 1 + e) / e))
+        out.update(lean=lean, angle=6 * math.sin(9 * q) * env, dy=-.02 * abs(math.sin(5 * q)) * env, squash=(1 - .06 * math.sin(math.pi * u / w)) if u < w else 1 + .05 * env)
+    elif kind == "celebrate":                                                 # down, up in the air arms high, down again with a little bounce
+        if u < .2: out["squash"] = 1 - .2 * _ss(u / .2)
+        elif u < .28: out["squash"] = _lerp(.8, 1.2, _ss((u - .2) / .08))
+        elif u < .68: v = (u - .28) / .4; out["dy"] = -.3 * 4 * v * (1 - v); out["squash"] = _lerp(1.2, 1.05, _eo(v * 2))
+        elif u < .76: out["squash"] = 1 - .2 * _ss((u - .68) / .08)
+        else: v = (u - .76) / .24; out["squash"] = 1 - .2 * _set(v); out["dy"] = .012 * _set(v)
     elif kind == "laugh":
         w = min(.12, .3 / d); env = _env(u, w, min(.15, .4 / d)) if u > w else 0.0; q = 2 * math.pi * tc
         out.update(lean=3 * math.sin(math.pi * u / w) if u < w else -8 * env, dy=-.012 * abs(math.sin(3 * q)) * env, squash=1 + .03 * math.sin(6 * q) * env)
@@ -331,9 +344,12 @@ def pose_at(kind, t, dur):
     u, tc, d = _u(t, dur)
     if kind in STEPS:
         if u < min(.1, .35 / d) or u > 1 - min(.1, .4 / d) or u >= 1: return "stand"
+        if kind == "sneak": return "sneak"
         two = ("walk1", "walk2") if kind == "walk" else ("run", "walk2"); return two[int(tc * STEPS[kind]) % 2]
+    if kind == "panic": return "panic" if min(.1, .3 / d) <= u < 1 - min(.15, .4 / d) else "stand"
     ways = {"point": ((.15, "stand"), (2, "point")), "grab": ((.15, "reach"), (2, "grab")), "lift": ((.25, "crouch"), (2, "lift")), "throw": ((.3, "reach"), (2, "throw")),
-            "fall": ((.15, "stand"), (2, "fall")), "jump": ((.28, "crouch"), (.72, "jump"), (.85, "crouch"), (2, "stand")), "hug": ((.15, "reach"), (2, "hug")), "hide": ((.12, "stand"), (2, "crouch"))}
+            "fall": ((.15, "stand"), (2, "fall")), "jump": ((.28, "crouch"), (.72, "jump"), (.85, "crouch"), (2, "stand")), "hug": ((.15, "reach"), (2, "hug")), "hide": ((.12, "stand"), (2, "crouch")),
+            "celebrate": ((.28, "crouch"), (.68, "celebrate"), (.85, "crouch"), (2, "stand"))}
     return next((p for upto, p in ways[kind] if u < upto), "stand") if kind in ways else "stand"
 
 

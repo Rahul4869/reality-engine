@@ -247,9 +247,9 @@ def test_without_an_ask_the_writer_goes_through_models_ask(tmp_path, monkeypatch
 THE_WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"),
              "crop": ("whole", "left", "middle", "right"),
              "light": ("day", "night", "dusk"),
-             "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
+             "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
              "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
-             "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
+             "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}      # Job 72: three more moves
 
 
 def a_row(line=0, word=0, **kw):
@@ -260,7 +260,7 @@ def a_row(line=0, word=0, **kw):
 
 
 def test_the_closed_words_stand_word_for_word_as_in_the_interface():
-    assert CW.WORDS == THE_WORDS and CW.POSES == tuple("stand walk1 walk2 run sit point reach grab lift throw fall jump hug crouch".split())
+    assert CW.WORDS == THE_WORDS and CW.POSES == tuple("stand walk1 walk2 run sit point reach grab lift throw fall jump hug crouch sneak panic celebrate".split())
     assert CW.FACES == tuple("calm happy laugh surprised sad angry scared sly blink".split()) and CW.MOUTHS == ("shut", "half", "open")
 
 

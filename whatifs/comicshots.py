@@ -10,7 +10,7 @@ import numpy as np
 WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"),
          "crop": ("whole", "left", "middle", "right"),
          "light": ("day", "night", "dusk"),
-         "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
+         "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
          "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
          "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
 FIELDS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # every row has them; "word" may be absent (0)
@@ -453,8 +453,8 @@ class Stage:
 
 # ------------------------------------------------------------------ movement
 POSES = {"walk": ("walk1", "walk2"), "run": ("run", "walk2"), "point": "point", "hug": "hug", "fall": "fall", "hide": "crouch", "grab": ("reach", 0.4, "grab"), "lift": ("crouch", 0.35, "lift"),
-         "throw": ("reach", 0.5, "throw"), "jump": ("crouch", 0.15, "jump", 0.85, "stand")}      # a move's poses when comicfig has no pose_at: a cycle, or poses that follow each other at shares of the shot
-FACE_OF = {"laugh": "laugh", "freeze": "surprised", "shiver": "scared", "hide": "scared", "fall": "surprised"}      # a calm face takes the move's own
+         "throw": ("reach", 0.5, "throw"), "jump": ("crouch", 0.15, "jump", 0.85, "stand"), "sneak": "sneak", "panic": "panic", "celebrate": ("crouch", 0.28, "celebrate", 0.72, "stand")}      # a move's poses when comicfig has no pose_at: a cycle, or poses that follow each other at shares of the shot
+FACE_OF = {"laugh": "laugh", "freeze": "surprised", "shiver": "scared", "hide": "scared", "fall": "surprised", "sneak": "sly", "panic": "scared", "celebrate": "happy"}      # a calm face takes the move's own
 
 def pose_of(mv, t, dur, pose="stand"):
     """The pose of a figure doing move mv at its second t of dur: comicfig.pose_at where it has one, else POSES."""
@@ -694,10 +694,11 @@ def _map(seed, light):
 
 
 # ------------------------------------------------------------------ the proof and the time: a made-up film of a man and a kettle
-POSE_NAMES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch")
+POSE_NAMES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate")
 FACE_NAMES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 _LIMBS = {"stand": (12, 12, 6, 6), "walk1": (35, -25, 25, -20), "walk2": (-25, 35, -20, 25), "run": (75, -60, 45, -40), "sit": (25, 25, 85, 80), "point": (95, 12, 6, 6), "reach": (140, 15, 8, 6),
-          "grab": (115, 105, 8, 8), "lift": (170, 170, 15, 15), "throw": (165, -45, 20, -15), "fall": (110, 100, 35, 30), "jump": (150, 150, 30, 30), "hug": (85, 80, 6, 6), "crouch": (40, 40, 65, 60)}      # right arm, left arm, right leg, left leg: degrees out from hanging straight down, of the demo's plain figures
+          "grab": (115, 105, 8, 8), "lift": (170, 170, 15, 15), "throw": (165, -45, 20, -15), "fall": (110, 100, 35, 30), "jump": (150, 150, 30, 30), "hug": (85, 80, 6, 6), "crouch": (40, 40, 65, 60),
+          "sneak": (70, 40, 55, 50), "panic": (160, 150, 25, -20), "celebrate": (175, 170, 20, 20)}      # right arm, left arm, right leg, left leg: degrees out from hanging straight down, of the demo's plain figures
 
 def demo_library(folder, people=(("hero", (60, 70, 210)), ("dog", (60, 100, 140)), ("man", (170, 120, 60)), ("girl", (150, 60, 170)))):
     """A library folder after the interface, drawn by code: plain coloured whole-body figures with a blank round head, and square faces. For the demo and the time: the real folder holds no art."""
@@ -706,7 +707,7 @@ def demo_library(folder, people=(("hero", (60, 70, 210)), ("dog", (60, 100, 140)
     for name, col in people:
         for pose in POSE_NAMES:
             h, w = 900, 600; a = np.zeros((h, w, 4), np.uint8); c = (*col, 255); ink = (25, 25, 25, 255); hx, hy, r = w // 2, 150, 95; sh, hip = (w // 2, 290), (w // 2, 560)
-            ar, al, lr, ll = _LIMBS[pose]; L = 0.7 if pose == "crouch" else 1.0
+            ar, al, lr, ll = _LIMBS[pose]; L = 0.7 if pose in ("crouch", "sneak") else 1.0
             end = lambda o, ang, side, n: (int(o[0] + side * n * math.sin(math.radians(ang))), int(o[1] + n * math.cos(math.radians(ang))))
             for lw, cc in ((40, ink), (28, c)):
                 for o, ang, side, n in ((hip, lr, 1, 320 * L), (hip, ll, -1, 320 * L), (sh, ar, 1, 230), (sh, al, -1, 230)): cv2.line(a, (o[0] + side * 40, o[1]), end((o[0] + side * 40, o[1]), ang, side, n), cc, lw, cv2.LINE_AA)
@@ -767,6 +768,9 @@ def standin_fig():
         elif kind == "hide": o["dx"] = -0.3 * _eo(min(1.0, t / 0.5)); o["squash"] = 0.9
         elif kind == "hug": o["dx"] = 0.12 * _eo(min(1.0, t / 0.4)); o["lean"] = 6.0
         elif kind == "point": o["lean"] = 4.0 * _eo(min(1.0, t / 0.3))
+        elif kind == "sneak": o["squash"] = 0.88; o["lean"] = 8.0 * math.sin(math.pi * u)
+        elif kind == "panic": o["angle"] = 6.0 * math.sin(2 * math.pi * 9 * t) * math.sin(math.pi * u); o["lean"] = -8.0 * math.sin(math.pi * u)
+        elif kind == "celebrate": o["dy"] = -0.3 * math.sin(math.pi * u)
         return o
     def alive(t, seed): return {"breath": 1.0 + 0.015 * math.sin(2 * math.pi * t / 3.2 + seed), "blink": (t + 0.53 * seed) % 3.9 < 0.13}
     def crowd(n, seed, lib):
@@ -790,8 +794,9 @@ _DEMO = [      # line, word, kind, place, crop, light, move, camera, thing (what
     (14, 0, "pair", "street", "right", "dusk", "hug", "pull", ("bubble", "blows"), "", "plop"),
     (15, 0, "face", "street", "middle", "night", "fall", "jolt", ("cup", "still"), "", ""),
     (16, 0, "walk", "park", "whole", "night", "hide", "follow", ("leaf", "bursts"), "", ""),
-    (17, 0, "crowd", "park", "left", "night", "walk", "drift", ("cup", "drains"), "", ""),
-    (19, 0, "pair", "kitchen", "left", "day", "laugh", "snap", ("kettle", "covers"), "", ""),
+    (17, 0, "crowd", "park", "left", "night", "sneak", "drift", ("cup", "drains"), "", ""),
+    (18, 0, "face", "park", "middle", "night", "panic", "jolt", None, "", ""),
+    (19, 0, "pair", "kitchen", "left", "day", "celebrate", "snap", ("kettle", "covers"), "", ""),
 ]
 _TALK = "the man fills the kettle and waits the kettle does not boil he looks at it it looks back he walks to the shop for a new one the shop is shut".split()
 
