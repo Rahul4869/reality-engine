@@ -83,7 +83,7 @@ def test_a_paper_with_a_fault_is_not_made(one, leaf, tmp_path):
 
 def test_a_sound_that_is_not_there_holds_the_film_before_anything_is_bought(one, leaf, tmp_path, capsys):
     """In a Short a sound without a recording is left out; this film's story hangs on its tune, so it waits."""
-    leaf["film"]["parts"][0]["beats"][0]["sound"]["hits"].append({"what": "tune_of_nobody", "shot": 1, "at": 0.2}); (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
+    leaf["film"]["parts"][0]["beats"][0].setdefault("sound", {}).setdefault("hits", []).append({"what": "tune_of_nobody", "shot": 1, "at": 0.2}); (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
     assert SF.due(NOW) == "" and "tune_of_nobody" in capsys.readouterr().out and not core.store().rows("Cost_Log")
 
 def test_the_photos_own_sounds_are_there_and_no_other_story_is_offered_them():
@@ -137,28 +137,32 @@ def steps(one, monkeypatch):
     """What every start buys: [(kind, shot)], emptied by the test."""
     bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); return bought
 
+def job(**kw):
+    """One start, as it is online: a new process, so the film's own count of what it bought begins anew."""
+    PICS._FILM.clear(); return SF.run(NOW, **kw)
+
 def test_it_stops_after_the_first_pictures_that_the_desk_named(one, steps):
     """The owner's yes of 25 Dec 2026 is Rs 976 in all: a few pictures first, the desk looks at them, then the rest, the clips last."""
-    wide = lambda: sorted(k for kind, k in steps if kind == "pic_google_wide"); one("LONG_ALONE", "the-photo 3000 look 1,6"); a = SF.run(NOW, by_hand=False); assert "the desk looks" in a["waits"] and wide() == [1, 6] and not [k for k, _ in steps if k.startswith("clip")]
-    steps.clear(); b = SF.run(NOW); assert "the desk looks" in b["waits"] and steps == []      # started again with the same words it buys nothing
-    one("LONG_ALONE", "the-photo 3000"); c = SF.run(NOW); assert c["ok"] and c["id"] == a["id"] and wide() and not {1, 6} & set(wide()) and "pic_google" not in [k for k, _ in steps]
+    wide = lambda: sorted(k for kind, k in steps if kind == "pic_google_wide"); one("LONG_ALONE", "the-photo 3000 look 1,6"); a = job(by_hand=False); assert "the desk looks" in a["waits"] and wide() == [1, 6] and not [k for k, _ in steps if k.startswith("clip")]
+    steps.clear(); b = job(); assert "the desk looks" in b["waits"] and steps == []      # started again with the same words it buys nothing
+    one("LONG_ALONE", "the-photo 3000"); c = job(); assert c["ok"] and c["id"] == a["id"] and wide() and not {1, 6} & set(wide()) and "pic_google" not in [k for k, _ in steps]
 
 def test_a_first_picture_is_drawn_again_once_by_its_new_words_and_the_others_stay(one, steps, leaf, tmp_path):
     from whatifs import storyshort as ST
-    one("LONG_ALONE", "the-photo 3000 look 1,6"); SF.run(NOW); steps.clear(); x = [x for part in leaf["film"]["parts"] for b in part["beats"] for x in b["shots"]][5]; x["start"] = "Mira holds a green umbrella under the clock."; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
-    one("LONG_ALONE", "the-photo 3000 look 1,6 anew 6"); SF.run(NOW); assert steps == [("pic_google_wide", 6)] and "umbrella" in ST.shots(SPL.alone()["film"]["script"])[5]["start"]
-    SF.run(NOW); assert len(steps) == 1; one("LONG_ALONE", "the-photo 3000"); r = SF.run(NOW); assert r["ok"] and sorted(k for kind, k in steps if kind == "pic_google_wide").count(6) == 1
+    one("LONG_ALONE", "the-photo 3000 look 1,6"); job(); steps.clear(); x = [x for part in leaf["film"]["parts"] for b in part["beats"] for x in b["shots"]][5]; x["start"] = "Mira holds a green umbrella under the clock."; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
+    one("LONG_ALONE", "the-photo 3000 look 1,6 anew 6"); job(); assert steps == [("pic_google_wide", 6)] and "umbrella" in ST.shots(SPL.alone()["film"]["script"])[5]["start"]
+    job(); assert len(steps) == 1; one("LONG_ALONE", "the-photo 3000"); r = job(); assert r["ok"] and sorted(k for kind, k in steps if kind == "pic_google_wide").count(6) == 1
 
 def test_a_first_picture_that_nobody_could_make_ends_nothing(one, steps, monkeypatch):
     """Later a lost first picture is the end of the film; while the desk looks, it is said and may be asked for again."""
     monkeypatch.setattr(PICS, "look", lambda f, fs, k, *a, **q: {"faults": [("arm", "a third arm")], "appeal": 2.0, "draw": "two arms"} if k == 1 else {"faults": [], "appeal": 7.0, "draw": ""}); one("LONG_ALONE", "the-photo 3000 look 1,6")
-    r = SF.run(NOW); assert "shot 1" in r["waits"] and "shot 6" not in r["waits"] and SPL.alone(); monkeypatch.setattr(PICS, "look", lambda *a, **q: {"faults": [], "appeal": 7.0, "draw": ""}); steps.clear(); assert "the desk looks" in SF.run(NOW)["waits"] and {k for _, k in steps} == {1}
+    r = job(); assert "shot 1" in r["waits"] and "shot 6" not in r["waits"] and SPL.alone(); monkeypatch.setattr(PICS, "look", lambda *a, **q: {"faults": [], "appeal": 7.0, "draw": ""}); steps.clear(); assert "the desk looks" in job()["waits"] and {k for _, k in steps} == {1}
 
 def test_a_paper_whose_spoken_words_changed_after_its_voices_is_not_taken(one, steps, leaf, tmp_path):
     from whatifs import storyshort as ST
-    one("LONG_ALONE", "the-photo 3000 look 1"); SF.run(NOW); leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] = "Another line is said here."; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
+    one("LONG_ALONE", "the-photo 3000 look 1"); job(); leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] = "Another line is said here."; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
     assert "Another line" not in json.dumps(ST.spoken(SPL.alone()["film"]["script"]))
 
 def test_a_named_shot_without_a_picture_of_its_own_is_said_and_never_starts_the_rest(one, steps, capsys):
-    one("LONG_ALONE", "the-photo 3000 look 1,3"); SF.run(NOW); assert "shot 3 has no picture of its own" in capsys.readouterr().out; steps.clear()
-    one("LONG_ALONE", "the-photo 3000 look 3 anew 1"); r = SF.run(NOW); assert "the desk looks" in r["waits"] and steps == [("pic_google_wide", 1)]
+    one("LONG_ALONE", "the-photo 3000 look 1,3"); job(); assert "shot 3 has no picture of its own" in capsys.readouterr().out; steps.clear()
+    one("LONG_ALONE", "the-photo 3000 look 3 anew 1"); r = job(); assert "the desk looks" in r["waits"] and steps == [("pic_google_wide", 1)]
