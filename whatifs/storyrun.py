@@ -35,7 +35,7 @@ def look_inr():
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
-    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, leavelook as LL, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storyclear as CLEAR, storymarks as MK, stranger as STRG
+    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, leavelook as LL, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
@@ -61,7 +61,7 @@ def lines(base, shots=None, seconds=None):
          CG._voice_line(FORM, sec),
          ln("first_same", "did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures", 2, p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 2}),
          *([ln("first_clip", "does a stranger understand the first clip: five of its pictures and one short question, for at most two clips", 2, look_inr() + p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"vision": 2, "text:story_view": 2})] if S("STORY_FIRST_CLIP_ON", bool) else []),
-         ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; and where the thing of each shot lies", most_p + most_c + 2 + CLEAR.looks(len(shots or ()) or MEAN["pictures"] + MEAN["clips"]) + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
+         ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; what their second tries leave of it finds where the thing of each shot lies", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
     if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
     if LL.on(): L.append(ln(LL.LINE, "one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note", 1, LL.inr(sec), "ai_writing", "", None, {"video:gem_flash": 1}))

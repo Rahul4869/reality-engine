@@ -3,7 +3,7 @@ Two of our own films stand here as they were seen: the thing of each shot, read 
 import copy, inspect, json, math, os
 import numpy as np
 import pytest
-from whatifs import models as M, storycam as CAM, storyclear as CLEAR, storylayer as LAY, storylife as LIFE, storypics as SP, storyplace as WORDS, storyready as R, storyrun as STR, storyshort as ST
+from whatifs import core, models as M, storycam as CAM, storyclear as CLEAR, storylayer as LAY, storylife as LIFE, storypics as SP, storyplace as WORDS, storyready as R, storyrun as STR, storyshort as ST
 from tests.test_story_pics import first
 from tests.test_motion_25dec import FPS, _plan, scene, write
 
@@ -72,7 +72,7 @@ def desk(monkeypatch, tmp_path):
     monkeypatch.setattr(LAY, "W", 180); monkeypatch.setattr(LAY, "H", 320); st = copy.deepcopy(first()); xs = ST.shots(st)
     for x in xs: x.update(figures=[], move=""); x.pop("layers", None); x.pop("stage", None)
     pl = _plan(st); n = len(xs); a, b = scene(3), scene(8); clips = [write(tmp_path / f"c{k}.mp4", [a if k == 1 else b if k in (2, 3) else scene(20 + k)] * (2 * FPS)) for k in range(1, n + 1)]; clips = [str(tmp_path / f"c{k}.mp4") for k in range(1, n + 1)]
-    for s in pl["shots"]: s["end"] = s["start"] + 1.5
+    for s in pl["shots"]: s.update(end=s["start"] + 1.5, src="picture", type="still")
     seen = []; monkeypatch.setattr(CAM, "_faces", lambda *a: []); monkeypatch.setattr(CAM, "_crowns", lambda *a: seen.append(a[0]) or []); monkeypatch.setattr(CAM, "causes", lambda *a: {1: []}); monkeypatch.setattr(CAM, "moves", lambda c: [])
     def eye(_s, prompt, pics, episode=None):
         import re
@@ -125,5 +125,13 @@ def test_the_film_looks_first_and_tells_last_and_is_never_held_for_it(monkeypatc
     rows = {}; monkeypatch.setattr(STR, "gate", lambda ep, stage, said: rows.update({r[0]: r[1:] for r in said}) or {"ok": False, "failed": [], "rows": []}); monkeypatch.setattr(STR, "seen", lambda *a: ("x", "")); monkeypatch.setattr(STR, "heard", lambda *a: ("x", ""))
     STR.judged({"covered": [{"shot": 4, "thing": "the shoes", "was": 60, "now": 57, "up": 0.0}]}, first(), {"timeline": {"units": []}}, {"shots": []}, {"script": ""}, "S1", ""); assert rows["story_clear"][0] == "" and "the shoes in shot 4 (57 per cent of it)" in rows["story_clear"][1]
 
-def test_its_looks_are_counted_in_the_films_price():
-    assert CLEAR.looks(15) == 2 and CLEAR.looks(17) == math.ceil((9 * CLEAR.SHEET_TOK + 17 * CLEAR.SHOT_TOK) / STR.LOOK_TOK[0]) and "CLEAR.looks(" in inspect.getsource(STR.lines)
+def test_the_look_is_paid_out_of_what_the_films_own_looks_leave(desk, capsys):
+    """A look on top of the plan would have taken a clip out of every story: test_price_24dec holds the plan where it was."""
+    st, pl, clips, eye, _seen, wd = desk; plan = next(x["inr"] for x in STR.lines([], shots=pl["shots"]) if x["key"] == "story_looks"); n = len(clips); need = sum(CLEAR._price(k, k) for k in (CLEAR.AT_ONCE, n - CLEAR.AT_ONCE)); assert 0 < need < plan and CLEAR._left(pl, "S1") == pytest.approx(plan)
+    core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": e, "item": "gemini", "provider": "gemini", "inr": v, "role": r} for e, v, r in (("S1", round(plan - need + 0.5, 2), SP.MARK + ":gem_flash"), ("S1", 900, "story_writer:x"), ("S2", 900, SP.MARK + ":gem_flash"))]); assert CLEAR._left(pl, "S1") == pytest.approx(need - 0.5, abs=0.02)
+    CLEAR.where(st, pl, clips, str(wd), "S1"); assert "NOT CHECKED" in (out := capsys.readouterr().out) and "is used up" in out and len(eye.asked) == 1 and not any("thing" in s for s in pl["shots"][CLEAR.AT_ONCE:]) and all("thing" in s for s in pl["shots"][:CLEAR.AT_ONCE])
+    for s in pl["shots"]: s.pop("thing", None)
+    core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "S1", "item": "gemini", "provider": "gemini", "inr": need, "role": SP.MARK + ":gem_flash"}]); eye.asked.clear(); CLEAR.where(st, pl, clips, str(wd), "S1"); assert not eye.asked and CAM.over(st, pl, clips, [], str(wd), "S1") == clips      # nobody looked, nothing is lifted, the film goes on
+
+def test_what_it_really_cost_is_written_beside_the_other_looks(desk):
+    st, pl, clips, _eye, _seen, wd = desk; seen = []; right = M.ask_vision; M.ask_vision = lambda *a, **q: (seen.append(getattr(core.COST_MARK, "name", "")), right(*a, **q))[1]; CLEAR.where(st, pl, clips, str(wd), "S1"); assert set(seen) == {SP.MARK}
