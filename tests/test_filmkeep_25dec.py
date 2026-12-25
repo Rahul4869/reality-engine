@@ -32,6 +32,12 @@ def _job(tmp_path):
 def test_few_bought_pictures_are_open_at_a_time_and_the_free_machine_is_not_loaded_for_eight(setting):
     assert SF._batch() == SF.BATCH <= 8; setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); assert SF._batch() == 36
 
+def test_with_the_free_machine_on_no_shot_is_ordered_twice(made, monkeypatch, setting, tmp_path):
+    setting("FREE_MOTION_ON", "TRUE"); setting("FREE_MOTION_PROOF", "x pass y"); monkeypatch.setattr(SF, "FREE_BATCH", 4); monkeypatch.setattr(SF, "BATCH", 2); monkeypatch.setattr(SH, "time_left_min", lambda: None)
+    pics = SF.SPL.drawn(SF.SPL.current()["film"]["script"]); assert len(pics) == 9; went = []; real = PICS._rounds
+    monkeypatch.setattr(PICS, "_rounds", lambda what, todo, *a, **k: (went.append(list(todo)) if what == "picture" else None, real(what, todo, *a, **k))[1]); r = _job(tmp_path); assert r["ok"], r
+    assert [len(x) for x in went] == [4, 4, 1] and sorted(k for x in went for k in x) == sorted(pics), went
+
 def test_a_look_without_an_answer_loses_no_picture_but_its_own(made, monkeypatch, tmp_path):
     monkeypatch.setattr(SH, "time_left_min", lambda: None); fs = SF.SPL.current()["film"]["script"]; pics = SF.SPL.drawn(fs); bought = _wide(monkeypatch); _dies(monkeypatch, pics[2]); a = _job(tmp_path); assert not a.get("ok"); one = [k for kind, k in bought if kind == "pic_google_wide"]; assert len(one) >= 5
     r = _job(tmp_path); assert r["ok"], r; two = [k for kind, k in bought if kind == "pic_google_wide"]; assert len(two) == len(pics) + 1      # the one nobody looked at is bought again, no other
@@ -41,7 +47,7 @@ def test_a_clip_without_an_answer_loses_no_other_clip(made, monkeypatch, tmp_pat
     r = _job(tmp_path); assert r["ok"], r; assert len([1 for kind, _k in bought if kind.startswith("clip")]) == len(clips) + 1
 
 def test_a_picture_like_an_earlier_one_finds_it_when_that_one_was_made_by_the_job_before(made, monkeypatch, tmp_path):
-    p = SF.SPL.current(); pics = SF.SPL.drawn(p["film"]["script"]); first, last = pics[0], pics[-1]; monkeypatch.setattr(ST, "like", lambda st, k: first if k == last else 0); monkeypatch.setattr(SF, "BATCH", 4); seen = {}; real = PICS._rounds
+    p = SF.SPL.current(); pics = SF.SPL.drawn(p["film"]["script"]); first, last = pics[0], pics[-1]; monkeypatch.setattr(ST, "like", lambda st, k: first if k == last else 0); monkeypatch.setattr(SF, "_batch", lambda: 4); seen = {}; real = PICS._rounds
     def rounds(what, todo, by, bring, *a, **k):
         def b(m, want):
             if what == "picture": seen.update({x[0]: 1 for x in want})

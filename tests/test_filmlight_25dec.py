@@ -24,6 +24,14 @@ def test_a_picture_that_names_its_light_hears_no_second_one(start, place, mood, 
 def test_a_picture_that_names_none_keeps_the_moods(start, mood):
     st, k = paper(start, HALL, mood); assert PICS.light(st, k) in SF.words(st, k, True)
 
+@pytest.mark.parametrize("start", ["He runs up a flight of stairs.", "A slight smile.", "She laughs with delight.", "A girl with light blue eyes.", "A man in a light-brown jacket.", "Her hair is light brown, her coat red.", "A boy with light skin."])
+def test_a_word_that_only_holds_the_word_light_names_none(start):
+    st, k = paper(start, HALL, "TENDER"); assert PICS.light(st, k) in SF.words(st, k, True)
+
+@pytest.mark.parametrize("start", ["By candlelight he reads.", "A grey light on the wall.", "He sits under a lamp.", "At night he sits on the floor.", "Two streetlights behind him.", "Green water, the only light grey and weak.", "The light from the door falls on him."])
+def test_every_light_that_is_named_counts(start):
+    st, k = paper(start, HALL, "TENDER"); assert PICS.light(st, k) not in SF.words(st, k, True)
+
 @pytest.mark.parametrize("mood", list(PICS.LIGHT))
 @pytest.mark.parametrize("short", [True, False])
 def test_the_far_background_is_clear_in_every_mood(mood, short):

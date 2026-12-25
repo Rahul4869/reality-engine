@@ -36,7 +36,7 @@ def test_it_is_made_and_goes_up_private_and_never_a_second_time(one, monkeypatch
     assert "SIT or STAND" not in capsys.readouterr().out      # the log is public, the film is not yet
 
 def test_it_goes_on_in_the_next_job_and_buys_nothing_twice(one, monkeypatch):
-    bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); monkeypatch.setattr(SF, "BATCH", 4)
+    bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); monkeypatch.setattr(SF, "_batch", lambda: 4)
     left = iter([80, 10]); monkeypatch.setattr(SH, "time_left_min", lambda: next(left, 10)); a = SF.run(NOW); assert a["waits"] and SF.due(NOW) == "alone"
     monkeypatch.setattr(SH, "time_left_min", lambda: None); b = SF.run(NOW); assert b["ok"] and b["id"] == a["id"] and len(bought) == len(set(bought))
 
