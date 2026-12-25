@@ -489,7 +489,7 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
 
 
 # ------------------------------------------------------------------ part 4: the shot table, steps 9 and 10
-WORDS = {"kind": ("pair","face","hand","crowd","walk","map","count","split","word","sign","thought"),
+WORDS = {"kind": ("pair","face","hand","crowd","walk","map","count","split","word","sign","thought","picture"),
          "crop": ("whole","left","middle","right"),
          "light": ("day","night","dusk"),
          "move": ("walk","run","turn","point","grab","lift","throw","fall","jump","hug","shiver","laugh","hide","freeze","sneak","panic","celebrate"),
@@ -501,6 +501,7 @@ MOUTHS = ("shut", "half", "open")
 ROW_KEYS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # "word" may be absent: 0
 LONGEST_S, MEAN_S, MEAN_MOST = 4.5, 2.9, 3.4      # no shot over 4.5 s; about 21 a minute (mean 2.9 s), never a mean over 3.4 s
 PARTS = 3
+DRAW_MOST = 60                  # words of a picture row's "draw" (the order words for the picture maker) at most (Job 72)
 
 
 def _share01(v): return isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1 for x in v)
@@ -536,6 +537,12 @@ def _row_faults(r, lines, people):
     else:
         m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", r["words"]))
         if m: F.append(f"unsafe: the picture says '{m.group(0)}'")
+    d = r.get("draw", "")
+    if not isinstance(d, str): F.append("draw must be text")
+    elif r["kind"] == "picture":
+        if not d.strip() or len(d.split()) > DRAW_MOST: F.append(f"a picture's draw has {len(d.split())} words, not 1 to {DRAW_MOST}")
+        m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", d))
+        if m: F.append(f"unsafe: the picture's draw says '{m.group(0)}'")
     return F
 
 
@@ -582,7 +589,8 @@ def fill(rows, lines):
         cut = min((p for p in flat if _start({"line": p[0], "word": p[1]}, clock) > _start(rows[j], clock)), key=lambda p: abs(_start({"line": p[0], "word": p[1]}, clock) - t), default=None)
         if cut is None or (cut[0], cut[1]) in {(r["line"], r["word"]) for r in rows}: break
         crop = WORDS["crop"][(WORDS["crop"].index(rows[j]["crop"]) + 1) % len(WORDS["crop"])]
-        rows.insert(j + 1, dict(rows[j], line=cut[0], word=cut[1], crop=crop, camera="snap", words="", sound="", place=lines[cut[0]]["place"]))
+        if rows[j]["kind"] == "picture": rows.insert(j + 1, dict(stand_in(cut[0], cut[1], lines, rows[j]), crop=crop))      # a picture is never split into two pictures
+        else: rows.insert(j + 1, dict(rows[j], line=cut[0], word=cut[1], crop=crop, camera="snap", words="", sound="", place=lines[cut[0]]["place"]))
     return rows
 
 
@@ -590,7 +598,9 @@ SHOTS = """STEP: THE SHOT TABLE. The film looks like a quick drawn comic: a libr
 a shot of 2.9 seconds on average and never over 4.5 seconds. A row starts on a word of a line. Answer ONLY with this JSON:
 {"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place",
   "crop": "%(crop)s", "light": "%(light)s", "who": [{"person": "%(people)s", "pose": "%(poses)s", "face": "%(faces)s", "at": [x, y shares of the frame where the feet stand], "scale": 1.0}],
-  "move": "%(move)s", "camera": "%(camera)s", "thing": {"what": "a file or one plain word", "at": [x, y], "motion": "%(motion)s"} or null, "words": "text on the picture or empty", "sound": "a recording's name or empty"}]}
+  "move": "%(move)s", "camera": "%(camera)s", "thing": {"what": "a file or one plain word", "at": [x, y], "motion": "%(motion)s"} or null, "words": "text on the picture or empty", "sound": "a recording's name or empty",
+  "draw": "kind picture only: the order words for the picture maker, what the whole drawn picture shows, at most 60 words; else empty"}]}
+A "picture" row is one whole drawn picture shown large, no figure laid on it: a rich moment that deserves its own drawing. Never two picture rows side by side.
 Use ONLY these words; any other word refuses the row."""
 RESHOOT = """STEP: THE REFUSED ROWS. The rows below were refused, each with why. Write each again, in the same form, keeping its i. Answer ONLY with this JSON: {"rows": [{"i": row number, ...the row}]}"""
 

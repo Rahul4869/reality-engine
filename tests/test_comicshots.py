@@ -31,7 +31,7 @@ def faults(rows, c=None): return CS.check(rows, c or clock())
 
 # ------------------------------------------------------------------ part 1: the check
 def test_words_are_the_interface():
-    assert CS.WORDS == {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"), "crop": ("whole", "left", "middle", "right"),
+    assert CS.WORDS == {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought", "picture"), "crop": ("whole", "left", "middle", "right"),
                         "light": ("day", "night", "dusk"), "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
                         "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
                         "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
@@ -527,3 +527,58 @@ def test_a_layered_place_without_far_is_flat_and_noted_and_film_keys_it(fig, tmp
     im = CS.picture(rs, {"a": bad}, c, str(tmp_path), 3, notes=notes); assert any("place a" in x for x in notes) and im[40:100, 40:240].reshape(-1, 3).std(0).max() < 4
     sp = CS.spans(rs, c, 30); k1 = CS._key(rs, [0], sp, c, {"a": lay}, str(tmp_path), 30)
     lay2 = dict(lay, lights={}); assert CS._key(rs, [0], sp, c, {"a": lay2}, str(tmp_path), 30) != k1      # another light: another key
+
+
+# ------------------------------------------------------------------ Job 72 part 5: a twelfth kind "picture" and the mix of a long film
+def _pic(tmp, i, bgr=(30, 200, 240)):
+    import cv2
+    im = np.zeros((900, 1600, 3), np.uint8); im[:] = bgr; cv2.circle(im, (500, 400), 150, (20, 20, 20), -1); cv2.rectangle(im, (1000, 200), (1400, 700), (240, 240, 240), -1)
+    p = str(tmp / f"pic{i}.png"); cv2.imwrite(p, im); return p
+
+def test_a_picture_row_shows_its_whole_picture_large_with_the_camera_moving_and_no_figure(fig, tmp_path):
+    c = clock(); rs = good(3); rs[1].update(kind="picture", camera="drift", words="", thing={"what": "kettle", "at": [0.6, 0.6], "motion": "still"})
+    pl = dict(places(tmp_path), **{"pic:1": _pic(tmp_path, 1)}); f = round(CS._start(rs[1], c) * 30); st = CS.Stage(rs, pl, c, str(tmp_path), 30)
+    fig.CALLS.clear(); a = st.frame(f + 1); assert fig.CALLS == []                                # no figure laid on it
+    b = st.frame(f + 50); mid = a[200:880, 200:1720].reshape(-1, 3).astype(int)
+    assert (np.abs(mid - (30, 200, 240)).sum(1) < 40).mean() > 0.4 and diff(a, b) > 1.0             # its picture fills the frame, and the camera moves over it
+
+def test_a_missing_picture_is_a_flat_colour_and_noted(fig, tmp_path):
+    c = clock(); rs = good(3); rs[1].update(kind="picture", words=""); notes = []
+    im = CS.picture(rs, places(tmp_path), c, str(tmp_path), round(CS._start(rs[1], c) * 30) + 3, notes=notes)
+    assert any("pic:1" in x for x in notes) and im[200:880, 200:1720].reshape(-1, 3).std(0).max() < 4
+
+BASE = ("pair", "face", "crowd", "walk", "hand", "map", "count", "split", "thought", "word")      # face + hand + thought = 30 per cent
+
+def long_set(n=151, pics=(20, 60, 100, 140), kinds=BASE):
+    """302 s: a shot every 2 s, a mix of kinds, pictures at the rows given."""
+    rs = [row(i, word=0) for i in range(n)]
+    for i, r in enumerate(rs): r["kind"] = "picture" if i in pics else kinds[i % len(kinds)]
+    return rs, clock(lines=n)
+
+def test_a_long_film_with_a_good_mix_has_no_fault():
+    rs, c = long_set(); assert CS.end(c) >= 300 and faults(rs, c) == []
+
+def test_faces_hands_and_thoughts_together_twenty_to_thirty_five_per_cent():
+    few = ("pair", "face", "crowd", "walk", "map", "count", "split", "word", "sign", "pair")       # 10 per cent
+    rs, c = long_set(kinds=few); _one(rs, c, "face, hand and thought")
+    many = ("face", "pair", "hand", "thought", "walk", "face", "crowd", "hand", "thought", "split")       # 60 per cent
+    rs, c = long_set(kinds=many); _one(rs, c, "face, hand and thought")
+
+def test_three_to_six_pictures_in_a_long_film():
+    rs, c = long_set(pics=(20, 100)); _one(rs, c, "pictures")
+    rs, c = long_set(pics=(10, 30, 50, 70, 90, 110, 130)); _one(rs, c, "pictures")
+    rs, c = long_set(pics=(10, 30, 50)); assert faults(rs, c) == []
+    rs, c = long_set(pics=(10, 30, 50, 70, 90, 110)); assert faults(rs, c) == []
+
+def test_pictures_at_most_twelve_per_cent_of_the_time():
+    n = 70; rs = [row(i, word=0) for i in range(n)]; c = clock(lines=2 * n, per=5, step=0.43)      # 301 s, shots of 4.3 s
+    for i, r in enumerate(rs): r["line"] = 2 * i; r["kind"] = "picture" if i % 7 == 3 else BASE[i % len(BASE)]
+    got = faults(rs, c); assert any("of the time" in f and "picture" in f for f in got), got
+
+def test_never_two_pictures_side_by_side():
+    rs, c = long_set(pics=(20, 21, 100)); got = _one(rs, c, "two pictures"); assert any(f.startswith("row 21 at ") for f in got)
+    rs = good(); rs[4]["kind"] = rs[5]["kind"] = "picture"; rs[5]["crop"] = "whole" if rs[4]["crop"] != "whole" else "left"; _one(rs, clock(), "two pictures")      # a short film too
+
+def test_a_film_under_five_minutes_keeps_no_mix_bounds():
+    rs = good(); assert sum(r["kind"] == "picture" for r in rs) <= 3 and faults(rs) == []
+

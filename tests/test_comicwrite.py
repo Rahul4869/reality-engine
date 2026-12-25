@@ -244,7 +244,7 @@ def test_without_an_ask_the_writer_goes_through_models_ask(tmp_path, monkeypatch
 
 
 # ------------------------------------------------------------------ part 4: the shot table, steps 9 and 10
-THE_WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"),
+THE_WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought", "picture"),
              "crop": ("whole", "left", "middle", "right"),
              "light": ("day", "night", "dusk"),
              "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
@@ -357,3 +357,23 @@ def test_a_whole_run_whose_every_call_costs_its_most_is_held_before_it_passes_th
     w = Dear()
     with pytest.raises(CW.Held, match="money"): CW.run(IDEA, "E12", ask=w, spent=lambda ep: sum(paid), work=str(tmp_path))
     assert 0 < sum(paid) <= CW.STOP_INR - CW.KEEP_INR and "shots" not in steps(w)[:3]
+
+
+# ------------------------------------------------------------------ Job 72 part 5: the whole picture and its "draw"
+def a_pic(line=3, **kw):
+    r = a_row(line, kind="picture", who=[], thing=None, move="freeze", camera="drift", draw="a red kettle on a table by a window at night, steam rising, a cat asleep beside it")
+    r.update(kw); return r
+
+
+def test_a_picture_row_asks_for_its_draw_and_reads_it():
+    lines = good(); assert CW.rows_faults([a_row(2), a_pic(3)], lines) == []
+    for spoil, why in ((dict(draw=""), "draw"), (dict(draw=" ".join(["word"] * 61)), "draw"), (dict(draw="a man holds a gun by the door"), "unsafe")):
+        got = CW.rows_faults([a_row(2), a_pic(3, **spoil)], lines); assert got and any(why in f for f in got), (spoil, got)
+    assert CW.rows_faults([a_row(2), a_pic(3, draw="a boy with a water gun in the garden")], lines) == []      # HARMLESS is taken out first
+    s = CW._shots_system(CW.cast(lines)); assert '"draw"' in s and "picture" in s and "60 words" in s
+
+
+def test_a_split_picture_never_stands_beside_a_picture():
+    lines = good(); rows = CW.fill([a_row(0), a_pic(3)] + [a_row(i) for i in range(9, N, 3)], lines)
+    assert not any(a["kind"] == b["kind"] == "picture" for a, b in zip(rows, rows[1:])) and sum(r["kind"] == "picture" for r in rows) == 1
+

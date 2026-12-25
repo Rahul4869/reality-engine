@@ -7,7 +7,7 @@ import functools, math, re
 
 import numpy as np
 
-WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"),
+WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought", "picture"),
          "crop": ("whole", "left", "middle", "right"),
          "light": ("day", "night", "dusk"),
          "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze", "sneak", "panic", "celebrate"),
@@ -20,6 +20,10 @@ SHOT_MOST = 4.5                 # seconds a shot may last at most
 CHANGES_LEAST = 17              # cuts in any minute at least (we aim at 21); a film shorter than a minute needs its share of 17
 KIND_MOST = 0.35                # the most of the shots one kind may have
 WORDS_MOST = 0.08               # the most of the time words may stand on the picture
+LONG_S = 300.0                  # a film so long or longer keeps the mix (Job 72):
+CLOSE = (0.20, 0.35)            #   face + hand + thought together, a share of the shots
+PICTURES = (3, 6)               #   whole pictures (kind "picture"), how many
+PICTURE_MOST = 0.12             #   the most of the time whole pictures may stand
 
 
 # ------------------------------------------------------------------ the clock
@@ -102,6 +106,14 @@ def check(rows, clock):
         p, seen = r.get("place"), (r.get("light"), r.get("crop"))
         if i and rows[i - 1].get("place") != p and last.get(p) == seen: say(i, ts[i], f"place {p} comes back with the same light and crop as last time ({seen[0]}, {seen[1]})")
         last[p] = seen
+    for i in range(1, len(rows)):
+        if rows[i].get("kind") == rows[i - 1].get("kind") == "picture": say(i, ts[i], "two pictures side by side")
+    if total >= LONG_S and rows:
+        close = sum(1 for r in rows if r.get("kind") in ("face", "hand", "thought")); pics = [i for i, r in enumerate(rows) if r.get("kind") == "picture"]
+        if not CLOSE[0] <= close / len(rows) <= CLOSE[1]: say(0, ts[0], f"face, hand and thought are {close} of {len(rows)} shots ({close / len(rows):.0%}), not {CLOSE[0]:.0%} to {CLOSE[1]:.0%}".replace("%", " per cent"))
+        if not PICTURES[0] <= len(pics) <= PICTURES[1]: k = pics[0] if pics else 0; say(k, ts[k], f"{len(pics)} pictures in a film of {total:.0f} s, not {PICTURES[0]} to {PICTURES[1]}")
+        pt = sum(dur[i] for i in pics)
+        if pt / total > PICTURE_MOST: say(pics[0], ts[pics[0]], f"pictures stand {pt:.1f} s of {total:.1f} s, over {PICTURE_MOST:.0%} of the time".replace("%", " per cent"))
     shown = 0.0
     for i, r in enumerate(rows):
         if str(r.get("words") or "").strip():
@@ -471,6 +483,18 @@ class Stage:
             if r.get("thing"): self.thing(dst, C, r, tau, dur, size=0.75 * g, at=(cx, cy))
             else: q = self.text("?", 160, paper=None); _lay(dst, q, _aff(z=g, at=(q.shape[1] / 2, q.shape[0] / 2), to=(cx, cy)))
 
+    def k_picture(self, dst, C, r, k, tq, tauq, tau, dur):
+        """The whole drawn picture places["pic:k"], large, the camera moving over it; no figure laid on it. Missing: a flat colour, noted."""
+        import os, cv2
+        def make():
+            p = self.places.get(f"pic:{k}"); im = cv2.imread(p) if isinstance(p, str) and os.path.isfile(p) else None
+            if im is None: self._note(f"pic:{k}: no picture for row {k}, drawn as a flat colour"); return None
+            f = max(W / im.shape[1], H / im.shape[0]) * 1.12; return cv2.resize(im, (round(im.shape[1] * f), round(im.shape[0] * f)), interpolation=cv2.INTER_AREA if f < 1 else cv2.INTER_LINEAR)
+        im = self.memo(("pic", k), make)
+        if im is None: dst[:] = FLAT; return
+        h, w = im.shape[:2]; M = _then(C, np.float32([[1, 0, (W - w) / 2], [0, 1, (H - h) / 2]]))
+        cv2.warpAffine(im, M, (W, H), dst=dst, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
     # ---- what the kinds share
     def people(self, dst, C, r, k, tq, tauq, dur, small=1.0, side=False, walking=False, shift=0.0):
         for j, p in enumerate(r.get("who") or []):
@@ -520,7 +544,7 @@ class Stage:
         nq = math.floor(n * FIG_FPS / self.fps); tq = nq / FIG_FPS; tauq = max(0.0, tq - a / self.fps)
         dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self._backC = None
         {"pair": self.k_pair, "face": self.k_face, "hand": self.k_hand, "crowd": self.k_crowd, "walk": self.k_walk, "map": self.k_map, "count": self.k_count, "split": self.k_split,
-         "word": self.k_word, "sign": self.k_sign, "thought": self.k_thought}[r["kind"]](dst, C, r, k, tq, tauq, tau, dur)
+         "word": self.k_word, "sign": self.k_sign, "thought": self.k_thought, "picture": self.k_picture}[r["kind"]](dst, C, r, k, tq, tauq, tau, dur)
         if r["kind"] in ("pair", "hand", "crowd", "walk", "split", "thought"): self.front(r, dst)
         if r["kind"] not in ("word", "sign", "count"): self.words(dst, r, tau)
         self.border(dst, nq)
@@ -883,6 +907,7 @@ _DEMO = [      # line, word, kind, place, crop, light, move, camera, thing (what
     (4, 0, "walk", "street", "whole", "day", "run", "follow", ("bin", "goes"), "", ""),
     (5, 1, "map", "street", "left", "day", "point", "whip", ("shop", "drops"), "", ""),
     (6, 0, "count", "street", "middle", "day", "lift", "pull", ("300 cups", "still"), "", ""),
+    (7, 0, "picture", "street", "whole", "day", "freeze", "drift", None, "", ""),
     (8, 0, "crowd", "park", "whole", "day", "jump", "snap", ("ball", "flies"), "", ""),
     (9, 0, "split", "park", "left", "dusk", "turn", "drift", ("kettle", "shakes"), "", ""),
     (10, 0, "word", "park", "right", "dusk", "throw", "jolt", ("kettle", "leans"), "", ""),
@@ -909,12 +934,13 @@ def demo_set(seconds=40.0):
             if ln + lap >= n: break
             who = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.36, 0.93], "scale": 0.95}]
             if kind in ("pair", "split", "thought", "crowd"): who.append({"person": "dog" if kind != "split" else "man", "pose": "stand", "face": "happy", "at": [0.74, 0.95], "scale": 0.7, "flip": True})
+            if kind == "picture": who = []
             rows.append({"line": ln + lap, "word": wd, "kind": kind, "place": place, "crop": crop, "light": light, "who": who, "move": mv, "camera": cam,
                          "thing": {"what": th[0], "at": [0.62, 0.62], "motion": th[1]} if th else None, "words": txt if not lap else "", "sound": snd})
     return rows, {"words": words, "lines": lines}
 
-def demo_places(folder):
-    """Three places drawn by code: a kitchen, a street, a park."""
+def demo_places(folder, rows=()):
+    """Three places drawn by code: a kitchen, a street, a park; and "pic:i", one drawn picture, for each picture row i of rows."""
     import os, cv2
     os.makedirs(folder, exist_ok=True); out = {}
     def grad(top, bot):
@@ -927,6 +953,12 @@ def demo_places(folder):
     p = grad((240, 210, 160), (200, 230, 200)); cv2.ellipse(p, (960, 1300), (1600, 600), 0, 0, 360, (80, 170, 100), -1); cv2.circle(p, (1600, 200), 90, (120, 230, 255), -1)
     for x in (200, 700, 1300): cv2.rectangle(p, (x, 450), (x + 40, 760), (40, 70, 110), -1); cv2.circle(p, (x + 20, 420), 140, (50, 140, 70), -1)
     for name, im in (("kitchen", k), ("street", s), ("park", p)): f = os.path.join(folder, f"{name}.png"); cv2.imwrite(f, im); out[name] = f
+    if any(r.get("kind") == "picture" for r in rows):
+        pic = grad((60, 40, 30), (40, 90, 160)); cv2.circle(pic, (1400, 260), 120, (200, 235, 250), -1)      # a whole picture: a kettle on a table under a moon
+        cv2.rectangle(pic, (300, 760), (1620, 820), (40, 70, 110), -1); cv2.ellipse(pic, (960, 640), (220, 130), 0, 0, 360, (60, 60, 200), -1); cv2.rectangle(pic, (1150, 560), (1260, 600), (60, 60, 200), -1)
+        f = os.path.join(folder, "picture.png"); cv2.imwrite(f, pic)
+        for i, r in enumerate(rows):
+            if r.get("kind") == "picture": out[f"pic:{i}"] = f
     return out
 
 def _with_fig():
@@ -940,7 +972,7 @@ STILLS = (0, 1, 2, 4, 6, 8, 10, 13)      # the rows whose middle frame the demo 
 def demo(out, stills=None, procs=None):
     """The made-up 40 s film with all 11 kinds and all 14 moves; check() of its rows must be empty. Prints what it did; returns the path."""
     import os, tempfile, time, cv2
-    said = _with_fig(); work = tempfile.mkdtemp(prefix="comicdemo_"); lib = demo_library(os.path.join(work, "lib")); pl = demo_places(os.path.join(work, "places")); rows, clock = demo_set()
+    said = _with_fig(); work = tempfile.mkdtemp(prefix="comicdemo_"); lib = demo_library(os.path.join(work, "lib")); rows, clock = demo_set(); pl = demo_places(os.path.join(work, "places"), rows)
     bad = check(rows, clock)
     if bad: raise SystemExit("check: " + "; ".join(bad))
     print("check: no fault"); notes = []; t = time.time(); film(rows, pl, clock, out, lib, procs=procs, notes=notes)
@@ -959,7 +991,7 @@ def timing(seconds=60.0):
     said = _with_fig()
     try: os.sched_setaffinity(0, {sorted(os.sched_getaffinity(0))[0]})
     except (AttributeError, OSError): print("this machine cannot pin a process to one processor: measured on all")
-    work = tempfile.mkdtemp(prefix="comictime_"); lib = demo_library(os.path.join(work, "lib")); pl = demo_places(os.path.join(work, "places")); rows, clock = demo_set(seconds)
+    work = tempfile.mkdtemp(prefix="comictime_"); lib = demo_library(os.path.join(work, "lib")); rows, clock = demo_set(seconds); pl = demo_places(os.path.join(work, "places"), rows)
     n = round(end(clock) * 30); t = time.time(); film(rows, pl, clock, os.path.join(work, "t.mp4"), lib, procs=1); whole = (time.time() - t) / n
     st = Stage(rows, pl, clock, lib, 30); t = time.time()
     for i in range(0, n, 3): st.frame(i)
