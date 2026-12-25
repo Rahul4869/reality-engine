@@ -40,8 +40,9 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 ## 3. RULES THAT HOLD
 - EACH PHRASE HAS ITS OWN PICTURE, and the picture shows what the words mean, whole and beautiful: he jumps, he rises, the city falls away, the clouds, the sun. Never told only, never cut off before the best part, never a face standing about while the voice explains. If a beat begins and ends with the same picture, it is dead.
 - QUICK MOTION AND ACTION. Something is happening from the first frame, and he answers at once: he runs, grabs, falls, jumps. One thing in the light at a time, so that quick is still clear.
-- THE DEED ITSELF IS SECOND 0: ONE whole thing, bright, read at one glance, with or without a face. No set-up, no place shown first. A cut after one second is right when the next picture goes on with the same deed.
+- THE DEED ITSELF IS SECOND 0: ONE whole thing, bright, read at one glance, with or without a face. No set-up, no place shown first. The power acts ON the one it is about: with the sound off a stranger sees where it pulls and to whom; it goes to that person or thing, never into the lens; the body resists, the power wins. A cut after one second is right when the next picture goes on with the same deed.
 - CONCRETE WORDS. What somebody DOES, what a thing IS, never a mood ("a chilling silence fell...").
+- NOTHING LOOKS LIKE ONE MORE arm, leg or foot: a limb that was hidden is shown with its sleeve or trouser leg.
 - REAL SOUNDS of the place and of each deed: the door, the steps, the wind, the thing that breaks. The picture is the answer, the sound is the deed.
 - A WISH EVERYBODY HAS stands in the middle, and he dreams on: when the film is over the viewer thinks of what HE would do with it.
 - A SMILE: something funny out of the power's own rule in each third, but where the story is meant to be tender.
@@ -71,7 +72,7 @@ Keep the five that make YOU want to know what happens. Then keep the one you wou
 - Ways that worked: the last line turns the first one or makes one laugh; a thing from the first picture is understood only now; the same rule catches somebody else. No loop is forced.
 
 ## 6. WORDS AND THE LAST LOOK
-"You", present tense, short sentences a tired stranger gets at once; 2.8 to 3.2 words a second while somebody speaks; as many words as the story needs. The narrator adds what the picture cannot say: the rule, a thought, a joke. Up to six voices with his; when there are many, each but the hero says two short lines at the most. One line people will quote, and it is no lesson.
+"You", present tense, short sentences a tired stranger gets at once; 2.8 to 3.2 words a second while somebody speaks; as many words as the story needs. The narrator adds what the picture cannot say: the rule, a thought, a joke; never what is seen in that moment ("She leaves."). What a figure says is clear without a guess: "Don't move.", never "Don't." Up to six voices with his; when there are many, each but the hero says two short lines at the most. One line people will quote, and it is no lesson.
 Tell the film in six pictures without sound: would a stranger know what happens? Then read it as an impatient seventeen-year-old: where does the thumb move? Mend that place. Would one tag his girlfriend, his brother, his boss?
 
 ## 7. TWO EXAMPLES OF HOW A STORY MOVES (to feel the pace, never to be copied)
