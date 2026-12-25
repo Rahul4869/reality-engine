@@ -99,7 +99,8 @@ def refused(st, two, got):
 def _fits(st, call):
     """May this call, his first or his second, be paid? A new story as it was written must still fit under the ceiling of its film afterwards (storyrun.carried holds one call back): a direction that fails never costs the film itself."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
-    most = RUN.carried(); _s, p, c = _size(st); return most is None or (p * LK.plan_usd() + c * SL.usd("clip_heygen_768_5s")) * S("USD_INR", float) + (call - 1) * EST_INR / 2 <= most
+    from whatifs import filmmodels as FMD
+    most = RUN.carried(); _s, p, c = _size(st); return most is None or (p * LK.plan_usd() + c * SL.usd(FMD.clip_maker())) * S("USD_INR", float) + (call - 1) * EST_INR / 2 <= most
 
 def again(st):
     """A ready story as an earlier try of its film had it directed: the pictures that try paid for are that version's, and no second call is paid. The story itself when it was never directed, or when its paper was changed since."""

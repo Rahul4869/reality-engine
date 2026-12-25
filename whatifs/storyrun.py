@@ -41,9 +41,10 @@ def lines(base, shots=None, seconds=None):
     if FM.on():
         try: said = [s["free"] for s in shots or [] if "free" in s]; room = max(0.0, FM.credit_left() if shots else FM.stop_usd() - FM.used_usd()); free = float(all(said)) if said else min(left, int(room / usd + 1e-9)) / left; cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
         except Exception as e: log(f"story road: the free machines' month was not read ({scrub(e)[:100]}): every picture and clip is counted as bought", "WARN")
-    n_p, n_c = round(most_p * (1 - free), 1), round(most_c * (1 - free), 1); own = SL.SECONDS["clip_heygen_768_5s"]
+    from whatifs import filmmodels as FMD
+    n_p, n_c = round(most_p * (1 - free), 1), round(most_c * (1 - free), 1); mk = FMD.clip_maker(); own = SL.SECONDS[mk]      # JOB 66 part 3 (d): the maker that will really be asked
     fam = MDL.route("story_writer")[0]; w, h, s = MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus"), MDL.prices("haiku"), MDL.prices("sonnet"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
-    L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SL.usd("clip_heygen_768_5s") / own * u, "visuals", "s", "hero_clip", {"sell:clip_heygen_768_5s": n_c}, most=most_c * own),
+    L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SL.usd(mk) / own * u, "visuals", "s", "hero_clip", {f"sell:{mk}": n_c}, most=most_c * own),
          ln("pictures", "the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach", n_p, LK.plan_usd() * u, "visuals", "", "image", {"sell:pic_google": n_p}, most=most_p),
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),
          *([ln("story_director", "the written story is directed once more, movement alone", 1, p(DIRECT_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_director": 1})] if S("STORY_DIRECT_ON", bool) else []),

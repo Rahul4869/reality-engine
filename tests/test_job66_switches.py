@@ -168,3 +168,90 @@ def test_66_2_with_no_end_known_the_look_is_once_a_month(chain):
     with _at(day(31)): assert JJ.start(); assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c pass"
     with _at(day(45)): assert JN.run(get=DR._get) == {}
     with _at(day(62)): assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c passed", "a passed one is not paid for again"
+
+
+# ------------------------------------------------------------------ part 3: a clip maker that is gone is remembered
+FIRST, SECOND = "clip_heygen_768_5s", "clip_h3turbo_768_3s"
+
+@pytest.fixture
+def sellers(monkeypatch, tmp_path):
+    """The sellers' door as a stand-in: each clip kind answers as told (a file, or the words of its failure), and every order is recorded."""
+    from whatifs import sellers as SL, storypics as PICS
+    monkeypatch.setattr(SL, "FAKE", False); w = type("W", (), {})(); w.asked = []; w.said = {}
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+        w.asked.append((ep, kind)); why = w.said.get(kind)
+        if why: raise RuntimeError(f"{kind}: {why} - nothing billed")
+        open(path, "wb").write(b"clip"); return path
+    monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(PICS, "_FILM", {})
+    w.pics = {k: str(tmp_path / f"p{k}.png") for k in (1, 2, 3)}
+    w.film = lambda ep: PICS.StandIn(ep, str(tmp_path / ep)).clips([(k, f"shot {k} moves", 4.0) for k in (1, 2, 3)], w.pics)
+    os.makedirs(tmp_path / "SH1", exist_ok=True); os.makedirs(tmp_path / "SH2", exist_ok=True); os.makedirs(tmp_path / "SH3", exist_ok=True)
+    return w
+
+def _kinds(w, ep): return {k for e, k in w.asked if e == ep}
+
+def test_66_3_the_first_maker_gone_one_maker_a_film_and_the_next_film_never_asks_it(sellers):
+    from whatifs import filmmodels as FMD
+    sellers.said[FIRST] = "fal refused the job (404)"
+    got = sellers.film("SH1"); assert len(got) == 3 and _kinds(sellers, "SH1") == {FIRST, SECOND}, "the second maker made ALL its clips: the first brought none"
+    assert set(FMD.clip_gone()) == {FIRST} and FMD.clip_maker() == SECOND
+    line, = [r for r in core.store().rows("Owner_Actions") if r["dedupe_key"].startswith("clip_gone|")]; plain(line["text"])
+    assert "HeyGen" in line["text"] and "MiniMax" in line["text"] and "Rs" in line["text"] and "Nothing for you to do" in line["text"]
+    sellers.said.pop(FIRST); assert len(sellers.film("SH2")) == 3 and _kinds(sellers, "SH2") == {SECOND}, "film two never asks the ended one"
+    assert len([r for r in core.store().rows("Owner_Actions") if r["dedupe_key"].startswith("clip_gone|")]) == 1, "one line, once"
+
+@pytest.mark.parametrize("why", ["fal refused the job (429)", "fal submit answered 503: it may be queued and billed", "fal: no connection", "fal refused the job (422)", "fal refused the job (403)", "fal: the job ended FAILED"])
+def test_66_3_a_busy_or_broken_seller_a_refused_shot_and_an_empty_purse_are_no_end(sellers, why):
+    from whatifs import filmmodels as FMD
+    sellers.said[FIRST] = why
+    sellers.film("SH1"); assert FMD.clip_gone() == {} and FMD.clip_maker() == FIRST
+    sellers.said.pop(FIRST); sellers.film("SH2"); assert _kinds(sellers, "SH2") == {FIRST}, "the next film asks the first maker as before"
+
+def test_66_3_an_end_in_the_middle_of_a_film_never_brings_a_second_maker_into_it(sellers):
+    from whatifs import filmmodels as FMD, storypics as PICS
+    m = PICS.StandIn("SH1", "x"); c = PICS._count("SH1"); c["by"] = FIRST                    # its first clips came from the first maker
+    sellers.said[FIRST] = "fal result 410"
+    assert m.clips([(4, "shot 4 moves", 4.0)], {4: sellers.pics[1]}) == {} and _kinds(sellers, "SH1") == {FIRST}, "the other is not asked for one shot"
+    assert set(FMD.clip_gone()) == {FIRST}
+    assert [k for k in FMD.clip_order(PICS.StandIn.CLIPS) if k != c["by"]] == [SECOND], "anew() decides, as today: every clip by the other one"
+
+def test_66_3_both_gone_no_clip_is_ordered_the_film_waits_and_one_card(sellers):
+    from whatifs import filmmodels as FMD, storypics as PICS
+    sellers.said[FIRST] = sellers.said[SECOND] = "fal refused the job (404)"
+    assert sellers.film("SH1") == {} and set(FMD.clip_gone()) == {FIRST, SECOND}
+    n = len(sellers.asked)
+    for ep in ("SH2", "SH3"):
+        with pytest.raises(PICS.Held): sellers.film(ep)
+    assert len(sellers.asked) == n, "no clip is ordered"
+    c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_ended"]; plain(c["text"]); assert "pictures already made are kept" in c["text"]
+    assert not [r for r in core.store().rows("Owner_Actions") if r["dedupe_key"].startswith("clip_gone|clip_") and r["status"] == "OPEN"], "the line of the first end does not stay beside the card"
+
+def test_66_3_back_on_fal_s_list_the_cell_is_emptied_an_announced_end_is_told_and_a_newer_model_is_one_line(sellers, monkeypatch):
+    from whatifs import filmmodels as FMD, scout as SC, samplekinds as SK
+    sellers.said[FIRST] = "fal refused the job (404)"; sellers.film("SH1"); assert FMD.clip_gone()
+    a, b = SK.KINDS[FIRST]["model"], SK.KINDS[SECOND]["model"]; vendor = a.split("/")[0]
+    monkeypatch.setattr(SC, "fal_status", lambda ids: {a: "active", b: "deprecated"})
+    monkeypatch.setattr(SC, "fal_catalog", lambda category="image-to-video": [{"endpoint_id": a, "metadata": {"status": "active", "date": "2026-09-01"}},
+        {"endpoint_id": f"{vendor}/newer-video/image-to-video", "metadata": {"display_name": "Newer Video", "status": "active", "date": "2026-12-01"}},
+        {"endpoint_id": f"{vendor}/older-video/image-to-video", "metadata": {"status": "active", "date": "2026-01-01"}}])
+    out = SC.makers_week(); assert FMD.clip_gone() == {} and out[FIRST] == "active"
+    rows = core.store().rows("Owner_Actions")
+    told, = [r for r in rows if r["dedupe_key"].startswith("clip_ending|")]; plain(told["text"])
+    new, = [r for r in rows if r["dedupe_key"].startswith("newer_clip|")]; plain(new["text"]); assert "Newer Video" in new["text"]
+    SC.makers_week(); assert len([r for r in core.store().rows("Owner_Actions") if r["dedupe_key"].startswith(("newer_clip|", "clip_ending|"))]) == 2, "once each"
+    sellers.said.clear(); sellers.film("SH2"); assert _kinds(sellers, "SH2") == {FIRST}, "back again: the first maker is asked"
+
+def test_66_3_the_money_plan_counts_with_the_maker_that_will_be_asked_and_nothing_moves_while_none_ended(setting):
+    from whatifs import costguard as CG, filmmodels as FMD, sellers as SL, storyshort as SS, samplekinds as SK
+    setting("STORY_ON", "TRUE"); assert SS.on(), "the story road, as it ships"
+    def figures():
+        hero, = [x for x in CG.lines("short", fmt="D") if x["key"] == "hero_clips"]
+        return hero, SS.prices(), SK.text_most(FMD.clip_maker()), SS.planned()
+    u = core.S("USD_INR", float); hero, words, most, plan = figures()
+    n = hero["calls"][f"sell:{FIRST}"]                                                       # nothing ended: to the last paisa as today
+    assert list(hero["calls"]) == [f"sell:{FIRST}"] and hero["n"] == round(n * SL.SECONDS[FIRST], 1) and hero["unit_inr"] == round(SL.usd(FIRST) / SL.SECONDS[FIRST] * u, 4) or abs(hero["unit_inr"] - SL.usd(FIRST) / SL.SECONDS[FIRST] * u) < 1e-6
+    assert f"one more clip about Rs {SL.usd(FIRST) * u:.0f}" in words and most == SK.text_most(FIRST)
+    setting("CLIP_GONE", json.dumps({FIRST: "2027-01-05"}))
+    hero2, words2, most2, plan2 = figures()
+    assert list(hero2["calls"]) == [f"sell:{SECOND}"] and hero2["calls"][f"sell:{SECOND}"] == n and abs(hero2["inr"] - n * SL.usd(SECOND) * u) < 0.05, "the plan counts with the maker that will be asked"
+    assert f"one more clip about Rs {SL.usd(SECOND) * u:.0f}" in words2 and most2 == SK.text_most(SECOND)

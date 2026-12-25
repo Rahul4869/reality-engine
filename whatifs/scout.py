@@ -163,6 +163,32 @@ def bakeoff_refresh(st, n=3, clip_s=5):
     if not keep or (ms == str(S("BAKEOFF_CLIP_MODELS") or "") and ps == str(S("BAKEOFF_CLIP_PRICES") or "")): return []
     set_setting("BAKEOFF_CLIP_MODELS", ms); set_setting("BAKEOFF_CLIP_PRICES", ps); return [k for k, _ in keep]
 
+def makers_week():
+    """JOB 66 part 3 (c, g): both clip makers of the story films looked up on fal's own list, free. An announced end is told once; a maker that answered 'gone'
+    and is listed again is forgotten (filmmodels.clip_back), and it is asked again in no other way. A NEWER clip model of either maker on fal's list is one
+    plain line for each version - never used by itself: a clip maker is chosen by looking at its clips. Never raises."""
+    from whatifs import filmmodels as FMD, notify as NT, samplekinds as SK
+    out = {}
+    try:
+        ids = {SK.KINDS[k]["model"]: k for k in FMD._makers()}
+        for mid, s in fal_status(list(ids)).items():
+            k = ids[mid]; out[k] = s
+            if s == "active": FMD.clip_back(k)
+            elif s != "missing":
+                NT.send("text_model_new", f"fal says the clip maker {FMD._name(k)} is {s}: the day it stops, your films' clips are made by the other maker by themselves. Nothing for you to do.",
+                        default="the other maker takes over by itself", dedupe_key=f"clip_ending|{k}|{s}")
+        cat = fal_catalog(); dates = {m.get("endpoint_id"): str((m.get("metadata") or {}).get("date") or "") for m in cat}
+        for mid, k in ids.items():
+            mine = dates.get(mid, "")
+            for m in cat:
+                e, md = str(m.get("endpoint_id") or ""), m.get("metadata") or {}
+                if e == mid or not e.startswith(mid.split("/")[0] + "/") or str(md.get("status") or "active") != "active" or (mine and str(md.get("date") or "") <= mine): continue
+                NT.send("clip_family_new", f"The clip maker {FMD._name(k)} has a newer clip model on fal ({md.get('display_name') or e}). Nothing changes: your films keep the clips of the model they "
+                        "use now, until its clips are looked at. Nothing for you to do.", default="nothing changes", dedupe_key=f"newer_clip|{e}")
+                out.setdefault("newer", []).append(e)
+    except Exception as e: log(f"the clip makers were not looked up on fal's list ({scrub(e)[:120]})", "WARN")
+    return out
+
 def weekly(now=None):
     now = now or now_utc()
     if not S("SCOUT_ON", bool) or str(S("SCOUT_LAST") or "")[:10] == now.strftime("%Y-%m-%d") or now.weekday() != S("SCOUT_WEEKDAY", int): return {}
@@ -176,6 +202,7 @@ def weekly(now=None):
             NT.send("scout_deprecated", "URGENT: a model the pipeline uses is " + ", ".join(f"{i} ({s})" for i, s in res["deprecated"])
                     + ". The Steward will fall back down the ladder; tell me if you want a replacement chosen now.",
                     [("OK", "OK")], tier="now", urgent=True, default="ok", expires_h=72, dedupe_key="dep|" + ",".join(i for i, _ in res["deprecated"]))
+        res["makers"] = makers_week()                                          # JOB 66 part 3: both clip makers of the story films, every week
         from whatifs import clips as CL
         if CL.on():                                                            # v12 V2d: the listing's price is a BASE figure, wrong for our setting in four of five models read on 13 Nov 2026 -
             res["clips"] = CL.review(now)                                      # it is watched (a move marks the row stale and tells the owner) and never written into the estimate

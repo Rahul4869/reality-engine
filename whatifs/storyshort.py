@@ -302,12 +302,14 @@ def planned():
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
     p, c, most, u = PICTURES, most_clips(), RUN.carried(), S("USD_INR", float)
     if most is None: return p, c
-    a, b = LK.plan_usd() * u, SL.usd("clip_heygen_768_5s") * u; return next(((x, y) for y in range(c, 0, -1) for x in (p, p - 1, p - 2) if x * a + y * b <= most), (p - 2, 1))
+    from whatifs import filmmodels as FMD
+    a, b = LK.plan_usd() * u, SL.usd(FMD.clip_maker()) * u; return next(((x, y) for y in range(c, 0, -1) for x in (p, p - 1, p - 2) if x * a + y * b <= most), (p - 2, 1))
 
 def prices():
     """What one picture and one clip more cost, in the writer's words: a price to plan with, and where the money of one film ends."""
     from whatifs import looks as LK, sellers as SL, storyrun as RUN
-    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd('clip_heygen_768_5s') * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried()) is not None else "")
+    from whatifs import filmmodels as FMD
+    u = S("USD_INR", float); return f"one more costs about Rs {LK.plan_usd() * u:.0f}, one more clip about Rs {SL.usd(FMD.clip_maker()) * u:.0f}" + (f"; all of them together may cost about Rs {most:.0f}, and a story past that is not filmed" if (most := RUN.carried()) is not None else "")
 
 MOVES = re.compile(r"\b(?<!not )(?:push|pull|tilt|pan|track|follow|mov|glid|ris|sink|orbit|dolly|zoom|drift|circl|punch|shake|whip)\w*\b", re.I)      # a camera's words that say how it moves
 
