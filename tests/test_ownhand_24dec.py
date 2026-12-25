@@ -30,7 +30,7 @@ def film(quick, judge, monkeypatch, setting):      # noqa: F811
     return r["id"], channel, sent
 
 def test_it_ships_switched_on_and_switched_off_nothing_of_it_is_seen(quick, judge):
-    assert core.DEFAULTS["POST_BY_HAND_ON"][0] == "TRUE" and core.DEFAULTS["POST_BY_HAND_H"][0] == "168"; r = TR.go(); assert r["status"].startswith("AWAITING") and SH.hand_cards(LATER) == 0 and cards() == [] and PD.may_start("short", LATER, form="D")[0]
+    assert core.DEFAULTS["POST_BY_HAND_ON"][0] == "TRUE" and core.DEFAULTS["POST_BY_HAND_H"][0] == "24"; r = TR.go(); assert r["status"].startswith("AWAITING") and SH.hand_cards(LATER) == 0 and cards() == [] and PD.may_start("short", LATER, form="D")[0]
 
 def test_the_card_comes_only_after_the_film_judges_yes_and_once(film):
     sid, _c, sent = film; assert row(sid)["status"] == SH.HAND_WAITS and SH.hand_cards(TR.NOW) == 0 and cards() == []      # nobody is asked to post a film the judge has not seen
@@ -181,8 +181,9 @@ def test_two_waiting_films_are_told_apart_and_none_is_taken_twice(ready):
     sid, channel, _s = ready; two = dict(row(sid), id="SHX1", title="What if you had one wish left"); core.store().append("Specials", [two]); private(channel, "VID 1"); assert SH.posted_by_hand(LATER) == 0      # both are as long: nobody knows which it is
     private(channel, title(sid), vid="Second_1234"); assert SH.posted_by_hand(LATER) == 1 and row(sid)["status"] != SH.HAND_WAITS and row("SHX1")["status"] == SH.HAND_WAITS
 
-def test_after_seven_days_the_pipeline_uploads_it_itself(ready):
-    sid, _c, sent = ready; assert SH.posted_by_hand(TR.NOW + TR.H(167)) == 0 and row(sid)["status"] == SH.HAND_WAITS; SH.posted_by_hand(TR.NOW + TR.H(169)); assert row(sid)["status"] != SH.HAND_WAITS and cards(sid)[0]["status"] != "OPEN"
+def test_after_seven_days_the_pipeline_uploads_it_itself(ready, setting):
+    """The cell at the week it had before 25 Dec 2026 (it ships 24: tests/test_day_25dec.py)."""
+    sid, _c, sent = ready; setting("POST_BY_HAND_H", "168"); assert SH.posted_by_hand(TR.NOW + TR.H(167)) == 0 and row(sid)["status"] == SH.HAND_WAITS; SH.posted_by_hand(TR.NOW + TR.H(169)); assert row(sid)["status"] != SH.HAND_WAITS and cards(sid)[0]["status"] != "OPEN"
     REL.settle(TR.NOW + TR.H(169)); assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED"
 
 def test_a_file_put_up_just_before_that_is_found_and_not_sent_again(ready):
@@ -206,7 +207,7 @@ def test_only_the_oldest_goes_up_by_the_pipeline_and_the_others_wait_on(ready):
     core.store().update("Specials", "id", sid, {"status": "POSTED"}); SH.posted_by_hand(late + TR.H(2)); assert [r["id"] for r in rows_()] == ["SHX2"]
 
 def test_two_reminders_a_film_and_never_two_messages_a_day(ready, monkeypatch, setting):
-    sid, *_ = ready; more(sid, 1, h=2); told = []; monkeypatch.setattr(NT, "_deliver_now", lambda r: told.append(r["episode_id"]) or True); at = lambda h: SH.hand_cards(TR.NOW + TR.H(h))
+    sid, *_ = ready; setting("POST_BY_HAND_H", "168"); more(sid, 1, h=2); told = []; monkeypatch.setattr(NT, "_deliver_now", lambda r: told.append(r["episode_id"]) or True); at = lambda h: SH.hand_cards(TR.NOW + TR.H(h))
     at(23); assert told == []
     at(25); at(25.5); assert told == [sid]; at(27); assert told == [sid]      # the second film's day came two hours later: one message a day speaks for both
     at(95); assert told == [sid]; at(97); at(99); at(130); at(160); assert told == [sid, sid]
@@ -310,8 +311,8 @@ def test_a_job_that_dies_right_after_its_late_upload_opens_that_one_and_sends_no
     for h in (3, 4, 5): REL.settle(WEEK + TR.H(h))
     assert sent.count("yt_upload") == 1 and row(sid)["status"] == "POSTED" and PUB.yt_read(row(sid)["yt_id"])["privacy"] == "public"
 
-def test_a_copy_put_up_after_the_film_is_out_is_told_once_and_never_taken_for_another_film(ready):
-    sid, channel, sent = ready; more(sid, 1, h=1); core.store().update("Specials", "id", "SHX1", {"sec": row(sid)["sec"]}); private(channel, title(sid)); SH.posted_by_hand(LATER); REL.settle(LATER); assert row(sid)["status"] == "POSTED"
+def test_a_copy_put_up_after_the_film_is_out_is_told_once_and_never_taken_for_another_film(ready, setting):
+    sid, channel, sent = ready; setting("POST_BY_HAND_H", "168"); more(sid, 1, h=1); core.store().update("Specials", "id", "SHX1", {"sec": row(sid)["sec"]}); private(channel, title(sid)); SH.posted_by_hand(LATER); REL.settle(LATER); assert row(sid)["status"] == "POSTED"
     private(channel, SH.file_name(title(sid))[:-4], vid="Second_1234"); LONG["Second_1234"] = float(row(sid)["sec"]); at = LATER + TR.H(9)
     for h in range(0, 30, 5): SH.posted_by_hand(at + TR.H(h)); REL.settle(at + TR.H(h)); SHOWN.copies(at + TR.H(h))
     assert public(channel) == [VID] and row("SHX1")["status"] == SH.HAND_WAITS and len(copies()) == 1 and "Second_1234" in copies()[0]["text"] and "delete" in copies()[0]["text"].lower()

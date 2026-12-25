@@ -111,6 +111,19 @@ def test_an_archive_that_cannot_be_read_ends_the_run_before_anything_is_paid(qui
     row = TR._shorts()[0]; assert row["status"].startswith("FAILED (") and not SH.story_no(row) and next(x for x in ST.rows(SP.PAID))["short_id"] == "SHOLD_paid.zip"
     core.store().update(ST.TAB, "id", f"{name}|{SP.PAID}", {"short_id": ""}); quick.clear(); assert TR.go(now=TR.NOW + TR.H(24))["ok"] and "pictures" in [k for k, _x in quick]
 
+def test_a_list_that_lies_there_from_another_archive_makes_no_archive_readable(tmp_path):
+    """25 Dec 2026: the list of an earlier archive in the same folder was read for the list of the one that has none, so its paid pictures would have been bought again."""
+    import zipfile
+    from whatifs import publish as PUB
+    for n, what in (("SHLIST_paid.zip", {}), ("SHLIST2_paid.zip", {SP.BACK: '{"pictures": {}, "clips": {}}'})):
+        with zipfile.ZipFile(os.path.join(PUB._fake_drive(), n), "w") as z: [z.writestr(k, v) for k, v in {"paid_1.png": "x", **what}.items()]
+    (tmp_path / SP.BACK).write_text('{"pictures": {}, "clips": {}}'); assert SP._unpacked("SHLIST_paid.zip", str(tmp_path)) is False and not (tmp_path / "paid_1.png").exists() and SP._unpacked("SHLIST2_paid.zip", str(tmp_path)) is True
+
+@pytest.mark.parametrize("turn", [1, 2])
+def test_no_test_finds_the_list_another_one_left_in_a_film_s_folder(turn):
+    """A film's id is a minute long: two tests of one minute, or of one fixed clock, share its folder. The first turn leaves a list there, the second must not see it."""
+    p = os.path.join(core.WORK, "SHLEFT", SP.BACK); assert not os.path.exists(p); os.makedirs(os.path.dirname(p), exist_ok=True); open(p, "w").write("{}")
+
 def test_after_two_such_starts_another_story_is_made_and_after_five_this_one_is_passed_over(quick, monkeypatch):
     """The whole road, start after start: its archive in Drive is never to be read again."""
     st = first(); quick.clear(); core.store().append(ST.TAB, [{"ts": core.iso(TR.NOW), "kind": SP.PAID, "id": f"{st['id']}|{SP.PAID}", "short_id": "SHOLD_paid.zip", "note": "kept", "json": "{}"}])

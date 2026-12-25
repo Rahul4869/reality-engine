@@ -676,7 +676,7 @@ class World:
                 "status": {"privacyStatus": "public", "uploadStatus": "processed", "madeForKids": False, "embeddable": True}, "statistics": {"viewCount": str(self.hot.get(vid) or int(4e5 + 9e6 * a)), "likeCount": str(int(2e4 * (1 + a))), "commentCount": "900"},
                 "contentDetails": {"duration": "PT%dS" % (30 + 29 * a), "definition": "hd"}, "processingDetails": {"processingStatus": "succeeded"}}
     def put_up(self, t, forgets=0):
-        """What a person does with a film's card (row L36, 24 Dec 2026): its file goes from Drive to the channel in Studio, as private, under the file's own name and nothing else. `forgets` = the how manieth film with a card is never put up: after seven days the pipeline uploads it itself."""
+        """What a person does with a film's card (row L36, 24 Dec 2026): its file goes from Drive to the channel in Studio, as private, under the file's own name and nothing else. `forgets` = the how manieth film with a card is never put up: after POST_BY_HAND_H hours the pipeline uploads it itself."""
         rows = self.rows
         for c in [c for c in rows("Owner_Actions") if c.get("kind") == "post_film" and c.get("status") == "OPEN"]:
             seen = self.life.seen.setdefault("cards_up", []); seen += [c.get("episode_id")] if c.get("episode_id") not in seen else []

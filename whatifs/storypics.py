@@ -44,6 +44,20 @@ THING_ALWAYS = "A shot of a modern animated feature film, movement from the very
 CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I), "a jolt in the chest"),      # words that made a clip draw what nobody asked for (seen on the machine, 23 Dec 2026): white lines and hearts on the chest,
              (re.compile(r"\bflickers?\b", re.I), "glows"), (re.compile(r"\bflicker(?:ing|ed)\b", re.I), "glowing"), (re.compile(r"\bstrikes\b", re.I), "touches"), (re.compile(r"\bstriking\b", re.I), "touching"),      # ... a shoe on fire, an explosion
              (re.compile(r"\bbrakes (?:hard|bite)\b", re.I), "slows down"))                                                                      # ... smoke
+# WHAT STAYS ON ITS SIDE and what goes on to the end (25 Dec 2026: in a leap a clip maker put the one orange sock on the other foot and the cup in the other hand; told what stays, it did not). Left and right are never named: the picture may show them the other way
+WORN = re.compile(r"(?<!\bno )\b(sock|shoe|boot|slipper|sandal|glove|mitten|watch|bracelet)\b", re.I); ON_HAND = ("glove", "mitten", "watch", "bracelet")
+ONE_SIDE = re.compile(r"\b(?:left|right|one|other) (?:foot|ankle|leg|hand|wrist|arm)\b", re.I)
+HOLDS = re.compile(r"\bin (?:his|her|the|one|its|their)(?: (?:left|right|other|own|open|raised))? (?:hand|fist)\b|\b(?:holds?|holding|carr(?:ies|y|ying)) (?:up |out )?(?:an?|the|his|her|their) (?!breath|head|face|eyes|balance|nose|own |two |hands?\b)", re.I)
+LETS_GO = re.compile(r"\b(?:pass|giv|throw|toss|drop|let(?:s|ting)? go|los|put|lay|set(?:s|ting)? (?:\w+ ){0,3}down|catch|tak(?!\w* (?:one|an?|two|three|small|careful|quick) )|grab|swap|chang\w* hands|fl(?:y|ies|ew)|slip|both hands|two hands|(?:left|right|other|empty) hand|hands? (?:it|him|her|them|over|the)\b)\w*", re.I)
+UNDRESSED = re.compile(r"\bbare(?:foot| foot| feet)\b|\b(?:tak|pull|kick|slip|fall|put|los|swap|chang|fl(?:y|ies)|hold|keep|carr|hid)\w*\b[^.;,]{0,30}\b(?:sock|shoe|boot|slipper|sandal|glove|mitten|watch|bracelet)s?\b|\b(?:sock|shoe|boot|slipper|sandal|glove|mitten|watch|bracelet)s?\b[^.;,]{0,20}\b(?:off|fl(?:y|ies))\b", re.I)
+TURNS = re.compile(r"\b(?:turn|spin|spun|whirl|twirl|swirl|danc|roll|tumbl|somersault|circl)\w*|\bround\b|\baway\b|\bbehind (?:him|her|them)self|\bback(?:s)? (?:to|towards?) us\b|\b(?:look|glanc)\w* (?:back|over (?:his|her|their) shoulder)\b|\b(?:walk|run|go|leav|storm)\w* (?:out|off)\b", re.I)
+ON_PURPOSE = re.compile(r"\b(?:fr[eo]z\w*|freez\w*|motionless|statues?|turned to (?:stone|ice)|nothing moves|nobody moves|(?:holds?|holding|held)(?: \w+)? still|(?:still|quite|stands?|hangs?) stiff|(?:stopped|stops|holds?|holding) (?:his |her |their )?breath\w*|asleep|sleep\w*|unconscious|(?:eyes|eyelids) (?:are )?(?:closed|shut)|(?:closed|shut) eyes)\b", re.I)      # held still by the scene's own words, or eyes that must not blink
+MOVING = re.compile(r"\b(?:run|walk|fall|fly|flies|jump|swing|spin|shak|trembl|twitch|laugh|cr(?:y|ies)|wav|danc|nod|chew|sway|rock|hop|climb|pour|blink|breath|march|hurr|rush|slid|glid|float|sing|talk|speak|wiggl|shiver|chas|sink|ris|drift|kick|wag|turn(?=s|ing))(?:e?s|ing|e)?\b", re.I)      # ... what goes on by itself at a scene's end
+GOES_ON = "To the end {} breathes, blinks, looks."
+BEGINS, DONE_BY = "Character animation of a modern animated feature film, ", 42      # where CLIP_ALWAYS begins; the room that is left for the bought maker's own sentence (StandIn.clips)
+SHORTER = ((BEGINS + "movement from the very first frame.", "Animated feature film, movement from the first frame."), ("One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same", "One shot, no cut; faces, hair, clothes and the place stay the same"),
+           (" and each hand stays where it is unless it is told to move", ""), ("nobody and nothing comes in from the edges", "nothing comes in"), ("The camera stays still. One shot, no cut; ", "Still camera, no cut; "),
+           ("everybody keeps two arms", "all keep two arms"))      # what every clip hears, said shorter, only as far as the order would grow too long for its maker
 TILE_W, A_SECOND = 512, 4       # a clip is looked at in this many moments a second, six on one picture: a hand that comes in for a moment is not between two looks
 
 class Held(RuntimeError): pass
@@ -134,10 +148,40 @@ def clip_words(st, k):
     for rx, say in CLIP_SAYS: w = rx.sub(say, w)
     return w
 
+def _worn_on_one_side(f):
+    """What a figure wears on one foot or one hand alone, by its "sign" or else by its own words: ["sock", "shoe"]."""
+    return list(dict.fromkeys(m.lower() for part in re.split(r"[;.]", f.get("sign") or f["words"]) if ONE_SIDE.search(part) for m in WORN.findall(part)))
+
+def stays(st, k):
+    """What stays on its side in shot k's clip: nobody turns round, the one sock on its foot, a held thing in its hand; each only where it is in the picture and the scene does not want it otherwise. "" = nothing to say."""
+    x = ST.shots(st)[k - 1]; does = f"{x['act']} {x['end']}"; seen = " ".join(str(x.get(w) or "") for w in ("start", "act", "end", "camera", "part")); say = []
+    if not x["figures"]: return ""
+    if not x.get("part") and not TURNS.search(does): say.append("nobody turns round")
+    worn = [] if x.get("wears") or UNDRESSED.search(f"{x['start']} {does}") else list(dict.fromkeys(w for f in st["figures"] if f["id"] in x["figures"] for w in _worn_on_one_side(f) if re.search(rf"\b(?:{w}s?|whole)\b", seen, re.I)))
+    for limb, some in (("foot", [w for w in worn if w not in ON_HAND]), ("hand", [w for w in worn if w in ON_HAND])):
+        if some: say.append(f"the {some[0]} stays on the same {limb}" if len(some) == 1 else f"{_and(some)} each stay on the same {limb}")
+    if HOLDS.search(x["start"]) and not LETS_GO.search(does): say.append("each hand keeps what it holds")
+    t = "; ".join(say); return _stop(t[:1].upper() + t[1:])
+
+def goes_on(st, k):
+    """What the figures of shot k go on doing until its clip ends, where the scene's end names no movement and does not hold them still on purpose; "" = nothing to say."""
+    x = ST.shots(st)[k - 1]; return "" if not x["figures"] or x.get("part") or MOVING.search(x["end"]) or ON_PURPOSE.search(f"{x['start']} {x['act']} {x['end']}") else GOES_ON.format(who[0] if len(who := _who(st, x["figures"])) == 1 else "everybody")
+
+def clip_order(st, k):
+    """What goes out for shot k's clip: its words (clip_words), and before what every clip hears what stays on its side and what goes on. Never longer than its maker takes: what every clip hears is said shorter first, then a sentence is left out.
+    A paid clip is known by clip_words alone (_note_paid, paid): these sentences never make one be bought again."""
+    from whatifs import samplekinds as SK
+    w = clip_words(st, k); most = SK.text_most("clip_heygen_768_5s") - DONE_BY; side, on = stays(st, k), goes_on(st, k)
+    for more in dict.fromkeys((" ".join(t for t in (side, on) if t), side, on)):
+        t = w.replace(BEGINS, f"{more} {BEGINS}", 1) if more else w
+        for long, short in SHORTER: t = t if len(t) <= most else t.replace(long, short)
+        if more and len(t) <= most: return t
+    return w
+
 
 # ------------------------------------------------------------------ the look at every picture and every clip
 HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person", "missing_person", "not_the_same", "known_figure", "unseen")      # a film with one of these is never posted
-SOFT = ("sign", "scene", "text", "melted", "still")                                                                                            # made again once, then kept
+SOFT = ("sign", "swapped", "scene", "text", "melted", "still")                                                                                            # made again once, then kept
 CAMERA = "frame"                                                                                                                               # the scene is right, only the camera stands otherwise: said, and nothing is made again
 NO_FAULT = {"part": ("missing_person",), "crowd": ("extra_person",), "bubble": ("double", "extra_person")}      # what is no fault in such a shot: it is not asked, and not counted when it is said all the same
 ASIDE = {"part": "Of a person only this is seen, and that is right: {}. Whatever else of the body is missing lies outside the picture.", "crowd": "Small people far behind are a crowd and right: {}. Their number, hands and faces are not looked at.",
@@ -146,9 +190,11 @@ LOOK = """You look for faults in one {what} of an animated story before it goes 
 Do not judge by the first impression: go through {count}
 In it must be seen: {who}. The scene: "{scene}"
 {aside}Answer ONLY with this JSON: {{"count": "one line: {counted}", "faults": [{{"kind": "one of {kinds}", "what": "where and what, short"{moment}}}], "appeal": <0 to 10: would one look at it without the story: a readable face in good light, depth, clean shapes>, "draw": "what to draw instead, in positive words, one short sentence, or empty"{deed}}}
-The kinds: {limbs} = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet (face, hair, clothes). known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. frame = the scene is right and only the camera stands nearer, higher or more to a side than the words say, or somebody is cut otherwise.{sign} text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
+The kinds: {limbs} = one too many, one missing that should be seen, or a broken one. double = the same person twice. extra_person = somebody in front whom the scene does not name. missing_person = somebody named above is not there. not_the_same = a person does not look like in the sheet: face, hair, and skin, clothes and shoes of every person seen, also in part, as on the sheet. known_figure = somebody looks like a known character of a film, a comic or a game{never}. scene = it shows something else than the scene. frame = the scene is right and only the camera stands nearer, higher or more to a side than the words say, or somebody is cut otherwise.{sign} text = letters or nonsense writing. melted = an object runs into another. still = nothing moves. An empty list when nothing is wrong: be fair, never invent a fault."""
 
 SIGN = "THE SIGN of this film: {}: {}. Look for it by name. Where that part is in the picture it must be exactly so; where it is hidden or outside the picture nothing is wrong."
+SWAPPED = ("swapped = something worn on one foot or one hand alone (one sock, one shoe, a watch), or a thing held in one hand, is on the other foot or in the other hand than in the first moment, and no moment shows it change over. "
+           "No fault: a thing that passes openly from hand to hand; somebody who has turned round, whose left and right then stand the other way in the picture.")      # clips alone
 SURE = """{shows} Somebody who looked at it says: "{fault}". What the scene wants: "{scene}"
 {aside}Go to that very place. Is it really broken, and would somebody see it at normal speed on a phone? Or is it what the scene wants, or simply right: a part hidden behind a thing or outside the picture, the leg of somebody else or of a chair, eyes that look down or close, a light on glasses, a simple cartoon hand? Answer ONLY with this JSON:
 {{"broken": true or false, "seen": true or false, "wanted": true or false, "why": "what is really there, short"}}"""
@@ -189,12 +235,12 @@ def _sign(st, k):
     x = ST.shots(st)[k - 1]; return "" if x.get("wears") else " ".join(SIGN.format(f["who"], _stop(f["sign"])[:-1]) for f in st["figures"] if f.get("sign") and f["id"] in x["figures"])
 
 def _sure(fault, moment, ims, send, sheet, st, k, ep):
-    """(does this grave fault stand, what the second look says). It sees the named moment large, the one before and the one after it (all of them when none was named), and knows what the scene wants. Only a plain no takes the first look back."""
+    """(does this grave fault stand, what the second look says). It sees the named moment large, the one before and the one after it (all of them when none was named, or when a side is held against the first moment), and knows what the scene wants. Only a plain no takes the first look back."""
     from whatifs.models import ask_vision
-    x = ST.shots(st)[k - 1]; near = ims[max(0, moment - 2):moment + 1] if 1 <= moment <= len(ims) else []; clip = len(ims) > 1; pics = [_b64(im, 1080) for im in near] if near else send
+    x = ST.shots(st)[k - 1]; near = ims[max(0, moment - 2):moment + 1] if 1 <= moment <= len(ims) and fault[0] != "swapped" else []; clip = len(ims) > 1; pics = [_b64(im, 1080) for im in near] if near else send
     shows = "You see one picture of an animated story, large." if not clip else f"You see {len(near)} moments of a clip of an animated story, large, a quarter of a second apart." if near else "You see the moments of a clip of an animated story in their order."
     if near and sheet: pics.append(sheet); shows += " The last picture is the sheet of how its people look."
-    ask = SURE.format(shows=shows, fault=f"{fault[0]}: {fault[1]}".replace('"', "'"), scene=" ".join(_stop(x[w]) for w in ("start", "act", "end")).replace('"', "'"), aside=f"{s}\n" if (s := _sign(st, k)) else "")
+    ask = SURE.format(shows=shows, fault=f"{fault[0]}: {fault[1]}".replace('"', "'"), scene=" ".join(_stop(x[w]) for w in ("start", "act", "end")).replace('"', "'"), aside=(f"{s}\n" if (s := _sign(st, k)) else "") + (f"{SWAPPED} Hold every moment against the first one.\n" if fault[0] == "swapped" else ""))
     try:
         with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. You are fair: you neither excuse a fault nor invent one. Answer with JSON only.", ask, pics, episode=ep)
     except Exception as e: return True, f"the second look failed ({scrub(e)[:80]})"
@@ -210,10 +256,10 @@ def look(path, st, k, sheet, ep):
     m = len(ims); every, ims = ims, side_by_side(ims) if clip else ims; n = len(ims); sign = _sign(st, k); beasts = animals(st, x["figures"]); alone = bool(beasts) and len(beasts) == len(x["figures"]); how = COUNT_A if alone else COUNT; held = "" if alone else "a hand, a finger or "
     shows = (f"Pictures 1 to {n} show {m} moments of it, {A_SECOND} a second, in their order from left to right and row by row; go through every moment: {held}a thing that comes in from an edge or out of a hole only for a moment is a fault too." if clip else "It is picture 1.") + (f" Picture {n + 1} is the sheet of how its people look." if sheet else "")
     off = {k for c, ks in NO_FAULT.items() if x.get(c) for k in ks} | ({"hand", "finger", "arm"} if alone else set())
-    off |= set() if sign else {"sign"}
+    off |= (set() if sign else {"sign"}) | (set() if clip and x["figures"] else {"swapped"})
     aside = (f"{sign}\n" if sign else "") + (f"{_and(_who(st, beasts))} is an animal: count its legs, its ears and its tail, nothing else.\n" if beasts else "") + "".join(say.format(x[c]) + "\n" for c, say in ASIDE.items() if x.get(c)) + (f"The word {on} stands written in it, and that is right; text = other letters, or this word spelled wrongly.\n" if (on := COVER.word(st, k)) else "")
     ask = LOOK.format(aside=aside, count=how[0], counted=how[1], limbs=how[2], what="clip" if clip else "picture", shows=shows, who=_and(_who(st, x["figures"])) if x["figures"] else "no person in front (a hand or a shoe that the scene names is right)", scene=(ST.seen(x) if clip else x["start"]).replace('"', "'"),
-                      moment=', "moment": <the number of the moment where it is seen best>' if clip else "", deed=DEED_ASK if clip else "", sign=" sign = the sign of the film is missing or otherwise." if sign else "",
+                      moment=', "moment": <the number of the moment where it is seen best>' if clip else "", deed=DEED_ASK if clip else "", sign=(" sign = the sign of the film is missing or otherwise." if sign else "") + ("" if "swapped" in off else f" {SWAPPED}"),
                       kinds=", ".join(i for i in HARD + SOFT + (CAMERA,) if i not in off and i not in ("unseen",) + (() if clip else ("still",))), never=f"; here above all: {st['never']}" if st.get("never") else "")
     send = [_b64(im, 3 * TILE_W if clip else 768) for im in ims] + ([_b64(Image.open(sheet), 1200)] if sheet else [])
     if cov := None if clip else COVER.asked(st, k, Image.open(path), len(send) + 1): ask += cov[0]; send.append(_b64(cov[1]))
@@ -236,7 +282,7 @@ def look(path, st, k, sheet, ep):
     from whatifs import drift as DR, models as MO
     raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for" + (f" ({said[:120]})" if (said := DR.away(MO.vision_down())) else ""))
 
-FIRST_AGAIN = HARD + ("sign",)                                                                                                                  # looked at a second time, and made again before every small one
+FIRST_AGAIN = HARD + ("sign", "swapped")                                                                                                                  # looked at a second time, and made again before every small one
 
 def _off(ep, ext, keys):
     """" (what it said)" when a provider's weather is why the bought maker brought one of these pieces last, else "": the film's row says whose fault it was (storyrun._run)."""
@@ -678,8 +724,7 @@ def _unpacked(fid, wd):
     z = os.path.join(wd, "back.zip")
     try:
         PUB.drive_download(fid, z)
-        with zipfile.ZipFile(z) as f: f.extractall(wd)
-        with open(os.path.join(wd, BACK)) as f: json.load(f)
+        with zipfile.ZipFile(z) as f: json.loads(f.read(BACK)); f.extractall(wd)      # its OWN list: one that lies in the folder from another archive says nothing of this one (25 Dec 2026)
         return True
     except Exception as e: log(f"what an earlier try paid for was not read ({scrub(e)[:120]})", "WARN"); return False
     finally:
@@ -945,7 +990,7 @@ def make(st, secs, ep, wd):
             files.append(p)
             if k in held: continue      # it goes on from the shot before it, below
             with Image.open(_laid(st, k, wd, pics[ST.base(st, k)][0])) as im: im.convert("RGB").save(p)
-        must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood and not ST.turned(st, k) and not ST.laid(st, k) and not shots[k - 1].get("take")]; say = lambda m, k: clip_words(st, k)
+        must = [k for k in ST.filmed(st) if k not in stood]; rest = [k for k in range(1, n + 1) if k not in must + stood and not ST.turned(st, k) and not ST.laid(st, k) and not shots[k - 1].get("take")]; say = lambda m, k: clip_order(st, k)
         film = lambda m, want: {k: _back(v, ST.used(st, k, secs), ep) if shots[k - 1].get("reverse") else v for k, v in m.clips([(k, w, min(CLIP_MOST_S, ST.used(st, k, secs) + 0.2)) for k, w in want], {k: files[k - 1] for k, _w in want}).items()}
         done = {k: v for k, v in shot.items() if k not in stood}; no = {}; lack = lambda: [k for k in must if k not in done]; none = lambda: [k for k in lack() if "no maker gave" in no.get(k, "")]
         if by[:-1] and c["by"] in ("", by[0].name):      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
