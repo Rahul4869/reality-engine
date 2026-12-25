@@ -23,7 +23,7 @@ VOICES = {                      # the voices a figure may speak with, as the wri
     "WOMAN": "an older woman",
     NARRATOR: "the narrator's own voice, for the one whose story it is",      # FOLLOW2 row 5 (23 Dec 2026)
 }
-TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff")
+TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff", "friend")
 HEARD = ("", "far", "unseen")      # from where a line is heard: from the front as every line, from far away, or near from somebody the picture does not show (storysound.heard)
 EVENTS = ("", "join", "apart", "miss", "away")      # what a heart does beside beating: two become one, two out of step, one beat missed, fainter and slower with every step
 MUSIC = ("bed", "heart", "out")      # the mood's music; notes on the heart's own beats; none
@@ -167,7 +167,7 @@ def read(raw):
     spots = [x["id"] for x in st["places"]]
     st["seeds"] = [{"what": _need(_dict(x, "a seed").get("what"), "a seed's what", 120), "first_beat": _i(x.get("first_beat"), 1, n, "a seed's first_beat"), "matters_beat": _i(x.get("matters_beat"), 1, n, "a seed's matters_beat")}
                    for x in _list(raw.get("seeds"), "seeds", 0, 12)]
-    st["beats"] = []; shots = 0; layers_bad = []
+    st["beats"] = []; shots = 0; layers_bad = []; stage_notes = []
     for k, b in enumerate(beats, 1):
         at = f"beat {k}"; b = _dict(b, at); figs = [_id(x, f"{at}: a figure") for x in _list(b.get("figures"), f"{at}: figures", 0, 6)]
         if set(figs) - set(ids): raise Unread(f"{at} names a figure that is not in figures: {', '.join(sorted(set(figs) - set(ids)))}")
@@ -209,6 +209,7 @@ def read(raw):
                 lay = LAY.read(x["layers"], at)
                 if bad := LAY.bad_shot(shots, x["layers"]): layers_bad.append(bad)
                 elif lay: y["layers"] = lay      # laid together and moved by code (storylayer); a file that is not there = drawn and filmed as its words say
+            if x.get("stage") and not y.get("layers"): stage_notes += _loose().read(x["stage"], f"{at}, shot {len(got) + 1}", y, ids); figs += [v for v in y["figures"] if v not in figs]      # loose pieces moved by code (storystage, stagefilm)
             got.append(y)
         for l in lines:
             if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
@@ -241,7 +242,9 @@ def read(raw):
     if isinstance(t := raw.get("thumb"), dict) and t.get("shot") in range(1, shots + 1): st["thumb"] = {"shot": t["shot"], "words": _t(t.get("words"), 40)}
     st["shape"], st["followed"] = _t(raw.get("shape"), 40), "no shape: it was not asked for one"
     st["screen"], st["opened"] = "", "its own first beat stands: " + ("the reader named none" if st["openings"] else "none were handed in")
+    if any(x.get("stage") for b in st["beats"] for x in b["shots"]): _loose().stand(st)
     if layers_bad: st["_layers_bad"] = layers_bad
+    if stage_notes: st["stage_notes"] = stage_notes      # what of a stage was no word of ours and was left out: it holds nothing (storydirect tells the director when it asks him once more anyway)
     return st
 
 
@@ -257,7 +260,7 @@ def marked(st, ep=""):
     invents a stranger in her coat. Two, because one alone (a foot in his sock) is a detail; never where it would buy a clip that nobody counted, and never in a shot that code lays together. In place; [(shot, figure)]."""
     was, own, out = set(filmed(st)), set(pictures(st)), []
     for k, x in enumerate(shots(st), 1):
-        if k not in own or x.get("layers") or x.get("wears") or x["figures"] and len(x["figures"]) > 3: continue
+        if k not in own or x.get("layers") or x.get("stage") or x.get("wears") or x["figures"] and len(x["figures"]) > 3: continue
         said = _marks(f"{x['start']} {x['act']} {x['end']}"); mine = lambda f: _marks(f"{f['words']} {f.get('sign') or ''}")
         for f in st["figures"]:
             if f["id"] in x["figures"] or len((said & mine(f)).difference(*(mine(o) for o in st["figures"] if o["id"] in x["figures"]))) < 2: continue      # what somebody named there wears too says nothing
@@ -274,6 +277,14 @@ def base(st, k):
     return k
 
 def laid(st, k): return shots(st)[k - 1].get("layers")      # is shot k laid together by code?
+
+def _loose():
+    from whatifs import stagefilm      # late: it reads this file
+    return stagefilm
+
+def staged(st, k):
+    """The stage shot k is laid from: loose pieces on an empty place, moved by code (storystage). None = it has none, it fell back to its own picture (stagefilm.drop), or the cell STORY_STAGE_ON is off: then its start, act and end say the shot, as every shot's do."""
+    x = shots(st)[k - 1]; return x["stage"] if x.get("stage") and not x.get("unstaged") and S("STORY_STAGE_ON", bool) else None
 
 def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k and not (laid(st, k) or {}).get("ground")]      # the shots whose picture is drawn; one that is laid on a ground of the desk's own is not
 
@@ -317,7 +328,9 @@ def move_of(x, said=""):
 
 def filmed(st):
     """The numbers of the shots that must be real clips: a person is seen in them for longer than ALONE_S, or they are marked "hero", with or without a person."""
-    return [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k) and not x.get("layers") and not x.get("take")]
+    ks = [k for k, x in enumerate(shots(st), 1) if (x["hero"] or (x["figures"] and x["seconds"] > ALONE_S)) and not turned(st, k) and not x.get("layers") and not x.get("take")]
+    if not any(x.get("stage") for x in shots(st)): return ks
+    return _loose().bought(st, ks)      # one that is laid from pieces is none
 
 def trip(st):
     """The places in the order we are in them, each stay once."""
@@ -480,7 +493,7 @@ def faults(st, past=()):
     if len(act) > FIGURES: add("figures", f"{len(act)} figures act; {FIGURES} are easier to follow")
     if nc > c_: add("clips", f"{nc} shots are clips of their own; {c_} are planned for ({prices()}): keep each one that makes the film better, and else let one take an earlier clip (take: on, again, back, held), be a picture the camera moves (take: picture), or show a thing (figures [])")
     from whatifs import storyrun as RUN
-    if over := RUN.dear(np, nc): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
+    if over := RUN.dear(np + _loose().n_pieces(st), nc): add("price", f"its {np} new pictures and {nc} clips cost about Rs {over:.0f} more than one film may, and such a story is not filmed; {p_} pictures and {c_} clips fit: let shots stand on an earlier picture or clip until it does")
     who = list(dict.fromkeys(l["who"] for l in spoken(st))); mute = [w for w in who if w != NARRATOR and not next(f["voice"] for f in st["figures"] if f["id"] == w)]
     much = [w for w in who if w not in (NARRATOR, st["figures"][0]["id"]) and sum(l["who"] == w for l in spoken(st)) > 2] if len(who) > 4 else []
     if len(who) > SPEAKERS or much: add("speakers", f"{len(who)} voices ({', '.join(who)}); {SPEAKERS} with the narrator at the most, and of so many each says two short lines at the most" + (f": {', '.join(much)} says more" if much else ""))
@@ -488,7 +501,7 @@ def faults(st, past=()):
     if not 1 <= sum(x["hero"] for x in shots(st)) <= HEROES: add("hero", "mark one or two hero pictures")
     run = stretch(st)
     if st["mood"]["main"] == "TENDER" and not STRETCH_S[0] <= run <= STRETCH_S[1]: add("stretch", f"the feeling is built from inside a body for {run:g} s; 6 to 12 suit a tender one")
-    if (loud := sum(len(b["sound"]["hits"]) for b in beats)) < HITS_LEAST: add("few", f"only {loud} sounds stand on an action (\"hits\"); at least {HITS_LEAST}: what is done in the pictures is also heard")
+    if (loud := sum(len(b["sound"]["hits"]) for b in _loose().heard(st)["beats"])) < HITS_LEAST: add("few", f"only {loud} sounds stand on an action (\"hits\"); at least {HITS_LEAST}: what is done in the pictures is also heard")
     where = [({x["place"] for x in b["shots"]}, set(b["figures"])) for b in beats]; steps = sum(a != b for a, b in zip(where, where[1:]))
     if len({x["place"] for x in xs}) <= 2 and steps < ONE_ROOM: add("one_room", f"the film stays in one place and who is in it changes only {steps} times: one place is right when the trouble grows at every step (who is caught by the power, what is at stake, how big it is)")
     if quiet_ and not any(b["sound"]["silence"] for b in beats): add("silence", "no half second of nothing stands before the strongest moment")
@@ -570,6 +583,7 @@ So each one is spoken by the voice of beat 1's first line, stands in beat 1's pl
 ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one. A title says it in 45 letters where it can: a phone cuts the rest off.
 WHAT HE FEELS HE ACTS, with eyes, mouth, shoulders and hands; a blush, a tear or sweat may stand in a new picture as part of the face, never as something laid over it later. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap: use a few, never two in a row.
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move. Later too a joke's cause is seen on the screen before its effect, never only said.
+THE CATCH IS SAID: what changes in the middle (the gold runs away, the power stops) has its cause in a spoken line or in the picture ONE second before it: that is where viewers leave a film they liked. A line that is a joke has the tone friend: said like telling a friend a thing one can hardly believe, never in awe; "laughing" is for a person who laughs.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound, at least 8 in the film. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC: "bed" where it plays, "out" where only the place is heard; it begins with beat 1 or at the one beat where the heart turns (a guess: our first films try both).
 WHAT A PICTURE MAKER CAN HOLD: never more than four things that are counted, no writing, number or small drawing one has to read, no mirror, no fingers on a thread, a lace or a string, no crowd near enough to see its faces; in one picture one person does ONE thing. Somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
@@ -717,7 +731,7 @@ def came_back(now=None):
             part += [f"  a viewer wrote: \"{_clean(c['text'])}\"" for c in said]; _WROTE.update({_clean(c["text"]): str(c.get("author") or "") for c in said})
         out.append("\n".join(part))
         if len(out) >= BACK_N: break
-    return "\n".join(out + [x for x in [_counts(seen)] if x])
+    return "\n".join(out + [x for x in [_counts(seen), _loose().told()] if x])
 
 def lead(now=None):
     """The well a new story is asked from first, or "": the well of the best story that became a hit (HIT_VIEWS, `views`) and has had no story from its well since. A passed test (1,500) is a note for the writer, it leads nothing."""
@@ -1245,7 +1259,7 @@ def write_ahead(now=None):
             continue
         (st, notes), bad, why = got, 0, ""; n += 1; quiet(st)
         if his: st["idea"] = his["id"]
-        status_, got_ = FIN.wide_run("story", DIR.EST_INR, lambda: DIR.directed(st, ep, notes, ahead=True, now=t), t); st, notes = got_ if status_ == "ran" else (st, notes)      # no room: it is directed on the day of its film
+        status_, got_ = FIN.wide_run("story", DIR.est(), lambda: DIR.directed(st, ep, notes, ahead=True, now=t), t); st, notes = got_ if status_ == "ran" else (st, notes)      # no room: it is directed on the day of its film
         keep(st, ep, notes, t, "ahead")
     log(f"story road: {n} stories written ahead on the credit" + (f"; then it stopped: {why}" if why else "")); return {"written": n, "room": max(0, _room()), "why": why}
 
@@ -1277,19 +1291,26 @@ def _judged(key, draft):
 
 def own_story(slate):
     """Is this row's story one the pipeline invented (or one it has not named yet), and none of the desk's list?"""
-    s = str(slate or "").strip(); return s.startswith(MARK) and s[len(MARK):] not in {x["id"] for x in first_list()}
+    s = str(slate or "").strip(); return s.startswith(MARK) and s[len(MARK):] not in {x["id"] for x in first_list()} and proof(s[len(MARK):]) is None
 
 def _begun(order):
     """The story of this winner's order that a provider's weather stopped and that lies ready since: it goes on, nobody writes it again."""
     from whatifs import shorts2 as SH
     return next((st for st, had in _films() if had and not _used_up(had) and SH.away(had[-1]) and str(had[-1].get("follow_of") or "") == str(order.get("after") or "-")), None)
 
-def story(ep, order=None, now=None, own=False):
+def proof(tale):
+    """A story of data/story/proof: one that is made once by hand, to see whether the pipeline reaches a film we made ourselves. It stands on no list and is never filmed otherwise. None = there is none of that name."""
+    if not re.fullmatch(r"[a-z0-9-]{1,40}", str(tale or "")): return None
+    try: return read(json.loads(_file(os.path.join("proof", tale + ".json")))) | {"id": tale}
+    except OSError: return None
+
+def story(ep, order=None, now=None, own=False, tale=""):
     """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
-    A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready."""
+    A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready; with a tale it is that story (proof), directed and filmed like one of the shelf."""
     from whatifs import storycold as COLD, storydirect as DIR
-    his = None if order or own else wish(now); st = None if order or his or own else untold(now); notes = []; drawer(now)
-    if st is not None and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
+    his = None if order or own else wish(now); st = proof(tale) if tale else None if order or his or own else untold(now); notes = []; drawer(now)
+    if tale and st is None: raise Held(f"there is no story '{tale}' in data/story/proof")
+    if st is not None and not tale and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
     if order and (begun := _begun(order)): st = begun
     paper = None
     if st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]

@@ -170,12 +170,12 @@ def _write(clip, keys, jolts, slow, out):
 def over(st, pl, clips, hits, wd, ep=None):
     """The film's shots under this camera, as files beside the bare ones, in their order; a shot nothing calls the camera to is its bare clip. The way of each stays with
     the plan of the shots ("cam"): the same clip, as long as it was, gets the same camera when only the film's sound is made anew. Never a reason to stop a film."""
-    from whatifs import storypics as PICS, storyshort as ST, storytake as TK
-    out, xs, did, near = list(clips), ST.shots(st), [], set(); why, clip_ = causes(st, pl, hits), {*ST.filmed(st), *(k for k, x in enumerate(xs, 1) if x.get("stage"))}      # a shot staged by code has no camera of its own either
+    from whatifs import stagefilm as SF, storypics as PICS, storyshort as ST, storytake as TK
+    out, xs, did, near = list(clips), ST.shots(st), [], set(); why, clip_ = causes(st, pl, hits), {*ST.filmed(st), *SF.laid(st)}      # a shot laid from pieces has no camera of its own either; one whose stage fell back to its picture has (storypics.moved)
     for k, c in enumerate(clips, 1):
         if k not in why: continue
         try:
-            s = pl["shots"][k - 1]; secs = float(s["end"]) - float(s["start"]); slow = float(s.get("slow") or 1.0); base = TK.moves(xs[k - 1]["move"], {"at": [0.5, 0.5], "zoom": 1.0}, secs) if k in clip_ and xs[k - 1].get("move") else None
+            s = pl["shots"][k - 1]; secs = float(s["end"]) - float(s["start"]); slow = float(s.get("slow") or 1.0); own = xs[k - 1].get("move") or SF.creep(st, k); base = TK.moves(own, {"at": [0.5, 0.5], "zoom": 1.0}, secs) if k in clip_ and own else None
             of, had = [PICS._print(c), round(secs, 2)], s.get("cam") or {}
             if had.get("of") == of: keys, jolts = had["keys"], had["jolts"]
             elif not why[k] and not base: keys, jolts = [], []

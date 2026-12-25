@@ -3085,7 +3085,7 @@ def _judged_form(fmt):
     if to: log(f"Shorts: form {fmt} is refused ({why}) - this Short is made in form {to}; the cell that names {fmt} (SHORT_SHARE_{fmt}, SHORT_FORMAT_FORCE) makes none until its judge is proven", "WARN")
     return to or fmt
 
-def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False, own=0.0):
+def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False, own=0.0, tale=""):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
     the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute.
@@ -3117,11 +3117,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    one = next((r for r in _rows() if G.trial_row(r, bool(own)) and _made(r) and (not _kept(r) or r.get("status") == TRIAL_KEPT)), None) if rehearse else None
+    one = next((r for r in _rows() if G.trial_row(r, bool(own), *([tale] if tale else [])) and _made(r) and (not _kept(r) or r.get("status") == TRIAL_KEPT)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     from whatifs import storyshort as STY
     if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road
-        from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse, **({"own": own} if own else {}))
+        from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse, **({"own": own} if own else {}), **({"tale": tale} if tale else {}))
     wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
     order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
     #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)
