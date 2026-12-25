@@ -9,7 +9,7 @@ from whatifs.storyshort import first_list as SHIPPED      # as they ship (tests/
 from tests import two_films as TWO
 from tests.test_story_write import asked, raw      # noqa: F401 - a fixture
 
-def paper(n="stop-time"): return next(x for x in SHIPPED() if x["id"] == n)
+def paper(n="stop-time"): return ST.read(TWO._raw(n)) | {"id": n}      # as it stood when it was directed by hand
 def film(st=None):
     """A direction that may be taken: the same beats, one shot shorter, one line shorter, one clip less, its cover named anew."""
     b = copy.deepcopy((st or paper())["beats"]); b[1]["shots"][0]["seconds"] = 1.5; next(l for y in b for l in y["lines"] if l["say"] == "You breathe out. He has no idea.")["say"] = "He has no idea."; k = next((i, j) for i, y in enumerate(b) for j, x in enumerate(y["shots"]) if i > 1 and x["figures"] and not x.get("take") and not x.get("same") and not x["hero"])

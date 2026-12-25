@@ -53,5 +53,5 @@ def test_whoever_reads_the_story_is_told_what_is_in_a_bubble_far_behind_and_worn
 def test_the_invisible_man_is_never_seen_only_what_lies_on_him():
     """Version 10 (24 Dec 2026): no thin tree any more; a hat, pigeons, water and rain show where he is, and the sock is in every picture of his."""
     st = ST.read(json.loads(ST._file("first/invisible.json"))); assert not [k for k, x in enumerate(ST.shots(st), 1) if "YOU" in x["figures"]] and ST.like(st, 3) == 1
-    assert "cherry hat in the air" in ST.shots(st)[3]["start"] and "breathes out" in ST.shots(st)[3]["act"] and "raindrops" in ST.shots(st)[10]["start"]
+    assert "cherry hat in the air" in ST.shots(st)[3]["start"] and "breathes out" in ST.shots(st)[3]["act"] and "raindrops" in ST.shots(st)[9]["start"]
 
