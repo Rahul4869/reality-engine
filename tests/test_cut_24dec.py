@@ -71,7 +71,9 @@ def test_every_cut_of_shoes_fits_its_clip_and_its_shot():
 WORDS = {2: "a51d31669c5b", 4: "3411384d1d97", 5: "b98eca1b8bc5", 6: "8dd0c028f782", 7: "c7a345bcd565", 11: "654cab468749", 13: "7204eeba6508", 14: "cfa165dc6058"}
 def test_the_words_of_what_is_paid_do_not_change():
     """A paid picture or clip is found again by the very words it was made from (storypics.paid): one letter more and it is bought twice."""
-    st = tale(); assert {k: hashlib.sha256((SP.picture_words(st, k) + SP.clip_words(st, k)).encode()).hexdigest()[:12] for k in WORDS} == WORDS
+    st = tale(); old = lambda w: w.replace("Warm stylised cartoon 3D look of our own", "Warm stylised 3D animated-feature look")      # MOVED 25 Dec 2026 (L94): the maker declined people beside the old name of the look. That name alone changed ...
+    assert {k: hashlib.sha256((old(SP.picture_words(st, k)) + SP.clip_words(st, k)).encode()).hexdigest()[:12] for k in WORDS} == WORDS
+    for k in WORDS: w = SP.picture_words(st, k); assert w != old(w) and SP._drawn_is(w) == SP._drawn_is(old(w))      # ... and what was paid under it is still found
 
 
 # ------------------------------------------------------------------ the colour
