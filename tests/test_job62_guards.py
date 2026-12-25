@@ -8,7 +8,7 @@ from tests.test_steady_24dec import shop      # noqa: F401 - fixture
 from tests.test_story_pics import eye, first      # noqa: F401 - fixture
 
 _STYLE = ("stop-motion", "puppet", "diorama", "toybox", "graphic-novel", "graphic novel", "ink lines", "aged brass", "painted wood", "felt, clay", "photographic realism", "glossy plastic", "realistic human skin")      # the phrases of anim.ART_STYLE_WORDS and anim.AVOID (their single words are everyday English: "she felt")
-OLD_LOOK = re.compile(r"\b(?:" + "|".join(map(re.escape, _STYLE)) + r"|Vale|Grimm|Nana Rosa|Archivist|Reality on Trial|courtroom|jury)\b", re.I)
+OLD_LOOK = re.compile(r"\b(?:" + "|".join(map(re.escape, _STYLE)) + r"|Vale|Grimm|Nana Rosa|Archivist|Reality\s+on\s+Trial|courtroom|jury)\b", re.I)
 
 def test_the_old_looks_phrases_are_the_shows_own():
     assert all(any(p.lower() in v.lower() for v in list(AN.ART_STYLE_WORDS.values()) + [AN.AVOID]) for p in _STYLE if p not in ("toybox", "graphic novel"))

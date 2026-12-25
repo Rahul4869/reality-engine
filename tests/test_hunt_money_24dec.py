@@ -467,6 +467,7 @@ def test_19_non_unsettled_buy_failure_clears_tried_so_reserve_stays_intact(setti
     si = SP.StandIn(ep, str(wd))
     SP._counted([si], st, ep, {}, {})
     SP._count(ep).update(most=500.0, asked=True)
+    monkeypatch.setattr(SL._BOOKED, "inr", None, raising=False)      # as the real buy() leaves it before it asks: an earlier test of the same process may have booked one
     monkeypatch.setattr(SL, "buy", lambda *a, **kw: (_ for _ in ()).throw(RuntimeError("503 seller busy")))
     p = si._may("pic_google", k)
     assert p is not None and ("picture", k) in SP._count(ep)["tried"]
