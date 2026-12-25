@@ -53,8 +53,11 @@ FIRST_S = 1.0                  # a first shot shorter than this is a note: nobod
 SHOT_MOST_S = 6.5               # a 5 s clip slowed 1.3 at most
 CORE = ("want", "choice", "cost", "ending")      # the story in four short lines (24 Dec 2026): no new one shares three of them with the last eight (again), and a viewer of the finished film is asked for all four (storyview)
 FACT_KEYS, MAY_KEYS = ("title", "moment", "well", "power", "rule"), ("sign", "why_twice")      # what a story must say, and what it says when it has it: the form allows both to stay empty
-BROKEN = ("json", "unsafe", "again", "length", "price")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, it cannot be told inside LEN_S, or one film's money does not carry it. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
+BROKEN = ("json", "unsafe", "again", "length", "price", "raw")      # ALL that holds a story after its one rewrite: it cannot be read, it is not safe, it was told before, it cannot be told inside LEN_S, or one film's money does not carry it. Every other fault is a note (24 Dec 2026: no rule that rests on one remark or one film holds a story)
 UNSAFE_PICTURE = re.compile(r"\b(naked|nude|topless|underwear|lingerie|blood\w*|gore|corpses?|dead body|guns?|rifles?|pistols?|knife|knives|stab(?:s|bed|bing)?(?!(?:\W+(?:at|a|an|his|her|the|its|one|big|red|stiff|small)){0,4}\W+(?:fingers?|thumbs?|buttons?|air|papers?|page|keys?|screen|phone|map)\b)|suicide|noose|hanging himself|hanging herself|cigarettes?|smoking|cocaine|syringes?|swastika)\b", re.I)
+HARMLESS = re.compile(r"\bbloodhounds?\b|\bblood[- ](?:red|orange)\b|\b(?:water|glue|toy|squirt|bubble|nail|spray|heat|massage)[- ](?:guns?|pistols?)\b|\b(?:butter|bread|cake|cheese|table|plastic|toy)[- ]kni(?:fe|ves)\b|\bkni(?:fe|ves) and forks?\b|\bforks? and kni(?:fe|ves)\b"
+                      r"|\brifl(?:es?|ing) through\b|\bnaked eyes?\b|\bsmoking (?:hot )?(?:toasters?|engines?|cars?|ovens?|pans?|pots?|volcano(?:es)?|chimneys?|machines?|craters?|ruins|wires?|laptops?|phones?|shoes?|ears?|holes?|kettles?)\b"
+                      r"|\b(?:toaster|engine|car|oven|pan|pot|volcano|chimney|machine|crater|laptop|phone|kettle) (?:is|stands|sits|lies|comes out|starts) smoking\b", re.I)      # 25 Dec 2026: the same words where they mean no harm; taken out before UNSAFE_PICTURE looks
 _STOP = set("the and you your yours she her hers him his they them their has had have was were are its for from with into onto over under out off this that these those one two who whom what when where why how "
             "not but all any own very again still now then than there here only more most same another other others some every each both beside behind before after across around through down about".split())
 PAST_N = 120                    # the earlier stories a new one is held against: four months at one a day (row 30, 24 Dec 2026; it was ten, and the eleventh film back could be told again)
@@ -406,7 +409,7 @@ def again(st, past):
 def unsafe(st):
     """What may not be shown or said to anybody: the word check of every Short (wordcheck.hard) on the spoken words, and a short list on the pictures."""
     from whatifs import wordcheck as WC
-    pic = next((m.group(0) for x in shots(st) for c in ("start", "end", "act") for m in [UNSAFE_PICTURE.search(x[c])] if m), "")
+    pic = next((m.group(0) for x in shots(st) for c in ("start", "end", "act") for m in [UNSAFE_PICTURE.search(HARMLESS.sub("", x[c]))] if m), "")
     return [f"{k}: {w}" for k, w in WC.hard(script(st))] + ([f"a picture shows '{pic}'"] if pic else [])
 
 # THE FILM'S OWN QUESTION (23 Dec 2026): the channel's first comment under it (ladder.own_text) and the last line of words of its Instagram and Facebook captions (seo.texts). Not ladder.ASK_NOT: that
@@ -440,6 +443,8 @@ def faults(st, past=()):
     from whatifs import storysound as SS
     from whatifs.org import shortseat as SEAT
     out = []; add = lambda code, say: out.append((code, say)); beats = st["beats"]; n = len(beats); sec = seconds(st); p = st["plant"]
+    from whatifs import publish as PUB
+    if PUB.raw(st["title"]): add("raw", f"the title holds order text ('{PUB.raw(st['title'])[:20]}'): write the title as a viewer reads it")
     if sec > LEN_S[1]: add("length" if sec > HOLD_S[1] else "long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     elif sec < LEN_S[0]: add("length" if sec < HOLD_S[0] else "short", f"the story runs {sec:g} s; {LEN_S[0]:g} is the least: is a wish or a trouble missing?")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")

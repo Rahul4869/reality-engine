@@ -1,0 +1,57 @@
+"""ONE LONG FILM WITHOUT SHORTS (help desk 4, 25 Dec 2026): a paper file of the desk's, named once in the cell LONG_ALONE with the most rupees it may cost, made by the long film's own maker over as many jobs as it needs, put on YouTube PRIVATE; the sets stay off."""
+import datetime as dt, json
+import pytest
+from whatifs import builds as BLD, core, governor as G, manage as MG, publicdoor as DOOR, publish as PUB, setfilm as SF, setplan as SPL, shorts2 as SH, storypics as PICS
+from tests.test_set_film import NOW, made, small      # noqa: F401 - fixture
+from tests.test_story_run import road      # noqa: F401 - fixture
+
+def paper():
+    r = small(); r.update(id="the-photo", shorts=[], alone=True); r["film"]["comment"] = "SIT or STAND?"
+    for part in r["film"]["parts"]:
+        for b in part["beats"]:
+            for x in b["shots"]: x.pop("from", None); x.pop("beside", None)
+    return r
+
+@pytest.fixture
+def one(made, monkeypatch, tmp_path, setting):
+    """The set of the other tests is over, the sets are off; the paper lies in the folder of the long films that stand alone."""
+    SPL.end(SPL.current(), "none: not this test", NOW); setting("SET_ON", "FALSE"); d = tmp_path / "alone"; d.mkdir(); (d / "the-photo.json").write_text(json.dumps(paper()), encoding="utf-8"); monkeypatch.setattr(SPL, "ALONE", str(d)); monkeypatch.setattr(SPL, "HERO", "MIRA")      # the hero of the tests' set
+    monkeypatch.setattr("whatifs.contract._channel_lock", lambda: ""); setting("LONG_ALONE", "the-photo 3000"); return setting
+
+def row(): return next((r for r in core.store().rows("Specials") if r.get("kind") == SF.KIND), None)
+
+def test_nothing_happens_while_no_film_is_named_or_no_sum_stands_beside_it(one):
+    for cell in ("", "the-photo", "3000", "another-film 900"): one("LONG_ALONE", cell); assert SF.due(NOW) == "", cell
+    assert core.DEFAULTS["LONG_ALONE"][0] == "" and SPL.current() is None
+
+def test_it_is_made_and_goes_up_private_and_never_a_second_time(one, monkeypatch):
+    sent = []; up = PUB.yt_upload; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append((a, k)) or up(*a, **k))
+    assert SF.due(NOW) == "alone"; r = SF.run(NOW); assert r["ok"], r; assert row()["format"] == "alone" and SF.unsent() == [] and SF.due(NOW) == "up"      # the road that makes a film public never takes it
+    assert SF.run(NOW)["ok"] and len(sent) == 1; a, k = sent[0]; assert k["privacy"] == "private" and k["category"] == "24" and k["ai_label"] is False and "0:00" in a[2] and "The Shorts about" not in a[2]
+    assert row()["yt_id"] and row()["status"].startswith("PRIVATE") and SF.due(NOW) == "" and not SF.run(NOW)["ok"] and len(sent) == 1
+
+def test_it_goes_on_in_the_next_job_and_buys_nothing_twice(one, monkeypatch):
+    bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); monkeypatch.setattr(SF, "BATCH", 4)
+    left = iter([80, 10]); monkeypatch.setattr(SH, "time_left_min", lambda: next(left, 10)); a = SF.run(NOW); assert a["waits"] and SF.due(NOW) == "alone"
+    monkeypatch.setattr(SH, "time_left_min", lambda: None); b = SF.run(NOW); assert b["ok"] and b["id"] == a["id"] and len(bought) == len(set(bought))
+
+def test_the_sum_beside_its_name_is_the_most_it_may_cost(one):
+    one("LONG_ALONE", "the-photo 40"); r = SF.run(NOW); assert "Rs 40 is the most" in r["waits"] and not [x for x in core.store().rows("Cost_Log") if str(x.get("episode_id")) == r["id"]]
+    assert SF.due(NOW) == "" and SF.due(NOW + dt.timedelta(days=3)) == "alone"
+
+def test_the_ceiling_of_every_long_film_stands_above_that_sum(one): one("SET_COST_MAX_INR", "50"); assert "Rs 50 is the most" in SF.run(NOW)["waits"]
+
+def test_nothing_while_he_paused(one): one("PAUSED", "TRUE"); assert SF.run(NOW).get("skipped") and row() is None
+
+def test_a_paper_with_a_fault_is_not_made(one, tmp_path):
+    p = paper(); p["film"]["title"] = "What if [NAME]?"; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(p), encoding="utf-8"); assert SF.due(NOW) == ""
+
+def test_the_sets_never_take_it_for_theirs(one, monkeypatch):
+    monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; one("SET_ON", "TRUE"); assert SPL.current() is None and SF.due(NOW) == "alone"
+
+def test_the_tick_starts_its_job_with_the_sets_off(one, monkeypatch):
+    went = []; monkeypatch.setattr(BLD, "dispatch", lambda w, i: went.append((w, i)) or True); monkeypatch.setattr(MG, "_gh", lambda *a, **k: {"workflow_runs": []}); assert SF.start(NOW) and went == [("special.yml", {"kind": "set"})]
+    one("LONG_ALONE", ""); assert not SF.start(NOW + dt.timedelta(days=1))
+
+def test_a_long_film_of_a_set_is_filed_as_entertainment_too():
+    import inspect; from whatifs import spinoff as SPO; assert 'category="24" if kind == "setfilm" else None' in inspect.getsource(SPO._publish_long)

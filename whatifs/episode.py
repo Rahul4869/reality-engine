@@ -777,6 +777,8 @@ def plan_check(S_, units):
         idx = [i for i, x in enumerate(shots) if x.get("type") == typ and not x.get("short")]; cap = int(plan.get(typ) or 0)      # v12 V2c-b2b: the Short's footage is no paid scene of this plan
         for i in idx[cap:]: shots[i]["type"] = "still"; fixes.append(f"{typ} on shot {i} above the plan -> still")
     pkg = S_.get("pkg") or {}
+    from whatifs import publish as PUB
+    if any(PUB.raw(t) for t in pkg.get("titles") or []): pkg["titles"] = [t for t in pkg["titles"] if not PUB.raw(t)]; fixes.append("a title of order text left out")      # row L109
     if not [t for t in pkg.get("titles") or [] if str(t).strip()]:
         t = ((S_.get("d") or {}).get("promise") or {}).get("title") or ((S_.get("room") or {}).get("spine") or {}).get("headline")
         if t: pkg["titles"] = [t]; S_["pkg"] = pkg; fixes.append("no title from the Packager -> the promise title")
