@@ -54,7 +54,7 @@ def recording(what, sid):
     kin = [what] + [n for n, x in library().items() if x.get("of") == what]
     if len(kin) == 1: return what
     from whatifs import storyshort as ST
-    told = json.loads(ST._file("first.json"))["stories"]; k = told.index(f"{sid}.json") if f"{sid}.json" in told else int(hashlib.md5(f"{sid}|{what}".encode()).hexdigest()[:8], 16)
+    d = json.loads(ST._file("first.json")); told = d["stories"]; k = told.index(f"{sid}.json") + d.get("breaths_from", 0) if f"{sid}.json" in told else int(hashlib.md5(f"{sid}|{what}".encode()).hexdigest()[:8], 16)
     return kin[k % len(kin)]
 
 @functools.lru_cache(maxsize=None)
@@ -76,7 +76,7 @@ def mood_at(st, k):
     m = st["mood"]; mine = st["beats"][k - 1].get("mood")
     return mine or (m["second"] if m["second"] and m["turn_beat"] <= k and not (m.get("back_beat") and k >= m["back_beat"]) else m["main"])
 
-MUSIC_TRIES = {3: "turn", 4: "first beat", 5: "turn"}      # 24 Dec 2026: nobody has counted whether a film is better with its music from the first second or from the turn: our first films try both, each says so on its row; not film 2 (FLOAT: the spoon that falls silent is its answer)
+MUSIC_TRIES = {4: "turn", 5: "first beat", 6: "turn"}      # 24 Dec 2026: nobody has counted whether a film is better with its music from the first second or from the turn: our first films try both, each says so on its row; not film 2 (FLOAT: the spoon that falls silent is its answer) and not film 3 (SHOES was heard and taken as it is)
 def music_try(n, st): return "" if st.get("directed") else MUSIC_TRIES.get(n, "")      # a directed paper places its music itself and wins over a try
 
 def _on(st): return next((k for k, b in enumerate(st["beats"], 1) if b["sound"]["music"] != "out"), 0)      # the beat in which its paper lets the music begin, 0 = never

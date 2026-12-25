@@ -94,19 +94,18 @@ PAPER = {      # float, stop-time, invisible, the-reply and repair as mended on 
         (2.6, "So you tap hers."),
     ],
     "the-reply": [
-        (3.3, "You type to your brother. You see his reply first."),
-        (1.1, "Three years, and he looks away."),
-        (1.0, ""),
-        (1.9, "Delete! Try a joke. He yawns."),
-        (2.1, "Forty tries. Not one smile."),
-        (1.4, "One left. The true one:"),
+        (3.3, "Before you text your brother, you see his reply."),
+        (1.8, "Three years without a word,"),
+        (1.3, "and he looks away."),
+        (3.6, "So you try forty jokes. He yawns at every one."),
+        (1.4, "Then, the true one:"),
         (1.2, "I miss you."),
         (1.2, "You peek."),
         (2.0, "He covers his face. Turns off the light."),
         (0.9, ""),
         (1.7, "So you send nothing."),
-        (1.7, "Midnight. He's typing to you:"),
-        (2.1, "I miss you."),
+        (2.1, "Midnight. Now HE types to you:"),
+        (1.9, "I miss you."),
         (1.4, "And he deletes it!"),
         (2.2, "Three years. Three streets. You run!"),
         (1.6, "You knock. He jumps."),
@@ -114,7 +113,7 @@ PAPER = {      # float, stop-time, invisible, the-reply and repair as mended on 
         (1.5, "But... I never sent it!"),
         (1.9, "I know."),
         (0.4, ""),
-        (1.2, ""),
+        (1.5, ""),
     ],
     "take-back": [
         (1.7, "You drop Mom's birthday cake."),
@@ -307,6 +306,8 @@ def test_no_two_films_share_a_title_a_question_or_a_power():
     films = [tale(n) for n in FIFTEEN]
     for key in ("title", "own_question", "power"): assert len({st[key] for st in films}) == len(films), key
 
-def test_the_list_is_shoes_and_then_the_fifteen_in_the_order_of_showing_and_none_waits():
-    d = json.loads(ST._file("first.json")); order = ["shoes", "float", "stop-time"] + FIFTEEN[2:] + ["shadow", "fly-unseen"]; assert d["stories"] == [n + ".json" for n in order] and d["waiting"] == [] and [st["id"] for st in first_list()] == order
-    assert d["note"].endswith("dreams.json and she-feels-it.json are not told.")
+def test_the_list_is_the_order_of_the_strangers_and_what_is_not_told_says_why():
+    """25 Dec 2026: two strangers read each story on paper; what they found dull is told no more, or is written anew first."""
+    from tests.test_stage1_first import ORDER
+    d = json.loads(ST._file("first.json")); assert d["stories"] == [n + ".json" for n in ORDER] and d["waiting"] == [] and [st["id"] for st in first_list()] == ORDER and len(set(ORDER)) == len(ORDER)
+    away = {n[:-5] for n in os.listdir(os.path.join(ST.DATA, "first"))} - set(ORDER); assert all(n + ".json" in d["note"].split("NOT TOLD: ")[1] for n in away), away
