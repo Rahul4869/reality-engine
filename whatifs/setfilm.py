@@ -44,7 +44,12 @@ def room(clips, sec):
     while n < 200 and price(n + 1, clips, sec, shown)["inr"] <= most: n += 1
     return n
 
-def _spent(ep): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("episode_id") == ep and r.get("basis") != "summary")
+def _spent(ep):
+    """What this film cost so far: its rows in the books, and its orders whose answer is not in them yet at their highest price - a job that died paid them perhaps (outbook)."""
+    from whatifs import outbook as OB
+    return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("episode_id") == ep and r.get("basis") != "summary") + sum(float(r.get("inr") or 0) for r in store().rows(OB.TAB) if str(r.get("episode_id")) == ep and r.get("state") == "out" and r.get("item") != OB.FILM)
+
+def _most(p): return min(S("SET_COST_MAX_INR", float), float(p["film"].get("most") or "inf"))      # the most rupees this film may cost
 
 def extra(p, have=()):
     """{"sheets", "asks"} still to be paid for this film beside its pictures and clips: the sheets of people who are not of the kept cast (a set's are drawn for its Shorts), and one look for each picture that shots go near to, one for each such shot on a clip."""
@@ -55,16 +60,26 @@ def extra(p, have=()):
 def _pays(p, ep, pics, clips, sec, spoken=True, have=()):
     """THE MONEY STOP, asked before the voices, the people, every batch of pictures, before the clips and before the film: what was spent on it and all that is still to come stay under SET_COST_MAX_INR, and the month's own door
     has room for the rest. Raises Waits; told once."""
-    from whatifs import governor as G, notify as NT
+    from whatifs import governor as G
     from whatifs.core import flush_costs
-    flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep, **extra(p, have))["inr"]; most = min(S("SET_COST_MAX_INR", float), float(p["film"].get("most") or "inf"))
+    flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep, **extra(p, have))["inr"]; most = _most(p)
     ok, why = (False, f"Rs {had:.0f} are spent on it and Rs {rest:.0f} are to come; Rs {most:.0f} is the most") if had + rest > most else G.extras_allowed(rest, kind="spinoff")
-    if ok: return
+    if not ok: _no_money(p, ep, rest, why)
+
+def _no_money(p, ep, rest, why):
+    """The film waits for money: told once, nothing of it is lost. Raises Waits."""
+    from whatifs import notify as NT
     try: NT.send("slot_skipped", f"The long film {'' if p.get('alone') else 'of the set '}'{p['title']}' waits for money: Rs {rest:.0f} are needed for the rest of it. Nothing of it is lost, and the Shorts go on.", episode=ep, dedupe_key=f"set_money|{p['id']}")
     except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
     raise Waits(f"money: {why}")
 
 class Waits(RuntimeError): pass
+
+_FELL = {}                      # {film: {what fell back: [the shots or pictures]}}: it stands on the film's row, the desk looks at the film with it
+def _fell(ep, what, k=None):
+    ks = _FELL.setdefault(ep, {}).setdefault(what, [])
+    if k is not None and k not in ks: ks.append(k)
+def _fallen(ep): return "; ".join(w + (": " + ", ".join(map(str, sorted(ks))) if ks else "") for w, ks in _FELL.get(ep, {}).items())
 LOOKS = "its first pictures are there: the desk looks at them (cell LONG_ALONE, look)"
 
 def _shown(p, sec): return SJ.shown_s(SJ.pieces(SPL.record(p)["chapters"], sec))
@@ -193,7 +208,7 @@ def enlarged(p, wd, ep):
         f, big = os.path.join(wd, f"p{k:03d}.png"), os.path.join(wd, f"p{k:03d}_big.png")
         if os.path.exists(big) or not os.path.exists(f): continue
         try: LARGE.larger(f, big)
-        except Exception as e: log(f"set film {ep}: picture {k} is cut as it was drawn, not enlarged ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
+        except Exception as e: _fell(ep, "pictures not enlarged", k); log(f"set film {ep}: picture {k} is cut as it was drawn, not enlarged ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
 
 def _sum(f):
     with open(f, "rb") as h: return hashlib.sha256(h.read()).hexdigest()[:16]
@@ -213,6 +228,8 @@ def places(p, wd, ep):
     if new or not os.path.exists(at):
         with open(at, "w", encoding="utf-8", newline="\n") as f: json.dump(d, f)
     if new: _store(p, "places", wd, ["places.json"])
+    for k, x in enumerate(xs, 1):
+        if x.get("near") and x.get("take") == "picture" and x["near"] not in ((d.get(str(ST.base(fs, k))) or {}).get("at") or {}): _fell(ep, "shots that go near to the middle, their thing was not found", k)
 
 def _seen(wd, k, x):
     """The shot with the place it goes near to, when the film's pictures were looked at for it (places)."""
@@ -241,7 +258,7 @@ def _cut(p, k, clock, pulses, wd, ends=None, ep=""):
         if x.get("effect"):
             _norm(src, out, n, slow, back); src, slow, back = out[:-4] + "_raw.mp4", 1.0, False; os.replace(out, src)
             try: src = FX.slowed(src, secs, tmp) if x["effect"] == "slow" else FX.over(src, x["effect"], tmp, secs)
-            except Exception as e: log(f"set film: shot {k} goes without its {x['effect']} ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
+            except Exception as e: _fell(ep, "shots without their effect", k); log(f"set film: shot {k} goes without its {x['effect']} ({type(e).__name__}: {scrub(e)[:100]})", "WARN")
     return _norm(src, out, n, slow, back, swell)
 
 def film(p, v, ep, wd, under=0.0):
@@ -263,7 +280,7 @@ def film(p, v, ep, wd, under=0.0):
     out = at(f"{ep}.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", at("list.txt"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
     RN.srt({"units": v["units"]}, at("words.srt")); k, words = thumb(p)
     try: cover = ART.compose_thumbnail(_pic(wd, ST.base(fs, k)), wd, words)[0]
-    except Exception as x: cover = ""; log(f"the thumbnail of {ep} was not drawn ({scrub(x)[:100]})", "WARN", ep)
+    except Exception as x: cover = ""; _fell(ep, "no thumbnail was drawn"); log(f"the thumbnail of {ep} was not drawn ({scrub(x)[:100]})", "WARN", ep)
     return {"path": out, "cover": cover, "srt": at("words.srt"), "stems": AB.stem_paths(snd), "score": t["score"], "softer": soft, "left_out": t["left_out"]}
 
 def thumb(p):
@@ -327,15 +344,17 @@ def make(p, ep, wd):
                 new = PICS._rounds("picture", now_, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], page_), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False); got.update(new)
                 for k in new:
                     with Image.open(new[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
-            gone = [k for k in some if k not in got]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew else {})}); todo = todo[BATCH:]
+            dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[BATCH:]
+            if dry: _no_money(p, ep, len(dry) * by[-1]._price(by[-1].PICTURE), f"what this film may cost leaves nothing for the picture of shot {', '.join(map(str, dry))}")
         if only: raise Waits(LOOKS + (f"; no faultless one was made for shot {', shot '.join(map(str, bad))}: the next start asks again" if bad else ""))
-        for k in sorted(lost): _other_side(fs, k, lost)
+        for k in sorted(lost): _other_side(fs, k, lost); _fell(ep, "shots that show another shot's picture", k)
         if film_:
             _clock(CLIPS_MIN); _pays(p, ep, 0, len(film_), sec, have=have); c = v["clock"]
             shoot = lambda m, want: m.clips([(k, w, min(PICS.CLIP_MOST_S, c[k - 1]["end"] - c[k - 1]["start"] + 0.2)) for k, w in want], {k: at(f"p{ST.base(fs, k):03d}.png") for k, _w in want})
             got = PICS._rounds("clip", film_, by, shoot, lambda m, k: PICS.clip_words(fs, k), see, ep, tally, must=False)
             for k in got: os.replace(got[k][0], at(f"c{k:03d}.mp4"))
             _store(p, "clips", wd, [f"c{k:03d}.mp4" for k in clips if os.path.exists(at(f"c{k:03d}.mp4"))]); bad = [k for k in film_ if k not in got]
+            if dry := _dry(ep, "clip", film_, got): _no_money(p, ep, len(dry) * by[-1]._price(by[-1].CLIPS[0]), f"what this film may cost leaves nothing for the clip of shot {', '.join(map(str, dry))}")
             if bad: raise Held(f"a fault stays in the clip of shot {', '.join(map(str, bad))}")
     except PICS.Held as x: raise Held(str(x))
     finally:
@@ -345,10 +364,17 @@ def make(p, ep, wd):
 
 def counted(p, ep, by, todo, clips, sec):
     """THE FILM'S OWN MONEY (Job 61): the bought makers count every picture and clip of this film against what its price says the rest may cost (storypics._counted), so the film's stop (StandIn._may) holds and an answer
-    that was lost is never bought twice (its "gone"). What earlier jobs made is there already and costs nothing more."""
+    that was lost is never bought twice (its "gone"). What earlier jobs made is there already and costs nothing more. When a share was counted as free and is bought after all, the film's own most still holds: less what is
+    spent, less the looks and the judge that are to come."""
+    from whatifs.core import flush_costs
     xs = ST.shots(p["film"]["script"]); m = by[-1]; again = lambda n: math.ceil(n * (1 + STR.AGAIN))      # at the price its seller books (sellers.usd), never below the price line's: a line that counts low would let it buy more
     PICS._counted(by, p["film"]["script"], ep, {k: [""] for k in SPL.drawn(p["film"]["script"]) if k not in todo}, {k: [""] for k, x in enumerate(xs, 1) if x["clip"] and k not in clips})
-    c = PICS._count(ep); c.update(most=round(again(len(todo)) * m._price(m.PICTURE) + again(len(clips)) * m._price(m.CLIPS[0]), 2), asked=True)      # its own stop, from its own price lines: never the Short's (storypics.rest_inr counts a Short's shots)
+    flush_costs(); L = price(len(todo), len(clips), sec, _shown(p, sec), writing=False, spoken=True, ep=ep, **extra(p, ("people",)))["lines"]; left = _most(p) - _spent(ep) - sum(v for k, v in L.items() if k not in ("pictures", "clips"))
+    c = PICS._count(ep); c.update(most=round(max(0.0, min(left, again(len(todo)) * m._price(m.PICTURE) + again(len(clips)) * m._price(m.CLIPS[0]))), 2), spent=0.0, asked=True)      # its own stop, from its own price lines: never the Short's (storypics.rest_inr counts a Short's shots)
+
+def _dry(ep, what, want, got):
+    """The shots whose first picture (clip) was not ordered because the film's money ended: no fault of theirs, the film waits."""
+    return [k for k in want if k not in got and (what, k) in PICS._count(ep).get("dry", ())]
 
 def _lost(xs, lost):
     must = [k for k in lost if k == 1 or xs[k - 1]["hero"] or any((x["clip"] or x["back"]) and (i == k or x.get("same") == k) for i, x in enumerate(xs, 1))]
@@ -376,7 +402,7 @@ def _film(p, now):
         if f["jobs"] > JOBS_MOST: raise Held(f"{JOBS_MOST} jobs did not finish it")
         fs = script; sec = SPL.planned(fs)[-1]["end"]
         if not G.film_holds(ep, price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, _shown(p, sec), writing=False, ep=ep, **extra(p))["inr"]): raise Waits("money: another job holds the last of this month's money")
-        made, v = make(p, ep, os.path.join(WORK, ep))
+        _FELL.pop(ep, None); made, v = make(p, ep, os.path.join(WORK, ep))
     except Waits as x:
         log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.alone() if p.get("alone") else SPL.current()
         if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith("money") else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money or for his Resume is no job lost
@@ -384,8 +410,11 @@ def _film(p, now):
     except (Held, ST.Held) as x: return _none(p, scrub(x)[:200], now)
     finally: G.film_over()
     shorts = {n for n, (how, _i) in SPL.standing(p).items() if how == "made"}; rec = SPL.record(p, v["clock"], shorts)
-    row = {"ts": iso(now), "id": ep, "kind": KIND, "title": f["title"], "format": ALONE if p.get("alone") else "set", "status": DOOR.NO_VERDICT, "checks": SJ.not_proven(), "premise": p["question"]["ask"], "script": "\n".join(u["text"] for u in v["units"]), "sec": round(v["seconds"], 1), "line_map": SPL._js(rec), "yt_id": "", **SH._keep_master(ep, made["path"], made["cover"], now)}
-    store().append("Specials", [row]); _store(p, "words", os.path.dirname(made["srt"]), ["words.srt"]); SPL.end(p, ep, now); log(f"set film {ep}: {v['seconds']:.0f} s, made", "INFO", ep)
+    row = {"ts": iso(now), "id": ep, "kind": KIND, "title": f["title"], "format": ALONE if p.get("alone") else "set", "status": DOOR.NO_VERDICT, "checks": " | ".join(x for x in (SJ.not_proven(), _fallen(ep)) if x), "premise": p["question"]["ask"], "script": "\n".join(u["text"] for u in v["units"]), "sec": round(v["seconds"], 1), "line_map": SPL._js(rec), "yt_id": "", **SH._keep_master(ep, made["path"], made["cover"], now)}
+    store().append("Specials", [row]); SPL.end(p, ep, now)      # its paper is closed first: a film whose words could not be kept still finds it (send_private)
+    try: _store(p, "words", os.path.dirname(made["srt"]), ["words.srt"])
+    except Exception as x: log(f"set film {ep}: its words were not kept, it goes up without them: {scrub(x)[:160]}", "WARN", ep)
+    log(f"set film {ep}: {v['seconds']:.0f} s, made", "INFO", ep)
     return dict(row, ok=True, path=made["path"])
 
 def _none(p, why, now):
@@ -457,6 +486,7 @@ def send(row):
     return got
 
 _BY_HAND = set()                 # the job that the desk started by hand in his pause, for the one long film the cell LONG_ALONE names (run): nothing else of the sets moves in it
+SENDING = "SENDING"              # its upload began: a start that finds this on the row knows that the job died in it
 ALONE = "alone"                  # the format of the row of a long film without Shorts (setplan.alone)
 
 def _alone_may():
@@ -469,7 +499,7 @@ def _alone_up():
     """The made long film without Shorts that is not on YouTube yet, or None. Asked only while the cell LONG_ALONE names one."""
     from whatifs import publicdoor as DOOR
     if not str(S("LONG_ALONE") or "").strip(): return None
-    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == ALONE and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") == DOOR.NO_VERDICT), None)
+    return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == ALONE and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and r.get("status") in (DOOR.NO_VERDICT, SENDING)), None)
 
 def _alone_due(now, paused=False):
     """What a job would do for the one long film without Shorts: "up" (it is made: to YouTube, private), "alone" (made as far as the job carries it), "" = nothing."""
@@ -481,20 +511,26 @@ def _alone_due(now, paused=False):
 def send_private(row):
     """The long film without Shorts goes to YouTube PRIVATE, with its chapters, its words and its thumbnail: only the desk opens it. An upload that broke may be up already: it is held and told once, never sent again by itself."""
     from whatifs import drift as DR, notify as NT, publicdoor as DOOR, publish as PUB, release as REL
-    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next(x for x in SPL.sets() if x["over"] == row["id"]); path, sha = REL.master(row)
-    try: vid = PUB.yt_upload(path, row["title"], describe(p, SJ.record(row)), ["what if", *p["film"]["topic_words"]], privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24")
-    except DR.QuotaHeld as x: log(f"long film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); return {"status": row["status"]}      # no request was sent: the next job asks again
+    wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None)
+    if not p and (p := SPL.alone()) and p["film"].get("ep") == row["id"]: SPL.end(p, row["id"])      # the job died between the film's row and its paper
+    was = row["status"]; path = "" if was == SENDING else REL.master(row)[0]; words = describe(p, SJ.record(row)), ["what if", *p["film"]["topic_words"]]
+    if was != SENDING and not store().update("Specials", "id", row["id"], {"status": SENDING}): return {"status": was}      # written down before anything is sent
+    try:
+        if was == SENDING: raise RuntimeError("the job that sent it died before YouTube's answer was written down: it may be up already")
+        vid = PUB.yt_upload(path, row["title"], *words, privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24")
+    except DR.QuotaHeld as x: store().update("Specials", "id", row["id"], {"status": was}); log(f"long film {row['id']}: {scrub(x)[:160]}", "INFO", row["id"]); return {"status": was}      # no request was sent: the next job asks again
     except Exception as x:
         store().update("Specials", "id", row["id"], {"status": "HELD"}); log(f"long film {row['id']}: its upload failed: {scrub(x)[:160]}", "WARN", row["id"])
-        try: NT.send("slot_skipped", f"The long film '{row['title']}' is made but did not reach YouTube. It is kept in your Drive, and it is not sent again by itself, so that it can never be there twice.", episode=row["id"], dedupe_key=f"set_up|{row['id']}")
+        try: NT.send("slot_skipped", f"The long film '{row['title']}' is made, but it is not known whether it reached YouTube. It is kept in your Drive, and it is not sent again by itself, so that it can never be there twice.", episode=row["id"], dedupe_key=f"set_up|{row['id']}")
         except Exception as y: log(f"the line about the long film's upload was not sent: {scrub(y)[:120]}", "WARN")
         return {"status": "HELD"}
     got = {"yt_id": vid, "status": "PRIVATE (the desk looks at it and opens it)"}; store().update("Specials", "id", row["id"], got); log(f"long film {row['id']} is on YouTube, private; {'its first comment stands in its script' if p['film'].get('comment') else 'it has no first comment'}", "INFO", row["id"])
     try:
         DOOR.record_sent(row["id"], REL.sha(path), vid)
         if str(row.get("cover") or "").startswith("drive:"): PUB.yt_thumbnail(vid, PUB.drive_download(row["cover"][6:], os.path.join(wd, "thumb_up.jpg")))
-        if _back(p, wd, "words"): PUB.yt_captions(vid, os.path.join(wd, "words.srt"))
-    except Exception as x: log(f"long film {row['id']} is up; its thumbnail or its words are not: {scrub(x)[:160]}", "WARN", row["id"])
+        if not _back(p, wd, "words"): raise RuntimeError("its words were not kept")
+        PUB.yt_captions(vid, os.path.join(wd, "words.srt"))
+    except Exception as x: store().update("Specials", "id", row["id"], {"checks": f"{row.get('checks') or ''} | its thumbnail or its words are not on YouTube".strip(" |")}); log(f"long film {row['id']} is up; its thumbnail or its words are not: {scrub(x)[:160]}", "WARN", row["id"])
     return got
 
 def due(now=None):
