@@ -46,8 +46,8 @@ def room(clips, sec):
 
 def _spent(ep):
     """What this film cost so far: its rows in the books, and its orders whose answer is not in them yet at their highest price - a job that died paid them perhaps (outbook)."""
-    from whatifs import outbook as OB
-    return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("episode_id") == ep and r.get("basis") != "summary") + sum(float(r.get("inr") or 0) for r in store().rows(OB.TAB) if str(r.get("episode_id")) == ep and r.get("state") == "out" and r.get("item") != OB.FILM)
+    from whatifs import governor as G, outbook as OB
+    return G._paid_for({ep}) + sum(float(r.get("inr") or 0) for r in store().rows(OB.TAB) if G._film_of(r) == ep and r.get("state") == "out" and r.get("item") != OB.FILM)      # its voices are booked as "<ep>|short"
 
 def _most(p): return min(S("SET_COST_MAX_INR", float), float(p["film"].get("most") or "inf"))      # the most rupees this film may cost
 
@@ -72,6 +72,13 @@ def _no_money(p, ep, rest, why):
     try: NT.send("slot_skipped", f"The long film {'' if p.get('alone') else 'of the set '}'{p['title']}' waits for money: Rs {rest:.0f} are needed for the rest of it. Nothing of it is lost, and the Shorts go on.", episode=ep, dedupe_key=f"set_money|{p['id']}")
     except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
     raise Waits(f"money: {why}")
+
+def _no_voice(p, ep, why):
+    """The voice cannot speak now (no key, its month's money is used up, its seller refuses): the film waits as it waits for money, told once. Raises Waits."""
+    from whatifs import notify as NT
+    try: NT.send("slot_skipped", f"The long film '{p['title']}' waits for its voice: {why}. It asks again in a day by itself. Nothing of it is lost.", episode=ep, dedupe_key=f"set_voice|{p['id']}")
+    except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
+    raise Waits(f"voice: {why}")
 
 class Waits(RuntimeError): pass
 
@@ -137,8 +144,9 @@ def people(p, ep, wd, by):
 
 
 # ------------------------------------------------------------------ the voices
-def speak(p, ep, wd):
-    """The whole film spoken by the story road's voices, VOICE_S at a time and joined: {"seconds", "clock", "units"} and voice.wav. Its length is asked here, before any picture is paid."""
+def speak(p, ep, wd, have=()):
+    """The whole film spoken by the story road's voices, VOICE_S at a time and joined: {"seconds", "clock", "units"} and voice.wav. Each piece is kept before the next is paid (have = what earlier jobs kept: a piece of the same
+    words is taken from there). Its length is asked here, before any picture is paid."""
     import numpy as np, soundfile as sf
     from whatifs import storyvoice as SV
     fs = p["film"]["script"]; runs, t = [[]], 0.0
@@ -148,9 +156,12 @@ def speak(p, ep, wd):
         runs[-1].append(b); t += s
     clock, units, waves, at, n, rate = [], [], [], 0.0, 0, 0
     for i, run in enumerate(runs):
-        v = SV.speak(dict(fs, beats=run), ep, os.path.join(wd, f"voice{i}")); x, rate = sf.read(v["wav"], dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * rate)); waves.append(np.pad(x[:size], (0, max(0, size - len(x)))))
+        name, said = f"voice{i}", hashlib.sha256(json.dumps(run, sort_keys=True).encode()).hexdigest()[:16]; v = have[name] if name in have and have[name].get("said") == said else None
+        if not v:
+            got = SV.speak(dict(fs, beats=run), ep, os.path.join(wd, name)); v = {"said": said, "wav": os.path.relpath(got["wav"], wd).replace(os.sep, "/"), "seconds": got["seconds"], "clock": got["clock"], "units": got["timeline"]["units"]}; _store(p, name, wd, [v["wav"]], v)
+        x, rate = sf.read(os.path.join(wd, v["wav"]), dtype="float32"); x = x if x.ndim == 1 else x.mean(1); size = int(round(v["seconds"] * rate)); waves.append(np.pad(x[:size], (0, max(0, size - len(x)))))
         clock += [{"beat": c["beat"] + n, "start": SS.frame(at + c["start"]), "end": SS.frame(at + c["end"])} for c in v["clock"]]
-        for u in v["timeline"]["units"]: units.append(dict(u, i=len(units), beat=u["beat"] + n, start=round(u["start"] + at, 3), end=round(u["end"] + at, 3), words=[dict(w, s=round(w["s"] + at, 3), e=round(w["e"] + at, 3)) for w in u["words"]]))
+        for u in v["units"]: units.append(dict(u, i=len(units), beat=u["beat"] + n, start=round(u["start"] + at, 3), end=round(u["end"] + at, 3), words=[dict(w, s=round(w["s"] + at, 3), e=round(w["e"] + at, 3)) for w in u["words"]]))
         n += len(run); at = SS.frame(at + v["seconds"])
     sf.write(os.path.join(wd, "voice.wav"), np.concatenate(waves), rate); lo, hi = S("SET_FILM_MIN_S", float), S("SET_FILM_MAX_S", float)
     if not lo <= at <= hi: raise Held(f"its voices make it {at:.0f} s long, and it must run {lo:.0f} to {hi:.0f}: held before any picture")
@@ -303,7 +314,10 @@ def make(p, ep, wd):
     from PIL import Image
     os.makedirs(wd, exist_ok=True); fs = p["film"]["script"]; xs = ST.shots(fs); have = _back(p, wd); pics, clips = SPL.drawn(fs), SPL.clips(fs); at = lambda n: os.path.join(wd, n); sec = SPL.planned(fs)[-1]["end"]; tally = {"looked": 0, "again": 0}
     if "voice" not in have:
-        _pays(p, ep, len(pics), len(clips), sec, spoken=False, have=have); v = speak(p, ep, wd)
+        _pays(p, ep, len(pics), len(clips), sec, spoken=False, have=have)
+        from whatifs.voice import NewVoiceOnce
+        try: v = speak(p, ep, wd, have)
+        except NewVoiceOnce as x: _no_voice(p, ep, scrub(x).split("could not speak: ")[-1][:160])
         with open(at("voice.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
         _store(p, "voice", wd, ["voice.wav", "voice.json"])
     with open(at("voice.json"), encoding="utf-8") as f: v = json.load(f)
@@ -405,7 +419,7 @@ def _film(p, now):
         _FELL.pop(ep, None); made, v = make(p, ep, os.path.join(WORK, ep))
     except Waits as x:
         log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.alone() if p.get("alone") else SPL.current()
-        if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith("money") else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money or for his Resume is no job lost
+        if not str(x).endswith("goes on from here"): q["film"].update(jobs=f["jobs"] - 1, **({"after": iso(now + dt.timedelta(hours=REST_H))} if str(x).startswith(("money", "voice")) else {})); SPL.keep({k: v for k, v in q.items() if k != "over"}, now)      # a wait for money, for the voice or for his Resume is no job lost
         return {"ok": False, "waits": str(x), "id": ep}
     except (Held, ST.Held) as x: return _none(p, scrub(x)[:200], now)
     finally: G.film_over()
@@ -506,7 +520,7 @@ def _alone_due(now, paused=False):
     from whatifs import contract as CON, launch as LA
     if _alone_up(): return "" if (not LA.uploads_open() if paused else CON._channel_lock()) else "up"      # private: in a pause only the uploads' own lock holds it
     p = SPL.alone(); after = parse_iso(p["film"].get("after")) if p else None
-    return "alone" if p and not (after and now < after) else ""
+    return "alone" if p and (paused or not (after and now < after)) else ""      # a start by hand asks at once: whoever starts it knows why it waited
 
 def send_private(row):
     """The long film without Shorts goes to YouTube PRIVATE, with its chapters, its words and its thumbnail: only the desk opens it. An upload that broke may be up already: it is held and told once, never sent again by itself."""
