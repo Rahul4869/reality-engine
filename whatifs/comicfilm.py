@@ -484,7 +484,7 @@ def _none(p, why, now):
     return {"ok": False, "why": why, "id": p["id"]}
 
 def by_hand():
-    """LONG_ALONE begins with "comic": the desk asks for one comic film by hand (rehearse), put up private."""
+    """LONG_ALONE begins with "comic": the desk asks for one comic film by hand (the start by hand of special.yml), put up private."""
     return str(S("LONG_ALONE") or "").strip().lower().startswith("comic")
 
 def due(now=None, hand=False):
@@ -501,7 +501,7 @@ def begun(now):
     return sum(1 for r, _d in papers() if (t := parse_iso(r.get("ts"))) and (t.year, t.month) == (now.year, now.month))
 
 def run(now=None, hand=False):
-    """One job of the comic films. hand = started by hand (LONG_ALONE "comic...", rehearse): its film goes up private. Never raises."""
+    """One job of the comic films. hand = started by hand (LONG_ALONE "comic..."): its film goes up private. Never raises."""
     now = now or now_utc(); private = hand or not S("COMIC_ON", bool)
     if hand: SF._BY_HAND.clear(); SF._BY_HAND.add(1)
     try:

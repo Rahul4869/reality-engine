@@ -200,3 +200,28 @@ def test_the_paper_is_closed_before_anything_after_it_can_fail(road, monkeypatch
     monkeypatch.setattr(core.store(), "append", once); assert not CF.run(NOW)["ok"]; assert CF.run(NOW)["ok"] and [c[0] for c in road.calls].count("check") == 1      # a judged film is not judged again
     monkeypatch.setattr(NT, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no line"))); monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); r = CF.run(NOW + dt.timedelta(hours=1)); assert not r["ok"]
     assert all(str(x.get("short_id") or "").strip() for x in ST.rows("comicfilm")) and CF.current() is None
+
+
+# ------------------------------------------------------------------ part 4: who starts it (setfilm's one branch and two lines)
+def test_with_comic_on_false_and_set_on_false_every_old_path_is_as_it_was(road, monkeypatch, setting):
+    from whatifs import builds as BLD, manage as MG, storyshort as ST
+    setting("COMIC_ON", "FALSE"); setting("SET_ON", "FALSE"); started = []; monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: started.append(a) or True); monkeypatch.setattr(MG, "_gh", lambda *a, **k: {"workflow_runs": []})
+    assert SF.due(NOW) == "" and SF.run(NOW).get("skipped") and SF.start(NOW) is False and started == [] and ST.rows("comicfilm") == [] and road.calls == []
+
+def test_comic_on_starts_its_job_through_the_sets_door_before_the_sets_are_asked(road, monkeypatch, setting):
+    from whatifs import builds as BLD, manage as MG
+    setting("SET_ON", "FALSE"); started = []; monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: started.append(a) or True); monkeypatch.setattr(MG, "_gh", lambda *a, **k: {"workflow_runs": []})
+    assert SF.due(NOW) == "comic" and SF.start(NOW) is True and started == [("special.yml", {"kind": "set"})]
+    r = SF.run(NOW); assert r["ok"] and r["id"].startswith("SC") and road.up[0][0] == "public"
+
+def test_the_sets_own_send_never_takes_a_comic_row(road, monkeypatch):
+    from whatifs import comicfilm as CF, drift as DR
+    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: (_ for _ in ()).throw(DR.QuotaHeld("no request was sent"))); fid = CF.run(NOW)["id"]
+    assert CF.unsent()["id"] == fid and SF.unsent() == []
+
+def test_by_hand_in_his_pause_one_comic_film_is_made_and_goes_up_private(road, setting):
+    from whatifs import setplan as SPL
+    setting("COMIC_ON", "FALSE"); setting("PAUSED", "TRUE")
+    for cell in ("comic", "comic 450", "comic-kettle 300"): setting("LONG_ALONE", cell); assert SPL.alone() is None, cell      # the sets' own film without Shorts never reads such a value
+    assert SF.run(NOW).get("skipped") and road.calls == []      # paused: nothing by itself
+    r = SF.run(NOW, by_hand=True); assert r["ok"] and [u[0] for u in road.up] == ["private"] and row(r["id"])["yt_id"] == "vidPRIV"
