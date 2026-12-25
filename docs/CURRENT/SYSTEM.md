@@ -613,6 +613,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storyfind.py | THE STORY ROAD, the thing to find: the lost orange sock lies hidden once in a film, and the channel's own first comment asks for it. |
 | whatifs/storyfx.py | THE STORY ROAD, one soft effect laid over a finished shot by code: a flash, a light that changes, rain, snow, sparks, a shiver, a pulse. |
 | whatifs/storygrade.py | THE STORY ROAD, its colour: a pale film gets stronger colours and quieter rooms, skin protected; a strong one is not touched. |
+| whatifs/storylarge.py | THE WIDE FILM, a bought picture made as fine as the film needs it when a part of it fills the screen. |
 | whatifs/storylayer.py | THE STORY ROAD, a picture laid together by code: cut-outs on a ground, each turned, slid, sized or swapped on its own second, and a camera that glides over it. |
 | whatifs/storylife.py | THE STORY ROAD, life in a picture that stands: who stands in it is cut out of it, breathes and starts at a sound, in every film; a film that still stands too long gets a push, then one small thing in the air, before it is refused. |
 | whatifs/storylift.py | THE STORY ROAD, the lifted things of a shot: cut out of an earlier picture, laid on this one, each coming in from its side and moving its own way. |
