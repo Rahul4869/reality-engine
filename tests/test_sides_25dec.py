@@ -80,8 +80,8 @@ def test_a_clip_is_asked_for_it_and_a_picture_or_a_clip_of_nobody_is_not(shop, l
     a, b, c = (q for w, q, _s in looks.asked if w == "first"); assert "swapped, " in a and SP.SWAPPED in a and "openly from hand to hand" in a and "turned round" in a and "swapped" not in b + c
     looks.st = st; assert SP.look(p, st, HOP, None, "SHST")["faults"] == []      # what it was not asked is not counted
 
-def test_it_is_hard_and_counts_only_after_a_second_look_that_sees_the_first_moment_too(shop, looks, tmp_path):
-    st = tale("shoes"); looks.first = {HOP: [swapped()]}; looks.second = YES; said = _look(st, HOP, "c.mp4", looks, tmp_path); assert SP.hard(said) == [("swapped", "the orange sock is on the other foot")]
+def test_it_is_no_hard_fault_and_counts_only_after_a_second_look_that_sees_the_first_moment_too(shop, looks, tmp_path):
+    st = tale("shoes"); looks.first = {HOP: [swapped()]}; looks.second = YES; said = _look(st, HOP, "c.mp4", looks, tmp_path); assert said["faults"] == SP._early(said) == [("swapped", "the orange sock is on the other foot")] and SP.hard(said) == []
     (_a, _p, one), (_b, ask, two) = looks.asked; assert two == one and "in their order" in ask and SP.SWAPPED in ask and "Hold every moment against the first one." in ask      # every moment, never three alone: the change is seen only beside the first
     looks.second = NO; assert _look(st, HOP, "c.mp4", looks, tmp_path)["faults"] == []
 
@@ -90,3 +90,11 @@ def test_the_second_look_at_another_fault_is_as_it_was(shop, looks, tmp_path):
 
 def test_a_swapped_clip_is_made_again(shop, looks, cheap):
     st = first(); a = next(k for k in reversed(ST.filmed(st)) if ST.shots(st)[k - 1]["figures"]); looks.first = {a: [swapped(), fine()]}; looks.second = YES; r = shop(st); assert shop.clips.count(a) == 2 and a not in r["stood_in"]
+
+@pytest.mark.parametrize("second, kept", [([("swapped", 9), ("still", 1)], 0), ([("still", 1)], 1)], ids=["the first try is better", "the second try is better"])
+def test_no_film_is_held_for_a_sock_the_better_of_two_tries_is_kept_with_a_note(shop, looks, cheap, second, kept):
+    """25 Dec 2026: still swapped after its second try, in the first shot and in every other one: a still figure costs more viewers than a sock."""
+    st = first(); film = [k for k in ST.filmed(st) if ST.shots(st)[k - 1]["figures"]]; assert len(film) > SP.SPARED; two = fine(faults=[{"kind": a, "what": "it", "moment": m} for a, m in second])
+    looks.first = {k: [swapped(), two] for k in film}; looks.second = YES; r = shop(st)
+    twice = [k for k in film if shop.clips.count(k) == 2]; assert twice[0] == film[0] == 1 and len(twice) < len(film)      # as many as the film's money carries, the first shot before the others; what it does not carry keeps its first try
+    assert r["stood_in"] == [] and {k: r["soft"][k] for k in film} == {k: ["still"] if kept and k in twice else ["swapped"] for k in film}

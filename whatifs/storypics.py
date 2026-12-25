@@ -180,8 +180,8 @@ def clip_order(st, k):
 
 
 # ------------------------------------------------------------------ the look at every picture and every clip
-HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person", "missing_person", "not_the_same", "known_figure", "swapped", "unseen")      # a film with one of these is never posted
-SOFT = ("sign", "scene", "text", "melted", "still")                                                                                            # made again once, then kept
+HARD = ("hand", "finger", "arm", "leg", "ear", "face", "double", "extra_person", "missing_person", "not_the_same", "known_figure", "unseen")      # a film with one of these is never posted
+SOFT = ("sign", "swapped", "scene", "text", "melted", "still")                                                                                            # made again once, then kept
 CAMERA = "frame"                                                                                                                               # the scene is right, only the camera stands otherwise: said, and nothing is made again
 NO_FAULT = {"part": ("missing_person",), "crowd": ("extra_person",), "bubble": ("double", "extra_person")}      # what is no fault in such a shot: it is not asked, and not counted when it is said all the same
 ASIDE = {"part": "Of a person only this is seen, and that is right: {}. Whatever else of the body is missing lies outside the picture.", "crowd": "Small people far behind are a crowd and right: {}. Their number, hands and faces are not looked at.",
@@ -282,7 +282,7 @@ def look(path, st, k, sheet, ep):
     from whatifs import drift as DR, models as MO
     raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for" + (f" ({said[:120]})" if (said := DR.away(MO.vision_down())) else ""))
 
-FIRST_AGAIN = HARD + ("sign",)                                                                                                                  # looked at a second time, and made again before every small one
+FIRST_AGAIN = HARD + ("sign", "swapped")                                                                                                                  # looked at a second time, and made again before every small one
 
 def _off(ep, ext, keys):
     """" (what it said)" when a provider's weather is why the bought maker brought one of these pieces last, else "": the film's row says whose fault it was (storyrun._run)."""
