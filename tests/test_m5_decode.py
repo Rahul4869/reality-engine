@@ -23,7 +23,7 @@ def raw(n, sr, first=-1):
 
 def answer(monkeypatch, fetches, times=TIMES):
     got = []
-    monkeypatch.setattr(EL, "_call", lambda mid, args: {"audio": {"url": "the-file"}, "timestamps": times})
+    monkeypatch.setattr(EL, "_call", lambda mid, args, usd=0.0: {"audio": {"url": "the-file"}, "timestamps": times})
     monkeypatch.setattr(EL, "_fetch", lambda url: got.append(url) or fetches[min(len(got), len(fetches)) - 1])
     return got
 

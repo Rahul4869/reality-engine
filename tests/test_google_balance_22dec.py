@@ -1,6 +1,7 @@
 """G2 step 3 (22 Dec 2026): no Short STARTS unless Google's counted balance (GEMINI_FUNDED_USD less what Cost_Log says Google was paid) holds that
 Short's whole Google part, the looks at the finished film included - before, a Short begun on an empty balance paid its clips and was never judged.
-Else ONE recharge card and no paid call; an amount that was never told is said as such, never a silent stop."""
+Else ONE recharge card and no paid call. BUILD_LIST row 27 (24 Dec 2026): an amount he never told holds nothing (it was "no Short starts" until then): Google's own refusal does,
+a day at a time - so the tests below stand on a TOLD amount that is used up (SHORT)."""
 import datetime as dt, json
 import pytest
 from tests.test_hitjoin_22dec import T, Started, world, rows      # noqa: F401 (world: the live cells, form D's judge proven, forty judged premises, every ask of the real run)
@@ -8,6 +9,7 @@ from whatifs import core, costguard as CG, governor as G, publicdoor as DOOR, se
 from whatifs.org import finance as FIN
 
 DAY = T("2026-12-27 10:00")
+SHORT = "0.01"       # told once, and used up
 
 def part(fmt="D"): return FIN.google_part_inr(CG.lines("short", fmt=fmt))
 def usd(inr): return inr / (core.S("USD_INR", float) or 117.0)
@@ -52,16 +54,16 @@ def test_a_balance_that_holds_the_whole_part_starts_the_short(world, setting):
 
 
 @pytest.mark.parametrize("cell", ["", "0"])
-def test_an_amount_never_told_is_said_on_the_card_and_no_short_starts(world, setting, cell):
-    setting("GEMINI_FUNDED_USD", cell)
-    got, new = start(world)
+def test_an_amount_never_told_starts_the_short_until_google_itself_refuses(world, setting, cell):
+    setting("GEMINI_FUNDED_USD", cell); setting("GOOGLE_REFUSED_AT", core.iso(DAY)); got, new = start(world)
     assert got != "started" and got["skipped"] == "google_balance" and new == 0, got
-    c = cards(); assert len(c) == 1 and "is not told yet" in c[0]["text"] and "ran out" not in c[0]["text"] and "I have recharged" in c[0]["text"], c
+    c = cards(); assert len(c) == 1 and "Google itself said that its balance ran out" in c[0]["text"] and "I have recharged" in c[0]["text"], c
+    setting("GOOGLE_REFUSED_AT", ""); assert start(world) == ("started", 1)
 
 
 def test_the_tick_sends_no_job_for_it_and_he_is_told(world, setting):
     """manage.tick asks may_start('short') before it starts the job on GitHub: the card goes out there, no machine is started."""
-    setting("GEMINI_FUNDED_USD", "0"); world.now = DAY
+    setting("GEMINI_FUNDED_USD", SHORT); world.now = DAY
     ok, why = DOOR.may_start("short")
     assert not ok and why.startswith(DOOR.GOOGLE_WHY) and len(cards()) == 1
     import inspect
@@ -71,7 +73,7 @@ def test_the_tick_sends_no_job_for_it_and_he_is_told(world, setting):
 
 def test_his_word_opens_the_door_and_the_card_leaves(world, setting):
     from whatifs import dash as DS, notify as NT
-    setting("GEMINI_FUNDED_USD", "0"); start(world); assert len(cards()) == 1
+    setting("GEMINI_FUNDED_USD", SHORT); start(world); assert len(cards()) == 1
     ok, note = DS.route("FUNDED|google|12"); assert ok, note
     core.refresh_spend(); SET.run()
     assert [r["status"] for r in cards()] == ["ANSWERED"] and start(world) == ("started", 1)
@@ -81,7 +83,7 @@ def test_a_google_call_that_works_does_not_close_a_card_that_is_still_true(world
     """steward.account_ok closes Google's card at the first answer of any Google model (a grade costs a rupee): with the count short the card would go and
     come again at every tick."""
     from whatifs import steward as STW
-    setting("GEMINI_FUNDED_USD", "0"); start(world); STW._ANSWERED.discard("google")
+    setting("GEMINI_FUNDED_USD", SHORT); start(world); STW._ANSWERED.discard("google")
     STW.account_ok("google"); SET.run()
     assert [r["status"] for r in cards()] == ["OPEN"]
     setting("GEMINI_FUNDED_USD", "500"); STW._ANSWERED.discard("google"); STW.account_ok("google")
@@ -90,24 +92,24 @@ def test_a_google_call_that_works_does_not_close_a_card_that_is_still_true(world
 
 def test_a_seen_card_is_not_sent_again_at_every_tick(world, setting):
     from whatifs import notify as NT
-    setting("GEMINI_FUNDED_USD", "0"); start(world); c = cards()[0]
+    setting("GEMINI_FUNDED_USD", SHORT); start(world); c = cards()[0]
     assert json.loads(c["buttons"]) == []                                                                  # nothing to tap away: it leaves with its cause
     for h in range(1, 60): DOOR.may_start("short", DAY + dt.timedelta(hours=h))
     assert len(cards()) == 1
 
 
 def test_a_waiting_voice_and_a_push_order_ask_the_same_door(world, setting, monkeypatch):
-    setting("GEMINI_FUNDED_USD", "0")
+    setting("GEMINI_FUNDED_USD", SHORT)
     got, new = start(world, force=True); assert got["skipped"] == "google_balance" and new == 0
     got, new = start(world, rehearse=True); assert got["skipped"] == "google_balance" and new == 0
 
 
 def test_long_videos_are_not_asked(world, setting):
-    setting("GEMINI_FUNDED_USD", "0"); DOOR.may_start("long"); assert cards() == []
+    setting("GEMINI_FUNDED_USD", SHORT); DOOR.may_start("long"); assert cards() == []
 
 
 def test_the_switch_off_is_the_old_road(world, setting):
-    setting("GEMINI_FUNDED_USD", "0"); setting("SHORT_GOOGLE_HOLD_ON", "FALSE")
+    setting("GEMINI_FUNDED_USD", SHORT); setting("SHORT_GOOGLE_HOLD_ON", "FALSE")
     assert start(world) == ("started", 1) and cards() == []
 
 
@@ -116,7 +118,7 @@ def test_no_card_says_that_a_stand_in_voice_speaks_when_nothing_is_made():
     assert "stand-in voice" not in STW._EFFECT["google"] and "Short" in STW._EFFECT["google"]
 
 
-@pytest.mark.parametrize("cell", ["0", "20"])
+@pytest.mark.parametrize("cell", [SHORT, "20"])
 def test_its_mail_says_that_it_needs_him(world, setting, cell):
     """The first test life (22 Dec 2026) sent this card as "No action needed: No Short is started ...": only he can act on it, so its subject says so."""
     from whatifs import publish as PUB

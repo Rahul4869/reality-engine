@@ -33,6 +33,63 @@ def test_a_film_that_answered_no_passes_the_gate_without_a_label_being_set(monke
     set_ = []; monkeypatch.setattr(PUB, "yt_set_label", lambda *a, **k: set_.append(a) or True); monkeypatch.setattr(PUB, "yt_status_full", lambda vid: {"privacyStatus": "private", "containsSyntheticMedia": False}); monkeypatch.setattr(PUB, "FAKE", False)
     assert PUB.verify_upload("v", "private", None, False) == [] and set_ == []
 
+@pytest.mark.parametrize("kind", ["long", "compilation", "casefiles"])
+def test_the_look_of_a_long_film_decides_not_its_road(setting, kind):
+    """Row L52. A compilation is cut from our own long films, so it has their look (25 Dec 2026)."""
+    assert REL.ai_answer({"id": "SET1", "kind": "set"}) is False and REL.ai_answer({"id": "C1", "kind": kind}) is False
+    setting("ART_STYLE", "photoreal"); assert REL.ai_answer({"id": "C1", "kind": kind}) is True and REL.ai_answer({"id": "SET1", "kind": "set"}) is False
+
+@pytest.mark.parametrize("style,asked", [("toybox_noir", False), ("photoreal", True)])
+def test_a_compilation_goes_up_with_the_answer_of_its_look(monkeypatch, setting, style, asked):
+    from whatifs import publicdoor as DOOR, spinoff as SO
+    setting("ART_STYLE", style); sent = []; monkeypatch.setattr(SO, "FAKE", False); monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "")); monkeypatch.setattr(DOOR, "record_sent", lambda *a, **k: None); monkeypatch.setattr(REL, "sha", lambda p: "x")
+    monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append(k["ai_label"]) or "vid"); assert SO._publish_long("x.mp4", "t", "d", "CP1")["yt_id"] == "vid" and sent == [asked]
+
+@pytest.fixture
+def upload(monkeypatch):
+    """up(film's row, YouTube's stored answer, has the gate a row of it?) = a private upload whose film the judge passed."""
+    from whatifs import publicdoor as DOOR
+    PUB.FAKE_FAULTS.clear(); monkeypatch.setattr(DOOR, "may_go_public", lambda *a, **k: (True, "")); core.set_setting("AI_LABEL_DEFAULT", "TRUE")
+    def up(row, stored, gate=True):
+        vid = "yt" + row["id"]; core.store().append("Specials", [dict(row, kind=row.get("kind", "short"), yt_id=vid)])
+        PUB._fake_put("youtube", vid, sent={"snippet": {"title": "t"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False, "containsSyntheticMedia": stored}}, fixed={})
+        if gate: HG.enter(vid, "short", NOW, ai=stored)
+        return vid
+    yield up; PUB.FAKE_FAULTS.clear()
+
+@pytest.mark.parametrize("row", [dict(STORY, id="SHD1"), {"id": "SETD1", "slate": "", "kind": "set"}])
+@pytest.mark.parametrize("gate", [True, False])
+def test_a_drawn_film_that_says_yes_is_put_right_before_it_opens(upload, row, gate):
+    vid = upload(row, True, gate); assert HG.go_public(vid, NOW)[0]; got = PUB.yt_read(vid); assert (got["privacy"], got["ai"]) == ("public", False)
+
+def test_a_drawn_film_the_gate_has_no_row_of_is_not_given_a_yes(upload):
+    vid = upload(dict(STORY, id="SHD2"), False, gate=False); assert HG.go_public(vid, NOW)[0] and PUB.yt_read(vid)["ai"] is False
+
+def _cards(vid): return [r["dedupe_key"] for r in core.store().rows("Owner_Actions") if vid in str(r.get("dedupe_key")) and r.get("status") in ("OPEN", "QUEUED")]
+
+def test_a_yes_that_does_not_go_away_is_asked_away_for_six_hours_and_then_the_film_opens_with_one_card(upload, monkeypatch):
+    """Row L52, ruling of 24 Dec: a film nobody opens is seen by nobody."""
+    import datetime as dt
+    vid = upload(dict(STORY, id="SHD3"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; asked = []; real = PUB.yt_set_label; monkeypatch.setattr(PUB, "yt_set_label", lambda v, on=True: asked.append(on) or real(v, on)); at = lambda h: NOW + dt.timedelta(hours=h)
+    for h in (1, 3, 6.9): HG.tick(at(h)); assert PUB.yt_read(vid)["privacy"] == "private" and HG.row(vid)["state"] == HG.WAITING and _cards(vid) == [], h      # six hours from the first refusal, not from the upload
+    assert asked == [False] * 3; HG.tick(at(7)); HG.tick(at(8)); assert PUB.yt_read(vid)["privacy"] == "public" and len(asked) == 4 and _cards(vid) == [f"film_changed|{vid}|answer"]
+
+def test_an_answer_that_could_not_be_read_in_between_gives_the_six_hours_no_second_start(upload, monkeypatch):
+    import datetime as dt
+    vid = upload(dict(STORY, id="SHD4"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; real = PUB.yt_read; cap = core.S("HD_SHORT_CAP_MIN", float) / 60
+    for n in range(0, 60):
+        monkeypatch.setattr(PUB, "yt_read", (lambda v: {}) if n % 2 else real); HG.tick(NOW + dt.timedelta(hours=n))
+        if HG.row(vid)["state"] != HG.WAITING: break
+    assert real(vid)["privacy"] == "public" and n <= cap + 7
+
+def test_the_answer_taken_on_a_later_try_opens_it_with_no_card(upload):
+    import datetime as dt
+    vid = upload(dict(STORY, id="SHD5"), True); PUB.FAKE_FAULTS["youtube"] = {"ignore": ("label",)}; HG.tick(NOW); PUB.FAKE_FAULTS.clear(); HG.tick(NOW + dt.timedelta(hours=1)); got = PUB.yt_read(vid); assert (got["privacy"], got["ai"]) == ("public", False) and _cards(vid) == []
+
+@pytest.mark.parametrize("gate", [True, False])
+def test_a_realistic_film_keeps_its_yes(upload, gate):
+    vid = upload(dict(REAL, id="SHR1"), True, gate); assert HG.go_public(vid, NOW)[0] and PUB.yt_read(vid)["ai"] is True
+
 def test_the_finished_file_names_no_program(tmp_path, monkeypatch):
     p = lambda n: str(tmp_path / n)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=108x192:r=30:d=1.2", "-c:v", "libx264", "-pix_fmt", "yuv420p", p("a.mp4")], check=True)

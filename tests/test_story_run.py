@@ -13,7 +13,7 @@ def first(i=0): return copy.deepcopy(ST.first_list()[i])
 def spoken(st):
     """A stand-in for the voices: a clock of the story's own beats, two words of captions."""
     clock, t = [], 0.0
-    for i, x in enumerate(ST.shots(st)): clock.append({"beat": i + 1, "start": round(t, 3), "end": round(t + 2.5, 3)}); t += 2.5
+    for k in [k for k, b in enumerate(st["beats"], 1) for _x in b["shots"]]: clock.append({"beat": k, "start": round(t, 3), "end": round(t + 2.5, 3)}); t += 2.5      # as storyvoice gives it: the beat of each shot
     words = [{"w": "What", "s": 0.0, "e": 0.4}, {"w": "if", "s": 0.4, "e": 0.8}]
     return {"seconds": round(t, 2), "clock": clock, "timeline": {"units": [{"text": "What if", "start": 0.0, "end": 0.8, "words": words}], "total": t}}
 
@@ -37,14 +37,11 @@ def test_the_small_line_is_the_films_own_question_in_four_to_eight_words():
     assert STR.topic_line(dict(first(), title="What If Cats Ruled The World And Every Single Dog Had To Pay Them Rent?", topic_words=["cats", "rent"])) == ""      # eight words cannot hold it: no line, never a list
     assert STR.topic_line(dict(first(), title="What If Old Cats Ruled The World And Dogs Paid Rent?", topic_words=["cats", "rent"])) == ""      # "Ruled the world and dogs paid rent" fits and has lost the cats
 
-def test_it_stands_from_the_first_frame_to_four_seconds_and_over_the_last_three_in_its_own_rows(tmp_path, setting):
-    st = first(); v = spoken(st); pl = STR.plan(st, v); path = AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_); lines = _topic_lines(path); T = v["seconds"]
-    assert [l.split(",")[1:3] for l in lines] == [[AB._ts(0), AB._ts(4)], [AB._ts(T - 3), AB._ts(T)]] and all(STR.topic_line(st) in l for l in lines)
-    band = pl["type"]["topic_band"]; assert 290 <= round(band[0] * H_) and band[1] * H_ <= 341 and band[1] < AB.cap_band(pl, W_, H_)[0] and all("\\an7\\pos(65," in l for l in lines)      # its own rows, never on the captions
+def test_it_has_no_seconds_of_its_own_before_the_clips_are_there_and_then_stands_where_it_was_laid(tmp_path, setting):
+    st = first(); v = spoken(st); pl = STR.plan(st, v); assert pl["topic"] == {"text": STR.topic_line(st), "at": []} and _topic_lines(AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_)) == []      # 25 Dec 2026: never over the first picture, never over the last (storyplace.place)
+    pl["topic"].update(at=[[10.0, 12.5]], x=65 / 1080, y=0.3); path = AB.ass(v["timeline"], str(tmp_path / "b.ass"), pl, W_, H_); lines = _topic_lines(path); assert [l.split(",")[1:3] for l in lines] == [[AB._ts(10), AB._ts(12.5)]] and STR.topic_line(st) in lines[0] and "\\an7\\pos(65," in lines[0]
+    band = pl["type"]["topic_band"]; assert abs(band[0] - 0.3) < 0.001 and band[1] - band[0] < 0.03
     style = next(l for l in open(path, encoding="utf-8").read().splitlines() if l.startswith("Style: Topic,")); assert ",&H00FFFFFF," in style and pl["type"]["topic_s"] >= 40            # full white, and to be read
-
-def test_where_words_stand_at_the_top_the_small_line_waits_for_them(tmp_path):
-    st = dict(first(), screen="SHE FEELS IT TOO"); v = spoken(st); pl = STR.plan(st, v); lines = _topic_lines(AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_)); assert lines[0].split(",")[1:3] == [AB._ts(pl["top_s"]), AB._ts(4)] and len(lines) == 2
 
 def test_no_other_short_carries_the_line_and_its_words_file_is_as_before(tmp_path):
     st = first(); v = spoken(st); pl = STR.plan(st, v); a = open(AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_), encoding="utf-8").read()
@@ -62,18 +59,18 @@ def test_the_whole_road_offline_from_nothing_to_his_card(road, monkeypatch, caps
     assert r["title"] == first()["title"] and r["slate"] == "story:whole-day" and r["format"] == "D" and r["checks"] == "pass" and r["voice"] == "eleven" and r["file"].startswith("drive:") and r["sha"], r
     assert {k: L[k]["status"] for k in (("short", "story_script"), ("short_file", "story_film"), ("short_file", "story_sound"), ("short_file", "short_stranger"))} == dict.fromkeys((("short", "story_script"), ("short_file", "story_film"), ("short_file", "story_sound"), ("short_file", "short_stranger")), "PASS"), L
     assert PD.verdict(r["id"])[0] == "pass" and PD._ev(PD._rows(r["id"], PD.VERDICT)[-1])["why"] == "no fault found, not compared" and len(looks) == FJ.LIVE_LOOKS and looks.pairs == []
-    assert "AWAITING" in r["status"] and not r["yt_id"] and json.loads(r["line_map"]) and steps["file"] == "1" and not SH._not_checked(({"rows": [L[("short", "story_script")]]}, {"rows": [L[("short_file", "story_film")]]}))
+    assert r["status"] == SH.TRIAL_KEPT and not r["yt_id"] and json.loads(r["line_map"]) and steps["file"] == "1" and not SH._not_checked(({"rows": [L[("short", "story_script")]]}, {"rows": [L[("short_file", "story_film")]]}))
     told = [x for x in core.store().rows("Stories") if x.get("short_id") == r["id"]]; assert len(told) == 1 and {"topic_words", "send_to", "title"} <= set(json.loads(told[0]["json"]))      # what the words under the film are built from
     assert SH.voice_waiting(core.now_utc()) is None
     assert len(covers) == 1 and covers[0][1] == "" and covers[0][0] == made[0]["pictures"][10]      # the picture of shot 11, no words
 
 
-def test_a_cover_is_one_moment_with_one_near_face_and_at_most_three_words():
+def test_a_cover_is_one_moment_with_one_near_face_and_no_words():
     want = {"whole-day": 11, "deleted-messages": 7, "every-rule": 1, "tomorrows-photos": 1, "woke-up-with-powers": 8}
     for st in ST.first_list():
         k, words = STR.cover_of(st); assert (k, words) == (want[st["id"]], ""), st["id"]
         assert k in ST.pictures(st) and (len(ST.shots(st)[k - 1]["figures"]) == 1 or st["id"] == "every-rule")
-    st = first(); st["screen"] = "SHE FELT IT"; assert STR.cover_of(st)[1] == "SHE FELT IT"; st["screen"] = "SHE FELT ALL OF IT"; assert STR.cover_of(st)[1] == ""      # four words and more are left out, never cut
+    st = first(); st["screen"] = "SHE FELT IT"; assert STR.cover_of(st)[1] == ""      # no word is printed on it by code (24 Dec 2026)
 
 # ------------------------------------------------------------------ the money, both ways (ruling 17)
 def _by(shots=None, seconds=None): return {x["key"]: x for x in CG.lines("short", fmt="D", shots=shots, seconds=seconds)}
@@ -145,7 +142,7 @@ def test_each_door_stops_it_there_and_nothing_after_it_is_paid(quick, monkeypatc
     sent = []; monkeypatch.setattr(NT, "send", lambda k, *a, **kw: sent.append(k)); real = SH.est_inr
     def held(*a, **k): raise SP.Held("shot 3: one arm too many, twice")
     {"drive": lambda: monkeypatch.setattr(PF, "drive_room", lambda *a, **k: False), "judge": lambda: monkeypatch.setattr(PD, "may_start", lambda *a, **k: (False, "the film judge is not calibrated for form D yet")),
-     "judge_form": lambda: monkeypatch.setattr(PD, "may_start", lambda kind, now=None, form=None: (form != "D", "the film judge is not calibrated for form D yet")),      # asked once more for a story's own form
+     "judge_form": lambda: monkeypatch.setattr(PD, "may_start", lambda kind, now=None, form=None, follow=False: (form != "D", "the film judge is not calibrated for form D yet")),      # asked once more for a story's own form
      "money": lambda: monkeypatch.setattr(SH, "_budget_ok", lambda *a: (False, "the month is full")), "voice_cell": lambda: setting("SHORT_VOICE_D", "nobody"),
      "record": lambda: monkeypatch.setattr(core.store(), "append", lambda *a, **k: (_ for _ in ()).throw(OSError("full"))), "story": lambda: monkeypatch.setattr(ST, "first", lambda *a, **k: None) or monkeypatch.setattr(ST, "write", lambda *a, **k: (_ for _ in ()).throw(ST.Held("unsafe: a gun"))),
      "money2": lambda: (monkeypatch.setattr(SH, "est_inr", lambda f, pl=None: 100.0 if pl is None else 900.0), monkeypatch.setattr(SH, "_budget_ok", lambda e, now=None: (e < 500, "the month is full"))),
@@ -159,7 +156,7 @@ def test_a_hits_follow_up_is_a_new_story_and_its_order_is_closed(quick, monkeypa
     key = "SHHIT1"; core.store().append("Specials", [{"id": key, "kind": "short", "format": "D", "title": "What If Rain Fell Upwards?", "ts": core.iso(NOW - H(90)), "status": "posted", "file": "drive:x", "made": core.iso(NOW - H(90)), "sha": "x"}])
     tried, done = [], []; monkeypatch.setattr(SH, "extra_due", lambda now=None: {"video_key": key}); monkeypatch.setattr(G, "extras_allowed", lambda *a, **k: (True, ""))
     monkeypatch.setattr(LAD, "order_tried", lambda k, why, now=None: tried.append(k)); monkeypatch.setattr(LAD, "order_done", lambda k, ep, now=None, kept="": done.append((k, ep)))
-    monkeypatch.setattr(ST, "write", lambda ep, order=None, now=None: (dict(first(1), title="What If The Rain Knew Your Name?"), [])); r = go()
+    monkeypatch.setattr(ST, "write", lambda ep, order=None, now=None, *a, **k: (dict(first(1), title="What If The Rain Knew Your Name?"), [])); r = go()
     assert quick[0] == ("story", {"after": key, "title": "What If Rain Fell Upwards?"}) and r["ok"] and r["follow_of"] == key and r["id"].startswith("BRK") and tried == [key] and done == [(key, r["id"])]
     assert ST._follow({"after": key, "title": "What If Rain Fell Upwards?"}).count("What If Rain Fell Upwards?") == 1 and "NEW story" in ST._follow({"after": key, "title": "What If Rain Fell Upwards?"})
 

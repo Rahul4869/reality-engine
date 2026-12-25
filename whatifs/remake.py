@@ -146,6 +146,31 @@ def refused(topic_):
     return SH._refused_films(topic_.get("slate_id")) | ({topic_["again_of"]} if topic_.get("again_of") else set())
 
 
+def morning(now=None):
+    """The morning's one sentence about the films of the last day that a check held - of their pictures, of the finished file, or the film judge - and how it truly goes on; "" for none.
+    Not one: a film that waits for its maker or its voice, a film HE stopped, one that broke off."""
+    from whatifs import publicdoor as DOOR, shorts2 as SH, storyshort as ST
+    from whatifs.manage import paused
+    now = now or now_utc(); rows = [r for r in SH._rows() if not str(r.get("id") or "").startswith(DOOR.SAMPLE)]; held = {}
+    for r in rows:
+        s = str(r.get("status") or "")
+        if SH._film_no(r): at = DOOR._rows(r["id"], DOOR.VERDICT)[-1].get("ts")
+        elif SH._file_no(r): at = r.get("made")
+        elif not SH._made(r) and re.match(r"(?:HELD|FAILED) \(held: ", s) and SH.WAITS not in s: at = r.get("ts")
+        else: continue
+        t = parse_iso(at)
+        if t and dt.timedelta(0) <= now - t < dt.timedelta(days=1): held[str(r["id"])] = t
+    if not held: return ""
+    one = len(held) == 1; said = ("One film was" if one else f"{len(held)} films were") + f" held back by {'its' if one else 'their'} checks"
+    since = [t for r in rows if SH._made(r) and str(r["id"]) not in held and (t := parse_iso(r.get("made"))) and max(held.values()) < t <= now]
+    if since: return said + (", and another was made in its place." if one else ", and a later one was made.")
+    if paused(): return said + (". It goes on" if one else ". They go on") + " when you resume."
+    if one:
+        nxt = (ST.first(now) or {}).get("id") if ST.on() else None; mine = {str(x.get("id")) for x in ST.rows() if str(x.get("short_id")) in held}
+        if nxt in mine or not ST.on() and (topic(now=now) or {}).get("again_of") in held: return said + " and is tried again next."
+    return said + (", and another is made in its place." if one else ", and others are made in their place.")
+
+
 def week(now=None):
     """The weekly mail's line: the films of the last 7 days that were refused, made again, and refused again. [] for none."""
     from whatifs import shorts2 as SH

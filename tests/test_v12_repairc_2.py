@@ -2,7 +2,7 @@
 release sheet; he is told which Short and where; his Keep is one more try inside the sending window, and past the window the memo closes itself.
 The harness is tests/test_v12_release.py's own (the stand-in platform and publish.FAKE_FAULTS). No wall clock is read: every time is passed, and
 every module the tests reach reads ONE fixed clock (CR-B7c 7). The loop is switched on by the fixture."""
-import datetime as dt, sys
+import datetime as dt, os, shutil, sys
 import pytest
 from whatifs import core, shorts2 as SH, release as REL, publish as PUB, notify as NT
 from whatifs.org import memos as MEM, schemas as SC
@@ -222,6 +222,7 @@ def test_his_drop_leaves_the_sheet_failed_and_closes_the_memo(monkeypatch, setti
 def test_a_short_missing_everywhere_still_gets_its_memo(monkeypatch, setting):
     sid = "SHB7C19"; _short(monkeypatch, setting, sid, "What if the Moon left tonight?")
     for p in REL.PLATFORMS: _set(sid, p, state=REL.FAILED, native_id="", checked="", note="N" * 150)      # every platform never went up; each note 150 characters (set through the harness)
+    core.store().update("Specials", "id", sid, {"yt_id": "", "ig": "", "fb": ""}); shutil.rmtree(os.path.join(core.WORK, "_platform"), ignore_errors=True)      # ... so its row has no address and the channel no such film: else it was put up by hand (row B2) or is found there and never sent twice
     REL.short(sid, now=NOW + H)
     ms = _mine(sid); assert len(ms) == 1, [x["dedupe_key"] for x in MEM.find(type="problem_memo")]
     b = ms[0]["body"]

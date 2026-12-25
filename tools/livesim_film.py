@@ -25,7 +25,7 @@ def words():
             try: txt = json.dumps(FK.fake_cite(M.parse_json(txt), c.get("system")), ensure_ascii=False)
             except Exception: pass
         return txt, blocks, ground
-    if kind == "ask_vision": return LW.vision(c.get("prompt")) or FK.fake_reply("vision", c.get("prompt")), [], None
+    if kind == "ask_vision": return LW.vision(c.get("prompt"), c.get("episode")) or FK.fake_reply("vision", c.get("prompt")), [], None
     if kind == "stranger":
         from whatifs import stranger as ST
         from tools.livesim_world import h01
@@ -37,6 +37,18 @@ def words():
     if kind == "ask_watch": return (FK.fake_look(c["prompt"], c["views"]) if str(c.get("prompt")).startswith("FILMS: ") else FK.fake_watch(c["prompt"], c["views"], c.get("role"))), [], None
     return "", [], None
 
+FILM_ID = re.compile(r"[A-Z]{2,6}\d{8,}\w*$"); NAMES = ("ep", "episode", "sid", "fid", "film_id", "ep_id", "episode_id")
+def film_of(fr):
+    """The film a question is about: no request names it, so it is read from the variables of the pipeline's own functions that asked, the innermost first; else the job's own film."""
+    while fr is not None:
+        if str(fr.f_globals.get("__name__", "")).startswith("whatifs."):
+            v = fr.f_locals
+            for n in NAMES:
+                if isinstance(v.get(n), str) and FILM_ID.match(v[n]): return v[n]
+        fr = fr.f_back
+    from whatifs import core
+    return str(core.JOB.get("episode") or "")
+
 def hint(method, url, body):
     """What goes to the world with a request (asked before the wire's lock: the words may read the Sheet)."""
     u = urlsplit(url); h = u.hostname or ""; out = {}
@@ -46,7 +58,7 @@ def hint(method, url, body):
         if getattr(TLS, "in_words", False): return out
         c = getattr(TLS, "ctx", None) or {}
         if c.get("kind") == "judge": out.update(judge=c["what"], film=c.get("film") or "", ours=c.get("ours")); return out
-        TLS.in_words = True
+        out["role"] = str(c.get("fake_key") or c.get("role") or c.get("kind") or ""); TLS.in_words = True
         try: out["text"], out["blocks"], out["ground"] = words()
         except Exception as e: out["text"] = '{"ok": true}'; print(f"LIVESIM: no words for {c.get('kind')} {c.get('role')}: {type(e).__name__} {str(e)[:120]}")
         finally: TLS.in_words = False
@@ -94,3 +106,6 @@ def install(life, job, clock):
     if life.special.get("film", True):
         from tools import livesim_ready as R
         R.install(life, job, clock, put)
+        if life.special.get("story"):
+            from tools import livesim_words as LW
+            R.story(life, put); LW.MISSED.update(life.special.get("missed", {}))

@@ -501,7 +501,7 @@ def test_the_entry_writes_its_costs_and_log_before_it_exits_and_catches_a_cancel
     import runpy, signal, sys, time
     from whatifs import cli
     got = {}; monkeypatch.setattr(signal, "signal", lambda s, h: got.__setitem__(s, h)); monkeypatch.setattr(sys, "argv", ["filmjudge", "calibrate", "D"])
-    core._last_cost_flush[0] = time.time(); core.cost("gemini_pro", "google", 1, 0.01, role="x"); assert core._cost_buf          # still in the buffer
+    core._last_cost_flush[0] = time.time(); core.cost("gemini_pro", "google", 1, 0.005, role="x"); assert core._cost_buf          # still in the buffer
     with pytest.raises(SystemExit) as ex: runpy.run_module("whatifs.filmjudge", run_name="__main__")
     assert ex.value.code == 1 and got.get(signal.SIGTERM) is cli._on_stop and got.get(signal.SIGINT) is cli._on_stop, got
     assert not core._cost_buf and not core._logbuf and core.store().rows("Cost_Log")

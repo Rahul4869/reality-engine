@@ -7,6 +7,7 @@ SC = ["https://www.googleapis.com/auth/youtube", "https://www.googleapis.com/aut
       "https://www.googleapis.com/auth/spreadsheets", "https://www.googleapis.com/auth/gmail.send"]
 SC_YT = [s for s in SC if "youtube" in s or "yt-analytics" in s]      # 23 Dec 2026: a channel of its own: YouTube alone
 SC_DRIVE = ["https://www.googleapis.com/auth/drive.file"]
+SC_MAIL = ["https://www.googleapis.com/auth/gmail.send"]      # 24 Dec 2026: sends mail and does nothing else: the outside clock's letter carries it (whatifs/caretaker.py)
 REDIRECT = "http://localhost"
 K = "to" + "ken"
 def _url(scopes, state, prompt="consent"):
@@ -20,9 +21,11 @@ def link():
     print("and run this workflow again with that address pasted in the box (once for link 1, once for link 2).")
 def channel_link():
     print("\nLINK for a YouTube channel of its own. Open it, sign in with the same Google account, PICK THE NEW CHANNEL when it asks which one, allow everything:\n\n" + _url(SC_YT, "yt", "select_account consent") + "\n")
-    print("The last page will fail to load. That is normal. Copy the whole address from the address bar")
-    print("and run this workflow again with that address pasted in the box.")
+    print("LINK for the key that only sends mail (it cannot read your mail, nor open the channel or the Sheet). Open it, sign in with the Google account of before, allow it:\n\n" + _url(SC_MAIL, "mail") + "\n")
+    print("Each time the last page will fail to load. That is normal. Copy the whole address from the address bar")
+    print("and run this workflow again with that address pasted in the box, once for each link.")
 def key_name(granted):
+    if set(granted.split()) - {"openid", "email", "profile"} == set(SC_MAIL): return "G_REFRESH_MAIL"
     if "drive.file" in granted and "gmail.send" not in granted: return "G_REFRESH_DRIVE"      # the Drive-only consent (link 2)
     return "G_REFRESH_YT" if "youtube" in granted and "gmail.send" not in granted else "G_REFRESH"
 def _refresh(rt):
@@ -39,7 +42,7 @@ def swap(url):
     name = key_name(granted)
     to = os.environ.get("OWNER_EMAIL", "").strip()
     if not to: print("FAILED: add the OWNER_EMAIL key in GitHub first (Step 5), then repeat Step 6."); sys.exit(1)
-    if name != "G_REFRESH":                            # the Drive key and the channel's key cannot send mail, so the email goes out with the main key
+    if name not in ("G_REFRESH", "G_REFRESH_MAIL"):    # the Drive key and the channel's key cannot send mail, so the email goes out with the main key
         acc = _refresh(os.environ.get("G_REFRESH", "").strip()) if os.environ.get("G_REFRESH", "").strip() else None
         if not acc: print("FAILED: save the G_REFRESH key from link 1 in GitHub first, then open the link again and repeat."); sys.exit(1)
     body = (f"Copy the value below into a new GitHub repository key named {name}.\n\n" + v +

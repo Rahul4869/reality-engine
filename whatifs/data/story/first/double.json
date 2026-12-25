@@ -1,0 +1,784 @@
+{
+ "id": "double",
+ "set": "set-two",
+ "title": "What If You Could Double Any Part Of Your Body?",
+ "other_title": "What If Every Part You Tapped Grew Twice As Big?",
+ "moment": "One tap, and I'd be the one she looks at.",
+ "well": "LOVE",
+ "power": "Whatever part of his body he taps with a finger swells to double its size.",
+ "rule": "Each doubled part is twice as heavy, stiff or wide as well; and anybody's finger can do the tapping.",
+ "sign": "one finger that taps, and the part that swells like a balloon",
+ "why_twice": "The only tap that works on her is the one he did not make.",
+ "never": "",
+ "one_question": {
+  "question": "Will a bigger anything impress Maya?",
+  "asked": 2,
+  "answered": 7
+ },
+ "mood": {
+  "main": "PLAYFUL",
+  "second": "TENDER",
+  "turn_beat": 7,
+  "back_beat": 0
+ },
+ "plant": {
+  "what": "Biscuit the dog",
+  "first": "he stares up in the first picture, unmentioned",
+  "pays": 8
+ },
+ "core": {
+  "want": "To impress Maya.",
+  "choice": "Soaked and small again, he keeps his finger still.",
+  "cost": "He sits there as he is, with nothing bigger to show.",
+  "ending": "Maya taps his heart herself and lays her ear on it."
+ },
+ "built": "chain",
+ "topic_words": [
+  "double",
+  "tap"
+ ],
+ "send_to": "a girl to her boyfriend: don't even think about it",
+ "own_question": "What would you tap first?",
+ "openings": [
+  {
+   "say": "You tap your nose. It doubles.",
+   "screen": "",
+   "picture": "A bright bathroom seen from where the mirror hangs: the young man faces us over the white wash basin, waist up, one finger on his nose, the nose twice its size and round as a plum, his eyes crossed at it; Biscuit stares up."
+  },
+  {
+   "say": "You tap your nose. It doubles.",
+   "screen": "",
+   "picture": "A bright bathroom seen from the side, very large and near: the young man's face before white tiles, and in the middle of it a nose as round and big as a plum, his one finger still tapping the end of it, both eyes crossed to look at it, eyebrows high; Biscuit watches from below."
+  }
+ ],
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "MAYA",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar.",
+   "animal": true
+  }
+ ],
+ "places": [
+  {
+   "id": "BATHROOM",
+   "words": "a small bright bathroom in the morning, white tiles, a white washbasin, one green plant"
+  },
+  {
+   "id": "PARK",
+   "words": "a sunny city park, a pale gravel path, a wooden bench, a bed of red tulips, round trees"
+  },
+  {
+   "id": "TULIPS",
+   "words": "a bed of red tulips beside a pale gravel path in a sunny city park"
+  },
+  {
+   "id": "SKY",
+   "words": "the wide blue sky high over a green city park, a few small white clouds"
+  },
+  {
+   "id": "FOUNTAIN",
+   "words": "a round stone fountain with a wide low rim in a green park, warm low evening sun"
+  }
+ ],
+ "seeds": [],
+ "beats": [
+  {
+   "feeling": "curious",
+   "place": "BATHROOM",
+   "figures": [
+    "YOU",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "calm",
+     "say": "You tap your nose. It doubles."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "wicked",
+     "say": "Whatever you tap doubles. Don't imagine too much, I know what you're thinking!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.6,
+     "start": "A bright bathroom seen from where the mirror hangs: the young man faces us over the white wash basin, waist up, one finger on his nose, the nose twice its size and round as a plum, his eyes crossed at it; Biscuit stares up.",
+     "end": "The nose is huge and round and he has turned it to one side with one eyebrow raised.",
+     "act": "His finger taps, so the nose swells under it; he turns it left and right for us, one eyebrow up, as if it suited him.",
+     "camera": "from the front, waist up, a slow push in",
+     "hero": true,
+     "figures": [
+      "YOU",
+      "BISCUIT"
+     ]
+    },
+    {
+     "seconds": 5.0,
+     "start": "Closer on the young man's eyes behind his round glasses, the big plum nose below them.",
+     "end": "His ears have turned red, his eyes have slid to us and Biscuit has laid a paw over his own eyes.",
+     "act": "Because we may imagine too much, his ears go red and his eyes slide to us while Biscuit puts one paw over his own eyes.",
+     "camera": "very close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "BISCUIT"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "his eyes"
+    }
+   ],
+   "sound": {
+    "room": "",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "plop",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "balloon_squeak",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
+      "what": "tap_drip",
+      "shot": 2,
+      "at": 0.8
+     },
+     {
+      "what": "cough",
+      "shot": 2,
+      "at": 3.6
+     }
+    ]
+   },
+   "question": "What will he tap next?",
+   "because": "",
+   "carry": {
+    "kind": "",
+    "what": ""
+   }
+  },
+  {
+   "feeling": "showing off",
+   "place": "PARK",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Maya likes smart people. So you tap your head."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "Now you know everything.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.2,
+     "start": "A park path: large in the middle the young man stands before the young woman's bench, facing us, a head broad as a pumpkin on his thin neck, tipping towards us, a pink brain glowing soft gold through the black curls, the nose still round as a plum, the glasses tiny on it, a smile; at the edge she looks up from her drawing.",
+     "end": "His head is bigger still and the glow is bright, and she stares with her pencil in the air.",
+     "act": "To look clever he taps his head with one finger, so it swells and a soft glow comes on inside it.",
+     "camera": "from the side, whole figure",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 1.8,
+     "start": "Closer on the glowing pumpkin head, the tiny glasses on it.",
+     "end": "The heavy head has tipped forward.",
+     "act": "The head is too heavy for his neck, so it sways and tips forward.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 3,
+     "take": "on",
+     "near": "the glowing head"
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "balloon_squeak",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "bell_small",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "floor_creak",
+      "shot": 2,
+      "at": 0.4
+     }
+    ]
+   },
+   "question": "Can he stay upright?",
+   "because": "BECAUSE the girl likes people who are smart",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "silly",
+   "place": "PARK",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "So you tap your arms. Up she goes.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.8,
+     "start": "The young man lies head first in the red tulip bed at the young woman's feet, both legs in the air, the cold rain of a lawn sprinkler falling on him, the grass and flowers all round.",
+     "end": "The picture has landed with a jolt and the two legs have wobbled and gone slack.",
+     "act": "The heavy head pulls him over, so he lands head first in the tulips and his two legs wobble, then go slack.",
+     "camera": "shake, one jolt",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "place": "TULIPS",
+     "take": "picture"
+    },
+    {
+     "seconds": 3.2,
+     "start": "The young man on his feet, arms like a strongman's, sleeves burst, holds the whole park bench over his head with the young woman on it; she laughs and holds on.",
+     "end": "The bench is high above his head and she grips its edge with both hands, laughing.",
+     "act": "Because he taps his arms they swell, so he lifts the bench over his head with both hands and she rides up on it.",
+     "camera": "low, from the front, looking up",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "gasp",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "balloon_squeak",
+      "shot": 1,
+      "at": 1.1
+     },
+     {
+      "what": "sigh",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "chair_creak",
+      "shot": 2,
+      "at": 1.2
+     },
+     {
+      "what": "laugh_short",
+      "shot": 2,
+      "at": 2.0
+     }
+    ]
+   },
+   "question": "How will she get down?",
+   "because": "BECAUSE his big head has tipped him over",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "stuck",
+   "place": "PARK",
+   "figures": [
+    "MAYA",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "surprised",
+     "say": "Those arms don't bend. You can't put Maya down."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "She's shouting something. One finger just reaches your ear.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.2,
+     "start": "Closer: the young woman looks down over the edge of the bench, her mouth open, high above his strong arms.",
+     "end": "She is nearer the edge and the picture has swayed far to the other side.",
+     "act": "His arms will not bend, so he staggers and the picture sways under her.",
+     "camera": "slide left, then slide right",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 6,
+     "take": "picture",
+     "near": "her looking down over the edge of the bench"
+    },
+    {
+     "seconds": 3.2,
+     "start": "His head seen from the front, the legs of the bench still in his fists above; one finger, stretched down from a fist, touches an ear, and two ears open on his head like big pink sails.",
+     "end": "Both ears stand wide open and his black curls are blown flat.",
+     "act": "One finger reaches his ear, so he taps it, tips his head and taps the other; the two ears unfold like sails and his curls blow flat.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the park",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "balloon_squeak",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "balloon_squeak",
+      "shot": 2,
+      "at": 1.4
+     },
+     {
+      "what": "wind_whistle",
+      "shot": 2,
+      "at": 2.2
+     }
+    ]
+   },
+   "question": "Will the ears help him hear?",
+   "because": "BECAUSE his big arms cannot bend to put her down",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "joy",
+   "place": "SKY",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Big ears catch the wind."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.6,
+     "start": "High over the whole park: the young man sails on his two huge ears like a kite, the bench with the young woman in his straight arms; she whoops; far below Biscuit chases their shadow on the grass.",
+     "end": "They are farther across the sky and the shadow has crossed half the lawn.",
+     "act": "The wind fills his ears, so he sails over the park with the bench in his arms while the shadow crosses the lawn.",
+     "camera": "wide, from high above",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "crowd": "a small sandy dog on the lawn far below, chasing their shadow"
+    }
+   ],
+   "sound": {
+    "room": "high wind",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "whooping",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "dog_bark",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "wind_whistle",
+      "shot": 1,
+      "at": 0.0
+     }
+    ]
+   },
+   "question": "Where will he land?",
+   "because": "BECAUSE two big ears catch the wind like sails",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "tender",
+   "place": "FOUNTAIN",
+   "figures": [
+    "YOU",
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "You land in the fountain. Cold water shrinks everything."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "One more tap could save this. You keep your finger still.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.3,
+     "start": "The stone fountain: the young man sits in it, his own size, soaked, a water lily on his head; beside him the young woman, soaked too, bent double with laughing, one finger on his wet shirt over the heart. Very small, at the edge of the water behind them, one ORANGE sock floats.",
+     "end": "He sits up straighter with his cardigan pulled straight and she rocks with laughter.",
+     "act": "He is soaked, so water runs off him and he pulls the soaked cardigan straight with both hands, elbows out, chin up, the water lily on his head, while she rocks.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 4.0,
+     "start": "The same fountain, the two of them soaked in the water, his hand at his side.",
+     "end": "His finger has gone back down under the water and she wipes her eyes.",
+     "act": "One more tap could save this, so his finger comes up, stops, and goes back down into the water while she wipes her eyes.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "same": 10,
+     "take": "on"
+    }
+   ],
+   "sound": {
+    "room": "the fountain",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 2,
+    "hits": [
+     {
+      "what": "splash",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "water_pour",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "laugh_short",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 2.6,
+      "turn": true
+     }
+    ]
+   },
+   "question": "Will he save his show?",
+   "because": "BECAUSE cold water shrinks him to his own size",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "moved",
+   "place": "FOUNTAIN",
+   "figures": [
+    "MAYA",
+    "YOU",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
+     "say": "Then she taps you. Here."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "Your heart doubles.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.4,
+     "start": "Closer on the young woman's one finger on his wet shirt over the heart.",
+     "end": "The picture has pushed in on the finger and jolted once as it taps.",
+     "act": "She does the tapping herself, so the picture moves closer and jolts once on her tap.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "YOU"
+     ],
+     "same": 10,
+     "take": "picture",
+     "near": "her finger on his shirt",
+     "part": "her finger and his wet shirt"
+    },
+    {
+     "seconds": 2.4,
+     "start": "Evening on the fountain rim: a red-gold light swells in the young man's chest, a shirt button in the air; the young woman's ear is laid against it, her eyes shut; beside them Biscuit, his tail twice its size.",
+     "end": "The light is large and warm and the button has flown past her ear.",
+     "act": "Her tap is on his heart, so the light in his chest swells and a button flies off while she keeps her ear on it.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA",
+      "BISCUIT"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the fountain",
+    "inside_of": "",
+    "heart": [
+     70,
+     90
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "coin_drop",
+      "shot": 2,
+      "at": 1.4
+     }
+    ]
+   },
+   "question": "What do the others hear?",
+   "because": "BECAUSE she taps him on the heart",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  },
+  {
+   "feeling": "happy",
+   "place": "FOUNTAIN",
+   "figures": [
+    "YOU",
+    "MAYA",
+    "BISCUIT"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "The whole park hears it."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Don't use this power to impress your girlfriend or boyfriend though!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.6,
+     "start": "Closer on the young man's face over the young woman's hair, ears red, glasses fogged.",
+     "end": "The picture has pushed in and thumps softly in time with the heart.",
+     "act": "His heart is so loud now that the picture thumps softly in time while he keeps very still.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA"
+     ],
+     "same": 13,
+     "take": "picture",
+     "near": "his face over her hair"
+    },
+    {
+     "seconds": 4.2,
+     "start": "Closer on Biscuit and his tail twice its size, lying on the fountain rim beside them.",
+     "end": "The big tail is up in the air after wagging hard against the stone.",
+     "act": "He is the happiest of all, so his big tail wags and thumps on the stone.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "BISCUIT"
+     ],
+     "same": 13,
+     "take": "on",
+     "near": "the dog and his big tail"
+    }
+   ],
+   "sound": {
+    "room": "the fountain",
+    "inside_of": "",
+    "heart": [
+     90,
+     90
+    ],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "water_pour",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "thud_soft",
+      "shot": 2,
+      "at": 0.2
+     },
+     {
+      "what": "thud_soft",
+      "shot": 2,
+      "at": 1.0
+     },
+     {
+      "what": "laugh_short",
+      "shot": 2,
+      "at": 1.8
+     }
+    ]
+   },
+   "question": "Would I tap for someone?",
+   "because": "BECAUSE a doubled heart is loud",
+   "carry": {
+    "kind": "figure",
+    "what": "young woman"
+   }
+  }
+ ],
+ "first_frame": "TAP IT / IT DOUBLES",
+ "thumb": {
+  "shot": 3,
+  "words": "",
+  "thing": "his head, twice its size, on a thin neck",
+  "crop": {
+   "x": 0.5,
+   "y": 0.335,
+   "w": 0.66
+  }
+ },
+ "other_sock": {
+  "shot": 10,
+  "where": "floating in the fountain behind the two"
+ }
+}

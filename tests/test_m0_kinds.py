@@ -87,7 +87,7 @@ def _step(kind, data): return {"steps": [{"type": "model_output", "content": [{"
 
 
 FAL_REPLY = {"png": {"images": [{"url": "https://v3.fal.media/files/a.png"}]}, "mp4": {"video": {"url": "https://v3.fal.media/files/a.mp4"}},
-             "wav": {"audio": {"url": "https://v3.fal.media/files/a.pcm"}, "timestamps": [{"word": "TEST", "start": 0.0, "end": 0.4}]}}
+             "wav": {"audio": {"url": "https://v3.fal.media/files/a.pcm"}, "timestamps": [{"characters": list("TEST"), "character_start_times_seconds": [0.0, 0.1, 0.2, 0.3], "character_end_times_seconds": [0.1, 0.2, 0.3, 0.4]}]}}
 ARGS = {"pic_google": dict(refs=(REF1, REF2)), "pic_plain": {}, "clip_heygen_768_5s": dict(start=START), "clip_h3max_768_3s": dict(start=START, refs=(REF1, REF2)),
         "clip_h3turbo_768_3s": dict(start=START), "clip_h3turbo_768_2s": dict(start=START), "clip_omni_720_3s": dict(start=START, refs=(REF1, REF2)),
         "voice_el_v4": dict(voice="Brian"), "voice_el_turbo": dict(voice="Brian"), "voice_google": dict(voice="Kore"), "music_1min": {}}
@@ -302,7 +302,7 @@ def test_r2_classes_fal(case, routes, state, monkeypatch):
     ("connect_timeout", _key_in(requests.exceptions.ConnectTimeout()), "failed"),
     ("read_timeout", _key_in(requests.exceptions.ReadTimeout()), "unsettled"),
     ("connection_dropped", _key_in(requests.exceptions.ConnectionError()), "unsettled"),
-    ("5xx", R(503, None), "unsettled"),
+    ("5xx", R(503, None), "failed"),          # MOVED 25 Dec 2026 (it was "unsettled", booked at the bound): Google bills no request it answers with a 4xx or a 5xx (its page Billing), and an outage booked as spent money ate the films' own stops
     ("2xx_unreadable", R(200, None), "unsettled"),
     ("2xx_without_a_file", R(200, {"steps": [{"type": "model_output", "content": [{"type": "text", "text": "no"}]}]}), "unsettled"),
     ("2xx_a_link_not_the_file", R(200, {"steps": [{"type": "model_output", "content": [{"type": "video", "uri": "https://x.googleapis.com/f"}]}]}), "unsettled"),

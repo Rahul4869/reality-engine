@@ -1,7 +1,7 @@
 """Animation director: places the animated (Kling) scenes of a long video at the retention cliffs and writes their motion prompts. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import base64, json, os, re
-from whatifs.core import S, log, FAKE, env, cost, scrub
+from whatifs.core import S, log, FAKE, env, cost, scrub, lost
 
 STYLE_LOCKS = {   # STYLE ONLY (materials, light, lens). Never hair, clothes, props or faces: those come from the canon (Characters.visual).
     "toybox_noir": ("Stylized 3D cartoon, premium stop-motion puppet look: felt and wool fabrics with visible fibers, soft clay skin with subtle "
@@ -134,8 +134,14 @@ def gemini_image(prompt, refs, path, ep, aspect="16:9"):
     mid = getattr(FORCED, "ids", {}).get("gem_image") or model("gem_image")          # v12 DRIFT step 16: a mechanical test forces the candidate
     if not mid: raise RuntimeError("no Google image model discovered")
     parts = [{"inline_data": {"mime_type": "image/png", "data": base64.b64encode(open(p, "rb").read()).decode()}} for p in refs[:4]] + [{"text": prompt}]
-    r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")},
+    from whatifs import governor as G
+    try:
+        with G.holding_usd(S("PRICE_GEM_IMAGE_USD", float), "image_ref", "google", ep):
+            r = requests.post(f"https://generativelanguage.googleapis.com/v1beta/models/{mid}:generateContent", headers={"x-goog-api-key": env("GEMINI_KEY")},
                       json={"contents": [{"parts": parts}], "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": {"aspectRatio": aspect}}}, timeout=180)
+    except requests.exceptions.RequestException as e:
+        if lost(e): cost("image_ref", "google", 1, S("PRICE_GEM_IMAGE_USD", float), ep, basis="unsettled")
+        raise
     if r.status_code >= 300: raise RuntimeError(f"Google image {r.status_code}: {r.text[:160]}")
     for c in r.json().get("candidates", []):
         for p in (c.get("content") or {}).get("parts", []):

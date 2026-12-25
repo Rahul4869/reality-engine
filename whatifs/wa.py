@@ -23,6 +23,8 @@ def _post(body, kind="reply", now=None):
     if wamid and _on(): _bill(body, kind)
     elif _on() and body.get("type") == "template":                    # U3Q-319 (R1-109, CR-4-2): Meta refused the one template - said on the dashboard (dash._health)
         _outbox("", "", kind, "refused_template"); log(f"WhatsApp: Meta refused the template ({kind}) - outside the 24-hour window WhatsApp is silent; the e-mail and the dashboard carry every alarm", "WARN")
+    elif _on() and (configured() or FAKE) and not wamid:              # 24 Dec 2026: any other message Meta refused (an account it blocked, error 131042) is a row too: said on the dashboard, counted by notify.alarm_retry
+        _outbox("", "", kind, "refused_send"); log(f"WhatsApp: Meta refused a {kind} message; the e-mail and the dashboard carry every alarm", "WARN")
     return wamid
 
 def _wire(body):
@@ -195,14 +197,18 @@ def open_template():
             "components": [{"type": "BODY", "text": OPEN_BODY, "example": {"body_text": [["Needs you", "2 decisions wait; the first closes at 18:30 (A goes out)."]]}},
                            {"type": "BUTTONS", "buttons": [{"type": "QUICK_REPLY", "text": "Open"}]}]}
 
-def send_open(label, line, payload, kind="reply", now=None):
-    """THE ONE TEMPLATE outside the 24-hour window: {{1}} = the label, {{2}} = one line (an alarm's whole text, cut at 700 characters); the quick reply
-    "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>, OPEN|alarms). His tap is a message of his: it opens the window, and the list comes as a reply."""
+def open_body(label, line, payload):
+    """What send_open sends: the one template, filled in."""
     from whatifs import notify as NT                                     # FINISHED BY FABLE (CA-7b, R1-55): the template's line never holds half an address
     # TOOLS PART B W1: one line (_one_line, never glued); its 700 cut stays R1-55's `whole` - an address whole or not there (test_a_groups_line_...)
     comps = [{"type": "body", "parameters": [{"type": "text", "text": _one_line(label)[:60]}, {"type": "text", "text": NT.whole(_one_line(line), 700) or "-"}]},
              {"type": "button", "sub_type": "quick_reply", "index": "0", "parameters": [{"type": "payload", "payload": str(payload)[:256]}]}]
-    return _post({"type": "template", "template": {"name": S("WA_OPEN_TEMPLATE"), "language": {"code": S("WA_TEMPLATE_LANG")}, "components": comps}}, kind=kind, now=now)
+    return {"type": "template", "template": {"name": S("WA_OPEN_TEMPLATE"), "language": {"code": S("WA_TEMPLATE_LANG")}, "components": comps}}
+
+def send_open(label, line, payload, kind="reply", now=None):
+    """THE ONE TEMPLATE outside the 24-hour window: {{1}} = the label, {{2}} = one line (an alarm's whole text, cut at 700 characters); the quick reply
+    "Open" carries `payload` (OPEN|morning, OPEN|needs, OPEN|alarm|<id>, OPEN|alarms). His tap is a message of his: it opens the window, and the list comes as a reply."""
+    return _post(open_body(label, line, payload), kind=kind, now=now)
 
 def _hhmm(ts):
     from whatifs import notify as NT                                     # TOOLS PART B W7: his India clock words ("Sat 12 Dec, 9:58 am"), never a bare "09:58"
@@ -212,15 +218,15 @@ def _decision(r):
     """A decision's list row: (CARD|<id>, its plain name, "<default> at <his time>") - India time; a hold waits for his tap. THIRD PR (Duet's F10):
     the time is always whole - a default too long for the row (LIST_DESC) is shortened at a word, with "...", never the time."""
     from whatifs import notify as NT
-    d = str(r.get("default_action") or "it waits for your tap"); at = _hhmm(r.get("expires_at"))
-    if NT.overdue(r): return (f"CARD|{r['id']}", NT.name(r.get("kind")), "Its time ended: " + d[:LIST_DESC - 16].rstrip(" ,;:-"))      # DASH1 L (4): never a past time as if it were ahead
-    if not at: return (f"CARD|{r['id']}", NT.name(r.get("kind")), d)
+    d = str(r.get("default_action") or "it waits for your tap"); at = _hhmm(NT.deadline(r))
+    if NT.overdue(r): return (f"CARD|{r['id']}", NT.headline(r), "Its time ended: " + d[:LIST_DESC - 16].rstrip(" ,;:-"))      # DASH1 L (4): never a past time as if it were ahead
+    if not at: return (f"CARD|{r['id']}", NT.headline(r), d)
     tail = f" at {at}"; room = LIST_DESC - len(tail)
     if len(d) > room:
         c = d[:room - 3]
         if d[room - 3:room - 2] != " ": c = c.rsplit(" ", 1)[0]
         d = c.rstrip(" ,;:-") + "..."
-    return (f"CARD|{r['id']}", NT.name(r.get("kind")), d + tail)
+    return (f"CARD|{r['id']}", NT.headline(r), d + tail)
 
 def _decisions():
     from whatifs import notify as NT
@@ -260,14 +266,14 @@ def _push_alarm(row, now):
 def _alarm_list(rows):
     """Alarms as list rows: each opens its own card, with its buttons (WhatsApp takes ten)."""
     from whatifs import notify as NT
-    return [(f"CARD|{r['id']}", NT.name(r.get("kind")), "") for r in rows[:10]]
+    return [(f"CARD|{r['id']}", NT.headline(r), "") for r in rows[:10]]
 
 def _push_alarms(rows, now):
     """DESK Q1 (22 Dec 2026; his items 570, 638): several alarms as ONE message - how many, then each by its name and its first sentence. Inside the window a
     list (a row opens its card); outside it the template, whose "Open" brings the same list. Like `_push_alarm` it reads no quiet hours, no cap and no lever."""
     from whatifs import notify as NT
     shown = rows[:10]; room = 600 // len(shown) - 30
-    said = [f"{NT.name(r.get('kind'))}: {(NT.phone_lines(r.get('text'), 1, room)[0] or ['-'])[0]}" for r in shown]
+    said = [f"{NT.headline(r)}: {(NT.phone_lines(r.get('text'), 1, room)[0] or ['-'])[0]}" for r in shown]
     text = f"{len(rows)} alarms: " + " ".join(f"{i}. {s}" for i, s in enumerate(said, start=1)) + (f" And {len(rows) - 10} more on the dashboard." if len(rows) > 10 else "")
     if in_window(now): return send_list(text, "Open", _alarm_list(rows), kind="alarm", now=now)
     return send_open(OPEN_LABELS["alarm"], text, "OPEN|alarms", kind="alarm", now=now)
@@ -284,7 +290,7 @@ def _push_list(kind, now, text):
         more = len(rows) - 10
         line = f"Needs you: {len(rows)} decision{'s' if len(rows) != 1 else ''}." + (f" And {more} more on the dashboard." if more > 0 else "")
         if in_window(now): return send_list(line, "Open", [_decision(r) for r in rows[:10]], kind="needs", now=now)
-        first = next((r for r in rows if not NT.overdue(r)), {})      # DASH1 L (4): "the first closes on" names a time still ahead
+        first = next((r for r in rows if not NT.overdue(r) and (NT.deadline(r) or not r.get("expires_at"))), {})      # DASH1 L (4): "the first closes on" names a time still ahead
         head = line + (f" The first closes on {_hhmm(first.get('expires_at'))}: {first.get('default_action')}." if first.get("expires_at") and first.get("default_action") else "")
         return send_open(OPEN_LABELS["needs"], head, "OPEN|needs", kind="needs", now=now)
     if in_window(now): return send_list(text or OPEN_LABELS["morning"], "Open", _menu_rows(), kind="morning", now=now)
@@ -355,8 +361,8 @@ def send_card(aid):
         from whatifs import dash as DS
         row = next((r for r in DS.low_rows() if r["id"] == aid), None)
     if not row: send_text("That message is no longer open."); return "(no such row)"
-    btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(row.get("expires_at"))
-    from whatifs import notify as NT                                     # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
+    from whatifs import notify as NT
+    btns = json.loads(row.get("buttons") or "[]"); at = _hhmm(NT.deadline(row))      # JOB 4 (a): on his phone a headline, three lines at most (what his silence does the last), his answers
     late = row.get("status") in ("OPEN", "QUEUED") and NT.overdue(row)      # DASH1 L (4): past its deadline - what happens in words, and no live tap
     tail = NT.overdue_words(row) if late else f"If you do nothing: {row['default_action']}" + (f" (from {at})" if at else "") + "." if row.get("default_action") else ""
     shut = late and NT.tap_gone(row)                                      # REST W3: a protective row keeps its taps while open

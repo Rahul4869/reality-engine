@@ -3,11 +3,12 @@ from __future__ import annotations
 import base64, io, json, re, time, wave, datetime as dt
 import numpy as np
 import requests
-from whatifs.core import S, env, log, cost, FAKE, scrub, now_utc, iso, store, safe_append
+from whatifs.core import S, env, log, cost, FAKE, scrub, now_utc, iso, store, safe_append, lost
 
 SR = 24000
 GEM = "https://generativelanguage.googleapis.com/v1beta/"
 TOK_PER_SEC = 25.0
+SLOWEST_WPS = 2.0      # words a second of the slowest reading: what a lost answer is booked at
 _last_req = [0.0]
 
 class TTSFailed(RuntimeError):
@@ -326,17 +327,21 @@ def _in_estimate(turns):
     return int(sum(len(str(t[1] or "")) + len(str(t[2] or "")) for t in turns) / 4 + 30)
 
 def synth(turns, voices, episode=None, model=None):
-    """One request -> (audio array, seconds). Retries 429/5xx with back-off. Cost logged per request (at the prices of the model that spoke)."""
+    """One request -> (audio array, seconds). Retries 429/5xx with back-off. Cost logged per request (at the prices of the model that spoke); one whose
+    answer was lost is booked with the sound it may have made, and never sent again (core.lost)."""
     body = _body(turns, voices, model); last = None; mid = body["model"]
     for a in range(max(1, S("TTS_MAX_RETRIES", int))):
         _pace()
         try:
             if FAKE: j = _fake_reply(body)
             else:
-                try: r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
-                except requests.exceptions.ReadTimeout:                     # PATCH1 A2 (M5): the request was sent - its input side is on record (units 0), then the retry loop goes on
-                    in_e = _in_estimate(turns)
-                    cost("gemini_tts", "google", 0, in_e * price_in(mid) / 1e6, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); raise
+                from whatifs import governor as G
+                in_e = _in_estimate(turns); sec = sum(len(str(t[1] or "").split()) for t in turns) / SLOWEST_WPS; dear = (in_e * price_in(mid) + sec * TOK_PER_SEC * price_out(mid)) / 1e6      # the most it can cost
+                try:
+                    with G.holding_usd(dear): r = requests.post(GEM + "interactions", headers={"x-goog-api-key": env("GEMINI_KEY"), "content-type": "application/json"}, json=body, timeout=300)
+                except requests.exceptions.RequestException as e:           # PATCH1 A2 (M5): the request was sent - it is on record (units 0)
+                    if not lost(e): raise
+                    cost("gemini_tts", "google", 0, dear, episode, in_tok=in_e, out_tok=0, basis="timeout_unread"); last = e; break
                 if r.status_code in (429, 500, 502, 503, 504):
                     ra = r.headers.get("Retry-After"); wait = float(ra) if ra and ra.replace(".", "", 1).isdigit() else 8 * (2 ** a)
                     last = RuntimeError(f"Gemini TTS {r.status_code}: {r.text[:200]}"); log(f"TTS busy ({r.status_code}), waiting {wait:.0f}s (try {a + 1})", "WARN", episode)

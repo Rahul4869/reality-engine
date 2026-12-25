@@ -42,7 +42,7 @@ def test_15_the_bridge_keeps_all_twelve_while_it_covers_the_gap(month):
 def test_16_a_held_build_keeps_its_one_merge_card(setting, monkeypatch):
     setting("AUTO_MERGE_TWEAKS_ON", "TRUE"); merged = []
     aid = BD.build_ready("71", "tweak")
-    monkeypatch.setattr(BD, "pr_files", lambda n: [{"filename": "whatifs/dash.py"}, {"filename": "whatifs/builds.py"}])
+    monkeypatch.setattr(BD, "pr_files", lambda n: [{"filename": "whatifs/charts.py"}, {"filename": "whatifs/builds.py"}])
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="": merged.append(n) or (True, f"merged #{n}"))
     st = core.store(); row = next(r for r in st.rows("Owner_Actions") if r["id"] == aid)
     assert row["default_action"] == "auto-merge after 24 h green"

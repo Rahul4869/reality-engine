@@ -618,7 +618,14 @@ def fake_reply(key, prompt):
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
     if key == "story_writer": return _fake_story()
+    if key == "story_director": return json.dumps({"movement": "offline", "beats": json.loads(re.search(r"^THE STORY:\n(\{.*\})$", prompt, re.M).group(1))["beats"]})      # the film as it was written
     if key == "story_retell": return "A young man lies to his grandmother on the telephone. Her tea turns green with each lie. She is angry. He comes home and tells her the truth. I did not understand why there were two cups."
+    if key == "story_second": return json.dumps({"lines": [{"n": 3, "say": "You say it."}]})
+    if key == "story_view": return json.dumps({k: "yes" for k in ("happened", "wanted", "changed", "cost")})
+    if key == "story_odd": return json.dumps({"same": "yes"})
+    if key == "story_idea": return json.dumps({"known": "yes", "wait": "yes", "why": ""})
+    if key == "story_draw": return json.dumps({"shots": []})
+    if key == "story_words": return json.dumps({"picks": [{"n": 3, "pick": "A", "why": "offline"}]})
     if key == "story_judge": return json.dumps({"leave": [], "same_question": [], "nowhere": [], "told_before": "", "cheap": "", "unsafe": "", "best": 5, "opening": 4, "opening_why": "his lie is already in her cup", "one_change": ""})
     if key == "owner_desk": return _fake_desk(prompt)
     if key == "premortem": return json.dumps({"risks": [{"risk": "the Shorts views that count fall under the Partner Programme line", "dept": "D1", "likelihood": 3, "damage": 5, "warning": "shorts_engaged_90d", "threshold": 1000,
@@ -829,7 +836,8 @@ def fake_reply(key, prompt):
         if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "Name the four corners of the largest flat" in prompt: return json.dumps({"ground": [[80, 950], [920, 950], [600, 500], [400, 500]]})      # row 20 (23 Dec 2026): the look at a drawn moment's ground offline
         if "pictures made for ONE short vertical video" in prompt: return json.dumps({"answers": {k: "yes" for k in re.findall(r"^(\w+) - ", prompt, re.M)}, "remake": []})      # STAGE 1B J4/J5: the look over all of a Short's pictures offline - one set unless a test drives it
-        if "You look for faults in one " in prompt: return json.dumps({"count": "all is whole", "faults": [], "appeal": 7, "draw": ""})      # the story road (whatifs/storypics.py): the look at one picture or clip offline
+        if "You look for faults in one " in prompt: return json.dumps({"count": "all is whole", "faults": [], "appeal": 7, "draw": "", **({"cover": {"sees": "the one thing", "clear": "yes", "huge": "yes", "whole": "yes", "word": m[1] if (m := re.search(r"one too; (.+?) should stand there", prompt)) else "", "box": [0.1, 0.1, 0.9, 0.9], "draw": ""}} if "is the COVER of this film" in prompt else {})})      # the story road (whatifs/storypics.py): the look at one picture or clip offline
+        if "a rough sketch of a short film" in prompt: return json.dumps({"moved": "somebody walks", "cause": "he wanted it", "wanted": "he wants to be liked", "changed": "she likes him", "cost": "his pride"})      # the ugly film offline (storyugly)
         if "are tries of ONE person of an animated story" in prompt: return json.dumps({"best": 1})
         n = int(re.search(r"FRAMES: (\d+)", prompt).group(1)) if re.search(r"FRAMES: (\d+)", prompt) else 3
         return json.dumps({"frames": [{"i": i, "match": 9, "artifact": False, "note": ""} for i in range(n)]})

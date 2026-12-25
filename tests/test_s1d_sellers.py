@@ -99,3 +99,17 @@ def test_seconds_match_the_request_bodies():
         assert float(re.fullmatch(r"(\d+(?:\.\d+)?)s?", str(asked)).group(1)) == float(SL.SECONDS[kind]), (kind, asked, SL.SECONDS[kind])
         assert SL.item(kind) == "hero_clip" and SL.units(kind) == SL.SECONDS[kind]
     assert SL.item("pic_google") == SL.item("pic_plain") == "image" and SL.units("pic_plain") == 1
+
+# ------------------------------------------------------------------ 24 Dec: what is paid and cannot be written to the disk was called "nothing billed" and bought again
+@pytest.mark.parametrize("times", [1, 9], ids=["once", "always"])
+def test_a_paid_file_that_cannot_be_written_is_never_bought_again(monkeypatch, tmp_path, times):
+    import builtins
+    sent = _paid_road(monkeypatch, _answer("paid", usd=0.0412, data=_png())); out = str(tmp_path / "f0.png"); left = [times]
+    def op(path, *a, **k):
+        if str(path) == out and left[0]: left[0] -= 1; raise OSError("no space left")
+        return builtins.open(path, *a, **k)
+    monkeypatch.setattr(SL, "open", op, raising=False)
+    if times == 1: assert SL.buy("pic_google", "a road", "SHW", out) == out and builtins.open(out, "rb").read() == _png()
+    else:
+        with pytest.raises(SL.Unsettled, match="paid"): SL.buy("pic_google", "a road", "SHW", out)      # storypics takes Unsettled as "never ask this one again"
+    assert len(sent) == 1 and len(_rows("SHW")) == 1

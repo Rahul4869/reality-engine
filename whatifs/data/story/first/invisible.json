@@ -5,43 +5,55 @@
  "other_title": "What If You Woke Up Invisible?",
  "moment": "I could go anywhere and take anything; and would she notice me, if nobody could see me?",
  "well": "LOVE",
- "power": "nobody can see him, all but his one orange sock",
- "rule": "He himself is not seen, not even in a mirror; what lies on him or sticks to him is: foam, pigeons, water, rain, and the one sock he forgot to take off.",
+ "power": "Nobody can see him nor anything he wore when it happened, all but the one orange sock he pulled on afterwards.",
+ "rule": "His clothes are gone with him; the sock alone is seen, and he has not noticed it. What lands on him or sticks to him is seen too: a hat, pigeons, water, rain.",
  "sign": "the one orange sock, and what sticks to him",
- "why_twice": "The first line comes back as the last with one word changed, and one goes back for the sock that looked like decoration.",
+ "why_twice": "The girl he never dared speak to had been drawing his sock for months: she knew him before he vanished.",
  "never": "",
  "one_question": {
-  "question": "Will the girl he never dared say hello to notice him, whom nobody can see?",
-  "asked": 3,
-  "answered": 14
+  "question": "Will he ever say hello to her?",
+  "asked": 1,
+  "answered": 8
  },
  "mood": {
-  "main": "PLAYFUL",
-  "second": "",
-  "turn_beat": 0,
+  "main": "MYSTERY",
+  "second": "TENDER",
+  "turn_beat": 6,
   "back_beat": 0
  },
  "plant": {
-  "what": "the one orange sock",
-  "first": "it stands on the bathroom tiles, unmentioned",
-  "pays": 13
+  "what": "the orange sock",
+  "first": "it lies on the floor of the bus in the first picture, unmentioned",
+  "pays": 9
  },
+ "core": {
+  "want": "One word to the girl who sits beside him every day.",
+  "choice": "Caught in the rain he could run, and says hello.",
+  "cost": "He can never again be nobody; she knows he is there.",
+  "ending": "She shuts her umbrella to see him; her sketchbook falls open, and every page is his orange sock."
+ },
+ "built": "rule",
  "topic_words": [
   "invisible",
-  "nobody"
+  "sock"
  ],
  "send_to": "a young man to his best friend: you would have forgotten the sock too",
+ "ask_line": {
+  "beat": 6,
+  "say": "Subscribe, or the sock goes too.",
+  "tone": "amused"
+ },
  "own_question": "What would be your one orange sock?",
  "openings": [
   {
-   "say": "You brush your teeth. Nobody's in the mirror.",
+   "say": "You're invisible. Clothes and all. Except one sock you missed.",
    "screen": "",
-   "picture": "A sunny white bathroom in the morning. In the middle, large and near: a red toothbrush floats in the air by itself, before a big grin made only of white tooth foam that hangs in the air above the washbasin. In the round mirror behind it only the empty room is seen. Nobody is there. On the tiles below stands one thick bright ORANGE knitted sock."
+   "picture": "The morning bus seen along the seats: a window seat that looks empty, a thick ORANGE sock on the floor before it, a yellow butterfly sitting on nothing at shoulder height. Large beside it the young woman, sketchbook on her knees, has just sat down, eyes on the butterfly."
   },
   {
-   "say": "Nobody is wearing this sock.",
+   "say": "You're invisible. Clothes and all. Except one sock you missed.",
    "screen": "",
-   "picture": "A sunny white bathroom in the morning, seen from the floor. Very large and near in the middle: one thick bright ORANGE knitted sock stands on the tiles as if a foot were in it, and nothing is above it. High behind it a red toothbrush floats by itself before a round, empty mirror. Nobody is there."
+   "picture": "Seen from the floor of the morning bus: very large and near in the middle one thick bright ORANGE knitted sock stands before an empty window seat as if a foot were in it. High beside it a yellow butterfly sits on nothing, and the young woman with her sketchbook looks at it. Nobody else is there."
   }
  ],
  "figures": [
@@ -66,58 +78,83 @@
  ],
  "places": [
   {
-   "id": "BATHROOM",
-   "words": "a small white bathroom in warm morning sun, a white washbasin, a round mirror in a wooden frame, a window, cream tiles"
-  },
-  {
-   "id": "HALL",
-   "words": "a bright hall with pale floor tiles and cream walls, a brown wooden front door wide open to the sunny street"
-  },
-  {
-   "id": "STREET",
-   "words": "a friendly old city street in warm morning sun, pale stone houses, green trees"
-  },
-  {
    "id": "BUS",
    "words": "the inside of a clean city bus, red seats, yellow poles, warm morning sun through large windows"
   },
   {
    "id": "PARK",
-   "words": "a small green park with a pond, one brown wooden bench, a pale gravel path, round trees, warm sun"
+   "words": "a small green park with a pond, one brown wooden bench, a willow behind it, a pale gravel path, warm sun"
+  },
+  {
+   "id": "POND",
+   "words": "the edge of a park pond, clear shallow water, a willow on the shore, warm sun"
+  },
+  {
+   "id": "PATH",
+   "words": "a wide pale park path between round trees, sun and soft rain together, wet stones"
   }
  ],
  "seeds": [
   {
-   "what": "the umbrella",
-   "first_beat": 10,
-   "matters_beat": 11
+   "what": "far thunder",
+   "first_beat": 4,
+   "matters_beat": 5
+  },
+  {
+   "what": "sketchbook",
+   "first_beat": 1,
+   "matters_beat": 9
   }
  ],
  "beats": [
   {
-   "feeling": "puzzled",
-   "place": "BATHROOM",
-   "figures": [],
+   "feeling": "shy",
+   "place": "BUS",
+   "figures": [
+    "MAYA"
+   ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "calm",
-     "say": "You brush your teeth. Nobody's in the mirror."
+     "tone": "amused",
+     "say": "You're invisible. Clothes and all. Except one sock you missed."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "warm",
+     "say": "You never said hello to her.",
+     "shot": 2
     }
    ],
    "shots": [
     {
      "seconds": 2.9,
-     "start": "A sunny white bathroom in the morning. In the middle, large and near: a red toothbrush floats in the air by itself, before a big grin made only of white tooth foam that hangs in the air above the washbasin. In the round mirror behind it only the empty room is seen. Nobody is there. On the tiles below stands one thick bright ORANGE knitted sock.",
-     "end": "The foam grin has grown wider, the toothbrush is at its other corner, the mirror is still empty.",
-     "act": "The red toothbrush scrubs quickly to and fro along the foam grin, all by itself, and foam flies off it.",
-     "camera": "close, from the front, a slow push in",
+     "start": "The morning bus seen along the seats: a window seat that looks empty, a thick ORANGE sock on the floor before it, a yellow butterfly sitting on nothing at shoulder height. Large beside it the young woman, sketchbook on her knees, has just sat down, eyes on the butterfly.",
+     "end": "She sits close beside the empty seat, the sock has drawn back under it and the butterfly's wings are spread.",
+     "act": "Because she sits down beside him, the sock pulls back shyly under the seat and the butterfly fans its wings.",
+     "camera": "from the side, near",
      "hero": true,
-     "figures": []
+     "figures": [
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 2.5,
+     "start": "Closer on the young woman's face and the yellow butterfly that sits on nothing beside her.",
+     "end": "A big round shadow has fallen over the empty seat, the butterfly has fled and the young woman looks up.",
+     "act": "Unseen, he crosses his legs to look at ease, so the ORANGE sock lifts and swings; then a big shadow falls over his seat and the butterfly flies off.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "her face and the butterfly"
     }
    ],
    "sound": {
-    "room": "bathroom",
+    "room": "the bus",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -126,23 +163,23 @@
     "silence": 0,
     "hits": [
      {
-      "what": "brushing",
+      "what": "chair_creak",
       "shot": 1,
-      "at": 0.0
+      "at": 0.5
      },
      {
-      "what": "brushing",
+      "what": "breath_in",
       "shot": 1,
-      "at": 1.5
+      "at": 1.6
      },
      {
-      "what": "tap_drip",
-      "shot": 1,
-      "at": 2.3
+      "what": "wing_flap",
+      "shot": 2,
+      "at": 1.8
      }
     ]
    },
-   "question": "Where is he?",
+   "question": "Whose shadow is that?",
    "because": "",
    "carry": {
     "kind": "",
@@ -150,186 +187,61 @@
    }
   },
   {
-   "feeling": "cheeky",
-   "place": "HALL",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "You're invisible. All but one sock."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.2,
-     "start": "Very large and near, seen from low down: one thick bright ORANGE knitted sock stands on its toes in the middle of a sunny hall of pale tiles, empty, as if a foot were in it. Behind it the front door is wide open to a street with green trees in morning sun. Nobody is there.",
-     "end": "The orange sock has hopped to the doorstep, its toe in the sun outside.",
-     "act": "The empty orange sock hops over the tiles to the open door, all by itself, twice, and lands on its toes.",
-     "camera": "low, near the floor, follows the sock",
-     "hero": false,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "sock_steps",
-      "shot": 1,
-      "at": 0.3
-     },
-     {
-      "what": "sock_steps",
-      "shot": 1,
-      "at": 1.2
-     }
-    ]
-   },
-   "question": "What does one do with that?",
-   "because": "BECAUSE nobody can see him, he walks out as he is",
-   "carry": {
-    "kind": "object",
-    "what": "the orange sock"
-   }
-  },
-  {
-   "feeling": "longing",
-   "place": "STREET",
-   "figures": [
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "Today you can sit beside the girl you never dared say hello to."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "First, the bus. Socks ride free.",
-     "shot": 3
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.5,
-     "start": "Very large and near in a sunny street in the morning: the empty orange sock stands on its toes on the pavement, and above it there is only air. In that empty air hangs one big soft white thought bubble, and inside the bubble, small and whole, the young woman sits on a brown wooden park bench with a small sketchbook on her knees.",
-     "end": "The thought bubble is larger and fills the upper half of the picture, and in it the young woman looks up and smiles.",
-     "act": "The thought bubble swells softly in the air above the orange sock, the sock rocks on its toes, and in the bubble the young woman looks up and smiles.",
-     "camera": "close, from the front, a slow push in",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ]
-    },
-    {
-     "seconds": 2.1,
-     "start": "Seen from the front, large and near: a bare young tree in a sunny park, its trunk as thin as a broomstick. Bolt upright right behind it, squeezed as thin as he can be, stands the young man, and most of him sticks out on both sides: the thin trunk hides only his nose. One enormous round frightened eye looks out on each side of it, his cheeks are full of held breath, his ears are bright red, and his orange sock is seen in the grass. On the right, behind him on the path, the young woman walks away with a small sketchbook in her hand, a little smile on her face.",
-     "end": "The young woman is nearly out of the picture on the right, his eyes have followed her, and his face is redder.",
-     "act": "The young woman walks on to the right; behind the thin trunk only the young man's eyes follow her, and his cheeks swell a little more.",
-     "camera": "from the front, near, whole figure",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "MAYA"
-     ],
-     "place": "PARK"
-    },
-    {
-     "seconds": 2.2,
-     "start": "Very large and near: the open door of a red city bus in morning sun, and on its lowest step stands the empty orange sock on its toes. High behind it the driver at his wheel looks down at the sock with round eyes.",
-     "end": "The sock stands on the top step, the driver's mouth is open.",
-     "act": "The orange sock hops up the steps of the bus, one after the other, all by itself.",
-     "camera": "low, from the front, tilts up the steps",
-     "hero": false,
-     "figures": [],
-     "crowd": "the driver at his wheel"
-    }
-   ],
-   "sound": {
-    "room": "street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "sock_steps",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "busdoor",
-      "shot": 3,
-      "at": 0.1
-     },
-     {
-      "what": "sock_steps",
-      "shot": 3,
-      "at": 1.0
-     }
-    ]
-   },
-   "question": "Will he get to her?",
-   "because": "BECAUSE nobody can see him, he dares today what he never dared",
-   "carry": {
-    "kind": "object",
-    "what": "the orange sock"
-   }
-  },
-  {
-   "feeling": "caught",
+   "feeling": "squashed",
    "place": "BUS",
    "figures": [
-    "LADY"
+    "LADY",
+    "MAYA"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "A lady sits down on you. Then jumps."
+     "say": "Then a lady sits down on you."
+    },
+    {
+     "who": "YOU",
+     "tone": "stiff",
+     "say": "Sorry!"
     },
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "You say sorry. Now the whole bus is yours.",
+     "tone": "quick",
+     "say": "She runs. Her hat stays. On your head.",
      "shot": 2
     }
    ],
    "shots": [
     {
      "seconds": 3.0,
-     "start": "The stern old lady sits in the best seat of a sunny bus and hovers a full hand's breadth ABOVE the cushion, on nothing at all, stiff, her eyes wide. Under her, in front of the seat, stands the empty orange sock on the floor.",
-     "end": "She is high in the air above the seat, arms and legs flung out, her mouth a small round O, and her cherry hat hangs in the air above her head.",
-     "act": "She lets herself down on the seat, stops short in the air as if she sat on somebody's knees, then shoots straight up off it, and her cherry hat flies higher than she does.",
+     "start": "A sunny bus: large in the middle the stern old lady in her cherry hat hovers one hand above the seat, sitting on nothing, eyes wide; right under her, close below her shoes, the empty ORANGE sock stands upright on the floor; at the left edge the young woman turns her head.",
+     "end": "The lady is high above the seat, arms flung out, mouth a round O, and her cherry hat flies higher than her head.",
+     "act": "She lets herself down, stops short in the air on a lap she cannot see, and the empty seat says sorry; so she shoots up off it and her hat flies higher than she does.",
      "camera": "from the front, near, whole figure",
-     "hero": true,
+     "hero": false,
      "figures": [
-      "LADY"
-     ]
+      "LADY",
+      "MAYA"
+     ],
+     "like": 1
     },
     {
-     "seconds": 3.0,
-     "start": "A bus with all its seats empty and its doors open, morning sun through the windows. Large and near in the middle, on the front seat: the empty orange sock, alone. On the floor before it lies a dark-green hat with three red cherries.",
-     "end": "The orange sock is close, comfortable against the back of the seat, the bus behind it still empty.",
-     "act": "The cherry hat on the floor rocks once more and lies still; the orange sock leans back in its seat.",
-     "camera": "from the front, a slow push in to the sock",
+     "seconds": 2.6,
+     "start": "Closer: the dark-green cherry hat in the air over the empty seat, the young woman beside it.",
+     "end": "The hat sits at the height of a head, on nothing, and the young woman's eyes have gone from the hat down to the ORANGE sock.",
+     "act": "The lady runs, so her hat falls and stops in the air at the height of a head, where somebody breathes out; the young woman looks at the hat, then slowly down at the sock.",
+     "camera": "close, from the front",
      "hero": false,
-     "figures": []
+     "figures": [
+      "MAYA"
+     ],
+     "same": 3,
+     "take": "on",
+     "near": "the hat in the air"
     }
    ],
    "sound": {
-    "room": "bus",
+    "room": "the bus",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -338,96 +250,41 @@
     "silence": 0,
     "hits": [
      {
-      "what": "shriek",
+      "what": "grunt",
       "shot": 1,
-      "at": 1.5
+      "at": 1.0
      },
      {
-      "what": "panic",
-      "shot": 2,
-      "at": 0.0
+      "what": "shriek",
+      "shot": 1,
+      "at": 2.4
      },
      {
       "what": "run_off",
       "shot": 2,
       "at": 0.1
-     }
-    ]
-   },
-   "question": "Will he ever sit beside anybody who stays?",
-   "because": "BECAUSE nobody sees that the seat is taken",
-   "carry": {
-    "kind": "object",
-    "what": "the orange sock"
-   }
-  },
-  {
-   "feeling": "silly",
-   "place": "PARK",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "smile",
-     "say": "You wait on her bench."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "smile",
-     "say": "Six pigeons think you're a statue.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 1.7,
-     "start": "A park bench by a pond in the sun, a big willow behind it, seen from the front. On the gravel before the bench stands the empty orange sock. ONE grey pigeon, large and near in the middle, stands in the air above the bench, on nothing, where a shoulder would be, clear air all round it.",
-     "end": "The one pigeon has folded its wings and holds its head on one side.",
-     "act": "The one grey pigeon lands in the air above the bench, on nothing, folds its wings and tilts its head; the sock does not move.",
-     "camera": "from the front, still",
-     "hero": false,
-     "figures": []
-    },
-    {
-     "seconds": 2.3,
-     "start": "A park bench by a pond in the sun, a big willow behind it. Large and near in the middle: six grey pigeons stand in the air above the bench, on nothing, with clear air under every one of them, in the shape of two shoulders and a head. Below them, on the gravel before the bench, stands the empty orange sock.",
-     "end": "All six stand quite still in the air, in the shape of a sitting man, and the top one has tilted its head.",
-     "act": "The six pigeons shuffle a little on nothing and nod, then all of them stand still.",
-     "camera": "from the front, a slow push in",
-     "hero": false,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "park",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "wing_flap",
-      "shot": 1,
-      "at": 0.2
      },
      {
-      "what": "pigeons",
+      "what": "thud_soft",
       "shot": 2,
-      "at": 0.1
+      "at": 1.0
+     },
+     {
+      "what": "breath_out",
+      "shot": 2,
+      "at": 1.6
      }
     ]
    },
-   "question": "Will she come?",
-   "because": "BECAUSE the bus brought him to her bench, he sits down there and waits",
+   "question": "Has she seen the sock?",
+   "because": "BECAUSE the seat only looked empty",
    "carry": {
-    "kind": "object",
-    "what": "the orange sock"
+    "kind": "figure",
+    "what": "young woman"
    }
   },
   {
-   "feeling": "shy",
+   "feeling": "hunted",
    "place": "PARK",
    "figures": [
     "MAYA"
@@ -435,25 +292,44 @@
    "lines": [
     {
      "who": "NARRATOR",
+     "tone": "amused",
+     "say": "You hide. Pigeons find the hat. So does she."
+    },
+    {
+     "who": "NARRATOR",
      "tone": "soft",
-     "say": "She sits down. And draws the statue."
+     "say": "She draws the man who isn't there.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.6,
-     "start": "Seen from behind: the young woman sits at the far end of a park bench by a pond in the sun, a small open sketchbook on her knees, a big willow on the shore. At the near end of the bench six grey pigeons stand in the air above the seat, on nothing, in the shape of two shoulders and a head, and she looks at them.",
-     "end": "The pigeons are gone, the near end of the bench is empty air, and she looks after them.",
-     "act": "She draws into her small sketchbook and looks up at the pigeons, and at the very end all the pigeons burst up at once and away.",
-     "camera": "from behind, near",
+     "seconds": 3.0,
+     "start": "A bench by a pond, a willow behind. At one end the cherry hat hangs in the air; a few pigeons stand on nothing where shoulders would be, one on the hat; an ORANGE sock on the gravel. The young woman sits at the other end and draws them.",
+     "end": "The pigeons have shuffled closer to the hat and one bends to peck at a cherry.",
+     "act": "They come for the cherries, so the pigeons shuffle and peck on nothing while she draws with her pencil.",
+     "camera": "from the front, near",
      "hero": false,
      "figures": [
       "MAYA"
      ]
+    },
+    {
+     "seconds": 2.6,
+     "start": "The same bench by the pond, the hat in the air, the pigeons on nothing and the young woman drawing at the far end.",
+     "end": "All the pigeons have burst up with the hat and her sketchbook is blown out of her hands towards the pond.",
+     "act": "A gust comes, so the pigeons burst up with the hat and the wind takes the sketchbook from her two hands.",
+     "camera": "from the front, whole picture",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 5,
+     "take": "on"
     }
    ],
    "sound": {
-    "room": "park",
+    "room": "the park",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -462,27 +338,42 @@
     "silence": 0,
     "hits": [
      {
-      "what": "pencil",
+      "what": "pigeons",
       "shot": 1,
-      "at": 0.5
+      "at": 0.8
+     },
+     {
+      "what": "paper",
+      "shot": 2,
+      "at": 0.2
      },
      {
       "what": "wings",
-      "shot": 1,
+      "shot": 2,
+      "at": 1.5
+     },
+     {
+      "what": "gasp",
+      "shot": 2,
+      "at": 2.0
+     },
+     {
+      "what": "splash",
+      "shot": 2,
       "at": 2.5
      }
     ]
    },
-   "question": "What does she see in him?",
-   "because": "BECAUSE she takes him for a statue, she sits down beside him and draws it",
+   "question": "Will he give himself away for her book?",
+   "because": "BECAUSE a hat without a head is easy to follow",
    "carry": {
-    "kind": "figure",
-    "what": "the pigeons"
+    "kind": "object",
+    "what": "cherry hat"
    }
   },
   {
    "feeling": "brave",
-   "place": "PARK",
+   "place": "POND",
    "figures": [
     "MAYA"
    ],
@@ -490,39 +381,49 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Wind! Her drawing's in the pond. In you go."
+     "say": "In you go."
     },
     {
      "who": "MAYA",
      "tone": "surprised",
-     "say": "...Thank you?",
+     "say": "...Thank you?"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "But water sticks. Now you have legs.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.1,
-     "start": "A pond in a park in the sun, a willow on its shore, seen from near the water. In the middle floats one small sheet of drawing paper, no larger than a page of a pocket sketchbook, and on it, in pencil, a sitting man made of pigeons, and a large V of ripples runs towards it through the pond, as if somebody waded there. Nobody is there.",
-     "end": "The V of ripples has reached the sheet, and one corner of the paper is lifted.",
-     "act": "The ripples run through the water towards the sheet, and its corner lifts by itself.",
-     "camera": "low over the water, a slow push along the ripples",
-     "hero": false,
-     "figures": []
-    },
-    {
-     "seconds": 1.8,
-     "start": "Seen from behind, from head to boots: the young woman stands at the edge of the pond and holds out her open right hand. Before her a small dripping sheet of drawing paper, a sitting man made of pigeons drawn on it in pencil, hangs in the air by itself. A thin edge of bright orange knit shows above her left boot.",
-     "end": "The sheet lies in her hand, she has turned her head and looks for somebody who is not there.",
-     "act": "The small dripping sheet comes to her through the air and lays itself into her hand, and she looks round for who gave it.",
+     "seconds": 2.4,
+     "start": "The edge of the pond: the young woman, seen from behind, holds out one hand; before it her dripping sketchbook hangs in the air; in the shallows stand two legs of clear water, one in the thick ORANGE sock.",
+     "end": "The sketchbook lies in her hand and water runs from it onto the path.",
+     "act": "He has waded in for it, so the sketchbook floats through the air into her open hand, dripping.",
      "camera": "from behind her shoulder, near",
      "hero": false,
      "figures": [
       "MAYA"
      ]
+    },
+    {
+     "seconds": 2.4,
+     "start": "Closer on two legs of clear water standing in the shallows, the left one in the thick ORANGE sock, and the young woman's hand with the wet sketchbook held still before them.",
+     "end": "The water has run down the legs, and on the pond round them the first raindrops make rings.",
+     "act": "Water sticks to him, so his legs can be seen; it thunders far off, and the first raindrops fall into the pond round them.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 7,
+     "take": "picture",
+     "near": "the water legs"
     }
    ],
    "sound": {
-    "room": "wind in leaves",
+    "room": "the park",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -536,134 +437,55 @@
       "at": 0.1
      },
      {
-      "what": "wade",
-      "shot": 1,
-      "at": 1.5
-     },
-     {
       "what": "paper_drip",
-      "shot": 2,
-      "at": 0.2
-     }
-    ]
-   },
-   "question": "Whom does she thank?",
-   "because": "BECAUSE it is his own portrait, he goes into the water for it",
-   "carry": {
-    "kind": "figure",
-    "what": "the young woman"
-   }
-  },
-  {
-   "feeling": "uneasy",
-   "place": "PARK",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "But water sticks. Now you have legs."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.8,
-     "start": "On a park path in the sun, large and near: two human legs made only of clear shining water stand there up to the knee, and above the knees there is nothing but air. The left one stands in the wet orange sock. Drops fall from them on the path.",
-     "end": "The water has run down a little, a puddle lies round the orange sock.",
-     "act": "The legs of clear water take one step, water runs down them, and drops fall on the path.",
-     "camera": "low, near, tilts slowly up the legs to nothing",
-     "hero": false,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "park",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "drip",
       "shot": 1,
-      "at": 0.3
+      "at": 1.4
+     },
+     {
+      "what": "thunder_far",
+      "shot": 2,
+      "at": 0.6
      },
      {
       "what": "drip",
-      "shot": 1,
-      "at": 1.7
+      "shot": 2,
+      "at": 1.6
+     },
+     {
+      "what": "drip",
+      "shot": 2,
+      "at": 2.1
      }
     ]
    },
-   "question": "What will she see of him?",
-   "because": "BECAUSE he was in the pond, the water shows him",
+   "question": "What happens to him when it rains?",
+   "because": "BECAUSE her sketchbook lies in the pond",
    "carry": {
     "kind": "object",
-    "what": "water"
+    "what": "sketchbook"
    }
   },
   {
    "feeling": "found out",
-   "place": "PARK",
+   "place": "PATH",
    "figures": [],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "quiet",
-     "say": "Then it rains. Belly. Arms. A nose."
+     "say": "Then it rains. And everybody sees you. And runs."
     }
    ],
    "shots": [
     {
-     "seconds": 3.0,
-     "start": "Sun and rain together in the park. Large in the middle beside the bench: a whole man, standing, made only of bright raindrops that run down him, his head, his shoulders, his arms, clear as glass, the green park seen through him. The left foot stands in the orange sock.",
-     "end": "The man of raindrops shines from head to foot and looks down at his own open hands of water.",
-     "act": "Rain falls on him and runs down him, and his shape gets clearer from the feet up: his belly, then his arms, last his nose; then he lifts his two hands and looks at them.",
-     "camera": "whole figure, from the front, a slow push in",
+     "seconds": 3.6,
+     "start": "Sun and rain on a wide path, seen from behind: a whole man made only of bright raindrops, one arm up to wave, the ORANGE sock on one foot; far off, tiny people run.",
+     "end": "The tiny people are gone, the path is empty, and the arm that waved has sunk to the side of the man of raindrops.",
+     "act": "Rain falls on him and draws all of him, from the feet up to his curls; he waves hello, the tiny people run away, and slowly his arm sinks.",
+     "camera": "from behind him, whole figure, a slow push in",
      "hero": true,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "rain",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": []
-   },
-   "question": "What will the others do?",
-   "because": "BECAUSE water sticks to him, the rain shows all of him",
-   "carry": {
-    "kind": "object",
-    "what": "water"
-   }
-  },
-  {
-   "feeling": "alone",
-   "place": "PARK",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "You wave hello. Everybody runs."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.4,
-     "start": "A wide park path in sun and rain, seen from behind him. In the middle, large: a man made only of bright raindrops, whole, one arm raised to wave hello, the orange sock on his left foot. Far down the path five small people run away from him. Near to us on the path lies one open red umbrella that somebody dropped, upside down.",
-     "end": "The people are gone, the red umbrella lies at the edge of the path, and his raised hand has stopped in the air.",
-     "act": "He waves; the small people far down the path run away and get smaller, and the wind rolls the red umbrella to the side.",
-     "camera": "wide, from behind him, still",
-     "hero": false,
      "figures": [],
-     "crowd": "five people far down the path, who run away"
+     "crowd": "tiny people far off who run away"
     }
    ],
    "sound": {
@@ -676,27 +498,32 @@
     "silence": 0,
     "hits": [
      {
-      "what": "run_gravel",
+      "what": "rain_start",
       "shot": 1,
-      "at": 0.8
+      "at": 0.0
      },
      {
-      "what": "umbrella_drop",
+      "what": "crowd_scream",
       "shot": 1,
-      "at": 1.3
+      "at": 1.6
+     },
+     {
+      "what": "run_gravel",
+      "shot": 1,
+      "at": 2.1
      }
     ]
    },
    "question": "Does she run too?",
-   "because": "BECAUSE nobody has ever seen such a man",
+   "because": "BECAUSE rain sticks to the whole of him",
    "carry": {
-    "kind": "figure",
-    "what": "the man of raindrops"
+    "kind": "object",
+    "what": "sock"
    }
   },
   {
    "feeling": "held",
-   "place": "PARK",
+   "place": "PATH",
    "figures": [
     "MAYA"
    ],
@@ -705,146 +532,39 @@
      "who": "NARRATOR",
      "tone": "warm",
      "say": "She doesn't. She holds her umbrella over you."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.2,
-     "start": "Seen from behind, in sun and rain: the young woman stands close beside a man made only of bright raindrops, and in her right hand she holds a yellow umbrella between them. A thin edge of bright orange knit shows above her left boot.",
-     "end": "The yellow umbrella is over both of them, and no more rain falls on the man of water.",
-     "act": "She takes one step to him, and her right arm lifts the umbrella over his head.",
-     "camera": "from behind, near",
-     "hero": true,
-     "figures": [
-      "MAYA"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "rain on an umbrella",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": []
-   },
-   "question": "What happens to him in the dry?",
-   "because": "BECAUSE she is the one who does not run",
-   "carry": {
-    "kind": "object",
-    "what": "the umbrella"
-   }
-  },
-  {
-   "feeling": "gone",
-   "place": "PARK",
-   "figures": [],
-   "lines": [
+    },
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "Dry again. Gone again. Just the sock."
+     "say": "So you dry. And you're gone again.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.6,
-     "start": "Large and near: a yellow umbrella hangs open in the rain, and under it there is only dry, empty air. Rain falls all round it like a curtain. On the wet path under it stands the orange sock.",
-     "end": "The last drops have fallen from the empty air; only the orange sock is left under the umbrella.",
-     "act": "The last raindrops slide down the shape of a man under the umbrella and are gone, and only air is left above the sock.",
-     "camera": "from the front, a slow push in",
+     "seconds": 2.9,
+     "start": "Rain. The young woman, seen from the front, holds a yellow umbrella over a man of raindrops left only from the waist down; above him dry empty air. She smiles up at where his face would be, the ORANGE sock below.",
+     "end": "The last drops have slid from his legs and nothing of the man is left but the sock.",
+     "act": "Under her umbrella no rain reaches him, so the curled toes of the wet sock spread and the last drops slide down and are gone while she holds it up with her right hand.",
+     "camera": "from the front, near",
      "hero": false,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "rain on an umbrella",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": []
-   },
-   "question": "Does she still know that he is there?",
-   "because": "BECAUSE no rain falls on him any more",
-   "carry": {
-    "kind": "object",
-    "what": "the umbrella"
-   }
-  },
-  {
-   "feeling": "seen",
-   "place": "PARK",
-   "figures": [
-    "MAYA"
-   ],
-   "lines": [
+     "figures": [
+      "MAYA"
+     ]
+    },
     {
-     "who": "MAYA",
-     "tone": "smile",
-     "say": "Nice sock.",
-     "heard": "unseen"
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.0,
-     "start": "From straight above, in the rain: the round top of a yellow umbrella, large in the middle of a wet path. At its edge two black ankle boots stand beside the one orange sock.",
-     "end": "The toe of the orange sock is up; the two boots have turned towards it.",
-     "act": "The toe of the orange sock lifts and taps twice, like a shy hello.",
-     "camera": "from above, still",
+     "seconds": 2.2,
+     "start": "Closer under the yellow umbrella: dry empty air, the young woman's arm holding the handle, and below it the ORANGE sock.",
+     "end": "The picture has sunk down to the sock on the wet path.",
+     "act": "He is dry again and gone again, so only the sock is left, and the picture sinks down to it.",
+     "camera": "sink down",
      "hero": false,
      "figures": [
       "MAYA"
      ],
-     "part": "the two black ankle boots"
-    }
-   ],
-   "sound": {
-    "room": "rain on an umbrella",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": []
-   },
-   "question": "Will she stay?",
-   "because": "BECAUSE she has looked at what is left of him",
-   "carry": {
-    "kind": "object",
-    "what": "the orange sock"
-   }
-  },
-  {
-   "feeling": "together",
-   "place": "PARK",
-   "figures": [
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "The puddle says she's alone. She's holding your arm."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.7,
-     "start": "Large and near: a puddle on the park path like a mirror, rain rings on it. In it, upside down, the young woman under her yellow umbrella leans her head on nothing, her right arm hooked into empty air beside her, and smiles.",
-     "end": "The rings have calmed, she is still there in the puddle, her head on nobody's shoulder, the orange sock at the puddle's edge.",
-     "act": "Rain rings run over the puddle, and in it she leans her head on somebody who is not there and closes her eyes.",
-     "camera": "low over the puddle, a slow push in",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ]
+     "same": 10,
+     "take": "held",
+     "near": "the dry air under the umbrella"
     }
    ],
    "sound": {
@@ -857,18 +577,276 @@
     "silence": 0,
     "hits": [
      {
-      "what": "puddle_step",
+      "what": "laugh_nose",
       "shot": 1,
-      "at": 1.8
+      "at": 1.6
+     },
+     {
+      "what": "drip",
+      "shot": 2,
+      "at": 1.4
      }
     ]
    },
-   "question": "Would she see me too?",
-   "because": "BECAUSE she found him without seeing him",
+   "question": "Does she still know he is there?",
+   "because": "BECAUSE she is the one who does not run",
+   "carry": {
+    "kind": "figure",
+    "what": "man of raindrops"
+   }
+  },
+  {
+   "feeling": "found out",
+   "place": "PATH",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "MAYA",
+     "tone": "smile",
+     "say": "Nice sock."
+    },
+    {
+     "who": "YOU",
+     "tone": "surprised",
+     "say": "What sock? ...Oh. Oh no.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.8,
+     "start": "Closer under the yellow umbrella: the young woman's face, one eyebrow up, smiling, her eyes down on something beside her boots.",
+     "end": "The picture is nearer to her face and her smile is wider.",
+     "act": "She has known it all the time, so the picture moves closer to her smile.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 10,
+     "take": "picture",
+     "near": "her smiling face"
+    },
+    {
+     "seconds": 1.8,
+     "start": "Closer on the thick ORANGE sock beside her two black boots on the wet path.",
+     "end": "The picture has jumped nearer to the ORANGE sock.",
+     "act": "Only now he sees what she sees, so the picture jolts closer to his sock.",
+     "camera": "one jolt, quick push",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 10,
+     "take": "picture",
+     "near": "the ORANGE sock"
+    }
+   ],
+   "sound": {
+    "room": "rain on an umbrella",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "drip",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "gasp_man",
+      "shot": 2,
+      "at": 0.4
+     }
+    ]
+   },
+   "question": "Will he run away?",
+   "because": "BECAUSE the sock is all of him that is left",
    "carry": {
     "kind": "object",
-    "what": "the orange sock"
+    "what": "sock"
+   }
+  },
+  {
+   "feeling": "caught",
+   "place": "PATH",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "breaking",
+     "say": "...Hello.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.0,
+     "start": "Evening rain on the wide wet path, seen from the front, near: at the left the young woman under her yellow umbrella, one eyebrow up, smiling; one step outside it the rain has caught a man and draws him in the air in bright raindrops: curls, round glasses, one raised hand, the collar of a cardigan, the rest still empty air down to the thick ORANGE sock, which steps backwards.",
+     "end": "All of him stands in the rain, made of bright drops from his curls down over his cardigan, caught in the middle of a step.",
+     "act": "He backs out from under her umbrella to run away, so the rain falls on him and draws him from the curls down, and he stops, caught.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ]
+    },
+    {
+     "seconds": 1.6,
+     "start": "Closer: the face of raindrops, curls, round glasses, the mouth half open.",
+     "end": "A shy grin has come onto the face of drops and the raised hand waves a little.",
+     "act": "There is nothing left to hide, so he turns to her, waves a little and says it.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 14,
+     "take": "on",
+     "near": "his face of raindrops"
+    }
+   ],
+   "sound": {
+    "room": "rain",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 2,
+    "hits": [
+     {
+      "what": "puddle_step",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "puddle_step",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "rain_start",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "gulp",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "What will she do now?",
+   "because": "BECAUSE he wants to run and the rain shows all of him",
+   "carry": {
+    "kind": "object",
+    "what": "umbrella"
+   }
+  },
+  {
+   "feeling": "together",
+   "place": "PATH",
+   "figures": [
+    "MAYA"
+   ],
+   "lines": [
+    {
+     "who": "MAYA",
+     "tone": "smile",
+     "say": "Took you long enough."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.0,
+     "start": "The two of them from the front: she dry under the yellow umbrella, he in the rain, made of drops.",
+     "end": "The umbrella hangs folded at her side, her hair is wet, and she stands laughing before him in the rain, her hand in his hand of drops; her sketchbook slips from under her arm.",
+     "act": "She wants to see all of him, so she folds the umbrella shut, steps out to him into the rain and takes his hand.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "MAYA"
+     ],
+     "same": 14,
+     "take": "on",
+     "near": "the two of them"
+    },
+    {
+     "seconds": 1.8,
+     "start": "From above, near: on the wet path the young woman's sketchbook has fallen open beside two black ankle boots and one thick ORANGE sock. Both its pages are full of pencil drawings of the same ORANGE sock under a bus seat: with autumn leaves round it, with snow, with spring blossoms.",
+     "end": "The picture is nearer to the drawn socks, and one raindrop lies on the page.",
+     "act": "The book has fallen open, so the picture moves closer to what she has drawn, morning after morning.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [],
+     "take": "picture"
+    }
+   ],
+   "sound": {
+    "room": "rain",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "umbrella_drop",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "puddle_step",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "thud_soft",
+      "shot": 2,
+      "at": 0.0
+     },
+     {
+      "what": "paper",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "laugh_short",
+      "shot": 2,
+      "at": 0.9
+     }
+    ]
+   },
+   "question": "Who has been drawing you?",
+   "because": "BECAUSE he said hello and she wants to see who says it",
+   "carry": {
+    "kind": "object",
+    "what": "umbrella"
    }
   }
- ]
+ ],
+ "first_frame": "INVISIBLE / EXCEPT ONE SOCK",
+ "thumb": {
+  "shot": 3,
+  "words": "",
+  "thing": "the old lady who sits on nothing and the orange sock under her",
+  "crop": {
+   "x": 0.45,
+   "y": 0.5,
+   "w": 0.84
+  }
+ },
+ "other_sock": {
+  "shot": 5,
+  "where": "in the willow behind the bench"
+ }
 }

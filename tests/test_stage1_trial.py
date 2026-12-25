@@ -20,8 +20,8 @@ def test_the_owners_word_is_the_figure_and_the_first_film_fits_into_it(setting):
     from tests.test_stage1_five import spoken
     from whatifs import costguard as CG, storyrun as STR
     setting("STORY_ON", "TRUE"); assert G.STORY_TRIAL_MOST_INR == 600.0 == G.trial_most(); G.trial_starts(); st = next(x for x in first_list() if x["id"] == "shoes"); pl = STR.plan(st, spoken(st))
-    L = CG.lines("short", fmt=STR.FORM, shots=pl["shots"], seconds=pl["seconds"]); need = sum(x["inr"] for x in L if x["stage"] == "visuals"); assert 200 < need < 300 and need + 200 < G.trial_left_inr(making=True)
-    assert 330 < sum(x["inr"] for x in L) < 430      # the whole film, a writer and a judge it does not need among it
+    L = CG.lines("short", fmt=STR.FORM, shots=pl["shots"], seconds=pl["seconds"]); need = sum(x["inr"] for x in L if x["stage"] == "visuals"); assert 200 < need < 390 and need + 150 < G.trial_left_inr(making=True)      # 25 Dec: two more clips with faces; nothing of an earlier film counted
+    assert 330 < sum(x["inr"] for x in L) < 510      # the whole film, a writer and a judge it does not need among it
 
 def test_with_a_figure_only_the_storys_rows_count_and_the_figure_is_the_stop(past, monkeypatch, setting):
     monkeypatch.setattr(G, "STORY_TRIAL_MOST_INR", 300.0); assert G.trial_most() == 300.0; G.trial_starts(); assert G.trial_left_inr() == 300 - 5 - 70

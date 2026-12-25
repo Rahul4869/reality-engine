@@ -5,7 +5,8 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 KEYS = ("SHEET_ID", "G_REFRESH", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY")
-TEST_SETTINGS = {"CREATIVE_REVIEW_FIRST_N": "0", "V11_FLIPS_DONE": "test", "DEEP_TRIAL_ON": "FALSE", "SHORT_LOCALIZE_HOLDOUT": "0", "SCENE_FELT_OK": "TRUE"}      # (SCENE_FELT_OK: he felt a scene, or no Short is made - publicdoor.felt_lock) the same three cells tests/conftest.py sets: direct scheduling, no one-time moves, no monthly Deep Trial; v12 F314 (RULING_U3I C4): the sweep translates every Short (no id is held out, whatever its fixed id) - the held-out lane is walked by the rehearsal, which sets it itself; the language watch stays ON
+TEST_SETTINGS = {"CREATIVE_REVIEW_FIRST_N": "0", "V11_FLIPS_DONE": "test", "DEEP_TRIAL_ON": "FALSE", "SHORT_LOCALIZE_HOLDOUT": "0", "SCENE_FELT_OK": "TRUE",
+                 "STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "HD_GATE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # HD_GATE_ON: TRUE only in the runs with the organisation on; the last two and STORY_: tools/rehearsal.py OLD_ROAD (the line of the owner ships off since 24 Dec 2026; the older road still walks it); (SCENE_FELT_OK: he felt a scene, or no Short is made - publicdoor.felt_lock) the same three cells tests/conftest.py sets: direct scheduling, no one-time moves, no monthly Deep Trial; v12 F314 (RULING_U3I C4): the sweep translates every Short (no id is held out, whatever its fixed id) - the held-out lane is walked by the rehearsal, which sets it itself; the language watch stays ON
 START = dt.datetime(2099, 1, 1, 9, 0)          # future-dated on purpose: the organisation's checks judge an episode made after ORG_SINCE
 STEP = dt.timedelta(days=1, hours=7, minutes=13)      # every part of the id (month, day, hour, minute) moves from one id to the next
 TIMEOUT_S = 1500
@@ -258,8 +259,9 @@ def screens_of(core, ids=()):
     from whatifs import notify as NT, digests as DG, wa as WA
     ep = str((list(ids) or [""])[0] or "")
     sent = lambda: {k: sum(1 for r in core.store().rows("WA_Outbox") if r.get("kind") == k and r.get("wamid")) for k in ("morning", "needs")}
-    NT.send("budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
+    card = NT.send("budget", "A decision planted by the sweep: the evening list must carry it.", [("Pick A", "PICK A")], episode=ep or None,
             default="A is used", expires_h=72, dedupe_key=f"sweep|planted|{ep}")
+    core.store().update("Owner_Actions", "id", card, {"delivered_at": ""})      # its own push did not reach him: the evening list says only what nothing told him yet (24 Dec 2026, digests._due_again)
     day = (core.now_utc().astimezone(NT.IST) + dt.timedelta(days=1)).date(); before = sent()
     stamped = all(str(core.S(k) or "")[:10] == day.isoformat() for k in ("DIGEST_DAILY_SENT", "NEEDS_SENT"))      # RUL-U1g 3: read BEFORE the ticks - a tick that stamps and sends nothing never vouches for itself
     DG.tick(now=dt.datetime(day.year, day.month, day.day, 9, 5, tzinfo=NT.IST))
@@ -459,7 +461,9 @@ def one(ep, work, repo=ROOT, org=True, mode="produce", slot_h=10, drawn=False, t
             # (another job, another day) and the tick's pass must send the copy kept in Drive. The Short under test goes out at the first try.
             from whatifs import release as REL, launch as LA
             core.set_setting("SHORTS_REVIEW_FIRST_N", "0"); core.set_setting("UPLOAD_CHECK_AT", core.iso())      # the check 'could not run' a moment ago: it is not tried again for 6 hours
-            r0 = SH.run(force=True, publish=True, episode_id="SHW" + ep[2:]); late = []
+            door = LA.uploads_open; LA.uploads_open = lambda *a, **k: sys._getframe(1).f_globals["__name__"] == "whatifs.shorts2" or door(*a, **k)      # 24 Dec 2026: no Short is begun while uploads are not proven open; here YouTube shuts between the making and the sending
+            try: r0 = SH.run(force=True, publish=True, episode_id="SHW" + ep[2:]); late = []
+            finally: LA.uploads_open = door
             from tools.rehearsal import eye_good                                     # PART O O3 (the desk's ruling at the tools join): with SHORT_EYE_ON a checked Short waits for his eye;
             from whatifs import touches as TOW                                       # his Good goes through the answer route - while uploads are closed it is approved and waits
             if r0.get("ok") and TOW.eye_on():

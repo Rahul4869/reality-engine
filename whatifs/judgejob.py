@@ -3,7 +3,7 @@
 # ends (cli: special --kind short), and for a film that still waits the tick starts one job of the same workflow that only judges (--kind judge).
 # A machine without ffmpeg counts no try and no day.
 import datetime as dt, shutil
-from whatifs.core import log, now_utc, parse_iso, iso, scrub, store, S
+from whatifs.core import log, now_utc, parse_iso, iso, scrub, set_setting, store, S
 
 KIND = "judge"           # special.yml's kind: judge what waits, make nothing
 LEFT_MIN = 15            # minutes the making job must still have: a Short's looks took 3 to 4 (13 looks at 12 to 15 s, from the proving run of 19 Dec), and one that hangs is stopped at 10
@@ -22,12 +22,19 @@ def _asked(fid):
     return int(ev.get("n") or 0), parse_iso(ev.get("at") or "")
 
 
+def not_looked(fid):
+    """The looks' service was away: the job that found it so does not use up the film's last start, so it is asked about once a day until the service is back."""
+    from whatifs import publicdoor as DOOR
+    n, at = _asked(fid)
+    if n >= STARTS: DOOR._keep(fid, ASKED, {"n": STARTS - 1, "at": iso(at) if at else ""})
+
+
 def open_films():
     """The waiting Shorts a look can still settle: the judge of their form is ready, their stills answer is read, a paid try and a start are left."""
     from whatifs import publicdoor as DOOR, filmjudge as FJ
     form = {str(r.get("id") or ""): str(r.get("format") or "") for r in store().rows("Specials")}
     return [fid for fid, kind, _p in DOOR.waiting() if kind == "short" and DOOR.judge_ready(form.get(fid, ""))[0] and DOOR.stills_answer(fid)[0] != "void"
-            and len(DOOR._rows(fid, FJ.TRIED)) < FJ.LIVE_TRIES and _asked(fid)[0] < STARTS]
+            and FJ.tries_of(fid) < FJ.LIVE_TRIES and _asked(fid)[0] < STARTS]
 
 
 def here(trial=""):
@@ -59,12 +66,15 @@ def start(now=None):
     for fid in films:
         n, last = _asked(fid); gap = max(min(24, 2 ** max(0, n - 1)), TRY_GAP_H if DOOR._rows(fid, FJ.TRIED) else 0)
         if not last or now - last >= dt.timedelta(hours=gap): due.append(fid)
-    if not due: return False
+    from whatifs import smallproof as SMP
+    proof = SMP.due(now)                                                  # row 25: a judge's model was retired - the same job proves the new one first
+    if not due and not proof: return False
     for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH"):
         t = parse_iso(S(cell))
         if t and now - t < dt.timedelta(minutes=JUST_SENT_MIN): return False
     runs = (MG._gh("/actions/workflows/special.yml/runs?per_page=20") or {}).get("workflow_runs") or []
     if any(r.get("status") != "completed" for r in runs): return False
     if not BLD.dispatch("special.yml", {"kind": KIND}): return False
+    if proof: set_setting("SMALL_PROOF_AT", proof)
     for fid in films: DOOR._keep(fid, ASKED, {"n": _asked(fid)[0] + 1, "at": iso(now)})
     return True

@@ -53,7 +53,7 @@ def test_second_call_reads_the_cache_and_cost_uses_settings_multipliers(setting)
     F.FAKE_ANTHROPIC.reply = '{"big_idea": "b"}'
     M._claude("sonnet", _memo_pack("A"), "Memo now.", 1200, 0.8, False, "EPC", "high")
     M._claude("sonnet", _memo_pack("B"), "Memo now.", 1200, 0.8, False, "EPC", "high")
-    rows = [r for r in core._cost_buf if r["item"] == "claude_sonnet"]
+    core.flush_costs(); rows = [dict(r, **{k: float(r[k] or 0) for k in ("cache_write_tok", "cache_read_tok")}) for r in core.store().rows("Cost_Log") if r["item"] == "claude_sonnet"]      # a rupee is never left unwritten (24 Dec 2026)
     assert rows[0]["cache_write_tok"] > 0 and rows[0]["cache_read_tok"] == 0
     assert rows[1]["cache_read_tok"] > 0 and rows[1]["cache_write_tok"] == 0 and rows[1]["basis"] == "measured" and rows[1]["model"]
     u = {"input_tokens": 100, "cache_read_input_tokens": 1_000_000, "cache_creation_input_tokens": 0, "output_tokens": 0}

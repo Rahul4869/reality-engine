@@ -20,7 +20,7 @@ PACE_MOST = 1.1                                 # ... and then all of it a littl
 def voices(st):
     """{speaker: the seller's voice}: the narrator speaks with the Shorts' own voice (cell SHORT_VOICE_D), a figure with the one of its kind, or with the narrator's own."""
     from whatifs import eleven as EL
-    mine = EL.short_voice() or EL.DEFAULT_VOICE; return {"NARRATOR": mine, **{f["id"]: SS.CAST[f["voice"]] or mine for f in st["figures"] if f["voice"]}}
+    mine = EL.short_voice() or EL.DEFAULT_VOICE; return {"NARRATOR": mine, **{f["id"]: EL.figure_voice(SS.CAST[f["voice"]]) or mine for f in st["figures"] if f["voice"]}}
 
 def _units(st):
     from whatifs.voice import Unit
@@ -43,6 +43,12 @@ def _part(secs, mine, lead, tail):
     if need > plan: out, need = place(False)
     return out, [x * max(1.0, need / plan) for x in secs]
 
+def _runs(secs, mine, waits, lead, end):
+    """These shots and lines as one run, or as two when a line waits for a later shot of its own: what stands before that one keeps its length."""
+    a = next((i for i, x in enumerate(waits) if x > 1), None)
+    if a is None: return [(secs, mine, lead, end)]
+    c = min(waits[a], len(secs)) - 1; return [(secs[:c], mine[:a], lead, TAIL_S), (secs[c:], mine[a:], lead, end)]
+
 def lay(st, lines, left_out=(), share=1.0):
     """THE CLOCK: ({line: its start}, [{beat, start, end} a shot], total). lines = [(beat, speaker, seconds, the shot of its beat it waits for, and how many seconds before its beat it may begin)] in the story's order. A shot lasts as planned, or as long as its words need;
     before the shot that a silence stands in front of, nobody speaks for its half second. share = how much of the planned time without words is kept."""
@@ -50,12 +56,11 @@ def lay(st, lines, left_out=(), share=1.0):
     for k, b in enumerate(beats, 1):
         mine = [(i, row[1], row[2]) for i, row in enumerate(lines) if row[0] == k and i not in left_out]; waits = [row[3] if len(row) > 3 else 1 for i, row in enumerate(lines) if row[0] == k and i not in left_out]; secs = [float(x["seconds"]) * share for x in b["shots"]]; n, m = len(mine), len(secs); cut = max(0, b["sound"]["silence"] - 1)
         end = still if k < len(beats) and beats[k]["sound"]["silence"] == 1 else TAIL_S; lead = FIRST_S if k == 1 else LEAD_S
-        if cut:      # the words before the silence, and the words after it
-            a = min(n, max(1, round(n * cut / m))) if n > 1 else int(n == 1 and lead + mine[0][2] + still <= sum(secs[:cut]))
-            runs = [(secs[:cut], mine[:a], lead, still), (secs[cut:], mine[a:], LEAD_S, end)]
-        elif max(waits, default=1) > 1:      # words that wait for their own shot: what stands before it keeps its length
-            a = next(i for i, x in enumerate(waits) if x > 1); c = min(waits[a], m) - 1; runs = [(secs[:c], mine[:a], lead, TAIL_S), (secs[c:], mine[a:], lead, end)]
-        else: runs = [(secs, mine, lead, end)]
+        if cut:      # the words before the silence, and the words after it: by the shots they name, or shared out when none names one
+            if max(waits, default=1) > 1: a = next((i for i, x in enumerate(waits) if x > cut), n)
+            else: a = min(n, max(1, round(n * cut / m))) if n > 1 else int(n == 1 and lead + mine[0][2] + still <= sum(secs[:cut]))
+            runs = _runs(secs[:cut], mine[:a], waits[:a], lead, still) + _runs(secs[cut:], mine[a:], [x - cut for x in waits[a:]], LEAD_S, end)
+        else: runs = _runs(secs, mine, waits, lead, end)
         for r, run in enumerate(runs):
             ahead = 0.0
             if not r and run[1] and early(run[1][0][0]) and b["sound"]["silence"] != 1:      # its first line begins over the shot before, as far as the words before it leave room

@@ -109,15 +109,15 @@ def fresh(w):
     st.replace("Premise_Bench", [dict(b, status="READY") for b in st.rows("Premise_Bench")]); w.topics.clear()
 
 def seven(rs, t0):
-    """Seven in all, inside 7 to 9 days of the find, never two in one India day."""
-    assert len(rs) == 7, [(r["ts"], r["id"][:3]) for r in rs]
-    assert max(days_after(t0, rs)) < 9 and len({india(r) for r in rs}) == 7, days_after(t0, rs)
+    """Its first seven inside 7 to 9 days of the find, never two in one India day (what comes after them: tests/test_ow13_follow.py)."""
+    assert len(rs) >= 7, [(r["ts"], r["id"][:3]) for r in rs]
+    assert max(days_after(t0, rs[:7])) < 9 and len({india(r) for r in rs}) == len(rs), days_after(t0, rs)
 
 def test_a_hit_on_5_january_gets_its_seven_and_the_month_pays_the_winners_part_at_most(world, setting):
     base = (case(world, JAN, 31), spent("2027-01"), planned("2027-01")); assert base[0] == []
     fresh(world); PU.stop("the walk again", JAN); got = case(world, JAN, 31, HIT_JAN); seven(got, HIT_JAN)
     assert all(r["premise"] != "What if the Moon left?" and r["premise"].startswith("What if thing") for r in got)      # each a judged subject of the bench ...
-    assert len({r["premise"] for r in got}) == 7                                                                        # ... and a new one each time
+    assert len({r["premise"] for r in got}) == len(got)                                                                 # ... and a new one each time
     assert planned("2027-01") == base[2] and spent("2027-01") <= base[1] + 900, (base[1], spent("2027-01"))            # no planned Short is lost; past the plan only the winner's part (Rs 900 in January)
 
 def test_a_hit_on_27_december_gets_seven_in_all_over_the_turn_of_the_month(world):
@@ -126,7 +126,7 @@ def test_a_hit_on_27_december_gets_seven_in_all_over_the_turn_of_the_month(world
 def test_with_the_push_off_the_planned_shorts_of_its_days_are_its_follow_ups(world):
     got = case(world, JAN, 31, HIT_JAN, push=False); n = planned("2027-01"); s = spent("2027-01")
     assert got and all(r["id"].startswith(("SH2", "BRK")) for r in got) and sum(r["id"].startswith("BRK") for r in got) <= 1      # the push's extra ones are off
-    assert len(got) >= 3 and max(days_after(HIT_JAN, got)) < 9
+    assert len(got) >= 3
     fresh(world); case(world, JAN, 31, push=False); assert planned("2027-01") == n and s <= spent("2027-01") + 515              # the plan is the plan, with at most the ladder's one beside it
 
 def test_his_stop_after_the_second_follow_up_ends_them_all(world):
@@ -142,7 +142,8 @@ SLATE = [{"id": f"row{i}", "premise": f"What if row {i} came true?", "title": f"
 
 def test_slate_rows_wait_while_a_hit_is_followed_and_keep_their_order_and_their_tries(world, monkeypatch):
     monkeypatch.setattr(SH, "launch_slate", lambda path=None: SLATE); monkeypatch.setattr(SH, "slate_issues", lambda row: [])
-    t = T("2027-01-04 00:00"); case(world, t, 16, HIT_JAN); got = [(r["slate"], bool(r.get("follow_of"))) for r in rows() if not SH._followup(r) and r["id"] != "SHOLD"]
+    def low(): core.store().append("Monitor48", [{"video_key": r["id"], "yt_id": "y" + r["id"], "published": r["ts"], "v48": 300} for r in follow()[-2:]])      # two in a row that did not pull: the hit is over (shorts2.hit_over)
+    t = T("2027-01-04 00:00"); case(world, t, 16, HIT_JAN, more={24 * 8: low}); got = [(r["slate"], bool(r.get("follow_of"))) for r in rows() if not SH._followup(r) and r["id"] != "SHOLD"]
     first = [i for i, (s, f) in enumerate(got) if f]; assert got[:2] == [("row1", False), ("row2", False)] and first[0] == 2      # two slate rows before the hit was found ...
     assert [s for s, f in got if s] == ["row1", "row2", "row3", "row4"] and not any(s for s, f in got if f)             # ... the others after it, in their order; a follow-up never carries a row
     assert not any(s for s, f in got[first[0]:first[-1] + 1]) and all(str(r["status"]) == "POSTED" for r in rows()); seven(follow(), HIT_JAN)                                  # none is begun while the planned Shorts are the hit's
@@ -152,7 +153,7 @@ def test_at_a_dearer_short_the_hit_gets_what_the_plan_makes_and_no_cap_is_passed
     """Rs 515 a Short: January's money then pays 13 Shorts, not 23, three days apart at first. The hit gets the planned ones of its days and what the
     winner's part pays, never a rupee of the plan."""
     dear(monkeypatch); case(world, start, 31); base = {mk: (spent(mk), planned(mk)) for mk in ("2026-12", "2027-01")}
-    fresh(world); PU.stop("the walk again", start); got = case(world, start, 31, t_hit); assert least <= len(got) <= 7 and max(days_after(t_hit, got)) < 9, days_after(t_hit, got)
+    fresh(world); PU.stop("the walk again", start); got = case(world, start, 31, t_hit); assert least <= sum(d < 9 for d in days_after(t_hit, got)), days_after(t_hit, got)
     for mk, part in (("2026-12", 550), ("2027-01", 900)): assert spent(mk) <= base[mk][0] + part and planned(mk) >= base[mk][1], (mk, base[mk], spent(mk), planned(mk))
 
 def test_the_winners_part_pays_an_extra_one_before_the_months_general_room(world):
@@ -199,7 +200,7 @@ def test_a_follow_up_by_a_planned_short_is_really_made_and_leaves_true_records(m
     q = rows("Breakout_Queue")[0]; assert q["status"] == "DONE" and q["done"] == r["id"] and SH.order_due(NOW + dt.timedelta(hours=30)) is None      # the ladder's order is done: no extra one is bought for it
     assert not SH._followup(row) and "follow-up of SHH" in LAD.row(r["id"])["note"]                                                                 # a planned Short of the month, on the ladder as the hit's follow-up
 
-def test_seven_are_counted_whoever_paid_them_and_only_what_was_made(world):
+def test_its_follow_ups_are_counted_whoever_paid_them_and_only_what_was_made(world):
     q = found(world)
     put("BRK1", H(1)); put("PSH1", H(25), follow_of=world.hit); put("SH1", H(49), follow_of=world.hit)
     put("SH2", H(50)); put("SH3", H(51), follow_of="another"); put("SH4", H(-1), follow_of=world.hit)          # a planned Short of its own, another hit's, one from before the order
@@ -209,8 +210,8 @@ def test_seven_are_counted_whoever_paid_them_and_only_what_was_made(world):
     put("PSH3", H(63), "FILE_HELD (short_moves)", follow_of=world.hit); assert SH.hit_made(q) == 4             # an extra one was paid from the winner's part: it counts, as before
     put("SH7", H(64), "VOICE_WAITING (voiced again in 1 h)", follow_of=world.hit); put("SH8", H(65), "MAKING", follow_of=world.hit)
     for r in ("SH7", "SH8"): core.store().update("Specials", "id", r, {"ts": core.iso(H(66))})
-    world.now = H(66); assert SH.hit_made(q) == 6 and SH.open_hit(H(90))["video_key"] == world.hit             # in the making counts: never an eighth
-    put("SH9", H(89), follow_of=world.hit); assert SH.open_hit(H(114)) is None and PU.order_due(H(114)) is None
+    world.now = H(66); assert SH.hit_made(q) == 6 and SH.open_hit(H(90))["video_key"] == world.hit             # in the making counts
+    put("SH9", H(89), follow_of=world.hit); assert SH.hit_made(q) == 7 and SH.open_hit(H(114))["video_key"] == world.hit and PU.order_due(H(114))["video_key"] == world.hit      # seven is no end (24 Dec 2026)
 
 def test_one_follow_up_an_india_day_the_other_planned_shorts_of_the_day_keep_their_own_subjects(world):
     found(world); r = topic_of(world); assert r["follow_of"]; world.end(r)
@@ -253,12 +254,12 @@ def test_he_reads_how_many_were_really_made_and_what_comes(world, monkeypatch):
     """Point 4: the count went by the winner's own premise and always said 0 once each follow-up tells a new subject."""
     q = found(world); put("BRK1", H(1), premise="a new subject", follow_of=world.hit); put("SH1", H(24), premise="another", follow_of=world.hit)
     monkeypatch.setattr(G, "extras_allowed", lambda est, kind="extra", ref=None: (False, "planted")); assert PU.order_due(H(50)) is None
-    t = told(); assert len(t) == 1 and "2 of its 7 daily follow-up Shorts are made" in t[0] and "planned Shorts" in t[0] and "Nothing to do" in t[0]
+    t = told(); assert len(t) == 1 and "2 follow-up Shorts are made" in t[0] and "planned Shorts" in t[0] and "Nothing to do" in t[0]
     assert PU.order_due(H(51)) is None and len(told()) == 1
 
 @pytest.mark.parametrize("push", [True, False])
 def test_his_card_says_who_pays_the_follow_ups(world, push):
     found(world, push=push); c = next(r for r in rows("Owner_Actions") if r["kind"] == "breakout"); t = c["text"]
     assert "ONE follow-up Short in the same format with a new subject" in t and "within 24 hours" in t and "a planned Short due that day tells it and costs nothing extra" in t and ("winner part" in t) is push
-    assert ("one a day for 7 days in all" in t) is push and ("the planned Shorts of its 7 days" in t) is not push and "Stop it on any of those days ends them" in t
-    hours = (core.parse_iso(c["expires_at"]) - core.parse_iso(c["created"])).total_seconds() / 3600; assert round(hours) == 24 * 9      # his Stop stays as long as a planned Short can still tell one
+    assert ("one a day while they pull" in t) is push and ("the planned Shorts tell new subjects for these viewers too, while they pull" in t) is not push and "Stop it on any day ends them" in t
+    hours = (core.parse_iso(c["expires_at"]) - core.parse_iso(c["created"])).total_seconds() / 3600; assert round(hours) == 24 * LAD.HIT_CARD_DAYS      # his Stop stays as long as a planned Short can still tell one

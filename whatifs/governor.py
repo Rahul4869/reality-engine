@@ -1,5 +1,5 @@
 """The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. See docs/CURRENT/SYSTEM.md."""
-import datetime as dt, re, threading
+import contextlib, datetime as dt, re, threading
 from whatifs.core import S, store, month_spend, lifetime_spend_usd, now_utc, set_setting, log
 
 def month_key(s):
@@ -56,6 +56,27 @@ def month_override_inr(mk=None):
             try: return float(v)
             except ValueError: return None
     return None
+
+def unreadable_money():
+    """[(cell, what stands in it)] of the money cells whose text is no sum: the pipeline would go on with the shipped figure, or without that month's cap, and nobody would know. Empty = the shipped figure, by design."""
+    from whatifs.core import DEFAULTS, MONTH_CELLS, plain_money, settings
+    num = r"-?\d+(\.\d+)?"; ok = lambda k, v: all(re.fullmatch(rf"\d{{4}}-\d{{2}}\s*=\s*{num}", p.strip()) for p in v.split(",") if p.strip()) if k in MONTH_CELLS else re.fullmatch(num, v)
+    return [(k, str(v).strip()) for k, v in settings().items() if k in DEFAULTS and (k in MONTH_CELLS or k.endswith("_INR") and re.fullmatch(num, str(DEFAULTS[k][0]).strip())) and str(v).strip() and not ok(k, plain_money(v).strip())]
+
+def tell_unreadable():
+    """Every tick, in a pause too: one card a money cell that cannot be read, once for each thing typed; it leaves by itself when the cell can be read. Returns how many were sent."""
+    from whatifs import notify as NT
+    from whatifs.core import DEFAULTS, MONTH_CELLS
+    bad = unreadable_money(); n = 0
+    for r in NT.open_rows():
+        k = str(r.get("dedupe_key") or "")
+        if k.startswith("money_cell|") and k not in {f"money_cell|{c}|{v}"[:200] for c, v in bad}: NT.close_key(k, "the cell can be read again")
+    for c, v in bad:
+        key = f"money_cell|{c}|{v}"[:200]
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): continue
+        left = "Until then that month has no limit of its own." if c == "MONTH_CAP_OVERRIDES" else "Until then it counts as not typed." if c in MONTH_CELLS else f"Until then Rs {float(DEFAULTS[c][0]):,.0f} counts, the figure it came with."
+        NT.send("money_cell", f"I cannot read a sum of money in your Sheet: tab Settings, cell {c}, says '{v[:60]}'. Please type it as digits, for example {'2027-01=13250' if c in MONTH_CELLS else '13250'}. {left}", tier="now", default="the figure named here counts", dedupe_key=key); n += 1
+    return n
 
 def breakout_fund_inr():
     """v11: last month's unspent money carried in as a BREAKOUT FUND (capped at BREAKOUT_FUND_CAP_INR), usable only by breakout follow-ups and extra long
@@ -276,7 +297,7 @@ def extras_allowed(est_inr, kind="extra", ref=None):
     if kind == "push":                                                                        # ROLES B5 (item 639): the push's daily Short on a winner - its part pays it first
         left = _push_winner_left()
         if est_inr <= left: return True, "the push's winner part"
-        more = _push_more_inr()                                                               # ruling 7.3 (item 640: 7 daily Shorts on a winner): then the free room after the plan, then the breakout pocket
+        more = _push_more_inr()                                                               # ruling 7.3 (the desk: a daily Short on a winner): then the free room after the plan, then the breakout pocket
         if est_inr <= left + more:
             ok, why = _production_kept(est_inr - left)                                       # past its own part it spends production's surplus: production is never squeezed
             return (True, "the push's winner part, the month's free room after its plan and the breakout pocket") if ok else (False, why)
@@ -360,7 +381,14 @@ def own_spend_inr(now=None):
     from whatifs.org import finance as FIN
     return month_spend() - FIN.cover(now) - FIN.wide_cover(now) - FIN.google_cover(now)
 
-def remaining_inr(): return cap_inr() - own_spend_inr()
+def lowered_inr():
+    """BOARD row 18 (24 Dec 2026): by how much this month's cost rows were made smaller by hand (unwatched.check_spend): the stop goes by what was paid."""
+    mk, _bar, inr = str(S("SPEND_LOWERED") or "").partition("|"); return float(inr) if mk == now_utc().strftime("%Y-%m") and inr.replace(".", "", 1).isdigit() else 0.0
+
+def remaining_inr():
+    """What the month still has. Near its end, less what other jobs hold for orders that are out and films they are making (outbook, 24 Dec 2026)."""
+    from whatifs import outbook as OB
+    left = cap_inr() - own_spend_inr() - lowered_inr(); return left - OB.others_inr() if left < OB.NEAR_INR else left
 
 # item 630 (TOOLS I2, AMENDMENT 1): A BUILD IS A MAINTENANCE JOB AND NEVER TAKES MONEY A VIDEO NEEDS
 BUILD_ITEM = "build_claude"          # the Cost_Log item (and role) of a build (builds.dispatch writes it)
@@ -557,6 +585,18 @@ def fund_told(cell):
     empty or 0: not told - S() would read core.DEFAULTS (10 and 25 USD), an amount nobody loaded."""
     return any(r.get("key") == cell and str(r.get("value") or "").strip() for r in store().rows("Settings")) and S(cell, float) > 0
 
+def free_credit_apart():
+    """C11: was the recharge that ANTHROPIC_FUNDED_USD holds told since 24 Dec 2026, when a recharge began to be written without what the free lines paid (dash.funded: ANTHROPIC_FUNDED_AT = its hour|the cell)?
+    An older one, or a figure typed by hand, was written with it and keeps its old reckoning."""
+    try: return float(str(S("ANTHROPIC_FUNDED_AT") or "").partition("|")[2]) == S("ANTHROPIC_FUNDED_USD", float)
+    except ValueError: return False
+
+def claude_credit_paid_usd(now=None):
+    """C11 (24 Dec 2026): the dollars of Claude's bills the free credit lines paid, at most each line's own amount: they never came out of what he bought (as finance.google_credit_paid_usd for Google)."""
+    from whatifs.org import finance as FIN
+    if not FIN.on(): return 0.0
+    L, spent, _before = FIN._spend(now or now_utc()); return sum(min(s, l["amount_inr"]) for l, s in zip(L, spent)) / (S("USD_INR", float) or 117.0)
+
 def _balance(provider):
     """USD left with the provider: his recorded recharges minus its Cost_Log spending (plus the open Claude credit line). REVIEW1 A2: None when no
     recharge is told (`fund_told`) and no line is open - never a balance built from a shipped default; the provider's own page is then the word."""
@@ -565,39 +605,69 @@ def _balance(provider):
     if provider == "anthropic":                                                               # v12 V4: the router knows the Claude credit while its lane is open
         from whatifs.org import finance as FIN
         c = FIN.lane()
+        if bal is not None and free_credit_apart(): bal += claude_credit_paid_usd()      # C11: a recharge made while the free line pays is not used up by it
         if c: bal = (bal or 0.0) + c["left_inr"] / (S("USD_INR", float) or 117.0)
     return bal
 TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one trial Short costs at most this, all sellers together
 STORY_TRIAL_MOST_INR = 600.0   # his word, item 1274 (24 Dec 2026), for the story road's one trial (the shoe story, made and not posted): "Yes, up to Rs 600". 0 = the line above stands and every Short of the launch slate counts into it
 TRIAL_END_INR = 5.0            # no call starts in the last rupees: one look of the film judge is about Rs 4
 TRIAL_ORDER_INR = 21.0         # the dearest single order to a maker: a 5 s clip at its bound
-TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
-_TRIAL = {}                    # {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
+TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge", "story_view", "film_marks", "four_frames", "cover", "leave_look")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
+_TRIAL = {}                    # the stop of the one film this job makes: a trial's, or since 24 Dec 2026 every story's own ("film": its ceiling, "past": what its earlier tries cost, "mine": what this job paid for it, film_starts); {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
+
+_FILM_LOCK = threading.Lock()
 
 def _story_trial():
     if STORY_TRIAL_MOST_INR <= 0: return False
     from whatifs import storyshort as STY
     return STY.on()
-def trial_most(): return STORY_TRIAL_MOST_INR if _story_trial() else TRIAL_MOST_INR
-def trial_row(r):
-    """Does this row of Specials belong to the trial? Every Short of the launch slate and every story; with a figure of the story road's own, stories alone."""
+def trial_most(): return _TRIAL.get("most") or (STORY_TRIAL_MOST_INR if _story_trial() else TRIAL_MOST_INR)
+def trial_row(r, own=False):
+    """Does this row of Specials belong to the trial? Every Short of the launch slate and every story; with a figure of the story road's own, stories alone. own = the trial of a film the pipeline
+    invented itself: only a story that is not on the desk's list (storyshort.own_story)."""
+    if own: from whatifs import storyshort as STY; return STY.own_story(r.get("slate"))
     s = str(r.get("slate") or "").strip(); return s.startswith("story:") if _story_trial() else bool(s)
 
-def trial_starts():
+def trial_starts(own=0.0):
     """THE TRIAL SHORT's own stop (called by its run in shorts2, before its first paid call): from here every paid door of this job is shut once the trial
     has used trial_most() less TRIAL_END_INR - and the makers' door (pictures, clips, voice, sounds) sooner, by what the looks at the finished film may cost.
-    What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts."""
-    from whatifs import costguard as CG
-    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r)}
-    past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and str(r.get("episode_id")) in ids)
-    after = sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER)
-    _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after})
+    What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts. own = the rupees he said for the one film the pipeline invents itself: its own stop, its own tries."""
+    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r, bool(own))}
+    past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids)
+    after = _after_inr(); _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after, **({"most": min(float(own), STORY_TRIAL_MOST_INR)} if own else {})})
     return trial_left_inr(making=True)
 
+def _film_of(r): return str(r.get("episode_id")).split("|")[0]      # a Short's voice is booked as "<its id>|short"
+def _paid_for(ids): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids) if ids else 0.0
+
+def _film_tap(inr, *_a):
+    with _FILM_LOCK:
+        if "film" in _TRIAL: _TRIAL["mine"] += float(inr or 0)
+
+def film_starts(ids=()):
+    """ONE CEILING A FILM (24 Dec 2026, cell STORY_FILM_MAX_INR), by the trial's own stop: from here every paid door of this job is shut once the story has used it, and the makers' door sooner, by what the looks at the finished film may
+    cost. Called when a story is begun and once more when it is known which one: ids = the tries of it before this job, whose cost counts too. What other jobs pay meanwhile does not count. A trial keeps the stop it has."""
+    from whatifs import core
+    most = S("STORY_FILM_MAX_INR", float)
+    if most <= 0 or ("from" in _TRIAL and "film" not in _TRIAL): return
+    if "film" not in _TRIAL: _TRIAL.clear(); _TRIAL.update({"from": 0.0, "film": most, "past": 0.0, "mine": 0.0, "ids": set(), "after": _after_inr()})
+    if _film_tap not in core.COST_TAPS: core.COST_TAPS.append(_film_tap)
+    new = {str(i) for i in ids} - _TRIAL["ids"]; _TRIAL["past"] += _paid_for(new); _TRIAL["ids"] |= new
+
+def film_over():
+    """The film of this job is done with, made or not: its stop ends. A trial's stands until its job ends."""
+    from whatifs import core, outbook as OB
+    if "film" in _TRIAL: _TRIAL.clear()
+    while _HOLDS: OB.back(_HOLDS.pop(), "over")
+    if _film_tap in core.COST_TAPS: core.COST_TAPS.remove(_film_tap)
+
+def film_most(): return _TRIAL["film"] if "film" in _TRIAL else trial_most()
+def _whose(): return "this film" if "film" in _TRIAL else "the trial Short"
+
 def trial_left_inr(making=False):
-    """What the trial may still spend (making: what a maker may still be paid), None outside a trial."""
+    """What the one film of this job may still spend (making: what a maker may still be paid): the trial, or a story under its ceiling (film_starts). None when no such stop stands."""
     if "from" not in _TRIAL: return None
-    left = trial_most() - TRIAL_END_INR - (month_spend() - _TRIAL["from"])
+    left = _TRIAL["film"] - TRIAL_END_INR - _TRIAL["past"] - _TRIAL["mine"] if "film" in _TRIAL else trial_most() - TRIAL_END_INR - (month_spend() - _TRIAL["from"])
     return round(left - (_TRIAL["after"] + (0.0 if _TRIAL.get("fits") else TRIAL_ORDER_INR) if making else 0.0), 2)
 
 def trial_clips(n, inr, sounds=0.0):
@@ -612,15 +682,70 @@ def makers_shut():
     """The trial's makers' door: a picture, a clip, a voice, a sound is never paid with the money of the looks at the finished film. False outside a trial."""
     left = trial_left_inr(making=True)
     if left is None or left > 0: return False
-    if not _TRIAL.get("told_makers"): _TRIAL["told_makers"] = True; log(f"the trial Short: what is left of its Rs {trial_most():.0f} is for the looks at its finished film; no new picture, clip or voice is ordered", "WARN")
+    if not _TRIAL.get("told_makers"): _TRIAL["told_makers"] = True; log(f"{_whose()}: what is left of its Rs {film_most():.0f} is for the looks at its finished film; no new picture, clip or voice is ordered", "WARN")
     return True
+
+class NoRoom(RuntimeError):
+    """An order whose highest price does not fit any more: it was not sent, nothing is billed."""
+_OUT = {"inr": 0.0}; _OUT_LOCK = threading.RLock()      # what the orders that are out now may cost at the most
+
+def fits(inr):
+    """THE ONE QUESTION BEFORE A PAID ORDER (24 Dec 2026): does its HIGHEST price still fit, with every order that is out counted at its own highest? Under the month's cap itself (the reserve below it is for exactly the
+    last orders) and, for a trial or a film under its ceiling, under that figure. The doors above only ask whether anything is left; the last order could then cross the line."""
+    left, film = remaining_inr(), trial_left_inr()
+    return min(left, left if film is None else film + TRIAL_END_INR) - _OUT["inr"] >= float(inr or 0) - 0.005
+
+@contextlib.contextmanager
+def holding(inr, item="", provider="", ep=None):
+    """One order goes out and holds its highest price until its answer is back; NoRoom when that does not fit. A named one (item) is written down before it leaves (outbook): it is counted although this machine dies, and near the
+    month's end what the other jobs hold is read again once our own row stands, so two of them never both take the last rupees."""
+    from whatifs import outbook as OB
+    inr = float(inr or 0); cid = ""
+    with _OUT_LOCK:
+        if not fits(inr): raise NoRoom(f"monthly budget cap reached for an order of up to Rs {inr:.0f}; it is not sent" if trial_left_inr() is None else f"{_whose()}'s Rs {film_most():.0f} or the monthly budget cap leave no room for an order of up to Rs {inr:.0f}; it is not sent")
+        _OUT["inr"] += inr
+    try:
+        if item and inr >= OB.FROM_INR:
+            cid = OB.write(inr, item, provider, ep)
+            if cid and not _still_fits(): OB.back(cid); cid = ""; raise NoRoom(f"another job took the last of the month's budget cap: an order of up to Rs {inr:.0f} is not sent")
+        OB.now_is(cid); yield
+    except Exception: OB.back(cid); raise      # answered, refused or cut off: its buyer books what it may cost. A job that is stopped here (no Exception) leaves its row: outbook.settle
+    else: OB.back(cid)
+    finally:
+        OB.now_is("")
+        with _OUT_LOCK: _OUT["inr"] = max(0.0, _OUT["inr"] - inr)
+
+def _still_fits():
+    """Asked with our own order counted already: near the month's end the books and what other jobs hold are read afresh."""
+    from whatifs import core, outbook as OB
+    if remaining_inr() >= OB.NEAR_INR: return True
+    core.refresh_spend(); OB.others_inr(again=True); return remaining_inr() - _OUT["inr"] >= -0.005
+
+def film_holds(ep, inr):
+    """A film is begun: near the month's end what it may cost is held for it, so no other job's film or order takes it away half-way. False = another job was first; nothing is held then. Its hold ends in film_over."""
+    from whatifs import core, outbook as OB
+    cid = OB.write(inr, OB.FILM, "", ep)
+    if not cid: return True
+    if remaining_inr() < OB.NEAR_INR:
+        core.refresh_spend(); OB.others_inr(again=True)
+        if remaining_inr() < inr: OB.back(cid, "over"); OB.close(); return False
+    _HOLDS.append(cid); return True
+
+_HOLDS = []
+
+def holding_usd(usd, item="", provider="", ep=None): return holding(float(usd or 0) * S("USD_INR", float), item, provider, ep)
+
+def _after_inr():
+    """What a film must keep for the looks at it once it is made: their counted price, and the difference to the dearest look, so the last one still fits."""
+    from whatifs import costguard as CG, filmjudge as FJ
+    return sum(float(x["inr"]) for x in CG.lines("short", fmt="D") if x["key"] in TRIAL_AFTER) + max(0.0, FJ.dearest_inr() - FJ._look_inr())
 
 def monthly_cap_reached(maintenance=False):
     """Stop starting new paid generations once logged/active-session costs hit the monthly cap.
     maintenance=True (trend scout / policy watch / playbook research, learning, brief) may use the BUDGET_MAINT_RESERVE_INR kept INSIDE the cap (v8.7)."""
     left = trial_left_inr()
     if left is not None and left <= 0:
-        if not _TRIAL.get("told"): _TRIAL["told"] = True; log(f"the trial Short has used its Rs {trial_most():.0f}: no new paid call is started", "WARN")
+        if not _TRIAL.get("told"): _TRIAL["told"] = True; log(f"{_whose()} has used its Rs {film_most():.0f}: no new paid call is started", "WARN")
         return True
     return (remaining_inr() if maintenance else production_room_inr()) <= 0      # v8.7: maintenance may use the reserve, never more than the cap itself
 
@@ -1301,7 +1426,10 @@ def opus_allowed(): return claude_allowed() and production_room_inr() > 150
 def runway_days(provider):
     if provider == "anthropic":                                                               # v12 V4: no top-up mail while free Claude credit is left
         from whatifs.org import finance as FIN
-        if FIN.lane(): return 999
+        c = FIN.lane()
+        if c:                                                                                 # row 17a (24 Dec 2026): ... until its end is REFILL_WARN_DAYS away: then to its last day, and as far as his own money goes after it
+            left = (dt.date.fromisoformat(max(l["until"] for l in FIN.lines())) - now_utc().date()).days; own = _balance(provider) - c["left_inr"] / (S("USD_INR", float) or 117.0); burn = FIN._burn_usd_day(provider)
+            return 999 if left > S("REFILL_WARN_DAYS", int) else left + (max(0.0, own) / burn if burn > 0 else 0.0)
     usd = lifetime_spend_usd(provider)
     rows = [r for r in store().rows("Cost_Log") if r.get("provider") == provider]
     if not rows: return 999

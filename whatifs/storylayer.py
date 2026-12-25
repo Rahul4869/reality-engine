@@ -17,7 +17,7 @@ HOW = {"soft": lambda u: u * u * (3 - 2 * u), "land": lambda u: 1 - (1 - u) ** 4
 SHADOW = 0.3                    # how dark a piece lies on its ground when its file says nothing
 _NAME, _GROUND = re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.png"), re.compile(r"[a-z0-9_-]+/[a-z0-9_-]+\.(?:png|jpg)")
 
-def file(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
+def file(name): return name if os.path.isabs(name) else os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "pieces", *name.split("/"))
 def cuts(name): return os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "cuts", name + ".json")
 
 @functools.lru_cache(maxsize=64)
@@ -27,10 +27,58 @@ def _moves(name):
     film_, _, k = name.partition("/")
     if not re.fullmatch(r"[a-z0-9-]+/\d+", name): raise ST.Unread(f"'{name[:60]}' names no moves of a film")
     if not os.path.isfile(cuts(film_)): return None
-    with open(cuts(film_), encoding="utf-8") as f: raw = json.load(f).get(k)
+    try:
+        with open(cuts(film_), encoding="utf-8") as f: raw = json.load(f).get(k)
+    except (OSError, ValueError): return None
     return read({**raw, "moves": ""}, f"the moves of {name}") if raw else None
 
 def whole(lay): return _moves(lay["moves"]) if "moves" in lay else lay
+
+def _alpha(path):
+    import cv2
+    im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+    return im is not None and im.ndim == 3 and im.shape[2] == 4
+
+def _ok_files(k, raw):
+    import cv2
+    g = raw.get("ground") or ""
+    if g:
+        gp = file(g)
+        if not os.path.isfile(gp) or cv2.imread(gp) is None: return f"shot {k}: the ground file {gp} is missing or unreadable"
+    for pc in raw.get("pieces") or []:
+        pf = file(pc["file"])
+        if not os.path.isfile(pf) or not _alpha(pf): return f"shot {k}: the piece file {pf} is missing or has no alpha channel"
+    return ""
+
+def bad_shot(k, raw):
+    """One plain sentence naming shot k and the missing or unreadable layer file, or "" when every file is there."""
+    if not isinstance(raw, dict): return ""
+    if raw.get("moves"):
+        name = str(raw["moves"]); film_, _, key = name.partition("/"); p = cuts(film_)
+        if not os.path.isfile(p): return f"shot {k}: the moves file {p} is missing"
+        try:
+            with open(p, encoding="utf-8") as f: data = json.load(f)
+        except (OSError, ValueError): return f"shot {k}: the moves file {p} cannot be read"
+        entry = data.get(key) if isinstance(data, dict) else None
+        if not isinstance(entry, dict): return f"shot {k}: no entry '{key}' in {p}"
+        return _ok_files(k, entry)
+    return _ok_files(k, raw)
+
+def missing(st):
+    """One plain sentence naming the shot and missing or unreadable layer or cut file of `st`, or "" when all are there."""
+    from whatifs import storyshort as ST
+    if st.get("_layers_bad"): return st["_layers_bad"][0]
+    for k, x in enumerate(ST.shots(st), 1):
+        if x.get("layers") and (why := bad_shot(k, x["layers"])): return why
+    cp = cuts(str(st.get("id") or ""))
+    if st.get("id") and os.path.isfile(cp):
+        try:
+            with open(cp, encoding="utf-8") as f: data = json.load(f)
+        except (OSError, ValueError): return f"shot 1: the cuts file {cp} cannot be read"
+        if isinstance(data, dict):
+            for key, entry in sorted(data.items(), key=lambda kv: int(kv[0]) if str(kv[0]).isdigit() else 0):
+                if isinstance(entry, dict) and "clip" in entry and (why := _ok_files(key, entry)): return why
+    return ""
 
 
 # ------------------------------------------------------------------ what a shot's file says
@@ -135,9 +183,9 @@ def still(lay, base, out, t=0.0):
     return out
 
 def pipe(out, fps=30):
-    """ffmpeg, waiting for the film's pictures one after the other."""
+    """ffmpeg, waiting for the pictures of a shot one by one."""
     import subprocess
-    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", str(fps), "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
+    return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
 
 def film(lay, base, secs, planned, out, fps=30):
     """The shot as a clip of `secs` seconds; its keys were written for `planned` seconds."""

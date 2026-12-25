@@ -15,7 +15,7 @@ PROTECTED = ("policy_rescue", "owner_chat_cheap")
 PRODUCTION = ("scout", "showrunner", "bible", "premise_bank", "bench", "premise_judge", "owners_cut", "sequel", "psyche", "psyche_g", "challenger", "challenger_base", "depth", "gold", "doctor",
     "writer", "rewrite", "memo", "objections", "director_read", "director", "scene", "length", "format", "retention", "humanize", "factfix",
     "packager", "immersion", "hooks", "repair", "json_repair", "localize", "special", "pilot", "jury", "jury_flash", "jury_claude", "punchup",
-    "short_writer", "story_writer", "story_retell", "viewer_answer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
+    "short_writer", "story_writer", "story_director", "story_retell", "story_words", "story_reader", "story_draw", "story_view", "viewer_answer", "probe_gemini", "probe_claude", "floor_gemini", "floor_claude", "look_claude", "scene_judge", "scene_turn")      # v12 DRAWN-b (RUL-U1f): the look bar's judge is a per-film production call, capped by look.month_cap; v12 B8 step 16: the drawn scenes' judge, at most DRAWN_JUDGE_MAX looks a video
 UNCAPPED = ("strategy", "brief", "technique_intake", "occasions_check", "premortem", "auditor")      # the overhead roles with no cap of their own: the door (models._ring_fence) refuses them at BUDGET_MAINT_RESERVE_INR
 OVERHEAD_LABELS = ("card_replay",)      # FX-E2 (RVD_E LOW-2): the models.cost_as labels that are no ROUTES key and are the organisation's own money: a row "card_replay:<judge>" is the replay's, on the organisation's daily line (where _org_lines plans it)
 BATCH_JOBS = ("learn", "research", "brief", "money", "trends")     # the jobs nobody waits for: an overhead call in one of them may go through the Batch API at half price (models.batch_due)
@@ -278,7 +278,8 @@ def _credit_lines():
     what = {"doctor": "the doctor: a second reading of a script on his credit (one call a long video, by its share)",
             "gold": "the gold pairs: a seed pair of scripts judged by Claude (one call a pair)",
             "exam": "the exam: each live pair examined again on his credit (one call)",
-            "explore": "the explore rounds: a premise bench round on his credit"}
+            "explore": "the explore rounds: a premise bench round on his credit",
+            "story": "the stories written ahead: a Short's story written, judged and rewritten once on his credit"}
     return [_line(k, what[k], n, S(v["est"], float), "ai_writing", "", None, {"text:" + k: n}) for k, v in FIN.LANES.items() for n in [FIN.wide_count(k)]]
 
 def credit_line(now=None):
@@ -293,8 +294,9 @@ def credit_line(now=None):
     try:
         from whatifs.org import finance as FIN
         why = FIN.wide_why(now)                                   # the lanes run only while open (finance.wide_why): a closed lane pays nothing today
-    except Exception as e: why = f"their state could not be read ({str(e)[:80]})"
-    if why: line += f" Today they are closed ({why}): nothing is paid for them until they open."
+        ahead = ", but the stories written ahead are." if why and FIN.ahead_in_pause(now) else "."
+    except Exception as e: why, ahead = f"their state could not be read ({str(e)[:80]})", "."
+    if why: line += f" Today they are closed ({why}): nothing is paid for them until they open{ahead}"
     return {"date": day, "inr": inr, "line": line, "src": "the cost model's credit lines (Settings: the wide lanes' cells)"}
 
 def _org_lines():
@@ -663,3 +665,11 @@ def kids_check(vid, episode=None):
                       "We uploaded it as NOT made for kids. Check it in YouTube Studio; if you disagree, change the audience setting there.</p>")
         except Exception as e: log(f"kids alert not sent: {str(e)[:120]}", "WARN", episode)
     return mfk
+
+def kids_shorts(now=None):
+    """The same question for every Short in its first 7 days (24 Dec 2026): YouTube's own marking can come days after the upload; one alert a film."""
+    from whatifs.core import now_utc, parse_iso
+    now = now or now_utc()
+    for r in store().rows("Specials"):
+        t = parse_iso(r.get("ts"))
+        if r.get("kind") == "short" and r.get("yt_id") and t and (now - t).days < 7: kids_check(r["yt_id"], r["id"])

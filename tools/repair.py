@@ -4,7 +4,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from whatifs import prompts as P
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try
 
-SECRET_ENVS = ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY",
+SECRET_ENVS = ("G_CLIENT_ID", "G_CLIENT_KEY", "G_REFRESH", "G_REFRESH_DRIVE", "G_REFRESH_YT", "G_REFRESH_MAIL", "ANTHROPIC_KEY", "GEMINI_KEY", "FAL_KEY", "PEXELS_KEY", "META_PAGE_KEY",
                "SHEET_ID", "GH_TOKEN", "GITHUB_TOKEN", "OWNER_EMAIL",
                "WA_TOKEN", "WA_PHONE_ID", "WA_WABA_ID", "OWNER_WA", "GH_MERGE_TOKEN", "WA_RELAY_KEY", "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN",
                "AA_API_KEY", "CC_OAUTH_TOKEN")      # AF-L7b (M6): every key the workflows hold stays out of the model-written code's tests
@@ -20,9 +20,55 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
              "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py",
-             "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py")
+             "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py",
+             # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
+             # writes to the public, deletes, judges a film or reads a key
+             "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clipsound.py",
+             "whatifs/cloud_motion.py", "whatifs/cloud_pictures.py", "whatifs/coldstart.py", "whatifs/community.py", "whatifs/dash.py", "whatifs/doctor.py", "whatifs/enforce.py",
+             "whatifs/engage.py", "whatifs/facts_watch.py", "whatifs/fakes.py", "whatifs/feeling.py", "whatifs/firstrun.py", "whatifs/format_engine.py", "whatifs/freemotion.py",
+             "whatifs/hooks.py", "whatifs/hours.py", "whatifs/judgejob.py", "whatifs/leavelook.py", "whatifs/lifetime.py", "whatifs/living.py", "whatifs/looks.py", "whatifs/media.py", "whatifs/notdone.py",
+             "whatifs/notify.py", "whatifs/observatory.py", "whatifs/occasions.py", "whatifs/org/appetite.py", "whatifs/org/audit.py", "whatifs/org/craftbook.py", "whatifs/org/duties.py",
+             "whatifs/org/exam.py", "whatifs/org/learning.py", "whatifs/outbook.py", "whatifs/outlier_lab.py", "whatifs/owner_brief.py", "whatifs/packaging.py", "whatifs/reach.py",
+             "whatifs/remake.py", "whatifs/render.py", "whatifs/replan.py", "whatifs/research.py", "whatifs/room2.py", "whatifs/scout.py", "whatifs/seedbook.py", "whatifs/seo.py",
+             "whatifs/sheets.py", "whatifs/silence.py", "whatifs/smallproof.py", "whatifs/steward.py", "whatifs/storycold.py", "whatifs/storycover.py", "whatifs/storydraw.py",
+             "whatifs/storydirect.py", "whatifs/storymarks.py", "whatifs/storymask.py", "whatifs/storypics.py", "whatifs/storyrun.py", "whatifs/storyshort.py", "whatifs/storytake.py", "whatifs/storyview.py", "whatifs/storyvoice.py",
+             "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/viewers.py", "whatifs/voice.py",
+             "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py")
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
+# Job 63 (24 Dec 2026): what makes a file one that never goes live by itself - the same signs on a whole file (the list above) and on a repair's added lines
+PAYS = {"buys": r"\bcost\(|\bfal_\w+\(|\bask\(|requests\.(?:post|put|patch|delete)\b|\bfal\.",
+        "a price or a ceiling": r"\b[A-Z][A-Z0-9_]*(?:_INR|_USD|PRICE|BUDGET|CEILING|SPEND)[A-Z0-9_]*\b|\bPRICE_[A-Z0-9_]+",
+        "writes to the public": r"youtube/v3|googleapis\.com/upload|commentThreads|videos\.insert|graph\.facebook|\bupload\w*\(|\bpublish\.\w+\(",
+        "deletes": r"os\.remove|os\.unlink|\.unlink\(|rmtree|os\.rmdir|requests\.delete|\.delete\(|['\"]DELETE['\"]",
+        "judges a film": r"\bfilmjudge\b|\b\w*judge\w*\s*\(",
+        "reads a key": r"os\.environ|\bgetenv\(|['\"](?:" + "|".join(SECRET_ENVS) + r")['\"]"}
+REACH = r"importlib|import_module|__import__|sys\.modules|\bsetattr\(|\bdelattr\(|\bglobals\(\)|\bcompile\(|ctypes|write_text|write_bytes|os\.(?:rename|replace|chmod|link|symlink)|\bshutil\.|open\([^)]*['\"][wax]"
+
+def code_only(src):
+    """The source without its comments (a word in a comment buys nothing)."""
+    import io, tokenize
+    rows = str(src or "").split("\n")
+    try:
+        for t in tokenize.generate_tokens(io.StringIO(str(src or "")).readline):
+            if t.type == tokenize.COMMENT: r, c = t.start; rows[r - 1] = rows[r - 1][:c]
+    except Exception: return str(src or "")
+    return "\n".join(rows)
+
+def pays(src):
+    """The kinds of PAYS this code shows ([] = none)."""
+    c = code_only(src); return [k for k, rx in PAYS.items() if re.search(rx, c)]
+
+def guards(rel, src=None):
+    """Job 63: never live by itself - on PROTECTED, or a file of whatifs/ whose own source pays (a file of next year that nobody listed yet)."""
+    rel = str(rel or "").replace("\\", "/")
+    if rel in PROTECTED: return True
+    if src is None and rel.startswith("whatifs/") and rel.endswith(".py"):
+        try: src = open(os.path.join(ROOT, rel), encoding="utf-8").read()
+        except OSError: return False
+    return bool(src and rel.startswith("whatifs/") and pays(src))
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 POLL_S = 60          # PR10: seconds between two looks at the repair branch's Checks run (_suite_green)
 # PR10 R8 (S3): the files this job itself runs after the model's file is written - Plan Guard, the truth registry it runs by path, and every repo file
 # those import (tests/test_pr10_machine_time.py computes this list from the imports). The API route never repairs them: model-written code would run
@@ -84,6 +130,8 @@ def _same_error_recently(sig):
         return len(json.loads(out or "[]")) > 0
     except Exception: return False
 
+FILM_JOBS = ("Pipeline", "Special reel")      # 24 Dec 2026: the tick, which starts and posts every film, and the job that makes the Shorts: a crash of one of them stops the films (builds.STOPS_FILMS)
+
 DONE, LEFT = [("Done", "OK")], "nothing is changed"      # his card's one button and what his silence does (23 Dec 2026)
 
 def main_failed(why, key=""):
@@ -142,6 +190,8 @@ def main():
     from whatifs.core import scrub, machine_fault
     err = scrub(err)
     if os.environ.get("WF_NAME") == "Look Ahead": _ahead(err); return 0
+    from whatifs.silence import NO_FILM
+    if err.startswith(NO_FILM): print("no repair is bought, and he has his line:", err[:300]); return 0          # row 4 (24 Dec 2026): no film was made, and no fault of the code made it so
     ff = machine_fault(err)          # MEND 5: a failure of ffmpeg (a time-out, a kill, a broken file) is no fault of the code: the job stays red, nothing is bought
     if ff:
         if _red_before(): main_failed(f"this job stopped twice in a row, and the last time {ff}, which no repair of the code mends", key=os.environ.get("WF_NAME", ""))
@@ -170,8 +220,8 @@ def main():
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
     if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs (item 630: on the pipeline's own pay-per-use key, inside the build money door)
-        from whatifs.builds import request_build
-        spec = (f"REPAIR. The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
+        from whatifs.builds import REPAIR_SPEC, STOPS_FILMS, request_build
+        spec = (f"{STOPS_FILMS if os.environ.get('WF_NAME') in FILM_JOBS else REPAIR_SPEC} The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
                 f"K-rule, add a test that would have caught it. Put this tag in the pull request body so the same error is never attempted twice: {sig}")
         if request_build(spec, "repair"):
             from whatifs.core import log, flush_log
@@ -207,15 +257,28 @@ def main():
     url = ((pr.stdout or "").strip().splitlines() or [""])[-1]; print("pull request:", url)      # FINISHED BY FABLE (CA2-5, CA3-2): its own page, for his two screens (only stdout is taken: gh's errors stay in the job's log)
     risky = _new_risky(src, fixed)
     auto = _setting("AUTO_MERGE_REPAIRS", os.environ.get("AUTO_MERGE", "FALSE")).upper() in ("TRUE", "YES", "1", "ON")
-    protected = rel.replace("\\", "/") in PROTECTED
-    if auto and not risky and not protected:
-        if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"], check=False).returncode: _tell_owner(rel, "GitHub did not take the merge", url if url.startswith("https://") else "")      # it waits for him after all
+    protected = rel.replace("\\", "/") in PROTECTED or guards(rel, src) or guards(rel, fixed)          # Job 63: a file whose own source pays, before or after the repair
+    held = "" if protected or risky else _api_held(rel, src, fixed)
+    head = (getattr(subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False), "stdout", "") or "").strip()
+    if auto and not risky and not protected and not held:
+        if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"] + (["--match-head-commit", head] if re.fullmatch(r"[0-9a-f]{40}", head) else []), check=False).returncode: _tell_owner(rel, "GitHub did not take the merge", url if url.startswith("https://") else "")      # it waits for him after all
+        elif re.search(r"/pull/\d+$", url):      # 24 Dec 2026: he is told after, with the way back
+            try: from whatifs.builds import told_live; told_live(url.rsplit("/", 1)[-1])
+            except Exception as e: print("he was not told:", str(e)[:120])
     else:
-        why = ("the fix adds new network/key/shell code: " + ", ".join(risky)) if risky else ("this file guards money, quality or publishing, so it is never merged automatically" if protected else "AUTO_MERGE_REPAIRS is FALSE")
+        why = ("the fix adds new network/key/shell code: " + ", ".join(risky)) if risky else ("this file guards money, quality or publishing, so it is never merged automatically" if protected else (held if held else "AUTO_MERGE_REPAIRS is FALSE"))
         print("not auto-merged:", why)
-        subprocess.run(["gh", "pr", "comment", br, "--body", "Waiting for the owner: " + why + ". Open Files changed, then Merge if it looks right (or ask Claude)."], check=False)
+        subprocess.run(["gh", "pr", "comment", br, "--body", "Waiting for the owner: " + why + ". Open Files changed, then Merge when all checks have passed."], check=False)
         _tell_owner(rel, why, url if url.startswith("https://") else "")
     return 0
+
+def _api_held(rel, src, fixed):
+    """Job 63: the API route's one file, judged as the tick judges a repair's diff (builds._repair_held): "" = it may go in."""
+    import difflib
+    from whatifs import builds as BLD
+    patch = "\n".join(x for x in difflib.unified_diff(src.split("\n"), fixed.split("\n"), lineterm="", n=1) if not x.startswith(("--- ", "+++ ")))
+    try: return BLD._repair_held([{"filename": rel, "status": "modified", "patch": patch, "deletions": patch.count("\n-")}]) if patch else ""
+    except Exception as e: return f"its change could not be judged ({str(e)[:80]})"
 
 def _suite_green(br, wait_min=120):
     """The whole suite and the rehearsal, run by Checks in its six parts on the pushed branch. True only on a success read from GitHub."""
@@ -236,7 +299,7 @@ def _tell_owner(rel, why, url=""):
     try:
         from whatifs import notify as NT
         NT.mail("repair_waiting", "A code repair is waiting for you", f"<p>The Repair Bot fixed <b>{rel}</b> and all tests passed, but it was not merged automatically because {why}.</p>"
-                + (f"<p><a href='{url}'>Open the change</a>, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>" if url else "<p>Open the repo, Pull requests tab, read it (or paste it to Claude), then press Merge. Nothing else is needed.</p>"), buttons=DONE, default=LEFT, dedupe_key=NT.said_key("repair_waiting", f"{rel}|{NT._india_day()}", f"{why} {url}".strip()))
+                + (f"<p><a href='{url}'>Open the change</a>. If the page says that all checks have passed, press Merge. Nothing else is needed.</p>" if url else "<p>Open the repo, tab Pull requests, and the change. If the page says that all checks have passed, press Merge. Nothing else is needed.</p>"), buttons=DONE, default=LEFT, dedupe_key=NT.said_key("repair_waiting", f"{rel}|{NT._india_day()}", f"{why} {url}".strip()))
     except Exception as e: print("email failed:", str(e)[:120])
 
 if __name__ == "__main__":

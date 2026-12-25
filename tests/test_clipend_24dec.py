@@ -35,7 +35,7 @@ def test_a_clip_ffmpeg_cannot_read_goes_in_as_it_is(tmp_path):
     p = tmp_path / "a.mp4"; p.write_bytes(b"no clip"); assert open(SP._fit(str(p), str(tmp_path / "b.mp4"), 2.0), "rb").read() == b"no clip"
 
 def test_every_clip_of_a_film_is_fitted_to_its_shot_and_the_one_that_was_paid_stays_whole(road, monkeypatch):
-    st = first(); real, fits = SP._fit, []; monkeypatch.setattr(SP, "_fit", lambda src, out, secs: fits.append((os.path.basename(out), secs, src)) or real(src, out, secs)); _by, go = road(st); r = go(); n = {f"c{k - 1}.mp4" for k in ST.filmed(st)}
+    st = first(); real, fits = SP._fit, []; monkeypatch.setattr(SP, "_fit", lambda src, out, secs, *a: fits.append((os.path.basename(out), secs, src)) or real(src, out, secs, *a)); _by, go = road(st); r = go(); n = {f"c{k - 1}.mp4" for k in ST.filmed(st)}
     assert n <= {f for f, _s, _p in fits} and all(os.path.exists(p) for _f, _s, p in fits) and all(os.path.exists(p) for p in r["clips"])
 
 def test_a_shot_that_runs_backwards_ends_on_its_own_picture_and_shows_the_whole_deed(tmp_path):
@@ -47,3 +47,13 @@ def test_the_seller_is_told_by_which_second_the_deed_is_done_only_where_the_film
     def buy(kind, text, ep, path, **k): told[os.path.basename(path).split("_")[1]] = text; open(path, "wb").write(b"c"); return path
     monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(SP.StandIn, "_may", lambda self, kind, key: str(tmp_path / f"{key}.mp4")); by = SP.StandIn("SHT", str(tmp_path)); by.clips([(1, "He looks down.", 1.4), (2, "She turns.", 4.2)], {1: "p", 2: "p"})
     assert "The whole action is done by second 2.4" in told["1"] and told["2"] == "She turns."
+
+# ------------------------------------------------------------------ one clip, several shots (update 2: a film is made of seven clips)
+def _shots(monkeypatch, *xs): monkeypatch.setattr(ST, "shots", lambda st: [dict({"seconds": s}, **x) for s, x in xs]); return [s for s, _x in xs]
+
+def test_a_clip_keeps_enough_for_every_shot_that_stands_on_it(monkeypatch):
+    secs = _shots(monkeypatch, (1.5, {}), (2.0, {"same": 1, "take": "on"}), (2.5, {}), (4.0, {"same": 3, "take": "again"}), (1.0, {"same": 3, "take": "held"}), (3.0, {"effect": "slow"}))
+    assert [SP._needs({}, k, secs) for k in (1, 3, 6)] == [3.5, 4.0, 1.5]
+
+def test_a_clip_that_is_shown_slowly_is_not_played_faster_first(tmp_path):
+    src = _clip(tmp_path / "a.mp4", (3.5, False), (1.7, True)); moves, long = _moving(SP._fit(src, str(tmp_path / "b.mp4"), 1.5, 1.0)); assert long == pytest.approx(1.6, abs=0.1) and moves > 1.2

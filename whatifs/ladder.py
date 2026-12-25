@@ -41,19 +41,19 @@ def posted_at():
 # ------------------------------------------------------------------ a Short enters, and what it was made of is kept
 def keep(ep, wd, sc, pl, tl):
     """Keep what a Short was made of - every paid clip as made, every start picture, the script, the plan and the voice timeline - as ONE archive in
-    Drive: the opening of the long video its topic may earn. A story's archive also holds the sheet of every person drawn for it (storypics.sheets) and the whole
-    story: without them nobody can draw the same people again. Returns the Drive id ('' when it could not be kept: a Short is never lost for that)."""
+    Drive: the opening of the long video its topic may earn. A story's archive also holds the sheet of every person drawn for it (storypics.sheets), its voices and the
+    whole story: without them nobody can draw the same people again, or give the film another sound. Returns the Drive id ('' when it could not be kept: a Short is never lost for that)."""
     try:
         from whatifs import publish as PUB
         z = os.path.join(wd, f"{ep}_footage.zip"); clips = 0
         with zipfile.ZipFile(z, "w", zipfile.ZIP_STORED) as f:
             for s in (pl or {}).get("shots") or []:
                 if s.get("src") == "loop": continue                      # the loop shot is the first clip played backwards: nothing new to keep
-                for name in (f"c{s['i']}.mp4", f"f{s['i']}.png"):
+                for name in dict.fromkeys((f"c{s['i']}.mp4", f"f{s['i']}.png", s.get("clip") or f"c{s['i']}.mp4")):      # "clip" = the file a story's film shows there (storyrun.film): the clip with what was laid on it
                     p = os.path.join(wd, name)
                     if os.path.exists(p): f.write(p, name); clips += name.endswith(".mp4")
             for name in sorted(os.listdir(wd)):
-                if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", name): f.write(os.path.join(wd, name), name)
+                if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", name) or (name in ("voice.wav", "sound_voice.flac", "sound_music.flac", "sound_effects.flac") and (sc or {}).get("story")): f.write(os.path.join(wd, name), name)      # its sound in three files (storysound.tracks); its voices: storyrun.remix gives the film another sound without them being read again
             f.writestr("short.json", json.dumps({"id": ep, "script": {k: (sc or {}).get(k) for k in ("title", "promise", "beats") + (("story",) if (sc or {}).get("story") else ())}, "plan": pl, "timeline": tl}, ensure_ascii=False, default=str))
         if not clips: raise RuntimeError("no clip was found to keep")
         fid, _url = PUB.drive_upload(z, f"{ep}_footage.zip")
@@ -154,7 +154,7 @@ def read(now=None):
             if y: upd.update(yt_id=y, posted=iso(now), state="POSTED"); r.update(upd)
             else:                                                            # v12 V2c-b2: made and never public (never approved, uploads never opened): it leaves the ladder with the window
                 t = parse_iso((sp.get(r["id"]) or {}).get("made") or (sp.get(r["id"]) or {}).get("ts"))
-                if t and (now - t).days > win:
+                if t and (now - t).days > win and (sp.get(r["id"]) or {}).get("status") != SH.HAND_WAITS:      # whose file a person may still put up
                     upd.update(_leaves(r, f"made on {t:%d %b} and never public: it left the {win}-day window", sp.get(r["id"])))
         if r.get("state") in CANDIDATE:
             t = parse_iso(r.get("posted"))
@@ -430,7 +430,7 @@ def register():
 # ------------------------------------------------------------------ the winner: one follow-up, ordered with a clock
 FOLLOWUP_MOST_H = 24.0      # desk P2, 22 Dec: the first follow-up is due within a day of the hit, whatever longer clock the cell holds
 
-def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None):
+def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=None, where=""):
     """The fast clock found a WINNER (`breakout.monitor`): its ladder row says so, ONE follow-up Short is ordered with a clock, the departments get a
     performance memo and the owner one line he can stop with a tap. Nothing waits for his approval. Returns the order row, or None when this
     winner already has one."""
@@ -443,6 +443,7 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
     if any(q.get("video_key") == key for q in st.rows(QUEUE)): return None
     hours = max(1.0, min(FOLLOWUP_MOST_H, S("FOLLOWUP_WITHIN_H", float))); due = now + dt.timedelta(hours=hours)
     st.append(QUEUE, [{"ts": iso(now), "video_key": key, "status": "ORDERED", "plan": "1 follow-up Short", "left": 1, "due": iso(due), "done": ""}])
+    age = f"{int(mark)} hours" if mark <= 74 else f"{round(mark / 24)} days"      # row 21 (24 Dec 2026): a late hit is told in days
     rel = f"{views / base:.1f} times the usual {int(base)}" if base else f"{int(views)} views (no history yet; the line is {int(line)})"
     try:
         from whatifs.org import runner as ORG, memos as MEM
@@ -451,25 +452,32 @@ def order_followup(key, yt_id, views, base, mark, now=None, kind="Short", line=N
                        "body": {"window": "breakout", "video": str(key)[:60], "metrics": {"views": int(views), "usual": int(base or 0), "multiple": mult, "mark_h": int(mark)},
                                 "changes": [f"one follow-up Short is due by {iso(due)}"]},
                        "dedupe_key": f"ladder|winner|{key}",
-                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}" if int(mark) in (24, 48) else f"Snapshots:{yt_id}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
+                       "evidence": [{"source": f"Monitor48:{yt_id}:v{int(mark)}" if int(mark) in (24, 48) else f"{'Release_Sheet' if where else 'Snapshots' if mark <= 74 else 'Lifetime'}:{yt_id}", "date": iso(now)[:10], "type": "own data", "finding": f"{int(views)} public views at the {int(mark)}-hour mark: {rel}"}]}, now=now)
     except Exception as e: log(f"winner memo not written: {scrub(e)[:120]}", "WARN")
     try:
         from whatifs import notify as NT, publicdoor as DOOR, push as PU, shorts2 as SH
         shut = DOOR.felt_lock()      # 23 Dec 2026: no Short of any kind before he felt a scene - then the card promises none
-        days = S("PUSH_WINNER_DAYS", int) if short else 0; last = days + SH.HIT_SLACK_DAYS if days else 0
         pot = "the push's winner part, the breakout fund or the reserve" if short and PU.on(now) else "the breakout fund or the reserve"
         pays = ("a planned Short due that day tells it and costs nothing extra, else an extra one is " if short else "") + "paid from " + pot
-        daily = "" if not days else f", then one a day for {days} days in all, as far as the month's money pays the extra ones" if PU.on(now) else f", then the planned Shorts of its {days} days tell new subjects for these viewers too"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
+        daily = "" if not short else ", then one a day while they pull, as far as the month's money pays the extra ones" if PU.on(now) else ", then the planned Shorts tell new subjects for these viewers too, while they pull"      # the hit join (22 Dec): his planned Shorts are the follow-ups, an extra one only on a day without
         name = str((r or {}).get("title") or "") if short else next((str(e.get("title") or "") for e in st.rows("Episodes") if e.get("episode_id") == key), "")      # TOOLS PART B W6: its title, never its id
-        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off: it is at {rel} after {int(mark)} hours. ONE follow-up Short in the same format with a new subject is "
+        NT.send("breakout", f"{'Your Short' if short else 'Your long video'}{f' {chr(39)}{name}{chr(39)}' if name else ''} is taking off{where}: it is at {rel} after {age}. ONE follow-up Short in the same format with a new subject is "
                 + ("ordered, but no Short is made before a joined ten-second scene made you feel it (then the cell SCENE_FELT_OK on your Sheet is TRUE). " if shut else f"being made within {int(hours)} hours ({pays}){daily}. Nothing to do; ")
-                + f"Stop it {'on any of those days ends them' if days else 'means no follow-up is made'}. "
+                + f"Stop it {'on any day ends them' if short else 'means no follow-up is made'}. "
                 + ("Optional, ten seconds in the YouTube app: pin the channel's question under it. " if short and key in own_done() else "") + f"https://youtu.be/{yt_id}", [("Stop it", f"BREAKOUT NO {key}")],
-                tier="now", urgent=True, default="it waits for that scene" if shut else "the follow-up is made", expires_h=max(hours, 24.0 * last), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
+                tier="now", urgent=True, default="it waits for that scene" if shut else "the follow-up is made", expires_h=max(hours, 24.0 * HIT_CARD_DAYS if short else 0), dedupe_key=f"breakout|{yt_id}")      # his Stop stays on the screen as long as follow-ups can still be made
     except Exception as e: log(f"winner not announced: {scrub(e)[:100]}", "WARN")
     if short: _older_hits(key, now)
     log(f"ladder: {kind} {key} is a winner ({rel}); one follow-up ordered, due {iso(due)}")
     return next((q for q in st.rows(QUEUE) if q.get("video_key") == key), None)
+
+HIT_CARD_DAYS = 60      # his Stop stays on the screen while a hit goes on; hits_over takes the card away when it is over
+def hits_over(now=None):
+    """The tick (breakout.monitor), 24 Dec 2026: the card of a hit whose follow-ups no longer pull (shorts2.hit_over) leaves by itself: nothing is left to stop. No message. Returns how many left."""
+    from whatifs import notify as NT, shorts2 as SH
+    yt = {str(r.get("id")): str(r.get("yt_id") or "") for r in store().rows("Specials")}; cards = {c.get("dedupe_key") for c in NT.open_rows()}
+    over = [y for q in store().rows(QUEUE) if (y := yt.get(str(q.get("video_key")))) and f"breakout|{y}" in cards and SH.hit_over(q)]
+    return sum(NT.close_key(f"breakout|{y}", "its follow-ups ended: two in a row stayed under the line for passed") for y in dict.fromkeys(over))
 
 def _hit_name(r): return str(r.get("title") or r.get("premise") or r.get("id") or "a Short")
 
@@ -648,14 +656,29 @@ def own_done():
     try: return {str(a.get("short")) for a in json.loads(S("OWN_COMMENT_STATE") or "[]") if isinstance(a, dict) and a.get("cid")}      # R11: a refused try is no comment
     except (TypeError, ValueError): return set()
 
+INVITE = "Or tell me your own what-if: the best one becomes a film."
+
+def _thanks(sid):
+    """The last words under a story that came from a viewer's comment (from_comment, kept with the story), with the name that viewer chose when it is one clean word: no link, no address, nothing foul. "" = it came from none."""
+    from whatifs import community as COM, storyshort as ST
+    from whatifs.insights import PII
+    r = next((r for r in reversed(ST.rows()) if sid and str(r.get("short_id")) == str(sid)), None)
+    try: got = json.loads((r or {}).get("json") or "{}").get("from_comment")
+    except (ValueError, AttributeError): got = None
+    if not isinstance(got, dict): return ""
+    name = str(got.get("by") or "").strip(); word = name.lstrip("@")
+    ok = re.fullmatch(r"[^\W_][\w.-]{1,29}", word) and not any(x.search(word) for x in (COM.BAD, COM.LINK, COM.LEAVE, PII))
+    return chr(10) * 2 + f"This one came from a comment{' by ' + name if ok else ''}. Thank you!"
+
 def own_text(r, link=""):
     """One plain question from the Short's own premise, by rule (no model call; no ask for likes, subscribers or shares): 'If <the what-if>, what
     would you do first?'; with `link` (its long video is public) a second paragraph 'Full story: <link>'. "" when the row has no premise or title.
-    A story's own question, written with it (storyshort.own_question), stands in the rule's place."""
+    A story's own question, written with it (storyshort.own_question), stands in the rule's place. Under a story INVITE follows it, but only while the writer is asked to name the comment
+    a story came from: before that nobody could tell that one ever became a film."""
     more = chr(10) * 2 + "Full story: " + link if link else ""
     if r.get("hook") == "story":
         from whatifs import storyshort as ST
-        q = ST.question_of(r.get("id"))
+        more = (chr(10) + INVITE if '"from_comment"' in ST.form() else "") + more + _thanks(r.get("id")); q = ST.question_of(r.get("id"))
         if q: return q + more
     p = " ".join(str(r.get("premise") or r.get("title") or "").split()).strip().rstrip("?.!").strip()
     if p.lower().startswith("what if "): p = p[8:].strip()

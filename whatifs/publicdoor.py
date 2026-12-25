@@ -75,7 +75,8 @@ def stills_proven():
         from whatifs import stillsproof as SPF
         cur = SPF.version()
     except Exception: return False, "the stills look's version could not be read"
-    if str(_ev(rs[-1]).get("version") or "") != cur: return False, "the stills look changed since its proof"
+    from whatifs import smallproof as SMP
+    if str(_ev(rs[-1]).get("version") or "") != cur and not SMP.counts("gem_flash", rs[-1]): return False, "the stills look changed since its proof"      # row 25: its model alone was retired, and the new one passed the small proof
     return True, f"the stills look is proven ({cur})"
 
 
@@ -149,9 +150,25 @@ def record_adopted(film_id, vid):
             f"opens nothing it cannot check. You can look at it in YouTube Studio: https://studio.youtube.com/video/{vid}/edit", episode=film_id, tier="now", dedupe_key=key)
 
 
+def record_hand(film_id, vid, own=False):
+    """Row L36: the ONE private video that is this film on the channel; the release queue takes it instead of an upload. A person put it up, or (own) the pipeline did after its days were over."""
+    _put(film_id, "by_hand", "own" if own else "in", {"vid": str(vid)})
+
+
+def hand_vid(film_id):
+    """That video, or ""."""
+    rs = _rows(film_id, "by_hand"); return str(_ev(rs[-1]).get("vid") or "") if rs else ""
+
+
+def hand_in(film_id):
+    """That video when a person put it up, "" when the pipeline did or there is none."""
+    rs = _rows(film_id, "by_hand"); return hand_vid(film_id) if rs and rs[-1].get("status") == "in" else ""
+
+
 def sent_digest(film_id, vid=""):
-    """The digest of the newest cut sent; with `vid`, no row that names ANOTHER video is read (K2: Instagram's and Facebook's own rows never vouch for what is on YouTube)."""
-    rs = [r for r in _rows(film_id, SENT) if not vid or str(_ev(r).get("vid") or "") in ("", str(vid))]
+    """The digest of the newest cut sent; with `vid`, only a row of that very video is read (K2: Instagram's and Facebook's own rows never vouch for what is on
+    YouTube; 24 Dec 2026: nor does a row that names none)."""
+    rs = [r for r in _rows(film_id, SENT) if not vid or str(_ev(r).get("vid") or "") == str(vid)]
     return str(_ev(rs[-1]).get("digest") or "") if rs else ""
 
 
@@ -372,7 +389,8 @@ def judge_ready(form=None):
         minus = FJ.door_minus_design(_ev(r))      # a row that fails on M4's design part ALONE passes everything the door now reads from it
     except Exception: minus = False
     if str(r.get("status") or "").strip().lower() != "pass" and not minus: return False, "the film judge's newest calibration did not pass"
-    if cur and v != cur: return False, "the film judge changed since its last calibration"      # a pass counts for the judge's CURRENT version only
+    from whatifs import smallproof as SMP
+    if cur and v != cur and not SMP.counts("gem_pro", r): return False, "the film judge changed since its last calibration"      # a pass counts for the judge's CURRENT version only | row 25: or its model alone was retired, and the new one passed the small proof
     ok_s, why_s = stills_proven()
     if not ok_s: return False, why_s
     return True, f"the film judge is calibrated ({v or 'no version named'}) and the {why_s[4:]}"
@@ -398,23 +416,40 @@ GOOGLE_WHY = "Google's balance"
 GOOGLE_LINE = ("Recharge Google: no new Short is started. The pipeline counts USD {left:.2f} left with Google, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
                "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
                "balance Google's own page shows now, in US dollars. If that page shows more already, typing it is enough.")
-GOOGLE_UNTOLD = ("Google's balance needs you: no new Short is started. How much is loaded on Google is not told yet, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
-                 "without them it could never go out). Nothing is paid for meanwhile. Open Google's page: {url} - then tap I have recharged on your dashboard's Money tab and type the "
-                 "balance that page shows now, in US dollars. It is right without a recharge too.")
+GOOGLE_UNTOLD = ("Recharge Google: no new Short is started. Google itself said that its balance ran out, and one Short needs about USD {need:.2f} of it (its pictures, and the looks at the finished film: "
+                 "without them it could never go out). Nothing is paid for meanwhile. Recharge Google: {url} - then tap I have recharged on your dashboard's Money tab and type the "
+                 "balance that page shows now, in US dollars. It is tried again by itself every day.")
+GOOGLE_WAIT_H, GOOGLE_TRY_H = 48, 24       # row 27: how long his word about a short count is waited for; how long Google's own refusal holds before it is tried again
+
+
+def _since(cell, hours, now=None):
+    """Is the time in this cell less than `hours` ago ("" = no)?"""
+    from whatifs.core import S
+    t = parse_iso(S(cell)); return bool(t) and ((now or now_utc()) - t).total_seconds() < hours * 3600
+
+
+def _google_counts(form=None):
+    """(left, need) in dollars: what the count says is left with Google (None = he never told an amount) and one Short's whole Google part."""
+    from whatifs.core import S
+    from whatifs import costguard as CG, formats as FMT, governor as G
+    from whatifs.org import finance as FIN
+    need = min(FIN.google_part_inr(CG.lines("short", fmt=f)) for f in ([form] if form else list(FMT.short_shares()) or ["D"])) / (S("USD_INR", float) or 117.0)
+    return (G.gemini_left_usd() if G.fund_told("GEMINI_FUNDED_USD") else None), need
 
 
 def google_short(form=None):
     """"" when Google's counted balance (GEMINI_FUNDED_USD less what Cost_Log says Google was paid) holds ONE Short's whole Google part (finance.google_part_inr:
     every look at the finished film included), else the card's words. form None = the cheapest form that can be picked now: the run asks again with its own.
-    An amount that was never told holds nothing: he is told that, not that a balance ran out. SHORT_GOOGLE_HOLD_ON FALSE: never asked, as before."""
+    Row 27 (24 Dec 2026): his silence never means no film at all - an amount he never told, or a short count he did not answer for GOOGLE_WAIT_H hours, holds nothing by itself: then Google's
+    own refusal does (GOOGLE_REFUSED_AT: steward.tell_account), a day at a time. SHORT_GOOGLE_HOLD_ON FALSE: never asked, as before."""
     from whatifs.core import S
     if not S("SHORT_GOOGLE_HOLD_ON", bool): return ""
-    from whatifs import costguard as CG, dash as DS, formats as FMT, governor as G
-    from whatifs.org import finance as FIN
-    need = min(FIN.google_part_inr(CG.lines("short", fmt=f)) for f in ([form] if form else list(FMT.short_shares()) or ["D"])) / (S("USD_INR", float) or 117.0)
-    left = G.gemini_left_usd() if G.fund_told("GEMINI_FUNDED_USD") else None
+    from whatifs import dash as DS
+    left, need = _google_counts(form)
     if left is not None and left >= need: return ""
-    return (GOOGLE_UNTOLD if left is None else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"])
+    by_him = left is None or S("GOOGLE_SHORT_SINCE") and not _since("GOOGLE_SHORT_SINCE", GOOGLE_WAIT_H)
+    if by_him and not _since("GOOGLE_REFUSED_AT", GOOGLE_TRY_H): return ""
+    return (GOOGLE_UNTOLD if by_him else GOOGLE_LINE).format(left=max(0.0, left or 0.0), need=need, url=DS.recharge_urls()["google"])
 
 
 YOUTUBE_KEY, YOUTUBE_WHY = "uploads_private|youtube_refuses", "YouTube refuses our channel"
@@ -434,8 +469,12 @@ def youtube_refuses():
     return PUB.yt_account(unknown=YOUTUBE_MUTE)
 
 
+BY_HAND_WHY = "finished films wait to be put up by hand"
+FIRST_PUSH_WHY = "two finished films wait, and none of this channel had 900 views at 48 hours yet"
+
 def skipped(why):
     """The word a Short's run gives when the door said no (`may_start`): whose door it was."""
+    if why in (BY_HAND_WHY, FIRST_PUSH_WHY): return "by_hand"
     if why == felt_lock(): return "scene_not_felt"
     return "google_balance" if why.startswith(GOOGLE_WHY) else "youtube" if why.startswith((YOUTUBE_WHY, YOUTUBE_MUTE)) else "judge_void"
 
@@ -459,20 +498,27 @@ def tick_start(kind):
     return ok, why
 
 
-def may_start(kind, now=None, form=None):
+def may_start(kind, now=None, form=None, follow=False):
     """(ok, why) - THE question every paid start (a Short, a long video, a compilation, Case Files, the produce job's catch-ups) asks FIRST. Today it
     is judge_ready() alone. Not ready: nothing starts, and the owner is told once an outage (the line is closed when the judge is ready again).
     STAGE 1 D12: a Short asks again once its form is known, with `form` - the judge of its OWN form; that outage has its own line and key, so the
     first question's yes never closes it and its words stay true of a Short.
     C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
     wait (one line for ever, open or closed), and that line closes when "long" is in the list.
+    follow = the start is the next film of a hit (shorts2.hand_full).
     HIS RULE (item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
+    from whatifs import shorts2 as SH
+    full = SH.hand_full(follow, now)
+    if full: return False, full      # row B22: no card, the films' own cards stand
     from whatifs import storyshort as STY
     if kind in OLD_LONGS and STY.on(): return False, OLD_LONGS_REST      # no card: nothing is wrong and nothing waits for him
     if kind == "short":
+        from whatifs import unwatched as UNW
+        why_c = UNW.claude_waits(now)
+        if why_c: log(f"short: not started - {why_c}", "WARN"); return False, why_c      # C11: with its recharge card, never half made
         why_f = felt_lock()
         if why_f:
             log(f"short: not started - {why_f}", "WARN")
@@ -496,7 +542,7 @@ def may_start(kind, now=None, form=None):
         if kind == "long":
             try: NT.close_key(LONG_KEY, "the film judge is proven on long videos")
             except Exception: pass
-        if kind in TOPIC_KINDS:                                         # JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
+        if kind in TOPIC_KINDS and not STY.on():                        # (row 25: a story never asks the topic gate, so its judge's retired model holds none) JOB 30 E9 (D-TG, D5): the topic gate is asked only once it has been proven
             from whatifs import topicgate as TPG
             if TPG.proven():
                 ok_t, why_t = TPG.ready()
@@ -507,6 +553,10 @@ def may_start(kind, now=None, form=None):
                     return False, why_t
                 try: NT.close_key(f"{VOID_KEY}|topic", "the topic gate is ready")
                 except Exception: pass
+        if kind == "short":
+            left_g, need_g = _google_counts(form); short_g = left_g is not None and left_g < need_g      # row 27: since when the count is short and he has not answered
+            from whatifs.core import set_setting
+            if short_g != bool(S("GOOGLE_SHORT_SINCE")): set_setting("GOOGLE_SHORT_SINCE", iso(now or now_utc()) if short_g else "")
         words = google_short(form) if kind == "short" else ""           # G2 (22 Dec 2026): a Short begun on an empty Google balance paid its clips and was never judged
         if words:
             log(f"short: not started - {words.split('is started. ', 1)[1].split(' (its')[0]}", "WARN", public=f"short: not started - {GOOGLE_WHY} does not hold one Short")
@@ -563,14 +613,20 @@ def _judge():
     return getattr(FJ, "film_verdict", None)
 
 
+def _trial(row):
+    """The trial film (shorts2.TRIAL_KEPT): it is judged like any other and its place in the month is no question."""
+    from whatifs import shorts2 as SH
+    return str((row or {}).get("status") or "") == SH.TRIAL_KEPT
+
 def waiting(now=None):
     """Made-not-public films with no verdict, never his refusals: Shorts that wait at the door or for his Approve, long videos held for want of a
     pass or waiting for his Approve. [(film id, kind, path or None)]."""
+    from whatifs import shorts2 as SH
     st = store(); out = []
     for r in st.rows("Specials"):
         sid, s = str(r.get("id") or ""), str(r.get("status") or "")
         if r.get("kind") != "short" or not sid or sid.startswith(SAMPLE) or his_refusal(sid, s): continue
-        if (s == NO_VERDICT or s == "AWAITING_APPROVAL") and verdict(sid)[0] == "void": out.append((sid, "short", None))
+        if (s == NO_VERDICT or s == "AWAITING_APPROVAL" or _trial(r) or s == SH.HAND_WAITS) and verdict(sid)[0] == "void": out.append((sid, "short", None))
     for e in st.rows("Episodes"):
         ep, s = str(e.get("episode_id") or ""), str(e.get("status") or "")
         if not ep or ep.startswith(SAMPLE) or his_refusal(ep, s) or not str(e.get("yt_id") or "").strip(): continue
@@ -598,10 +654,27 @@ def _not_passed(sid, now):
     st = store()
     try:
         row = next((r for r in st.rows("Specials") if str(r.get("id") or "") == sid), {})
+        if _trial(row): NT.send("special_held", "The film judge did not pass the trial film. It stays where it is and is posted nowhere. Nothing for you to do.", (), episode=sid, dedupe_key=f"special|{sid}|judged"); return
         st.update("Specials", "id", sid, {"status": "FILE_HELD (film_verdict)"})
         MU.lost_late(row, now)
         NT.close_key(f"special|{sid}", NOT_PASSED)
     except Exception as x: log(f"Short {sid}: the judge said no, but its card or its place was not settled ({scrub(x)[:120]})", "WARN", sid)
+
+
+def _mended(sid, ev):
+    """The new file of a story film whose one fault was mended after the judge's no (storyrun.again); "" for every other film. Never raises: the no stands then."""
+    try:
+        from whatifs import storyrun as STR
+        return STR.again(sid, (ev or {}).get("why") or "")
+    except Exception as x: log(f"Short {sid} was not mended after the judge's no ({scrub(x)[:160]})", "WARN", sid); return ""
+
+
+def _leave(sid, path, now):
+    """JOB 62 part 1: the one look at a story film the judge passed - where would a bored stranger swipe away (leavelook.after_pass). Never raises; holds nothing."""
+    try:
+        from whatifs import leavelook as LL
+        LL.after_pass(sid, path, now)
+    except Exception as x: log(f"Short {sid}: where a stranger would leave was not asked ({scrub(x)[:120]})", "WARN", sid)
 
 
 def sweep(now=None, paused=False, only=""):
@@ -623,11 +696,17 @@ def sweep(now=None, paused=False, only=""):
         if fn:
             try: status, ev = fn(fid, kind, path)
             except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
+            if status == "fail" and kind == "short" and (new := _mended(fid, ev)):      # the desk, 24 Dec 2026: one thing that can be mended is mended once and judged again, before a paid film is given up
+                first = str((ev or {}).get("why") or "")
+                try: status, ev = fn(fid, kind, new)
+                except Exception as x: status, ev = "void", {"error": scrub(x)[:120]}
+                ev = dict(ev or {}, first_no=first)
             if status in ("pass", "fail"):
                 record(fid, status, ev, (ev or {}).get("digest") or sent_digest(fid), (ev or {}).get("version") or "")
                 if status == "fail" and kind == "short": _not_passed(fid, now)
+                if status == "pass" and kind == "short": _leave(fid, path, now)      # JOB 62 part 1: where would a bored stranger leave - one look a story film, a note
                 out["judged"].append(fid); continue
-        if _add_wait(fid, gap, now) >= most: _lose(fid, kind, now); out["lost"].append(fid)
+        if _add_wait(fid, gap, now) >= most and not (kind == "short" and _trial(next((r for r in store().rows("Specials") if str(r.get("id") or "") == fid), {}))): _lose(fid, kind, now); out["lost"].append(fid)
     if out["lost"]:
         try: NT.send("slot_skipped", f"{len(out['lost'])} made film(s) waited {days} days with a ready film judge and no verdict: they are not posted, "
                      "and their places are owed this month if the money holds.", dedupe_key="doorlost|" + ",".join(sorted(out["lost"])))

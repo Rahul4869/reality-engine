@@ -1,5 +1,6 @@
 """The weekly tool scout: new models, prices and deprecations from the fal catalog and Artificial Analysis. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
+import json, math
 from whatifs.core import S, log, store, iso, now_utc, set_setting, env, FAKE, scrub
 
 FAL = "https://api.fal.ai/v1"
@@ -11,7 +12,9 @@ def used_endpoints():
 
 def _get(url, params=None, headers=None):
     import requests
-    r = requests.get(url, params=params, headers=headers or {}, timeout=30); r.raise_for_status(); return r.json()
+    r = requests.get(url, params=params, headers=headers or {}, timeout=30)
+    if r.status_code in (401, 403) and headers and url.startswith(FAL): r = requests.get(url, params=params, timeout=30)      # row 25 (24 Dec 2026): fal refused its list to our key; the list is open without one
+    r.raise_for_status(); return r.json()
 
 def fal_catalog(category="image-to-video"):
     if FAKE:
@@ -23,6 +26,15 @@ def fal_catalog(category="image-to-video"):
         if not j.get("has_more"): break
         params["cursor"] = j["next_cursor"]
     return out
+
+def fal_balance():
+    """The dollars left with fal by its own account, or None: it does not answer, this key may not ask (it needs billing:usage:read), or the answer is no sum in dollars (never a guess).
+    https://fal.ai/docs/platform-apis/v1/account/billing, read 24 Dec 2026."""
+    try:
+        c = _get(f"{FAL}/account/billing", {"expand": "credits"}, {"Authorization": f"Key {env('FAL_KEY')}"})["credits"]; v = float(c["current_balance"])
+        if c["currency"] != "USD": raise ValueError("not in dollars")
+    except Exception as e: log(f"fal did not tell its balance ({type(e).__name__}: {scrub(e)[:100]}): the pipeline's own count stands", "WARN"); return None
+    return v if math.isfinite(v) else None
 
 def fal_status(ids):
     if FAKE: return {i: "active" for i in ids}
@@ -46,6 +58,48 @@ def fal_prices(ids):
     if FAKE: return {i: {"unit_price": 0.07, "unit": "second", "currency": "USD"} for i in ids}
     h = {"Authorization": f"Key {env('FAL_KEY')}"}
     return {p["endpoint_id"]: p for p in _get(f"{FAL}/models/pricing", [("endpoint_id", i) for i in ids[:50]], h).get("prices", [])}
+
+# ------------------------------------------------------------------ TODAY'S PRICE (24 Dec 2026, the steady recipe): our prices of the clips and the voice are typed; the seller's list moves
+TOLD_SHARE, NONSENSE_X = 0.15, 5.0      # a change above this share is told; a listing more than so many times the one before it, or so many times less, is a slip of the list and not a price
+def _listed():
+    """Cell PRICES_LISTED: {"day": the last day it was read, "models": {model: {"base": the first listing seen, "now": the last one taken over, "told": the last one he knows, "unit", "odd": a nonsense one he was told of}}}."""
+    try: d = json.loads(S("PRICES_LISTED") or "{}"); return d if isinstance(d, dict) and isinstance(d.get("models", {}), dict) else {}
+    except ValueError: return {}
+
+def moved(mid):
+    """Today's listing of a fal model against the first one seen: OUR price of it times this is today's price (the listing is a base figure, wrong for our setting: only its change is used). 1.0 while nothing is known."""
+    e = _listed().get("models", {}).get(mid)
+    try: return float(e["now"]) / float(e["base"])
+    except (TypeError, KeyError, ValueError, ZeroDivisionError): return 1.0
+
+STAND_INS = ("clip_heygen_768_5s", "clip_h3turbo_768_3s")      # storypics.StandIn.CLIPS, written out: the tick's job makes no film and must not reach the makers (tests keep the two equal)
+def _bought():
+    """{fal model: how he reads it} of what the Shorts buy by the piece: the clips (the cell's maker and the stand-ins) and the voice."""
+    from whatifs import eleven as EL, looks as LK, samplekinds as SK
+    ids = [SK.KINDS[k]["model"] for k in (LK.clip_kind(), *STAND_INS, LK.voice_pick()[0]) if SK.KINDS.get(k, {}).get("provider") == "fal"] + [EL.model_id()]
+    return {i: "the voice (ElevenLabs)" if "eleven" in i else "the clips from HeyGen" if "heygen" in i else "the clips from MiniMax" if "minimax" in i else "the clips" for i in ids}
+
+def prices(now=None):
+    """Once a day, in the tick before it starts a Short: fal's own price list for what the Shorts buy. A listing up by x percent = our price up by x percent (moved), down too - in the plan, at the money doors and in Cost_Log.
+    A model that cannot be read stays as it was (a line in the log), a nonsense listing is not taken over; that, and a change above TOLD_SHARE, are one plain line to him each."""
+    now = now or now_utc(); day = now.strftime("%Y-%m-%d"); d = _listed()
+    if not env("FAL_KEY") or d.get("day") == day: return
+    d["day"] = day; ms = d.setdefault("models", {}); say = []
+    for mid, what in _bought().items():
+        try: p = fal_prices([mid])[mid]; usd = float(p["unit_price"]); unit = f"{p.get('currency') or 'USD'} a {p.get('unit')}"      # each on its own: one model that left the list hides no other
+        except Exception as e: log(f"fal's price list was not read for {mid} ({type(e).__name__}: {scrub(e)[:120]}): it is counted at the price of before", "WARN"); continue
+        e = ms.setdefault(mid, {}); was = e.get("now")
+        if not (math.isfinite(usd) and usd > 0) or was and (unit != e["unit"] or not 1 / NONSENSE_X <= usd / was <= NONSENSE_X):
+            log(f"fal lists {mid} at {usd:g} {unit} (before: {was} {e.get('unit')}): not taken over", "WARN")
+            if e.get("odd") != str(usd) + unit: e["odd"] = str(usd) + unit; say.append((mid, usd, f"The price list of our seller fal shows something for {what} today that cannot be right. It is not taken over: your films are counted at the price of before, and the list is read again every day. Nothing for you to do."))
+            continue
+        if not was: e.update(base=usd, told=usd)
+        e.update(now=usd, unit=unit); e.pop("odd", None); k = usd / e["told"] - 1
+        if abs(k) > TOLD_SHARE + 1e-9:
+            e["told"] = usd; say.append((mid, usd, f"Our seller fal asks {abs(k) * 100:.0f} percent {'more' if k > 0 else 'less'} for {what} than before. From now on every film is counted and booked at the new price, so this month's money may make {'fewer' if k > 0 else 'more'} films. Nothing for you to do."))
+    set_setting("PRICES_LISTED", json.dumps(d, separators=(",", ":")))
+    from whatifs import notify as NT
+    for mid, usd, text in say: NT.send("scout_price", text, [("OK", "OK")], tier="week", default="ok", expires_h=72, dedupe_key=f"price_today|{mid}|{usd:g}|{day}")
 
 def fal_schema(endpoint_id):
     """The model's whole OpenAPI document from fal's listing (no key needed), or None when the listing has none. Offline: a document that says what
@@ -150,4 +204,5 @@ def weekly(now=None):
             if len(res["new"]) > before: log(f"tool scout: {len(res['new']) - before} new {cn} model(s) logged in Tool_Scout")
         if cats != ["image-to-video"]: res["bakeoff"] = bakeoff_refresh(st)
     except Exception as e: log(f"tool scout skipped: {scrub(e)[:160]}", "WARN")
+    from whatifs import eleven as EL; EL.newer()                               # ONE VOICE: a newer version of the voice model is told, never used
     return res

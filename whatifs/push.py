@@ -1,4 +1,4 @@
-"""The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it for PUSH_WINNER_DAYS, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. See docs/CURRENT/SYSTEM.md."""
+"""The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it while they pull, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, calendar, datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting
@@ -9,11 +9,20 @@ def _today(now=None):
     from whatifs.notify import IST
     return (now or now_utc()).astimezone(IST).date().isoformat()
 
+NO_END = "no end"        # row 28 (24 Dec 2026): the word in PUSH_UNTIL that lets the push go on - written by his tap (ask_end) alone; an empty cell is no such word, it switches the push off
+
 def _until(): return str(S("PUSH_UNTIL") or "").strip()[:10]
 
+def endless(): return _until().lower() == NO_END
+
 def on(now=None):
-    """The push runs: his Start set PUSH_ON, and his India date is not past PUSH_UNTIL. FALSE = the old bytes everywhere."""
-    return S("PUSH_ON", bool) and bool(_until()) and _today(now) <= _until()
+    """The push runs: his Start set PUSH_ON, and his India date is not past PUSH_UNTIL, or that cell holds the word "no end". FALSE = the old bytes everywhere."""
+    return S("PUSH_ON", bool) and bool(_until()) and (endless() or _today(now) <= _until())
+
+def _entry(m, mk):
+    """The month's entry in a cell by month; with no end the newest one before it, so a month nobody wrote in goes on as the last one did. Never read so: a month's money limit (limit_all_in) -
+    after the last written month his own cap cells hold it."""
+    return m.get(mk) if mk in m or not endless() else next((m[k] for k in sorted(m, reverse=True) if k < mk), None)
 
 def money():
     """{month: {"add": rupees on top of the month's present cap | "limit": the month's cap all-in, "winner": the part spendable only on a winner's
@@ -36,7 +45,7 @@ def limit_all_in(now=None):
 
 def winner_part(now=None):
     if not on(now): return 0.0
-    try: return max(0.0, float((money().get(_month(now)) or {}).get("winner") or 0))
+    try: return max(0.0, float((_entry(money(), _month(now)) or {}).get("winner") or 0))
     except (TypeError, ValueError): return 0.0
 
 def winner_spend(now=None):
@@ -180,7 +189,7 @@ def week_rate(now):
     """The push's Shorts a week this month: PUSH_SHORTS_PER_WEEK, or - while that cell still holds its default - the month's entry in PUSH_WEEK_SHORTS."""
     from whatifs.core import DEFAULTS
     if str(S("PUSH_SHORTS_PER_WEEK") or "").strip() == DEFAULTS["PUSH_SHORTS_PER_WEEK"][0]:
-        dated = _by_month("PUSH_WEEK_SHORTS").get(now.strftime("%Y-%m"))
+        dated = _entry(_by_month("PUSH_WEEK_SHORTS"), now.strftime("%Y-%m"))
         if dated is not None: return dated
     return S("PUSH_SHORTS_PER_WEEK", int)
 
@@ -200,29 +209,26 @@ def _by_month(key):
     return out
 
 def order_due(now=None):
-    """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) in the last PUSH_WINNER_DAYS
-    days, no follow-up Short of any winner tried in the last 24 hours (a planned Short that told one counts), fewer than PUSH_WINNER_DAYS follow-ups of
-    that hit since its order (shorts2.hit_made: seven in all, planned Shorts counted), the month's count of push Shorts not reached (PUSH_WINNER_SHORTS_MONTH, never
-    under one winner's PUSH_WINNER_DAYS: item 640, seven daily Shorts), and its topic not given up (held twice). An order dict like ladder's, with
+    """The push's daily Short on a winner, or None: a Short the fast clock found a winner (ladder's follow-up order) that is not over (shorts2.hit_over: it still
+    pulls; the desk, 24 Dec 2026: no number of follow-ups, no last day, no count for all hits of a month - the money below is the limit), no follow-up Short of any
+    winner tried in the last 24 hours (a planned Short that told one counts), and its topic not given up (held twice). An order dict like ladder's, with
     push=True and the winner's format. The money (kind 'push') is asked HERE as well as in the run: an order it refuses is told once and is not due,
     so it never stands before the planned Shorts. Asked by shorts2.extra_due, on a day with no planned Short due only."""
     now = now or now_utc()
     if not on(now): return None
     from whatifs import shorts2 as SH, ladder as LAD
-    rows = SH._rows(); mk = _month(now)
+    rows = SH._rows()
     def t(r): return parse_iso(r.get("ts"))
-    most = max(S("PUSH_WINNER_SHORTS_MONTH", int), S("PUSH_WINNER_DAYS", int))
-    if sum(1 for r in rows if str(r.get("id") or "").startswith(EP_PREFIX) and str(r.get("ts") or "").startswith(mk)) >= most: return None
     if any((SH._followup(r) or str(r.get("follow_of") or "")) and t(r) and 0 <= (now - t(r)).total_seconds() < 86400 for r in rows): return None
-    shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises(); days = S("PUSH_WINNER_DAYS", float)
+    shorts = {str(r.get("id")): r for r in rows}; _made, dropped = SH._spent_premises()
     off = {x.get("video_key") for x in store().rows(LAD.QUEUE) if x.get("status") == "DECLINED"}      # his "Stop it" holds for the whole hit: after the first follow-up it is a row of its own
     for q in reversed(store().rows(LAD.QUEUE)):
         w = shorts.get(str(q.get("video_key") or "")); tq = parse_iso(q.get("ts"))
         if q.get("video_key") in off: continue
         if not str(q.get("plan") or "1 ").startswith("1 "): continue          # one owner of a hit: an order of more than one Short is the ladder's alone
-        if not w or not tq or not 0 <= (now - tq).total_seconds() < days * 86400: continue
+        if not w or not tq or tq > now: continue
         prem = str(SH._order_premise(q)).strip().lower()
-        if SH.given_up(q) or prem in dropped or SH.hit_made(q, rows) >= days: continue      # the hit join: seven in all for ONE hit, planned Shorts counted, also when the month turns
+        if SH.given_up(q) or prem in dropped or SH.hit_over(q, rows): continue
         from whatifs import formats as FMT, governor as G
         fmt = str(w.get("format") or ""); ok, why = G.extras_allowed(SH.est_inr(fmt) if fmt in FMT.SHORTS else G.short_inr(), kind="push")
         if ok: return dict(q, push=True, format=fmt)
@@ -236,8 +242,8 @@ def _tell_fit(w, made, why):
         key = f"push|winner_fit|{w.get('id')}"
         if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
         log(f"push: the winner {w.get('id')} gets {made} follow-up Short(s) - {why}")
-        NT.send("strategy", f"'{w.get('title') or w.get('premise')}' took off: {made} of its {S('PUSH_WINNER_DAYS', int)} daily follow-up Shorts are made. The month's money pays its planned "
-                "Shorts and long videos first and does not reach an extra one today; the planned Shorts due in its days go on with its follow-ups. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
+        NT.send("strategy", f"'{w.get('title') or w.get('premise')}' took off: {made} follow-up Short{' is' if made == 1 else 's are'} made. The month's money pays its planned "
+                "Shorts and long videos first and does not reach an extra one today; the planned Shorts go on with its follow-ups while they pull. Nothing to do.", tier="week", expires_h=NT.INFORM_KEEP_H, dedupe_key=key)
     except Exception as e: log(f"push: the winner's count that fits was not told ({type(e).__name__})", "WARN")
 
 def kind(ep):
@@ -276,14 +282,14 @@ def _names(mk): return dt.date(int(mk[:4]), int(mk[5:7]), 1).strftime("%B")
 def offer(now=None):
     """ONE card, once: the push, with its figures - Start or Keep present plan (THIRD PR T14: 17 characters, whole on WhatsApp's 20). Only his tap on Start turns PUSH_ON on; silence keeps the plan."""
     now = now or now_utc()
-    if str(S("PUSH_OFFERED") or "").strip() or S("PUSH_ON", bool) or not _until() or _today(now) > _until(): return None
+    if str(S("PUSH_OFFERED") or "").strip() or S("PUSH_ON", bool) or not _until() or endless() or _today(now) > _until(): return None
     from whatifs import governor as G, notify as NT
     if G.budget_mode() == "runway": return None
     lim = limits(now)
     if not lim: return None
     end = dt.date.fromisoformat(_until())
     text = (f"Push to {end.day} {end:%b}: {S('PUSH_SHORTS_PER_WEEK', int)} Shorts a week, limit " + " / ".join(f"Rs {v:,.0f} {_names(k)}" for k, v in lim.items())
-            + f". While a Short takes off, one more a day on it for {S('PUSH_WINNER_DAYS', int)} days (at most {S('PUSH_WINNER_SHORTS_MONTH', int)} a month), paid only from "
+            + f". While a Short takes off, one more a day on it while they pull, paid only from "
             + " / ".join(f"Rs {float((money().get(k) or {}).get('winner') or 0):,.0f}" for k in lim) + " of those limits. It ends by itself after "
             + f"{end.day} {end:%b}; Stop any day.")
     aid = NT.send("push", text, [("Start", "PUSH START"), ("Keep present plan", "PUSH KEEP")], tier="now", default="the present plan stays", expires_h=72, dedupe_key="push|offer")
@@ -301,7 +307,7 @@ def _join(d): return ",".join(f"{k}={v}" for k, v in sorted(d.items()))
 def start(now=None):
     """His Start: the push's money goes into MONTH_CAP_OVERRIDES (what was there is kept to put back), PUSH_ON TRUE, the panel line."""
     now = now or now_utc()
-    if S("PUSH_ON", bool) or _today(now) > _until(): return False
+    if S("PUSH_ON", bool) or not endless() and _today(now) > _until(): return False
     cur = str(S("MONTH_CAP_OVERRIDES") or ""); d = _parse(cur)
     wrote = {k: f"{v:.0f}" for k, v in _writes(now).items()}; d.update(wrote)
     set_setting("PUSH_SAVED", cur); set_setting("PUSH_WROTE", _join(wrote)); set_setting("MONTH_CAP_OVERRIDES", _join(d)); set_setting("PUSH_ON", "TRUE")
@@ -317,6 +323,8 @@ def stop(why, now=None):
         if k in saved: cur[k] = saved[k]
         else: cur.pop(k, None)
     set_setting("MONTH_CAP_OVERRIDES", _join(cur)); set_setting("PUSH_WROTE", ""); set_setting("PUSH_ON", "FALSE")
+    from whatifs import notify as NT
+    NT.close_key(END_KEY, f"the push ended: {why}", prefix=True)
     st = store()
     for r in st.rows("Owner_Actions"):
         if r.get("dedupe_key") == "push|on" and r.get("status") in ("OPEN", "QUEUED"):
@@ -329,20 +337,45 @@ def panel(now=None):
     now = now or now_utc()
     if not on(now): return None
     from whatifs import governor as G, notify as NT
-    end = dt.date.fromisoformat(_until())
-    text = f"Push on until {end.day} {end:%b}: Rs {G.own_spend_inr():,.0f} spent of Rs {G.cap_inr():,.0f} this month for AI and services (winner Shorts Rs {winner_spend(now):,.0f} of Rs {winner_part(now):,.0f})."
+    end = None if endless() else dt.date.fromisoformat(_until())
+    text = f"Push on {till()}: Rs {G.own_spend_inr():,.0f} spent of Rs {G.cap_inr():,.0f} this month for AI and services (winner Shorts Rs {winner_spend(now):,.0f} of Rs {winner_part(now):,.0f})."
     st = store(); row = next((r for r in st.rows("Owner_Actions") if r.get("dedupe_key") == "push|on" and r.get("status") in ("OPEN", "QUEUED")), None)
     if row:
         st.update("Owner_Actions", "id", row["id"], {"text": text}); return row["id"]
-    last = dt.datetime.combine(end + dt.timedelta(days=1), dt.time(0, 0), tzinfo=NT.IST)          # it stands until the push ends (the daily job closes it); never the 14-day close of an inform row
+    last = dt.datetime.combine((end or now.astimezone(NT.IST).date() + dt.timedelta(days=31)) + dt.timedelta(days=1), dt.time(0, 0), tzinfo=NT.IST)          # it stands until the push ends (the daily job closes it); never the 14-day close of an inform row
     return NT.send("push_on", text, [("Stop", "PUSH STOP")], tier="week", expires_h=max(1.0, (last - now).total_seconds() / 3600 + 24), dedupe_key="push|on")
 
 def daily(now=None):
     """The daily learning job: the one offer (once), the date's end (by itself), the panel line's numbers."""
     now = now or now_utc()
     if S("PUSH_ON", bool) and not on(now): return stop("its date passed", now)
-    if on(now): return panel(now)
+    if on(now): ask_end(now); return panel(now)
     return offer(now)
+
+def till():
+    """How long the push runs, as he reads it."""
+    return "with no end date" if endless() else f"until {_on_day(_until())}"
+
+END_KEY, END_LAST_DAYS = "push|noend", 7
+
+def ask_end(now=None):
+    """Row 28: ONE card at his Resume and, unanswered, once more in the push's last week: may the count go on after its last day? Only his tap writes the word; silence lets the date end it.
+    His money limits are not touched by either answer."""
+    from whatifs import makeup as MU, notify as NT
+    from whatifs.manage import paused
+    now = now or now_utc()
+    if MU.no_count(): NT.close_key(END_KEY, "no count ends a month any more"); return None      # board row 5: the films go on as the money pays them, whatever he would answer
+    if not on(now) or endless() or paused(): return None
+    end = dt.date.fromisoformat(_until()); left = (end - dt.date.fromisoformat(_today(now))).days; asked = [r for r in store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith(END_KEY)]
+    key = END_KEY + ("|last" if left <= END_LAST_DAYS else "")
+    if any(r.get("dedupe_key") == key or str(r.get("answer") or "").startswith("PUSH ") for r in asked): return None
+    NT.close_key(END_KEY, "asked again in the last week")
+    nx = end + dt.timedelta(days=1); after = f"{nx:%B}" if nx.day == 1 else f"the time after {_on_day(_until())}"; days = calendar.monthrange(nx.year, nx.month)[1]; few = S("SHORTS_PER_MONTH", int)
+    most = max(few, math.ceil(week_rate(dt.datetime(nx.year, nx.month, nx.day, tzinfo=dt.timezone.utc)) * days / 7))
+    last = dt.datetime.combine(nx, dt.time(0, 0), tzinfo=NT.IST)
+    return NT.send("push_end", f"Tap No end date (recommended): {after} then makes as many Shorts as its money carries, {most} at most. Without it the faster pace ends on {_on_day(_until())} and {after} makes {few}. "
+                   "Your money limits stay as they are, and Stop is there any day.", [("No end date", "PUSH NOEND"), (f"End it on {_on_day(_until())}", "PUSH END")], tier="now",
+                   default=f"the faster pace ends on {_on_day(_until())}; then {few} Shorts a month", expires_h=max(1.0, (last - now).total_seconds() / 3600), dedupe_key=key)
 
 def _on_day(u):
     try: d = dt.date.fromisoformat(u); return f"{d.day} {d:%b}"
@@ -359,8 +392,12 @@ def _answer(row, choice):
         return NT.UNDONE + f"the push did not start - it is already on, until {day}."
     if c == "PUSH STOP": stop("his Stop"); return "the push is stopped; the month limits are back as they were."
     if c == "PUSH KEEP": log("push: he kept the present plan"); return "the present plan stays."
+    if c == "PUSH END": return f"the faster pace ends on {day}."
+    if c == "PUSH NOEND":
+        if not on(): return NT.UNDONE + "the faster pace is not running any more; tell the desk that it should start again."
+        set_setting("PUSH_UNTIL", NO_END); log("push: his tap gave it no end date"); panel(); return "the pace goes on with no end date, inside your month's money; Stop is on your panel any day."
     return False
 
 def register():
     from whatifs import notify as NT
-    NT.register("push", on_answer=_answer); NT.register("push_on", on_answer=_answer)
+    NT.register("push", on_answer=_answer); NT.register("push_on", on_answer=_answer); NT.register("push_end", on_answer=_answer)
