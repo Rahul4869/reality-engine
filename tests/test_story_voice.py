@@ -42,7 +42,7 @@ def test_a_long_narration_goes_out_as_before():
     us = [V.Unit("One.", speaker="NARRATOR"), V.Unit("Two.", speaker="MIRA"), V.Unit("Three.", speaker="NARRATOR")]; assert EL.chunks(us, 4500) == [[0], [1], [2]]
 
 def test_every_tone_has_its_mark_and_each_mark_is_one_word():
-    assert set(ST.TONES) - set(SV.MARKS) == {"close"} and set(SV.MARKS) <= set(ST.TONES) and all(re.fullmatch(r"\[[a-z]+\]", m) for m in SV.MARKS.values())
+    assert set(ST.TONES) - set(SV.MARKS) == {"close"} and set(SV.MARKS) <= set(ST.TONES) and all(re.fullmatch(r"\[[a-z]+\]", m) for t, m in SV.MARKS.items() if t != "friend") and SV.MARKS["friend"] == "[incredulous, like telling a friend]"      # the one of several words: heard by ear as the funny one, and eleven.word_list leaves all of a tag out
     assert EL.tags(V.Unit("Run.", direction="whispering")) == ["[whispers]"]                                     # any other Short's line: as before
 
 def test_a_refused_figure_is_spoken_by_the_voice_closest_to_it_and_never_by_the_narrator(seller, tmp_path, monkeypatch):
