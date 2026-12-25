@@ -243,3 +243,38 @@ def verdict(row, path=None):
     if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return "fail", dict(ev, why=("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     return "pass", dict(ev, why=f"code found no fault ({SAYS})")
 
+
+# ------------------------------------------------------------------ part 2: sameness
+CLOSED = {"engine": ("grows", "visitor", "practice", "rule", "hunt", "trade"), "palette": ("warm", "cool", "candy", "autumn", "night", "sea"),
+          "opening": ("thing", "person", "sound", "chase"), "ending": ("return", "riddle", "gift", "twist")}
+APART = {"engine": 3, "palette": 4, "opening": 2, "ending": 2}      # a film never takes the engine of one of the last 3, the palette of the last 4, the opening or ending of the last 2
+INSIDE = ("the same kind and crop as the row before", "shots, over", "comes back with the same light and crop")      # the faults of comicshots.check that are sameness inside one film
+
+def _short(r):
+    """A full record (comic.json) or a short one (a row of tab Stories of kind comicrec, its json) as one dict with its id."""
+    if isinstance(r, dict) and isinstance(r.get("json"), str):
+        try: j = json.loads(r["json"] or "{}")
+        except ValueError: j = {}
+        return dict(j if isinstance(j, dict) else {}, id=str(r.get("id") or ""))
+    return dict(r) if isinstance(r, dict) else {}
+
+def alike(row, last, path=None):
+    """The faults of sameness of one film (a full or a short record) beside the films before it (last: newest first): the same engine, palette, opening or ending too soon, words too near
+    (similarity.check), frames too near (lookalike.check, when the film's file is given), and inside the film what comicshots.check holds. Empty = fine."""
+    from whatifs import comicshots as CS, lookalike as LA, similarity as SIM
+    me, ls, out = _short(row), [_short(x) for x in (last or [])], []
+    for k, n in APART.items():
+        v = me.get(k)
+        if v and any(x.get(k) == v for x in ls[:n]): out.append(f"{k}: '{v}' as one of the last {n} films")
+    fid = str(me.get("id") or "")
+    if me.get("lines"):
+        best, who = SIM.check(" ".join(str((x or {}).get("say") or "") for x in me["lines"] if isinstance(x, dict)), fid)
+        if best > S("SCRIPT_SIMILARITY_MAX", float): out.append(f"words: {best:.0%} of them as in film {who}, over {S('SCRIPT_SIMILARITY_MAX', float):.0%}".replace("%", " per cent"))
+    if path:
+        best, who = LA.check(LA.signature(str(path)), fid, "comic")
+        if best > S("LOOK_SIMILAR_MAX", float): out.append(f"frames: {best:.0%} of them near those of film {who}, over {S('LOOK_SIMILAR_MAX', float):.0%}".replace("%", " per cent"))
+    if isinstance(me.get("rows"), list) and isinstance(me.get("clock"), dict):
+        for f in CS.check(me["rows"], me["clock"]):
+            m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
+            if m and any(w in m.group(3) for w in INSIDE): out.append(_at(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}"))
+    return out

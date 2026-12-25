@@ -145,3 +145,54 @@ def test_a_film_or_record_that_cannot_be_read_is_void_never_pass(film, short, tm
 def test_a_fault_fails_the_film_and_names_its_second(film, short, tmp_path):
     store_rec("SC0004", rec(id="SC0004", missed=[2]), tmp_path); s, ev = CC.verdict(film_row("SC0004", film), str(film))
     assert s == "fail" and ev["faults"] == [f"at {CUT * 2:.0f} s: line 2 is not heard: its words are missing in the finished sound"] and CC.SAYS in ev["why"], ev
+
+
+# ------------------------------------------------------------------ part 2: sameness
+SAY = "the cup is on the table and the small dog looks at it for a long time"
+
+def short_rec(fid, **kw):
+    return {"kind": "comicrec", "id": fid, "json": json.dumps(dict({"title": "x", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return"}, **kw))}
+
+def test_the_same_engine_within_the_last_3_films():
+    me = short_rec("SC0100", engine="hunt", palette="sea", opening="chase", ending="gift")
+    last = [short_rec("SC0099"), short_rec("SC0098"), short_rec("SC0097", engine="hunt")]
+    assert CC.alike(me, last) == ["engine: 'hunt' as one of the last 3 films"]
+    assert CC.alike(me, last[:2] + [short_rec("SC0097")] + [short_rec("SC0096", engine="hunt")]) == []      # the fourth film back may have it
+
+def test_the_same_palette_within_the_last_4_films():
+    me = short_rec("SC0100", engine="hunt", palette="sea", opening="chase", ending="gift")
+    assert CC.alike(me, [short_rec("SC0099"), short_rec("SC0098"), short_rec("SC0097"), short_rec("SC0096", palette="sea")]) == ["palette: 'sea' as one of the last 4 films"]
+    assert CC.alike(me, [short_rec(f"SC00{90 + k}") for k in range(4)] + [short_rec("SC0089", palette="sea")]) == []
+
+def test_the_same_opening_or_ending_as_either_of_the_last_2():
+    me = short_rec("SC0100", engine="hunt", palette="sea", opening="chase", ending="gift")
+    assert CC.alike(me, [short_rec("SC0099"), short_rec("SC0098", opening="chase")]) == ["opening: 'chase' as one of the last 2 films"]
+    assert CC.alike(me, [short_rec("SC0099", ending="gift"), short_rec("SC0098")]) == ["ending: 'gift' as one of the last 2 films"]
+    assert CC.alike(me, [short_rec("SC0099"), short_rec("SC0098"), short_rec("SC0097", opening="chase", ending="gift")]) == []
+    full = rec(id="SC0101", engine="hunt", palette="sea", opening="chase", ending="gift", lines=[]); assert CC.alike(full, [short_rec("SC0099", engine="hunt")]) == ["engine: 'hunt' as one of the last 3 films"]      # a full record and a short one alike
+
+def test_words_too_near_by_the_similarity_check():
+    a = rec(id="SC0110", lines=[{"say": SAY, "who": "hero", "place": "a"}] * 3, engine="rule", palette="cool", opening="sound", ending="riddle")
+    assert CC.alike(a, []) == []
+    b = dict(a, id="SC0111"); got = CC.alike(b, [a]); assert any(f.startswith("words: 100 per cent of them as in film SC0110") for f in got), got
+    c = dict(a, id="SC0112", lines=[{"say": "a red kite flies over the hill while two birds sing in the old tree by the gate", "who": "hero", "place": "a"}]); assert not any(f.startswith("words") for f in CC.alike(c, [a]))
+
+def test_frames_too_near_by_the_look_check(film, dir_):
+    a = rec(id="SC0120", lines=[], engine="trade", palette="candy", opening="person", ending="twist")
+    assert CC.alike(a, [], path=str(film)) == []
+    got = CC.alike(dict(a, id="SC0121"), [a], path=str(film)); assert any(f.startswith("frames: 100 per cent of them near those of film SC0120") for f in got), got
+    other = make(dir_ / "other.mp4", vf="hue=h=90,rotate=PI/2"); assert not any(f.startswith("frames") for f in CC.alike(dict(a, id="SC0122"), [a], path=str(other)))
+
+def test_inside_one_film_comicshots_check_is_called_not_copied(monkeypatch):
+    r = rec(id="SC0130", lines=[]); r["rows"][5]["kind"], r["rows"][5]["crop"] = r["rows"][4]["kind"], r["rows"][4]["crop"]
+    assert CC.alike(r, []) == [f"at {CUT * 5:.0f} s: row 5: the same kind and crop as the row before ({r['rows'][5]['kind']}, {r['rows'][5]['crop']})"]
+    r = rec(id="SC0131", lines=[]); n = len(r["rows"])
+    for i in range(0, n, 2): r["rows"][i]["kind"] = "pair"
+    for i in range(1, n, 2): r["rows"][i]["kind"] = "face"
+    got = CC.alike(r, []); assert any("kind pair has" in f and "over 35 per cent" in f for f in got), got
+    r = rec(id="SC0132", lines=[]); r["rows"][3].update(place=r["rows"][0]["place"], light=r["rows"][0]["light"], crop=r["rows"][0]["crop"])
+    got = CC.alike(r, []); assert any("comes back with the same light and crop" in f for f in got), got
+    from whatifs import comicshots as CS
+    asked = []; monkeypatch.setattr(CS, "check", lambda rows, clock: asked.append(len(rows)) or ["row 2 at 6.00 s: the same kind and crop as the row before (face, left)", "row 4 at 12.00 s: missing field camera"])
+    assert CC.alike(rec(id="SC0133", lines=[]), []) == ["at 6 s: row 2: the same kind and crop as the row before (face, left)"] and asked == [len(rows())]      # its sameness, not its other faults
+    src = open(CC.__file__, encoding="utf-8").read(); assert "KIND_MOST" not in src and "0.35" not in src      # held by comicshots, never a copy here
