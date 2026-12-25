@@ -226,6 +226,8 @@ def faults(p, before=()):
     if cost > S("SET_COST_MAX_INR", float): add("money", f"its {len(drawn(fs))} pictures and {len(film)} clips make it cost Rs {cost:.0f}; Rs {S('SET_COST_MAX_INR', float):.0f} is the most: at most {SF.room(len(film), sec)} pictures. First put moments of the Shorts side by side (beside)")
     for u in ST.unsafe(fs): add("unsafe", f"the long film: {u}")
     if bad := old_show(*shown_texts(p)): add("oldshow", f"the long film says {', '.join(repr(w) for w in bad)}: no word of the old court show, in no title, chapter, line or thumbnail")
+    from whatifs import publish as PUB
+    if bad := [PUB.raw(t) for t in (p["title"], p["film"]["title"], p["question"]["ask"], *(x["name"] for x in p["film"]["parts"])) if PUB.raw(t)]: add("raw", f"its title, question or chapters hold order text ('{bad[0][:20]}'): write them as a viewer reads them")      # row L109
     bad = ST.slop(ST.text(fs))
     if bad: add("slop", "the long film sounds like a machine: " + ", ".join(f"'{x}'" for x in dict.fromkeys(bad)))
     return out
