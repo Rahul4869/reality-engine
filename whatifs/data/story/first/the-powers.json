@@ -40,7 +40,7 @@
  ],
  "send_to": "a boy to his brother: check your socks first",
  "ask_line": {
-  "beat": 7,
+  "beat": 3,
   "say": "Subscribe. It charges the sock.",
   "tone": "amused"
  },
