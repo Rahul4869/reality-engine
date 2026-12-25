@@ -114,13 +114,14 @@ def test_the_same_error_is_built_once_and_a_week_holds_three(monkeypatch, tmp_pa
     assert len(sent) == 3 and ["ValueError: one" in sent[0], "ValueError: two" in sent[1], "ValueError: three" in sent[2]] == [True] * 3, len(sent)
     told = _told(); assert len(told) == 1 and "3 repairs" in told[0]["text"], [r["text"] for r in told]      # "four" and "five" are not heard in silence: one message
 
-def test_a_fault_that_comes_back_after_its_repair_is_told_once_a_week_and_never_built_twice(monkeypatch, tmp_path):
+def test_a_fault_that_comes_back_is_built_three_times_in_90_days_and_then_told_once_a_week(monkeypatch, tmp_path):
     import datetime as dt
     RP, _calls, sent = _bench(monkeypatch, tmp_path); _fail("one"); assert RP.main() == 0 and RP.main() == 0
     assert len(sent) == 1 and _told() == []                                                           # its change is being built or waits on its own card: nothing to add
-    real = core.now_utc; monkeypatch.setattr(core, "now_utc", lambda: real() + dt.timedelta(days=8))  # a Merge card lives 7 days: merged or closed by now
-    assert RP.main() == 0 and RP.main() == 0
-    assert len(sent) == 1 and len(_told()) == 1 and "is back" in _told()[0]["text"], [r["text"] for r in _told()]
+    real = core.now_utc                                                                               # a Merge card lives 7 days: merged or closed by then
+    for n in (1, 2): monkeypatch.setattr(core, "now_utc", lambda n=n: real() + dt.timedelta(days=8 * n)); assert RP.main() == 0 and RP.main() == 0 and len(sent) == 1 + n and "CAME BACK" in sent[-1] and _told() == []      # L66 (25 Dec 2026)
+    monkeypatch.setattr(core, "now_utc", lambda: real() + dt.timedelta(days=24)); assert RP.main() == 0 and RP.main() == 0
+    assert len(sent) == 3 and len(_told()) == 1 and "is back" in _told()[0]["text"] and "you are needed" in _told()[0]["text"], [r["text"] for r in _told()]
 
 def test_a_change_of_the_desk_with_repair_in_its_title_takes_no_place_of_the_weeks(monkeypatch, tmp_path):
     now = core.iso()

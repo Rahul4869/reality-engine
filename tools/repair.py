@@ -120,15 +120,46 @@ def _recent_attempts(days=7, sig=""):
         return sum(1 for r in core.store().rows("Run_Log") if str(r.get("message", "")).startswith(ATTEMPT + sig) and str(r.get("ts", "")) > cut)
     except Exception: return 0
 
-def _same_error_recently(sig):
-    try:                                                 # desk I1: a repair already started for it - its pull request may be an hour away, or never come
-        from whatifs import core
-        if any(str(r.get("message", "")).startswith(ATTEMPT + sig) for r in core.store().rows("Run_Log")): return True
+BACK_MOST, BACK_DAYS = 3, 90          # L66 (25 Dec 2026): so often the same fault may be repaired within so many days (builds.py holds the same two)
+
+def _earlier(sig):
+    """What was done about this very fault in BACK_DAYS days: {"tries": how many repairs, "fresh": one was started within 7 days, "prs": its pull requests, newest first}. Never raises."""
+    import datetime as dt
+    from whatifs import core
+    now = core.now_utc(); tries = fresh = 0; prs = []
+    try:
+        core.store().rows("Run_Log"); tries, fresh = _recent_attempts(BACK_DAYS, sig), _recent_attempts(7, sig)          # desk I1: a repair already started for it - its pull request may be an hour away, or never come
     except Exception as e: print("the repairs started before were not read:", str(e)[:120])
     try:
-        out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", sig + " in:body", "--json", "number", "--limit", "5"], capture_output=True, text=True).stdout
-        return len(json.loads(out or "[]")) > 0
-    except Exception: return False
+        out = subprocess.run(["gh", "pr", "list", "--state", "all", "--search", sig + " in:body", "--json", "number,url,state,title,mergedAt,createdAt", "--limit", "5"], capture_output=True, text=True).stdout
+        cut = core.iso(now - dt.timedelta(days=BACK_DAYS)); prs = sorted((p for p in json.loads(out or "[]") if str(p.get("createdAt") or core.iso(now)) > cut), key=lambda p: str(p.get("createdAt") or ""), reverse=True)
+    except Exception as e: print("the earlier repairs were not read at GitHub:", str(e)[:120])
+    return {"tries": max(tries, len(prs)), "fresh": bool(fresh), "prs": prs}
+
+def _not_again(e):
+    """Why this fault is not repaired now, "" = it is. "soon" = nothing is said: its change is on its way or has its own card."""
+    from whatifs import core
+    links = ", ".join(str(p.get("url")) for p in e["prs"] if p.get("url")); last = (e["prs"] or [{}])[0]; went = core.parse_iso(last.get("mergedAt")) if last.get("mergedAt") else None
+    if last.get("state") == "OPEN": return "soon" if e["fresh"] else f"a fault is back whose repair waits for your Merge: {links}"
+    if went and (core.now_utc() - went).total_seconds() < 6 * 3600: return "soon"          # no job runs longer than that: this one may have begun before the change was in
+    if e["tries"] >= BACK_MOST:
+        return "soon" if e["fresh"] and not went else (f"the same fault was repaired three times in {BACK_DAYS} days and is back, so the pipeline does not try again by itself: you are needed, to have its cause found by a coding assistant, "
+                                                      "who has to see what was tried" + (f": {links}" if links else ""))
+    return "soon" if e["fresh"] and not went else ""
+
+def _same_error_recently(sig): return bool(_not_again(_earlier(sig)))
+
+def _shown(e):
+    """The earlier repairs of this fault for the one who repairs it now, "" = there is none: where they are and what the newest two changed."""
+    if not e["tries"]: return ""
+    out = ["THIS FAULT CAME BACK: it was repaired before and the repair did not hold. Do not make the same change again; find why it did not hold and mend the cause."]
+    for p in e["prs"]:
+        d = ""
+        if len(out) < 3:
+            try: d = str(subprocess.run(["gh", "pr", "diff", str(p["number"])], capture_output=True, text=True).stdout or "")
+            except Exception as x: print("an earlier repair was not read:", str(x)[:120])
+        out.append(f"{str(p.get('url'))[:120]} ({str(p.get('state')).lower()}): {str(p.get('title') or '')[:80]}" + (f"\n{d[:600]}" if d else ""))
+    return "\n".join(out)[:1900] + "\n"
 
 FILM_JOBS = ("Pipeline", "Special reel")      # 24 Dec 2026: the tick, which starts and posts every film, and the job that makes the Shorts: a crash of one of them stops the films (builds.STOPS_FILMS)
 
@@ -201,7 +232,8 @@ def main():
     try: cap = int(float(_setting("MAX_REPAIRS_PER_WEEK", os.environ.get("MAX_REPAIRS", "3"))))
     except Exception: cap = 3
     if _same_error_recently(sig):
-        if not _recent_attempts(7, sig): main_failed("a fault that already had its one repair is back, and it is not repaired a second time by itself", key=sig)      # desk I1: inside 7 days its change is on its way or on its own card
+        why = _not_again(_earlier(sig))
+        if why not in ("", "soon"): main_failed(why, key=sig)
         print("this exact error was already attempted - skipping to avoid loops"); return 0
     if _recent_repairs() >= cap:
         main_failed(f"the week's {cap} repairs are used, so a new fault waits until the week has a place again", key="cap"); print(f"repair cap reached ({cap}/week) - skipping; he is told once a week"); return 0
@@ -215,14 +247,14 @@ def main():
     if not os.path.exists(rel): print("file not found", rel); return 0
     held = "" if rel == DRILL and (os.environ.get("WF_NAME"), os.environ.get("RUN_EVENT")) == ("Keep Alive", "workflow_dispatch") else _paused()
     if held: main_failed(held, key=sig); print("no repair is bought:", held); return 0          # no ATTEMPT row: the fault stays open, the first failure after his Resume is repaired
-    src = open(rel).read()
+    src = open(rel).read(); before = _shown(_earlier(sig))
     try: ok_m, why_m = MT.room("repair")                                                        # PR10: a repair starts only when the month's machine time carries it
     except Exception: ok_m, why_m = True, ""                                                    # a room check that fails never holds anything
     if not ok_m: print("no machine time for a repair this month:", why_m); MT.held("repair", why_m); return 0
     if str(_setting("REPAIR_ENGINE", "claude_code")).strip().lower() == "claude_code":          # v9.4a (WP3): Claude Code repairs (item 630: on the pipeline's own pay-per-use key, inside the build money door)
         from whatifs.builds import REPAIR_SPEC, STOPS_FILMS, request_build
-        spec = (f"{STOPS_FILMS if os.environ.get('WF_NAME') in FILM_JOBS else REPAIR_SPEC} The workflow failed with this traceback (last 4000 chars):\n{err[-4000:]}\nFile most likely at fault: {rel}. Fix the root cause, keep every "
-                f"K-rule, add a test that would have caught it. Put this tag in the pull request body so the same error is never attempted twice: {sig}")
+        spec = (f"{STOPS_FILMS if os.environ.get('WF_NAME') in FILM_JOBS else REPAIR_SPEC} The workflow failed with this traceback (its end):\n{err[-(4000 - len(before)):]}\n{before}File most likely at fault: {rel}. Fix the root cause, keep every "
+                f"K-rule, add a test that would have caught it. Put this tag in the pull request body so that this fault is known again: {sig}")
         if request_build(spec, "repair"):
             from whatifs.core import log, flush_log
             log(ATTEMPT + sig + " " + rel); flush_log()          # desk I1: paid from here on, whether or not a pull request comes of it: it counts toward the week and is never started twice
@@ -237,7 +269,7 @@ def main():
     log(ATTEMPT + sig + " " + rel); flush_log()          # AF-L7b: counted by _recent_attempts - on the Sheet BEFORE the paid call (a job killed mid-call still counts)
     while "<<<ERROR_LOG" in err or "ERROR_LOG>>>" in err: err = err.replace("<<<ERROR_LOG", "").replace("ERROR_LOG>>>", "")          # AF-L7b (H2 fix 4): the log cannot close its own fence in the prompt (repeated: a nested marker never re-forms)
     try:
-        fixed = ask("repair", P.fill(P.REPAIR, path=rel, error=err[-6000:], file=src), "Return the full corrected file only.", want_json=False, max_tokens=32000, temperature=0)
+        fixed = ask("repair", P.fill(P.REPAIR, path=rel, error=err[-6000:] + ("\n" + before if before else ""), file=src), "Return the full corrected file only.", want_json=False, max_tokens=32000, temperature=0)
     finally:
         try:
             from whatifs.core import flush_costs, flush_log; flush_costs(); flush_log()        # v8.3: the repair's own spend is written to Cost_Log
