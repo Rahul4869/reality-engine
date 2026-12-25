@@ -308,15 +308,24 @@ def no_way_up(now=None):
     n = len(out); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
 
 WAIT_KEY = "pipeline_stop|films_wait|"
+ONE_KEY = "film_waits|"
 WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute", "channel_unmarked"))      # an open one of these says already why no film goes up, and what to do
 
 def way_up_tell(now=None):
-    """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. A card he has seen is not sent again for the same stop."""
+    """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. One film alone that waits so long shuts nothing and is told
+    with a line of its own (25 Dec 2026: 50 hours without a word). A card he has seen is not sent again for the same stop."""
     from whatifs import notify as NT
     now = now or now_utc(); out = _shut(now)
     if out is None: return
     if not out: NT.close_key("pipeline_stop|channel_mute", "no finished film waits any more")
-    if len(out) < SHUT_OUT: NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True); return
+    for r in NT.open_rows():
+        if (k := str(r.get("dedupe_key") or "")).startswith(ONE_KEY) and k[len(ONE_KEY):] not in out: NT.close_key(k, "the film waits no more")
+    if len(out) < SHUT_OUT:
+        NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True)
+        for sid, t in out.items():
+            if (now - t).total_seconds() < 24 * 3600 or any(r.get("dedupe_key") == ONE_KEY + sid for r in store().rows("Owner_Actions")) or any(str(r.get("dedupe_key") or "").startswith(WHY_CARDS) for r in NT.open_rows()): continue
+            NT.send("slot_skipped", "A finished Short has waited for more than a day: YouTube does not take it now. It is sent again by itself, new Shorts are still made, and this line leaves by itself once it is up. Nothing for you to do.", episode=sid, dedupe_key=ONE_KEY + sid)
+        return
     since = sorted(out.values())[SHUT_OUT - 1]; key = WAIT_KEY + iso(since)
     if (now - since).total_seconds() < 24 * 3600 or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
     if any(str(r.get("dedupe_key") or "").startswith((WAIT_KEY, *WHY_CARDS)) for r in NT.open_rows()): return
