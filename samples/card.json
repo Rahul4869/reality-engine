@@ -1,48 +1,20 @@
 {
- "card_id": "voice-act-opener-c3",
+ "card_id": "voice-act-opener-c4",
  "step": "voices",
  "prev_runs": [],
  "items": [
   {
-   "key": "voice.el.open.l07.t2",
+   "key": "voice.el.open.l08new.t1",
    "kind": "voice_el_v4",
-   "text": "[quietly, listening] And then you hear Dad.",
+   "text": "[laughing in disbelief, quick] THIRTY years he did this... for FREE?!",
    "voice": "gOupLcAkjEnguROwi4oS",
    "stability": 0.3
   },
   {
-   "key": "voice.el.open.l08.t2",
+   "key": "voice.el.open.l08new.t2",
    "kind": "voice_el_v4",
-   "text": "[in awe] Thirty years he did this for free.",
+   "text": "[incredulous, like telling a friend] Thirty years he did this for FREE!",
    "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.open.l10.t2",
-   "kind": "voice_el_v4",
-   "text": "[almost whispering, in wonder] And beside him, finally...",
-   "voice": "gOupLcAkjEnguROwi4oS",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.open.l09dad.t1",
-   "kind": "voice_el_v4",
-   "text": "[calm, sleepy, offended] I was watching that.",
-   "voice": "8dEUmyPMdDdK91vboYih",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.open.l09dad.t2",
-   "kind": "voice_el_v4",
-   "text": "[calm, sleepy, offended] I was watching that.",
-   "voice": "8dEUmyPMdDdK91vboYih",
-   "stability": 0.3
-  },
-  {
-   "key": "voice.el.open.l09dad.t3",
-   "kind": "voice_el_v4",
-   "text": "[calm, sleepy, offended] I was watching that.",
-   "voice": "8dEUmyPMdDdK91vboYih",
    "stability": 0.3
   }
  ]
