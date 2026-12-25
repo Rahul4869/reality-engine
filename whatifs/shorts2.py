@@ -352,9 +352,9 @@ def _file_held(r):
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
 def stock(now=None):
-    """How many finished stories wait for their day: made, nothing of them out, none that will never be shown."""
-    from whatifs import storyshort as STY
-    return sum(1 for r in _rows() if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith("UPLOAD_WAITING"))
+    """How many finished stories wait for their day: made, nothing of them out, none that will never be shown. JOB 66 part 5: as on_way counts them - one too old to be
+    sent or whose YouTube record is closed never goes out (four such would keep the stock "full" for ever), and one already in the queue (APPROVED) waits like the others."""
+    return len(on_way(_rows(), now))
 
 def even_out(now, outs):
     """The hours between two stories going public: evenly over the month, counting what waits and what the money still pays; from the first pass of its India day on (makeup.due_from)."""

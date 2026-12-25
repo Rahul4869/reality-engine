@@ -352,3 +352,28 @@ def test_66_4_a_paid_model_on_a_story_film_s_road_without_a_line_in_the_table_tu
     assert FMD.unlisted(L) == [], "every paid line of a story film stands in the table"
     assert FMD.unlisted(L + [CG._line("new_maker", "a new paid model", 1, 3.0, "visuals", "", None, {"sell:pic_new": 1})]) == ["new_maker"], "and a new one is caught"
     assert {r["model"] for r in FMD.TABLE} >= {"writer", "gem_pro", "gem_flash", "picture maker", "clip makers", "voice", "sounds and music"}
+
+
+# ------------------------------------------------------------------ part 5: a stock of four finished films, read as an enemy
+from whatifs import shorts2 as SH2, storyshort as STY
+TS = dt.datetime(2027, 1, 12, 9, tzinfo=dt.timezone.utc)
+def _waiting(k, days, status="UPLOAD_WAITING (one film a day: it goes out on the next)"):
+    t = core.iso(TS - dt.timedelta(days=days)); core.store().append("Specials", [{"ts": t, "made": t, "id": f"SHK{k}", "kind": "short", "slate": f"{STY.MARK}k{k}", "status": status, "yt_id": ""}])
+
+@pytest.fixture
+def ahead(setting):
+    for k, v in (("STORY_ON", "TRUE"), ("PAUSED", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SPLIT_ON", "FALSE"), ("PUSH_ON", "FALSE"), ("LAST_MONTH_CAP", "13250"), ("STORY_FILMS_AHEAD", "4")): setting(k, v)
+
+def test_66_5_four_dead_films_are_no_stock(ahead):
+    from whatifs import release as REL
+    most = core.S("LADDER_WINDOW_DAYS", int)
+    for k in (1, 2): _waiting(k, most + 3)                                                 # too old to be sent: release.settle sends them no more
+    for k in (3, 4):
+        _waiting(k, 2); core.store().append(REL.TAB, [{"id": f"SHK{k}", "platform": "youtube", "state": sorted(REL.FINAL)[0]}])      # its YouTube record is closed
+    assert SH2.stock(TS) == 0 == len(SH2.on_way(SH2._rows(), TS)), "four films that will never go out do not keep the stock full"
+    assert SH2.cadence(TS)[0] is True, "so a film is made"
+
+def test_66_5_a_film_already_in_the_queue_is_stock(ahead):
+    for k in (1, 2, 3): _waiting(k, 1)
+    _waiting(4, 1, "APPROVED"); assert SH2.stock(TS) == 4 == len(SH2.on_way(SH2._rows(), TS)), "an approved film waits for its day like the others"
+    assert SH2.cadence(TS)[0] is False, "four wait: no fifth is made"
