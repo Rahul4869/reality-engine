@@ -73,7 +73,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     concurrency:                                  # FX-D (CR_MG_D 7): the month's compilation has its own queue - a newer pending reel run never cancels its one dispatch of the month
-      group: special-${{ inputs.kind == 'compilation' && 'compilation' || 'reel' }}
+      group: special-${{ inputs.kind == 'compilation' && 'compilation' || inputs.kind == 'set' && 'film' || 'reel' }}
       cancel-in-progress: false
     env:
       WI_CRASH_FILE: last_error.txt       # desk I1: a crash is written where the Repair Bot reads it - also one shorts2.run keeps to itself (core._swallowed)

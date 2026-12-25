@@ -137,9 +137,10 @@ def test_the_proof_of_the_looks_runs_before_anything_of_the_film_is_paid(made, m
     assert SF.due(NOW) == "prove" and SF.run(NOW) == {"ok": False, "did": "prove", "proof": "void"} and ran == ["set-lantern"]; setting("SET_GO", "set-lantern"); assert SF.due(NOW) == ""
     core.store().d["Stories"] = [r for r in core.store().d["Stories"] if r["kind"] != "setpart"]; assert SPL.current()["film"]["script"] is None and SF.due(NOW) == ""; monkeypatch.setattr(SJ, "may_start", lambda now=None: (True, "")); assert SF.due(NOW) == "write"      # not proven: its script is not bought either
 
-def test_the_tick_starts_one_job_and_never_beside_another(made, monkeypatch, setting):
+def test_the_tick_starts_one_job_in_its_own_queue(made, monkeypatch, setting):
+    """25 Dec 2026: another run of special.yml no longer holds a long film back - the workflow queues these jobs apart."""
     sent, runs = [], []; monkeypatch.setattr(BLD, "dispatch", lambda w, i=None: sent.append((w, i)) or True); monkeypatch.setattr(MG, "_gh", lambda *a, **k: {"workflow_runs": runs})
-    setting("PAUSED", "TRUE"); assert SF.start(NOW) is False; setting("PAUSED", "FALSE"); runs.append({"status": "in_progress"}); assert SF.start(NOW) is False and sent == []; runs.clear(); assert SF.start(NOW) and sent == [("special.yml", {"kind": "set"})] and SF.start(NOW + dt.timedelta(hours=1)) is False and SF.start(NOW + dt.timedelta(hours=3))
+    setting("PAUSED", "TRUE"); assert SF.start(NOW) is False; setting("PAUSED", "FALSE"); runs.append({"status": "in_progress"}); assert SF.start(NOW) and sent == [("special.yml", {"kind": "set"})] and SF.start(NOW + dt.timedelta(hours=1)) is False and SF.start(NOW + dt.timedelta(hours=3))
     setting("SET_ON", "FALSE"); setting("SET_LAST_DISPATCH", ""); assert SF.start(NOW) is False and len(sent) == 2
 
 def test_the_command_runs_one_job(made, monkeypatch, capsys):
