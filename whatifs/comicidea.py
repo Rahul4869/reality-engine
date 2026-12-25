@@ -192,3 +192,90 @@ def file_ideas(got, now=None):
     """Each idea as a row of kind IDEA, state "waiting"."""
     from whatifs import setplan as SPL
     for i in got: SPL._row(IDEA, _id("CI", i["title"]), now, title=i["title"], json=json.dumps(dict({k: i[k] for k in KEYS}, state="waiting")))
+
+
+# ------------------------------------------------------------------ part 5: the weekly round
+ROUND_INR = 20.0                # the most one round may cost: before each call, what it spent + this call's price (comicwrite.price: its input and a full answer) + the room kept
+WEEK_D = 7                      # a round at most once in so many days
+TITLES_MOST = 8                 # the long hits whose title is asked a round, most viewed first
+SIZE = 1500                     # the input tokens an ideas or judge call is counted at when the room for it is kept
+
+
+class Held(RuntimeError):
+    """The round's money has no room for the next call."""
+
+
+class Purse:
+    """The money stop of one round: asked before each call. had = the larger of the round's own lines on Cost_Log and the prices of the calls made."""
+    def __init__(self, ask, ep, spent=None, stop=ROUND_INR):
+        self.ask, self.ep, self.stop, self.spent = ask, ep, float(stop), spent or _spent; self.keep = self.priced = 0.0; self.calls = 0
+
+    def __call__(self, role, prompt, system="", max_tokens=6000, episode=None, step=""):
+        from whatifs import comicwrite as CW
+        need = CW.price(role, (CW._in(system, prompt), max_tokens)); had = max(float(self.spent(self.ep) or 0), self.priced)
+        if had + need + self.keep > self.stop: raise Held(f"Rs {had:.1f} spent + Rs {need:.1f} for {step} + Rs {self.keep:.1f} kept is over Rs {self.stop:.0f}")
+        self.priced += need; self.calls += 1
+        return self.ask(role, prompt, system=system, max_tokens=max_tokens, episode=self.ep, step=step)
+
+
+def _spent(ep):
+    from whatifs import setfilm as SF
+    from whatifs.core import flush_costs
+    flush_costs(); return SF._spent(ep)
+
+
+def _room():
+    """What the ideas' two calls are counted at, kept while the wishes are asked."""
+    from whatifs import comicwrite as CW
+    return CW.price(IDEA_ROLE, (SIZE, IDEA_TOKENS)) + CW.price(JUDGE_ROLE, (SIZE, JUDGE_TOKENS))
+
+
+def _recent(now):
+    from whatifs.core import parse_iso
+    import datetime as dt
+    t = [parse_iso(str(r.get("ts") or "")) for r, _d in newest(ROUND)]
+    return any(x and now - x < dt.timedelta(days=WEEK_D) for x in t)
+
+
+def _round(longs, now, purse, views):
+    """(wishes, ideas kept): the wishes of the long hits, then, while fewer than WAIT ideas wait, the ideas, the judge and the taken titles. Writes nothing."""
+    from whatifs import comicwrite as CW
+    from whatifs.core import log
+    titles = list(dict.fromkeys(" ".join(str(v.get("title") or "").split()) for v in sorted(longs or [], key=lambda v: -float(v.get("views") or 0))))
+    titles = [t for t in titles if t][:TITLES_MOST]; need = needed(); purse.keep = _room() if need else 0.0; wishes = []
+    for t in titles:
+        try: w = wish_of(t, purse)
+        except Held as e: log(f"comic ideas: the wishes stop here ({e})"); break
+        if w and w not in wishes: wishes.append(w)
+    if not need: return wishes, []
+    ws = list(dict.fromkeys(wishes + [d.get("wish") for _r, d in newest(WISH) if d.get("wish")]))
+    try:
+        purse.keep = CW.price(JUDGE_ROLE, (SIZE, JUDGE_TOKENS)); stand, _out = make(ws, purse, theirs=titles)
+        purse.keep = 0.0; stand = judge(stand, purse)
+    except Held as e: log(f"comic ideas: no ideas this round ({e})"); return wishes, []
+    return wishes, untaken(stand, views)
+
+
+def weekly(longs, now=None, ask=None, views=None, spent=None):
+    """Once a week at most, from the end of smallwatch.run, only while COMIC_ON is TRUE (a cell that is not there = off), and only when the month's extras have room:
+    one round of at most ROUND_INR. A broken round writes no wish and no idea and is one line in the log. Returns {wishes, ideas, searches} or None."""
+    from whatifs.core import S, log, scrub, now_utc
+    from whatifs import comicwrite as CW, governor as G, setplan as SPL
+    if not S("COMIC_ON", bool): return None
+    now = now or now_utc()
+    if _recent(now): return None
+    ok, why = G.extras_allowed(ROUND_INR, kind="extra")
+    if not ok: log(f"comic ideas: no round today ({scrub(why)[:100]})"); return None
+    from whatifs import demand as DM
+    ep = f"CIR-{now:%G-W%V}"; purse = Purse(ask or CW._door, ep, spent); n = [0]
+    def counted(q):
+        n[0] += 1; return (views or DM._views_for)(q)
+    try: wishes, kept = _round(longs, now, purse, counted)
+    except Exception as e:
+        log(f"comic ideas: the round broke and changed nothing ({scrub(e)[:120]})", "WARN")
+        if purse.calls or n[0]: SPL._row(ROUND, ep, now, json=json.dumps({"state": "broken", "calls": purse.calls, "searches": n[0]}))
+        return None
+    file_wishes(wishes, now); file_ideas(kept, now)
+    if purse.calls or n[0]: SPL._row(ROUND, ep, now, json=json.dumps({"state": "done", "calls": purse.calls, "searches": n[0], "priced_inr": round(purse.priced, 2)}))
+    log(f"comic ideas: {len(wishes)} wish(es), {len(kept)} idea(s) kept, {purse.calls} call(s) priced Rs {purse.priced:.1f}, {n[0]} search(es)")
+    return {"wishes": len(wishes), "ideas": len(kept), "searches": n[0]}

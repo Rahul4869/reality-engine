@@ -214,3 +214,83 @@ def test_a_kept_idea_waits_on_tab_stories_with_the_closed_words():
     CI.file_ideas([idea()], NOW)
     rows = [r for r in core.store().rows("Stories") if r.get("kind") == CI.IDEA]
     assert len(rows) == 1 and json.loads(rows[0]["json"]) == dict(idea(), state="waiting") and CI.ideas("waiting") == [dict(idea(), state="waiting")]
+
+
+# ------------------------------------------------------------------ part 5: the weekly round
+from whatifs import comicwrite as CWR, demand as DM, governor as GOV  # noqa: E402
+
+PAIRS = [("Hummed To", "Plant"), ("Waved At", "Bus"), ("Thanked", "Door"), ("Counted", "Cloud"), ("Fed", "Pigeon"), ("Folded", "Napkin"),
+         ("Polished", "Spoon"), ("Whistled At", "Kettle"), ("Painted", "Pebble"), ("Saluted", "Lamp"), ("Tied", "Shoelace"), ("Named", "Puddle")]
+
+
+def writer(fail=None):
+    """The three steps' stand-in: a wish for each title, twelve ideas of the closed words, the judge's three yes for each."""
+    def ask(role, prompt, system="", max_tokens=6000, episode=None, step=""):
+        ask.calls.append((step, role, episode))
+        if step == fail: raise RuntimeError("the model is gone")
+        if step == "wish": return {"wish": "to be noticed by " + ("someone", "everyone", "the world")[len(ask.calls) % 3]}
+        if step == "ideas": return {"ideas": [idea(title=f"What If You {v} Every {o} For Years", wish=f"to be loved by every {o.lower()}") for v, o in PAIRS]}
+        return {"ideas": [{"n": n, "friend": "yes", "loses": "yes", "see": "yes", "best": n} for n in range(1, 13)]}
+    ask.calls = []
+    return ask
+
+
+@pytest.fixture
+def round_on(setting, monkeypatch):
+    setting("COMIC_ON", "TRUE"); monkeypatch.setattr(GOV, "extras_allowed", lambda inr, kind="extra", ref=None: (True, "room"))
+    ask = writer(); monkeypatch.setattr(CWR, "_door", ask); monkeypatch.setattr(DM, "_views_for", lambda q: [])
+    return ask
+
+
+LONGS = [vid(1, 5, 900_000, title="I Made Up A Film"), vid(2, 9, 700_000, title="Another Made Up Film")]
+
+
+def test_off_while_the_cell_is_not_there(monkeypatch):
+    ask = writer(); monkeypatch.setattr(CWR, "_door", ask)
+    assert core.S("COMIC_ON", bool) is False and CI.weekly(LONGS, NOW) is None and ask.calls == []
+
+
+def test_faked_lists_give_three_waiting_ideas_and_a_second_round_the_same_week_asks_nobody(round_on, monkeypatch):
+    searched = []; monkeypatch.setattr(DM, "_views_for", lambda q: searched.append(q) or [])
+    out = CI.weekly(LONGS, NOW)
+    assert out == {"wishes": 2, "ideas": 3, "searches": 3}, out
+    assert [s for s, _r, _e in round_on.calls] == ["wish", "wish", "ideas", "judge"] and {e for _s, _r, e in round_on.calls} == {"CIR-2026-W51"}
+    assert len(CI.ideas("waiting")) == 3 and [i["title"] for i in CI.ideas("waiting")] and len(searched) == 3
+    n = len(round_on.calls); assert CI.weekly(LONGS, NOW + dt.timedelta(days=3)) is None and len(round_on.calls) == n and len(searched) == 3      # asks nobody
+    assert CI.weekly(LONGS, NOW + dt.timedelta(days=7)) == {"wishes": 2, "ideas": 0, "searches": 0} and len(round_on.calls) == n + 2      # a week on: wishes only, three wait
+
+
+def test_the_price_is_asked_before_each_call_and_a_round_holds_rs_20(round_on):
+    calls = []; ask = lambda *a, **k: calls.append(a) or {}
+    p = CI.Purse(ask, "CIR-x", spent=lambda ep: 0.0)
+    need = CWR.price("story_writer", (CWR._in("s", "p"), 300)); p("story_writer", "p", system="s", max_tokens=300, step="wish")
+    assert calls and abs(p.priced - need) < 1e-9
+    with pytest.raises(CI.Held): CI.Purse(ask, "CIR-x", spent=lambda ep: 19.99)("story_writer", "p", system="s", max_tokens=300, step="wish")
+    assert len(calls) == 1                                                                    # held before the call: nobody asked
+    assert CI.weekly(LONGS, NOW, spent=lambda ep: 19.99) == {"wishes": 0, "ideas": 0, "searches": 0} and round_on.calls == []
+    assert CI.ROUND_INR == 20.0
+
+
+def test_a_broken_round_changes_nothing_is_one_line_and_the_watch_result_is_as_before(round_on, setting, monkeypatch):
+    lines = []; real = CI.__dict__.get("weekly")
+    from whatifs import core as C
+    monkeypatch.setattr(C, "log", lambda msg, *a, **k: lines.append(msg))
+    monkeypatch.setattr(CWR, "_door", writer(fail="judge"))
+    assert CI.weekly(LONGS, NOW) is None and real is CI.weekly
+    assert [r for r in core.store().rows("Stories") if r.get("kind") in (CI.WISH, CI.IDEA)] == [] and len([l for l in lines if "comic ideas" in l]) == 1, lines
+    setting("SMALL_WATCH_ON", "TRUE"); setting("SMALL_WATCH_LIST", UC)
+    from whatifs import drift as DR
+    monkeypatch.setattr(DR, "yt_allowed", lambda b: True); monkeypatch.setattr(DR, "yt_spend", lambda b, u, w: None)
+    monkeypatch.setattr(SW, "_read", lambda cid, now: plain() + [vid(1, 5, 900_000), vid(2, 2, 45_000, length=40)])
+    assert SW.run(NOW + dt.timedelta(days=8)) == {"read": 1, "listed": 1, "filed": 1, "missing": []}
+
+
+def test_the_daily_read_hands_its_long_hits_to_the_round_and_keeps_none_of_them(round_on, setting, monkeypatch):
+    setting("SMALL_WATCH_ON", "TRUE"); setting("SMALL_WATCH_LIST", UC)
+    from whatifs import drift as DR
+    monkeypatch.setattr(DR, "yt_allowed", lambda b: True); monkeypatch.setattr(DR, "yt_spend", lambda b, u, w: None)
+    monkeypatch.setattr(SW, "_read", lambda cid, now: plain() + [vid(1, 5, 900_000, title="I Made Up A Film")])
+    assert SW.run(NOW) == {"read": 1, "listed": 1, "filed": 0, "missing": []} and len(CI.ideas("waiting")) == 3
+    stored = repr(core.store().rows("Stories")) + repr(core.store().rows(SW.TAB)) + repr(core.store().rows("Settings"))
+    for tab in ("Stories", SW.TAB, "Settings"):
+        for r in core.store().rows(tab): assert "I Made Up A Film" not in repr(r) and "900000" not in repr(r) and "'v1'" not in repr(r), (tab, r)

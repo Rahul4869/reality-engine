@@ -182,11 +182,12 @@ def run(now=None):
     pairs = [p for k, p in enumerate(pairs) if p[2] not in {q[2] for q in pairs[:k]}]      # one channel read once (a seed handle and a grower's id can name the same channel)
     DR.yt_spend("main", 2 * len(pairs), "small_watch")      # counted before the requests (v12 DRIFT S7 step 21), 2 units a channel
     have = {str(r.get("video_id")) for r in safe_rows(TAB) if r.get("video_id")}
-    rows, read = [], 0
+    rows, read, longs = [], 0, []
     for ring, key, cid in pairs:
         try: vids = _read(cid, now)
         except Exception as e: log(f"small watch: {key} was not read ({scrub(e)[:100]})", "WARN"); missing.append(key); continue
         read += 1
+        if ring != "reference": longs += long_hits(vids, now)      # JOB 75: in memory only, for the comic ideas' wishes (a reference is technique only)
         for h in hits(vids, now):
             if h["video_id"] in have: continue
             have.add(h["video_id"])
@@ -201,6 +202,10 @@ def run(now=None):
         if add: safe_append("Demand_Signals", add)      # the idea bench's proof of demand (premise._demand_text), as craft.file_demand files the long films
     status("small_watch", not missing, ("not read: " + ", ".join(missing[:12])) if missing else f"{read} small channel(s) read")
     log(f"small watch: {read} of {len(ents)} channel(s) read, {len(rows)} new hit(s) of {HIT_VIEWS:,} views or more filed" + (f"; not read: {', '.join(missing[:8])}" if missing else ""))
+    try:
+        from whatifs import comicidea as CI
+        CI.weekly(longs, now)      # JOB 75: once a week at most, while COMIC_ON is TRUE; this read's own result is as before
+    except Exception as e: log(f"comic ideas: the round broke and changed nothing ({scrub(e)[:100]})", "WARN")
     return {"read": read, "listed": len(ents), "filed": len(rows), "missing": missing}
 
 
