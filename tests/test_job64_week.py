@@ -33,3 +33,10 @@ def test_a_week_with_nothing_public_says_so_and_why(monkeypatch):
     box = _mails(monkeypatch); now = core.now_utc(); short("SHC", "UPLOAD_WAITING (one film a day)", now - D, title="Film SHC")
     why = SIL.reason(now, now - 7 * D)[0]; assert NT.digest(force=True); w = week(box[-1])
     assert w.startswith("nothing went public this week: ") and why.rstrip(". ").replace("<", "&lt;") in w and "Film SHC" not in w and "no videos yet" not in w, w
+
+
+def test_a_long_video_still_on_its_way_is_never_called_public(monkeypatch):
+    box = _mails(monkeypatch); now = core.now_utc()
+    core.store().append("Episodes", [{"episode_id": "EPW", "title": "The Moon Falls", "slot_et": z(now + D), "status": "RESUMING", "yt_id": ""}, {"episode_id": "EPF", "title": "A lost one", "slot_et": z(now - D), "status": "FAILED", "yt_id": ""}])
+    assert NT.digest(force=True); body = str(box[-1]); w = week(body)
+    assert "The Moon Falls" not in w and "<b>On the way:</b> The Moon Falls [" + NT.plain_status("RESUMING") + "]</p>" in body and "A lost one" not in body, body
