@@ -1042,7 +1042,7 @@ Runs an episode needs before each gate: script: D4 write, D7 voice, D5 package, 
 
 
 ## 14. What a video and a month cost (computed by `whatifs/costguard.py` from the shipped price cells; the live Sheet wins)
-Every figure here is worked out for one day, 2027-01-01, whatever day this paper is made. Google's narration has a dated price, in USD a million tokens (sound out, text in): 9 and 0.5 until 2026-12-31, 18 and 1 from 2027-01-01; before that day the narration lines below are half.
+Every figure here is worked out for one day, 2027-01-11, whatever day this paper is made. Google's narration has a dated price, in USD a million tokens (sound out, text in): 9 and 0.5 until 2026-12-31, 18 and 1 from 2027-01-01; before that day the narration lines below are half.
 ### long
 | line | count | price (Rs) | Rs |
 |---|---|---|---|

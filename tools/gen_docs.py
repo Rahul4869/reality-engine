@@ -5,7 +5,7 @@ import ast, contextlib, datetime as dt, os, re, sys, types
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 if ROOT not in sys.path: sys.path.insert(0, ROOT)
 OUT = os.path.join(ROOT, "docs", "CURRENT", "SYSTEM.md")
-PAPER_CLOCK = dt.datetime(2027, 1, 1, 6, 0, tzinfo=dt.timezone.utc)      # the one day every figure of the paper is worked out for, whatever day it is made: the last price step the code knows (tests/test_docs_current.py says when a later one is written)
+PAPER_CLOCK = dt.datetime(2027, 1, 11, 6, 0, tzinfo=dt.timezone.utc)      # the one day every figure of the paper is worked out for, whatever day it is made: the last price step the code knows (tests/test_docs_current.py says when a later one is written)
 
 # The settings a build or setup chat must know (group -> keys). Value and note are read from core.DEFAULTS, never typed here.
 KEY_SETTINGS = [
