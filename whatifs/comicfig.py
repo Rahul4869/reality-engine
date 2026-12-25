@@ -1,4 +1,4 @@
-"""THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. See DUET/JOB_69.md."""
+"""THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. See docs/CURRENT/SYSTEM.md."""
 # WHY (25 Dec 2026): a story film of 9 to 14 minutes looks like a quick drawn comic: a library of art drawn once, moved by code, at no cost a picture.
 # The library is a folder (lib, default whatifs/data/comic) with library.json = {"pieces": [...], "faces": [...]}; every coordinate is a share 0 to 1 of its piece (r: of its height).
 # Pure: no money, no model, no network. A wrong row is left out with one line in the log; what is missing is replaced and named once in MISSING; nothing here raises on the library.
@@ -19,17 +19,22 @@ WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "spli
          "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
          "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
          "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
+NEAR = {"stand": ("stand",), "walk1": ("walk1", "walk2", "stand"), "walk2": ("walk2", "walk1", "stand"), "run": ("run", "walk2", "walk1", "stand"),
+        "sit": ("sit", "crouch", "stand"), "point": ("point", "reach", "stand"), "reach": ("reach", "point", "grab", "stand"), "grab": ("grab", "reach", "point", "stand"),
+        "lift": ("lift", "grab", "reach", "stand"), "throw": ("throw", "point", "reach", "stand"), "fall": ("fall", "crouch", "sit", "stand"),
+        "jump": ("jump", "run", "walk2", "walk1", "stand"), "hug": ("hug", "reach", "grab", "stand"), "crouch": ("crouch", "sit", "stand")}      # a missing pose takes the first there is; an unknown word: stand; no stand: the first pose of the person
 MISSING: list = []              # each replacement once, in words: what was asked, what was drawn instead
 COMPOSED = 0                    # how many times a pose + face + mouth was put together (each only once: then it is kept)
 LOG = logging.getLogger(__name__)
 _LIBS: dict = {}                # folder -> its read library
 _MADE: dict = {}                # (folder, piece file, face file) -> (RGBA, (ax, ay)) at the piece's own size
 _IMGS: dict = {}                # file -> RGBA or None
+_WAY: dict = {}                 # what was asked -> what is drawn
 
 
 def forget():
     """Drops everything kept in memory (a library that changed on disk is read again)."""
-    _LIBS.clear(); _MADE.clear(); _IMGS.clear()
+    _LIBS.clear(); _MADE.clear(); _IMGS.clear(); _WAY.clear()
 
 
 def _miss(line):
@@ -129,13 +134,37 @@ def _stand_in():
     return im, (w / 2.0, float(h))
 
 
+def _plain_face(n=96):
+    """A plain drawn face for a library that has none: two dots and a line on the skin of the head."""
+    import cv2
+    im = np.zeros((n, n, 4), np.uint8); cv2.circle(im, (n // 2, n // 2), n // 2, (235, 215, 190, 255), -1, cv2.LINE_AA)
+    for x in (n // 3, 2 * n // 3): cv2.circle(im, (x, int(n * .4)), max(2, n // 14), (30, 30, 30, 255), -1, cv2.LINE_AA)
+    cv2.line(im, (n // 3, int(n * .7)), (2 * n // 3, int(n * .7)), (30, 30, 30, 255), max(2, n // 20), cv2.LINE_AA)
+    return im
+
+
 def _find(lib, person, pose, face, mouth):
-    """(piece row, face row or None) to draw, or (None, None): nothing of the library can stand there."""
-    L = library(lib); d = _folder(lib)
-    piece = next((p for p in L["pieces"] if p["person"] == person and p["pose"] == pose and _img(os.path.join(d, p["file"])) is not None), None)
-    if piece is None: return None, None
-    fr = next((f for f in L["faces"] if f["face"] == face and f["mouth"] == mouth and _img(os.path.join(d, f["file"])) is not None), None)
-    return piece, fr
+    """(piece row, face row or None) to draw, the nearest there is (each replacement named once in MISSING), or (None, None): the library has no piece at all."""
+    d = _folder(lib); way = (d, person, pose, face, mouth)
+    if way in _WAY: return _WAY[way]
+    L = library(lib); ok = lambda r: _img(os.path.join(d, r["file"])) is not None
+    pieces = [p for p in L["pieces"] if ok(p)]; faces = [f for f in L["faces"] if ok(f)]
+    if not pieces: _WAY[way] = (None, None); return _WAY[way]
+    who = person if any(p["person"] == person for p in pieces) else pieces[0]["person"]
+    if who != person: _miss(f"no person {person} in {d}: {who} is drawn")
+    mine = {p["pose"]: p for p in reversed([p for p in pieces if p["person"] == who])}       # the first row of a pose counts
+    order = NEAR.get(pose, (pose, "stand")) + tuple(q for q in POSES if q in mine) + tuple(mine)
+    got = next(q for q in order if q in mine)
+    if got != pose: _miss(f"{person} {pose} is missing in {d}: {who} {got} is drawn")
+    fr = None
+    for f_, m_ in ((face, mouth), (face, "shut"), ("calm", mouth), ("calm", "shut")):
+        fr = next((f for f in faces if f["face"] == f_ and f["mouth"] == m_), None)
+        if fr: break
+    fr = fr or next((f for f in faces if f["mouth"] == mouth), None) or (faces[0] if faces else None)
+    if fr is None: _miss(f"no faces in {d}: a plain drawn face")
+    elif (fr["face"], fr["mouth"]) != (face, mouth): _miss(f"face {face} {mouth} is missing in {d}: {fr['face']} {fr['mouth']} is drawn")
+    _WAY[way] = (mine[got], fr)
+    return _WAY[way]
 
 
 def _compose(lib, person, pose, face, mouth):
@@ -149,8 +178,7 @@ def _compose(lib, person, pose, face, mouth):
             _miss(f"no piece for {person} {pose} in {d}: a plain stand-in figure"); im, anc = _stand_in()
         else:
             im = _img(os.path.join(d, piece["file"])); h, w = im.shape[:2]; anc = (piece["feet"][0] * w, piece["feet"][1] * h)
-            if fr is not None: im = _lay_face(im, _img(os.path.join(d, fr["file"])), piece["head"])
-            else: _miss(f"no face {face} {mouth} in {d}: the head is left blank")
+            im = _lay_face(im, _img(os.path.join(d, fr["file"])) if fr is not None else _plain_face(), piece["head"])
         _MADE[key] = (im, anc, piece)
     return _MADE[key]
 

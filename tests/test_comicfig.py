@@ -93,3 +93,47 @@ def test_no_library_gives_a_plain_stand_in_and_says_so(tmp_path, how):
     im, (ax, ay) = CF.draw("hero", "run", "happy", "open", 1.0, lib=str(lib))
     assert im.shape[0] == 648 and (im[..., 3] > 0).sum() > 10000 and abs(ay - 648) <= 2 and CF.MISSING
     assert CF.people(str(lib)) == {"poses": {}, "faces": []}
+
+
+# ------------------------------------------------------------------ part 2: missing pieces and people()
+def test_the_nearest_order_names_every_pose_and_ends_on_stand():
+    assert set(CF.NEAR) == set(CF.POSES)
+    for p, order in CF.NEAR.items():
+        assert order[0] == p and order[-1] == "stand" and set(order) <= set(CF.POSES) and len(set(order)) == len(order), p
+    assert CF.NEAR["run"] == ("run", "walk2", "walk1", "stand")
+
+
+def test_a_person_with_stand_only_answers_every_pose_and_nothing_raises(tmp_path):
+    lib = _lib(tmp_path, people={"man": ["stand"]}); ref, _ = CF.draw("man", "stand", "calm", "shut", 1.0, lib=lib); n = CF.COMPOSED
+    for p in CF.POSES + ("cartwheel", ""):
+        im, (ax, ay) = CF.draw("man", p, "calm", "shut", 1.0, lib=lib); assert np.array_equal(im, ref) and abs(ay - 648) <= 1, p
+    assert CF.COMPOSED == n                                                                     # all of them are the one stand, composed once
+    assert sum("man run" in m for m in CF.MISSING) == 1 and sum("man walk1" in m for m in CF.MISSING) == 1
+
+
+def test_a_missing_pose_takes_the_nearest_named_one(tmp_path):
+    lib = _lib(tmp_path, people={"hero": ["stand", "walk1"]})
+    got, _ = CF.draw("hero", "run", "calm", "shut", 1.0, lib=lib); w1, _ = CF.draw("hero", "walk1", "calm", "shut", 1.0, lib=lib)
+    assert np.array_equal(got, w1) and any("hero run" in m and "walk1" in m for m in CF.MISSING)
+    CF.draw("hero", "run", "calm", "shut", 1.0, lib=lib); assert sum("hero run" in m for m in CF.MISSING) == 1      # said once
+
+
+def test_missing_face_takes_calm_missing_mouth_shut_unknown_person_the_first(tmp_path):
+    lib = _lib(tmp_path); calm, _ = CF.draw("hero", "stand", "calm", "shut", 1.0, lib=lib)
+    assert np.array_equal(CF.draw("hero", "stand", "angry", "shut", 1.0, lib=lib)[0], calm)
+    assert np.array_equal(CF.draw("hero", "stand", "happy", "half", 1.0, lib=lib)[0], CF.draw("hero", "stand", "happy", "shut", 1.0, lib=lib)[0])
+    assert np.array_equal(CF.draw("ghost", "stand", "calm", "shut", 1.0, lib=lib)[0], calm)     # hero is the first person of the library
+    said = " | ".join(CF.MISSING); assert "angry" in said and "half" in said and "ghost" in said and len(CF.MISSING) == len(set(CF.MISSING))
+
+
+def test_a_person_without_stand_still_gets_a_pose_and_no_faces_leave_a_plain_face(tmp_path):
+    lib = _lib(tmp_path, people={"man": ["hug"]}, faces=[]); im, (ax, ay) = CF.draw("man", "run", "sad", "open", 1.0, lib=lib)
+    h, w = im.shape[:2]; cx, cy, r = int(0.5 * w), int(0.15 * h), int(0.1 * h)
+    assert tuple(im[int(0.9 * h), int(0.39 * w)][:3]) == BODY["man"] and any("man run" in m and "hug" in m for m in CF.MISSING)      # its own piece
+    assert abs(ay - 648) <= 1 and (im[cy - r // 2:cy + r // 2, cx - r // 2:cx + r // 2, :3] < 60).all(axis=2).any()      # dark eyes or mouth on the head: never an empty place
+    assert CF.people(lib) == {"poses": {"man": ["hug"]}, "faces": []}
+
+
+def test_people_names_what_exists_in_order(tmp_path):
+    lib = _lib(tmp_path, people={"dog": ["walk2", "stand"], "hero": ["jump", "stand"]})
+    assert CF.people(lib) == {"poses": {"dog": ["stand", "walk2"], "hero": ["stand", "jump"]}, "faces": ["calm", "happy", "blink"]}
