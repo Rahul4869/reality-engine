@@ -322,7 +322,7 @@ def _production_kept(est_inr):
     """After this spend the remaining slots' production (the long videos and, with the Shorts guard, the Shorts the month still pays) still fits
     production's room: (ok, why). Ruling 7.3: the push's winner Shorts meet it too for what they draw past their own part."""
     left_slots = long_kept()
-    need = left_slots * full_episode_inr()
+    need = left_slots * long_price()
     sh_left = 0
     if S("SHORTS_GUARD_ON", bool) and S("SHORTS_TRACK_ON", bool) and S("SPLIT_ON", bool):              # PR11 G1: the Shorts the month's money still pays are kept as the long slots are
         from whatifs import shorts2 as SH
@@ -490,11 +490,17 @@ def long_kept(now=None, left=None):
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
     import calendar
     days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
-    if STY.on():      # Job 61: the old long videos rest; what the month keeps is the money of the sets' long films that it still carries (setplan.month_room), while the sets are on
+    if STY.on():      # Job 61: the old long videos rest; what the month keeps is the money of the sets' long films that it still carries (setplan.month_room), while the sets are on, one can still come (L64, 25 Dec 2026) and the month is not in its last days
         from whatifs import setplan as SPL
-        return SPL.month_room(now) if S("SET_ON", bool) else 0
+        if not S("SET_ON", bool) or days_left <= S("LONG_RELEASE_DAYS", int): return 0
+        n = SPL.month_room(now); return n if n <= 0 or SPL.may_plan(now) else 1 if SPL.current() else 0
     keep = 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
     return min(left, keep)
+
+def long_price(margin=False):
+    """What one of long_kept's long films costs: while the stories run the most a set's film may cost (its own stop, so no margin on top), else the old long video's estimate, with the safety margin when it is asked for."""
+    from whatifs import storyshort as STY
+    return S("SET_COST_MAX_INR", float) if STY.on() else full_episode_inr() * (S("BUDGET_SAFETY_MARGIN", float) if margin else 1.0)
 
 def long_shut_note(now=None):
     """P1: the tick writes the month in which long videos were last shut (LONG_SHUT_MONTH), once a month; a read never writes."""
@@ -519,7 +525,7 @@ def month_fit(n_long, n_short, extra_inr=0.0, now=None):
     import calendar
     from whatifs import shorts2 as SH
     now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
-    long = full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
+    long = long_price(True)
     long_left = long_kept(now, max(0, min(episodes_left_this_month(now), int(n_long) - long_videos_this_month(now))))
     short_left = max(0, int(n_short) - SH.made_this_month(now)); one = short_inr()
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
@@ -879,7 +885,13 @@ def google_parts():
     from whatifs import costguard as CG, formats as FMT
     from whatifs.org import finance as FIN
     sh = FMT.plan_shares(); tot = sum(sh.values()) or 1
-    return sum(FIN.google_line_inr(CG.lines("short", fmt=f)) * w / tot for f, w in sh.items()), FIN.google_line_inr(CG.lines("long"))
+    return sum(FIN.google_line_inr(CG.lines("short", fmt=f)) * w / tot for f, w in sh.items()), _long_google()
+
+def _long_google():
+    """The Google rupees of one long film: the old long video's, or while the stories run the pictures a set's film buys (setplan.RECIPE)."""
+    from whatifs import costguard as CG, looks as LK, setplan as SPL, storyrun as STR, storyshort as STY
+    from whatifs.org import finance as FIN
+    return SPL.RECIPE[0] * (1 + STR.AGAIN) * LK.plan_usd() * S("USD_INR", float) if STY.on() else FIN.google_line_inr(CG.lines("long"))
 
 def push_shorts(n_short, now=None):
     """The tools join part B (h8, THE PUSH): the month's count of Shorts the plan prices while the push runs - the Shorts made this month and what
@@ -1080,10 +1092,10 @@ def motion_share(now=None, count=None):
     def price(k):
         with assume((), None, float(k * LK.clip_s())): return CG.total(CG.lines("short", fmt="D"))
     with assume((), None):
-        kept = long_kept(now); long_ = kept * full_episode_inr(); room = production_room_inr()
+        kept = long_kept(now); long_ = kept * long_price(); held = kept * long_price(True); room = production_room_inr()
         left_g = max(0.0, FIN.google_credit_inr(now) - FIN.google_cover(now)); ahead = 0.0
         if left_g > 0: gs, gl = google_parts(); ahead = min(left_g, owed * gs + kept * gl)
-        free = room - long_ * S("BUDGET_SAFETY_MARGIN", float) - max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days + ahead
+        free = room - held - max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days + ahead
         door = room - long_; floor = price(lo); most = min(free / max(1, owed), door); k = lo
         for n in range(hi, lo, -1):
             if price(n) <= most + 1e-6: k = n; break
@@ -1308,7 +1320,7 @@ def split(now=None):
     now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]; left_days = days - now.day + 1
     plan = max(0, S("SHORTS_PER_MONTH", int)); made = SH.made_this_month(now)
     long_left = long_kept(now)
-    need_long = long_left * full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float)
+    need_long = long_left * long_price(True)
     reserve = max(0.0, S("MONTH_RESERVE_INR", float)) * left_days / days
     room = production_room_inr(); one = max(1.0, short_inr()); ah = 0.0
     if S("CREDIT_AHEAD_ON", bool):           # PR11 G0b (ships OFF): the cover the open credit line will still pay; OFF = ah stays 0.0, list prices as before
@@ -1326,7 +1338,7 @@ def split(now=None):
     except Exception as e: log(f"the month's bridge was not read: {str(e)[:100]}", "WARN"); br = None
     if short_by <= reserve + (br["short_inr"] if br else 0.0) + 0.5: fit = max(made, plan)      # the desk's ruling: never fewer for want of the plan's money - the reserve and shorter clips bridge it, the rest is put to him (yield_tell) and held by the money stop (on head: made + min(plan - made, more))
     else: fit = made + min(max(0, plan - made), more)                            # money really SPENT past the whole reserve and past the plan's own gap: as on head (the money stop, his tap)
-    return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(full_episode_inr(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
+    return {"room_inr": round(room, 0), "long_left": long_left, "long_inr": round(long_price(), 1), "need_long_inr": round(need_long, 0), "reserve_inr": round(reserve, 0),
             "short_inr": round(one, 1), "made": made, "plan": plan, "fit": fit, "more": more, "fits": fit >= plan, "days_left": left_days,
             "free_inr": round(room + ah - need_long - reserve - max(0, fit - made) * one, 0), "bridge": br,
             "reserve_bridge_inr": round(br["reserve_inr"], 0) if br else 0, "reserve_free_inr": round(max(0.0, reserve - (br["reserve_inr"] if br else 0.0)), 0),
@@ -1359,10 +1371,10 @@ def split_tell(now=None):
 
 def headroom():
     """v8.10: what is left this month after every remaining video is made at the full tier (+ the safety margin). Positive = room for more."""
-    left = long_kept(left=episodes_left_this_month()); need = full_episode_inr() * S("BUDGET_SAFETY_MARGIN", float) * left
+    left = long_kept(left=episodes_left_this_month()); need = long_price(True) * left
     room = production_room_inr()
     return {"room_inr": round(room, 0), "videos_left": left, "need_inr": round(need, 0), "headroom_inr": round(room - need, 0),
-            "per_video_inr": round(full_episode_inr(), 0), "cap_inr": round(cap_inr(), 0), "spent_inr": round(own_spend_inr(), 0)}      # v12 V4: his own money
+            "per_video_inr": round(long_price(), 0), "cap_inr": round(cap_inr(), 0), "spent_inr": round(own_spend_inr(), 0)}      # v12 V4: his own money
 
 def kling4_proposal():
     """A 4th Kling clip is proposed ONLY when the headroom pays for it in every remaining video (with the safety margin). None otherwise."""

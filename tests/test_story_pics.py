@@ -184,7 +184,7 @@ def test_a_second_try_that_is_worse_does_not_replace_the_first(road, eye):
     mine = [p for p in by[0].bought if f"machine_{k}_" in p and p.endswith(".png")]; assert len(mine) == 2 and np.array_equal(np.asarray(Image.open(r["pictures"][k - 1])), np.asarray(Image.open(mine[0])))
 
 def test_a_faulty_clip_of_the_machine_never_goes_in_and_one_or_two_are_moved_by_code_never_bought_from_another_maker(road, eye):
-    st = first(); who = ST.filmed(st)[2]; thing = next(k for k in range(1, len(ST.shots(st)) + 1) if k not in ST.filmed(st)); x = lambda k: ST.shots(st)[k - 1]
+    st = first(); who = ST.filmed(st)[2]; thing = next(k for k in range(2, len(ST.shots(st)) + 1) if k not in ST.filmed(st) and abs(k - who) > 1); x = lambda k: ST.shots(st)[k - 1]
     for k in (who, thing): eye.says(f'{x(k)["start"]} -> {x(k)["end"]}'.replace('"', "'"), bad("hand"), bad("hand"), fine())
     by, go = road(st); r = go(); assert not [a for a in by[1].asked if a[0] == "clips"] and sorted(r["by_code"]) == sorted([who, thing]) and r["stood_in"] == [who]      # one clip maker a film (24 Dec 2026)
 

@@ -375,9 +375,9 @@ def send(row):
     from whatifs import drift as DR, notify as NT, publish as PUB, release as REL, spinoff as SPO
     wd = os.path.join(WORK, str(row["id"])); os.makedirs(wd, exist_ok=True); p = next((x for x in SPL.sets() if x["over"] == row["id"]), None); path, _sha = REL.master(row)
     desc, tags = describe(p, SJ.record(row)) if p else row["premise"], p["film"]["topic_words"] if p else []
-    if bad := SPL.old_show(row["title"], desc, *tags):      # NO OLD SHOW (Job 61): a long film whose texts hold a word of the court show is never sent; one plain card
+    if bad := SPL.OLD_NAME.findall("\n".join([row["title"], desc, *tags])):      # NO OLD SHOW (Job 61): a long film whose texts name the old show is never sent; one plain card. Its other words are the planner's to keep out: a finished film is not lost for one (L64)
         store().update("Specials", "id", row["id"], {"status": "FILE_HELD (old show)"})
-        try: NT.send("slot_skipped", f"The long film '{SPL.OLD_SHOW.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
+        try: NT.send("slot_skipped", f"The long film '{SPL.OLD_NAME.sub('...', row['title'])}' is finished and stays private: its words still name the old show. Nothing for you to do.", episode=row["id"], dedupe_key=f"set_old|{row['id']}")
         except Exception as x: log(f"the line about the held long film was not sent: {scrub(x)[:120]}", "WARN")
         log(f"set film {row['id']}: not sent: its texts say {', '.join(bad)}", "WARN", row["id"]); return {"status": "FILE_HELD (old show)"}
     try: got = SPO._publish_long(path, row["title"], desc, row["id"], kind=KIND, tags=tags)

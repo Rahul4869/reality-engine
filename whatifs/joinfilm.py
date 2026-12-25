@@ -57,9 +57,9 @@ def story_of(sid):
     return {}
 
 def due(now=None):
-    """Is a joined film to be made now: the sets are on, nobody paused the engine, and N new finished Shorts stand (never a join made before)."""
+    """Is a joined film to be made now: the sets are on and its own switch JOINED_ON is, nobody paused the engine, and N new finished Shorts stand (never a join made before)."""
     from whatifs.manage import paused
-    if not SPL.on() or paused() or S("CHANNEL_SHUT_AT"): return False
+    if not SPL.on() or not S("JOINED_ON", bool) or paused() or S("CHANNEL_SHUT_AT"): return False
     got = finished()
     return len(got) >= N and key([str(r["id"]) for r in got[:N]]) not in {k for _r, _i, k in joined()}
 
@@ -68,7 +68,7 @@ def due(now=None):
 FORM = """HAND IN one JSON object and nothing else: {"title": "the film's title, at most 70 characters, a question that makes one want all of them", "opening": "the narrator's first line, @@OPENING@@ words: something NEW that none of the stories says, never the opening of the first one",
  "links": [@@LINKS@@ lines, one between each two stories in their order, @@LINK@@ words each: the narrator hands over from the story before to the next one, naming one thing of each],
  "ending": "the narrator's last line, @@ENDING@@ words: its own ending, never the last line of a story", "thumb": {"story": <the number of the story whose first picture is the thumbnail>, "words": "TWO OR THREE WORDS on it"}}
-The voice tells it as one tells a friend. It asks the viewer for nothing (no subscribe, like, comment or share). No word of a court, a trial, a judge, a verdict or a jury. Write plain ASCII.
+The voice tells it as one tells a friend. It asks the viewer for nothing (no subscribe, like, comment or share). No word of a courtroom, a verdict or a jury. Write plain ASCII.
 THE STORIES, in the order the film shows them (the best first):"""
 
 def _fill(n):

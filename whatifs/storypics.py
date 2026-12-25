@@ -599,8 +599,8 @@ def _rounds(what, todo, by, bring, words, see, ep, tally, must=True, gone=None):
     best, note, tried = {}, {k: said for (w, k), said in _count(ep).get("wrong", {}).items() if w == what}, {}; own, most = words, SK.text_most("pic_google" if what == "picture" else "clip_heygen_768_5s"); words = lambda m, k: TRY.with_(what, own(m, k), _count(ep), most)      # and what films before this one taught about its maker
     stands = lambda k: k in best and not hard(best[k][1]) and (not best[k][1]["faults"] or tried[k] >= ROUNDS)
     for m in by:
-        for _r in range(ROUNDS):
-            open_ = sorted((k for k in todo if not stands(k)), key=lambda k: k in best and not _early(best[k][1])); _count(ep)[what].update({k: best[k] for k in todo if stands(k)})
+        for _r in range(ROUNDS + (what == "clip" and 1 in todo and m is by[-1])):      # L70: the clip of the first shot is made a third time when two of them have a grave fault
+            open_ = sorted((k for k in todo if not stands(k) and (_r < ROUNDS or k == 1 and k in best)), key=lambda k: k in best and not _early(best[k][1])); _count(ep)[what].update({k: best[k] for k in todo if stands(k)})
             got = bring(m, [(k, _again(words(m, k), note.get(k))) for k in open_]) if open_ else {}
             if not got and m.name == "machine": break                                                       # nothing to do, or it is full or gone: its second try would hear the same
             flat = [(k, f) for k in open_ for f in got.get(k, [])]; paid_ = [{"what": what, "shot": k, "by": m.name, "path": f, "words": _again(words(m, k), note.get(k)), "faults": None} for k, f in flat]; _count(ep)["tries"] += paid_
@@ -627,11 +627,11 @@ def _closer(src, out):
     from PIL import Image
     im = (frames(src, 2) if src.endswith(".mp4") else [Image.open(src)])[-1]; w, h = im.size; im.convert("RGB").crop((round(w * 0.12), round(h * 0.06), round(w * 0.88), round(h * 0.82))).save(out)
 
-def _spare(stood, why, never=()):
+def _spare(stood, why, never=(), own=()):
     """Held when the shots of SPARED are too many for a film: the first one, one too many, or two in a row; or when one of `never` is among them."""
-    if _many_spared(stood) or set(stood) & set(never): raise _no(why)
+    if _many_spared(stood, own) or set(stood) & set(never): raise _no(why)
 
-def _many_spared(stood): return 1 in stood or len(stood) > SPARED or any(k + 1 in stood for k in stood)
+def _many_spared(stood, own=()): return 1 in set(stood) - set(own) or len(stood) > SPARED or any(k + 1 in stood for k in stood)      # own: the shots whose own picture is whole, only the clip stays faulty: the first one may be such a one (L70)
 
 def _pages(st, ep, wd, by, shots):
     """{shot: the page with the sheets of who is seen in it}, of these shots alone."""
@@ -1158,7 +1158,7 @@ def _first_clip(st, had, by, film, words, see, ep, tally):
 
 def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}, "find": where the sock lies (storyfind.paste), "heard": {shot: the second of its clip at which its deed is heard}}. secs = the seconds of each shot on the voice's own clock.
-    Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip, or when the last shot or a hero shot has no whole picture."""
+    Raises Held when a person has no sheet, when the first shot has no whole picture, when more than SPARED others have no whole picture or clip (a first shot whose clip stays faulty after its third try is moved from its own picture: L70), or when the last shot or a hero shot has no whole picture."""
     from PIL import Image
     from whatifs import shorts2 as SH2, storycut as CUT, storyfind as FIND, storygrade as GRADE, storylayer as LAY, storytake as TK
     if bad := LAY.missing(st): raise Held(bad)
@@ -1184,20 +1184,21 @@ def make(st, secs, ep, wd):
         done = {k: v for k, v in shot.items() if k not in stood}; no = {}; lack = lambda: [k for k in must if k not in done]; none = lambda: [k for k in lack() if "no maker gave" in no.get(k, "")]
         if by[:-1] and c["by"] in ("", by[0].name):      # the machine films everything in one start: a thing that moves by itself is better than one the code moves, and costs it two cents
             done.update(_rounds("clip", [k for k in must + rest if k not in done], by[:-1], film, say, see, ep, tally, must=False)); c["by"] = by[0].name if done else ""
+        still = lambda: [k for k in no if no[k].startswith("a fault stays")]      # their clip came and is not whole; their own picture is
         def buy(): no.clear(); done.update(_rounds("clip", lack(), by[-1:], film, say, see, ep, tally, gone=no))
         def over(): done.clear(); by[-1].anew(); buy()
         if c["by"] and by[:-1] and c["by"] == by[0].name or c["by"] == "machine":      # ONE CLIP MAKER A FILM: what the machine left is moved by code when it is little, else every clip is bought
             if _many_spared(stood + lack()): over()
             else: no.update({k: f"the free machine gave no clip for shot {k}" for k in lack()})
         else: buy()
-        if _many_spared(stood + list(no)) and none() and whose in by[-1].CLIPS and shot and not c["anew"]: over()      # its maker did not bring them yesterday and does not today
+        if _many_spared(stood + list(no), still()) and none() and whose in by[-1].CLIPS and shot and not c["anew"]: over()      # its maker did not bring them yesterday and does not today
         if 1 in done and 1 not in shot and S("STORY_FIRST_CLIP_ON", bool): done[1], seen_ = _first_clip(st, done[1], [m for m in by if m.name == c["by"]] or by[-1:], film, say, see, ep, tally)
         _note_paid(st, wd, pics, done, secs, hands())
-        if _many_spared(stood + list(no)) and none() and not c["anew"]:
+        if _many_spared(stood + list(no), still()) and none() and not c["anew"]:
             raise Held(f"{SH2.WAITS}: its clips did not all come: {_whys(no)}")
         if [k for k in done if k not in shot]: save(st, ep, wd)
         stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
-        _spare(stood, {**gone, **no})
+        _spare(stood, {**gone, **no}, own=still())
         out, code, show, uncut, hid, heard = [], [], {}, {}, {}, {}; ends = {}      # ends: up to which second of its clip each shot was seen; show: a shot with something laid over it (_dressed) - the ones after it stand on the bare one
         for k in range(1, n + 1):
             p = os.path.join(wd, f"c{k - 1}.mp4")

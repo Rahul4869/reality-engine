@@ -306,9 +306,12 @@ def fault_sig(err):
     import hashlib
     return "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
 
+BACK_MOST, BACK_DAYS = 3, 90          # L66 (25 Dec 2026): so often the same fault may be repaired within so many days (tools/repair.py holds the same two)
+
 def had_repair(err):
-    """Was a repair of this very fault started before? The bot starts none a second time."""
-    return any(str(r.get("message") or "").startswith(f"repair attempt {fault_sig(err)}") for r in store().rows("Run_Log"))
+    """Did this very fault have all its repairs? The bot starts no more of them."""
+    import datetime as dt
+    since = iso(now_utc() - dt.timedelta(days=BACK_DAYS)); return sum(str(r.get("message") or "").startswith(f"repair attempt {fault_sig(err)}") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= BACK_MOST
 
 def repair_shut(films=False):
     """Why a repair of a fault of the code would not start now: (why, what he can do, does it wait for the 1st and start by itself), ("", "", False) = it starts. The doors of tools/repair.py and of _priced, asked before they are met.

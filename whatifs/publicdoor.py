@@ -367,7 +367,7 @@ LONG_LINE = ("Long videos (the month's compilation too) wait until the film judg
 TOPIC_KINDS = ("short", "long")            # JOB 30 E9: the kinds that voice a new first line - the topic gate's (a compilation and Case Files voice none)
 TOPIC_VOID_LINE = ("No Short or long video is made or paid for meanwhile: the topic gate cannot pass a topic yet ({why}). "
                    "What is not made is owed afterwards within the month's number.")
-FELT_KEY = "feltscene"                     # his rule (item 1081): no Short is paid before a joined ten-second scene made him feel it - told once for the whole wait
+FELT_KEY = "feltscene"                     # the desk's rule after item 1081: no Short is paid before a joined ten-second scene made him feel it - told once for the whole wait
 FELT_LINE = ("No Short is made or paid for yet: first a joined ten-second scene must make you feel it. When one does, set the cell SCENE_FELT_OK to TRUE on your Sheet. "
              "Shorts already made are still checked and published.")
 LOST_DAYS_CELL = "CARD_OLD_DAYS"           # days a film may wait for its verdict, counted only while a calibrated judge could look (B5)
@@ -507,7 +507,7 @@ def may_start(kind, now=None, form=None, follow=False):
     C2 (desk, 22 Dec): judge_ready is earned on Shorts, so a kind outside JUDGED_KINDS is refused after it - the owner is told once that long videos
     wait (one line for ever, open or closed), and that line closes when "long" is in the list.
     follow = the start is the next film of a hit (shorts2.hand_full).
-    HIS RULE (item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
+    THE DESK'S RULE (after item 1081; for every Short since the order of 22 Dec): a Short of any kind asks felt_lock before the judge; that line too is told once."""
     from whatifs import notify as NT
     from whatifs.core import S
     if S("CHANNEL_SHUT_AT"): return False, "YouTube says that our channel is closed"      # the open rows, row 11: also for a start he forces by hand
