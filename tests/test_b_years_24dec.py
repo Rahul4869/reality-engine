@@ -456,6 +456,6 @@ def test_the_shipped_values_are_the_new_channels():
 def test_what_the_departments_remember_is_the_new_kind_of_film(setting):
     from whatifs.org import palace as PAL
     setting("STORY_ON", "TRUE"); setting("CHANNEL_NAME", core.DEFAULTS["CHANNEL_NAME"][0]); d = PAL.seed_items()[0]
-    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = c["title"] + c["summary"]; assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
+    c = next(r for r in d if r["seed_key"] == "owner.concept"); said = core.channel_text(c["title"] + c["summary"]); assert "3D" in said and "impossible power" in said and core.DEFAULTS["CHANNEL_NAME"][0] in said
     assert "Reality on " + "Trial" not in json.dumps(d), "the old show is named nowhere in it"
     assert PAL.seed_issues() == [], "an item its own check refuses reaches no department"
