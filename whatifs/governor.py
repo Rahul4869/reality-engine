@@ -612,7 +612,7 @@ TRIAL_MOST_INR = 594.0         # his word, item 1057 (22 Dec 2026): the one tria
 STORY_TRIAL_MOST_INR = 600.0   # his word, item 1274 (24 Dec 2026), for the story road's one trial (the shoe story, made and not posted): "Yes, up to Rs 600". 0 = the line above stands and every Short of the launch slate counts into it
 TRIAL_END_INR = 5.0            # no call starts in the last rupees: one look of the film judge is about Rs 4
 TRIAL_ORDER_INR = 21.0         # the dearest single order to a maker: a 5 s clip at its bound
-TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge", "story_view", "film_marks", "four_frames", "cover", "leave_look")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
+TRIAL_AFTER = ("look", "stranger", "short_localize", "film_judge", "story_view", "film_marks", "four_frames", "cover", "leave_look", "blunt_question")      # costguard's lines that are paid once the film exists: the makers never use their money, so the film is always judged
 _TRIAL = {}                    # the stop of the one film this job makes: a trial's, or since 24 Dec 2026 every story's own ("film": its ceiling, "past": what its earlier tries cost, "mine": what this job paid for it, film_starts); {"from": the month's spend when the trial began, "after": what TRIAL_AFTER may cost, "fits": its clips were counted} - the trial's own job only
 
 _FILM_LOCK = threading.Lock()
@@ -622,17 +622,18 @@ def _story_trial():
     from whatifs import storyshort as STY
     return STY.on()
 def trial_most(): return _TRIAL.get("most") or (STORY_TRIAL_MOST_INR if _story_trial() else TRIAL_MOST_INR)
-def trial_row(r, own=False):
+def trial_row(r, own=False, tale=""):
     """Does this row of Specials belong to the trial? Every Short of the launch slate and every story; with a figure of the story road's own, stories alone. own = the trial of a film the pipeline
-    invented itself: only a story that is not on the desk's list (storyshort.own_story)."""
+    invented itself: only a story that is not on the desk's list (storyshort.own_story). tale = the trial of one story of data/story/proof: that one alone, with a figure of its own."""
+    if tale: return str(r.get("slate") or "").strip() == "story:" + tale
     if own: from whatifs import storyshort as STY; return STY.own_story(r.get("slate"))
     s = str(r.get("slate") or "").strip(); return s.startswith("story:") if _story_trial() else bool(s)
 
-def trial_starts(own=0.0):
+def trial_starts(own=0.0, tale=""):
     """THE TRIAL SHORT's own stop (called by its run in shorts2, before its first paid call): from here every paid door of this job is shut once the trial
     has used trial_most() less TRIAL_END_INR - and the makers' door (pictures, clips, voice, sounds) sooner, by what the looks at the finished film may cost.
     What an earlier, broken trial cost counts too: the Cost_Log rows of the launch slate's Shorts. own = the rupees he said for the one film the pipeline invents itself: its own stop, its own tries."""
-    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r, bool(own))}
+    st = store(); ids = {str(r.get("id")) for r in st.rows("Specials") if trial_row(r, bool(own), *([tale] if tale else []))}
     past = sum(float(r.get("inr") or 0) for r in st.rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids)
     after = _after_inr(); _TRIAL.clear(); _TRIAL.update({"from": month_spend() - past, "after": after, **({"most": min(float(own), STORY_TRIAL_MOST_INR)} if own else {})})
     return trial_left_inr(making=True)
