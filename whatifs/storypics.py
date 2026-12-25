@@ -38,7 +38,7 @@ NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, 
 STILL_CAMERA, WHOLE = "The camera stays still.", "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move"
 CLIP_ALWAYS = (f"Character animation of a modern animated feature film, movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
                f"{WHOLE}; nobody and nothing comes in from the edges.")
-ENTERS = re.compile(r"\b(?:enter|arriv|appear|join)\w*|\b(?:com|walk|run|step|fl(?:y|i)|burst|storm|rush|jump|roll|slid|crash|swing|climb|fall|lean|reach|press|pour)\w* (?:in|into|through|down)\b(?! the air)|\bhands? (?:com|reach)\w* up\b", re.I)      # somebody or something comes in, and the clip is not told that nothing may
+ENTERS = re.compile(r"\b(?:enter|arriv|appear|join)\w*|\b(?:com|walk|run|step|fl(?:y|i)|burst|storm|rush|jump|roll|slid|crash|swing|climb|fall|lean|reach|press|pour)\w* (?:in|into|through|down)\b(?! the air)|\bhands? (?:com|reach)\w* up\b|\bshadows? (?:fall|slid|creep|glid|grow)\w* (?:over|across|on)\b", re.I)      # somebody or something comes in, and the clip is not told that nothing may
 CLIP_ANIMAL = CLIP_ALWAYS.replace("faces, hair, clothes, hands and the place", "face, fur and the place").replace(WHOLE, "the animal keeps its four legs, its ears and its tail")
 THING_ALWAYS = "A shot of a modern animated feature film, movement from the very first frame. One continuous shot, no cut, nobody comes in, nothing is written."
 CLIP_SAYS = ((re.compile(r"\b(?:his|her|their|the|a|own)?\s*heart ?beats?\b", re.I), "a jolt in the chest"),      # words that made a clip draw what nobody asked for (seen on the machine, 23 Dec 2026): white lines and hearts on the chest,
@@ -948,6 +948,9 @@ def _dressed(st, k, clip, files, secs, still, wd, ep, tally, uncut):
     if what:
         try: now = FX.slowed(now, secs, out) if what == "slow" else FX.over(now, what, out, secs)
         except Exception as e: log(f"Short {ep}: shot {k} goes without its {what} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
+    if x.get("written"):
+        try: now = FX.written(now, x["written"], out, secs)
+        except Exception as e: log(f"Short {ep}: shot {k} goes without its written words ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
     return now
 
 def make(st, secs, ep, wd):

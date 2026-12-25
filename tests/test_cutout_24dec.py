@@ -236,10 +236,8 @@ def test_an_effect_that_fails_leaves_the_shot_as_it_was(way, eye, monkeypatch):
     st = ST.read(last(effect="rain", take="picture")); n = len(ST.shots(st)); _by, go = way(st); assert go()["clips"][n - 1].endswith("_laid.mp4"); monkeypatch.setattr(FX, "over", lambda *a: (_ for _ in ()).throw(RuntimeError("no"))); _by, go = way(st); r = go(); assert r["clips"][n - 1].endswith(f"c{n - 1}.mp4") and r["uncut"] == {}
 
 # ------------------------------------------------------------------ the fifteen stories
-NOT_BUILT = {("deleted", 4): "the gray plane is seen in no picture before this one", ("float", 13): "she floats in this very picture already: one would see two",
-             ("photo-of-tomorrow", 11): "two round shapes in the dark are in no picture", ("stop-time", 15): "his head is free only where his cheeks are blown round", ("the-reply", 4): "one shadow alone trembles", ("three-wishes", 11): "a spark is light and no solid thing",
-             ("take-back", 2): "the cake is in this very clip already", ("take-back", 4): "the ball is in this very clip already", ("hundred-feet-tall", 8): "the shoe is drawn in this very picture, and in no other so large",
-             ("the-powers", 12): "a small light on a balcony is no solid thing, and no effect knows one place"}
+NOT_BUILT = {("float", 13): "she floats in this very picture already: one would see two", ("stop-time", 15): "his head is free only where his cheeks are blown round",
+             ("three-wishes", 12): "one flake is no solid thing", ("take-back", 3): "the cake is in this very clip already"}
 
 def test_what_the_papers_ask_of_the_code_is_built_or_its_reason_stands_here(monkeypatch):
     monkeypatch.setattr(ST, "cast", cast)

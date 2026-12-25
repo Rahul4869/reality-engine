@@ -59,9 +59,9 @@ def _beat(st, n, wps=2.9, long=None):
     rows = [(k, l["who"], long or len(l["say"].split()) / wps, l.get("shot", 1)) for k, b in enumerate(st["beats"], 1) for l in b["lines"]]; at, clock, _t = SV.lay(st, rows)
     mine = [i for i, r in enumerate(rows) if r[0] == n]; return [(at[i], at[i] + rows[i][2]) for i in mine], [(c["start"], c["end"]) for c in clock if c["beat"] == n]
 
-def test_happy_birthday_is_said_when_the_door_is_open_and_the_shot_before_is_not_stretched(shipped):
-    st = shipped("take-back"); assert st["beats"][5]["sound"]["silence"] == 2 and "Happy birthday" in st["beats"][5]["lines"][1]["say"]; said, cut = _beat(st, 6)
-    assert said[0][1] <= cut[0][1] - 0.5 and said[1][0] >= cut[1][0] and said[2][0] >= said[1][1] and cut[0][1] - cut[0][0] < st["beats"][5]["shots"][0]["seconds"] + 0.2      # it was stretched from 1.6 to 3.0 s for two lines
+def test_the_last_snap_is_spoken_of_when_the_hand_goes_up_and_the_shot_before_is_not_stretched(shipped):
+    st = shipped("take-back"); assert st["beats"][5]["sound"]["silence"] == 2 and "Your hand goes up" in st["beats"][5]["lines"][1]["say"]; said, cut = _beat(st, 6)
+    assert said[0][1] <= cut[0][1] - 0.5 and said[1][0] >= cut[1][0] and cut[0][1] - cut[0][0] < st["beats"][5]["shots"][0]["seconds"] + 0.2
 
 @pytest.mark.parametrize("long", [0.3, 0.6, 1.2])
 def test_hello_comes_after_the_socks_answer_however_short_it_is_spoken(shipped, long):

@@ -8,10 +8,10 @@
  "power": "He sees what everybody thinks, as a silent picture in a bubble over the head.",
  "rule": "Every head has one; he can read all of them, and none of them has to hold him.",
  "sign": "a silent thought bubble over every head",
- "why_twice": "The kite in the boy's head hides what he thinks next, which only we see.",
+ "why_twice": "The kite in the boy's head hides who is riding it, and only we see that.",
  "never": "",
  "one_question": {
-  "question": "What do people think of you?",
+  "question": "Does anybody but his dog think of him?",
   "asked": 2,
   "answered": 8
  },
@@ -22,9 +22,9 @@
   "back_beat": 0
  },
  "plant": {
-  "what": "Biscuit the dog",
-  "first": "he looks up in the first picture",
-  "pays": 9
+  "what": "the king with the gold crown",
+  "first": "he is in the dog's bubble in the first picture",
+  "pays": 8
  },
  "core": {
   "want": "To matter to somebody besides his dog.",
@@ -41,12 +41,12 @@
  "own_question": "What would hang over your head right now?",
  "openings": [
   {
-   "say": "You can see what your dog thinks.",
+   "say": "You can see what your dog thinks. You're his king.",
    "screen": "",
    "picture": "A sunny wooden floor seen from above: Biscuit's happy face, large, looks up at us; right over his head, in the middle of the picture, floats a big gold thought bubble."
   },
   {
-   "say": "You can see what your dog thinks.",
+   "say": "You can see what your dog thinks. You're his king.",
    "screen": "",
    "picture": "A sunny living room seen from the side, very large and near: Biscuit sits on the wooden floor looking up, and over his head floats a big gold thought bubble with the young man, small, in a gold crown and red cape; the young man's brown shoe and ORANGE sock at the edge."
   }
@@ -118,18 +118,12 @@
     {
      "who": "NARRATOR",
      "tone": "calm",
-     "say": "You can see what your dog thinks."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "smile",
-     "say": "To him, you're a king. And to everybody else?",
-     "shot": 2
+     "say": "You can see what your dog thinks. You're his king."
     }
    ],
    "shots": [
     {
-     "seconds": 3.0,
+     "seconds": 3.4,
      "start": "A sunny wooden floor seen from above: Biscuit's happy face, large, looks up at us; right over his head, in the middle of the picture, floats a big gold thought bubble.",
      "end": "His tail has wagged the whole dog round and the gold bubble has bobbed higher.",
      "act": "He sees what the dog thinks, so the bubble floats over its head while the tail wags the whole dog.",
@@ -138,21 +132,6 @@
      "figures": [
       "BISCUIT"
      ],
-     "bubble": "the young man, small, in his moss-green cardigan with a gold crown and a red cape"
-    },
-    {
-     "seconds": 3.3,
-     "start": "Closer on the big gold thought bubble over the dog's head.",
-     "end": "The bubble fills the picture and glows warmer.",
-     "act": "He wants to see it better, so the picture moves slowly into the gold bubble.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "BISCUIT"
-     ],
-     "same": 1,
-     "take": "picture",
-     "near": "the gold bubble",
      "bubble": "the young man, small, in his moss-green cardigan with a gold crown and a red cape"
     }
    ],
@@ -171,9 +150,14 @@
       "at": 0.3
      },
      {
+      "what": "dog_bark",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
       "what": "thud_soft",
       "shot": 1,
-      "at": 1.8
+      "at": 2.0
      }
     ]
    },
@@ -194,22 +178,42 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Coffee on your cardigan. The whole bus is staring. So you read one."
+     "say": "On the bus you're wearing your coffee."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Everybody stares. So you read them.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.6,
-     "start": "A sunny bus: the young man stands in the aisle, chin high, one arm laid far too casually across a big brown coffee stain on the MOSS-GREEN cardigan; a few passengers have turned their heads to him.",
-     "end": "The picture has moved in through the turned heads to his face.",
-     "act": "The whole bus looks, so the picture moves slowly past the turned heads to his face.",
+     "seconds": 2.6,
+     "start": "A sunny bus that has just braked hard: large in the aisle the young man, one hand on a yellow pole, the other round an empty paper cup; the whole coffee hangs in the air as a brown splash and is about to land on his MOSS-GREEN cardigan; behind him every head on the red seats has turned to him.",
+     "end": "The coffee is all over his chest, the cup has dropped, and every face on the bus looks at him.",
+     "act": "The bus brakes, so the coffee jumps out of the cup, hangs in the air and slaps onto his chest; all heads turn.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "crowd": "passengers on the red seats who turn their heads to him"
+    },
+    {
+     "seconds": 2.2,
+     "start": "Closer on the young man, one arm laid far too casually across the big brown stain, behind him the staring heads.",
+     "end": "His ears are red and his eyes go sideways from head to head.",
+     "act": "He lays one arm over the stain as if nothing had happened, and his eyes go along the heads.",
      "camera": "slow push",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "take": "picture",
-     "crowd": "a few passengers in their seats who turn their heads to him"
+     "same": 2,
+     "take": "on",
+     "near": "his face and the stain",
+     "crowd": "staring passengers"
     }
    ],
    "sound": {
@@ -222,19 +226,29 @@
     "silence": 0,
     "hits": [
      {
-      "what": "cough",
+      "what": "bus_brakes",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "splat",
+      "shot": 1,
+      "at": 1.1
+     },
+     {
+      "what": "gasp",
       "shot": 1,
       "at": 1.4
      },
      {
-      "what": "gulp",
-      "shot": 1,
-      "at": 3.2
+      "what": "cough",
+      "shot": 2,
+      "at": 0.5
      }
     ]
    },
-   "question": "What will the first one say?",
-   "because": "BECAUSE he has spilled coffee down his front",
+   "question": "What are they thinking of him?",
+   "because": "BECAUSE a king in the morning is still a man with a paper cup",
    "carry": {
     "kind": "light",
     "what": "sunny"
@@ -251,39 +265,44 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "She's thinking of a cheese sandwich."
+     "say": "The angry lady? A cheese sandwich."
     },
     {
      "who": "NARRATOR",
-     "tone": "smile",
+     "tone": "surprised",
      "say": "The scariest man on the bus? Kittens.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
-     "start": "A woman in the front seat of the bus frowns straight at us; over her head a thought bubble with one large cheese sandwich.",
-     "end": "The bubble has bobbed up with the bus and she still frowns.",
-     "act": "She is thinking of food, so the bubble bobs with the bus while she keeps her frown.",
-     "camera": "rise up, sink down, still",
+     "seconds": 2.2,
+     "start": "Two red bus seats side by side, seen from the front: left, large, the woman in the purple hat with a sharp frown straight at us, over her head a thought bubble with one large cheese sandwich; right, filling his seat and half of hers, the huge tattooed man, arms crossed, grim, over his head a pink thought bubble full of small fluffy kittens.",
+     "end": "Her bubble has bobbed up with the bus and she still frowns.",
+     "act": "He looks at her first, so the picture stands on her frown and climbs to the sandwich in her bubble.",
+     "camera": "rise up",
      "hero": false,
      "figures": [
-      "HUNGRY"
+      "HUNGRY",
+      "TATTOO"
      ],
      "take": "picture",
-     "bubble": "one large cheese sandwich"
+     "near": "the woman and her bubble",
+     "bubble": "one large cheese sandwich over the woman, small fluffy kittens over the tattooed man"
     },
     {
-     "seconds": 3.0,
-     "start": "A huge tattooed man fills two bus seats, arms crossed, grim, eyes on us; over his head a pink thought bubble full of small kittens.",
-     "end": "The kittens have tumbled over one another and his chest has risen with a breath.",
-     "act": "The scariest man thinks of kittens, so they tumble in the bubble while he breathes and stays grim.",
-     "camera": "close, from the front",
+     "seconds": 2.6,
+     "start": "Closer on the huge tattooed man, arms crossed, grim, a pink thought bubble of kittens over his head.",
+     "end": "The picture has climbed to the pink bubble full of kittens.",
+     "act": "The man looks as if he ate buses, so the picture climbs carefully from his arms to his bubble, and there are kittens in it.",
+     "camera": "slide right, then rise up",
      "hero": false,
      "figures": [
       "TATTOO"
      ],
+     "same": 4,
+     "take": "picture",
+     "near": "the tattooed man and his bubble",
      "bubble": "small fluffy kittens in a pink bubble"
     }
    ],
@@ -304,7 +323,7 @@
      {
       "what": "kitten_mew",
       "shot": 2,
-      "at": 1.6
+      "at": 1.5
      }
     ]
    },
@@ -324,23 +343,22 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "Nobody is thinking about your stain. Nobody is thinking about you."
+     "tone": "quiet",
+     "say": "Nobody sees your stain. ...Nobody thinks of you."
     }
    ],
    "shots": [
     {
-     "seconds": 4.0,
-     "start": "Closer on the young man's face in the bus aisle, the stain at the bottom edge.",
-     "end": "His cardigan is pulled straight, he has smiled and then the smile is gone.",
-     "act": "Nobody cares about the stain, so his shoulders come down, he pulls his cardigan straight with both hands, elbows out, chin up, and smiles; then the smile goes.",
+     "seconds": 2.8,
+     "start": "His face, close, in the bus aisle, the stain at the bottom edge, a first smile of relief.",
+     "end": "The smile is gone and he looks at his own shoes.",
+     "act": "He understands that nobody minds the stain, so he smiles; then he understands the rest of it, and the smile goes.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "same": 3,
-     "take": "clip",
+     "same": 2,
      "near": "his face"
     }
    ],
@@ -361,37 +379,38 @@
     ]
    },
    "question": "Does anyone ever think of him?",
-   "because": "BECAUSE nobody is thinking about him at all",
+   "because": "BECAUSE every bubble is full of something else",
    "carry": {
     "kind": "figure",
     "what": "young man"
    }
   },
   {
-   "feeling": "small",
+   "feeling": "brave",
    "place": "STOP",
    "figures": [
-    "BOY"
+    "BOY",
+    "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "soft",
-     "say": "You try one more head. A small boy. Only a red kite."
+     "tone": "quiet",
+     "say": "At the stop, a small boy. One kite in his head."
     },
     {
      "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "You're late for work. The kite is up that tree.",
+     "tone": "quick",
+     "say": "The doors are closing. You jump out!",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.5,
-     "start": "A bus stop bench under a tall tree: a small boy, chin up, wet eyes; over his head a thought bubble with a red kite; high in the tree above him hangs the real red kite. Very small, two branches under it at the edge, one ORANGE sock hangs.",
-     "end": "The picture has moved from the boy's face up to the kite bubble.",
-     "act": "He thinks of nothing but the kite, so the picture moves from his face up to his bubble.",
+     "seconds": 3.6,
+     "start": "A bus stop bench under a tall tree, seen past the open door of the red bus at the left edge: large in the middle a small boy, chin up, wet eyes; over his head a thought bubble with a red kite; high in the tree above him hangs the real red kite.",
+     "end": "The picture has climbed from the boy's face past his bubble to the kite in the tree.",
+     "act": "He is thinking of one thing only, so the picture climbs from his wet eyes past the bubble to the real kite high in the tree.",
      "camera": "rise up slowly",
      "hero": false,
      "figures": [
@@ -401,18 +420,15 @@
      "bubble": "a red kite"
     },
     {
-     "seconds": 3.5,
-     "start": "Closer on the real red kite high in the green branches.",
-     "end": "The picture has tilted up the whole trunk to the kite.",
-     "act": "The kite is stuck up there, so the picture climbs the trunk to it.",
-     "camera": "rise up",
+     "seconds": 2.4,
+     "start": "The red bus at the stop, its doors half shut: the young man squeezes out between them sideways, one arm and one leg first, his MOSS-GREEN cardigan stained brown, eyes on the tree.",
+     "end": "He is out on the pavement, his shoe has stayed on, and the doors have shut behind him.",
+     "act": "The doors are closing, so he squeezes through sideways, pops out like a cork and stumbles to the tree.",
+     "camera": "from the side, whole figure",
      "hero": false,
      "figures": [
-      "BOY"
-     ],
-     "same": 7,
-     "take": "picture",
-     "near": "the real kite high in the branches"
+      "YOU"
+     ]
     }
    ],
    "sound": {
@@ -425,31 +441,46 @@
     "silence": 0,
     "hits": [
      {
-      "what": "bus_brakes",
+      "what": "bus_stop",
       "shot": 1,
       "at": 0.0
      },
      {
       "what": "sniff",
       "shot": 1,
-      "at": 2.6
+      "at": 1.8
      },
      {
       "what": "leaves_wind",
+      "shot": 1,
+      "at": 2.6
+     },
+     {
+      "what": "busdoor",
       "shot": 2,
-      "at": 1.0
+      "at": 0.1
+     },
+     {
+      "what": "grunt_effort",
+      "shot": 2,
+      "at": 0.7
+     },
+     {
+      "what": "steps_run",
+      "shot": 2,
+      "at": 1.2
      }
     ]
    },
-   "question": "Will he stop for the boy?",
-   "because": "BECAUSE the small boy thinks of nothing else",
+   "question": "Will he be thanked?",
+   "because": "BECAUSE one head at least needs something that he can reach",
    "carry": {
     "kind": "object",
     "what": "bus"
    }
   },
   {
-   "feeling": "brave",
+   "feeling": "in danger",
    "place": "TREE",
    "figures": [
     "YOU"
@@ -457,14 +488,14 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "rising",
+     "tone": "quick",
      "say": "You climb. There goes your sleeve. And your bus."
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
-     "start": "The young man hangs high in the tree, one arm stretched for the red kite, the MOSS-GREEN cardigan sleeve caught and torn on a twig; far below, the bus drives off.",
+     "seconds": 3.2,
+     "start": "The young man hangs high in the tree, one arm stretched for the red kite, the MOSS-GREEN cardigan sleeve caught and torn on a twig; far below, the bus drives off. Very small, two branches under the kite, hangs one ORANGE sock.",
      "end": "His fingers have closed on the string, the sleeve is ripped long and the bus is small.",
      "act": "He stretches for the kite with one hand, so the sleeve rips on the twig while the bus drives off below.",
      "camera": "from the side, near",
@@ -482,7 +513,7 @@
     "event": "",
     "breath": "",
     "music": "bed",
-    "silence": 1,
+    "silence": 0,
     "hits": [
      {
       "what": "branch_snap",
@@ -490,20 +521,19 @@
       "at": 0.3
      },
      {
-      "what": "paper_tear",
+      "what": "cloth_rip",
       "shot": 1,
-      "at": 1.3,
-      "turn": true
+      "at": 1.2
      },
      {
       "what": "car_pass",
       "shot": 1,
-      "at": 2.0
+      "at": 2.1
      }
     ]
    },
    "question": "Will the boy thank him?",
-   "because": "BECAUSE the kite is up that tree and nobody else climbs",
+   "because": "BECAUSE nobody else climbs that tree",
    "carry": {
     "kind": "object",
     "what": "kite"
@@ -518,19 +548,13 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "You read him again. Still only the kite."
-    },
-    {
-     "who": "NARRATOR",
      "tone": "low",
-     "say": "Fine. You didn't climb for that.",
-     "shot": 2
+     "say": "You read him again. Just the kite. Not even a thank you."
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
+     "seconds": 4.0,
      "start": "The boy hugs the red kite with both arms, eyes shut tight; over his head a thought bubble with the red kite twice as big as before.",
      "end": "He hugs the kite tighter and the bubble has grown.",
      "act": "He has his kite back, so he hugs it tighter with both arms.",
@@ -541,20 +565,6 @@
      ],
      "bubble": "the red kite, twice as big as before",
      "near": "the boy's face"
-    },
-    {
-     "seconds": 2.8,
-     "start": "The boy and the kite whole, the big red kite bubble over his head.",
-     "end": "The picture has moved from his face up to the kite bubble.",
-     "act": "He thinks of nothing but the kite, so the picture moves from his face up to the bubble.",
-     "camera": "rise up",
-     "hero": false,
-     "figures": [
-      "BOY"
-     ],
-     "same": 10,
-     "take": "picture",
-     "bubble": "the red kite, twice as big as before"
     }
    ],
    "sound": {
@@ -572,31 +582,26 @@
       "at": 0.3
      },
      {
-      "what": "sniff",
+      "what": "laugh_short",
       "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "leaves_wind",
-      "shot": 2,
-      "at": 0.2
+      "at": 0.9
      },
      {
       "what": "sigh",
-      "shot": 2,
-      "at": 1.6
+      "shot": 1,
+      "at": 2.8
      }
     ]
    },
-   "question": "Will he ever get thanks?",
-   "because": "BECAUSE the boy thinks only of his kite",
+   "question": "Did he climb for thanks?",
+   "because": "BECAUSE the boy has his kite back",
    "carry": {
     "kind": "object",
     "what": "kite"
    }
   },
   {
-   "feeling": "walking away",
+   "feeling": "loved",
    "place": "STREET",
    "figures": [
     "YOU",
@@ -606,37 +611,43 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "So you walk off. And miss what's in it now."
+     "say": "So you walk off. And miss who's riding it now."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "That's two heads where you're king. You only know one.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.6,
+     "seconds": 3.4,
      "start": "The young man walks down the street towards us, stain, torn sleeve, a small grin; behind his back the boy on the bench looks after him, and over the boy's head a gold thought bubble.",
-     "end": "He is nearer to us and the gold bubble bobs far behind his back.",
-     "act": "He walks off without reading again, so the gold bubble bobs behind him while he walks.",
+     "end": "The young man is nearer to us and the gold bubble bobs far behind his back.",
+     "act": "The young man walks off without reading again, so the gold bubble bobs behind him while he walks.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
       "YOU",
       "BOY"
      ],
-     "bubble": "the young man with a gold crown and red cape and one torn sleeve"
+     "bubble": "a red kite, and on it, very small, the young man with a gold crown, a red cape, a coffee stain and one torn sleeve, riding it like a horse"
     },
     {
-     "seconds": 1.5,
+     "seconds": 3.3,
      "start": "Closer on the gold thought bubble over the boy.",
-     "end": "The bubble fills the picture and glows.",
+     "end": "The bubble fills the picture, glows, and the little king on the kite waves.",
      "act": "He will never see it, so the picture moves slowly into the gold bubble.",
      "camera": "slow push",
      "hero": false,
      "figures": [
       "BOY"
      ],
-     "same": 12,
+     "same": 11,
      "take": "picture",
      "near": "the gold bubble",
-     "bubble": "the young man with a gold crown and red cape and one torn sleeve"
+     "bubble": "a red kite, and on it, very small, the young man with a gold crown, a red cape, a coffee stain and one torn sleeve, riding it like a horse"
     }
    ],
    "sound": {
@@ -646,7 +657,7 @@
     "event": "",
     "breath": "",
     "music": "bed",
-    "silence": 0,
+    "silence": 2,
     "hits": [
      {
       "what": "road_steps",
@@ -654,79 +665,27 @@
       "at": 0.2
      },
      {
-      "what": "paper",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
       "what": "road_steps",
       "shot": 1,
-      "at": 2.4
+      "at": 1.8
+     },
+     {
+      "what": "whooping",
+      "shot": 2,
+      "at": 0.4
+     },
+     {
+      "what": "wind_whistle",
+      "shot": 2,
+      "at": 0.6
      }
     ]
    },
-   "question": "Who thinks of him now?",
+   "question": "Who thinks of you behind your back?",
    "because": "BECAUSE he does not look back",
    "carry": {
     "kind": "figure",
     "what": "boy"
-   }
-  },
-  {
-   "feeling": "loved",
-   "place": "HOME",
-   "figures": [
-    "BISCUIT"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "Two heads now. You only know about one."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.0,
-     "start": "A sunny wooden floor seen from above: Biscuit's happy face looks up; over his head a big gold thought bubble with the young man as a king in it.",
-     "end": "The dog wags and barks and the gold bubble bobs.",
-     "act": "The dog thinks him a king again, so its tail wags and the bubble bobs.",
-     "camera": "from above, a slow push in",
-     "hero": false,
-     "figures": [
-      "BISCUIT"
-     ],
-     "same": 1,
-     "take": "again",
-     "bubble": "the young man, small, in his moss-green cardigan with a gold crown and a red cape"
-    }
-   ],
-   "sound": {
-    "room": "the living room",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "thud_soft",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "dog_bark",
-      "shot": 1,
-      "at": 1.4
-     }
-    ]
-   },
-   "question": "Which head do you know about?",
-   "because": "BECAUSE a second one thinks of him too",
-   "carry": {
-    "kind": "object",
-    "what": "gold"
    }
   }
  ],
@@ -742,7 +701,7 @@
   }
  },
  "other_sock": {
-  "shot": 7,
+  "shot": 9,
   "where": "hanging in the tree two branches under the kite"
  }
 }

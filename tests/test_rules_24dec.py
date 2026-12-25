@@ -129,6 +129,7 @@ def test_somebody_who_is_due_to_come_in_may_come_in():
     st = ST.read(raw()); k = next(i for i in ST.filmed(st) if ST.shots(st)[i - 1]["figures"]); x = ST.shots(st)[k - 1]; x["act"] = "She lifts the cup."; x["end"] = "The cup is at her lips."; assert "nothing comes in from the edges" in SP.clip_words(st, k)
     x["act"] = "A goat bursts in through the door."; assert "comes in from the edges" not in SP.clip_words(st, k)
     x["act"] = "His huge hand comes up and waves."; assert "comes in from the edges" not in SP.clip_words(st, k)
+    x["act"] = "Then a big shadow falls over his seat."; assert "comes in from the edges" not in SP.clip_words(st, k)
     for act in ("One heel comes up all the same.", "White sheets of paper fly up.", "White sheets of paper fly through the air.", "Coffee jumps out of the cup."): x["act"] = act; assert "nothing comes in from the edges" in SP.clip_words(st, k), act      # it was in the picture already; the shoe film's paid clips 14 and 15 keep their words
 
 
