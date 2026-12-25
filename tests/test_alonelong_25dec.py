@@ -1,5 +1,5 @@
 """ONE LONG FILM WITHOUT SHORTS (help desk 4, 25 Dec 2026): a paper file of the desk's, named once in the cell LONG_ALONE with the most rupees it may cost, made by the long film's own maker over as many jobs as it needs, put on YouTube PRIVATE; the sets stay off."""
-import datetime as dt, json, shutil
+import datetime as dt, json
 import pytest
 from whatifs import builds as BLD, core, governor as G, manage as MG, publicdoor as DOOR, publish as PUB, setfilm as SF, setplan as SPL, shorts2 as SH, storypics as PICS
 from tests.test_set_film import NOW, made, small      # noqa: F401 - fixture
@@ -44,16 +44,28 @@ def test_the_sum_beside_its_name_is_the_most_it_may_cost(one):
 
 def test_the_ceiling_of_every_long_film_stands_above_that_sum(one): one("SET_COST_MAX_INR", "50"); assert SF.due(NOW) == "" and not SF.run(NOW)["ok"] and row() is None
 
-def test_its_script_can_lie_in_drive_alone_and_its_words_stay_out_of_the_public_log(one, leaf, monkeypatch, tmp_path, capsys):
-    """The repository is public: the script of a film that is not out lies in his Drive, its id in the cell alone."""
-    (tmp_path / "alone" / "the-photo.json").unlink(); fid = "1" + "a" * 32; got = []; src = tmp_path / "kept.json"; src.write_text(json.dumps(leaf), encoding="utf-8")
-    monkeypatch.setattr(PUB, "drive_download", lambda f, p: got.append(f) or shutil.copy(src, p)); one("LONG_ALONE", f"the-photo 3000 drive:{fid}"); assert SF.due(NOW) == "alone" and got == [fid]
-    core.log(leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"]); out = capsys.readouterr().out; assert leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] not in out and fid not in out
-    monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; n = len(got); assert SPL.alone() and len(got) == n      # once it is begun its row holds it
-    assert fid not in capsys.readouterr().out
+def _lay(leaf, n=4, cut=None, **over):
+    """The paper as the desk lays it into tab Stories: n rows of kind "alone", each with its part of the text and what the whole must be."""
+    text = json.dumps(leaf); k = -(-len(text) // n); out = [{"ts": core.iso(NOW), "kind": "alone", "id": "the-photo", "note": f"part {i + 1} of {n}, {over.get('size', len(text))} characters in all", "json": text[i * k:(i + 1) * k]} for i in range(n)]
+    core.store().append("Stories", [r for i, r in enumerate(out) if i != cut][::-1]); return text
 
-def test_a_script_that_drive_does_not_give_makes_nothing_and_says_no_id(one, monkeypatch, capsys):
-    fid = "1" + "b" * 32; one("LONG_ALONE", f"other-film 900 drive:{fid}"); monkeypatch.setattr(PUB, "drive_download", lambda f, p: (_ for _ in ()).throw(RuntimeError(f"Drive has no file {f}"))); assert SF.due(NOW) == "" and fid not in capsys.readouterr().out
+def test_its_script_lies_in_his_own_sheet_in_parts_and_its_words_stay_out_of_the_public_log(one, leaf, monkeypatch, tmp_path, capsys):
+    """The repository is public, and the pipeline's Drive key opens only what it made itself (help desk 4, 25 Dec 2026): the script of a film that is not out lies in tab Stories, a cell holds 50,000 characters."""
+    (tmp_path / "alone" / "the-photo.json").unlink(); assert SF.due(NOW) == ""; _lay(leaf); assert SF.due(NOW) == "alone" and SPL.alone()["film"]["title"] == leaf["film"]["title"]
+    say = leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"]; core.log(say); assert say not in capsys.readouterr().out
+    monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; core.store().update("Stories", "kind", "alone", {"json": "gone"}); assert SPL.alone()      # once it is begun its own row holds it
+    assert say not in capsys.readouterr().out
+
+@pytest.mark.parametrize("how, why", [({"cut": 2}, "part 3 of 4 is missing"), ({"size": 9}, "characters"), ({"twice": True}, "stands there twice")])
+def test_a_paper_that_is_not_whole_makes_nothing_and_says_why(one, leaf, tmp_path, capsys, how, why):
+    (tmp_path / "alone" / "the-photo.json").unlink(); how = dict(how); two = how.pop("twice", False); _lay(leaf, **how)
+    if two: _lay(leaf)
+    assert SF.due(NOW) == ""; out = capsys.readouterr().out; assert why in out and leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] not in out
+
+def test_a_laid_paper_is_no_story_of_the_shorts(one, leaf):
+    """It is never picked, never counted as stock, never told as past."""
+    from whatifs import storyshort as ST
+    was = (len(ST.shelf()), ST.ready_n(NOW), len(ST.past(ahead=True))); _lay(leaf); assert (len(ST.shelf()), ST.ready_n(NOW), len(ST.past(ahead=True))) == was
 
 def test_nothing_while_he_paused(one): one("PAUSED", "TRUE"); assert SF.run(NOW).get("skipped") and row() is None
 
