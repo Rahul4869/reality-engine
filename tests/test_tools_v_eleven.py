@@ -103,7 +103,7 @@ def test_v1_a_short_is_one_directed_take_on_eleven_v4_timed_by_the_services_own_
     req = tts(fal); assert len(req) == 1, [m for m, _ in req]                               # ONE take: the guide is one speaker
     mid, a = req[0]
     assert mid == "elevenlabs/tts/eleven-v4" and a["voice"] == EL._voice_id("Darian") and a["output_format"] == "pcm_24000" and a["timestamps"] is True
-    assert a["stability"] == 0.5 and isinstance(a["seed"], int) and len(a["text"]) <= EL.TEXT_MAX
+    assert a["stability"] == 0.3 and isinstance(a["seed"], int) and len(a["text"]) <= EL.TEXT_MAX
     tags = set(t for t in __import__("re").findall(r"\[[^\]]+\]", a["text"]))
     assert tags and tags <= set(EL.TAGS_USED), tags                                          # only tags ElevenLabs' v4 page lists
     stressed = [u for u in units if u.get("stress")]

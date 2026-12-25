@@ -612,6 +612,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storymarks.py | The story road: the finished film marked phrase by phrase from its own stills, as a note: has every phrase its picture, is it concrete, where does one smile; it holds nothing and orders nothing. |
 | whatifs/storymask.py | THE STORY ROAD, a figure or a thing cut out of one of the film's own pictures, clean enough to lie on another of them. |
 | whatifs/storypics.py | THE STORY ROAD, its people, pictures and clips: every person a real clip, every picture and clip asked for hands, ears, arms and faces, made again or held. |
+| whatifs/storyplace.py | THE STORY ROAD, where the two kinds of words of a film stand on its picture: the opening's large ones and the small line of its search words. |
 | whatifs/storyproof.py | 24 Dec 2026: the small dated file each story leaves behind that shows how it was made by us. |
 | whatifs/storyready.py | The story road: a picture that is about to move, lit so that its people stand out from their room; the words that join each order, and a free look by code. |
 | whatifs/storyrun.py | THE STORY ROAD, one story made into a Short: what is due, its money, its voices, its pictures and clips, the film, its checks and the hand-over. |

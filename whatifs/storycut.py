@@ -7,7 +7,7 @@
 # The same file holds the moves of the shots that are laid together by code (a shot's field "layers" says {"moves": "shoes/13"}): it is the whole director's cut of one film.
 # The seconds of the shot are the planned ones and stretch with its real length, as its sounds do. Nothing is bought and nothing is drawn here.
 from __future__ import annotations
-import hashlib, json, os
+import hashlib, json, os, re
 
 from whatifs.core import log, scrub
 
@@ -79,3 +79,124 @@ def shown(st, k, clip, secs, planned, out, need=None, most=None):
         if (need or secs) <= secs and (cut := of(st, k, clip)): return film(cut, clip, secs + 0.1, planned * (secs + 0.1) / secs, out)
     except Exception as e: log(f"shot {k} is not cut by its deed, it is shown whole ({type(e).__name__}: {scrub(e)[:120]})", "WARN")
     return SP._fit(clip, out, need or secs, most or SP.QUICK)
+
+
+# ------------------------------------------------------------------ the rests: what stands still when its deed is done (25 Dec 2026)
+# The first finished film stood still at 2.4 to 4.0, 12.6 to 13.6, 22.9 to 23.7 and 33.1 to 33.9 s: a clip had done its deed and its planned length was not over. The film's clock is made before its clips are there, so it is
+# laid anew here, for nothing: where nothing moves, nobody speaks and no sound is placed, the shot ends REST_S after the last of them (the first one FIRST_S after it), and the shot after it begins there. A shot that stands still in its
+# middle is left alone. Each shot of the plan keeps what was taken off it ("rest": [seconds at its beginning, at its end]): `whole` puts them back, `sounds` moves its sounds with it.
+REST_S, FIRST_S = 0.35, 0.2       # how long a picture stands after its last movement or word; ... in the first shot
+AFTER_S, WORD_S = 0.05, 0.12      # ... and how long it stands before the next movement or sound, the next word
+LEAST_S, SHOT_S = 0.2, 0.2        # a shorter rest is left where it is; no shot becomes shorter than this
+STEP, GRID = 10, (27, 48)         # pictures a second that are compared, in so many squares
+CHANGED, MOVES = 6.0, 5.0         # a square has changed by so many of 255 levels; under so many per cent of changed squares (the mean of 0.3 s) nothing moves. MEASURED on that film: the faint sway of a clip that is done 0 to 3.5, the softest real movement at the end of a shot 6.6
+SHARP, SMALL = 20.0, 1.5          # in a shot laid together by code nothing sways of itself: there one small thing that moves much counts too, so many per cent of the squares by so many levels at once (the boss's boots jolt: 1.8 to 3.0)
+VOICE_DB = -50.0
+STANDS = re.compile(r"\b(?:(?<!smile )(?<!grin )(?:froz\w*|freez\w*)|motionless|statues?|turn\w* to (?:stone|ice)|(?:nothing|nobody) moves|hold\w* (?:his |her |their |its )?breath|stands? (?:quite )?stiff|(?:stands?|holds?|stays?|keeps?) (?:quite|very) still)\b(?!; then\b)", re.I)      # the scene's own words for a stillness it wants: the pause before the joke. One that ends inside its shot ("...; then") is none
+
+def _squares(clip, slow, secs):
+    """The clip as the film shows it, STEP pictures a second in small grey squares."""
+    import subprocess
+    import numpy as np
+    w, h = GRID; raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", clip, "-t", f"{secs / slow:.3f}", "-vf", f"setpts={slow:.4f}*PTS,fps={STEP},scale={w * 4}:{h * 4}:force_original_aspect_ratio=increase:flags=area,crop={w * 4}:{h * 4},scale={w}:{h}:flags=area,format=gray", "-an", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=180).stdout
+    x = np.frombuffer(raw, np.uint8).reshape(-1, h, w).astype(np.float32)
+    if not len(x): raise RuntimeError("a clip has no pictures")
+    return x[:max(1, round(secs * STEP))]
+
+def moving(x, laid=False):
+    """The seconds of a shot at which something moves, from its pictures (_squares); laid = it was laid together by code."""
+    import numpy as np
+    if len(x) < 2: return []
+    d = np.abs(np.diff(x, axis=0)); n = 100.0 * (d > SHARP).mean((1, 2)); m = np.convolve(np.pad(100.0 * (d > CHANGED).mean((1, 2)), 1, mode="edge"), np.ones(3) / 3, "valid"); return [(i + 1) / STEP for i in range(len(d)) if m[i] >= MOVES and d[i].mean() >= 0.3 or laid and n[i] >= SMALL]
+
+def _spoken(wav, units):
+    """[(from, to)] of all that is heard in the voices' file, and of every line: a voice that rings on after its last word counts too."""
+    import numpy as np, soundfile as sf
+    v, r = sf.read(wav, dtype="float64"); v = v if v.ndim == 1 else v.mean(1); w = max(1, r // 50); n = len(v) // w; on = np.sqrt((v[:n * w].reshape(n, w) ** 2).mean(1)) > 10 ** (VOICE_DB / 20) if n else []
+    return [(float(u["start"]), float(u["end"])) for u in units] + [(i * w / r, (i + 1) * w / r) for i, x in enumerate(on) if x]
+
+def rests(shots, moves, joined, busy, least=0.0):
+    """[(from, to)] in the film's seconds that are taken out. shots = [(start, end)]; moves = for each the seconds in it at which it moves; joined = the shots that go on in the very picture of the one before; busy = [(from, to, how long it stands before it)] of words and sounds;
+    least = the film is not made shorter than this. Pure."""
+    grid = lambda t, up: (-int(-(t * FPS - 1e-6) // 1) if up else int((t * FPS + 1e-6) // 1)) / FPS; end = shots[-1][1]; cuts = [a for k, (a, _b) in enumerate(shots) if k and not joined[k]] + [end]
+    on = sorted([(0.0, 0.0, 0.0)] + [(c, c, 0.0) for c in cuts] + [(a + t - 1.0 / STEP, a + t, AFTER_S) for (a, _b), ms in zip(shots, moves) for t in ms] + list(busy)); out, last, left = [], 0.0, end - least
+    for a, b, before in on:
+        if a > last and any(last < e <= a + 1e-6 for _s, e in shots):      # a still place that holds the end of a shot
+            x, y = grid(last + (FIRST_S if last < shots[0][1] - 1e-6 else REST_S), True), grid(a - before, False)
+            for s, e in shots:
+                if x < e and y > s and x - s < SHOT_S: y = min(y, e - SHOT_S + max(0.0, x - s))      # every shot it touches is still seen
+            y = min(y, grid(x + left, False))
+            if y - x >= LEAST_S - 1e-6: out.append((round(x, 4), round(y, 4))); left -= y - x
+        last = max(last, b)
+    return out
+
+def _moved(cuts, t): return t - sum(max(0.0, min(t, b) - a) for a, b in cuts)
+
+def _voice(src, out, cuts, back=False):
+    """The voices' file without these seconds, or (back) with so much silence put in at each: [(from, to)] of the longer film."""
+    import numpy as np, soundfile as sf
+    v, r = sf.read(src, dtype="float32"); sub = sf.info(src).subtype; at = lambda t: int(round(t * r))
+    for a, b in cuts if back else cuts[::-1]: v = np.concatenate([v[:at(a)], np.zeros((at(b) - at(a), *v.shape[1:]), v.dtype), v[at(a):]] if back else [v[:at(a)], v[at(b):]])
+    sf.write(out, v, r, subtype=sub); return out
+
+def _clock(v, pl, new, move, wav):
+    """The voices and the plan laid on other seconds, in place: `new` = [(start, end)] of the shots, `move` = where a second goes."""
+    r3 = lambda t: round(move(t), 3); tl = dict(v["timeline"], units=[dict(u, start=r3(u["start"]), end=r3(u["end"]), words=[dict(w, s=r3(w["s"]), e=r3(w["e"])) for w in u.get("words") or []]) for u in v["timeline"]["units"]]); tl["duration"] = total = round(new[-1][1], 3)
+    v.update(wav=wav, timeline=tl, seconds=total, clock=[dict(c, start=a, end=b) for c, (a, b) in zip(v["clock"], new)], secs=[round(b - a, 3) for a, b in new])
+    pl.update(seconds=total, loop_at=total)
+    for s, (a, b) in zip(pl["shots"], new): s.update(start=a, end=b)
+
+def tight(st, v, pl, got, ep, wd):
+    """The film's clock laid anew without its rests, in place: voices, words, plan and clips (`got`). True = something was taken out. FILM_STILL_MAX 0 = never. A film is never lost for it: what cannot be read stays as it was."""
+    import numpy as np
+    from whatifs.core import S
+    from whatifs import storyrun as STR, storysound as SS, storyshort as ST
+    try:
+        if S("FILM_STILL_MAX", float) <= 0 or any(s.get("rest") for s in pl["shots"]): return False
+        shots = [(float(c["start"]), float(c["end"])) for c in v["clock"]]; paper = ST.shots(st); slow = [max(1.0, (b - a) / max(0.1, STR._long(c))) for (a, b), c in zip(shots, got["clips"])]
+        x = [_squares(c, z, b - a) for (a, b), c, z in zip(shots, got["clips"], slow)]; moves = [moving(y, k in (got.get("by_code") or [])) for k, y in enumerate(x, 1)]; joined = [bool(k) and float(np.abs(x[k][0] - x[k - 1][-1]).mean()) < 1.0 for k in range(len(x))]
+        sc = SS.score(st, v["clock"], v["seconds"]); busy = [(a, b, WORD_S) for a, b in _spoken(v["wav"], v["timeline"]["units"])] + [(t, t, AFTER_S) for t, _w in sc["hits"] + sc["backwards"]] + [(a, b, 0.0) for (a, b), s in zip(shots, paper) if s.get("take") == "held" or STANDS.search(f"{s.get('act') or ''} {s.get('end') or ''}")]      # a picture its paper holds on purpose
+        busy += [(a, b, 0.0) for a, b in sc["dead"] if b < v["seconds"] - 1e-6]      # the hush it orders
+        cuts = rests(shots, moves, joined, busy, ST.LEN_S[0])
+        if not cuts: return False
+        files, off, new = list(got["clips"]), [], [(round(_moved(cuts, a) * FPS) / FPS, round(_moved(cuts, b) * FPS) / FPS) for a, b in shots]
+        for k, ((a, b), z) in enumerate(zip(shots, slow)):
+            gone = [(max(a, p), min(b, q)) for p, q in cuts if p < b and q > a]; head = sum(q - p for p, q in gone if p <= a + 1e-6); off.append([round(head, 4), round(sum(q - p for p, q in gone) - head, 4)])
+            if any(off[-1]): files[k] = _short(files[k], os.path.join(wd, f"c{k}_rest.mp4"), head, new[k][1] - new[k][0], z)
+        wav = _voice(v["wav"], os.path.join(wd, "voice_tight.wav"), cuts); os.replace(wav, os.path.join(wd, "voice.wav"))
+        for s, o in zip(pl["shots"], off):
+            if any(o): s["rest"] = o
+        was = v["seconds"]; _clock(v, pl, new, lambda t: _moved(cuts, t), os.path.join(wd, "voice.wav")); got["clips"] = files
+        log(f"Short {ep}: it stood still at " + ", ".join(f"{a:.1f} to {b:.1f}" for a, b in cuts) + f" s: taken out, {was:.1f} s became {v['seconds']:.1f} s", "INFO", ep); return True
+    except Exception as e: log(f"Short {ep}: whether it stands still between its deeds was not read ({type(e).__name__}: {scrub(e)[:120]}): it keeps its clock", "WARN", ep); return False
+
+def _short(clip, out, head, secs, slow):
+    """The clip without its first `head` seconds, `secs` long, as slow as the film showed it."""
+    import subprocess
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", clip, "-vf", f"setpts={slow:.4f}*PTS,fps={FPS},tpad=stop_mode=clone:stop_duration=2,trim=start_frame={round(head * FPS)}:end_frame={round((head + secs) * FPS)},setpts=PTS-STARTPTS", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
+
+def whole(v, pl, wd):
+    """The clock with its rests again, in place: a shot that is made once more is made for its planned length, as its deed and its cut are written for that (storyrun._mended)."""
+    off = [s.get("rest") or [0.0, 0.0] for s in pl.get("shots") or []]
+    if not any(map(any, off)): return
+    new, put, t = [], [], 0.0
+    for s, (h, e) in zip(pl["shots"], off):
+        n = float(s["end"]) - float(s["start"]); put += [(float(s["start"]), t, t + h)] * bool(h) + [(float(s["end"]), t + h + n, t + h + n + e)] * bool(e); new.append((round(t * FPS) / FPS, round((t + h + n + e) * FPS) / FPS)); t = new[-1][1]
+    wav = _voice(v["wav"], os.path.join(wd, "voice_whole.wav"), [(a, b) for _t, a, b in put], back=True); os.replace(wav, os.path.join(wd, "voice.wav"))
+    _clock(v, pl, new, lambda x: x + sum(b - a for t0, a, b in put if t0 <= x + 1e-6), os.path.join(wd, "voice.wav"))
+    for s in pl["shots"]: s.pop("rest", None)
+
+def sounds(st, pl):
+    """The story as its sound reads it: in a shot that lost its rest, every sound stands on the picture it stood on."""
+    import copy
+    from whatifs import storyshort as ST
+    if not any(s.get("rest") for s in pl.get("shots") or []): return st
+    st = copy.deepcopy(st); shots = iter(zip(ST.shots(st), pl["shots"]))
+    for b in st["beats"]:
+        for i in range(1, len(b["shots"]) + 1):
+            x, s = next(shots); n = float(s["end"]) - float(s["start"]); h, e = s.get("rest") or (0.0, 0.0)
+            if not (h or e): continue
+            for y in b["sound"]["hits"]:
+                if y["shot"] == i: y["at"] = max(0.0, min(n + h + e - 0.05, y["at"] * (n + h + e) / max(0.1, x["seconds"])) - h)
+            x["seconds"] = n
+    return st
