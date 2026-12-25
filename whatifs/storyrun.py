@@ -39,7 +39,7 @@ def lines(base, shots=None, seconds=None):
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
     loose, laid = (sum(s.get("pieces") or 0 for s in shots), sum("stage" in s for s in shots)) if shots else (0, 0)      # drawings of loose pieces, and the shots that are laid from them (stagefilm)
-    if not shots and (m := SF.mean()): pics, clips, loose, laid = min(pics, m["shots"]), min(clips, m["clips"]), m["pieces"], m["shots"]
+    if not shots and (m := SF.mean()): pics, clips, loose, laid = min(pics, m["pictures"]), min(clips, m["clips"]), m["pieces"], m["shots"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
     left = 1 if shots else max(1, max(1, S("SHORTS_PER_MONTH", int)) - SH.made_this_month()); free = 0.0; cash = 0.0
     if FM.on():

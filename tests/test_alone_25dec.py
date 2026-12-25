@@ -37,14 +37,23 @@ def test_a_stage_shot_buys_no_clip_and_an_unknown_word_is_dropped_never_held(par
     assert ST.filmed(got) == [k for k in ST.filmed(st) if k not in (1, 3)] and [d["do"] for d in ST.shots(got)[0]["stage"]["do"]] == ["drops", "becomes"] and any("somersaults" in n for n in got["stage_notes"]) and ST.pictures(got) == ST.pictures(st)
 
 def test_with_the_switch_off_a_paper_with_stages_is_the_film_there_was(parts, setting, shop):
-    setting("STORY_STAGE_ON", "FALSE"); st, got = plain(), two(); assert ST.filmed(got) == ST.filmed(st) and SF.n_pieces(got) == 0 and SP.rest_inr(got) == SP.rest_inr(st)
-    r = shop(got); assert bought(shop) == [] and sorted(shop.clips) == ST.filmed(st) and parts.S.laid == [] and r["stood_in"] == []
+    setting("STORY_STAGE_ON", "FALSE"); st, got = plain(), two(); assert ST.filmed(got) == ST.filmed(st) and SF.n_pieces(got) == 0 and SP.rest_inr(got) == SP.rest_inr(st) and SF.live(got) == [] and SF.laid(got) == []
+    r = shop(got); assert bought(shop) == [] and sorted(shop.clips) == ST.filmed(st) and parts.S.laid == [] and r["stood_in"] == [] and not any("unstaged" in x for x in ST.shots(got))      # it never tried
 
 def test_a_stage_never_stands_in_a_picture_that_has_people_in_it(parts):
     st = staged(plain(), {4: A}); assert ST.shots(plain())[3]["same"] == 3 and not ST.shots(st)[3].get("same") and 4 in ST.pictures(st)
 
 def test_a_broken_stage_module_costs_the_film_nothing(parts, monkeypatch, shop):
     monkeypatch.setattr(parts.S, "read", lambda *a: 1 / 0); st = two(); assert ST.filmed(st) == ST.filmed(plain()) and any("could not be read" in n for n in st["stage_notes"])
+
+
+def test_a_story_is_priced_with_its_pieces_before_a_word_is_spoken(parts, monkeypatch):
+    seen = []; monkeypatch.setattr(RUN, "dear", lambda p, c: seen.append((p, c)) or 0.0); st = two(); ST.faults(st); assert seen == [(len(ST.pictures(st)) + 4, len(ST.filmed(st)))]
+
+def test_the_months_plan_counts_pieces_only_when_a_director_writes_them(parts, setting):
+    """Both cells on: ten drawings, two clips, seven pictures. One of them off: the film there was, to the rupee."""
+    n = lambda d, s: (setting("STORY_DIRECT_ON", d), setting("STORY_STAGE_ON", s), setting("FREE_MOTION_ON", "FALSE"), {x["key"]: x["n"] for x in RUN.lines([])})[-1]; old, film_ = n("FALSE", "FALSE"), n("TRUE", "TRUE"); one = n("FALSE", "TRUE")
+    assert {k: v for k, v in one.items() if k != SF.LINE} == old and film_["pictures"] == round((7 + 2) * 1.3) + 13.0 and film_["hero_clips"] < old["hero_clips"] / 2 and SF.MEAN["pictures"] == 5 + SF.MEAN["clips"]
 
 
 # ------------------------------------------------------------------ money, keeping, falling back
@@ -125,6 +134,10 @@ def test_the_papers_own_thud_lands_on_the_deed_and_stands_in_the_plan_of_the_sho
     st = two(); st["beats"][0]["sound"]["hits"] = [{"what": "coin_drop", "shot": 1, "at": 1.4}]; got = [(h["what"], h["at"]) for h in SF.heard(st)["beats"][0]["sound"]["hits"] if h["shot"] == 1]; assert got == [("coin_drop", 0.5)]
     n = ST.shots(st)[0]["seconds"]; assert SF.deed(st, 1, 2 * n) == 1.0 and SF.deed(st, 2, n) is None      # in the film's own seconds; a clip's deed is heard by the look at it
     st["beats"][0]["sound"]["hits"] = [{"what": "gasp", "shot": 1, "at": 1.4}]; assert ("gasp", 1.4) in [(h["what"], h["at"]) for h in SF.heard(st)["beats"][0]["sound"]["hits"]]      # a person's own sound is not the thing's
+
+def test_the_rest_after_a_deed_is_cut_where_the_pieces_do_it(parts, monkeypatch):
+    st = two(); st["beats"][0]["sound"]["hits"] = [{"what": "coin_drop", "shot": 1, "at": 1.4}]; n = ST.shots(st)[0]["seconds"]; pl = {"shots": [{"start": 0.0, "end": n}, {"start": n, "end": n + 2}]}; monkeypatch.setattr(CUT, "tight", lambda *a: False)
+    RUN._tight(st, {}, pl, {"heard": {2: 0.7}}, {}, "SHD", "wd"); assert [s.get("deed") for s in pl["shots"]] == [0.5, 0.7]
 
 @pytest.mark.parametrize("how", ["laid", "fell", "broke", "off"])
 def test_a_picture_never_has_two_cameras(parts, setting, how):

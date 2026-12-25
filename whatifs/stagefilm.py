@@ -10,7 +10,7 @@ import copy, json, math, os, re, shutil, zlib
 from whatifs import storyshort as ST
 from whatifs.core import S, cost_mark, log, safe_rows, scrub
 
-MEAN = {"pieces": 10, "clips": 2, "shots": 8}      # what a film of pieces is planned with before it is written (a GUESS from the two films made by hand: 14 and 9 sheets, 1 and 0 clips; the clips a little higher, not every story gives itself to it)
+MEAN = {"pieces": 10, "clips": 2, "shots": 8, "pictures": 7}      # five empty places at the most (storypiece.PLACES) and the first picture of each clip; what a film of pieces is planned with before it is written (a GUESS from the two films made by hand: 14 and 9 sheets, 1 and 0 clips; the clips a little higher, not every story gives itself to it)
 TOK = (14500, 12500)                               # the director's call with the stage in his form (an estimate by the letters, 25 Dec 2026)
 EST_INR = 75.0                                     # his allowance then: two calls
 SECOND = 4                                         # so many pieces of a film are ordered a second time at the most
