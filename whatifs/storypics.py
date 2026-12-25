@@ -316,13 +316,13 @@ def look(path, st, k, sheet, ep):
 
 def whole_run(path, said, need, see, k, ep):
     """What was said of a clip; where its faults lie in one part of it and the rest is as long as its shot shows, that rest is looked at by itself, and when it is whole it takes the clip's place: no second clip is bought for a hand that comes in when the
-    deed is done (L24, 25 Dec 2026). The deed the first look named has to be in it. The bought clip stays beside it (_bought.mp4)."""
+    deed is done (L24, 25 Dec 2026). The deed the first look named has to be in it, and the first shot keeps its beginning: the film opens on that picture. The bought clip stays beside it (_bought.mp4)."""
     import subprocess
     from whatifs import storyrun as STR
     at = said.get("when") or []
     if not said["faults"] or len(at) != len(said["faults"]) or None in at: return said
     try:
-        long = STR._long(path); at = sorted(x * long for x in at); room = 1.5 / A_SECOND; need += 0.15; deed = _DEEDS.get(_print(path)); a, b = max(((x, y) for x, y in ((0.0, at[0] - room), (at[-1] + room, long))), key=lambda r: r[1] - r[0])
+        long = STR._long(path); at = sorted(x * long for x in at); room = 1.5 / A_SECOND; need += 0.15; deed = _DEEDS.get(_print(path)); a, b = max(((x, y) for x, y in ((0.0, at[0] - room), (at[-1] + room, long))[:1 if k == 1 else 2]), key=lambda r: r[1] - r[0])
         if b - a < need or deed and not (a - 0.05 <= deed[0] and deed[1] <= b + 0.05): return said
         part = path[:-4] + "_part.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", path, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", part], check=True, timeout=300); new = see(part)
         if new["faults"]: return said

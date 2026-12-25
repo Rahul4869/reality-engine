@@ -113,14 +113,14 @@ def aimed(at, faces, deed, most):
         if lo[0] <= hi[0] + 1e-6 and lo[1] <= hi[1] + 1e-6: return {"at": [round(min(max(c, a), b), 4) for c, a, b in zip(at, lo, hi)], "zoom": round(z, 3)}
     return None
 
-def way(why, moved, faces, secs, base=None, named=0, first=False):
+def way(why, moved, faces, secs, base=None, named=0, calm=False):
     """The camera of one shot: (keys as storylayer reads them, [seconds of a jolt]). why = its causes, moved = moves() of it in its own seconds, faces = a function of (from, to), base = the way its paper names, named = how many figures it names,
-    first = it opens the film: its picture was chosen as it is, only a blow moves it. The deed first: the sharp sound, or the strongest movement of the shot when any sound stands on it; then a person's own sound; then the jolt's place."""
+    calm = only a blow moves it: it opens the film, whose first picture was chosen as it is, or the two shots before it were pushed already. The deed first: the sharp sound, or the strongest movement of the shot when any sound stands on it; then a person's own sound; then the jolt's place."""
     from whatifs import storylayer as LAY
     jolts = [t for t, w in why if w == "jolt"]; keys = list(base or [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}]); top = max(moved, key=lambda m: m[1], default=(0.0, 0.0, None)); mid = lambda q: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]
     what, t = next(((w, a) for w in ("deed", "face", "jolt") for a, w_ in why if w_ == w), ("", 0.0))
     if not what and top[1] >= 1.0 and any(abs(a - top[0]) <= 0.35 for a, _w in why): what, t = "deed", top[0]
-    if first or not what or t < 0.12 or secs - t < 0.45: return keys, jolts
+    if calm or not what or t < 0.12 or secs - t < 0.45: return keys, jolts
     fs = faces(max(0.0, t - 0.1), min(secs, t + 0.3)); big = max(fs, key=lambda f: (f[2] - f[0]) * (f[3] - f[1]), default=None)
     if big and big[3] - big[1] >= CLOSE: return keys, jolts
     near = [b for a, p, b in moved if b and p >= NONE and t - 0.1 <= a <= t + 1.0]; deed = tuple(f(b[i] for b in near) for i, f in enumerate((min, min, max, max))) if near else None; now = max((m for m in moved if m[2] and abs(m[0] - t) <= 0.25), key=lambda m: m[1], default=None)
@@ -155,13 +155,14 @@ def _write(clip, keys, jolts, slow, out):
 def over(st, pl, clips, hits, wd, ep=None):
     """The film's shots under this camera, as files beside the bare ones, in their order; a shot nothing calls the camera to is its bare clip. Never a reason to stop a film."""
     from whatifs import storyshort as ST, storytake as TK
-    out, xs, did = list(clips), ST.shots(st), []; why, clip_ = causes(st, pl, hits), set(ST.filmed(st))
+    out, xs, did, near = list(clips), ST.shots(st), [], set(); why, clip_ = causes(st, pl, hits), set(ST.filmed(st))
     for k, c in enumerate(clips, 1):
         if k not in why: continue
         try:
             s = pl["shots"][k - 1]; secs = float(s["end"]) - float(s["start"]); slow = float(s.get("slow") or 1.0); base = TK.moves(xs[k - 1]["move"], {"at": [0.5, 0.5], "zoom": 1.0}, secs) if k in clip_ and xs[k - 1].get("move") else None
             if not why[k] and not base: continue
-            keys, jolts = way(why[k], [(t * slow, p, b) for t, p, b in moves(c) if t * slow <= secs], lambda a, b: _faces(c, a / slow, b / slow), secs, base, len(xs[k - 1]["figures"]), k == 1)
+            keys, jolts = way(why[k], [(t * slow, p, b) for t, p, b in moves(c) if t * slow <= secs], lambda a, b: _faces(c, a / slow, b / slow), secs, base, len(xs[k - 1]["figures"]), k == 1 or {k - 1, k - 2} <= near)
+            if any(q.get("how") == "over" for q in keys): near.add(k)
             if len(keys) > 1 or jolts: out[k - 1] = _write(c, keys, jolts, slow, os.path.join(wd, f"cam{k - 1}.mp4")); did.append(k)
         except Exception as e: log(f"shot {k} keeps the camera it was made with ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
     log(f"Short {ep}: the camera answers what happens in the shots {', '.join(map(str, did)) or 'none'}", "INFO", ep); return out

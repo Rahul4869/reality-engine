@@ -63,6 +63,10 @@ def test_else_the_clip_stays_as_it_was_said_to_be(tmp_path, monkeypatch, when, n
     p = write(tmp_path / "a.mp4", acts(5.0, 0.2, 4.8)); was = open(p, "rb").read(); monkeypatch.setattr(SP, "_DEEDS", {SP._print(p): deed} if deed else {}); said = {"faults": [("text", "x")], "when": when}
     see = (lambda f: pytest.fail("nothing is looked at")) if again == "none" else (lambda f: {"faults": [("arm", "y")]}); assert SP.whole_run(p, said, need, see, 2, "SHC3") is said and open(p, "rb").read() == was
 
+def test_the_first_shot_never_loses_the_picture_the_film_opens_on(tmp_path, monkeypatch):
+    p = write(tmp_path / "a.mp4", acts(5.0, 0.2, 4.8)); monkeypatch.setattr(SP, "_DEEDS", {}); said = {"faults": [("text", "x")], "when": [0.05]}; looked = []; see = lambda f: looked.append(f) or {"faults": []}
+    assert SP.whole_run(p, said, 2.0, see, 1, "SHC4") is said and not looked and SP.whole_run(p, said, 2.0, see, 2, "SHC4")["faults"] == [] and len(looked) == 1
+
 def test_the_makers_eye_asks_for_it_before_a_clip_is_ordered_again():
     import inspect
     assert 'whole_run(f, look(f, st, k, refs.get(k), ep), ST.used(st, k, secs)' in inspect.getsource(SP.make)
