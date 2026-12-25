@@ -90,6 +90,14 @@ def eta(v, bar, pace):
     if pace is None or pace <= 0: return None
     return math.ceil((bar - v) / pace)
 
+def _keep_line(now):
+    """Board L72 (25 Dec 2026): when Shorts earn and what keeps the channel active, from the cell YPP_KEEP; "" when it is empty or cannot be read."""
+    try:
+        k = json.loads(S("YPP_KEEP")); day = dt.date.fromisoformat(k["from"]); n = {x: int(k[x]) for x in ("shorts_pay", "hours", "shorts", "long_films", "short_films")}
+    except Exception: return ""
+    return (f" {'Now' if _day(now) >= day else f'From {_his_day(day.isoformat())} {day.year}'} Shorts earn only in a month with {n['shorts_pay']:,} counted Shorts views in the last 90 days; long films are not touched by that."
+            f" A channel stays in the programme with {n['hours']:,} long watch hours in 12 months, or {n['shorts']:,} Shorts views in 90 days, or {n['long_films']} long films or {n['short_films']} Shorts every 90 days.")
+
 def line(now=None):
     """The first line of his brief (both briefs, a DEMO brief too): the bars in the Partner Program's own numbers and the pace each needs."""
     if not on(): return ""
@@ -114,6 +122,7 @@ def line(now=None):
     D = ("" if str(r.get("date") or "") == now.date().isoformat() else
          (f" (the numbers of {_his_day(r.get('date'))}: today's reading comes with the daily learning job)" if str(r.get("date") or "") == (now.date() - dt.timedelta(days=1)).isoformat()
           else f" (the numbers of {_his_day(r.get('date'))}: today's could not be read)"))      # DUET 20 (20): his kind of date, never 2026-12-11
+    R += _keep_line(now)
     fb = first_bar(now)                                                          # ROLES B4 (item 636): both gates, each as have / need with its pace in weeks
     if fb is not None: return f"Scoreboard: {_gate('first tier', fb, rows)} | {_gate('full gate', bar, rows)}{E}.{R}" + D
     return (f"Scoreboard: {head} | Shorts views that count: {shorts:,} of {bar_s:,} in 90 days - {shorts / 90:,.0f} a day, the bar needs {bar_s / 90:,.0f}"

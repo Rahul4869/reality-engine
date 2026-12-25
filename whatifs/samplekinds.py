@@ -267,7 +267,7 @@ def _usd(kind, text, j):
         out, inp = _usage(j)
         if out is None: return None
         if kind == "voice_google": return out * 18e-6 + inp * 1e-6          # the 2027 rates, the higher (core.py:650-653)
-        return out * 30e-6 + inp * 1.5e-6      # input 1.50 a million (page); output 30 a million = 0.0336 / 1,120 tokens a 1K picture: INFERRED, thinking at the picture rate
+        pic = min(out, 1120); return pic * 30e-6 + (out - pic) * 7.5e-6 + inp * 1.5e-6      # Google's page (25 Dec 2026): a 1K picture is 1,120 tokens at 30 a million, words and thinking 7.50, input 1.50
     return None                                 # H3 Turbo and Omni: their pages show no billed figure
 
 
