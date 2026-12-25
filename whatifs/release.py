@@ -1357,12 +1357,12 @@ def settle(now=None):
     except Exception: return []
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
-    from whatifs import shorts2 as SH
+    from whatifs import publicdoor as DOOR, shorts2 as SH
     for sid, recs in sorted(by.items(), key=lambda x: not SH.tells(made.get(x[0]) or {})):      # a hit's next film first: the hours between two films then hold the older one
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))
-        if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue      # past the ladder's window nothing is sent any more
+        if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)) and not DOOR.hand_in(sid): continue      # past the ladder's window nothing is sent any more - but what a person put up is opened (its card says so)
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
             if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)

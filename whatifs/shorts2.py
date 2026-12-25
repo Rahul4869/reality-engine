@@ -185,13 +185,11 @@ def _hand_title(r):
     return REL.want_youtube(REL.texts(r))[0]["snippet"]["title"]
 
 def _past(r, now=None):
-    """Was this film finished longer ago than the window in which films are sent (release.settle)? Then the pipeline neither uploads it nor opens it."""
+    """Was this film finished longer ago than the window in which films are sent (release.settle)? Then the pipeline does not upload it any more; what a person puts up is still opened."""
     m = parse_iso(r.get("made")); return not m or ((now or now_utc()) - m).days > max(1, S("LADDER_WINDOW_DAYS", int))
 
-def hand_text(rec, now=None):
+def hand_text(rec):
     """The card of one film: one line and its link. All else the pipeline writes itself."""
-    if _past(rec, now): return (f"This film was finished more than {max(1, S('LADDER_WINDOW_DAYS', int))} days ago, so the pipeline sends it nowhere any more. If you still want it on the channel, put it up as PUBLIC with this title: '{_hand_title(rec)}'.\n"
-                                f"https://drive.google.com/file/d/{str(rec.get('file')).replace('drive:', '')}/view")
     return (f"Put this film on the channel as PRIVATE, with the YouTube app or Studio: '{_hand_title(rec)}'. The pipeline then writes its title and text, sets its cover and opens it at its hour.\n"
             f"https://drive.google.com/file/d/{str(rec.get('file')).replace('drive:', '')}/view")
 
@@ -200,7 +198,7 @@ def _hand_card(r): return next((x for x in store().rows("Owner_Actions") if x.ge
 HAND_AGAIN_H = (24, 96)      # the card of a film that still waits is sent again after so many hours, and no more; never for what the pipeline does itself by then (POST_BY_HAND_H)
 def hand_words(r=None, now=None):
     """What becomes of a film nobody puts up, as its card says it."""
-    if r and _past(r, now): return "it is not posted"
+    if r and _past(r, now): return "it waits until somebody puts it up: it is too old for the pipeline to do that itself"
     h = S("POST_BY_HAND_H", float); return f"{h:g} hours after this card the pipeline puts it up itself" if h > 0 else "it waits until somebody puts it up"
 
 def _hand_again(now):
@@ -225,7 +223,7 @@ def hand_cards(now=None):
         key = f"special|{r.get('id')}"
         if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r): continue
         PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
-        NT.send("post_film", hand_text(r, now), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(r, now), dedupe_key=key); n += 1
+        NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(r, now), dedupe_key=key); n += 1
     return n
 
 def _as_long(r, sec):
@@ -267,7 +265,7 @@ def _look(r, now, own=""):
 def _say_doubt(r, doubt, now=None):
     """The line of a doubt stands on the film's open card for as long as the doubt does. A film past its window (_past) gets the words that are true then, once."""
     from whatifs import notify as NT
-    c = _hand_card(r); old = _past(r, now); t = NT.no_hour(hand_text(r, now) + (f"\n{doubt}" if doubt else "")); more = {"default_action": hand_words(r, now)} if old else {}
+    c = _hand_card(r); old = _past(r, now); t = NT.no_hour(hand_text(r) + (f"\n{doubt}" if doubt else "")); more = {"default_action": hand_words(r, now)} if old else {}
     if (doubt is not None or old) and c and c.get("status") in ("OPEN", "QUEUED") and any(c.get(k) != v for k, v in {"text": t, **more}.items()): store().update("Owner_Actions", "id", c["id"], {"text": t, **more})
 
 def _hand_in(r, vid, now):
@@ -336,7 +334,7 @@ def posted_by_hand(now=None):
         vid = m.group(1)
         if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue
         x = (SHOWN._ask([vid]) or {}).get(vid) or {}; seen = (x.get("status") or {}).get("privacyStatus")
-        if s == HAND_WAITS and seen in HIDDEN and not _past(r, now) and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
+        if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
         if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
         at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now) if at else now
         store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); LAD.went_public(r["id"], vid, t); NT.close_key(f"special|{r['id']}", "it was posted by hand"); n += 1

@@ -129,16 +129,11 @@ def test_a_film_too_old_to_be_sent_is_not_taken_from_the_person(ready, setting):
     sid, _c, sent = ready; core.store().update("Specials", "id", sid, {"made": core.iso(LATER - dt.timedelta(days=core.S("LADDER_WINDOW_DAYS", int) + 2))}); SH.posted_by_hand(LATER + TR.H(30))
     assert row(sid)["status"] == SH.HAND_WAITS and post_cards(sid)[0]["status"] == "OPEN" and "yt_upload" not in sent
 
-def test_the_card_of_a_film_too_old_to_be_sent_promises_nothing(ready):
-    """Row L82: after its 30 days it still said that the pipeline puts it up itself, and that it opens a private one: it does neither."""
-    sid, channel, sent = ready; c, = post_cards(sid); assert "the pipeline puts it up itself" in c["default_action"]; core.store().update("Specials", "id", sid, {"made": core.iso(LATER - dt.timedelta(days=40))}); SH.posted_by_hand(LATER); c, = post_cards(sid)
-    said = c["text"] + c["default_action"]; assert c["status"] == "OPEN" and "itself" not in said and "PRIVATE" not in said and "The pipeline then" not in said and "PUBLIC" in c["text"] and "more than 30 days ago" in c["text"] and title(sid) in c["text"] and "drive.google.com" in c["text"], said
-    from whatifs import plain; w = plain.words(c); assert "public" in w["tap"] and "pipeline" not in w["tap"] + w["leave"], w      # and so do both screens
-    private(channel, title(sid), at=LATER - TR.H(1)); SH.posted_by_hand(LATER + TR.H(1)); assert row(sid)["status"] == SH.HAND_WAITS and post_cards(sid)[0]["status"] == "OPEN"      # a private one is not taken over: nobody would open it
-    PUB._fake_put("youtube", VID, sent={"snippet": {"title": title(sid)}, "status": {"privacyStatus": "public"}}); SH.posted_by_hand(LATER + TR.H(2)); assert row(sid)["status"] == "POSTED" and post_cards(sid)[0]["status"] != "OPEN" and "yt_upload" not in sent
-
-def test_a_card_first_written_after_the_thirty_days_says_the_same(ready):
-    sid, *_ = ready; r = dict(row(sid), made=core.iso(LATER - dt.timedelta(days=31))); assert "PUBLIC" in SH.hand_text(r, LATER) and "itself" not in SH.hand_words(r, LATER) and "itself" in SH.hand_words(row(sid), LATER)
+def test_the_card_of_a_film_too_old_to_be_sent_does_not_say_that_the_pipeline_puts_it_up(ready):
+    """Row L82: after its 30 days it still said so. What it says of a file a person puts up stays true: the pipeline writes its words and opens it, also then."""
+    sid, channel, sent = ready; c, = post_cards(sid); assert "the pipeline puts it up itself" in c["default_action"]; late = TR.NOW + TR.H(24 * 40); SH.posted_by_hand(late); c, = post_cards(sid)
+    assert c["status"] == "OPEN" and "waits until somebody puts it up" in c["default_action"] and "after this card" not in c["default_action"] and "PRIVATE" in c["text"]; r = row(sid); assert SH.hand_words(r, late) == c["default_action"] and "itself" in SH.hand_words(r, LATER)
+    private(channel, title(sid), at=late); assert SH.posted_by_hand(late + TR.H(1)) == 1; REL.settle(late + TR.H(1)); assert (row(sid)["status"], PUB.yt_read(VID)["privacy"]) == ("POSTED", "public") and PUB.yt_read(VID)["description"] and "yt_upload" not in sent
 
 def test_a_younger_film_behind_it_still_goes(ready, setting):
     sid, _c, _s = ready; old = dict(row(sid), id="SHOLD", made=core.iso(LATER - dt.timedelta(days=40))); core.store().append("Specials", [old]); from whatifs import publicdoor as PD
