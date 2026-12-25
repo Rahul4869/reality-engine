@@ -99,7 +99,29 @@ def test_a_figure_refused_at_its_second_picture_is_refused_itself_and_never_trie
     assert P.refused(st, words(st, "SAD"), no, ["BOSS", "CALM"]) is None and P.again(st, words(st, "SAD"), no, ["BOSS", "CALM"])      # two of him are there: it is the picture
     assert P.refused(st, words(st, "CALM"), "the line was busy", ["BOSS"]) is None and P.refused(st, words(st, "CALM"), [{"say": "six fingers"}], ["BOSS"]) is None
 
+def test_a_colour_of_the_ground_in_the_figure_gets_the_next_best_ground():      # GROK 7
+    st = story(shot("ROOM", [SON])); o = words(st, "SON"); f = [{"kind": "ground_seen", "say": "the blue of the ground lay on SON itself"}]; a = P.again(st, o, f); assert o["ground"] == "blue" and a["ground"] == "magenta" and P._ground_words("magenta") in a["words"] and "#0000FF" not in a["words"] and "pure blue" not in a["words"] and len(a["words"]) <= P.MOST_TEXT
+    assert P.again(st, o, [{"kind": "doubled", "say": "a second man"}])["ground"] == "blue"; red = dict(o, said={"SON": "a red hat and a green coat"}); assert P.again(st, red, f)["ground"] == "blue"      # no other ground is free of it
+
+def test_a_man_made_up_for_the_film_keeps_his_head_when_a_picture_of_him_is_there():      # GROK 6
+    no = sellers.Declined("declined: third-party content providers"); st = story(*(shot("OFFICE", [dict(BOSS, id=i, what="from the belt up, " + w)]) for i, w in (("ONE", "shouting"), ("CALM", "smiling"), ("SAD", "weeping")))); st["figures"][0] = dict(CAST["GRUBB"], id="UNCLE")
+    for b in st["beats"][0]["shots"]: b["stage"]["pieces"][0]["who"] = "UNCLE"
+    a = P.again(st, words(st, "ONE"), no, ["CALM", "SAD"]); assert a["refs"] == ["piece:CALM"] and "bald" in a["words"] and "our own invention" not in a["words"]
+
+def test_what_finds_no_room_in_a_film_is_said_once(monkeypatch):      # GROK 10
+    from whatifs import core
+    told = []; monkeypatch.setattr(core, "log", lambda m, *a, **k: told.append(m)); st = story(*(shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing on step number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}]) for k in range(9))); left = P.paper(st)["left_out"]; P.orders(st)
+    assert left and len(told) == 1 and all(i in told[0] for i in left); P.orders(story(shot("ROOM", [SON]))); assert len(told) == 1
+
+def test_a_piece_is_never_ordered_three_times(monkeypatch, tmp_path):      # GROK 1
+    from whatifs import storypics as SP
+    st = story(shot("ROOM", [SON])); o = words(st, "SON"); ep = "SHTHREE"; SP._count(ep).update(st=st); sent = []
+    def buy(kind, w, e, path, **k): sent.append(w); raise sellers.Declined("pic_google: declined: third-party")
+    monkeypatch.setattr(sellers, "buy", buy); monkeypatch.setattr(sellers, "booked_inr", lambda: None); shop = SP.StandIn(ep, str(tmp_path))
+    assert shop._buy("pic_google", "piece_SON", o["words"], "png", p=5.9) is None and len(sent) == 1; two = P.again(st, o, SP._count(ep)["why"]["png", "piece_SON"]); assert shop._buy("pic_google", "piece_SON~2", two["words"], "png", p=5.9) is None and len(sent) == 2 and P.again(st, two, "declined: x") is None
+
 def test_a_refusal_is_told_apart_from_a_failure():
+    for t in ("Unable to generate the image right now, please try again later", "cannot create: the model is overloaded", "quota policy: rate limit reached"): assert not SK._declines(t), t      # GROK 8: a crowd is no refusal
     assert SK._declines("could not be generated due to interests of third-party content providers") and SK._declines("IMAGE_SAFETY") and not SK._declines("the server is busy, try later") and SK.declined("pic_google: declined: x") and not SK.declined("Google answered 500") and issubclass(sellers.Declined, RuntimeError)
 
 
@@ -180,6 +202,14 @@ def test_a_twin_lies_on_its_first_drawing_and_a_copy_or_a_stranger_is_none(tmp_p
     same = P.cut(_face(tmp_path, "c.png"), dict(t, ids=["C"]), d); assert [f["kind"] for f in P.check(dict(t, ids=["C"]), same)] == ["not_understood"]
     other = P.cut(sheet(tmp_path, "green", [(384, 200, 330, 150, WOOL)], "e.png"), dict(t, ids=["D"]), d); assert [f["kind"] for f in P.check(dict(t, ids=["D"]), other)] == ["not_understood"]
 
+def test_a_twin_that_cannot_be_laid_on_its_first_drawing_is_ordered_once_more(tmp_path, monkeypatch):      # GROK 5
+    a, t = order("figure", ["A"], "green"), order("twin", ["B"], "green", of="A"); d = str(tmp_path / "o"); P.cut(_face(tmp_path, "a.png"), a, d); monkeypatch.setattr(P, "_shift", lambda *x: None); st = story(shot("ROOM", [SON]))
+    f = P.check(t, P.cut(_face(tmp_path, "b.png", 12, 80), t, d)); assert [x["kind"] for x in f] == ["not_understood"] and "same place" in f[0]["say"] and P.again(st, t, f)["second"]      # it would jump when the face changes
+    assert P.check(dict(t, ids=["C"]), P.cut(_face(tmp_path, "c.png", 0, 80), dict(t, ids=["C"]), d)) == []      # it lies there already, dot on dot: nothing to lay
+
+def test_a_piece_that_lies_in_the_part_of_another_is_named(tmp_path):      # GROK 11
+    o = order("sheet", ["A", "B", "C"], "blue"); r = P.cut(sheet(tmp_path, "blue", [(384, 440, 150, 400, SKIN), (384, 1040, 120, 60, SKIN), (384, 1250, 120, 60, SKIN)]), o, str(tmp_path / "o")); f = P.check(o, r); assert [(x["piece"], x["kind"]) for x in f] == [("B", "not_understood")] and "its own part" in f[0]["say"]      # A and B grew together, C fell in two: three things, and B is a bit of C
+
 def test_the_poses_of_one_thing_keep_their_size_to_each_other_and_nothing_is_cut_twice(tmp_path, monkeypatch):
     o = order("sheet", ["UP", "DOWN"], "blue", kin={"DOWN": "UP"}); p = sheet(tmp_path, "blue", [(384, 340, 120, 300, SKIN), (384, 1030, 200, 120, SKIN)]); d = str(tmp_path / "o"); r = P.cut(p, o, d); a, b = (cv2.imread(r[i], -1) for i in o["ids"]); tall = lambda v: np.nonzero(v[:, :, 3].max(1) > 128)[0]
     assert a.shape == b.shape and 0.33 < len(tall(b)) / len(tall(a)) < 0.47 and abs(tall(a)[-1] - tall(b)[-1]) <= 2
@@ -202,16 +232,26 @@ def test_one_look_for_eight_pieces_asks_whose_each_foot_is_and_brings_the_boxes(
     ask, said = _asks({"pieces": [{"n": 1, "belongs": True, "one_body": True, "whole": True, "shows": True, "say": "", "boxes": {"face": b(.2, .0, .8, .3), "nose": b(.4, .1, .6, .2), "mouth": b(.4, .7, .6, .8), "left_hand": b(.8, .5, .9, .6), "right_hand": b(.1, .5, .2, .6)}}, {"n": 2, "belongs": False, "say": "the orange sock is under the other man", "boxes": None}, {"n": 9, "belongs": False, "say": "x"}]})
     boxes, faults = P.look(r, [o], ask); assert len(said) == 1 and P.OWNER in said[0][0] and len(said[0][1]) == 1 and said[0][1][0][0] == "image/jpeg" and [(f["piece"], f["kind"]) for f in faults] == [("B", "wrong_owner")]
     assert boxes["A"]["nose"] == pytest.approx([.4, .1, .2, .1], abs=.01) and "mouth" not in boxes["A"] and boxes["A"]["left_hand"][0] < boxes["A"]["right_hand"][0] and boxes["A"]["left hand"] == boxes["A"]["left_hand"]      # a mouth outside the face is no mouth
-    many = {f"X{k}": r["A"] for k in range(8)}; ask, said = _asks(None); assert P.look(many, [order("figure", [i], "blue") for i in many], ask) == ({}, []) and len(said) == 1
+    many = {f"X{k}": r["A"] for k in range(8)}; ask, said = _asks(None); assert P.look(many, [order("figure", [i], "blue") for i in many], ask) == ({}, []) and len(said) == 2      # one page for eight; no answer: asked once more, never a third time
 
 def test_an_eye_that_cannot_say_what_is_wrong_or_is_out_holds_nothing(tmp_path):
     o = order("figure", ["A"], "blue"); r = P.cut(sheet(tmp_path, "blue", [(384, 700, 200, 400, SKIN)]), o, str(tmp_path / "o"))
     for a in (None, {}, "x", {"pieces": [{"n": 1, "belongs": False, "say": ""}]}, {"pieces": [{"n": 1, "boxes": {"nose": "?"}}]}): assert P.look(r, [o], _asks(a)[0])[1] == []
 
+def test_an_empty_answer_of_the_eye_is_no_yes(tmp_path, monkeypatch):      # GROK 2
+    from whatifs import core
+    told = []; monkeypatch.setattr(core, "log", lambda m, *a, **k: told.append(m)); o = order("sheet", ["A", "B"], "blue"); r = P.cut(sheet(tmp_path, "blue", [(384, 340, 120, 300, SKIN), (384, 1030, 200, 120, SKIN)]), o, str(tmp_path / "o")); yes = dict.fromkeys(("belongs", "one_body", "whole", "shows"), True); bad = {"n": 1, "belongs": False, "say": "a foot of the other man"}
+    for first in (None, {}, "no JSON", {"pieces": []}, {"pieces": [{"n": 1, **yes}]}, {"pieces": [{"n": 1, **yes}, {"n": 2, "belongs": False, "say": ""}]}, {"pieces": [{"n": 1, **yes}, {"n": 2, "belongs": True}]}):
+        half = isinstance(first, dict) and bool(first.get("pieces")); ask, said = _asks(first, {"pieces": [bad] if half else [dict(bad, n=2), {"n": 1, **yes}]}); _b, f = P.look(r, [o], ask); assert len(said) == 2 and [(x["piece"], x["kind"]) for x in f] == [("B", "wrong_owner")] and not told, first      # only what had no answer is asked again
+    ask, said = _asks({"pieces": [{"n": 1, **yes}]}, None); boxes, f = P.look(r, [o], ask); assert len(said) == 2 and "B" not in boxes and "A" in boxes and f == [] and len(told) == 1 and "NOT LOOKED AT: B" in told[0]
+    ask, said = _asks({"pieces": [{"n": 1, **yes}, {"n": 2, **yes}]}); P.look(r, [o], ask); assert len(said) == 1
+
 def test_the_page_of_stills_names_shot_piece_and_second():
     st = {2: {"pieces": [dict(SON), dict(COIN)], "twins": [], "do": [{"who": "COIN", "do": "flies"}]}, 5: {"pieces": [dict(BOSS)], "twins": []}}; im = np.zeros((1920, 1080, 3), np.uint8); stills = {k: [(0.0, im), (1.2, im), (2.4, im)] for k in st}
     ask, said = _asks({"faults": [{"shot": 2, "piece": "the COIN", "kind": "floats", "picture": 3, "say": "the coin hangs beside the hand"}, {"shot": 2, "piece": "a lamp", "kind": "floats", "say": "x"}, {"shot": 7, "piece": "BOSS", "kind": "floats", "say": "x"}, {"shot": 5, "piece": "BOSS", "kind": "ugly", "say": "x"}, {"shot": 5, "piece": "BOSS", "kind": "missing", "say": ""}]})
     assert P.look_page(stills, st, ask) == [{"shot": 2, "piece": "COIN", "kind": "floats", "second": 2.4, "say": "the coin hangs beside the hand"}] and len(said) == 1 and P.OWNER in said[0][0] and "it flies" in said[0][0] and P.look_page(stills, st, _asks(None)[0]) == []
+    f = {"faults": [{"shot": 2, "piece": "COIN", "kind": "floats", "say": "it hangs"}]}
+    for empty in (None, {}, "x", {"faults": None}): ask, said = _asks(empty, f); assert [x["piece"] for x in P.look_page(stills, st, ask)] == ["COIN"] and len(said) == 2      # an empty answer is no yes (GROK 2)
     ask, said = _asks({"faults": []}); P.look_page({k: stills[2] for k in range(1, 6)}, {k: st[2] for k in range(1, 6)}, ask); assert len(said) == 2
 
 
@@ -225,6 +265,8 @@ def test_nobody_floats_and_who_has_no_feet_stands_at_the_lower_edge(tmp_path):
     assert a["y"] == pytest.approx(.88) and b["on"] == "lower edge" and b["y"] == P.UNDER and st["pieces"][0]["y"] == .5 and s["placed"]
     c = P.place({"pieces": [dict(BOSS, on="floor", what="roaring", x=.7, y=.8)]}, {"BOSS": _body(tmp_path, "CUT", 500, 600, cut=True)}, {}, "g.png", FLOOR); assert c["pieces"][0]["on"] == "lower edge" and json.dumps(c)      # cut straight at the belt, with ground left under it: he hung over the floor
     assert P.place(st, f, {}, "g.png", lambda *a: None)["pieces"][0]["y"] == P.FLOOR and P.place(st, f, {}, "g.png", lambda *a: 1 / 0)["pieces"][0]["y"] == P.FLOOR
+    asked = []; late = lambda g, what: asked.append(what) or (FLOOR(g, what) if len(asked) > 1 else None); assert P.place(st, f, {}, "g.png", late)["pieces"][0]["y"] == a["y"] and len(set(asked)) == 2      # GROK 12: asked once more in other words ...
+    assert any("NOT MEASURED" in n for n in P.place(st, f, {}, "g.png", lambda *a: None)["placed"]) and not any("NOT MEASURED" in n for n in s["placed"])      # ... then it is said
     assert P.place({"pieces": [dict(SON, x=.3, y=.93)]}, f, {}, "g.png", FLOOR)["pieces"][0]["y"] == .93      # where the paper is right it stays
 
 def test_a_drawing_is_never_stretched_past_its_dots(tmp_path):

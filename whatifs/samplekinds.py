@@ -170,7 +170,8 @@ def _fal(model, args, http):
 
 DECLINES = ("third party", "third-party", "content provider", "copyright", "intellectual property", "trademark", "recitation", "prohibited", "safety", "blocklist", "policy", "policies", "spii",
             *(f"{no} {do}" for no in ("can't", "cannot", "can not", "unable to", "not able to", "won't") for do in ("generate", "create", "draw", "make", "help", "fulfil")))
-def _declines(said): return any(w in str(said).lower() for w in DECLINES)
+LATER = ("try again later", "overloaded", "temporarily", "high demand", "rate limit", "quota", "too many requests", "currently unavailable")      # a crowd in the words of a refusal: the same order may be drawn in an hour
+def _declines(said): t = str(said).lower(); return any(w in t for w in DECLINES) and not any(w in t for w in LATER)
 
 def _says(j):
     """What a reply without a file says instead: its errors, its status and its words, short. The seller's page names status and errors[] {code, message} and shows no blocked picture (read 25 Dec 2026), so its plain words are read too."""

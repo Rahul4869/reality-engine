@@ -427,7 +427,7 @@ class StandIn:
         try:
             try: go(words, refs)
             except SL.Declined as e:      # not a failure: the same order would be declined again, another one may be drawn. Once, and only where the refusal cost nothing
-                if ext != "png" or SL.booked_inr() is not None: raise
+                if ext != "png" or str(key).startswith("piece_") or SL.booked_inr() is not None: raise      # a loose piece has its one second order from storypiece.again: two in all, not three
                 log(f"Short {self.ep}: the maker declined the picture of {key} ({scrub(e)[:120]}): ordered once more without the sheet, in plainer words", "WARN", self.ep); go(unlike(words, _count(self.ep)["st"]), ())
         except Exception as e:
             with _LOCK:
