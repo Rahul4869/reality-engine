@@ -2,7 +2,7 @@
 # Cell STORY_ON. FALSE: nothing here is asked and every older Short is made exactly as before. TRUE: every new Short is a story. A story is a KIND of form D (its
 # script carries the key "story"), so the money doors, the assembly, the film judge's proof and the publishing of form D are used as they stand.
 from __future__ import annotations
-import json, os, re, time, zlib
+import hashlib, json, os, re, time, zlib
 
 from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
@@ -625,22 +625,28 @@ def cast():
 def rows(kind="story"): return [r for r in store().rows(TAB) if str(r.get("kind") or "") == kind]
 
 def paper_of(kind, id_):
-    """A paper the desk laid by hand into this tab, or None: rows of that kind and id, each with one part of the text in the column json and in the column note "part 2 of 4, 158231 characters in all" (a cell holds 50,000). This repository is public
+    """A paper the desk laid by hand into this tab, or None: rows of that kind and id, each with one part of the text in the column json and in the column note "part 2 of 4, 158231 characters in all, sum 0123456789ab" (paper_rows writes them; a cell holds 50,000). This repository is public
     and the pipeline's Drive key opens only what it made itself: a script that is not out yet lies in his own Sheet. Not whole = ValueError, which says what is wrong and never a word of the text. A kind of its own: no story of the shelf, none told."""
     got = {}; said = set()
     for r in rows(kind):
         if str(r.get("id") or "").strip() != id_: continue
-        m = re.fullmatch(r"\s*part (\d+) of (\d+), (\d+) characters in all\s*", str(r.get("note") or ""))
-        if not m: raise ValueError(f"a row of {id_} does not say which part it is (part 1 of 4, 158231 characters in all)")
+        m = re.fullmatch(r"\s*part (\d+) of (\d+), (\d+) characters in all, sum ([0-9a-f]{12})\s*", str(r.get("note") or ""))
+        if not m: raise ValueError(f"a row of {id_} does not say which part it is (part 1 of 4, 158231 characters in all, sum ...)")
         if int(m[1]) in got: raise ValueError(f"part {m[1]} of {id_} stands there twice")
-        got[int(m[1])] = str(r.get("json") or ""); said.add((int(m[2]), int(m[3])))
+        got[int(m[1])] = str(r.get("json") or ""); said.add((int(m[2]), int(m[3]), m[4]))
     if not got: return None
     if len(said) != 1: raise ValueError(f"the parts of {id_} do not belong together")
-    n, size = said.pop(); gone = [str(k) for k in range(1, n + 1) if k not in got]
+    n, size, sum_ = said.pop(); gone = [str(k) for k in range(1, n + 1) if k not in got]
     if gone: raise ValueError(f"part {', '.join(gone)} of {n} is missing")
     text = "".join(got[k] for k in range(1, n + 1))
     if len(text) != size: raise ValueError(f"the text of {id_} has {len(text)} characters and should have {size}")
+    if _sum(text) != sum_: raise ValueError(f"the text of {id_} is not letter for letter the one that was laid there")
     return json.loads(text)
+
+def _sum(text): return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+def paper_rows(kind, id_, text, most=45000):
+    """The rows of tab Stories that hold this text, for the desk to lay there (paper_of reads them)."""
+    n = -(-len(text) // most); return [{"kind": kind, "id": id_, "note": f"part {i + 1} of {n}, {len(text)} characters in all, sum {_sum(text)}", "json": text[i * most:(i + 1) * most]} for i in range(n)]
 
 def past(ahead=False):
     """The last PAST_N stories that were told, newest last: {id, title, well, power, text}; ahead = with those that are written and wait for their turn, in that turn: the first list's, then the shelf's."""
