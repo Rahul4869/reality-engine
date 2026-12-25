@@ -166,3 +166,55 @@ def test_a_paper_whose_spoken_words_changed_after_its_voices_is_not_taken(one, s
 def test_a_named_shot_without_a_picture_of_its_own_is_said_and_never_starts_the_rest(one, steps, capsys):
     one("LONG_ALONE", "the-photo 3000 look 1,3"); job(); assert "shot 3 has no picture of its own" in capsys.readouterr().out; steps.clear()
     one("LONG_ALONE", "the-photo 3000 look 3 anew 1"); r = job(); assert "the desk looks" in r["waits"] and steps == [("pic_google_wide", 1)]
+
+# ------------------------------------------------------------------ the fault hunt of 25 Dec 2026: its money, its one upload, its row
+def _whole(): return next(p for p in SPL.sets() if p.get("alone"))
+
+def test_what_the_free_machine_does_not_bring_is_bought_only_inside_the_films_own_sum(monkeypatch):
+    """The start counts a share of the pictures as free; when they are bought after all, the film's most still holds: less what is spent, less the looks and the judge that are to come."""
+    import os
+    with open(os.path.join(SPL.DOOR, "set-one.json"), encoding="utf-8") as f: p = SPL.read(json.load(f))
+    ep = "SFCAP"; p["film"]["most"] = 100.0; fs = p["film"]["script"]; by = [SF.WideStandIn(ep, ".")]; monkeypatch.setattr(SF, "price", lambda *a, **k: {"inr": 40.0, "lines": {"pictures": 10.0, "clips": 0.0, "looks at them": 20.0, "judge": 10.0}})
+    core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": ep, "item": "image", "inr": 50}]); PICS._count(ep)["spent"] = -9.0      # a sheet that nobody billed
+    SF.counted(p, ep, by, SPL.drawn(fs), SPL.clips(fs), 500.0); c = PICS._count(ep); assert c["most"] == pytest.approx(20.0) and c["spent"] == 0.0
+
+def test_a_film_whose_sum_ends_half_way_waits_for_money_and_is_not_given_up(one, made, steps, monkeypatch):
+    real = SF.counted
+    def tight(p, ep, by, *a): real(p, ep, by, *a); PICS._count(ep)["most"] = 2 * by[-1]._price(by[-1].PICTURE)
+    monkeypatch.setattr(SF, "counted", tight); r = job(); assert r.get("waits", "").startswith("money"), r; assert SPL.alone() and any("waits for money" in x for x in made)
+    n = len([1 for kind, _ in steps if kind == "pic_google_wide"]); had = {k for what in SF._rows(SPL.alone()) if what.startswith("pictures") for k in [what]}; assert n >= 2 and had
+    monkeypatch.setattr(SF, "counted", real); PICS._FILM.clear(); r = SF.run(NOW + dt.timedelta(days=2)); assert r["ok"], r
+
+def test_an_order_whose_job_died_counts_as_spent_on_its_film():
+    o = lambda cid, ep, item, state, inr: {"cid": cid, "ts": core.iso(NOW), "episode_id": ep, "item": item, "provider": "x", "inr": inr, "number": "", "state": state, "job": "1"}
+    core.store().append("Orders_Out", [o("a", "SF1", "clip", "out", 20.5), o("b", "SF1", "a film", "out", 900), o("c", "SF1", "image", "back", 5), o("d", "SF2", "image", "out", 7)]); core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "SF1", "item": "image", "inr": 4}])
+    assert SF._spent("SF1") == pytest.approx(24.5)
+
+def test_an_upload_whose_job_died_is_held_and_told_and_never_sent_again(one, made, monkeypatch):
+    assert SF.run(NOW)["ok"]; seen = []; real = PUB.yt_upload
+    def dies(*a, **k): seen.append(row()["status"]); raise KeyboardInterrupt
+    monkeypatch.setattr(PUB, "yt_upload", dies)
+    with pytest.raises(KeyboardInterrupt): SF.run(NOW)
+    assert seen == ["SENDING"]; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: seen.append("again") or real(*a, **k)); made.clear()
+    assert SF.due(NOW) == "up" and not SF.run(NOW)["ok"] and seen == ["SENDING"] and row()["status"] == "HELD" and len(made) == 1 and "never be there twice" in made[0] and SF.due(NOW) == ""
+
+def test_a_full_quota_leaves_it_to_the_next_start(one, monkeypatch):
+    from whatifs import drift as DR
+    was = SF.run(NOW)["status"]; real = PUB.yt_upload; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: (_ for _ in ()).throw(DR.QuotaHeld("full"))); SF.run(NOW); assert row()["status"] == was and SF.due(NOW) == "up"
+    monkeypatch.setattr(PUB, "yt_upload", real); assert SF.run(NOW)["ok"] and row()["yt_id"]
+
+def test_words_that_could_not_be_kept_never_leave_the_film_without_its_paper(one, monkeypatch):
+    real = SF._store; monkeypatch.setattr(SF, "_store", lambda p, what, *a, **k: (_ for _ in ()).throw(OSError("full")) if what == "words" else real(p, what, *a, **k))
+    r = SF.run(NOW); assert r["ok"] and _whole()["over"] == r["id"]; assert SF.run(NOW)["ok"] and row()["yt_id"] and "on YouTube" in row()["checks"]
+
+def test_a_film_whose_paper_was_not_closed_still_goes_up_once(one, monkeypatch):
+    real = SPL.end; monkeypatch.setattr(SPL, "end", lambda *a, **k: (_ for _ in ()).throw(OSError("the Sheet is away"))); assert not SF.run(NOW)["ok"] and row() and not _whole()["over"]
+    monkeypatch.setattr(SPL, "end", real); assert SF.run(NOW)["ok"] and row()["yt_id"] and _whole()["over"] == row()["id"] and SF.due(NOW) == ""
+
+def test_the_films_row_names_what_fell_back(one, monkeypatch):
+    """The desk looks at the film with this list in its hand."""
+    from whatifs import art as ART, storylarge as LARGE, storyshort as ST
+    xs = ST.shots(SPL.alone()["film"]["script"]); must = {1} | {i for i, x in enumerate(xs, 1) if x["hero"]} | {j for i, x in enumerate(xs, 1) if x["clip"] or x["back"] for j in (i, x.get("same"))}; k = next(k for k in SPL.drawn(SPL.alone()["film"]["script"]) if k not in must)
+    monkeypatch.setattr(PICS, "look", lambda f, fs, n, *a, **q: {"faults": [("arm", "a third arm")] if n == k else [], "appeal": 5.0, "draw": ""}); monkeypatch.setattr(LARGE, "on", lambda: True); monkeypatch.setattr(LARGE, "larger", lambda *a: (_ for _ in ()).throw(RuntimeError("no room")))
+    monkeypatch.setattr(ART, "compose_thumbnail", lambda *a, **q: (_ for _ in ()).throw(RuntimeError("no font"))); r = SF.run(NOW); assert r["ok"], r
+    said = r["checks"].split(" | ")[1]; assert f"another shot's picture: {k}" in said and "not enlarged: 1" in said and "no thumbnail" in said and r["checks"].startswith("not proven")
