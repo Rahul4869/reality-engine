@@ -637,7 +637,10 @@ def trial_starts(own=0.0):
     return trial_left_inr(making=True)
 
 def _film_of(r): return str(r.get("episode_id")).split("|")[0]      # a Short's voice is booked as "<its id>|short"
-def _paid_for(ids): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids) if ids else 0.0
+def _paid_for(ids):
+    from whatifs import outbook as OB
+    rows = [r for r in store().rows("Cost_Log") if r.get("basis") != "summary" and _film_of(r) in ids] if ids else []
+    return sum(float(r.get("inr") or 0) for r in rows) + (OB.unbooked_inr(ids, {r.get("cid") for r in rows}) if ids else 0.0)
 
 def _film_tap(inr, *_a):
     with _FILM_LOCK:

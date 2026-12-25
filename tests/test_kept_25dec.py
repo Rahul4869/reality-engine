@@ -157,6 +157,22 @@ def test_a_film_whose_first_try_was_lost_goes_on_when_what_is_missing_fits_once(
     r, begun = told(430, 1); need, have = (int(x) for x in re.search(r"about Rs (\d+) .* leaves Rs (-?\d+)", str(r)).groups()) if "leaves" in str(r) else pytest.fail(str(r)); assert not begun
     r, begun = told(430 - (need - have) + 8, 2); assert begun, r
 
+def test_what_a_dead_try_still_has_out_counts_into_the_ceiling_of_its_film(shop, setting):
+    """Its film is taken up again 90 minutes later; the tick that books its orders may come after that."""
+    setting("STORY_FILM_MAX_INR", "450"); TO.elsewhere(20.0, "SHOLD", hours=2); TO.elsewhere(20.0, "SHOLD", hours=2, number="https://x/1"); TO.elsewhere(20.0, "SHELSE", hours=2); OB.write(20.0, OB.FILM, "", "SHOLD"); OB.write(20.0, "hero_clip", "fal", "SHOLD")
+    core.store().append(OB.TAB, [{"cid": "h1", "ts": core.iso(), "episode_id": "SHOLD", "item": "hero_clip", "provider": "fal", "inr": 20.0, "number": "", "state": "held"}, {"cid": "p1", "ts": core.iso(), "episode_id": "SHOLD", "item": "hero_clip", "provider": "fal", "inr": 20.0, "number": "", "state": "out"}])
+    core.store().append("Cost_Log", [{"cid": "p1", "ts": core.iso(), "episode_id": "SHOLD", "item": "hero_clip", "provider": "fal", "inr": 18.0}]); G.film_starts({"SHNEW"}); G.film_starts({"SHOLD"})
+    try: assert G.film_past() == pytest.approx(20 + 20 + 18)      # not the film's own hold, not this job's order, not one that never left, and the charged one once
+    finally: G.film_over()
+
+def test_a_film_that_is_mended_after_the_judge_counts_the_tries_before_it(quick, setting, monkeypatch):
+    from whatifs import ladder as LAD, remake as RMK
+    setting("STORY_FILM_MAX_INR", "450"); name = _own(ep="SHOLD", status="FAILED (x)"); assert _own(ep="SHDONE", status="AWAITING_APPROVAL", made=core.iso(TR.NOW)) == name; past = []
+    core.store().append("Cost_Log", [{"ts": core.iso(TR.NOW), "episode_id": e, "inr": n, "item": "hero_clip", "provider": "fal", "basis": "x"} for e, n in (("SHOLD", 200), ("SHDONE", 150), ("SHELSE", 90))])
+    monkeypatch.setattr(RMK, "on", lambda: True); monkeypatch.setattr(LAD, "row", lambda ep: {"footage": "drive:x"}); monkeypatch.setattr(SH, "on_youtube", lambda r: False); monkeypatch.setattr(STR, "_archived", lambda *a: (past.append(G.film_past()), (_ for _ in ()).throw(ValueError("enough")))[1])
+    with pytest.raises(ValueError): STR.again("SHDONE", "look_ok is a no")
+    assert past == [350]
+
 # ------------------------------------------------------------------ 4. an order that never left takes no money from the month
 def _old(): [core.store().update(OB.TAB, "cid", r["cid"], {"ts": core.iso(core.now_utc() - H(2))}) for r in core.store().rows(OB.TAB)]
 
@@ -177,6 +193,23 @@ def test_an_order_that_may_have_left_is_booked(shop, monkeypatch, tmp_path, mark
     shop["net"].answer = dies
     with pytest.raises(KeyboardInterrupt): TO.clip(tmp_path)
     shop["net"].answer = real; OB.forget(); _old(); assert OB.settle() == 1 and [float(r["inr"]) for r in TO.K.cost_rows("fal")] == [TO.DEAR()]
+
+@pytest.mark.parametrize("fails, says", [(0, "out"), (1, "out"), (2, "held")], ids=["written at once", "a blip", "the Sheet is away"])
+def test_an_order_whose_leaving_could_not_be_written_is_not_called_never_sent(shop, monkeypatch, tmp_path, fails, says):
+    """One picture of Google has no number: a blip of the Sheet at the moment it left, a job killed while it was drawn, and settle took money that was spent for money that was not."""
+    TO.cap(monkeypatch, 9000); real, left, waits = core.store().update_many, [fails], []; monkeypatch.setattr(OB.time, "sleep", waits.append)
+    def blip(*a):
+        if left[0]: left[0] -= 1; raise ConnectionError("the Sheet hung up")
+        return real(*a)
+    monkeypatch.setattr(core.store(), "update_many", blip); cid = OB.write(20.0, "hero_picture", "google", "SHOO1", OB.HELD); OB.now_is(cid, True); OB.sent(); state = lambda c: next(r["state"] for r in core.store().rows(OB.TAB) if r["cid"] == c)
+    assert state(cid) == says and len(waits) == min(fails, 1)
+    if says == "held": other = OB.write(20.0, "hero_picture", "google", "SHOO1", OB.HELD); OB.now_is(other, True); OB.sent(); assert state(cid) == state(other) == "out"      # the next writing of the book takes it along
+    OB.now_is(""); OB.forget(); _old(); assert OB.settle() >= 1 and state(cid) == "booked"
+
+def test_a_late_mark_never_opens_an_order_that_was_answered(shop, monkeypatch):
+    real = core.store().update_many; monkeypatch.setattr(OB.time, "sleep", lambda s: None); monkeypatch.setattr(core.store(), "update_many", lambda *a: (_ for _ in ()).throw(ConnectionError("away")))
+    cid = OB.write(20.0, "hero_picture", "google", "SHOO1", OB.HELD); OB.now_is(cid, True); OB.sent(); OB.now_is(""); OB.back(cid); monkeypatch.setattr(core.store(), "update_many", real); OB.close()
+    other = OB.write(20.0, "hero_picture", "google", "SHOO1", OB.HELD); OB.now_is(other, True); OB.sent(); OB.now_is(""); assert [r["state"] for r in core.store().rows(OB.TAB)] == ["back", "out"]
 
 def test_an_order_whose_charge_is_on_the_books_is_not_booked_again_when_its_job_dies(shop, monkeypatch, tmp_path):
     """A life of 25 Dec 2026: Rs 127 billed, Rs 167 written - the last answered orders stood open until the next charge was written."""

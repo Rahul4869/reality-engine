@@ -9,14 +9,15 @@ TAB = "Orders_Out"
 FROM_INR = 4.0       # an order that can cost less is not written down: what a dying machine can hide of it is less than the writing is worth
 NEAR_INR = 1500.0    # below this the month is nearly empty: what other jobs hold is read, and read again after our own row stands
 FILM = "a film"      # the item of a film that is being made; every other item is one order
+BLIP_S = 5.0         # the wait before the Sheet is asked once more to write that an order leaves
 FILM_H, DEAD_H = 6.5, 1.0      # no job lives longer than six hours; no order is waited for longer than half an hour
 
-_mine, _done, _now, _lock = set(), [], threading.local(), threading.Lock()
+_mine, _done, _late, _now, _lock = set(), [], set(), threading.local(), threading.Lock()
 _seen = {"inr": 0.0, "at": 0.0}
 
 def forget():
     """A new job begins (the tests' word for another machine)."""
-    _mine.clear(); _done.clear(); _seen.update(inr=0.0, at=0.0); _now.cid = None
+    _mine.clear(); _done.clear(); _late.clear(); _seen.update(inr=0.0, at=0.0); _now.cid = None
 
 HELD = "held"        # the state of an order that is written down and has not left yet; "out" = it may have left
 def _open():
@@ -52,8 +53,17 @@ def sent():
     """The order of this thread leaves now: from here on its job may die and it is booked (settle). When this could not be written, the number it gets says the same."""
     if not getattr(_now, "cid", None) or not getattr(_now, "held", False): return
     _now.held = False
-    try: store().update_many(TAB, "cid", {_now.cid: {"state": "out"}})
-    except Exception as e: log(f"it was not written down that an order leaves: {scrub(e)[:120]}", "WARN")
+    for last in (False, True):      # a Google picture has no number: when neither try is written, the next writing of the book takes the mark along (_tell)
+        try: _tell({_now.cid: {"state": "out"}}); return
+        except Exception as e: why = scrub(e)[:120]
+        if not last: time.sleep(BLIP_S)
+    with _lock: _late.add(_now.cid)
+    log(f"it was not written down that an order leaves: {why}", "WARN")
+def _tell(changes):
+    """One writing of the book, with the marks that an earlier one could not write."""
+    with _lock: late = {c: {"state": "out"} for c in _late}
+    store().update_many(TAB, "cid", {c: {**late.get(c, {}), **changes.get(c, {})} for c in {**late, **changes}})
+    with _lock: _late.difference_update(late)
 def mine():
     """The id of this thread's order: its charge stands in the ledger under it, so that settle knows it is paid. "" = it was not written down."""
     return getattr(_now, "cid", None) or ""
@@ -70,7 +80,7 @@ def number(url):
     cid = getattr(_now, "cid", None)
     if not cid or not isinstance(url, str): return
     if (what := getattr(_now, "what", None)) and (what := what()): url += "#" + what
-    try: store().update_many(TAB, "cid", {cid: {"number": url}})
+    try: _tell({cid: {"number": url}})
     except Exception as e: log(f"an order's number was not written down: {scrub(e)[:120]}", "WARN")
 
 def back(cid, state="back"):
@@ -82,7 +92,7 @@ def close():
     """core.flush_costs calls this when the cost rows stand."""
     with _lock: todo = list(_done); _done.clear()
     if not todo: return
-    try: store().update_many(TAB, "cid", {c: {"state": s} for c, s in todo})
+    try: _tell({c: {"state": s} for c, s in todo})
     except Exception as e:
         print("the orders' book was not closed:", scrub(e))
         with _lock: _done[:0] = todo
@@ -114,6 +124,10 @@ def brought(url):
         ask = lambda u: requests.get(u, headers=MD.FH(), timeout=60).json()
         return SK._fetch(ask(url.rsplit("/status", 1)[0])["video"]["url"], requests) or b"" if url.startswith(MD.FAL) and ask(url).get("status") == "COMPLETED" else b""
     except Exception as e: log(f"a clip that was paid by a dead job could not be fetched: {scrub(e)[:120]}", "WARN"); return b""
+
+def unbooked_inr(films, booked):
+    """What the orders of these films' dead jobs may have cost and settle has not booked yet; booked = the ids of the orders whose charge stands."""
+    return sum(_inr(r) for r in _open() if r.get("item") != FILM and str(r.get("episode_id")).split("|")[0] in films and r.get("cid") not in _mine and r.get("cid") not in booked and (r.get("state") != HELD or str(r.get("number") or "")))
 
 def settle(now=None):
     """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed or it never left; a dead job's film holds nothing any more. Returns how many rows were closed."""
