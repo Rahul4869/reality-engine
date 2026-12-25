@@ -46,12 +46,12 @@
  "own_question": "What would be your one orange sock?",
  "openings": [
   {
-   "say": "You're invisible. Clothes and all. Except one sock.",
+   "say": "You're invisible. Clothes and all. Except one sock you missed.",
    "screen": "",
    "picture": "The morning bus seen along the seats: a window seat that looks empty, a thick ORANGE sock on the floor before it, a yellow butterfly sitting on nothing at shoulder height. Large beside it the young woman, sketchbook on her knees, has just sat down, eyes on the butterfly."
   },
   {
-   "say": "You're invisible. Clothes and all. Except one sock.",
+   "say": "You're invisible. Clothes and all. Except one sock you missed.",
    "screen": "",
    "picture": "Seen from the floor of the morning bus: very large and near in the middle one thick bright ORANGE knitted sock stands before an empty window seat as if a foot were in it. High beside it a yellow butterfly sits on nothing, and the young woman with her sketchbook looks at it. Nobody else is there."
   }
@@ -117,18 +117,18 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "You're invisible. Clothes and all. Except one sock."
+     "say": "You're invisible. Clothes and all. Except one sock you missed."
     },
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "You never dared say hello to her.",
+     "say": "You never said hello to her.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.7,
+     "seconds": 2.9,
      "start": "The morning bus seen along the seats: a window seat that looks empty, a thick ORANGE sock on the floor before it, a yellow butterfly sitting on nothing at shoulder height. Large beside it the young woman, sketchbook on her knees, has just sat down, eyes on the butterfly.",
      "end": "She sits close beside the empty seat, the sock has drawn back under it and the butterfly's wings are spread.",
      "act": "Because she sits down beside him, the sock pulls back shyly under the seat and the butterfly fans its wings.",
@@ -139,7 +139,7 @@
      ]
     },
     {
-     "seconds": 2.7,
+     "seconds": 2.5,
      "start": "Closer on the young woman's face and the yellow butterfly that sits on nothing beside her.",
      "end": "A big round shadow has fallen over the empty seat, the butterfly has fled and the young woman looks up.",
      "act": "Unseen, he crosses his legs to look at ease, so the ORANGE sock lifts and swings; then a big shadow falls over his seat and the butterfly flies off.",
@@ -608,7 +608,7 @@
      "say": "Nice sock."
     },
     {
-     "who": "NARRATOR",
+     "who": "YOU",
      "tone": "surprised",
      "say": "What sock? ...Oh. Oh no.",
      "shot": 2

@@ -500,8 +500,8 @@
     {
      "seconds": 2.2,
      "start": "Closer: the father's face and his two big hands, one in the cloth, one round the table's edge, knuckles white.",
-     "end": "His eyes look straight at us, both hands hold on to the table, and under him the chair stands a finger above the floor.",
-     "act": "He says it and looks straight at us; at that word something pulls him up, so the chair under him leaves the floor by a finger and he holds on to the table with all his strength.",
+     "end": "His eyes look straight at us, both hands hold on with all their strength, and his chair stands flat on the floor.",
+     "act": "He says it and looks straight at us, and his two hands close harder on the cloth and on the table's edge.",
      "camera": "close, from the side",
      "hero": false,
      "figures": [
@@ -532,14 +532,9 @@
       "at": 1.6
      },
      {
-      "what": "chair_creak",
-      "shot": 2,
-      "at": 0.9
-     },
-     {
       "what": "cup_rattle",
       "shot": 2,
-      "at": 1.4
+      "at": 1.2
      }
     ]
    },
@@ -620,11 +615,6 @@
    ],
    "lines": [
     {
-     "who": "NARRATOR",
-     "tone": "surprised",
-     "say": "He was holding on to the table."
-    },
-    {
      "who": "YOU",
      "tone": "soft",
      "say": "I don't miss you either.",
@@ -633,7 +623,7 @@
    ],
    "shots": [
     {
-     "seconds": 3.2,
+     "seconds": 2.4,
      "start": "Seen from the floor, looking up: the long dining table with its white cloth hangs in the air and one end has broken through the white ceiling, stars in the hole. Large at its near end the father hangs on to the table's edge with both hands, grey beard up, eyes wide, his two blue checked slippers kicking in the air. From the chain of the lamp hangs, very small, an ORANGE sock. Below, small, the young man on his chair, mouth open, looks up at him.",
      "end": "The table has gone up another step with the father on it, and bowls and spoons slide off the white cloth.",
      "act": "His No was the biggest lie of all, so the father goes up with the whole table he was holding on to; his slippers kick, plaster and spoons rain down.",

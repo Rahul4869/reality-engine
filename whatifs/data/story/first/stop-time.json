@@ -561,7 +561,7 @@
     },
     {
      "seconds": 3.0,
-     "start": "The grassy river bank beside the stone bridge, seen from the side: behind, the yellow bus hangs nose-down over the green river, its back door open, its windows empty. Large in front the young man in his MOSS-GREEN cardigan, cheeks blown round, one drop of sweat on his brow, has one foot on the bus's step and the other in the air towards the grass; under one arm he carries the little sister Lily, stiff as a surfboard, her arms stretched out. Small on the grass sit four stiff children, and an ORANGE sock lies on the bus's step.",
+     "start": "The grassy river bank beside the stone bridge, seen from the side: behind, the yellow bus hangs nose-down over the green river, its back door open, its windows empty. Large in front the young man in his MOSS-GREEN cardigan, cheeks blown round, one drop of sweat on his brow, has his brown shoe on the bus's step and the thick ORANGE sock of his other foot in the air towards the grass; under one arm he carries the little sister Lily, stiff as a surfboard, her arms stretched out. Small on the grass sit four stiff children. Very small, far off on the white rail of the bridge, hangs one more ORANGE sock.",
      "end": "The bus has dropped a step behind him, the gap under his foot is wide, and his cheeks are round again.",
      "act": "In the middle of the step he has to breathe out, so his cheeks go flat and the bus behind him drops a step with a jolt; he gulps the air back in at once, and everything hangs still again while he stretches his foot towards the grass.",
      "camera": "from the side, whole figure",
@@ -730,11 +730,6 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "warm",
-     "say": "Here they come. All of them."
-    },
-    {
-     "who": "NARRATOR",
      "tone": "soft",
      "say": "You breathe in. Just to keep it.",
      "shot": 2
@@ -742,10 +737,10 @@
    ],
    "shots": [
     {
-     "seconds": 2.2,
+     "seconds": 1.6,
      "start": "The young man sits in the grass; from all sides Lily, Biscuit, the cream-covered painter and two children run at him with their arms wide.",
      "end": "They are two steps from him, arms wide, and his face is turned up to them.",
-     "act": "They have heard who saved them, so they all run at him with arms wide while he sits in the grass, hands beside him.",
+     "act": "Lily has told them who it was, so they all run at him with arms wide while he sits in the grass, hands beside him.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
@@ -922,6 +917,6 @@
  },
  "other_sock": {
   "shot": 10,
-  "where": "on the step of the bus"
+  "where": "far off on the white rail of the bridge"
  }
 }
