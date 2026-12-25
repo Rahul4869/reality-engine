@@ -8,7 +8,7 @@
 from __future__ import annotations
 import re, threading, zlib
 from whatifs.core import log, scrub
-from whatifs import storyshort as ST
+from whatifs import storyclear as CLEAR, storyshort as ST
 
 FREE = (0.10, 0.12, 0.82, 0.78)      # left, top, right, bottom: the part of the picture the app lays nothing over, in parts of it
 STANDS_OUT, OF_EDGE = 20, 0.6        # so many of 255 between the thing and what is right behind it, along so much of its edge (24 Dec 2026: all 23 of our own pictures that were measured pass, the lowest 0.78, so it names only a picture in which nothing stands out)
@@ -71,7 +71,7 @@ def said(st, k, old=False):
     more.append(ONE)
     if not cover:
         if GOES.search(act) and not NEAR.search(x["camera"]): more.append("A quarter of the picture lies open on the side the movement goes to.")
-        more.append("Nothing that matters lies in the lowest fifth or at the right edge.")
+        more.append(f"What this scene is about{f', {thing},' if (thing := CLEAR.word(x)) else ''} lies whole between a tenth and four fifths of the height; nothing that matters lies in the lowest fifth or at the right edge.")
         if room and not NEAR.search(x["camera"]): more.append("Three depths, the nearest one soft.")
     return first, more
 

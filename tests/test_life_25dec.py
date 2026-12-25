@@ -81,7 +81,7 @@ def desk(monkeypatch, tmp_path):
     st = copy.deepcopy(first()); xs = ST.shots(st)
     for x in xs: x.update(move="", figures=["YOU"], seconds=3.0, act="", end="", take="picture", start="A room."); x.pop("layers", None); x.pop("effect", None); x.pop("stage", None)
     pl = _plan(st); n = len(xs); v = {str(k): (0.0, 100.0) for k in range(1, n + 1)}; steps = {"breath": 25.0, "push": 0.0, "air": 60.0}; did = []; had = {}; held = {}; pl["was held"] = held
-    def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="", hold=None):
+    def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="", hold=None, up=0.0):
         held[int(clip)] = (hold, list(starts)); now = {"breath": "place" in (life or {}), "push": len(keys) > 1, "air": air}; new = [h for h, w in now.items() if w and not had.get(clip, {}).get(h)]; had[clip] = now; did.extend((h, int(clip), air) for h in new); a, b = v[clip]
         v[out] = (0.0 if now["push"] else a, max(0.0, b - sum(steps[h] for h, w in now.items() if w))); return out
     monkeypatch.setattr(FJ, "still_time", lambda p, o=(): v[p][0]); monkeypatch.setattr(CAM, "stands", lambda p, o=(): v[p][1]); monkeypatch.setattr(CAM, "travels", lambda c: 0.0); monkeypatch.setattr(CAM, "_faces", lambda *a: [])

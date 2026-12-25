@@ -149,11 +149,11 @@ def before(clip, wd, name):
         whole, T = _picture(clip, ways); pic = os.path.join(wd, f"{name}.png"); cv2.imwrite(pic, whole); _DONE[key] = {"who": MASK.whole(cv2.imread(MASK.masked(pic, os.path.join(wd, f"{name}_mask.png")), 0).astype(np.float32) / 255), "way": smooth, "in": T}
     return _DONE[key]
 
-def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="", hold=None):
+def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="", hold=None, up=0.0):
     """The clip once more, as long as it was, with all of it in ONE writing, for each costs it a little of its light: who stands in it (`life`) breathes, sways a little on its foot and starts at the seconds `starts` of the shot; over it the camera
-    (storycam's keys and blows) and the air of the scene (storyfx). Dust lies behind them, snow and rain before them. life = what loosened() gives, or before() when nobody is loose. hold = the second of the shot from which they hold their breath: the silence before a punch."""
+    (storycam's keys and blows) and the air of the scene (storyfx). Dust lies behind them, snow and rain before them. life = what loosened() gives, or before() when nobody is loose. hold = the second of the shot from which they hold their breath: the silence before a punch. up = how far it is lifted out of the app's own text (storyclear)."""
     import cv2, numpy as np
-    from whatifs import storycam as CAM, storyfx as FX, storylayer as LAY
+    from whatifs import storycam as CAM, storyclear as CLEAR, storyfx as FX, storylayer as LAY
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; W, H = (int(cap.get(q)) for q in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT)); S = np.diag([W / CAM.SEE[0], H / CAM.SEE[1], 1.0]); part = out[:-4] + "_part.mp4"; p = LAY.pipe(part, fps); i = 0
     try:
         while (r := cap.read())[0]:
@@ -164,6 +164,7 @@ def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="",
                 if "who" not in life: f = drawn(life["place"], life["figures"], see, now, secs, starts, (W, H), life["held"], back)
                 elif back: who = cv2.warpAffine(life["who"], see[:2], (W, H), borderMode=cv2.BORDER_REPLICATE)[:, :, None]; f = np.uint8(f * who + back(f) * (1 - who) + 0.5)
             if len(keys) > 1 or jolts or (W, H) != (LAY.W, LAY.H): f = LAY.frame(CAM.seen(keys or [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}], jolts, t), f, 0.0)
+            f = CLEAR.lifted(f, up)
             p.stdin.write((FX.frame(f, air, t, secs) if air and not back else f).tobytes()); i += 1
     finally: cap.release(); p.stdin.close(); bad = p.wait()
     if bad or not i: raise RuntimeError("the shot could not be written")
@@ -206,7 +207,7 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None, silences=()):
         hold = {k: min([max(0.0, round(a - float(rows[k - 1]["start"]), 3)) for a, b in silences if a < float(rows[k - 1]["end"]) - 1e-6 and b > float(rows[k - 1]["start"]) + 1e-6] or [None]) for k in stand}; starts = {k: [t for t in v if hold[k] is None or t < hold[k]] for k, v in starts.items()}; lost = 0
         def again(k, what, air=""):
             who = life.get(k)
-            cam = rows[k - 1].get("cam") or {}; how = (slow[k - 1], round(secs[k - 1], 3), starts[k], cam.get("keys") or [], cam.get("jolts") or [], air, hold[k])
+            cam = rows[k - 1].get("cam") or {}; how = (slow[k - 1], round(secs[k - 1], 3), starts[k], cam.get("keys") or [], cam.get("jolts") or [], air, hold[k], cam.get("up") or 0.0)
             try:
                 if air == "dust" and not who: who = before(bare[k - 1], wd, f"life{k}")
                 path = os.path.join(wd, f"life{k}_{hashlib.sha256(repr((PICS._print(bare[k - 1]), bool(who), how)).encode()).hexdigest()[:10]}.mp4")      # a film is put together more than once: the same shot is not written again
@@ -225,7 +226,7 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None, silences=()):
             if k == 1 or near(k) or near(k - 1) and near(k - 2) or near(k + 1) and near(k + 2) or near(k - 1) and near(k + 1) or CAM.travels(bare[k - 1]) > CAM.TRAVEL: continue
             t = next((q for q in starts[k] if 0.3 <= q <= secs[k - 1] - 0.6), round(0.4 * secs[k - 1], 3) if now[0] > RUN.STILL_MOST else 0.0)      # without a cause only where the picture would else stand dead
             if not t or hold[k] is not None and t >= hold[k]: continue
-            keys, _j = CAM.way([(t, "deed")], [], lambda a, b: CAM._faces(bare[k - 1], a / slow[k - 1], b / slow[k - 1]), secs[k - 1], None, len(xs[k - 1]["figures"]), False, lambda t: CAM._crowns(bare[k - 1], t / slow[k - 1], wd))
+            keys, _j = CAM.way([(t, "deed")], [], lambda a, b: CAM._faces(bare[k - 1], a / slow[k - 1], b / slow[k - 1]), secs[k - 1], None, len(xs[k - 1]["figures"]), False, lambda t: CAM._crowns(bare[k - 1], t / slow[k - 1], wd), (rows[k - 1].get("thing") or {}).get("at") or [], (rows[k - 1].get("cam") or {}).get("up") or 0.0)
             if len(keys) < 2: continue
             rows[k - 1]["cam"] = {"jolts": [], **(rows[k - 1].get("cam") or {}), "keys": keys}; again(k, "a push"); now = film()
         for k in stand:
