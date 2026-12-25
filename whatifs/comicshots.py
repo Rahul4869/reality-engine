@@ -223,12 +223,13 @@ def _ss(v): v = 0.0 if v < 0 else 1.0 if v > 1 else v; return v * v * (3 - 2 * v
 
 def beat_at(r, j, tau, dur):
     """(pose, face, look, squash) of person j of row r at its second tau: what its beats say by now (None = nothing yet), and the dip before a beat and the stretch after it (1.0 = none).
-    The body takes a beat's pose at the beat, the head its face HEAD_LAG later."""
-    pose = face = look = None; sq = 1.0
+    The body takes a beat's pose at the beat, the head its face HEAD_LAG later; the beat a freeze freezes on is taken at once, with no dip and no stretch."""
+    pose = face = look = None; sq = 1.0; fz = freeze_from(r, dur)
     for b in beats_of(r, j):
-        tb = float(b.get("at") or 0.0) * dur
+        tb = float(b.get("at") or 0.0) * dur; hard = fz is not None and abs(tb - fz) < 1e-9      # the beat a freeze freezes on: it takes its face at once and holds (still means still)
         if tau >= tb: pose = b.get("pose") or pose
-        if tau >= tb + HEAD_LAG: face = b.get("face") or face; look = b.get("look") if "look" in b else look
+        if tau >= tb + (0.0 if hard else HEAD_LAG): face = b.get("face") or face; look = b.get("look") if "look" in b else look
+        if hard: continue
         d, e = tb - tau, tau - tb
         if 0 < d <= BEAT_DIP: sq = 1 - (1 - BEAT_LOW) * _ss(1 - d / BEAT_DIP)
         elif 0 <= e < BEAT_SET: sq = BEAT_HIGH - (BEAT_HIGH - 1) * _ss(e / BEAT_SET)
@@ -262,11 +263,31 @@ def stride(kind, at, to, tau, dur, hp, has=()):
     return dict(out, pose=cyc[min(len(cyc) - 1, int(ph * len(cyc)))], plant=(x0 + (x1 - x0) * g, y0 + (y1 - y0) * g), shear=d * L * (ph - 0.5) / hp, high=1 - BOB[kind] * math.cos(2 * math.pi * ph), step=k)
 
 
+# ------------------------------------------------------------------ still means still (Job 80)
+SHAKES = ("shiver", "panic")            # the moves that shake: only they (and a hit) jitter the figures and tremble the frame
+HIT_SHAKE = 0.3                         # seconds a hit shakes
+
+def freeze_from(r, dur):
+    """The second from which a freeze row stands still (its first beat, else its start), or None: the row is no freeze."""
+    if r.get("move") != "freeze": return None
+    bs = [b for b in r.get("beats") or [] if isinstance(b, dict) and _share(b.get("at"))]
+    return float(min(b["at"] for b in bs)) * dur if bs else 0.0
+
+def hit_at(r, dur):
+    """The second a hit lands in the row, or None (Job 80 part 5)."""
+    return None
+
+
 class Stage:
     """Draws the frames of a set of rows: one per process, with what it composed kept in memory (places, figures, words)."""
     def __init__(self, rows, places, clock, lib, fps=30, notes=None):
         self.rows, self.places, self.clock, self.lib, self.fps = rows, dict(places or {}), clock, lib, fps
         self.notes = notes if notes is not None else []; self.sp = spans(rows, clock, fps); self.starts = [a for a, _ in self.sp]; self._lines = _line_of(clock); self._memo = {}
+
+    def shaking(self, r, tau, dur):
+        """Does the shot shake now: its move is shiver or panic, or a hit landed less than HIT_SHAKE ago (Job 80). Only then the figures jitter and the panel's line trembles."""
+        if r.get("move") in SHAKES: return True
+        h = hit_at(r, dur); return h is not None and h <= tau < h + HIT_SHAKE
 
     def tau_of(self, tauq):
         """The exact second of the shot the frame being drawn shows (frame() sets it), else the figure's own (a direct call)."""
@@ -391,7 +412,7 @@ class Stage:
             pose = beat[0] or pose; face = beat[1] or face
             if beat[2] in ("left", "right"): face = self.looking(p["person"], face, beat[2])
         if walking and pose in ("stand", "walk1", "walk2"): pose = ("walk1", "walk2")[int(tq * 4) % 2]
-        if live.get("blink") and face != "blink": face = "blink"
+        if live.get("blink") and face != "blink" and not getattr(self, "_frozen", False): face = "blink"      # a freeze does not blink (Job 80)
         flip = bool(p.get("flip")) ^ (mv == "turn" and tauq > 0.5 * dur)      # turn: comicfig's move swings, the shot mirrors at half
         args = (p["person"], pose, face, mouth(p["person"], self.clock, tq, self._lines), float(p["scale"]), flip)
         spr, feet = self.piece(*args, "day" if lit else r["light"])
@@ -437,12 +458,13 @@ class Stage:
         if go: return self.goer(dst, C, r, k, j, p, tq, go, spr, (ax, ay), br, pose, flip, hp, L, side, bt[3])
         cf = _fig(); m = cf.move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
         way = (float(cf.way(p["person"], pose, self.lib)) if hasattr(cf, "way") else 1.0) * (-1.0 if flip else 1.0)
-        ang, sx, sy, shear, dx, dy = body(m, way, br); dx, dy = dx * hp + rng.uniform(-1.5, 1.5), dy * hp + rng.uniform(-1.5, 1.5)
+        shake = self.shaking(r, self.tau_of(tau), dur); jit = (lambda a: rng.uniform(-a, a)) if shake else (lambda a: 0.0)      # Job 80: the jitter only for shiver, panic and a hit
+        ang, sx, sy, shear, dx, dy = body(m, way, br); dx, dy = dx * hp + jit(1.5), dy * hp + jit(1.5)
         if bt: sy, sx = sy * bt[3], sx / bt[3]
         if mv == "shiver": dx += 0.012 * hp * math.sin(2 * math.pi * 11 * tq)
         x, y = float(p["at"][0]) * W + dx, float(p["at"][1]) * H + dy
         if L: self.shadow(dst, C, x, float(p["at"][1]) * H, hp, L, side)      # on the ground, also under a jump
-        _lay(dst, spr, _then(C, _aff(ang=ang + rng.uniform(-0.35, 0.35), sy=sy, sx=sx, shear=shear, at=(ax, ay), to=(x, y))))
+        _lay(dst, spr, _then(C, _aff(ang=ang + jit(0.35), sy=sy, sx=sx, shear=shear, at=(ax, ay), to=(x, y))))
 
     # ---- the words
     def text(self, s, px, ink=(20, 20, 20), paper=(250, 250, 245)):
@@ -657,18 +679,20 @@ class Stage:
         m = _fig().move(r.get("move") or "freeze", tau, dur); return float(m.get("dx") or 0.0) * float(p["scale"]) * PIECE_PX
 
     def border(self, dst, nq):
-        """The panel's ink line round the picture, drawn anew FIG_FPS times a second, a little off each time: it trembles and never stops."""
+        """The panel's ink line round the picture, a little off true; drawn anew FIG_FPS times a second while the shot shakes (shiver, panic, a hit), else it stands (Job 80)."""
         import cv2
-        rng = np.random.default_rng(nq); j = lambda: rng.uniform(-3.0, 3.0); m = 22
+        rng = np.random.default_rng(nq if getattr(self, "_shake", False) else 0); j = lambda: rng.uniform(-3.0, 3.0); m = 22      # Job 80: it trembles only while something shakes
         pts = np.int32([[m + j(), m + j()], [W / 2 + j(), m + j()], [W - m + j(), m + j()], [W - m + j(), H / 2 + j()], [W - m + j(), H - m + j()], [W / 2 + j(), H - m + j()], [m + j(), H - m + j()], [m + j(), H / 2 + j()]])
         cv2.polylines(dst, [pts], True, (25, 25, 25), 7, cv2.LINE_AA)
 
     def frame(self, n):
         """Frame n of the film, BGR uint8 (H, W, 3)."""
         import bisect, numpy as np
-        k = max(0, bisect.bisect_right(self.starts, n) - 1); a, b = self.sp[k]; r = self.rows[k]; dur = (b - a) / self.fps; tau = (n - a) / self.fps
+        k = max(0, bisect.bisect_right(self.starts, n) - 1); a, b = self.sp[k]; r = self.rows[k]; dur = (b - a) / self.fps; tau = (n - a) / self.fps; self._tau = tau
+        fz = freeze_from(r, dur); self._frozen = fz is not None and tau >= fz; self._shake = self.shaking(r, tau, dur)
+        if self._frozen: n = a + math.floor(fz * self.fps + 1e-9); tau = (n - a) / self.fps      # Job 80: from its beat on a freeze holds the frame it froze on (beats still play: they are named)
         nq = math.floor(n * FIG_FPS / self.fps); tq = nq / FIG_FPS; tauq = max(0.0, tq - a / self.fps)
-        dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self._backC = None; self._tau = tau
+        dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self._backC = None
         {"pair": self.k_pair, "face": self.k_face, "hand": self.k_hand, "crowd": self.k_crowd, "walk": self.k_walk, "map": self.k_map, "count": self.k_count, "split": self.k_split,
          "word": self.k_word, "sign": self.k_sign, "thought": self.k_thought, "picture": self.k_picture}[r["kind"]](dst, C, r, k, tq, tauq, tau, dur)
         if r["kind"] in ("pair", "hand", "crowd", "walk", "split", "thought"): self.front(r, dst)
@@ -1037,7 +1061,7 @@ _DEMO = [      # line, word, kind, place, crop, light, move, camera, thing (what
     (4, 0, "walk", "street", "whole", "day", "run", "follow", ("bin", "goes"), "", ""),
     (5, 1, "map", "street", "left", "day", "point", "whip", ("shop", "drops"), "", ""),
     (6, 0, "count", "street", "middle", "day", "lift", "pull", ("300 cups", "still"), "", ""),
-    (7, 0, "picture", "street", "whole", "day", "freeze", "drift", None, "", ""),
+    (7, 0, "picture", "street", "whole", "day", "turn", "drift", None, "", ""),
     (8, 0, "crowd", "park", "whole", "day", "jump", "snap", ("ball", "flies"), "", ""),
     (9, 0, "split", "park", "left", "dusk", "turn", "drift", ("kettle", "shakes"), "", ""),
     (10, 0, "word", "park", "right", "dusk", "throw", "jolt", ("kettle", "leans"), "", ""),
@@ -1068,7 +1092,10 @@ def demo_set(seconds=40.0):
             rows.append({"line": ln + lap, "word": wd, "kind": kind, "place": place, "crop": crop, "light": light, "who": who, "move": mv, "camera": cam,
                          "thing": {"what": th[0], "at": [0.62, 0.62], "motion": th[1]} if th else None, "words": txt if not lap else "", "sound": snd,
                          "wants": "" if not who or kind in FREE_OF_WANTS else "the man wants his kettle to boil before the guests come", "draw": "a kettle on a table under the moon" if kind == "picture" else ""})
-    return rows, {"words": words, "lines": lines}
+    clock = {"words": words, "lines": lines}
+    for r, (a, b) in zip(rows, spans(rows, clock)):      # Job 80: a freeze stands still at most FREEZE_MOST, from a beat near its end
+        if r["move"] == "freeze": r["beats"] = [{"at": round(max(0.0, 1 - 1.2 / max(1e-6, (b - a) / 30)), 3), "who": 0, "face": "surprised"}]
+    return rows, clock
 
 def demo_places(folder, rows=()):
     """Three places drawn by code: a kitchen and a street (one file each), a park in three layers (far, mid, near) with its lights for day, dusk and night;

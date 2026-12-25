@@ -210,7 +210,7 @@ def test_comicfig_is_imported_inside_the_functions():
 def _kind_rows(kind, who=True, thing=True):
     rs = good(3)
     for r in rs:
-        r.update(kind=kind, place="a", crop="whole", light="day", camera="drift", move="freeze", words="", sound="")
+        r.update(kind=kind, place="a", crop="whole", light="day", camera="drift", move="point", words="", sound="")      # Job 80: a freeze now stands still, so the plain move here is a point
         r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.35, 0.92], "scale": 1.0}, {"person": "dog", "pose": "stand", "face": "happy", "at": [0.7, 0.92], "scale": 0.5}] if who else []
         r["thing"] = {"what": "kettle", "at": [0.6, 0.6], "motion": "still"} if thing else None
     return rs
@@ -248,13 +248,14 @@ def _still_rows(kind, light="day"):
 
 @pytest.mark.parametrize("kind", K)
 def test_nothing_stands_still_for_over_one_and_a_half_seconds(fig, tmp_path, kind):
-    c = clock(); rs = _still_rows(kind)                    # the worst case: a flat place, nobody, no thing, freeze, a slow drift
-    fr = _frames(rs, c, {}, str(tmp_path), 0, 150)
+    c = clock(); rs = _still_rows(kind)                    # the worst case: nobody, no thing, a slow drift over the place (a freeze named by the paper stands still: Job 80)
+    pl = places(tmp_path); pl.update({f"pic:{i}": pl["a"] for i in range(len(rs))})      # Job 80: the panel's line no longer trembles, so a FLAT place with nobody in it would stand: the film's check finds that
+    fr = _frames(rs, c, pl, str(tmp_path), 0, 150)
     assert CS.stands(fr, 30) <= 1.5, kind
 
 def test_a_made_film_never_stands_still(fig, tmp_path):
     c = clock(lines=6); rs = good(6)
-    for r in rs: r["camera"] = "drift"; r["thing"] = {"what": "kettle", "at": [0.6, 0.7], "motion": "still"}; r["move"] = "freeze"
+    for r in rs: r["camera"] = "drift"; r["thing"] = {"what": "kettle", "at": [0.6, 0.7], "motion": "still"}; r["move"] = "point"      # Job 80: no freeze (a freeze stands still)
     out = CS.film(rs, places(tmp_path), c, str(tmp_path / "f.mp4"), str(tmp_path), procs=1) if hasattr(CS, "film") else None
     fr = CS.read(out) if out else _frames(rs, c, places(tmp_path), str(tmp_path), 0, round(CS.end(c) * 30))
     assert CS.stands(fr, 30) <= 1.5
@@ -272,8 +273,9 @@ def test_each_figure_move_moves(fig, tmp_path, mv):
     for r in rs: r["move"] = mv; r["camera"] = "drift" if mv != "walk" else "snap"
     a, b = _mid(rs, c, pl, str(tmp_path), 2, 26)
     base = _mid([dict(r, move="freeze") for r in rs], c, pl, str(tmp_path), 26)[0]
+    if mv == "freeze": assert diff(a, b) == 0.0; return      # Job 80: a freeze stands still from its start, pixel for pixel
     assert diff(a, b) > 0.15, mv
-    if mv != "freeze": assert diff(b, base) > 0.05, mv
+    assert diff(b, base) > 0.05, mv
 
 def test_moves_take_their_poses(fig):
     for mv in MV: assert isinstance(CS.pose_of(mv, 0.3, 2.0, "stand"), str)
@@ -705,3 +707,27 @@ def test_the_follow_camera_keeps_up_with_a_walk_that_goes_somewhere():
     p = {"person": "hero", "pose": "stand", "face": "calm", "at": [0.2, 0.9], "to": [0.8, 0.9], "scale": 0.6}; r = dict(good(3)[1], move="walk", camera="follow"); r["who"] = [p]
     st = CS.Stage([r], {}, clock(), None, 30); lead = [st.lead(r, t, 3.0) for t in (0.0, 1.0, 2.0, 3.0)]
     assert lead[0] == 0.0 and lead[1] < lead[2] < lead[3] and lead[3] == pytest.approx(0.6 * CS.W)
+
+
+# ------------------------------------------------------------------ Job 80 part 3: still means still
+def test_a_freeze_stands_still_pixel_for_pixel_from_its_beat_to_its_end(tmp_path):
+    lib = _real(tmp_path); c = clock(lines=2, per=10); pl = CS.demo_places(str(tmp_path / "pl"))
+    for place, kind in (("park", "pair"), ("kitchen", "face"), ("street", "thought")):
+        r = dict(good(3)[1], line=0, word=0, kind=kind, place=place, camera="drift", move="freeze", thing=None, words="", beats=[{"at": 0.4, "who": 0, "face": "surprised"}])
+        r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.4, 0.92], "scale": 0.7}, {"person": "dog", "pose": "stand", "face": "happy", "at": [0.75, 0.95], "scale": 0.5}]
+        st = CS.Stage([r], pl, c, lib, 30); a, b = st.sp[0]; f0 = a + math.ceil(round(0.4 * (b - a), 6))      # its beat
+        first = st.frame(f0)
+        for n in range(f0 + 1, b): assert np.array_equal(st.frame(n), first), (place, n)
+        assert not np.array_equal(st.frame(a), st.frame(a + 6)), place                                # before its beat it was alive
+
+def test_only_shiver_panic_and_a_hit_shake_the_figures_and_the_frame(tmp_path, monkeypatch):
+    st = CS.Stage([], {}, clock(), None, 30)
+    for mv in CS.WORDS["move"]: assert st.shaking({"move": mv}, 1.0, 2.0) == (mv in ("shiver", "panic")), mv
+    a, b = (np.zeros((CS.H, CS.W, 3), np.uint8) for _ in range(2)); st._shake = False; st.border(a, 3); st.border(b, 4); assert np.array_equal(a, b)
+    st._shake = True; st.border(a, 5); st.border(b, 6); assert not np.array_equal(a, b)
+    lib = _real(tmp_path); laid = []; was = CS._lay; monkeypatch.setattr(CS, "_lay", lambda dst, spr, M: (laid.append(np.float32(M)), was(dst, spr, M))[1])
+    for mv, same in (("freeze", True), ("shiver", False)):
+        r = dict(good(3)[1], kind="pair", move=mv); st = CS.Stage([r], {}, clock(), lib, 30); got = []
+        for tq in (0.6, 0.6 + 1 / 15):
+            laid.clear(); st._tau = 0.6; st.person(np.zeros((CS.H, CS.W, 3), np.uint8), CS._aff(), r, 1, 0, r["who"][0], tq, 0.6, 2.0); got.append(laid[-1])
+        assert np.array_equal(got[0], got[1]) == same, mv                                              # the same second, another figure frame: no jitter unless it shakes
