@@ -115,3 +115,88 @@ def test_the_check_mends_what_it_names_alone_two_rounds_at_most(road):
     road.verdicts += [("fail", {"why": "scene 1 is dull", "mend": [{"scene": 1}]}), ("fail", {"why": "the roof", "mend": [{"place": "roof"}]})]
     r = CF.run(NOW); assert r["ok"] and DOOR.verdict(r["id"])[0] == "pass" and road.drawn.count(1) == 2 and road.bought.count("place_roof.png") == 2 and road.drawn.count(0) == 1
     road.verdicts += [("fail", {"why": "x", "mend": [{"scene": 0}]})] * 3; r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"] and [c[0] for c in road.calls].count("check") == 3 + 3
+
+
+# ------------------------------------------------------------------ part 3: the money
+def spent(fid): return sum(float(r.get("inr") or 0) for r in core.store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == fid)
+
+def test_the_open_orders_of_the_film_count_before_every_paid_call(road, monkeypatch):
+    from whatifs import comicfilm as CF, outbook as OB
+    left = iter([90, 90, 5]); monkeypatch.setattr(SH, "time_left_min", lambda: next(left, 90)); fid = CF.run(NOW)["id"]      # its script and its voices, then the job ends
+    core.store().append("Orders_Out", [{"cid": "deadjob1", "ts": core.iso(NOW), "episode_id": f"{fid}|place_kitchen", "item": "picture", "provider": "google", "inr": 400.0, "number": "", "state": "out", "job": "x"}])
+    r = CF.run(NOW); assert not r["ok"] and "out" in r["why"] and road.bought == []
+
+def test_the_looks_still_to_come_are_counted_at_their_most(road, monkeypatch):
+    from whatifs import comicfilm as CF, setjudge as SJ
+    monkeypatch.setattr(SJ, "looks_inr", lambda sec: 500.0); r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and road.calls == [] and spent(r["id"]) == 0
+
+@pytest.mark.parametrize("look, flags", [(113.0, {"cheap": True}), (118.0, {"cheap": True, "no8": True}), (200.0, {"cheap": True, "no8": True, "nosecond": True}), (300.0, None)])
+def test_no_room_takes_the_cheaper_voice_then_no_step_8_then_no_second_look_then_it_is_held(road, monkeypatch, setting, look, flags):
+    """At the made-up prices of this test: the usual script Rs 189 (step 8 Rs 14), the voices of 60 s Rs 10 (turbo Rs 5), 4 pictures; two looks."""
+    from whatifs import comicfilm as CF, comicwrite as CW, looks as LK, setjudge as SJ
+    monkeypatch.setattr(CF, "voice_inr", lambda sec, cheap=False, most=False: 5.0 if cheap else 10.0); monkeypatch.setattr(CF, "picture_inr", lambda: 7.0); setting("COMIC_PICTURES_MOST", "4")
+    monkeypatch.setattr(SJ, "looks_inr", lambda sec: look); left_out = []; was = CW.run
+    picks = []; sp = SV.speak; monkeypatch.setattr(SV, "speak", lambda st, ep, wd: picks.append(LK.voice_pick()[0]) or sp(st, ep, wd))
+    def write(idea, ep, **k):
+        bored = CW.Purse(ep).call(lambda *a, **kw: "asked", "bored", "", ""); left_out.append(bored is None); return was(idea, ep, **k)
+    monkeypatch.setattr(CW, "run", write); r = CF.run(NOW)
+    if flags is None: assert not r["ok"] and r["why"].startswith("money") and road.calls == []; return
+    (_r, p), = paper(); assert p["flags"] == flags and (picks[0] == "voice_el_turbo") and left_out == [bool(flags.get("no8"))]
+    assert [c[0] for c in road.calls].count("check") == 1
+
+def test_the_film_never_costs_more_than_its_own_price_of_today(road, monkeypatch, setting):
+    from whatifs import comicfilm as CF
+    setting("COMIC_FILM_MAX_INR", "100000"); monkeypatch.setattr(CW, "run", lambda idea, ep, **k: (core.cost("comic writing", "anthropic", 1, 50.0, ep), script())[1])      # Rs 5,850: far over what it should cost
+    r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and "voices" in r["why"] and road.bought == [] and [c for c in road.calls if c[0] == "voice"] == []
+
+def test_the_month_begins_so_many_films_and_asks_the_governors_doors(road, monkeypatch, setting):
+    from whatifs import comicfilm as CF, governor as G
+    setting("COMIC_FILMS_MONTH", "1"); assert CF.run(NOW)["ok"] and CF.due(NOW) == "" and CF.run(NOW).get("skipped") and CF.due(NOW + dt.timedelta(days=10)) == "film"      # January is another month
+    setting("COMIC_FILMS_MONTH", "12"); monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="extra", ref=None: (False, "this month's money is spoken for"))
+    r = CF.run(NOW); assert r["waits"].startswith("money") and CF.due(NOW) == "" and CF.due(NOW + dt.timedelta(hours=25)) == "film" and spent(r["id"]) == 0
+    monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="extra", ref=None: (True, "")); monkeypatch.setattr(G, "film_holds", lambda ep, inr: False)
+    r = CF.run(NOW + dt.timedelta(hours=25)); assert r["waits"].startswith("money") and spent(r["id"]) == 0
+
+class Killed(BaseException): pass
+
+def test_a_job_killed_in_a_paid_call_never_pays_it_twice(road, monkeypatch):
+    """A picture whose order went out with the killed job is left out (its place is drawn flat); a voice or a look that went out holds the film."""
+    from whatifs import comicfilm as CF
+    buy = SL.buy; n = {"k": 0}
+    def dies(kind, text, ep, path, **k):
+        n["k"] += 1
+        if n["k"] == 2: core.cost("picture", "google", 1, 0.05, ep); raise Killed()      # paid, and the job dies before the file is kept
+        return buy(kind, text, ep, path, **k)
+    monkeypatch.setattr(SL, "buy", dies)
+    with pytest.raises(Killed): CF.run(NOW)
+    monkeypatch.setattr(SL, "buy", buy); r = CF.run(NOW); assert r["ok"] and road.bought == ["place_kitchen.png", "place_roof.png", "pic_3.png"] and "place_garden.png" not in road.calls[-2][1]
+    sp = SV.speak; m = {"k": 0}
+    def dies_v(st, ep, wd):
+        m["k"] += 1
+        if m["k"] == 2: raise Killed()
+        return sp(st, ep, wd)
+    monkeypatch.setattr(SV, "speak", dies_v)
+    with pytest.raises(Killed): CF.run(NOW)
+    v = len([c for c in road.calls if c[0] == "voice"]); r = CF.run(NOW); assert not r["ok"] and "paid" in r["why"] and len([c for c in road.calls if c[0] == "voice"]) == v
+
+def test_the_row_says_sending_before_an_upload_and_a_start_that_finds_it_holds_the_film(road, monkeypatch):
+    from whatifs import comicfilm as CF, drift as DR, notify as NT
+    cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); seen = []
+    def quota(path, title, desc, ep, **k): seen.append(row(ep)["status"]); raise DR.QuotaHeld("no request was sent")
+    monkeypatch.setattr(SPO, "_publish_long", quota); fid = CF.run(NOW)["id"]; assert seen == ["SENDING"] and row(fid)["status"] == "HELD (no film verdict)" and CF.due(NOW) == "send"      # no request at all: set back
+    def dies(path, title, desc, ep, **k): seen.append(row(ep)["status"]); raise Killed()
+    monkeypatch.setattr(SPO, "_publish_long", dies)
+    with pytest.raises(Killed): CF.run(NOW)
+    assert row(fid)["status"] == "SENDING" and CF.due(NOW) == "send"; r = CF.run(NOW); assert not r["ok"] and row(fid)["status"].startswith("HELD") and len(seen) == 2 and len(cards) == 1
+    ups = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, **k: ups.append(ep) or {"yt_id": "v2", "status": "PUBLIC"})
+    assert CF.due(NOW) != "send" and CF.run(NOW)["ok"] and fid not in ups and len(ups) == 1 and row(fid)["status"].startswith("HELD")
+
+def test_the_paper_is_closed_before_anything_after_it_can_fail(road, monkeypatch):
+    from whatifs import comicfilm as CF, notify as NT, storyshort as ST
+    app = core.store().append; k = {"n": 0}
+    def once(tab, rows):
+        if tab == "Specials" and not k["n"]: k["n"] = 1; raise RuntimeError("the Sheet was away")
+        return app(tab, rows)
+    monkeypatch.setattr(core.store(), "append", once); assert not CF.run(NOW)["ok"]; assert CF.run(NOW)["ok"] and [c[0] for c in road.calls].count("check") == 1      # a judged film is not judged again
+    monkeypatch.setattr(NT, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no line"))); monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); r = CF.run(NOW + dt.timedelta(hours=1)); assert not r["ok"]
+    assert all(str(x.get("short_id") or "").strip() for x in ST.rows("comicfilm")) and CF.current() is None
