@@ -2700,6 +2700,63 @@
    "from": "freesound.org sound 214759",
    "licence": "CC0 1.0",
    "sha256": "78abfa0a0999caf421cab1ae44c9e5fab57a704ca7d744993e4ec4905f6ed6b3"
+  },
+  {
+   "name": "tune_iron_five",
+   "film": "the-photo",
+   "what": "five notes struck on iron, made by code from our own recordings",
+   "maker": "Duasun and BOSS MUSIC",
+   "from": "freesound.org sound 321889, freesound.org sound 121800",
+   "licence": "CC0 1.0",
+   "sha256": "88122d78984e5cb5f34c321611a3405cd3a5886ca8e95097c1570c8537fc7563"
+  },
+  {
+   "name": "tune_iron_two",
+   "film": "the-photo",
+   "what": "the last two notes, struck on iron, made by code from our own recordings",
+   "maker": "Duasun and BOSS MUSIC",
+   "from": "freesound.org sound 321889, freesound.org sound 121800",
+   "licence": "CC0 1.0",
+   "sha256": "56183ddefead032aa79a4759861e9ec1bf023410ed26f8eab70900f9cc616cc2",
+   "level": 0.8
+  },
+  {
+   "name": "tune_whistle_five",
+   "film": "the-photo",
+   "what": "the five notes, whistled, made by code from our own recordings",
+   "maker": "raremess",
+   "from": "freesound.org sound 238039",
+   "licence": "CC0 1.0",
+   "sha256": "6b7a1ce5aaa3b6c35c2e17dcb4d54f63faf5ae7d6683a26e5ba6b3b497603fcd",
+   "level": 0.7
+  },
+  {
+   "name": "tune_whistle_two",
+   "film": "the-photo",
+   "what": "the last two notes, whistled, made by code from our own recordings",
+   "maker": "raremess",
+   "from": "freesound.org sound 238039",
+   "licence": "CC0 1.0",
+   "sha256": "c9030ca32e5734069fd57a5a2c1b3eb9145c5e1f3e5308ca30d976d1474d115f",
+   "level": 0.7
+  },
+  {
+   "name": "triangle_two",
+   "film": "the-photo",
+   "what": "the last two notes on a small triangle, made by code from our own recordings",
+   "maker": "Trancox",
+   "from": "freesound.org sound 391905",
+   "licence": "CC0 1.0",
+   "sha256": "74619fdddfb5185a3223e2f405c68dc5c41051f23e5e5b84578edc0106a52263"
+  },
+  {
+   "name": "iron_breaks",
+   "film": "the-photo",
+   "what": "iron tears and screams, made by code from our own recordings",
+   "maker": "corkscr3w and humanoide7000 and Duasun and BOSS MUSIC",
+   "from": "freesound.org sound 183453, freesound.org sound 328525, freesound.org sound 321889, freesound.org sound 121800",
+   "licence": "CC0 1.0",
+   "sha256": "b2d8c4c27cc8abccaed622f7a688ef22a4778616e4850ca23eb806a40b2081d1"
   }
  ]
 }
