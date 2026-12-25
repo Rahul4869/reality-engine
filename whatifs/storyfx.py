@@ -4,8 +4,9 @@
 from __future__ import annotations
 import functools, math, random, subprocess
 
-EFFECTS = ("white flash", "into white", "goes dark", "warm", "warm from below", "pink", "grey", "flicker", "pulse", "shiver", "squeeze", "rain", "snow", "sparks", "slow", "dawn", "dusk")
+EFFECTS = ("white flash", "into white", "goes dark", "warm", "warm from below", "pink", "grey", "flicker", "pulse", "shiver", "squeeze", "rain", "snow", "sparks", "slow", "dawn", "dusk", "rush then still")
 FPS = 30
+RUSH_S = 0.7                    # so long the street rushes before it stands still
 BEAT = 72                       # a pulse without a heart of its own beats so often a minute
 
 
@@ -83,6 +84,14 @@ def _pulse(f, u, t, secs):
     """The picture swells with each beat, two knocks as a heart has, and its edges draw in."""
     h, w = f.shape[:2]; e = sum(math.exp(-((t - b) / 0.07) ** 2) + 0.55 * math.exp(-((t - b - 0.24) / 0.08) ** 2) for b in (0.12 + i * 60.0 / BEAT for i in range(int(secs * BEAT / 60) + 1))); return _zoomed(f, 1.0 + 0.04 * e) * (1 - (0.30 * min(1.2, e) + 0.10) * (1 - _lamp(h, w, (0.5, 0.48), 0.72)) * (1, 1, 0.75))
 
+def _rush(f, u, t, secs):
+    """Everything streaks past whoever stands in the middle; at RUSH_S it stands dead still, sharp, in one frame."""
+    import cv2, numpy as np
+    if t >= RUSH_S: return f
+    h, w = f.shape[:2]; side = cv2.resize(np.hstack([f[:, :w * 27 // 100], f[:, w * 82 // 100:]]), (w, h), interpolation=cv2.INTER_LINEAR)      # only what stands at the two sides, or he himself would fly past
+    go = np.float32([[1, 0, -(t * 2.6 % 1) * w], [0, 1, 0.006 * h * math.sin(2 * math.pi * 9 * t)]]); by = cv2.blur(cv2.warpAffine(np.hstack([side, side]), go, (w, h), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101), (max(3, w // 7) | 1, 1))
+    x, y = _small(h, w); near = np.sqrt(((x - 0.5) / 0.34) ** 2 + ((y - 0.5) / 0.52) ** 2); m = np.clip((1.15 - near) / 0.35, 0, 1); m = _soft(np.float32(m * m * (3 - 2 * m)), h, w); return by * (1 - m) + f * m
+
 def _shiver(f, u, t, secs):
     """Everything in it trembles in small waves, as cloth does; it comes and goes."""
     import cv2, numpy as np
@@ -136,7 +145,7 @@ def _sparks(f, u, t, secs):
     f = f + big(glow, 7) * np.float32([110, 180, 235]) * 0.8; m = big(core, 0.8); return f + (255 - f) * m
 
 
-DRAW = {"white flash": _flash, "into white": _into, "goes dark": _dark, "warm": _warm, "warm from below": _rises, "pink": _pink, "grey": _grey, "flicker": _flicker, "pulse": _pulse, "shiver": _shiver, "squeeze": _squeeze, "rain": _rain, "snow": _snow, "sparks": _sparks, "dawn": _dawn, "dusk": _dusk}
+DRAW = {"white flash": _flash, "into white": _into, "goes dark": _dark, "warm": _warm, "warm from below": _rises, "pink": _pink, "grey": _grey, "flicker": _flicker, "pulse": _pulse, "shiver": _shiver, "squeeze": _squeeze, "rain": _rain, "snow": _snow, "sparks": _sparks, "dawn": _dawn, "dusk": _dusk, "rush then still": _rush}
 
 
 # ------------------------------------------------------------------ over a whole shot
