@@ -940,7 +940,8 @@ def _held(prov, r=None):
     now = time.monotonic()
     return any(now < _REFUSED.get(k, 0.0) for k in (prov, (prov, r)))
 
-OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer
+OPUS_ALONE = ("story_writer", "story_director")      # the roles that ask no smaller model and no other maker when Opus does not answer; without Claude's money unwatched.standin writes
+_ONE_WRITER = {}         # film id -> "c" / "g": who began its story in this job (or the draft that waited: storyshort.write); the other one never goes on with it
 
 def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, search=False, episode=None, fake_key=None, fanout=False, _direct=False):
     """Never blocks: walks the fallback chain. Claude roles move to Gemini when Claude credit runs out.
@@ -975,8 +976,9 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
         raise RuntimeError("monthly budget cap reached; no new paid model calls will be started")
     chain = chain_for(role, episode)                                          # v12 V4c (step 2): a credit-only call walks Claude models only
     if task in OPUS_ALONE:                                                    # THE STEADY RECIPE (24 Dec 2026): a story of a smaller model is a worse film; no answer = a ready one is made (storyshort.story)
-        chain = [x for x in chain if x[1] == "opus"]
-        if not opus_allowed(): raise RuntimeError(f"no Opus today for {task}: its door is shut")
+        from whatifs import unwatched as UNW
+        by = "c" if wide else _ONE_WRITER.get(str(episode or "")); two = [] if by == "c" else UNW.standin(begun=by == "g"); chain = two or ([] if by == "g" else [x for x in chain if x[1] == "opus"])
+        if not two and (by == "g" or not opus_allowed()): raise RuntimeError(f"no Opus today for {task}: its door is shut")
     if chain_key in ("opus", "fable") and not opus_allowed(): chain = [x for x in chain if x[1] not in ("opus", "fable")] or chain
     if not claude_allowed(): chain = [x for x in chain if x[0] == "g"] + [x for x in chain if x[0] == "c"]     # v8.1: Claude stays the LAST resort (a stale balance estimate must never leave a role with no model)
     last = None; refreshed = False; parse_fails = 0; first = chain[0] if chain else None; eff = effort_for(task, ecls)
@@ -997,6 +999,7 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 else: res = txt
                 if (prov, r) != first and chain_key in ("opus", "sonnet", "fable", "critic"): note_degraded(f"{task} answered by backup model {r}")
                 _drift_report(r)
+                if task in OPUS_ALONE and episode: _ONE_WRITER[str(episode)] = prov
                 from whatifs import steward as STW; STW.account_ok("claude" if prov == "c" else "google")      # list R: its recharge card, if one stands, leaves by itself
                 return _rtap(task, res) if (REPLY_TAPS and want_json) else res
             except Declined as e:
@@ -1021,6 +1024,8 @@ def ask(role, system, prompt, want_json=True, max_tokens=6000, temperature=0.8, 
                 time.sleep(3 + 5 * attempt)
                 if not refreshed and re.search(r"\b404\b|not[_ ]found", str(e), re.I):
                     refreshed = True; _refresh_models(r)
+    if task in OPUS_ALONE and not wide and chain[0][0] == "c" and _held("c") and _ONE_WRITER.get(str(episode or "")) != "c" and UNW.standin():      # Claude itself said that its money is gone
+        return ask(role, system, prompt, want_json, max_tokens, temperature, search, episode, fake_key, fanout, _direct)
     if wide: raise LaneClosed("no Claude model answered a credit-only call")        # v12 V4c (step 2): it never moves to another provider
     raise RuntimeError(f"all models failed for {task}: {last}")
 

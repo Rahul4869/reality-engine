@@ -135,18 +135,25 @@ def claude_card(now=None):
     need = month_need_usd(); day = f"{end.day} {end:%B}"
     return NT.send("recharge", f"Recharge Claude: USD {need} (about Rs {need * (S('USD_INR', float) or 117.0):,.0f}) for a month. The free credit {'ends on' if left >= 0 else 'ended on'} {day}; then Claude, who writes your stories and repairs the pipeline, works only on "
                    f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. {f'The next free credit starts on {later.day} {later:%B}. ' if later else ''}The sum is {S('SHORTS_PER_MONTH', int)} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
-                   "type only what you bought.", [("Seen", "SEEN")], tier="now", default="the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
+                   "type only what you bought.", [("Seen", "SEEN")], tier="now", default="Google's model writes the stories until Claude can; nothing is repaired by itself" if S("STORY_STANDIN") else "the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
 
 def claude_empty(now=None):
     """Claude's free line is over and no credit is bought: nothing that asks Claude can start."""
     from whatifs.org import finance as FIN
     return not (S("AUTO_RELOAD_ON", bool) or FIN.lane(now) or not FIN.lines(now) or bought_usd() > EMPTY_USD)
 
+def standin(now=None, begun=False):
+    """The models that write a story in Claude's place (cell STORY_STANDIN), [] = nobody: Claude has no money, by our count or by its own word in this job, and fewer than storyshort.STOCK_LEAST stories lie ready. begun = the story is this writer's already: it is written to its end by the same one."""
+    from whatifs import governor as G, models as MDL, storyshort as STY
+    m = str(S("STORY_STANDIN") or "").strip()
+    if m not in ("gem_pro", "gem_flash") or not STY.on() or G.production_room_inr() <= 150: return []
+    return [("g", m)] if begun or ((claude_empty(now) or MDL._held("c")) and STY.ready_n(now) < STY.STOCK_LEAST) else []
+
 def claude_waits(now=None):
     """The reason why no Short may start, or "": the free line is over, no credit is bought and no written story lies ready, so the film would stop at its writer. A story that lies ready is filmed: the others' work has a stand-in."""
     from whatifs import storyshort as STY
     from whatifs.org import finance as FIN
-    if not STY.on() or not claude_empty(now) or STY.ready_n(now) > 0: return ""
+    if not STY.on() or not claude_empty(now) or STY.ready_n(now) > 0 or standin(now): return ""
     claude_card(now); return "Claude's credit is used up and no written story lies ready"
 
 def credit_end(now=None):

@@ -364,7 +364,7 @@ def test_the_tick_itself_looks_at_the_end_in_a_pause_too(line, setting, monkeypa
 def test_a_film_that_needs_claude_waits_with_the_card_and_a_story_that_lies_ready_is_filmed(line, monkeypatch):
     from whatifs import publicdoor as DOOR, storyshort as STY, unwatched as UNW
     from whatifs.org import finance as FIN
-    ready = [0]; monkeypatch.setattr(STY, "ready_n", lambda now=None: ready[0]); monkeypatch.setattr(DOOR, "felt_lock", lambda: ""); monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "ready"))
+    ready = [0]; core.set_setting("STORY_STANDIN", ""); monkeypatch.setattr(STY, "ready_n", lambda now=None: ready[0]); monkeypatch.setattr(DOOR, "felt_lock", lambda: ""); monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "ready"))
     with _at(END): assert DOOR.may_start("short")[0], "the free credit still pays"
     FIN.forget()
     with _at(END + DAY):
