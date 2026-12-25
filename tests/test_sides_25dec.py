@@ -8,7 +8,7 @@ from tests.test_paid_24dec import _asked, eye, first, pics      # noqa: F401 - f
 from tests.test_shoes_24dec import as_shipped, tale      # noqa: F401 - fixture
 from tests.test_story_pics import _pic, fine
 
-HOP = 5      # the shoe story's hop past her desk
+HOP = 4      # the shoe story's hop past her desk
 SEC = lambda st: [2.0] * len(ST.shots(st))
 def shot(**k):
     """The young man of the shoe story in one shot that says what the test needs."""
