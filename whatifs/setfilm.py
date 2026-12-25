@@ -11,7 +11,7 @@ from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun 
 KIND, MADE = SJ.KIND, "setmade"
 W, H, FPS = 1920, 1080, 30
 BATCH = 36                      # so many pictures are made and kept in one go
-PICTURES_MIN, CLIPS_MIN, FILM_MIN = 40, 35, 45      # minutes the job must still have for the next pictures, for the clips, for the film with its look: an ESTIMATE from the Shorts' figures, no film was made yet
+PICTURES_MIN, CLIPS_MIN, FILM_MIN = 40, 35, 65      # minutes the job must still have for the next pictures, for the clips, for the film with its look: an ESTIMATE: a wide film of 560 s took 16 minutes to cut offline, enlarging a picture takes 14 s (both measured online 25 Dec 2026)
 VOICE_S = 50.0                  # so much of the film is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 LOST_MOST = 3                   # so many pictures may stay without a faultless one: the picture before it is shown instead, from another side; never the first, a hero or a clip
 JOBS_MOST = 12                  # the jobs one long film gets
