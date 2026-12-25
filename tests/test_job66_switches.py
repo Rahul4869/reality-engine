@@ -379,3 +379,12 @@ def test_66_5_a_film_already_in_the_queue_is_stock(ahead):
     for k in (1, 2, 3): _waiting(k, 1)
     _waiting(4, 1, "APPROVED"); assert SH2.stock(TS) == 4 == len(SH2.on_way(SH2._rows(), TS)), "an approved film waits for its day like the others"
     assert SH2.cadence(TS)[0] is False, "four wait: no fifth is made"
+
+def test_66_1_offline_the_page_is_never_read(monkeypatch):
+    import requests
+    from whatifs import judgenext as JN
+    asked = []; monkeypatch.setattr(requests, "get", lambda url, *a, **k: asked.append(url) or (_ for _ in ()).throw(OSError("offline")))
+    with _at(_utc(2026, 12, 28, 6)): assert DR.judge_ends({"gem_pro": "judgepro-a"}) == {}
+    try: JN.candidates("gem_pro")
+    except Exception: pass
+    assert asked == [], "fake mode reads no page and no list"

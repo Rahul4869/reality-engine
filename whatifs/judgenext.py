@@ -107,7 +107,8 @@ def month_inr(now=None):
 
 def candidates(role, get=None):
     """The finished models of the judge's tier on Google's list (drift.gemini_roles "ranked", newest first), no preview, not the one in use."""
-    from whatifs import drift as DR, smallproof as SMP
+    from whatifs import core as C, drift as DR, smallproof as SMP
+    if C.FAKE and get is None: return []                                     # fake mode never reads Google's list
     cur = SMP._mod(role)._model(); ranked = DR.gemini_roles(DR.list_gemini(get or DR._get), (), DR._current()).get("ranked", {}).get(role) or []
     gone = set((DR._tstate().get(role) or {}).get("not_found") or ())
     return [m for m in ranked if m != cur and DR.preview_ok(m) and m not in gone]

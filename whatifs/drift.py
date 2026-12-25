@@ -439,6 +439,8 @@ def judge_ends(cur, now=None, fetch=None):
     for the models of gem_pro and gem_flash that the page names an end for (what _expiry writes into Expiry_Calendar). A page not read, or of a form
     we do not know, gives {} and one log line - never "no end": nothing already written is taken away. A page not read is read again at the next
     look; one of another form waits for the next week."""
+    from whatifs import core as C
+    if C.FAKE and fetch is None and _fetch_page is _FETCH0: return {}             # fake mode never reads a page (as find_price)
     now = now or now_utc(); week = "%04d-W%02d" % now.isocalendar()[:2]
     if str(S("JUDGE_ENDS_READ") or "") == week: return {}
     try: page = (fetch or _fetch_page)(ENDS_PAGE)
@@ -860,6 +862,8 @@ def _fetch_page(url):
     import requests
     r = requests.get(url, timeout=25, headers={"User-Agent": "RealityEngine-drift/1.0"}); r.raise_for_status()
     return _lines(r.text)
+
+_FETCH0 = _fetch_page      # JOB 66: the real reader, so fake mode can tell it from a test's stand-in
 
 def _nums(line, names):
     for n in names: line = line.replace(n, " " * len(n))              # the numbers inside an id are not prices
