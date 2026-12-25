@@ -306,6 +306,7 @@ def _holes(out, voice, sc, n):
         v, r = sf.read(voice, dtype="float64"); v = loud(v if v.ndim == 1 else v.mean(1), r)[:m]; top = v[v > 0.05 * v.max()] if len(v) and v.max() > 0 else []
         if len(top): e[:len(v)] = np.maximum(e[:len(v)], v * BED_RMS * 10 ** (UNDER_DB / 20) / float(np.sqrt(np.mean(top ** 2))))
     dead = e < BED_RMS * 10 ** (HOLE_DB / 20); t = np.arange(m) / 50.0; found = []; k = 0
+    for a, b in sc["inside"]: dead[(t >= a) & (t < b)] = False      # inside a body only the body is heard
     for a, b in sc["dead"]:
         if b < sc["total"] - 1e-6: dead[(t >= a) & (t < b)] = False
     while k < m:
