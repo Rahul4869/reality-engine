@@ -4,7 +4,7 @@
 # letters. Its Shorts are ordinary Shorts of the story road: storyshort.story asks next_story which one is due. The long film is made by setfilm.py. The first wave of Shorts goes out alone; the rest and the
 # long film wait for its numbers (go). A Short of a file may be a film of the first list, named by its file: the first list makes it.
 from __future__ import annotations
-import json, os, re, tempfile, zlib
+import json, os, re, zlib
 
 from whatifs.core import S, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import storyshort as ST
@@ -267,18 +267,18 @@ def _full(): return [r for r in ST.rows(KIND) if '"film"' in str(r.get("json") o
 def sets(): return [load(r) for r in _full()]
 def current(): return next((p for r in reversed(_full()) if not str(r.get("short_id") or "").strip() for p in [load(r)] if not p.get("alone")), None)      # the set that is in the making: its long film is still to come
 def alone():
-    """THE ONE LONG FILM WITHOUT SHORTS that is to be made, or None: the cell LONG_ALONE names it and the most rupees it may cost ("the-photo 900"); without a sum nothing is made. Its paper is data/story/alone/the-photo.json, or a private file of Drive ("the-photo 900 drive:<its id>"): this repository is public. Once it was made, or given up, it is
+    """THE ONE LONG FILM WITHOUT SHORTS that is to be made, or None: the cell LONG_ALONE names it and the most rupees it may cost ("the-photo 900"); without a sum nothing is made. Its paper lies in his Sheet, tab Stories, kind "alone" (storyshort.laid), for this repository is public; else in data/story/alone/the-photo.json. Once it was made, or given up, it is
     never made again. Nothing is written here."""
-    m = re.fullmatch(r"\s*([a-z0-9-]+)\s+(\d+)(?:\s+drive:([\w-]+))?\s*", str(S("LONG_ALONE") or ""))
+    m = re.fullmatch(r"\s*([a-z0-9-]+)\s+(\d+)\s*", str(S("LONG_ALONE") or ""))
     if not m: return None
     row = next((r for r in _full() if r["id"] == MARK + m[1]), None)
     if row and str(row.get("short_id") or "").strip(): return None
     try:
         if row: p = load(row)
         else:
-            with tempfile.TemporaryDirectory() as box:
-                from whatifs import publish as PUB
-                with open(PUB.drive_download(m[3], os.path.join(box, "film.json")) if m[3] else os.path.join(ALONE, m[1] + ".json"), encoding="utf-8") as f: raw = json.load(f)
+            raw = ST.laid("alone", m[1])
+            if raw is None:
+                with open(os.path.join(ALONE, m[1] + ".json"), encoding="utf-8") as f: raw = json.load(f)
             quiet(raw); p = read(raw)
             bad = broken(faults(p, sets()))
             if bad or not p.get("alone") or not p["film"]["script"] or p["id"] != MARK + m[1]: log(f"the long film {m[1]} is not made: {'; '.join(bad)[:400] or 'its file is no finished long film without Shorts'}", "WARN"); return None
