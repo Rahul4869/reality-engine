@@ -34,3 +34,7 @@ def test_one_whole_film_with_stand_ins_fits_in_7_gb(tmp_path):
     out = tmp_path / "size.json"; two = ["taskset", "-c", "0,1"] if shutil.which("taskset") else []      # a process of its own: the tool puts stand-ins into the modules for good, and the memory measured is the film's alone
     r = subprocess.run(two + [sys.executable, os.path.join(ROOT, "tools", "filmsize.py"), "--out", str(out)], cwd=ROOT, capture_output=True, text=True, timeout=1800); assert r.returncode == 0, r.stderr[-1500:]
     got = json.loads(out.read_text()); assert max(got["peak_mb"].values()) < 7 * 1024 and got["minutes"] < SH.SHORT_JOB_MIN / 2
+
+def test_a_memory_that_cannot_be_read_is_not_said_on_the_jobs_printed_answer(monkeypatch, capsys):
+    """25 Dec 2026: the last printed line of a check is read by its workflow ("yes"): nothing may stand after it."""
+    monkeypatch.setitem(sys.modules, "resource", None); assert cli.peak("preprod") is None; got = capsys.readouterr(); assert got.out == "" and "highest memory was not read" in got.err

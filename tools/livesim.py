@@ -113,12 +113,26 @@ class Job:
     def __init__(self, run, name, argv, group="", timeout=60, slim=False, lead=30, then=None): Job.n += 1; self.id = Job.n; self.run, self.name, self.argv, self.group, self.timeout, self.slim, self.lead, self.then = run, name, argv, group, timeout, slim, lead, then
 
 
+class Answer(io.TextIOWrapper):
+    """A check's printed channel: what it prints stands in the log, and alone in <log>.answer, which is what its workflow reads (tail -n 1 of the printed channel, never of the error channel)."""
+    beside = ""
+    def write(self, s):
+        with open(self.beside, "a", encoding="utf-8") as f: f.write(s)
+        return super().write(s)
+
+def streams(fd, log_path, argv):
+    """(the printed channel, the error channel) of a job, both into its log."""
+    kw = dict(write_through=True, encoding="utf-8", errors="replace"); out = (Answer if "--check" in argv else io.TextIOWrapper)(os.fdopen(fd, "wb", 0), **kw)
+    if "--check" in argv: out.beside = log_path + ".answer"
+    return out, io.TextIOWrapper(os.fdopen(fd, "wb", 0, closefd=False), **kw)
+
+
 def child(conn, life, job, t, work, log_path, env):
     """This process IS the job: `python -m whatifs.cli <argv>`, on the life's clock, with the wire going to the world."""
     global CLOCK
     CLOCK = Clock(t); signal.alarm(0); lock = threading.RLock(); started = REAL["time"]()
     os.environ.clear(); os.environ.update({"PATH": life.path, "HOME": work, "TZ": "UTC", "LANG": "C.UTF-8", "PYTHONUTF8": "1"}); os.environ.update(env)
-    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND); os.dup2(fd, 1); os.dup2(fd, 2); sys.stdout = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True, encoding="utf-8", errors="replace"); sys.stderr = sys.stdout
+    fd = os.open(log_path, os.O_WRONLY | os.O_CREAT | os.O_APPEND); os.dup2(fd, 1); os.dup2(fd, 2); sys.stdout, sys.stderr = streams(1, log_path, job.argv)
     for x in os.listdir(life.root):                             # the checkout as the job finds it, writable beside it
         if x not in (".git", "work") and not os.path.lexists(os.path.join(work, x)): os.symlink(os.path.join(life.root, x), os.path.join(work, x))
     os.chdir(work); random.seed(f"{life.name}|{job.id}"); rnd = random.Random(f"{life.name}|{job.id}|u")
@@ -275,7 +289,7 @@ class Life:
         if r["concl"] == "failure" and self.flow(r["wf"]).get("name") in (on.get("workflows") or ()): self.put(self.t + 20, self.start_run, "repair.yml", "workflow_run", {"of": r["wf"]})
     def last_line(self, job):
         try:
-            with open(job.log, encoding="utf-8", errors="replace") as f: return ([x.strip() for x in f if x.strip()] or [""])[-1]
+            with open(job.log + ".answer" if os.path.exists(job.log + ".answer") else job.log, encoding="utf-8", errors="replace") as f: return ([x.strip() for x in f if x.strip()] or [""])[-1]
         except OSError: return ""
 
     def queue(self, job):

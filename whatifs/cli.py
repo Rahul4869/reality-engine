@@ -176,7 +176,7 @@ def peak(cmd):
         if os.environ.get("GITHUB_STEP_SUMMARY"):
             with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as f: f.write(line + "\n")
         return me, kid
-    except Exception as x: log(f"the job's highest memory was not read ({type(x).__name__})", "WARN"); return None
+    except Exception as x: print(f"the job's highest memory was not read ({type(x).__name__})", file=sys.stderr); return None
 
 def main():
     cmd = sys.argv[1] if len(sys.argv) > 1 else "tick"

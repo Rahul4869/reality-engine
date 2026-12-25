@@ -392,3 +392,10 @@ def test_a_red_look_ahead_says_which_check_fails():
     from tools import livesim as L
     log = "LOOK AHEAD from 2027-01-03 to 2027-02-28 19:00\n....F\nE   assert 1 == 2\nFAILED tests/test_docs_current.py::test_a - assert 1 == 2\nERROR tests/test_x.py - ImportError\n2 failed, 90 passed in 3s\n"
     assert L.ahead_says(log + "rehearsal ok\n") == "tests/test_docs_current.py::test_a; tests/test_x.py; the free rehearsal ended with: rehearsal ok" and L.ahead_says("libfaketime is not on this machine: nothing was looked at\n") == "libfaketime is not on this machine: nothing was looked at"
+
+def test_a_checks_answer_is_the_last_line_it_printed_not_what_it_says_beside_it(tmp_path):
+    """25 Dec 2026: the memory line on the error channel stood last in the log, so the hourly job that writes stories never began in a life; its workflow reads the printed answer alone."""
+    from tools import livesim as LS
+    log = str(tmp_path / "7.log"); fd = os.open(log, os.O_WRONLY | os.O_CREAT | os.O_APPEND); out, err = LS.streams(fd, log, ["preprod", "--check"]); print("no\nyes", file=out); print("highest memory of this preprod job: 9 MB", file=err)
+    job = type("J", (), {"log": log}); assert LS.Life.last_line(None, job) == "yes" and "highest memory" in open(log, encoding="utf-8").read() and "yes" in open(log, encoding="utf-8").read()
+    plain = str(tmp_path / "8.log"); out, _err = LS.streams(os.open(plain, os.O_WRONLY | os.O_CREAT), plain, ["observer"]); print("PROBE {}", file=out); assert LS.Life.last_line(None, type("J", (), {"log": plain})) == "PROBE {}" and not os.path.exists(plain + ".answer")      # the observer's own answer stands in its log
