@@ -474,7 +474,7 @@ def cadence(now=None, skip_wait=False, ahead=False):
         if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
     if not owed and month and S("HIT_DAILY_ON", bool) and any(not h and t.strftime("%Y-%m") == mk and str(r.get("follow_of") or "") for t, h, r in mine):
-        apart = max(apart, 24.0 * MU.days_left(now) / (per_m - month + 1))      # after a hit took planned Shorts early, the rest reach to the month's end: no silence after a winner
+        apart = max(apart, 24.0 * MU.days_left(now) / max(1, per_m - month + 1))      # after a hit took planned Shorts early, the rest reach to the month's end: no silence after a winner
     left = per_m - month + beside
     if S("SPLIT_ON", bool):                                  # v12 V2d: the month's split - when the money pays fewer Shorts than SHORTS_PER_MONTH asks, that many are made,
         from whatifs import governor as G                    # spread over the days left (before: three a week until the long slots' money would be touched, then none)
