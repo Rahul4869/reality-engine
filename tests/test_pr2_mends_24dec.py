@@ -49,4 +49,4 @@ def test_no_story_we_tell_names_a_sound_that_is_not_on_the_list():
     import json
     from whatifs import storyshort as ST, storysound as SS
     said = {n: {h["what"] for b in json.loads(ST._file(f"first/{n}"))["beats"] for h in b["sound"]["hits"]} for n in json.loads(ST._file("first.json"))["stories"]}
-    assert len(said) >= 18 and all(said.values()) and {n: sorted(v - set(SS.placed())) for n, v in said.items() if v - set(SS.placed())} == {}
+    assert len(said) >= 17 and all(said.values()) and {n: sorted(v - set(SS.placed())) for n, v in said.items() if v - set(SS.placed())} == {}
