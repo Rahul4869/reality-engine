@@ -277,7 +277,8 @@ def bed(script, clock, total, fid, path, rate):
     for i, r in enumerate(script["rows"]):
         name = str(r.get("sound") or "").strip(); x = SS._rec(name) if name and i < len(sp) else None
         if x is None: continue
-        a = int(sp[i][0] / FPS * SS._SR); seg = x[:max(0, n - a)] * SOUND_PEAK; y[a:a + len(seg)] += seg; laid.append([round(sp[i][0] / FPS, 2), name])
+        at = sp[i][0] / FPS + (CS.hit_at(r, (sp[i][1] - sp[i][0]) / FPS) or 0.0)      # Job 80: a shot with a hit lays its sound on the frame the hit lands
+        a = int(round(at * FPS) / FPS * SS._SR); seg = x[:max(0, n - a)] * SOUND_PEAK; y[a:a + len(seg)] += seg; laid.append([round(round(at * FPS) / FPS, 2), name])
     if rate != SS._SR: y = np.interp(np.linspace(0, n - 1, int(n * rate / SS._SR)), np.arange(n), y)
     sf.write(path, y.astype(np.float32), rate); return laid
 

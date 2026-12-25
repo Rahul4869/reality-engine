@@ -787,3 +787,31 @@ def test_a_path_outside_the_interface_is_a_fault():
     for bad, why in ((LEAP[:1], "2 to 4"), (LEAP + LEAP[:1], "2 to 4"), ([LEAP[1], LEAP[0]], "do not rise"), ([LEAP[0], dict(LEAP[1], motion="swim")], "'swim'"),
                      ([LEAP[0], dict(LEAP[1], state="")], "no state"), ([LEAP[0], dict(LEAP[1], xy=[1.4, 0.2])], "inside the frame")):
         rs = copy.deepcopy(base); rs[3]["thing"] = dict(ok, path=bad); assert any(f.startswith("row 3 ") and why in f for f in faults(rs)), (why, faults(rs))
+
+
+# ------------------------------------------------------------------ Job 80 part 5: hits and reaches
+def test_a_reach_goes_back_first_then_fast_past_the_end_and_back_and_holds_at_the_hit():
+    assert CS.reach(-0.1) == (0.0, "") and CS.reach(0.15 - 1e-9)[0] == pytest.approx(-6.0, abs=1e-3) and CS.reach(0.07)[1] == "windup"      # back 6 degrees in 0.15 s
+    assert CS.reach(0.15 + 0.04)[1] == "end" and CS.reach(0.23 - 1e-9)[0] == pytest.approx(5.0, abs=1e-3)                                 # then fast, 0.08 s, past the end
+    assert CS.reach(0.23)[0] == CS.reach(0.23 + 0.049)[0] == 5.0                                                                        # 0.05 s of hold at the hit
+    assert 0 < CS.reach(0.23 + 0.05 + 0.12)[0] < 5.0 and CS.reach(0.23 + 0.05 + 0.25)[0] == 0.0                                          # and back
+    assert CS.give(0.0) == CS.give(0.049) == 0.0 and CS.give(0.13) > 0.5 and CS.give(1.2) == 0.0
+
+def test_the_hit_lands_on_time_for_a_throw_and_for_a_slap_and_shakes_for_its_time():
+    throw = dict(good(3)[1], move="throw"); slap = dict(good(3)[1], move="", beats=[{"at": 0.5, "who": 0, "pose": "hit", "face": "angry"}])
+    assert CS.hit_at(throw, 2.0) == pytest.approx(0.3 + 0.23) and CS.hit_at(throw, 4.0) == pytest.approx(0.4 + 0.23) and CS.hit_at(slap, 2.0) == pytest.approx(1.0 + 0.23)
+    assert CS.hit_at(dict(throw, move="hug"), 2.0) is None
+    st = CS.Stage([], {}, clock(), None, 30); h = CS.hit_at(slap, 2.0)
+    assert [st.shaking(slap, h + d, 2.0) for d in (-0.01, 0.0, 0.29, 0.31)] == [False, True, True, False]
+
+def test_the_reach_shows_the_windup_then_its_end_pose_and_the_thing_hit_gives_way(tmp_path, monkeypatch):
+    lib = _real(tmp_path); r = dict(good(3)[1], kind="pair", move="", thing={"what": "note", "at": [0.7, 0.6], "motion": "still"}, beats=[{"at": 0.5, "who": 0, "pose": "hit"}])
+    st = CS.Stage([r], {}, clock(), lib, 30); poses = []; was = CS.Stage.piece
+    monkeypatch.setattr(CS.Stage, "piece", lambda self, person, pose, *a: (poses.append(pose), was(self, person, pose, *a))[1])
+    seen = []
+    for t in (0.9, 1.05, 1.24, 1.5):
+        poses.clear(); st._tau = t; st.person(np.zeros((CS.H, CS.W, 3), np.uint8), CS._aff(), r, 1, 0, r["who"][0], t, t, 2.0); seen.append(poses[-1])
+    assert seen == ["stand", "windup", "hit", "hit"], seen
+    laid = []; wl = CS._lay; monkeypatch.setattr(CS, "_lay", lambda dst, spr, M: (laid.append(np.float32(M)), wl(dst, spr, M))[1]); h = CS.hit_at(r, 2.0)
+    def where(t): laid.clear(); st.thing(np.zeros((CS.H, CS.W, 3), np.uint8), CS._aff(), r, t, 2.0); return laid[-1][:, 2]
+    assert np.allclose(where(h), where(h + 0.04), atol=2.0) and where(h + 0.13)[0] > where(h)[0] + 30                               # held (a still thing breathes), then it gives way, away from who hit it

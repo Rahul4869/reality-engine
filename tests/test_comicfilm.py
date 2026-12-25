@@ -293,3 +293,14 @@ def test_only_the_doors_judge_writes_a_pass_and_its_no_is_told_once(road, monkey
     from whatifs import comicfilm as CF, notify as NT, publicdoor as DOOR
     cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); road.door.append(("fail", {"why": "too dark"}))
     r = CF.run(NOW); assert not r["ok"] and DOOR.verdict(r["id"])[0] == "fail" and CF.current() is None and len(cards) == 1 and road.up == []      # the door's own card, no second one
+
+
+# ------------------------------------------------------------------ Job 80 part 5: a shot with a hit lays its sound on the frame the hit lands
+def test_the_bed_lays_a_hits_sound_on_the_frame_of_the_hit(tmp_path):
+    from whatifs import comicfilm as CF
+    clock = {"words": [{"w": f"w{k}", "t0": round(0.5 * k, 3), "t1": round(0.5 * k + 0.4, 3)} for k in range(12)], "lines": [{"first": 0, "last": 5, "who": ""}, {"first": 6, "last": 11, "who": ""}]}
+    who = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.4, 0.9], "scale": 1.0}]
+    rows = [{"line": 0, "word": 0, "kind": "pair", "who": who, "move": "throw", "sound": "ball_bounce"}, {"line": 1, "word": 0, "kind": "pair", "who": who, "move": "", "sound": "ball_bounce", "beats": [{"at": 0.5, "who": 0, "pose": "hit"}]},]
+    laid = CF.bed({"rows": rows, "plan": {}}, clock, 6.0, "SC1", str(tmp_path / "bed.wav"), 8000)
+    sp = CS.spans(rows, clock, CF.FPS); want = [round(round((a / CF.FPS + CS.hit_at(r, (b - a) / CF.FPS)) * CF.FPS) / CF.FPS, 2) for r, (a, b) in zip(rows, sp)]
+    assert [t for t, _n in laid] == want and want[0] == pytest.approx(0.4 + 0.23, abs=0.02) and want[1] == pytest.approx(3.0 + 0.5 * 2.9 + 0.23, abs=0.02)      # not on the shot's first frame

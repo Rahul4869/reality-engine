@@ -285,9 +285,39 @@ def freeze_from(r, dur):
     bs = [b for b in r.get("beats") or [] if isinstance(b, dict) and _share(b.get("at"))]
     return float(min(b["at"] for b in bs)) * dur if bs else 0.0
 
+# ------------------------------------------------------------------ hits and reaches (Job 80): back first, then fast, past the end and back; a hold at the hit
+REACHES = {"throw": "throw", "grab": "grab", "point": "point"}      # a move that reaches, and the pose it ends in; a beat with pose "hit" is a slap
+BACK_S, BACK_DEG = 0.15, 6.0            # it goes back first so long, so many degrees
+FAST_S = 0.08                           # then fast to the end
+HOLD_S = 0.05                           # at the hit it holds so long
+PAST_DEG, SETTLE_S = 5.0, 0.25          # it goes so far past the end, and comes back in so long
+REACH_AT = (0.15, 0.4)                  # a reaching move starts at this share of its shot, at most so many seconds in
+
+def reach_of(r, dur):
+    """(the second the reach of the row's first person starts, the pose it ends in), or None: a beat with pose "hit" (a slap) starts at its beat, a move of REACHES early in its shot."""
+    for b in beats_of(r, 0):
+        if b.get("pose") == "hit": return float(b.get("at") or 0.0) * dur, "hit"
+    mv = r.get("move")
+    return (min(REACH_AT[1], REACH_AT[0] * dur), REACHES[mv]) if mv in REACHES else None
+
 def hit_at(r, dur):
-    """The second a hit lands in the row, or None (Job 80 part 5)."""
-    return None
+    """The second a reach or a slap lands (its hit: the sound is laid on that frame, the thing hit gives way), or None."""
+    q = reach_of(r, dur); return None if q is None else q[0] + BACK_S + FAST_S
+
+def reach(t):
+    """(degrees toward where the figure faces, "windup" | "end" | "") of a reach at its own second t: back BACK_DEG in BACK_S, fast FAST_S to PAST_DEG past the end, HOLD_S still, back in SETTLE_S."""
+    if t < 0: return 0.0, ""
+    if t < BACK_S: return -BACK_DEG * _ss(t / BACK_S), "windup"
+    t -= BACK_S
+    if t < FAST_S: v = t / FAST_S; return -BACK_DEG + (BACK_DEG + PAST_DEG) * v * v, "end"
+    t -= FAST_S
+    if t < HOLD_S: return PAST_DEG, "end"
+    t -= HOLD_S
+    return (PAST_DEG * (1 - _ss(t / SETTLE_S)) if t < SETTLE_S else 0.0), "end"
+
+def give(t):
+    """How far the thing hit gives way at second t after the hit: 0 before it and through the hold, then out and back (0 to 1)."""
+    t -= HOLD_S; return 0.0 if t <= 0 or t >= 1.0 else math.sin(0.5 * math.pi * min(1.0, t / 0.08)) * math.exp(-max(0.0, t - 0.08) / 0.18)
 
 
 # ------------------------------------------------------------------ a second actor without a library (Job 80): a thing on a path of keys, its states are pictures
@@ -522,12 +552,16 @@ class Stage:
         L = self.light_of(r["place"], r["light"]) if r.get("kind") != "map" else None; side = (1.0 if L["from"][0] >= float(p["at"][0]) * W else -1.0) if L else 0.0
         bt = beat_at(r, j, self.tau_of(tau), dur) if r.get("beats") else None; go = self.going(r, j, p, self.tau_of(tau), dur) if _xy(p.get("to")) else None
         if go: p = dict(p, flip=go["flip"]); bt = (go["pose"],) + (tuple(bt[1:]) if bt else (None, None, 1.0))
+        rq = reach_of(r, dur) if j == 0 and not go else None
+        if rq:      # Job 80: the reach's own drawings: the wind-up, then the end pose; before it the row's pose
+            ph = reach(self.tau_of(tau) - rq[0])[1]; bt = ({"windup": "windup", "end": rq[1]}.get(ph) or p["pose"],) + (tuple(bt[1:]) if bt else (None, None, 1.0))
         spr, (ax, ay), br, pose, flip = self.figure(r, k, j, p, tq, tau, dur, walking, (L, side) if L else None, bt[:3] if bt else None); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
         if go: return self.goer(dst, C, r, k, j, p, tq, go, spr, (ax, ay), br, pose, flip, hp, L, side, bt[3])
-        cf = _fig(); m = cf.move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
+        cf = _fig(); rq = reach_of(r, dur) if j == 0 else None; m = cf.move(mv, tau, dur) if mv and not (rq and mv in REACHES) else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
         way = (float(cf.way(p["person"], pose, self.lib)) if hasattr(cf, "way") else 1.0) * (-1.0 if flip else 1.0)
         shake = self.shaking(r, self.tau_of(tau), dur); jit = (lambda a: rng.uniform(-a, a)) if shake else (lambda a: 0.0)      # Job 80: the jitter only for shiver, panic and a hit
         ang, sx, sy, shear, dx, dy = body(m, way, br); dx, dy = dx * hp + jit(1.5), dy * hp + jit(1.5)
+        if rq: ang += way * reach(self.tau_of(tau) - rq[0])[0]      # Job 80: a reach turns the body about its feet: back, fast, past and back
         if bt: sy, sx = sy * bt[3], sx / bt[3]
         if mv == "shiver": dx += 0.012 * hp * math.sin(2 * math.pi * 11 * tq)
         x, y = float(p["at"][0]) * W + dx, float(p["at"][1]) * H + dy
@@ -582,7 +616,10 @@ class Stage:
         if label: spr = self.labelled(spr, label)
         x, y = at or (float(th["at"][0]) * W, float(th["at"][1]) * H); st = self.motion(th.get("motion") or "still", tau, dur)
         if st.get("flip"): spr = self.memo(("other", id(spr)), lambda: _other(spr))      # what it becomes: the same shape in another colour
-        h, w = spr.shape[:2]; z = size * st["z"]
+        h, w = spr.shape[:2]; z = size * st["z"]; hit = hit_at(r, dur)
+        if hit is not None and at is None:      # Job 80: the thing hit gives way after the hold, away from who hit it, and comes back
+            g = give(tau - hit); who = r.get("who") or []; away = 1.0 if not who or x >= float(who[0]["at"][0]) * W else -1.0
+            st = dict(st, dx=st["dx"] + away * 0.03 * g, sx=st["sx"] * (1 - 0.25 * g), sy=st["sy"] * (1 + 0.2 * g), ang=st["ang"] + away * 12 * g)
         if st["a"] > 0.01: _lay(dst, spr if st["a"] >= 0.999 else _faded(spr, st["a"]), _then(C, _aff(z=z, ang=st["ang"], sx=st["sx"], sy=st["sy"], at=(w / 2, h / 2), to=(x + st["dx"] * W, y + st["dy"] * H))))
         for dx, dy, q, ang, a in st.get("bits") or []:
             if a > 0.01: _lay(dst, _faded(spr, a), _then(C, _aff(z=size * q, ang=ang, at=(w / 2, h / 2), to=(x + dx * W, y + dy * H))))
