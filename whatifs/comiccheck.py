@@ -220,30 +220,6 @@ def code_faults(path, rec):
     return out, m
 
 
-# ------------------------------------------------------------------ the verdict
-def _mends(found):
-    out = []
-    for _f, m in found:
-        if m is not None and m not in out: out.append(m)
-    return out
-
-def verdict(row, path=None):
-    """(status, {"why", "faults", "mend", "not_checked"}) of ONE comic film: "pass", "fail" or "void" (not judged: a film or a record that cannot be read is never a pass). Never raises."""
-    from whatifs import release as REL
-    fid = str((row or {}).get("id") or ""); nc = list(NOT_CHECKED)
-    def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
-    try: p, digest = REL.master(row, path)
-    except Exception as e: return void(f"its film could not be had: {e}")
-    with tempfile.TemporaryDirectory(prefix="comic_check_") as wd:
-        try: rec = record(row, wd)
-        except Exception as e: return void(f"its record could not be read: {type(e).__name__}: {e}", digest=digest)
-    try: found, m = code_faults(p, rec)
-    except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
-    ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
-    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return "fail", dict(ev, why=("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
-    return "pass", dict(ev, why=f"code found no fault ({SAYS})")
-
-
 # ------------------------------------------------------------------ part 2: sameness
 CLOSED = {"engine": ("grows", "visitor", "practice", "rule", "hunt", "trade"), "palette": ("warm", "cool", "candy", "autumn", "night", "sea"),
           "opening": ("thing", "person", "sound", "chase"), "ending": ("return", "riddle", "gift", "twist")}
@@ -278,3 +254,119 @@ def alike(row, last, path=None):
             m = re.match(r"row (\d+) at ([\d.]+) s: (.*)", f)
             if m and any(w in m.group(3) for w in INSIDE): out.append(_at(float(m.group(2)), f"row {m.group(1)}: {m.group(3)}"))
     return out
+
+
+# ------------------------------------------------------------------ part 3: two looks, only after code finds no fault
+STILLS, GRID = 24, (6, 4)       # one page of so many stills, so many across and down, each at SIDE
+LOOK_SYSTEM = "You look for what is broken in a drawn comic film. Reply with the JSON only."
+STILLS_Q = ("These are 24 numbered stills of ONE drawn comic film, in its order. Name ONLY what is broken in a still: an arm or a leg that is broken or bent the wrong way, a face left empty, "
+            "a word on the picture that cannot be read. Name nothing else. Answer ONLY with this JSON: {\"broken\": [{\"still\": <its number>, \"what\": \"<a few words>\"}]}; an empty list when nothing is broken.")
+WATCH_Q = ("This is ONE drawn comic film with its sound, from its first second to its last. Say ONLY what is broken in it, and at which second: a drawing that breaks, a word on the picture that cannot be read, "
+           "a voice or a sound that breaks off or jumps. Name nothing else. Answer ONLY with this JSON: {\"broken\": [{\"second\": <the second>, \"what\": \"<a few words>\"}]}; an empty list when nothing is broken.")
+WATCH_ROLE, WATCH_TOK = "gem_pro", 2000      # the whole film is watched by the strongest model that takes a film with its sound (models.ask_video), its answer room
+STANDIN = {"broken": [], "why": "offline stand-in"}      # the answer of the default roads offline (WI_FAKE): nothing is asked of anybody
+
+def page(path, seconds, out):
+    """One page of STILLS stills spread over the film (the middle of each STILLS-th part), each numbered from 1: a JPEG at out."""
+    import cv2
+    w, h = SIDE; cols, rows = GRID
+    with tempfile.TemporaryDirectory(prefix="comic_page_") as d:
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{seconds / STILLS / 2:.3f}", "-i", str(path), "-vf", f"fps={STILLS}/{seconds:.3f},scale={w}:{h}", "-frames:v", str(STILLS), os.path.join(d, "s%02d.png")], check=True, timeout=600)
+        got = [cv2.imread(os.path.join(d, n)) for n in sorted(os.listdir(d))]
+    if len(got) < STILLS or any(g is None for g in got): raise RuntimeError(f"{len(got)} stills of {STILLS} could be read")
+    sheet = np.zeros((rows * h, cols * w, 3), np.uint8)
+    for k, g in enumerate(got[:STILLS]):
+        y, x = (k // cols) * h, (k % cols) * w; sheet[y:y + h, x:x + w] = g
+        cv2.rectangle(sheet, (x, y), (x + 70, y + 46), (0, 0, 0), -1); cv2.putText(sheet, str(k + 1), (x + 6, y + 36), cv2.FONT_HERSHEY_SIMPLEX, 1.2, (255, 255, 255), 2, cv2.LINE_AA)
+    cv2.imwrite(str(out), sheet, [cv2.IMWRITE_JPEG_QUALITY, 85]); return str(out)
+
+def still_s(k, seconds): return (k - 0.5) * seconds / STILLS      # the second of still k (from 1)
+
+def _see(page_path, prompt, episode=None):
+    """The default road of the page: models.ask_vision (its Flash, Pro, Flash)."""
+    import base64
+    from whatifs import models as M
+    with open(page_path, "rb") as f: img = base64.b64encode(f.read()).decode()
+    a = M.ask_vision(LOOK_SYSTEM, prompt, [("image/jpeg", img)], episode)
+    return dict(STANDIN) if M.FAKE else a
+
+def _watch(small, prompt, seconds, episode=None):
+    """The default road of the whole film: models.ask_video, sent inline."""
+    from whatifs import models as M
+    return M.ask_video(LOOK_SYSTEM, prompt, str(small), seconds=int(seconds), episode=episode, role=WATCH_ROLE, fake=dict(STANDIN), max_tokens=WATCH_TOK)
+
+def stills_inr():
+    """The most the page look can cost: each road models.ask_vision may take, the page in, its whole room out."""
+    from whatifs import models as M
+    tin = M._gem_in_most(LOOK_SYSTEM, STILLS_Q, images=[("image/jpeg", "")]); most = 0.0
+    for role in M.VISION_ROLES:
+        pin, pout = M._gem_prices(role, M.model(role))[:2]; most += (tin * float(pin) + (4000 + M.THINK_ROOM) * float(pout)) / 1e6
+    return most * S("USD_INR", float)
+
+def watch_inr(seconds):
+    """The most the look at the whole film can cost: its seconds at LOW (STRANGER_VIDEO_TOK_S a second) and the words in, its whole room out."""
+    from whatifs import models as M
+    pin, pout = M._gem_prices(WATCH_ROLE, M.model(WATCH_ROLE))[:2]; tin = float(seconds) * S("STRANGER_VIDEO_TOK_S", float) + (len(LOOK_SYSTEM) + len(WATCH_Q)) // 3
+    return (tin * float(pin) + (WATCH_TOK + M.THINK_ROOM) * float(pout)) / 1e6 * S("USD_INR", float)
+
+def read_look(a, key, most):
+    """[(number, what)] of what an answer names as broken; None = it cannot be read. Only "broken" is read: an answer that only praises adds nothing."""
+    if isinstance(a, list) and len(a) == 1: a = a[0]
+    if not isinstance(a, dict) or not isinstance(a.get("broken"), list): return None
+    out = []
+    for x in a["broken"]:
+        try: n, what = float(x[key]), scrub(str(x.get("what") or "")).strip()[:80]
+        except (TypeError, KeyError, ValueError, AttributeError): continue
+        if what and 0 <= n <= most: out.append((n, what))
+    return out
+
+class Void(Exception): pass
+
+def looks(p, rec, fid, seconds, see=None, watch=None):
+    """[(fault, mend)] of the two looks: (a) the page of stills; (b) only when (a) names nothing, the whole film once. Each is asked only when production_room_inr holds what it can cost; no room or an answer
+    that cannot be read raises Void. The prompts ask only what is broken and where, never whether the film is good."""
+    from whatifs import governor as G, setjudge as SJ
+    rows, clock, out = rec["rows"], rec["clock"], []
+    def room(need, what):
+        have = float(G.production_room_inr())
+        if have < need: raise Void(f"the money door said no: Rs {need:.2f} at most for {what}, Rs {have:.0f} of production money left this month")
+    with tempfile.TemporaryDirectory(prefix="comic_look_") as d:
+        room(stills_inr(), "the look at its stills"); a = read_look((see or _see)(page(p, seconds, os.path.join(d, "page.jpg")), STILLS_Q, fid), "still", STILLS)
+        if a is None: raise Void("the look at its stills could not be read")
+        for k, what in a: t = still_s(int(k), seconds); out.append((_at(t, f"still {int(k)}: {what} (a look)"), mend_of_row(rows, _row_at(rows, clock, t))))
+        if out: return out
+        room(watch_inr(seconds), "the look at the whole film"); small = SJ.copy_of([(str(p), 0.0, float(seconds))], os.path.join(d, "small.mp4"))
+        b = read_look((watch or _watch)(small, WATCH_Q, seconds, fid), "second", seconds)
+        if b is None: raise Void("the look at the whole film could not be read")
+        for t, what in b: out.append((_at(t, f"{what} (a look)"), mend_of_row(rows, _row_at(rows, clock, t))))
+    return out
+
+
+# ------------------------------------------------------------------ the verdict
+def _mends(found):
+    out = []
+    for _f, m in found:
+        if m is not None and m not in out: out.append(m)
+    return out
+
+def verdict(row, path=None, see=None, watch=None):
+    """(status, {"why", "faults", "mend", "not_checked"}) of ONE comic film: "pass", "fail" or "void" (not judged: a film or a record that cannot be read, a look without money or not read, is never a pass).
+    Code first; the two looks only when it finds no fault (see, watch: the looks' callables, default the roads models.ask_vision and models.ask_video). Never raises."""
+    from whatifs import release as REL
+    fid = str((row or {}).get("id") or ""); nc = list(NOT_CHECKED)
+    def void(why, **ev): log(f"comic check: {fid} is not judged - {scrub(str(why))[:160]}", "WARN", fid); return "void", dict(ev, why=scrub(str(why))[:200], faults=[], mend=[], not_checked=nc)
+    try: p, digest = REL.master(row, path)
+    except Exception as e: return void(f"its film could not be had: {e}")
+    with tempfile.TemporaryDirectory(prefix="comic_check_") as wd:
+        try: rec = record(row, wd)
+        except Exception as e: return void(f"its record could not be read: {type(e).__name__}: {e}", digest=digest)
+    try: found, m = code_faults(p, rec)
+    except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
+    ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
+    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return "fail", dict(ev, why=("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    try: found = looks(p, rec, fid, m["seconds"], see, watch)
+    except Void as e: return void(str(e), digest=digest, measures=m)
+    except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)
+    ev.update(faults=[f for f, _m in found], mend=_mends(found))
+    if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return "fail", dict(ev, why=("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    return "pass", dict(ev, why=f"code and two looks found no fault ({SAYS})")

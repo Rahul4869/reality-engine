@@ -1,6 +1,6 @@
 """Job 73: the comic check (whatifs/comiccheck.py). Code finds a comic film's faults first; a model is only asked what is broken and where. Every film here is made up by ffmpeg (a test picture that turns
 negative every few seconds, a pink noise), every word is invented and trivial, every look is a faked answer: offline, no key, nothing is paid (WI_FAKE=1)."""
-import json, os, pathlib, subprocess
+import json, os, pathlib, re, subprocess
 
 import numpy as np
 import pytest
@@ -196,3 +196,61 @@ def test_inside_one_film_comicshots_check_is_called_not_copied(monkeypatch):
     asked = []; monkeypatch.setattr(CS, "check", lambda rows, clock: asked.append(len(rows)) or ["row 2 at 6.00 s: the same kind and crop as the row before (face, left)", "row 4 at 12.00 s: missing field camera"])
     assert CC.alike(rec(id="SC0133", lines=[]), []) == ["at 6 s: row 2: the same kind and crop as the row before (face, left)"] and asked == [len(rows())]      # its sameness, not its other faults
     src = open(CC.__file__, encoding="utf-8").read(); assert "KIND_MOST" not in src and "0.35" not in src      # held by comicshots, never a copy here
+
+
+# ------------------------------------------------------------------ part 3: two looks, faked answers
+class Looks:
+    """Faked looks: what each is asked, and the answer it gives."""
+    def __init__(self, a=None, b=None): self.a, self.b, self.asked = a if a is not None else {"broken": []}, b if b is not None else {"broken": []}, []
+    def see(self, page_path, prompt, episode=None):
+        import cv2
+        im = cv2.imread(page_path); self.asked.append(("see", prompt, im.shape[:2])); return self.a
+    def watch(self, small, prompt, seconds, episode=None): self.asked.append(("watch", prompt, os.path.getsize(small))); return self.b
+
+def judged(fid, film, tmp_path, lk, **kw):
+    store_rec(fid, rec(id=fid, **kw), tmp_path); return CC.verdict(film_row(fid, film), str(film), see=lk.see, watch=lk.watch)
+
+@pytest.fixture
+def room(monkeypatch):
+    from whatifs import governor as G
+    monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 5000.0)
+
+def test_both_looks_are_asked_after_clean_code_and_only_what_is_broken(film, short, tmp_path, room):
+    lk = Looks(); s, ev = judged("SC0200", film, tmp_path, lk); assert s == "pass" and [x[0] for x in lk.asked] == ["see", "watch"], (s, ev)
+    assert lk.asked[0][2] == (4 * 270, 6 * 480)      # one page of 24 stills
+    for q in (CC.STILLS_Q, CC.WATCH_Q):
+        low = q.lower(); assert "only what is broken" in low or "name only what is broken" in low
+        for w in ("good", "best", "score", "rate", "like", "enjoy", "funny", "would you"): assert not re.search(rf"\b{w}\b", low), (w, q)
+    assert CC.SAYS in ev["why"] and "good" not in ev["why"].replace(CC.SAYS, "")      # nothing ever says a film is good
+
+def test_a_broken_still_fails_the_film_at_its_second_and_the_whole_film_is_not_bought(film, short, tmp_path, room):
+    lk = Looks(a={"broken": [{"still": 5, "what": "an arm bent the wrong way"}], "why": "a fine film otherwise"}); s, ev = judged("SC0201", film, tmp_path, lk)
+    t = CC.still_s(5, SEC); assert s == "fail" and ev["faults"] == [f"at {t:.0f} s: still 5: an arm bent the wrong way (a look)"] and [x[0] for x in lk.asked] == ["see"], ev
+
+def test_the_whole_film_names_a_second(film, short, tmp_path, room):
+    lk = Looks(b={"broken": [{"second": 40, "what": "the voice breaks off"}, {"second": 999, "what": "outside the film"}, {"what": "no second"}]}); s, ev = judged("SC0202", film, tmp_path, lk)
+    assert s == "fail" and ev["faults"] == ["at 40 s: the voice breaks off (a look)"] and ev["mend"] == [CC.mend_of_row(rec()["rows"], 13)], ev
+
+def test_an_answer_that_only_praises_adds_nothing_and_one_not_read_is_void(film, short, tmp_path, room):
+    lk = Looks(a={"broken": [], "why": "a lovely film, the best yet"}, b={"broken": [], "score": 10}); s, ev = judged("SC0203", film, tmp_path, lk); assert s == "pass" and "lovely" not in json.dumps(ev)
+    for a, b in (({"verdict": "great film"}, None), (None, None), ("broken", None), ({"broken": []}, {"looks": "fine"}), ({"broken": []}, None)):
+        lk = Looks(a=a if a is not None else 0, b=b if b is not None else 0); lk.a = a; lk.b = b
+        s, ev = judged("SC0204", film, tmp_path, lk); assert s == "void" and "could not be read" in ev["why"], (a, b, ev)
+
+def test_no_look_when_code_finds_a_fault(film, short, tmp_path, room):
+    lk = Looks(); s, ev = judged("SC0205", film, tmp_path, lk, missed=[1]); assert s == "fail" and lk.asked == []
+
+def test_each_look_is_paid_only_when_the_money_door_holds_it(film, short, tmp_path, monkeypatch):
+    from whatifs import governor as G
+    monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: 0.0); lk = Looks(); s, ev = judged("SC0206", film, tmp_path, lk)
+    assert s == "void" and "the money door said no" in ev["why"] and lk.asked == []
+    left = [CC.stills_inr() + 0.01, CC.watch_inr(SEC) - 0.01]; monkeypatch.setattr(G, "production_room_inr", lambda *a, **k: left.pop(0))      # the page fits, then what is left does not hold the whole film
+    lk = Looks(); s, ev = judged("SC0207", film, tmp_path, lk)
+    assert s == "void" and "the whole film" in ev["why"] and [x[0] for x in lk.asked] == ["see"]
+    a, b = CC.stills_inr(), CC.watch_inr(600); assert 0 < a and 0 < b; print(f"comic check looks, the most by the code's prices: stills Rs {a:.2f}, the whole film of 600 s Rs {b:.2f}, of 840 s Rs {CC.watch_inr(840):.2f}")
+
+def test_the_default_roads_are_models_ask_vision_and_ask_video(film, short, tmp_path, room, monkeypatch):
+    from whatifs import models as M
+    got = []; rv, rw = M.ask_vision, M.ask_video
+    monkeypatch.setattr(M, "ask_vision", lambda *a, **k: got.append("vision") or rv(*a, **k)); monkeypatch.setattr(M, "ask_video", lambda *a, **k: got.append(("video", k.get("role"))) or rw(*a, **k))
+    store_rec("SC0208", rec(id="SC0208"), tmp_path); s, ev = CC.verdict(film_row("SC0208", film), str(film)); assert s == "pass" and got == ["vision", ("video", CC.WATCH_ROLE)], (got, ev)
