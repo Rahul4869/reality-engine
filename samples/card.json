@@ -1,19 +1,19 @@
 {
- "card_id": "voice-act-opener-c4",
+ "card_id": "voice-act-opener-c5",
  "step": "voices",
  "prev_runs": [],
  "items": [
   {
-   "key": "voice.el.open.l08new.t1",
+   "key": "voice.el.open.l05new.t1",
+   "text": "[quick, a worried whisper growing] But lie AWAKE... and it all drains away.",
    "kind": "voice_el_v4",
-   "text": "[laughing in disbelief, quick] THIRTY years he did this... for FREE?!",
    "voice": "gOupLcAkjEnguROwi4oS",
    "stability": 0.3
   },
   {
-   "key": "voice.el.open.l08new.t2",
+   "key": "voice.el.open.l05new.t2",
+   "text": "[like telling a friend the catch] But lie awake, and it ALL drains away!",
    "kind": "voice_el_v4",
-   "text": "[incredulous, like telling a friend] Thirty years he did this for FREE!",
    "voice": "gOupLcAkjEnguROwi4oS",
    "stability": 0.3
   }
