@@ -43,7 +43,7 @@
    "id": "GRUBB",
    "who": "the boss",
    "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
   },
   {
    "id": "MUM",
@@ -756,7 +756,7 @@
          "HAT"
         ],
         "place": "GARDEN",
-        "from": "1.11",
+        "from": "1.7",
         "clip": true
        }
       ],
@@ -802,7 +802,7 @@
          "HAT"
         ],
         "place": "GARDEN",
-        "from": "1.13"
+        "from": "1.9"
        }
       ],
       "sound": {
@@ -1098,7 +1098,7 @@
          "YOU"
         ],
         "place": "POND",
-        "from": "6.4"
+        "from": "6.3"
        }
       ],
       "sound": {
@@ -1146,7 +1146,7 @@
          "GRUBB"
         ],
         "place": "POND",
-        "from": "6.5",
+        "from": "6.4",
         "clip": true
        }
       ],
@@ -1472,7 +1472,7 @@
          "YOU"
         ],
         "place": "BEDROOM",
-        "from": "6.9"
+        "from": "6.8"
        }
       ],
       "sound": {
@@ -4086,7 +4086,7 @@
          "HAT"
         ],
         "place": "GARDEN",
-        "from": "1.13",
+        "from": "1.9",
         "same": 12
        }
       ],
