@@ -246,6 +246,16 @@ def test_the_date_beside_the_first_card_is_that_cards_own_or_names_the_other(qui
     core.store().update("Owner_Actions", "id", CARDS("pipeline_stop")[0]["id"], {"status": "ANSWERED"})
     with at(3): top = quiet_brief.head("daily").splitlines()[1]; assert "first: A key has no end date (the first closes on" in top, top
 
+def test_an_undated_key_heads_one_morning_and_then_the_weekly_message_alone(quiet_brief):
+    """Duet job 64 (25 Dec 2026): "A key has no end date" stood at the head of the morning message six days running."""
+    with at(1): ASK("token_undated", tier="week", dedupe_key="a", expires_h=168)
+    said = lambda n, kind: next((l for l in quiet_brief.head(kind).splitlines() if l.startswith("Needs you")), "")
+    with at(2): assert "A key has no end date" in said(2, "daily")
+    for n in (26, 74, 122):
+        with at(n): assert said(n, "daily") == "Needs you: 0" and "Needs you" not in NT.mail_subject("morning"), n
+    with at(74): assert "A key has no end date" in said(74, "weekly") and [r["kind"] for r in NT.waiting()] == ["token_undated"]      # it stands on his page all the while
+    with at(74): ASK("month_card", tier="now", dedupe_key="b"); s = said(74, "daily"); assert s.startswith("Needs you: 1 - first: ") and "key" not in s, s
+
 def test_kept_shorts_that_ask_nothing_of_him_are_no_mail_beside_the_morning_line(his, monkeypatch, setting):
     from tests.test_mend_11dec import _kept_rows, _rp_on
     _rp_on(setting); setting("TWO_SCREENS_ON", "TRUE"); now = core.now_utc(); n = len(his.mails), len(his.pushes)

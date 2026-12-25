@@ -106,10 +106,10 @@ def head(kind="daily", now=None):
     from whatifs import notify as NT, scoreboard as SB
     now = now or now_utc(); loc = now.astimezone(IST)
     lines = [f"{'Weekly' if kind == 'weekly' else 'Morning'} message, {loc:%a %d %b}"]
-    need = sorted(NT.waiting(), key=lambda r: str(r.get("expires_at") or "9999"))      # 24 Dec 2026: what waits for him stands first, by its name, before every figure
+    need = sorted([r for r in NT.waiting() if kind == "weekly" or not NT.said_once(r, now)], key=lambda r: str(r.get("expires_at") or "9999"))      # 24 Dec 2026: what waits for him stands first, by its name, before every figure
     first = next((r for r in need if r.get("expires_at") and not NT.overdue(r)), None)      # DASH1 L (4): "the first closes on" names a time still ahead
     from whatifs import plain as PL
-    name = NT.first_card(now) if need else ""; whose = PL.words(min((first or {}).get("rows") or [first], key=lambda r: str(r.get("expires_at") or "9999")))["title"] if first else ""; whose = "the first" if whose == name else f'"{whose}"'      # a date beside another card's name says whose it is
+    name = NT.first_card(now, weekly=kind == "weekly") if need else ""; whose = PL.words(min((first or {}).get("rows") or [first], key=lambda r: str(r.get("expires_at") or "9999")))["title"] if first else ""; whose = "the first" if whose == name else f'"{whose}"'      # a date beside another card's name says whose it is
     lines.append(f"Needs you: {len(need)}" + (f" - first: {name}" if need else "") + (f" ({whose} closes on {NT.his_time(first['expires_at'])}: {first.get('default_action') or 'it waits'})" if first else ""))      # TOOLS PART B W7
     for r in [r for r in NT.open_rows() if NT.klass(r.get("kind")) == NT.ALARM and not NT.stale(r) and not NT.hushed(r)]:      # DASH1 L: one past its lapse is listed nowhere
         name, says = NT.headline(r), str(r.get("text") or ""); lines.append("ALARM open: " + NT.subject((name + ": " if NT.stand(r) and says[:8] != name[:8] else "") + says, 120))      # whole words; a name its text begins with is not said twice
