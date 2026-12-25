@@ -559,7 +559,7 @@ def again(ep, why):
     if not rec or not ST.told(rec) or not RMK.on() or len(no) != 1 or no[0] not in ("look_ok", "ends_clean") or not step.get("footage") or SH.on_youtube(rec): return ""
     steps = {**RMK._steps(rec), **(SH._STEPS_SEEN.get(ep) or {})}
     if steps.get("remake"): log(f"Short {ep}: the film judge said no, and it was mended once already", "WARN", ep); return ""
-    SH._STEPS_SEEN[ep] = steps; os.makedirs(WORK, exist_ok=True); wd = tempfile.mkdtemp(prefix=ep + "_mend_", dir=WORK); G.film_starts([ep])
+    SH._STEPS_SEEN[ep] = steps; os.makedirs(WORK, exist_ok=True); wd = tempfile.mkdtemp(prefix=ep + "_mend_", dir=WORK); G.film_starts({ep} | stopped_tries(str(rec["slate"])[len(ST.MARK):], ep))
     try:
         st, pl, v = _archived(step["footage"], wd); path = os.path.join(wd, f"{ep}.mp4"); shutil.copyfile(REL.master(rec)[0], path)
         if not PICS.brought(st, wd): return ""
