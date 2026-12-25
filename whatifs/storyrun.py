@@ -173,7 +173,8 @@ def film(st, v, pl, got, ep, wd, under=0.0):
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
     cov = cover_file(st, got, ep, wd)
-    return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
+    from whatifs import storyfind as FIND
+    return {"path": out, "find": FIND.seen(out, got.get("find"), pl["shots"], ep), "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
 
 
 # ------------------------------------------------------------------ the checks: a story's own rows, in the ledger where every Short's stand
@@ -645,6 +646,7 @@ def _over(rec, sc, st, v, pl, made, g, gf, topic, ep, key, wd, publish, now, pla
     from whatifs import dash as DS
     try_("its dashboard picture was not stored", lambda: DS.put_thumb(ep, made["cover"] or os.path.join(wd, "f0.png")))
     if not SH._not_checked((g, gf)): rec["checks"] = "pass"
+    SH._note_find(ep, made.get("find"), st)
     SH._put(rec)
     from whatifs import storypics as PICS
     PICS.spent(st)      # only now: until its row stands, a retry must find what was paid

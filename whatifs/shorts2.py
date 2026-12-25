@@ -133,6 +133,10 @@ def _note_uncut(ep, why):
     """24 Dec 2026: the shots of a story that go without a thing that was to be cut out and laid on them (storypics._dressed), and why - on its row (column steps, key "uncut")."""
     if why: _STEPS_SEEN.setdefault(str(ep), {})["uncut"] = {str(k): v for k, v in why.items()}
 
+def _note_find(ep, f, st):
+    """Row L98 (25 Dec 2026): the seconds at which the sock is seen in the finished film (storyfind.seen) - on its row (column steps, key "find"): the channel's own first comment is made from this. "other" = somebody in it wears one."""
+    if f: _STEPS_SEEN.setdefault(str(ep), {})["find"] = dict(f, other=any("sock" in str(x.get("words") or "").lower() for x in st["figures"]))
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
