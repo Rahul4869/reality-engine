@@ -57,10 +57,14 @@ def sent():
 def mine():
     """The id of this thread's order: its charge stands in the ledger under it, so that settle knows it is paid. "" = it was not written down."""
     return getattr(_now, "cid", None) or ""
+def about(what=""):
+    """What this thread orders now: it stands behind the order's number (#), so that the job after a dead one knows what was on its way (storypics._gathered)."""
+    _now.what = what
 def number(url):
     """The seller took the order of this thread and named the address at which it is asked how it stands: written down before the wait."""
     cid = getattr(_now, "cid", None)
     if not cid or not isinstance(url, str): return
+    if what := getattr(_now, "what", ""): url += "#" + what
     try: store().update_many(TAB, "cid", {cid: {"number": url}})
     except Exception as e: log(f"an order's number was not written down: {scrub(e)[:120]}", "WARN")
 
@@ -92,9 +96,19 @@ class Numbered:
 def _refused(url):
     """True only when the seller itself says that the order failed: nothing is billed. Anything else, no answer too = it may be billed."""
     from whatifs import media as MD
+    url = url.split("#")[0]
     if not url.startswith(MD.FAL): return False
     try: r = requests.get(url, headers=MD.FH(), timeout=30); return r.status_code < 300 and r.json().get("status") in ("FAILED", "ERROR")
     except Exception: return False
+
+def brought(url):
+    """The clip of an order whose job died while it waited: paid, and kept by fal under the order's number. b"" = it is not there."""
+    from whatifs import media as MD, samplekinds as SK
+    url = url.split("#")[0]
+    try:
+        ask = lambda u: requests.get(u, headers=MD.FH(), timeout=60).json()
+        return SK._fetch(ask(url.rsplit("/status", 1)[0])["video"]["url"], requests) or b"" if url.startswith(MD.FAL) and ask(url).get("status") == "COMPLETED" else b""
+    except Exception as e: log(f"a clip that was paid by a dead job could not be fetched: {scrub(e)[:120]}", "WARN"); return b""
 
 def settle(now=None):
     """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed or it never left; a dead job's film holds nothing any more. Returns how many rows were closed."""
