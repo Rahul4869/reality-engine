@@ -142,7 +142,13 @@ class Wide(PICS.Machine):
 class WideStandIn(PICS.StandIn):
     PICTURE = "pic_google_wide"
 
-def words(st, k, short=False): return PICS.picture_words(st, k, short).replace("vertical 9:16", "wide 16:9")
+NAMED = re.compile(r"\b(?:lights?|lit|lamps?(?! posts?\b)|\w*light|sun(?:ny|rise|set|shine)?|moon|candles?|dawn|dusk|twilight|morning|noon|afternoon|evening|nights?|daytime|sky|skies)\b", re.I)      # words that say what light a picture has: a light, a time of day, a sky
+def words(st, k, short=False):
+    """The words of picture k of a long film: a Short's, wide, with its far background clear in every mood (its shots go near into it) - and where the shot's own words or its place name a light, the light of the music's mood is
+    not said on top of it (25 Dec 2026: a grey photograph was ordered in a violet evening)."""
+    w = PICS.picture_words(st, k, short).replace("vertical 9:16", "wide 16:9"); x = ST.shots(st)[k - 1]; own = f"{x['start']} {next(p['words'] for p in st['places'] if p['id'] == x['place'])}"
+    for near, far in PICS.WIDE.items(): w = w.replace(near, far)
+    return w.replace(" " + PICS.light(st, k), "", 1) if NAMED.search(own) else w
 
 def people(p, ep, wd, by):
     """{figure: its sheet}: the kept people's own, those the set's Shorts were drawn from (their private archives), a new one only for somebody no Short has."""
