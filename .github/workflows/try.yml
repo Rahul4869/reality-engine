@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_alarms_24dec.py tests/test_b_years2_24dec.py tests/test_covers_24dec.py tests/test_directed_24dec.py tests/test_draw_24dec.py tests/test_follow1_question.py tests/test_gap_a15_24dec.py tests/test_gap_a3_24dec.py tests/test_hunt_money_24dec.py tests/test_judge_24dec.py tests/test_layers_there_24dec.py tests/test_looks_24dec.py tests/test_ownfilm_24dec.py tests/test_paid_24dec.py tests/test_pr2_mends_24dec.py tests/test_read69_24dec.py tests/test_row22_24dec.py tests/test_row30_24dec.py tests/test_rules_24dec.py tests/test_secondfive_25dec.py tests/test_settwo_24dec.py tests/test_sides_25dec.py tests/test_sound_anew_24dec.py tests/test_stage1_five.py tests/test_stage1_frame0.py tests/test_stage1_lines7.py tests/test_stage1_onebad.py tests/test_stage1_trial.py tests/test_story_pics.py tests/test_story_sound.py tests/test_story_write.py tests/test_thin_25dec.py tests/test_ugly_24dec.py tests/test_v12_learn_b8b.py tests/test_weather_24dec.py"
+          - "tests/test_ask_line_24dec.py tests/test_claude_end_24dec.py tests/test_cutout_24dec.py tests/test_director_24dec.py tests/test_firsttry_24dec.py tests/test_fitwords_25dec.py tests/test_follow1_cold.py tests/test_follow1_retell.py tests/test_gap_a2_24dec.py tests/test_hands_24dec.py tests/test_hunt_outside_25dec.py tests/test_kin_24dec.py tests/test_lessons_24dec.py tests/test_lostdays_24dec.py tests/test_ownhand_24dec.py tests/test_points_24dec.py tests/test_price_24dec.py tests/test_refused_24dec.py tests/test_row23_24dec.py tests/test_row35_24dec.py tests/test_rulings2_24dec.py tests/test_set_keep.py tests/test_shoes_24dec.py tests/test_size_24dec.py tests/test_stage1_first.py tests/test_stage1_form.py tests/test_stage1_life.py tests/test_stage1_miss.py tests/test_stage1_road.py tests/test_steady_24dec.py tests/test_story_run.py tests/test_story_voice.py tests/test_storysame_24dec.py tests/test_tries_24dec.py tests/test_v10_24dec.py tests/test_view_24dec.py tests/test_written_25dec.py tests/test_wrote_itself_25dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc

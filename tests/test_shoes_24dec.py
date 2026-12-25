@@ -7,8 +7,8 @@ from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast, first_list      # as they ship (tests/conftest.py)
 
-ORDER = ["shoes", "float", "stop-time", "invisible", "repair", "double", "the-reply", "take-back", "read-minds", "three-wishes", "photo-of-tomorrow", "one-day-back", "deleted", "hundred-feet-tall", "boss", "the-powers", "shadow", "fly-unseen"]      # help desk 4, 24 Dec, version 10
-SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "read-minds", "hundred-feet-tall", "boss"}
+ORDER = ["invisible", "float", "shoes", "the-powers", "deleted", "voices", "photo-of-tomorrow", "hundred-feet-tall", "the-reply", "fly-unseen", "repair", "stop-time", "shadow", "one-day-back", "double", "take-back", "three-wishes"]      # help desk 4, 25 Dec 2026, from the strangers who read each on paper
+SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "hundred-feet-tall"}
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures the music runs through, the small line, who is drawn once for the film, the paper's rows
     "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (58, 35.6, 17), (11, 14), "YOUR SHOES POINT AT YOUR CRUSH", {"COLLEAGUE"}, [
         ("NARRATOR", "Your shoes always point at the one you love."),
