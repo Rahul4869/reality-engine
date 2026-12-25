@@ -618,9 +618,10 @@ def gone(row):
     except Exception as e: log(f"a ready card's film was not looked up ({row.get('id')}): {scrub(e)[:100]}", "WARN"); return ""
 
 def close_ready():
-    """Every tick (Job 64 part 2): a ready card closes itself once its film is public or dropped (gone), whatever SETTLE_ON says. Returns how many closed."""
+    """Every tick (Job 64 part 2): a ready card closes itself once its film is public or dropped (gone); nothing with SETTLE_ON FALSE, the switch of every self-close. Returns how many closed."""
     from whatifs import settle as SET
     n = 0
+    if not S("SETTLE_ON", bool): return 0
     for r in open_rows():
         why = gone(r)
         if not why: continue
