@@ -390,15 +390,14 @@ def map_units(wts, unit_words):
 QUIET_DB, HOP_S = 32.0, 0.005      # a place of a take is quiet when it lies so far under the loudest of the words beside it; how finely it is looked for
 def _quiet_at(a, lo, hi):
     """Where a take is cut between two lines (25 Dec 2026: the seller's word times are up to 0.25 s off, and "So" lost its first 0.15 s to the line before it): the middle of the longest quiet stretch of the AUDIO between
-    the seconds lo and hi (followed past them while it stays quiet), and where nothing is quiet the middle of its lowest 30 ms."""
+    the seconds lo and hi (only what lies between them counts), and where nothing is quiet the middle of its lowest 30 ms."""
     h = int(HOP_S * SR); n = len(a) // h; i, j = max(0, int(lo / HOP_S)), min(n, int(np.ceil(hi / HOP_S)))
     if j - i < 6: return float(min(max((lo + hi) / 2, 0.0), len(a) / SR))
     p = np.convolve(np.mean(np.asarray(a[:n * h], np.float64).reshape(n, h) ** 2, 1), np.ones(3) / 3, "same"); soft = p < max(p[i:j].max() * 10 ** (-QUIET_DB / 10), 1e-12); best = (0, 0.0); k = i
     while k < j:
         if not soft[k]: k += 1; continue
         s = e = k
-        while s and soft[s - 1]: s -= 1
-        while e < n and soft[e]: e += 1
+        while e < j and soft[e]: e += 1
         best = max(best, (e - s, (s + e) / 2 * HOP_S)); k = e
     return best[1] if best[0] >= 6 else (i + int(np.argmin(np.convolve(p[i:j], np.ones(6), "valid"))) + 3) * HOP_S
 

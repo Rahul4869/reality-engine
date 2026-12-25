@@ -36,6 +36,14 @@ def test_a_take_without_one_quiet_place_is_cut_where_it_is_lowest():
     a = (0.2 * np.sin(2 * np.pi * 200 * np.arange(SR * 2) / SR)).astype(np.float32); a[int(1.1 * SR):int(1.16 * SR)] *= 0.4
     assert 1.1 <= EL._quiet_at(a, 0.8, 1.4) <= 1.16 and 0.8 <= EL._quiet_at(a[:SR], 0.8, 0.9) <= 0.9 and EL._quiet_at(a, 0.9, 0.9) == 0.9
 
+@pytest.mark.parametrize("off", [-0.2, 0.2])
+def test_a_long_silence_outside_the_two_lines_never_wins_the_cut(off):
+    """AG11 find 3: a second of silence before a short first line ("Go.") reached a little into the search and was the longest: the line came out empty."""
+    a = np.zeros(int(3.0 * SR), np.float32); word = lambda s, e: a.__setitem__(slice(int(s * SR), int(e * SR)), 0.2 * np.sin(np.arange(int(e * SR) - int(s * SR)) / 20)); word(1.0, 1.15); word(1.25, 2.4)
+    lo, hi = 1.075 + off, 1.4 + off; got = EL._quiet_at(a, lo, hi)
+    assert lo <= got <= hi, "the cut lies between the middles of the two words it was asked for"
+    b = np.zeros(int(3.0 * SR), np.float32); b[int(0.6 * SR):int(0.75 * SR)] = b[int(0.85 * SR):int(2.0 * SR)] = 0.2; assert 0.75 <= EL._quiet_at(b, 0.55, 1.0) <= 0.85      # 0.05 s of the silence before the line lies inside, and the whole 0.1 s after it
+
 # ------------------------------------------------------------------ D: what stands still when its deed is done
 from whatifs import storycut as CUT, storyrun as STR
 
@@ -89,6 +97,11 @@ def test_a_pause_the_story_wants_stays_whole_and_a_clip_that_is_merely_done_stil
     assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is True; ends = [round(s["end"] - s["start"], 2) for s in pl["shots"]]; assert ends[0] == 10.0 and 5.3 <= ends[2] <= 5.45, ends
     b = st2["beats"]; b[0]["sound"]["hits"].pop(); b[1]["sound"]["hits"].pop(); b[2]["shots"][0].update(act="", end="Nothing moves at all."); assert CUT.tight(st2, v2, pl2, got2, "SH2", two) is True
     ends = [round(s["end"] - s["start"], 2) for s in pl2["shots"]]; assert 2.1 <= ends[0] <= 2.4 and ends[2] == 10.0, ends
+
+def test_the_half_second_before_a_silence_the_story_orders_is_not_cut_out(film_, tmp_path):
+    """AG11 find 5: the rest was taken out right up to the next shot, so the ordered silence slid back over the end of the spoken line and muted it."""
+    st, v, pl, got = film_; st["beats"][2]["shots"][0]["end"] = ""; st["beats"][3]["sound"]["silence"] = 1; assert SS.score(st, v["clock"], 40.0)["silences"] == [(29.5, 30.0)]
+    CUT.tight(st, v, pl, got, "SH1", str(tmp_path)); (a, b), = SS.score(CUT.sounds(st, pl), v["clock"], v["seconds"])["silences"]; assert all(u["end"] <= a + 1e-3 or u["start"] >= b - 1e-3 for u in v["timeline"]["units"]), (a, b)
 
 def test_which_words_hold_a_picture_still_on_purpose():
     yes = ("Nothing moves at all.", "He stands frozen with his arms out.", "She holds her breath.", "He still stands stiff.", "for half a second nothing moves", "Then he holds quite still."); no = ("The black boot never moves.", "He still smiles.", "His breath runs out.", "both his hands and the sock do not move", "For a moment nothing moves; then the toes twitch.", "The boss notices nothing.", "and his smile freezes.")
