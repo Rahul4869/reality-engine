@@ -111,7 +111,9 @@ def _doors(now, start):
     if d and not STY.on() and LK.ready(): yield "a setting of the Shorts' look, voice or pictures cannot be read", MEND
     ok, why = MT.room("short", now)
     if not ok: yield f"the month's machine time at GitHub is used up ({why})", "Raise the limit in GitHub's settings, or wait: it starts again by itself on the day named."
-    if G.monthly_cap_reached() or not SH2._budget_ok(G.short_inr(), now)[0]: yield "this month's money is used up: one more Short does not fit in the plan", "Nothing, if that is right: it starts again by itself on the 1st. More money for this month is your word on the panel."
+    kept = G.long_kept(now) if G.long_first() else 0
+    if kept and not G.monthly_cap_reached() and G.film_room_inr(now=now) >= G.short_inr() and not SH2._budget_ok(G.short_inr(), now)[0]: yield f"the rest of this month's money is kept for {kept} long film{'s' if kept != 1 else ''}, which come first", "Nothing: the long films go first, and the next Short starts by itself when the month carries both."
+    elif G.monthly_cap_reached() or not SH2._budget_ok(G.short_inr(), now)[0]: yield "this month's money is used up: one more Short does not fit in the plan", "Nothing, if that is right: it starts again by itself on the 1st. More money for this month is your word on the panel."
     if STY.on(): return                                 # a story needs no topic of the older road's list
     made, held = SH2._spent_premises()
     if not any(str(r.get("premise") or "").strip().lower() not in made | held for r in PRM.bench_rows(mark_stale=False)): yield STOPS["no topic"]

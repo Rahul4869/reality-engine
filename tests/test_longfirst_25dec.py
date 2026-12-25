@@ -203,3 +203,10 @@ def test_the_price_of_the_writing_follows_the_route(setting, monkeypatch):
     one = (SPL.SCRIPT_TOK[0] * 10 + SPL.SCRIPT_TOK[1] * 50) / 1e6 * u
     assert seen == [pytest.approx(2 * one)]
     assert SF.price(1, 0, SPL.SCRIPT_S, 1)["lines"]["script"] == pytest.approx(2 * one, abs=0.1)
+
+def test_a_short_that_waits_for_the_long_films_money_says_so_and_an_empty_month_says_that(money, setting):
+    from whatifs import silence as SIL
+    said = lambda: [w for w in SIL._doors(JAN1, JAN1 - dt.timedelta(days=9)) if "money" in w[0] and "month" in w[0]]
+    setting("COMIC_ON", "TRUE"); money[0] = 3000.0; (why, do), = said(); assert "12 long films" in why and "used up" not in why and "by itself" in do and "word" not in do
+    money[0] = 50.0; (why, _do), = said(); assert "used up" in why
+    setting("COMIC_ON", "FALSE"); money[0] = 3000.0; assert not said()
