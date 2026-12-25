@@ -18,11 +18,13 @@ SAME_S, OTHER_S = 0.18, 0.28                    # between two lines of one speak
 PRESS = ((1.0, 0), (0.95, 0), (0.9, 0), (0.9, 1), (0.8, 1), (0.7, 1), (0.6, 1))      # a film that runs long: the share of its wordless time that is kept, and whether its spare line is left out
 PACE_MOST = 1.1                                 # ... and then all of it a little faster, the pitch kept (the film that was cut by hand on 23 Dec 2026 is spoken 1.03 to 1.15 times as fast as it was made)
 
+OTHER = "Caleb"      # who speaks for a figure whose voice is the narrator's in this film
 
 def voices(st):
     """{speaker: the seller's voice}: the narrator speaks with the Shorts' own voice (cell SHORT_VOICE_D), a figure with the one of its kind, or with the narrator's own."""
     from whatifs import eleven as EL
-    mine = EL.short_voice() or EL.DEFAULT_VOICE; return {"NARRATOR": mine, **{f["id"]: EL.figure_voice(SS.CAST[f["voice"]]) or mine for f in st["figures"] if f["voice"]}}
+    mine = EL.short_voice() or EL.DEFAULT_VOICE; own = lambda kind: (v if (v := EL.figure_voice(SS.CAST[kind])) != mine else OTHER) if SS.CAST[kind] else mine      # nobody but a figure that IS the narrator sounds like him
+    return {"NARRATOR": mine, **{f["id"]: own(f["voice"]) for f in st["figures"] if f["voice"]}}
 
 def _units(st):
     """The story's lines as they are spoken. All lines of one speaker are ONE take: a line that follows another of his always brings a tone, the plain one where its paper names none: before a tone he rested in 103 of 103 places of our own takes, before a mere space not always (25 Dec 2026)."""

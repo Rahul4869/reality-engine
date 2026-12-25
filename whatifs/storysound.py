@@ -27,6 +27,10 @@ CAST = {      # a figure's own voice, by its kind (storyshort.VOICES): a name of
     "SHE": "Elara",
     "MAN": "Finley",
     "WOMAN": "Florence",
+    "BIGMAN": "Sawyer",      # our deepest; Caleb when Sawyer tells the film himself (storyvoice.voices)
+    "OLDMAN": "Wyatt",
+    "OLDWOMAN": "Alicia",
+    "CHILD": "Jade",
     "NARRATOR": "",      # the voice that tells the Shorts, whichever it is (storyvoice.voices)
 }
 ROOMS = ((r"car park", "street"), (r"cafe|restaurant|party|bar\b|dinner|crowd|guests|school|class|market|square", "talk"), (r"rain|storm", "rain"), (r"\bpark\b|garden|pigeons?\b|birds?\b", "park"), (r"wind|sky|roof|cliff|sea\b|beach|mountain", "wind"), (r"fountain|water|river|pool|shower|\bbath\b", "water"),
