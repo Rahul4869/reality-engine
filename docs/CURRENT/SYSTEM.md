@@ -310,7 +310,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | sample.yml | Sample | - | workflow_dispatch | - |
 | setup.yml | Setup | - | workflow_dispatch | setup, voices |
 | sheets.yml | sheets | - | workflow_dispatch | sheets |
-| special.yml | Special reel | 40 14 * * * | workflow_dispatch | remix, special |
+| special.yml | Special reel | 40 14 * * * | workflow_dispatch | freepics, remix, special |
 | trends.yml | Trend Scout | 23 5 * * 1 | workflow_dispatch | trends |
 | upload_check.yml | Upload check | - | workflow_dispatch | upload_check |
 | voices.yml | Voice Lab | - | workflow_dispatch | voices |
@@ -507,6 +507,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |
 | whatifs/formats.py | Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). |
 | whatifs/freemotion.py | FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. |
+| whatifs/freepics.py | The door for pictures drawn free outside the pipeline: one empty archive placed in Drive, his new version of it taken as pictures made ahead. |
 | whatifs/googleprices.py | Google's price page, read once a week for every Google model in use: a new price counts at once, in the plan, at the money doors and in the book. |
 | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |

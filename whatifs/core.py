@@ -2206,6 +2206,7 @@ DEFAULTS = {
  "SILENCE_SINCE": ("", "auto - FOREVER 1: the first running tick with a slot in the plan (the silence is counted from here); empty in a pause and while the month is all out"),
  "SILENCE_TOLD_AT": ("", "auto - FOREVER 1: when the card of the silence was last sent (again after 7 days)"),
  "SILENCE_STOP": ("", "auto - FOREVER 1: time|code|why - what last stopped the job that makes the Shorts before it began; empty after a Short was made"),
+ "MAIL_KEY_KEPT": ("", "auto - JOB 77 part 2: <ok|refused|failed> <day> - the last weekly refresh of the mail-only key G_REFRESH_MAIL (caretaker.mail_key_alive); the day only, never the key"),
 }
 _settings_cache = None
 def settings(refresh=False) -> dict:

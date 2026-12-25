@@ -6,10 +6,10 @@ KEY = "pipeline_stop|silence"                       # an alarm of the kind "Prod
 MEND = "On your dashboard, in the box Type anything, write what this card says and ask for the cause to be found and mended; then tap Build it on the answer."      # the dashboard (C3, 24 Dec 2026): WhatsApp may be the road that is dead; he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
 ITSELF = "Nothing for you to do yet: it is tried again by itself."
 STOPS = {      # what stopped the job that makes the Shorts (shorts2.run's own word) -> (why, what he can do)
-    "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your panel: if it asks for a new Google sign-in, do that. Else " + MEND[:1].lower() + MEND[1:]),
+    "upload_check_unread": ("the upload check of YouTube could not run, so no Short is started", "Look at your dashboard: if it asks for a new Google sign-in, do that. Else " + MEND[:1].lower() + MEND[1:]),
     "record": ("the Google Sheet could not be written, so no Short is started", "Check that your Google Sheet opens and is not full. Else " + MEND[:1].lower() + MEND[1:]),
     "time": ("the job that makes a Short runs out of time before it is finished", MEND),
-    "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your panel; new ones are looked for by themselves too."),
+    "no topic": ("there is no what-if topic left that may be used for a Short", "Send one what-if question of your own from your dashboard; new ones are looked for by themselves too."),
     "voice": ("the last Short waits for its voice: the voice could not speak", "Check that your ElevenLabs plan is paid and has credits left.")}
 QUIET_STOPS = ("not due", "paused")                 # no stop at all: nothing is written
 NO_FILM = "NO FILM: "                               # row 4 (24 Dec 2026): how the record of a job begins that made no film though one was due: no fault of the code, tools/repair.py buys nothing for it and tells him nothing
@@ -97,23 +97,23 @@ def _doors(now, start):
     ok, why = DOOR.judge_ready()
     d = "D" in FMT.short_shares()
     if ok and d: ok, why = DOOR.judge_ready("D")
-    if not ok and any(str(r.get("dedupe_key") or "").startswith("judge_small|") for r in NT.open_rows()): yield f"{why}, so no film may start or go out", "Open your panel and tap Run the full check on its card."
+    if not ok and any(str(r.get("dedupe_key") or "").startswith("judge_small|") for r in NT.open_rows()): yield f"{why}, so no film may start or go out", "Open your dashboard and tap Run the full check on its card."
     if not ok: yield f"{why}, so no film may start or go out", "On GitHub, tab Actions, open 'Calibrate the film judge' and tap Run workflow. Or " + MEND[:1].lower() + MEND[1:]
     if not STY.on() and TG.proven() and not TG.ready()[0]: yield f"{TG.ready()[1]}, so no topic is let through", MEND
     if DOOR.felt_lock(): yield "no Short is made until you have felt a scene", "Open your Sheet, tab Settings, and look for the row about the felt scene."
     if DOOR.google_short(): yield "the money counted with Google does not cover one more Short, so none is started", "Recharge Google if its page shows too little; then tap 'I have recharged' on your dashboard's Money tab and type the balance that page shows."      # these two shut the tick before the Short's job runs, so that job can note nothing
     if DOOR.youtube_refuses(): yield "YouTube refuses our channel, so no Short is started", "Open YouTube Studio with the channel's own account and do the step it names; the pipeline asks again by itself."
     n = sum(1 for r in safe_rows("Specials") if r.get("kind") == "short" and r.get("status") == "AWAITING_APPROVAL")
-    if n: yield f"{'a finished Short waits' if n == 1 else f'{n} finished Shorts wait'} for your Approve", "Open your panel and tap Approve (or Reject) on the card."
+    if n: yield f"{'a finished Short waits' if n == 1 else f'{n} finished Shorts wait'} for your Approve", "Open your dashboard and tap Approve (or Reject) on the card."
     b = [r for r in safe_rows("HD_Wait") if str(r.get("kind")) == "short" and (parse_iso(r.get("uploaded")) or start) > start]
     if b and b[-1].get("state") in ("BLOCKED", "LOCKED"): yield "the last finished Short was stopped at the public door by its last check", MEND
-    if any(r.get("dedupe_key") == "pipeline_stop|github|special.yml" for r in NT.open_rows()): yield "GitHub refuses to start the job that makes the Shorts", "The GitHub key has most likely ended: make a new key as your panel says under keys. Else " + MEND[:1].lower() + MEND[1:]
+    if any(r.get("dedupe_key") == "pipeline_stop|github|special.yml" for r in NT.open_rows()): yield "GitHub refuses to start the job that makes the Shorts", "The GitHub key has most likely ended: make a new key as your dashboard says under keys. Else " + MEND[:1].lower() + MEND[1:]
     if d and not STY.on() and LK.ready(): yield "a setting of the Shorts' look, voice or pictures cannot be read", MEND
     ok, why = MT.room("short", now)
     if not ok: yield f"the month's machine time at GitHub is used up ({why})", "Raise the limit in GitHub's settings, or wait: it starts again by itself on the day named."
     kept = G.long_kept(now) if G.long_first() else 0
     if kept and not G.monthly_cap_reached() and G.film_room_inr(now=now) >= G.short_inr() and not SH2._budget_ok(G.short_inr(), now)[0]: yield f"the rest of this month's money is kept for {kept} long film{'s' if kept != 1 else ''}, which come first", "Nothing: the long films go first, and the next Short starts by itself when the month carries both."
-    elif G.monthly_cap_reached() or not SH2._budget_ok(G.short_inr(), now)[0]: yield "this month's money is used up: one more Short does not fit in the plan", "Nothing, if that is right: it starts again by itself on the 1st. More money for this month is your word on the panel."
+    elif G.monthly_cap_reached() or not SH2._budget_ok(G.short_inr(), now)[0]: yield "this month's money is used up: one more Short does not fit in the plan", "Nothing, if that is right: it starts again by itself on the 1st. More money for this month is your word on your dashboard."
     if STY.on(): return                                 # a story needs no topic of the older road's list
     made, held = SH2._spent_premises()
     if not any(str(r.get("premise") or "").strip().lower() not in made | held for r in PRM.bench_rows(mark_stale=False)): yield STOPS["no topic"]

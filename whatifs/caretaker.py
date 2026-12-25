@@ -152,12 +152,49 @@ def clock_letter(kv):
                                 "raw": base64.urlsafe_b64encode(PUB.email_mime(to, "URGENT: your pipeline stands still", f"<p>{t}</p>").as_bytes()).decode()} for k, t in say.items()})
     if kv.put("wd_letter", json.dumps(DS.encrypt(letter))) < 300: set_setting("CLOCK_LETTER_SHA", sha)
 
+MAIL_KEY = "G_REFRESH_MAIL"; MAIL_CARD = f"expiry|Mail key ({MAIL_KEY})|ended"; MAIL_EVERY_D = 7      # JOB 77 part 2: Google ends a key that was not used for six months
+MAIL_SAYS = ("The key that only sends mail (G_REFRESH_MAIL) has ended: when the pipeline stands still, the outside clock cannot mail you. Make it again, once: on GitHub open the tab Actions, choose "
+             "\"Google Sign-in (one time)\", tap Run workflow with the word channel in the box, follow its second link, sign in and allow everything, then save the key that comes by e-mail under Settings, "
+             "Secrets and variables, Actions, as G_REFRESH_MAIL.")
+
+def _post(url, data=None, timeout=30):
+    """Google's token address; offline there is none (None)."""
+    if FAKE: return None
+    import requests
+    return requests.post(url, data=data, timeout=timeout)
+
+def mail_key_alive(now=None):
+    """JOB 77 part 2: once a week, ONE harmless refresh of G_REFRESH_MAIL at Google's token address (core.google_form, the address clock_letter already gives the outside clock): no mail, nothing else, so the key the outside
+    clock mails him with is never unused for six months. The day and its outcome stand in the cell MAIL_KEY_KEPT; a refusal (400 invalid_grant) is ONE card, a network fault or a 5xx is tried again at a later run, without
+    a card. The key, the answer and any part of them go into no log, card, error text or cell. No key = nothing. Returns "ok", "refused", "failed" or None (nothing was asked)."""
+    from whatifs import notify as NT
+    from whatifs.core import TK, google_form
+    if not env(MAIL_KEY): return None
+    now = now or now_utc(); day = f"{now:%Y-%m-%d}"; was, _, at = str(S("MAIL_KEY_KEPT") or "").partition(" ")
+    try: since = (now.date() - dt.date.fromisoformat(at)).days
+    except ValueError: since = None
+    if since is not None and since < MAIL_EVERY_D and was in ("ok", "refused"): return None      # a failed try is tried again at the next run
+    try: r = _post(f"https://oauth2.googleapis.com/{TK}", data=google_form(env(MAIL_KEY)), timeout=30)
+    except Exception as e: r = None; code = type(e).__name__
+    else:
+        if r is None: return None
+        code = int(getattr(r, "status_code", 0) or 0)
+    try: err = str(((r.json() or {}).get("error") if r is not None else "") or "").lower()
+    except (ValueError, AttributeError, TypeError): err = ""
+    out = "ok" if code == 200 else "refused" if code == 400 and err == "invalid_grant" else "failed"
+    if f"{out} {day}" != str(S("MAIL_KEY_KEPT") or ""): set_setting("MAIL_KEY_KEPT", f"{out} {day}")
+    if out == "ok": NT.close_key(MAIL_CARD, "the mail key answers again")
+    elif out == "refused": NT.send("expiry", MAIL_SAYS, [("Done", "RENEWED")], tier="now", urgent=True, default="the outside clock cannot mail you until it is made again", expires_h=72, dedupe_key=MAIL_CARD)
+    log(f"the mail key's weekly refresh: {out}" + (f" ({code})" if out == "failed" else ""), "INFO" if out == "ok" else "WARN"); return out
+
 def clock_check():
     """Row 35 (24 Dec 2026): the outside clock (mission_control/worker.js) starts the jobs GitHub starts late and carries his taps, both with one
     GitHub key whose end cannot be read. When GitHub refuses that key as ended (401) the clock writes it in its own store and tells nobody: read
     here at every tick, told on one card, which leaves by itself once the key works again. EACH CLOCK WATCHES THE OTHER (24 Dec 2026): the outside clock
     that has not looked for CLOCK_SILENT_H is told here; that no run of ours ends well is told by the outside clock, with the letter left for it here."""
     from whatifs import dash as DS, notify as NT
+    try: mail_key_alive()
+    except Exception as e: log(f"the mail key's weekly refresh was not done ({type(e).__name__})", "WARN")      # never the clock's own check
     kv = DS._kv(); was = json.loads((kv.get("wd_status") if kv else "") or "{}"); seen = str(was.get("seen") or ""); key = f"expiry|{RELAY}|ended"
     if kv: clock_letter(kv)
     at = parse_iso(re.sub(r"\.\d+Z$", "Z", str(was.get("at") or ""))); quiet = (now_utc() - at).total_seconds() / 3600 if at else 0.0
