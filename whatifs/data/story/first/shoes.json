@@ -187,12 +187,6 @@
      "tone": "wicked",
      "say": "His point at the boss.",
      "shot": 2
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "stiff",
-     "say": "The boss's point at his own picture.",
-     "shot": 3
     }
    ],
    "sound": {
@@ -218,21 +212,6 @@
       "what": "floor_creak",
       "shot": 2,
       "at": 0.92
-     },
-     {
-      "what": "shoe_squeak_low",
-      "shot": 3,
-      "at": 0.14
-     },
-     {
-      "what": "shoe_squeak_low",
-      "shot": 3,
-      "at": 0.56
-     },
-     {
-      "what": "shoe_squeak_low",
-      "shot": 3,
-      "at": 0.95
      }
     ]
    },
@@ -255,7 +234,7 @@
      ]
     },
     {
-     "seconds": 1.8,
+     "seconds": 2.0,
      "start": "Low, at knee height, from the front, in the bright office. At the left, large, the colleague, still on one knee beside the white table, twists round and stares down at his own feet in alarm: his two GREY sneakers have turned by themselves and point to the right, straight at the boss. At the right, very large, the boss stands with his hands on his hips and looks proudly over us into the distance: bald, a big grey-brown moustache, a grey suit, a WINE-RED necktie with small yellow ducks, big BLACK leather shoes.",
      "end": "The grey sneakers stand toe to toe with the big black shoes; the colleague smiles up at the boss, caught.",
      "act": "The two grey sneakers jerk round to the boss and pull the colleague after them along the floor on his knee; he grabs at the table leg, misses it, his ears go red, he grins up at the boss. The boss notices nothing.",
@@ -263,18 +242,6 @@
      "hero": false,
      "figures": [
       "COLLEAGUE",
-      "CHIEF"
-     ],
-     "place": "OFFICE"
-    },
-    {
-     "seconds": 2.4,
-     "start": "From the side, the whole boss, large, in the middle: bald, a big grey-brown moustache, a grey suit, a WINE-RED necktie with small yellow ducks. His face still looks at us, but his two big BLACK leather shoes are twisted to the right, to a big GOLD picture frame on the cream wall with his own portrait: the same head, the same suit, the same necktie with ducks.",
-     "end": "The boss and his portrait look at each other nose to nose with the same proud face.",
-     "act": "His shoes march him to the picture in three jerks. He sees himself, his stern face melts, he straightens his necktie as the man in the picture wears it, and sighs.",
-     "camera": "from the side, whole figure, still",
-     "hero": false,
-     "figures": [
       "CHIEF"
      ],
      "place": "OFFICE"
@@ -556,7 +523,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/9"
+      "moves": "shoes/8"
      }
     },
     {
@@ -568,7 +535,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/10"
+      "moves": "shoes/9"
      }
     }
    ]
@@ -617,7 +584,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/11"
+      "moves": "shoes/10"
      }
     },
     {
@@ -695,7 +662,7 @@
      "hero": true,
      "figures": [],
      "layers": {
-      "moves": "shoes/13"
+      "moves": "shoes/12"
      }
     }
    ]
@@ -849,7 +816,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/16"
+      "moves": "shoes/15"
      }
     },
     {
@@ -861,7 +828,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/17"
+      "moves": "shoes/16"
      }
     }
    ]
