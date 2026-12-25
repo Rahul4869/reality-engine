@@ -46,6 +46,6 @@ def test_the_writer_reads_the_oven_moment_word_for_word():
     b = ST.book(); assert line in b[b.index("## 4. HINTS"):b.index("## 5. ")].split("\n") and not any("oven" in w.lower().split() for w in (ST.form(), ST.JUDGE))
 
 def test_what_the_viewer_waits_for_stands_in_the_first_two_beats():
-    """The same find in our own stories: the bus of stop-time and the two brothers of the-reply and the old violin of repair are seen, small and unsaid, long before their beat."""
-    import json; L = {n: json.loads(ST._file(f"first/{n}.json")) for n in ("stop-time", "the-reply", "repair")}; seen = lambda n: " ".join(x["start"] for b in L[n]["beats"][:2] for x in b["shots"]).lower(); said = lambda n: " ".join(l["say"] for b in L[n]["beats"][:2] for l in b["lines"]).lower()
-    for n, thing, word in (("stop-time", "yellow school bus", "bus"), ("the-reply", "two small boys", "brother"), ("repair", "old violin case", "violin")): assert thing in seen(n) and word not in said(n), n
+    """The same find in our own stories: the bus of stop-time and the photo of the two brothers in the-reply are seen, small and unsaid, long before their beat. (REPAIR names its old violin in beat 2 since 25 Dec 2026: the vow is broken there.)"""
+    import json; L = {n: json.loads(ST._file(f"first/{n}.json")) for n in ("stop-time", "the-reply")}; seen = lambda n: " ".join(x["start"] for b in L[n]["beats"][:2] for x in b["shots"]).lower(); said = lambda n: " ".join(l["say"] for b in L[n]["beats"][:2] for l in b["lines"]).lower()
+    for n, thing, word in (("stop-time", "yellow school bus", "bus"), ("the-reply", "two small boys", "photo")): assert thing in seen(n) and word not in said(n), n

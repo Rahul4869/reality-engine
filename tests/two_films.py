@@ -4,7 +4,7 @@ import json, os
 
 from whatifs import storyshort as ST
 
-def _raw(name): return json.loads(ST._file(os.path.join("first", name + ".json")))
+def _raw(name): return json.load(open(os.path.join(os.path.dirname(__file__), "data", "two_films_24dec.json"), encoding="utf-8"))[name]      # the two stories as they stood when they were directed by hand (24 Dec 2026): a later mend of a story moves nothing here
 
 def _shots(rows, place, clips):
     """[(seconds, same, start, end, act, figures)] -> the shots of the film; clips = {shot: its take, "" = a clip of its own}; every other one is moved by code."""

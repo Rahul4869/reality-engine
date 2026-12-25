@@ -66,7 +66,7 @@ def test_batch(shop, monkeypatch):
     st, look, good = story("stop-time"), P.look, set()
     def one_down(path, s, k, sheet, ep):
         first = ep == "SHD1" and path.endswith(".mp4")
-        if first and k == 14:
+        if first and k == S.filmed(st)[-1]:
             raise P.Held("look unavailable")
         answer = look(path, s, k, sheet, ep)
         if first and not answer["faults"]:
