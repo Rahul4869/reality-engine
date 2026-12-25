@@ -49,15 +49,15 @@ def view(img, what, ep=None):
 
 def moves(camera, v, secs):
     """The camera's way over a still picture, from its words: a slow push in when they name none. The keys storylayer reads."""
-    says = lambda rx: re.search(rx, camera or "", re.I); (x, y), z = v["at"], v["zoom"]; last = max(0.2, secs); k = lambda t, x, y, z: {"t": round(t, 3), "at": [min(1.0, max(0.0, x)), min(1.0, max(0.0, y))], "zoom": round(z, 4)}
+    says = lambda rx: re.search(rx, camera or "", re.I); (x, y), z = v["at"], v["zoom"]; last = max(0.2, secs); high = lambda z1: y + 0.38 * (1 / z1 - 1 / z); k = lambda t, x, y, z: {"t": round(t, 3), "at": [min(1.0, max(0.0, x)), min(1.0, max(0.0, y))], "zoom": round(z, 4)}
     if says(r"\b(?:locked|holds|does not move)\b") and not says(r"\bthen\b"): return [k(0, x, y, z), k(last, x, y, z)]      # no way at all: what moves is in the picture
     if says(r"\b(?:shak|jolt|judder|trembl)"):
         return [k(0.05 * i, x + (0.012 if i % 2 else -0.012) * (i < 12), y + (0.008 if i % 4 < 2 else -0.008) * (i < 12), max(1.06, z)) for i in range(13)]
     if says(r"\b(?:slid|pan|along|sideways|aside)"): d = 0.16 * (-1 if says(r"\bleft\b") else 1); z = max(1.4, z); return [k(0, x - d, y, z), k(last, x + d, y, z)]
     if says(r"\b(?:sink|down)"): z = max(1.4, z); return [k(0, x, y - 0.16, z), k(last, x, y + 0.16, z)]
     if says(r"\b(?:ris|up)\w*\b"): z = max(1.4, z); return [k(0, x, y + 0.16, z), k(last, x, y - 0.16, z)]
-    if says(r"\b(?:pull|back|out)\b"): return [k(0, x, y, z * 1.14), k(last, x, y, z)]
-    return [k(0, x, y, z), k(last, x, y, z * (1.05 if says(r"\bstill\b") else 1.13))]
+    if says(r"\b(?:pull|back|out)\b"): return [k(0, x, high(z * 1.14), z * 1.14), k(last, x, y, z)]
+    z1 = z * (1.05 if says(r"\bstill\b") else 1.13); return [k(0, x, y, z), k(last, x, high(z1), z1)]      # it goes nearer to the upper part, where the heads are: to the middle it cut off who stands high (25 Dec 2026)
 
 def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
     """Shot k as a file of `secs` seconds (the film slows a shorter one): x = its fields, clip = the earlier shot's clip as the film has it, seen up to second `end`, pic = the picture it stands on. Nothing is bought."""
