@@ -203,3 +203,34 @@ WORDS_LIGHT = ("day", "night", "dusk")
 def test_comicfig_is_imported_inside_the_functions():
     src = open(CS.__file__, encoding="utf-8").read(); top = src.split("\ndef ", 1)[0]
     assert "comicfig" not in top.replace("whatifs.comicfig (Job 69)", "")
+
+
+# ------------------------------------------------------------------ part 3: the eleven kinds
+def _kind_rows(kind, who=True, thing=True):
+    rs = good(3)
+    for r in rs:
+        r.update(kind=kind, place="a", crop="whole", light="day", camera="drift", move="freeze", words="", sound="")
+        r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.35, 0.92], "scale": 1.0}, {"person": "dog", "pose": "stand", "face": "happy", "at": [0.7, 0.92], "scale": 0.5}] if who else []
+        r["thing"] = {"what": "kettle", "at": [0.6, 0.6], "motion": "still"} if thing else None
+    return rs
+
+@pytest.mark.parametrize("who,thing", [(True, True), (False, False), (True, False), (False, True)])
+def test_each_kind_gives_its_own_frame(fig, tmp_path, who, thing):
+    c = clock(); pl = places(tmp_path); n = round(CS._start(good(3)[1], c) * 30) + 20
+    ims = {k: CS.picture(_kind_rows(k, who, thing), pl, c, str(tmp_path), n) for k in K}
+    for a in K:
+        assert ims[a].shape == (1080, 1920, 3)
+        for b in K:
+            if a < b: assert diff(ims[a], ims[b]) > 2.0, (a, b, diff(ims[a], ims[b]))
+
+def test_count_runs_its_number(fig, tmp_path):
+    c = clock(); rs = _kind_rows("count", False, False)
+    for r in rs: r["words"] = "300 kettles"
+    a, b = (CS.picture(rs, places(tmp_path), c, str(tmp_path), round(CS._start(rs[1], c) * 30) + d) for d in (1, 30))
+    assert diff(a, b) > 1.0
+    assert CS.number("300 kettles") == (300.0, "kettles") and CS.number("12 days")[0] == 12 and CS.number("")[0] > 0 and CS.calendar("12 days") and not CS.calendar("300 kettles")
+
+def test_map_moves_its_mark(fig, tmp_path):
+    c = clock(); rs = _kind_rows("map", False, False); f = round(CS._start(rs[1], c) * 30)
+    a, b = (CS.picture(rs, places(tmp_path), c, str(tmp_path), f + d) for d in (2, 40))
+    assert diff(a, b) > 0.3
