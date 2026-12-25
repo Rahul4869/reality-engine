@@ -86,9 +86,18 @@ def test_a_second_order_only_for_a_fault_and_never_a_third():
     assert P.again(st, o, []) is None      # lady and birds were bought twice for no fault anybody could name
     a = P.again(st, o, [{"say": "the left hand has six fingers"}]); assert a["words"].startswith("MIND THIS") and "six fingers" in a["words"] and o["words"] in a["words"] and P.again(st, a, [{"say": "again"}]) is None
     b = P.again(st, o, no); assert b["refs"] == [] and "in the reference picture" not in b["words"] and "bald" in b["words"] and "ducks" in b["words"] and "our own invention" not in b["words"] and P.again(st, b, no) is None      # one of the kept cast stays himself
-    two = story(shot("OFFICE", [BOSS]), shot("OFFICE", [dict(BOSS, id="CALM", what="from the belt up, smiling")])); assert P.again(two, words(two, "BOSS"), no, ["CALM"])["refs"] == ["piece:CALM"] and P.again(two, words(two, "BOSS"), no, ["OTHER"])["refs"] == []
+    many = story(*(shot("OFFICE", [x]) for x in (BOSS, dict(BOSS, id="CALM", what="from the belt up, smiling"), dict(BOSS, id="SAD", what="from the belt up, weeping")))); assert P.again(many, words(many, "BOSS"), no, ["CALM", "SAD"])["refs"] == ["piece:CALM"] and P.again(many, words(many, "BOSS"), no, ["OTHER"])["refs"] == []
     assert P.again(st, t, no) is None and P.again(st, o, "the line was busy")["words"] == o["words"]
     st["figures"][0] = dict(CAST["GRUBB"], id="UNCLE"); st["beats"][0]["shots"][0]["stage"]["pieces"][0]["who"] = "UNCLE"; c = P.again(st, words(st, "BOSS"), no); assert "our own invention" in c["words"] and "bald" not in c["words"]
+
+def test_a_figure_refused_at_its_second_picture_is_refused_itself_and_never_tried_again():
+    no = sellers.Declined("declined: third-party content providers"); pose = lambda i, what: dict(BOSS, id=i, what="from the belt up, " + what)
+    st = story(shot("OFFICE", [BOSS], [{"id": "BOSS2", "of": "BOSS", "only": "a soft smile, eyes closed"}]), shot("OFFICE", [pose("CALM", "smiling")]), shot("OFFICE", [pose("SAD", "weeping")]), shot("ROOM", [dict(SON, id="SON1", what="waving")]))
+    for i, had, left in (("BOSS2", ["BOSS"], {"CALM", "SAD", "BOSS2"}), ("CALM", ["BOSS", "SON1"], {"CALM", "SAD", "BOSS2"})):
+        got = P.refused(st, words(st, i), no, had); assert got["figure"] == "GRUBB" and "this figure is refused, not this picture" in got["say"] and set(got["skip"]) == left and P.again(st, words(st, i), no, had) is None
+    assert P.refused(st, words(st, "BOSS"), no, []) is None and P.refused(st, words(st, "BOSS"), no, ["SON1"]) is None and P.again(st, words(st, "BOSS"), no, ["SON1"])      # his first picture: once more in milder words
+    assert P.refused(st, words(st, "SAD"), no, ["BOSS", "CALM"]) is None and P.again(st, words(st, "SAD"), no, ["BOSS", "CALM"])      # two of him are there: it is the picture
+    assert P.refused(st, words(st, "CALM"), "the line was busy", ["BOSS"]) is None and P.refused(st, words(st, "CALM"), [{"say": "six fingers"}], ["BOSS"]) is None
 
 def test_a_refusal_is_told_apart_from_a_failure():
     assert SK.DECLINES.search("could not be generated due to interests of third-party content providers") and SK.DECLINES.search("IMAGE_SAFETY") and not SK.DECLINES.search("the server is busy, try later") and SK.declined("pic_google: declined: x") and not SK.declined("Google answered 500") and issubclass(sellers.Declined, RuntimeError)
