@@ -31,7 +31,7 @@ def test_a_month_of_ticks_makes_one_long_film_and_two_joined_films_public_by_the
     a, b = (set(ids) for _r, ids, _k in joined); assert len(a) == len(b) == JF.N and not a & b and a | b <= set(made.values())
     assert sum(d == "join" for _day, _h, d in ticks) == 2 and [day for day, _h, d in ticks if d == "join"] == [11, 23]      # as often as there are twelve, the day the twelfth stands
     shorts_now = [r for r in rows if r.get("kind") == "short"]; assert len(shorts_now) == 31 and all(r["status"] == "POSTED" and r["yt_id"] for r in shorts_now)      # the Shorts' own rows: untouched
-    assert "kind=\"spinoff\"" in inspect.getsource(JF.run) and "extras_allowed" in inspect.getsource(JF.run)      # a joined film is paid only from what is left after the Shorts' own days (governor.extras_allowed)
+    assert "kind=\"film\"" in inspect.getsource(JF.run) and "extras_allowed" in inspect.getsource(JF.run)      # a joined film is paid only from what is left after the Shorts' own days (governor.extras_allowed)
     spent = sum(float(c.get("inr") or 0) for c in core.store().rows("Cost_Log") if str(c.get("ts") or "")[:7] == "2027-01")
     print(f"the practice month: Rs {spent:.1f} spent of a cap of Rs {G.cap_inr():.0f}; ticks that did something: {[x for x in ticks if x[2] != 'nothing is due']}")
     assert spent < G.cap_inr()

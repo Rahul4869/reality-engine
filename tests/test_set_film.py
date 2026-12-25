@@ -108,7 +108,7 @@ def test_the_price_counts_every_picture_and_stops_the_film(made, monkeypatch, se
     b = SF.run(NOW + dt.timedelta(hours=25)); assert "Rs 2990 are spent" in b["waits"] and b["id"] == r["id"]      # what was spent on it counts
 
 def test_the_months_own_door_can_say_no(made, monkeypatch):
-    asked = []; monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="", **k: asked.append((inr, kind)) or (False, "the month is full")); r = SF.run(NOW); assert r["waits"] == "money: the month is full" and asked[0][1] == "spinoff" and asked[0][0] > 50
+    asked = []; monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="", **k: asked.append((inr, kind)) or (False, "the month is full")); r = SF.run(NOW); assert r["waits"] == "money: the month is full" and asked[0][1] == "film" and asked[0][0] > 50
 
 
 # ------------------------------------------------------------------ what holds it
