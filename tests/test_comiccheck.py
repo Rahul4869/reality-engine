@@ -254,3 +254,39 @@ def test_the_default_roads_are_models_ask_vision_and_ask_video(film, short, tmp_
     got = []; rv, rw = M.ask_vision, M.ask_video
     monkeypatch.setattr(M, "ask_vision", lambda *a, **k: got.append("vision") or rv(*a, **k)); monkeypatch.setattr(M, "ask_video", lambda *a, **k: got.append(("video", k.get("role"))) or rw(*a, **k))
     store_rec("SC0208", rec(id="SC0208"), tmp_path); s, ev = CC.verdict(film_row("SC0208", film), str(film)); assert s == "pass" and got == ["vision", ("video", CC.WATCH_ROLE)], (got, ev)
+
+
+# ------------------------------------------------------------------ part 4: mending
+def row_of(fid):
+    return next(r for r in core.store().rows("Specials") if r.get("id") == fid)
+
+def test_each_fault_names_its_mend():
+    rs = rows(); rs[4]["kind"] = "picture"
+    assert CC.mend_of_row(rs, 4) == {"picture": 4} and CC.mend_of_row(rs, 5) == {"scene": 5}
+    assert CC.mend_of_row(rs, 7, "place b comes back with the same light and crop as last time (day, left)") == {"place": "b"}
+    rs[6]["place"] = rs[5]["place"]; assert CC.mend_of_row(rs, 6) == {"scene": 5}      # the first row of its scene: the rows in a row with one place
+    c = clock(); assert CC.line_at(c, 7.0) == 2 and CC.line_at(c, 0.0) == 0
+
+def test_two_rounds_of_mends_then_a_fault_is_final(film, short, tmp_path, room):
+    store_rec("SC0300", rec(id="SC0300", missed=[4]), tmp_path); row = film_row("SC0300", film)
+    s, ev = CC.verdict(row, str(film)); assert s == "fail" and ev["mend"] == [{"line": 4}] and not ev.get("final") and "mend 1" in row_of("SC0300")["checks"], ev
+    s, ev = CC.verdict(row_of("SC0300"), str(film)); assert s == "fail" and ev["mend"] == [{"line": 4}] and "mend 2" in row_of("SC0300")["checks"], ev
+    s, ev = CC.verdict(row_of("SC0300"), str(film)); assert s == "fail" and ev["mend"] == [] and ev["final"] and "final" in row_of("SC0300")["checks"], ev
+    assert ev["faults"] == [f"at {CUT * 4:.0f} s: line 4 is not heard: its words are missing in the finished sound"]
+
+def test_a_fault_no_mend_reaches_is_final_at_once(film, tmp_path, room):
+    store_rec("SC0301", rec(id="SC0301"), tmp_path); s, ev = CC.verdict(film_row("SC0301", film), str(film))      # 64 s: outside 540 to 840 s, nothing drawn again makes it longer
+    assert s == "fail" and ev["final"] and ev["mend"] == [] and "final" in row_of("SC0301")["checks"] and "mend" not in row_of("SC0301")["checks"].replace("no mend", ""), ev
+
+def test_what_no_code_and_no_look_can_see_stands_not_checked(film, short, tmp_path, room):
+    store_rec("SC0302", rec(id="SC0302"), tmp_path); s, ev = CC.verdict(film_row("SC0302", film), str(film)); ch = row_of("SC0302")["checks"]
+    assert s == "pass" and ev["not_checked"][:4] == ["is it funny", "is it felt", "voice by ear", "a title already taken"]
+    assert "NOT CHECKED: is it funny, is it felt, voice by ear, a title already taken" in ch and CC.SAYS in ch, ch
+    r = rec(id="SC0303"); r["rows"][2].update(kind="count", words="ten days")
+    store_rec("SC0303", r, tmp_path); s, ev = CC.verdict(film_row("SC0303", film), str(film)); assert "the running numbers of a count" in ev["not_checked"] and "the running numbers of a count" in row_of("SC0303")["checks"], ev
+    for k in ("SC0300", "SC0302"):
+        if any(x.get("id") == k for x in core.store().rows("Specials")): assert "NOT CHECKED" in row_of(k)["checks"]
+
+def test_a_void_leaves_the_round_as_it_was(film, short, tmp_path, room):
+    row = film_row("SC0304", film, checks="code: mend 1"); s, _ev = CC.verdict(row, str(film)); assert s == "void" and row_of("SC0304")["checks"] == "code: mend 1"
+

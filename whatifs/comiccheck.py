@@ -349,6 +349,32 @@ def _mends(found):
         if m is not None and m not in out: out.append(m)
     return out
 
+# ------------------------------------------------------------------ part 4: mending, and what nobody checks
+ROUNDS = 2                      # at most so many rounds of mends; after the second a fault is final
+
+def round_of(row):
+    """The round of mends a film is in, by its row's field "checks": 0, 1 ("mend 1") or 2 ("mend 2")."""
+    ch = str((row or {}).get("checks") or ""); return max([k for k in range(1, ROUNDS + 1) if f"mend {k}" in ch] or [0])
+
+def not_checked(rec):
+    """What no code and no look here can see: NOT_CHECKED, and what of this film code passed by."""
+    rows = rec.get("rows") if isinstance(rec, dict) else None; out = list(NOT_CHECKED)
+    for kind, what in (("picture", "words inside a drawn picture"), ("count", "the running numbers of a count")):
+        if any(isinstance(r, dict) and r.get("kind") == kind and str(r.get("words") or "").strip() for r in rows or []): out.append(what)
+    return out
+
+def _mark(fid, row, said, nc):
+    """The film's field "checks": what the check said, its round of mends, and NOT CHECKED with those words."""
+    text = f"{said} | NOT CHECKED: {', '.join(nc)} ({SAYS})"; store().update("Specials", "id", fid, {"checks": text}); row["checks"] = text; return text
+
+def _ruled(fid, row, status, ev, found, nc):
+    """The verdict with its round, written on the row before it is said: a fail at round ROUNDS, or with a fault no mend reaches, is final (no mend asked); else the next round of mends is asked."""
+    k = round_of(row); after = f" after mend {k}" if k else ""
+    if status == "pass": _mark(fid, row, "code and two looks: no fault found" + after, nc); return status, ev
+    if k >= ROUNDS or any(m is None for _f, m in found):
+        _mark(fid, row, f"final: {len(found)} faults" + (after if k >= ROUNDS else f", one of them {FINAL}") + (f" (mend {k})" if k else ""), nc); return status, dict(ev, mend=[], final=True)
+    _mark(fid, row, f"mend {k + 1}: {len(ev['mend'])} to mend", nc); return status, dict(ev, final=False)
+
 def verdict(row, path=None, see=None, watch=None):
     """(status, {"why", "faults", "mend", "not_checked"}) of ONE comic film: "pass", "fail" or "void" (not judged: a film or a record that cannot be read, a look without money or not read, is never a pass).
     Code first; the two looks only when it finds no fault (see, watch: the looks' callables, default the roads models.ask_vision and models.ask_video). Never raises."""
@@ -362,11 +388,14 @@ def verdict(row, path=None, see=None, watch=None):
         except Exception as e: return void(f"its record could not be read: {type(e).__name__}: {e}", digest=digest)
     try: found, m = code_faults(p, rec)
     except Exception as e: return void(f"the film could not be measured: {type(e).__name__}: {e}", digest=digest)
-    ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
-    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return "fail", dict(ev, why=("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    nc = not_checked(rec); ev = {"digest": digest, "measures": m, "faults": [f for f, _m in found], "mend": _mends(found), "not_checked": nc}
+    def say(status, what):
+        try: return _ruled(fid, row, status, dict(ev, why=what), found, nc)
+        except Exception as e: return void(f"its row could not be written: {type(e).__name__}: {e}", digest=digest, measures=m)      # a round that is not on record would be asked again and again
+    if found: log(f"comic check: {fid} fails: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
     try: found = looks(p, rec, fid, m["seconds"], see, watch)
     except Void as e: return void(str(e), digest=digest, measures=m)
     except Exception as e: return void(f"the looks could not be made: {type(e).__name__}: {e}", digest=digest, measures=m)
     ev.update(faults=[f for f, _m in found], mend=_mends(found))
-    if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return "fail", dict(ev, why=("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
-    return "pass", dict(ev, why=f"code and two looks found no fault ({SAYS})")
+    if found: log(f"comic check: {fid} fails its looks: {'; '.join(ev['faults'])[:300]}", "WARN", fid); return say("fail", ("; ".join(ev["faults"]))[:300] + f" ({SAYS})")
+    return say("pass", f"code and two looks found no fault ({SAYS})")
