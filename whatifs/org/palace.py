@@ -840,21 +840,16 @@ def _core_seed():
     return items, bad
 
 _SEED: dict = {}
-def _named(x):
-    """Board B19 (25 Dec 2026): the channel's name and kind come from its cells (core.channel_text), never from a line in a seed file: another name in the cell is another version of the item."""
-    if isinstance(x, dict): return {k: _named(v) for k, v in x.items()}
-    return [_named(v) for v in x] if isinstance(x, list) else core.channel_text(x) if isinstance(x, str) and "<<CHANNEL" in x else x
-
 def seed_items():
     """(clean items, problems) from every seed file; cached while the files do not change. File = {"defaults": {...}, "items": [{"key": ...}, ...]}."""
     files = sorted(f for f in glob.glob(os.path.join(SEED_DIR, "*.json")) if os.path.basename(f) not in NOT_FOUNDING)
-    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files) + (("core", S("CORE_PIN_ON", bool)), ("channel", core.channel_name(), core.channel_is()), ("day", now_utc().strftime("%Y-%m-%d")))      # its dates are held against today
+    sig = tuple((f, os.path.getmtime(f), os.path.getsize(f)) for f in files) + (("core", S("CORE_PIN_ON", bool)), ("day", now_utc().strftime("%Y-%m-%d")))      # its dates are held against today
     if _SEED.get("sig") == sig: return _SEED["items"], _SEED["bad"]
     items, bad, seen = [], [], {}
     for f in files:
         name = os.path.basename(f)
         try:
-            with open(f, encoding="utf-8") as fh: doc = _named(json.load(fh))
+            with open(f, encoding="utf-8") as fh: doc = json.load(fh)
         except Exception as e:
             bad.append(f"{name}: not valid JSON ({str(e)[:80]})"); continue
         defaults = (doc.get("defaults") or {}) if isinstance(doc, dict) else {}

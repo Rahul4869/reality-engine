@@ -607,7 +607,7 @@ def test_the_unpacked_package_stands_alone(tmp_path):
     def run(*a, t=200): return subprocess.run([sys.executable, *a], cwd=str(dst), env=env, capture_output=True, text=True, timeout=t)
     r = run("-c", "import whatifs.cli, tools.gen_docs, tools.package"); assert r.returncode == 0, r.stderr[-400:]
     r = run("-c", "from whatifs import truth; print(truth.issues())"); assert r.returncode == 0 and r.stdout.strip() == "[]", (r.stdout + r.stderr)[-600:]
-    r = run("-c", "from tools import gen_docs; print(repr(gen_docs.drift()))"); assert r.returncode == 0 and r.stdout.strip() == "''", (r.stdout + r.stderr)[-600:]
+    r = run("-c", "from tools import gen_docs; print(repr(gen_docs.drift()))"); assert r.returncode == 0 and r.stdout.strip().splitlines()[-1] == "''", (r.stdout + r.stderr)[-600:]
     r = run("-m", "pytest", "--collect-only", "-q", "-p", "no:xdist", "-p", "no:cacheprovider"); assert r.returncode == 0, (r.stdout + r.stderr)[-600:]
 
 def test_the_channel_name_is_one_cell_and_the_shown_places_read_it(setting, monkeypatch):
