@@ -348,3 +348,12 @@ def test_run_returns_the_chapters_and_code_puts_the_next_films_name_in(tmp_path)
     got = CW.run(dict(IDEA, next="The Spoon That Hums"), "E11", ask=Writer(), spent=lambda ep: 0.0, work=str(tmp_path))
     assert [c["name"] for c in got["chapters"]] == [f"tea for one {a}{j}" for a in range(3) for j in range(4)] and [c["line"] for c in got["chapters"]][:5] == [0, 12, 24, 36, 50]
     assert got["lines"][-1]["say"].endswith("for The Spoon That Hums") and not [l for l in got["lines"] if CW.NEXT in l["say"]]
+
+
+def test_a_whole_run_whose_every_call_costs_its_most_is_held_before_it_passes_the_stop(tmp_path):
+    paid = []
+    class Dear(Writer):
+        def __call__(self, role, prompt, **kw): paid.append(CW.most(role, kw["system"], prompt, kw["max_tokens"])); return super().__call__(role, prompt, **kw)
+    w = Dear()
+    with pytest.raises(CW.Held, match="money"): CW.run(IDEA, "E12", ask=w, spent=lambda ep: sum(paid), work=str(tmp_path))
+    assert 0 < sum(paid) <= CW.STOP_INR - CW.KEEP_INR and "shots" not in steps(w)[:3]
