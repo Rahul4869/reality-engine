@@ -44,10 +44,12 @@ def test_the_sum_beside_its_name_is_the_most_it_may_cost(one):
 
 def test_the_ceiling_of_every_long_film_stands_above_that_sum(one): one("SET_COST_MAX_INR", "50"); assert SF.due(NOW) == "" and not SF.run(NOW)["ok"] and row() is None
 
-def _lay(leaf, n=4, cut=None, **over):
-    """The paper as the desk lays it into tab Stories: n rows of kind "alone", each with its part of the text and what the whole must be."""
-    text = json.dumps(leaf); k = -(-len(text) // n); out = [{"ts": core.iso(NOW), "kind": "alone", "id": "the-photo", "note": f"part {i + 1} of {n}, {over.get('size', len(text))} characters in all", "json": text[i * k:(i + 1) * k]} for i in range(n)]
-    core.store().append("Stories", [r for i, r in enumerate(out) if i != cut][::-1]); return text
+def _lay(leaf, cut=None, change=None):
+    """The paper as the desk lays it into tab Stories, in no order; cut = that row is missing, change = what a row says wrongly."""
+    from whatifs import storyshort as ST
+    rows = ST.paper_rows("alone", "the-photo", json.dumps(leaf), most=-(-len(json.dumps(leaf)) // 4)); assert len(rows) == 4
+    if change: rows[1] = change(rows[1])
+    core.store().append("Stories", [dict(r, ts=core.iso(NOW)) for i, r in enumerate(rows) if i != cut][::-1])
 
 def test_its_script_lies_in_his_own_sheet_in_parts_and_its_words_stay_out_of_the_public_log(one, leaf, monkeypatch, tmp_path, capsys):
     """The repository is public, and the pipeline's Drive key opens only what it made itself (help desk 4, 25 Dec 2026): the script of a film that is not out lies in tab Stories, a cell holds 50,000 characters."""
@@ -56,11 +58,17 @@ def test_its_script_lies_in_his_own_sheet_in_parts_and_its_words_stay_out_of_the
     monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; core.store().update("Stories", "kind", "alone", {"json": "gone"}); assert SPL.alone()      # once it is begun its own row holds it
     assert say not in capsys.readouterr().out
 
-@pytest.mark.parametrize("how, why", [({"cut": 2}, "part 3 of 4 is missing"), ({"size": 9}, "characters"), ({"twice": True}, "stands there twice")])
+@pytest.mark.parametrize("how, why", [({"cut": 2}, "part 3 of 4 is missing"), ({"change": lambda r: dict(r, json=r["json"][:-1])}, "characters"), ({"twice": True}, "stands there twice"),
+                                      ({"change": lambda r: dict(r, json=r["json"].replace("e", "a", 1))}, "not letter for letter"), ({"change": lambda r: dict(r, note="")}, "does not say which part it is")])
 def test_a_paper_that_is_not_whole_makes_nothing_and_says_why(one, leaf, tmp_path, capsys, how, why):
     (tmp_path / "alone" / "the-photo.json").unlink(); how = dict(how); two = how.pop("twice", False); _lay(leaf, **how)
     if two: _lay(leaf)
     assert SF.due(NOW) == ""; out = capsys.readouterr().out; assert why in out and leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] not in out
+
+def test_the_desks_rows_fit_a_cell_and_give_the_text_back(one):
+    from whatifs import storyshort as ST
+    text = json.dumps({"a": "word " * 32000}); rows = ST.paper_rows("proof", "snore", text); assert len(rows) == 4 and all(len(r["json"]) <= 45000 for r in rows)
+    core.store().append("Stories", rows); assert ST.paper_of("proof", "snore") == json.loads(text) and ST.paper_of("alone", "snore") is None and ST.paper_of("proof", "snor") is None
 
 def test_a_laid_paper_is_no_story_of_the_shorts(one, leaf):
     """It is never picked, never counted as stock, never told as past."""
