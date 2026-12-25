@@ -190,9 +190,10 @@ def still(lay, base, out, t=0.0):
     if not cv2.imwrite(out, frame(lay, ground(base), t)): raise RuntimeError("the laid picture was not written")
     return out
 
-def pipe(out, fps=30, size=(W, H)):
-    """ffmpeg, waiting for the pictures of a shot one by one; size = the width and height of them."""
+def pipe(out, fps=30, size=None):
+    """ffmpeg, waiting for the pictures of a shot one by one; size = the width and height of them, a Short's when nothing is said."""
     import subprocess
+    size = size or (W, H)
     return subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{size[0]}x{size[1]}", "-r", f"{fps:g}", "-i", "-", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], stdin=subprocess.PIPE)
 
 def film(lay, base, secs, planned, out, fps=30):

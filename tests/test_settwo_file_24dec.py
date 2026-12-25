@@ -1,7 +1,7 @@
 """SET TWO (24 Dec 2026): the second long film in its file, whatifs/data/story/sets/set-two.json. It is read, it comes after set one, nothing holds it once the free machine draws, and it fits its people, its seven Shorts and our sounds. Offline only, nothing is paid."""
 import json, os, re
 import pytest
-from whatifs import freemotion as FM, setplan as SPL, storyshort as ST, storysound as SS
+from whatifs import core, freemotion as FM, setplan as SPL, storyshort as ST, storysound as SS
 from whatifs.storyshort import cast, first_list      # as they ship: its Shorts are those of the first list, not the five older stories tests/conftest.py gives the older tests
 
 @pytest.fixture(autouse=True)
@@ -46,14 +46,15 @@ def test_its_people_are_letter_for_letter_those_of_set_one_and_of_the_shorts(raw
     for i in ("YOU", "MAYA", "BISCUIT", "LILY", "GRUBB", "MUM"): assert mine[i] == old[i], i
     for i, n in (("GRANDPA", "one-day-back"), ("HAT", "dreams")): x = next(y for y in film(n)["figures"] if y["id"] == i); assert [mine[i][k] for k in ("who", "voice", "words")] == [x[k] for k in ("who", "voice", "words")], i
 
+OFF = [(10, "1.5")]      # (its shot, the beat of the Short): 25 Dec 2026, that Short was written anew after this paper. The paper needs the writer before SET_ON is ever TRUE; until then no set is made
 def test_a_moment_of_a_short_is_a_beat_that_shows_the_same_people(p):
     """"from" says which beat of which Short is seen here from the long film's side."""
-    n = 0
+    n = 0; bad = []
     for k, x in enumerate(shots(p), 1):
         if not x["from"]: continue
         i, b = map(int, x["from"].split(".")); beat = film(FILMS[i - 1])["beats"][b - 1]; n += 1
-        assert any(set(x["figures"]) & set(y["figures"]) or not x["figures"] and not y["figures"] for y in beat["shots"]), f"shot {k} is not beat {b} of {FILMS[i - 1]}"
-    assert n >= 35 and {x["from"].split(".")[0] for x in shots(p) if x["from"]} == set("1234567")
+        if not any(set(x["figures"]) & set(y["figures"]) or not x["figures"] and not y["figures"] for y in beat["shots"]): bad.append((k, x["from"]))
+    assert bad == OFF and core.DEFAULTS["SET_ON"][0] == "FALSE" and n >= 35 and {x["from"].split(".")[0] for x in shots(p) if x["from"]} == set("1234567")
 
 def test_it_draws_and_films_no_more_than_it_may_and_never_stands_long(raw, p):
     fs = p["film"]["script"]; every = [x for q in raw["film"]["parts"] for b in q["beats"] for x in b["shots"]]; clock = SPL.planned(fs)

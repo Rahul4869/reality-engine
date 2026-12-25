@@ -28,7 +28,7 @@ def test_voices_is_told_and_song_is_not(): d = json.loads(ST._file("first.json")
 
 def test_nobody_has_to_remember_who_has_what():
     """The blind readers' one trouble with the voice story: whose is the golden ball? It is seen in the dog's throat before it moves, and said when it has."""
-    home, floor = raw("voices")["beats"][3:5]; assert "GOLD ball of light glowing in his throat" in home["shots"][0]["start"] and floor["lines"][2]["say"] == "And you got his bark."
+    home, floor = raw("voices")["beats"][3:5]; assert "GOLD ball of light in his throat" in home["shots"][0]["start"] and floor["lines"][2]["say"] == "And you got his bark."
 
 
 def test_the_boss_stops_at_one_word_before_he_sits_at_one_word():

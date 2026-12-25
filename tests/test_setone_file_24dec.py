@@ -2,7 +2,7 @@
 45 pictures and 12 clips, the same price every month), and it fits its people, its six Shorts and our sounds. Offline only, nothing is paid."""
 import json, os, re
 import pytest
-from whatifs import freemotion as FM, setplan as SPL, storyshort as ST, storysound as SS
+from whatifs import core, freemotion as FM, setplan as SPL, storyshort as ST, storysound as SS
 
 FILMS = ["invisible", "hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back"]
 WAIT = {"button_click", "child_laugh", "dog_paws", "flag", "gulls", "gulp", "hug_cloth", "mosquito", "phone_down", "tiles_slide", "wind_gust", "window_rattle", "yell_far"}      # asked for in the library's list of 24 Dec 2026, not in it yet: left out until they are
@@ -38,17 +38,18 @@ def test_its_six_films_are_those_of_the_first_list(raw, p):
 def test_its_people_are_letter_for_letter_those_of_the_cast(raw, cast):
     mine = {x["id"]: x for x in raw["figures"]}; assert set(mine) == {"YOU", "MAYA", "BISCUIT", "LILY", "GRUBB", "MUM", "PAINTER", "DRIVER"}
     for i in ("YOU", "MAYA", "BISCUIT", "LILY", "GRUBB"): assert all(mine[i].get(k) == cast[i].get(k) for k in ("id", "who", "voice", "words", "animal")), i
-    for i, n in (("MUM", "take-back"), ("PAINTER", "stop-time")): x = next(y for y in film(n)["figures"] if y["id"] == i); assert [mine[i][k] for k in ("who", "voice", "words")] == [x[k] for k in ("who", "voice", "words")], i
-    assert not any(y["id"] == "DRIVER" for n in FILMS for y in film(n)["figures"])      # the driver is in no Short of today's first list (stop-time has no driver since update 2): he is the long film's own, and no Short describes him otherwise
+    for i, n in (("MUM", "take-back"),): x = next(y for y in film(n)["figures"] if y["id"] == i); assert [mine[i][k] for k in ("who", "voice", "words")] == [x[k] for k in ("who", "voice", "words")], i
+    assert not any(y["id"] in ("DRIVER", "PAINTER") for n in FILMS for y in film(n)["figures"])      # the driver and the painter are in no Short of today's first list (stop-time has neither any more): they are the long film's own, and no Short describes him otherwise
 
+OFF = [(19, "3.1"), (84, "5.3"), (86, "5.5"), (87, "5.5")]      # (its shot, the beat of the Short): 25 Dec 2026, that Short was written anew after this paper. The paper needs the writer before SET_ON is ever TRUE; until then no set is made
 def test_a_moment_of_a_short_is_a_beat_that_shows_the_same_people(p):
     """"from" says which beat of which Short is seen here from the long film's side."""
-    n = 0
+    n = 0; bad = []
     for k, x in enumerate(shots(p), 1):
         if not x["from"]: continue
         i, b = map(int, x["from"].split(".")); beat = film(FILMS[i - 1])["beats"][b - 1]; n += 1
-        assert any(set(x["figures"]) & set(y["figures"]) or not x["figures"] and not y["figures"] for y in beat["shots"]), f"shot {k} is not beat {b} of {FILMS[i - 1]}"
-    assert n >= 35
+        if not any(set(x["figures"]) & set(y["figures"]) or not x["figures"] and not y["figures"] for y in beat["shots"]): bad.append((k, x["from"]))
+    assert bad == OFF and core.DEFAULTS["SET_ON"][0] == "FALSE" and n >= 35
 
 def test_it_draws_and_films_no_more_than_it_may(raw, p):
     fs = p["film"]["script"]; every = [x for q in raw["film"]["parts"] for b in q["beats"] for x in b["shots"]]

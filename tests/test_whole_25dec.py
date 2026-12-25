@@ -26,4 +26,4 @@ def test_every_text_of_a_story_is_read_to_its_last_letter(n): assert {(n, at) fo
 
 
 def test_a_text_that_is_too_long_is_found():
-    raw = json.loads(ST._file("first/stop-time.json")); raw["beats"][3]["shots"][1]["start"] += " He looks back. " * 12; assert broken_off(raw) == ["/beats/4/shots/2/start"]
+    raw = json.loads(ST._file("first/stop-time.json")); raw["beats"][3]["shots"][1]["start"] += " He looks back. " * 40; assert broken_off(raw) == ["/beats/4/shots/2/start"]

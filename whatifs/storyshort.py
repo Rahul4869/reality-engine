@@ -624,7 +624,7 @@ def cast():
 
 def rows(kind="story"): return [r for r in store().rows(TAB) if str(r.get("kind") or "") == kind]
 
-def laid(kind, id_):
+def paper_of(kind, id_):
     """A paper the desk laid by hand into this tab, or None: rows of that kind and id, each with one part of the text in the column json and in the column note "part 2 of 4, 158231 characters in all" (a cell holds 50,000). This repository is public
     and the pipeline's Drive key opens only what it made itself: a script that is not out yet lies in his own Sheet. Not whole = ValueError, which says what is wrong and never a word of the text. A kind of its own: no story of the shelf, none told."""
     got = {}; said = set()
