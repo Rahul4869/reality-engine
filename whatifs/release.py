@@ -1260,7 +1260,7 @@ def rule(sid, word=False):
     or `checks` = "his word (...)"), when only judgements kept it (shorts2.judged_only, asked now) - and no look of it could not look
     (`looked_not`): a record's word "pass" written by older code is never trusted over its own ledger. (The ladder's window is settle's own door;
     a late tap is the card's clock: notify.answer runs no handler on a card that closed.)"""
-    from whatifs import shorts2 as SH
+    from whatifs import shorts2 as SH, storyrows as ROWS
     row = _short_row(sid)
     if not row: return "it is not on record"
     if not str(row.get("made") or "").strip(): return "it was never made"
@@ -1270,6 +1270,7 @@ def rule(sid, word=False):
     if hand: return "it was posted by hand already"
     if row.get("status") == SH.HAND_WAITS: return "a person posts it"
     if two := _twin(row): return f"the same film is out already as {two}"
+    if str(row.get("slate") or "").partition(":")[2] in ROWS.names("proof") | ROWS.names("alone"): return "its text is one the pipeline films once by hand: a person posts it, never the pipeline"      # 25 Dec 2026 (storyrows)
     if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
