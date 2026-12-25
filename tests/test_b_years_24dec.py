@@ -357,12 +357,13 @@ def test_one_recharge_card_from_ten_days_before_says_how_much_a_month_needs_and_
 def test_the_sum_counts_the_films_the_months_money_pays_not_the_cell(line, setting, monkeypatch):
     """Board L114 (25 Dec 2026): the cell said 12 films while the money carried 18: the card asked for up to 40 percent too little."""
     from whatifs import costguard as CG, governor as G, storyrun as STR, unwatched as UNW
-    one = CG.total(CG.lines("short", fmt=STR.FORM)); setting("SET_ON", "FALSE"); setting("MONTH_RESERVE_INR", "0"); room = [18.5 * one]; monkeypatch.setattr(G, "month_room_inr", lambda: room[0])
-    assert UNW.month_films() == 18; need = UNW.month_need_usd(); setting("SHORTS_PER_MONTH", "12"); assert UNW.month_films() == 18 and UNW.month_need_usd() == need
-    _end(END - 5 * DAY); assert "18 films" in _cards("recharge")[0]["text"]
-    room[0] = 99 * one; assert UNW.month_films() == 31      # one a day at most
-    room[0] = 0.0; assert UNW.month_films() == 1
-    setting("SET_ON", "TRUE"); setting("SET_FILMS_MONTH", "1"); setting("SET_COST_MAX_INR", str(3 * one)); room[0] = 18.5 * one; assert UNW.month_films() == 15      # a long film of a set takes its money first
+    with _at(END - 5 * DAY):      # one clock for all of it: a film costs more in January than in December
+        one = CG.total(CG.lines("short", fmt=STR.FORM)); setting("SET_ON", "FALSE"); setting("MONTH_RESERVE_INR", "0"); room = [18.5 * one]; monkeypatch.setattr(G, "month_room_inr", lambda: room[0])
+        assert UNW.month_films() == 18; need = UNW.month_need_usd(); setting("SHORTS_PER_MONTH", "12"); assert UNW.month_films() == 18 and UNW.month_need_usd() == need
+        _end(END - 5 * DAY); assert "18 films" in _cards("recharge")[0]["text"]
+        room[0] = 99 * one; assert UNW.month_films() == 31      # one a day at most
+        room[0] = 0.0; assert UNW.month_films() == 1
+        setting("SET_ON", "TRUE"); setting("SET_FILMS_MONTH", "1"); setting("SET_COST_MAX_INR", str(3 * one)); room[0] = 18.5 * one; assert UNW.month_films() == 15      # a long film of a set takes its money first
 
 
 @pytest.mark.parametrize("paused", ["TRUE", "FALSE"])

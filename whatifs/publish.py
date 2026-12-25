@@ -31,7 +31,7 @@ def _hands_off(no):
         return ask
     return wrap
 
-RAW = re.compile(r"[\[\]{}]|@@|```|</?[a-z]|\b(?:TODO|TBD|FIXME)\b|(?i:\bplaceholder\b|\blorem ipsum\b|\binsert (?:the|your|a|an) \w+(?: \w+)? here\b)|(?i:^\s*(?:none|null|nan|undefined|n/a)\s*$)"
+RAW = re.compile(r"[\[\]{}]|@@|```|</?(?!https?:)[a-z]|\b(?:TODO|TBD|FIXME)\b|(?i:\bplaceholder\b|\blorem ipsum\b|\binsert (?:the|your|a|an) \w+(?: \w+)? here\b)|(?i:^\s*(?:none|null|nan|undefined|n/a)\s*$)"
                  r"|^\s*(?:NARRATOR|VOICE ?OVER|VO|SFX|PROMPT|CAPTION|HOOK|TITLE|SCRIPT)\s*:|(?i:^\s*(?:shot|beat|scene)\s+\d+\s*(?::|-\s))"
                  r"|(?i:^\s*(?:write|return|generate|output|respond with)\b.*\b(?:json|title of|description of|hashtags|at most \d+|\d+ (?:characters|words))\b|^\s*here is the (?:title|description|caption|script|text)\b|\bas an ai (?:language )?model\b)", re.M)
 
