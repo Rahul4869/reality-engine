@@ -438,7 +438,7 @@ class StandIn:
                 with open(path, "wb") as f: f.write(data)
             kept.append(1); self.home("picture" if ext == "png" else "clip", key, path, kind)
         if not (self.home and isinstance(key, int)): home = None
-        OB.about(self.about(key, kind) if self.about and ext == "mp4" else "", home)
+        OB.about((lambda: self.about(key, kind)) if self.about and ext == "mp4" else None, home)
         try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
         except Exception as e:
             with _LOCK:
