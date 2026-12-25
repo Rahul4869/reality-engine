@@ -88,7 +88,7 @@ def script(p, parts):
     h = head(p); ids = lambda some, *keys: {ST._id(v, "a name") for _k, b in some for x in [b, *[s for s in b.get("shots") or [] if isinstance(s, dict)]] for key in keys for v in (x.get(key) if isinstance(x.get(key), list) else [x.get(key)]) if v}
     for i in range(m):
         a, z = i * n // m, (i + 1) * n // m; some = flat[a:z]; who = ids(some, "figures") | {ST._id(l["who"], "who speaks") for _k, b in some for l in b.get("lines") or [] if isinstance(l, dict) and l.get("who")}; where = ids(some, "place")
-        bare = [dict(b, shots=[{k: v for k, v in s.items() if k not in ("same", *TAKEN)} if isinstance(s, dict) else s for s in b.get("shots") or []]) for _k, b in some]
+        bare = [dict(b, shots=[{k: v for k, v in s.items() if k not in ("same", "like", *TAKEN)} if isinstance(s, dict) else s for s in b.get("shots") or []]) for _k, b in some]
         try: got = ST.read(dict(h, figures=[f for f in p["figures"] if f["id"] in who] or p["figures"][:1], places=[x for x in p["places"] if x["id"] in where] or p["places"][:1], beats=bare))
         except ST.Unread as e: raise ST.Unread(f"the long film, its beats {a + 1} to {z}: {e}")
         for (k, b), y in zip(some, got["beats"]):
@@ -104,6 +104,7 @@ def _more(s, x, k):
     frm = ST._t(s.get("from"), 8); view = s.get("view") or ["whole"]; view = [view] if isinstance(view, str) else ST._list(view, f"shot {k}: view", 1, 2); at = f"the long film, shot {k}"
     if frm and not re.fullmatch(rf"[1-{SHORTS_MOST}]\.[1-9]\d?", frm): raise ST.Unread(f"{at}: from is '{frm}'; it is a Short and its beat, as 3.7, or empty")
     if s.get("same") not in (None, "", 0, False): x["same"] = ST._i(s["same"], 1, max(1, k - 1), f"{at}: same")
+    elif s.get("like") not in (None, "", 0, False): x["like"] = ST._i(s["like"], 1, k - 1, f"{at}: like (an earlier shot)")      # counted through the whole film, as same is; the story's reader counts inside its own beats
     took = {"take": ST._pick(s.get("take"), (*ST.TAKES, ""), f"{at}: take", ""), "near": ST._t(s.get("near"), 80), "flip": s.get("flip") is True, "light": ST._pick(s.get("light"), (*ST.LIGHTS, ""), f"{at}: light", "")}      # taken again by code (storytake): only on a shot that stands on an earlier one
     if any(took.values()) and not x.get("same"): raise ST.Unread(f"{at}: it takes an earlier picture again by code ({', '.join(c for c, v in took.items() if v)}) and names no earlier shot (same)")
     if any(took.values()): x.update({c: v for c, v in took.items() if v}, take=took["take"] or "picture")

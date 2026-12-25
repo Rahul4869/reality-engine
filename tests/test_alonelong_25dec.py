@@ -114,3 +114,11 @@ def test_in_the_pause_everything_else_stands_still(one, monkeypatch, capsys):
 
 def test_a_pause_still_stops_the_film_of_a_job_that_started_before_it(one, monkeypatch):
     real = SF._clock; monkeypatch.setattr(SF, "_clock", lambda need: one("PAUSED", "TRUE") or real(need)); r = SF.run(NOW); assert "paused" in r["waits"] and row() is None
+
+def test_a_picture_that_is_like_an_earlier_one_is_drawn_from_it(leaf, one, tmp_path, monkeypatch):
+    """25 Dec 2026: the words said "the second reference picture is an earlier picture", and none was sent: one photo with one thing changed in it would have been two photos."""
+    from whatifs import storyshort as ST
+    xs = [x for part in leaf["film"]["parts"] for b in part["beats"] for x in b["shots"]]; own = [n for n, x in enumerate(xs, 1) if not x.get("same") and not x.get("back")]; early, late = own[0], own[2]
+    xs[late - 1]["like"] = early; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8"); sent = {}
+    pics = PICS.StandIn.pictures; monkeypatch.setattr(PICS.StandIn, "pictures", lambda self, st, want, refs: sent.update({k: [str(r) for r in PICS._many(refs.get(k))] for k, _w, _n in want}) or pics(self, st, want, refs))
+    r = SF.run(NOW); assert r["ok"], r; assert sent[late][-1].endswith(f"p{early:03d}.png") and not [k for k, v in sent.items() if k != late and v and v[-1].endswith(".png") and "p0" in v[-1]]

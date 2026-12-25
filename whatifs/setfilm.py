@@ -264,9 +264,12 @@ def make(p, ep, wd):
         see = lambda k, f: PICS.look(f, fs, k, refs.get(k), ep, width=1360)
         while todo:
             some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, len(todo), len(film_), sec); tries = max(1, min(3, S("STORY_TRIES", int)))
-            got = PICS._rounds("picture", some, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], refs), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False)
-            for k in got:
-                with Image.open(got[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
+            got, left = {}, list(some)
+            while left:      # one that is "like" an earlier picture comes after it and is drawn from it too, as a Short's is (storypics._drawn)
+                now_ = [k for k in left if ST.like(fs, k) not in left]; left = [k for k in left if k not in now_]; page_ = {**refs, **{k: PICS._many(refs.get(k)) + [at(f"p{m:03d}.png")] for k in now_ if (m := ST.like(fs, k)) and os.path.exists(at(f"p{m:03d}.png"))}}
+                new = PICS._rounds("picture", now_, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], page_), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False); got.update(new)
+                for k in new:
+                    with Image.open(new[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
             gone = [k for k in some if k not in got]; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}", wd, [f"p{k:03d}.png" for k in got], {"lost": gone}); todo = todo[BATCH:]
         for k in sorted(lost): _other_side(fs, k, lost)
         if film_:

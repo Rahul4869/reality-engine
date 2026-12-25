@@ -218,3 +218,13 @@ def test_the_long_film_is_written_in_three_calls_and_only_a_faulty_part_once_mor
 
 def test_a_long_film_that_stays_faulty_is_not_kept(raw, monkeypatch):
     r = outline(raw); r["shorts"] = copy.deepcopy(raw["shorts"]); p = SPL.read(r); p["film"]["tries"] = 0; SPL.keep(p); _answers(monkeypatch, *["nonsense"] * 6); assert SPL.write_film(p, "SF1") is False and SPL.current()["film"]["script"] is None and SPL.current()["film"]["tries"] == 1
+
+def test_a_picture_like_an_earlier_one_is_counted_through_the_whole_long_film():
+    """25 Dec 2026: it was counted inside a block of 16 beats and never past 99, so a late shot could not be drawn from an earlier one."""
+    import copy, os
+    raw = json.load(open(os.path.join(SPL.DOOR, "set-two.json"), encoding="utf-8")); flat = lambda r: [x for part in r["film"]["parts"] for b in part["beats"] for x in b["shots"]]; own = [n for n, x in enumerate(flat(raw), 1) if not x.get("same") and not x.get("back") and not x.get("beside")]
+    def read(late, early): r = copy.deepcopy(raw); flat(r)[late - 1]["like"] = early; return ST.like(SPL.read(r)["film"]["script"], late)
+    assert own[-1] > 100; mid = next(n for n in own if n > 60)
+    for late, early in ((own[2], own[0]), (mid, own[own.index(mid) - 1]), (own[-1], own[-2])): assert read(late, early) == early
+    for late, early in ((own[-1], own[-1]), (own[5], own[9])):
+        with pytest.raises(ST.Unread, match="like"): read(late, early)
