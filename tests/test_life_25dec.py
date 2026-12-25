@@ -50,6 +50,7 @@ def test_dust_lies_behind_him_and_never_on_a_face(stood, tmp_path, monkeypatch):
     clip = stood[0]; monkeypatch.setattr(FX, "DRAW", {**FX.DRAW, "dust": lambda f, u, t, secs: f * 0 + 255}); white = lambda p, y, x: p[y, x].min() > 245
     for life in (LIFE.loosened(clip, str(tmp_path), "l1"), LIFE.before(clip, str(tmp_path), "l2")):
         f = frames(LIFE.made(clip, str(tmp_path / "d.mp4"), 1.0, 2.0, life, air="dust"))[12]; assert white(f, 60, 20) and white(f, 300, 160) and not white(f, 100, 90) and not white(f, 200, 100)
+    one, real, got = LIFE.loosened(clip, str(tmp_path), "l1"), LIFE.drawn, []; monkeypatch.setattr(LIFE, "drawn", lambda *a: got.append(a[7]) or real(*a)); LIFE.made(clip, str(tmp_path / "h.mp4"), 1.0, 2.0, one); assert got and all(h is one["held"] and len(h) == len(one["figures"]) for h in got)      # what they hold goes along in the film too
 
 def test_he_is_cut_once_and_nobody_is_loosened_by_a_cut_that_is_not_clean(stood, tmp_path, monkeypatch):
     clip = stood[0]; one = LIFE.loosened(clip, str(tmp_path), "life1"); monkeypatch.setattr(MASK, "masked", lambda *a: 1 / 0); assert one and LIFE.loosened(clip, str(tmp_path), "life1") is one
