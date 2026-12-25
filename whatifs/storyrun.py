@@ -356,10 +356,36 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     finally: G.film_over()
 
 def stopped_tries(name, ep):
-    """The tries of this story that were stopped before a film was there: their pictures are taken over, so what they cost counts into this film's ceiling. A film that was MADE and refused is paid and over: the next one is another film
+    """The tries of this story that were stopped before a film was there: what of their pictures and clips is taken over counts into this film's ceiling (past_inr). A film that was MADE and refused is paid and over: the next one is another film
     with a ceiling of its own (two simulated lives of 14 days, 24 Dec 2026: each second try stopped at what the first had cost, and its story was lost). FIRST_TRIES bounds the films of one story."""
     made = {str(r.get("id")) for r in store().rows("Specials") if r.get("made")}
     return {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name} - made - {ep, ""}
+
+def taken_inr(shots):
+    """What the pictures and clips this film takes over from a stopped try (their "had") cost, each once at its price."""
+    from whatifs import looks as LK, sellers as SL
+    u = S("USD_INR", float); return sum("picture" in s.get("had", ()) for s in shots) * LK.plan_usd() * u + sum("clip" in s.get("had", ()) for s in shots) * SL.usd("clip_heygen_768_5s") * u
+
+def past_inr(name, ep, taken=0.0):
+    """What the earlier tries of this story count into this film's ceiling (Job 67, 25 Dec 2026: a second try was told "the film's own ceiling leaves Rs 174" because ALL its stopped try had paid counted, and the story was lost). Of a try
+    stopped before its film was there only what is really taken over: `taken` (taken_inr), never more than those tries paid for pictures and clips. What was paid and is of no use here (words spoken anew, looks, pictures that were lost) counts
+    in the month alone. And no story costs more than two ceilings in all its tries: what they cost together past one ceiling counts too. 0 = no ceiling."""
+    from whatifs import costguard as CG, governor as G
+    most = S("STORY_FILM_MAX_INR", float)
+    if most <= 0: return 0.0
+    tries, stopped = {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name} - {ep, ""}, stopped_tries(name, ep); inr = lambda r: float(r.get("inr") or 0)
+    rows = [r for r in store().rows("Cost_Log") if r.get("basis") != "summary" and G._film_of(r) in tries]
+    seen = sum(inr(r) for r in rows if G._film_of(r) in stopped and CG.stage_of(r.get("item"), r.get("provider")) == "visuals")
+    return round(max(min(float(taken), seen), sum(map(inr, rows)) - most, 0.0), 2)
+
+def _count_past(name, ep, taken=0.0, had=0.0):
+    """past_inr into this job's ceiling (governor.film_starts), as far as it is not counted yet (had); what is counted now."""
+    from whatifs import governor as G
+    x = past_inr(name, ep, taken)
+    with G._FILM_LOCK:
+        if "film" not in G._TRIAL: return had
+        G._TRIAL["past"] += max(0.0, x - had)
+    return max(had, x)
 
 def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
     from whatifs import governor as G, ladder as LAD, preflight as PF, publicdoor as DOOR, push as PU, shorts2 as SH, voice as VO
@@ -406,7 +432,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
         except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED" if isinstance(e, ST.Unwritten) else "HELD", {"held": True}, say("story"))
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
-        G.film_starts(stopped_tries(ST._name(st, ep), ep))
+        name = ST._name(st, ep); counted = _count_past(name, ep)      # before its pictures are known: what all its tries cost past one ceiling
         if not wait:      # one that waited for its voice has its line already
             from whatifs import storycold as COLD
             rec["ask"], st = COLD.asked(st, rec["slate"]); sc = dict(ST.script(st), story_notes=sc.get("story_notes"))
@@ -459,6 +485,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         for s in pl["shots"]: s["free"] = mine      # settled before its first picture, which has used a little of the credit since
         p_, c_ = PICS.paid(st, v["secs"], wd)
         for s in pl["shots"]: s["had"] = ["picture"] * (s["i"] + 1 in p_) + ["clip"] * (s["i"] + 1 in c_)      # paid for by an earlier try: not counted again
+        counted = _count_past(name, ep, taken_inr(pl["shots"]), counted)      # what is taken over counts into the ceiling, once
         rec.update(script="\n".join(u["text"] for u in units), sec=pl["seconds"], voice=VO.record(v["timeline"]))      # the words as they were spoken: a line left out for the length is no word of the film
         if rec["ask"] == "TRUE" and st["ask_line"]["say"] not in rec["script"]: rec["ask"] = "FALSE"      # left out for the length: nobody heard it
         _line_map(rec, units, pl, ep)
