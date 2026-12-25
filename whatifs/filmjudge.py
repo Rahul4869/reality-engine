@@ -218,14 +218,18 @@ def held_gates(m):
     """code_gates, without the three pace numbers while FILM_PACE_HOLDS is FALSE: what a film is HELD for."""
     return [k for k in code_gates(m) if k not in RECORD_ONLY or S("FILM_PACE_HOLDS", bool)]
 
-def still_time(path, ordered=()):
-    """The percent of the film in which nothing moves: a frame each 0.1 s at 36 x 64 in grey; still = the mean change to the next one is under 1 of 255. ordered = seconds (from, to) that do not count: there it stands on purpose."""
+def changes(path):
+    """How much the film changes from one tenth of a second to the next: the mean of 255 levels at 36 x 64 in grey; under 1 nothing moves."""
     import numpy as np
     r = subprocess.run(["ffmpeg", "-hide_banner", "-nostdin", "-loglevel", "error", "-i", str(path), "-an", "-vf", "fps=10,scale=36:64,format=gray", "-f", "rawvideo", "-"], capture_output=True, timeout=300)
     f = np.frombuffer(r.stdout, np.uint8).astype(np.int16)
     if r.returncode != 0 or f.size < 2 * 36 * 64: raise RuntimeError(f"the film's movement could not be read (ffmpeg {r.returncode})")
-    f = f[:f.size // (36 * 64) * 36 * 64].reshape(-1, 36 * 64); d = np.abs(np.diff(f, axis=0)).mean(axis=1)
-    d = np.array([x for i, x in enumerate(d, 1) if not any(a <= i / 10 <= b for a, b in ordered)] or [255.0]); return round(100.0 * float((d < 1.0).mean()), 1)
+    f = f[:f.size // (36 * 64) * 36 * 64].reshape(-1, 36 * 64); return np.abs(np.diff(f, axis=0)).mean(axis=1)
+
+def still_time(path, ordered=()):
+    """The percent of the film in which nothing moves (changes). ordered = seconds (from, to) that do not count: there it stands on purpose."""
+    import numpy as np
+    d = changes(path); d = np.array([x for i, x in enumerate(d, 1) if not any(a <= i / 10 <= b for a, b in ordered)] or [255.0]); return round(100.0 * float((d < 1.0).mean()), 1)
 
 def failed_measured(m):
     """The gates a film fails on a number that WAS read (M2 counts these alone: a missing number holds a film, it never proves the judge)."""

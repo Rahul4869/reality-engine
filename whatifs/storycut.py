@@ -190,7 +190,8 @@ def sounds(st, pl):
     """The story as its sound reads it: in a shot that lost its rest, every sound stands on the picture it stood on; where the look heard the deed of a bought clip ("deed": its second), the shot's main sound stands on it, and the others keep their
     order round it. A shot with an ordered hush keeps its seconds."""
     import copy
-    from whatifs import storycam as CAM, storyshort as ST, storysound as SS
+    from whatifs import stagefilm as SF, storycam as CAM, storyshort as ST, storysound as SS
+    st = SF.heard(st)      # and in a shot that is laid from pieces the sound of each move stands on it
     if not any(s.get("rest") or s.get("deed") for s in pl.get("shots") or []): return st
     st = copy.deepcopy(st); shots = iter(zip(ST.shots(st), pl["shots"]))
     for b in st["beats"]:

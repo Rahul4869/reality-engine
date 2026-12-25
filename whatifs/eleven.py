@@ -342,8 +342,10 @@ def word_list(ts):
         t, s, e = get(x, "text", "word", "token", "character", "char"), get(x, "start", "start_time", "start_s", "start_seconds", "start_time_seconds"), get(x, "end", "end_time", "end_s", "end_seconds", "end_time_seconds")
         if t is not None and s is not None and e is not None: rows.append((str(t), float(s), float(e)))
     if rows and all(len(t) <= 1 for t, _, _ in rows):                       # character level: a word is a run between blanks
-        words, cur = [], []
+        words, cur, tag = [], [], False
         for t, s, e in rows + [(" ", 0.0, 0.0)]:
+            tag = tag or t == "["      # an audio tag of several words is none of the line's
+            if tag: tag = t != "]"; continue
             if t.strip(): cur.append((t, s, e))
             elif cur: words.append(("".join(c[0] for c in cur), cur[0][1], cur[-1][2])); cur = []
         rows = words

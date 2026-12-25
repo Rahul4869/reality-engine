@@ -192,7 +192,7 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None, silences=()):
     """The film's shots, with life in those that stand: (1) in EVERY film (the help desk, 25 Dec 2026) who stands is loose from the ground, breathes and starts at a sound; only when the film is still over one of storyrun's two limits (2) a push where no
     camera goes yet, the longest shot first, (3) the air of the scene, the longest first, measured after each. A shot held on purpose and a stopped world stay as they are, and in a silence (`silences`: before a punch) they hold their breath. Never a reason
     to stop a film: what is still over after it is refused by storyrun.seen."""
-    from whatifs import filmjudge as FJ, storycam as CAM, storypics as PICS, storyrun as RUN, storyshort as ST
+    from whatifs import filmjudge as FJ, stagefilm as SF, storycam as CAM, storypics as PICS, storyrun as RUN, storyshort as ST
     xs, rows, out, known, did = ST.shots(st), pl["shots"], list(shown), {}, {}; secs = [float(s["end"]) - float(s["start"]) for s in rows]; count = [k for k, x in enumerate(xs, 1) if not CAM._on_purpose(x)]
     def look(k):
         c = out[k - 1]
@@ -201,8 +201,8 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None, silences=()):
     def film(): return tuple(round(sum(look(k)[i] * secs[k - 1] for k in count) / max(0.1, sum(secs[k - 1] for k in count)), 1) for i in (0, 1))
     over = lambda v: v[0] > RUN.STILL_MOST or v[1] > RUN.STANDS_MOST
     try:
-        was = now = film()
-        slow = [float(s.get("slow") or 1.0) for s in rows]; life, stopped = {}, _halted(rows, hits); stand = sorted((k for k in count if look(k)[1] >= 50.0 and k not in stopped and not xs[k - 1].get("stage")), key=lambda k: -secs[k - 1]); starts = {k: _starts(xs[k - 1], rows[k - 1], hits, units) for k in stand}
+        was = now = film(); laid = SF.laid(st)      # one whose stage fell is a picture that stands like any other
+        slow = [float(s.get("slow") or 1.0) for s in rows]; life, stopped = {}, _halted(rows, hits); stand = sorted((k for k in count if look(k)[1] >= 50.0 and k not in stopped and k not in laid), key=lambda k: -secs[k - 1]); starts = {k: _starts(xs[k - 1], rows[k - 1], hits, units) for k in stand}
         hold = {k: min([max(0.0, round(a - float(rows[k - 1]["start"]), 3)) for a, b in silences if a < float(rows[k - 1]["end"]) - 1e-6 and b > float(rows[k - 1]["start"]) + 1e-6] or [None]) for k in stand}; starts = {k: [t for t in v if hold[k] is None or t < hold[k]] for k, v in starts.items()}; lost = 0
         def again(k, what, air=""):
             who = life.get(k)
