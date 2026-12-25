@@ -12,7 +12,7 @@ H = dt.timedelta(hours=1)
 @pytest.fixture
 def life(month, setting, monkeypatch):
     """live(first tick, money for so many films) -> [when each was made]: a tick every three hours, the real cadence, the real share of the month's money and the real money door; only the film itself is planted, at the plan's own price."""
-    for k, v in (("STORY_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SHORTS_PER_WEEK", "3"), ("SHORTS_NEED_MASTERS", "FALSE"), ("RESUMED_AT", ""), ("PUSH_ON", "TRUE"), ("PUSH_UNTIL", "2027-01-31"), ("MAKEUP_ON", "TRUE")): setting(k, v)
+    for k, v in (("STORY_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SHORTS_PER_WEEK", "3"), ("SHORTS_NEED_MASTERS", "FALSE"), ("RESUMED_AT", ""), ("PUSH_ON", "TRUE"), ("PUSH_UNTIL", "2027-01-31"), ("MAKEUP_ON", "TRUE"), ("SHORTS_BESIDE_LONG", "31")): setting(k, v)   # 25 Dec 2026: the stories' Shorts have a top (SHORTS_BESIDE_LONG, shipped 10); it is held above the month here, so these tests go on proving how the money and the days spread them
     monkeypatch.setattr(SH, "extra_due", lambda now=None: None); box = {"room": 20000.0}
     monkeypatch.setattr(G, "production_room_inr", lambda: box["room"])
     def live(start, pays, until=None, passes=None):

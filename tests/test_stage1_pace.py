@@ -11,7 +11,7 @@ U = dt.timezone.utc; H = lambda n: dt.timedelta(hours=n)
 @pytest.fixture
 def month(setting, monkeypatch):
     """live(first tick, the month's count, money for so many) -> [when each film was made]: the pipeline looks every three hours, a film that is due is made."""
-    for k, v in (("STORY_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("PAUSED", "FALSE"), ("MAKEUP_ON", "TRUE"), ("MAKEUP_CARRY", ""), ("PUSH_ON", "FALSE"), ("RESUMED_AT", ""), ("SPLIT_ON", "TRUE"), ("SHORTS_PER_WEEK", "3"), ("SHORTS_NEED_MASTERS", "FALSE"), ("HIT_DAILY_ON", "FALSE")): setting(k, v)
+    for k, v in (("SHORTS_BESIDE_LONG", "31"), ("STORY_ON", "TRUE"), ("SHORTS_TRACK_ON", "TRUE"), ("PAUSED", "FALSE"), ("MAKEUP_ON", "TRUE"), ("MAKEUP_CARRY", ""), ("PUSH_ON", "FALSE"), ("RESUMED_AT", ""), ("SPLIT_ON", "TRUE"), ("SHORTS_PER_WEEK", "3"), ("SHORTS_NEED_MASTERS", "FALSE"), ("HIT_DAILY_ON", "FALSE")): setting(k, v)
     monkeypatch.setattr(MU, "turn", lambda now=None: (0, 0)); monkeypatch.setattr(SH, "extra_due", lambda now=None: None)
     def live(start, count, pays=None):
         setting("SHORTS_PER_MONTH", str(count)); out = []; t = start
