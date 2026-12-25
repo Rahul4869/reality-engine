@@ -142,8 +142,18 @@ def child(conn, life, job, t, work, log_path, env):
             os.kill(os.getpid(), signal.SIGTERM); REAL["sleep"](0.2); os._exit(143)
         if r[0] == "die": os._exit(137)
         if r[0] == "wire": CLOCK.go(r[2]); raise W.Wire(r[1], "the connection failed in the simulated world")
+        if r[0] == "full": disk.append(1)
         CLOCK.go(r[4]); return r[1:]
     W.install_wire(call)
+    import builtins, errno; disk, op, box = [], builtins.open, os.path.realpath(work) + os.sep
+    def stage(name):                                            # a moment of the job that no question marks (livesim_ready): the world may take its machine here too
+        with lock:
+            conn.send(("stage", CLOCK.now(), name)); r = conn.recv()
+        if r[0] == "die": os._exit(137)
+    def full(file, mode="r", *a, **k):                          # a machine whose disk is full: nothing new is written in its work folder, but for the log and the words it leaves for the step after it
+        if disk and set(str(mode)) & set("wax") and isinstance(file, (str, os.PathLike)) and os.path.abspath(file).startswith(box) and os.path.basename(file) not in ("out.txt", "last_error.txt"): raise OSError(errno.ENOSPC, "No space left on device", str(file))
+        return op(file, mode, *a, **k)
+    life._stage, builtins.open = stage, full
     for m in [m for k, m in list(sys.modules.items()) if m is not None and k.split(".")[0] == "whatifs"]:      # each job starts on a machine of its own: the work folder of this one
         for k, v in list(vars(m).items()):
             if isinstance(v, str) and v.startswith(life.workdir): setattr(m, k, work + v[len(life.workdir):])
@@ -220,10 +230,15 @@ class Life:
         for k, v in (tr.get("set") or {}).items():
             if on: f[k] = copy.deepcopy(v)
             else: f.pop(k, None)
-    def strike(self, job, m):
-        """A trouble that waits for its moment: the sixth clip of a make is ordered, or an upload has just landed. True = the machine is lost at once."""
+    def strike(self, job, m, stage=""):
+        """A trouble that waits for its moment: the sixth clip of a make is ordered, or an upload has just landed. True = the machine is lost at once, "full" = its disk is. arm = (moment, what, n): the moment comes when more than n pieces of
+        that kind ("voice", "picture", "clip") are home in one job, or a film is put together ("cut")."""
         f = self.world.faults; arm = f.get("arm"); land, self.world.landed = self.world.landed, ""
         if not arm: return False
+        if len(arm) == 3:
+            if stage != arm[0] and (stage or len([1 for a in self.world.asks if a["job"] == job.id and a["role"] == arm[0] and a["home"] is not None]) <= arm[2]): return False
+            f.pop("arm"); self.say_log(f"trouble strikes: {arm[1]} at the {arm[0]}, in {job.run['wf']} {job.name} #{job.id}"); self.seen.setdefault("struck", []).append((self.t, job.id, arm[0], arm[1])); return True if arm[1] == "kill" else "full"
+        if stage: return False
         if m[2] == "POST" and "queue.fal.run" in m[3] and "video" in m[3]: job.clips = getattr(job, "clips", 0) + 1
         if not (land if arm[0] == "upload" else getattr(job, "clips", 0) >= 6): return False
         f.pop("arm"); self.say_log(f"trouble strikes: {arm[1]} at the {arm[0]}, in {job.run['wf']} {job.name} #{job.id}")
@@ -306,6 +321,10 @@ class Life:
     def serve(self, job):
         self.t = max(self.t, job.at); m = job.msg
         if m[0] == "exit": return self.exit(job, m[2])
+        if m[0] == "stage":
+            if self.strike(job, None, m[2]): self.lost(job)
+            else: job.conn.send(("ok",))
+            return self.pull(job)
         if job.killed or job.at > job.t0 + job.timeout * 60:
             if not job.killed: job.killed = "clock"; job.conn.send(("stop",)); job.at += 5; return self.pull(job)
             job.grace = getattr(job, "grace", 0) + 1
@@ -315,12 +334,14 @@ class Life:
         self.world.free = job.name == "observer"
         try:
             st, hd, data, wait = self.world.handle(job.at, job, *m[2:])
-            if self.strike(job, m): self.brk("job", f"{job.run['wf']} {job.name}: the machine was lost in the middle (the life's own trouble)", job, own=True); job.killed = True; job.conn.send(("die",)); return self.pull(job)
-            job.conn.send(("ok", st, hd, data, wait))
+            hit = self.strike(job, m)
+            if hit is True: self.lost(job); return self.pull(job)
+            job.conn.send((hit or "ok", st, hd, data, wait))
         except W.Wire as e: job.conn.send(("wire", e.name, 60.0 if "Read" in e.name else 10.0))
         while self.world.dispatched:
             t, wf, inputs, _j = self.world.dispatched.pop(0); self.put(t + 20 + 60 * W.h01("q", t, wf), self.start_run, wf, "workflow_dispatch", inputs)
         self.pull(job)
+    def lost(self, job): self.brk("job", f"{job.run['wf']} {job.name}: the machine was lost in the middle (the life's own trouble)", job, own=True); job.killed = True; job.conn.send(("die",))
     def exit(self, job, code):
         self.busy_s += job.real; self.procs.remove(job); job.conn.close(); os.waitpid(job.pid, 0); out = {}
         try:
@@ -444,6 +465,9 @@ TROUBLES = [T("mail is down", 2, 1, make=False, set={"mail": 1}), T("the Sheet i
             T("the YouTube sign-in is refused for good", 67, 0, set={"yt_dead": 1})]
 ALONE = [T("the whole Google sign-in has ended", 9, 0, set={"google_dead": 1}), T("the film judge's model gives way to a newer one", 9, 0, do=_retire("gem_pro", "pro"), set={"successor": 1}),
          T("Google's balance is not told", 9, 0, do=_untold)]      # YouTube, the Sheet, Drive and Gmail in one: after it nothing else could be seen, so it is no day of life d
+HARD = [T(f"a job is killed: {what}", day, 0, make=False, set={"arm": (at_, "kill", n)}) for day, at_, n, what in ((0, "voice", 0, "its voice has just come"), (2, "picture", 8, "in the middle of its pictures"), (4, "clip", 3, "in the middle of its clips"), (6, "cut", 0, "while its film is put together"))] + [
+        T("the disk of a job is full", 8, 0, make=False, set={"arm": ("picture", "full", 8)}), T("the channel's list is six hours late", 1, 7, make=False, set={"yt_list_late": 6 * 3600}),
+        T("each card is answered twice", 5, 0, make=False, do=lambda life, on: on and life.put(life.t + 16 * 3600, life.queue, Job({"id": 4400000, "wf": "his taps", "event": "", "inputs": {}, "at": life.t, "start": None, "end": None, "concl": None, "open": 0}, "tap", tap_twice, "", 10, True, 0)))]      # 25 Dec 2026: what is paid must outlive its job
 NOES = [T(f"the film judge says no to one film ({i})", day, 0, set={"judge_no": {"n": 1, "films": set()}}) for i, day in enumerate((5, 10, 21, 33, 46, 60), 1)]      # the story road's ordinary losses: one film in ten or so, on known days
 OLD_ROAD = {"STORY_ON": "FALSE", "STORY_NEW_TITLE_ON": "FALSE", "FREE_MOTION_ON": "TRUE", "MAKER_LINE_ON": "TRUE"}      # what ships is the story road (24 Dec 2026); a life without "story" names the older one (tools/rehearsal.py has the same four)
 
@@ -465,6 +489,7 @@ LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: st
          "h": {"said": "the story road with the free machines at work; a stranger does not understand two of the first pictures", "views": lambda *a: steady(200, 900)(*a), "story": True, "person": AWAY, "machine": True, "missed": {"read-minds": 1, "boss": 2}, "short_min": 90, "cells": {"FREE_MOTION_ON": "TRUE", "FREE_MOTION_PROOF": "24 Dec 2026 pass livesim"}},
          "i": {"said": "the story road with every trouble of the brief, one at a time", "views": lambda *a: steady(200, 900)(*a), "story": True, "person": AWAY, "short_min": 90, "troubles": TROUBLES},
          "k": {"said": "the story road, a file put up every evening; Google answers every second call with 503 for four days", "views": lambda *a: steady(200, 900)(*a), "story": True, "person": [(0, 999)], "short_min": 90, "troubles": [T("Google is overloaded: every second call", 5, 4, make=False, set={"gemini": "busy"})]},
+         "m": {"said": "the story road, and a job lost at each stage of a film", "views": lambda *a: steady(200, 900)(*a), "story": True, "person": [(0, 999)], "short_min": 90, "troubles": HARD},
          "s": {"said": "the short life of the ordinary checks: two troubles", "views": lambda *a: steady(200, 900)(*a), "troubles": [T("the clip maker answers 404", 1, 1, set={"clip404": 1}), T("a job is killed in the middle of a make", 3, 0, set={"arm": ("make", "kill")})]}}
 
 
@@ -555,6 +580,13 @@ def tap_all():
         v = next((b[1] for b in json.loads(r.get("buttons") or "[]") if not str(b[1]).startswith("http")), "")
         if v: print("he taps", r.get("kind"), v, "->", NT.answer(r["id"], v, who="dash"))
 
+def tap_twice():
+    """The same button pressed on the dashboard and, in the same second, on WhatsApp: GitHub runs the two one after another."""
+    from whatifs import notify as NT
+    for r in NT.needs():
+        v = next((b[1] for b in json.loads(r.get("buttons") or "[]") if not str(b[1]).startswith("http")), "")
+        for who in ("dash", "wa") if v else (): print("he taps twice", r.get("kind"), v, who, "->", NT.answer(r["id"], v, who=who))
+
 def his_days(life, put):
     """His evenings of a life with "taps": 21:30 India time, from the day of his Resume to the day before he is away."""
     for d in range(life.special.get("taps", 0)): put(START + d * 86400 + 16 * 3600, "setup.yml", "his taps", tap_all)
@@ -634,7 +666,7 @@ def show(life):
     for b in life.breaks.values(): print(f"{b['at']} | {b['n']} times, last {b['last']} | {b['kind']} | {b['what']} | {b['why']} | {b['log']}" + (" | (the life's own trouble)" if b["own"] else ""))
 
 def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, e (he taps nothing), f (he taps nothing from day 10), g (the story road), h (the same with the free machines), i (the same with every trouble), k (the same with four days of an overloaded Google), 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
+    ap = argparse.ArgumentParser(description=__doc__); ap.add_argument("--life", default="a", help="a, b, c, d, e (he taps nothing), f (he taps nothing from day 10), g (the story road), h (the same with the free machines), i (the same with every trouble), k (the same with four days of an overloaded Google), m (the same with a job lost at each stage), 's' (the short life: 10 days, two troubles) or 'all' (a to d side by side, one process each)"); ap.add_argument("--days", type=int, default=0, help="70; the short life 10"); ap.add_argument("--money", default="after", help="before or after his Rs 20,000 tap")
     ap.add_argument("--ref", default="", help="a git ref to live on (else the folder this tool lies in)"); ap.add_argument("--out", default="", help="the table's file ('all': a folder)"); ap.add_argument("--backup", action="store_true", help="the backup clock's tick every 50 minutes beside GitHub's own")
     ap.add_argument("--keep", default="", help="the folder of the life's logs"); ap.add_argument("--seed", default="1"); ap.add_argument("--trouble", default="", help="a life with this trouble alone (part of its name), never healed"); ap.add_argument("--day", type=int, default=9, help="the day of --trouble"); ap.add_argument("--cell", action="append", default=[], metavar="KEY=VALUE", help="a cell of the Sheet that is set otherwise in this life (more than once: more cells; @file.json: all of a file)"); ap.add_argument("--views", default="", help="how many views each film gets: 1600,15,300+12:25000 (see scripted), or cold, early-hit, late-hit"); ap.add_argument("--start", default="", metavar="DAY", help="the life's first day (else 2026-12-26)"); ap.add_argument("--private-from", default="", metavar="DAY", help="from this day the repository is private and GitHub bills its machines"); ap.add_argument("--gh-budget", type=float, default=0.0, help="USD a month GitHub may bill beyond the 12 the plan holds (0 = no payment method: then no job starts)"); ap.add_argument("--ahead", action="store_true", help="Look Ahead runs its real tests on its day (17 real minutes each, Linux with faketime); without it it is listed as not lived")
     ap.add_argument("--by-hand", default="", metavar="JOBS", help="paused, no Resume: " + ", ".join(BY_HAND) + " (one or more, with commas) started by hand on the first day"); ap.add_argument("--after", default="", metavar="FOLDER", help="begin on the Sheet that another life left in its --keep folder: the day of a Merge")

@@ -3,7 +3,7 @@
 # winner's follow-up, the money door, the record, Drive, the ladder, his card, Publishing. New here: what a story costs, its plan and its film, and which of the old checks it is asked. Only a broken film is held.
 from __future__ import annotations
 import copy, datetime as dt, json, os, re, shutil, subprocess, tempfile
-from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
+from whatifs.core import DISK_FULL, S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
@@ -424,7 +424,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             left = SH.time_left_min()
             if left is not None and left < MAKE_MIN: return _ends(ep, key, now, f"the job's time ran out before its pictures: {left:.0f} minutes were left, {MAKE_MIN} are needed; no {after}picture paid", rec, "FAILED", {"skipped": "time"}, say("time"))
             if ep not in SH._TRIAL and paused(): return _ends(ep, key, now, f"the engine was paused while it was written: no {after}picture paid", rec, "FAILED", {"skipped": "paused"})
-            if not PICS.keeps(ep, wd): return _ends(ep, key, now, f"nothing can be kept in Drive right now: no {after}picture paid", rec, "FAILED", {"skipped": "unkept"}, say("outside"), PICS.unkept(ep))
+            if not PICS.keeps(ep, wd): return _ends(ep, key, now, f"{DISK_FULL if PICS.unkept(ep) == DISK_FULL else 'nothing can be kept in Drive right now'}: no {after}picture paid", rec, "FAILED", {"skipped": "unkept"}, say("outside"), PICS.unkept(ep))
         def stopped(status, why):
             SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {why}", rec, status, {"held": True}, (lambda: _told(ep, why, brk)) if publish else None)
         if PICS.back(st, wd) is False: return _ends(ep, key, now, "its paid pictures could not be read from Drive: nothing is bought twice", rec, "FAILED", {"skipped": "paid_unread"}, say("outside"))      # what an earlier try of this story had paid for
@@ -441,8 +441,10 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             sc = dict(ST.script(st), story_notes=notes, frame_zero=eye); rec.update(script=ST.text(st))
         rec["stranger"] = STRG.record(rec.get("stranger"), "frame_zero", sc["frame_zero"])
         kept = lambda shelf=True: PICS.save(st, ep, wd, shelf=shelf)
+        if os.path.exists(os.path.join(wd, PICS.FIRST + ".json")): kept(False)      # a job that is killed from here on leaves its first picture, then its voice, to the next try (25 Dec 2026; storyshort.cut_off)
         try:
             from whatifs import storyvoice as SV; v = SV.speak(st, ep, wd)
+            if SV.keep(v, wd): kept(False)
         except ST.Held as e:      # its words do not fit the film: told as a fault of its story, one card for all such films
             kept(False); SH.step(ep, "stills", "h"); return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "HELD", {"held": True}, say("story"))
         except VO.NewVoiceOnce as e:
