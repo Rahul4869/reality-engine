@@ -610,6 +610,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/storyfx.py | THE STORY ROAD, one soft effect laid over a finished shot by code: a flash, a light that changes, rain, snow, sparks, a shiver, a pulse. |
 | whatifs/storygrade.py | THE STORY ROAD, its colour: a pale film gets stronger colours and quieter rooms, skin protected; a strong one is not touched. |
 | whatifs/storylayer.py | THE STORY ROAD, a picture laid together by code: cut-outs on a ground, each turned, slid, sized or swapped on its own second, and a camera that glides over it. |
+| whatifs/storylife.py | THE STORY ROAD, life in a picture that stands: who stands in it is cut out of it, breathes and starts at a sound, in every film; a film that still stands too long gets a push, then one small thing in the air, before it is refused. |
 | whatifs/storylift.py | THE STORY ROAD, the lifted things of a shot: cut out of an earlier picture, laid on this one, each coming in from its side and moving its own way. |
 | whatifs/storymarks.py | The story road: the finished film marked phrase by phrase from its own stills, as a note: has every phrase its picture, is it concrete, where does one smile; it holds nothing and orders nothing. |
 | whatifs/storymask.py | THE STORY ROAD, a figure or a thing cut out of one of the film's own pictures, clean enough to lie on another of them. |

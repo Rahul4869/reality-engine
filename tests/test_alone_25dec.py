@@ -70,6 +70,22 @@ def test_a_piece_is_counted_before_it_is_paid_kept_and_never_bought_twice(parts,
         with pytest.raises(SP.Held): shop(st)
     assert len(bought(shop)) == 4; again = two(); r = shop(again, 2); assert bought(shop) == [] and row("SHC2") == {"laid": [1, 3]} and len(r["clips"]) == len(ST.shots(st))
 
+@pytest.mark.parametrize("dies, left", [("cut", ["piece_YOU2"]), ("pictures", [])])
+def test_a_machine_that_is_killed_after_the_buy_leaves_the_pieces_to_the_next_try(parts, shop, monkeypatch, dies, left):
+    """Killed: nothing that waits for an error runs any more, and its disk is gone. What was bought lies in Drive already."""
+    class Killed(BaseException): pass
+    def dead(*a, **k): raise Killed()
+    with monkeypatch.context() as m:
+        m.setattr(*((type(parts.P), "cut") if dies == "cut" else (SP, "_drawn")), dead)
+        with pytest.raises(Killed): shop(two())
+    assert len(bought(shop)) == 4 - len(left); shop(two(), 2); assert bought(shop) == left and row("SHC2") == {"laid": [1, 3]}
+
+def test_what_is_kept_early_puts_no_proof_story_and_no_story_at_fault_on_the_shelf(parts, shop, monkeypatch, tmp_path):
+    st = two(); st["id"] = "its-own"; here = lambda: [r["id"] for r in ST.rows("ahead")]; wd = str(tmp_path / "w"); os.makedirs(wd); monkeypatch.setattr(SF, "new", lambda ep: True)
+    assert SP.save(st, "SHP1", wd) and here() == ["its-own"]; SP.save(st, "SHP1", wd, shelf=False); assert here() == []      # its words do not fit the film: it is not told again
+    ST.keep(st, "", kind="ahead"); SP.save(st, "SHP2", wd); SP.save(st, "SHP2", wd, shelf=False); assert here() == ["its-own"]      # one that lay there before stays
+    monkeypatch.setattr(ST, "proof", lambda tale: st if tale == "by-hand" else None); SP.save(dict(st, id="by-hand"), "SHP3", wd); assert here() == ["its-own"]
+
 def fault(): return {"count": "all whole", "faults": [{"kind": "leg", "what": "an extra leg", "moment": 9}], "appeal": 7, "draw": ""}
 
 def test_when_every_piece_fails_it_is_a_film_all_the_same_and_its_row_says_why(parts, shop, caplog):

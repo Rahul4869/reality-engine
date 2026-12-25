@@ -317,7 +317,11 @@ class _Buyer:
             if not (f := got.get(o["id"])): continue
             e = self.d["orders"].get(o["id"]) or {}; n = int(e.get("tries") or 0) + 1; name = f"{key(o)}_{n}.png"; shutil.copyfile(f, os.path.join(self.wd, name)); self.maker.booked("image"); done.append(o); self.c["ordered"] = self.c.get("ordered", 0) + 1
             x = two.get(o["id"]) or (w if (w := self.words(o)) is not o else None); self.d["orders"][o["id"]] = {"words": o["words"], "file": name, "tries": n, **({"was": [e["file"], e.get("order")]} if e.get("file") else {}), **({"order": x} if x else {})}; self.c["piece"][o["id"]] = True
-        _write(self.wd, self.d); return done
+        _write(self.wd, self.d)
+        if done:      # in Drive before anything else is done with them: a machine that is killed says nothing, and its disk is gone (25 Dec 2026)
+            from whatifs import storypics as PICS
+            PICS.save(self.st, self.ep, self.wd)
+        return done
 
     def _stands(self, o):
         """The one kept person this order draws, when he only stands there: then his sheet's own drawing does. A sleeper is not shown standing."""
