@@ -43,7 +43,7 @@
   {
    "say": "Midnight. Your phone shows tomorrow. Hugging your boss.",
    "screen": "",
-   "picture": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss, tall and thin in a red bow tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror."
+   "picture": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss, tall and thin in a red bow tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror. Under it on the screen a row of three small photos, the last one all BLACK."
   },
   {
    "say": "Midnight. Your phone shows tomorrow. Hugging your boss.",
@@ -140,7 +140,7 @@
    "shots": [
     {
      "seconds": 2.6,
-     "start": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss, tall and thin in a red bow tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror.",
+     "start": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss, tall and thin in a red bow tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror. Under it on the screen a row of three small photos, the last one all BLACK.",
      "end": "The phone has shaken in the hand and the photo is nearer.",
      "act": "He sees what is coming, so the phone shakes in his hand and the picture pushes in.",
      "camera": "shake, then a slow push",
@@ -154,7 +154,7 @@
     },
     {
      "seconds": 1.3,
-     "start": "The phone again, filling the picture: on its screen a photo of the young man, gray as stone from his curls to his shoes, only his eyes alive behind the round glasses, a gold cup in his gray hand, a pigeon on his gray curls, a big lady in a mayor's gold chain kissing his gray cheek.",
+     "start": "The phone again, filling the picture: on its screen a photo of the young man, gray as stone from his curls to his shoes, only his eyes alive behind the round glasses, a gold cup in his gray hand, a pigeon on his gray curls, a big lady in a mayor's gold chain kissing his gray cheek. Under it the row of three small photos, the last one all BLACK.",
      "end": "The new photo has slid in from the right and fills the phone.",
      "act": "He swipes, so the next photo slides in from the right.",
      "camera": "slide right",

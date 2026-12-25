@@ -14,7 +14,7 @@ def roles(a): return [x[0] for x in a.log]
 
 # ------------------------------------------------------------------ A: one side at a time
 def test_every_question_of_the_judge_stands_in_one_side_and_in_its_own_words():
-    keys = [k for _what, ks in ST.SIDES.values() for k in ks]; assert len(keys) == len(set(keys)) == 35 and len(ST.SIDES) == 5
+    keys = [k for _what, ks in ST.SIDES.values() for k in ks]; assert len(keys) == len(set(keys)) == 36 and len(ST.SIDES) == 5
     for side, (_what, ks) in ST.SIDES.items():
         text = ST.side(side); assert len(text) < len(ST.JUDGE) / 2, side
         for k in keys: assert (f'"{k}": ' in text) is (k in ks), (side, k)
