@@ -44,6 +44,16 @@ def test_a_long_silence_outside_the_two_lines_never_wins_the_cut(off):
     assert lo <= got <= hi, "the cut lies between the middles of the two words it was asked for"
     b = np.zeros(int(3.0 * SR), np.float32); b[int(0.6 * SR):int(0.75 * SR)] = b[int(0.85 * SR):int(2.0 * SR)] = 0.2; assert 0.75 <= EL._quiet_at(b, 0.55, 1.0) <= 0.85      # 0.05 s of the silence before the line lies inside, and the whole 0.1 s after it
 
+@pytest.mark.parametrize("start, end", [(0.05, 0.24), (0.23, 0.52), (-0.03, 0.05), (0.0, 0.0)])      # reported less real, 112 takes of ours with 104 pauses beyond doubt: the middle, late, early; exact
+@pytest.mark.parametrize("gaps", [(0.12, 0.5), (0.5, 0.12), (0.2, 0.2)])
+def test_a_line_of_one_short_word_keeps_its_word_with_the_errors_the_seller_really_makes(monkeypatch, start, end, gaps):
+    """L83: the seller's times come late, the ends most of all: looked for from the middle of a word to the middle of the next, the pause AFTER "Go." was often the longer one, and the line lost its word."""
+    said = ["Look at", "Go.", "She turns."]; at = [0.4, 0.4 + 0.5 + gaps[0], 0.4 + 0.5 + gaps[0] + 0.15 + gaps[1]]; real = [(at[0], at[0] + 0.5), (at[1], at[1] + 0.15), (at[2], at[2] + 0.5)]; a = np.zeros(int((at[2] + 0.9) * SR), np.float32); words = []
+    for l, (s, e) in zip(said, real):
+        a[int(s * SR):int(e * SR)] = 0.2 * np.sin(np.arange(int(e * SR) - int(s * SR)) / 20); w = l.split(); n = (e - s) / len(w); words += [(x, max(0.0, s + k * n + start), s + (k + 1) * n + max(end, start)) for k, x in enumerate(w)]
+    be = EL.ElevenBackend({"NARRATOR": "Darian"}, episode="SHB1|short", take=True); monkeypatch.setattr(EL, "speak", lambda *x, **k: (a, words, False)); be._one([0, 1, 2], [V.Unit(x, speaker="NARRATOR") for x in said]); cut = 0
+    for k, (s, e) in enumerate(real): n = len(be.parts[k]); assert cut / SR <= s + 0.01 and (cut + n) / SR >= e - 0.01, (k, cut / SR, (cut + n) / SR, s, e); cut += n
+
 # ------------------------------------------------------------------ D: what stands still when its deed is done
 from whatifs import storycut as CUT, storyrun as STR
 

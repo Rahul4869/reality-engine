@@ -733,8 +733,8 @@ class ElevenBackend:
             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1
         per = map_units(wts, [_clean(units[i].text).split() for i in g])
         if per is not None:
-            half = lambda w: (w[1] + w[2]) / 2; cut = [0.0]
-            for k in range(len(g) - 1): lo = max(cut[-1], half(per[k][-1])); cut.append(_quiet_at(audio, lo, max(lo, half(per[k + 1][0]))))      # not at the seller's times: they are off
+            cut = [0.0]
+            for k in range(len(g) - 1): lo = max(cut[-1], per[k][-1][1]); cut.append(_quiet_at(audio, lo, max(lo, per[k + 1][0][1])))      # not at the seller's times: they are off, and nearly always late (112 takes, 25 Dec 2026: a start by 0.05 s, 0.23 at most in 19 of 20; an end by 0.24, up to 0.6): the pause lies between the START of a word and the start of the next
             cut.append(len(audio) / SR)
             for k, i in enumerate(g):
                 self.parts[i] = audio[int(cut[k] * SR):int(cut[k + 1] * SR)]; a, b = per[k][0][1], max(per[k][-1][2], per[k][0][1] + 1e-3); lo, hi = max(a, cut[k]), min(b, cut[k + 1])
