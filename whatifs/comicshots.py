@@ -46,6 +46,25 @@ def _int(v): return isinstance(v, int) and not isinstance(v, bool)
 
 def _xy(v): return isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(q, (int, float)) and not isinstance(q, bool) for q in v)
 
+def _share(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0.0 <= v <= 1.0
+
+def _new_faults(r, who):
+    """The faults of the fields Job 80 added (each optional): beats, a person's "to", props, a thing's path."""
+    out = []; bs = r.get("beats")
+    if bs is not None:
+        if not isinstance(bs, list) or len(bs) > BEATS_MOST: out.append(f"beats are no list of 0 to {BEATS_MOST}")
+        else:
+            last = -1.0
+            for b in bs:
+                if not isinstance(b, dict) or not _share(b.get("at")): out.append("a beat has no \"at\" of 0 to 1"); continue
+                if b["at"] < last: out.append("the beats do not rise in \"at\"")
+                last = b["at"]; w = b.get("who", 0)
+                if not _int(w) or w not in (0, 1) or w >= max(1, len(who)): out.append(f"a beat's who {w!r} is no person of the row")
+                if b.get("pose") is not None and b["pose"] not in POSE_NAMES: out.append(f"a beat's pose {b['pose']!r} is not a pose")
+                if b.get("face") is not None and b["face"] not in FACE_NAMES: out.append(f"a beat's face {b['face']!r} is not a face")
+                if b.get("look") is not None and b["look"] not in LOOKS: out.append(f"a beat's look {b['look']!r} is not left, right, you or null")
+    return out
+
 def check(rows, clock):
     """Every fault of a set of rows on its clock, in plain words, each named with its row and its second: "row 4 at 12.40 s: ...". Empty = fine."""
     out, starts, lines, nw = [], [], clock.get("lines") or [], len(clock.get("words") or [])
@@ -79,6 +98,7 @@ def check(rows, clock):
                     if k not in th: say(i, at, f"missing field thing.{k}")
                 if "motion" in th and th["motion"] not in WORDS["motion"]: say(i, at, f"motion {th['motion']!r} is not a word of WORDS")
                 if "at" in th and not _xy(th["at"]): say(i, at, f"the thing stands at {th['at']!r}, outside the frame")
+        for f in _new_faults(r, who): say(i, at, f)
         s = r.get("sound") or ""
         if s and known is not None and s not in known: say(i, at, f"sound {s!r}: the library has no recording of that name")
         if "words" in r and not isinstance(r["words"], str): say(i, at, "missing: words are no text")
@@ -188,11 +208,42 @@ def body(m, way, br=1.0):
     return way * float(m.get("angle") or 0.0), (2.0 - br) / sq, br * sq, way * math.tan(math.radians(float(m.get("lean") or 0.0))), way * float(m.get("dx") or 0.0), float(m.get("dy") or 0.0)
 
 
+# ------------------------------------------------------------------ beats (Job 80): a person changes pose and face inside a shot, never as a bare swap
+LOOKS = ("left", "right", "you")
+BEAT_DIP, BEAT_LOW = 0.08, 0.94         # so many seconds before a beat the figure dips to this squash
+BEAT_SET, BEAT_HIGH = 0.25, 1.06        # the new drawing comes in stretched so and settles in so many seconds
+HEAD_LAG = 0.05                         # the head (the face) arrives so long after the body
+BEATS_MOST = 4
+
+def beats_of(r, j):
+    """The beats of person j of row r, in rising "at"."""
+    return sorted([b for b in r.get("beats") or [] if isinstance(b, dict) and int(b.get("who") or 0) == j], key=lambda b: float(b.get("at") or 0.0))
+
+def _ss(v): v = 0.0 if v < 0 else 1.0 if v > 1 else v; return v * v * (3 - 2 * v)
+
+def beat_at(r, j, tau, dur):
+    """(pose, face, look, squash) of person j of row r at its second tau: what its beats say by now (None = nothing yet), and the dip before a beat and the stretch after it (1.0 = none).
+    The body takes a beat's pose at the beat, the head its face HEAD_LAG later."""
+    pose = face = look = None; sq = 1.0
+    for b in beats_of(r, j):
+        tb = float(b.get("at") or 0.0) * dur
+        if tau >= tb: pose = b.get("pose") or pose
+        if tau >= tb + HEAD_LAG: face = b.get("face") or face; look = b.get("look") if "look" in b else look
+        d, e = tb - tau, tau - tb
+        if 0 < d <= BEAT_DIP: sq = 1 - (1 - BEAT_LOW) * _ss(1 - d / BEAT_DIP)
+        elif 0 <= e < BEAT_SET: sq = BEAT_HIGH - (BEAT_HIGH - 1) * _ss(e / BEAT_SET)
+    return pose, face, look, sq
+
+
 class Stage:
     """Draws the frames of a set of rows: one per process, with what it composed kept in memory (places, figures, words)."""
     def __init__(self, rows, places, clock, lib, fps=30, notes=None):
         self.rows, self.places, self.clock, self.lib, self.fps = rows, dict(places or {}), clock, lib, fps
         self.notes = notes if notes is not None else []; self.sp = spans(rows, clock, fps); self.starts = [a for a, _ in self.sp]; self._lines = _line_of(clock); self._memo = {}
+
+    def tau_of(self, tauq):
+        """The exact second of the shot the frame being drawn shows (frame() sets it), else the figure's own (a direct call)."""
+        t = getattr(self, "_tau", None); return tauq if t is None else t
 
     def _note(self, x):
         if x not in self.notes: self.notes.append(x)
@@ -304,10 +355,14 @@ class Stage:
             return a, (float(ax), float(ay))
         return self.memo(("piece", person, pose, face, mo, round(scale, 2), bool(flip), light), make)
 
-    def figure(self, r, k, j, p, tq, tauq, dur, walking=False, lit=None):
-        """(BGRA, feet, breath, pose, flip) of one person of row k at the figure's own time tq: its pose (the row's move for the first person), its face (a blink now and then), its mouth on the voice."""
+    def figure(self, r, k, j, p, tq, tauq, dur, walking=False, lit=None, beat=None):
+        """(BGRA, feet, breath, pose, flip) of one person of row k at the figure's own time tq: its pose (the row's move for the first person), its face (a blink now and then), its mouth on the voice.
+        beat = (pose, face, look) its beats hold by now (Job 80): they win over the move's."""
         cf = _fig(); live = cf.alive(tq, 7 * k + j); mv = r.get("move") if j == 0 else ""; face, pose = p["face"], p["pose"]
         if mv: pose = pose_of(mv, tauq, dur, pose); face = FACE_OF.get(mv, face) if face == "calm" else face
+        if beat:
+            pose = beat[0] or pose; face = beat[1] or face
+            if beat[2] in ("left", "right"): face = self.looking(p["person"], face, beat[2])
         if walking and pose in ("stand", "walk1", "walk2"): pose = ("walk1", "walk2")[int(tq * 4) % 2]
         if live.get("blink") and face != "blink": face = "blink"
         flip = bool(p.get("flip")) ^ (mv == "turn" and tauq > 0.5 * dur)      # turn: comicfig's move swings, the shot mirrors at half
@@ -316,13 +371,24 @@ class Stage:
         if lit: spr = self.memo(("lit", *args, r["place"], r["light"], lit[1]), lambda: _lit(spr, lit[0], lit[1]))      # lit once per place, light, side and pose: never in the library art
         return spr, feet, 1.0 if mv == "freeze" else float(live.get("breath") or 1.0), pose, flip
 
+    def looking(self, person, face, look):
+        """The face of a person looking left or right: the library's eye drawing "<face>_<look>" when it has one, else the face itself (the nearest), noted once."""
+        def faces():
+            try: return set((_fig().people(self.lib) or {}).get("faces") or [])
+            except Exception: return set()
+        got = self.memo(("faces",), faces)
+        if f"{face}_{look}" in got: return f"{face}_{look}"
+        self._note(f"look {look}: the library has no eye drawing {face}_{look}, the face {face} stands"); return face
+
     def person(self, dst, C, r, k, j, p, tq, tau, dur, walking=False):
         """One person of row k, laid through the camera: moved by comicfig.move (the first person, by the row's move), breathing, its line trembling FIG_FPS times a second."""
         L = self.light_of(r["place"], r["light"]) if r.get("kind") != "map" else None; side = (1.0 if L["from"][0] >= float(p["at"][0]) * W else -1.0) if L else 0.0
-        spr, (ax, ay), br, pose, flip = self.figure(r, k, j, p, tq, tau, dur, walking, (L, side) if L else None); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
+        bt = beat_at(r, j, self.tau_of(tau), dur) if r.get("beats") else None
+        spr, (ax, ay), br, pose, flip = self.figure(r, k, j, p, tq, tau, dur, walking, (L, side) if L else None, bt[:3] if bt else None); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
         cf = _fig(); m = cf.move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
         way = (float(cf.way(p["person"], pose, self.lib)) if hasattr(cf, "way") else 1.0) * (-1.0 if flip else 1.0)
         ang, sx, sy, shear, dx, dy = body(m, way, br); dx, dy = dx * hp + rng.uniform(-1.5, 1.5), dy * hp + rng.uniform(-1.5, 1.5)
+        if bt: sy, sx = sy * bt[3], sx / bt[3]
         if mv == "shiver": dx += 0.012 * hp * math.sin(2 * math.pi * 11 * tq)
         x, y = float(p["at"][0]) * W + dx, float(p["at"][1]) * H + dy
         if L: self.shadow(dst, C, x, float(p["at"][1]) * H, hp, L, side)      # on the ground, also under a jump
@@ -399,9 +465,10 @@ class Stage:
         self.back(r, _then(C, _aff(z=1.9, at=(W / 2, H * 0.45), to=(W / 2, H / 2))), dst); self.vignette(dst)
         who = r.get("who") or []
         if not who: return
-        p = who[0]; spr, (ax, ay), live = self.figure(r, k, 0, p, tq, tauq, dur)[:3]; h = spr.shape[0]; z = 0.8 * H / (0.42 * h)
-        x = min(0.68, max(0.32, float(p["at"][0]))) * W
-        _lay(dst, spr, _then(C, _aff(z=z, sy=live, sx=2.0 - live, at=(ax, 0.2 * h), to=(x, 0.52 * H))))
+        p = who[0]; bt = beat_at(r, 0, self.tau_of(tauq), dur) if r.get("beats") else None
+        spr, (ax, ay), live = self.figure(r, k, 0, p, tq, tauq, dur, beat=bt[:3] if bt else None)[:3]; h = spr.shape[0]; z = 0.8 * H / (0.42 * h)
+        x = min(0.68, max(0.32, float(p["at"][0]))) * W; sy, sx = (live * bt[3], (2.0 - live) / bt[3]) if bt else (live, 2.0 - live)
+        _lay(dst, spr, _then(C, _aff(z=z, sy=sy, sx=sx, at=(ax, 0.2 * h), to=(x, 0.52 * H))))
 
     def k_hand(self, dst, C, r, k, tq, tauq, tau, dur):
         self.back(r, C, dst); th = r.get("thing"); goal = (0.62 * W, 0.5 * H)
@@ -547,7 +614,7 @@ class Stage:
         import bisect, numpy as np
         k = max(0, bisect.bisect_right(self.starts, n) - 1); a, b = self.sp[k]; r = self.rows[k]; dur = (b - a) / self.fps; tau = (n - a) / self.fps
         nq = math.floor(n * FIG_FPS / self.fps); tq = nq / FIG_FPS; tauq = max(0.0, tq - a / self.fps)
-        dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self._backC = None
+        dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self._backC = None; self._tau = tau
         {"pair": self.k_pair, "face": self.k_face, "hand": self.k_hand, "crowd": self.k_crowd, "walk": self.k_walk, "map": self.k_map, "count": self.k_count, "split": self.k_split,
          "word": self.k_word, "sign": self.k_sign, "thought": self.k_thought, "picture": self.k_picture}[r["kind"]](dst, C, r, k, tq, tauq, tau, dur)
         if r["kind"] in ("pair", "hand", "crowd", "walk", "split", "thought"): self.front(r, dst)

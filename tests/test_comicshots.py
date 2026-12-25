@@ -602,3 +602,60 @@ def test_the_demo_has_a_place_in_three_layers_with_night_light(tmp_path):
 def test_the_eight_job72_stills_are_kept_small():
     d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "job72_stills"); ps = sorted(n for n in os.listdir(d) if n.endswith(".png"))
     assert len(ps) == 8 and all(os.path.getsize(os.path.join(d, n)) < 400_000 for n in ps) and any("night" in n and "park" in n for n in ps)
+
+
+# ------------------------------------------------------------------ Job 80 part 1: beats (a pose and a face change inside a shot, never a bare swap)
+def _beat_row(beats, mv="point", **kw):
+    r = dict(good(3)[1], kind="pair", move=mv, thing=None, words="", beats=beats, **kw); r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.5, 0.9], "scale": 0.6}]; return r
+
+def _alone(st, r, tau, dur=3.0, j=0):
+    """One person of row r drawn alone on black at its second tau (no camera)."""
+    dst = np.zeros((CS.H, CS.W, 3), np.uint8); st._tau = tau; st.person(dst, CS._aff(), r, 1, j, r["who"][j], tau, tau, dur); return dst
+
+def _top(dst):
+    ys = np.nonzero(dst.any(axis=2))[0]; return int(ys.min())
+
+def test_a_beat_dips_before_and_comes_in_stretched_then_settles():
+    r = _beat_row([{"at": 0.5, "who": 0, "face": "surprised", "pose": None, "look": None}]); tb = 1.5
+    sq = lambda t: CS.beat_at(r, 0, t, 3.0)[3]
+    assert sq(tb - 0.2) == 1.0 and sq(tb - 0.081) == 1.0 and sq(tb - 0.001) == pytest.approx(0.94, abs=0.002) and sq(tb) == pytest.approx(1.06) and sq(tb + 0.25) == 1.0
+    assert sq(tb - 0.04) < 1.0 and 1.0 < sq(tb + 0.12) < 1.06                                       # down before it, in stretched, settling
+    assert CS.beat_at(r, 0, tb + 0.01, 3.0)[1] is None and CS.beat_at(r, 0, tb + 0.051, 3.0)[1] == "surprised"      # the head arrives 0.05 s after the body
+    assert CS.beat_at(r, 1, tb + 1, 3.0) == (None, None, None, 1.0)                                  # the other person is not touched
+
+def test_the_bodys_height_curve_has_the_dip_and_the_face_area_changes(tmp_path):
+    lib = _real(tmp_path); r = _beat_row([{"at": 0.5, "who": 0, "face": "surprised", "pose": "point"}], mv=""); st = CS.Stage([r], {}, clock(), lib, 30); tb = 1.5
+    top = {t: _top(_alone(st, r, t)) for t in (tb - 0.4, tb - 0.01, tb + 0.02, tb + 0.6)}
+    assert top[tb - 0.01] > top[tb - 0.4] + 10 and top[tb + 0.02] < top[tb - 0.4] - 10 and abs(top[tb + 0.6] - top[tb - 0.4]) <= 6, top      # lower, then taller, then as before
+    a, b = _alone(st, r, tb - 0.3), _alone(st, r, tb + 0.3); x0 = int(0.5 * CS.W - 0.6 * CS.PIECE_PX * 0.3); y0 = top[tb - 0.4]
+    head = lambda im: im[y0:y0 + int(0.25 * 0.6 * CS.PIECE_PX), x0:x0 + int(0.6 * CS.PIECE_PX * 0.6)]
+    plain = _beat_row([], mv=""); st0 = CS.Stage([plain], {}, clock(), lib, 30)
+    assert diff(head(a), head(b)) > 4 * diff(head(_alone(st0, plain, tb - 0.3)), head(_alone(st0, plain, tb + 0.3))) + 1      # the face changed, not only the jitter
+
+def test_three_beats_in_one_shot_are_three_changes_at_the_right_frames(tmp_path, monkeypatch):
+    lib = _real(tmp_path); c = clock(lines=2, per=10)
+    r = _beat_row([{"at": 0.2, "who": 0, "face": "happy"}, {"at": 0.5, "who": 0, "face": "angry"}, {"at": 0.8, "who": 0, "face": "sad"}], mv="", line=0, word=0)
+    st = CS.Stage([r], {}, c, lib, 30); seen = []; was = CS.Stage.piece
+    monkeypatch.setattr(CS.Stage, "piece", lambda self, person, pose, face, *a: (seen.append(face), was(self, person, pose, face, *a))[1])
+    a, b = st.sp[0]; dur = (b - a) / 30; got = []
+    for n in range(a, b):
+        seen.clear(); st.frame(n); got.append(next(f for f in seen))
+    faces = [f for f in got if f != "blink"]; changes = [i for i in range(1, len(got)) if got[i] != got[i - 1] and "blink" not in (got[i], got[i - 1])]
+    assert [got[i] for i in changes] == ["happy", "angry", "sad"]
+    assert changes == [math.ceil(round((u * dur + CS.HEAD_LAG) * 30, 6)) for u in (0.2, 0.5, 0.8)], (changes, dur)
+
+def test_beats_outside_the_interface_are_faults():
+    base = good()
+    for bad, why in (([{"who": 0, "face": "happy"}], "no \"at\""), ([{"at": 0.6, "who": 0}, {"at": 0.2, "who": 0}], "do not rise"), ([{"at": 0.5, "who": 1}], "who 1"),
+                     ([{"at": 0.5, "who": 0, "pose": "cartwheel"}], "pose 'cartwheel'"), ([{"at": 0.5, "who": 0, "face": "bored"}], "face 'bored'"),
+                     ([{"at": 0.5, "who": 0, "look": "up"}], "look 'up'"), ([{"at": u / 6, "who": 0} for u in range(5)], "0 to 4")):
+        rs = copy.deepcopy(base); rs[4]["beats"] = bad; assert any(f.startswith("row 4 ") and why in f for f in faults(rs)), (bad, faults(rs))
+    rs = copy.deepcopy(base); rs[4]["beats"] = [{"at": 0.3, "who": 0, "pose": "point", "face": "happy", "look": "you"}]; assert faults(rs) == faults(base)
+
+def test_a_row_without_the_new_fields_is_drawn_byte_for_byte_as_with_them_empty(fig, tmp_path):
+    rs, c = CS.demo_set(8.0); pl = places(tmp_path, ["kitchen", "street", "park"])
+    bare = [{k: v for k, v in r.items() if k not in ("beats", "props")} for r in rs]; empty = [dict(r, beats=[], props=[]) for r in bare]
+    for r in empty:
+        if r.get("thing"): r["thing"] = dict(r["thing"], path=None)
+    a, b = CS.Stage(bare, pl, c, str(tmp_path), 30), CS.Stage(empty, pl, c, str(tmp_path), 30)
+    for n in range(0, round(CS.end(c) * 30), 7): assert np.array_equal(a.frame(n), b.frame(n)), n
