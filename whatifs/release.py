@@ -288,9 +288,18 @@ def _unopened(now):
     return {str(r["id"]): parse_iso(r.get("made")) or parse_iso(r.get("ts")) for r in st.rows("Specials") if r.get("kind") == "short"
             and (r.get("status") == "AWAITING_APPROVAL" and said.get(str(r.get("id"))) or str(r.get("status") or "").startswith("UPLOAD_WAITING (uploads are not"))}
 
+def _now_channel(t):
+    """Job 67 part 9 (d): was a film made at `t` made for the channel we post on now (after cell JUDGE_FROM)? An empty cell or an hour nobody can read: no (it stays where it is)."""
+    t0 = parse_iso(S("JUDGE_FROM")); return bool(t and t0 and t >= t0)
+
+def _past(t0, y, now):
+    """Job 67 part 9 (d): is a film made at `t0` past the window in which it is sent (y = its YouTube record)? One of the present channel that YouTube never had is sent however old it is;
+    one of the time before, or one that is out on YouTube (no late Reel weeks after), is past it after LADDER_WINDOW_DAYS."""
+    return (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)) and not (_now_channel(t0) and not _out(y) and (y or {}).get("state") not in FINAL)
+
 def _shut(now):
     """{id: since when} of the films of shut_out, or None when Release_Sheet could not be read (UNKNOWN)."""
-    most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
+    most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days and ((now - t).days <= most or _now_channel(t))      # Job 67 part 9 (d): a film of the present channel waits however old it is
     try: rs = records()
     except Exception as e: log(f"release: Release_Sheet could not be read ({scrub(e)[:120]}): treated as unknown until the next tick", "WARN"); return None
     made = {r.get("id"): parse_iso(r.get("made")) for r in store().rows("Specials") if r.get("kind") == "short"}
@@ -791,6 +800,30 @@ def connected(platform):
     if not FAKE and not str(S("IG_USER_ID" if platform == "instagram" else "FB_PAGE_ID") or "").strip(): return f"no {NAMES[platform].split()[0]} account is connected"
     return ""
 
+PASSING_H = 6                                   # Job 67 part 9 (a): how often a film is tried again whose quick tries met only errors that say nothing against it
+META_PASSING = (1, 2, 4, 17, 341, 190)          # Meta's Graph API: its temporary codes 1, 2, 4, 17 and 341 (as its error-handling page names them), and 190, its dead sign-in
+_PASSING_RX = re.compile(r"(?:^|\s)(?:401|408|429|5\d\d)(?::|\s+Server Error|\s*$)")
+_WAITS_RX = re.compile(r"^waiting: since (\S+), last try (\S+), again every \d+ h: ")
+
+def _passing(e):
+    """Job 67 part 9 (a): does this error say nothing against the film? No connection, a time-out, 401 (a dead sign-in), 408, 429, 5xx, Meta's temporary codes."""
+    import requests
+    from whatifs import core as C
+    if isinstance(e, (requests.ConnectionError, requests.Timeout, requests.exceptions.ChunkedEncodingError, ConnectionError, TimeoutError, C.GoogleSignInDead)): return True
+    s = str(e); return bool(_PASSING_RX.search(s)) or any(int(c) in META_PASSING for c in re.findall(r"['\"]code['\"]\s*:\s*(\d+)", s))
+
+def _waits(rec):
+    """(since, last try) of a record that waits out errors that say nothing against its film; (None, None) else."""
+    m = _WAITS_RX.match(str((rec or {}).get("note") or "")); return (parse_iso(m.group(1)), parse_iso(m.group(2))) if m else (None, None)
+
+def _waiting(since, last, e):
+    return f"waiting: since {iso(since)}, last try {iso(last)}, again every {PASSING_H} h: {scrub(e)[:180]}"
+
+def _later_out(sid, platform, since):
+    """Job 67 part 9 (c): did the platform take a film of ours meanwhile, one handed to Publishing after this one began to wait? Then the fault is this film's."""
+    try: return any(r.get("platform") == platform and r.get("id") != sid and _out(r) and (parse_iso(r.get("ts")) or since) > since for r in records())
+    except Exception: return False
+
 def _one(platform, row, path, digest, cov, pr, tx, rec, now):
     """Send (or finish) ONE platform's release of a Short and write its record. Never raises: a failure is a record."""
     sid = row["id"]; tries = int(float((rec or {}).get("tries") or 0))
@@ -801,6 +834,8 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         if bad and not (rec or {}).get("native_id"):                                 # the file does not fit this platform: it is not sent there, and never cut to fit
             _save(sid, platform, now, state=SKIPPED, note="; ".join(bad)[:300], receipts={"fit" if platform != "youtube" else "short": [SKIPPED, "; ".join(bad)[:200]]}); return SKIPPED
         if platform != "youtube": rec = _ask_reel(platform, sid, rec, now)            # ONEPOST: sent before and no answer kept - asked first
+        last = _waits(rec)[1]                                                          # Job 67 part 9 (a): the channel was asked first (_look_for, _ask_reel); sent again only every PASSING_H hours
+        if last and not _out(rec) and (now - last).total_seconds() < PASSING_H * 3600: _save(sid, platform, now, state=RETRY, note=rec.get("note")); return RETRY
         nid, sent, got, rc = _SEND[platform](row, path, digest, cov, tx, rec, now)
         stt = state_of(rc)
         _save(sid, platform, now, native_id=nid, state=stt, sha=digest, sent=sent, got=got, receipts=rc, tries=tries + (0 if (rec or {}).get("native_id") else 1),
@@ -813,7 +848,12 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
             _save(sid, platform, now, state=RETRY, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
         if type(e).__name__ in ("QuotaHeld", "WrongChannel"):      # v12 DRIFT S7 step 22: YouTube's quota is used up - the try is not counted; settle tries again on a later tick, after the reset
             _save(sid, platform, now, state=RETRY, tries=tries, note=f"waiting: {scrub(e)[:200]}"); log(f"release of {sid} to {NAMES[platform]} waits: {scrub(e)[:160]}", "WARN", sid); return RETRY
-        tries += 1; stt = FAILED if tries >= max(1, S("RELEASE_TRIES_MAX", int)) else RETRY
+        tries += 1; most = max(1, S("RELEASE_TRIES_MAX", int)); since = _waits(rec)[0]
+        if tries >= most and _passing(e):        # Job 67 part 9 (a): an error that says nothing against the film is no counted try once the quick tries are used up: it waits, tried again every PASSING_H hours
+            if not _later_out(sid, platform, since or now):
+                _save(sid, platform, now, state=RETRY, tries=most - 1, note=_waiting(since or now, now, e)); log(f"release of {sid} to {NAMES[platform]} waits ({scrub(e)[:120]}): tried again in {PASSING_H} h", "WARN", sid); return RETRY
+            e = RuntimeError(f"{NAMES[platform]} took a later film of ours meanwhile, so it is this film: {scrub(e)[:150]}")      # (c): it ends, and he is told (the memo of a film that never went up)
+        stt = FAILED if tries >= most else RETRY
         _save(sid, platform, now, state=stt, tries=tries, note=f"try {tries}: {scrub(e)[:200]}")
         log(f"release of {sid} to {NAMES[platform]} failed (try {tries}): {scrub(e)[:160]}", "WARN", sid); return stt
 
@@ -1399,7 +1439,7 @@ def settle(now=None):
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))
-        if not t0 or (now - t0).days > max(1, S("LADDER_WINDOW_DAYS", int)): continue      # past the ladder's window nothing is sent any more
+        if not t0 or _past(t0, recs.get("youtube"), now): continue      # past the ladder's window nothing is sent any more (Job 67 part 9 (d): but a film of the present channel that YouTube never had)
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
             if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)
