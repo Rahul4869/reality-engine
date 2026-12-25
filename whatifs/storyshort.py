@@ -518,7 +518,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "send_to": "who sends this film to whom, one person to one person, a colon, and the words he writes with it (my girlfriend: this is us); never friends, never anyone",
  "own_question": "one line that stands under the film: a question to somebody who has just seen it, answered in two or three words, that could stand under no other film (Which lie would she taste first?); it gives nothing of the end away and never asks for a like, a comment or a share",
  "other_title": "a second title for the same film, the plainest way people type this question, with one of the topic_words in it; at most 60 letters (What If You Could Stop Time?)",
- "first_frame": "the words that stand small over the first picture: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
+ "first_frame": "the words that stand large over the first picture for two seconds, in two lines: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
  "thumb": {"shot": <the shot whose picture is the cover: its number, counted through the whole film from 1; the power and what it does in one look, a near calm or grinning face, nothing of the end>, "words": "THE COVER'S RULE: one number or two words standing IN the scene, as on a sign or a stamp, never a sentence, never the title; they are put in later, so no start names them; empty when the picture says it alone"},
  "from_comment": "when the story came from ONE of the lines after 'a viewer wrote' above: that line, copied word for word; else empty",
  "ask_line": <leave it out unless ONE ASK is asked for above; then {"beat": <the beat at whose end it is said>, "say": "the line", "tone": "one of the tones"}>,

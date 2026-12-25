@@ -142,7 +142,7 @@ def _clock(v, pl, new, move, wav):
     """The voices and the plan laid on other seconds, in place: `new` = [(start, end)] of the shots, `move` = where a second goes."""
     r3 = lambda t: round(move(t), 3); tl = dict(v["timeline"], units=[dict(u, start=r3(u["start"]), end=r3(u["end"]), words=[dict(w, s=r3(w["s"]), e=r3(w["e"])) for w in u.get("words") or []]) for u in v["timeline"]["units"]]); tl["duration"] = total = round(new[-1][1], 3)
     v.update(wav=wav, timeline=tl, seconds=total, clock=[dict(c, start=a, end=b) for c, (a, b) in zip(v["clock"], new)], secs=[round(b - a, 3) for a, b in new])
-    pl.update(seconds=total, loop_at=total, top_s=max(1.2, new[0][1]))
+    pl.update(seconds=total, loop_at=total)
     for s, (a, b) in zip(pl["shots"], new): s.update(start=a, end=b)
 
 def tight(st, v, pl, got, ep, wd):
