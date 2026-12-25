@@ -14,6 +14,10 @@ class Unsettled(RuntimeError):
     """The seller took the request and may bill it, but gave no file: its row is written at the kind's bound and the Short fails."""
 
 
+class Declined(RuntimeError):
+    """The maker does not want to draw this order (its filter, "interests of third-party content providers"): asked again in the same words it says the same. It may have been billed or not (booked_inr says which)."""
+
+
 def item(kind):
     """The Cost_Log item a kind is booked under (a picture: image; a clip: hero_clip, in seconds; a voice or music: its seller's own item)."""
     k = SK.KINDS[kind]
@@ -87,10 +91,11 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
         for s in BUSY_S:
             if r["state"] != "failed" or not BUSY.search(str(r.get("why"))): break
             time.sleep(s); r = ask()
+        if r["state"] == "failed" and SK.declined(r.get("why")): raise Declined(f"{kind}: {scrub(r['why'])[:200]} - nothing billed")
         if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
         if r["state"] != "paid" or not r.get("data"):
             _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled")
-            raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
+            raise (Declined if SK.declined(r.get("why")) else Unsettled)(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
         _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"])      # booked before the file is written, as media's own calls
     for last in (False, True):      # it is paid: written once more, and never called "nothing billed" (it would be bought again)
         try:
