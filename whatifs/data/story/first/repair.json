@@ -275,12 +275,12 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Your watch mends one splinter. Your whole bike, one."
+     "say": "Your watch? One splinter. You have to love it."
     }
    ],
    "shots": [
     {
-     "seconds": 3.2,
+     "seconds": 3.0,
      "start": "The floor before the sofa: the young man's things lie broken in a row: a smashed watch, a cracked phone, a bicycle wheel bent double; behind them on the cushion the little violin, still flat.",
      "end": "The picture has travelled along the broken things and rests on the little violin, whose neck is still off.",
      "act": "He breaks one thing after the other, and each mends only one splinter, so the picture travels along them and stops on the violin, which is still broken.",
@@ -470,6 +470,16 @@
       "what": "wood_break",
       "shot": 1,
       "at": 1.7
+     },
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 1.7
+     },
+     {
+      "what": "rope_snap",
+      "shot": 1,
+      "at": 1.9
      },
      {
       "what": "wood_crack",
