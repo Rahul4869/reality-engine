@@ -1,0 +1,5929 @@
+{
+ "id": "one",
+ "hero": "YOU",
+ "never": "writing, numbers, logos",
+ "figures": [
+  {
+   "id": "YOU",
+   "who": "the young man",
+   "voice": "HE",
+   "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+  },
+  {
+   "id": "MAYA",
+   "who": "the young woman",
+   "voice": "SHE",
+   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
+  },
+  {
+   "id": "BISCUIT",
+   "who": "Biscuit",
+   "voice": "",
+   "animal": true,
+   "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar."
+  },
+  {
+   "id": "LILY",
+   "who": "the little sister",
+   "voice": "SHE",
+   "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
+  },
+  {
+   "id": "GRUBB",
+   "who": "the boss",
+   "voice": "MAN",
+   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+  },
+  {
+   "id": "MUM",
+   "who": "his mother",
+   "voice": "WOMAN",
+   "words": "His mother: a small, round woman of about sixty-five, grey hair in a bun, warm light-brown skin, big dark-brown eyes with many laughter lines, thick grey eyebrows, small gold earrings, a SUNFLOWER-YELLOW knitted cardigan over a white blouse, a long dark-blue skirt, soft brown house shoes."
+  },
+  {
+   "id": "PAINTER",
+   "who": "the painter",
+   "voice": "",
+   "words": "The painter: a thin, long man of about thirty-five, a long nose, a thin ginger moustache, freckles, ginger hair under a white paper cap, white painter's overalls with splashes of BRIGHT BLUE paint over a white T-shirt, brown work boots."
+  },
+  {
+   "id": "DRIVER",
+   "who": "the bus driver",
+   "voice": "",
+   "words": "The bus driver: a very big, heavy man of about fifty, a round face, a double chin, a black moustache, a dark-blue peaked cap, a light-blue shirt with short sleeves, a bright YELLOW necktie, dark-blue trousers, black boots."
+  }
+ ],
+ "places": [
+  {
+   "id": "BANK",
+   "words": "a green river bank with short grass and daisies, a green river and a little stone bridge with a white wooden rail behind it, bright morning sun"
+  },
+  {
+   "id": "BRIDGE",
+   "words": "a little stone bridge with a white wooden rail over a green river at the end of a street, morning sun"
+  },
+  {
+   "id": "STREET",
+   "words": "a friendly old street with cobbles, pale stone houses, green trees, a baker's shop with a striped roof"
+  },
+  {
+   "id": "HOUSE",
+   "words": "the front of a tall pale stone house in bright morning sun, green shutters, blue sky above"
+  },
+  {
+   "id": "BEDROOM",
+   "words": "a small bedroom with a narrow bed, a wooden chair, a round window, a round dog basket, a wooden floor, pale walls"
+  },
+  {
+   "id": "BATHROOM",
+   "words": "a small white bathroom in warm morning sun, a white washbasin, a round mirror in a wooden frame, a window, cream tiles"
+  },
+  {
+   "id": "HALL",
+   "words": "a hall with pale floor tiles and cream walls, a brown wooden front door that opens to the street"
+  },
+  {
+   "id": "PARK",
+   "words": "a small green park with a pond, one brown wooden bench, a pale gravel path, round trees"
+  },
+  {
+   "id": "YELLOWDOOR",
+   "words": "the front of a small pale house at the end of a street: a bright yellow wooden front door with a round window, a lamp above it, one stone step, a brown doormat, a garden path between low green hedges"
+  },
+  {
+   "id": "HERHALL",
+   "words": "a narrow hall behind a yellow front door, cream walls, a wooden staircase, a small wooden cupboard, a coat hook, warm lamp light"
+  },
+  {
+   "id": "BUSSTOP",
+   "words": "a bus stop with a glass shelter in a friendly old city street, pale stone houses, green trees, warm morning sun"
+  },
+  {
+   "id": "HOME",
+   "words": "a bright living room, a pale wooden floor, a green armchair, sun through a window"
+  },
+  {
+   "id": "CAFE",
+   "words": "the terrace of a small cafe in a quiet street, round tables, a wide red and white striped awning, warm late sun"
+  },
+  {
+   "id": "HOUSES",
+   "words": "a street of small cream houses with red tiled roofs, green hedges and little gardens, a green hill behind the town"
+  },
+  {
+   "id": "FAIR",
+   "words": "a small fair on a green hill, striped tents, strings of colored lamps, round trees"
+  },
+  {
+   "id": "SKY",
+   "words": "the wide sky high over a small town, a few low white clouds"
+  },
+  {
+   "id": "BEACH",
+   "words": "a wide calm sea in gold evening light, a strip of yellow sand, a small town with red roofs behind it"
+  },
+  {
+   "id": "SEA",
+   "words": "a wide calm sea in gold evening light, no land in sight"
+  },
+  {
+   "id": "HILL",
+   "words": "a round green hill outside a small town at dusk, long grass, a wide evening sky"
+  },
+  {
+   "id": "CORNER",
+   "words": "a large corner office high over a city, a huge dark wooden desk, a black leather chair, glass walls from floor to ceiling"
+  },
+  {
+   "id": "FLOOR",
+   "words": "a big open office, rows of pale wooden desks, green plants, a glass wall at the back"
+  },
+  {
+   "id": "TOWER",
+   "words": "a tall round glass office tower on a wide square, small trees in front of it"
+  },
+  {
+   "id": "STORE",
+   "words": "a huge store room, a gray concrete floor, brown cardboard boxes to the ceiling, one hanging lamp, an open gate"
+  },
+  {
+   "id": "ELEVATOR",
+   "words": "a small elevator with steel doors, a mirror on one wall, warm lamp light"
+  },
+  {
+   "id": "PAVEMENT",
+   "words": "a sunny sidewalk of pale stones in a quiet street, low garden walls, green trees"
+  },
+  {
+   "id": "MUMDOOR",
+   "words": "the front of a small house, a blue wooden front door with a brown doormat, one stone step, a pot of red flowers"
+  }
+ ],
+ "shorts": [
+  {
+   "wave": 1,
+   "turn": 1,
+   "leaves": "That she holds the drawing out to nobody; that she asks a sock out for coffee at her door; the hour he stands there, invisible, and does not knock.",
+   "film": "invisible"
+  },
+  {
+   "wave": 1,
+   "turn": 2,
+   "leaves": "Whose sister the girl in the balloon is; who shouts up at him from the beach; what one hello of his does to a fair; the evening alone on the hill.",
+   "film": "hundred-feet-tall"
+  },
+  {
+   "wave": 1,
+   "turn": 3,
+   "leaves": "What else the dog thinks of; the silent walk home under two bubbles; see you, at her door; the mark on the door frame.",
+   "film": "read-minds"
+  },
+  {
+   "wave": 1,
+   "turn": 4,
+   "leaves": "The one call to the third floor that he hangs up; who put on the first light and rang the others; whose coffee stands on box thirteen; the hello in the elevator.",
+   "film": "boss"
+  },
+  {
+   "wave": 1,
+   "turn": 5,
+   "leaves": "Who else sat on that bus, what he saw while he carried her and could not say, and who waited beside the heap of children.",
+   "film": "stop-time"
+  },
+  {
+   "wave": 1,
+   "turn": 6,
+   "leaves": "What his mother asks him on the step; the nine hellos at another door that same evening, and what they were on its other side.",
+   "film": "take-back"
+  }
+ ],
+ "title": "What If You Woke Up With A New Superpower Every Day?",
+ "circle": "Round the young man with one orange sock stand the young woman in the blue coat, his thieving dog, her little sister, his mother and his old boss: one small town that watches him not say hello.",
+ "question": {
+  "ask": "All week one orange sock is missing. How did it end up with Maya?",
+  "answer": "Biscuit carried it to her yellow door with everything else he took since March; she thought it was from you, and on Monday she answered: she put the sock on and waited for you to knock.",
+  "words": [
+   "answered",
+   "sock"
+  ]
+ },
+ "film": {
+  "title": "What If You Woke Up With A New Superpower Every Day?",
+  "moment": "The second after hello, when you do not know yet.",
+  "well": "LOVE",
+  "power": "Whatever you wish for as you fall asleep, you wake up with: a new power every morning, for six mornings.",
+  "rule": "Every morning, last night's wish comes true, word for word, for one day; it never says the hello for him.",
+  "sign": "One orange sock on the left foot with no shoe, and one brown shoe on the right.",
+  "why_twice": "Because her side of every day is in plain sight the first time: the shape behind her door, the line of orange at her boot, the dog with a glove, her smile on the bus.",
+  "topic_words": [
+   "superpower",
+   "wish",
+   "sock"
+  ],
+  "thumb": {
+   "shot": 1,
+   "words": "DON'T BREATHE"
+  },
+  "parts": [
+   {
+    "name": "Ten children and one breath",
+    "eyes": "the hero, holding his breath on Saturday; then last Sunday night",
+    "because": "",
+    "what": "Saturday, the world stopped: he strides over the grass with Maya under his arm, ten children still on a bus that hangs over the river, and he may not breathe out. Six wishes got him here. Back to last Sunday: he swears again he will talk to her, and wishes she could not see him.",
+    "left_out": "No Short has Maya under his arm, nor the night of the first wish.",
+    "mood": "EPIC",
+    "beats": [
+     {
+      "feeling": "held breath",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You hold your breath, and the world stands still."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.0,
+        "act": "Only he moves: three long heavy steps over the grass with her under his arm; bus, splinters and pigeons stay exactly where they hang.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "Only he moves: three long heavy steps over the grass with her under his arm; bus, splinters and pigeons stay exactly where they hang."
+       }
+      ],
+      "sound": {
+       "room": "river",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "car_horns",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "kids_scream",
+         "shot": 1,
+         "at": 1.2
+        },
+        {
+         "what": "grass_steps",
+         "shot": 1,
+         "at": 2.2
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "held breath",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Ten children are still on that bus. Breathe out, and they fall."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.4,
+        "act": "The camera leaves his blown cheeks, crosses to the bus and goes down along the small faces to the water under its nose.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "same": 1,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "held breath",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Under your arm: Maya. You've never even said hello."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.6,
+        "act": "The camera goes from his popping eyes to her smile.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "same": 1,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "his blown purple cheeks and her stopped smile",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "held breath",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Six wishes got you here."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.5,
+        "act": "The camera slides down from the two of them to his feet: one brown shoe, one orange sock.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "same": 1,
+        "view": [
+         "middle",
+         "whole"
+        ],
+        "camera": "wide, the camera from middle to low left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "held breath",
+      "place": "BEDROOM",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Last Sunday."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 1.5,
+        "act": "The camera goes from the two socks on the chair to the puppy who is looking at them.",
+        "start": "From behind, the young man in pajamas at his dark round window on the left, forehead on the glass; through it on the right, down the street, a yellow door under a lamp, half open, and the young woman in her blue coat in it, one hand still on the handle.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BEDROOM",
+        "wears": "blue and white striped pajamas, both feet bare",
+        "view": [
+         "whole",
+         "left"
+        ],
+        "camera": "wide, the camera from whole to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "wicker",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "held breath",
+      "place": "BEDROOM",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Every Sunday you swear you'll talk to Maya. Tonight you wish she couldn't see you."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.5,
+        "act": "The camera goes from the back of his head through the glass to Maya in the yellow door.",
+        "start": "From behind, the young man in pajamas at his dark round window on the left, forehead on the glass; through it on the right, down the street, a yellow door under a lamp, half open, and the young woman in her blue coat in it, one hand still on the handle.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BEDROOM",
+        "wears": "blue and white striped pajamas, both feet bare",
+        "same": 5,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "night_street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Monday: invisible",
+    "eyes": "the hero, invisible; her boots under the bench",
+    "because": "Because on Sunday night he wished Maya could not see him, on Monday he is invisible and one orange sock is left.",
+    "what": "Every morning last night's wish comes true. Pigeons land on him, she draws them and holds the page out to nobody; the rain draws him, everybody runs but she; Nice sock; two taps of a toe; she walks him home and says goodnight to a sock. Behind her door a shape stands still.",
+    "left_out": "The page she holds out to nobody, the thin orange line at her boot, the shape behind her door, the dog going out with a glove.",
+    "mood": "PLAYFUL",
+    "beats": [
+     {
+      "feeling": "shy",
+      "place": "BATHROOM",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Monday, you're invisible. Every morning, last night's wish comes true."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.2,
+        "act": "The toothbrush scrubs by itself, stops, the foam grin gets wider; on the floor the sock goes up on its toes.",
+        "start": "Wide bathroom: on the left a toothbrush scrubs in mid-air under a grin of foam before a round mirror that shows only tiles; on the right, on the floor, one orange sock stands upright as if on a foot.",
+        "figures": [],
+        "place": "BATHROOM",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "brushing",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "tap_drip",
+         "shot": 1,
+         "at": 1.6
+        },
+        {
+         "what": "laugh_nose",
+         "shot": 1,
+         "at": 3.0
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "BATHROOM",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "All but one orange sock. The other one is gone. And one shoe: Biscuit got the other in March."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.8,
+        "act": "The camera goes down from the empty mirror to the one sock on the floor and the bare tiles beside it.",
+        "start": "Wide bathroom: on the left a toothbrush scrubs in mid-air under a grin of foam before a round mirror that shows only tiles; on the right, on the floor, one orange sock stands upright as if on a foot.",
+        "figures": [],
+        "place": "BATHROOM",
+        "same": 7,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "tap_drip",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "sock_steps",
+         "shot": 1,
+         "at": 3.1
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "PARK",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "On your bench, pigeons land on you. And Maya sits down to draw them."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.1,
+        "act": "The camera goes from the birds that stand on nothing to her pencil.",
+        "start": "From behind the bench by the pond: on its left half pigeons stand on the air where shoulders and knees would be; on the right half the young woman in her blue coat, sketchbook on her knee, pencil on the page, looking sideways at them.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "PARK",
+        "view": [
+         "left",
+         "right"
+        ],
+        "from": "1.3",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "park",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "pigeons",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "wing_flap",
+         "shot": 1,
+         "at": 1.9
+        },
+        {
+         "what": "pencil",
+         "shot": 1,
+         "at": 3.6
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "PARK",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "She holds the page out, to nobody. A man made of pigeons."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from her waiting face to the page, and on to the birds that sit exactly like it.",
+        "start": "From behind the bench by the pond: on its left half pigeons stand on the air where shoulders and knees would be; on the right half the young woman in her blue coat, sketchbook on her knee, pencil on the page, looking sideways at them.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "PARK",
+        "same": 9,
+        "view": [
+         "right",
+         "middle"
+        ],
+        "near": "the young woman's sketchbook and pencil",
+        "from": "1.3",
+        "camera": "wide, the camera from right to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "paper",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "pigeons",
+         "shot": 1,
+         "at": 2.7
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "PARK",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Nobody ever drew you before. And she's one hand away. Say something."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.6,
+        "act": "The camera creeps from the shy sock along the gravel to her boots and rests on the rim of one, 1.4 s without a word.",
+        "start": "Low under the bench from the front: on the left the lone orange sock, toes turned in; a hand to the right her two black lace-up boots, crossed at the ankles; at the rim of one boot a thin edge of orange knit shows, no wider than a pencil.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "PARK",
+        "part": "the two black lace-up boots and the orange sock",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "pigeons",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "throat",
+         "shot": 1,
+         "at": 3.0
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "PARK",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Then it rains. The rain draws the rest of you. You wave. Everybody runs."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.8,
+        "act": "The rain fills him in from the feet up; he waves; the five turn and run; he pulls his cardigan of rain straight with both hands, elbows out, chin up, as if that had been the plan.",
+        "start": "The park in rain, low sun behind: a whole man made of bright falling rain stands on the gravel on the left, one orange sock on his foot, one arm half up; on the right, far off, five people with umbrellas.",
+        "figures": [],
+        "place": "PARK",
+        "crowd": "five people with umbrellas far off, who turn and run",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "from": "1.5",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "rain",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "run_gravel",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "umbrella_drop",
+         "shot": 1,
+         "at": 3.1
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "PARK",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "She doesn't. She holds her umbrella over what's left of you."
+       },
+       {
+        "who": "MAYA",
+        "tone": "amused",
+        "say": "Nice sock."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera goes from the rain rings to the sock beside her boots; a rest before her voice.",
+        "start": "Low under the bench from the front: on the left the lone orange sock, toes turned in; a hand to the right her two black lace-up boots, crossed at the ankles; at the rim of one boot a thin edge of orange knit shows, no wider than a pencil.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "PARK",
+        "part": "the two black lace-up boots and the orange sock",
+        "same": 11,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "the orange sock beside her black boots",
+        "light": "pale",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "rain_umbrella",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "PARK",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You want to say hello. What comes out is two taps."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.2,
+        "act": "The camera pushes in on the lifted toes and gives two tiny bumps, one with each tap.",
+        "start": "Low under the bench from the front: on the left the lone orange sock, toes turned in; a hand to the right her two black lace-up boots, crossed at the ankles; at the rim of one boot a thin edge of orange knit shows, no wider than a pencil.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "PARK",
+        "part": "the two black lace-up boots and the orange sock",
+        "same": 11,
+        "view": [
+         "middle",
+         "middle"
+        ],
+        "from": "1.7",
+        "camera": "wide, the camera from middle, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "rain_umbrella",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "sock_steps",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "PARK",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "She hooks her arm into thin air and walks you home."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.6,
+        "act": "The camera follows them down the path. Nobody speaks: he has one good moment.",
+        "start": "From behind, soft rain: the young woman under the yellow umbrella on the park path, her arm hooked into empty air, her head leaning on nothing; beside her black boots the orange sock, in step.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "PARK",
+        "from": "1.9",
+        "beside": "1.6",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "rain",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "puddle_step",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "sock_steps",
+         "shot": 1,
+         "at": 2.5
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "YELLOWDOOR",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "The whole way, not a word. She says goodnight to a sock."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.6,
+        "act": "The camera goes from the shut door down to the wet sock on the mat.",
+        "start": "Dusk, her front step: on the right the yellow door, shut, a lamp above it, light in its round window, and behind the glass the dim shape of somebody standing quite still, close to the door; on the doormat on the left the lone orange sock, wet, facing the door.",
+        "figures": [],
+        "place": "YELLOWDOOR",
+        "view": [
+         "right",
+         "left"
+        ],
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "drip",
+         "shot": 1,
+         "at": 2.5
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "YELLOWDOOR",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "close",
+        "say": "Behind that door, is she laughing at you? Or waiting for a knock?"
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera climbs from the sock up the door to the round window and the shape that has not moved away.",
+        "start": "Dusk, her front step: on the right the yellow door, shut, a lamp above it, light in its round window, and behind the glass the dim shape of somebody standing quite still, close to the door; on the doormat on the left the lone orange sock, wet, facing the door.",
+        "figures": [],
+        "place": "YELLOWDOOR",
+        "same": 16,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "night_street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 2.9
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "shy",
+      "place": "HALL",
+      "figures": [
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You'll never know. If only you could see what she thinks."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.8,
+        "act": "The camera goes from the sock coming home to the puppy on his way out with the glove; not a word about it.",
+        "start": "His front hall at night: on the left the orange sock on the tiles, a wet print behind it; on the right Biscuit, half out of the open front door, looking back over his shoulder, a striped glove in his mouth.",
+        "figures": [
+         "BISCUIT"
+        ],
+        "place": "HALL",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "sock_steps",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Tuesday: what she thinks",
+    "eyes": "the hero, reading thought bubbles",
+    "because": "Because on Monday he never knew what she thought behind her door, he wished to see what everybody thinks.",
+    "what": "The dog thinks he is a king, then of a yellow door and a sausage. Over Maya's head a tall man with great hair; he dances, she laughs, and the man is him, only taller and shinier. He walks her home, the three of you, and waves from six feet away. At home he measures.",
+    "left_out": "The yellow door in the dog's head, the walk of three, the door frame.",
+    "mood": "PLAYFUL",
+    "beats": [
+     {
+      "feeling": "curious",
+      "place": "HALL",
+      "figures": [
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Tuesday, you can see what everybody thinks. Nobody else can. To your dog, you're a king."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.8,
+        "act": "The camera goes from the happy face up to the gold bubble.",
+        "start": "His hall in morning sun: Biscuit on the left looks straight up, mouth open, happy; over his head on the right a big gold thought bubble, soft as a cloud: the young man, small, with crown and cape.",
+        "figures": [
+         "BISCUIT"
+        ],
+        "place": "HALL",
+        "bubble": "the young man, small, with a crown and a cape",
+        "view": [
+         "left",
+         "right"
+        ],
+        "from": "3.1",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "panting",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "HALL",
+      "figures": [
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Then a yellow door. And a sausage. Dogs."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.6,
+        "act": "The camera goes in on the new picture in the bubble.",
+        "start": "His hall in morning sun: Biscuit on the left looks straight up, mouth open, happy; over his head on the right a big gold thought bubble, soft as a cloud: the young man, small, with crown and cape.",
+        "figures": [
+         "BISCUIT"
+        ],
+        "place": "HALL",
+        "bubble": "the young man, small, with a crown and a cape",
+        "same": 19,
+        "view": [
+         "whole",
+         "right"
+        ],
+        "near": "the gold thought bubble",
+        "camera": "wide, the camera from whole to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "yap",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "CAFE",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "At the cafe, over Maya's head: a man. Tall. Great hair. Not you."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from her dreaming face up to the back of the man in her bubble.",
+        "start": "The cafe terrace: the young woman at a round table on the left, chin on her hand; over her head on the right a large soft cloud bubble: a tall man from behind, broad back, smooth hair.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "CAFE",
+        "bubble": "a tall man from behind, broad back, smooth hair",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "cup_saucer",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "spoons",
+         "shot": 1,
+         "at": 2.7
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "CAFE",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You want him out of her head. So you dance."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.4,
+        "act": "He hops on one leg, elbows flapping, and wobbles; the chair behind him goes over; her shoulders start to shake.",
+        "start": "Beside the cafe table the young man on one leg, knee up, elbows out like a chicken, a chair tipping behind him; on the right the young woman with a hand over her mouth.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "CAFE",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "shoes_scuff",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "laugh_short",
+         "shot": 1,
+         "at": 2.4
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "CAFE",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "She laughs. And the man turns round. Round glasses. Two orange socks. It's you."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.8,
+        "act": "The camera goes in on the back of the man's head.",
+        "start": "The cafe terrace: the young woman at a round table on the left, chin on her hand; over her head on the right a large soft cloud bubble: a tall man from behind, broad back, smooth hair.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "CAFE",
+        "bubble": "a tall man from behind, broad back, smooth hair",
+        "same": 21,
+        "view": [
+         "right",
+         "right"
+        ],
+        "camera": "wide, the camera from right, closer",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 4.2,
+        "act": "The camera climbs from the two orange socks to the glasses and rests there: for two seconds all is well.",
+        "start": "Her thought bubble fills the picture, soft at the edges like a cloud: the young man turned to face us, a little taller, shining, not one crease in his cardigan, round glasses, an orange sock on EACH foot.",
+        "figures": [],
+        "place": "CAFE",
+        "bubble": "the young man, a little taller and shining, an orange sock on each foot",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from low to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "laugh_short",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "cup_saucer",
+         "shot": 1,
+         "at": 1.13
+        },
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 2.07
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "CAFE",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Only taller. And a lot shinier."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.0,
+        "act": "The camera goes on up, a hand higher than his own head would be.",
+        "start": "Her thought bubble fills the picture, soft at the edges like a cloud: the young man turned to face us, a little taller, shining, not one crease in his cardigan, round glasses, an orange sock on EACH foot.",
+        "figures": [],
+        "place": "CAFE",
+        "bubble": "the young man, a little taller and shining, an orange sock on each foot",
+        "same": 24,
+        "view": [
+         "middle",
+         "middle"
+        ],
+        "camera": "wide, the camera from middle to top",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "CAFE",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You walk her home, the three of you. He's the good-looking one."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera goes from the small real one up to the big shining one.",
+        "start": "The cafe terrace: the young woman at a round table on the left, chin on her hand; over her head on the right a large soft cloud bubble: a tall man from behind, broad back, smooth hair.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "CAFE",
+        "bubble": "a tall man from behind, broad back, smooth hair",
+        "same": 21,
+        "view": [
+         "right",
+         "left"
+        ],
+        "flip": true,
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "road_steps",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "CAFE",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "At her door, the man in the bubble steps up and says it beautifully. You wave. From six feet away."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.7,
+        "act": "The camera goes from the shining man in her bubble down to Maya, who waits.",
+        "start": "Her thought bubble fills the picture, soft at the edges like a cloud: the young man turned to face us, a little taller, shining, not one crease in his cardigan, round glasses, an orange sock on EACH foot.",
+        "figures": [],
+        "place": "CAFE",
+        "bubble": "the young man, a little taller and shining, an orange sock on each foot",
+        "same": 24,
+        "view": [
+         "right",
+         "middle"
+        ],
+        "near": "the shining man's face and round glasses",
+        "camera": "wide, the camera from right to middle",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.9,
+        "act": "The camera goes on along the long empty path to the real one and his half wave.",
+        "start": "Her thought bubble fills the picture, soft at the edges like a cloud: the young man turned to face us, a little taller, shining, not one crease in his cardigan, round glasses, an orange sock on EACH foot.",
+        "figures": [],
+        "place": "CAFE",
+        "bubble": "the young man, a little taller and shining, an orange sock on each foot",
+        "same": 24,
+        "view": [
+         "middle",
+         "left"
+        ],
+        "camera": "wide, the camera from middle to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "curious",
+      "place": "CAFE",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "At home you measure. He's a hand taller. If only you were the biggest man in town."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.0,
+        "act": "The camera goes from the watching puppy to the lifted heels.",
+        "start": "Her thought bubble fills the picture, soft at the edges like a cloud: the young man turned to face us, a little taller, shining, not one crease in his cardigan, round glasses, an orange sock on EACH foot.",
+        "figures": [],
+        "place": "CAFE",
+        "bubble": "the young man, a little taller and shining, an orange sock on each foot",
+        "same": 24,
+        "view": [
+         "right",
+         "left"
+        ],
+        "light": "night",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.2,
+        "act": "The camera goes up the frame past the hand on his curls into the air above his head.",
+        "start": "Her thought bubble fills the picture, soft at the edges like a cloud: the young man turned to face us, a little taller, shining, not one crease in his cardigan, round glasses, an orange sock on EACH foot.",
+        "figures": [],
+        "place": "CAFE",
+        "bubble": "the young man, a little taller and shining, an orange sock on each foot",
+        "same": 24,
+        "view": [
+         "left",
+         "middle"
+        ],
+        "camera": "wide, the camera from left to top",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Wednesday: a hundred feet",
+    "eyes": "the hero, a hundred feet tall; a blue dot on the beach",
+    "because": "Because the man in her bubble was a hand taller, he wished to be the biggest man in town.",
+    "what": "His roof comes with him. Lily's balloon ride, a cloud up his nose, the balloon goes out to sea; Maya screams on the beach; he catches the balloon like a ladybug. Maya holds Lily, Lily points at his sock, Maya says shh. His first hello takes every hat off the fair, and Maya thinks it is the wind.",
+    "left_out": "Maya on the beach, the finger on her lips, the hello that is a gale.",
+    "mood": "EPIC",
+    "beats": [
+     {
+      "feeling": "giddy",
+      "place": "HOUSES",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Wednesday, you sit up, and your roof comes too. A hundred feet tall."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 6.0,
+        "act": "He pushes up through his own house, the roof rises on his head, tiles slide off; he pulls his pajama jacket straight with both hands, elbows out, chin up, as if it were a hat he had chosen.",
+        "start": "A sunny street of small cream houses from the side: a giant in striped pajamas, waist up, out of a small house on the left, its red roof on his curls like a hat; on the right the next chimneys reach his elbow.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "HOUSES",
+        "wears": "blue and white striped pajamas",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "from": "2.1",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "street",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "SKY",
+      "figures": [
+       "YOU",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Your little sister Lily's balloon ride. For once, you're eye to eye."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from his huge delighted face across to the small girl in the basket.",
+        "start": "High above the roofs: on the left the giant's face under the roof, glasses big as windows; level with it on the right a red hot-air balloon on a rope, the little sister Lily in a yellow coat in its basket, one arm up; the fair below.",
+        "figures": [
+         "YOU",
+         "LILY"
+        ],
+        "place": "SKY",
+        "view": [
+         "left",
+         "right"
+        ],
+        "from": "2.2",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "fair",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "burner",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "SKY",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Then a cloud goes up your nose. And Lily goes out to sea."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.6,
+        "act": "The cloud goes up his nose, his head tips back and snaps forward; the flame blows out, the rope whips loose, the balloon shoots off over the roofs toward the sea.",
+        "start": "The giant's head on the left, rags of cloud at his nose, eyes shut, nose wrinkled; on the right the red balloon on its rope, the sea beyond the roofs.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "SKY",
+        "clip": true,
+        "hero": true,
+        "from": "2.4",
+        "camera": "wide, from the front, still",
+        "end": "The cloud goes up his nose, his head tips back and snaps forward; the flame blows out, the rope whips loose, the balloon shoots off over the roofs toward the sea."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "sniff",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "sneeze",
+         "shot": 1,
+         "at": 1.6
+        },
+        {
+         "what": "rope_snap",
+         "shot": 1,
+         "at": 3.0
+        },
+        {
+         "what": "burner_sputter",
+         "shot": 1,
+         "at": 4.4
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "SKY",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You wade in after her. Far below, on the beach, a blue dot is screaming. Maya."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.3,
+        "act": "The camera drops from his shoulder past the wet pajama legs toward the beach.",
+        "start": "The giant's head on the left, rags of cloud at his nose, eyes shut, nose wrinkled; on the right the red balloon on its rope, the sea beyond the roofs.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "SKY",
+        "same": 33,
+        "view": [
+         "left",
+         "middle"
+        ],
+        "take": "held",
+        "camera": "wide, the camera from left to middle",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.3,
+        "act": "The camera finds the one blue dot at the water.",
+        "start": "The giant's head on the left, rags of cloud at his nose, eyes shut, nose wrinkled; on the right the red balloon on its rope, the sea beyond the roofs.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "SKY",
+        "same": 33,
+        "view": [
+         "middle",
+         "right"
+        ],
+        "camera": "wide, the camera from middle to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "sea",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "wade_heavy",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "SEA",
+      "figures": [
+       "YOU",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You hold out one hand. You don't breathe. She lands like a ladybug."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.8,
+        "act": "The balloon sinks through the gold air onto his open palm; his fingers curl round it like a wall; only then his chest goes down.",
+        "start": "Sunset: the whole giant stands in the sea on the left, one arm stretched out, the open palm flat under the tiny red balloon on the right.",
+        "figures": [
+         "YOU",
+         "LILY"
+        ],
+        "place": "SEA",
+        "from": "2.8",
+        "beside": "2.7",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "sea",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "wicker",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 3.1
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "FAIR",
+      "figures": [
+       "YOU",
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Maya won't let go of her. She takes Lily's class swimming every Saturday."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.2,
+        "act": "The camera holds close on the arm round the small yellow coat and widens a little; the finger is still outside the frame.",
+        "start": "The fair at dusk, low: on the left the giant's orange sock, big as a bus, beside the striped tents; on the right the young woman on her knees in the blue coat, one arm tight round the little sister Lily; the little sister Lily, in the yellow coat, points up at the sock with her whole arm, mouth open; the young woman looks up at it too, and has one finger on her own lips.",
+        "figures": [
+         "YOU",
+         "MAYA",
+         "LILY"
+        ],
+        "place": "FAIR",
+        "part": "of the giant only his orange sock, big as a bus",
+        "view": [
+         "middle",
+         "middle"
+        ],
+        "camera": "wide, the camera from middle, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "fair",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "FAIR",
+      "figures": [
+       "YOU",
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Lily points at your sock. She's about to tell you something. Maya says: shh."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.8,
+        "act": "The camera goes along the small arm to the sock, big as a bus.",
+        "start": "The fair at dusk, low: on the left the giant's orange sock, big as a bus, beside the striped tents; on the right the young woman on her knees in the blue coat, one arm tight round the little sister Lily; the little sister Lily, in the yellow coat, points up at the sock with her whole arm, mouth open; the young woman looks up at it too, and has one finger on her own lips.",
+        "figures": [
+         "YOU",
+         "MAYA",
+         "LILY"
+        ],
+        "place": "FAIR",
+        "part": "of the giant only his orange sock, big as a bus",
+        "same": 37,
+        "view": [
+         "right",
+         "left"
+        ],
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 2.8,
+        "act": "The camera comes back to Maya and the finger on her lips.",
+        "start": "The fair at dusk, low: on the left the giant's orange sock, big as a bus, beside the striped tents; on the right the young woman on her knees in the blue coat, one arm tight round the little sister Lily; the little sister Lily, in the yellow coat, points up at the sock with her whole arm, mouth open; the young woman looks up at it too, and has one finger on her own lips.",
+        "figures": [
+         "YOU",
+         "MAYA",
+         "LILY"
+        ],
+        "place": "FAIR",
+        "part": "of the giant only his orange sock, big as a bus",
+        "same": 37,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "fair",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "FAIR",
+      "figures": [
+       "YOU",
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "So you bend down and say it. Hello. And every hat at the fair takes off."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 6.2,
+        "act": "His lips shape one word; a gale leaves them; hats, candyfloss and cups take off in a row; Maya holds her hair down with both hands, Lily hangs on to her coat.",
+        "start": "The fair: the giant's huge face bent low over the tents on the left, lips rounded on a word; on the right people with hats and candyfloss, the young woman and the little sister Lily in front.",
+        "figures": [
+         "YOU",
+         "MAYA",
+         "LILY"
+        ],
+        "place": "FAIR",
+        "crowd": "people at the fair with hats, candyfloss and paper cups",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "His lips shape one word; a gale leaves them; hats, candyfloss and cups take off in a row; Maya holds her hair down with both hands, Lily hangs on to her coat."
+       }
+      ],
+      "sound": {
+       "room": "high_wind",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "whooping",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "FAIR",
+      "figures": [
+       "YOU",
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Your first hello in a year. Maya thinks it's the wind."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.6,
+        "act": "The clip's last frame held: the camera goes from his hopeful face down to Maya, who turns up her collar and looks at the sky.",
+        "start": "The fair: the giant's huge face bent low over the tents on the left, lips rounded on a word; on the right people with hats and candyfloss, the young woman and the little sister Lily in front.",
+        "figures": [
+         "YOU",
+         "MAYA",
+         "LILY"
+        ],
+        "place": "FAIR",
+        "crowd": "people at the fair with hats, candyfloss and paper cups",
+        "same": 40,
+        "take": "held",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "fair",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "HOUSES",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "So you put your roof back on. Your feet sleep next door."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.6,
+        "act": "The morning clip runs backwards in evening light: he sinks down and the roof closes over him like a lid.",
+        "start": "The street at night: the small house on the left, its roof back on, a little crooked, one huge open eye behind glasses filling the bedroom window; out of the side of the house two giant feet lie across the neighbour's garden on the right, one brown shoe, one orange sock; at the end of the street, small, a yellow door with a light.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "HOUSES",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 2.2,
+        "act": "The camera starts on the two feet among the neighbour's roses.",
+        "start": "The street at night: the small house on the left, its roof back on, a little crooked, one huge open eye behind glasses filling the bedroom window; out of the side of the house two giant feet lie across the neighbour's garden on the right, one brown shoe, one orange sock; at the end of the street, small, a yellow door with a light.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "HOUSES",
+        "same": 42,
+        "view": [
+         "right",
+         "left"
+        ],
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "cricket",
+         "shot": 1,
+         "at": 1.5
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "giddy",
+      "place": "HOUSES",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Big didn't help. If only people listened to you. The way they listen to the boss."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 6.2,
+        "act": "The camera goes slowly in on the one big eye that is wide awake.",
+        "start": "The street at night: the small house on the left, its roof back on, a little crooked, one huge open eye behind glasses filling the bedroom window; out of the side of the house two giant feet lie across the neighbour's garden on the right, one brown shoe, one orange sock; at the end of the street, small, a yellow door with a light.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "HOUSES",
+        "same": 42,
+        "view": [
+         "whole",
+         "left"
+        ],
+        "camera": "wide, the camera from whole to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "night_street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "cricket",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Thursday: the boss",
+    "eyes": "the hero in the big chair; her desk on the third floor",
+    "because": "Because his big hello on Wednesday was taken for the wind, he wished people listened to him the way they listen to the boss.",
+    "what": "The old boss brings his coffee; he orders a pool, and everybody to subscribe. One order would bring Maya up; he rings once and hangs up. The pool comes through the ceiling onto the big order: forty jobs, hers too. He packs alone and tapes himself in; one lamp burns; his people come back in pajamas, nobody ordered them. He wakes to her face and screams.",
+    "left_out": "The one ring at her desk, the forty jobs, the people in pajamas, the scream.",
+    "mood": "PLAYFUL",
+    "beats": [
+     {
+      "feeling": "bossy",
+      "place": "CORNER",
+      "figures": [
+       "YOU",
+       "GRUBB"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Thursday, you're the boss. The man who shouted at you for years brings your coffee."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera goes from the old boss and his little cup to the two feet on the desk.",
+        "start": "A sunny corner office: in front on the left two crossed feet on a dark desk, one brown shoe and one orange sock; on the right the old boss, sour under a big moustache, duck-pattern tie, one small cup in both hands.",
+        "figures": [
+         "YOU",
+         "GRUBB"
+        ],
+        "place": "CORNER",
+        "part": "of the young man only his two crossed feet on the desk",
+        "view": [
+         "right",
+         "left"
+        ],
+        "from": "4.1",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "cup_saucer",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 2.9
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "CORNER",
+      "figures": [
+       "YOU",
+       "GRUBB",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Whatever you order gets done. You order a pool in the office."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera drifts past dog and boss to his happy face, and just before the cut dips to the water under the door.",
+        "start": "A glass meeting room full of blue water: in front the young man lies on a pink flamingo ring in cardigan and glasses, hands behind his head; Biscuit in a small blue tie sits on the long table that floats; the old boss, water up to his chin, holds a notepad high and dry; at the foot of the glass wall a bright line of water is running out under the door.",
+        "figures": [
+         "YOU",
+         "GRUBB",
+         "BISCUIT"
+        ],
+        "place": "CORNER",
+        "view": [
+         "whole",
+         "left"
+        ],
+        "from": "4.2",
+        "camera": "wide, the camera from whole to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "wade",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "yap",
+         "shot": 1,
+         "at": 1.45
+        },
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 2.7
+        },
+        {
+         "what": "water_pour",
+         "shot": 1,
+         "at": 3.95
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "CORNER",
+      "figures": [
+       "YOU",
+       "GRUBB",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "stiff",
+        "say": "You also order everybody to subscribe. Yes, you too."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.2,
+        "act": "The camera goes left to the old boss with the notepad, who writes it down.",
+        "start": "A glass meeting room full of blue water: in front the young man lies on a pink flamingo ring in cardigan and glasses, hands behind his head; Biscuit in a small blue tie sits on the long table that floats; the old boss, water up to his chin, holds a notepad high and dry; at the foot of the glass wall a bright line of water is running out under the door.",
+        "figures": [
+         "YOU",
+         "GRUBB",
+         "BISCUIT"
+        ],
+        "place": "CORNER",
+        "same": 46,
+        "view": [
+         "middle",
+         "left"
+        ],
+        "from": "4.2",
+        "camera": "wide, the camera from middle to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "pencil",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "duck",
+         "shot": 1,
+         "at": 1.8
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "CORNER",
+      "figures": [
+       "YOU",
+       "GRUBB",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Maya works on the third floor. One order, and she'd have to come up."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from him to his hand on the receiver.",
+        "start": "A glass meeting room full of blue water: in front the young man lies on a pink flamingo ring in cardigan and glasses, hands behind his head; Biscuit in a small blue tie sits on the long table that floats; the old boss, water up to his chin, holds a notepad high and dry; at the foot of the glass wall a bright line of water is running out under the door.",
+        "figures": [
+         "YOU",
+         "GRUBB",
+         "BISCUIT"
+        ],
+        "place": "CORNER",
+        "same": 46,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "the young man on the pink flamingo ring",
+        "from": "4.2",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "drip",
+         "shot": 1,
+         "at": 2.7
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "FLOOR",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "It rings once. You hang up. If she comes, let it be because she wants to."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.7,
+        "act": "The camera goes from the swim rings to her hand, stopped half way to a telephone that has gone quiet.",
+        "start": "The third floor: colleagues with swim rings pass on the left; on the right the young woman at her desk, blue coat over the chair back, one hand stopped half way to her telephone, eyes on it.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "FLOOR",
+        "crowd": "colleagues with swim rings passing",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "desk_phones",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "drip",
+         "shot": 1,
+         "at": 3.05
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "CORNER",
+      "figures": [
+       "YOU",
+       "GRUBB",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You send everybody home at three. Then the pool comes through the ceiling."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.4,
+        "act": "The camera goes from his proud face out into the sun.",
+        "start": "A glass meeting room full of blue water: in front the young man lies on a pink flamingo ring in cardigan and glasses, hands behind his head; Biscuit in a small blue tie sits on the long table that floats; the old boss, water up to his chin, holds a notepad high and dry; at the foot of the glass wall a bright line of water is running out under the door.",
+        "figures": [
+         "YOU",
+         "GRUBB",
+         "BISCUIT"
+        ],
+        "place": "CORNER",
+        "same": 46,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "the glass door and the water under it",
+        "from": "4.2",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 2.8,
+        "act": "The camera falls with the water from the lamp onto the boxes.",
+        "start": "A store room under the pool: water falls from the ceiling lamp onto a mountain of brown boxes that sag like wet bread; the young man in the middle, wet to the ankles, shoulders up to his ears because the water runs down his neck; in front on the right, large, a black telephone on the wall.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "view": [
+         "middle",
+         "middle"
+        ],
+        "from": "4.4",
+        "camera": "wide, the camera from top to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "whooping",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "drip",
+         "shot": 1,
+         "at": 0.8
+        },
+        {
+         "what": "water_pour",
+         "shot": 1,
+         "at": 1.4
+        },
+        {
+         "what": "gasp_out",
+         "shot": 1,
+         "at": 2.0
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Onto the big order. If it isn't gone by sunrise, forty people lose their jobs. Maya, too."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.1,
+        "act": "The camera goes along the wall of soaked boxes: it does not end.",
+        "start": "A store room under the pool: water falls from the ceiling lamp onto a mountain of brown boxes that sag like wet bread; the young man in the middle, wet to the ankles, shoulders up to his ears because the water runs down his neck; in front on the right, large, a black telephone on the wall.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "same": 51,
+        "view": [
+         "middle",
+         "left"
+        ],
+        "from": "4.4",
+        "camera": "wide, the camera from middle to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.1,
+        "act": "The camera comes back to him, very small in front of them.",
+        "start": "A store room under the pool: water falls from the ceiling lamp onto a mountain of brown boxes that sag like wet bread; the young man in the middle, wet to the ankles, shoulders up to his ears because the water runs down his neck; in front on the right, large, a black telephone on the wall.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "same": 51,
+        "view": [
+         "left",
+         "middle"
+        ],
+        "from": "4.4",
+        "camera": "wide, the camera from left to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "water_pour",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "box_down",
+         "shot": 1,
+         "at": 1.75
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "One order would bring them back. But it's your mess. You pack."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.6,
+        "act": "The camera goes to the black telephone on the wall, very large, and stays: no hand comes.",
+        "start": "A store room under the pool: water falls from the ceiling lamp onto a mountain of brown boxes that sag like wet bread; the young man in the middle, wet to the ankles, shoulders up to his ears because the water runs down his neck; in front on the right, large, a black telephone on the wall.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "same": 51,
+        "view": [
+         "middle",
+         "right"
+        ],
+        "from": "4.4",
+        "camera": "wide, the camera from middle to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "drip",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Box twelve. Box forty. Then you tape yourself in."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.6,
+        "act": "The camera climbs the leaning tower.",
+        "start": "He sits asleep against a wall of finished boxes on the left, wound to one of them with tape like a parcel, mouth open, a lamp over him; on the right the open gate, and through it a street of small dark houses in which ONE window is gold.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "from": "4.6",
+        "camera": "wide, the camera from low to top",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 2.6,
+        "act": "The camera goes in on the tape round his chest and the open mouth.",
+        "start": "He sits asleep against a wall of finished boxes on the left, wound to one of them with tape like a parcel, mouth open, a lamp over him; on the right the open gate, and through it a street of small dark houses in which ONE window is gold.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "same": 55,
+        "view": [
+         "whole",
+         "left"
+        ],
+        "from": "4.6",
+        "camera": "wide, the camera from whole to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "shoes_scuff",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "snore",
+         "shot": 1,
+         "at": 1.5
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "One lamp still burns. Across town, somebody sees it."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.2,
+        "act": "The camera goes past his curls through the gate to the one gold window across town.",
+        "start": "He sits asleep against a wall of finished boxes on the left, wound to one of them with tape like a parcel, mouth open, a lamp over him; on the right the open gate, and through it a street of small dark houses in which ONE window is gold.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "same": 55,
+        "view": [
+         "left",
+         "right"
+        ],
+        "from": "4.6",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "night_street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "snore",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "desk_phones",
+         "shot": 1,
+         "at": 2.3
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Your people come back. In pajamas. And nobody ordered them to."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.4,
+        "act": "The camera goes along the crowd to its front, to the blue coat.",
+        "start": "He sits asleep against a wall of finished boxes on the left, wound to one of them with tape like a parcel, mouth open, a lamp over him; on the right the open gate, and through it a street of small dark houses in which ONE window is gold.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "STORE",
+        "same": 55,
+        "view": [
+         "right",
+         "left"
+        ],
+        "near": "the one gold window across town",
+        "from": "4.6",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "slippers",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 2.4
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU",
+       "GRUBB"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "By sunrise the last box is gone. Your old boss brings a coffee. Nobody ordered that, either."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.1,
+        "act": "The camera goes from the truck to the duck slippers.",
+        "start": "First sun in the store-room gate: on the right the last truck, full of boxes, half out of the gate; in the middle the old boss, head to foot, in yellow duck pajamas and duck slippers, moustache crooked, a tray with one cup in both hands; in front on the left the sleeping curls and a strip of tape.",
+        "figures": [
+         "YOU",
+         "GRUBB"
+        ],
+        "place": "STORE",
+        "part": "of the young man only his sleeping curls and a strip of tape",
+        "view": [
+         "right",
+         "left"
+        ],
+        "from": "4.9",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.1,
+        "act": "The camera goes up to the small cup and the careful old face over it.",
+        "start": "First sun in the store-room gate: on the right the last truck, full of boxes, half out of the gate; in the middle the old boss, head to foot, in yellow duck pajamas and duck slippers, moustache crooked, a tray with one cup in both hands; in front on the left the sleeping curls and a strip of tape.",
+        "figures": [
+         "YOU",
+         "GRUBB"
+        ],
+        "place": "STORE",
+        "part": "of the young man only his sleeping curls and a strip of tape",
+        "same": 59,
+        "view": [
+         "middle",
+         "middle"
+        ],
+        "from": "4.9",
+        "camera": "wide, the camera from middle, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "dawn",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "trucks_leave",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "cup_rattle",
+         "shot": 1,
+         "at": 1.75
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You wake up. Maya's face, right above yours. You scream."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.2,
+        "act": "His eyes open, find her, go round; he screams, the whole box hops with him; her hair flies up, she screams too; the coffee jumps out of its cup.",
+        "start": "Close: he sits taped to his box, eyes just open; very near above him the young woman's kind sleepy face, one hand on its way to his shoulder, the cup steaming between them.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "STORE",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "His eyes open, find her, go round; he screams, the whole box hops with him; her hair flies up, she screams too; the coffee jumps out of its cup."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "sniff",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "shriek",
+         "shot": 1,
+         "at": 1.93
+        },
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 3.67
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bossy",
+      "place": "STORE",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "She got out of bed for you. And you screamed at her. If only you could take that back."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.4,
+        "act": "The camera goes from the pajama backs to him and the box he cannot get out of.",
+        "start": "Close: he sits taped to his box, eyes just open; very near above him the young woman's kind sleepy face, one hand on its way to his shoulder, the cup steaming between them.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "STORE",
+        "same": 61,
+        "view": [
+         "right",
+         "left"
+        ],
+        "near": "the young woman's face",
+        "take": "held",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.4,
+        "act": "The camera goes from his reaching hand to her: she is smiling, and he does not see it.",
+        "start": "Close: he sits taped to his box, eyes just open; very near above him the young woman's kind sleepy face, one hand on its way to his shoulder, the cup steaming between them.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "STORE",
+        "same": 61,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "dawn",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "slippers",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Friday: take it back",
+    "eyes": "the hero at two doors; then her side of the door",
+    "because": "Because he screamed at her on Thursday and wanted it back, he wished he could take back any mistake.",
+    "what": "He drops his mother's cake and takes it back; the squeak takes her laugh with it, so he squeaks and drops the cake on purpose. She asks about the girl in the blue coat. At the yellow door his hello squeaks nine times and nine times he takes it back before she can answer. On her side nobody rang.",
+    "left_out": "His mother's question, the nine hellos, her side of the door.",
+    "mood": "PLAYFUL",
+    "beats": [
+     {
+      "feeling": "stuck",
+      "place": "MUMDOOR",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Friday, you drop your mother's birthday cake. So you take it back. Nobody remembers it but you."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.2,
+        "act": "The cake falls out of his hands and lands flat, cream jumps.",
+        "start": "His mother's garden path, seen from her front door: the young man leans forward, hands out; between his hands and the stones a pink cake with one candle.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "MUMDOOR",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "The cake falls out of his hands and lands flat, cream jumps."
+       },
+       {
+        "seconds": 4.2,
+        "act": "It runs back: the cream gathers, the cake leaves the stones and jumps whole into his hands; he looks round: nobody saw a thing.",
+        "start": "His mother's garden path, seen from her front door: the young man leans forward, hands out; between his hands and the stones a pink cake with one candle.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "MUMDOOR",
+        "same": 64,
+        "back": true,
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "splat",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "MUMDOOR",
+      "figures": [
+       "YOU",
+       "MUM"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Your happy birthday comes out as a squeak. She laughs. Take it back."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.1,
+        "act": "His mouth opens on a cracked note; her head goes back, her eyes shut, she laughs.",
+        "start": "At the mother's blue front door: on the left he, the cake in his hands, mouth open; in the door on the right the mother, small, grey bun, a hand on her chest.",
+        "figures": [
+         "YOU",
+         "MUM"
+        ],
+        "place": "MUMDOOR",
+        "clip": true,
+        "hero": true,
+        "from": "6.3",
+        "camera": "wide, from the front, still",
+        "end": "His mouth opens on a cracked note; her head goes back, her eyes shut, she laughs."
+       },
+       {
+        "seconds": 1.9,
+        "act": "The same seconds run backwards: the laugh folds up into a polite face.",
+        "start": "At the mother's blue front door: on the left he, the cake in his hands, mouth open; in the door on the right the mother, small, grey bun, a hand on her chest.",
+        "figures": [
+         "YOU",
+         "MUM"
+        ],
+        "place": "MUMDOOR",
+        "same": 66,
+        "back": true,
+        "from": "6.3",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "laugh_short",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "MUMDOOR",
+      "figures": [
+       "YOU",
+       "MUM"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Take nine: roses, and a bow. She checks you for fever."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.3,
+        "act": "The camera goes from the roses in his teeth to her palm on his forehead.",
+        "start": "The same blue door: on the left he bows low, roses between his teeth, curls combed flat; on the right the mother squints, her palm on his forehead.",
+        "figures": [
+         "YOU",
+         "MUM"
+        ],
+        "place": "MUMDOOR",
+        "from": "6.4",
+        "beside": "6.3",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "paper",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "MUMDOOR",
+      "figures": [
+       "YOU",
+       "MUM"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You didn't just take back the squeak. You took back her laugh."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "Pale, like a memory: the camera goes slowly in on her laughing face.",
+        "start": "At the mother's blue front door: on the left he, the cake in his hands, mouth open; in the door on the right the mother, small, grey bun, a hand on her chest.",
+        "figures": [
+         "YOU",
+         "MUM"
+        ],
+        "place": "MUMDOOR",
+        "same": 66,
+        "view": [
+         "whole",
+         "right"
+        ],
+        "from": "6.3",
+        "camera": "wide, the camera from whole to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "MUMDOOR",
+      "figures": [
+       "YOU",
+       "MUM"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "So you squeak on purpose. You drop the cake on purpose. And she laughs again."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.0,
+        "act": "The cake falls out of his hands. This time nothing runs back.",
+        "start": "His mother's garden path, seen from her front door: the young man leans forward, hands out; between his hands and the stones a pink cake with one candle.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "MUMDOOR",
+        "same": 64,
+        "take": "again",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.8,
+        "act": "The same laugh, back again, and it stays.",
+        "start": "At the mother's blue front door: on the left he, the cake in his hands, mouth open; in the door on the right the mother, small, grey bun, a hand on her chest.",
+        "figures": [
+         "YOU",
+         "MUM"
+        ],
+        "place": "MUMDOOR",
+        "same": 66,
+        "take": "again",
+        "from": "6.3",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "splat",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "MUMDOOR",
+      "figures": [
+       "YOU",
+       "MUM"
+      ],
+      "lines": [
+       {
+        "who": "MUM",
+        "tone": "close",
+        "say": "And the girl in the blue coat?"
+       },
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You never told her about any girl."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera goes from the cream on his nose to her sideways look.",
+        "start": "The step in evening sun: mother and son side by side, a spoon each, the flat cake between them, cream on his nose; she looks at him sideways, one eyebrow up.",
+        "figures": [
+         "YOU",
+         "MUM"
+        ],
+        "place": "MUMDOOR",
+        "from": "6.8",
+        "beside": "6.7",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "spoons",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "With your mother, it's easy. That evening, you ring at the yellow door."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from his red ears to the finger on the bell.",
+        "start": "Her front step, evening: the young man on the doormat on the left, curls combed flat, ears red, one finger on the bell button beside the yellow door on the right.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "YELLOWDOOR",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "doorbell",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "steps_back",
+         "shot": 1,
+         "at": 2.7
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You say hello. It squeaks. Maya smiles. You take it back."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.0,
+        "act": "His shoulders shoot up to his ears on the squeak; she smiles and opens her mouth to answer.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "His shoulders shoot up to his ears on the squeak; she smiles and opens her mouth to answer."
+       },
+       {
+        "seconds": 1.8,
+        "act": "The same seconds run backwards: her smile folds away, the yellow door swings shut.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 74,
+        "back": true,
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Take two: too deep. Take six: you bow, and ring the bell with your head."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera goes along his bent back to the forehead on the button, just as the bell rings.",
+        "start": "Her front step, evening: the young man on the doormat on the left, curls combed flat, ears red, one finger on the bell button beside the yellow door on the right.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 73,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "the bell button beside the yellow door",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "throat",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "thud_soft",
+         "shot": 1,
+         "at": 2.0
+        },
+        {
+         "what": "doorbell",
+         "shot": 1,
+         "at": 3.8
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Nine times she smiles, and opens her mouth to answer. Nine times you take it back first."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.0,
+        "act": "The camera goes in on her face: the smile, the lips just parted, half a word.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 74,
+        "view": [
+         "whole",
+         "right"
+        ],
+        "camera": "wide, the camera from whole to right",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 2.4,
+        "act": "Backwards once more: the smile goes, the door shuts.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 74,
+        "back": true,
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breath_in",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 2.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "YELLOWDOOR",
+      "figures": [],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "She remembers none of it. On her side of the door, nobody rang tonight."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.6,
+        "act": "The camera goes from the shut door to her, waiting.",
+        "start": "Dusk, her front step: on the right the yellow door, shut, a lamp above it, light in its round window, and behind the glass the dim shape of somebody standing quite still, close to the door; on the doormat on the left the lone orange sock, wet, facing the door.",
+        "figures": [],
+        "place": "YELLOWDOOR",
+        "same": 16,
+        "view": [
+         "right",
+         "left"
+        ],
+        "light": "night",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "stuck",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "It's that second after hello, when you don't know yet. You can't stand it. If only the world would stop."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.5,
+        "act": "The camera goes from the bell button back to his face.",
+        "start": "Her front step, evening: the young man on the doormat on the left, curls combed flat, ears red, one finger on the bell button beside the yellow door on the right.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 73,
+        "view": [
+         "right",
+         "left"
+        ],
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.9,
+        "act": "The camera goes from her face to the door between them.",
+        "start": "Dusk, her front step: on the right the yellow door, shut, a lamp above it, light in its round window, and behind the glass the dim shape of somebody standing quite still, close to the door; on the doormat on the left the lone orange sock, wet, facing the door.",
+        "figures": [],
+        "place": "YELLOWDOOR",
+        "same": 16,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "road_steps",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 1.95
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Saturday: one breath",
+    "eyes": "the hero, holding his breath",
+    "because": "Because on Friday he could not stand the second after hello, he wished the whole world would stop.",
+    "what": "He holds his breath and the street stops: Biscuit, the truck, the ladder, the painter in a wedding cake, Lily's bus through the rail. Twenty children and Maya, smiling, at him alone. He carries them out, seats and all, ten of them, then Maya, stiff as a plank; he sets her down, and above her boot is his sock.",
+    "left_out": "Maya on the bus, her smile at him alone, his sock above her boot.",
+    "mood": "EPIC",
+    "beats": [
+     {
+      "feeling": "breathless",
+      "place": "STREET",
+      "figures": [
+       "YOU",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Saturday, you hold your breath. And the whole street stops."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "Only he moves: on tiptoe, arms out, through the stopped street to the puppy that hangs in the air.",
+        "start": "A bright street stopped dead: Biscuit in mid-leap after a red ball, the bumper of a blue truck a hand from his tail, pigeons hung in the air; large on the left the young man, cheeks blown round.",
+        "figures": [
+         "YOU",
+         "BISCUIT"
+        ],
+        "place": "STREET",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "from": "5.1",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "truck_by",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "breath_in",
+         "shot": 1,
+         "at": 1.87
+        },
+        {
+         "what": "road_steps",
+         "shot": 1,
+         "at": 3.53
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "STREET",
+      "figures": [
+       "YOU",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "One breath. You carry Biscuit off like a surfboard."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.4,
+        "act": "The camera goes from the truck's bumper to the stiff puppy under his arm.",
+        "start": "A bright street stopped dead: Biscuit in mid-leap after a red ball, the bumper of a blue truck a hand from his tail, pigeons hung in the air; large on the left the young man, cheeks blown round.",
+        "figures": [
+         "YOU",
+         "BISCUIT"
+        ],
+        "place": "STREET",
+        "same": 82,
+        "view": [
+         "right",
+         "left"
+        ],
+        "near": "the young man and the dog in the air",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "gasp_out",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "truck_by",
+         "shot": 1,
+         "at": 1.9
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "HOUSE",
+      "figures": [
+       "PAINTER"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "The truck misses him. It hits a ladder."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.0,
+        "act": "The camera climbs from the truck to the painter in the air.",
+        "start": "Up a house front: a ladder tipped away on the left, a painter in the air three floors up, arms wide, a ribbon of blue paint beside him; below on the right the corner of the blue truck.",
+        "figures": [
+         "PAINTER"
+        ],
+        "place": "HOUSE",
+        "from": "5.3",
+        "beside": "5.4",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from low to top",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breath_in",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "STREET",
+      "figures": [
+       "YOU",
+       "PAINTER"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You catch the painter with a wedding cake. Now there's cake in the road."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from his grin to the thumb in the cream, then past it: round the corner behind comes something yellow.",
+        "start": "The street: on the right a painter sits chest-deep in a squashed five-tier wedding cake on a trolley in the middle of the road, thumb up, cream on his cap; on the left the young man, hands on his knees, panting, grinning.",
+        "figures": [
+         "YOU",
+         "PAINTER"
+        ],
+        "place": "STREET",
+        "from": "5.5",
+        "beside": "5.4",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "bus",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "splat",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "man_laugh",
+         "shot": 1,
+         "at": 1.87
+        },
+        {
+         "what": "gasp_out",
+         "shot": 1,
+         "at": 3.53
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "BRIDGE",
+      "figures": [
+       "PAINTER"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "And here comes Lily's bus, on its way to swimming."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.6,
+        "act": "The bus swerves round the cake, leans, slides and goes nose first through the rail; planks fly.",
+        "start": "The little bridge at the end of the street: the cake on its trolley on the left; the yellow school bus, twenty small heads in its windows, coming round it; on the right the white wooden rail and the river.",
+        "figures": [
+         "PAINTER"
+        ],
+        "place": "BRIDGE",
+        "crowd": "twenty small heads in the windows of the bus",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "from": "5.5",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "car_horns",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "tyres",
+         "shot": 1,
+         "at": 1.35
+        },
+        {
+         "what": "wood_break",
+         "shot": 1,
+         "at": 2.5
+        },
+        {
+         "what": "kids_scream",
+         "shot": 1,
+         "at": 3.65
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "BRIDGE",
+      "figures": [
+       "PAINTER"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "breathless",
+        "say": "Breath in. Hold it."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.6,
+        "act": "The camera goes slowly in on the bus that stands in the air.",
+        "start": "The little bridge at the end of the street: the cake on its trolley on the left; the yellow school bus, twenty small heads in its windows, coming round it; on the right the white wooden rail and the river.",
+        "figures": [
+         "PAINTER"
+        ],
+        "place": "BRIDGE",
+        "crowd": "twenty small heads in the windows of the bus",
+        "same": 86,
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "near": "the yellow school bus at the white rail",
+        "from": "5.5",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breath_in_deep",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "BRIDGE",
+      "figures": [
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Twenty children, in the middle of a scream. And Maya. Smiling."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.6,
+        "act": "The camera goes down along the open mouths and stops at the one smile.",
+        "start": "Close along the slanting bus, from its back end high on the left to its nose low on the right: window after window with stopped, screaming children; at the middle one the young woman in the blue coat, a hand on the pole, turned to the glass, smiling; at the very last window, just over the water, the little sister Lily in the yellow coat.",
+        "figures": [
+         "MAYA",
+         "LILY"
+        ],
+        "place": "BRIDGE",
+        "crowd": "stopped screaming children at the windows",
+        "view": [
+         "middle",
+         "whole"
+        ],
+        "camera": "wide, the camera from top to low",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 1,
+       "hits": [],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "BRIDGE",
+      "figures": [
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You turn round to see who she's smiling at. There's only you."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera goes from her smile through the glass to him, and stays 1.2 s without a word.",
+        "start": "Close along the slanting bus, from its back end high on the left to its nose low on the right: window after window with stopped, screaming children; at the middle one the young woman in the blue coat, a hand on the pole, turned to the glass, smiling; at the very last window, just over the water, the little sister Lily in the yellow coat.",
+        "figures": [
+         "MAYA",
+         "LILY"
+        ],
+        "place": "BRIDGE",
+        "crowd": "stopped screaming children at the windows",
+        "same": 88,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "the young woman's smiling face at one bus window",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "BANK",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You can't lift a bus. So you carry them out, seats and all."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from the bus along the seat on his back to the two rows on the grass.",
+        "start": "The river bank, one fixed view: on the left, on the grass, two rows of bus seats with stiff children in them, arms up; on the right the bus with half its windows empty; between them the young man, bent double under one more seat with a child in it, face red going purple.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BANK",
+        "crowd": "stiff children in two rows of bus seats, arms up",
+        "view": [
+         "right",
+         "left"
+        ],
+        "from": "5.6",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grass_steps_fast",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "thud",
+         "shot": 1,
+         "at": 1.87
+        },
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 3.53
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Ten out. Your chest is burning. Next one: Maya, stiff as a plank."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.2,
+        "act": "The camera runs along the ten.",
+        "start": "The river bank, one fixed view: on the left, on the grass, two rows of bus seats with stiff children in them, arms up; on the right the bus with half its windows empty; between them the young man, bent double under one more seat with a child in it, face red going purple.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BANK",
+        "crowd": "stiff children in two rows of bus seats, arms up",
+        "same": 90,
+        "view": [
+         "left",
+         "left"
+        ],
+        "from": "5.6",
+        "camera": "wide, the camera from left, closer",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 2.8,
+        "act": "The first picture of the film again: he strides over the grass with her under his arm. Now we know where we are.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "same": 1,
+        "take": "again",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grass_steps",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 1.3
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     },
+     {
+      "feeling": "breathless",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You set her down. And there, above her boot: your sock."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The camera goes from his hands down to her boot and stops on the two oranges side by side.",
+        "start": "The bank, low: the young man on one knee on the left, his hands just off the blue coat; the young woman, stiff, upright beside the seats; her trouser leg has ridden up over one black boot on the right: above it a broad band of bright orange, the same orange as on his own shoeless foot beside it.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grass_steps",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        96,
+        112
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Saturday: ten more",
+    "eyes": "the hero, out of air; the last window",
+    "because": "Because he found his sock on Maya and had no air to ask her, he turns back to the bus: ten children are still on it.",
+    "what": "He has one question and no air to ask it. Twelve, fifteen, nineteen: he sees stars. The driver weighs as much as a piano. Lily last, at the front, just above the water; his legs shake, his lungs scream; one step from the grass his cheeks burst and the world crashes back. Air never tasted this good. Twenty children land on his chest, two black boots wait beside the heap, and Maya has to take all twenty home. That night: how did his sock get onto Maya? Biscuit looks at the ceiling.",
+    "left_out": "The driver, Lily at the bottom of the bus, her boots beside the heap, the dog who looks at the ceiling.",
+    "mood": "EPIC",
+    "beats": [
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You wondered all week. Now you have one question, and no air to ask it."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.0,
+        "act": "The camera goes from her stopped smile to his eyes.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "same": 1,
+        "view": [
+         "right",
+         "left"
+        ],
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 3.2,
+        "act": "The camera goes in on his eyes, which look past her now, to the bus.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "same": 1,
+        "view": [
+         "left",
+         "left"
+        ],
+        "camera": "wide, the camera from left, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        80,
+        80
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "And ten children are still on that bus."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.6,
+        "act": "The same way the camera went at second 3: from him to the small faces and the water.",
+        "start": "River bank in gold light, the whole world stopped. On the right a yellow school bus hangs nose down through a broken white bridge rail, its back door one step from the bank, its nose over the green river; splinters and three pigeons hang round it; small screaming faces at half its windows. In front on the left the young man (round glasses, curls, green cardigan), cheeks blown round, face purple, strides over the grass, the young woman in the blue coat stiff as a plank under one arm, her face to us, a small smile stopped on it; one brown shoe, one orange sock on his feet.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "BANK",
+        "crowd": "small screaming faces at half of the windows of the hanging bus",
+        "same": 1,
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grass_steps_fast",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        80,
+        80
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "breathless",
+        "say": "Twelve. Fifteen. You're seeing stars. Nineteen."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.4,
+        "act": "The camera runs along the rows, faster than before, and finds him at the end of them; it bumps with every heartbeat.",
+        "start": "The bank from behind the seats: three rows of bus seats with stiff children, arms up like on a roller coaster; far right at the bus he comes with the next one, purple, knees bent, small gold stars round his head.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BANK",
+        "crowd": "stiff children in three rows of bus seats, arms up",
+        "from": "5.8",
+        "beside": "5.6",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "thud",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "grass_steps_fast",
+         "shot": 1,
+         "at": 2.4
+        }
+       ],
+       "heart": [
+        80,
+        80
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "The driver weighs as much as a piano. You drag him by the boots."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from the lowest window along the driver to the purple face.",
+        "start": "The river bank, one fixed view: on the left, on the grass, two rows of bus seats with stiff children in them, arms up; on the right the bus with half its windows empty; between them the young man, bent double under one more seat with a child in it, face red going purple.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BANK",
+        "crowd": "stiff children in two rows of bus seats, arms up",
+        "same": 90,
+        "view": [
+         "right",
+         "left"
+        ],
+        "near": "the young man, bent double",
+        "from": "5.6",
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "boots_drag",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 2.7
+        }
+       ],
+       "heart": [
+        80,
+        80
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BRIDGE",
+      "figures": [
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "low",
+        "say": "One left. Right at the front, just above the water. Lily."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "He slides down the steep aisle toward her on his back, one hand after the other, his cheeks shaking.",
+        "start": "Close along the slanting bus, from its back end high on the left to its nose low on the right: window after window with stopped, screaming children; at the middle one the young woman in the blue coat, a hand on the pole, turned to the glass, smiling; at the very last window, just over the water, the little sister Lily in the yellow coat.",
+        "figures": [
+         "MAYA",
+         "LILY"
+        ],
+        "place": "BRIDGE",
+        "crowd": "stopped screaming children at the windows",
+        "same": 88,
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "near": "the little sister at the last window, over the water",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "shoes_scuff",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        80,
+        80
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BRIDGE",
+      "figures": [
+       "MAYA",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Your legs shake. Your lungs scream. You lift your sister, seat and all."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.2,
+        "act": "The clip's last frame held: the camera shakes with him, close on his hands under her seat and her stopped face over them.",
+        "start": "Close along the slanting bus, from its back end high on the left to its nose low on the right: window after window with stopped, screaming children; at the middle one the young woman in the blue coat, a hand on the pole, turned to the glass, smiling; at the very last window, just over the water, the little sister Lily in the yellow coat.",
+        "figures": [
+         "MAYA",
+         "LILY"
+        ],
+        "place": "BRIDGE",
+        "crowd": "stopped screaming children at the windows",
+        "same": 88,
+        "view": [
+         "whole",
+         "whole"
+        ],
+        "camera": "wide, the camera from low, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        80,
+        80
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "breathless",
+        "say": "Five steps to the grass. Four. Three."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.4,
+        "act": "The camera goes in on the one foot and the strip of grass.",
+        "start": "The bridge end and the bank: he comes out of the bus's back door toward us, the little sister Lily in her seat high in his arms, one foot in the air, the grass one step ahead; behind him the whole empty bus over the river.",
+        "figures": [
+         "YOU",
+         "LILY"
+        ],
+        "place": "BANK",
+        "view": [
+         "whole",
+         "left"
+        ],
+        "from": "5.8",
+        "camera": "wide, the camera from whole to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "road_steps",
+         "shot": 1,
+         "at": 0.2
+        }
+       ],
+       "heart": [
+        80,
+        80
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "LILY"
+      ],
+      "lines": [],
+      "shots": [
+       {
+        "seconds": 4.8,
+        "act": "No words. One step from the grass his cheeks burst. Time starts: the bus drops out of the picture behind him, a white wall of water stands up; he falls forward onto the grass, turns on his back, the seat lands upright beside him, and Lily stares at him.",
+        "start": "The bridge end and the bank: he comes out of the bus's back door toward us, the little sister Lily in her seat high in his arms, one foot in the air, the grass one step ahead; behind him the whole empty bus over the river.",
+        "figures": [
+         "YOU",
+         "LILY"
+        ],
+        "place": "BANK",
+        "same": 101,
+        "clip": true,
+        "hero": true,
+        "from": "5.8",
+        "camera": "wide, from the front, still",
+        "end": "Time starts: the bus drops out of the picture behind him, a white wall of water stands up; he falls forward onto the grass, turns on his back, the seat lands upright beside him, and Lily stares at him."
+       }
+      ],
+      "sound": {
+       "room": "river",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "gasp_out",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "splash_bus",
+         "shot": 1,
+         "at": 1.8
+        },
+        {
+         "what": "kids_scream",
+         "shot": 1,
+         "at": 3.4
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "YOU",
+       "LILY"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Everybody's out. You lie in the grass and breathe. Air never tasted this good."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.4,
+        "act": "The clip's last frame held: drops rain down in the sun; the camera sinks to his face, mouth wide open to the sky, pink again.",
+        "start": "The bridge end and the bank: he comes out of the bus's back door toward us, the little sister Lily in her seat high in his arms, one foot in the air, the grass one step ahead; behind him the whole empty bus over the river.",
+        "figures": [
+         "YOU",
+         "LILY"
+        ],
+        "place": "BANK",
+        "same": 102,
+        "take": "held",
+        "view": [
+         "whole",
+         "whole"
+        ],
+        "from": "5.8",
+        "camera": "wide, the camera from whole, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "breath_in",
+         "shot": 1,
+         "at": 2.0
+        },
+        {
+         "what": "drip",
+         "shot": 1,
+         "at": 3.8
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "MAYA",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Then Lily points at you. And twenty children land on your chest."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes in on the heap and what sticks out of it.",
+        "start": "The bank: on the left a heap of cheering children with one orange sock and one brown shoe sticking out below it and Biscuit on top; in the middle, close by, the young woman, bent toward the heap, hands on her knees, one black boot with a band of orange over it; two small children already pull at her sleeve on the right.",
+        "figures": [
+         "MAYA",
+         "BISCUIT"
+        ],
+        "place": "BANK",
+        "crowd": "a heap of cheering children, two small children pulling at her sleeve",
+        "part": "of the young man only one orange sock and one brown shoe out of the heap",
+        "view": [
+         "whole",
+         "left"
+        ],
+        "camera": "wide, the camera from whole to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "small_feet",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "children_cheer",
+         "shot": 1,
+         "at": 1.87
+        },
+        {
+         "what": "yap",
+         "shot": 1,
+         "at": 3.53
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "MAYA",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Two black boots stop beside the heap. She waits. You can't get a word out."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.6,
+        "act": "The camera goes from the sock in the heap to the boots, and up to her face, which waits.",
+        "start": "The bank: on the left a heap of cheering children with one orange sock and one brown shoe sticking out below it and Biscuit on top; in the middle, close by, the young woman, bent toward the heap, hands on her knees, one black boot with a band of orange over it; two small children already pull at her sleeve on the right.",
+        "figures": [
+         "MAYA",
+         "BISCUIT"
+        ],
+        "place": "BANK",
+        "crowd": "a heap of cheering children, two small children pulling at her sleeve",
+        "part": "of the young man only one orange sock and one brown shoe out of the heap",
+        "same": 104,
+        "view": [
+         "left",
+         "middle"
+        ],
+        "camera": "wide, the camera from left to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "children_cheer",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "grunt",
+         "shot": 1,
+         "at": 3.0
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "BANK",
+      "figures": [
+       "MAYA",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Then she has to take all twenty home."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.2,
+        "act": "The camera goes on to the small hands that pull at her sleeve.",
+        "start": "The bank: on the left a heap of cheering children with one orange sock and one brown shoe sticking out below it and Biscuit on top; in the middle, close by, the young woman, bent toward the heap, hands on her knees, one black boot with a band of orange over it; two small children already pull at her sleeve on the right.",
+        "figures": [
+         "MAYA",
+         "BISCUIT"
+        ],
+        "place": "BANK",
+        "crowd": "a heap of cheering children, two small children pulling at her sleeve",
+        "part": "of the young man only one orange sock and one brown shoe out of the heap",
+        "same": 104,
+        "view": [
+         "middle",
+         "right"
+        ],
+        "camera": "wide, the camera from middle to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "river",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "grass_steps",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "HALL",
+      "figures": [
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "That night: how did your sock get onto Maya? Socks don't walk. Biscuit looks at the ceiling."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 6.2,
+        "act": "The camera goes from his hard look to the puppy, who studies the ceiling.",
+        "start": "His front hall at night: on the left the orange sock on the tiles, a wet print behind it; on the right Biscuit, half out of the open front door, looking back over his shoulder, a striped glove in his mouth.",
+        "figures": [
+         "BISCUIT"
+        ],
+        "place": "HALL",
+        "same": 18,
+        "view": [
+         "left",
+         "middle"
+        ],
+        "near": "Biscuit and the striped glove in his mouth",
+        "camera": "wide, the camera from left to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "throat",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "bursting",
+      "place": "HALL",
+      "figures": [
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Six wishes. Six ways not to say hello. So tonight you wish for nothing."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.8,
+        "act": "The camera goes on to the chair: one sock, one shoe, ready for tomorrow.",
+        "start": "His front hall at night: on the left the orange sock on the tiles, a wet print behind it; on the right Biscuit, half out of the open front door, looking back over his shoulder, a striped glove in his mouth.",
+        "figures": [
+         "BISCUIT"
+        ],
+        "place": "HALL",
+        "same": 18,
+        "view": [
+         "middle",
+         "right"
+        ],
+        "camera": "wide, the camera from middle to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "light_switch",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     }
+    ]
+   },
+   {
+    "name": "Sunday: no power",
+    "eyes": "the hero, as he is; the whole street",
+    "because": "Because on Saturday night he saw six wishes as six ways not to say hello, he wished for nothing.",
+    "what": "He is in the mirror and the clock ticks on through his held breath. Yesterday twenty children; today one word, which is worse. His knees knock at her door, his hand does not. He could go home. He knocks.",
+    "left_out": "All of it: no Short has a day without a power.",
+    "mood": "TENDER",
+    "beats": [
+     {
+      "feeling": "brave",
+      "place": "BATHROOM",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Sunday. You hold your breath. The clock ticks on. No power. Just you."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.2,
+        "act": "The camera goes from his blown cheeks in the mirror to the clock.",
+        "start": "The bathroom in morning light: the young man IS in the round mirror on the left, cheeks blown round, foam on his chin, curls wild; on the right a small clock on the shelf and an open window with roofs in it.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BATHROOM",
+        "view": [
+         "left",
+         "right"
+        ],
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breath_in",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 2.8
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "brave",
+      "place": "BATHROOM",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Yesterday you saved twenty children. Today you have to say one word. This is worse."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 2.8,
+        "act": "The camera goes along the people who wave at him.",
+        "start": "The bathroom in morning light: the young man IS in the round mirror on the left, cheeks blown round, foam on his chin, curls wild; on the right a small clock on the shelf and an open window with roofs in it.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BATHROOM",
+        "same": 109,
+        "view": [
+         "whole",
+         "left"
+        ],
+        "flip": true,
+        "camera": "wide, the camera from whole to left",
+        "end": "Nobody in it has moved."
+       },
+       {
+        "seconds": 2.8,
+        "act": "The camera goes past him and the puppy with the glove to the yellow door.",
+        "start": "The bathroom in morning light: the young man IS in the round mirror on the left, cheeks blown round, foam on his chin, curls wild; on the right a small clock on the shelf and an open window with roofs in it.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BATHROOM",
+        "same": 109,
+        "view": [
+         "middle",
+         "right"
+        ],
+        "camera": "wide, the camera from middle to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "children_cheer",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "road_steps",
+         "shot": 1,
+         "at": 1.13
+        },
+        {
+         "what": "sock_steps",
+         "shot": 1,
+         "at": 2.07
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "brave",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Your knees are knocking. Your hand isn't."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.2,
+        "act": "The camera goes from his knees past the stopped hand to the raised fist.",
+        "start": "The yellow door close from the side: on the right the wood and the bell button; on the left the young man, one fist raised, a finger from the door; the other hand has gone to his cardigan to pull it straight, and has stopped.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "YELLOWDOOR",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from low to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "throat",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "brave",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You could go home now. Nobody would ever know."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.8,
+        "act": "The camera goes to his face: he is thinking about it.",
+        "start": "The yellow door close from the side: on the right the wood and the bell button; on the left the young man, one fist raised, a finger from the door; the other hand has gone to his cardigan to pull it straight, and has stopped.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 112,
+        "view": [
+         "middle",
+         "left"
+        ],
+        "camera": "wide, the camera from middle to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "street",
+       "music": "out",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "breathe_out",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "brave",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "low",
+        "say": "You knock."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.6,
+        "act": "The fist shakes, comes back, and lands on the wood, twice; it stays there; his eyes go wide at what it has done.",
+        "start": "The yellow door close from the side: on the right the wood and the bell button; on the left the young man, one fist raised, a finger from the door; the other hand has gone to his cardigan to pull it straight, and has stopped.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 112,
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "The fist shakes, comes back, and lands on the wood, twice; it stays there; his eyes go wide at what it has done."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     }
+    ]
+   },
+   {
+    "name": "The other sock",
+    "eyes": "both of them at her door; then her cupboard",
+    "because": "Because he knocked on Sunday with no power at all, the yellow door opens on him as he is.",
+    "what": "She opens; his hello squeaks and he leaves it there; the second after hello; Took you a week. She draws her foot out of its boot: the other sock. A cupboard of everything he lost since March; for one second a thief; then Biscuit brings his other glove and waits for his sausage. She thought they were from him, so on Monday she answered and put his sock on. On her step till dark. Monday: Maya made the wish.",
+    "left_out": "All of it: the answer, the cupboard, her hello a hundred feet tall.",
+    "mood": "TENDER",
+    "beats": [
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "She opens. You had a whole speech ready. It's gone."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.4,
+        "act": "The camera goes over his shoulder in to her face.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 74,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "the young man's shoulder",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "hall_clock",
+       "music": "out",
+       "silence": 1,
+       "hits": [
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "YOU",
+        "tone": "breaking",
+        "say": "Hello."
+       },
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "It squeaks. You leave it there."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.2,
+        "act": "His mouth opens, the word cracks in the middle, his eyebrows shoot up at his own voice; his shoulders go up to his ears; then, slowly, they come down.",
+        "start": "The young man on the doormat, close: curls wild, ears red, mouth open on a word, one hand still up from knocking; behind him on the right Biscuit on the path, the glove in his mouth.",
+        "figures": [
+         "YOU",
+         "BISCUIT"
+        ],
+        "place": "YELLOWDOOR",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "His mouth opens, the word cracks in the middle, his eyebrows shoot up at his own voice; his shoulders go up to his ears; then, slowly, they come down."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [],
+      "shots": [
+       {
+        "seconds": 2.2,
+        "act": "No words. The second after hello. The camera stands on her face, which gives nothing away.",
+        "start": "From behind his hunched shoulders on the left: the yellow door open on the right, the young woman in it, one hand on the frame, lamp light on her hair.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 74,
+        "view": [
+         "right",
+         "right"
+        ],
+        "camera": "wide, the camera from right, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "out",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "MAYA",
+        "tone": "amused",
+        "say": "Took you a week."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.4,
+        "act": "One corner of her mouth goes up, she laughs, leans on the frame and draws one foot out of its boot: the orange sock; his glasses slide down his nose.",
+        "start": "The doorway: the young woman on the left leans on the frame, one foot half out of its unlaced boot; on the right the young man, glasses on the tip of his nose.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "One corner of her mouth goes up, she laughs, leans on the frame and draws one foot out of its boot: the orange sock; his glasses slide down his nose."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 1,
+       "hits": [
+        {
+         "what": "laugh_short",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "There it is. The other sock."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.4,
+        "act": "The camera goes slowly in on the two socks of one pair.",
+        "start": "The doorway: the young woman on the left leans on the frame, one foot half out of its unlaced boot; on the right the young man, glasses on the tip of his nose.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 118,
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "near": "the orange sock on her foot",
+        "take": "held",
+        "camera": "wide, the camera from whole to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "laugh_nose",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "man_laugh",
+         "shot": 1,
+         "at": 1.9
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "HERHALL",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Then she opens a cupboard. And you stop laughing."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.2,
+        "act": "The camera stays on his face as the laugh leaves it; the shelf is outside the frame.",
+        "start": "Her hall: on the left the young man, mouth open, both hands in his curls; in the middle the young woman, one hand on the door of a small cupboard; on its shelf on the right, in a neat row: one brown shoe with tooth marks, one striped glove, a woolly hat, a toothbrush.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "HERHALL",
+        "view": [
+         "left",
+         "left"
+        ],
+        "camera": "wide, the camera from left, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "latch",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "chair_creak",
+         "shot": 1,
+         "at": 2.3
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "HERHALL",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Your shoe. Your glove. Your hat. Your toothbrush. Everything you lost since March."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.2,
+        "act": "The camera goes along the shelf, one thing on each word.",
+        "start": "Her hall: on the left the young man, mouth open, both hands in his curls; in the middle the young woman, one hand on the door of a small cupboard; on its shelf on the right, in a neat row: one brown shoe with tooth marks, one striped glove, a woolly hat, a toothbrush.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "HERHALL",
+        "same": 120,
+        "view": [
+         "middle",
+         "right"
+        ],
+        "camera": "wide, the camera from middle to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "HERHALL",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "For one second you think: I'm in love with a thief."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 4.2,
+        "act": "The camera goes from the toothbrush back over her proud face to his horrified one.",
+        "start": "Her hall: on the left the young man, mouth open, both hands in his curls; in the middle the young woman, one hand on the door of a small cupboard; on its shelf on the right, in a neat row: one brown shoe with tooth marks, one striped glove, a woolly hat, a toothbrush.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "HERHALL",
+        "same": 120,
+        "view": [
+         "right",
+         "left"
+        ],
+        "camera": "wide, the camera from right to left",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "HALL",
+      "figures": [
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Then Biscuit walks in, puts your other glove on her mat, and waits for his sausage."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 6.0,
+        "act": "The camera goes from the glove to the most innocent face in town and along his look to the sausage.",
+        "start": "His front hall at night: on the left the orange sock on the tiles, a wet print behind it; on the right Biscuit, half out of the open front door, looking back over his shoulder, a striped glove in his mouth.",
+        "figures": [
+         "BISCUIT"
+        ],
+        "place": "HALL",
+        "same": 18,
+        "view": [
+         "left",
+         "right"
+        ],
+        "near": "Biscuit with the striped glove",
+        "light": "pale",
+        "camera": "wide, the camera from left to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "yap",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "MAYA",
+        "tone": "amused",
+        "say": "I thought they were from you."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.2,
+        "act": "The camera is close on her face: for the first time it is she who goes red.",
+        "start": "The doorway: the young woman on the left leans on the frame, one foot half out of its unlaced boot; on the right the young man, glasses on the tip of his nose.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 118,
+        "view": [
+         "left",
+         "left"
+        ],
+        "camera": "wide, the camera from left, closer",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": []
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "PARK",
+      "figures": [
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "So on Monday, she answered. She put your sock on. It was right there."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.2,
+        "act": "Monday, under the bench: the camera goes straight in on the thin orange line at the rim of her boot, and stays.",
+        "start": "Low under the bench from the front: on the left the lone orange sock, toes turned in; a hand to the right her two black lace-up boots, crossed at the ankles; at the rim of one boot a thin edge of orange knit shows, no wider than a pencil.",
+        "figures": [
+         "MAYA"
+        ],
+        "place": "PARK",
+        "part": "the two black lace-up boots and the orange sock",
+        "same": 11,
+        "view": [
+         "whole",
+         "right"
+        ],
+        "camera": "wide, the camera from whole to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "pigeons",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "You sit on her step till dark. Now you can't stop talking."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.0,
+        "act": "The camera goes from the two socks up to his talking hands.",
+        "start": "Her doorstep at blue dusk: on the left the two side by side, legs stretched out, their two orange socks next to each other; he in the middle of a word, both arms up as high as they go; she, chin on her knees, looks up past his hands over the roofs to the first star; on the right Biscuit asleep on two striped gloves.",
+        "figures": [
+         "YOU",
+         "MAYA",
+         "BISCUIT"
+        ],
+        "place": "YELLOWDOOR",
+        "view": [
+         "whole",
+         "middle"
+        ],
+        "camera": "wide, the camera from low to middle",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "man_laugh",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "laugh_nose",
+         "shot": 1,
+         "at": 1.87
+        },
+        {
+         "what": "cricket",
+         "shot": 1,
+         "at": 3.53
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "YELLOWDOOR",
+      "figures": [
+       "YOU",
+       "MAYA",
+       "BISCUIT"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "close",
+        "say": "Most of all she wants to know: what's it like, a hundred feet up?"
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.2,
+        "act": "The camera follows her look up over the roofs into the evening.",
+        "start": "Her doorstep at blue dusk: on the left the two side by side, legs stretched out, their two orange socks next to each other; he in the middle of a word, both arms up as high as they go; she, chin on her knees, looks up past his hands over the roofs to the first star; on the right Biscuit asleep on two striped gloves.",
+        "figures": [
+         "YOU",
+         "MAYA",
+         "BISCUIT"
+        ],
+        "place": "YELLOWDOOR",
+        "same": 126,
+        "view": [
+         "middle",
+         "middle"
+        ],
+        "camera": "wide, the camera from middle to top",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "night_street",
+       "music": "bed",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "light_switch",
+         "shot": 1,
+         "at": 0.2
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "BATHROOM",
+      "figures": [
+       "YOU"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Monday. You made no wish last night."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 3.4,
+        "act": "The bathroom again: he is in the mirror, foam on his chin; the camera goes past the clock to the open window and the roofs in it.",
+        "start": "The bathroom in morning light: the young man IS in the round mirror on the left, cheeks blown round, foam on his chin, curls wild; on the right a small clock on the shelf and an open window with roofs in it.",
+        "figures": [
+         "YOU"
+        ],
+        "place": "BATHROOM",
+        "same": 109,
+        "view": [
+         "middle",
+         "right"
+        ],
+        "camera": "wide, the camera from middle to right",
+        "end": "Nobody in it has moved."
+       }
+      ],
+      "sound": {
+       "room": "",
+       "music": "bed",
+       "silence": 0,
+       "hits": [
+        {
+         "what": "brushing",
+         "shot": 1,
+         "at": 0.2
+        },
+        {
+         "what": "tap_drip",
+         "shot": 1,
+         "at": 1.9
+        }
+       ]
+      }
+     },
+     {
+      "feeling": "in love",
+      "place": "HOUSES",
+      "figures": [
+       "YOU",
+       "MAYA"
+      ],
+      "lines": [
+       {
+        "who": "NARRATOR",
+        "tone": "warm",
+        "say": "Maya did."
+       },
+       {
+        "who": "MAYA",
+        "tone": "breaking",
+        "say": "Hello."
+       }
+      ],
+      "shots": [
+       {
+        "seconds": 5.6,
+        "act": "She rises to her full height, finds him, bends down, and says one small word: a gale blows his curls flat back and the toothbrush out of his mouth. He starts to grin. Cut.",
+        "start": "The street in morning sun: in front on the left his open bathroom window, he in it, toothbrush in his mouth; on the right, over all the roofs, the young woman, a hundred feet tall, waist up out of her own house, its red roof on her hair like a hat, hands on her knees, bending down to his window.",
+        "figures": [
+         "YOU",
+         "MAYA"
+        ],
+        "place": "HOUSES",
+        "clip": true,
+        "hero": true,
+        "camera": "wide, from the front, still",
+        "end": "Cut."
+       }
+      ],
+      "sound": {
+       "room": "high_wind",
+       "music": "bed",
+       "silence": 0,
+       "hits": []
+      }
+     }
+    ]
+   }
+  ]
+ }
+}

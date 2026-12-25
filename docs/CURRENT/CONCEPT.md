@@ -1,10 +1,40 @@
-# CONCEPT - Reality Engine: one law of nature is different, and it happens to you
+# CONCEPT - Reality Engine: one impossible power, one warm story, and it happens to you
 
-> Rewritten in batch V2c-a (11 Nov 2026). The owner re-opened the concept on 11 Nov 2026 after watching the first live video (free hand, `02_OWNER_VERBATIM.md`
-> item 17); the decisions are in `BREAKOUT_REDESIGN.md` of the build folder. This page says what the CODE makes today. No real video has been made by this code yet.
+> Rewritten on 24 Dec 2026, when the story road (`STORY_ON`) became what the channel makes. This page says what the CODE makes. The older channel of November is described below, under its own heading:
+> it runs only where `STORY_ON` is FALSE.
 
-Brand: **Reality Engine**. The promise is the owner's own: it happens to YOU - first person, inside the scene, your body. Lane: science and education.
-`tests/test_docs_current.py` checks that every name of the trial below exists in the code (`whatifs/show.py` and the prompts), so this page cannot drift from the show.
+Brand: **Reality Engine**. The promise is the owner's own: it happens to YOU. Lane: short animated what-if stories about the people close to you.
+
+## What a viewer gets (`whatifs/storyshort.py`)
+- **One film, one power, one day.** "What If You Turned Invisible, Except One Sock?" A person wakes up with one impossible thing, wants something from somebody close to him, gets it wrong, and the end is warm.
+- **It must be told on.** Every story passes the excitement test: it shows what a viewer secretly wants or dreads with the people close to him. A story of which one says "so what?" is not told.
+- **Funny first, then felt.** Light for two thirds, then one turn to the heart; the last picture is one nobody expected and leaves the viewer feeling good. Nobody is harmed, nothing is taught.
+- **42 to 49 seconds**, about 2.5 spoken words a second, a new picture every 2 to 3 seconds, the first frame already impossible, the sound of the place from the first moment.
+- **One narrator** speaks to YOU; at most one other person says a line. Few words on the picture: the captions and one small line with the question.
+
+## The look: one hero in all films (`whatifs/data/story/cast/cast.json`, `whatifs/storypics.py`)
+- Warm stylised 3D, never realistic, never a known character. He has black curls, round glasses, a moss-green cardigan, a brown shoe on one foot and an ORANGE SOCK on the other.
+- MAYA, his girlfriend, in a cobalt-blue coat; BISCUIT, his small dog; Mr. GRUBB, his boss; LILY, his little sister. Their sheets are kept and never drawn again; a new person is drawn once and the best of its tries is taken.
+- Every picture and every clip is looked at beside those sheets before it goes in: hands, arms, faces, the same person. A faulty one is made again, and told what to draw instead.
+
+## Where the stories come from
+- `whatifs/data/story/first.json`: thirteen films written by hand, set one and set two, told first and in their order.
+- Then the shelf: stories the writer wrote ahead on the free Claude credit (`STORY_AHEAD_N`), each judged by a second model before it is kept. Then the owner's open ideas, then a story of the day.
+- A film at 20,000 views gets follow-ups for seven days: the same people and promise, a new event. What came back from real viewers is told to the writer in plain words: views, where they left, new subscribers.
+
+## Sound and music (`whatifs/storysound.py`)
+- Real recordings from a free library (`whatifs/data/story/sounds/list.json`, each with its maker and its licence), on the second their cause is seen. A sound the library does not have is left out and said so, never invented.
+- Music comes in once, at the turn, and stays to the end.
+
+## The long film of a set (`whatifs/setplan.py`, `whatifs/setfilm.py`, behind `SET_ON`)
+- Six or seven Shorts hide one question: "In every film you wear one orange sock. Where is the other one?" The long film of eight to nine minutes, wide, answers it, and shows the Shorts' moments from the other side.
+- The first four long films are tries. After them a set gets its long film only when one of its first Shorts passed 1,500 views at 48 hours. At most `SET_FILMS_MONTH` a calendar month.
+
+## Before anything is public
+- The pipeline is the check, not the owner's tap: a stranger must understand the first picture, the film judge (`whatifs/filmjudge.py`) looks at the finished film, the file is measured. A pass is posted at the next good hour; a fail is held or made again, never posted.
+- Money: every buy asks the month's own door first (`whatifs/org/finance.py`, `whatifs/governor.py`), and films are spread evenly over the month.
+
+# The channel before 24 Dec 2026 (runs only where `STORY_ON` is FALSE)
 
 ## The product is a feeling
 - It happens to YOU: first person, inside the scene, my body. People must relate and feel.

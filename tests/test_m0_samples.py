@@ -42,7 +42,7 @@ def test_an_unknown_special_kind_is_refused_before_any_import(tmp_path, args, pa
 def test_every_kind_the_code_dispatches_is_known():
     """Every kind a caller hands special.yml, a workflow line names, or the Remake button (specials._await_review) can carry is one cli makes."""
     from whatifs import cli
-    assert cli.SPECIAL_KINDS == ("cast_intro", "special", "casefiles", "compilation", "short", "judge")          # judge: PR 0 (whatifs/judgejob.py)
+    assert cli.SPECIAL_KINDS == ("cast_intro", "special", "casefiles", "compilation", "short", "judge", "set")          # judge: PR 0 (whatifs/judgejob.py); set: the sets (whatifs/setfilm.py)
     assert cli._special_kind(["whatifs.cli", "special"]) == "special" and cli._special_kind(["whatifs.cli", "special", "--kind"]) == ""
     assert cli._special_kind(["whatifs.cli", "special", "--kind", "short", "--force"]) == "short"
     code = {os.path.relpath(f, ROOT).replace(os.sep, "/"): open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(ROOT, "whatifs", "**", "*.py"), recursive=True)}

@@ -612,12 +612,20 @@ def _fake_story():
     import os
     with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story", "fake.json"), encoding="ascii") as f: return json.dumps(json.load(f)["story"])
 
+def _fake_join(prompt):
+    """Job 61: the joined film's words, as a writer would hand them in, for as many stories as the prompt tells."""
+    n = max(2, prompt.count("STORY ") - prompt.count("THE STORIES"))
+    return json.dumps({"title": "Which of these twelve days would you keep?", "opening": "Twelve ordinary days, and on each of them one small thing goes very strange for you.",
+                       "links": [f"That was story {i}. Hold on to that feeling, because story {i + 1} starts somewhere else." for i in range(1, n)],
+                       "ending": "Twelve days, twelve strange things, and you got through every one of them in the end.", "thumb": {"story": 1, "words": "TWELVE DAYS"}})
+
 def fake_reply(key, prompt):
     r = random.Random(len(prompt))
     if key == "cite_again":                                          # v12 B7c: the offline department quotes its own final answer, as a compliant model would
         from whatifs.org import cite as CITE
         return json.dumps({"answer": prompt.split(CITE.MARK, 1)[-1][:4000]})
     if key == "story_writer": return _fake_story()
+    if key == "join_writer": return _fake_join(prompt)
     if key == "story_director": return json.dumps({"movement": "offline", "beats": json.loads(re.search(r"^THE STORY:\n(\{.*\})$", prompt, re.M).group(1))["beats"]})      # the film as it was written
     if key == "story_retell": return "A young man lies to his grandmother on the telephone. Her tea turns green with each lie. She is angry. He comes home and tells her the truth. I did not understand why there were two cups."
     if key == "story_second": return json.dumps({"lines": [{"n": 3, "say": "You say it."}]})

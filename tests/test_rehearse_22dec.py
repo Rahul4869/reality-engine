@@ -125,10 +125,10 @@ def test_not_paused_or_another_kind_is_refused_in_plain_words_and_nothing_is_pai
     from whatifs import judgejob as JJ, specials as SP, spinoff as SPO
     for mod, name in ((SH, "run"), (SP, "run"), (SPO, "run"), (SPO, "compile_month"), (JJ, "here")): monkeypatch.setattr(mod, name, lambda *a, _n=name, **k: pytest.fail(f"{_n} was started"))
     setting("PAUSED", "FALSE")
-    for kind in ("short", "special", "cast_intro", "casefiles", "compilation", "judge"):
+    for kind in ("short", "special", "cast_intro", "casefiles", "compilation", "judge", "set"):
         assert _cli(monkeypatch, capsys, "special", "--kind", kind, "--rehearse").startswith("refused: "), kind
     setting("PAUSED", "TRUE")
-    for kind in ("special", "cast_intro", "casefiles", "compilation", "judge"):
+    for kind in ("special", "cast_intro", "casefiles", "compilation", "judge", "set"):
         assert _cli(monkeypatch, capsys, "special", "--kind", kind, "--rehearse").startswith("refused: "), kind
     monkeypatch.setattr(MG, "paused", lambda: (_ for _ in ()).throw(RuntimeError("the Sheet did not answer")))      # the pause was not READ: no trial
     with pytest.raises(RuntimeError): _cli(monkeypatch, capsys, "special", "--kind", "short", "--rehearse")

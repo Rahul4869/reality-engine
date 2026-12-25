@@ -33,7 +33,8 @@ def open_films():
     """The waiting Shorts a look can still settle: the judge of their form is ready, their stills answer is read, a paid try and a start are left."""
     from whatifs import publicdoor as DOOR, filmjudge as FJ
     form = {str(r.get("id") or ""): str(r.get("format") or "") for r in store().rows("Specials")}
-    return [fid for fid, kind, _p in DOOR.waiting() if kind == "short" and DOOR.judge_ready(form.get(fid, ""))[0] and DOOR.stills_answer(fid)[0] != "void"
+    from whatifs import setjudge as SJ
+    return [fid for fid, kind, _p in DOOR.waiting() if (SJ.ready()[0] if kind == SJ.KIND else kind == "short" and DOOR.judge_ready(form.get(fid, ""))[0] and DOOR.stills_answer(fid)[0] != "void")
             and FJ.tries_of(fid) < FJ.LIVE_TRIES and _asked(fid)[0] < STARTS]
 
 
@@ -69,7 +70,7 @@ def start(now=None):
     from whatifs import smallproof as SMP
     proof = SMP.due(now)                                                  # row 25: a judge's model was retired - the same job proves the new one first
     if not due and not proof: return False
-    for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH"):
+    for cell in ("SHORTS_LAST_DISPATCH", "CASEFILES_LAST_DISPATCH", "COMPILATION_LAST_DISPATCH", "SET_LAST_DISPATCH"):
         t = parse_iso(S(cell))
         if t and now - t < dt.timedelta(minutes=JUST_SENT_MIN): return False
     runs = (MG._gh("/actions/workflows/special.yml/runs?per_page=20") or {}).get("workflow_runs") or []
