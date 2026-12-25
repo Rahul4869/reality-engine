@@ -265,3 +265,14 @@ def test_a_piece_that_is_kept_is_not_priced_again(one, voices):
     for b in fs["beats"]:
         if [l["say"] for l in b["lines"]] == voices[0]: n = sum(len(EL.say(u)) + 1 for u, _s in SV._units(dict(fs, beats=[b])))
     assert n and SF.extra(p)["letters"] - SF.extra(p, have)["letters"] == n
+
+def _purse(inr): core.store().append("Cost_Log", [{"ts": core.iso(core.now_utc()), "episode_id": "", "item": "gemini_pro", "provider": "google", "units": "1", "inr": inr, "role": "drift"}])
+
+def test_the_purse_for_research_never_holds_a_film(one, setting):
+    """25 Dec 2026, December's own rows: research had used Rs 1082 of its Rs 1170, and a film of Rs 946 was refused in a month with Rs 12058 left. A film is no research; the guard and the Shorts' money still hold it."""
+    setting("GROWTH_ALLOWANCE_INR", "1170"); setting("LONG_ALONE", "the-photo 976"); _purse(1082); core.refresh_spend()
+    assert not G.extras_allowed(200, kind="extra")[0] and G.extras_allowed(200, kind="film") == (True, "ok"); r = SF.run(NOW); assert r["ok"], r
+
+def test_past_the_purse_a_film_still_leaves_the_shorts_their_money_and_stops_at_the_guard(one):
+    room = G.production_room_inr(); ok, why = G.extras_allowed(room + 1, kind="film"); assert not ok and "protect production" in why
+    _purse(G.cap_inr() * core.S("BUDGET_GUARD_PCT", float) / 100.0); core.refresh_spend(); ok, why = G.extras_allowed(200, kind="film"); assert not ok and "guard" in why
