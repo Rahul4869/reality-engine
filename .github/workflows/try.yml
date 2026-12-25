@@ -1,0 +1,35 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_b_years2_24dec.py tests/test_closed_24dec.py tests/test_cutout_24dec.py tests/test_finish_25dec.py tests/test_hunt_outside_25dec.py tests/test_join6_rewrite_slot.py tests/test_livesim.py tests/test_long_l5.py tests/test_nolostday_24dec.py tests/test_ownhand_24dec.py tests/test_patch2_shipped_s1.py tests/test_patch2_whole.py tests/test_remix_24dec.py tests/test_rules_24dec.py tests/test_size_24dec.py tests/test_stage1_five.py tests/test_stage1_onemaker.py tests/test_stage1_trial.py tests/test_steady_24dec.py tests/test_storylayer_24dec.py tests/test_twice_roads_24dec.py tests/test_v12_b10.py tests/test_v12_drawn.py tests/test_v12_exec.py tests/test_v12_floor_report.py tests/test_v12_launch.py tests/test_v12_motion.py tests/test_v12_seat.py tests/test_v12_v4c_4_prod.py tests/test_v91_paidcalls.py"
+          - "tests/test_af_L2.py tests/test_brought_24dec.py tests/test_codex1_24dec.py tests/test_director_24dec.py tests/test_firsttry_24dec.py tests/test_hunt_outside_b_25dec.py tests/test_join_11dec.py tests/test_long_l1.py tests/test_looks_24dec.py tests/test_oldlight_24dec.py tests/test_paid_24dec.py tests/test_patch2_shipped_s3.py tests/test_pr68_mends_24dec.py tests/test_row22_24dec.py tests/test_rulings2_24dec.py tests/test_stage1_cast.py tests/test_stage1_frame0.py tests/test_stage1_outages.py tests/test_stage1b.py tests/test_story_pics.py tests/test_storyproof_24dec.py tests/test_ugly_24dec.py tests/test_v12_cadence.py tests/test_v12_drawn_b.py tests/test_v12_floor.py tests/test_v12_formats.py tests/test_v12_layman.py tests/test_v12_opening_e2e.py tests/test_v12_strategy.py tests/test_v82.py tests/test_view_24dec.py"
+          - "tests/test_ai_answer_24dec.py tests/test_checker_24dec.py tests/test_covers_24dec.py tests/test_docs_current.py tests/test_hands_24dec.py tests/test_integration.py tests/test_judge_24dec.py tests/test_long_l2.py tests/test_lostpaid_24dec.py tests/test_orders_out_24dec.py tests/test_partb_d_paid_again.py tests/test_patch2_shipped_s4.py tests/test_price_24dec.py tests/test_row5b_24dec.py tests/test_settwo_24dec.py tests/test_stage1_fields.py tests/test_stage1_lines7.py tests/test_stage1_reverse.py tests/test_standins_24dec.py tests/test_story_run.py tests/test_tail_24dec.py tests/test_v10_24dec.py tests/test_v12_cutdowns.py tests/test_v12_drawn_film.py tests/test_v12_floor_his_word.py tests/test_v12_inside.py tests/test_v12_look.py tests/test_v12_org.py tests/test_v12_u1fix_177.py tests/test_v91_e2e.py tests/test_weather_24dec.py"
+          - "tests/test_alarms_24dec.py tests/test_clipend_24dec.py tests/test_cut_24dec.py tests/test_draw_24dec.py tests/test_hunt_money_24dec.py tests/test_job63_repairs.py tests/test_layers_there_24dec.py tests/test_long_l3.py tests/test_mendonce_24dec.py tests/test_ownfilm_24dec.py tests/test_patch1_publish.py tests/test_patch2_shipped_s5.py tests/test_read69_24dec.py tests/test_row8_24dec.py tests/test_shoes_24dec.py tests/test_stage1_first.py tests/test_stage1_onebad.py tests/test_stage1_shots.py tests/test_steady2_24dec.py tests/test_story_voice.py tests/test_trybook_24dec.py tests/test_v12_afb_bowner.py tests/test_v12_desk9_11.py tests/test_v12_drawn_film_b.py tests/test_v12_floor_holds.py tests/test_v12_ladder.py tests/test_v12_money.py tests/test_v12_owner.py tests/test_v12_u1fix_218.py tests/test_v91_flaky_root.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc
