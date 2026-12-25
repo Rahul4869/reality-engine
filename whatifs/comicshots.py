@@ -277,7 +277,7 @@ class Stage:
         spr = self.thing_sprite(str(th.get("what") or ""), r["light"])
         if label: spr = self.labelled(spr, label)
         x, y = at or (float(th["at"][0]) * W, float(th["at"][1]) * H); st = self.motion(th.get("motion") or "still", tau, dur)
-        if st.get("flip"): spr = self.memo(("flipped", id(spr)), lambda: np.ascontiguousarray(spr[:, ::-1]))
+        if st.get("flip"): spr = self.memo(("other", id(spr)), lambda: _other(spr))      # what it becomes: the same shape in another colour
         h, w = spr.shape[:2]; z = size * st["z"]
         if st["a"] > 0.01: _lay(dst, spr if st["a"] >= 0.999 else _faded(spr, st["a"]), _then(C, _aff(z=z, ang=st["ang"], sx=st["sx"], sy=st["sy"], at=(w / 2, h / 2), to=(x + st["dx"] * W, y + st["dy"] * H))))
         for dx, dy, q, ang, a in st.get("bits") or []:
@@ -302,7 +302,7 @@ class Stage:
         self.back(r, _then(C, _aff(z=1.9, at=(W / 2, H * 0.45), to=(W / 2, H / 2))), dst); self.vignette(dst)
         who = r.get("who") or []
         if not who: return
-        p = who[0]; spr, (ax, ay), live = self.figure(r, k, 0, p, tq, tauq, dur); h = spr.shape[0]; z = 1.15 * H / (0.42 * h)
+        p = who[0]; spr, (ax, ay), live = self.figure(r, k, 0, p, tq, tauq, dur); h = spr.shape[0]; z = 0.8 * H / (0.42 * h)
         x = min(0.68, max(0.32, float(p["at"][0]))) * W
         _lay(dst, spr, _then(C, _aff(z=z, sy=live, sx=2.0 - live, at=(ax, 0.2 * h), to=(x, 0.52 * H))))
 
@@ -436,7 +436,8 @@ class Stage:
         k = max(0, bisect.bisect_right(self.starts, n) - 1); a, b = self.sp[k]; r = self.rows[k]; dur = (b - a) / self.fps; tau = (n - a) / self.fps
         nq = math.floor(n * FIG_FPS / self.fps); tq = nq / FIG_FPS; tauq = max(0.0, tq - a / self.fps)
         dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur)
-        getattr(self, "k_" + r["kind"])(dst, C, r, k, tq, tauq, tau, dur)
+        {"pair": self.k_pair, "face": self.k_face, "hand": self.k_hand, "crowd": self.k_crowd, "walk": self.k_walk, "map": self.k_map, "count": self.k_count, "split": self.k_split,
+         "word": self.k_word, "sign": self.k_sign, "thought": self.k_thought}[r["kind"]](dst, C, r, k, tq, tauq, tau, dur)
         if r["kind"] not in ("word", "sign", "count"): self.words(dst, r, tau)
         self.border(dst, nq)
         return dst
@@ -617,6 +618,10 @@ def _lay3(dst, spr, x, y):
     s = spr[y0 - y:y1 - y, x0 - x:x1 - x]; a = s[:, :, 3:].astype(np.float32) / 255; d = dst[y0:y1, x0:x1]
     d[:, :, :3] = (d[:, :, :3] * (1 - a) + s[:, :, :3] * a + 0.5).astype(np.uint8); d[:, :, 3] = np.maximum(d[:, :, 3], s[:, :, 3])
 
+def _other(spr):
+    import cv2
+    out = spr.copy(); hsv = cv2.cvtColor(np.ascontiguousarray(out[:, :, :3]), cv2.COLOR_BGR2HSV); hsv[:, :, 0] = (hsv[:, :, 0].astype(np.int16) + 70) % 180; out[:, :, :3] = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR); return out
+
 def _faded(spr, a):
     out = spr.copy(); out[:, :, 3] = (out[:, :, 3] * max(0.0, min(1.0, a))).astype(np.uint8); return out
 
@@ -678,3 +683,186 @@ def _map(seed, light):
     for p in (a, b): cv2.circle(im, (int(p[0]), int(p[1])), 18, (40, 40, 40), -1, cv2.LINE_AA)
     if light != "day": im = np.clip(im * np.float32(TINT[light]), 0, 255).astype(np.uint8)
     return im, path
+
+
+# ------------------------------------------------------------------ the proof and the time: a made-up film of a man and a kettle
+POSE_NAMES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch")
+FACE_NAMES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+_LIMBS = {"stand": (12, 12, 6, 6), "walk1": (35, -25, 25, -20), "walk2": (-25, 35, -20, 25), "run": (75, -60, 45, -40), "sit": (25, 25, 85, 80), "point": (95, 12, 6, 6), "reach": (140, 15, 8, 6),
+          "grab": (115, 105, 8, 8), "lift": (170, 170, 15, 15), "throw": (165, -45, 20, -15), "fall": (110, 100, 35, 30), "jump": (150, 150, 30, 30), "hug": (85, 80, 6, 6), "crouch": (40, 40, 65, 60)}      # right arm, left arm, right leg, left leg: degrees out from hanging straight down, of the demo's plain figures
+
+def demo_library(folder, people=(("hero", (60, 70, 210)), ("dog", (60, 100, 140)), ("man", (170, 120, 60)), ("girl", (150, 60, 170)))):
+    """A library folder after the interface, drawn by code: plain coloured whole-body figures with a blank round head, and square faces. For the demo and the time: the real folder holds no art."""
+    import json, os, cv2
+    os.makedirs(folder, exist_ok=True); pieces, faces = [], []
+    for name, col in people:
+        for pose in POSE_NAMES:
+            h, w = 900, 600; a = np.zeros((h, w, 4), np.uint8); c = (*col, 255); ink = (25, 25, 25, 255); hx, hy, r = w // 2, 150, 95; sh, hip = (w // 2, 290), (w // 2, 560)
+            ar, al, lr, ll = _LIMBS[pose]; L = 0.7 if pose == "crouch" else 1.0
+            end = lambda o, ang, side, n: (int(o[0] + side * n * math.sin(math.radians(ang))), int(o[1] + n * math.cos(math.radians(ang))))
+            for lw, cc in ((40, ink), (28, c)):
+                for o, ang, side, n in ((hip, lr, 1, 320 * L), (hip, ll, -1, 320 * L), (sh, ar, 1, 230), (sh, al, -1, 230)): cv2.line(a, (o[0] + side * 40, o[1]), end((o[0] + side * 40, o[1]), ang, side, n), cc, lw, cv2.LINE_AA)
+                cv2.rectangle(a, (sh[0] - 70, sh[1] - 40), (hip[0] + 70, hip[1]), cc, -1 if cc is c else 12)
+            cv2.circle(a, (hx, hy), r + 6, ink, -1, cv2.LINE_AA); cv2.circle(a, (hx, hy), r, (225, 235, 250, 255), -1, cv2.LINE_AA)
+            ys, xs = np.nonzero(a[:, :, 3]); a = a[max(0, ys.min() - 4):ys.max() + 4, max(0, xs.min() - 4):xs.max() + 4]; oy, ox = max(0, ys.min() - 4), max(0, xs.min() - 4); hh, ww = a.shape[:2]
+            f = f"{name}_{pose}.png"; cv2.imwrite(os.path.join(folder, f), a)
+            pieces.append({"person": name, "pose": pose, "file": f, "head": [round((hx - ox) / ww, 4), round((hy - oy) / hh, 4), round(r / hh, 4)], "hands": [[0.1, 0.5], [0.9, 0.5]], "feet": [0.5, 1.0], "facing": "front"})
+    for face in FACE_NAMES:
+        for mo in ("shut", "half", "open"):
+            s = 200; a = np.zeros((s, s, 4), np.uint8); ink = (25, 25, 25, 255)
+            if face == "blink": [cv2.line(a, (x - 18, 80), (x + 18, 80), ink, 6, cv2.LINE_AA) for x in (70, 130)]
+            else:
+                big = 16 if face in ("surprised", "scared") else 11
+                for x in (70, 130): cv2.circle(a, (x, 80), big, ink, -1, cv2.LINE_AA)
+                if face in ("angry", "sly", "sad"): t = {"angry": 10, "sly": -6, "sad": -10}[face]; cv2.line(a, (50, 55 - t), (90, 55 + t), ink, 6); cv2.line(a, (110, 55 + t), (150, 55 - t), ink, 6)
+            curve = {"happy": 1, "laugh": 1, "sly": 1, "sad": -1, "angry": -1, "scared": -1}.get(face, 0); op = {"shut": 0, "half": 14, "open": 30}[mo]
+            if op: cv2.ellipse(a, (100, 140), (28, op), 0, 0, 360, (40, 30, 140, 255), -1, cv2.LINE_AA); cv2.ellipse(a, (100, 140), (28, op), 0, 0, 360, ink, 5, cv2.LINE_AA)
+            else: cv2.ellipse(a, (100, 135 - 10 * curve), (30, 14), 0, 20 if curve >= 0 else 200, 160 if curve >= 0 else 340, ink, 6, cv2.LINE_AA) if curve else cv2.line(a, (75, 138), (125, 138), ink, 6)
+            f = f"face_{face}_{mo}.png"; cv2.imwrite(os.path.join(folder, f), a); faces.append({"face": face, "mouth": mo, "file": f})
+    with open(os.path.join(folder, "library.json"), "w", encoding="utf-8", newline="\n") as fh: json.dump({"pieces": pieces, "faces": faces}, fh, indent=1)
+    return folder
+
+def standin_fig():
+    """A stand-in for whatifs.comicfig (Job 69) after the interface, used by the demo and the time only when that module is not there: it composes a library's pieces and faces, nothing more."""
+    import json, os, types
+    m = types.SimpleNamespace(MISSING=[]); lib_ = {}
+    def load(lib):
+        if lib not in lib_:
+            with open(os.path.join(lib, "library.json"), encoding="utf-8") as f: lib_[lib] = json.load(f)
+        return lib_[lib]
+    @functools.lru_cache(maxsize=512)
+    def draw(person, pose, face, mouth, scale, flip=False, lib=None):
+        import cv2
+        d = load(lib); ps = [p for p in d["pieces"] if p["person"] == person] or [p for p in d["pieces"] if p["person"] == d["pieces"][0]["person"]]
+        p = next((q for q in ps if q["pose"] == pose), None)
+        if p is None: p = next((q for q in ps if q["pose"] == "stand"), ps[0]); m.MISSING.append(f"{person} {pose}: drawn as {p['pose']}")
+        fc = next((q for q in d["faces"] if q["face"] == face and q["mouth"] == mouth), None) or next((q for q in d["faces"] if q["face"] == "calm" and q["mouth"] == mouth), d["faces"][0])
+        a = cv2.imread(os.path.join(lib, p["file"]), cv2.IMREAD_UNCHANGED); h, w = a.shape[:2]; x, y, r = p["head"]; fi = cv2.imread(os.path.join(lib, fc["file"]), cv2.IMREAD_UNCHANGED)
+        s = max(2, int(2 * r * h)); fi = cv2.resize(fi, (s, s), interpolation=cv2.INTER_AREA); _lay3(a, fi, int(x * w - s / 2), int(y * h - s / 2))
+        k = PIECE_PX * scale / h; a = cv2.resize(a, (max(1, round(w * k)), max(1, round(h * k))), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR)
+        a = a[:, :, [2, 1, 0, 3]]; fx = p["feet"][0]
+        if flip: a = a[:, ::-1]; fx = 1 - fx
+        a = np.ascontiguousarray(a); return a, (int(fx * (a.shape[1] - 1)), a.shape[0] - 1)
+    def people(lib):
+        d = load(lib); out = {}
+        for p in d["pieces"]: out.setdefault(p["person"], []).append(p["pose"])
+        return {"poses": out, "faces": sorted({f["face"] for f in d["faces"]})}
+    def move(kind, t, dur):
+        u = max(0.0, min(1.0, t / max(1e-6, dur))); o = {"dx": 0.0, "dy": 0.0, "angle": 0.0, "lean": 0.0, "squash": 1.0}
+        if kind == "walk": o["dx"] = 0.45 * u
+        elif kind == "run": o["dx"] = 1.1 * u; o["lean"] = 10.0
+        elif kind == "jump": v = min(1.0, max(0.0, (u - 0.15) / 0.7)); o["dy"] = -0.35 * math.sin(math.pi * v); o["squash"] = 0.85 if u < 0.15 or 0.85 < u < 0.92 else 1.0
+        elif kind == "fall": o["angle"] = 85.0 * _eo(min(1.0, t / 0.4)); o["dy"] = 0.05 * _eo(min(1.0, t / 0.4))
+        elif kind == "laugh": o["lean"] = 7.0 * math.sin(2 * math.pi * 3 * t); o["dy"] = -0.01 * abs(math.sin(2 * math.pi * 3 * t))
+        elif kind in ("throw", "grab"): o["lean"] = 12.0 * math.sin(math.pi * u)
+        elif kind == "lift": o["squash"] = 1.0 - 0.12 * math.sin(math.pi * min(1.0, 2 * u))
+        elif kind == "hide": o["dx"] = -0.3 * _eo(min(1.0, t / 0.5)); o["squash"] = 0.9
+        elif kind == "hug": o["dx"] = 0.12 * _eo(min(1.0, t / 0.4)); o["lean"] = 6.0
+        elif kind == "point": o["lean"] = 4.0 * _eo(min(1.0, t / 0.3))
+        return o
+    def alive(t, seed): return {"breath": 1.0 + 0.015 * math.sin(2 * math.pi * t / 3.2 + seed), "blink": (t + 0.53 * seed) % 3.9 < 0.13}
+    def crowd(n, seed, lib):
+        rng = np.random.default_rng(seed); names = sorted(people(lib)["poses"]); out = []
+        for k in range(n): out.append(draw(names[int(rng.integers(len(names)))], ("stand", "point", "walk1", "jump")[int(rng.integers(4))], ("happy", "surprised", "calm", "laugh")[int(rng.integers(4))], "shut", 0.6, bool(rng.integers(2)), lib))
+        return out
+    m.draw, m.people, m.move, m.alive, m.crowd = draw, people, move, alive, crowd; return m
+
+_DEMO = [      # line, word, kind, place, crop, light, move, camera, thing (what, motion) or None, words, sound
+    (0, 0, "pair", "kitchen", "whole", "day", "walk", "snap", ("kettle", "comes"), "a man and a kettle", ""),
+    (1, 2, "face", "kitchen", "middle", "day", "laugh", "drift", None, "", ""),
+    (2, 0, "hand", "kitchen", "right", "day", "grab", "jolt", ("kettle", "hops"), "", ""),
+    (4, 0, "walk", "street", "whole", "day", "run", "follow", ("bin", "goes"), "", ""),
+    (5, 1, "map", "street", "left", "day", "point", "whip", ("shop", "drops"), "", ""),
+    (6, 0, "count", "street", "middle", "day", "lift", "pull", ("300 cups", "still"), "", ""),
+    (8, 0, "crowd", "park", "whole", "day", "jump", "snap", ("ball", "flies"), "", ""),
+    (9, 0, "split", "park", "left", "dusk", "turn", "drift", ("kettle", "shakes"), "", ""),
+    (10, 0, "word", "park", "right", "dusk", "throw", "jolt", ("kettle", "leans"), "", ""),
+    (12, 0, "sign", "kitchen", "whole", "night", "shiver", "whip", ("phone", "nods"), "", ""),
+    (13, 0, "thought", "kitchen", "middle", "night", "freeze", "drift", ("kettle", "becomes"), "", ""),
+    (14, 0, "pair", "street", "right", "dusk", "hug", "pull", ("bubble", "blows"), "", "plop"),
+    (15, 0, "face", "street", "middle", "night", "fall", "jolt", ("cup", "still"), "", ""),
+    (16, 0, "walk", "park", "whole", "night", "hide", "follow", ("leaf", "bursts"), "", ""),
+    (17, 0, "crowd", "park", "left", "night", "walk", "drift", ("cup", "drains"), "", ""),
+    (19, 0, "pair", "kitchen", "left", "day", "laugh", "snap", ("kettle", "covers"), "", ""),
+]
+_TALK = "the man fills the kettle and waits the kettle does not boil he looks at it it looks back he walks to the shop for a new one the shop is shut".split()
+
+def demo_set(seconds=40.0):
+    """(rows, clock) of a made-up film of `seconds` (a man and a kettle): every kind, every move, every camera word, every motion; 2 s lines of 5 words, the hero says every second line."""
+    n = int(round(seconds / 2)); words, lines = [], []
+    for i in range(n):
+        lines.append({"first": len(words), "last": len(words) + 4, "who": "hero" if i % 2 else ""})
+        for j in range(5): t = 0.4 * len(words); words.append({"w": _TALK[len(words) % len(_TALK)], "t0": round(t, 3), "t1": round(t + 0.33, 3)})
+    rows = []
+    for lap in range(0, n, 20):
+        for ln, wd, kind, place, crop, light, mv, cam, th, txt, snd in _DEMO:
+            if ln + lap >= n: break
+            who = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.36, 0.93], "scale": 0.95}]
+            if kind in ("pair", "split", "thought", "crowd"): who.append({"person": "dog" if kind != "split" else "man", "pose": "stand", "face": "happy", "at": [0.74, 0.95], "scale": 0.7, "flip": True})
+            rows.append({"line": ln + lap, "word": wd, "kind": kind, "place": place, "crop": crop, "light": light, "who": who, "move": mv, "camera": cam,
+                         "thing": {"what": th[0], "at": [0.62, 0.62], "motion": th[1]} if th else None, "words": txt if not lap else "", "sound": snd})
+    return rows, {"words": words, "lines": lines}
+
+def demo_places(folder):
+    """Three places drawn by code: a kitchen, a street, a park."""
+    import os, cv2
+    os.makedirs(folder, exist_ok=True); out = {}
+    def grad(top, bot):
+        im = np.empty((1080, 1920, 3), np.uint8); v = np.linspace(0, 1, 1080)[:, None, None]; im[:] = (np.float32(top) * (1 - v) + np.float32(bot) * v).astype(np.uint8); return im
+    k = grad((215, 225, 235), (150, 175, 200)); cv2.rectangle(k, (0, 760), (1920, 1080), (90, 120, 160), -1); cv2.rectangle(k, (1150, 420), (1800, 760), (120, 150, 190), -1); cv2.rectangle(k, (200, 160), (620, 500), (240, 220, 160), -1); cv2.rectangle(k, (200, 160), (620, 500), (60, 60, 60), 10)
+    for x in range(1180, 1800, 160): cv2.rectangle(k, (x, 450), (x + 130, 740), (60, 80, 110), 6)
+    s = grad((235, 200, 150), (230, 225, 215)); cv2.rectangle(s, (0, 820), (1920, 1080), (90, 90, 95), -1)
+    for i, x in enumerate(range(0, 1920, 330)): cv2.rectangle(s, (x + 20, 260 + 60 * (i % 3)), (x + 300, 820), ((120, 140, 190), (170, 150, 120), (110, 160, 150))[i % 3], -1); [cv2.rectangle(s, (x + 50 + 80 * c, 320 + 60 * (i % 3) + 110 * rr), (x + 100 + 80 * c, 390 + 60 * (i % 3) + 110 * rr), (230, 240, 250), -1) for c in range(3) for rr in range(3)]
+    for x in range(0, 1920, 200): cv2.rectangle(s, (x, 940), (x + 110, 960), (240, 240, 240), -1)
+    p = grad((240, 210, 160), (200, 230, 200)); cv2.ellipse(p, (960, 1300), (1600, 600), 0, 0, 360, (80, 170, 100), -1); cv2.circle(p, (1600, 200), 90, (120, 230, 255), -1)
+    for x in (200, 700, 1300): cv2.rectangle(p, (x, 450), (x + 40, 760), (40, 70, 110), -1); cv2.circle(p, (x + 20, 420), 140, (50, 140, 70), -1)
+    for name, im in (("kitchen", k), ("street", s), ("park", p)): f = os.path.join(folder, f"{name}.png"); cv2.imwrite(f, im); out[name] = f
+    return out
+
+def _with_fig():
+    """whatifs.comicfig when it is there; else the stand-in, said so."""
+    import sys
+    try: _fig(); return ""
+    except ImportError: sys.modules["whatifs.comicfig"] = standin_fig(); return "whatifs.comicfig is not on this branch: the stand-in figures drew it"
+
+STILLS = (0, 1, 2, 4, 6, 8, 10, 13)      # the rows whose middle frame the demo keeps as a still
+
+def demo(out, stills=None, procs=None):
+    """The made-up 40 s film with all 11 kinds and all 14 moves; check() of its rows must be empty. Prints what it did; returns the path."""
+    import os, tempfile, time, cv2
+    said = _with_fig(); work = tempfile.mkdtemp(prefix="comicdemo_"); lib = demo_library(os.path.join(work, "lib")); pl = demo_places(os.path.join(work, "places")); rows, clock = demo_set()
+    bad = check(rows, clock)
+    if bad: raise SystemExit("check: " + "; ".join(bad))
+    print("check: no fault"); notes = []; t = time.time(); film(rows, pl, clock, out, lib, procs=procs, notes=notes)
+    print(f"made {out}: {end(clock):.2f} s, {len(rows)} shots in {len(scenes(rows))} scenes, {time.time() - t:.1f} s on {os.cpu_count()} processors" + (f"; {said}" if said else ""))
+    for x in notes: print("noted:", x)
+    if stills:
+        os.makedirs(stills, exist_ok=True); st = Stage(rows, pl, clock, lib, 30); sp = spans(rows, clock, 30)
+        for k in STILLS:
+            a, b = sp[k]; im = cv2.resize(st.frame((a + b) // 2), (480, 270), interpolation=cv2.INTER_AREA); cv2.imwrite(os.path.join(stills, f"still_{k:02d}_{rows[k]['kind']}.png"), im, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+        print(f"8 stills in {stills}")
+    return out
+
+def timing(seconds=60.0):
+    """A made-up film of `seconds` at 1920x1080 drawn on ONE processor (this process and its ffmpeg pinned to it): prints seconds a frame, drawn and coded, and drawn alone."""
+    import os, platform, tempfile, time
+    said = _with_fig()
+    try: os.sched_setaffinity(0, {sorted(os.sched_getaffinity(0))[0]})
+    except (AttributeError, OSError): print("this machine cannot pin a process to one processor: measured on all")
+    work = tempfile.mkdtemp(prefix="comictime_"); lib = demo_library(os.path.join(work, "lib")); pl = demo_places(os.path.join(work, "places")); rows, clock = demo_set(seconds)
+    n = round(end(clock) * 30); t = time.time(); film(rows, pl, clock, os.path.join(work, "t.mp4"), lib, procs=1); whole = (time.time() - t) / n
+    st = Stage(rows, pl, clock, lib, 30); t = time.time()
+    for i in range(0, n, 3): st.frame(i)
+    drawn_ = (time.time() - t) / len(range(0, n, 3))
+    print(f"{W}x{H}, {end(clock):.1f} s = {n} frames, {platform.processor() or platform.machine()}, {os.cpu_count()} processors on the machine" + (f"; {said}" if said else ""))
+    print(f"seconds a frame on one processor: {whole:.3f} (drawn and coded), {drawn_:.3f} (drawn alone)")
+    print(f"a film of 11 minutes: {19800 * whole / 60:.0f} min on one processor, about {19800 * whole / 60 / PROCS:.0f} min with {PROCS} scenes at a time on {PROCS} processors")
+    return whole, drawn_
+
+
+if __name__ == "__main__":
+    import sys
+    a = sys.argv[1:]
+    if a[:1] == ["demo"] and len(a) >= 2: demo(a[1], a[2] if len(a) > 2 else None)
+    elif a[:1] == ["time"]: timing(float(a[a.index("--seconds") + 1]) if "--seconds" in a else 60.0)
+    else: raise SystemExit("python -m whatifs.comicshots demo OUT.mp4 [STILLS_DIR] | time [--seconds N]")

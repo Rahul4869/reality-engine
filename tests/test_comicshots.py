@@ -359,3 +359,41 @@ def test_four_scenes_at_a_time(fig, tmp_path, monkeypatch):
     for i, r in enumerate(rs): r["place"] = "abcde"[(i // 3) % 5]
     CS.film(rs, places(tmp_path, "abcde"), c, str(tmp_path / "f.mp4"), str(tmp_path))
     assert got["n"] == 4 and CS.PROCS == 4
+
+
+# ------------------------------------------------------------------ part 6: the proof and the time
+def test_the_demo_rows_hold_everything_and_pass_the_check():
+    rs, c = CS.demo_set(); assert CS.check(rs, c) == []
+    assert {r["kind"] for r in rs} == set(K) and {r["move"] for r in rs} == set(MV) and {r["camera"] for r in rs} == set(CAM)
+    assert {(r["thing"] or {}).get("motion") for r in rs} >= set(MO) and 39 <= CS.end(c) <= 41
+
+def test_a_demo_library_follows_the_interface(tmp_path):
+    lib = CS.demo_library(str(tmp_path / "lib")); d = json.load(open(os.path.join(lib, "library.json")))
+    poses = {p["pose"] for p in d["pieces"] if p["person"] == "hero"}; assert poses == set(CS.POSE_NAMES)
+    assert {(f["face"], f["mouth"]) for f in d["faces"]} == {(f, m) for f in CS.FACE_NAMES for m in ("shut", "half", "open")}
+    import cv2
+    p = d["pieces"][0]; im = cv2.imread(os.path.join(lib, p["file"]), cv2.IMREAD_UNCHANGED); assert im.shape[2] == 4 and len(p["head"]) == 3 and p["facing"] in ("left", "right", "front")
+
+def test_the_stand_in_figures_keep_the_interface(tmp_path):
+    lib = CS.demo_library(str(tmp_path / "lib")); f = CS.standin_fig()
+    a, (ax, ay) = f.draw("hero", "run", "happy", "open", 1.0, lib=lib); assert a.shape[2] == 4 and abs(a.shape[0] - 648) <= 2 and 0 <= ax < a.shape[1] and ay >= a.shape[0] - 3
+    f.draw("hero", "dance", "calm", "shut", 0.5, lib=lib); assert any("dance" in m for m in f.MISSING)
+    assert set(f.people(lib)["poses"]["hero"]) == set(CS.POSE_NAMES) and len(f.crowd(5, 1, lib)) == 5
+    assert set(f.move("jump", 0.3, 1.0)) == {"dx", "dy", "angle", "lean", "squash"} and set(f.alive(1.0, 3)) == {"breath", "blink"}
+
+def test_python_m_demo_makes_the_film(tmp_path):
+    out = str(tmp_path / "demo.mp4"); stills = str(tmp_path / "stills")
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "demo", out, stills], capture_output=True, text=True, timeout=900, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert r.returncode == 0, r.stderr[-2000:]
+    rs, c = CS.demo_set(); assert frames_of(out) == round(CS.end(c) * 30) and "check: no fault" in r.stdout
+    assert len([n for n in os.listdir(stills) if n.endswith(".png")]) == 8
+    assert CS.stands(CS.read(out), 30) <= 1.5
+
+def test_python_m_time_prints_seconds_a_frame(tmp_path):
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "time", "--seconds", "3"], capture_output=True, text=True, timeout=600, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert "seconds a frame on one processor:" in r.stdout and "1920x1080" in r.stdout
+
+def test_the_eight_stills_are_kept_small():
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "job70_stills"); ps = sorted(n for n in os.listdir(d) if n.endswith(".png"))
+    assert len(ps) == 8 and all(os.path.getsize(os.path.join(d, n)) < 400_000 for n in ps)
