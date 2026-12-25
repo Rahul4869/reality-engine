@@ -432,7 +432,13 @@ class StandIn:
         from whatifs import looks as LK, outbook as OB, samplekinds as SK, sellers as SL
         if (ext, kind, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run (_all asked no money for it)
         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
-        n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}"); OB.about(self.about(key, kind) if self.about and ext == "mp4" else "")
+        n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}"); kept = []
+        def home(data=None):
+            if data is not None:
+                with open(path, "wb") as f: f.write(data)
+            kept.append(1); self.home("picture" if ext == "png" else "clip", key, path, kind)
+        if not (self.home and isinstance(key, int)): home = None
+        OB.about(self.about(key, kind) if self.about and ext == "mp4" else "", home)
         try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
         except Exception as e:
             with _LOCK:
@@ -444,7 +450,7 @@ class StandIn:
         if SL.booked_inr() is not None:
             with _LOCK: _count(self.ep)["spent"] += SL.booked_inr() - p
         self.bought.append(path)
-        if self.home and isinstance(key, int): self.home("picture" if ext == "png" else "clip", key, path, kind)
+        if home and not kept: home()
         return path
 
     def _all(self, kind, one, want):

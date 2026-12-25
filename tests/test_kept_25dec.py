@@ -59,6 +59,27 @@ def test_a_clip_that_was_on_its_way_when_the_job_died_is_fetched_from_its_seller
 def test_the_seller_is_asked_for_the_file_by_the_orders_number(shop):
     assert OB.brought(TO.QUEUE["status_url"] + "#clip|3") == b"film" and shop["net"].calls; shop["status"] = "IN_PROGRESS"; assert OB.brought(TO.QUEUE["status_url"]) == b""
 
+def test_what_was_bought_goes_to_drive_before_the_books_are_written(shop, tmp_path):
+    """The life of 25 Dec 2026: seven pictures were home for 20 seconds, but the Sheet takes 50 writes a minute and Drive came after it: all seven were bought again."""
+    seen = []; OB.about("", lambda data: seen.append((data, len(TO.K.cost_rows("fal")), TO.out()[0]["state"])))
+    try: TO.clip(tmp_path)
+    finally: OB.about()
+    assert seen == [(b"film", 0, "out")] and len(TO.K.cost_rows("fal")) == 1      # killed right here it is booked: its order is out
+    OB.about("", lambda data: 1 / 0); TO.clip(tmp_path); OB.about(); assert len(TO.K.cost_rows("fal")) == 2      # what cannot be kept is bought and booked all the same
+
+def test_a_picture_whose_job_died_while_its_books_were_written_is_not_bought_again(market, eye, tmp_path, monkeypatch):
+    st = first(); ST.keep(st, "SHK1"); buy = SL.buy; lost = []
+    def dying(kind, text, ep, path, **k):
+        out = buy(kind, text, ep, path, **k)
+        if not lost and k["seed"].split("|")[1] == "5":
+            lost.append("5")
+            with open(path, "rb") as f: OB.landed(f.read())
+            raise Killed()
+        return out
+    monkeypatch.setattr(SL, "buy", dying)
+    with pytest.raises(Killed): _try(st, "SHK1", tmp_path / "a")
+    n = len(market.got); r = _try(st, "SHK2", tmp_path / "b"); assert lost and ("picture", "5") not in market.got[n:] and all(os.path.isfile(p) for p in r["clips"])
+
 def test_a_clip_nobody_had_looked_at_is_looked_at_before_it_is_used_and_a_faulty_one_is_made_again(market, eye, tmp_path):
     st = first(); market.die = {"clip": 3}
     with pytest.raises(Killed): _try(st, "SHK1", tmp_path / "a")
