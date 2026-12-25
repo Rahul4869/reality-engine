@@ -245,6 +245,12 @@ def _our_file(r, f):
     stem = re.sub(r"\s*\(\d+\)$", "", re.sub(r"\.\w{2,4}$", "", f["name"]))
     return bool(stem) and PUB.plain(stem) == PUB.plain(file_name(_hand_title(r))[:-4]) or str(r["id"]) in f["name"] or bool(f["size"]) and f["size"] == PUB.drive_size(str(r.get("file")).replace("drive:", ""))
 
+def _other_cut(r, f):
+    """Does the file YouTube got bear this film's file name or its id and is another file all the same: both sizes are known and differ? An older cut, downloaded before a mend took its place (25 Dec 2026), or a copy made smaller on the way."""
+    from whatifs import publish as PUB
+    if not f["size"] or f["privacy"] == "public" or not _our_file(r, dict(f, size=0)): return False
+    own = PUB.drive_size(str(r.get("file")).replace("drive:", "")); return bool(own) and own != f["size"]
+
 READ_H = 24      # so long a video whose length YouTube has not read yet may still turn out to be the film
 def _look(r, now, own=""):
     """(the id under which a person put this film on the channel since it was made, "" = none; one plain line for its card about a video that is not surely it, "" = no doubt, None = it cannot be told yet: the channel was not read, or YouTube is
@@ -259,10 +265,12 @@ def _look(r, now, own=""):
         names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} - {mine}      # a second copy of a film that is out already is never taken for this one
         files = {v: PUB.yt_file(v) for v, t, _at in new if t not in names}
         if None in files.values(): return "", None
-        them = [(v, t == mine, at, files[v], _our_file(r, files[v])) for v, t, at in new if files.get(v)]; its = [x for x in them if x[1] or x[4]]
+        cut = [v for v, _t, _at in new if files.get(v) and _other_cut(r, files[v])]      # seen by everybody it is the film: never a second one beside it
+        them = [(v, t == mine, at, files[v], _our_file(r, files[v])) for v, t, at in new if files.get(v) and v not in cut]; its = [x for x in them if x[1] or x[4]]
         if fit := [x for x in its if _as_long(r, x[3]["sec"])]: return min(fit, key=lambda x: (x[3]["privacy"] != "public", not x[4], x[2]))[0], ""
         if any(not f["sec"] and (now - at).total_seconds() < READ_H * 3600 for _v, _t, at, f, _o in its): return "", None
         if its: return "", f"This video bears the film's title or name but is not as long as the film: {link(x[0] for x in its)}. If it was meant to be the film, put the film's file up once more."
+        if cut: return "", f"This video was made from an older or a smaller copy of the film: {link(cut)}. It stays private. Download the film again from the link above and put that file up; if not, the pipeline does it itself."
         maybe = [v for v, _t, _at, f, _o in them if f["privacy"] == "private" and _as_long(r, f["sec"])]; return "", f"Is this private video the film? {link(maybe)} Then give it the film's title. If not, leave it: nobody touches it." if maybe else ""
     except Exception as e: log(f"Short {r['id']}: the channel was not asked whether it was posted ({scrub(e)[:120]})", "WARN", r["id"]); return "", None
 
@@ -776,6 +784,11 @@ def _budget_ok(est, now=None):
     """A Short of the cadence is core production (every topic starts as one): only the long slots' reserved money is protected. now = the run's own day (None = the
     governor's clock): the Saturdays still to come are counted from it, not from the real calendar (desk A3, 22 Dec)."""
     from whatifs import governor as G
+    if G.long_first():      # 25 Dec 2026: a begun Short goes on before the long films still to begin; a new one leaves them and all that is begun their money
+        try:
+            if mine := G.begun_next(now): room = G.film_room_inr(but=mine[1], now=now); return room >= mine[2], f"Rs {room:.0f} left, the begun Short needs Rs {mine[2]:.0f} more"
+            kept = G.long_kept(now); room = G.film_room_inr(now=now) - est; return room >= kept * G.long_price(), f"Rs {room:.0f} left after this, Rs {kept * G.long_price():.0f} kept for {kept} long film(s)"
+        except Exception as e: log(f"money door: what is begun was not read, no Short is started: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
     left = G.long_kept(now, left)                            # P1: while no long video may start, one long video's money is kept, not each slot's

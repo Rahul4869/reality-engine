@@ -32,14 +32,20 @@ def others_inr(again=False):
     """What other jobs hold now: their orders at the highest price, and of a film that is being made what it has not paid yet (an order of it that is out is part of that). Read at most once a minute; `again` = now."""
     with _lock:
         if not again and time.time() - _seen["at"] < 60: return _seen["inr"]
-    now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}
+    by, _live = held()
+    with _lock: _seen.update(inr=round(sum(by.values()), 2), at=time.time()); return _seen["inr"]
+
+def held(ref=""):
+    """({a film: what other jobs hold for it}, the films a living job is making). ref = the film that asks: what a dead job of its own held is nobody's any more, the orders it left out still count."""
+    now = now_utc(); rows = [r for r in _open() if r.get("cid") not in _mine]; by = {}; live = set()
     for r in rows:
         if r.get("item") != FILM: by[str(r.get("episode_id"))] = by.get(str(r.get("episode_id")), 0.0) + _inr(r)
     for r in rows:
-        if r.get("item") != FILM or _age_h(r, now) > FILM_H: continue
-        ep = str(r.get("episode_id")); paid = sum(_inr(c) for c in core.safe_rows("Cost_Log") if str(c.get("episode_id")).split("|")[0] == ep and c.get("basis") != "summary" and str(c.get("ts") or "") >= str(r.get("ts")))
+        ep = str(r.get("episode_id"))
+        if r.get("item") != FILM or _age_h(r, now) > FILM_H or ep == ref: continue
+        live.add(ep); paid = sum(_inr(c) for c in core.safe_rows("Cost_Log") if str(c.get("episode_id")).split("|")[0] == ep and c.get("basis") != "summary" and str(c.get("ts") or "") >= str(r.get("ts")))
         by[ep] = max(by.get(ep, 0.0), _inr(r) - paid)
-    with _lock: _seen.update(inr=round(sum(by.values()), 2), at=time.time()); return _seen["inr"]
+    return by, live
 
 def write(inr, item, provider, ep=None, state="out"):
     """Our row, before anything is sent; state HELD only for a buyer that says itself when its order leaves (sent). "" when the Sheet could not take it: the order goes out as it did before there was this book."""
