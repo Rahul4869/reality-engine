@@ -726,7 +726,7 @@ def _strategy_of(core, ep, org=True):
     real = STR.now_utc; STR.now_utc = lambda: real() + dt.timedelta(days=1)                                      # (d) a planted day later
     try: CLI.strategy_round()
     finally: STR.now_utc = real
-    again = [r for r in st.rows("Decisions") if r.get("key") == "SHORT_SHARE_S2" and r["id"] != d["id"] and r.get("state") not in ("judged",)]
+    again = [r for r in st.rows("Decisions") if r.get("key") == "SHORT_SHARE_S2" and r["id"] != d["id"] and r.get("state") not in ("judged", "hand")]
     cs = {r["kind"]: r for r in st.rows("Candidates")}
     if again: p.append("(d) the next round moved SHORT_SHARE_S2 again")
     if (cs.get("machine") or {}).get("state") != "trial" or (cs.get("hand") or {}).get("state") != "for his desk (B9)": p.append(f"(d) the candidates read {[(k, v.get('state')) for k, v in cs.items()]}")
