@@ -697,6 +697,49 @@ def close_key(key, why, prefix=False):
     return n
 
 
+# ------------------------------------------------------------------ Job 64 part 3: one cause, one ask - asked once, reminded at most once a week, never twice in one day by two roads
+REMIND_DAYS = 7                                    # a request about one cause that lapsed unanswered is put to him again at most this often
+BILL_NEED = "look for your Ultra credit"           # finance._month_needs' own words for the Google question on the month card (tests/test_job64_asks.py holds the two together)
+
+def _bill(kind, buttons):
+    """Is this a request about Google's bill - his Ultra credit (claim it, does the bill show it)? The claim card, the proof card and a month card that asks it."""
+    if kind in ("google_credit", "google_proof"): return True
+    from whatifs.org import finance as FIN
+    return kind == "month_card" and any(str(v) == FIN.PROOF_YES for _l, v in buttons)
+
+CAUSES = {"google_bill": _bill}                    # one cause -> its test (kind, buttons); every kind found sent more than once for one cause is a line here (DUET/REPORT_JOB_64.md lists them)
+
+def _his(r):
+    """Did HE answer this row - a tap of one of its own buttons? A row closed by a newer one, by itself or by its default is no answer of his."""
+    try: taps = [str(v) for _l, v in json.loads(r.get("buttons") or "[]")]
+    except (TypeError, ValueError): taps = []
+    return r.get("status") == "ANSWERED" and str(r.get("answer") or "") in taps
+
+def _cause_says(kind, buttons):
+    """(the cause, a reason to hold this send back or "" - "open:<its id>" for a request that stands): an open request about the same cause stands (asked once), one went out today (two roads, one day), or the last one lapsed without
+    his answer less than REMIND_DAYS ago (a reminder at most once a week). His own answer ends a request: what follows it is a new question."""
+    cause = next((c for c, test in CAUSES.items() if test(kind, buttons)), "")
+    if not cause: return "", ""
+    now = now_utc(); rows = []
+    for r in store().rows("Owner_Actions"):
+        try: same = CAUSES[cause](r.get("kind"), json.loads(r.get("buttons") or "[]"))
+        except (TypeError, ValueError): same = CAUSES[cause](r.get("kind"), [])
+        if same: rows.append(r)
+    op = next((r for r in rows if r.get("status") in ("OPEN", "QUEUED")), None)
+    if op: return cause, "open:" + str(op.get("id"))
+    last = max(rows, key=lambda r: str(r.get("created") or ""), default=None); t = when(last.get("created")) if last else None
+    if t and t.astimezone(IST).date() == now.astimezone(IST).date(): return cause, "one went out today"
+    if t and not _his(last) and now - t < dt.timedelta(days=REMIND_DAYS): return cause, f"the last one lapsed less than {REMIND_DAYS} days ago"
+    return cause, ""
+
+def _bill_off(text):
+    """The month card without its Google question (it is the last of its numbered needs), or "" when that question was all it asked."""
+    m = re.match(r"^(\S+) needs (\d+) things? from you: (.*?)\. Do nothing", text); n = int(m.group(2)) if m else 0
+    if n < 2 or not m.group(3).endswith(", " + BILL_NEED) or f" {n}. " not in text: return ""
+    head = f"{m.group(1)} needs {n - 1} thing{'s' * (n > 2)} from you: {m.group(3)[:-len(', ' + BILL_NEED)]}. Do nothing"
+    return head + text[m.end():text.rindex(f" {n}. ")]
+
+
 def send(kind, text, buttons=(), episode=None, tier="week", default=None, expires_h=None, urgent=False, dedupe_key=None, mailed=False, hushed=False):
     """Create the owner action (and deliver it if its tier says so). Returns the row id, or the id of an identical open row.
     v12 B-OWNER: mailed=True = the caller has mailed it already (notify.mail): an alarm is then not mailed a second time. With TWO_SCREENS_ON a kind of
@@ -706,6 +749,13 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if phone_on() and kind in TECH_KINDS:                         # JOB 4 (a): a technical note that needs no act of his never reaches him - the desk reads it in the log
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
+    cause, held = _cause_says(kind, buttons)                     # Job 64 part 3: one cause, one ask
+    if held and kind == "month_card":                             # the month card holds his other needs too: it goes without the Google question
+        from whatifs.org import finance as FIN
+        text, buttons = _bill_off(str(text)), [("All done", FIN.MONTH_DONE)]
+        if not text: log(f"not sent: the month card asked only about Google's bill, and {held.split(':')[0]}", "WARN"); return ""
+    elif held.startswith("open:"): return held[5:]                  # the request that stands is the answer, as an open row of the same key
+    elif held: log(f"not sent: {kind} about {cause.replace('_', ' ')}: {held}", "WARN"); return ""
     if kind in READY_KINDS and episode and gone({"kind": kind, "episode_id": episode}) == "the video is public":      # Job 64 part 2: a public film is never announced as ready
         log(f"not sent: {kind} for {episode}, which is public already", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
