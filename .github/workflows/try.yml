@@ -1,0 +1,34 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        tests:
+          - "tests/test_alone_25dec.py tests/test_alone_film_25dec.py tests/test_kept_25dec.py tests/test_storyrows_25dec.py tests/test_life_25dec.py tests/test_motion_25dec.py tests/test_stage_25dec.py tests/test_piece_25dec.py tests/test_docs_current.py tests/test_v12_b0b.py tests/test_job63_repairs.py"
+          - "tests/test_story_run.py tests/test_story_pics.py tests/test_story_voice.py tests/test_story_write.py tests/test_director_24dec.py tests/test_ownfilm_24dec.py tests/test_rehearse_22dec.py tests/test_livesim_hard_25dec.py tests/test_read69_24dec.py tests/test_sound_anew_24dec.py"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          TESTS: ${{ matrix.tests }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml
+          printf 'import importlib, pkgutil, whatifs\nfor m in pkgutil.walk_packages(whatifs.__path__, "whatifs."):\n    try: importlib.import_module(m.name)\n    except Exception: pass\ndef test_all_is_loaded(): pass\n' > tests/test_000_loaded.py      # the whole suite loads every module before a test sets the clock; a small group must too (24 Dec: test_face2 froze it for governor)
+          set -f; python -m pytest -q -p no:cacheprovider --tb=short tests/test_000_loaded.py $TESTS 2>&1 | tee out.txt; rc=${PIPESTATUS[0]}
+          echo "TRYEND"; exit $rc

@@ -4,11 +4,13 @@ import copy, json, os
 
 import pytest
 
-from whatifs import core, models as M, sellers as SL, shorts2 as SH, stagefilm as SF, storycam as CAM, storycut as CUT, storydirect as DIR, storypics as SP, storyrun as RUN, storyshort as ST, storytake as TK
+from whatifs import core, models as M, sellers as SL, shorts2 as SH, stagefilm as SF, storycam as CAM, storycut as CUT, storydirect as DIR, storypics as SP, storyrows as ROWS, storyrun as RUN, storyshort as ST, storytake as TK
 from whatifs.storyshort import first_list as SHIPPED
 from tests.stage_stand import A, B, Piece, Stage, staged
 from tests.test_checker_24dec import looks, shop as shop_      # noqa: F401 - fixtures
 from tests.test_director_24dec import asks, film, paper
+from tests.test_kept_25dec import Killed, _try, market      # noqa: F401 - a fixture
+from tests.test_story_pics import eye, road as pics      # noqa: F401 - fixtures
 from tests.test_story_write import asked      # noqa: F401 - a fixture
 
 PLAIN = "deleted"
@@ -16,8 +18,8 @@ def plain(): return copy.deepcopy(next(x for x in SHIPPED() if x["id"] == PLAIN)
 
 @pytest.fixture
 def parts(monkeypatch, setting, tmp_path):
-    """The switch on, and the two stand-ins: parts.P, parts.S."""
-    setting("STORY_STAGE_ON", "TRUE"); p = type("Parts", (), {"P": Piece(), "S": Stage()})(); monkeypatch.setattr(SF, "_mods", lambda: (p.P, p.S)); monkeypatch.setattr(SF, "_CUT", {}); monkeypatch.setattr(SF, "_ORDERS", {}); monkeypatch.setattr(SH, "_STEPS_SEEN", {})
+    """Both switches on, and the two stand-ins: parts.P, parts.S."""
+    setting("STORY_STAGE_ON", "TRUE"); setting("STORY_DIRECT_ON", "TRUE"); p = type("Parts", (), {"P": Piece(), "S": Stage()})(); monkeypatch.setattr(SF, "_mods", lambda: (p.P, p.S)); monkeypatch.setattr(SF, "_CUT", {}); monkeypatch.setattr(SF, "_ORDERS", {}); monkeypatch.setattr(SH, "_STEPS_SEEN", {})
     def taken(x, src, pic, out, secs, **k):
         with open(out, "wb") as f: f.write(b"another cut of a clip")
         return out
@@ -53,7 +55,7 @@ def test_a_story_is_priced_with_its_pieces_before_a_word_is_spoken(parts, monkey
 def test_the_months_plan_counts_pieces_only_when_a_director_writes_them(parts, setting):
     """Both cells on: ten drawings, two clips, seven pictures. One of them off: the film there was, to the rupee."""
     n = lambda d, s: (setting("STORY_DIRECT_ON", d), setting("STORY_STAGE_ON", s), setting("FREE_MOTION_ON", "FALSE"), {x["key"]: x["n"] for x in RUN.lines([])})[-1]; old, film_ = n("FALSE", "FALSE"), n("TRUE", "TRUE"); one = n("FALSE", "TRUE")
-    assert {k: v for k, v in one.items() if k != SF.LINE} == old and film_["pictures"] == round((7 + 2) * 1.3) + 13.0 and film_["hero_clips"] < old["hero_clips"] / 2 and SF.MEAN["pictures"] == 5 + SF.MEAN["clips"]
+    assert one == old and film_["pictures"] == round((7 + 2) * 1.3) + 13.0 and film_["hero_clips"] < old["hero_clips"] / 2 and SF.MEAN["pictures"] == 5 + SF.MEAN["clips"]
 
 
 # ------------------------------------------------------------------ money, keeping, falling back
@@ -80,11 +82,17 @@ def test_a_machine_that_is_killed_after_the_buy_leaves_the_pieces_to_the_next_tr
         with pytest.raises(Killed): shop(two())
     assert len(bought(shop)) == 4 - len(left); shop(two(), 2); assert bought(shop) == left and row("SHC2") == {"laid": [1, 3]}
 
+def test_a_film_of_pieces_too_has_each_clip_in_drive_the_moment_it_comes(parts, market, eye, tmp_path):
+    """The machine is gone at its last clip: the next try buys that one alone, no other clip, no picture, no piece (the kept branch, joined)."""
+    st = two(); n = len(ST.filmed(st)); assert n > 1; market.die = {"clip": n}
+    with pytest.raises(Killed): _try(st, "SHK1", tmp_path / "a")
+    had = list(market.got); market.die = {}; r = _try(two(), "SHK2", tmp_path / "b"); new = market.got[len(had):]; assert [w for w, _k in new] == ["clip"] and new[0] not in had and {k for _w, k in had if k.startswith("piece_")} and all(os.path.exists(c) for c in r["clips"])
+
 def test_what_is_kept_early_puts_no_proof_story_and_no_story_at_fault_on_the_shelf(parts, shop, monkeypatch, tmp_path):
     st = two(); st["id"] = "its-own"; here = lambda: [r["id"] for r in ST.rows("ahead")]; wd = str(tmp_path / "w"); os.makedirs(wd); monkeypatch.setattr(SF, "new", lambda ep: True)
     assert SP.save(st, "SHP1", wd) and here() == ["its-own"]; SP.save(st, "SHP1", wd, shelf=False); assert here() == []      # its words do not fit the film: it is not told again
     ST.keep(st, "", kind="ahead"); SP.save(st, "SHP2", wd); SP.save(st, "SHP2", wd, shelf=False); assert here() == ["its-own"]      # one that lay there before stays
-    monkeypatch.setattr(ST, "proof", lambda tale: st if tale == "by-hand" else None); SP.save(dict(st, id="by-hand"), "SHP3", wd); assert here() == ["its-own"]
+    core.store().append(ROWS.TAB, ROWS.split("proof", "by-hand", json.dumps(st))); SP.save(dict(st, id="by-hand"), "SHP3", wd); assert here() == ["its-own"]
 
 def fault(): return {"count": "all whole", "faults": [{"kind": "leg", "what": "an extra leg", "moment": 9}], "appeal": 7, "draw": ""}
 
@@ -325,15 +333,32 @@ def test_the_next_story_is_told_which_moves_stood_where_the_viewers_left(parts, 
     assert "(2 loose pieces: drops, becomes)" in LRN.teach_lines("y0")[0] and "drops: stayed 2, left 1" in SF.told() and "2 loose pieces: stayed 2, left 1" in SF.told()
 
 
-# ------------------------------------------------------------------ the proof: a story we filmed by hand, once, under its own figure
-def test_a_named_proof_story_is_filmed_under_its_own_figure_and_stands_on_no_list(monkeypatch, setting):
-    from whatifs import governor as G
-    tale = {"title": "What If?"}; monkeypatch.setattr(ST, "proof", lambda t: dict(tale, id=t) if t == "snore" else None)
-    assert G.trial_row({"slate": "story:snore"}, True, "snore") and not G.trial_row({"slate": "story:other"}, True, "snore") and not G.trial_row({"slate": "story:snore"}, True) and G.trial_row({"slate": "story:other"}, True) and "snore" not in [x["id"] for x in SHIPPED()]
+# ------------------------------------------------------------------ both cells or neither
+def test_the_stage_without_its_director_is_taken_as_off_and_said_once(parts, shop, setting, capsys, monkeypatch):
+    setting("STORY_DIRECT_ON", "FALSE"); monkeypatch.setattr(ST, "_ALONE", []); st = two(); assert not SF.on() and SF.live(st) == [] and SF.mean() is None and SF.n_pieces(st) == 0 and ST.staged(st, 1) is None; SF.on()
+    said = [l for l in capsys.readouterr().out.splitlines() if "STORY_DIRECT_ON is not" in l]; assert len(said) == 1 and "[WARN]" in said[0]; shop(st); assert bought(shop) == [] and "stage" not in SH._STEPS_SEEN.get("SHC1", {})
+    setting("STORY_DIRECT_ON", "TRUE"); assert SF.on() and SF.live(st) == [1, 3]; setting("STORY_STAGE_ON", "FALSE"); assert not SF.on() and "STORY_DIRECT_ON is not" not in capsys.readouterr().out      # the director alone is a road of its own
 
-@pytest.mark.parametrize("figure, goes, tale", [("400 snore", True, "snore"), ("400", True, ""), ("400 nobody", False, ""), ("900 snore", False, "")])
-def test_the_command_takes_the_figure_and_the_story(monkeypatch, capsys, setting, figure, goes, tale):
+
+# ------------------------------------------------------------------ the proof: a story we filmed by hand, once, under its own figure; its text stands in his Sheet alone (storyrows)
+def lies(name="by-hand", **cut): rows = [dict(r, **cut) for r in ROWS.split("proof", name, json.dumps(plain()))]; core.store().append(ROWS.TAB, rows); return rows
+
+def test_a_named_proof_story_is_filmed_under_its_own_figure_and_stands_on_no_list(setting):
+    from whatifs import governor as G
+    lies("snore"); st = ST.proof("snore"); assert st["id"] == "snore" and st["title"] == plain()["title"] and ST.is_proof("snore") and not ST.is_proof("other") and not ST.is_proof("")
+    assert G.trial_row({"slate": "story:snore"}, True, "snore") and not G.trial_row({"slate": "story:other"}, True, "snore") and not G.trial_row({"slate": "story:snore"}, True) and G.trial_row({"slate": "story:other"}, True) and "snore" not in [x["id"] for x in SHIPPED() + ST.shelf()]
+
+@pytest.mark.parametrize("figure, goes, tale, says", [("400 snore", True, "snore", ""), ("400", True, "", ""), ("400 nobody", False, "", "holds no row"), ("900 snore", False, "", "at most"), ("400 cut", False, "", "part 1 of 'cut' is cut or was changed"), ("400 odd", False, "", "does not fit the form")])
+def test_the_command_takes_the_figure_and_the_story(monkeypatch, capsys, setting, figure, goes, tale, says):
     import sys
     from whatifs import cli
-    ran = []; monkeypatch.setattr(ST, "proof", lambda t: {"id": t} if t == "snore" else None); monkeypatch.setattr(SH, "run", lambda **k: ran.append(k) or {"ok": True}); setting("PAUSED", "TRUE"); setting("STORY_ON", "TRUE")
+    lies("snore"); lies("cut", json=json.dumps(plain())[:-40]); core.store().append(ROWS.TAB, ROWS.split("proof", "odd", json.dumps(dict(plain(), beats=[]))))
+    ran = []; monkeypatch.setattr(SH, "run", lambda **k: ran.append(k) or {"ok": True}); setting("PAUSED", "TRUE"); setting("STORY_ON", "TRUE")
     monkeypatch.setattr(sys, "argv", ["cli", "special", "--kind", "short", "--rehearse", "--own", figure]); cli.main(); assert bool(ran) is goes and (not goes or ran[0]["own"] == 400.0 and ran[0].get("tale", "") == tale)
+    said = capsys.readouterr().out; assert says in said and not any(line["say"] in said for b in plain()["beats"] for line in b["lines"] if len(line["say"].split()) > 3)
+
+def test_a_proof_story_whose_job_was_cut_off_goes_on_by_hand_alone(setting):
+    """A normal job after it would have filmed it as its own and posted it."""
+    lies(); t = core.now_utc() - __import__("datetime").timedelta(hours=9); core.store().append("Specials", [{"ts": core.iso(t), "id": "SHX", "kind": "short", "status": SH.MAKING, "slate": "story:by-hand"}]); ST.keep(dict(plain(), id="by-hand"), "SHX", now=t)
+    assert ST.cut_off("SHY") is None and "filmed by hand alone" in next(r["status"] for r in core.store().rows("Specials") if r["id"] == "SHX") and ST.shelf() == [] and ST.cut_off("SHZ") is None
+    RUN._shelve("SHX"); assert ST.shelf() == []; core.store().append("Specials", [{"ts": core.iso(t), "id": "SHW", "kind": "short", "status": SH.MAKING, "slate": "story:its-own"}]); ST.keep(dict(plain(), id="its-own"), "SHW", now=t); assert ST.cut_off("SHY")["id"] == "its-own"      # the writer's own story does go on

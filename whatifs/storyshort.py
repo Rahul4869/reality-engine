@@ -4,7 +4,7 @@
 from __future__ import annotations
 import json, os, re, time, zlib
 
-from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
+from whatifs.core import hushed, iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
@@ -282,9 +282,17 @@ def _loose():
     from whatifs import stagefilm      # late: it reads this file
     return stagefilm
 
+_ALONE = []
+def stages_on():
+    """Films of loose pieces: both cells or neither. STORY_STAGE_ON alone would ask nobody for a stage, since the director writes them, and it would lay a paper that has one without his rules: said once a job, and taken as off."""
+    if not S("STORY_STAGE_ON", bool): return False
+    if S("STORY_DIRECT_ON", bool): return True
+    if not _ALONE: _ALONE.append(1); log("STORY_STAGE_ON is TRUE and STORY_DIRECT_ON is not: only the director gives a shot its loose pieces, so films are made without them until both are TRUE", "WARN")
+    return False
+
 def staged(st, k):
     """The stage shot k is laid from: loose pieces on an empty place, moved by code (storystage). None = it has none, it fell back to its own picture (stagefilm.drop), or the cell STORY_STAGE_ON is off: then its start, act and end say the shot, as every shot's do."""
-    x = shots(st)[k - 1]; return x["stage"] if x.get("stage") and not x.get("unstaged") and S("STORY_STAGE_ON", bool) else None
+    x = shots(st)[k - 1]; return x["stage"] if x.get("stage") and not x.get("unstaged") and stages_on() else None
 
 def pictures(st): return [k for k in range(1, len(shots(st)) + 1) if base(st, k) == k and not (laid(st, k) or {}).get("ground")]      # the shots whose picture is drawn; one that is laid on a ground of the desk's own is not
 
@@ -1291,7 +1299,7 @@ def _judged(key, draft):
 
 def own_story(slate):
     """Is this row's story one the pipeline invented (or one it has not named yet), and none of the desk's list?"""
-    s = str(slate or "").strip(); return s.startswith(MARK) and s[len(MARK):] not in {x["id"] for x in first_list()} and proof(s[len(MARK):]) is None
+    s = str(slate or "").strip(); return s.startswith(MARK) and s[len(MARK):] not in {x["id"] for x in first_list()} and not is_proof(s[len(MARK):])
 
 def _begun(order):
     """The story of this winner's order that a provider's weather stopped and that lies ready since: it goes on, nobody writes it again."""
@@ -1299,10 +1307,17 @@ def _begun(order):
     return next((st for st, had in _films() if had and not _used_up(had) and SH.away(had[-1]) and str(had[-1].get("follow_of") or "") == str(order.get("after") or "-")), None)
 
 def proof(tale):
-    """A story of data/story/proof: one that is made once by hand, to see whether the pipeline reaches a film we made ourselves. It stands on no list and is never filmed otherwise. None = there is none of that name."""
-    if not re.fullmatch(r"[a-z0-9-]{1,40}", str(tale or "")): return None
-    try: return read(json.loads(_file(os.path.join("proof", tale + ".json")))) | {"id": tale}
-    except OSError: return None
+    """A story that is made once by hand, to see whether the pipeline reaches a film we made ourselves. Its text stands in his Sheet alone (storyrows, kind "proof"), it stands on no list and is never filmed otherwise. Raises Held, in one plain line
+    that holds no word of it, when it is not there or not whole."""
+    from whatifs import storyrows as ROWS
+    try: return read(ROWS.load("proof", str(tale))) | {"id": str(tale)}
+    except ROWS.Unread as e: raise Held(scrub(e)) from None
+    except (ValueError, KeyError, TypeError) as e: raise Held(f"the story '{tale}' in tab {TAB} does not fit the form: {hushed(scrub(e))[:160]}") from None
+
+def is_proof(name):
+    """Is this the name of such a story? Then no shelf takes it, no later job goes on with it and the money of another trial knows nothing of it."""
+    from whatifs import storyrows as ROWS
+    return str(name) in ROWS.names("proof")
 
 CUT = "FAILED (its job was cut off"      # how the row of a film ends whose job GitHub stopped: written by the job after it, never by its own
 def cut_off(ep, order=None, now=None):
@@ -1313,6 +1328,7 @@ def cut_off(ep, order=None, now=None):
         if not told(r) or SH._made(r) or not SH._cut(r, now) or str(r.get("follow_of") or "") != str((order or {}).get("after") or ""): continue
         mine = next((x for x in reversed(rows()) if str(x.get("short_id")) == str(r["id"])), None); end = lambda why: store().update("Specials", "id", r["id"], {"status": f"{CUT}{why})"})
         if mine is None: end(" before it had a story"); continue
+        if is_proof(mine["id"]): end("; its story is filmed by hand alone"); continue
         films = {str(x.get("short_id")) for x in rows() if x["id"] == mine["id"]}
         if any(str(x.get("id")) in films and str(x.get("status")).startswith(CUT) for x in SH._rows()):
             end(" a second time: set aside, the other stories go first")
@@ -1326,7 +1342,6 @@ def story(ep, order=None, now=None, own=False, tale=""):
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready; with a tale it is that story (proof), directed and filmed like one of the shelf."""
     from whatifs import storycold as COLD, storydirect as DIR
     cut = None if own else cut_off(ep, order, now); his = None if order or own or cut else wish(now); st = proof(tale) if tale else None if order or his or own or cut else untold(now); notes = []; drawer(now)
-    if tale and st is None: raise Held(f"there is no story '{tale}' in data/story/proof")
     if st is not None and not tale and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
     if cut or order and (begun := _begun(order)): st = cut or begun
     paper = None

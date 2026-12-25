@@ -786,7 +786,7 @@ def save(st, ep, wd, shelf=True, first=True):
                 if p: d["tries"].append({"what": t["what"], "shot": t["shot"], "faults": t["faults"], "file": f"try_{n}_{t['what']}_{t['shot']}{os.path.splitext(p)[1]}"}); f.write(p, d["tries"][-1]["file"])
             f.writestr(BACK, json.dumps(d))
         fid = str(PUB.drive_upload(z, _archive(name))[0]); _paid_row(name, fid); _all(PUB.drive_delete, _LOOSE.pop(wd, []))      # what lay alone is in it
-        if shelf and not any(x["id"] == name for x in ST.first_list() + ST.shelf()) and not ST.proof(name): ST.keep(dict(st, id=name), "", kind="ahead"); _count(ep)["shelved"] = True      # a story of the proof stands on no list, ever
+        if shelf and not any(x["id"] == name for x in ST.first_list() + ST.shelf()) and not ST.is_proof(name): ST.keep(dict(st, id=name), "", kind="ahead"); _count(ep)["shelved"] = True      # a story of the proof stands on no list, ever
         elif not shelf and _count(ep).pop("shelved", None): store().update_where(ST.TAB, {"kind": "ahead", "id": name}, {"kind": "was ahead"})      # it was put there while its film went on, and now it is at fault itself
         log(f"Short {ep}: {len(d['pictures'])} pictures and {len(d['clips'])} clips of the stopped film are kept for its next try, and all {len(d['tries'])} files it paid for", "INFO", ep)
         return True

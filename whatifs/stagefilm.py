@@ -21,7 +21,7 @@ TIME_MIN = 15                                      # a finished film is laid tog
 LINE = "blunt_question"                            # its line in the cost model
 
 
-def on(): return S("STORY_STAGE_ON", bool)
+def on(): return ST.stages_on()
 
 def words(): return _mods()[1].words()      # the field and its words, for the director
 
@@ -155,7 +155,7 @@ def counted(st, pl, wd):
 
 def mean():
     """What a film of pieces is planned with before it is written; None = none is: the director writes the stages, and he or they are switched off."""
-    return MEAN if on() and S("STORY_DIRECT_ON", bool) else None
+    return MEAN if on() else None
 
 def looks(pieces, laid):
     """How many cheap looks they are planned with: the pieces, eight at a time, those whose face is drawn a second time before that, and the second tries; where the floor of each place is; two pages of stills for four shots."""

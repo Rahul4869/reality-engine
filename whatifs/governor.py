@@ -623,7 +623,7 @@ def _story_trial():
 def trial_most(): return _TRIAL.get("most") or (STORY_TRIAL_MOST_INR if _story_trial() else TRIAL_MOST_INR)
 def trial_row(r, own=False, tale=""):
     """Does this row of Specials belong to the trial? Every Short of the launch slate and every story; with a figure of the story road's own, stories alone. own = the trial of a film the pipeline
-    invented itself: only a story that is not on the desk's list (storyshort.own_story). tale = the trial of one story of data/story/proof: that one alone, with a figure of its own."""
+    invented itself: only a story that is not on the desk's list (storyshort.own_story). tale = the trial of one story of his Sheet (storyshort.proof): that one alone, with a figure of its own."""
     if tale: return str(r.get("slate") or "").strip() == "story:" + tale
     if own: from whatifs import storyshort as STY; return STY.own_story(r.get("slate"))
     s = str(r.get("slate") or "").strip(); return s.startswith("story:") if _story_trial() else bool(s)

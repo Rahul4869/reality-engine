@@ -189,7 +189,7 @@ def main():
     rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
     tale = ""
     try:
-        if "--own" in sys.argv: fig, _, tale = sys.argv[sys.argv.index("--own") + 1].strip().partition(" "); own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run); "400 snore" = the story of that name in data/story/proof instead
+        if "--own" in sys.argv: fig, _, tale = sys.argv[sys.argv.index("--own") + 1].strip().partition(" "); own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run); "400 snore" = the story of that name in his Sheet instead (storyrows)
         else: own = 0.0
     except (ValueError, IndexError): own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
@@ -202,8 +202,9 @@ def main():
         if "--own" in sys.argv:
             from whatifs.governor import STORY_TRIAL_MOST_INR as MOST
             if not (trial and 0 < own <= MOST): _refuse(f"--own goes with --rehearse and needs the rupees the owner said for this film, at most {MOST:.0f}"); return
-            from whatifs.storyshort import proof as _proof
-            if tale and _proof(tale) is None: _refuse("no story of that name lies in data/story/proof"); return
+            from whatifs.storyshort import Held as _Held, proof as _proof
+            try: _proof(tale) if tale else None
+            except _Held as e: _refuse(str(e)); return
         if trial:                                              # his rule (item 1081): a scene he feels comes before the next whole paid film - said here, before the maker and the judge's looks after it
             from whatifs.publicdoor import felt_lock; why_t = felt_lock()
             if why_t: _refuse(why_t); return

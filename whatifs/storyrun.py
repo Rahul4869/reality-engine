@@ -344,7 +344,7 @@ def _shelve(ep):
     """A story its writer was paid for and the weather stopped before anything else of it was paid (storypics.save keeps the others): it lies ready for the next try, so that nobody writes it again."""
     try:
         r = next((x for x in reversed(ST.rows()) if str(x.get("short_id")) == str(ep)), None)
-        if r and str(r["id"]) not in {x["id"] for x in ST.first_list() + ST.shelf()}: store().append(ST.TAB, [dict(r, kind="ahead", short_id="")])
+        if r and str(r["id"]) not in {x["id"] for x in ST.first_list() + ST.shelf()} and not ST.is_proof(r["id"]): store().append(ST.TAB, [dict(r, kind="ahead", short_id="")])
     except Exception as x: log(f"the story of {ep} was not laid ready for its next try ({scrub(x)[:120]})", "WARN", ep)
 
 def _ends(ep, key, now, why, rec=None, status="", out=None, tell=None, err=None):
