@@ -174,8 +174,8 @@ def on_way(rows, now=None):
 def hand_full(follow=False, now=None):
     """Why no other film is started now, "" = one may be (publicdoor.may_start), while the cell POST_BY_HAND_ON is TRUE (help desk 4, 24 Dec 2026). HAND_MOST films wait for a person: only a hit's next film (`follow`) still starts, HAND_HITS beyond them.
     Before the first push FIRST_MOST finished films may wait, for a person or for their hour: no money for films of a channel that YouTube may be showing to nobody."""
-    from whatifs import publicdoor as DOOR
-    if not S("POST_BY_HAND_ON", bool): return ""
+    from whatifs import handback as HB, publicdoor as DOOR
+    if not HB.by_hand(): return ""
     wait = on_way(_rows(), now)
     if sum(r.get("status") == HAND_WAITS for r in wait) >= HAND_MOST + (HAND_HITS if follow else 0): return DOOR.BY_HAND_WHY
     return DOOR.FIRST_PUSH_WHY if not follow and len(wait) >= FIRST_MOST and not first_push() else ""

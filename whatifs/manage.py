@@ -1166,6 +1166,9 @@ def learn():
     try:                                                         # row 29 (24 Dec 2026): the plan's turning points T5, T6 and T7, from the numbers the ticks have read
         from whatifs import turns as TURN; TURN.daily()
     except Exception as x: log(f"the plan's turning points were not read: {scrub(x)}", "WARN")
+    try:                                                         # Job 67 part 5: may the pipeline upload the films itself again (cell POST_BY_HAND_STATE), from YouTube's views by source
+        from whatifs import handback as HB; HB.daily()
+    except Exception as x: log(f"the way back to uploading by program was not read: {scrub(x)}", "WARN")
     try: opt_upgrade(st)                                         # RUL-GJ J12-7: the optimizer's calls count as growth extras (after the drift flip: it moves the drift default)
     except Exception as x: log(f"v12 B8 14b flips skipped: {scrub(x)}", "WARN")
     try: replay_upgrade(st)                                      # FX-E2 (RVD_E LOW-3): the card replay's calls count as growth extras (after the optimizer flip: it moves the optimizer default)
