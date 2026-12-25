@@ -220,11 +220,11 @@ class World:
             with open(os.path.join(self.life.dir, "texts.jsonl"), "a", encoding="ascii", newline="\n") as f: f.write(json.dumps({"h": k, "text": s}) + "\n")
             self.kept.add(k)
         return k if s else ""
-    def note(self, who, model, question, answer, system="", role=""):
+    def note(self, who, model, question, answer, system="", role="", takes=0.0):
         """One question to a model, or one order of a picture, a clip or a sound, with what came back: who asked it (role), for which film, in which job."""
         job, hint = self.asker; run = getattr(job, "run", None) or {}
         self.asks.append({"t": self.t, "role": role or hint.get("role") or ("film_judge" if hint.get("judge") else "?"), "ep": hint.get("ep") or hint.get("film") or "", "job": getattr(job, "id", 0), "wf": run.get("wf", ""), "at": hint.get("at", ""),
-                          "who": who, "model": str(model), "s": self.text(system), "q": self.text(question), "a": self.text(answer), "home": None if who == "fal" else self.t})      # home: when what was ordered had come (fal's is fetched later: falfile)
+                          "who": who, "model": str(model), "s": self.text(system), "q": self.text(question), "a": self.text(answer), "home": None if who == "fal" else self.t + takes})      # home: when what was ordered had come, `takes` seconds after it was ordered (fal's is fetched later: falfile)
 
     # --- Google sign-in
     def oauth(self, t, job, m, p, q, h, b, hint):
@@ -388,12 +388,12 @@ class World:
             if self.f("picture404") or not any(x["name"].endswith("/" + str(mid)) for x in self.google_models()): return gerr(404, f"models/{mid} is not found for API version v1beta, or is not supported", "", "NOT_FOUND")
             key = hashlib.sha256(b + str(self.n).encode()).hexdigest(); double = 2.0 if self.f("google_double") else 1.0
             if img == "image":
-                self.pay(t, "google", picture_usd((body.get("response_format") or {}).get("image_size"), 1500, 1520 + 80) * double, "picture", mid); self.note("google", mid, "\n".join(told(body)), "(a picture)", role="picture")
+                self.pay(t, "google", picture_usd((body.get("response_format") or {}).get("image_size"), 1500, 1520 + 80) * double, "picture", mid); self.note("google", mid, "\n".join(told(body)), "(a picture)", role="picture", takes=14 + 10 * h01(key))
                 return js({"id": f"int_{self.n}", "steps": [{"type": "model_output", "content": [{"type": "image", "mime_type": "image/png", "data": base64.b64encode(self.kit.picture(key)).decode()}]}],
                            "usage": {"total_input_tokens": 1500, "total_output_tokens": 1520, "total_thought_tokens": 80}}, 200, 14 + 10 * h01(key))
             if img == "video":
-                self.pay(t, "google", 3 * OMNI_S * double, "clip", mid); self.note("google", mid, "\n".join(told(body)), "(a clip)", role="clip"); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
-            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920), "voice", mid); self.note("google", mid, "\n".join(told(body)), "(a voice)", role="voice")
+                self.pay(t, "google", 3 * OMNI_S * double, "clip", mid); self.note("google", mid, "\n".join(told(body)), "(a clip)", role="clip", takes=70); return js({"steps": [{"type": "model_output", "content": [{"type": "video", "mime_type": "video/mp4", "data": base64.b64encode(self.kit.clip(key, 3, 720, 1280)).decode()}]}]}, 200, 70)
+            txt = hint.get("tts") or "hello"; pcm, _ = self.kit.voice(txt); self.pay(t, "google", voice_usd(t, len(pcm) // 1920), "voice", mid); self.note("google", mid, "\n".join(told(body)), "(a voice)", role="voice", takes=15)
             return js({"steps": [{"type": "model_output", "content": [{"type": "audio", "mime_type": "audio/L16;rate=24000", "data": base64.b64encode(pcm).decode()}]}], "usage": {"total_input_tokens": 100, "total_output_tokens": len(pcm) // 1920}}, 200, 15)
         g = re.match(r"/v1beta/models/([^:]+):(\w+)$", p)
         if g and m == "POST":
