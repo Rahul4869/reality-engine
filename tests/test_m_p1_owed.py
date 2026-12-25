@@ -53,13 +53,13 @@ def test_after_a_later_pause_three_a_day_reach_the_count(clock, his_plan):
     assert _made_dec() == 18, (len(times), _per_india_day(times))
     assert max(_per_india_day(times).values()) == 3
 
-def test_never_four_a_day_and_four_hours_apart(clock, his_plan):
-    """A clock walked 72 h with more owed than three days can make: at most 3 made in an India day, each at least 4 hours after the one before (G24b)."""
+def test_never_four_a_day_and_five_hours_apart(clock, his_plan):
+    """A clock walked 72 h with more owed than three days can make: at most 3 made in an India day, each at least 5 hours after the one before (L43; it was 4)."""
     _his_december()
     times = _walk(clock, T("2026-12-29 01:30"), T("2027-01-01 01:30"), step_min=10)
     assert times and max(_per_india_day(times).values()) <= 3
     assert all((b - a).total_seconds() >= MU.OWED_GAP_MIN_H * 3600 for a, b in zip(times, times[1:])), times
-    assert MU.OWED_GAP_MIN_H == 4 and MU.OWED_DAY_MAX == 3
+    assert MU.OWED_GAP_MIN_H == 5 and MU.OWED_DAY_MAX == 3
 
 def test_a_held_try_still_waits_held_wait_h(his_plan):
     """Owed does not shorten the wait after a held try (shorts2.HELD_WAIT_H)."""

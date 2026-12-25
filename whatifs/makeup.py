@@ -103,7 +103,7 @@ def short_terms(now, per_w, per_m, made_month, made=None, apart=None):
     return max(per_w, 7 * OWED_DAY_MAX), per_m, owed_gap(now, need)
 
 OWED_DAY_MAX = 3                 # G24 (the desk, 18 Dec): at most 3 Shorts an India day while the month owes
-OWED_GAP_MIN_H = 4               # G24b (the desk, 18 Dec): each at least 4 hours after the last (it was 7; no evidence was found for a longer gap)
+OWED_GAP_MIN_H = 5               # row L43 (25 Dec 2026): each at least 5 hours after the last, made and public (it was 4; a film within 2 to 3 hours of the last had 37% fewer views, five hours apart none were lost: NOTES A5, reported)
 def day_most(now):
     """The most Shorts of an India day: OWED_DAY_MAX - but while every Short is a story ONE (the desk, 24 Dec 2026); a hit's follow-up is not counted, it may be the second film of that day, never a third (shorts2.cadence, shorts2.extra_due, release._same_day)."""
     return 1 if no_count() else OWED_DAY_MAX

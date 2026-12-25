@@ -477,7 +477,7 @@ def hits_over(now=None):
     from whatifs import notify as NT, shorts2 as SH
     yt = {str(r.get("id")): str(r.get("yt_id") or "") for r in store().rows("Specials")}; cards = {c.get("dedupe_key") for c in NT.open_rows()}
     over = [y for q in store().rows(QUEUE) if (y := yt.get(str(q.get("video_key")))) and f"breakout|{y}" in cards and SH.hit_over(q)]
-    return sum(NT.close_key(f"breakout|{y}", "its follow-ups ended: two in a row stayed under the line for passed") for y in dict.fromkeys(over))
+    return sum(NT.close_key(f"breakout|{y}", "its follow-ups ended: five or more were made, and two in a row stayed under the line for passed") for y in dict.fromkeys(over))
 
 def _hit_name(r): return str(r.get("title") or r.get("premise") or r.get("id") or "a Short")
 
