@@ -161,23 +161,24 @@ def letters(n, how, u):
     return n if how == "stands" else round(n * come) if how == "typed" else round(n * (1 - go)) if how == "deleted" else min(round(n * come), round(n * (1 - go)))
 
 @functools.lru_cache(maxsize=64)
-def _plate(h, w, words, n):
-    """The first n letters of the words, at the top of the picture, under the app's own bar and far over the captions and the buttons: (their color, how much of it, the shadow under it), each letter where it stands in the whole text. A shot that carries words keeps that strip free of faces."""
+def _plate(h, w, words, n, under=""):
+    """The first n letters of the words, at the top of the picture, under the app's own bar and far over the captions and the buttons: (their color, how much of it, the shadow under it), each letter where it stands in the whole text, and under it, smaller and in red, the word `under` as long as one letter stands (UNSENT: whose words these still are). A shot that carries words keeps that strip free of faces."""
     import numpy as np
-    from PIL import Image, ImageDraw, ImageFilter
+    from PIL import Image, ImageChops, ImageDraw, ImageFilter
     from whatifs.media import font
     from whatifs.specials import _wrap
     ink = Image.new("L", (w, h), 0); d = ImageDraw.Draw(ink); f = font(max(12, w // (10 if len(words) <= 14 else 15)), bold=False); y = int(h * 0.11); left = n
     for line in [x for said in re.split(r"(?<=[.?!]) ", words) for x in _wrap(d, said, f, int(w * 0.84))]:      # a new sentence begins on a line of its own
         d.text(((w - d.textlength(line, font=f)) / 2, y), line[:max(0, left)], font=f, fill=255); left -= len(line) + 1; y += int(f.size * 1.25)
+    red = Image.new("L", (w, h), 0); g = font(max(10, w // 20), bold=True); r = ImageDraw.Draw(red); r.text(((w - r.textlength(under, font=g)) / 2, y), under if n else "", font=g, fill=255); ink = ImageChops.lighter(ink, red); part = np.asarray(red, dtype=np.float32)[:, :, None] / 255
     a = np.asarray(ink, dtype=np.float32)[:, :, None] / 255; soft = np.asarray(ink.filter(ImageFilter.GaussianBlur(max(2, w // 90))), dtype=np.float32)[:, :, None] / 255
-    return a * np.float32([232, 246, 255]), a, np.minimum(1.0, soft * 1.6) * 0.75
+    return a * (1 - part) * np.float32([232, 246, 255]) + part * np.float32([54, 54, 240]), a, np.minimum(1.0, soft * 1.6) * 0.75
 
 def written(clip, say, out, secs):
-    """The finished clip of a shot with the words `say` = {"words", "how"} over it; every maker of pictures is told to write nothing, so what is to be read is ours."""
+    """The finished clip of a shot with the words `say` = {"words", "how", and "under" where a red word stands below them} over it; every maker of pictures is told to write nothing, so what is to be read is ours."""
     import numpy as np
     def each(f, t):
-        ink, a, dark = _plate(*f.shape[:2], say["words"], letters(len(say["words"]), say["how"], min(1.0, t / max(0.1, secs)))); return np.clip(f.astype(np.float32) * (1 - dark) * (1 - a) + ink, 0, 255).astype(np.uint8)
+        ink, a, dark = _plate(*f.shape[:2], say["words"], letters(len(say["words"]), say["how"], min(1.0, t / max(0.1, secs))), say.get("under", "")); return np.clip(f.astype(np.float32) * (1 - dark) * (1 - a) + ink, 0, 255).astype(np.uint8)
     return over(clip, "words", out, secs, each)
 
 def over(clip, what, out, secs, each=None):
