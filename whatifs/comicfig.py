@@ -1,0 +1,179 @@
+"""THE COMIC FIGURE: a person put together from drawn pieces (a whole body with a blank round head, and square faces) and made alive by code. It draws no person itself. See DUET/JOB_69.md."""
+# WHY (25 Dec 2026): a story film of 9 to 14 minutes looks like a quick drawn comic: a library of art drawn once, moved by code, at no cost a picture.
+# The library is a folder (lib, default whatifs/data/comic) with library.json = {"pieces": [...], "faces": [...]}; every coordinate is a share 0 to 1 of its piece (r: of its height).
+# Pure: no money, no model, no network. A wrong row is left out with one line in the log; what is missing is replaced and named once in MISSING; nothing here raises on the library.
+from __future__ import annotations
+import json, logging, math, os
+
+import numpy as np
+
+LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "comic")
+HIGH = 648                      # scale 1.0 = a piece drawn so many pixels high
+POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch")
+FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+MOUTHS = ("shut", "half", "open")
+FACING = ("left", "right", "front")
+WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"),
+         "crop": ("whole", "left", "middle", "right"),
+         "light": ("day", "night", "dusk"),
+         "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
+         "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
+         "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
+MISSING: list = []              # each replacement once, in words: what was asked, what was drawn instead
+COMPOSED = 0                    # how many times a pose + face + mouth was put together (each only once: then it is kept)
+LOG = logging.getLogger(__name__)
+_LIBS: dict = {}                # folder -> its read library
+_MADE: dict = {}                # (folder, piece file, face file) -> (RGBA, (ax, ay)) at the piece's own size
+_IMGS: dict = {}                # file -> RGBA or None
+
+
+def forget():
+    """Drops everything kept in memory (a library that changed on disk is read again)."""
+    _LIBS.clear(); _MADE.clear(); _IMGS.clear()
+
+
+def _miss(line):
+    if line not in MISSING: MISSING.append(line)
+
+
+def _share(v): return isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and 0.0 <= v <= 1.0
+def _pt(v): return isinstance(v, (list, tuple)) and len(v) == 2 and all(_share(x) for x in v)
+
+
+def _bad_piece(p, lib):
+    if not isinstance(p, dict): return "is no object"
+    for k in ("person", "pose", "file"):
+        if not isinstance(p.get(k), str) or not p[k].strip(): return f'has no "{k}"'
+    h = p.get("head")
+    if not (isinstance(h, (list, tuple)) and len(h) == 3 and all(_share(x) for x in h) and h[2] > 0): return "has a head outside 0 to 1"
+    hd = p.get("hands")
+    if not (isinstance(hd, (list, tuple)) and len(hd) == 2 and all(_pt(x) for x in hd)): return "has hands outside 0 to 1"
+    if not _pt(p.get("feet")): return "has feet outside 0 to 1"
+    if p.get("facing") not in FACING: return 'has no "facing" of left, right, front'
+    if not os.path.isfile(os.path.join(lib, p["file"])): return f"names a file that is not there ({p['file']})"
+    return ""
+
+
+def _bad_face(f, lib):
+    if not isinstance(f, dict): return "is no object"
+    for k in ("face", "mouth", "file"):
+        if not isinstance(f.get(k), str) or not f[k].strip(): return f'has no "{k}"'
+    if not os.path.isfile(os.path.join(lib, f["file"])): return f"names a file that is not there ({f['file']})"
+    return ""
+
+
+def _folder(lib): return os.path.abspath(lib or LIB)
+
+
+def library(lib=None):
+    """{"pieces": [...], "faces": [...]} of the folder, faulty rows left out (one log line each). No folder, no file or a broken file: both empty."""
+    d = _folder(lib)
+    if d in _LIBS: return _LIBS[d]
+    out = {"pieces": [], "faces": []}; path = os.path.join(d, "library.json")
+    try:
+        with open(path, encoding="utf-8") as f: raw = json.load(f)
+    except (OSError, ValueError) as e:
+        if os.path.exists(path): LOG.warning("comic library %s could not be read: %s", path, str(e)[:120])
+        raw = {}
+    raw = raw if isinstance(raw, dict) else {}
+    for key, bad in (("pieces", _bad_piece), ("faces", _bad_face)):
+        rows = raw.get(key) if isinstance(raw.get(key), list) else []
+        for i, r in enumerate(rows):
+            why = bad(r, d)
+            if why: LOG.warning("comic library: %s row %d %s: left out", key, i, why)
+            else: out[key].append(r)
+    _LIBS[d] = out
+    return out
+
+
+def _img(path):
+    """RGBA of a PNG with alpha, or None."""
+    if path not in _IMGS:
+        import cv2
+        im = cv2.imread(path, cv2.IMREAD_UNCHANGED)
+        _IMGS[path] = cv2.cvtColor(im, cv2.COLOR_BGRA2RGBA) if im is not None and im.ndim == 3 and im.shape[2] == 4 else None
+        if _IMGS[path] is None: LOG.warning("comic library: %s is no picture with alpha: left out", path)
+    return _IMGS[path]
+
+
+def _over(dst, src):
+    """Straight-alpha src over dst (both RGBA float32 0..255, same size), in place."""
+    a = src[..., 3:] / 255.0; b = dst[..., 3:] / 255.0; o = a + b * (1 - a)
+    rgb = (src[..., :3] * a + dst[..., :3] * b * (1 - a)) / np.maximum(o, 1e-6)
+    dst[..., :3] = rgb; dst[..., 3:] = o * 255
+
+
+def _lay_face(body, face, head):
+    """The square face laid on the head circle: its width on 2 r, its middle on the centre, kept inside the circle."""
+    import cv2
+    h, w = body.shape[:2]; cx, cy, r = head[0] * w, head[1] * h, head[2] * h; n = max(2, int(round(2 * r)))
+    f = cv2.resize(face, (n, n), interpolation=cv2.INTER_AREA if face.shape[0] > n else cv2.INTER_LINEAR).astype(np.float32)
+    x0, y0 = int(round(cx - n / 2)), int(round(cy - n / 2)); yy, xx = np.mgrid[0:n, 0:n]
+    f[..., 3] *= np.clip(r - np.hypot(x0 + xx + .5 - cx, y0 + yy + .5 - cy) + .5, 0, 1)        # a soft round edge one dot wide
+    a, b = max(0, x0), max(0, y0); c, d = min(w, x0 + n), min(h, y0 + n)
+    if c <= a or d <= b: return body
+    out = body.astype(np.float32); _over(out[b:d, a:c], f[b - y0:d - y0, a - x0:c - x0])
+    return np.clip(out + .5, 0, 255).astype(np.uint8)
+
+
+def _stand_in():
+    """A plain coloured round-head figure 648 high with a plain face, for an empty library: (RGBA, anchor)."""
+    import cv2
+    h, w = HIGH, HIGH // 2; im = np.zeros((h, w, 4), np.uint8); c = (120, 130, 150, 255)
+    hx, hy, hr = w // 2, int(.15 * h), int(.1 * h)
+    cv2.rectangle(im, (w // 2 - 60, hy + hr), (w // 2 + 60, int(.65 * h)), c, -1)
+    cv2.rectangle(im, (w // 2 - 50, int(.65 * h)), (w // 2 - 12, h - 1), c, -1); cv2.rectangle(im, (w // 2 + 12, int(.65 * h)), (w // 2 + 50, h - 1), c, -1)
+    cv2.circle(im, (hx, hy), hr, (235, 215, 190, 255), -1, cv2.LINE_AA)
+    for dx in (-hr // 3, hr // 3): cv2.circle(im, (hx + dx, hy - hr // 5), max(2, hr // 9), (30, 30, 30, 255), -1, cv2.LINE_AA)
+    cv2.line(im, (hx - hr // 3, hy + hr // 3), (hx + hr // 3, hy + hr // 3), (30, 30, 30, 255), max(2, hr // 12), cv2.LINE_AA)
+    return im, (w / 2.0, float(h))
+
+
+def _find(lib, person, pose, face, mouth):
+    """(piece row, face row or None) to draw, or (None, None): nothing of the library can stand there."""
+    L = library(lib); d = _folder(lib)
+    piece = next((p for p in L["pieces"] if p["person"] == person and p["pose"] == pose and _img(os.path.join(d, p["file"])) is not None), None)
+    if piece is None: return None, None
+    fr = next((f for f in L["faces"] if f["face"] == face and f["mouth"] == mouth and _img(os.path.join(d, f["file"])) is not None), None)
+    return piece, fr
+
+
+def _compose(lib, person, pose, face, mouth):
+    """(RGBA at the piece's own size, (ax, ay), piece row or None): composed once, then kept."""
+    global COMPOSED
+    d = _folder(lib); piece, fr = _find(lib, person, pose, face, mouth)
+    key = (d, piece["file"] if piece else "", fr["file"] if fr else "")
+    if key not in _MADE:
+        COMPOSED += 1
+        if piece is None:
+            _miss(f"no piece for {person} {pose} in {d}: a plain stand-in figure"); im, anc = _stand_in()
+        else:
+            im = _img(os.path.join(d, piece["file"])); h, w = im.shape[:2]; anc = (piece["feet"][0] * w, piece["feet"][1] * h)
+            if fr is not None: im = _lay_face(im, _img(os.path.join(d, fr["file"])), piece["head"])
+            else: _miss(f"no face {face} {mouth} in {d}: the head is left blank")
+        _MADE[key] = (im, anc, piece)
+    return _MADE[key]
+
+
+def draw(person, pose, face, mouth, scale, flip=False, lib=None):
+    """(RGBA numpy array in R,G,B,A order, (ax, ay) = the feet in its pixels). scale 1.0 = 648 pixels high; flip mirrors the figure and its anchor."""
+    import cv2
+    im, (ax, ay), _p = _compose(lib, person, pose, face, mouth)
+    s = scale if isinstance(scale, (int, float)) and math.isfinite(scale) and scale > 0 else 1.0
+    h, w = im.shape[:2]; nh = max(2, int(round(HIGH * min(s, 8.0)))); k = nh / h; nw = max(2, int(round(w * k)))
+    out = cv2.resize(im, (nw, nh), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_LINEAR) if (nw, nh) != (w, h) else im.copy()
+    ax, ay = ax * nw / w, ay * k
+    if flip: out = np.ascontiguousarray(out[:, ::-1]); ax = nw - ax
+    return out, (int(round(ax)), int(round(ay)))
+
+
+def people(lib=None):
+    """{"poses": {person: [pose]}, "faces": [face]} of what exists in the library (the fourteen poses in their order first)."""
+    L = library(lib); poses: dict = {}
+    for p in L["pieces"]:
+        if p["pose"] not in poses.setdefault(p["person"], []): poses[p["person"]].append(p["pose"])
+    order = lambda q: (POSES.index(q) if q in POSES else len(POSES), q)
+    faces = []
+    for f in L["faces"]:
+        if f["face"] not in faces: faces.append(f["face"])
+    return {"poses": {k: sorted(v, key=order) for k, v in poses.items()}, "faces": faces}
