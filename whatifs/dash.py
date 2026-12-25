@@ -236,7 +236,8 @@ def _felt_line():
 def _sheet_line():
     """JOB 30 E6: the figure's sheet on the Videos card - '' while stage 1 is off and once the sheet is filed (its address never reaches his page);
     else 'not yet set' with the reason the pipeline's last look left (SHORT_SHEET_NOTE), and what that means for him."""
-    if not S("STAGE1_FORM_D_ON", bool) or str(S("SHORT_SHEET_FILE") or "").strip(): return ""
+    from whatifs import storyshort as STY
+    if STY.on() or not S("STAGE1_FORM_D_ON", bool) or str(S("SHORT_SHEET_FILE") or "").strip(): return ""      # B13: no story waits for it
     why = str(S("SHORT_SHEET_NOTE") or "").strip().partition(" ")[2].strip() or "the pipeline has not looked for it yet"
     return f"The figure's sheet: not yet set ({why}). No Short in the new form is made until it is."
 
@@ -1302,8 +1303,12 @@ def _balance_rows():
         return {"id": k, "name": RECHARGE[k][0], "what": RECHARGE[k][1], "v": None if v is None else round(v, 2), "unit": "USD",
                 "inr": None if v is None or k == "github" else round(v * fx), "src": src, "state": state, "until": until, "videos": None,
                 "auto": bool(auto and k in ("fal", "claude")), "url": urls[k], "fund": k, "note": note,
-                "hint": "" if k == "github" else "Right without a recharge too: it sets the count straight." + (f" In US dollars: {google_rupees()}." if k == "google" else "")}
-    ours = lambda k: f"Counted by the pipeline, not {RECHARGE[k][0]}'s own figure."      # MONEY SCREEN C1
+                "hint": "" if k == "github" else "Right without a recharge too: it sets the count straight." + (f" In US dollars: {google_rupees()}." if k == "google" else "") + free(k)}
+    def free(k):                                       # BOARD row 17b (25 Dec 2026): the free Claude line is counted by itself (governor._balance): typed with the rest it would be counted twice
+        from whatifs.org import finance as FIN
+        c = FIN.lane() if k == "claude" else None; return f" Leave the free credit out (USD {c['left_inr'] / fx:.2f} by our count): it is counted by itself." if c else ""
+    read = S("BALANCE_READ_AT").partition("|")
+    ours = lambda k: f"fal's own figure, read on {_dword(read[0])}, less what was paid since." if k == "fal" and read[2] == "fal" else f"Counted by the pipeline, not {RECHARGE[k][0]}'s own figure."      # MONEY SCREEN C1
     out = []
     for k, prov in (("fal", "fal"), ("claude", "anthropic")):
         from whatifs.org import finance as FIN
@@ -1392,7 +1397,7 @@ def funded(svc, amount):
     if not cell: return False, "unknown service"
     try: usd = round(float(amount), 2)
     except ValueError: return False, "not a number"
-    if not (1 <= usd <= FUND_MAX_USD): return False, "the amount must be 1 to 1,000 US dollars"
+    if not ((1 if svc == "github" else 0) <= usd <= FUND_MAX_USD): return False, "the amount must be " + ("1" if svc == "github" else "0") + " to 1,000 US dollars"
     old = S(cell, float) if svc == "github" else lifetime_spend_usd({"claude": "anthropic"}.get(svc, svc))
     if svc == "google":
         from whatifs.org import finance as FIN

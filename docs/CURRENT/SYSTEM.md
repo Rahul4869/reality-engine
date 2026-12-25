@@ -4,7 +4,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 `tests/test_docs_current.py` fails when this file differs from what the code says, or when any current doc names a retired concept.
 
 ## 1. Facts (read from the code)
-- Channel: "Reality on Trial" (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
+- Channel: its name is the cell `CHANNEL_NAME` (brand Reality Engine). Concept: `docs/CURRENT/CONCEPT.md`. Owner requirements: `docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md`.
 - Money: Rs 20,000 a month for everything (his items 814 and 830, 18 Dec 2026), Google AI Ultra's Rs 6,500 inside it from January 2027 (`OWN_PLANS_INR`); every screen says it part by part from `whatifs/allin.py` `month_parts`. Until his tap Set Rs 20,000/month the cap cells for AI and services (`BUDGET_CEILING_INR`) stand lower (a new Sheet is seeded with Rs 6,370); extras pause at 90% of the cap; breakout fund carries over at most Rs 1,000. One month can be overridden in `MONTH_CAP_OVERRIDES`.
 - Quality: 103 HARD contract checks (52 at the script stage and 29 on the final video of an episode, 8 at the short gate of a standalone Short and 1 at its release gate, after the uploads). A FAIL holds the episode and asks the owner (Rewrite / Approve anyway); a held Short is simply not made; a release row a platform did not keep is a problem memo to Publishing (the Short is public by then). No upload below Breakout Score 80.
 - Writers' room: mode `v2` (3 drafts, blind cross-family jury, one checklist revision, joke tournament). Room v1 is an optional fallback.
@@ -451,7 +451,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 ## 9. Modules
 | module | purpose |
 |---|---|
-| whatifs/__init__.py | Reality Engine: the automated pipeline behind the YouTube channel Reality on Trial. |
+| whatifs/__init__.py | Reality Engine: the automated pipeline behind one YouTube channel (its name: the cell CHANNEL_NAME). |
 | whatifs/allin.py | His one tap "Set Rs 20,000 a month" (T27 of job 26, his items 795, 826-830): one card, one tap of his on the dashboard writes six cells, and after it no month's cap is above its figure. JOB 34A A1 (the desk, 19 Dec 2026; his item 830: "his ONE tap"): there is no second tap - the Claude credit's floor and month cover are written by this one tap while the credit's lane is open, and no cover is held out of a month's cap. |
 | whatifs/anim.py | Animation director: places the animated (Kling) scenes of a long video at the retention cliffs and writes their motion prompts. |
 | whatifs/art.py | Thumbnails and reel covers: premium key art, cinematic grade, bold type, phone-size readability check, brand mark. |
@@ -506,6 +506,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/format_engine.py | Presentation-format controls (Settings cell PRESENTATION_FORMAT) and the code check of the script's format. |
 | whatifs/formats.py | Formats: the show's formats as data - which one an episode is, what it tells the writers, and which devices it requires, allows or leaves out (the three-tier contract). |
 | whatifs/freemotion.py | FREE MOTION: a form-D Short's clips from an open model on Modal's monthly free credit; today's maker makes every shot it does not bring home. |
+| whatifs/googleprices.py | Google's price page, read once a week for every Google model in use: a new price counts at once, in the plan, at the money doors and in the book. |
 | whatifs/governor.py | The money governor: hard monthly cap with a pre-flight gate, per-episode estimates, the extras guard and the breakout fund. |
 | whatifs/growth.py | The click-through and retention layer of the learning loop: routed lessons, title choice, cold-open and retention rules (no model calls). |
 | whatifs/hdgate.py | The HD gate (Publishing, D9): an upload that would go public at once goes up private, and code makes it public when YouTube shows it processed and in HD, or at its cap - never past a policy read that failed; a long video's public time is moved in steps while YouTube does not show it in HD, and his window is one card on its day. |
@@ -1173,12 +1174,12 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | line | count | price (Rs) | Rs |
 |---|---|---|---|
 | long videos | 4 | 989.04 | 3956.16 |
-| Shorts (the formats' shares as the month's plan counts them) | 13 | 426.46 | 5543.95 |
+| Shorts (the formats' shares as the month's plan counts them) | 13 | 427.17 | 5553.21 |
 | WhatsApp (the most a month can cost; 1000 service messages are free) | | | 100 |
 | the comment agent | | | 0 |
 | the Observatory (THE OBSERVATORY'S MONTH IS A LINE OF THE ONE TABLE) | | | 89.7 |
 | the organisation's own questions (the lines of the organisation's own questions - never part of a video's estimate) | | | 71.99 |
-| one month | | | 9761.8 |
+| one month | | | 9771.06 |
 | the ceiling (`BUDGET_CEILING_INR`) | | | 6370 |
 
 ## 15. What each card asks and what silence does (`whatifs/notify.py`: `NAMES`, `KINDS`, `WAITS`, `DEFAULTS`, `CARD_FALLBACK`)

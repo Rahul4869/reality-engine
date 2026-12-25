@@ -564,6 +564,9 @@ def tick():
         try:                                                    # TODAY'S PRICE (24 Dec 2026): the seller's own list once a day, before the next film is counted
             from whatifs import scout as SCTP; SCTP.prices()
         except Exception as x: log(f"today's prices were not read: {scrub(x)}", "WARN")
+        try:                                                    # BOARD row Q12 (25 Dec 2026): Google's price page once a week, for every model of Google's in use
+            from whatifs import googleprices as GPR; GPR.read()
+        except Exception as x: log(f"Google's prices were not read: {scrub(x)}", "WARN")
         try:                                                    # BOARD row 17b (24 Dec 2026): the counted balance beside the seller's own, once a day
             from whatifs import unwatched as UNWB; UNWB.balances()
         except Exception as x: log(f"the seller's own balance was not compared: {scrub(x)}", "WARN")
@@ -1704,8 +1707,10 @@ def j3_short_formats(st):
     Shorts; whole stories only as the month's money carries them, rule h10), SHORT_SHARE_S1/S2/S3 to 0 (S1, S2 and S3 stay in the code behind their
     cells). Never runs twice: a share moved after it (by the strategy or by hand) stays. The shares it found are kept in its DONE cell."""
     if str(S("JOB3_SHORTS_DONE") or "").strip(): return []
+    from whatifs import storyshort as STY
+    if STY.on(): set_setting("JOB3_SHORTS_DONE", iso() + " none: every Short is a story"); return []      # B13 (25 Dec 2026): a new or restored Sheet never goes back to the older forms, nor tells him so
     was = ",".join(f"{k[len('SHORT_SHARE_'):]}={S(k)}" for k in ("SHORT_SHARE_S1", "SHORT_SHARE_S2", "SHORT_SHARE_S3"))
-    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0")
+    set_setting("SHORT_SHARE_S1", "0"); set_setting("SHORT_SHARE_S2", "0"); set_setting("SHORT_SHARE_S3", "0"); set_setting("SHORT_SHARE_D", "0")      # D ships 100 since 25 Dec 2026; on the older road it waits for its sheet (stage1_form_d)
     for k, v in J3_MIX.items(): set_setting("SHORT_SHARE_" + k, str(v))
     set_setting("JOB3_SHORTS_DONE", iso() + " was " + was)
     log("JOB 3: the Shorts are made in formats A, B and C (" + " / ".join(f"{k} {v}" for k, v in J3_MIX.items()) + ") from now on (" + was + " before)")
@@ -1743,8 +1748,8 @@ def stage1_form_d(st):
     they are (looks.ready: the figure's sheet not filed, a pick's cell unreadable) - the forms that can be made keep being made, and the log says why.
     The shares it found are kept in the done cell. Never runs twice: a share moved after it (by the strategy or by hand) stays. Returns the cells written."""
     if not S("STAGE1_FORM_D_ON", bool) or str(S("STAGE1_D_DONE") or "").strip(): return []
-    from whatifs import looks as LK
-    why = LK.ready()
+    from whatifs import looks as LK, storyshort as STY
+    why = "" if STY.on() else LK.ready()                         # B13 (25 Dec 2026): a story is a form-D Short and needs no sheet of the older figure
     if why:
         if str(S("STAGE1_D_WAIT") or "").strip() != why:         # JOB 30 E10: a reason is SAID once (its cell), not at every setup and every tick; another reason is said again
             set_setting("STAGE1_D_WAIT", why); log(f"STAGE 1: the move to form D waits - form D cannot be made yet ({why}); the Shorts keep their forms", "WARN")

@@ -1022,7 +1022,7 @@ function rechargeLink(b) {    // a plain link to the provider's own page: https 
 }
 function fundBox(b) {
   const k = "fund:" + b.id;
-  return `<div class="fund"><input type="number" inputmode="decimal" min="1" max="1000" step="0.01" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "Balance its page shows, USD"}" aria-label="Amount in US dollars">
+  return `<div class="fund"><input type="number" inputmode="decimal" min="${b.id === "github" ? 1 : 0}" max="1000" step="0.01" data-fund-amt="${esc(b.id)}" value="${esc(said[k] || "")}" placeholder="${b.id === "github" ? "USD added to the budget" : "Balance its page shows, USD"}" aria-label="Amount in US dollars">
     <button class="btn primary" data-fund-go="${esc(b.id)}">Save</button></div>${b.hint ? `<p class="small muted">${esc(b.hint)}</p>` : ""}`;
 }
 function balancesBlock() {
@@ -1337,11 +1337,11 @@ async function sendWords(text, card, clear) {      // his words reach the desk; 
 async function fund(id) {     // "I have recharged": the balance the provider's own page shows now (REVIEW1 A2; "I raised it": the USD added), through the tap FUNDED|<service>|<USD> (dash.route)
   const b = balRows().find(x => x.id === id); if (!b) return;
   const box = [...document.querySelectorAll("input[data-fund-amt]")].find(i => i.dataset.fundAmt === id);
-  const v = Math.round(Number((box && box.value) || said["fund:" + id] || 0) * 100) / 100;
+  const raw = (box && box.value) || said["fund:" + id] || "", v = Math.round(Number(raw) * 100) / 100;
   const gh = id === "github";
-  if (!(v >= 1 && v <= 1000)) { toast(gh ? "Type the US dollars you added: 1 to 1,000." : `Type the balance ${b.name}'s own page shows now, in US dollars: 1 to 1,000.`, 3500); return; }
-  const okc = await confirmSheet(gh ? `Count USD ${v.toFixed(2)} more of GitHub budget?` : `Record USD ${v.toFixed(2)} as ${b.name}'s balance now?`,
-    gh ? "The pipeline counts with your raised GitHub budget from now on. GitHub's own page stays the final word." : `The pipeline counts ${b.name} from this balance on. The provider's own page stays the final word.`, "Record it");
+  if (raw === "" || !(v >= (gh ? 1 : 0) && v <= 1000)) { toast(gh ? "Type the US dollars you added: 1 to 1,000." : `Type the balance ${b.name}'s own page shows now, in US dollars: 0 to 1,000.`, 3500); return; }
+  const okc = !gh || await confirmSheet(`Count USD ${v.toFixed(2)} more of GitHub budget?`,      // a balance is only the number its page shows, typed again at any time: it asks nothing more
+    "The pipeline counts with your raised GitHub budget from now on. GitHub's own page stays the final word.", "Record it");
   if (!okc) return;
   if (await send(`FUNDED|${id}|${v.toFixed(2)}`, "Recorded")) { funding = ""; delete said["fund:" + id]; render(); }
 }
