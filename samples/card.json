@@ -1,0 +1,35 @@
+{
+ "card_id": "voice-act-reply-c1",
+ "step": "voices",
+ "prev_runs": [],
+ "items": [
+  {
+   "key": "voice.el.reply.n1.t1",
+   "kind": "voice_el_v4",
+   "text": "[curious] Before you text your brother, you SEE his reply. [low] Three years without a word, and he looks away. [amused] So you try forty jokes. He yawns at every one. [quiet] Then, the true one: [whispering] I miss you. [quick] You peek.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.reply.n2.t1",
+   "kind": "voice_el_v4",
+   "text": "[surprised] He covers his face. [quiet] Turns off the light. So you send nothing. [surprised] Midnight. Now HE types to you: [soft] I miss you. [outraged] And he deletes it! [urgent] Three years. Three streets. You run! [quick] You knock. He jumps.",
+   "voice": "gOupLcAkjEnguROwi4oS",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.reply.you.t1",
+   "kind": "voice_el_v4",
+   "text": "[out of breath, smiling] I miss you too. [soft, laughing a little] I know.",
+   "voice": "ktkP7Nsj67dw2zcplQYt",
+   "stability": 0.3
+  },
+  {
+   "key": "voice.el.reply.bro.t1",
+   "kind": "voice_el_v4",
+   "text": "[baffled, voice catching] But... I never SENT it!",
+   "voice": "6WwXjDDEMyNmFG95zycZ",
+   "stability": 0.3
+  }
+ ]
+}
