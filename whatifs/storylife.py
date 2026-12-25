@@ -3,7 +3,7 @@
 # WHAT WAS SEEN that day on ten pictures of ours: a breath alone, however deep, is no movement for the eye nor for the measure; leaves' shadows lie on faces like dirt; what helps is the figure itself, loose from its ground.
 # Nothing is bought: the cutter is our own (storymask), its cut is asked for its faults, and a picture without a clean cut keeps its ground and its figure together.
 from __future__ import annotations
-import math, os, re
+import hashlib, math, os, re
 
 from whatifs.core import log, scrub
 
@@ -115,7 +115,7 @@ def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="")
     (storycam's keys and blows) and the air of the scene (storyfx)."""
     import cv2, numpy as np
     from whatifs import storycam as CAM, storyfx as FX, storylayer as LAY
-    cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; W, H = (int(cap.get(q)) for q in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT)); S = np.diag([W / CAM.SEE[0], H / CAM.SEE[1], 1.0]); p = LAY.pipe(out, fps); i = 0
+    cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; W, H = (int(cap.get(q)) for q in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT)); S = np.diag([W / CAM.SEE[0], H / CAM.SEE[1], 1.0]); part = out[:-4] + "_part.mp4"; p = LAY.pipe(part, fps); i = 0
     try:
         while (r := cap.read())[0]:
             f, t = r[1], i / fps * slow
@@ -124,7 +124,7 @@ def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="")
             p.stdin.write((FX.frame(f, air, t, secs) if air else f).tobytes()); i += 1
     finally: cap.release(); p.stdin.close(); bad = p.wait()
     if bad or not i: raise RuntimeError("the shot could not be written")
-    return out
+    os.replace(part, out); return out
 
 
 # ------------------------------------------------------------------ the mending of a whole film
@@ -148,7 +148,7 @@ def _halted(rows, hits):
 def mended(st, pl, bare, shown, hits, units, wd, ep=None):
     """The film's shots, `shown` as they are when the film moves enough; else with life in those that stand, one step after the other and measured after each: (1) who stands is loose from the ground, breathes and starts at a sound, (2) a push where no camera goes yet, the
     longest shot first, (3) the air of the scene, the longest first. Over storyrun's two limits only, and never a reason to stop a film: what is still over after it is refused by storyrun.seen."""
-    from whatifs import filmjudge as FJ, storycam as CAM, storyrun as RUN, storyshort as ST
+    from whatifs import filmjudge as FJ, storycam as CAM, storypics as PICS, storyrun as RUN, storyshort as ST
     xs, rows, out, known, did = ST.shots(st), pl["shots"], list(shown), {}, {}; secs = [float(s["end"]) - float(s["start"]) for s in rows]; count = [k for k, x in enumerate(xs, 1) if not CAM._on_purpose(x)]
     def look(k):
         c = out[k - 1]
@@ -161,8 +161,10 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None):
         if not over(was): return out
         slow = [float(s.get("slow") or 1.0) for s in rows]; life, stopped = {}, _halted(rows, hits); stand = sorted((k for k in count if look(k)[1] >= 50.0 and k not in stopped and not xs[k - 1].get("stage")), key=lambda k: -secs[k - 1]); starts = {k: _starts(xs[k - 1], rows[k - 1], hits, units) for k in stand}
         def again(k, what, air=""):
-            cam = rows[k - 1].get("cam") or {}
-            try: out[k - 1] = made(bare[k - 1], os.path.join(wd, f"life{k}_{len(did.get(k, []))}.mp4"), slow[k - 1], secs[k - 1], life.get(k), starts[k], cam.get("keys") or [], cam.get("jolts") or [], air); did.setdefault(k, []).append(what)
+            cam = rows[k - 1].get("cam") or {}; how = (slow[k - 1], round(secs[k - 1], 3), starts[k], cam.get("keys") or [], cam.get("jolts") or [], air)
+            try:
+                path = os.path.join(wd, f"life{k}_{hashlib.sha256(repr((PICS._print(bare[k - 1]), bool(life.get(k)), how)).encode()).hexdigest()[:10]}.mp4")      # a film is put together more than once: the same shot is not written again
+                out[k - 1] = path if os.path.isfile(path) else made(bare[k - 1], path, how[0], how[1], life.get(k), *how[2:]); did.setdefault(k, []).append(what)
             except Exception as e: log(f"Short {ep}: shot {k} stands without {what} ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
         near = lambda k: 0 < k <= len(rows) and any(q.get("how") == "over" for q in (rows[k - 1].get("cam") or {}).get("keys") or [])      # the camera went to it quickly: never three such shots in a row
         for k in stand:
