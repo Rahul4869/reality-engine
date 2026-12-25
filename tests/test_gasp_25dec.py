@@ -13,7 +13,7 @@ def test_no_story_and_no_writer_places_the_mans_gasp_and_its_recording_stays():
     assert "gasp_man" not in SS.placed() and "gasp_man" in SS.library() and SS._rec("gasp_man") is not None and {"breath_in", "gasp", "chair_creak"} <= set(SS.placed())
     assert not re.search(r"\bgasp_man\b", ST.form()) and re.search(r"\bbreath_in\b", ST.form())
 
-@pytest.mark.parametrize("story, beat, at", [("stop-time", 3, 1.5), ("she-feels-it", 7, 0.2), ("fly-unseen", 2, 0.1), ("invisible", 7, 0.4)])
+@pytest.mark.parametrize("story, beat, at", [("she-feels-it", 7, 0.2), ("fly-unseen", 5, 0.4), ("invisible", 7, 0.4), ("talk-to-animals", 1, 0.1)])
 def test_he_breathes_in_sharply_instead(story, beat, at): assert [x for x in hits() if x[:2] == (story, beat) and x[2]["what"] == "breath_in" and x[2]["at"] == at]
 
 def test_a_chair_creaks_only_where_one_is_seen():
