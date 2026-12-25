@@ -7,7 +7,7 @@
 # The same file holds the moves of the shots that are laid together by code (a shot's field "layers" says {"moves": "shoes/13"}): it is the whole director's cut of one film.
 # The seconds of the shot are the planned ones and stretch with its real length, as its sounds do. Nothing is bought and nothing is drawn here.
 from __future__ import annotations
-import hashlib, json, os
+import hashlib, json, os, re
 
 from whatifs.core import log, scrub
 
@@ -92,6 +92,7 @@ STEP, GRID = 10, (27, 48)         # pictures a second that are compared, in so m
 CHANGED, MOVES = 6.0, 5.0         # a square has changed by so many of 255 levels; under so many per cent of changed squares (the mean of 0.3 s) nothing moves. MEASURED on that film: the faint sway of a clip that is done 0 to 3.5, the softest real movement at the end of a shot 6.6
 SHARP, SMALL = 20.0, 1.5          # in a shot laid together by code nothing sways of itself: there one small thing that moves much counts too, so many per cent of the squares by so many levels at once (the boss's boots jolt: 1.8 to 3.0)
 VOICE_DB = -50.0
+STANDS = re.compile(r"\b(?:froz\w*|freez\w*|motionless|statues?|turn\w* to (?:stone|ice)|(?:nothing|nobody) moves|hold\w* (?:his |her |their |its )?breath|stands? (?:quite )?stiff|(?:stands?|holds?|stays?|keeps?) (?:quite|very) still)\b(?!; then\b)", re.I)      # the scene's own words for a stillness it wants: the pause before the joke. One that ends inside its shot ("...; then") is none
 
 def _squares(clip, slow, secs):
     """The clip as the film shows it, STEP pictures a second in small grey squares."""
@@ -154,7 +155,8 @@ def tight(st, v, pl, got, ep, wd):
         if S("FILM_STILL_MAX", float) <= 0 or any(s.get("rest") for s in pl["shots"]): return False
         shots = [(float(c["start"]), float(c["end"])) for c in v["clock"]]; paper = ST.shots(st); slow = [max(1.0, (b - a) / max(0.1, STR._long(c))) for (a, b), c in zip(shots, got["clips"])]
         x = [_squares(c, z, b - a) for (a, b), c, z in zip(shots, got["clips"], slow)]; moves = [moving(y, k in (got.get("by_code") or [])) for k, y in enumerate(x, 1)]; joined = [bool(k) and float(np.abs(x[k][0] - x[k - 1][-1]).mean()) < 1.0 for k in range(len(x))]
-        sc = SS.score(st, v["clock"], v["seconds"]); busy = [(a, b, WORD_S) for a, b in _spoken(v["wav"], v["timeline"]["units"])] + [(t, t, AFTER_S) for t, _w in sc["hits"] + sc["backwards"]] + [(a, b, 0.0) for (a, b), s in zip(shots, paper) if s.get("take") == "held"]      # a picture its paper holds on purpose
+        sc = SS.score(st, v["clock"], v["seconds"]); busy = [(a, b, WORD_S) for a, b in _spoken(v["wav"], v["timeline"]["units"])] + [(t, t, AFTER_S) for t, _w in sc["hits"] + sc["backwards"]] + [(a, b, 0.0) for (a, b), s in zip(shots, paper) if s.get("take") == "held" or STANDS.search(f"{s.get('act') or ''} {s.get('end') or ''}")]      # a picture its paper holds on purpose
+        busy += [(a, b, 0.0) for a, b in sc["dead"] if b < v["seconds"] - 1e-6]      # the hush it orders
         cuts = rests(shots, moves, joined, busy, ST.LEN_S[0])
         if not cuts: return False
         files, off, new = list(got["clips"]), [], [(round(_moved(cuts, a) * FPS) / FPS, round(_moved(cuts, b) * FPS) / FPS) for a, b in shots]

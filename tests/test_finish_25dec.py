@@ -82,6 +82,18 @@ def test_the_cell_at_0_leaves_a_film_as_it_was_and_a_clip_that_cannot_be_read_lo
     st, v, pl, got = film_; was = copy.deepcopy((v, pl, got)); setting("FILM_STILL_MAX", "0"); assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is False and (v, pl, got) == was
     setting("FILM_STILL_MAX", "10"); got["clips"][1] = str(tmp_path / "gone.mp4"); was = copy.deepcopy((v, pl, got)); assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is False and (v, pl, got) == was
 
+def test_a_pause_the_story_wants_stays_whole_and_a_clip_that_is_merely_done_still_loses_its_rest(film_, tmp_path):
+    """The hush after the click, and the shot in which nothing moves on purpose: cut short, the joke after it is dead."""
+    st, v, pl, got = film_; b = st["beats"]; b[0]["sound"]["hits"].append({"what": SS.STOP, "shot": 1, "at": 9.2}); b[1]["sound"]["hits"].append({"what": SS.GO, "shot": 1, "at": 0.0}); assert SS.score(st, v["clock"], 40.0)["dead"] == [(pytest.approx(9.2, abs=0.04), pytest.approx(10.0, abs=0.04))]
+    st2, v2, pl2, got2 = copy.deepcopy(film_); two = str(tmp_path / "two"); os.makedirs(two)
+    assert CUT.tight(st, v, pl, got, "SH1", str(tmp_path)) is True; ends = [round(s["end"] - s["start"], 2) for s in pl["shots"]]; assert ends[0] == 10.0 and 5.3 <= ends[2] <= 5.45, ends
+    b = st2["beats"]; b[0]["sound"]["hits"].pop(); b[1]["sound"]["hits"].pop(); b[2]["shots"][0].update(act="", end="Nothing moves at all."); assert CUT.tight(st2, v2, pl2, got2, "SH2", two) is True
+    ends = [round(s["end"] - s["start"], 2) for s in pl2["shots"]]; assert 2.1 <= ends[0] <= 2.4 and ends[2] == 10.0, ends
+
+def test_which_words_hold_a_picture_still_on_purpose():
+    yes = ("Nothing moves at all.", "He stands frozen with his arms out.", "She holds her breath.", "He still stands stiff.", "for half a second nothing moves", "Then he holds quite still."); no = ("The black boot never moves.", "He still smiles.", "His breath runs out.", "both his hands and the sock do not move", "For a moment nothing moves; then the toes twitch.", "The boss notices nothing.")
+    assert [bool(CUT.STANDS.search(t)) for t in yes + no] == [True] * len(yes) + [False] * len(no)
+
 SHOES_CUTS = [0, 4.0, 6.0, 7.8, 10.433, 13.633, 16.233, 17.533, 18.633, 21.833, 23.133, 24.333, 25.533, 28.733, 31.533, 33.133, 33.733, 35.833]
 def test_the_first_films_four_still_places_are_found_and_its_calm_ones_are_left_alone():
     """The film's own numbers, read from its file: when each shot moved last, what was said, the sounds of its paper."""
@@ -89,8 +101,8 @@ def test_the_first_films_four_still_places_are_found_and_its_calm_ones_are_left_
     moves = [every(0, 0.5, 2.7), every(1, 4.4, 5.9), every(2, 6.1, 7.7), every(3, 7.9, 9.6) + every(3, 10.1, 10.2), every(4, 10.5, 12.33), every(5, 13.7, 16.1), every(6, 16.4, 17.4), every(7, 17.6, 17.6) + every(7, 18.2, 18.5), every(8, 18.8, 21.4), every(9, 21.93, 22.83), every(10, 23.63, 24.3),
              every(11, 24.9, 25.5), every(12, 25.6, 28.6), every(13, 28.8, 31.5), every(14, 31.6, 33.0), [], every(16, 34.53, 35.8)]
     said = [(0.2, 2.85), (4.2, 5.65), (6.2, 7.45), (7.9, 9.62), (10.15, 12.6), (14.6, 15.7), (16.45, 17.7), (18.1, 19.3), (19.65, 20.85), (22.0, 22.85), (29.6, 29.9), (31.65, 32.2), (33.85, 34.35)]; hits = [2.87, 12.2, 22.73, 23.63, 34.43, 35.07]
-    got = CUT.rests(shots, moves, [k in (3, 9, 10, 16) for k in range(17)], [(a, b, CUT.WORD_S) for a, b in said] + [(t, t, CUT.AFTER_S) for t in hits], 28.0)
-    assert [(round(a, 1), round(b, 1)) for a, b in got] == [(3.1, 4.0), (13.0, 13.6), (23.2, 23.5), (33.5, 33.7)], got
+    got = CUT.rests(shots, moves, [k in (3, 9, 10, 16) for k in range(17)], [(a, b, CUT.WORD_S) for a, b in said] + [(t, t, CUT.AFTER_S) for t in hits] + [(*shots[15], 0.0)], 28.0)      # shot 16: "Nothing moves at all.", the pause before the last word
+    assert [(round(a, 1), round(b, 1)) for a, b in got] == [(3.1, 4.0), (13.0, 13.6), (23.2, 23.5)], got
     for a, b in ((6.0, 10.3), (16.3, 18.0), (21.1, 22.9), (25.6, 28.8)): assert not any(p < b and q > a for p, q in got)
     assert CUT.rests(shots, moves, [False] * 17, [(0.0, 35.8, 0.0)], 28.0) == [] and sum(b - a for a, b in CUT.rests(shots, [[]] * 17, [False] * 17, [], 34.0)) <= 35.833 - 34.0      # somebody speaks all the time; never under the least a film may have
 
