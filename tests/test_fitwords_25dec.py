@@ -10,7 +10,7 @@ SAID = {"no_picture": [{"beat": 2, "phrase": "The neighbors will talk", "show": 
 def roles(a): return [x[0] for x in a.log]
 
 
-@pytest.mark.parametrize("key, side, asks", [("no_picture", "pictures", ("is nowhere in the picture that is seen while it is said", "what one would see instead, in one picture")), ("stiff", "pace", ("no person would say aloud", "in the words of a friend who tells it"))])
+@pytest.mark.parametrize("key, side, asks", [("no_picture", "pictures", ("is nowhere in the picture that is seen while it is said", "what one would see instead, in one picture")), ("stiff", "pace", ("no person would say aloud", "in the words of a friend at a table"))])
 def test_each_is_asked_once_in_its_own_side(key, side, asks):
     assert key in ST.SIDES[side][1] and ST.JUDGE.count(f'"{key}": ') == 1 and all(a in ST.side(side) for a in asks) and [s for s in ST.SIDES if f'"{key}": ' in ST.side(s)] == [side]
 

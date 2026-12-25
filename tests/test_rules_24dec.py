@@ -134,8 +134,8 @@ def test_somebody_who_is_due_to_come_in_may_come_in():
 
 
 # ------------------------------------------------------------------ the music, tried both ways
-@pytest.mark.parametrize("n, how", [(1, ""), (2, ""), (3, "turn"), (4, "first beat"), (5, "turn"), (6, "")])
-def test_films_three_to_five_try_where_the_music_begins(n, how, monkeypatch):
+@pytest.mark.parametrize("n, how", [(1, ""), (2, ""), (3, ""), (4, "turn"), (5, "first beat"), (6, "turn"), (7, "")])
+def test_films_four_to_six_try_where_the_music_begins(n, how, monkeypatch):
     monkeypatch.setattr(ST, "films_n", lambda: n - 1); sc = ST.story("SH1"); st = sc["story"]; assert st.get("music_from", "") == how and any(x.startswith("music:") for x in sc["story_notes"]) is bool(how) and (f"music: from the {how}" in ST.rows()[-1]["note"]) is bool(how)
     ks = range(1, len(st["beats"]) + 1); own = [b["sound"]["music"] for b in st["beats"]]; got = [SS.music_at(st, k) for k in ks]
     if how == "first beat": assert got[0] == "bed" and "out" not in got[:next((i for i, m in enumerate(own) if m != "out"), len(own))]

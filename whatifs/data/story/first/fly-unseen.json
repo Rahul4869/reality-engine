@@ -12,19 +12,19 @@
  "never": "a cape, a mask or a suit of a known hero",
  "one_question": {
   "question": "Will she ever believe that he can fly?",
-  "asked": 3,
-  "answered": 8
+  "asked": 2,
+  "answered": 6
  },
  "mood": {
   "main": "EPIC",
   "second": "TENDER",
-  "turn_beat": 7,
-  "back_beat": 9
+  "turn_beat": 5,
+  "back_beat": 7
  },
  "plant": {
   "what": "",
   "first": "",
-  "pays": 9
+  "pays": 7
  },
  "core": {
   "want": "That his granddaughter believes him.",
@@ -66,6 +66,11 @@
    "picture": "Seen from above, very large: the old man in the RED dressing gown flies toward us with both arms stretched out, one tartan slipper hanging from his toes, his mouth wide open with joy; far below him small red roofs, and off to one side a gray pigeon with its head turned away."
   }
  ],
+ "find": {
+  "shot": 12,
+  "where": "floor left",
+  "size": "small"
+ },
  "figures": [
   {
    "id": "OTTO",
@@ -101,13 +106,13 @@
  "seeds": [
   {
    "what": "the small girl in the yellow boots",
-   "first_beat": 3,
-   "matters_beat": 4
+   "first_beat": 2,
+   "matters_beat": 3
   },
   {
    "what": "the gray pigeon",
    "first_beat": 1,
-   "matters_beat": 9
+   "matters_beat": 7
   }
  ],
  "beats": [
@@ -203,97 +208,6 @@
    }
   },
   {
-   "feeling": "alarm",
-   "place": "NIGHT",
-   "figures": [
-    "OTTO"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "So you fly at three in the morning."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "And nobody would ever believe you.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.4,
-     "start": "Night, clear and blue: a huge pale moon low over the sleeping town, a silver river between dark roofs, all windows dark.",
-     "end": "He has crossed the moon and is gone on the right.",
-     "act": "Nobody is awake, so he glides across the whole moon.",
-     "camera": "a slow glide with him",
-     "hero": false,
-     "figures": [],
-     "take": "picture",
-     "lifted": [
-      {
-       "what": "the old man in the red dressing gown",
-       "of": 1,
-       "from": "left",
-       "to": "right",
-       "size": "half",
-       "how": "slides"
-      }
-     ]
-    },
-    {
-     "seconds": 2.3,
-     "start": "Night, high on the church tower, large and near: the old man in the RED dressing gown hangs by both hands from the big hand of the tower clock, slippers kicking over the dark roofs, white hair on end; on the stone ledge right beside his nose a fat gray cat lies curled up, one yellow eye open, looking at him.",
-     "end": "The clock's hand has sunk under him from three to half past, and the cat has both eyes open.",
-     "act": "The cat looks, so he drops and grabs the clock's hand; it sinks slowly under his weight, and the cat watches with interest.",
-     "camera": "from the side, near, one jolt",
-     "hero": false,
-     "figures": [
-      "OTTO"
-     ],
-     "take": "picture"
-    }
-   ],
-   "sound": {
-    "room": "wind in the leaves at night",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "cloth_flap",
-      "shot": 1,
-      "at": 0.8
-     },
-     {
-      "what": "gasp_man",
-      "shot": 2,
-      "at": 0.1
-     },
-     {
-      "what": "metal_clang",
-      "shot": 2,
-      "at": 0.4
-     },
-     {
-      "what": "bell_small",
-      "shot": 2,
-      "at": 1.4
-     }
-    ]
-   },
-   "question": "Is there anywhere he can fly in peace?",
-   "because": "BECAUSE by day somebody always looks",
-   "carry": {
-    "kind": "figure",
-    "what": "old man"
-   }
-  },
-  {
    "feeling": "shame",
    "mood": "PLAYFUL",
    "place": "GARDEN",
@@ -305,7 +219,7 @@
     {
      "who": "NARRATOR",
      "tone": "smile",
-     "say": "So you show one person."
+     "say": "No one believes you. So you show Nora."
     },
     {
      "who": "NORA",
@@ -316,7 +230,7 @@
    ],
    "shots": [
     {
-     "seconds": 1.9,
+     "seconds": 2.6,
      "start": "A green garden in the morning: the old man in the RED dressing gown lies in the air over a small round pond, arms spread like wings, beaming; at the edge of the pond the small girl in the YELLOW boots stands with folded arms and looks straight at him.",
      "end": "He lies on his belly in the pond with a water lily on his head, and the girl has not moved.",
      "act": "She looks and does not believe it, so he drops flat into the pond and the water jumps over the edge.",
@@ -338,7 +252,7 @@
       "OTTO",
       "NORA"
      ],
-     "same": 5,
+     "same": 3,
      "take": "on",
      "near": "the small girl's face"
     }
@@ -375,7 +289,7 @@
     ]
    },
    "question": "Will she ever believe him?",
-   "because": "BECAUSE a sky is lonely with nobody to tell",
+   "because": "BECAUSE whoever looks makes him fall, nobody has ever seen it",
    "carry": {
     "kind": "figure",
     "what": "old man"
@@ -496,15 +410,15 @@
      "figures": [
       "OTTO"
      ],
-     "same": 8,
+     "same": 6,
      "take": "picture",
      "near": "his face turned up to the sky"
     },
     {
      "seconds": 3.0,
      "start": "The fairground in full sun, seen from a little above: a great crowd stands quite still, every one with both hands over the eyes; in the middle, large, the old man in the RED dressing gown with his arms half lifted, his feet a hand's breadth above the grass, the hem of the gown floating up.",
-     "end": "He hangs a whole step above the grass, the gown wide open round him, and not one hand has left its eyes.",
-     "act": "Nobody looks any more, so the hem of his gown lifts, then his heels, then all of him; the crowd stands still.",
+     "end": "He has shot up out of the picture, the hem of his gown is just leaving it, and not one hand has left its eyes.",
+     "act": "Nobody looks any more, so the hem of his gown lifts, then his heels, then all of him, and up he shoots over all the heads; the crowd stands still.",
      "camera": "from the front, a little from above, wide",
      "hero": true,
      "figures": [
@@ -544,74 +458,6 @@
    "carry": {
     "kind": "figure",
     "what": "old man"
-   }
-  },
-  {
-   "feeling": "triumph",
-   "place": "FAIR",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "rising",
-     "say": "You go up. Past the tents, past the birds."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.0,
-     "start": "The fairground in full sun seen from high above, the tents small below.",
-     "end": "He has gone up through the whole picture and out at the top.",
-     "act": "Nobody looks, so the old man shoots up past the tents and the birds.",
-     "camera": "rises with him",
-     "hero": false,
-     "figures": [],
-     "same": 7,
-     "take": "picture",
-     "near": "the coloured tents far below",
-     "lifted": [
-      {
-       "what": "the old man in the red dressing gown",
-       "of": 1,
-       "from": "below",
-       "to": "above",
-       "size": "half",
-       "how": "rises"
-      }
-     ]
-    }
-   ],
-   "sound": {
-    "room": "high wind over the roofs",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "wind_whistle",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "cloth_flap",
-      "shot": 1,
-      "at": 1.2
-     },
-     {
-      "what": "pigeons",
-      "shot": 1,
-      "at": 1.8
-     }
-    ]
-   },
-   "question": "What will she say up there?",
-   "because": "BECAUSE nobody's eyes hold him down",
-   "carry": {
-    "kind": "object",
-    "what": "fairground"
    }
   },
   {
@@ -669,7 +515,7 @@
       "NORA"
      ],
      "take": "picture",
-     "like": 12
+     "like": 9
     },
     {
      "seconds": 2.7,
@@ -681,7 +527,7 @@
      "figures": [
       "OTTO"
      ],
-     "same": 12,
+     "same": 9,
      "take": "picture",
      "near": "the old man's face"
     }
@@ -769,7 +615,7 @@
      "figures": [
       "NORA"
      ],
-     "same": 15,
+     "same": 12,
      "take": "picture",
      "near": "the small girl's face"
     }
@@ -838,8 +684,7 @@
      "figures": [
       "OTTO",
       "NORA"
-     ],
-     "like": 3
+     ]
     },
     {
      "seconds": 2.2,
@@ -852,7 +697,7 @@
       "NORA",
       "OTTO"
      ],
-     "same": 17,
+     "same": 14,
      "take": "on",
      "near": "the small girl's face and her finger"
     }
@@ -895,5 +740,6 @@
     "what": "small girl"
    }
   }
- ]
+ ],
+ "note": "closed 25 Dec 2026 08:23 UTC: the night over the town and the church clock are gone, the girl comes at second 4; the plain flying is gone"
 }

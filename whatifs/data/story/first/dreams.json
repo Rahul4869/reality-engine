@@ -6,25 +6,25 @@
  "moment": "I'd finally see who makes her laugh in her sleep.",
  "well": "JEALOUSY",
  "power": "he touches his sleeping girlfriend's hand and falls, body and all, into her dream",
- "rule": "Whoever touches her hand while she sleeps falls into what she dreams, and what she dreams of him he is: a goose, or an old man.",
+ "rule": "Whoever touches her hand while she sleeps falls into what she dreams, and what she calls him there he is: a goose, or an old man.",
  "sign": "the soft gold dream bubble over her head, and one orange sock",
  "why_twice": "The man in the hat was himself from the first second: he turns his back because he alone can see him, and his footprints are a shoe and a sock.",
- "never": "",
+ "never": "No face of the man in the hat before he takes the hat off, no mouth forming words in a close picture.",
  "one_question": {
   "question": "Who is the man she laughs with in her dream?",
   "asked": 1,
-  "answered": 11
+  "answered": 7
  },
  "mood": {
   "main": "PLAYFUL",
   "second": "TENDER",
-  "turn_beat": 9,
+  "turn_beat": 6,
   "back_beat": 0
  },
  "plant": {
   "what": "the man in the hat in her gold bubble",
   "first": "he dances with her in the gold bubble, seen from behind",
-  "pays": 12
+  "pays": 8
  },
  "topic_words": [
   "girlfriend",
@@ -39,7 +39,7 @@
    "picture": "Inside a sunny city bus with red seats, seen from the front, near. The young woman sleeps with her head on the young man's shoulder, her eyes shut, a big smile on her face, her hands in her lap. The young man sits upright beside her and stares up with round eyes, his mouth wide open. Over the two heads hangs one large soft GOLD thought bubble that fills the whole upper half of the picture."
   },
   {
-   "say": "Your girlfriend laughs in her sleep. There's a man in her dream.",
+   "say": "Your girlfriend dreams of another man.",
    "screen": "",
    "picture": "Inside a sunny city bus with red seats, very near: the sleeping face of the young woman, who laughs with her eyes shut, her head on the young man's shoulder. He bends his head back and stares up with round eyes, his mouth wide open. Close over the two heads hangs one large soft GOLD thought bubble that fills the whole upper half of the picture."
   }
@@ -130,15 +130,17 @@
     },
     {
      "seconds": 2.7,
-     "start": "Inside a sunny city bus: one large soft GOLD thought bubble hangs like a cloud over the red seats, and out of its lower edge, very large and near, stick two legs that kick in the air: dark-grey trousers, on the right foot a BROWN leather shoe, on the left foot a thick bright ORANGE knitted sock. All the rest of him is already inside the gold cloud.",
-     "end": "Only the orange sock still looks out of the gold cloud, its toes spread wide.",
-     "act": "The two legs kick in the air and slip up into the gold cloud, as if somebody pulled him in from inside.",
+     "start": "The same red seats: his hand lies on her hand, and the gold bubble hangs right over his curls.",
+     "end": "Only his two legs still kick out of the gold bubble, one BROWN shoe and one thick ORANGE sock, and she sleeps on.",
+     "act": "He has touched her hand, so the gold bubble sinks over his head like a cloud and pulls him up into it, head first, until only his legs still kick in the air.",
      "camera": "from the front, near, still",
      "hero": false,
      "figures": [
+      "MAYA",
       "YOU"
      ],
-     "part": "the two legs, from the hips down, with the brown shoe and the orange sock,"
+     "same": 1,
+     "take": "on"
     }
    ],
    "sound": {
@@ -156,14 +158,19 @@
       "at": 0.8
      },
      {
-      "what": "chair_creak",
+      "what": "gasp",
       "shot": 2,
-      "at": 0.1
+      "at": 0.4
      },
      {
-      "what": "wind_gust",
+      "what": "wind_whistle",
       "shot": 2,
-      "at": 1.1
+      "at": 0.8
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 2.1
      }
     ]
    },
@@ -175,11 +182,11 @@
    }
   },
   {
-   "feeling": "hopeful, then foolish",
+   "feeling": "foolish",
    "place": "CLOUDS",
    "figures": [
-    "MAYA",
     "YOU",
+    "MAYA",
     "HAT"
    ],
    "lines": [
@@ -198,21 +205,9 @@
    "shots": [
     {
      "seconds": 1.8,
-     "start": "On a floor of white cloud in gold light: the young woman runs straight towards us, large in the middle, her whole face beaming, her mouth open in a happy call, her blue coat flying, both arms stretched out. Near in front, at the left edge, seen from behind, the curls and the back of the young man, both his arms spread wide.",
-     "end": "She is very near, her arms wide open, and his arms are spread as wide as they go.",
-     "act": "The young woman runs up to him with both arms out and calls with a beaming face; he spreads his arms wider.",
-     "camera": "from behind his shoulder, near, still",
-     "hero": false,
-     "figures": [
-      "MAYA",
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 1.7,
-     "start": "On a floor of white cloud in gold light, seen from the front: large in front the young man stands with both arms held out in a ring round empty air, his eyes shut, his lips pursed in a smile. Close behind him the young woman hangs with both arms round the neck of the man in the hat, who has his back turned to us: only the wide hat and the very long coat are seen of him.",
-     "end": "Both his arms lie round himself, his eyes are quite round, and behind him the two still hold each other.",
-     "act": "The young man's arms close round nothing; he opens his eyes and looks down at his empty arms.",
+     "start": "On a floor of white cloud in gold light, seen from the front: large in front the young man, both arms spread wide, his eyes shut, his lips pursed in a smile. Behind him at the left the young woman runs with flying coat and open arms, beaming. Behind him at the right, his back to us, stands the man in the hat: only the wide hat and the very long coat are seen of him.",
+     "end": "The young woman is right behind the young man, her arms wide open, and his are spread as wide as they go.",
+     "act": "The young woman runs with both arms out and calls with a beaming face; the young man hears her and spreads his arms wider.",
      "camera": "from the front, near, still",
      "hero": false,
      "figures": [
@@ -220,6 +215,21 @@
       "MAYA",
       "HAT"
      ]
+    },
+    {
+     "seconds": 1.8,
+     "start": "The same cloud: the young man with wide arms and shut eyes, the young woman right behind him.",
+     "end": "Both his arms lie round himself, his eyes are quite round, and behind him the young woman hangs on the neck of the man in the hat.",
+     "act": "She runs past him to the other man and throws her arms round his neck, so the young man's arms close round nothing; he opens his eyes and looks down at his empty arms.",
+     "camera": "from the front, near, still",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MAYA",
+      "HAT"
+     ],
+     "same": 3,
+     "take": "on"
     }
    ],
    "sound": {
@@ -239,7 +249,7 @@
      {
       "what": "hug_cloth",
       "shot": 2,
-      "at": 0.2
+      "at": 0.5
      }
     ]
    },
@@ -247,7 +257,7 @@
    "because": "BECAUSE he fell into her dream, he stands in the middle of it when she runs to somebody",
    "carry": {
     "kind": "figure",
-    "what": "the man in the hat"
+    "what": "man in the hat"
    }
   },
   {
@@ -261,40 +271,45 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "And he's funnier than you."
+     "tone": "quick",
+     "say": "Whenever you look, he turns away."
     },
     {
-     "who": "NARRATOR",
-     "tone": "quick",
-     "say": "Each time you look, he turns away.",
+     "who": "MAYA",
+     "tone": "laughing",
+     "say": "Silly goose!",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.1,
-     "start": "On a floor of white cloud under big round lamps: the young woman, large, seen from the front, dances with the man in the hat, her left hand on his shoulder, her head thrown back, laughing with her whole face. He is seen only from behind: the wide hat, and the very long coat, which hangs down to the white floor.",
-     "end": "Her forehead has sunk on his shoulder, and she still laughs.",
-     "act": "The two sway to one side, and she laughs so hard that both of them shake.",
+     "seconds": 2.7,
+     "start": "On a floor of white cloud under big round lamps: the young woman, large, seen from the front, dances with the man in the hat, her left hand on his shoulder, laughing. He is seen only from behind: the wide hat and the very long coat. Beside them the young man, bent low, twists his neck to look up under the wide brim, his round glasses askew.",
+     "end": "The young man stands bent on the other side, his mouth open, and the man in the hat still shows only his back.",
+     "act": "The young man runs round the two in a small circle, bent low, and the man in the hat turns away from him on the spot, so that only his back and his hat are ever seen.",
+     "camera": "from the front, whole figures, still",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "HAT",
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 1.7,
+     "start": "The same dance: the young man still bent low beside the man in the hat.",
+     "end": "The young woman points at the young man and laughs with her whole face, and he looks up at her.",
+     "act": "He looks so foolish down there that the young woman throws back her head, laughs and points at him.",
      "camera": "from the front, near, still",
      "hero": false,
      "figures": [
       "MAYA",
-      "HAT"
-     ]
-    },
-    {
-     "seconds": 2.6,
-     "start": "On a floor of white cloud: large in the middle stands the man in the hat with his back to us, the wide brim low, the very long coat down to the white floor. Beside him the young man, bent low, his knees bent, twists his neck to look up under the brim, his round glasses askew.",
-     "end": "The young man stands bent on the other side, his mouth open, and the man in the hat still shows only his back.",
-     "act": "The young man runs round him in a small circle, bent low, and the man in the hat turns away on the spot, so that only his back and his hat are ever seen.",
-     "camera": "from the front, whole figures, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "HAT"
-     ]
+      "HAT",
+      "YOU"
+     ],
+     "same": 5,
+     "take": "on",
+     "near": "the young woman and the young man"
     }
    ],
    "sound": {
@@ -307,173 +322,101 @@
     "silence": 0,
     "hits": [
      {
-      "what": "woman_laugh",
+      "what": "sock_steps",
       "shot": 1,
-      "at": 0.1
+      "at": 0.3
+     },
+     {
+      "what": "sock_steps",
+      "shot": 1,
+      "at": 1.1
      },
      {
       "what": "shoes_scuff",
-      "shot": 2,
-      "at": 0.2
+      "shot": 1,
+      "at": 1.7
      },
      {
-      "what": "sock_steps",
+      "what": "laugh_short",
       "shot": 2,
-      "at": 0.8
-     },
-     {
-      "what": "sock_steps",
-      "shot": 2,
-      "at": 1.6
+      "at": 0.7
      }
     ]
    },
    "question": "Why does he hide his face?",
-   "because": "BECAUSE she ran past him to the other man, he has to watch the two dance",
+   "because": "BECAUSE she ran past him to the other man, he has to know who that is",
    "carry": {
     "kind": "figure",
-    "what": "the man in the hat"
-   }
-  },
-  {
-   "feeling": "desperate",
-   "place": "CLOUDS",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "rising",
-     "say": "So you shout: dream of ME!"
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.4,
-     "start": "On a floor of white cloud the young man stands large in the middle, whole from head to foot, seen from the front, both arms flung wide, his chest out, his head back, his mouth wide open in one long shout. A round GOLD light glows in the middle of his chest, through his cream T-shirt.",
-     "end": "Gold light fills nearly the whole picture, and only the outline of him with his arms flung wide is left in it.",
-     "act": "He shouts with his whole body, his mouth stays wide open, and the gold light in his chest grows until it fills the whole picture.",
-     "camera": "from the front, whole figure, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "a soft high wind",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "yell_far",
-      "shot": 1,
-      "at": 0.1
-     }
-    ]
-   },
-   "question": "Will she hear him?",
-   "because": "BECAUSE the other man never shows his face, he stops looking and shouts at her",
-   "carry": {
-    "kind": "figure",
-    "what": "the young man on the white cloud"
-   }
-  },
-  {
-   "feeling": "puzzled",
-   "place": "BEACH",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "wicked",
-     "say": "And she does. You're a goose."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.5,
-     "start": "A wide sunny beach. Side by side on the sand, large, seen from the front: on the left the young man, sitting on his heels; on the right, as tall as he is like that, a plump WHITE goose with a mop of black curls on its head, round thin-rimmed glasses on its orange beak and a small chunky MOSS-GREEN cardigan. The two look at each other.",
-     "end": "Both heads are tilted to the same side, and both look equally surprised.",
-     "act": "The young man tilts his head to one side, and at the same moment the goose tilts its head to the same side.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the sea",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "goose",
-      "shot": 1,
-      "at": 1.3
-     }
-    ]
-   },
-   "question": "What can a goose do against him?",
-   "because": "BECAUSE he shouted that she should dream of him, she does, in her own way",
-   "carry": {
-    "kind": "light",
-    "what": "the gold light and the young man"
+    "what": "man in the hat"
    }
   },
   {
    "feeling": "alarmed",
    "place": "BEACH",
    "figures": [
-    "YOU"
+    "HAT",
+    "MAYA"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "low",
-     "say": "Then comes a wave. Big as a house."
+     "tone": "wicked",
+     "say": "It's her dream. So now you are one."
     },
     {
      "who": "NARRATOR",
      "tone": "laughing",
-     "say": "The goose runs first.",
+     "say": "And you run first.",
      "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "He just opens his umbrella.",
+     "shot": 3
     }
    ],
    "shots": [
     {
-     "seconds": 2.9,
-     "start": "A wide beach. Behind it the whole sea stands up as ONE huge blue-green wave, as high as a house, the sun shining through it, white foam along its top. In front of it on the wet sand, side by side, seen from behind from head to foot: the young man and a plump WHITE goose in a small moss-green cardigan.",
-     "end": "The wave reaches the upper edge of the picture, and its shadow lies over the young man and the goose.",
-     "act": "The huge wave rises higher and higher and its shadow glides over the sand; the young man lifts his head to its top.",
-     "camera": "from behind, wide, low, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 1.8,
-     "start": "Low over the wet sand, very large and near in the middle: a plump WHITE goose with a mop of black curls, round glasses and a small chunky MOSS-GREEN cardigan runs straight towards us, its neck stretched far out, both wings spread, one flat orange foot in the air, wet sand flying up. Far behind it, small, the young man still stands before a huge blue-green wave.",
-     "end": "The goose is so near that its orange beak and its round glasses fill the middle of the picture.",
-     "act": "The goose runs straight towards us on its flat orange feet, its curls and its glasses bounce, and wet sand flies up behind it.",
+     "seconds": 2.6,
+     "start": "Low over the wet sand of a wide beach, very large in front: a plump WHITE goose with a mop of black curls, round glasses and a small chunky MOSS-GREEN cardigan, its beak open. Behind it, smaller, side by side with their backs to us, the man in the hat with a closed RED umbrella in his right hand and the young woman on his arm. Behind them all the sea stands up as one huge blue-green wave, as high as a house.",
+     "end": "The goose has looked down at its own orange feet and up again, its glasses askew, and the wave is higher.",
+     "act": "What she says in her dream comes true, so the goose looks down at its own wings and its flat orange feet, and its beak falls open, while the huge wave rises behind it.",
      "camera": "low, from the front, still",
      "hero": false,
      "figures": [
-      "YOU"
+      "HAT",
+      "MAYA"
      ]
+    },
+    {
+     "seconds": 1.6,
+     "start": "The same beach: the goose with round eyes, the wave right over it.",
+     "end": "The goose has run past us out of the picture, and only wet sand still flies.",
+     "act": "The wave is coming, so the goose runs straight at us and past us on its flat orange feet, wings spread, wet sand flying.",
+     "camera": "low, from the front, still",
+     "hero": false,
+     "figures": [
+      "HAT",
+      "MAYA"
+     ],
+     "same": 7,
+     "take": "on"
+    },
+    {
+     "seconds": 2.6,
+     "start": "Closer on the man in the hat and the young woman before the huge wave, their backs to us, the red umbrella in his hand.",
+     "end": "The red umbrella stands wide open over both, the water falls down on the left and on the right of them, and the sand round their feet is dry.",
+     "act": "The man in the hat does not run: he opens the red umbrella over the two of them, and the huge wave parts to the left and to the right of it like a curtain.",
+     "camera": "from behind, near, still",
+     "hero": false,
+     "figures": [
+      "HAT",
+      "MAYA"
+     ],
+     "same": 7,
+     "take": "clip",
+     "near": "the man in the hat and the young woman"
     }
    ],
    "sound": {
@@ -486,83 +429,37 @@
     "silence": 0,
     "hits": [
      {
-      "what": "splash",
+      "what": "goose",
       "shot": 1,
-      "at": 1.4
-     },
-     {
-      "what": "steps_barefoot",
-      "shot": 2,
-      "at": 0.0
+      "at": 0.9
      },
      {
       "what": "goose",
       "shot": 2,
-      "at": 0.7
-     }
-    ]
-   },
-   "question": "Who saves her?",
-   "because": "BECAUSE nothing stands still in a dream, the sea comes at them",
-   "carry": {
-    "kind": "figure",
-    "what": "the white goose in the green cardigan"
-   }
-  },
-  {
-   "feeling": "put to shame",
-   "place": "BEACH",
-   "figures": [
-    "HAT",
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "The other man just opens his umbrella."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.7,
-     "start": "A huge blue-green wave hangs over the beach like a wall. Before it, large in the middle, seen from behind, the man in the hat stands quite calm in his very long coat and holds a half-open bright RED umbrella up over himself with his right hand; the young woman stands at his left side and holds on to his arm.",
-     "end": "The red umbrella stands wide open over both of them, water falls on the left and on the right, and the sand round their feet is dry.",
-     "act": "The red umbrella opens wide over the two, and the huge wave parts to the left and to the right of it like a curtain.",
-     "camera": "from behind, whole figures, still",
-     "hero": false,
-     "figures": [
-      "HAT",
-      "MAYA"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the sea",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
+      "at": 0.2
+     },
      {
-      "what": "umbrella",
-      "shot": 1,
-      "at": 0.4
+      "what": "small_feet",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "cloth_flap",
+      "shot": 3,
+      "at": 0.5
      },
      {
       "what": "splash",
-      "shot": 1,
-      "at": 1.2
+      "shot": 3,
+      "at": 1.3
      }
     ]
    },
    "question": "Who is this man?",
-   "because": "BECAUSE the goose has run away, somebody else has to stand by her",
+   "because": "BECAUSE she has called him a goose, he is one, and a wave comes",
    "carry": {
-    "kind": "object",
-    "what": "the huge blue-green wave"
+    "kind": "figure",
+    "what": "man in the hat"
    }
   },
   {
@@ -578,13 +475,14 @@
    ],
    "shots": [
     {
-     "seconds": 3.1,
-     "start": "Dusk on an empty beach. In the wet sand, large and near, one line of footprints leads away from us: on the right side always the print of a shoe with a heel, on the left side always the soft round print of a foot in a sock. The line ends at a plain WHITE wooden door that stands upright in its frame, all alone, on a low dune, large in the middle; behind it there is only the sea and the evening sky.",
-     "end": "The white door stands large and near, open by a hand's breadth, and warm light lies on the footprints in the sand.",
-     "act": "The white door slowly opens by a hand's breadth, all by itself, and a strip of warm light falls out of it over the footprints.",
-     "camera": "low, from behind the footprints, glides along them to the door",
-     "hero": true,
-     "figures": []
+     "seconds": 3.0,
+     "start": "Dusk on an empty beach. In the wet sand, large and near, one line of footprints leads away from us: on the right side always the print of a shoe with a heel, on the left side always the soft round print of a foot in a sock. The line ends at a plain WHITE wooden door that stands upright in its frame, all alone, on a low dune, large in the middle, open by a hand's breadth, a strip of warm light falling out of it; behind it there is only the sea and the evening sky.",
+     "end": "The picture stands close before the white door and the strip of warm light.",
+     "act": "He has walked off with her under his umbrella, so only his footprints are left, and the picture follows them, step by step, to the door.",
+     "camera": "low, a slow push along the footprints to the door",
+     "hero": false,
+     "figures": [],
+     "take": "picture"
     }
    ],
    "sound": {
@@ -597,6 +495,11 @@
     "silence": 0,
     "hits": [
      {
+      "what": "sock_steps",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
       "what": "door_creak",
       "shot": 1,
       "at": 1.8
@@ -604,14 +507,14 @@
     ]
    },
    "question": "What is behind the door?",
-   "because": "BECAUSE the man has walked off with her under his umbrella, only his footprints are left to follow",
+   "because": "BECAUSE the man has walked off with her, only his footprints are left to follow",
    "carry": {
-    "kind": "object",
-    "what": "the sand of the beach"
+    "kind": "",
+    "what": ""
    }
   },
   {
-   "feeling": "left out",
+   "feeling": "left out, then caught",
    "place": "GARDEN",
    "figures": [
     "HAT",
@@ -622,11 +525,17 @@
      "who": "NARRATOR",
      "tone": "quiet",
      "say": "Behind it, her head's on his shoulder. That's your spot."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "Then he turns around.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
+     "seconds": 3.3,
      "start": "A small garden at night under one warm lamp: a wooden bench, seen from behind, large in the middle. On it, close together, seen from behind, sit the man in the hat, of whom only the wide hat and the shoulders of the long coat show over the back of the bench, and the young woman, her head on his shoulder.",
      "end": "Her head lies in the bend of his neck, and the brim of the hat touches her hair.",
      "act": "She nestles her head deeper into his shoulder, and the wide hat leans over to her a little.",
@@ -636,6 +545,21 @@
       "HAT",
       "MAYA"
      ]
+    },
+    {
+     "seconds": 2.3,
+     "start": "Closer on the man in the hat on the bench, his back to us, her head on his shoulder.",
+     "end": "Out of the deep shadow under the brim two big bright eyes look straight at us, and one finger lies on his lips.",
+     "act": "He has heard a step behind him, so he turns his head slowly over his shoulder to us and lays one finger on his lips: she sleeps.",
+     "camera": "very close, from behind his shoulder, still",
+     "hero": false,
+     "figures": [
+      "HAT",
+      "MAYA"
+     ],
+     "same": 11,
+     "take": "on",
+     "near": "the man in the hat"
     }
    ],
    "sound": {
@@ -645,7 +569,7 @@
     "event": "",
     "breath": "",
     "music": "out",
-    "silence": 0,
+    "silence": 1,
     "hits": [
      {
       "what": "cricket",
@@ -656,68 +580,19 @@
       "what": "cricket",
       "shot": 1,
       "at": 2.4
+     },
+     {
+      "what": "stop",
+      "shot": 2,
+      "at": 1.4
      }
     ]
    },
    "question": "Has he lost her?",
    "because": "BECAUSE he went through the door, he finds the two behind it",
    "carry": {
-    "kind": "light",
-    "what": "the warm light behind the door"
-   }
-  },
-  {
-   "feeling": "caught",
-   "place": "GARDEN",
-   "figures": [
-    "HAT"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "whisper",
-     "say": "Then he turns around. And he can see you."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.6,
-     "start": "Very near, at night in the light of one warm garden lamp: the man in the hat sits with his back to us and has turned his head over his shoulder. Under the wide dark brim there is only deep shadow, and out of the shadow two big bright eyes look straight at us.",
-     "end": "One finger lies on his lips, and his two bright eyes look at us out of the shadow of the brim.",
-     "act": "He turns his head a little further round to us and slowly lays one finger on his lips; then he holds quite still.",
-     "camera": "very close, from behind his shoulder, still",
-     "hero": false,
-     "figures": [
-      "HAT"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "wind in the leaves at night",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "cricket",
-      "shot": 1,
-      "at": 0.4
-     },
-     {
-      "what": "stop",
-      "shot": 1,
-      "at": 1.5
-     }
-    ]
-   },
-   "question": "Why does he smile at him?",
-   "because": "BECAUSE he has come too near, the man in the hat turns round after all",
-   "carry": {
-    "kind": "figure",
-    "what": "the man in the hat on the bench"
+    "kind": "",
+    "what": ""
    }
   },
   {
@@ -735,7 +610,7 @@
    ],
    "shots": [
     {
-     "seconds": 3.2,
+     "seconds": 3.4,
      "start": "A wooden garden bench at night under one warm lamp, seen from the front, low. On it sits, whole from head to foot, the man in the hat, an old man with snow-WHITE curls, round glasses and a moss-green cardigan under his open long coat, and smiles at us; his right hand holds the wide hat just over his curls. His left leg is stretched out towards us, and the foot in the thick bright ORANGE sock is large and near in front.",
      "end": "The hat lies on his knee, his white curls stand up wild in the lamplight, and he smiles with his whole face.",
      "act": "He takes the wide hat down to his knee with his right hand, his white curls spring up, and the toes in the orange sock wiggle.",
@@ -771,7 +646,7 @@
    "because": "BECAUSE there is nothing left to hide, he takes the hat off",
    "carry": {
     "kind": "figure",
-    "what": "the man in the hat"
+    "what": "man in the hat"
    }
   },
   {
@@ -790,36 +665,40 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "Your girlfriend dreams of growing old with you.",
+     "say": "She dreams of growing old with you.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.0,
-     "start": "Inside the city bus at dusk, very near: the head of the young woman lies on the young man's shoulder; her eyes are half open, and she looks up into his face from close by with a sleepy smile. He looks down at her with wide eyes, his lips shut.",
-     "end": "Her eyes are open and shine, she smiles up at him, and his mouth has begun to smile too.",
-     "act": "The young woman opens her eyes, looks up at him and says something softly with a smile; he does not move.",
-     "camera": "very close, from the front, still",
-     "hero": false,
-     "figures": [
-      "MAYA",
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 2.9,
-     "start": "Inside the city bus at dusk, seen from the front, near. The young woman sleeps with her head on the young man's shoulder, her eyes shut, a small smile on her face, her hands in her lap. The young man sits beside her and looks up with a soft smile, his lips shut. Over the two heads hangs one large soft GOLD thought bubble that fills the whole upper half of the picture and shines on their faces.",
-     "end": "The two old heads in the gold bubble lean on each other, and the young man smiles with his whole face.",
-     "act": "The gold bubble grows a little, the two old people in it lean their heads together, and the young man looks up at them and smiles.",
-     "camera": "from the front, near, a slow push in",
+     "seconds": 1.8,
+     "start": "Closer on the two heads on the red bus seat: hers on his shoulder, her eyes shut, a big smile on her face.",
+     "end": "The picture is very near to her smiling, sleeping face.",
+     "act": "He is back beside her, and she says it in her sleep, so the picture goes slowly closer to her smile.",
+     "camera": "a slow push in",
      "hero": false,
      "figures": [
       "MAYA",
       "YOU"
      ],
-     "like": 1,
-     "bubble": "an old man with white curls, round glasses and a green cardigan and an old woman with short silver hair and a blue coat, side by side on a garden bench"
+     "same": 1,
+     "take": "picture",
+     "near": "her sleeping face on his shoulder"
+    },
+    {
+     "seconds": 2.8,
+     "start": "The gold bubble over the two heads: the young woman in her blue coat dances with the tall man in the wide hat and the long coat.",
+     "end": "The picture stands close on the two dancers in the gold bubble.",
+     "act": "Now he knows whose back that is, so the picture goes slowly up into the gold bubble to the two who dance.",
+     "camera": "a slow push up",
+     "hero": false,
+     "figures": [
+      "MAYA",
+      "YOU"
+     ],
+     "same": 1,
+     "take": "picture",
+     "near": "the two dancers in the gold bubble"
     }
    ],
    "sound": {
@@ -834,15 +713,15 @@
      {
       "what": "breathe_out",
       "shot": 1,
-      "at": 1.6
+      "at": 1.0
      }
     ]
    },
    "question": "Will they really grow old together?",
-   "because": "BECAUSE he has seen his own face, she can wake up, and he knows what she dreams of",
+   "because": "BECAUSE he has seen his own face, he knows what she dreams of",
    "carry": {
-    "kind": "figure",
-    "what": "the old man with the white curls"
+    "kind": "",
+    "what": ""
    }
   },
   {
@@ -862,13 +741,14 @@
     {
      "seconds": 3.4,
      "start": "Inside a soft GOLD thought bubble that fills the whole picture, its cloudy edge all round: a garden bench in warm light. Near and large on the right, seen from behind, an old woman with short silver hair in a long cobalt-blue coat holds one BROWN leather shoe behind her back with both hands. On the left the man in the hat, his hat beside him in the grass, white curls and round glasses, kneels on all fours and looks under the bench, one foot in a thick ORANGE sock towards us.",
-     "end": "He has his head deep under the bench, and she still holds the brown shoe behind her back.",
-     "act": "He looks under the bench to the left and then to the right, and the old woman's shoulders shake with laughter; both her hands keep the shoe behind her back.",
-     "camera": "from the front, whole figures, still",
+     "end": "The picture is close on the BROWN shoe in the old woman's two hands behind her back.",
+     "act": "He has looked for it for fifty years, so he crawls on under the bench, and the picture slides over to the brown shoe she holds behind her back.",
+     "camera": "slides down to the brown shoe in her hands",
      "hero": false,
      "figures": [
       "HAT"
-     ]
+     ],
+     "take": "picture"
     }
    ],
    "sound": {
@@ -890,9 +770,25 @@
    "question": "Where was the other shoe all the time?",
    "because": "BECAUSE she dreams of the two of them old, one sees how that will be",
    "carry": {
-    "kind": "light",
-    "what": "the gold bubble with the bench"
+    "kind": "",
+    "what": ""
    }
   }
- ]
+ ],
+ "first_frame": "SHE DREAMS / OF ANOTHER MAN",
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the sleeping young woman, and over her the man in the hat in the gold bubble",
+  "crop": {
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.94
+  }
+ },
+ "other_sock": {
+  "shot": 13,
+  "where": "on the old man's left foot: it is the answer of the film"
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: 8 pictures and 7 clips instead of 18 of each, so it can be paid; she calls him a silly goose and in her dream he is one, for four seconds; the old end stands"
 }

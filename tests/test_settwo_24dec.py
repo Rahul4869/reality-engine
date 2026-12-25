@@ -1,4 +1,4 @@
-"""SET TWO (24 Dec 2026): dreams and she-feels-it, told no more, each in its own file of whatifs/data/story/first/. They were written before a film had its size (8 new pictures, 7 clips): that is the one rule they break, and why they lie aside. The paper's spoken lines stand frozen here, row by row: a film says them word for word. The films that are told: tests/test_v10_24dec.py."""
+"""SET TWO (24 Dec 2026): she-feels-it, told no more, a file of its own in whatifs/data/story/first/. It was written before a film had its size (8 new pictures, 7 clips): that is the one rule it breaks, and why it lies aside; dreams was cut to that size on 25 Dec 2026 and is told (tests/test_v10_24dec.py). The paper's spoken lines stand frozen here, row by row: a film says them word for word. The films that are told: tests/test_v10_24dec.py."""
 import json, os, re
 import pytest
 from whatifs import core, freemotion as FM, samplekinds as SK, storycold as COLD, storypics as SP, storyrun as STR, storyshort as ST, storysound as SS
@@ -7,27 +7,8 @@ from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast, first_list      # as they ship (tests/conftest.py)
 
-NEW = {"dreams": {"HAT"}}      # drawn once for their film: no kept sheet yet
+NEW = {}      # its people have a kept sheet
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the picture where the music comes in, the small line in the picture, the paper's rows
-    "dreams": (("What If You Fell Into Her Dream Of Another Man?", "What If You Could Enter Your Girlfriend's Dreams?"), (117, 47.6, 18), 15, "What If You Could Enter Your Girlfriend's Dreams?", [
-        "Your girlfriend dreams of another man.",
-        "Touch her hand, and you fall right in.",
-        "There you are!",
-        "She means him.",
-        "And he's funnier than you.",
-        "Each time you look, he turns away.",
-        "So you shout: dream of ME!",
-        "And she does. You're a goose.",
-        "Then comes a wave. Big as a house.",
-        "The goose runs first.",
-        "The other man just opens his umbrella.",
-        "His footprints end at a door with no house.",
-        "Behind it, her head's on his shoulder. That's your spot.",
-        "Then he turns around. And he can see you.",
-        "White curls. Your glasses. Your sock.",
-        "There you are.",
-        "Your girlfriend dreams of growing old with you.",
-        "Fifty years later, you still can't find your shoe."]),
     "she-feels-it": (("What If She Felt Your Heart Race Before You Proposed?", "What If She Could Feel Everything You Feel?"), (136, 48.8, 18), 17, "What If She Could Feel Everything You Feel?", [
         "She walks in. Your heart jumps. So does hers.",
         "Today, she feels everything you feel. And there's a ring in your pocket.",
@@ -62,7 +43,7 @@ def raw(n): return json.loads(ST._file(os.path.join("first", n + ".json")))
 def tale(n): return ST.read(raw(n))
 
 
-def test_dreams_and_she_feels_it_are_in_no_list():
+def test_she_feels_it_is_in_no_list():
     assert not {n + ".json" for n in SEVEN} & set(json.loads(ST._file("first.json"))["stories"]) and not set(SEVEN) & {st["id"] for st in first_list()}
 
 @pytest.mark.parametrize("n", SEVEN)

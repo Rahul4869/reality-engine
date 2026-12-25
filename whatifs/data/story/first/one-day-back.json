@@ -324,17 +324,11 @@
      "who": "NARRATOR",
      "tone": "quick",
      "say": "So you sit still and want nothing."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Your stomach growls. He's up!",
-     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.3,
+     "seconds": 2.6,
      "start": "The bench from the front: the young man sits on both hands, cheeks blown out, eyes shut tight; beside him the grandfather leans back at last, his hat over his eyes.",
      "end": "The grandfather's boots are stretched out long and the young man still sits on his hands.",
      "act": "The young man wants nothing, so the grandfather leans back and stretches his boots out.",
@@ -345,20 +339,6 @@
       "GRANDPA"
      ],
      "near": "the young man"
-    },
-    {
-     "seconds": 2.1,
-     "start": "The same bench: the young man on his hands, eyes shut tight, the grandfather asleep under his hat.",
-     "end": "The grandfather, eyes still shut, is on his feet with a frying pan in his hand, and the young man holds him back by his braces.",
-     "act": "The young man's stomach growls, so the grandfather gets up with his eyes still shut, a small frying pan in his hand, and marches off; the young man just catches him by the braces.",
-     "camera": "from the front",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "GRANDPA"
-     ],
-     "same": 5,
-     "take": "on"
     }
    ],
    "sound": {
@@ -379,21 +359,6 @@
       "what": "snoring_old",
       "shot": 1,
       "at": 1.6
-     },
-     {
-      "what": "dog_growl",
-      "shot": 2,
-      "at": 0.2
-     },
-     {
-      "what": "floor_creak",
-      "shot": 2,
-      "at": 0.9
-     },
-     {
-      "what": "grunt",
-      "shot": 2,
-      "at": 1.7
      }
     ]
    },
@@ -442,7 +407,7 @@
      "figures": [
       "GRANDPA"
      ],
-     "same": 7,
+     "same": 6,
      "take": "picture",
      "near": "the huge double knot and his hand",
      "part": "the grandfather's hand and the shoe"
@@ -512,7 +477,7 @@
      "figures": [
       "YOU"
      ],
-     "same": 7,
+     "same": 6,
      "take": "picture",
      "near": "the young man's face"
     },
@@ -526,7 +491,7 @@
      "figures": [
       "GRANDPA"
      ],
-     "same": 7,
+     "same": 6,
      "take": "on",
      "near": "the grandfather's face"
     }
@@ -737,7 +702,8 @@
   "place": "a plain wall of a bright morning kitchen"
  },
  "other_sock": {
-  "shot": 12,
+  "shot": 11,
   "where": "looking out of the pocket of the coat on the empty bench"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: the stomach joke is gone"
 }

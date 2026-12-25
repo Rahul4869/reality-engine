@@ -201,7 +201,7 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "She laughs. Really laughs.",
+     "say": "She laughs. For the first time this year.",
      "shot": 2
     }
    ],
@@ -221,7 +221,7 @@
      "effect": "squeeze"
     },
     {
-     "seconds": 2.0,
+     "seconds": 2.7,
      "start": "In the open blue door, warm light: the mother, one hand on her chest, just starting to laugh.",
      "end": "Her head is back and her eyes are shut with laughing.",
      "act": "The squeak was so silly that her head goes back and her eyes shut as she laughs.",
@@ -362,29 +362,11 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Take nine, roses in your teeth. She checks you for fever."
-    },
-    {
-     "who": "NARRATOR",
      "tone": "low",
-     "say": "Take thirty-one is perfect. No laugh.",
-     "shot": 2
+     "say": "Take thirty-one is perfect. No laugh."
     }
    ],
    "shots": [
-    {
-     "seconds": 3.4,
-     "start": "At the blue door from the side: the young man bows low with red roses between his teeth; the mother squints, her palm on his forehead.",
-     "end": "He has bowed lower and her hand lies on his forehead.",
-     "act": "He bows lower, so her hand lands on his forehead to check him for a fever.",
-     "camera": "from the side, whole figures",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "MUM"
-     ]
-    },
     {
      "seconds": 2.4,
      "start": "Closer on the young man at the blue door, hair combed flat, stiff as a soldier, the cake held out straight.",
@@ -410,23 +392,13 @@
     "silence": 0,
     "hits": [
      {
-      "what": "bite",
-      "shot": 1,
-      "at": 0.3
-     },
-     {
-      "what": "finger_snap",
-      "shot": 1,
-      "at": 3.0
-     },
-     {
       "what": "bell_small",
-      "shot": 2,
+      "shot": 1,
       "at": 0.4
      },
      {
       "what": "sigh",
-      "shot": 2,
+      "shot": 1,
       "at": 1.5
      }
     ]
@@ -747,7 +719,8 @@
   "place": "a sunny garden path of pale stones, a blue wooden front door behind"
  },
  "other_sock": {
-  "shot": 15,
+  "shot": 14,
   "where": "drying on the handle of the watering can beside the step"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: one take fewer; her laugh is the first this year"
 }

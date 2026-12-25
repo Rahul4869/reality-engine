@@ -469,7 +469,7 @@ def sheets(st, ep, wd, by):
     kept = {c["id"]: c for c in ST.cast()}; out, new = {}, []
     for f in st["figures"]:
         c = kept.get(f["id"])
-        if c and c["words"] == f["words"]: out[f["id"]] = _data(os.path.join("cast", c["file"]))
+        if c and c["file"] and c["words"] == f["words"]: out[f["id"]] = _data(os.path.join("cast", c["file"]))
         elif os.path.exists(p := os.path.join(wd, f"sheet_{f['id']}.png")): out[f["id"]] = p      # drawn for the first picture (frame_zero)
         elif any(f["id"] in x["figures"] for x in ST.shots(st)): new.append(f)
     for m in by:

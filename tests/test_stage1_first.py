@@ -10,7 +10,7 @@ from whatifs.storyshort import cast, first_list      # as they ship: tests/conft
 @pytest.fixture(autouse=True)
 def as_shipped(monkeypatch): monkeypatch.setattr(ST, "cast", cast); monkeypatch.setattr(ST, "first_list", first_list)
 
-ORDER = ["invisible", "float", "shoes", "the-powers", "deleted", "voices", "photo-of-tomorrow", "hundred-feet-tall", "the-reply", "fly-unseen", "repair", "stop-time", "shadow", "one-day-back", "double", "take-back", "three-wishes"]      # help desk 4, 25 Dec 2026, from the strangers who read each on paper
+ORDER = ["invisible", "float", "shoes", "the-powers", "deleted", "voices", "photo-of-tomorrow", "hundred-feet-tall", "the-reply", "fly-unseen", "dreams", "repair", "stop-time", "shadow", "one-day-back", "double", "take-back", "three-wishes"]      # help desk 4, 25 Dec 2026, from the strangers who read each on paper
 SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "read-minds", "hundred-feet-tall", "boss"}
 
 def names(): return json.loads(ST._file("first.json"))["stories"]
@@ -25,8 +25,8 @@ def test_every_story_of_the_list_can_be_read_and_nothing_in_it_is_broken():
 def test_its_people_are_the_kept_ones_and_no_sheet_is_bought(road, tmp_path):
     kept = {c["id"]: c for c in cast()}
     for st in first_list():
-        new = [f["id"] for f in st["figures"] if f["id"] not in kept]; assert set(new) <= {"TATTOO", "PAINTER", "DRIVER", "MUM", "TOM", "COLLEAGUE", "TEALADY", "MOTHER", "FATHER", "GRANDMOTHER", "HAT", "GRANDPA", "BROTHER", "NEIGHBOR", "LISTENER", "HUNGRY", "BOY", "OLDWOMAN", "MAYOR", "VERA", "PUSHER", "ILSE", "OTTO", "NORA"}, (st["id"], new)      # nobody kept is drawn; these have no kept sheet yet: the free machine draws one, once
-        for f in st["figures"]: assert f["id"] in new or all(f[k] == kept[f["id"]][k] for k in ("who", "voice", "words")), (st["id"], f["id"])
+        new = [f["id"] for f in st["figures"] if not kept.get(f["id"], {}).get("file")]; assert set(new) <= {"GRUBB", "TATTOO", "PAINTER", "DRIVER", "MUM", "TOM", "COLLEAGUE", "TEALADY", "MOTHER", "FATHER", "GRANDMOTHER", "HAT", "GRANDPA", "BROTHER", "NEIGHBOR", "LISTENER", "HUNGRY", "BOY", "OLDWOMAN", "MAYOR", "VERA", "PUSHER", "ILSE", "OTTO", "NORA"}, (st["id"], new)      # nobody kept is drawn; these have no kept sheet yet: the free machine draws one, once
+        for f in st["figures"]: assert f["id"] not in kept or all(f[k] == kept[f["id"]][k] for k in ("who", "voice", "words")), (st["id"], f["id"])
         wd = tmp_path / st["id"]; wd.mkdir(); by, _go = road(st); assert set(SP.sheets(st, "SHST", str(wd), by)) == {f["id"] for f in st["figures"]} and by[0].asked == ([("sheets", new)] if new else []) and by[1].asked == []
 
 def test_every_word_that_goes_to_a_maker_passes_its_door():

@@ -567,12 +567,12 @@
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "Then something pink hits your head. Tonight works both ways!"
+     "say": "Tonight works both ways!"
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
+     "seconds": 2.6,
      "start": "Over the roofs under a big moon: a flock of PINK paper planes pours from her warm window towards us, mirrored.",
      "end": "The pink flock fills the sky close to us.",
      "act": "She deleted messages too, so out of her dark open window a whole pink flock pours towards us.",
@@ -711,10 +711,10 @@
      ]
     },
     {
-     "seconds": 2.2,
+     "seconds": 1.9,
      "start": "Closer on the two of them under the one blue coat, faces near, a PINK plane in his black curls.",
-     "end": "She sings without a sound into a pink toothbrush, and the young man hides his face in his hands.",
-     "act": "The young man gives it back to her, so she pulls a pink toothbrush out of her coat pocket and sings into it, and he hides his red face in both hands.",
+     "end": "Their two foreheads lean against each other, her eyes are shut and he smiles.",
+     "act": "The young man gives it back to her, so she laughs without a sound and lets her forehead sink against his, and neither of them says another word.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -756,14 +756,9 @@
       "at": 2.4
      },
      {
-      "what": "humming",
-      "shot": 2,
-      "at": 1.0
-     },
-     {
       "what": "laugh_short",
       "shot": 2,
-      "at": 1.7
+      "at": 0.8
      }
     ]
    },
@@ -791,5 +786,6 @@
  "other_sock": {
   "shot": 5,
   "where": "hanging from her window handle, blown in with the planes"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: the film stops at 'So should you.'; the pink flock is seen, no longer told"
 }

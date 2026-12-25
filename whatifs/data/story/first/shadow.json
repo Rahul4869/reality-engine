@@ -66,6 +66,11 @@
    "picture": "A bright lift with plain cream walls, seen from the side: on the wall, very large and dark, a shadow with a bun leaps with both arms thrown up; small beneath it the woman in the SUNFLOWER-YELLOW coat stands stiff and stares straight ahead."
   }
  ],
+ "find": {
+  "shot": 5,
+  "where": "floor middle",
+  "size": "small"
+ },
  "figures": [
   {
    "id": "VERA",
@@ -202,7 +207,7 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "In steps your sister. Nine years, over one cake recipe."
+     "say": "Your sister. Nine years ago she stole your cake recipe."
     },
     {
      "who": "NARRATOR",
@@ -213,7 +218,7 @@
    ],
    "shots": [
     {
-     "seconds": 3.2,
+     "seconds": 3.4,
      "start": "The same bright lift, its doors just open: large at the right the sister in the wide BLUE feather hat has stepped in, chin up, her back half turned; at the left the woman in the SUNFLOWER-YELLOW coat stares hard at the ceiling, both hands on her handbag; on the cream wall behind them the stiff shadow of the wide hat, and beside it the woman's own shadow with a bun, caught in the middle of its dance, one leg still in the air.",
      "end": "The sister looks at the wall in front of her, and the dancing shadow has put its leg down and turned its head to the wide hat.",
      "act": "The last person the woman wants to see steps in, so the woman looks at the ceiling, but her shadow stops dancing and turns to the shadow of the hat.",
@@ -632,12 +637,6 @@
      "who": "NARRATOR",
      "tone": "quiet",
      "say": "Somebody hugs you. Nobody is there."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "soft",
-     "say": "But you know that hat.",
-     "shot": 2
     }
    ],
    "shots": [
@@ -654,7 +653,7 @@
      "take": "picture"
     },
     {
-     "seconds": 1.6,
+     "seconds": 1.4,
      "start": "Closer on the wall: the head of the second shadow with its very wide hat and one long feather.",
      "end": "The picture stands at the feather.",
      "act": "She turns her eyes to the wall, so we see the hat of the one who holds her.",
@@ -815,5 +814,6 @@
     "what": "hat"
    }
   }
- ]
+ ],
+ "note": "closed 25 Dec 2026 08:23 UTC: whose recipe it was is said at second 5; the hat is seen, no longer told"
 }

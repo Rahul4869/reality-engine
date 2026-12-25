@@ -39,6 +39,11 @@
   "superpowers"
  ],
  "send_to": "a boy to his brother: check your socks first",
+ "ask_line": {
+  "beat": 7,
+  "say": "Subscribe. It charges the sock.",
+  "tone": "amused"
+ },
  "own_question": "What would you aim your first beam at?",
  "openings": [
   {
@@ -369,13 +374,13 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "She doesn't see it. Fly!",
+     "say": "She doesn't see it. You fly.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
+     "seconds": 3.2,
      "start": "Her balcony in sunset light, seen from the air before it: large the young woman in her COBALT-BLUE coat leans over the rail towards us, waving with a white sheet, laughing; far behind her, over the dark hills, an orange star, growing, already lights up the edges of her hair.",
      "end": "The star behind her is twice as large and the whole hill burns orange; she still laughs at us.",
      "act": "She has seen only the fun, so she waves for more; behind her back his own light comes over the hills and grows.",
@@ -386,7 +391,7 @@
      ]
     },
     {
-     "seconds": 2.0,
+     "seconds": 2.3,
      "start": "Closer on her laughing face, orange light rising in her hair from behind.",
      "end": "Her shadow has jumped long over the rail towards us and she has stopped laughing.",
      "act": "The light behind her throws her shadow towards us, so she stops laughing and turns her head.",
@@ -446,18 +451,12 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "You catch it. It shoves you back over every roof..."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "breathless",
-     "say": "Right up to her railing.",
-     "shot": 2
+     "say": "You catch it. It shoves you right up to her railing."
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
+     "seconds": 3.8,
      "start": "Over the roofs at dusk, in the air right before Maya's balcony: the young man has flown over her head and stands braced between her and the light, his back to her rail; the orange beam slams into his two palms and splashes round him like water, the ORANGE sock blazing, pajamas flapping.",
      "end": "He has been shoved backwards over three roofs and her stone rail is close behind his back.",
      "act": "He throws himself between her and his own light, so it hits his palms and shoves him backwards, roof after roof, towards her railing.",
@@ -466,20 +465,6 @@
      "figures": [
       "YOU"
      ]
-    },
-    {
-     "seconds": 2.0,
-     "start": "Closer on the young man's face and hands in the splash of orange light.",
-     "end": "His arms are bent and his teeth are set as he is shoved farther.",
-     "act": "It shoves him, so he shoves back with both palms while the light pours round his face.",
-     "camera": "close, from the front",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "same": 8,
-     "take": "on",
-     "near": "his face and hands in the splash"
     }
    ],
    "sound": {
@@ -505,11 +490,6 @@
       "what": "ladder_hit",
       "shot": 1,
       "at": 2.0
-     },
-     {
-      "what": "metal_clang",
-      "shot": 2,
-      "at": 1.2
      }
     ]
    },
@@ -564,7 +544,7 @@
       "YOU",
       "MAYA"
      ],
-     "same": 10,
+     "same": 9,
      "take": "on"
     }
    ],
@@ -623,9 +603,9 @@
    "shots": [
     {
      "seconds": 3.6,
-     "start": "The balcony under a slow curtain of orange-gold light: the young man sits on the rail, his ORANGE sock dark, a last thread of steam over it; past him, large, the young woman shoots straight up, upside down, coat over her head, mouth wide open with a whoop, an orange flame roaring out of one of her boots.",
-     "end": "She is high over him in the golden light, and he looks from his dark sock up at her with his mouth open.",
-     "act": "His sock gives a last puff and goes dark; that second her boot takes fire and shoots her up past him, upside down and whooping.",
+     "start": "The balcony under a slow curtain of orange-gold light: the young man sits on the rail at the left, his ORANGE sock dark, a last thread of steam over it. Large at the right the young woman stands on one leg and stares down at her own lifted boot with round eyes: orange light shines out of its top and through all its seams.",
+     "end": "She is high over him in the golden light, upside down, whooping, a flame roaring out of her boot, and he looks up at her with his mouth open.",
+     "act": "His sock gives a last puff and goes dark; that second the light glows up in her boot, she sees it and lifts the foot to look, the boot takes fire and shoots her straight up past him, upside down and whooping.",
      "camera": "low, from the front, looking up",
      "hero": false,
      "figures": [
@@ -680,7 +660,8 @@
   }
  },
  "other_sock": {
-  "shot": 12,
+  "shot": 11,
   "where": "on Maya's foot, glowing through her boot"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: the push over the roofs is one shot; it is plain who flies; she sees the light in her own boot before it lifts her"
 }
