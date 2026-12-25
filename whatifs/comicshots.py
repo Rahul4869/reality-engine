@@ -235,6 +235,33 @@ def beat_at(r, j, tau, dur):
     return pose, face, look, sq
 
 
+# ------------------------------------------------------------------ a walk that goes somewhere (Job 80): steps from the distance, the planted foot stands
+STEP_OF = {"walk": 0.32, "run": 0.55, "sneak": 0.22}      # a step's length, a share of the figure's own height, by the way it goes
+BOB = {"walk": 0.02, "run": 0.035, "sneak": 0.012}         # the body is so much taller at mid step than at contact (its height is stretched about the planted foot)
+GOES = ("walk", "run", "sneak")
+SETOFF, ARRIVE = 0.15, 0.25                               # seconds standing before it sets off and after it arrives (at most a tenth of the shot each)
+
+def drawings(kind, has):
+    """[[drawings of one step]] of a way to go, the steps in turn: the contact drawing first, the in-between after it when the library has it (has = the person's poses)."""
+    h = lambda q: q in has
+    if kind == "run": return [["run"], ["run2" if h("run2") else "walk2"]]
+    if kind == "sneak": return [["sneak"], ["sneak2" if h("sneak2") else "sneak"]]
+    return [["walk1"] + (["walk3"] if h("walk3") else []), ["walk2"] + (["walk4"] if h("walk4") else [])]
+
+def stride(kind, at, to, tau, dur, hp, has=()):
+    """Where a person who goes from `at` to `to` (frame pixels of the feet) is at its second tau: {"pose", "plant": (x, y) on the ground where the foot that carries the weight stands,
+    "shear": the body over that foot (x moves by shear * height above it), "high": its height factor (lowest at contact, highest at mid step), "step", "dir", "steps"}.
+    The number of steps comes from the distance and the step length (STEP_OF of the height), never from a rate; before and after it stands."""
+    kind = kind if kind in GOES else "walk"; (x0, y0), (x1, y1) = at, to; dist = math.hypot(x1 - x0, y1 - y0); n = max(1, round(dist / (STEP_OF[kind] * hp)))
+    a, b = min(SETOFF, 0.1 * dur), dur - min(ARRIVE, 0.1 * dur); d = 1.0 if x1 >= x0 else -1.0
+    out = {"steps": n, "dir": d}
+    if tau < a or dist < 1: return dict(out, pose="stand", plant=(x0, y0), shear=0.0, high=1.0, step=-1)
+    if tau >= b: return dict(out, pose="stand", plant=(x1, y1), shear=0.0, high=1.0, step=n)
+    u = (tau - a) / (b - a) * n; k = min(n - 1, int(u)); ph = u - k; cyc = drawings(kind, has)[k % 2]
+    g = (k + 0.5) / n; L = dist / n
+    return dict(out, pose=cyc[min(len(cyc) - 1, int(ph * len(cyc)))], plant=(x0 + (x1 - x0) * g, y0 + (y1 - y0) * g), shear=d * L * (ph - 0.5) / hp, high=1 - BOB[kind] * math.cos(2 * math.pi * ph), step=k)
+
+
 class Stage:
     """Draws the frames of a set of rows: one per process, with what it composed kept in memory (places, figures, words)."""
     def __init__(self, rows, places, clock, lib, fps=30, notes=None):
@@ -371,6 +398,27 @@ class Stage:
         if lit: spr = self.memo(("lit", *args, r["place"], r["light"], lit[1]), lambda: _lit(spr, lit[0], lit[1]))      # lit once per place, light, side and pose: never in the library art
         return spr, feet, 1.0 if mv == "freeze" else float(live.get("breath") or 1.0), pose, flip
 
+    def going(self, r, j, p, tau, dur):
+        """stride() of person j of row r who has a "to": the row's move says how (walk, run, sneak; else walk), the library which in-betweens there are; "flip": it faces where it goes."""
+        cf = _fig(); mv = r.get("move") if j == 0 else ""; kind = mv if mv in GOES else "walk"; hp = float(p["scale"]) * PIECE_PX
+        has = self.memo(("has", p["person"]), lambda: set(((cf.people(self.lib) or {}).get("poses") or {}).get(p["person"]) or []) if hasattr(cf, "people") else set())
+        go = stride(kind, (float(p["at"][0]) * W, float(p["at"][1]) * H), (float(p["to"][0]) * W, float(p["to"][1]) * H), tau, dur, hp, has)
+        way0 = float(cf.way(p["person"], "stand", self.lib)) if hasattr(cf, "way") else 1.0
+        return dict(go, flip=bool(p.get("flip")) if go["pose"] == "stand" and go["step"] < 0 else (way0 * go["dir"] < 0))
+
+    def plant_px(self, person, pose, spr, feet, flip):
+        """(x, y) in the sprite of the foot that carries the weight: the library's "plant" of the piece, else its feet (the anchor)."""
+        cf = _fig(); q = cf.plant(person, pose, self.lib) if hasattr(cf, "plant") else None
+        if not q: return feet
+        h, w = spr.shape[:2]; x = q[0] * (w - 1); return ((w - 1) - x if flip else x, q[1] * (h - 1))
+
+    def goer(self, dst, C, r, k, j, p, tq, go, spr, feet, br, pose, flip, hp, L, side, sq):
+        """A person on its way: the drawing laid so that its planted foot stands on go["plant"], its height stretched about that foot (the step's bob, its breath and a beat's squash),
+        the body over the foot by go["shear"]; nothing else moves it (no jitter on a foot that carries the weight)."""
+        px, py = self.plant_px(p["person"], pose, spr, feet, flip); x, y = go["plant"]
+        if L: self.shadow(dst, C, x, y, hp, L, side)
+        _lay(dst, spr, _then(C, _aff(sy=go["high"] * br * sq, sx=1.0 / sq, shear=go["shear"], at=(px, py), to=(x, y))))
+
     def looking(self, person, face, look):
         """The face of a person looking left or right: the library's eye drawing "<face>_<look>" when it has one, else the face itself (the nearest), noted once."""
         def faces():
@@ -383,8 +431,10 @@ class Stage:
     def person(self, dst, C, r, k, j, p, tq, tau, dur, walking=False):
         """One person of row k, laid through the camera: moved by comicfig.move (the first person, by the row's move), breathing, its line trembling FIG_FPS times a second."""
         L = self.light_of(r["place"], r["light"]) if r.get("kind") != "map" else None; side = (1.0 if L["from"][0] >= float(p["at"][0]) * W else -1.0) if L else 0.0
-        bt = beat_at(r, j, self.tau_of(tau), dur) if r.get("beats") else None
+        bt = beat_at(r, j, self.tau_of(tau), dur) if r.get("beats") else None; go = self.going(r, j, p, self.tau_of(tau), dur) if _xy(p.get("to")) else None
+        if go: p = dict(p, flip=go["flip"]); bt = (go["pose"],) + (tuple(bt[1:]) if bt else (None, None, 1.0))
         spr, (ax, ay), br, pose, flip = self.figure(r, k, j, p, tq, tau, dur, walking, (L, side) if L else None, bt[:3] if bt else None); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
+        if go: return self.goer(dst, C, r, k, j, p, tq, go, spr, (ax, ay), br, pose, flip, hp, L, side, bt[3])
         cf = _fig(); m = cf.move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
         way = (float(cf.way(p["person"], pose, self.lib)) if hasattr(cf, "way") else 1.0) * (-1.0 if flip else 1.0)
         ang, sx, sy, shear, dx, dy = body(m, way, br); dx, dy = dx * hp + rng.uniform(-1.5, 1.5), dy * hp + rng.uniform(-1.5, 1.5)
@@ -600,7 +650,11 @@ class Stage:
         """How far the first person has walked by now, in pixels (what the follow camera keeps up with)."""
         who = r.get("who") or []
         if not who: return 0.0
-        m = _fig().move(r.get("move") or "freeze", tau, dur); return float(m.get("dx") or 0.0) * float(who[0]["scale"]) * PIECE_PX
+        p = who[0]
+        if _xy(p.get("to")):      # Job 80: the follow camera keeps up with where the body is, not with a dx the walk never had
+            hp = float(p["scale"]) * PIECE_PX; g = stride(r.get("move"), (float(p["at"][0]) * W, float(p["at"][1]) * H), (float(p["to"][0]) * W, float(p["to"][1]) * H), tau, dur, hp)
+            return g["plant"][0] - float(p["at"][0]) * W + g["shear"] * hp
+        m = _fig().move(r.get("move") or "freeze", tau, dur); return float(m.get("dx") or 0.0) * float(p["scale"]) * PIECE_PX
 
     def border(self, dst, nq):
         """The panel's ink line round the picture, drawn anew FIG_FPS times a second, a little off each time: it trembles and never stops."""
@@ -887,11 +941,13 @@ def _map(seed, light):
 
 
 # ------------------------------------------------------------------ the proof and the time: a made-up film of a man and a kettle
-POSE_NAMES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate")
+POSE_NAMES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate",
+              "walk3", "walk4", "sneak2", "run2", "windup", "hit")      # Job 80: comicfig.POSES
 FACE_NAMES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 _LIMBS = {"stand": (12, 12, 6, 6), "walk1": (35, -25, 25, -20), "walk2": (-25, 35, -20, 25), "run": (75, -60, 45, -40), "sit": (25, 25, 85, 80), "point": (95, 12, 6, 6), "reach": (140, 15, 8, 6),
           "grab": (115, 105, 8, 8), "lift": (170, 170, 15, 15), "throw": (165, -45, 20, -15), "fall": (110, 100, 35, 30), "jump": (150, 150, 30, 30), "hug": (85, 80, 6, 6), "crouch": (40, 40, 65, 60),
-          "sneak": (70, 40, 55, 50), "panic": (160, 150, 25, -20), "celebrate": (175, 170, 20, 20)}      # right arm, left arm, right leg, left leg: degrees out from hanging straight down, of the demo's plain figures
+          "sneak": (70, 40, 55, 50), "panic": (160, 150, 25, -20), "celebrate": (175, 170, 20, 20),
+          "walk3": (12, -2, 2, 32), "walk4": (-2, 12, 32, 2), "sneak2": (45, 70, 30, 75), "run2": (40, 25, -25, 70), "windup": (170, 20, 8, 12), "hit": (110, 10, 14, 6)}      # right arm, left arm, right leg, left leg: degrees out from hanging straight down, of the demo's plain figures
 
 def demo_library(folder, people=(("hero", (60, 70, 210)), ("dog", (60, 100, 140)), ("man", (170, 120, 60)), ("girl", (150, 60, 170)))):
     """A library folder after the interface, drawn by code: plain coloured whole-body figures with a blank round head, and square faces. For the demo and the time: the real folder holds no art."""
@@ -902,13 +958,15 @@ def demo_library(folder, people=(("hero", (60, 70, 210)), ("dog", (60, 100, 140)
             h, w = 900, 600; a = np.zeros((h, w, 4), np.uint8); c = (*col, 255); ink = (25, 25, 25, 255); hx, hy, r = w // 2, 150, 95; sh, hip = (w // 2, 290), (w // 2, 560)
             ar, al, lr, ll = _LIMBS[pose]; L = 0.7 if pose in ("crouch", "sneak") else 1.0
             end = lambda o, ang, side, n: (int(o[0] + side * n * math.sin(math.radians(ang))), int(o[1] + n * math.cos(math.radians(ang))))
+            foot = [end((hip[0] + side * 40, hip[1]), ang, side, 320 * L) for ang, side in ((lr, 1), (ll, -1))]; low = max(foot, key=lambda q: (q[1], q[0]))      # the lower foot carries the weight
             for lw, cc in ((40, ink), (28, c)):
                 for o, ang, side, n in ((hip, lr, 1, 320 * L), (hip, ll, -1, 320 * L), (sh, ar, 1, 230), (sh, al, -1, 230)): cv2.line(a, (o[0] + side * 40, o[1]), end((o[0] + side * 40, o[1]), ang, side, n), cc, lw, cv2.LINE_AA)
                 cv2.rectangle(a, (sh[0] - 70, sh[1] - 40), (hip[0] + 70, hip[1]), cc, -1 if cc is c else 12)
             cv2.circle(a, (hx, hy), r + 6, ink, -1, cv2.LINE_AA); cv2.circle(a, (hx, hy), r, (225, 235, 250, 255), -1, cv2.LINE_AA)
             ys, xs = np.nonzero(a[:, :, 3]); a = a[max(0, ys.min() - 4):ys.max() + 4, max(0, xs.min() - 4):xs.max() + 4]; oy, ox = max(0, ys.min() - 4), max(0, xs.min() - 4); hh, ww = a.shape[:2]
             f = f"{name}_{pose}.png"; cv2.imwrite(os.path.join(folder, f), a)
-            pieces.append({"person": name, "pose": pose, "file": f, "head": [round((hx - ox) / ww, 4), round((hy - oy) / hh, 4), round(r / hh, 4)], "hands": [[0.1, 0.5], [0.9, 0.5]], "feet": [0.5, 1.0], "facing": "front"})
+            pieces.append({"person": name, "pose": pose, "file": f, "head": [round((hx - ox) / ww, 4), round((hy - oy) / hh, 4), round(r / hh, 4)], "hands": [[0.1, 0.5], [0.9, 0.5]], "feet": [0.5, 1.0], "facing": "front",
+                           "plant": [round(min(1.0, max(0.0, (low[0] - ox) / ww)), 4), 1.0]})
     for face in FACE_NAMES:
         for mo in ("shut", "half", "open"):
             s = 200; a = np.zeros((s, s, 4), np.uint8); ink = (25, 25, 25, 255)

@@ -11,7 +11,8 @@ from whatifs.storystage import _cl, _eo, _lerp, _over as _layer, _pm, _ss      #
 
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "comic")
 HIGH = 648                      # scale 1.0 = a piece drawn so many pixels high
-POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate")      # Job 72: three more beside the 14
+POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch", "sneak", "panic", "celebrate",      # Job 72: three more beside the 14
+         "walk3", "walk4", "sneak2", "run2", "windup", "hit")      # Job 80: the in-betweens of a walk that goes somewhere, and the two of a hit
 FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
 MOUTHS = ("shut", "half", "open")
 FACING = ("left", "right", "front")      # the drawn view is "right" (three-quarter, looking right; a row without "facing" is so): a flip gives left
@@ -25,7 +26,9 @@ NEAR = {"stand": ("stand",), "walk1": ("walk1", "walk2", "stand"), "walk2": ("wa
         "sit": ("sit", "crouch", "stand"), "point": ("point", "reach", "stand"), "reach": ("reach", "point", "grab", "stand"), "grab": ("grab", "reach", "point", "stand"),
         "lift": ("lift", "grab", "reach", "stand"), "throw": ("throw", "point", "reach", "stand"), "fall": ("fall", "crouch", "sit", "stand"),
         "jump": ("jump", "run", "walk2", "walk1", "stand"), "hug": ("hug", "reach", "grab", "stand"), "crouch": ("crouch", "sit", "stand"),
-        "sneak": ("sneak", "crouch", "walk1", "stand"), "panic": ("panic", "run", "reach", "stand"), "celebrate": ("celebrate", "jump", "lift", "stand")}      # a missing pose takes the first there is; an unknown word: stand; no stand: the first pose of the person
+        "sneak": ("sneak", "crouch", "walk1", "stand"), "panic": ("panic", "run", "reach", "stand"), "celebrate": ("celebrate", "jump", "lift", "stand"),
+        "walk3": ("walk3", "walk1", "walk2", "stand"), "walk4": ("walk4", "walk2", "walk1", "stand"), "sneak2": ("sneak2", "sneak", "crouch", "walk1", "stand"),
+        "run2": ("run2", "run", "walk2", "walk1", "stand"), "windup": ("windup", "throw", "reach", "stand"), "hit": ("hit", "point", "reach", "stand")}      # a missing pose takes the first there is; an unknown word: stand; no stand: the first pose of the person
 MISSING: list = []              # each replacement once, in words: what was asked, what was drawn instead
 COMPOSED = 0                    # how many times a pose + face + mouth was put together (each only once: then it is kept)
 LOG = logging.getLogger(__name__)
@@ -59,6 +62,7 @@ def _bad_piece(p, lib):
     if not (isinstance(hd, (list, tuple)) and len(hd) == 2 and all(_pt(x) for x in hd)): return "has hands outside 0 to 1"
     if not _pt(p.get("feet")): return "has feet outside 0 to 1"
     if p.get("facing", "right") not in FACING: return 'has a "facing" that is not left, right, front'
+    if "plant" in p and not _pt(p["plant"]): return "has a plant (the foot that carries the weight) outside 0 to 1"
     tl = p.get("tilt", 0)
     if not (isinstance(tl, (int, float)) and not isinstance(tl, bool) and math.isfinite(tl) and -90 <= tl <= 90): return "has a tilt that is no number of degrees -90 to 90"
     if not os.path.isfile(os.path.join(lib, p["file"])): return f"names a file that is not there ({p['file']})"
@@ -224,6 +228,12 @@ def draw(person, pose, face, mouth, scale, flip=False, lib=None):
     ax, ay = ax * nw / w, ay * k
     if flip: out = np.ascontiguousarray(out[:, ::-1]); ax = nw - ax
     return out, (int(round(ax)), int(round(ay)))
+
+
+def plant(person, pose, lib=None):
+    """[x, y] shares of the piece drawn for (person, pose) where the foot that carries the weight stands (its row's "plant"), or None: the feet are the anchor."""
+    piece = _find(lib, person, pose, "calm", "shut")[0]
+    return list(piece["plant"]) if piece and _pt(piece.get("plant")) else None
 
 
 def way(person, pose, lib=None):

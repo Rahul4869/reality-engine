@@ -108,7 +108,7 @@ def test_a_person_with_stand_only_answers_every_pose_and_nothing_raises(tmp_path
     for p in CF.POSES + ("cartwheel", ""):
         im, (ax, ay) = CF.draw("man", p, "calm", "shut", 1.0, lib=lib); assert np.array_equal(im, ref) and abs(ay - 648) <= 1, p
     assert CF.COMPOSED == n                                                                     # all of them are the one stand, composed once
-    assert sum("man run" in m for m in CF.MISSING) == 1 and sum("man walk1" in m for m in CF.MISSING) == 1
+    assert sum("man run is" in m for m in CF.MISSING) == 1 and sum("man walk1 is" in m for m in CF.MISSING) == 1      # Job 80: "run2" also begins "man run"
 
 
 def test_a_missing_pose_takes_the_nearest_named_one(tmp_path):
@@ -337,7 +337,7 @@ NEW = ("sneak", "panic", "celebrate")
 
 
 def test_three_more_poses_and_moves_beside_the_fourteen():
-    assert CF.POSES[:14] == ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch") and CF.POSES[14:] == NEW
+    assert CF.POSES[:14] == ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch") and CF.POSES[14:17] == NEW
     assert CF.WORDS["move"][-3:] == NEW and len(CF.WORDS["move"]) == 17
     assert CF.NEAR["sneak"] == ("sneak", "crouch", "walk1", "stand") and CF.NEAR["panic"] == ("panic", "run", "reach", "stand") and CF.NEAR["celebrate"] == ("celebrate", "jump", "lift", "stand")
 
@@ -366,3 +366,17 @@ def test_the_drawn_view_faces_right_and_a_flip_gives_left(tmp_path):
                                                          {"person": "dog", "pose": "stand", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "facing": "left"}])
     assert "man" in CF.people(lib)["poses"]                                                                     # no "facing": the drawn view, right
     assert CF.way("man", "stand", lib) == 1.0 and CF.way("hero", "stand", lib) == 1.0 and CF.way("dog", "stand", lib) == -1.0
+
+
+# ------------------------------------------------------------------ Job 80: the in-betweens and the two poses of a hit, and the foot that carries the weight
+def test_six_more_poses_with_their_nearest():
+    assert CF.POSES[17:] == ("walk3", "walk4", "sneak2", "run2", "windup", "hit")
+    assert CF.NEAR["walk3"][1] == "walk1" and CF.NEAR["walk4"][1] == "walk2" and CF.NEAR["sneak2"][1] == "sneak" and CF.NEAR["run2"][1] == "run"
+    assert CF.NEAR["windup"][1] == "throw" and CF.NEAR["hit"][1] == "point"
+
+
+def test_a_plant_is_read_and_one_outside_the_piece_leaves_the_row_out(tmp_path, caplog):
+    lib = _lib(tmp_path, people={"hero": ["stand"]}, extra=[{"person": "man", "pose": "walk1", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "plant": [0.7, 1.0]},
+                                                         {"person": "dog", "pose": "walk1", "file": "hero_stand.png", "head": [0.5, 0.15, 0.1], "hands": [[0.2, 0.5], [0.8, 0.5]], "feet": [0.5, 1.0], "plant": [1.7, 1.0]}])
+    assert CF.plant("man", "walk1", lib) == [0.7, 1.0] and CF.plant("hero", "stand", lib) is None
+    assert "dog" not in CF.people(lib)["poses"] and any("plant" in m for m in caplog.messages)

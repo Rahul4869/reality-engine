@@ -659,3 +659,49 @@ def test_a_row_without_the_new_fields_is_drawn_byte_for_byte_as_with_them_empty(
         if r.get("thing"): r["thing"] = dict(r["thing"], path=None)
     a, b = CS.Stage(bare, pl, c, str(tmp_path), 30), CS.Stage(empty, pl, c, str(tmp_path), 30)
     for n in range(0, round(CS.end(c) * 30), 7): assert np.array_equal(a.frame(n), b.frame(n)), n
+
+
+# ------------------------------------------------------------------ Job 80 part 2: a walk that goes somewhere, the planted foot stands
+def test_the_steps_come_from_the_distance_and_the_step_length_never_from_a_rate():
+    hp = 0.6 * CS.PIECE_PX
+    for kind in CS.GOES:
+        n = lambda d, dur: CS.stride(kind, (200, 900), (200 + d, 900), 1.0, dur, hp)["steps"]
+        assert n(900, 3.0) == round(900 / (CS.STEP_OF[kind] * hp)) and n(900, 3.0) == n(900, 6.0) and n(1800, 3.0) in (2 * n(900, 3.0) - 1, 2 * n(900, 3.0), 2 * n(900, 3.0) + 1), kind
+    assert CS.STEP_OF["run"] > CS.STEP_OF["walk"] > CS.STEP_OF["sneak"]
+
+def test_the_body_is_highest_at_mid_step_and_lowest_at_contact():
+    hp = 0.6 * CS.PIECE_PX; g = lambda t: CS.stride("walk", (200, 900), (1400, 900), t, 4.0, hp); n = g(1.0)["steps"]; a, b = 0.15, 4.0 - 0.25; T = (b - a) / n
+    contact, mid = g(a + 2 * T + 1e-6), g(a + 2.5 * T)
+    assert contact["high"] == pytest.approx(1 - CS.BOB["walk"]) and mid["high"] == pytest.approx(1 + CS.BOB["walk"]) and contact["step"] == mid["step"] == 2
+    assert g(0.05)["pose"] == g(3.9)["pose"] == "stand" and g(3.9)["plant"] == (1400, 900)
+
+def _walk_frames(tmp_path, monkeypatch, kind, at, to, dur=3.0):
+    lib = _real(tmp_path); p = {"person": "hero", "pose": "stand", "face": "calm", "at": at, "to": to, "scale": 0.6}
+    r = dict(good(3)[1], kind="pair", move=kind, thing=None, words=""); r["who"] = [p]; st = CS.Stage([r], {}, clock(), lib, 30); laid = []; was = CS._lay
+    monkeypatch.setattr(CS, "_lay", lambda dst, spr, M: (laid.append((spr, np.float32(M))), was(dst, spr, M))[1])
+    out = []
+    for i in range(int(dur * 30)):
+        tau = i / 30; laid.clear(); dst = np.zeros((CS.H, CS.W, 3), np.uint8); st._tau = tau; st.person(dst, CS._aff(), r, 1, 0, p, tau, tau, dur)
+        go = st.going(r, 0, p, tau, dur); spr, M = laid[-1]; pose = go["pose"]; px, py = st.plant_px("hero", pose, spr, (0, 0), go["flip"])
+        assert spr[min(spr.shape[0] - 1, int(py)) - 12, int(px), 3] > 0 or spr[min(spr.shape[0] - 1, int(py)) - 12, max(0, int(px) - 6):int(px) + 7, 3].any(), (kind, pose)      # the plant is on a foot
+        out.append((go["step"] if go["step"] < go["steps"] else -1, pose, M @ np.float32([px, py, 1]), dst))
+    return out
+
+@pytest.mark.parametrize("kind", CS.GOES)
+@pytest.mark.parametrize("way", ("right", "left"))
+def test_the_planted_foot_stands_while_it_carries_the_weight(tmp_path, monkeypatch, kind, way):
+    at, to = ([0.15, 0.9], [0.85, 0.9]) if way == "right" else ([0.85, 0.9], [0.15, 0.9])
+    got = _walk_frames(tmp_path, monkeypatch, kind, at, to); steps = {}
+    for k, pose, xy, _d in got:
+        if 0 <= k: steps.setdefault(k, []).append(xy)
+    assert len(steps) >= 3, steps.keys()
+    for k, xs in steps.items():
+        xs = np.array(xs); assert float(np.abs(xs - xs[0]).max()) <= 4.0, (kind, way, k, xs.min(0), xs.max(0))      # at most 4 pixels at 1080 while it carries the weight
+    firsts = [steps[k][0][0] for k in sorted(steps)]; assert all((b - a) * (1 if way == "right" else -1) > 20 for a, b in zip(firsts, firsts[1:]))      # and the steps go somewhere
+    poses = {pose for k, pose, _x, _d in got if k >= 0}
+    assert poses == {"walk": {"walk1", "walk2", "walk3", "walk4"}, "run": {"run", "run2"}, "sneak": {"sneak", "sneak2"}}[kind], poses      # the in-betweens the library has
+
+def test_the_follow_camera_keeps_up_with_a_walk_that_goes_somewhere():
+    p = {"person": "hero", "pose": "stand", "face": "calm", "at": [0.2, 0.9], "to": [0.8, 0.9], "scale": 0.6}; r = dict(good(3)[1], move="walk", camera="follow"); r["who"] = [p]
+    st = CS.Stage([r], {}, clock(), None, 30); lead = [st.lead(r, t, 3.0) for t in (0.0, 1.0, 2.0, 3.0)]
+    assert lead[0] == 0.0 and lead[1] < lead[2] < lead[3] and lead[3] == pytest.approx(0.6 * CS.W)
