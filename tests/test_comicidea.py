@@ -115,3 +115,73 @@ def test_the_stored_wish_row_holds_nothing_of_the_film():
     assert not any(str(x).lower() in text for x in (film["title"], film["video_id"], "777777", "777,777", UC.lower())), rows[0]
     assert set(k for k, v in rows[0].items() if str(v or "")) <= {"ts", "kind", "id", "json"}, rows[0]
     CI.file_wishes(["to never be late"], NOW); assert len([r for r in core.store().rows("Stories") if r.get("kind") == CI.WISH]) == 1      # once
+
+
+# ------------------------------------------------------------------ part 3: the ideas
+import json  # noqa: E402
+
+
+def rec(n, engine, palette, opening, ending, title=None):
+    """Plants the short record of our n-th comic film (a higher n is newer)."""
+    core.store().append("Stories", [{"ts": core.iso(NOW - dt.timedelta(days=30 - n)), "kind": CI.REC, "id": f"SC{n}",
+                                     "json": json.dumps({"title": title or f"What If You Made Up Film Number {n}", "engine": engine, "palette": palette, "opening": opening, "ending": ending})}])
+
+
+def idea(title="What If You Waved At Every Bus For Ten Years", wish="to be seen", engine="grows", palette="warm", opening="thing", ending="gift"):
+    return {"title": title, "wish": wish, "engine": engine, "palette": palette, "opening": opening, "ending": ending}
+
+
+def kept_idea(state, **kw):
+    core.store().append("Stories", [{"ts": core.iso(NOW), "kind": CI.IDEA, "id": "CI" + state + kw.get("title", "x")[:6], "json": json.dumps(dict(idea(**kw), state=state))}])
+
+
+def test_the_closed_words_stand_and_a_word_of_the_last_films_is_thrown_out():
+    rec(1, "trade", "sea", "chase", "twist"); rec(2, "hunt", "night", "sound", "riddle"); rec(3, "rule", "autumn", "person", "return"); rec(4, "practice", "candy", "thing", "gift")
+    rec(5, "visitor", "cool", "sound", "return")      # newest: engines visitor, practice, rule; palettes cool, candy, autumn, night; openings sound, thing; endings return, gift
+    ok = CI.allowed()
+    assert ok == {"engine": ("grows", "hunt", "trade"), "palette": ("warm", "sea"), "opening": ("person", "chase"), "ending": ("riddle", "twist")}, ok
+    good = idea(engine="hunt", palette="sea", opening="chase", ending="riddle")
+    for k, w in (("engine", "rule"), ("palette", "night"), ("opening", "thing"), ("ending", "gift"), ("engine", "dragon"), ("palette", "")):
+        stand, out = CI.screen([dict(good, **{k: w})]); assert stand == [] and k in out[0][1], (k, w, out)
+    assert CI.screen([good])[0] == [good]
+
+
+def test_a_title_must_begin_what_if_you():
+    stand, out = CI.screen([idea(title="If You Waved At Every Bus"), idea(title="what if you waved at every bus")])
+    assert stand == [] and all("What If You" in w for _t, w in out), out
+
+
+def test_a_title_or_wish_too_like_our_films_or_a_kept_idea_or_one_of_the_batch_is_thrown_out():
+    rec(1, "trade", "sea", "chase", "twist", title="What If You Waved At Every Bus For Years")
+    stand, out = CI.screen([idea()]); assert stand == [] and "too like" in out[0][1], out
+    kept_idea("taken", title="What If You Kept Every Ticket", wish="to never forget a day")
+    stand, out = CI.screen([idea(title="What If You Said Thank You To Doors", wish="to never forget a single day")]); assert stand == [] and "wish" in out[0][1], out
+    two = [idea(title="What If You Said Thank You To Doors", wish="to be thanked"), idea(title="What If You Said Thank You To All Doors", wish="to be heard")]
+    stand, out = CI.screen(two); assert [i["title"] for i in stand] == [two[0]["title"]] and len(out) == 1, (stand, out)
+
+
+def test_a_title_of_others_and_an_unsafe_idea_are_thrown_out():
+    stand, out = CI.screen([idea(title="What If You Fixed Every Clock In Town")], theirs=["I Fixed Every Clock In Town"])
+    assert stand == [] and "others" in out[0][1], out
+    stand, out = CI.screen([idea(title="What If You Kept A Gun Under Your Bed")]); assert stand == [] and "unsafe" in out[0][1], out
+
+
+def test_twelve_ideas_are_asked_of_the_writer_from_at_most_four_wishes():
+    ask = asker({"ideas": [idea(title=f"What If You Hummed To Plant Number {n}", wish=f"to grow thing {n}") for n in range(12)]})
+    stand, out = CI.make(["to a", "to b", "to c", "to d", "to e"], ask)
+    c = ask.calls[0]; assert len(ask.calls) == 1 and c["role"] == "story_writer" and "exactly 12 ideas" in c["system"], c
+    assert "- to d" in c["prompt"] and "- to e" not in c["prompt"] and len(stand) + len(out) == 12, (stand, out)
+
+
+def test_three_yes_of_the_judge_stand_best_first():
+    got = [idea(title=f"What If You Odd Thing {n}") for n in range(1, 5)]
+    ask = asker({"ideas": [{"n": 1, "friend": "yes", "loses": "yes", "see": "yes", "best": 5}, {"n": 2, "friend": "yes", "loses": "no", "see": "yes", "best": 9},
+                           {"n": 3, "friend": "yes", "loses": "yes", "see": "yes", "best": 8}, {"n": 4, "friend": "yes", "see": "yes", "best": 10}]})
+    assert [i["title"] for i in CI.judge(got, ask)] == [got[2]["title"], got[0]["title"]] and ask.calls[0]["role"] == "gem_pro"
+    assert CI.judge(got, asker("not json")) == [] and CI.judge([], asker()) == []
+
+
+def test_ideas_are_made_only_while_fewer_than_three_wait():
+    assert CI.needed()
+    for n in range(3): kept_idea("waiting", title=f"What If You Waited {n}")
+    assert not CI.needed()
