@@ -21,6 +21,10 @@ VOICES = {                      # the voices a figure may speak with, as the wri
     "SHE": "a young woman",
     "MAN": "an older man",
     "WOMAN": "an older woman",
+    "BIGMAN": "a big deep man",      # 25 Dec 2026, these four: in a film of seven speakers three men sounded alike, and a boy of six spoke with the hero's voice
+    "OLDMAN": "an old man",
+    "OLDWOMAN": "an old woman",
+    "CHILD": "a child",
     NARRATOR: "the narrator's own voice, for the one whose story it is",      # FOLLOW2 row 5 (23 Dec 2026)
 }
 TONES = ("close", "quiet", "whisper", "low", "calm", "warm", "soft", "smile", "amused", "wicked", "laughing", "quick", "surprised", "breathless", "rising", "breaking", "stiff")
