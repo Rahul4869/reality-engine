@@ -2213,6 +2213,10 @@ def S(key, cast=str):
             try: return cast(plain_money(v))
             except ValueError: pass
         return cast(DEFAULTS[key][0]) if key in DEFAULTS else v
+def count_in(v, default=0):
+    """A whole number out of a cell or a field of the Sheet; what holds none ("oops", a list, nan) is `default` and stops no job (row L82, 25 Dec 2026)."""
+    try: return int(float(v))
+    except (TypeError, ValueError, OverflowError): return default
 CHANNEL_IS = "<<CHANNEL_IS>>"      # STAGE 1b row 13: where a prompt says what this channel is (channel_is)
 CHANNEL_TOKEN = "<<CHANNEL>>"
 _CHANNEL_WARNED = []          # RULING_B10D D12: the empty-name warning is given once per process
