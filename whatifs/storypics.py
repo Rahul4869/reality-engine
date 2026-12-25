@@ -1158,7 +1158,7 @@ def _first_clip(st, had, by, film, words, see, ep, tally):
 
 def make(st, secs, ep, wd):
     """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}, "find": where the sock lies (storyfind.paste), "heard": {shot: the second of its clip at which its deed is heard}}. secs = the seconds of each shot on the voice's own clock.
-    Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip, or when the last shot or a hero shot has no whole picture."""
+    Raises Held when a person has no sheet, when the first shot has no whole picture, when more than SPARED others have no whole picture or clip (a first shot whose clip stays faulty after its third try is moved from its own picture: L70), or when the last shot or a hero shot has no whole picture."""
     from PIL import Image
     from whatifs import shorts2 as SH2, storycut as CUT, storyfind as FIND, storygrade as GRADE, storylayer as LAY, storytake as TK
     if bad := LAY.missing(st): raise Held(bad)

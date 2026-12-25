@@ -433,6 +433,6 @@ def test_spacing_is_five_hours():
     from whatifs import makeup as MU
     assert MU.OWED_GAP_MIN_H == 5
     last_day = dt.datetime(2026, 12, 31, 3, 0, tzinfo=dt.timezone.utc)                             # the month's last India day
-    assert MU.owed_gap(last_day, 1) == 4.0 and MU.owed_gap(last_day, 9) >= 4.0
+    assert MU.owed_gap(last_day, 1) == 5.0 and MU.owed_gap(last_day, 9) >= 5.0
     mid = dt.datetime(2026, 12, 21, 3, 0, tzinfo=dt.timezone.utc)                                  # 11 India days left
-    assert MU.owed_gap(mid, 5) == pytest.approx(24.0 * 10 / 5) and MU.owed_gap(mid, 400) >= 4.0
+    assert MU.owed_gap(mid, 5) == pytest.approx(24.0 * 10 / 5) and MU.owed_gap(mid, 400) >= 5.0

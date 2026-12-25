@@ -59,4 +59,4 @@ def test_a_person_whose_clip_stays_faulty_keeps_his_own_picture_moved_by_code(ro
     st = first(); k, = _mids(st, 1); x = ST.shots(st)[k - 1]; eye.says(f'{x["start"]} -> {x["end"]}'.replace('"', "'"), bad("hand", "a third hand")); by, go = road(st); r = go()
     assert r["stood_in"] == [k] and k in r["by_code"] and Image.open(r["pictures"][k - 1]).size == (48, 85)      # its picture was looked at and is whole: not the one before it
     st = first(); x = ST.shots(st)[0]; x["hero"] = True; eye.says(f'{x["start"]} -> {x["end"]}'.replace('"', "'"), bad("hand", "a third hand")); by, go = road(st)
-    with pytest.raises(SP.Held, match="clip of shot 1 "): go()      # the first shot is never a still
+    r = go(); assert r["stood_in"] == [1] and 1 in r["by_code"]      # L70 (25 Dec 2026): after its third try the first shot's own looked-at picture is moved by code too; the film is not lost for it
