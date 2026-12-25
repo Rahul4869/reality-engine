@@ -27,7 +27,7 @@ def test_at_a_months_end_the_alarm_of_silence_goes_by_the_days_that_are_left(set
     from whatifs import makeup as MU, shorts2 as SH, silence as SIL
     setting("SHORTS_BESIDE_LONG", "31"); setting("STORY_ON", "TRUE"); setting("SPLIT_ON", "FALSE"); monkeypatch.setattr(MU, "month_count", lambda mk, now=None: 6 if mk == "2026-12" else 22); monkeypatch.setattr(SH, "made_this_month", lambda now=None: 0)
     assert SIL.limit_days(dt.datetime(2026, 12, 26, 9, tzinfo=dt.timezone.utc)) == 3 == SIL.limit_days(dt.datetime(2027, 1, 10, 9, tzinfo=dt.timezone.utc))
-    monkeypatch.setattr(MU, "month_count", lambda mk, now=None: 4); assert SIL.limit_days(dt.datetime(2027, 1, 1, 9, tzinfo=dt.timezone.utc)) > 7      # four in a whole month: a week without one is the plan
+    from whatifs import governor as G; monkeypatch.setattr(G, "motion_share", lambda now=None, count=None: {"pays": 4}); assert SIL.limit_days(dt.datetime(2027, 1, 1, 9, tzinfo=dt.timezone.utc)) > 7      # four in a whole month: a week without one is the plan (Job 67 part 2: the money's four, for no count of a cell lengthens a story's silence)
 
 @pytest.mark.parametrize("h, told", [(9.5, False), (13, True)])
 def test_the_watchdogs_alarm_leaves_githubs_slow_clock_alone(setting, monkeypatch, h, told):

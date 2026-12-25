@@ -46,10 +46,37 @@ def open_slot(now=None):
     return S("SHORTS_TRACK_ON", bool) and not DOOR.month_full("short", "", now)
 
 
+def _story_films(now):
+    """Job 67 part 2 (25 Dec 2026): how many more films the month's MONEY pays, None = not read: the share asked as if the month made one a day (governor.motion_share), else
+    the month's split where it says the money is short (its `more`). Never a count of a cell: SHORTS_PER_MONTH, the push and a new month's count are no lid for a story."""
+    from whatifs import governor as G, makeup as MU
+    try:
+        sh = G.motion_share(now, MU._days(now))
+        if sh: return int(sh["pays"])
+        if S("SPLIT_ON", bool):
+            sp = G.split(now)
+            if not sp["fits"]: return int(sp["more"])
+    except Exception as x: log(f"the films the month's money pays were not read for the alarm of silence: {scrub(x)[:100]}", "WARN")
+    return None
+
+
+def _story_gap_days(now):
+    """The days between two public stories as the money spreads them over what is left of the month (finished ones that wait count too), one an India day at most; money not read
+    or paying none: one a day (the money door's own card says the rest)."""
+    from whatifs import makeup as MU, shorts2 as SH2
+    n = _story_films(now)
+    if not n: return 1.0
+    end = dt.datetime(now.year + now.month // 12, now.month % 12 + 1, 1, tzinfo=dt.timezone.utc); n = min(MU._ist_days_left(now), n + SH2.stock(now))
+    return max(1.0, (end - now).total_seconds() / 86400 / (n + 0.5))
+
+
 def limit_days(now=None):
-    """SILENCE_DAYS, or the plan's own distance between two Shorts plus two days (a story: plus one) when the plan is slower than that."""
-    from whatifs import shorts2 as SH2, governor as G, makeup as MU, storyshort as STY
-    now = now or now_utc(); gap = MU.story_gap(now, MU.month_count(now.strftime("%Y-%m"), now) - SH2.made_this_month(now), []) / 24.0 if STY.on() else SH2.gap_h() / 24.0      # the stories go evenly over what is LEFT of the month (24 Dec 2026: six in December's last six days were counted over thirty)
+    """SILENCE_DAYS, or the plan's own distance between two Shorts plus two days (a story: plus one) when the plan is slower than that. A story's distance is the money's
+    alone (Job 67 part 2: 79 hours without a film and no card, for a new month's count and a lowered cell had stood in for the money)."""
+    from whatifs import shorts2 as SH2, governor as G, storyshort as STY
+    now = now or now_utc()
+    if STY.on(): return max(S("SILENCE_DAYS", float), _story_gap_days(now) + 1)
+    gap = SH2.gap_h() / 24.0
     try:
         sp = G.split(now) if S("SPLIT_ON", bool) else {"fits": True}
         if not sp["fits"]: gap = max(gap, min(14.0, float(sp["days_left"]) / max(1, sp["fit"] - SH2.made_this_month(now))))
