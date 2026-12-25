@@ -5,6 +5,7 @@ from whatifs import cli, core, governor as G, notify as NT, publish as PUB, rele
 from tests.test_story_run import NOW, go, quick, road      # noqa: F401 - fixtures
 
 H = lambda n: dt.timedelta(hours=n)
+REAL_NOW = dt.datetime.now(dt.timezone.utc).isoformat()      # the page is drawn by the real clock: a stamp of 25 December turned this test red three hours later (25 Dec 2026)
 CARDS = lambda kind=None: [r for r in core.store().rows("Owner_Actions") if kind is None or r.get("kind") == kind]
 
 def _ours(*a, **k): return {}["a word nobody wrote"]                     # a mistake of our own code: KeyError
@@ -179,7 +180,7 @@ def test_the_first_line_of_the_page_names_the_card_that_waits_and_a_young_alarm_
     from whatifs import dash as D
     from tests.test_v12_owner_face import _render
     monkeypatch.setattr("whatifs.dash.low_rows", lambda: []); monkeypatch.setattr("whatifs.settle.settled", lambda row: "")
-    def home(name, **over): h = _render(dict(json.loads(json.dumps(D.build_snapshot(), default=str)), health={"last_runs": [{"ok": True, "wf": "tick", "ago": "1 h"}], "expiring": [], "read": "ok"}, balances={"rows": []}, **over), tmp_path, name); return re.sub(r"<[^>]+>", " ", h["home"] + h["settled"])
+    def home(name, **over): h = _render(dict(json.loads(json.dumps(D.build_snapshot(), default=str)), generated_at=REAL_NOW, health={"last_runs": [{"ok": True, "wf": "tick", "ago": "1 h"}], "expiring": [], "read": "ok"}, balances={"rows": []}, **over), tmp_path, name); return re.sub(r"<[^>]+>", " ", h["home"] + h["settled"])
     with at(0): NT.send("org_watchdog", "The pipeline's own watchdog has not run for 13 hours.", dedupe_key="org_watchdog|x"); h = home("young"); assert "PROBLEM" not in h and "has not run for 13 hours" in h, h[:600]      # on the page, never as a fault of the whole
     with at(1): NT.send("expiry", "Your key ends on 3 Jan.", [("Done", "RENEWED")], dedupe_key="expiry|x|3"); h = home("asks"); assert "NEEDS YOU" in h and "First: Something expires soon" in h, h[:600]
     with at(2): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); h = home("stop"); assert "PROBLEM" in h and "Films wait to go up - read it below" in h and "Nothing needs you" not in h and "Production stopped" not in h, h[:600]
@@ -224,7 +225,7 @@ def evening(his, monkeypatch, setting):
 
 def test_a_card_that_had_its_own_message_is_not_told_again_by_the_evening_list(his, evening):
     with at(EVE(0) - 9): ASK("token_undated", tier="week", dedupe_key="a"); ASK("month_card", tier="now", dedupe_key="b")
-    told, = CARDS("month_card"); assert told["delivered_at"] and {r["kind"] for r in NT.waiting()} == {"token_undated", "month_card"}, CARDS()
+    with at(EVE(0) - 9): told, = CARDS("month_card"); assert told["delivered_at"] and {r["kind"] for r in NT.waiting()} == {"token_undated", "month_card"}, CARDS()
     core.store().update("Owner_Actions", "id", CARDS("token_undated")[0]["id"], {"status": "ANSWERED"}); n = len(his.pushes), len(his.mails)
     with at(EVE(0)): assert evening.needs_tick() is False and (len(his.pushes), len(his.mails)) == n      # only the one he had this morning is open
     with at(EVE(1)): ASK("token_undated", tier="week", dedupe_key="c"); assert evening.needs_tick() is True      # a new one is

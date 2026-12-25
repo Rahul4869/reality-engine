@@ -624,8 +624,8 @@ def _story_trial():
 def trial_most(): return _TRIAL.get("most") or (STORY_TRIAL_MOST_INR if _story_trial() else TRIAL_MOST_INR)
 def trial_row(r, own=False):
     """Does this row of Specials belong to the trial? Every Short of the launch slate and every story; with a figure of the story road's own, stories alone. own = the trial of a film the pipeline
-    invented itself: only a story that is not on the desk's list (storyshort.own_story)."""
-    if own: from whatifs import storyshort as STY; return STY.own_story(r.get("slate"))
+    invented itself: only a story that is not on the desk's list (storyshort.own_story); of a story of that list that was named for it (storyshort.listed) every film, and no other story's."""
+    if own: from whatifs import storyshort as STY; it = STY.listed(); return r.get("slate") == STY.MARK + it if it else STY.own_story(r.get("slate"))
     s = str(r.get("slate") or "").strip(); return s.startswith("story:") if _story_trial() else bool(s)
 
 def trial_starts(own=0.0):

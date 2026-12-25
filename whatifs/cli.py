@@ -187,8 +187,9 @@ def main():
     if cmd == "special" and _special_kind(sys.argv) not in SPECIAL_KINDS:      # M0: an unknown kind is refused before the pause, an import or a key is read
         print(f"refused: unknown kind {_special_kind(sys.argv)!r} - known: {', '.join(SPECIAL_KINDS)}"); sys.exit(2)
     rehearse = "--rehearse" in sys.argv; trial = rehearse and cmd == "special" and _special_kind(sys.argv) == "short"      # THE TRIAL SHORT (his item 1021): made by hand while he is paused, never sent (shorts2.run)
-    try: own = float(sys.argv[sys.argv.index("--own") + 1]) if "--own" in sys.argv else 0.0      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
-    except (ValueError, IndexError): own = -1.0
+    fig, _, tale = (sys.argv[sys.argv.index("--own") + 1:] or [""])[0].partition(" ") if "--own" in sys.argv else ("0", "", "")      # "450 <id>" = that story of the shelf (storyshort.PICKED); "450" = one it writes now
+    try: own = float(fig)      # the trial film the pipeline invents itself, with the figure he said for it (shorts2.run)
+    except ValueError: own = -1.0
     import time; os.environ.setdefault("WI_JOB_T0", str(time.time()))      # row 19 (23 Dec 2026): when this job began (topicroad.first_proof asks how much of its hour is left)
     from whatifs import cellmoves as CELLS; CELLS.first_job(cmd)      # the open rows, row 15 (23 Dec 2026): the new settings of a Merge reach his Sheet before the first job works with them, paused or not
     from whatifs import unwatched as UNW; UNW.check_spend(cmd)      # BOARD row 18 (24 Dec 2026): a Sheet restored from a backup never makes the month's spent money look unspent
@@ -367,7 +368,7 @@ def main():
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
                 from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
-                from whatifs import shorts2 as SH2
+                from whatifs import shorts2 as SH2, storyshort as STY; STY.PICKED[0] = tale.strip() if trial and own > 0 else ""
                 out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}), **({"own": own} if trial and own > 0 else {}))
                 from whatifs import silence as SIL; none_ = SIL.no_film(out_s, asked=trial or "--force" in sys.argv or "--skip-wait" in sys.argv)      # row 4 (24 Dec 2026): a job that made no film though one was due ends red
                 if not trial: SIL.note_stop(out_s)      # FOREVER 1: what stopped it is kept for the card of the silence
