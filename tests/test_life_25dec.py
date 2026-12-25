@@ -36,6 +36,21 @@ def test_breath_camera_and_air_lie_in_one_writing_and_the_camera_is_storycams_ow
     clip = stood[0]; keys = [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": 1.0, "at": [0.4, 0.4], "zoom": 1.2}]; a = frames(CAM._write(clip, keys, [0.5], 1.0, str(tmp_path / "a.mp4"))); b = frames(LIFE.made(clip, str(tmp_path / "b.mp4"), 1.0, 2.0, keys=keys, jolts=[0.5])); assert len(a) == len(b) and all(np.abs(x.astype(int) - y).max() == 0 for x, y in zip(a, b))
     air = frames(LIFE.made(clip, str(tmp_path / "c.mp4"), 1.0, 2.0, keys=keys, jolts=[0.5], air="snow")); assert np.abs(air[20].astype(int) - b[20]).mean() > 3
 
+def test_what_he_holds_and_what_a_cut_went_through_go_with_him_and_no_smear_shows(tmp_path, monkeypatch):
+    import cv2
+    g = np.full((H, W, 3), (120, 60, 70), np.uint8); m = np.zeros((H, W), np.uint8); cv2.rectangle(g, (60, 60), (110, 200), (40, 60, 220), -1); cv2.rectangle(m, (60, 60), (110, 200), 255, -1)      # a hand that holds ...
+    g[201:290, 40:130] = (210, 220, 230); g[[y for y in range(201, 290) if y % 12 < 6], 40:130] = (150, 160, 170); m[201:290, 40:86] = 255      # ... a striped cloth, of which the cut took the left half with it
+    m = cv2.GaussianBlur(m, (0, 0), 1.2); pic = str(tmp_path / "p.png"); cv2.imwrite(pic, g); monkeypatch.setattr(MASK, "masked", lambda p, out: (cv2.imwrite(out, m), out)[1]); place, figs, held = LIFE.loose(pic, str(tmp_path), "p"); E, at = np.eye(3), 0.6
+    wrong = lambda *h: (np.abs(LIFE.drawn(place, figs, E, 0.0, 2.0, [0.5], (W, H), *h)[205:285, 44:126].astype(int) - g[205:285, 44:126]).max(2) > 12).mean(); assert wrong(held) < 0.025 < wrong(), (wrong(held), wrong())      # at rest it is the drawn picture again, across the cut too
+    one, two = LIFE.drawn(place, figs, E, at, 2.0, [0.5], (W, H)), LIFE.drawn(place, figs, E, at, 2.0, [0.5], (W, H), held); cut = lambda p: np.abs(p[212:260, 80].astype(int) - p[212:260, 92]).mean(); assert cut(two) < 0.5 * cut(one), (cut(one), cut(two))      # when he moves, a stripe goes on over the cut
+    w, base, (x0, y0) = held[0]; k = lambda x, y: float(w[y - y0, x - x0]) if 0 <= y - y0 < w.shape[0] and 0 <= x - x0 < w.shape[1] else 0.0
+    assert k(100, 204) > 0.8 > k(100, 215) > k(100, 221) and k(90, 250) > 0.6 and k(20, 100) == 0.0 == k(85, 30)      # close under his hand it goes with him, further down less; beside and over his head the place stays
+
+def test_dust_lies_behind_him_and_never_on_a_face(stood, tmp_path, monkeypatch):
+    clip = stood[0]; monkeypatch.setattr(FX, "DRAW", {**FX.DRAW, "dust": lambda f, u, t, secs: f * 0 + 255}); white = lambda p, y, x: p[y, x].min() > 245
+    for life in (LIFE.loosened(clip, str(tmp_path), "l1"), LIFE.before(clip, str(tmp_path), "l2")):
+        f = frames(LIFE.made(clip, str(tmp_path / "d.mp4"), 1.0, 2.0, life, air="dust"))[12]; assert white(f, 60, 20) and white(f, 300, 160) and not white(f, 100, 90) and not white(f, 200, 100)
+
 def test_he_is_cut_once_and_nobody_is_loosened_by_a_cut_that_is_not_clean(stood, tmp_path, monkeypatch):
     clip = stood[0]; one = LIFE.loosened(clip, str(tmp_path), "life1"); monkeypatch.setattr(MASK, "masked", lambda *a: 1 / 0); assert one and LIFE.loosened(clip, str(tmp_path), "life1") is one
     import cv2; fog = cv2.GaussianBlur(stood[2], (0, 0), 14)
@@ -66,10 +81,10 @@ def desk(monkeypatch, tmp_path):
     for x in xs: x.update(move="", figures=["YOU"], seconds=3.0, act="", end="", take="picture", start="A room."); x.pop("layers", None); x.pop("effect", None); x.pop("stage", None)
     pl = _plan(st); n = len(xs); v = {str(k): (0.0, 100.0) for k in range(1, n + 1)}; steps = {"breath": 25.0, "push": 0.0, "air": 60.0}; did = []; had = {}
     def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air=""):
-        now = {"breath": bool(life), "push": len(keys) > 1, "air": air}; new = [h for h, w in now.items() if w and not had.get(clip, {}).get(h)]; had[clip] = now; did.extend((h, int(clip), air) for h in new); a, b = v[clip]
+        now = {"breath": "place" in (life or {}), "push": len(keys) > 1, "air": air}; new = [h for h, w in now.items() if w and not had.get(clip, {}).get(h)]; had[clip] = now; did.extend((h, int(clip), air) for h in new); a, b = v[clip]
         v[out] = (0.0 if now["push"] else a, max(0.0, b - sum(steps[h] for h, w in now.items() if w))); return out
     monkeypatch.setattr(FJ, "still_time", lambda p, o=(): v[p][0]); monkeypatch.setattr(CAM, "stands", lambda p, o=(): v[p][1]); monkeypatch.setattr(CAM, "travels", lambda c: 0.0); monkeypatch.setattr(CAM, "_faces", lambda *a: [])
-    monkeypatch.setattr(SP, "_print", str); monkeypatch.setattr(LIFE, "loosened", lambda clip, wd, name: {"place": 1}); monkeypatch.setattr(LIFE, "made", made); monkeypatch.setattr(CAM, "way", lambda why, *a: ([{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": why[0][0], "at": [0.5, 0.5], "zoom": 1.1, "how": "over"}], []))
+    monkeypatch.setattr(SP, "_print", str); monkeypatch.setattr(LIFE, "loosened", lambda clip, wd, name: {"place": 1}); monkeypatch.setattr(LIFE, "before", lambda clip, wd, name: {"who": 1}); monkeypatch.setattr(LIFE, "made", made); monkeypatch.setattr(CAM, "way", lambda why, *a: ([{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": why[0][0], "at": [0.5, 0.5], "zoom": 1.1, "how": "over"}], []))
     clips = [str(k) for k in range(1, n + 1)]; return st, pl, clips, v, steps, did, lambda hits=(), units=(): LIFE.mended(st, pl, clips, list(clips), list(hits), list(units), str(tmp_path), "S1")
 
 def test_a_film_that_moves_enough_is_not_touched(desk):
