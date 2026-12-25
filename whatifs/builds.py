@@ -23,7 +23,8 @@ def dispatch(workflow, inputs, ref="main"):
     if FAKE: log(f"FAKE dispatch {workflow} {json.dumps(inputs)[:120]}"); ok = True
     else:
         import requests
-        r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
+        try: r = requests.post(f"{API}/repos/{env('GH_REPO')}/actions/workflows/{workflow}/dispatches", headers=_h(), json={"ref": ref, "inputs": inputs}, timeout=30)
+        except requests.RequestException as e: log(f"dispatch {workflow}: no answer ({type(e).__name__})", "WARN"); _unanswered(workflow); return False
         ok = r.status_code < 300
         if not ok: log(f"dispatch {workflow} failed {r.status_code}: {r.text[:160]}", "WARN"); _refused(workflow, r.status_code)
     if ok: _accepted(workflow)
@@ -32,17 +33,31 @@ def dispatch(workflow, inputs, ref="main"):
 
 # ------------------------------------------------------------------ TO2 (REVIEW1 area 3 #7, Duet job 15 F11 / job 16 M1): GitHub's refusals are never silent
 REFUSED_WHAT = {"special.yml": "the job that makes the Shorts and the specials", "claude-build.yml": "a build of a change or a repair",
-                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "checks.yml": "the checks of a merged change"}
+                "fix.yml": "your fix request", "sheets.yml": "the character pictures job", "preview.yml": "the preview job", "preprod.yml": "pre-production (the writing of the next long video ahead of its slot)", "checks.yml": "the checks of a merged change"}
 REFUSED_KEY = "pipeline_stop|github|"      # one alarm a workflow GitHub refuses to start; it closes by itself at the first start GitHub accepts
 
+def _starts(workflow, n):
+    """Cell STARTS_UNANSWERED: how many starts of this job in a row got no answer (n = None: one more; 0: it was answered)."""
+    try: d = json.loads(S("STARTS_UNANSWERED") or "{}")
+    except ValueError: d = {}
+    was = int(d.get(workflow) or 0); d[workflow] = was + 1 if n is None else n
+    if d[workflow] != was: set_setting("STARTS_UNANSWERED", json.dumps({k: v for k, v in d.items() if v}))
+    return d[workflow]
+
+def _unanswered(workflow):
+    """24 Dec 2026 (51 Shorts in a row were not started, a WARN line each): one dropped line is no fault, the second in a row is told like a refusal."""
+    if _starts(workflow, None) >= 2: _refused(workflow, None)
+
 def _refused(workflow, code):
-    """A start GitHub refused (an answer of 300 or more): ONE alarm a workflow says what does not run and why, in plain words - never only a WARN line.
+    """A start GitHub refused (an answer of 300 or more; None: it did not answer): ONE alarm a workflow says what does not run and why, in plain words - never only a WARN line.
     The tick tries again at its next run; the alarm stays one row (its key) and leaves by itself when a start is accepted (_accepted). Never raises."""
     try:
         from whatifs import notify as NT
         what = REFUSED_WHAT.get(workflow, f"the job {workflow}")
-        NT.send("pipeline_stop", f"GitHub refused to start {what} (it answered {int(code)}). Until GitHub accepts, it does not run; the pipeline asks again at every run. "
-                "The usual cause is the pipeline's GitHub key: expired, or missing a right. This message leaves by itself once GitHub accepts.",
+        NT.send("pipeline_stop", (f"GitHub did not answer when it was asked to start {what}, more than once in a row. Until it answers, that job does not run; the pipeline asks again at every run. "
+                "This is nearly always a fault at GitHub that passes. This message leaves by itself once a start is taken." if code is None else
+                f"GitHub refused to start {what} (it answered {int(code)}). Until GitHub accepts, it does not run; the pipeline asks again at every run. "
+                "The usual cause is the pipeline's GitHub key: expired, or missing a right. This message leaves by itself once GitHub accepts."),
                 tier="now", urgent=True, dedupe_key=REFUSED_KEY + workflow)
     except Exception as x: log(f"the refused start of {workflow} was not told: {scrub(x)[:120]}", "WARN")
 
@@ -50,12 +65,13 @@ def _accepted(workflow):
     """A start GitHub accepted closes the alarm of an earlier refusal of the same workflow (FACE2 F5: the point that saw the cause gone closes it)."""
     try:
         from whatifs import notify as NT
+        _starts(workflow, 0)
         if any(r.get("dedupe_key") == REFUSED_KEY + workflow for r in NT.open_rows()): NT.close_key(REFUSED_KEY + workflow, "GitHub accepted the start")
     except Exception as x: log(f"the refusal alarm of {workflow} was not closed: {scrub(x)[:120]}", "WARN")
 
 # ------------------------------------------------------------------ item 630 (TOOLS I2, AMENDMENT 1): the build's money - a maintenance job on the pay-per-use key
 BUILD_WF = "claude-build.yml"
-LAST = {"held": False}          # the last build asked was held by the money door (it waits for the 1st): the callers' words say so
+LAST = {"held": False, "month": False}          # month: the last build priced is paid from the month's own room (_month_room). held: the last build asked was held by the money door (it waits for the 1st): the callers' words say so
 _MODEL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._\-\[\]]{0,79}$")      # a model id reaches the workflow's command line: nothing else passes
 
 def est_inr():
@@ -74,6 +90,19 @@ def _model_id():
     return mid if _MODEL_ID.match(mid) else ""
 
 REPAIR_SPEC = "REPAIR."      # tools/repair.py's spec of a failed run starts so (its traceback follows)
+STOPS_FILMS = REPAIR_SPEC + " It stops the films."      # ... and so when the job that failed makes or posts them (tools/repair.py FILM_JOBS): such a repair does not wait for the 1st (_month_room)
+MONTH_REPAIRS = 2            # ... at most so many a month
+
+def _month_repairs():
+    """How many repairs of this month were paid from the month's own room (cell REPAIRS_FROM_MONTH: "2027-01|1")."""
+    m, _, n = str(S("REPAIRS_FROM_MONTH") or "").partition("|"); return int(n) if m == now_utc().strftime("%Y-%m") else 0
+
+def _month_room(inputs):
+    """24 Dec 2026: what a repair of a fault that stops the films may take when the small build money does not hold it: what the month still has for films, with the maintenance part - all of it inside the cap
+    (governor.production_room_inr keeps the other pockets out). 0.0 for every other build, and after MONTH_REPAIRS of them this month."""
+    from whatifs import governor as G
+    if str(inputs.get("kind")) != "repair" or not str(inputs.get("spec") or "").startswith(STOPS_FILMS) or _month_repairs() >= MONTH_REPAIRS or G.monthly_cap_reached(maintenance=True): return 0.0
+    return max(0.0, G.production_room_inr() + max(0.0, S("BUDGET_MAINT_RESERVE_INR", float)) - G.build_reserve_used_inr())
 
 def _key(inputs):
     """A build's one key (its waiting entry, its card, the machine-time hold). JOINB J7 (TO-a): every repair of a FAILED RUN has one key - while one
@@ -86,10 +115,11 @@ def _key(inputs):
 
 def _priced(inputs):
     """The build money door (governor.build_room_inr), BEFORE anything is dispatched. (inputs with its model and its hard cap, the estimate in rupees),
-    or None when the month's build money does not hold the estimate: then it waits for the 1st (wait). A door that cannot read holds too."""
+    or None when the month's build money does not hold the estimate (nor, for a repair of what stops the films, the month's own room: _month_room): then it waits for the 1st (wait). A door that cannot read holds too."""
     try:
         from whatifs import governor as G
-        est = est_inr(); room = G.build_room_inr(repair=str(inputs.get("kind")) == "repair")
+        est = est_inr(); room = G.build_room_inr(repair=str(inputs.get("kind")) == "repair"); LAST["month"] = False
+        if est > room and est <= (more := _month_room(inputs)): room = more; LAST["month"] = True
     except Exception as x:
         log(f"the build money door could not read the month ({scrub(x)[:160]}): the build waits for the 1st", "WARN"); est, room = None, 0.0
     if est is None or est > room:
@@ -110,6 +140,15 @@ def _book(inputs, est):
         flush_costs()
     except Exception as x: log(f"the build's cost row was not written ({scrub(x)[:160]})", "WARN")
     _drop(_key(inputs))
+    if LAST.get("month"): _month_told(est)
+
+def _month_told(est):
+    """The repair that was paid from the month's own room is counted, and he reads one line."""
+    from whatifs import notify as NT
+    LAST["month"] = False; m = now_utc().strftime("%Y-%m"); n = _month_repairs() + 1; set_setting("REPAIRS_FROM_MONTH", f"{m}|{n}")
+    try: NT.send("repair_back", f"A fault stopped the films, so its repair started at once instead of waiting for the 1st. It takes about Rs {est:,.0f} of this month's money, inside your limit (number {n} of at most {MONTH_REPAIRS} this month).",
+                 tier="week", dedupe_key=f"repair_month|{m}|{n}")
+    except Exception as x: log(f"he was not told of the repair paid from the month ({scrub(x)[:120]})", "WARN")
 
 def waiting():
     """The builds that wait for the 1st: [{key, month, inputs}] (BUILD_WAITING)."""
@@ -262,6 +301,32 @@ def request_build(spec, kind="tweak", request="", max_turns=0, max_minutes=0):
     if not ok: MT.held(what, why, None if (kind == "repair" or request) else inputs); return False      # a repair is asked again by the next failure, a ticket build by its ticket; an order of his is kept and started by the tick
     return dispatch("claude-build.yml", inputs)
 
+def fault_sig(err):
+    """The sign by which the Repair Bot knows a fault again (tools/repair.py makes the same one: it must also run when this package cannot be read; tests/test_day_25dec.py holds the two together)."""
+    import hashlib
+    return "sig" + hashlib.md5(re.sub(r"\d+", "", err[-600:]).encode()).hexdigest()[:10]
+
+def had_repair(err):
+    """Was a repair of this very fault started before? The bot starts none a second time."""
+    return any(str(r.get("message") or "").startswith(f"repair attempt {fault_sig(err)}") for r in store().rows("Run_Log"))
+
+def repair_shut(films=False):
+    """Why a repair of a fault of the code would not start now: (why, what he can do, does it wait for the 1st and start by itself), ("", "", False) = it starts. The doors of tools/repair.py and of _priced, asked before they are met.
+    films: the fault stops the films, so the month's own room may pay for it (_month_room)."""
+    import datetime as dt
+    from whatifs import governor as G, manage, unwatched as UNW
+    most = int(S("MAX_REPAIRS_PER_WEEK", float)); since = iso(now_utc() - dt.timedelta(days=7))
+    if most < 1: return "repairs are switched off", "Open your Sheet, tab Settings, and set MAX_REPAIRS_PER_WEEK to 3", False
+    if sum(str(r.get("message") or "").startswith("repair attempt ") and str(r.get("ts") or "") > since for r in store().rows("Run_Log")) >= most: return f"the week's {most} repairs are used", "Give this card to a coding assistant, or wait: it is asked for again when the week has a place", False
+    if manage.paused(): return "the pipeline is paused", "Tap Resume, and the repair starts at the next stop", False
+    if UNW.claude_empty(): return "Claude's credit is used up", "Recharge Claude on the page its card names", False
+    ok, why = MT.room("repair")
+    if not ok: return f"the month's machine time at GitHub does not carry it ({why})", "Raise the limit in GitHub's settings, or wait for the day named", False
+    if str(S("REPAIR_ENGINE")).strip().lower() == "claude_code" and S("BUILDS_ON", bool):
+        est = est_inr()
+        if est > G.build_room_inr(repair=True) and est > _month_room({"kind": "repair", "spec": STOPS_FILMS if films else REPAIR_SPEC}): return "this month's money for repairs is used up", "Its own card lets you start it sooner", True
+    return "", "", False
+
 SUITE_JOB = "guard_and_rehearsal"          # PR10: Checks begins with a one-minute job (already_green); a commit is green only once the suite's own check run exists (a skipped one counts: the tree rule skipped it)
 
 def commit_state(sha):
@@ -291,7 +356,7 @@ def pr_state(n):
     sha = (pr.get("head") or {}).get("sha", "")
     cross = str(((pr.get("head") or {}).get("repo") or {}).get("full_name") or "").lower() != repo.lower()
     return {"mergeable": pr.get("mergeable"), "checks": commit_state(sha), "merged": bool(pr.get("merged")), "head": sha, "state": str(pr.get("state") or ""),
-            "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else "", "cross": cross}
+            "merge_sha": str(pr.get("merge_commit_sha") or "") if pr.get("merged") else "", "cross": cross, "files": pr.get("changed_files")}
 
 def _read(r, what, need=""):
     """TO2 (REVIEW1 area 3 #7, Duet job 16 M1): GitHub's answer to a read, as a dict - an answer of 300 or more (a token that may not read: 401, 403,
@@ -306,14 +371,16 @@ def _read(r, what, need=""):
 
 def merge_pr(n, why="owner"):
     """Squash-merge pull request n when every check is green. Returns (ok, message)."""
+    pin = _PIN.pop(str(n), "")
     try: st = pr_state(n)
     except Exception as e: return False, f"#{n} not merged: {scrub(e)[:160]}"      # TO2: a read GitHub refused (_read) is said, never a fork or pending
     if st.get("merged"): return True, f"#{n} was already merged"
     if st.get("cross"): return False, f"#{n} not merged: its branch lives in another repository (a fork); open it and read it yourself"      # AF-L7a (audit M2)
     if st.get("checks") != "green": return False, f"#{n} not merged: checks are {st.get('checks')}"
+    if pin and str(st.get("head") or "") != pin: return False, f"#{n} not merged: its code changed after its checks went green"      # Job 63
     if FAKE: log(f"FAKE merge #{n} ({why})"); return True, f"merged #{n} (fake)"
     import requests
-    r = requests.put(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/merge", headers=_h(), json={"merge_method": "squash"}, timeout=30)
+    r = requests.put(f"{API}/repos/{env('GH_REPO')}/pulls/{n}/merge", headers=_h(), json=dict({"merge_method": "squash"}, **({"sha": pin} if pin else {})), timeout=30)      # GitHub refuses it when the head moved
     if r.status_code >= 300: return False, f"#{n} not merged: GitHub said {r.status_code} {r.text[:120]}"
     log(f"merged #{n} ({why}); the next Pipeline run uses the new code"); return True, f"merged #{n}"
 
@@ -400,10 +467,10 @@ def pr_settled(n):
     return "its change is already in main" if any(rx.search(m.split("\n", 1)[0]) for m in msgs) else ""
 
 def sweep():
-    """K12: at every tick each open Merge card asks GitHub once: a pull request merged or closed on GitHub by any route closes its card with one plain
+    """The repairs his yes lets in go first (repairs_in). K12: at every tick each open Merge card asks GitHub once: a pull request merged or closed on GitHub by any route closes its card with one plain
     line; an open one keeps it. JOB 23: when the full read fails (a token that may not read check runs: 403) it reads the pull request's own record
     (`pr_settled`), and main when even that is refused; GitHub unread = the card stays (could not look). Free: one or two GitHub reads per open pull request. Returns cards closed."""
-    seen, n_ = {}, 0
+    repairs_in(); seen, n_ = {}, 0
     for r in _cards_all():
         n = str(r.get("text_ref") or "").strip() or _pr_of(r)
         if not n: continue
@@ -434,11 +501,535 @@ def _pr_of(row):
     import re
     m = re.search(r"#(\d+)", str(row.get("text") or "")); return m.group(1) if m else ""
 
+def _norm_path(raw):
+    import posixpath
+    s = str(raw or "").replace("\\", "/")
+    if not s: return ""
+    n = posixpath.normpath(s)
+    return "" if n.startswith(("/", "..")) or n == "." else n
+
 def _guarded(files):
     """AF-L7a (audit M1 b): the changed files that never merge by themselves - anything under .github/ or tools/, and every file on tools/repair.py's PROTECTED list."""
-    from tools.repair import PROTECTED
-    names = [str((f or {}).get("filename") or "").replace("\\", "/") for f in files or []]
-    return [p for p in names if p.startswith((".github/", "tools/")) or p in PROTECTED]
+    from tools.repair import PROTECTED, guards
+    names = [_norm_path((f or {}).get("filename")) for f in files or []]
+    return [p for p in names if p and (p.startswith((".github/", "tools/")) or p in PROTECTED or guards(p))]      # Job 63: and a file whose own source pays, listed or not
+
+# ------------------------------------------------------------------ HIS YES ON REPAIRS (24 Dec 2026): cell AUTO_MERGE_REPAIRS TRUE. A repair of the Repair Bot waits here for its checks, not on a card of his
+_PIN = {}          # Job 63: pull request -> the commit whose checks were green and whose diff was read; merge_pr merges that commit or nothing
+REPAIR_WAIT_H, REPAIR_AGAIN_H = 24, 24      # checks not done, or a GitHub that does not answer, after so many hours: it becomes a Merge card; one fault has one try in so many hours
+
+def _live():
+    """Cell REPAIRS_LIVE: {"waits": {pull request: since when}, "went": {the fault's tag: [when it was tried, pull request]}, "back": {repair he took back: since when}}."""
+    try: d = json.loads(S("REPAIRS_LIVE") or "{}")
+    except ValueError: d = {}
+    return {k: dict((d.get(k) if isinstance(d, dict) else None) or {}) for k in ("waits", "went", "back")}
+
+def _live_put(d): set_setting("REPAIRS_LIVE", json.dumps(dict(d, went=dict(list(d["went"].items())[-20:])), separators=(",", ":")))
+
+def _fault_of(n):
+    """The tag of the fault that pull request n mends, "" = it is no repair of the bot: made on a repair's own branch (claude-build.yml), and its tag stands in the bot's own row of tab Run_Log (tools/repair.py ATTEMPT).
+    A change he ordered, a new feature and a build started by hand have no such row."""
+    from tools.repair import ATTEMPT
+    p = _pull(n)
+    if not str((p.get("head") or {}).get("ref") or "").startswith("claude/repair-"): return ""
+    asked = {m[len(ATTEMPT):].split(" ")[0] for m in (str(r.get("message") or "") for r in store().rows("Run_Log")) if m.startswith(ATTEMPT)}
+    return next((s for s in re.findall(r"\bsig[0-9a-f]{10}\b", str(p.get("body") or "")) if s in asked), "")
+
+def _bots(n):
+    """Is it a repair of the bot, as far as can be read now? One he ordered gets its card at once; GitHub silent = it is asked again before it goes in (_repair_look)."""
+    try: return bool(_fault_of(n))
+    except Exception as e: log(f"repair #{n} was not read yet: {scrub(e)[:120]}", "WARN"); return True
+
+_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# Job 63 (24 Dec 2026): for years nobody looks - what a green check does not prove waits for his tap
+TEST_TRICK = re.compile(r"\bskip\w*|\bxfail\b|importorskip|deselect|\bautouse\b|collect_ignore|pytestmark|\bpytest_\w+|sys\.modules|\bbuiltins\b|os\.environ|__\w+__\s*=(?!=)")
+TOP_MUTATE = re.compile(r"\bsetattr\(|\bdelattr\(|__dict__|\w\.\w+\s*[-+*]?=(?!=)|\.(?:update|pop|clear|append|extend|insert|setdefault)\(|\bexec\(|\beval\(")
+THRESHOLD = re.compile(r"^\s*[A-Z][A-Z0-9_]*(?:\s*,\s*[A-Z][A-Z0-9_]*)*\s*=(?!=)|(?:<=|>=|<|>|==|!=)\s*[-+]?\.?\d|\d\s*(?:<=|>=|<|>)|\bS\(\s*['\"]|\b_setting\(|\bDEFAULTS\b|\bset_setting\(|\benv\(")
+CELL_WRITE = re.compile(r"\bset_setting\(|\bDEFAULTS\b")
+TOP_NAME = re.compile(r"^(?:async\s+def|def|class)\s+(\w+)|^([A-Za-z_]\w*)\s*(?::[^=]*)?=(?!=)")
+TEST_FILE = re.compile(r"tests/(?:[\w-]+/)*test_\w+\.py")
+
+def _disk(p):
+    """A file of the code that runs now (main), None = not there or unreadable."""
+    try: return open(os.path.join(_ROOT, p), encoding="utf-8").read()
+    except (OSError, ValueError): return None
+
+def _mod_path(mod):
+    base = mod.replace(".", "/")
+    return next((x for x in (base + ".py", base + "/__init__.py") if _disk(x) is not None), base + ".py")
+
+def _parse_stmts(src):
+    """Parse Python source or diff fragments into AST nodes, tolerating indented or partial snippets."""
+    import ast, textwrap
+    nodes = []
+    text = src or ""
+    for candidate in (text, textwrap.dedent(text)):
+        try: return list(ast.walk(ast.parse(candidate)))
+        except SyntaxError: pass
+    for raw in text.split("\n"):
+        s = raw.strip()
+        if not s or s.startswith("#"): continue
+        for cand in (s, f"if True:\n    {s}"):
+            try: nodes.extend(ast.walk(ast.parse(cand))); break
+            except SyntaxError: pass
+        else:
+            if ":" in s:
+                tail = s.split(":", 1)[1].strip()
+                if tail:
+                    try: nodes.extend(ast.walk(ast.parse(tail)))
+                    except SyntaxError: pass
+    return nodes
+
+def _bindings(src, path):
+    """{name: (module path, function or "")} for every whatifs module or function the code imports."""
+    import ast
+    pkg = path.rsplit("/", 1)[0].replace("/", ".") if "/" in path else ""
+    out = {}
+    for node in _parse_stmts(src):
+        if isinstance(node, ast.Import):
+            for a in node.names:
+                if a.name == "whatifs" or a.name.startswith("whatifs."):
+                    out[a.asname or a.name] = (_mod_path(a.name), "")
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            if node.level:
+                parts = pkg.split(".") if pkg else []
+                up = parts[:max(0, len(parts) - (node.level - 1))]
+                base = ".".join(up + ([base] if base else []))
+            if not (base == "whatifs" or base.startswith("whatifs.")): continue
+            for a in node.names:
+                if a.name == "*": out["*:" + base] = (_mod_path(base), ""); continue
+                sub = _mod_path(base + "." + a.name)
+                out[a.asname or a.name] = (sub, "") if _disk(sub) is not None else (_mod_path(base), a.name)
+    return out
+
+_EXTRA_REACH = re.compile(r"\b__builtins__\b|\bbuiltins\b|\b__globals__\b|\b__subclasses__\b|\bvars\(|\bos\.popen\b|\bfrom\s+sys\s+import\b[^#\n]*\bmodules\b|\bfrom\s+os\s+import\b[^#\n]*\b(?:environ|getenv|system|popen|remove|unlink|rmdir|rename|replace|chmod|link|symlink)\b|\bfrom\s+shutil\s+import\b[^#\n]*\b(?:rmtree|move|copy)\b")
+
+def _norm_code(text):
+    """Normalize NFKC identifiers, join backslash line continuations, and collapse spaces around dots and before call parens."""
+    import unicodedata
+    s = unicodedata.normalize("NFKC", text or "")
+    s = re.sub(r"\\[ \t]*\r?\n", " ", s)
+    s = re.sub(r"\s*\.\s*", ".", s)
+    s = re.sub(r"(\w)\s+\(", r"\1(", s)
+    return s
+
+def _nums_chunk(text):
+    import ast, collections, io, keyword, tokenize
+    out = collections.Counter()
+    prev_minus = False
+    prev_type, prev_str = None, ""
+    for t in tokenize.generate_tokens(io.StringIO(text or "").readline):
+        if t.type == tokenize.OP and t.string == "-":
+            unary = (prev_type not in (tokenize.NAME, tokenize.NUMBER, tokenize.STRING) and prev_str not in (")", "]", "}")) or (prev_type == tokenize.NAME and keyword.iskeyword(prev_str))
+            prev_minus = unary
+            prev_type, prev_str = t.type, t.string
+            continue
+        if t.type == tokenize.NUMBER:
+            try: v = ast.literal_eval(t.string)
+            except (ValueError, SyntaxError): v = t.string
+            if isinstance(v, (int, float)) and prev_minus: v = -v
+            if v not in (0, 1): out[v] += 1
+        if t.type not in (tokenize.NL, tokenize.NEWLINE, tokenize.INDENT, tokenize.DEDENT, tokenize.COMMENT):
+            prev_minus = False
+            prev_type, prev_str = t.type, t.string
+    return out
+
+def _nums(text):
+    """Counter of numeric literals other than 0 and 1 in code (comments and strings ignored; falls back line-by-line on unclosed docstring boundaries)."""
+    import collections, tokenize
+    try: return _nums_chunk(text)
+    except (tokenize.TokenError, IndentationError):
+        out = collections.Counter()
+        for line in (text or "").split("\n"):
+            try: out.update(_nums_chunk(line))
+            except (tokenize.TokenError, IndentationError): pass
+        return out
+
+def _fn_pays(path, fn, depth=3):
+    """What calling `fn` of module `path` can do ([] = nothing of PAYS): its own body, and the whatifs functions that body calls, `depth` deep."""
+    import ast
+    from tools.repair import pays, guards
+    src = _disk(path)
+    if src is None: return ["cannot be read"]
+    if not fn: return pays(src)
+    try: node = next((x for x in ast.parse(src).body if isinstance(x, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)) and x.name == fn), None)
+    except SyntaxError: node = None
+    if node is None: return pays(src) if guards(path, src) else []
+    body = ast.get_source_segment(src, node) or ""
+    kinds = pays(body)
+    if kinds or depth <= 0: return kinds
+    return _calls_that_pay(body, _bindings(src, path), depth - 1)
+
+def _calls_that_pay(text, binds, depth=3):
+    from tools.repair import guards
+    norm = _norm_code(text)
+    for name, (path, fn) in binds.items():
+        if fn and re.search(rf"\b{re.escape(name)}\(", norm): got = _fn_pays(path, fn, depth)
+        elif not fn and re.search(rf"\bgetattr\(\s*{re.escape(name)}\b", norm): got = ["is reached by a name made at run time"]
+        elif not fn:
+            got = [k for f in dict.fromkeys(re.findall(rf"\b{re.escape(name)}\.(\w+)\(", norm)) for k in _fn_pays(path, f, depth)]
+            if not got and path.endswith("/__init__.py"):
+                pkg_prefix = path[:-len("/__init__.py")].replace("/", ".")
+                for chain in dict.fromkeys(re.findall(rf"\b{re.escape(name)}\.((?:\w+\.)+\w+)\(", norm)):
+                    mod_parts, attr = chain.rsplit(".", 1)
+                    sub = _mod_path(pkg_prefix + "." + mod_parts)
+                    if guards(sub): return [f"{sub}: guarded module"]
+                    sub_got = _fn_pays(sub, attr, depth)
+                    if sub_got: return [f"{sub}: {sub_got[0]}"]
+        else: got = []
+        if got: return [f"{path}: {got[0]}"]
+    return []
+
+
+_AST_CACHE = {}
+
+def _ast_file(rel):
+    """Cached (mtime_ns, size) -> (defs_dict, binds_dict, stars_set) for a repo .py file."""
+    import ast
+    full = os.path.join(_ROOT, rel)
+    try: st = os.stat(full)
+    except OSError: return {}, {}, set()
+    key = (rel, st.st_mtime_ns, st.st_size)
+    if key in _AST_CACHE: return _AST_CACHE[key]
+    try: tree = ast.parse(open(full, encoding="utf-8").read())
+    except (OSError, SyntaxError, ValueError): return {}, {}, set()
+    defs = {}
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            defs[n.name] = n
+        elif isinstance(n, ast.Assign):
+            for t in n.targets:
+                for sub in ast.walk(t):
+                    if isinstance(sub, ast.Name): defs[sub.id] = n
+        elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+            defs[n.target.id] = n
+    pkg = rel.rsplit("/", 1)[0].replace("/", ".") if "/" in rel else ""
+    binds, stars = {}, set()
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Import):
+            for a in n.names:
+                if a.name == "whatifs" or a.name.startswith("whatifs."):
+                    mp = _mod_path(a.name)
+                    if _disk(mp) is not None: binds[a.asname or a.name] = (mp, None)
+        elif isinstance(n, ast.ImportFrom):
+            base = n.module or ""
+            if n.level:
+                parts = pkg.split(".") if pkg else []
+                up = parts[:max(0, len(parts) - (n.level - 1))]
+                base = ".".join(up + ([base] if base else []))
+            if not (base == "whatifs" or base.startswith("whatifs.")): continue
+            for a in n.names:
+                if a.name == "*":
+                    mp = _mod_path(base)
+                    if _disk(mp) is not None: stars.add(mp)
+                    continue
+                sub = _mod_path(base + "." + a.name)
+                if _disk(sub) is not None: binds[a.asname or a.name] = (sub, None)
+                else:
+                    mp = _mod_path(base)
+                    if _disk(mp) is not None: binds[a.asname or a.name] = (mp, a.name)
+    res = (defs, binds, stars)
+    _AST_CACHE[key] = res
+    return res
+
+def _dotted(node):
+    import ast
+    parts = []
+    while isinstance(node, ast.Attribute):
+        parts.append(node.attr); node = node.value
+    if isinstance(node, ast.Name):
+        parts.append(node.id); return ".".join(reversed(parts))
+    return None
+
+def _node_uses(node, binds, stars, own_rel=None, own_defs=None):
+    import ast
+    used = {(mp, "*") for mp in stars}
+    for local, (mp, attr) in binds.items():
+        if attr is not None: used.add((mp, attr))
+    for n in ast.walk(node):
+        if isinstance(n, ast.Attribute):
+            dn = _dotted(n)
+            if dn:
+                for local, (mp, attr) in binds.items():
+                    if attr is None and dn.startswith(local + "."):
+                        used.add((mp, dn[len(local) + 1:].split(".")[0]))
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "getattr" and n.args:
+            dn = _dotted(n.args[0])
+            if dn in binds and binds[dn][1] is None: used.add((binds[dn][0], "*"))
+        elif own_rel and own_defs and isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load) and n.id in own_defs:
+            used.add((own_rel, n.id))
+    return used
+
+_USES_CACHE = {}
+
+def _guarded_uses():
+    """{(rel_path, top_level_name)} in whatifs/ that a guarded file itself uses (read from the source with ast). Not what those use in turn: with that, 653 of 661 functions waited for a person
+    and no repair went in by itself (help desk 4, 25 Dec 2026); a repair further out has green tests, the money ceilings and one try a day behind it."""
+    import ast, pathlib
+    from tools.repair import guards
+    root = pathlib.Path(_ROOT)
+    whatifs_files = sorted(str(p.relative_to(root)).replace("\\", "/") for p in (root / "whatifs").rglob("*.py"))
+    tools_files = sorted(str(p.relative_to(root)).replace("\\", "/") for p in (root / "tools").rglob("*.py")) if (root / "tools").exists() else []
+    all_files = whatifs_files + tools_files
+    sig = (_ROOT, tuple((rel, os.stat(os.path.join(_ROOT, rel)).st_mtime_ns) for rel in all_files if os.path.exists(os.path.join(_ROOT, rel))))
+    if sig in _USES_CACHE: return _USES_CACHE[sig]
+    guarded = [p for p in whatifs_files if guards(p)] + tools_files
+    used = set()
+    for g in guarded:
+        try: tree = ast.parse(_disk(g) or "")
+        except SyntaxError: continue
+        _, binds, stars = _ast_file(g)
+        for mp, name in _node_uses(tree, binds, stars): used.update({(mp, d) for d in _ast_file(mp)[0]} if name == "*" else {(mp, name)})
+    _USES_CACHE.clear(); _USES_CACHE[sig] = used
+    return used
+
+def _changed_defs(disk, patch):
+    """Top-level function, class or assigned names in disk whose lines are touched by unified diff patch."""
+    import ast
+    try: tree = ast.parse(disk or "")
+    except SyntaxError: return None
+    spans = []
+    for n in tree.body:
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            start = min([n.lineno] + [d.lineno for d in n.decorator_list])
+            spans.append((start, n.end_lineno or n.lineno, n.name, True))
+        elif isinstance(n, ast.Assign):
+            end = n.end_lineno or n.lineno
+            for t in n.targets:
+                for sub in ast.walk(t):
+                    if isinstance(sub, ast.Name): spans.append((n.lineno, end, sub.id, False))
+        elif isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name):
+            spans.append((n.lineno, n.end_lineno or n.lineno, n.target.id, False))
+    touched = []
+    old_ln = 0
+    for row in (patch or "").split("\n"):
+        m = re.match(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@", row)
+        if m:
+            old_ln = int(m.group(1))
+            continue
+        if row.startswith("---") or row.startswith("+++") or row.startswith("\\"): continue
+        if row.startswith(" "):
+            old_ln += 1
+        elif row.startswith("-"):
+            touched.append((old_ln, False))
+            old_ln += 1
+        elif row.startswith("+"):
+            touched.append((old_ln, len(row) > 1 and row[1].isspace()))
+    hit = []
+    for ln, indented_add in touched:
+        for start, end, name, is_block in spans:
+            if start <= ln <= end or (indented_add and is_block and start <= ln - 1 <= end):
+                if name not in hit: hit.append(name)
+    return hit
+
+
+_MUT_METHODS = {"clear", "update", "pop", "append", "extend", "insert", "setdefault", "remove", "discard"}
+
+def _new_top_touches(new_src):
+    """(redefs, muts) of names assigned, defined, deleted or mutated at module top-level (including inside top-level if/for/try blocks)."""
+    import ast, unicodedata
+    redefs, muts = set(), set()
+    src = unicodedata.normalize("NFKC", new_src or "")
+    try: body = ast.parse(src).body
+    except SyntaxError:
+        body = []
+        for raw in src.split("\n"):
+            if raw and not raw[0].isspace() and not raw.startswith("#"):
+                try: body.extend(ast.parse(raw).body)
+                except SyntaxError: pass
+    def _walk_stmts(stmts):
+        for n in stmts:
+            if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+                redefs.add(n.name)
+            elif isinstance(n, ast.Assign):
+                for t in n.targets:
+                    if isinstance(t, (ast.Subscript, ast.Attribute)) and isinstance(t.value, ast.Name): muts.add(t.value.id)
+                    else:
+                        for sub in ast.walk(t):
+                            if isinstance(sub, ast.Name): redefs.add(sub.id)
+            elif isinstance(n, (ast.AnnAssign, ast.AugAssign)):
+                t = n.target
+                if isinstance(t, ast.Name): redefs.add(t.id)
+                elif isinstance(t, (ast.Subscript, ast.Attribute)) and isinstance(t.value, ast.Name): muts.add(t.value.id)
+            elif isinstance(n, ast.Delete):
+                for t in n.targets:
+                    if isinstance(t, ast.Name): redefs.add(t.id)
+                    elif isinstance(t, (ast.Subscript, ast.Attribute)) and isinstance(t.value, ast.Name): muts.add(t.value.id)
+            elif isinstance(n, ast.Expr) and isinstance(n.value, ast.Call):
+                fn = n.value.func
+                if isinstance(fn, ast.Attribute) and isinstance(fn.value, ast.Name) and fn.attr in _MUT_METHODS:
+                    muts.add(fn.value.id)
+            elif isinstance(n, (ast.If, ast.For, ast.AsyncFor, ast.While, ast.With, ast.AsyncWith)):
+                _walk_stmts(n.body); _walk_stmts(getattr(n, "orelse", ()))
+            elif isinstance(n, ast.Try):
+                _walk_stmts(n.body); _walk_stmts(n.orelse); _walk_stmts(n.finalbody)
+                for h in n.handlers: _walk_stmts(h.body)
+    _walk_stmts(body)
+    return redefs, muts
+
+def _bad_test_add(new_src, old_tests, p):
+    """Check added lines of a tests/ file for import-time execution, decorator/class mutation, or non-def overwrite of existing tests."""
+    import ast, unicodedata
+    src = unicodedata.normalize("NFKC", new_src or "")
+    try: body = ast.parse(src).body
+    except SyntaxError: return f"its new test is not standalone top-level test code ({p}), so green tests prove less"
+    for n in body:
+        if isinstance(n, (ast.Import, ast.ImportFrom)): continue
+        if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant) and isinstance(n.value.value, str): continue
+        if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if n.name in old_tests: return f"it replaces the existing test {n.name} in {p}, so green tests prove less"
+            for d in n.decorator_list:
+                seg = ast.get_source_segment(src, d) or ""
+                if TOP_MUTATE.search(_norm_code(seg)): return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+                if isinstance(d, ast.Call):
+                    dn = _dotted(d.func) or ""
+                    if not (dn.startswith("pytest.mark.") or dn == "pytest.fixture"):
+                        return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            continue
+        if isinstance(n, ast.ClassDef):
+            if n.name in old_tests: return f"it replaces the existing test {n.name} in {p}, so green tests prove less"
+            for item in n.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Pass)): continue
+                if isinstance(item, ast.Expr) and isinstance(item.value, ast.Constant) and isinstance(item.value.value, str): continue
+                return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            continue
+        if isinstance(n, (ast.Assign, ast.AnnAssign)):
+            targets = n.targets if isinstance(n, ast.Assign) else [n.target]
+            for t in targets:
+                if isinstance(t, (ast.Attribute, ast.Subscript)): return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+                for sub in ast.walk(t):
+                    if isinstance(sub, ast.Name) and sub.id in old_tests:
+                        return f"it replaces the existing test {sub.id} in {p}, so green tests prove less"
+            if any(isinstance(x, ast.Call) for x in ast.walk(n.value)) if n.value else False:
+                seg = ast.get_source_segment(src, n) or ""
+                if TOP_MUTATE.search(_norm_code(seg)): return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            continue
+        return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+    return ""
+
+def _repair_held(files):
+    """Why a repair with this diff waits for his tap although he said yes to repairs, "" = it may go in. Job 63: only plain mends of a file that does not pay,
+    and new tests that change nothing of the old ones, go in by themselves; anything a green check does not prove waits."""
+    from tools.repair import _new_risky, pays, REACH, guards
+    held = _guarded(files)
+    if held: return f"it changes {', '.join(held[:3])} (workflows, tools or a guarded file)"
+    for f in files:
+        raw_p = str((f or {}).get("filename") or "").replace("\\", "/")
+        p = _norm_path(raw_p); patch = (f or {}).get("patch")
+        if not p or raw_p != p: return f"it uses a non-canonical path ({raw_p or 'a file'})"
+        if not isinstance(patch, str) or not patch.strip(): return f"GitHub did not show what changed in {p or 'a file'}"
+        if not re.search(r"^@@ -\d+(?:,\d+)? \+\d+(?:,\d+)? @@", patch, re.M): return f"GitHub did not show where the change sits in {p}"
+        rows = patch.split("\n"); was, new = ("\n".join(x[1:] for x in rows if x.startswith(c) and not x.startswith(c * 3 + " ")) for c in "-+")
+        was_n, new_n = _norm_code(was), _norm_code(new)
+        st = f.get("status"); disk = _disk(p)
+        if st not in ("added", "modified") or f.get("previous_filename"): return f"it removes, moves or renames {p}"
+        if p.startswith("tests/"):
+            if p.endswith("conftest.py") or not TEST_FILE.fullmatch(p): return f"it changes what older tests use ({p}: a helper, a golden file or the test setup), so green tests prove less"
+            if st == "modified" and (f.get("deletions") or was.strip()): return f"it changes a line of an existing test ({p}), so green tests prove less"
+            if st == "modified" and disk is None: return f"it adds to a test that could not be read ({p})"
+            if st == "added" and disk is not None: return f"it writes over the test {p}"
+            old_tests = set(re.findall(r"^\s*(?:async\s+)?def\s+(test_\w+)", disk or "", re.M))
+            twice = [t for t in re.findall(r"^\s*(?:async\s+)?def\s+(test_\w+)", new_n, re.M) if t in old_tests]
+            if twice: return f"it replaces the existing test {twice[0]} in {p}, so green tests prove less"
+            if TEST_TRICK.search(new_n): return f"it skips, marks or reshapes other tests ({p}), so green tests prove less"
+            if any(TOP_MUTATE.search(x) for x in new_n.split("\n") if x and not x[0].isspace() and not x.startswith(("def ", "class ", "@", "#"))):
+                return f"its new test changes other code when it is loaded ({p}), so green tests prove less"
+            bad_t = _bad_test_add(new, old_tests, p)
+            if bad_t: return bad_t
+            continue
+        if not p.endswith(".py"): return f"it changes {p}, which is not code (a setting, a golden file or a document), so green tests prove less"
+        if st == "added": return f"it adds a new file of code ({p})"
+        if not p.startswith("whatifs/"): return f"it changes code outside the pipeline's own folder ({p})"
+        if p.endswith("/__init__.py"): return f"it changes package init {p}, which runs whenever any module in it is imported"
+        if disk is None: disk = "\n".join(x[1:] for x in rows if x[:1] in (" ", "-", "+"))      # not in the code that runs now: judged by all of the diff GitHub shows
+        if guards(p, disk): return f"it changes {p}, which buys, holds a price, publishes, deletes, judges or reads a key"
+        if _new_risky(was_n, new_n): return f"it adds new network, key or shell code ({p})"
+        more = [k for k, rx in __import__("tools.repair", fromlist=["PAYS"]).PAYS.items() if len(re.findall(rx, new_n)) > len(re.findall(rx, was_n))]
+        if more: return f"it starts to do something that {more[0]} ({p})"
+        if len(re.findall(REACH, new_n)) > len(re.findall(REACH, was_n)) or len(re.findall(_EXTRA_REACH, new_n)) > len(re.findall(_EXTRA_REACH, was_n)):
+            return f"it reaches into other code or files in a new way ({p})"
+        kept = {x.rstrip() for x in new.split("\n")}
+        if any(THRESHOLD.search(x) and x.rstrip() not in kept for x in was.split("\n")): return f"it changes a limit, a threshold or a setting's default in {p}"
+        if _nums(was) != _nums(new): return f"it changes a number in {p}"
+        if CELL_WRITE.search(new_n): return f"it writes a setting in {p}"
+        tops = {(m[1] or m[2]) for m in (TOP_NAME.match(x) for x in (disk or "").split("\n")) if m}
+        gone = {(m[1] or m[2]) for m in (TOP_NAME.match(x) for x in was.split("\n")) if m}
+        twice = [n for n in ((m[1] or m[2]) for m in (TOP_NAME.match(x) for x in new.split("\n")) if m) if n in tops and n not in gone]
+        if twice: return f"it defines {twice[0]} a second time in {p}"
+        was_binds = set(_bindings(was, p).values())
+        for mp, fn in _bindings(new, p).values():
+            if (mp, fn) not in was_binds and (guards(mp) or _fn_pays(mp, fn)): return f"it starts to import guarded code ({mp}) in {p}"
+        calls = _calls_that_pay(new, _bindings((disk or "") + "\n" + new, p))
+        if calls: return f"it starts to call code that pays ({calls[0]}) from {p}"
+        used = _guarded_uses()
+        redefs, muts = _new_top_touches(new)
+        redef_hit = [n for n in redefs if n in tops and n not in gone]
+        if redef_hit: return f"it defines {redef_hit[0]} a second time in {p}"
+        used_hit = [n for n in (redefs | muts) if (p, n) in used]
+        if used_hit: return f"it changes {used_hit[0]} in {p}, which a guarded file uses"
+        const_hit = [n for n in (redefs | muts) if n in tops and re.fullmatch(r"[A-Z][A-Z0-9_]+", n)]
+        if const_hit: return f"it changes a limit or constant ({const_hit[0]}) in {p}"
+        changed = _changed_defs(disk, patch)
+        if changed is None and any(mp == p for mp, _ in used): return f"it changes {p}, which a guarded file uses and could not be parsed"
+        hit = [n for n in (changed or ()) if (p, n) in used]
+        if hit: return f"it changes {hit[0]} in {p}, which a guarded file uses"
+    return ""
+
+def _repair_look(n, went, now):
+    """(what to do with a repair that waits, why, its fault's tag): "wait", "card" (his tap after all), "gone" (settled on GitHub), "told" (it went in and he was not told yet) or "go"."""
+    from whatifs.core import parse_iso
+    if not S("AUTO_MERGE_REPAIRS", bool): return "card", "", ""      # he took his yes back
+    st = pr_state(n)
+    if st.get("merged"): return ("told" if any(str(v[1]) == str(n) for v in went.values()) else "gone"), "", ""
+    if str(st.get("state") or "").lower() == "closed": return "gone", "", ""
+    if st.get("cross"): return "card", "its branch lives in another repository (a fork)", ""
+    if st.get("checks") == "red": return "card", "a check failed", ""
+    if st.get("checks") != "green": return "wait", "its checks did not finish", ""
+    sig = _fault_of(n)
+    if not sig: return "card", "it does not name a fault the Repair Bot was called for", ""
+    t = parse_iso(went[sig][0]) if sig in went else None
+    if t and (now - t).total_seconds() < REPAIR_AGAIN_H * 3600: return "card", "this fault had its one try of the day", ""
+    files = pr_files(n)
+    if not files: return "wait", "GitHub did not give its whole diff", ""
+    if str(st.get("files") or "").isdigit() and int(st["files"]) != len(files): return "wait", "GitHub did not give its whole diff", ""      # Job 63: a list cut short is no diff
+    why = _repair_held(files)
+    if why: return "card", why, ""
+    again = pr_state(n)                                                                                       # Job 63: a commit pushed while the diff was read
+    if again.get("head") != st.get("head") or again.get("checks") != "green": return "wait", "its code changed after its checks went green", ""
+    _PIN[str(n)] = str(st.get("head") or ""); return "go", "", sig
+
+def told_live(n):
+    """His one line after a repair went in without his tap, with the way back."""
+    from whatifs import notify as NT
+    return NT.send("repair_back", f"A job of the pipeline had stopped. Its repair is live by itself as change #{n}, all tests were green. If you do not want it, tap Take it back; otherwise you need do nothing.",
+                   [("Take it back", f"TAKEBACK #{n}")], tier="week", default="it stays", expires_h=24 * 7, dedupe_key=f"repair_live|{n}")
+
+def repairs_in(now=None):
+    """The tick: each repair that waits for its checks goes in once, when all of _repair_look holds, and he is told after; what it does not hold for becomes the Merge card of every other change. Never in his pause. Never raises."""
+    from whatifs.core import parse_iso
+    from whatifs.manage import paused
+    now = now or now_utc(); d = _live(); done = []
+    if not d["waits"] or paused(): return done
+    for n, since in list(d["waits"].items()):
+        try: do, why, sig = _repair_look(n, d["went"], now)
+        except Exception as e: log(f"repair #{n} was not looked at: {scrub(e)[:120]}", "WARN"); do, why, sig = "wait", "GitHub did not answer", ""
+        if do == "wait" and (now - (parse_iso(since) or now)).total_seconds() >= REPAIR_WAIT_H * 3600: do = "card"
+        if do == "wait": continue
+        try:
+            if do == "go":
+                d["went"].pop(sig, None); d["went"][sig] = [iso(now), n]; _live_put(d)      # written down before it is tried: whatever happens now, this fault has no second try today
+                ok, msg = merge_pr(n, "his yes on repairs: every check is green"); do, why = ("told", "") if ok else ("card", _plain(msg))
+            if do == "told": told_live(n); done.append(n)
+            if do == "card": _merge_card(n, "repair", f"It did not go in by itself: {why}." if why else "")
+            d["waits"].pop(n); _live_put(d)
+        except Exception as e: log(f"repair #{n} was not finished: {scrub(e)[:120]}", "WARN")
+    return done
+
+def _on_take_back(row, choice):
+    """His tap Take it back on that line (told_live): the repair's files go back as they were (takeback.ask)."""
+    from whatifs import takeback as TB
+    m = re.match(r"TAKEBACK #(\d+)$", str(choice).strip().upper()); return TB.ask(m[1]) if m else "recorded"
 
 MERGE_CARD_DAYS = 7          # TO2 (REVIEW1 area 3 #4, Duet job 16 M8): a change he has not answered lives this long - then it is closed on GitHub and its card with it
 
@@ -490,14 +1081,19 @@ def _on_default(row):
 def build_ready(pr, kind, branch="", request="", note="", minutes="", stopped=""):
     """Called by claude-build.yml once the pull request exists: one owner message with Merge / Reject (notify, 'now' tier). A build the organisation
     asked for by ticket (request) is handed to the Execution Engine instead: it follows the checks, merges inside its narrow scope by itself and asks
-    the owner only for what is outside it (then with `note` = why)."""
-    from whatifs import notify as NT
+    the owner only for what is outside it (then with `note` = why). A repair, with his yes in cell AUTO_MERGE_REPAIRS, waits for its checks without a card (repairs_in)."""
     if request:
         from whatifs.org import execute as EXE
         if EXE.build_opened(request, pr, branch, **({"minutes": minutes, "stopped": stopped} if str(minutes).strip() else {})): return f"pull request #{pr} belongs to build request {request}: the Execution Engine follows it"
+    if kind == "repair" and not note and S("AUTO_MERGE_REPAIRS", bool) and _bots(pr):
+        d = _live(); d["waits"][str(pr)] = iso(); _live_put(d); return f"repair #{pr} waits for its checks; the tick puts it in when all of them are green"
+    return _merge_card(pr, kind, note)
+
+def _merge_card(pr, kind, note=""):
+    from whatifs import notify as NT
     NT.register("build_ready", on_answer=_on_answer, on_default=_on_default)
     tweak = kind == "tweak" and S("AUTO_MERGE_TWEAKS_ON", bool) and not note
-    text = f"Change #{pr} ({kind}) is built and its checks are running. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")
+    text = f"Change #{pr} ({kind}) is built{'' if kind == 'repair' and note else ' and its checks are running'}. " + ("It merges by itself 24 h after every check is green unless you stop it." if tweak else "Tap Merge when you want it live.") + (f" {note}" if note else "")
     return NT.send("build_ready", text, [("Merge", f"MERGE #{pr}"), ("Reject", f"REJECT #{pr}")], tier="now", urgent=False,
                    default="auto-merge after 24 h green" if tweak else "waits; expires after 7 days", expires_h=24 if tweak else 24 * 7, dedupe_key=f"build|{pr}")
 
@@ -506,4 +1102,4 @@ def ensure_registered():
     global NT_REGISTERED
     if not NT_REGISTERED:
         from whatifs import notify as NT
-        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT_REGISTERED = True
+        NT.register("build_ready", on_answer=_on_answer, on_default=_on_default); NT.register("build_wait", on_answer=_on_wait_answer, on_default=_on_wait_default); NT.register("repair_back", on_answer=_on_take_back); NT_REGISTERED = True

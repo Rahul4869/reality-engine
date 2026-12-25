@@ -30,7 +30,7 @@ def told(): return [r["text"] for r in core.store().rows("Owner_Actions") if str
 
 # ---------------------------------------------------------------- what the feed did with one film
 @pytest.mark.parametrize("feed, total, said", [(300, 320, "left"), (899, 950, "left"), (900, 1000, "between"), (1499, 1600, "between"), (1500, 1700, "passed"), (19999, 21000, "passed"), (20000, 22000, "breakout"),
-                                               (None, 12, "never"), (1, 19, "never"), (None, 20, ""), (None, 400, ""), (1, 20, ""), (2, 12, "left")])
+                                               (None, 12, "never"), (1, 19, "never"), (None, 20, ""), (None, 400, ""), (1, 20, ""), (2, 12, "never")])
 def test_a_missing_feed_row_is_no_zero_only_a_film_that_nobody_saw_was_never_tried(feed, total, said):
     life("A", feed, total); assert COLD.feed(core.store().rows("Lifetime")[0]) == said
 

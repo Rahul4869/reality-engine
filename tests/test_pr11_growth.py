@@ -202,7 +202,7 @@ def test_t6_fix_workflow_can_be_started_by_the_tick_and_keeps_its_owner_clause()
     assert job["env"]["ISSUE_TITLE"] == "${{ github.event.issue.title || inputs.title }}" and job["env"]["ISSUE_NUMBER"] == "${{ github.event.issue.number || inputs.issue }}"
     assert job["concurrency"]["group"] == "produce" and job["timeout-minutes"] == 340
     tick = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", "pipeline.yml"), encoding="utf-8"))["jobs"]["tick"]
-    assert tick["permissions"] == {"contents": "read", "actions": "write", "issues": "read", "pull-requests": "read", "checks": "read"}      # TOOLS PART B TO2 (a pin moved BY DESIGN): + the two reads of builds.pr_state / commit_state
+    assert tick["permissions"] == {"contents": "read", "actions": "write", "issues": "write", "pull-requests": "read", "checks": "read"}      # 24 Dec 2026 (C1): the third alarm writes one issue a matter; TOOLS PART B TO2 (a pin moved BY DESIGN): + the two reads of builds.pr_state / commit_state
     from whatifs import manage as MG
     src = open(MG.__file__, encoding="utf-8").read(); assert src.count("FINA.arrivals(); fix_sweep()") == 2
 

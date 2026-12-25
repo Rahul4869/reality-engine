@@ -5,7 +5,7 @@
  "other_title": "What If Your Shoes Pointed At The One You Love?",
  "first_frame": "YOUR SHOES POINT / AT YOUR CRUSH",
  "moment": "I want to know if she likes me, without having to ask.",
- "well": "LOVE",
+ "built": "rule", "well": "LOVE",
  "power": "your shoes turn by themselves to the one you love",
  "rule": "It holds for everybody: whatever the face pretends, the shoes point at the one he loves, and anyone can look down.",
  "sign": "the feet point one way, and all the rest of him pretends to look another",
@@ -22,9 +22,10 @@
   "turn_beat": 0,
   "back_beat": 0
  },
+ "core": {"want": "to know whether Maya likes him, without having to ask her", "choice": "he stops hiding his foot, stands there in the open and takes a step aside to see whether her boots follow", "cost": "his cool face: she and everybody can see that his sock points at her", "ending": "her boots follow him wherever he steps, and now she is the one who is caught"},
  "plant": {
   "what": "the black boots under the blue coat",
-  "first": "at the lower left of the first picture stands the heel of one black boot under a blue hem, and his own feet drag him to it",
+  "first": "at the left of the first picture stands one black boot under a blue hem, and his own feet drag him to it",
   "pays": 8
  },
  "topic_words": [
@@ -38,7 +39,7 @@
   {
    "say": "Your shoes always point at the one you love.",
    "screen": "",
-   "picture": "Low and near the floor, from the front, in a bright office doorway, in the middle of a struggle. Huge and very near: a BROWN leather shoe in the air and a foot in a thick bright ORANGE knitted sock, toes straight at us, marching out of the picture. Behind them the young man hangs far back with his whole weight, his large face sharp, his eyes and his mouth wide open; one hand grips the white frame of the open door, the other has just lost it, his green cardigan is stretched long. At the lower left corner, large, from behind: the heel of one BLACK ankle boot and the hem of a COBALT-BLUE coat."
+   "picture": "Low and near the floor, a little from the side, in a bright office. At the left, large and sharp, quite still: the young woman from the waist down, seen from behind: her two BLACK ankle boots, her slim BLACK trousers, the hem of her COBALT-BLUE coat, one brown hand beside it. From the left to the right the young man wants to walk past it, seen whole from head to foot: his body leans far to the right, away from the boot, his large face turned to us with a frozen polite smile and very wide eyes, both arms out for balance. But his BROWN leather shoe and his foot in the thick bright ORANGE knitted sock are both twisted hard round to the left: their toes point straight at the black boot."
   },
   {
    "say": "Your shoes always point at the one you love.",
@@ -65,6 +66,12 @@
    "who": "the colleague",
    "voice": "",
    "words": "The colleague: a grown man of about thirty-five, sturdy, a cheerful square face, short sandy-blond hair, light skin, thick blond eyebrows, a PALE-BLUE striped shirt, sand-coloured trousers, grey sneakers."
+  },
+  {
+   "id": "CHIEF",
+   "who": "the boss",
+   "voice": "",
+   "words": "The boss: a grown man of about sixty, broad and heavy, bald, a big grey-brown moustache, thick grey eyebrows, light skin, a grey suit, a white shirt, a WINE-RED necktie with small yellow ducks, big BLACK leather shoes."
   }
  ],
  "places": [
@@ -79,10 +86,6 @@
   {
    "id": "DESK",
    "words": "the end of a white desk on thin white legs, beside it a wide stretch of polished pale blue-grey floor in morning sun, cream walls"
-  },
-  {
-   "id": "DOOR",
-   "words": "the open doorway of a bright modern office in morning sun, a white door frame, a polished pale blue-grey floor that mirrors a little, cream walls"
   }
  ],
  "seeds": [
@@ -126,7 +129,7 @@
      {
       "what": "shoe_squeak",
       "shot": 1,
-      "at": 0.2
+      "at": 0.5
      },
      {
       "what": "shoe_squeak",
@@ -134,9 +137,14 @@
       "at": 1.1
      },
      {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 2.2
+     },
+     {
       "what": "shoe_squeak_low",
       "shot": 1,
-      "at": 2.85
+      "at": 2.7
      }
     ]
    },
@@ -148,16 +156,17 @@
    },
    "shots": [
     {
-     "seconds": 4.0,
-     "start": "Low and near the floor, from the front, in a bright office doorway, in the middle of a struggle. Huge and very near: a BROWN leather shoe in the air and a foot in a thick bright ORANGE knitted sock, toes straight at us, marching out of the picture. Behind them the young man hangs far back with his whole weight, his large face sharp, his eyes and his mouth wide open; one hand grips the white frame of the open door, the other has just lost it, his green cardigan is stretched long. At the lower left corner, large, from behind: the heel of one BLACK ankle boot and the hem of a COBALT-BLUE coat.",
-     "end": "The orange sock is so near that it fills the lower half of the picture; behind it his astonished face; he hangs on the door frame by his fingertips.",
-     "act": "The brown shoe slams down in front of us, his hips are pulled after it, his chest last. One hand slips off the frame and catches it again. He drags the orange sock back a little; then it shoots forward twice as far and his own two feet drag him forward, his eyes go wide. All this in the first two seconds; then he hangs there by his fingertips and holds still.",
-     "camera": "low, near the floor, from the front, still",
+     "seconds": 3.4,
+     "start": "Low and near the floor, a little from the side, in a bright office. At the left, large and sharp, quite still: the young woman from the waist down, seen from behind: her two BLACK ankle boots, her slim BLACK trousers, the hem of her COBALT-BLUE coat, one brown hand beside it. From the left to the right the young man wants to walk past it, seen whole from head to foot: his body leans far to the right, away from the boot, his large face turned to us with a frozen polite smile and very wide eyes, both arms out for balance. But his BROWN leather shoe and his foot in the thick bright ORANGE knitted sock are both twisted hard round to the left: their toes point straight at the black boot.",
+     "end": "He sits on the floor at her feet, the toes of the orange sock touch the toe of the black boot, his large caught face looks up along the blue coat.",
+     "act": "He tears both feet round to the right, once, with his whole legs, and for a blink they obey. Then both snap back to the black boot, faster, and drag his legs after them, while his chest still goes the other way; his arms fly apart, his smile falls off, and he lands sitting on the floor in front of the boot. All this in the first two and a half seconds. Then his eyes go slowly up to her. The black boot never moves.",
+     "camera": "low, near the floor, a little from the side, still",
      "hero": true,
      "figures": [
-      "YOU"
+      "YOU",
+      "MAYA"
      ],
-     "place": "DOOR"
+     "place": "OFFICE"
     }
    ]
   },
@@ -178,12 +187,6 @@
      "tone": "wicked",
      "say": "His point at the boss.",
      "shot": 2
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "stiff",
-     "say": "The boss's point at his own picture.",
-     "shot": 3
     }
    ],
    "sound": {
@@ -209,21 +212,6 @@
       "what": "floor_creak",
       "shot": 2,
       "at": 0.92
-     },
-     {
-      "what": "shoe_squeak_low",
-      "shot": 3,
-      "at": 0.14
-     },
-     {
-      "what": "shoe_squeak_low",
-      "shot": 3,
-      "at": 0.56
-     },
-     {
-      "what": "shoe_squeak_low",
-      "shot": 3,
-      "at": 0.95
      }
     ]
    },
@@ -246,28 +234,17 @@
      ]
     },
     {
-     "seconds": 1.8,
-     "start": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor. Below, very large: the boss's two big BLACK leather shoes with the ends of grey trouser legs, toes far apart; over them the tip of a WINE-RED necktie with small yellow ducks. At the upper right, smaller: the two grey sneakers of the colleague, toes to the left, away from the shoes.",
-     "end": "The grey sneakers point exactly at the big black shoes, and one black shoe has jumped back a little.",
-     "act": "The two grey sneakers snap round to the big black shoes, one after the other, a little too far and back, and slide a little nearer. One of the big black shoes jumps back.",
-     "camera": "steeply from above, still",
+     "seconds": 2.0,
+     "start": "Low, at knee height, from the front, in the bright office. At the left, large, the colleague, still on one knee beside the white table, twists round and stares down at his own feet in alarm: his two GREY sneakers have turned by themselves and point to the right, straight at the boss. At the right, very large, the boss stands with his hands on his hips and looks proudly over us into the distance: bald, a big grey-brown moustache, a grey suit, a WINE-RED necktie with small yellow ducks, big BLACK leather shoes.",
+     "end": "The grey sneakers stand toe to toe with the big black shoes; the colleague smiles up at the boss, caught.",
+     "act": "The two grey sneakers jerk round to the boss and pull the colleague after them along the floor on his knee; he grabs at the table leg, misses it, his ears go red, he grins up at the boss. The boss notices nothing.",
+     "camera": "low, at knee height, from the front, still",
      "hero": false,
-     "figures": [],
-     "layers": {
-      "moves": "shoes/3"
-     }
-    },
-    {
-     "seconds": 2.4,
-     "start": "Seen steeply from above, the same floor and the same feet: below, very large, the boss's two BLACK leather shoes, toes far apart, and the tip of his WINE-RED necktie with small yellow ducks; at the upper right the grey sneakers of the colleague, which point at them.",
-     "end": "At the top, at the foot of a cream wall, stands a big GOLD picture frame with the portrait of the boss: bald, a big grey-brown moustache, a grey suit, the same wine-red necktie with small yellow ducks; both black shoes point exactly at it.",
-     "act": "The two big black shoes turn in three jerks, each held for a moment; the view shoots up to what they point at: his own portrait. A glint runs over the gold, and both shoes slide a tiny step nearer to it.",
-     "camera": "steeply from above, then fast up to the portrait",
-     "hero": false,
-     "figures": [],
-     "layers": {
-      "moves": "shoes/4"
-     }
+     "figures": [
+      "COLLEAGUE",
+      "CHIEF"
+     ],
+     "place": "OFFICE"
     }
    ]
   },
@@ -492,12 +469,6 @@
      "who": "NARRATOR",
      "tone": "low",
      "say": "Of course. Tom."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "calm",
-     "say": "Tom leaves.",
-     "shot": 2
     }
    ],
    "sound": {
@@ -552,7 +523,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/9"
+      "moves": "shoes/8"
      }
     },
     {
@@ -564,7 +535,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/10"
+      "moves": "shoes/9"
      }
     }
    ]
@@ -613,7 +584,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/11"
+      "moves": "shoes/10"
      }
     },
     {
@@ -691,7 +662,7 @@
      "hero": true,
      "figures": [],
      "layers": {
-      "moves": "shoes/13"
+      "moves": "shoes/12"
      }
     }
    ]
@@ -782,7 +753,7 @@
     {
      "who": "MAYA",
      "tone": "quiet",
-     "say": "Don't."
+     "say": "Don't move."
     },
     {
      "who": "MAYA",
@@ -799,7 +770,7 @@
     "event": "",
     "breath": "",
     "music": "out",
-    "silence": 3,
+    "silence": 0,
     "hits": [
      {
       "what": "stop",
@@ -837,7 +808,7 @@
      ]
     },
     {
-     "seconds": 0.6,
+     "seconds": 0.4,
      "start": "Seen steeply from above, as one looks down at one's own feet: a shining pale blue-grey office floor, at the left edge a white sheet of paper. Very near: a BROWN leather shoe and beside it a foot in a thick bright ORANGE knitted sock, toes down, quite still. At the lower edge: the tips of two BLACK ankle boots, quite still.",
      "end": "He does as he was told: not one toe has moved.",
      "act": "Nothing moves at all.",
@@ -845,7 +816,7 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/16"
+      "moves": "shoes/15"
      }
     },
     {
@@ -857,10 +828,21 @@
      "hero": false,
      "figures": [],
      "layers": {
-      "moves": "shoes/17"
+      "moves": "shoes/16"
      }
     }
    ]
   }
- ]
+ ],
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the two feet that march at us and drag him along",
+  "picture": "Seen from very low down in front, a wide lens: two huge feet, a BROWN leather shoe and a thick bright ORANGE knitted sock, toes straight at us, march out of the picture. Far above them, smaller, the young man leans back the other way with his whole weight, both hands round a door frame, mouth open: his own feet drag him along.",
+  "figures": [
+   "YOU"
+  ],
+  "camera": "low, from the front, whole figure",
+  "place": "a pale blue floor and one plain raspberry-red wall with a white door frame"
+ }
 }

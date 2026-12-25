@@ -241,6 +241,9 @@ def _short_ids():
 
 LATENCY_DAYS = 3        # YouTube Analytics is 48 to 72 hours late (its Data Model page, Sep 2026): a day that ended this long ago is processed, even when it shows no row
 PACIFIC_H = 8           # the API's days are Pacific days: a Short's first day starts up to this many hours before its UTC date
+def pacific_date(t):
+    from zoneinfo import ZoneInfo
+    return t.astimezone(ZoneInfo("America/Los_Angeles")).date()
 
 def first_days(days, n):
     """The Short's numbers over its first `n` PROCESSED days (the same stretch of life for every Short): {'days','views','engaged','watched','shares','subs'}.
@@ -253,7 +256,7 @@ def first_days(days, n):
 def _short_days(yt_id, t, now):
     """ONE call: the Short's numbers per processed day since it went public, oldest first ([] = nothing processed yet, None = no answer)."""
     from whatifs.core import FAKE
-    day0 = (t - dt.timedelta(hours=PACIFIC_H)).date()
+    day0 = pacific_date(t)
     if FAKE:
         import random
         r = random.Random(yt_id); v = r.randint(40, 4000); eng = int(v * r.uniform(0.35, 0.85)); avp = r.uniform(55, 110)

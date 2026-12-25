@@ -88,7 +88,7 @@ def test_an_upload_lost_while_asking_is_told_once_and_youtube_is_asked_before_an
     core.store().append("Upload_Hashes", [{"ts": core.iso(core.now_utc()), "yt_id": f"upload_unknown 8 {S3}", "kind": "long", "file_sha": "f",
                                            "script_sha": "s-p2c", "public_at": ""}])
     answers.append("busy")                                                                                  # REVIEW_P D1: a 503 to the question is no answer: nothing settled, nothing uploaded
-    with pytest.raises(RuntimeError, match="gave no answer"): PUB.orphan("s-p2c")
+    with pytest.raises(RuntimeError, match="could not be asked"): PUB.orphan("s-p2c")      # 24 Dec 2026: a 5xx is "ask later"
     assert led()[-1] == (f"upload_unknown 8 {S3}", "long", "s-p2c", "") and asks[-1] == (S3, "busy"), led()
     answers.append("noid")                                                                                  # REVIEW_P round 2: a 200 whose id is empty is a finished upload, never "no video"
     with pytest.raises(RuntimeError, match="answered done with no id"): PUB.orphan("s-p2c")
@@ -221,8 +221,8 @@ def test_a_restyle_fal_took_but_never_returned_leaves_its_cost_row(monkeypatch, 
     assert float(rows[0]["inr"]) == pytest.approx(_inr(0.1 * 3)) and not os.path.exists(str(tmp_path / "r.mp4.part")), rows
 
 def test_a_picture_on_the_stewards_road_leaves_a_row_for_each_job_fal_took(monkeypatch, tmp_path, setting):
-    """F2: a still on the Model Steward's road (MODEL_STEWARD_ON TRUE) - the first model's job and the replacement's job, both taken by fal and never
-    returned, leave ONE unsettled row each, then the error goes on. PLANTED: `_run` put back to `fal_run` on the watched try or on the retry."""
+    """F2: a still on the Model Steward's road (MODEL_STEWARD_ON TRUE) - the first model's job, taken by fal and never returned, leaves ONE
+    unsettled row, and no other model is paid for the same picture (24 Dec 2026), then the error goes on. PLANTED: `_run` put back to `fal_run` on the watched try."""
     from whatifs import steward as STW
     monkeypatch.setattr(MD, "FAKE", False); monkeypatch.setattr(MD, "fal_allowed", lambda: True); setting("MODEL_STEWARD_ON", "TRUE")
     tried = []
@@ -231,6 +231,6 @@ def test_a_picture_on_the_stewards_road_leaves_a_row_for_each_job_fal_took(monke
     monkeypatch.setattr(STW, "report_failure", lambda role, mid, err: "m/next-still"); monkeypatch.setattr(STW, "report_success", lambda mid: pytest.fail("nothing worked"))
     with pytest.raises(MD.FalUnsettled, match="fal timeout"): MD.still("a harbour at night", str(tmp_path / "s.jpg"), "EPPATCH2S")
     rows = _rows("EPPATCH2S"); w, h = core.S("STILL_W", int), core.S("STILL_H", int)
-    assert tried == [core.S("FAL_STILL_MODEL"), "m/next-still"], tried
-    assert [(r["item"], r["provider"], r["basis"]) for r in rows] == [("image", "fal", "unsettled")] * 2, rows
+    assert tried == [core.S("FAL_STILL_MODEL")], tried
+    assert [(r["item"], r["provider"], r["basis"]) for r in rows] == [("image", "fal", "unsettled")], rows
     assert all(float(r["inr"]) == pytest.approx(_inr(MD.still_usd(w, h))) for r in rows), rows

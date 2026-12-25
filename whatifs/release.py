@@ -221,10 +221,16 @@ def text_issues(platform, text):
 def _same(a, b): return " ".join(str(a or "").split()) == " ".join(str(b or "").split())
 
 # ------------------------------------------------------------------ the receipts (pure): what was wanted against what the platform answered
-def ai_answer(row):
-    """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a story of ours is stylised 3D, so no; every other film says what the cell says."""
+def drawn(row):
+    """Is this row of Specials a film in our stylised 3D look: a story, or the long film of a story set (row L52), or a long film or a compilation of long films whose pictures are drawn (cell ART_STYLE, anything but photoreal: 25 Dec 2026)? The older Shorts look real."""
     from whatifs import storyshort as STY
-    return not STY.told(row) and S("AI_LABEL_DEFAULT", bool)
+    kind = str((row or {}).get("kind") or ""); return STY.told(row) or kind == "set" or kind in ("long", "compilation", "casefiles") and str(S("ART_STYLE")).strip().lower() != "photoreal"
+
+def ai_answer(row):
+    """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a drawn film of ours says no; every other film says what the cell says."""
+    return not drawn(row) and S("AI_LABEL_DEFAULT", bool)
+
+def drawn_id(film_id): return drawn(next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(film_id)), None))
 
 def want_youtube(tx, ai=None):
     from whatifs import publish as PUB
@@ -268,20 +274,54 @@ def _js(v, d):
     except ValueError: return d
 
 def records(sid=None):
-    try: rs = store().rows(TAB)
-    except Exception: return []
-    return _recs(rs, sid)
+    return _recs(store().rows(TAB), sid)
 
 SHUT_OUT = 2                    # so many finished films that YouTube does not take hold the next one back
 
+def _unopened(now):
+    """{id: since when} of the Shorts that are ready and only wait for YouTube to be proven open: approved by his silence (their card's time ran out: specials._ready_silence) or handed over before it was. None of them has a release record that says so."""
+    from whatifs import launch as LA
+    if LA.uploads_open(): return {}
+    st = store(); said = {}
+    for m in st.rows("Owner_Actions"):
+        if m.get("kind") in ("special_ready", "special_review"): said[str(m.get("episode_id"))] = m.get("kind") == "special_ready" and m.get("status") == "DEFAULTED"
+    return {str(r["id"]): parse_iso(r.get("made")) or parse_iso(r.get("ts")) for r in st.rows("Specials") if r.get("kind") == "short"
+            and (r.get("status") == "AWAITING_APPROVAL" and said.get(str(r.get("id"))) or str(r.get("status") or "").startswith("UPLOAD_WAITING (uploads are not"))}
+
+def _shut(now):
+    """{id: since when} of the films of shut_out, or None when Release_Sheet could not be read (UNKNOWN)."""
+    most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
+    try: rs = records()
+    except Exception as e: log(f"release: Release_Sheet could not be read ({scrub(e)[:120]}): treated as unknown until the next tick", "WARN"); return None
+    made = {r.get("id"): parse_iso(r.get("made")) for r in store().rows("Specials") if r.get("kind") == "short"}
+    out = {str(r.get("id")): parse_iso(r.get("ts")) for r in rs if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(made.get(r.get("id")) or parse_iso(r.get("ts")))}
+    return {**{k: t for k, t in _unopened(now).items() if ok(t)}, **out}
+
 def shut_out(now=None):
-    """The finished films that wait for YouTube itself (a dead or a wrong key, its upload limit), inside the window in which they are still sent: their ids. While SHUT_OUT of them wait nothing new is made (shorts2.cadence, storyrun.run)."""
-    now = now or now_utc(); most = max(1, S("LADDER_WINDOW_DAYS", int)); ok = lambda t: t and 0 <= (now - t).days <= most
-    return [str(r.get("id")) for r in records() if r.get("platform") == "youtube" and r.get("state") == RETRY and not r.get("native_id") and str(r.get("note") or "").startswith("waiting: ") and ok(parse_iso(r.get("ts")))]
+    """The finished films that wait for YouTube itself (a dead or a wrong key, its upload limit, a door not proven open), inside the window in which they are still sent: their ids. While SHUT_OUT of them wait nothing new is made (shorts2.cadence, storyrun.run)."""
+    out = _shut(now or now_utc()); return [] if out is None else list(out)
 
 def no_way_up(now=None):
     """Why no new film is started, "" = one may be."""
-    n = len(shut_out(now)); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
+    out = _shut(now or now_utc())
+    if out is None: return "the release records could not be read: no new film is made until the next tick reads them"
+    n = len(out); return f"{n} finished Shorts wait because YouTube does not take them now: no new one is made until one of them is up" if n >= SHUT_OUT else ""
+
+WAIT_KEY = "pipeline_stop|films_wait|"
+WHY_CARDS = tuple("pipeline_stop|" + k for k in ("yt_signin", "wrong_channel", "channel_same", "channel_none", "channel_mute", "channel_unmarked"))      # an open one of these says already why no film goes up, and what to do
+
+def way_up_tell(now=None):
+    """Every tick (24 Dec 2026): when no_way_up has held the new films back for a day he gets ONE card (of the kind "Production stopped"); it closes by itself once a film is up. A card he has seen is not sent again for the same stop."""
+    from whatifs import notify as NT
+    now = now or now_utc(); out = _shut(now)
+    if out is None: return
+    if not out: NT.close_key("pipeline_stop|channel_mute", "no finished film waits any more")
+    if len(out) < SHUT_OUT: NT.close_key(WAIT_KEY, "YouTube takes the films again", prefix=True); return
+    since = sorted(out.values())[SHUT_OUT - 1]; key = WAIT_KEY + iso(since)
+    if (now - since).total_seconds() < 24 * 3600 or any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return
+    if any(str(r.get("dedupe_key") or "").startswith((WAIT_KEY, *WHY_CARDS)) for r in NT.open_rows()): return
+    NT.send("pipeline_stop", f"{len(out)} finished Shorts have waited for more than a day: YouTube does not take them now. No new Short is made until one of them is up. They are sent again by themselves, and this card closes by itself once that worked. Nothing for you to do.",
+            default="they are sent again by themselves", dedupe_key=key)
 
 def _recs(rs, sid=None):
     out = []; seen = set()
@@ -350,18 +390,27 @@ def _left_alone(sid, row):
 def _look_for(row, rec, now):
     """The run that was sending this Short died (its SENDING record is older than SENDING_H). BEFORE any rule is asked and anything is sent again its upload is
     looked for: on the upload ledger (publish.orphan), then among the channel's own newest uploads by its title (publish.on_channel - a job cut off before
-    the ledger's row; that row is written now, with the file the dead run was sending). Found = adopted on its record; the pass then only finishes it. A
-    read that fails raises: nothing is sent this pass."""
+    the ledger's row; that row is written now, WITHOUT a fingerprint: it may be another film of that name). Found = adopted on its record; the pass then only finishes it. A
+    read that fails raises: nothing is sent this pass. True = found, and everyone sees it already."""
     from whatifs import publish as PUB
     from whatifs.org import audience as AUD
-    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = PUB.orphan(said, kind="short", now=now)
+    from whatifs import publicdoor as DOOR, shorts2 as SH, storyshort as ST
+    sid = row["id"]; said = PUB.spoken_sha(AUD.spoken(row.get("script"))); vid = DOOR.hand_vid(sid) or (SH.hand_late(row, now) if S("POST_BY_HAND_ON", bool) else "") or PUB.orphan(said, kind="short", now=now)      # row L36: a person put its file up
     if not vid:
-        vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0])
-        if vid: PUB._ledger_add(vid, "short", str(rec.get("sha") or ""), said, now)
-    if not vid: return
-    _adopted(sid, vid, ai_answer(row))
+        vid = PUB.on_channel(want_youtube(texts(row))[0]["snippet"]["title"], _stamped(rec)[0] or parse_iso(row.get("made")))
+        if vid and S("POST_BY_HAND_ON", bool) and ST.told(row):      # row L54: its title on a video of another length, or on one YouTube never read to its end, is not it
+            f = PUB.yt_file(vid)
+            if f is None: raise RuntimeError(f"YouTube did not say how long {vid} is")
+            if not SH._as_long(row, f.get("sec")): vid = ""
+        if vid: PUB._ledger_add(vid, "short", "", said, now)      # 24 Dec 2026: a title proves no file - no fingerprint, so the public door stays shut for it and he is told (publicdoor.record_adopted)
+    if not vid: return False
+    out = (rec or {}).get("state") != SENDING and (PUB.yt_read(vid) or {}).get("privacy") == "public"      # everyone sees it already (a Sheet put back to an older copy): there is no door left to ask
+    if not out and S("POST_BY_HAND_ON", bool) and ST.told(row) and not DOOR.hand_vid(sid): DOOR.record_hand(sid, vid, own=True)      # the late upload of a job that died: hand_late has just looked, no other one is there
+    if out: PUB.seen_public(vid, now)
+    else: _adopted(sid, vid, ai_answer(row))
     _save(sid, "youtube", now, native_id=vid, state=OPEN, note="its upload had gone through when its run died: found and kept, not sent again",
-          sent={"status": {"privacyStatus": "private" if S("HD_GATE_ON", bool) else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
+          sent={"status": {"privacyStatus": "private" if (S("HD_GATE_ON", bool) or DOOR.hand_vid(sid)) and not out else "public"}})      # as `_youtube` records an upload it adopts: with the gate on it went up private, and a missing HD_Wait row is written again (_rebuild)
+    return out
 
 def _mark(sid, platform, now, rec):
     """ONEPOST: what the sender calls right BEFORE the call that makes a Reel public: its container (Instagram) or video (Facebook) and the try are on record, so
@@ -387,7 +436,9 @@ def _ask_reel(platform, sid, rec, now):
 def unanswered(now=None):
     """ONEPOST: one plain line for the weekly message: the Shorts a platform has not answered about for a day ("" = none). Nothing for him to do."""
     now = now or now_utc(); ls = []
-    for r in records():
+    try: rs = records()
+    except Exception: return ""
+    for r in rs:
         at = parse_iso(_js(r.get("sent"), {}).get("at"))
         if at and not _out(r) and r.get("state") not in FINAL and 1 <= (now - at).total_seconds() / 86400 < S("LADDER_WINDOW_DAYS", int): ls.append(f"\"{_hook(_short_row(r.get('id')) or {})[:60]}\" ({NAMES[r['platform']]})")
     return f"Sent, but not confirmed for over a day: {', '.join(ls)}. The platform is asked again by itself; nothing is posted twice." if ls else ""
@@ -411,10 +462,13 @@ def master(row, path=None):
     sid = row["id"]; ref = str(row.get("file") or ""); here = bool(path and os.path.exists(path))
     if not here and ref.startswith("deleted:"): raise RuntimeError(f"the master of {sid} left Drive on {ref[len('deleted:'):]}: this Short cannot be sent again")
     from whatifs import publish as PUB
-    try: p = path if here else _fetch(ref, os.path.join(WORK, sid, f"{sid}.mp4"))
+    want = str(row.get("sha") or ""); mine = os.path.join(WORK, sid, f"{sid}.mp4")
+    try:
+        if not here and want and os.path.exists(mine) and sha(mine) != want: os.remove(mine)      # the file of before a mend: the right one is fetched (24 Dec 2026)
+        p = path if here else _fetch(ref, mine)
     except PUB.DriveGone: raise
     except Exception as e: raise Unread(f"Google Drive could not be read: {scrub(e)[:160]}") from e
-    have, want = sha(p), str(row.get("sha") or "")
+    have = sha(p)
     if not want or have != want: raise RuntimeError(f"the file at hand is not the master of {sid} (its hash is {have[:12]}, the record says {want[:12] or 'nothing'})")
     return p, have
 
@@ -615,19 +669,23 @@ def _youtube(row, path, digest, cov, tx, rec, now):
         vid = PUB.orphan(PUB.spoken_sha(AUD.spoken(row.get("script"))), kind="short", now=now)      # PATCH2 M7 (the Short's half): an upload of this Short that went through and no record holds - adopted, never uploaded again (a read error raises: nothing is uploaded this pass)
         if vid: _adopted(row["id"], vid, ai)
     if first and not vid:
+        from whatifs import shorts2 as SH, storyshort as ST; late = S("POST_BY_HAND_ON", bool) and ST.told(row)      # row L36: nobody put its file up in time
         from whatifs import publicdoor as DOOR; DOOR.ask(row["id"], "R1", path, "short", now)      # T11 of job 26: the door, first
         vid = PUB.yt_upload(path, tx["youtube"]["title"], tx["youtube"]["description"], tx["youtube"]["tags"], short=True, ai_label=ai, now=now,
-                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"))
+                            script_sha=PUB.spoken_sha(AUD.spoken(row.get("script"))), category=tx["youtube"].get("category"), **({"privacy": "private"} if late and not S("HD_GATE_ON", bool) else {}))
         DOOR.record_sent(row["id"], digest, vid)                                     # T11 of job 26: the cut that went up, whatever its privacy
+        if late and (one := SH.one_of_two(row, vid, now)) != vid: vid = one; _adopted(row["id"], vid, ai)      # no film twice: the one that will be opened
+    from whatifs import publicdoor as DOOR; closed = S("HD_GATE_ON", bool) or DOOR.hand_vid(row["id"]) == vid      # a file put up as private is opened by the HD gate, whatever its cell says
     if first:
         took = _gated(vid)                                                          # CG-1: one read serves this line and the next (None = HD_Wait unread)
-        if took is False and S("HD_GATE_ON", bool): took = _rebuild(vid, now, ai)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
-        if took or (took is None and S("HD_GATE_ON", bool)): body["status"]["privacyStatus"] = "private"      # v12 B-OWNER (R18 (4 b)): what was really sent - the gate took it up private (unread: this pass's switch decided the upload, publish.py 86)
+        if took is False and closed: took = _rebuild(vid, now, ai)      # CI-1: this pass's switch took it private (publish.py 86) but its row is missing
+        if took or (took is None and closed): body["status"]["privacyStatus"] = "private"      # v12 B-OWNER (R18 (4 b)): what was really sent - the gate took it up private (unread: this pass's switch decided the upload, publish.py 86)
         _save(row["id"], "youtube", now, native_id=vid, state=OPEN, sha=digest, sent=body)      # on record AT ONCE: a job cut off after this line must never upload the Short a second time
     gated = took if first else _gated(vid)                                          # R18 (4 a): gated = it has a row on HD_Wait, never what the switch says at this pass; None = not judged (CG-1)
     if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
+    if not (rec or {}).get("receipts") and DOOR.hand_vid(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
     if gated is False and got.get("privacy") == "private":                          # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)
@@ -760,27 +818,56 @@ def _one(platform, row, path, digest, cov, pr, tx, rec, now):
         log(f"release of {sid} to {NAMES[platform]} failed (try {tries}): {scrub(e)[:160]}", "WARN", sid); return stt
 
 # ------------------------------------------------------------------ two films of ours never go public close together (FOLLOW2 row 1, 23 Dec 2026)
-def public_times(sid="", recs=None):
-    """When every film of ours but `sid` went public or will. A Short: its minute on tab HD_Wait when it went up private (still waiting for HD =
-    its upload; one that stays private never counts), else the ladder's clock, else the upload ledger's row (a job cut off between the two). A long video: its public time or its slot. Only films that are or will be
+def outs(sid="", recs=None, long=True):
+    """[(id, when)], a long video with no id: when every film of ours but `sid` went public or will. A Short: its minute on tab HD_Wait when it went up private (still waiting for HD =
+    its upload; one that stays private never counts), else the ladder's clock, else the upload ledger's row (a job cut off between the two). A long video (not when long is False): its public time or its slot. Only films that are or will be
     public count, so a wait for them always ends."""
     from whatifs import hdgate as HG, ladder as LAD, publish as PUB
     st = store(); recs = _others(sid) if recs is None else recs
     up = {r.get("yt_id"): r.get("public_at") or r.get("ts") for r in st.rows(PUB.LEDGER)}; up.update({r.get("yt_id"): r["posted"] for r in LAD.rows() if r.get("posted")})
     up.update({r.get("vid"): r.get("public_at") if r.get("state") in (HG.PUBLIC, HG.CAP) else r.get("uploaded") if r.get("state") == HG.WAITING else "" for r in st.rows(HG.TAB)})
-    ts = [up.get(r["native_id"]) for r in recs if _out(r)] + [e.get("public_at") or e.get("slot_et") for e in st.rows("Episodes") if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
-    return [t for t in map(parse_iso, ts) if t]
+    sent = {str(r.get("id")) for r in recs if _out(r)} | {str(sid)}; hand = [(str(r.get("id")), r["posted"]) for r in LAD.rows() if r.get("posted") and str(r.get("id")) not in sent]      # 24 Dec 2026: put up by hand, so no record of ours sent it
+    ts = [(str(r.get("id")), up.get(r["native_id"])) for r in recs if _out(r)] + hand + [("", e.get("public_at") or e.get("slot_et")) for e in (st.rows("Episodes") if long else []) if str(e.get("yt_id") or "").strip() and e.get("status") in ("SCHEDULED", "LIVE", "LIVE1")]
+    return [(i, t) for i, x in ts if (t := parse_iso(x))]
+
+def gap_to(hit):
+    """The desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day. {hit} = is the film one that follows a hit? Returns f(id) = the hours it keeps from that film of ours: PUBLIC_GAP_H from its own kind and
+    from a long video, makeup.OWED_GAP_MIN_H from a Short of the other kind."""
+    from whatifs import makeup as MU, shorts2 as SH
+    h = S("PUBLIC_GAP_H", float); hits = {str(r.get("id")) for r in SH._rows() if SH.tells(r)}
+    return lambda i: h if not i or (i in hits) == bool(hit) else min(h, float(MU.OWED_GAP_MIN_H))
+
+def _hits(sid):
+    from whatifs import shorts2 as SH
+    return SH.tells(_short_row(sid) or {})
 
 def _others(sid): return [r for r in records() if r.get("platform") == "youtube" and r.get("id") != sid]
 
 def _near(sid, now):
-    """Did another film of ours go public less than PUBLIC_GAP_H hours ago, does one within them, or is one being sent right now? A tab that cannot be read holds nothing."""
+    """Did another film of ours go public less than PUBLIC_GAP_H hours ago (gap_to: a hit's follow-up and the film of the day fewer), does one within them, or is one being sent right now? A tab that cannot be read holds nothing."""
     h = S("PUBLIC_GAP_H", float)
     if h <= 0: return False
     try:
-        recs = _others(sid)
-        return bool(_busy(recs, now)) or any(abs((now - t).total_seconds()) < h * 3600 for t in public_times(sid, recs))
+        recs = _others(sid); gap = gap_to(_hits(sid))
+        return bool(_busy(recs, now)) or any(abs((now - t).total_seconds()) < gap(i) * 3600 for i, t in outs(sid, recs))
     except Exception as e: log(f"release: {sid}: when our other films went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
+
+DAY_FILMS = 2
+DAY_H = 20      # a day between two stories: a little less, so that tomorrow's hour of the slot is free again
+def _same_day(sid, now):
+    """24 Dec 2026, one film a day: a story of which nothing is out yet waits while another Short of ours went public less than DAY_H hours ago or will within them. After a rest the waiting ones go out day by day.
+    A hit's follow-up stands beside the film of the day: each kind waits for its own only."""
+    from whatifs import shorts2 as SH2, storyshort as ST
+    try:
+        row = _short_row(sid) or {}
+        if not str(row.get("slate") or "").startswith(ST.MARK): return False
+        all_ = outs(sid, long=False); h = DAY_H; hits = {str(r.get("id")) for r in SH2._rows() if SH2.tells(r)}
+        if S("STORY_FILMS_AHEAD", int) > 0 and not SH2.tells(row):      # with a stock the films wait here and not at the maker: evenly over the month; the next film of a hit does not
+            h = max(h, SH2.even_out(now, [t for i, t in all_ if i not in hits]))
+        from whatifs.notify import IST
+        if sum(1 for _i, t in all_ if t.astimezone(IST).date() == now.astimezone(IST).date()) >= DAY_FILMS: return True      # the film of the day and a follow-up: never a third in one India day
+        return any(abs((now - t).total_seconds()) < h * 3600 for i, t in all_ if (i in hits) == SH2.tells(row))
+    except Exception as e: log(f"release: {sid}: when our other Shorts went public was not read ({scrub(e)[:120]}): it is not held up", "WARN", sid); return False
 
 # ------------------------------------------------------------------ D9's run: one Short, three native uploads, a receipt for every row
 def _release(sid, path, cov, now):
@@ -806,9 +893,24 @@ def _release(sid, path, cov, now):
     if paused():                                                                    # queued above: the record stays QUEUED and settle sends it at the first tick after the pause
         st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (the pipeline is paused)"})
         return {"id": sid, "waiting": "the pipeline is paused", "states": {}}
-    have = {r["platform"]: r for r in records(sid)}; states = {}
+    why = _off_the_row(row, now)
+    if why: st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}, "yt_id": str(row.get("yt_id") or "")}
+    row = _short_row(sid) or row; have = {r["platform"]: r for r in records(sid)}; states = {}
+    from whatifs import publish as PUB, storycold as COLD, storyshort as ST
+    why = PUB.story_waits() if ST.told(row) and not _out(have.get("youtube")) else ""      # 24 Dec 2026: no story to a channel that is not marked as ours, nor to another platform meanwhile; no try is counted, and `shut_out` counts it
+    if why:
+        if (have.get("youtube") or {}).get("state") not in FINAL: _save(sid, "youtube", now, state=RETRY, note=f"waiting: {why}")
+        st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
+    # row 26 (T1): it stays QUEUED, as for the hours between two films
+    rests = COLD.resting(now)
+    if rests and not any(map(_out, have.values())):
+        why = f"posting rests until {rests:%d %b}"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     if not any(map(_out, have.values())) and _near(sid, now):                       # it stays QUEUED, no try is counted: settle asks again at every tick
         why = f"another film of ours went public less than {S('PUBLIC_GAP_H', float):g} h ago"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
+    if not any(map(_out, have.values())) and _same_day(sid, now):
+        why = "one film a day: it goes out on the next"; st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
+    from whatifs import shown as SHOWN; may, why = (True, "") if any(map(_out, have.values())) else SHOWN.may_follow(now)      # row B8 (24 Dec 2026): the first films of a new channel wait for each other
+    if not may: st.update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"}); return {"id": sid, "waiting": why, "states": {}}
     try: path, digest = master(row, path)
     except Unread as e:                                                             # K2 (S1): one bad moment of Drive's costs no platform: what is not out yet waits, no try is counted
         if _busy(_fresh(sid).values(), now): return _left_alone(sid, row)
@@ -825,14 +927,35 @@ def _release(sid, path, cov, now):
         st.update("Specials", "id", sid, {"status": "UPLOAD_FAILED (the master file could not be used)"})
         log(f"release of {sid} refused: {scrub(e)[:200]}", "ERROR", sid)
         return {"id": sid, "states": {p: FAILED for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or ""), "receipts": {}}
+    from whatifs import publicdoor as DOOR; fresh = not any(map(_out, have.values()))
+    y = have.get("youtube") or {}
+    if fresh or (not _out(y) and y.get("state") not in FINAL):      # 24 Dec 2026, A SHEET PUT BACK to an older copy of itself does not know what went out since: the channel is asked before the first send (two quota units a film), also when only Instagram has it so far
+        try: seen = _look_for(row, y, now)
+        except Exception as e:
+            from whatifs import core as C, preflight as PF
+            log(f"Short {sid} waits: YouTube could not be asked whether it is on the channel already ({scrub(e)[:160]})", "WARN", sid); rec = have.get("youtube") or {}
+            if isinstance(e, C.GoogleSignInDead): PF.signin_dead(e)                 # told by whoever meets it first
+            if rec.get("state") not in FINAL: _save(sid, "youtube", now, state=RETRY, note=f"waiting: {scrub(e)[:200]}")      # no try is counted; `shut_out` counts it: two such films hold the next one back and are told
+            st.update("Specials", "id", sid, {"status": "UPLOAD_WAITING (YouTube could not be asked)"})
+            return {"id": sid, "waiting": "YouTube could not be asked whether it is on the channel already; it is asked again by itself", "states": {}, "yt_id": str(row.get("yt_id") or "")}
+        have = {r["platform"]: r for r in records(sid)}
+        if fresh and _out(have.get("youtube")) and (seen or not DOOR.hand_vid(sid)):      # seen: everyone sees it, so an older Sheet forgot it; a private one that a person put up is still to be opened
+            for p in PLATFORMS:
+                if _out(have.get(p)): continue
+                if seen and DOOR.hand_vid(sid) and not connected(p): _save(sid, p, now, sent={ASKED: iso(now)})      # an older Sheet, or a person who was quicker than the queue: _there asks
+                else: _save(sid, p, now, state=SKIPPED, note="its YouTube Short was found on the channel, so this one went out with it: it is not sent a second time")
+            have = {r["platform"]: r for r in records(sid)}
+    wait = _there(row, have, now); have = {r["platform"]: r for r in records(sid)}
     held = _door(sid, row, path, have, now)                                        # T11 of job 26 (R1-R3): the one door to the public, asked before ANY platform is sent
     if held: return {"id": sid, "held": held, "states": {p: (have.get(p) or {}).get("state", "") for p in PLATFORMS}, "yt_id": str(row.get("yt_id") or "")}
+    if ST.told(row) and fresh and (not _out(have.get("youtube")) or DOOR.hand_vid(sid)): row = COLD.after_rest_title(row)
     cov = cover(row, cov); pr = probe(path); tx = texts(row)
     mark, have = _claim(sid, digest, now)                                           # SENDING on record before the first upload: the other job (his tap, the tick) leaves it alone
     if mark is None: return _left_alone(sid, row)
     for p in PLATFORMS:
         rec = have.get(p)
         if mark and not _out(rec) and (rec or {}).get("state") not in FINAL and not _ours(sid, p, mark): return _left_alone(sid, row)      # another run took it over (this one hung for more than SENDING_H)
+        if p in wait: _save(sid, p, now, state=RETRY, note=wait[p]); states[p] = RETRY; continue
         states[p] = rec["state"] if rec and rec.get("state") in FINAL else _one(p, row, path, digest, cov, pr, tx, rec, now)
     recs = {r["platform"]: r for r in records(sid)}; yt = str((recs.get("youtube") or {}).get("native_id") or "")
     was = str(row.get("yt_id") or "")
@@ -840,6 +963,63 @@ def _release(sid, path, cov, now):
                                       "status": "POSTED" if yt else f"UPLOAD_WAITING ({str((recs.get('youtube') or {}).get('note') or 'YouTube')[:80]})"})
     if yt and not was: LAD.went_public(sid, yt, now)                                # the ladder's clock starts when the Short really went public
     return {"id": sid, "states": states, "yt_id": yt, "receipts": {p: (recs.get(p) or {}).get("receipts") or {} for p in PLATFORMS}}
+
+ON_ROW = "its line here was gone; the film's own row names it"
+def _off_the_row(row, now):
+    """24 Dec 2026: what is out stands on the film's own row too (yt_id, ig, fb). A line of this tab that was wiped by hand is written again and that platform is never sent a second time. An address no upload of ours made is a person's:
+    _typed. Returns why the film waits, "" = go on."""
+    from whatifs import publish as PUB, publicdoor as DOOR, shorts2 as SH
+    recs = {r["platform"]: r for r in records(row["id"])}
+    for p, k in (("youtube", "yt_id"), ("instagram", "ig"), ("facebook", "fb")):
+        nid = str(row.get(k) or "").strip()
+        if not nid or _out(recs.get(p)): continue
+        if p == "youtube":
+            m = SH._its_id(nid); nid = m.group(1) if m else nid
+            if DOOR.hand_vid(row["id"]) != nid and not any(str(r.get("yt_id")) == nid for r in store().rows(PUB.LEDGER)):
+                if why := _typed(row, m, recs.get(p) or {}, now): return why
+                continue
+        up = p != "youtube" or (PUB.yt_read(nid) or {}).get("privacy") == "public"      # ours and still private: the pass goes on with it and opens it
+        _save(row["id"], p, now, native_id=nid, note=ON_ROW, **(dict(state=DONE, checked=iso(now)) if up else dict(state=OPEN, sent={"status": {"privacyStatus": "private"}}))); log(f"Short {row['id']}: {NAMES[p]}: {ON_ROW}: not sent again", "WARN", row["id"])
+    return ""
+
+ASK_H, ASKED = 24, "asked_since"      # so long a platform is asked again whether something of ours is there; since when it is asked (column `sent`)
+def _asked(rec): return parse_iso(_js((rec or {}).get("sent"), {}).get(ASKED))
+def _over(t, now): return (now - t).total_seconds() >= ASK_H * 3600
+
+def _typed(row, m, rec, now):
+    """25 Dec 2026: an address a person typed into the row of a film that is in the queue already, judged as the hand road does (shorts2._may_be). Public: a person says it is the film. Hidden and as long as the film: the hand road takes it.
+    Surely not the film (no such video, or another length): the address goes and the film goes on. Only "YouTube did not answer" waits, and for ASK_H hours a length it has not read yet. Returns why the film waits, "" = go on."""
+    from whatifs import publish as PUB, shorts2 as SH, shown as SHOWN
+    sid = row["id"]; vid = m.group(1) if m else ""; got = SHOWN._ask([vid]) if vid else {}
+    if got is None: return "YouTube did not answer about the video its row names"
+    seen = ((got.get(vid) or {}).get("status") or {}).get("privacyStatus")
+    if seen in SH.HIDDEN:
+        sec = PUB.yt_duration_s(vid)
+        if SH._as_long(row, sec): SH._hand_in(row, vid, now); return ""
+        t = _asked(rec) or now
+        if not sec and not _over(t, now): _save(sid, "youtube", now, sent={ASKED: iso(t)}); return "YouTube has not read the length of the video its row names"
+    if seen == "public": _save(sid, "youtube", now, native_id=vid, state=DONE, checked=iso(now), note=PUT_UP)
+    else: log(f"Short {sid}: the address in its row is not this film ({row.get('yt_id')}): it holds nothing up", "WARN", sid)
+    store().update("Specials", "id", sid, {"yt_id": ""}); return ""
+
+def _there(row, have, now):
+    """25 Dec 2026: a film found public that a person put up: a Sheet put back to an older copy, whose Reels are out, or a person who was quicker than the queue, and there are none? The Sheet cannot tell, so each platform is asked
+    (publish.reel_there): there = never a second one; surely not there = it goes out; no answer = it waits, and after ASK_H hours it is left out, for a second Reel is worse than a missing one. Returns the platforms that wait."""
+    from whatifs import publish as PUB, storycold as COLD
+    sid = row["id"]; wait = {}
+    for p, key in (("instagram", "caption"), ("facebook", "description")):
+        rec = have.get(p) or {}; t = _asked(rec)
+        if not t or _out(rec) or rec.get("state") in FINAL: continue
+        try:
+            st = dict(COLD._stories()).get(sid) or {}; own = str(st.get("title") or "")      # the first film after a rest goes out under its other title (after_rest_title), and an older Sheet does not know it: both are asked for
+            nid = PUB.reel_there(p, [texts(dict(row, title=t))[p][key] for t in (str(row.get("title") or ""), own, own and COLD._other_title(st, own)) if t], parse_iso(row.get("made")))
+        except Exception as e:
+            why = scrub(e)[:160]; log(f"Short {sid}: {why}", "WARN", sid)
+            if _over(t, now): _save(sid, p, now, state=SKIPPED, sent={}, note=f"not sent: {why}, for {ASK_H} hours")
+            else: wait[p] = f"waiting: {why}"
+            continue
+        _save(sid, p, now, sent={}, **(dict(state=SKIPPED, note=f"its Reel is there already ({nid}): it is not sent a second time") if nid else {}))
+    return wait
 
 def _door(sid, row, path, have, now):
     """T11 of job 26: '' when the film judge's pass for THIS cut lets the Short out (publicdoor.may_go_public), else why not - and nothing is sent.
@@ -1010,6 +1190,7 @@ def report(sid, now=None):
     for p in PLATFORMS:
         r = recs.get(p)
         if not r: bad.append(f"{NAMES[p]}: no record"); continue
+        if r.get("note") in (PUT_UP, ON_ROW): parts.append(f"{NAMES[p]}: {r['note']}"); continue
         stt = r.get("state"); rc = r.get("receipts") or {}
         if stt == OFF and p != "youtube": parts.append(f"{NAMES[p]}: not connected"); continue          # Instagram and Facebook are optional; YouTube is the product
         if stt == SKIPPED and p != "youtube": parts.append(f"{NAMES[p]}: not sent ({str(r.get('note'))[:80]})"); continue
@@ -1052,6 +1233,26 @@ def looked_not(sid, word=False):
     return [f for f, x in last.items() if not (x.get("status") == "PASS" or (word and judged(x))
                                                or (x.get("status") == "N/A" and str(x.get("evidence") or "").startswith(NOT_PART)))]
 
+def _by_hand(row):
+    """Row B2 (24 Dec 2026): a posted Short with no native upload record of its own: a person put it up (shorts2.posted_by_hand)."""
+    return row.get("status") == "POSTED" and bool(str(row.get("yt_id") or "").strip()) and not any(str(r.get("native_id") or "").strip() for r in records(row.get("id")))
+
+PUT_UP = "posted by hand"      # the note of a film's YouTube record that a person made (row B22)
+
+def put_up(sid, vid, at):
+    """A film a person posted on YouTube: its record there is finished, Instagram and Facebook are queued and go out like every other film's (settle)."""
+    _save(sid, "youtube", at, native_id=vid, state=DONE, checked=iso(at), note=PUT_UP)
+    for p in PLATFORMS:
+        if p != "youtube": _save(sid, p, at, state=QUEUED)
+
+def _twin(row):
+    """24 Dec 2026: the id of another Short on record that is this very film (the words a viewer hears, or the file of a film without words) and lies on a platform; "" = none. A row copied by hand under another id went to
+    Instagram and Facebook a second time: YouTube's ledger alone knew it."""
+    from whatifs import publish as PUB, shorts2 as SH
+    from whatifs.org import audience as AUD
+    said = lambda r: PUB.spoken_sha(AUD.spoken(r.get("script"))) or str(r.get("sha") or ""); mine = said(row)
+    return next((str(r["id"]) for r in SH._rows() if mine and r["id"] != row["id"] and SH._made(r) and said(r) == mine and SH.on_youtube(r)), "")
+
 def rule(sid, word=False):
     """LIST D (D1, D2; K13): THE RELEASE RULE, read fresh AT THE MOMENT a Short is sent, by every path that sends one (his Good or Approve, his silence,
     ready_sweep, his Post it, settle, the hand-over: all reach `_release`). '' = it may go out now; else why not, in plain words. A Short goes out
@@ -1064,6 +1265,12 @@ def rule(sid, word=False):
     if not row: return "it is not on record"
     if not str(row.get("made") or "").strip(): return "it was never made"
     if str(row.get("status") or "").startswith("HELD (his word"): return "you said Don't publish"
+    try: hand = _by_hand(row)
+    except Exception as e: log(f"release: Release_Sheet could not be read for {sid} ({scrub(e)[:120]})", "WARN", sid); return "the release records could not be read"
+    if hand: return "it was posted by hand already"
+    if row.get("status") == SH.HAND_WAITS: return "a person posts it"
+    if two := _twin(row): return f"the same film is out already as {two}"
+    if row.get("status") == SH.TRIAL_KEPT: return "it is the trial film, which the pipeline never posts"      # READ_69 (24 Dec 2026): also not after his Resume
     ck = str(row.get("checks") or "").strip()
     if word or ck.lower().startswith(WORD):
         names = _names_in(ck) if ck.lower().startswith(WORD) else _names_in(row.get("status"))
@@ -1097,7 +1304,7 @@ def _refuse(sid, why, now, word=False):
         if not str(r.get("native_id") or "").strip(): _save(sid, r["platform"], now, state=SKIPPED, checked=iso(now), note=f"not sent: {why}"[:300])
     log(f"Short {sid} is not sent: {why} (the release rule, asked at the moment of sending)", "WARN", sid)
     row = _short_row(sid) or {}; s = str(row.get("status") or "")
-    if word or s.startswith(("HELD", "FILE_HELD")): return
+    if word or s == "POSTED" or s.startswith(("HELD", "FILE_HELD")): return      # POSTED: a person put it up while it was queued here; it stays what it is
     try:
         upd = SP.keep_short(None, sid, why, fid=str(row.get("file") or "").replace("drive:", "")); upd.pop("file", None)
         store().update("Specials", "id", sid, upd)
@@ -1112,6 +1319,8 @@ def approved(sid, kept_ok=False):
     row = _short_row(sid)
     if not row: return f"{sid} not found"
     if _busy(records(sid)): return f"{sid} is approved and waits: {_left_alone(sid, row)['waiting']}"      # a tick is sending it at this moment: his tap changes nothing on its records
+    from whatifs import shorts2 as SH
+    if row.get("status") in (SH.TRIAL_KEPT, SH.HAND_WAITS) or _by_hand(row): return f"{sid} is not posted: {rule(sid)}"      # its row stays as it is
     now = now_utc(); why = rule(sid, word=kept_ok)
     if why:
         log(f"Short {sid} is not posted on a tap: {why} (the release rule, K13)", "WARN", sid)
@@ -1138,13 +1347,16 @@ def settle(now=None):
     from whatifs import launch as LA, publish as PUB, seo as SEO
     now = now or now_utc(); done = []; by = {}
     SEO.weekly(now)                                                                  # X_SEO items 6, 8: once a week; never raises
-    for r in records(): by.setdefault(r.get("id"), {})[r.get("platform")] = r
+    try: rs = records()
+    except Exception as e: log(f"release settle: Release_Sheet could not be read ({scrub(e)[:120]}); tried again next tick", "WARN"); return []
+    for r in rs: by.setdefault(r.get("id"), {})[r.get("platform")] = r
     if not by: return []
     try: made = {r["id"]: r for r in store().rows("Specials") if r.get("kind") == "short" and str(r.get("made") or "").strip()}
     except Exception: return []
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
-    for sid, recs in by.items():
+    from whatifs import shorts2 as SH
+    for sid, recs in sorted(by.items(), key=lambda x: not SH.tells(made.get(x[0]) or {})):      # a hit's next film first: the hours between two films then hold the older one
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))

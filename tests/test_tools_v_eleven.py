@@ -93,7 +93,7 @@ def test_v1_no_new_secret_workflow_line_plan_or_sign_up_words():
                     t = open(os.path.join(dp, f), encoding="utf-8", errors="replace").read()
                     assert "ELEVENLABS_KEY" not in t and "ELEVEN_PLAN" not in t, os.path.join(dp, f)
     src = open(os.path.join(root, "whatifs", "eleven.py"), encoding="utf-8").read()
-    assert "fal_run(mid, args" in src and "api.elevenlabs.io" not in src and "sign up" not in src.lower() and "subscription" not in src.lower()
+    assert "fal_buy(usd, mid, args" in src and "api.elevenlabs.io" not in src and "sign up" not in src.lower() and "subscription" not in src.lower()
     assert not any(k.startswith("ELEVENLABS") for k in core._SECRET_ENVS) if hasattr(core, "_SECRET_ENVS") else True
 
 
@@ -103,7 +103,7 @@ def test_v1_a_short_is_one_directed_take_on_eleven_v4_timed_by_the_services_own_
     req = tts(fal); assert len(req) == 1, [m for m, _ in req]                               # ONE take: the guide is one speaker
     mid, a = req[0]
     assert mid == "elevenlabs/tts/eleven-v4" and a["voice"] == EL._voice_id("Darian") and a["output_format"] == "pcm_24000" and a["timestamps"] is True
-    assert a["stability"] == 0.5 and isinstance(a["seed"], int) and len(a["text"]) <= EL.TEXT_MAX
+    assert a["stability"] == 0.3 and isinstance(a["seed"], int) and len(a["text"]) <= EL.TEXT_MAX
     tags = set(t for t in __import__("re").findall(r"\[[^\]]+\]", a["text"]))
     assert tags and tags <= set(EL.TAGS_USED), tags                                          # only tags ElevenLabs' v4 page lists
     stressed = [u for u in units if u.get("stress")]
@@ -158,6 +158,12 @@ def test_the_real_replys_word_times_come_in_pieces_and_are_read_as_one():
     w = EL.word_list(ts); assert [x[0] for x in w] == ["They", "point", "at...", "Tom."] and w[0][1] == 0.24 and all(a[2] <= b[1] + 0.05 for a, b in zip(w, w[1:]))
     assert [[x[0] for x in l] for l in EL.map_units(w, [["They", "point", "at..."], ["Tom."]])] == [["They", "point", "at..."], ["Tom."]] and EL.word_list([{"alignment": x} for x in ts]) == w
 
+def test_the_practice_voice_answers_in_the_shape_of_the_real_one():
+    """24 Dec 2026: the stand-in gave whole words, the seller gives pieces of characters: every practice film was cut right while no real one was."""
+    ts = EL._fake("elevenlabs/tts/eleven-v4", {"text": "[tearful] They point at... Tom.", "voice": "Darian", "timestamps": True})["timestamps"]
+    assert len(ts) > 1 and all(set(x) == {"characters", "character_start_times_seconds", "character_end_times_seconds"} and len({len(v) for v in x.values()}) == 1 for x in ts)
+    assert "".join(c for x in ts for c in x["characters"]) == "[tearful] They point at... Tom." and [w[0] for w in EL.word_list(ts)] == ["They", "point", "at...", "Tom."]
+
 def test_v1_no_timestamps_still_cuts_the_lines_and_keeps_elevenlabs(tmp_path, fal, monkeypatch):
     real = EL._fake
     monkeypatch.setattr(EL, "_fake", lambda mid, args: dict(real(mid, args), timestamps=None))
@@ -190,7 +196,8 @@ def test_v1_a_missing_or_refused_voice_gets_its_stand_in_and_a_note(tmp_path, fa
     try:
         EL.speak("The Moon falls.", "BROKEN-voice", EL.TTS["v4"], 7, episode="EPEL3B", notes=notes)
         assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)] and any("refused" in x for x in notes); fal.clear(); EL._GONE.clear()
-        voice_of(script("A"), "SHEL3B", tmp_path)      # MOVED BY DESIGN (LASTING VOICES, 22 Dec 2026): a Short whose voice the seller REFUSES is spoken by the next of the three; before, by nobody
+        from tests.test_lasting_voices_22dec import refused
+        refused("BROKEN-voice"); voice_of(script("A"), "SHEL3B", tmp_path)      # MOVED BY DESIGN (LASTING VOICES, 22 Dec 2026): a Short whose voice the seller REFUSES is spoken by the next of the three; before, by nobody. ONE VOICE (24 Dec 2026): ... once it was refused for three days
         assert [a["voice"] for _m, a in tts(fal)] == ["BROKEN-voice", EL._voice_id(EL.DEFAULT_VOICE)]
     finally: E2._LIVE.pop("v:" + EL.TTS["v4"], None)
 

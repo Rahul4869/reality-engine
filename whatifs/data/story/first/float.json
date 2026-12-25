@@ -3,46 +3,57 @@
  "set": "set-one",
  "title": "What If Every Lie Made You Float?",
  "other_title": "What If You Floated Every Time You Lied?",
- "moment": "I want to know if she loves me, without her being able to hide it.",
+ "moment": "I want to know if my father misses me, without him being able to hide it.",
  "well": "LOVE",
- "power": "every lie lifts whoever says it off the floor, straight up into the air",
- "rule": "A bigger lie lifts higher, only a truth he says himself brings him down again, and it holds for everybody.",
+ "power": "Every lie yanks whoever says it off the floor, a bigger lie higher.",
+ "rule": "Only a truth you say yourself brings you down; it holds for everybody.",
  "sign": "feet with air under them",
- "why_twice": "Only Maya never lies, says the narrator, and when she says no her fingers are hooked into the tablecloth: she is already holding herself down.",
+ "why_twice": "His hand was on the tablecloth all along: he was holding himself down.",
  "never": "",
  "one_question": {
-  "question": "Does she love him, and how will he ever know?",
+  "question": "Your father has never said he misses you: how will you ever know?",
   "asked": 3,
-  "answered": 10
+  "answered": 7
  },
  "mood": {
   "main": "PLAYFUL",
-  "second": "TENDER",
-  "turn_beat": 7,
-  "back_beat": 10
+  "second": "",
+  "turn_beat": 0,
+  "back_beat": 0
  },
  "plant": {
-  "what": "the empty chair with air over it",
-  "first": "he praises the soup, and there is air between him and his empty chair",
-  "pays": 11
+  "what": "",
+  "first": "",
+  "pays": 8
  },
+ "core": {
+  "want": "One word of love from his father, who never says such things.",
+  "choice": "He says the truth that hurts, drops down before his father and asks him.",
+  "cost": "His father's No, heard by everybody, and his slippers stay on the floor.",
+  "ending": "The father had held on to the table; it flies up with him, and father and son float out over the roofs, both lying."
+ },
+ "built": "rule",
  "topic_words": [
   "lie",
-  "meeting her parents",
   "float"
  ],
  "send_to": "a son-in-law to his wife: this is me praising your mother's soup",
+ "ask_line": {
+  "beat": 7,
+  "say": "Say you subscribed. Check your feet.",
+  "tone": "amused"
+ },
  "own_question": "Which lie of yours would go through the ceiling?",
  "openings": [
   {
    "say": "Mmm! Delicious!",
    "screen": "",
-   "picture": "Warm lamp light, at the end of a long table with a white tablecloth and a bowl of grey soup. In the middle, large and whole, the young man floats in a sitting pose over his empty wooden chair, with nothing but air between him and the seat; a soup spoon sticks in his mouth, he grins hugely and falsely round it, his wide eyes swim with tears, and his BROWN shoe and his thick bright ORANGE sock hang down. Close beside him on the right the mother, a big ladle at her cheek, her eyebrows up, looks at him full of hope."
+   "picture": "A lamp-lit table end with grey soup. Large: the young man floats in a sitting pose a hand above his empty chair, spoon in mouth, false grin, wet eyes, one brown shoe and one thick ORANGE sock dangling; beside him the mother, ladle up, hopeful."
   },
   {
    "say": "Mmm! Delicious!",
    "screen": "",
-   "picture": "Low over the wooden floor beside a long table with a white tablecloth, warm lamp light. Very large in the middle: an empty wooden chair, and over it in the air, with nothing under him, the young man in a sitting pose, a soup spoon in his mouth, a huge false grin round it, his eyes full of tears; in front hang his BROWN shoe and his thick bright ORANGE sock. Close beside him on the right the mother, a big ladle at her cheek, looks up at him full of hope."
+   "picture": "Low over the wooden floor beside a long table with a white tablecloth, warm lamp light. Very large: an empty wooden chair, and over it in the air the young man in a sitting pose, a spoon in his mouth, a huge false grin, eyes full of tears, his brown shoe and ORANGE sock hanging; close beside him the mother, a ladle at her cheek."
   }
  ],
  "figures": [
@@ -59,12 +70,6 @@
    "words": "The mother: a woman of about fifty-five, warm and a little round, brown skin, high cheekbones, clear eyebrows, short dark curls with one broad SILVER streak, a CORAL-RED long tunic over wide dark-brown trousers, a cream apron, flat brown slippers. A hostess's wide smile."
   },
   {
-   "id": "MAYA",
-   "who": "the young woman",
-   "voice": "SHE",
-   "words": "The young woman: a woman in her late twenties with a short dark pixie cut, brown skin, dark eyes, clear eyebrows, small gold ear studs, a yellow pencil behind her ear, a knee-length COBALT-BLUE coat worn open over a black turtleneck, slim black trousers, black ankle boots. She is unmistakably a grown woman, not a child and not a teenager: tall and slender, long legs, long neck, her head small against her body (she is seven heads tall), an adult face with cheekbones and a defined jaw, full lips, calm confident eyes of normal adult size."
-  },
-  {
    "id": "FATHER",
    "who": "the father",
    "voice": "MAN",
@@ -75,16 +80,22 @@
    "who": "the grandmother",
    "voice": "WOMAN",
    "words": "The grandmother: a woman of about eighty, small, warm and a little round, brown skin with fine laughter lines, a big soft cloud of WHITE curls, large amber earrings, a TURQUOISE trouser suit, white gloves, flat white shoes, a small YELLOW handbag on her forearm. Bolt upright, dignified as a queen."
+  },
+  {
+   "id": "LILY",
+   "who": "the little sister",
+   "voice": "SHE",
+   "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
   }
  ],
  "places": [
   {
    "id": "TABLE",
-   "words": "a cozy dining room in the evening, a long table with a white tablecloth, warm honey light from one big lamp with a wide cream cloth shade above it, plain warm cream walls, no window"
+   "words": "a cozy dining room in the evening, a long table with a white tablecloth, warm honey light from one big lamp with a wide cream shade above it, plain warm cream walls, no window"
   },
   {
    "id": "CEILING",
-   "words": "high up in a cozy dining room in the evening, close under an old white plaster ceiling, beside one big lamp with a wide cream cloth shade, warm honey light, no window"
+   "words": "high up in a cozy dining room in the evening, close under an old white plaster ceiling, beside one big lamp with a wide cream shade, warm honey light, no window"
   },
   {
    "id": "ROOM",
@@ -95,21 +106,10 @@
    "words": "the dark slate roof of an old house at night, one grey stone chimney, a huge round pale moon, a dark-blue sky with stars"
   }
  ],
- "seeds": [
-  {
-   "what": "the young woman in blue",
-   "first_beat": 3,
-   "matters_beat": 7
-  },
-  {
-   "what": "the round hole in the ceiling",
-   "first_beat": 6,
-   "matters_beat": 10
-  }
- ],
+ "seeds": [],
  "beats": [
   {
-   "feeling": "trapped",
+   "feeling": "eager",
    "place": "TABLE",
    "figures": [
     "YOU",
@@ -118,22 +118,48 @@
    "lines": [
     {
      "who": "YOU",
-     "tone": "rising",
+     "tone": "quick",
      "say": "Mmm! Delicious!"
+    },
+    {
+     "who": "MOTHER",
+     "tone": "surprised",
+     "say": "Are you floating?",
+     "shot": 2
+    },
+    {
+     "who": "YOU",
+     "tone": "rising",
+     "say": "No!",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.2,
-     "start": "Warm lamp light, at the end of a long table with a white tablecloth and a bowl of grey soup. In the middle, large and whole, the young man floats in a sitting pose over his empty wooden chair, with nothing but air between him and the seat; a soup spoon sticks in his mouth, he grins hugely and falsely round it, his wide eyes swim with tears, and his BROWN shoe and his thick bright ORANGE sock hang down. Close beside him on the right the mother, a big ladle at her cheek, her eyebrows up, looks at him full of hope.",
-     "end": "The mother alone looks straight up with an open mouth, his chair is empty, and from the upper edge hang one brown shoe and one orange sock.",
-     "act": "The young man, the spoon in his mouth, shoots straight up into the air out of the picture, still in his sitting pose; the mother lifts her head and looks after him.",
-     "camera": "from the front, whole figures, near, still",
+     "seconds": 2.6,
+     "start": "A lamp-lit table end with grey soup. Large: the young man floats in a sitting pose a hand above his empty chair, spoon in mouth, false grin, wet eyes, one brown shoe and one thick ORANGE sock dangling; beside him the mother, ladle up, hopeful.",
+     "end": "He is up level with the big lamp, one arm flung out, the spoon still in his mouth, and the mother stares at the gap under him.",
+     "act": "He says that it is delicious, and that very second something yanks him up off his place towards the lamp like a cork out of a bottle; his legs kick, one arm flies out, and the mother's ladle follows him up.",
+     "camera": "from the front, near, a slow push in",
      "hero": true,
      "figures": [
       "YOU",
       "MOTHER"
      ]
+    },
+    {
+     "seconds": 2.0,
+     "start": "Closer on the young man's false grin and the soup spoon held in his fist, up near the warm lamp.",
+     "end": "One jerk has pulled him higher, up out of the picture, and the spoon is falling towards the grey soup below.",
+     "act": "He denies it, so one more jerk pulls him up out of the picture, his fist opens and the spoon drops into the soup.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 1,
+     "take": "on",
+     "near": "his false grin and the spoon in his fist"
     }
    ],
    "sound": {
@@ -146,23 +172,33 @@
     "silence": 0,
     "hits": [
      {
-      "what": "chair",
+      "what": "gulp",
       "shot": 1,
-      "at": 0.6
+      "at": 0.0
      },
      {
-      "what": "thud_soft",
+      "what": "squeak_up",
       "shot": 1,
-      "at": 2.1
+      "at": 0.7
      },
      {
-      "what": "lamp_chain",
+      "what": "chair_creak",
       "shot": 1,
-      "at": 2.2
+      "at": 0.9
+     },
+     {
+      "what": "plop",
+      "shot": 2,
+      "at": 1.5
+     },
+     {
+      "what": "thud",
+      "shot": 2,
+      "at": 1.7
      }
     ]
    },
-   "question": "How does he get down again?",
+   "question": "How does he get down?",
    "because": "",
    "carry": {
     "kind": "",
@@ -170,445 +206,55 @@
    }
   },
   {
-   "feeling": "helpless",
-   "place": "CEILING",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Every lie lifts you off the floor."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "Only the truth brings you down.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.7,
-     "start": "Close under a white plaster ceiling, beside a wide cream lampshade: the young man lies flat on his belly in the air, whole, large, seen from the side, and swims with both arms like in water, his cheeks blown up. From the toes of his thick bright ORANGE sock hangs his wooden chair by its back. Far below him, small, the long table with the white tablecloth.",
-     "end": "His arms are stretched out down to the table, he has not come down by an inch, and the chair still hangs from his toes.",
-     "act": "He swims downward with both arms and kicks with both legs, but he stays where he is under the ceiling, and the chair swings from the toes of his orange sock.",
-     "camera": "close, from the side, whole figure, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 2.3,
-     "start": "The young man hangs head down close under the white ceiling, very near, seen from the front: his large face is turned down to the table below, his black curls hang down, his round glasses sit askew, his lips are pressed tight together, and his eyes look straight down, full of worry. Beside him the wide cream lampshade shines.",
-     "end": "His lips are still shut tight, one eyebrow is up, and he looks straight down.",
-     "act": "He presses his lips together even tighter, his eyes go to one side and back down to the table, and he swallows.",
-     "camera": "near, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the clock in the hall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "hug_cloth",
-      "shot": 1,
-      "at": 0.3
-     },
-     {
-      "what": "hug_cloth",
-      "shot": 1,
-      "at": 1.1
-     },
-     {
-      "what": "chair_creak",
-      "shot": 1,
-      "at": 1.8
-     },
-     {
-      "what": "gulp",
-      "shot": 2,
-      "at": 1.5
-     }
-    ]
-   },
-   "question": "Which truth will he say?",
-   "because": "BECAUSE he praised the soup, he hangs under the ceiling now",
-   "carry": {
-    "kind": "figure",
-    "what": "the young man and his chair"
-   }
-  },
-  {
-   "feeling": "cornered",
+   "feeling": "caught out",
    "place": "TABLE",
    "figures": [
     "MOTHER",
-    "FATHER",
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "wicked",
-     "say": "And tonight you meet her parents."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.5,
-     "start": "Seen straight from above, out of the air: a long table with a white tablecloth, and round it faces that all look up at us. In front, very large, the mother smiles and holds a big ladle full of grey soup up to us. On the left the father, his arms folded, looks up from under heavy eyebrows. On the right the young woman in her COBALT-BLUE coat has one hand before her mouth.",
-     "end": "The ladle with the grey soup is very near and very large, and over it the mother smiles with all her teeth.",
-     "act": "The mother lifts the ladle with the grey soup higher and higher up to us and smiles wider and wider; the others only look up.",
-     "camera": "from above, near, still",
-     "hero": false,
-     "figures": [
-      "MOTHER",
-      "FATHER",
-      "MAYA"
-     ],
-     "crowd": "an old lady with a cloud of white curls in a turquoise suit, at the far end of the table"
-    }
-   ],
-   "sound": {
-    "room": "the clock in the hall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "table_drip",
-      "shot": 1,
-      "at": 0.8
-     },
-     {
-      "what": "table_drip",
-      "shot": 1,
-      "at": 1.7
-     }
-    ]
-   },
-   "question": "What will he say about the soup?",
-   "because": "BECAUSE he hangs over their table, all of them look up and wait for his answer",
-   "carry": {
-    "kind": "object",
-    "what": "the table with the white tablecloth"
-   }
-  },
-  {
-   "feeling": "reckless",
-   "place": "TABLE",
-   "figures": [
-    "YOU",
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "YOU",
-     "tone": "breathless",
-     "say": "It tastes like socks."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "Only Maya never lies.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.9,
-     "start": "Seen from the side: the young man falls out of the air in a sitting pose, close above his empty wooden chair, large and whole in the middle, his eyes squeezed shut, his mouth open, his black curls standing straight up, both arms up beside his head, his BROWN shoe and his ORANGE sock stretched out before him. On the right the end of the long table with the white tablecloth, on it a bowl of grey soup.",
-     "end": "He sits quite stiff on his chair, his curls in his face, grey soup on his round glasses.",
-     "act": "He says something with his eyes shut, then drops straight down on his chair, and the grey soup jumps out of the bowl; after that nothing moves any more.",
-     "camera": "from the side, whole figure, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 2.2,
-     "start": "The young woman at the table, near, seen from the front in warm lamp light: she looks sideways at somebody beside her, her lips pressed together, the corners of her mouth twitch, one hand is half way up to her mouth, her other hand lies on the white tablecloth.",
-     "end": "Her hand lies over her mouth, her eyes are shut, and her shoulders are up at her ears.",
-     "act": "Her shoulders shake with a laugh that she keeps in, and she puts one hand before her mouth.",
-     "camera": "near, from the front, still",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the clock in the hall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 2,
-    "hits": [
-     {
-      "what": "thud",
-      "shot": 1,
-      "at": 1.9
-     },
-     {
-      "what": "spoons",
-      "shot": 1,
-      "at": 1.95
-     },
-     {
-      "what": "stop",
-      "shot": 1,
-      "at": 2.4
-     },
-     {
-      "what": "go",
-      "shot": 2,
-      "at": 0.2
-     },
-     {
-      "what": "laugh_nose",
-      "shot": 2,
-      "at": 0.7
-     }
-    ]
-   },
-   "question": "Are they offended?",
-   "because": "BECAUSE only the truth brings him down, he says it with his eyes shut",
-   "carry": {
-    "kind": "object",
-    "what": "the grey soup"
-   }
-  },
-  {
-   "feeling": "one after the other",
-   "place": "ROOM",
-   "figures": [
-    "MOTHER",
-    "FATHER",
-    "GRANDMOTHER"
+    "GRANDMOTHER",
+    "LILY",
+    "FATHER"
    ],
    "lines": [
     {
      "who": "MOTHER",
-     "tone": "smile",
-     "say": "I'm not offended."
+     "tone": "stiff",
+     "say": "I'm not offended at all."
     },
     {
-     "who": "FATHER",
-     "tone": "low",
-     "say": "I like him.",
-     "shot": 2
+     "who": "LILY",
+     "tone": "smile",
+     "say": "I love soup!"
     },
     {
      "who": "GRANDMOTHER",
-     "tone": "calm",
-     "say": "I'm forty-five.",
-     "shot": 3
+     "tone": "smile",
+     "say": "And I'm forty-five."
     }
    ],
    "shots": [
     {
-     "seconds": 1.6,
-     "start": "Seen low from the front: the mother, whole from head to foot, large, hangs upright and quite stiff in the air, half a yard of empty air between her flat brown slippers and the wooden floorboards. She holds a big ladle upright in her right fist, her left arm hangs down, and she smiles the widest smile with her teeth shut tight.",
-     "end": "There is a yard and a half of empty air under her slippers, and she still smiles the same smile.",
-     "act": "She rises slowly and evenly, straight up, quite stiff, and speaks through her shut teeth without losing her smile.",
-     "camera": "low, from the front, whole figure, still",
+     "seconds": 4.8,
+     "start": "The table seen from the side: the mother, the grandmother, the little sister Lily and the father sit in a row; three chins are up, mouths open, staring at the ceiling, where a brown shoe and an ORANGE sock dangle into the picture; only the father, big, grey bearded, goes on eating, eyes on his plate.",
+     "end": "The mother, Lily and the grandmother have shot up out of the picture one after the other, and at the long table the father sits alone and eats.",
+     "act": "Each of them tells a polite lie, so each goes up like a cork: first the mother off her seat, then Lily, then the grandmother, the quickest of all, up out of the picture; the father lifts his spoon.",
+     "camera": "from the side, whole picture, still",
      "hero": false,
      "figures": [
-      "MOTHER"
-     ]
-    },
-    {
-     "seconds": 1.6,
-     "start": "Seen from below, from the front: the father, whole and large, hangs upright in the air close under the white ceiling, his arms folded over his MUSTARD-YELLOW jumper, and the top of his head is stuck in a round crack in the white plaster, up to his heavy eyebrows. White crumbs lie on his shoulders, and far below him stands his empty chair.",
-     "end": "His head is in the ceiling right down to his eyes, his arms are still folded, and white dust floats round him.",
-     "act": "He rises a little farther, straight up, and white crumbs of plaster fall on his shoulders; his arms stay folded and his face stays grim.",
-     "camera": "from below, whole figure, still",
-     "hero": false,
-     "figures": [
+      "MOTHER",
+      "GRANDMOTHER",
+      "LILY",
       "FATHER"
-     ]
-    },
-    {
-     "seconds": 1.8,
-     "start": "The whole height of the room, seen from the front: the grandmother sits bolt upright on nothing, high in the air, large in the middle, both knees together, a teacup in her right hand just below her lips, the small YELLOW handbag on her left forearm. Far below her stands her empty wooden chair, and over her white curls the white ceiling has cracked open in a ragged round hole.",
-     "end": "Her white curls and her head are gone in the hole, and she still sits bolt upright.",
-     "act": "She rises straight up to the hole, sitting bolt upright all the time, and does not spill a drop of her tea.",
-     "camera": "from the front, whole figure, still",
-     "hero": false,
-     "figures": [
-      "GRANDMOTHER"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the clock in the hall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "floor_creak",
-      "shot": 1,
-      "at": 0.0
-     },
-     {
-      "what": "chair_fall",
-      "shot": 2,
-      "at": 0.0
-     },
-     {
-      "what": "wood_break",
-      "shot": 2,
-      "at": 0.5
-     },
-     {
-      "what": "wood_break",
-      "shot": 3,
-      "at": 0.7
-     },
-     {
-      "what": "cars_clatter",
-      "shot": 3,
-      "at": 0.9
-     }
-    ]
-   },
-   "question": "Is anybody left who tells the truth?",
-   "because": "BECAUSE he has told the truth about the soup, they are polite, and up they go",
-   "carry": {
-    "kind": "object",
-    "what": "the empty chair"
-   }
-  },
-  {
-   "feeling": "polite",
-   "place": "CEILING",
-   "figures": [
-    "YOU",
-    "MAYA"
-   ],
-   "lines": [],
-   "shots": [
-    {
-     "seconds": 1.4,
-     "start": "Seen steeply from below: an old white plaster ceiling, and in its middle, very large, a ragged round HOLE with the dark-blue night in it and ONE bright star. White crumbs of plaster hang from its edge.",
-     "end": "The hole stands quite still and open in the white ceiling, the one star in its middle.",
-     "act": "One last white lump of plaster breaks off the edge of the hole and falls straight down past us, and the star in the hole shines.",
-     "camera": "from below, near, a slow push in to the star",
-     "hero": false,
-     "figures": []
-    },
-    {
-     "seconds": 2.3,
-     "start": "Seen from the front, near: the young man on the left and the young woman on the right sit side by side at a long table with a white tablecloth and eat soup, each with a spoon in the right hand and the left hand on the table, their eyes on their plates. From the upper edge, over their heads, hang four feet in the air: two flat brown slippers and two blue checked slippers, and between them a hand in a CORAL-RED sleeve holds a white salt shaker upside down. A little salt lies on his black curls.",
-     "end": "His black curls are white with salt, and both still look at their plates.",
-     "act": "The hand in the coral-red sleeve shakes the salt shaker over the young man, salt snows down on his black curls, and the two eat on and do not look up.",
-     "camera": "near, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "MAYA"
      ],
-     "place": "TABLE"
-    }
-   ],
-   "sound": {
-    "room": "the clock in the hall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "cricket",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "plop",
-      "shot": 1,
-      "at": 1.1
-     },
-     {
-      "what": "spoons",
-      "shot": 2,
-      "at": 0.2
-     },
-     {
-      "what": "throat",
-      "shot": 2,
-      "at": 1.5
-     }
-    ]
-   },
-   "question": "Now that they are alone, what does he ask her?",
-   "because": "BECAUSE the grandmother has gone through the roof, only a hole and two pairs of slippers are left of the family",
-   "carry": {
-    "kind": "object",
-    "what": "the white ceiling"
-   }
-  },
-  {
-   "feeling": "holding his breath",
-   "place": "TABLE",
-   "figures": [
-    "YOU",
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "YOU",
-     "tone": "whisper",
-     "say": "Do you love me?",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 1.0,
-     "start": "Very near on a white tablecloth in warm lamp light: two hands in the sleeves of a MOSS-GREEN cardigan hold one silver soup spoon upright, both fists round its handle, one above the other. Behind them, soft, the rim of a white bowl.",
-     "end": "The spoon stands quite still between the two fists.",
-     "act": "The two fists hold the spoon tighter, and the spoon trembles.",
-     "camera": "very near, from the side, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "part": "the two hands and the ends of the moss-green sleeves"
-    },
-    {
-     "seconds": 2.4,
-     "start": "Over the shoulder of the young man, whose black curls stand from behind at the left edge, large and a little soft: very near the young woman at the table turns her face to him, caught off guard, her eyes wide, her lips a little open, a soup spoon half way to her mouth in her right hand.",
-     "end": "The spoon lies on her plate, and she looks straight into his eyes.",
-     "act": "She slowly lets the spoon sink to her plate and looks right at him; he does not move.",
-     "camera": "very near, from behind his shoulder, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "MAYA"
+     "lifted": [
+      {
+       "what": "his two feet in one brown shoe and one orange sock",
+       "of": 1,
+       "from": "above",
+       "to": "above",
+       "size": "half",
+       "how": "sinks",
+       "hidden": "above"
+      }
      ]
     }
    ],
@@ -621,177 +267,160 @@
     "music": "out",
     "silence": 0,
     "hits": [
-     {
-      "what": "cup_rattle",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "cup_saucer",
-      "shot": 2,
-      "at": 1.7
-     }
-    ]
-   },
-   "question": "What does she say?",
-   "because": "BECAUSE the two are alone at the table at last, he dares to ask her",
-   "carry": {
-    "kind": "object",
-    "what": "the soup spoon"
-   }
-  },
-  {
-   "feeling": "struck",
-   "place": "TABLE",
-   "figures": [
-    "MAYA"
-   ],
-   "lines": [
-    {
-     "who": "MAYA",
-     "tone": "quiet",
-     "say": "...No."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.5,
-     "start": "The young woman at the table, very near, seen from the front before a plain warm wall: her eyes are lowered to her plate, her lips are small, her shoulders stiff. In front at the lower edge both her hands are hooked into the white tablecloth and hold it tight, so that it is pulled into folds.",
-     "end": "Her lips are shut tight, her eyes are still on her plate, and the tablecloth is pulled up in her hands.",
-     "act": "She says one short word without looking up, and presses her lips together; then only her lashes move, and her hands hold on to the tablecloth.",
-     "camera": "very near, from the front, still",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the clock in the hall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "stop",
-      "shot": 1,
-      "at": 1.0
-     }
-    ]
-   },
-   "question": "Is that the truth?",
-   "because": "BECAUSE he has asked her, she has to answer, and she does it too fast",
-   "carry": {
-    "kind": "object",
-    "what": "her plate on the tablecloth"
-   }
-  },
-  {
-   "feeling": "heartbroken, then not",
-   "place": "TABLE",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [],
-   "shots": [
-    {
-     "seconds": 1.0,
-     "start": "At the height of the table, seen from the front. In the left half, very large: the face of the young man, bent low over a bowl of grey soup, his eyes down, his mouth small, a spoon in his right hand. The whole right half beside him is empty: only the plain bright warm wall over the white tablecloth.",
-     "end": "His nose is close over the grey soup, and beside him there is only the bare wall.",
-     "act": "He lets his head sink a little lower over the bowl, and his eyes do not leave the soup.",
-     "camera": "near, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 2.5,
-     "start": "At the height of the table, seen from the front. In the left half, very large: the face of the young man, bent low over a bowl of grey soup, his eyes down, his mouth small, a spoon in his right hand. In the right half beside him, as large as his head: two BLACK ankle boots hang in the empty air over the white tablecloth, side by side, toes down, the hem of a COBALT-BLUE coat above them.",
-     "end": "The black boots hang level with his eyes, his eyes are on them, quite round, and the spoon lies in the soup.",
-     "act": "The two black boots float slowly straight up past his cheek, swinging a little; then his eyes go sideways to them, and the spoon slips out of his hand into the soup.",
-     "camera": "near, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "like": 15
-    }
-   ],
-   "sound": {
-    "room": "the clock in the hall",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "go",
-      "shot": 2,
-      "at": 0.0
-     },
      {
       "what": "chair_creak",
-      "shot": 2,
-      "at": 0.1
+      "shot": 1,
+      "at": 0.2
      },
      {
-      "what": "plop",
-      "shot": 2,
-      "at": 1.9
+      "what": "squeak_up",
+      "shot": 1,
+      "at": 1.6
+     },
+     {
+      "what": "squeak_up",
+      "shot": 1,
+      "at": 2.7
+     },
+     {
+      "what": "squeak_up",
+      "shot": 1,
+      "at": 4.1
+     },
+     {
+      "what": "cutlery",
+      "shot": 1,
+      "at": 4.5
      }
     ]
    },
-   "question": "Whose boots are those?",
-   "because": "BECAUSE he believes her no, he does not look up, and so we see it before he does",
+   "question": "Who is still sitting there?",
+   "because": "BECAUSE they all saw that he lied and they lie politely too",
    "carry": {
-    "kind": "object",
-    "what": "the plate and the white tablecloth"
+    "kind": "figure",
+    "what": "mother"
    }
   },
   {
-   "feeling": "found out",
+   "feeling": "in danger",
+   "place": "ROOM",
+   "figures": [
+    "YOU",
+    "FATHER"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Only your father stays down. He's never once said he misses you."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4.0,
+     "start": "The whole height of the dining room from the side. At the top, large: the young man hangs flat under the white ceiling like a balloon, one hand and one cheek against the plaster, eyes wide on his foot: the thick ORANGE sock dangles a finger above the hot open top of the big lamp shade, and a thin thread of steam rises from its toe. At the edges the dangling slippers of the others. Far below, small, alone at the long table: the father, big, grey bearded, eats, both checked slippers flat on the floor.",
+     "end": "The picture has dropped past the hot lamp to the father alone at the table, his two slippers flat on the floorboards.",
+     "act": "He hangs over the hot lamp and cannot get down, so the picture drops from his steaming sock past the lamp, down to the one who has not left his chair.",
+     "camera": "one jolt, then sink down",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "FATHER"
+     ],
+     "take": "picture",
+     "place": "ROOM",
+     "crowd": "the dangling slippers of the mother, the little sister and the grandmother at the edges"
+    }
+   ],
+   "sound": {
+    "room": "the clock in the hall",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "thud",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "gasp",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "steam",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "cutlery",
+      "shot": 1,
+      "at": 2.2
+     },
+     {
+      "what": "cutlery",
+      "shot": 1,
+      "at": 3.3
+     }
+    ]
+   },
+   "question": "Why does his father never go up?",
+   "because": "BECAUSE one after the other they told a lie and only one of them did not",
+   "carry": {
+    "kind": "figure",
+    "what": "father"
+   }
+  },
+  {
+   "feeling": "bare",
    "place": "CEILING",
    "figures": [
-    "MAYA",
     "YOU"
    ],
    "lines": [
     {
      "who": "YOU",
-     "tone": "smile",
-     "say": "I don't love you either.",
+     "tone": "breaking",
+     "say": "Dad! I only come home hoping you'll look up."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "Oh. The truth drops you.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 1.5,
-     "start": "Seen steeply from below: the young woman hangs upright in the air close under the white ceiling, whole, large, both arms stretched out for balance, her COBALT-BLUE coat spread wide, her two black boots near us with nothing under them. She stares down at her own feet, her eyebrows as high as they go, her mouth small and round. Beside her head in the ceiling a ragged round hole with the dark-blue night and one star.",
-     "end": "She is a little higher, both arms still out, and she has not taken her eyes off her feet.",
-     "act": "She floats a little higher and stares down at her own two feet, and her mouth opens.",
-     "camera": "from below, whole figure, still",
-     "hero": false,
-     "figures": [
-      "MAYA"
-     ]
-    },
-    {
-     "seconds": 2.7,
-     "start": "Seen from high above, down between two BLACK ankle boots that hang large at the upper edge under the hem of a COBALT-BLUE coat: far below them the young man sits on his wooden chair at the table with the white tablecloth, large in the middle, his face turned up to us, and a slow smile begins on it. His right hand lays the spoon down beside the bowl, his left hand lies on the table.",
-     "end": "He sits quite still on his chair, both hands on the table, and grins up at us from ear to ear.",
-     "act": "He looks up at us, his smile grows slowly over his whole face, and he says something calmly; he stays seated, and both his hands lie still on the table.",
-     "camera": "from above, near, still",
+     "seconds": 3.0,
+     "start": "Close under the ceiling by the big lamp shade, seen from the waist up and large: the young man, pressed to the plaster, both fists on the hem of his MOSS-GREEN cardigan, teeth clenched, eyes wet.",
+     "end": "He is gone downward out of the picture and only plaster dust hangs under the ceiling.",
+     "act": "Nothing else has helped, so he blurts out what he never says, and that very second he drops like a stone out of the picture.",
+     "camera": "rise up quickly",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "place": "TABLE"
+     "take": "picture"
+    },
+    {
+     "seconds": 2.0,
+     "start": "He sits in his chair at the table, eyes wide, grey soup on his glasses and all over the white tablecloth.",
+     "end": "He hangs high above his empty chair by the lamp, legs in the air.",
+     "act": "What he said was true, so he falls back past the lamp into his chair with a crash, and the soup jumps out of the bowl.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "place": "TABLE",
+     "same": 1,
+     "take": "back",
+     "near": "him and his chair"
     }
    ],
    "sound": {
@@ -806,119 +435,313 @@
      {
       "what": "breath_in",
       "shot": 1,
-      "at": 0.1
+      "at": 0.0
      },
      {
-      "what": "cup_saucer",
+      "what": "cloth_flap",
+      "shot": 1,
+      "at": 2.7
+     },
+     {
+      "what": "wood_crack",
       "shot": 2,
-      "at": 0.3
+      "at": 0.6
+     },
+     {
+      "what": "splash",
+      "shot": 2,
+      "at": 0.8
+     },
+     {
+      "what": "spoons",
+      "shot": 2,
+      "at": 1.1
      }
     ]
    },
-   "question": "What happens when he says that?",
-   "because": "BECAUSE the boots beside his plate have no floor under them, he looks up and understands her no",
+   "question": "Did his father hear that?",
+   "because": "BECAUSE his father still does not look at him",
    "carry": {
     "kind": "object",
-    "what": "the black boots in the air"
+    "what": "lamp"
    }
   },
   {
-   "feeling": "weightless",
-   "place": "CEILING",
+   "feeling": "hush",
+   "place": "TABLE",
    "figures": [
-    "YOU",
-    "MAYA"
+    "FATHER"
    ],
-   "lines": [],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "quiet",
+     "say": "Dad. Do you miss me?"
+    },
+    {
+     "who": "FATHER",
+     "tone": "low",
+     "say": "...No.",
+     "shot": 2
+    }
+   ],
    "shots": [
     {
-     "seconds": 1.7,
-     "start": "Seen from high above: the young man floats up to us through the air, large, both arms spread, his curls flying, a huge happy grin on his face, his nose just under two BLACK ankle boots that hang at the upper edge under the hem of a COBALT-BLUE coat. Far below him, small, stands his empty wooden chair at the table with the white tablecloth, and only air is between them.",
-     "end": "His grinning face is very near under the black boots, and the empty chair below him is small.",
-     "act": "He floats straight up to us through the air with both arms spread and grins wider and wider; the black boots do not move.",
-     "camera": "from above, near, still",
+     "seconds": 2.4,
+     "start": "The father at the corner of the table, seen from the side, whole, from his grey beard down to the legs of his chair, eyes down on his plate: one big fist has pulled the white tablecloth up into a small tent, the other hand is clamped round the table's edge, knuckles white, and his two checked slippers are pressed flat on the floor.",
+     "end": "The cloth is higher in his fist, a plate has slid one finger towards him and both his arms are stiff.",
+     "act": "He hears the question, so his spoon drops, and he holds on to the cloth with one hand and to the table's edge with the other, as one holds on in a storm.",
+     "camera": "near, from the side",
      "hero": false,
      "figures": [
-      "YOU"
+      "FATHER"
      ]
     },
     {
-     "seconds": 2.9,
-     "start": "The dark slate roof of an old house at night under a huge round pale moon. In the roof in front a ragged round hole, out of which warm light and a little dust come. Large in the middle over the hole, before the moon, whole from head to foot: the young man on the left and the young woman on the right float in the air hand in hand, her COBALT-BLUE coat and his MOSS-GREEN cardigan blow in the wind, and his ORANGE sock and her black boots have only air under them. They look at each other.",
-     "end": "They hang still in the middle of the moon, hand in hand, their foreheads close together.",
-     "act": "The two rise slowly and gently before the moon, hand in hand, and look at each other and laugh without a sound.",
-     "camera": "wide, from the front, whole figures, still",
+     "seconds": 2.2,
+     "start": "Closer: the father's face and his two big hands, one in the cloth, one round the table's edge, knuckles white.",
+     "end": "His eyes look straight at us, both hands hold on with all their strength, and his chair stands flat on the floor.",
+     "act": "He says it and looks straight at us, and his two hands close harder on the cloth and on the table's edge.",
+     "camera": "close, from the side",
      "hero": false,
      "figures": [
-      "YOU",
-      "MAYA"
+      "FATHER"
      ],
-     "place": "ROOF"
+     "same": 7,
+     "take": "on",
+     "near": "his face and his two hands"
     }
    ],
    "sound": {
-    "room": "crickets in the street at night",
+    "room": "the clock in the hall",
     "inside_of": "",
     "heart": [],
     "event": "",
     "breath": "",
-    "music": "bed",
+    "music": "out",
     "silence": 1,
     "hits": [
      {
-      "what": "chair_creak",
+      "what": "cutlery",
       "shot": 1,
-      "at": 0.0
+      "at": 0.2
      },
      {
-      "what": "hug_cloth",
+      "what": "wood_crack",
       "shot": 1,
-      "at": 0.5
+      "at": 1.6
      },
      {
-      "what": "cricket",
+      "what": "cup_rattle",
       "shot": 2,
-      "at": 0.4
-     },
-     {
-      "what": "cricket",
-      "shot": 2,
-      "at": 2.1
+      "at": 1.2
      }
     ]
    },
-   "question": "Where do they fly to?",
-   "because": "BECAUSE he has told her the same lie, he goes up as she did, out through the grandmother's hole",
+   "question": "Is that the truth?",
+   "because": "BECAUSE he fell right into the chair before his father",
    "carry": {
     "kind": "object",
-    "what": "the empty chair"
+    "what": "tablecloth"
    }
   },
   {
-   "feeling": "dignified",
-   "place": "ROOF",
+   "feeling": "hurt",
+   "place": "TABLE",
    "figures": [
-    "GRANDMOTHER"
+    "FATHER",
+    "YOU"
    ],
    "lines": [
     {
-     "who": "GRANDMOTHER",
+     "who": "NARRATOR",
      "tone": "low",
-     "say": "Forty-six!"
+     "say": "His slippers stay down. So it's true. ...Wait."
     }
    ],
    "shots": [
     {
-     "seconds": 2.9,
-     "start": "On a dark slate roof at night, near: a grey stone chimney, and close above it, with a hand's breadth of empty air between, the grandmother sits bolt upright on nothing, large, seen from the front, both knees together, her white-gloved hands on the small YELLOW handbag on her lap. Out of the open handbag looks the toe of a thick bright ORANGE knitted sock. Her chin is high, and she looks at us from the corner of her eye. Behind her the huge round moon.",
-     "end": "There is twice as much air between her and the chimney, and she looks straight ahead as if nothing were.",
-     "act": "She looks at us from the corner of her eye, says one short word with her chin high, and floats up by another hand's breadth, still sitting bolt upright; both her hands stay on the handbag.",
-     "camera": "near, from the front, still",
+     "seconds": 3.2,
+     "start": "Under the table seen from the side: on the left the father's two blue checked slippers hang a hand above the floor; on the right the young man's brown shoe and ORANGE sock stand flat.",
+     "end": "The two checked slippers stand flat on the floorboards beside the brown shoe and the ORANGE sock.",
+     "act": "The two checked slippers come slowly down from the air onto the floorboards and stand flat; the shoe and the sock do not move.",
+     "camera": "low, from the side, still",
+     "hero": false,
+     "figures": [
+      "FATHER",
+      "YOU"
+     ],
+     "part": "the feet and slippers",
+     "reverse": true
+    }
+   ],
+   "sound": {
+    "room": "the clock in the hall",
+    "inside_of": "",
+    "heart": [
+     80,
+     60
+    ],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "chair_creak",
+      "shot": 1,
+      "at": 2.4
+     },
+     {
+      "what": "cup_rattle",
+      "shot": 1,
+      "at": 2.7
+     }
+    ]
+   },
+   "question": "Why are the slippers shaking?",
+   "because": "BECAUSE whoever lies goes up and his father does not",
+   "carry": {
+    "kind": "figure",
+    "what": "father"
+   }
+  },
+  {
+   "feeling": "wonder",
+   "place": "ROOM",
+   "figures": [
+    "FATHER",
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "YOU",
+     "tone": "soft",
+     "say": "I don't miss you either.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.4,
+     "start": "Seen from the floor, looking up: the long dining table with its white cloth hangs in the air and one end has broken through the white ceiling, stars in the hole. Large at its near end the father hangs on to the table's edge with both hands, grey beard up, eyes wide, his two blue checked slippers kicking in the air. From the chain of the lamp hangs, very small, an ORANGE sock. Below, small, the young man on his chair, mouth open, looks up at him.",
+     "end": "The table has gone up another step with the father on it, and bowls and spoons slide off the white cloth.",
+     "act": "His No was the biggest lie of all, so the father goes up with the whole table he was holding on to; his slippers kick, plaster and spoons rain down.",
+     "camera": "low, looking up, whole picture",
+     "hero": true,
+     "figures": [
+      "FATHER",
+      "YOU"
+     ]
+    },
+    {
+     "seconds": 2.4,
+     "start": "The young man on his chair far below, looking up at his father, his mouth open, his eyes wet.",
+     "end": "He has left the chair, laughing, and floats up towards his father's hand.",
+     "act": "The son wants to be up there with his father, so he lies too, and his seat leaves the chair and he rises towards him.",
+     "camera": "low, looking up",
+     "hero": false,
+     "figures": [
+      "FATHER",
+      "YOU"
+     ],
+     "same": 10,
+     "take": "on",
+     "near": "the young man"
+    }
+   ],
+   "sound": {
+    "room": "the clock in the hall",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "wood_break",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "spoons",
+      "shot": 1,
+      "at": 0.9
+     },
+     {
+      "what": "plate_break",
+      "shot": 1,
+      "at": 1.7
+     },
+     {
+      "what": "chair_creak",
+      "shot": 2,
+      "at": 1.0
+     }
+    ]
+   },
+   "question": "Where will the two of them float to?",
+   "because": "BECAUSE he held on to the table so that nobody saw his lie",
+   "carry": {
+    "kind": "figure",
+    "what": "father"
+   }
+  },
+  {
+   "feeling": "together",
+   "place": "ROOF",
+   "figures": [
+    "YOU",
+    "FATHER",
+    "GRANDMOTHER"
+   ],
+   "lines": [
+    {
+     "who": "FATHER",
+     "tone": "soft",
+     "say": "Not even a little."
+    },
+    {
+     "who": "YOU",
+     "tone": "smile",
+     "say": "Me neither."
+    },
+    {
+     "who": "GRANDMOTHER",
+     "tone": "laughing",
+     "say": "Thirty-nine!",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.4,
+     "start": "Night, a big round moon over small dark roofs: the young man and the father float up side by side in sitting poses, the father's hand on his son's shoulder, the ORANGE sock dangling; far above, tiny before the moon, the grandmother.",
+     "end": "The two have risen higher and the roofs have sunk small beneath them.",
+     "act": "Both go on lying, so they rise side by side, the father's hand on his son's shoulder, while the roofs sink away.",
+     "camera": "from the front, wide, a slow push in",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "FATHER",
+      "GRANDMOTHER"
+     ]
+    },
+    {
+     "seconds": 1.8,
+     "start": "Closer on the big round moon with the grandmother floating tiny before it in her TURQUOISE suit.",
+     "end": "She has shot up past the moon and out of the picture.",
+     "act": "She takes six more years off her age, a bigger lie than the first, so she shoots up past the moon.",
+     "camera": "sink down quickly",
      "hero": false,
      "figures": [
       "GRANDMOTHER"
      ],
-     "crowd": "a young man and a young woman who float hand in hand before the moon"
+     "same": 12,
+     "take": "picture",
+     "near": "the moon and the grandmother",
+     "by_code": "the grandmother (cut from P5) shoots up past the moon"
     }
    ],
    "sound": {
@@ -933,21 +756,43 @@
      {
       "what": "cricket",
       "shot": 1,
-      "at": 0.3
+      "at": 0.2
      },
      {
-      "what": "cricket",
+      "what": "wind_whistle",
       "shot": 1,
-      "at": 2.0
+      "at": 1.5
+     },
+     {
+      "what": "rocket",
+      "shot": 2,
+      "at": 0.7
      }
     ]
    },
-   "question": "How old is she really?",
-   "because": "BECAUSE the two have come out by her hole, she feels that somebody could ask her again",
+   "question": "Will they ever land?",
+   "because": "BECAUSE father and son both keep on lying",
    "carry": {
-    "kind": "object",
-    "what": "the round moon over the roof"
+    "kind": "figure",
+    "what": "father"
    }
   }
- ]
+ ],
+ "first_frame": "IF YOU LIE / YOU FLOAT",
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the young man pressed flat under the ceiling, and the empty air under him",
+  "picture": "Seen from the side, the whole height of a warm dining room. At the top the young man is pressed flat under the ceiling like a balloon, large, his cheeks squashed, a soup spoon in his hand, his foot in the thick ORANGE sock dangling; the middle of the picture is empty warm air; at the bottom his empty chair and the mother's face, looking up at him, a ladle in her hand.",
+  "figures": [
+   "YOU",
+   "MOTHER"
+  ],
+  "camera": "from the side, wide",
+  "place": "a cozy dining room in the evening, a white plaster ceiling, warm honey light from one big lamp"
+ },
+ "other_sock": {
+  "shot": 10,
+  "where": "hanging from the chain of the ceiling lamp"
+ }
 }

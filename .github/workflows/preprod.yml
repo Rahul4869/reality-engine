@@ -1,14 +1,13 @@
 name: Pre-production
 # v9.4a (WP2): writes the next episode 34-72 h before its slot at half price (Message Batches), then saves it as an approved draft that the normal
-# production job uses as written. A cheap check runs every hour and exits at once when nothing is due (no AI call, nothing spent).
+# production job uses as written. Started by the clock's full pass when a slot is due (whatifs/quietday.py, BATTLE A1: the hourly look of its own was a paid minute beside a
+# clock that has the tabs read) or by hand; the first job looks once more and ends at once when nothing is due (no AI call, nothing spent).
 on:
-  schedule:
-    - cron: "17 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
 jobs:
-  due:                                  # PR10: the hourly look runs on GitHub's 1-core machine; the heavy job below starts only when it says yes (or could not say)
+  due:                                  # PR10: the look runs on GitHub's 1-core machine; the heavy job below starts only when it says yes (or could not say)
     runs-on: ubuntu-slim
     timeout-minutes: 10
     env:
@@ -94,6 +93,11 @@ jobs:
       - name: Write the next episode early (half price)
         if: steps.check.outputs.due == 'yes'
         run: python -m whatifs.cli preprod
+      - name: The same check stopped three stories in a row - this job ends red, for the Repair Bot hears only a red job (badrule, 25 Dec 2026)
+        if: hashFiles('last_error.txt') != ''
+        run: |
+          echo "::error title=A fault of the story maker::last_error.txt says what it is and is kept for the Repair Bot"
+          exit 1
       - if: failure()
         uses: actions/upload-artifact@v6
         with:

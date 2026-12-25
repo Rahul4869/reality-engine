@@ -9,6 +9,7 @@ GUARDED = {"whatifs.judgejob:tick": "PR 0: on a machine without ffmpeg a film th
 # reached today without ffmpeg - each told in PR 0's text with its next writer; the list only shrinks
 KNOWN = {"whatifs.shorts2:relook": "the tick looks again at a kept Short: the stranger's copy and the look bar's frames need ffmpeg, and its try is counted first (shorts2.py's next writer)",
          "whatifs.publish:_dims": "the upload reads the file's shape with ffprobe; it answers None, a WARN line says the shape was not read, the upload goes on",
+         "whatifs.sellers:_stand_in": "offline alone (WI_FAKE): the practice picture and clip drawn by code; a real job takes the file its seller made (storypics.ahead buys pictures and no clip)",
          "whatifs.org.floor:_has_video": "floorkit.yml job firstrun, task lookkit: with no ffprobe every file is 'not a video' and the look kit is refused"}
 # a job's command that is not a plain word in its step, and a look that returns before the work (cli.py: --check)
 WORDS = {"$RELEASE_ACTION": ("release1",), "$CMD": ("firstrun", "salvo", "lookkit", "nativetest")}

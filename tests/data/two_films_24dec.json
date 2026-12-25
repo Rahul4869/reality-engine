@@ -1,0 +1,1863 @@
+{
+ "float": {
+  "id": "float",
+  "set": "set-one",
+  "title": "What If Every Lie Made You Float?",
+  "other_title": "What If You Floated Every Time You Lied?",
+  "moment": "I want to know if my father misses me, without him being able to hide it.",
+  "well": "LOVE",
+  "power": "Every lie lifts whoever says it off the floor, a bigger lie higher.",
+  "rule": "Only a truth you say yourself brings you down; it holds for everybody.",
+  "sign": "feet with air under them",
+  "why_twice": "The one word that hurts turns out to be a lie, because he floats too.",
+  "never": "",
+  "one_question": {
+   "question": "Your father has never said he misses you: how will you ever know?",
+   "asked": 3,
+   "answered": 8
+  },
+  "mood": {
+   "main": "PLAYFUL",
+   "second": "",
+   "turn_beat": 0,
+   "back_beat": 0
+  },
+  "plant": {
+   "what": "the orange sock",
+   "first": "it dangles under him in the first picture, unmentioned",
+   "pays": 10
+  },
+  "core": {
+   "want": "One word of love from his father, who never says such things.",
+   "choice": "He asks him aloud, before the whole table.",
+   "cost": "His father's No, heard by everybody.",
+   "ending": "Father and son float out over the roofs, both lying."
+  },
+  "built": "chain",
+  "topic_words": [
+   "lie",
+   "float"
+  ],
+  "send_to": "a son-in-law to his wife: this is me praising your mother's soup",
+  "ask_line": {
+   "beat": 6,
+   "say": "Say you subscribed. Check your feet.",
+   "tone": "amused"
+  },
+  "own_question": "Which lie of yours would go through the ceiling?",
+  "openings": [
+   {
+    "say": "How do you like my soup?",
+    "screen": "",
+    "picture": "A lamp-lit table end with grey soup. Large: the young man floats in a sitting pose a hand above his empty chair, spoon in mouth, false grin, wet eyes, one brown shoe and one thick ORANGE sock dangling; beside him the mother, ladle up, hopeful."
+   },
+   {
+    "say": "How do you like my soup?",
+    "screen": "",
+    "picture": "Low over the wooden floor beside a long table with a white tablecloth, warm lamp light. Very large: an empty wooden chair, and over it in the air the young man in a sitting pose, a spoon in his mouth, a huge false grin, eyes full of tears, his brown shoe and ORANGE sock hanging; close beside him the mother, a ladle at her cheek."
+   }
+  ],
+  "figures": [
+   {
+    "id": "YOU",
+    "who": "the young man",
+    "voice": "HE",
+    "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+   },
+   {
+    "id": "MOTHER",
+    "who": "the mother",
+    "voice": "WOMAN",
+    "words": "The mother: a woman of about fifty-five, warm and a little round, brown skin, high cheekbones, clear eyebrows, short dark curls with one broad SILVER streak, a CORAL-RED long tunic over wide dark-brown trousers, a cream apron, flat brown slippers. A hostess's wide smile."
+   },
+   {
+    "id": "FATHER",
+    "who": "the father",
+    "voice": "MAN",
+    "words": "The father: a man of about sixty, big, warm and a little round, darker brown skin, a full short GREY BEARD that hides his mouth, thick grey hair, heavy dark eyebrows, a MUSTARD-YELLOW jumper, dark-blue trousers, blue checked slippers."
+   },
+   {
+    "id": "GRANDMOTHER",
+    "who": "the grandmother",
+    "voice": "WOMAN",
+    "words": "The grandmother: a woman of about eighty, small, warm and a little round, brown skin with fine laughter lines, a big soft cloud of WHITE curls, large amber earrings, a TURQUOISE trouser suit, white gloves, flat white shoes, a small YELLOW handbag on her forearm. Bolt upright, dignified as a queen."
+   },
+   {
+    "id": "LILY",
+    "who": "the little sister",
+    "voice": "SHE",
+    "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
+   }
+  ],
+  "places": [
+   {
+    "id": "TABLE",
+    "words": "a cozy dining room in the evening, a long table with a white tablecloth, warm honey light from one big lamp with a wide cream shade above it, plain warm cream walls, no window"
+   },
+   {
+    "id": "CEILING",
+    "words": "high up in a cozy dining room in the evening, close under an old white plaster ceiling, beside one big lamp with a wide cream shade, warm honey light, no window"
+   },
+   {
+    "id": "ROOM",
+    "words": "the whole height of a cozy dining room in the evening, from the wooden floorboards up to an old white plaster ceiling, plain warm cream walls, warm lamp light, no window"
+   },
+   {
+    "id": "ROOF",
+    "words": "the dark slate roof of an old house at night, one grey stone chimney, a huge round pale moon, a dark-blue sky with stars"
+   }
+  ],
+  "seeds": [],
+  "beats": [
+   {
+    "feeling": "eager",
+    "place": "TABLE",
+    "figures": [
+     "YOU",
+     "MOTHER"
+    ],
+    "lines": [
+     {
+      "who": "MOTHER",
+      "tone": "warm",
+      "say": "How do you like my soup?"
+     },
+     {
+      "who": "YOU",
+      "tone": "quick",
+      "say": "Mmm! Delicious!"
+     },
+     {
+      "who": "YOU",
+      "tone": "rising",
+      "say": "I'm fine! I'm not floating!",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.0,
+      "start": "A lamp-lit table end with grey soup. Large: the young man floats in a sitting pose a hand above his empty chair, spoon in mouth, false grin, wet eyes, one brown shoe and one thick ORANGE sock dangling; beside him the mother, ladle up, hopeful.",
+      "end": "He is up level with the big lamp, legs still pedalling, and the mother stares at the gap under him.",
+      "act": "Because he said delicious, he rises slowly towards the lamp, his legs pedalling in the air, one hand holding the spoon at his mouth; the mother follows him with her eyes.",
+      "camera": "from the front, near, a slow push in",
+      "hero": true,
+      "figures": [
+       "YOU",
+       "MOTHER"
+      ]
+     },
+     {
+      "seconds": 2.4,
+      "start": "Closer on the young man's false grin and the soup spoon held in his fist, up near the warm lamp.",
+      "end": "He has shot up out of the picture and the spoon is falling towards the grey soup below.",
+      "act": "He denies it, so he shoots straight up out of the picture, his fist opens and the spoon drops into the soup.",
+      "camera": "close, from the front",
+      "hero": false,
+      "figures": [
+       "YOU"
+      ],
+      "same": 1,
+      "take": "on",
+      "near": "his false grin and the spoon in his fist"
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "gulp",
+       "shot": 1,
+       "at": 0.1
+      },
+      {
+       "what": "chair_creak",
+       "shot": 1,
+       "at": 0.5
+      },
+      {
+       "what": "thud_soft",
+       "shot": 1,
+       "at": 2.4
+      },
+      {
+       "what": "thud_soft",
+       "shot": 2,
+       "at": 0.8
+      },
+      {
+       "what": "plop",
+       "shot": 2,
+       "at": 1.6
+      }
+     ]
+    },
+    "question": "How does he get down?",
+    "because": "",
+    "carry": {
+     "kind": "",
+     "what": ""
+    }
+   },
+   {
+    "feeling": "stuck",
+    "place": "CEILING",
+    "figures": [
+     "YOU"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "calm",
+      "say": "Every lie lifts you up. Only the truth brings you down."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.9,
+      "start": "Close under the ceiling by the big lamp shade, seen from the waist up and large: the young man, pressed to the plaster, holds the hem of his MOSS-GREEN cardigan in both hands, elbows out, chin up.",
+      "end": "His cardigan is pulled straight and tight and he looks down from the plaster as if he had meant to be up here.",
+      "act": "Because he is stuck up there, he pulls his cardigan straight with both hands, elbows out, chin up, as if he had meant to be up here.",
+      "camera": "slow push",
+      "hero": false,
+      "figures": [
+       "YOU"
+      ],
+      "take": "picture",
+      "by_code": "a jump closer on the word truth"
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "gulp",
+       "shot": 1,
+       "at": 2.6
+      }
+     ]
+    },
+    "question": "Which truth would free him?",
+    "because": "BECAUSE each lie carried him higher",
+    "carry": {
+     "kind": "figure",
+     "what": "young man"
+    }
+   },
+   {
+    "feeling": "seen",
+    "place": "TABLE",
+    "figures": [
+     "MOTHER",
+     "GRANDMOTHER",
+     "LILY",
+     "FATHER"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "quiet",
+      "say": "Sunday dinner at your parents'. Your father has never once said he misses you."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 4.9,
+      "start": "The table seen from the side: the mother, the grandmother, the little sister Lily and the father sit in a row; the other three chins are up, staring at the ceiling; only the father, big, grey bearded, goes on eating, eyes on his plate.",
+      "end": "The picture has travelled along the faces and rests on the father, whose eyes are still down on his plate.",
+      "act": "Everyone looks up at the ceiling while the father alone lifts his spoon, and the picture travels along the faces and stops on him.",
+      "camera": "slide right along the faces, then still",
+      "hero": false,
+      "figures": [
+       "MOTHER",
+       "GRANDMOTHER",
+       "LILY",
+       "FATHER"
+      ],
+      "take": "picture"
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "table_drip",
+       "shot": 1,
+       "at": 1.0
+      },
+      {
+       "what": "cutlery",
+       "shot": 1,
+       "at": 2.8
+      }
+     ]
+    },
+    "question": "Will his father ever say it?",
+    "because": "BECAUSE everybody at the table is looking up",
+    "carry": {
+     "kind": "object",
+     "what": "lamp"
+    }
+   },
+   {
+    "feeling": "sorry",
+    "place": "TABLE",
+    "figures": [
+     "YOU",
+     "MOTHER",
+     "GRANDMOTHER",
+     "LILY",
+     "FATHER"
+    ],
+    "lines": [
+     {
+      "who": "YOU",
+      "tone": "quiet",
+      "say": "Sorry. It tastes like old socks."
+     },
+     {
+      "who": "MOTHER",
+      "tone": "low",
+      "say": "I knew it."
+     },
+     {
+      "who": "YOU",
+      "tone": "quick",
+      "say": "Lovely curtains! ... I hate curtains. Great dog!",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.2,
+      "start": "The young man floats high above his empty chair by the lamp, legs dangling, the mother beneath him with her ladle.",
+      "end": "He sits back in his chair at the table with the grey soup before him and the mother has lowered the ladle.",
+      "act": "He tells the truth about the soup, so he drops straight back, sits in his chair with one jolt, and for half a second nothing moves.",
+      "camera": "from the front, near",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "MOTHER"
+      ],
+      "same": 1,
+      "take": "back",
+      "by_code": "the last hand's breadth: he (cut-out) comes down into the seat with one jolt"
+     },
+     {
+      "seconds": 2.6,
+      "start": "The same table seen from the side, the mother, the grandmother, Lily and the father in a row, and at the top edge the young man's brown shoe and ORANGE sock hang in the air.",
+      "end": "The two feet have bobbed up, dropped down and gone up again at the top of the picture.",
+      "act": "He praises and takes it back, so his feet at the top of the picture go up, down and up again.",
+      "camera": "rise up, sink down, rise up",
+      "hero": false,
+      "figures": [
+       "MOTHER",
+       "GRANDMOTHER",
+       "LILY",
+       "FATHER"
+      ],
+      "same": 4,
+      "take": "picture",
+      "by_code": "his shoe and sock (cut from P1) at the top edge go up, down, up",
+      "lifted": [
+       {
+        "what": "his two feet in one brown shoe and one orange sock",
+        "of": 1,
+        "from": "above",
+        "to": "above",
+        "size": "half",
+        "how": "sinks",
+        "hidden": "above"
+       }
+      ]
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "thud",
+       "shot": 1,
+       "at": 1.6
+      },
+      {
+       "what": "spoons",
+       "shot": 1,
+       "at": 1.8
+      },
+      {
+       "what": "chair_creak",
+       "shot": 1,
+       "at": 2.0
+      },
+      {
+       "what": "sigh",
+       "shot": 1,
+       "at": 2.4
+      },
+      {
+       "what": "thud",
+       "shot": 2,
+       "at": 1.0
+      },
+      {
+       "what": "yap",
+       "shot": 2,
+       "at": 1.8
+      }
+     ]
+    },
+    "question": "What will he say next?",
+    "because": "BECAUSE only the truth brings him down",
+    "carry": {
+     "kind": "figure",
+     "what": "mother"
+    }
+   },
+   {
+    "feeling": "silly",
+    "place": "ROOM",
+    "figures": [
+     "YOU",
+     "MOTHER",
+     "LILY",
+     "GRANDMOTHER",
+     "FATHER"
+    ],
+    "lines": [
+     {
+      "who": "YOU",
+      "tone": "amused",
+      "say": "Sorry, buddy."
+     },
+     {
+      "who": "MOTHER",
+      "tone": "stiff",
+      "say": "I'm not offended at all.",
+      "shot": 2
+     },
+     {
+      "who": "LILY",
+      "tone": "smile",
+      "say": "I love soup.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.4,
+      "start": "Under the warm lamp the young man floats, one fist round a taut red lead; at its end his parents' small white dog hangs level with him, ears flying, bored.",
+      "end": "Both bob up and down under the lamp and the dog has opened its mouth in a wide yawn.",
+      "act": "The praise of the dog lifted them both, so he bobs in the air with the lead in his fist and the dog bobs beside him and yawns.",
+      "camera": "from the front, near, a slow push in",
+      "hero": false,
+      "figures": [
+       "YOU"
+      ]
+     },
+     {
+      "seconds": 3.0,
+      "start": "The whole height of the room: the mother and the little sister Lily float in sitting poses, slippers dangling; higher, the grandmother's white curls touch the ceiling; far below, alone at the table, the father sits, slippers flat on the floor, still eating.",
+      "end": "Lily has risen past the mother's shoulder and both are higher in the room, the father still below.",
+      "act": "They each tell a small lie, so the mother rises first and then Lily, faster than the mother.",
+      "camera": "from the side, whole picture",
+      "hero": false,
+      "figures": [
+       "MOTHER",
+       "LILY",
+       "GRANDMOTHER",
+       "FATHER"
+      ]
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "yawn",
+       "shot": 1,
+       "at": 1.2
+      },
+      {
+       "what": "floor_creak",
+       "shot": 2,
+       "at": 0.3
+      },
+      {
+       "what": "chair_fall",
+       "shot": 2,
+       "at": 1.8
+      }
+     ]
+    },
+    "question": "Who will stay down?",
+    "because": "BECAUSE every one of them tells a lie",
+    "carry": {
+     "kind": "object",
+     "what": "lamp"
+    }
+   },
+   {
+    "feeling": "caught out",
+    "place": "ROOM",
+    "figures": [
+     "GRANDMOTHER",
+     "MOTHER",
+     "LILY",
+     "FATHER"
+    ],
+    "lines": [
+     {
+      "who": "GRANDMOTHER",
+      "tone": "smile",
+      "say": "And I'm forty-five."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 1.8,
+      "start": "Closer on the grandmother floating at the top of the room, chin up and proud, her white curls just under the plaster.",
+      "end": "Her curls have bumped into the plaster and a little white dust falls round her head.",
+      "act": "Her own lie lifts her higher, so her bun bumps the ceiling and dust comes down.",
+      "camera": "close, from the front",
+      "hero": false,
+      "figures": [
+       "GRANDMOTHER"
+      ],
+      "same": 8,
+      "take": "on",
+      "near": "the grandmother"
+     },
+     {
+      "seconds": 1.5,
+      "start": "The whole room again, the three floating women high up and the father far below at the table, slippers flat on the floor.",
+      "end": "The picture has dropped down past the dangling slippers to the father's two checked slippers flat on the floorboards.",
+      "act": "All of them float but the father, so the picture drops quickly past their dangling slippers to his own, flat on the floor.",
+      "camera": "sink down quickly",
+      "hero": false,
+      "figures": [
+       "MOTHER",
+       "LILY",
+       "GRANDMOTHER",
+       "FATHER"
+      ],
+      "same": 8,
+      "take": "picture"
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "wood_crack",
+       "shot": 1,
+       "at": 0.5
+      },
+      {
+       "what": "slippers",
+       "shot": 2,
+       "at": 0.2
+      },
+      {
+       "what": "cutlery",
+       "shot": 2,
+       "at": 0.8
+      }
+     ]
+    },
+    "question": "Why does he not rise?",
+    "because": "BECAUSE only the father has not told a lie",
+    "carry": {
+     "kind": "object",
+     "what": "slippers"
+    }
+   },
+   {
+    "feeling": "brave",
+    "place": "TABLE",
+    "figures": [
+     "FATHER"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "close",
+      "say": "So you ask him. Here. Now. In front of everybody."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.5,
+      "start": "Close on the father's face, turned the other way, grey beard and heavy eyebrows, his eyes on the plate in the warm lamp light.",
+      "end": "His face fills more of the picture while his eyes stay on the plate.",
+      "act": "Because the father will not lie, the young man may ask him, so the picture moves slowly closer to his face.",
+      "camera": "slow push",
+      "hero": false,
+      "figures": [
+       "FATHER"
+      ],
+      "same": 4,
+      "take": "picture",
+      "near": "the father's face",
+      "flip": true
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [
+      70,
+      90
+     ],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "cutlery",
+       "shot": 1,
+       "at": 1.2
+      }
+     ]
+    },
+    "question": "What will the father answer?",
+    "because": "BECAUSE the father is the one who never floats",
+    "carry": {
+     "kind": "figure",
+     "what": "father"
+    }
+   },
+   {
+    "feeling": "hush",
+    "place": "TABLE",
+    "figures": [
+     "FATHER"
+    ],
+    "lines": [
+     {
+      "who": "YOU",
+      "tone": "quiet",
+      "say": "Dad. Do you miss me?"
+     },
+     {
+      "who": "FATHER",
+      "tone": "low",
+      "say": "...No.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.4,
+      "start": "The father near, seen from the front, eyes down; his big hand has pulled the white tablecloth up into a small tent.",
+      "end": "The cloth is higher in his fist and a plate has slid one finger towards him.",
+      "act": "He hears the question, so his hand pulls the cloth up higher and the plate slides towards him, the other hand still on his spoon.",
+      "camera": "close, from the front",
+      "hero": false,
+      "figures": [
+       "FATHER"
+      ]
+     },
+     {
+      "seconds": 2.4,
+      "start": "Closer on the father's eyes and grey beard, the small tent of cloth at the bottom edge.",
+      "end": "He has raised his eyes from the plate and looks straight at us.",
+      "act": "After his answer he lifts his eyes from the plate and looks straight at us.",
+      "camera": "very close, from the front",
+      "hero": false,
+      "figures": [
+       "FATHER"
+      ],
+      "same": 12,
+      "take": "on",
+      "near": "the father's eyes and beard"
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 1,
+     "hits": [
+      {
+       "what": "cutlery",
+       "shot": 1,
+       "at": 0.2,
+       "turn": true
+      },
+      {
+       "what": "breath_out",
+       "shot": 2,
+       "at": 0.8
+      }
+     ]
+    },
+    "question": "Is that the truth?",
+    "because": "BECAUSE he asked him in front of them all",
+    "carry": {
+     "kind": "figure",
+     "what": "father"
+    }
+   },
+   {
+    "feeling": "torn",
+    "place": "TABLE",
+    "figures": [
+     "FATHER",
+     "YOU"
+    ],
+    "lines": [
+     {
+      "who": "YOU",
+      "tone": "breaking",
+      "say": "I don't miss you either.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 1.6,
+      "start": "Under the table seen from the side: on the left the father's two blue checked slippers hang a hand above the floor; on the right the young man's brown shoe and ORANGE sock stand flat.",
+      "end": "The two checked slippers have risen up out of the top of the picture and the shoe and sock stay flat.",
+      "act": "The father's no was a lie, so his two slippers rise from the floor out of the picture.",
+      "camera": "low, from the side",
+      "hero": false,
+      "figures": [
+       "FATHER",
+       "YOU"
+      ],
+      "part": "the feet and slippers"
+     },
+     {
+      "seconds": 2.6,
+      "start": "Closer on the young man's face at the table, the false grin, his eyes wet in the warm lamp light.",
+      "end": "His face has slid slowly up and is half out of the top of the picture.",
+      "act": "He lies back to his father, so his face floats slowly up out of the picture.",
+      "camera": "rise up slowly",
+      "hero": false,
+      "figures": [
+       "YOU"
+      ],
+      "same": 1,
+      "take": "picture",
+      "near": "his face, the grin and the wet eyes"
+     }
+    ],
+    "sound": {
+     "room": "the clock in the hall",
+     "inside_of": "",
+     "heart": [
+      80,
+      80
+     ],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "chair_creak",
+       "shot": 1,
+       "at": 0.5
+      },
+      {
+       "what": "breath_in",
+       "shot": 2,
+       "at": 0.1
+      }
+     ]
+    },
+    "question": "Where will they float to?",
+    "because": "BECAUSE the slippers show that his father lied",
+    "carry": {
+     "kind": "figure",
+     "what": "father"
+    }
+   },
+   {
+    "feeling": "together",
+    "place": "ROOF",
+    "figures": [
+     "YOU",
+     "FATHER",
+     "GRANDMOTHER"
+    ],
+    "lines": [
+     {
+      "who": "FATHER",
+      "tone": "soft",
+      "say": "Not even a little."
+     },
+     {
+      "who": "YOU",
+      "tone": "smile",
+      "say": "Me neither."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "warm",
+      "say": "You have never been this high."
+     },
+     {
+      "who": "GRANDMOTHER",
+      "tone": "laughing",
+      "say": "Forty-six!",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 4.3,
+      "start": "Night, a big round moon over small dark roofs: the young man and the father float up side by side in sitting poses, the father's hand on his son's shoulder, the ORANGE sock dangling; far above, tiny before the moon, the grandmother.",
+      "end": "The two have risen higher and the roofs have sunk small beneath them.",
+      "act": "Both go on lying, so they rise side by side, the father's hand on his son's shoulder, while the roofs sink away.",
+      "camera": "from the front, wide, a slow push in",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "FATHER",
+       "GRANDMOTHER"
+      ]
+     },
+     {
+      "seconds": 2.2,
+      "start": "Closer on the big round moon with the grandmother floating tiny before it in her TURQUOISE suit.",
+      "end": "She has shot up past the moon towards the top edge of the picture.",
+      "act": "Her next lie is bigger, so the grandmother shoots up past the moon.",
+      "camera": "rise up",
+      "hero": false,
+      "figures": [
+       "GRANDMOTHER"
+      ],
+      "same": 16,
+      "take": "picture",
+      "near": "the moon and the grandmother",
+      "by_code": "the grandmother (cut from P5) shoots up past the moon"
+     }
+    ],
+    "sound": {
+     "room": "crickets in the street at night",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "cricket",
+       "shot": 1,
+       "at": 0.2
+      },
+      {
+       "what": "wind_whistle",
+       "shot": 1,
+       "at": 1.5
+      }
+     ]
+    },
+    "question": "Will they ever land?",
+    "because": "BECAUSE father and son both keep on lying",
+    "carry": {
+     "kind": "figure",
+     "what": "young man"
+    }
+   }
+  ],
+  "first_frame": "IF YOU LIE / YOU FLOAT",
+  "thumb": {
+   "shot": 1,
+   "words": "",
+   "thing": "the young man pressed flat under the ceiling, and the empty air under him",
+   "picture": "Seen from the side, the whole height of a warm dining room. At the top the young man is pressed flat under the ceiling like a balloon, large, his cheeks squashed, a soup spoon in his hand, his foot in the thick ORANGE sock dangling; the middle of the picture is empty warm air; at the bottom his empty chair and the mother's face, looking up at him, a ladle in her hand.",
+   "figures": [
+    "YOU",
+    "MOTHER"
+   ],
+   "camera": "from the side, wide",
+   "place": "a cozy dining room in the evening, a white plaster ceiling, warm honey light from one big lamp"
+  },
+  "other_sock": {
+   "shot": 8,
+   "where": "hanging from the chain of the ceiling lamp"
+  }
+ },
+ "stop-time": {
+  "id": "stop-time",
+  "set": "set-one",
+  "title": "What If Time Stopped While You Held Your Breath?",
+  "other_title": "What If You Could Stop Time?",
+  "moment": "I'd be there in time. And they would know it was me.",
+  "well": "SAVING",
+  "power": "While he holds his breath the whole world holds still and only he moves.",
+  "rule": "It lasts one breath; then all goes on from where he left it; and whoever stands still cannot hug him back.",
+  "sign": "his round cheeks while everything else hangs still, and his face: pink, then red, then purple",
+  "why_twice": "The hug he could not have while the world stood still falls on him when he lets go.",
+  "never": "",
+  "one_question": {
+   "question": "How much can one breath save?",
+   "asked": 1,
+   "answered": 10
+  },
+  "mood": {
+   "main": "EPIC",
+   "second": "TENDER",
+   "turn_beat": 9,
+   "back_beat": 0
+  },
+  "plant": {
+   "what": "the orange sock",
+   "first": "he tiptoes on it in the first picture, unmentioned",
+   "pays": 10
+  },
+  "core": {
+   "want": "To save his dog, a painter and his sister Lily, each with one breath.",
+   "choice": "He carries them all out past his limit, then breathes out although the hug is not his yet.",
+   "cost": "All his strength, and the moment he wanted to keep.",
+   "ending": "Lily, who saw him, tells them; all he saved fall on him in one heap."
+  },
+  "built": "rule",
+  "topic_words": [
+   "stop time",
+   "time stopped",
+   "hold your breath"
+  ],
+  "send_to": "a mother to her son: hold this one",
+  "ask_line": {
+   "beat": 9,
+   "say": "Quick, subscribe. You're purple again.",
+   "tone": "amused"
+  },
+  "own_question": "Which moment would you hold your breath for?",
+  "openings": [
+   {
+    "say": "You hold your breath. The whole street stops.",
+    "screen": "",
+    "picture": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round and red, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air."
+   },
+   {
+    "say": "You hold your breath. The whole street stops.",
+    "screen": "",
+    "picture": "A bright street in the morning, seen from the side. Very large and near: Biscuit hangs in the air in the middle of a leap, one hand before the lamp of a blue truck, a red ball before his nose. Behind him the young man, cheeks blown round, stretches both hands out for the dog, one ORANGE sock on the cobbles."
+   }
+  ],
+  "figures": [
+   {
+    "id": "YOU",
+    "who": "the young man",
+    "voice": "HE",
+    "words": "The young man: a grown man of about twenty-seven, slim, a mop of black curls, round thin-rimmed glasses, big dark-brown eyes, thick black eyebrows, warm light-brown skin, clean shaven, a soft chunky-knit MOSS-GREEN cardigan over a cream T-shirt, dark-grey trousers that end above the ankles. On his right foot one BROWN leather shoe; on his left foot no shoe at all, only a thick bright ORANGE knitted sock."
+   },
+   {
+    "id": "BISCUIT",
+    "who": "Biscuit",
+    "voice": "",
+    "words": "Biscuit: a small round sandy-coloured dog, thick soft fur, one ear standing up and the other ear hanging down, big shiny dark eyes, a dark button nose, short legs, a curled tail, no collar.",
+    "animal": true
+   },
+   {
+    "id": "LILY",
+    "who": "the little sister",
+    "voice": "SHE",
+    "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
+   },
+   {
+    "id": "PAINTER",
+    "who": "the painter",
+    "voice": "",
+    "words": "The painter: a thin, long man of about thirty-five, a long nose, a thin ginger moustache, freckles, ginger hair under a white paper cap, white painter's overalls with splashes of BRIGHT BLUE paint over a white T-shirt, brown work boots."
+   }
+  ],
+  "places": [
+   {
+    "id": "STREET",
+    "words": "a friendly old street with cobbles in bright morning sun, pale stone houses, green trees, a baker's shop with a striped roof"
+   },
+   {
+    "id": "HOUSE",
+    "words": "the front of a tall pale stone house in bright morning sun, green shutters, blue sky above"
+   },
+   {
+    "id": "BRIDGE",
+    "words": "a little stone bridge with a white wooden rail over a green river at the end of a street, morning sun"
+   },
+   {
+    "id": "BANK",
+    "words": "a green river bank with short grass and daisies, the little stone bridge behind it, morning sun"
+   }
+  ],
+  "seeds": [
+   {
+    "what": "little sister",
+    "first_beat": 5,
+    "matters_beat": 6
+   }
+  ],
+  "beats": [
+   {
+    "feeling": "wonder",
+    "place": "STREET",
+    "figures": [
+     "YOU",
+     "BISCUIT"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "calm",
+      "say": "You hold your breath. The whole street stops."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "amused",
+      "say": "One breath. You carry your dog off like a surfboard.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.0,
+      "start": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round and red, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air.",
+      "end": "He is one tiptoe step from Biscuit, both arms out, while the dog, the ball, the truck and the pigeons hang exactly as before.",
+      "act": "Because everything else is held still, only the young man moves: he steps on tiptoe towards Biscuit, both arms held out to the sides for balance.",
+      "camera": "from the front, near, a low eye level",
+      "hero": true,
+      "figures": [
+       "YOU",
+       "BISCUIT"
+      ]
+     },
+     {
+      "seconds": 3.6,
+      "start": "At the kerb, seen from the side: the young man steps up with stiff Biscuit under one arm like a long plank, cheeks blown round, and behind him the blue truck stands still. Far back in the street, small, a yellow school bus stands still too, the little sister Lily's face at its window.",
+      "end": "He stands on the pavement, Biscuit still stiff under his arm, the truck a step behind him.",
+      "act": "To get his dog away from the truck, he lifts one foot and steps up onto the kerb, Biscuit held flat under one arm, the other arm out.",
+      "camera": "from the side, whole figure",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "BISCUIT",
+       "LILY"
+      ]
+     }
+    ],
+    "sound": {
+     "room": "the busy street",
+     "inside_of": "",
+     "heart": [
+      80,
+      95
+     ],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "stop",
+       "shot": 1,
+       "at": 1.6
+      },
+      {
+       "what": "road_steps",
+       "shot": 2,
+       "at": 0.5
+      }
+     ]
+    },
+    "question": "Is one breath enough?",
+    "because": "",
+    "carry": {
+     "kind": "",
+     "what": ""
+    }
+   },
+   {
+    "feeling": "caught",
+    "place": "STREET",
+    "figures": [
+     "YOU",
+     "BISCUIT"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "amused",
+      "say": "You breathe out. He has no idea."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.8,
+      "start": "Seen closer at the kerb: the two faces side by side, the young man's cheeks still round, Biscuit's face stiff and calm next to his.",
+      "end": "His face is purple, he gasps, and he stands pulling his cardigan straight while the truck flashes past behind.",
+      "act": "His breath runs out, his cheeks burst and he gasps, then he takes the hem of the cardigan in both hands and pulls it straight, elbows out, chin up, as if he did this daily; the truck flashes past.",
+      "camera": "close, from the front",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "BISCUIT"
+      ],
+      "same": 2,
+      "take": "on",
+      "near": "their two faces"
+     }
+    ],
+    "sound": {
+     "room": "the busy street",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "gasp_out",
+       "shot": 1,
+       "at": 0.3
+      },
+      {
+       "what": "go",
+       "shot": 1,
+       "at": 0.5
+      },
+      {
+       "what": "truck_by",
+       "shot": 1,
+       "at": 1.4
+      }
+     ]
+    },
+    "question": "Can he do it again?",
+    "because": "BECAUSE a breath lasts only so long",
+    "carry": {
+     "kind": "figure",
+     "what": "Biscuit"
+    }
+   },
+   {
+    "feeling": "danger",
+    "place": "HOUSE",
+    "figures": [
+     "PAINTER",
+     "YOU"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "quick",
+      "say": "The truck misses him. And finds a ladder."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "quiet",
+      "say": "Breath in.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.0,
+      "start": "A tall pale house seen from below: the painter stands high on a long ladder, a pot of blue paint in one hand, and at the foot of the ladder the corner of the blue truck pokes in.",
+      "end": "The ladder has tipped away, the painter's boots are off the rung, and the blue pot flies through the air.",
+      "act": "The truck's corner knocks the foot of the ladder, so it tips, the painter's boots leave the rung and the pot flies out of his hand while his arms swing.",
+      "camera": "low, looking up, from the front",
+      "hero": false,
+      "figures": [
+       "PAINTER"
+      ]
+     },
+     {
+      "seconds": 2.0,
+      "start": "The painter hangs in the air under a long ribbon of blue paint, arms spread, and the young man's puffed round face rises into the picture from below.",
+      "end": "The painter is a little closer in the picture and the ribbon of paint curls above him, quite still.",
+      "act": "His breath is in again, so the painter and the paint hang where they are and only the picture moves closer.",
+      "camera": "slow push",
+      "hero": false,
+      "figures": [
+       "PAINTER",
+       "YOU"
+      ],
+      "same": 4,
+      "take": "held",
+      "near": "the painter in the air",
+      "by_code": "his puffed head (cut from P1) rises below",
+      "lifted": [
+       {
+        "what": "the young man's round puffed head",
+        "of": 1,
+        "from": "below",
+        "to": "below",
+        "size": "half",
+        "how": "rises",
+        "hidden": "below"
+       }
+      ]
+     }
+    ],
+    "sound": {
+     "room": "the street",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "metal_clang",
+       "shot": 1,
+       "at": 1.0
+      },
+      {
+       "what": "gasp_man",
+       "shot": 1,
+       "at": 1.5
+      },
+      {
+       "what": "breath_in",
+       "shot": 2,
+       "at": 0.1
+      },
+      {
+       "what": "stop",
+       "shot": 2,
+       "at": 0.5
+      }
+     ]
+    },
+    "question": "Will the painter fall?",
+    "because": "BECAUSE the truck he let go runs into the ladder",
+    "carry": {
+     "kind": "object",
+     "what": "blue truck"
+    }
+   },
+   {
+    "feeling": "clever",
+    "place": "HOUSE",
+    "figures": [
+     "YOU"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "amused",
+      "say": "Too high to catch. So you borrow a wedding cake."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 3.5,
+      "start": "The still street seen from the side: the young man, red-faced, cheeks huge, pushes a trolley with a white wedding cake taller than himself; at the top edge the painter's two brown boots hang in the air.",
+      "end": "The cake stands right under the two boots and its tiers have leaned a little to one side.",
+      "act": "To break the fall he pushes the trolley with both hands on its bar and rolls the cake under the boots; the tall tiers wobble.",
+      "camera": "from the side, whole figure",
+      "hero": false,
+      "figures": [
+       "YOU"
+      ]
+     }
+    ],
+    "sound": {
+     "room": "the street",
+     "inside_of": "",
+     "heart": [
+      105,
+      125
+     ],
+     "event": "",
+     "breath": "",
+     "music": "out",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "trolley",
+       "shot": 1,
+       "at": 0.2
+      },
+      {
+       "what": "trolley",
+       "shot": 1,
+       "at": 1.8
+      }
+     ]
+    },
+    "question": "Will a cake save him?",
+    "because": "BECAUSE the painter is too high to catch with his hands",
+    "carry": {
+     "kind": "object",
+     "what": "boots"
+    }
+   },
+   {
+    "feeling": "trouble",
+    "place": "BRIDGE",
+    "figures": [
+     "PAINTER"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "quick",
+      "say": "Out. Splat. He's fine."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "surprised",
+      "say": "But there's cake in the road. Your little sister's bus swerves.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 1.8,
+      "start": "The painter sits chest-deep in the squashed wedding cake, one thumb up, cream on his paper cap; behind him, large, a yellow school bus swerves towards a white bridge rail.",
+      "end": "A blob of cream has slid off his cap onto his lip, he has licked it off with his eyes shut, and the bus is closer to the rail.",
+      "act": "The cake took the fall, so he holds his thumb up while cream slides off his cap and he licks it off his lip, eyes shut.",
+      "camera": "from the front, near",
+      "hero": true,
+      "figures": [
+       "PAINTER"
+      ],
+      "near": "the painter"
+     },
+     {
+      "seconds": 3.9,
+      "start": "The same view, wider: the painter in the squashed cake in front, and behind him the yellow school bus swerving on the cake crumbs towards the white rail.",
+      "end": "The bus has slid into the white rail and pieces of wood fly all round it.",
+      "act": "The bus skids on the cake, its wheels slide and it runs into the rail, so the wood breaks apart and flies.",
+      "camera": "from the front, whole picture",
+      "hero": false,
+      "figures": [
+       "PAINTER"
+      ],
+      "same": 7,
+      "take": "on"
+     }
+    ],
+    "sound": {
+     "room": "the river",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "gasp_out",
+       "shot": 1,
+       "at": 0.1
+      },
+      {
+       "what": "go",
+       "shot": 1,
+       "at": 0.2
+      },
+      {
+       "what": "splat",
+       "shot": 1,
+       "at": 0.4
+      },
+      {
+       "what": "bus_horn",
+       "shot": 2,
+       "at": 0.2
+      },
+      {
+       "what": "tyres",
+       "shot": 2,
+       "at": 1.0
+      },
+      {
+       "what": "wood_break",
+       "shot": 2,
+       "at": 2.6
+      }
+     ]
+    },
+    "question": "Who is on that bus?",
+    "because": "BECAUSE the cake is now all over the road",
+    "carry": {
+     "kind": "object",
+     "what": "cake"
+    }
+   },
+   {
+    "feeling": "brave",
+    "place": "BRIDGE",
+    "figures": [
+     "LILY",
+     "YOU"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "quick",
+      "say": "Breath in! Hold it."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "amused",
+      "say": "You can't lift a bus. So you carry them out, seats and all.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.2,
+      "start": "All held still: the yellow bus hangs nose-down through the broken white rail over a green river, splinters in the air; at its one near window the little sister Lily with her mouth open; in the lower corner the young man's face, going purple.",
+      "end": "Lily's window is larger in the picture and the young man's face in the corner is darker purple.",
+      "act": "He breathes in and holds it, so the bus stops in the air and only the picture moves towards Lily's window.",
+      "camera": "slow push",
+      "hero": false,
+      "figures": [
+       "LILY",
+       "YOU"
+      ],
+      "take": "picture"
+     },
+     {
+      "seconds": 4.7,
+      "start": "A green river bank: seen from behind, on the grass, rows of bus seats with stiff children in them, arms up; the bus hangs at the broken rail behind; at the right the young man, purple and bent double, carries the last seat with Lily on it.",
+      "end": "The picture has travelled along the rows of seats and rests on the young man, the last seat in his arms.",
+      "act": "He has carried the children out seat by seat, so the picture travels along the rows to the young man, who holds the last seat with both arms.",
+      "camera": "slide right along the rows",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "LILY"
+      ],
+      "place": "BANK",
+      "take": "picture",
+      "crowd": "rows of stiff children on bus seats, seen from behind",
+      "near": "the rows of seats"
+     }
+    ],
+    "sound": {
+     "room": "the river",
+     "inside_of": "",
+     "heart": [
+      115,
+      135
+     ],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "breath_in_deep",
+       "shot": 1,
+       "at": 0.1
+      },
+      {
+       "what": "stop",
+       "shot": 1,
+       "at": 0.5
+      },
+      {
+       "what": "thud",
+       "shot": 2,
+       "at": 1.5
+      }
+     ]
+    },
+    "question": "Can he get the last one out?",
+    "because": "BECAUSE the bus cannot be lifted and his sister sits in it",
+    "carry": {
+     "kind": "object",
+     "what": "bus"
+    }
+   },
+   {
+    "feeling": "straining",
+    "place": "BRIDGE",
+    "figures": [
+     "LILY"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "low",
+      "say": "You're purple. One seat left. Hers."
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.6,
+      "start": "Closer on the near window of the hanging yellow bus: the little sister Lily, mouth open, eyes wide, the glass bright in the sun.",
+      "end": "Lily's face fills the window and the whole picture has throbbed larger.",
+      "act": "His heart pounds, so the picture throbs with it while Lily stays quite still.",
+      "camera": "slow push",
+      "hero": false,
+      "figures": [
+       "LILY"
+      ],
+      "same": 9,
+      "take": "picture",
+      "near": "Lily's window",
+      "by_code": "the picture throbs with his pulse",
+      "effect": "pulse"
+     }
+    ],
+    "sound": {
+     "room": "the river",
+     "inside_of": "",
+     "heart": [
+      140,
+      170
+     ],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": []
+    },
+    "question": "Will his breath last?",
+    "because": "BECAUSE only her seat is still on the bus",
+    "carry": {
+     "kind": "figure",
+     "what": "little sister"
+    }
+   },
+   {
+    "feeling": "relief",
+    "place": "BANK",
+    "figures": [
+     "YOU",
+     "LILY"
+    ],
+    "lines": [
+     {
+      "who": "LILY",
+      "tone": "breathless",
+      "say": "It was HIM! My brother!",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.6,
+      "start": "The river bank from behind the rows of seats: at the right the young man, purple, is one step from the grass with Lily's seat still in his arms.",
+      "end": "He drops to the grass, Lily staring at him from the seat, and far behind the yellow bus falls into a white splash.",
+      "act": "His breath gives out one step early: he sinks down with the seat in both arms, Lily stares at him, and behind them the bus drops into the river.",
+      "camera": "from the side, whole figure",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "LILY"
+      ],
+      "same": 10,
+      "take": "clip",
+      "crowd": "rows of children on bus seats, seen from behind"
+     },
+     {
+      "seconds": 2.4,
+      "start": "Closer on the grass: Lily and the young man, he flat on his back, she sitting up beside him with her hand raised.",
+      "end": "Her finger points straight at him and his chest has risen with a great breath.",
+      "act": "She saw him, so she lifts her arm and points at him with one finger while he lies on his back and pants.",
+      "camera": "close, from the front",
+      "hero": false,
+      "figures": [
+       "LILY",
+       "YOU"
+      ],
+      "same": 12,
+      "take": "on",
+      "near": "Lily and him"
+     }
+    ],
+    "sound": {
+     "room": "the river",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "gasp_out",
+       "shot": 1,
+       "at": 0.2
+      },
+      {
+       "what": "go",
+       "shot": 1,
+       "at": 0.3
+      },
+      {
+       "what": "splash_bus",
+       "shot": 1,
+       "at": 1.0
+      },
+      {
+       "what": "children_cheer",
+       "shot": 1,
+       "at": 1.6
+      },
+      {
+       "what": "splash_many",
+       "shot": 2,
+       "at": 0.2
+      },
+      {
+       "what": "panting_man",
+       "shot": 2,
+       "at": 0.8
+      }
+     ]
+    },
+    "question": "Do the others know now?",
+    "because": "BECAUSE the world starts again while the seat is in his arms",
+    "carry": {
+     "kind": "object",
+     "what": "seat"
+    }
+   },
+   {
+    "feeling": "loved",
+    "place": "BANK",
+    "figures": [
+     "YOU",
+     "LILY",
+     "BISCUIT",
+     "PAINTER"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "warm",
+      "say": "Here they come. All of them."
+     },
+     {
+      "who": "NARRATOR",
+      "tone": "soft",
+      "say": "You breathe in. Just to keep it.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 2.3,
+      "start": "The young man sits in the grass; from all sides Lily, Biscuit, the cream-covered painter and two children run at him with their arms wide.",
+      "end": "They are two steps from him, arms wide, and his face is turned up to them.",
+      "act": "They have heard who saved them, so they all run at him with arms wide while he sits in the grass, hands beside him.",
+      "camera": "from the front, near",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "LILY",
+       "BISCUIT",
+       "PAINTER"
+      ],
+      "crowd": "two children who run to him"
+     },
+     {
+      "seconds": 2.4,
+      "start": "Closer: the young man's round cheeks and shining wet eyes, the runners' arms held still at the edges of the picture.",
+      "end": "His cheeks fill more of the picture and his eyes shine brighter.",
+      "act": "To keep this moment he breathes in, so all the others hold still round him.",
+      "camera": "slow push",
+      "hero": false,
+      "figures": [
+       "YOU"
+      ],
+      "same": 14,
+      "take": "held",
+      "near": "his round cheeks and shining eyes"
+     }
+    ],
+    "sound": {
+     "room": "the river",
+     "inside_of": "",
+     "heart": [],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 0,
+     "hits": [
+      {
+       "what": "steps_run",
+       "shot": 1,
+       "at": 0.2
+      },
+      {
+       "what": "dog_bark",
+       "shot": 1,
+       "at": 1.0
+      },
+      {
+       "what": "breath_in",
+       "shot": 2,
+       "at": 0.1
+      },
+      {
+       "what": "stop",
+       "shot": 2,
+       "at": 0.6
+      }
+     ]
+    },
+    "question": "Will he keep the moment?",
+    "because": "BECAUSE Lily has told them what he did",
+    "carry": {
+     "kind": "figure",
+     "what": "young man"
+    }
+   },
+   {
+    "feeling": "happy",
+    "place": "BANK",
+    "figures": [
+     "LILY",
+     "YOU",
+     "BISCUIT",
+     "PAINTER"
+    ],
+    "lines": [
+     {
+      "who": "NARRATOR",
+      "tone": "soft",
+      "say": "So you let it go.",
+      "shot": 2
+     }
+    ],
+    "shots": [
+     {
+      "seconds": 1.5,
+      "start": "Closer: Lily's two open arms, one hand from the young man's face, both held still in the air.",
+      "end": "His head has leaned in between her arms and they stay open round him.",
+      "act": "He leans in to be hugged, but whoever stands still cannot hug him back, so the arms do not close.",
+      "camera": "slow push",
+      "hero": false,
+      "figures": [
+       "LILY",
+       "YOU"
+      ],
+      "same": 14,
+      "take": "picture",
+      "near": "Lily's open arms",
+      "by_code": "his head (cut-out) leans into her open arms; they do not close"
+     },
+     {
+      "seconds": 2.6,
+      "start": "Lily, Biscuit, the painter and the children, arms wide, one step from the young man who sits in the grass.",
+      "end": "All of them lie on him in one heap in the grass and only his thick ORANGE sock sticks out.",
+      "act": "He lets his breath go, so they crash onto him all at once and he is buried, arms and legs under them.",
+      "camera": "from the front, near",
+      "hero": false,
+      "figures": [
+       "YOU",
+       "LILY",
+       "BISCUIT",
+       "PAINTER"
+      ],
+      "same": 15,
+      "take": "on",
+      "crowd": "two children in the heap"
+     }
+    ],
+    "sound": {
+     "room": "the river",
+     "inside_of": "",
+     "heart": [
+      72,
+      50
+     ],
+     "event": "",
+     "breath": "",
+     "music": "bed",
+     "silence": 2,
+     "hits": [
+      {
+       "what": "breathe_out",
+       "shot": 2,
+       "at": 0.1,
+       "turn": true
+      },
+      {
+       "what": "go",
+       "shot": 2,
+       "at": 0.3
+      },
+      {
+       "what": "thud",
+       "shot": 2,
+       "at": 0.8
+      },
+      {
+       "what": "dog_bark",
+       "shot": 2,
+       "at": 1.4
+      }
+     ]
+    },
+    "question": "Was it worth a breath?",
+    "because": "BECAUSE a held world cannot hug him back",
+    "carry": {
+     "kind": "figure",
+     "what": "little sister"
+    }
+   }
+  ],
+  "first_frame": "HOLD YOUR BREATH / THE WORLD STOPS",
+  "thumb": {
+   "shot": 1,
+   "words": "",
+   "thing": "his blown-up red face with the puppy hanging in the air right above it, before the truck",
+   "crop": {
+    "x": 0.5,
+    "y": 0.345,
+    "w": 0.68
+   }
+  },
+  "other_sock": {
+   "shot": 10,
+   "where": "over the back of one bus seat in the second row"
+  }
+ }
+}

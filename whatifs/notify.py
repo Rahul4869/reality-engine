@@ -12,7 +12,7 @@ DEFAULTS = {}          # kind -> callable(row) run when the row expires unanswer
 
 def _ensure_handlers():
     """Every feature's answer/default handlers are known before an answer or a default runs (any entry point: email, dashboard, WhatsApp, tick)."""
-    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.factafter", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register"), ("whatifs.allin", "register")):
+    for mod, fn in (("whatifs.builds", "ensure_registered"), ("whatifs.org.appetite", "register"), ("whatifs.visual_lab", "register"), ("whatifs.wa", "register"), ("whatifs.caretaker", "register"), ("whatifs.bakeoff", "register"), ("whatifs.steward", "register"), ("whatifs.drift", "register"), ("whatifs.contract", "register"), ("whatifs.specials", "register"), ("whatifs.sheets", "register"), ("whatifs.breakout", "register"), ("whatifs.ladder", "register"), ("whatifs.replan", "register"), ("whatifs.org.memos", "register"), ("whatifs.org.execute", "register"), ("whatifs.org.floor", "register"), ("whatifs.org.look", "register"), ("whatifs.org.verdicts", "register"), ("whatifs.maker", "register"), ("whatifs.factafter", "register"), ("whatifs.org.strategy", "register"), ("whatifs.org.risk", "register"), ("whatifs.org.desk", "register"), ("whatifs.org.duties", "register"), ("whatifs.machine_time", "register"), ("whatifs.org.finance", "register"), ("whatifs.packaging", "register"), ("whatifs.voice_trial", "register"), ("whatifs.community", "register"), ("whatifs.push", "register"), ("whatifs.smallproof", "register"), ("whatifs.storycold", "register"), ("whatifs.turns", "register"), ("whatifs.allin", "register")):
         try: getattr(__import__(mod, fromlist=[fn]), fn)()
         except Exception as e: log(f"handlers from {mod} not loaded: {scrub(e)[:80]}", "WARN")
 
@@ -40,10 +40,16 @@ KINDS = {
              "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
+    **_kinds(CARD, "needs", "posting_rest"),  # row 26: three Shorts in a row that YouTube showed to almost nobody (storycold.rest)
+    **_kinds(CARD, "money", "month_card"),    # row 27: on the 1st, all that needs him in one card (finance.month_card)
+    **_kinds(CARD, "money", "judge_small"),   # row 25: the paid check of a judge whose new model missed a planted fault twice (smallproof)
+    **_kinds(CARD, "money", "money_cell"),    # 24 Dec 2026: a money cell of his Sheet holds no sum (governor.tell_unreadable)
+    **_kinds(CARD, "money", "push_end"),      # row 28 (24 Dec 2026): may the count of Shorts go on after the push's last day (push.ask_end)
     **_kinds(CARD, "money", "budget", "budget_all", "google_credit", "google_proof"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "needs", "repair_waiting", "api_audit_wait"),      # 23 Dec 2026 (the reader of pull request 63): a repair that waits for his Merge or did not come off, and Google's audit answer he writes in his Sheet - his, so a card and a mail
     **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
+    **_kinds(CARD, "needs", "post_film"),        # row B22 (24 Dec 2026): a finished film a person posts with the YouTube app (cell POST_BY_HAND_ON): it closes once YouTube shows the film
     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
              "text_model_switch", "text_model_back", "model_rerouted", "api_drift", "search_lost", "yt_quota", "clip_family_new"),      # V4c step 16 (R16.3): a class B platform change - leave it (default), 7 days
@@ -53,6 +59,8 @@ KINDS = {
     **_kinds(INFORM, "inputs", "desk", "desk_late", "idea", "drift", "readback", "dash_down"),      # JOB 19 (9): "dash_down" - the dashboard's store refuses every write, told once (dash._down); PART O O1: "readback" - what was understood of his words and what is done, with Not what I meant (optional, it leaves by itself)
     **_kinds(INFORM, "posted", "scheduled", "live", "audio_drop", "below_bar", "slot_skipped", "floor_kit", "hd_late", "look_run", "ledger_miss", "ab_ready", "comment_reply", "short_why"),      # JOB 4 (c): his optional one-taps (the A/B test kept ready; a ready reply), never waiting for him; RUL-U1d D: an upload whose ledger row was not written - told, nothing to tap (RUL-U1c C3)
     **_kinds(INFORM, "decided", "repair_back"),      # 23 Dec 2026: a repair that broke the tests was taken back by the pipeline itself (takeback.py): told, nothing to do
+    **_kinds(INFORM, "plan", "plan_turn"),    # row 29: the numbers turned the plan (turns.daily) - told once
+    **_kinds(CARD, "money", "half_year"),     # row 29: the first of July, one card, his tap (turns._half)
     **_kinds(INFORM, "plan", "channel_text"),      # X_SEO item 8: a channel description typed by hand is left as it is - told once
     **_kinds(INFORM, "plan", "scene_wait"),      # 22 Dec 2026: no Short is paid before he felt a ten-second scene (publicdoor.felt_lock) - told once
     **_kinds(INFORM, "plan", "judge_void"),      # T12 of job 26 (job 26 follow-up: its group was missing, so the kind was never registered): nothing is made or paid for while the film judge cannot pass a film - told once an outage
@@ -69,8 +77,7 @@ DASH_PRIVATE = ("script_preview", "special_ready", "special_review", "ladder", "
 INFORM_KEEP_H = 336          # an inform row of a kind outside STANDING_KINDS closes by itself after this many hours (its key holds the India date)
 CARD_FALLBACK = "nothing changes; it is reported in the morning message"      # the default of a card sent without one (the build refuses such a call: the card scan)
 _SEEN_VERBS = ("OK", "NOTED", "SEEN")
-WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
-ALARM_REGROUP_H = 24         # an open alarm fired again is pushed again only this many hours after the push he was given (S8's grouping window); a repeat is counted, never dropped
+WAITS = ("org_stuck", "duty", "budget_all", "google_credit", "wa_currency", "repair_waiting", "post_film")       # ruling 9 (a): google_credit is sent ONCE (GOOGLE_CREDIT_CARD_AT) - a clock would lose his claim tap and the USD 40 a month with it (item 811); REVIEW1 S11: the kept-Shorts card is out - it leaves with the stop's wait (shorts2._breaker); v12 B-OWNER, FINISHED BY FABLE (CA2-12; R1-99 (3)): cards with no clock - a thing still open waits on his list until he taps or it closes (its sender clears the older card)
 
 def klass(kind):
     """The kind's class: alarm, hold, card or inform. An unknown kind is a card under "Needs you" - never lost, never silent."""
@@ -84,7 +91,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "channel_text": "Channel text kept",
     "cold_start": "Shorts not shown yet",      # UPDATE 1 U5
     "kids_flag": "Marked made for kids", "policy": "Policy watch", "risk_lock": "Uploads locked", "risk_gone": "A video is gone",
-    "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "Production stopped", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
+    "uploads_private": "Uploads kept private", "money_stop": "Monthly budget reached", "pipeline_stop": "A part stands still", "org_watchdog": "The watchdog stopped", "input_unread": "A message was not read",
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
@@ -98,10 +105,12 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
+    "push_end": "Keep this pace of Shorts", "judge_small": "The film check needs you", "money_cell": "A sum cannot be read", "month_card": "What this month needs", "posting_rest": "Posting rests for now", "plan_turn": "The plan turns", "half_year": "Half a year: your word",
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
     "wa_currency": "WhatsApp not in rupees",
+    "post_film": "Post this film",
 }
 
 def title_of(ref, start=False):
@@ -119,6 +128,32 @@ def name(kind):
     """The kind's plain name, as a list row and the dashboard show it (within 24 characters, WhatsApp's limit): `NAMES`; a kind outside it keeps its own
     word with spaces ("pick_ack" -> "Pick ack")."""
     return NAMES.get(kind) or str(kind or "message").replace("_", " ").strip().capitalize()[:24]
+
+ASKS_NOTHING = r"(?!.*(?:Nothing for you to do|did not answer when it was asked))"
+SHORTS_GO_ON, OUT_GO_ON, MADE_GO_ON = "the Shorts have their own job, which goes on", "finished films still go out, and it is asked again at every run", "films are still made; once two of them wait, the next is made when one is up"
+STAND = (      # ONE MATTER, ONE CARD (24 Dec 2026): (the start of a stop's key, and what its words must hold; its name, 24 letters at most; what goes on meanwhile; does it need his hand; does it mostly heal within a day)
+    (r"^pipeline_stop\|films_wait\|", "Production stopped", "", False, False),      # the only one that says so: no new film is made and none goes up
+    (r"^pipeline_stop\|silence" + ASKS_NOTHING, "Nothing has gone out", "", True, False), (r"^pipeline_stop\|silence", "Nothing has gone out", "", False, False),
+    (r"^pipeline_stop\|github\|" + ASKS_NOTHING, "A job was not started", OUT_GO_ON, True, False), (r"^pipeline_stop\|github\|", "GitHub does not answer", OUT_GO_ON, False, True),
+    (r"^pipeline_stop\|clock_silent", "The outside clock stands", "GitHub's own clock goes on", True, True),
+    (r"^pipeline_stop\|channel_mute", "YouTube gives no answer", MADE_GO_ON, False, True), (r"^pipeline_stop\|(?:channel_|wrong_channel)", "Films wait to go up", MADE_GO_ON, True, False),
+    (r"^pipeline_stop\|yt_signin", "YouTube sign-in ended", MADE_GO_ON, True, False),
+    (r"^pipeline_stop\|preflight\|", "A health check failed", SHORTS_GO_ON, True, False), (r"^pipeline_stop\|start\|", "Long videos wait", SHORTS_GO_ON, False, False),
+    (r"^pipeline_stop\|fails", "Three tries failed", SHORTS_GO_ON, False, False), (r"^pipeline_stop\|stall\|", "No new long video", SHORTS_GO_ON, False, False),
+    (r"^pipeline_stop\|machine_base\|", "Machine time runs out", "everything goes on until then", True, False), (r"^pipeline_stop\|machine\|", "Held for machine time", "finished films still go out", False, False),
+    (r"^pipeline_stop\|same_check\|(?!.*(?:Nothing for you to do|The pipeline is repairing it))", "Same stop three times", "the next ones are still tried", True, False), (r"^pipeline_stop\|same_check\|", "Same stop three times", "the next ones are still tried", False, False),
+    (r"^pipeline_stop\|main\|", "The code was changed", "", True, False), (r"^pipeline_stop\|default\|", "A choice was not applied", "it is tried again at the next run", False, False),
+    (r"^(?:norow|upbad|upunknown)\|", "One upload needs a look", "the other films go on", True, False),
+    (r"^org_watchdog\|", "The watchdog stopped", "it is looked at again at every run", False, True))
+
+def stand(row):
+    """The line of STAND this stop has, None = it has none (then `name` names it)."""
+    if row.get("kind") not in ("pipeline_stop", "org_watchdog"): return None
+    said = f"{row.get('dedupe_key') or ''} {row.get('text') or ''}"; return next((s for s in STAND if re.search(s[0], said, re.S)), None)
+
+def headline(row):
+    """What a list, a push, a mail and the dashboard call THIS row: a stop by its own matter, any other row by its kind."""
+    s = stand(row); return s[1] if s else name(row.get("kind"))
 
 def group_rows(g, now=None, limit=20):
     """The rows a group shows on both screens, newest first: "needs" = `needs()`; every other group = its open rows, and "decided" also every row
@@ -159,9 +194,9 @@ def asks(row):
 ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "stopped", "own"
 REASONS = {
     **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
-                            "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low",
-                            "repair_waiting", "api_audit_wait", "wa_currency", "channel_text", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
-    **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "org_lever", "budget_pct")},
+                            "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low", "month_card", "posting_rest",
+                            "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "channel_text", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
+    **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
                            "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
     **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down")},
@@ -183,7 +218,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
     "style_pick": "whatifs.sheets:auto_lock", "sheets_review": "whatifs.sheets:auto_lock", "sheets_locked": "whatifs.sheets:auto_lock", "title_pick": "whatifs.packaging:rotate_tick", "short_title": "whatifs.packaging:short_titles",
     "voice_pick": "whatifs.manage:tick", "voice_trial": "whatifs.eleven:picked", "script_preview": "whatifs.preprod:run", "maker_line": "whatifs.maker:attach", "owner_verdict": "whatifs.org.verdicts:sync",
     "scheduled": "whatifs.manage:release", "live": "whatifs.manage:release", "audio_drop": "whatifs.manage:release", "below_bar": "whatifs.premise:below_bar_mail", "slot_skipped": "whatifs.manage:_produce_slot", "hd_late": "whatifs.hdgate:long_tick",
-    "decided_post": "whatifs.contract:approve_by_silence", "special_held": "whatifs.shorts2:_file_hold", "short_shape": "whatifs.publish:short_readback", "short_part": "whatifs.release:_tell_parts", "cold_start": "whatifs.coldstart:mode", "look_run": "whatifs.org.look:run",
+    "plan_turn": "whatifs.turns:daily", "decided_post": "whatifs.contract:approve_by_silence", "special_held": "whatifs.shorts2:_file_hold", "short_shape": "whatifs.publish:short_readback", "short_part": "whatifs.release:_tell_parts", "cold_start": "whatifs.coldstart:mode", "look_run": "whatifs.org.look:run",
     "floor_kit": "whatifs.org.floor:session", "ab_ready": "whatifs.packaging:rotate_tick", "comment_reply": "whatifs.community:process_comments", "short_why": "whatifs.touches:weigh_picks", "week_pick": "whatifs.touches:picks",
     "ledger_miss": "whatifs.publicdoor:record_adopted", "similar_script": "whatifs.similarity:check", "slop": "whatifs.slop:record", "preview_none": "whatifs.preview:run",
     # the changes of the code, the organisation and what he wrote
@@ -206,6 +241,7 @@ ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked fo
     "api_drift": ((r"\|(label|paid)\||^(label|paid)\|", ONLY_HE, "In YouTube Studio open"), (r"drift\|move\|", ONLY_HE, "Build the move")),
     "build_ready": ((r"^(?!.*It merges by itself 24 h)", ONLY_HE, "It merges by itself 24 h after every check is green"),),      # his only where the change may not go in by itself
     "build_wait": ((r"BUDGETSET ", HIS_MONEY, "BUDGETSET "),),
+    "linkpack": ((r"linkpack\|hit\|", ONLY_HE, "linkpack|hit|"),),                                                     # GAP_B 15 (24 Dec 2026): a hit's own card is worth his minute; the weekly list stays optional
     "org_stuck": ((r"Your instruction has not been carried out", ONLY_HE, "Your instruction has not been carried out in time"),),
     "special_ready": ((r"SPECIAL (GOOD|REMAKE short)", OWN, "SPECIAL GOOD "),),                                      # a Short the proven gate passed: Good and Don't publish are his optional taps
 }
@@ -213,6 +249,7 @@ ROW_REASONS = {      # CARDS 2: a kind sent for two matters - (what is looked fo
 def reason(row):
     """CARDS 2: why this row may ask him - its kind's reason, or the row's own where one kind is sent for two matters; "" = a kind nobody described."""
     k = row.get("kind"); said = " | ".join(str(row.get(c) or "") for c in ("dedupe_key", "text", "buttons"))
+    if k == "pipeline_stop" and (stand(row) or [0] * 5)[3]: return ONLY_HE      # 24 Dec 2026: a stop that ends only by his hand is a card that waits for him, on every screen
     return next((why for rx, why, _w in ROW_REASONS.get(k, ()) if re.search(rx, said, re.I | re.S)), REASONS.get(k, ""))
 
 def own(row):
@@ -294,15 +331,31 @@ def may_ask(row):
 def asks_him(row, now=None):
     """CARDS 1 (his word of 22 Dec 2026: "the important ones only"): THE one rule of every screen - the dashboard, WhatsApp's list, the 18:00 list with
     its mail and the morning message: an open row, not settled and not past its deadline, that `may_ask`."""
-    return row.get("status") in ("OPEN", "QUEUED") and not stale(row, now) and not tap_gone(row, now) and may_ask(row)
+    return row.get("status") in ("OPEN", "QUEUED") and not stale(row, now) and not tap_gone(row, now) and not hushed(row) and may_ask(row)
 
 def waiting(now=None):
     """CARDS 1: THE list every screen shows as "Needs you" and counts: the rows of `needs`, and a balance that is empty or low (`dash.low_rows`) - then
     without that provider's own "a balance ran out" row, which says the same."""
     if not cards_on(): return needs()
     from whatifs import dash as D
-    low = D.low_rows(); said = {r["dedupe_key"] for r in low}
-    return joined([r for r in needs() if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
+    rows, low = needs(), D.low_rows(); end = any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in rows)      # the card of the free credit's end asks for the same money, and says how much and why
+    low = [r for r in low if not (end and r["dedupe_key"] == "bal:claude")]; said = {r["dedupe_key"] for r in low}
+    return joined([r for r in rows if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
+
+def first_card(now=None):
+    """24 Dec 2026: the name of the card he should read first while one waits for HIM, "" = none does: an alarm that needs his hand, then "Needs you" in its own order. What every brief's subject and the dashboard's first line go by."""
+    from whatifs import plain as PL
+    rows = {r.get("id"): r for r in [r for r in open_rows() if klass(r.get("kind")) == ALARM and reason(r) != STOPPED and not stale(r) and not hushed(r)] + [x for r in waiting(now) for x in r.get("rows") or [r]]}
+    said = [(klass(r.get("kind")) != ALARM, (w := PL.words(r))["rank"], str(r.get("expires_at") or "9999"), w["title"]) for r in rows.values()]
+    return min(said)[3] if said else ""
+
+def mail_subject(what, now=None):
+    """The subject of a mail that tells him of everything (the morning's, the week's, the digest): never "No action needed" while a card waits for him - it names that card first."""
+    try: first = first_card(now)
+    except Exception as e: first = ""; log(f"the first card was not read for the {what}: {scrub(e)[:120]}", "WARN")
+    return f"{NEEDS_YOU}{subject(first, 60)} - {what}" if first else f"Reality Engine{':' if 'digest' in what else ''} {what}"
+
+NEEDS_YOU = "Needs you: "      # how such a subject begins; publish.mail_state reads it
 
 JOINED, TOGETHER = "joined", "films_and_money"      # CARDS 7: the id and the kind ("Films and money") of the one row a busy week's decisions stand in
 ALONE = ("budget_all",)      # his Rs 20,000 tap is never joined
@@ -320,7 +373,7 @@ def joined(rows, now=None):
     both.sort(key=lambda r: str(r.get("expires_at") or "9999")); first = next((r for r in both if r.get("expires_at") and not overdue(r)), {})
     text = f"{len(both)} decisions about your films and your money, together: " + " ".join(f"({i + 1}) {subject(r.get('text'), 90)}" for i, r in enumerate(both))
     return [r for r in rows if r not in both] + [{"id": JOINED, "created": max(str(r.get("created") or "") for r in both), "tier": "week", "kind": TOGETHER, "episode_id": "", "text": text[:1500], "buttons": "[]", "status": "OPEN",
-                                                  "default_action": "each one does what it says itself", "expires_at": first.get("expires_at") or "", "dedupe_key": JOINED, "rows": both}]
+                                                  "default_action": "each one does what it says itself", "expires_at": deadline(first), "dedupe_key": JOINED, "rows": both}]
 
 def needs(rows=None):
     """THE one definition of "Needs you" (CARDS 1: `asks_him`, on every screen). With CARDS_RULE_ON FALSE, as before: open HOLD rows, open CARD rows that ask him (`asks`), and open rows of a kind the register does not know.
@@ -347,7 +400,21 @@ def aged(row, now=None):
     (0 = off): it closes as LAPSED with nothing done - the decision stays in force, the stuck
     item stays with its department (a later reminder is a new, current card)."""
     d = S("CARD_OLD_DAYS", float); c = parse_iso(row.get("created"))
-    return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d))
+    return bool(d > 0 and row.get("kind") in AGE_KINDS and not str(row.get("expires_at") or "").strip() and c and (now or now_utc()) - c > dt.timedelta(days=d)) or unanswered(row, now) and row.get("kind") not in HIS_ONLY
+
+HIS_ONLY = ("budget_all", "google_credit", "duty", "ypp_tier")      # row 6a: never decided by silence (a money ceiling, his credit, a dated duty such as a key, the Partner Programme's door): the same card comes again, fresh
+
+def unanswered(row, now=None):
+    """Row 6a (help desk 4's rule of 24 Dec 2026): a question - a held film's card too - that he has not answered for CARD_ASK_DAYS days (0 = off). It closes by its own default (`aged`, `lapse`), one of HIS_ONLY comes again (`_afresh`). A card whose own time ended
+    is closed by that clock, in its own words, as before."""
+    d = S("CARD_ASK_DAYS", float); c = parse_iso(row.get("created")); k = row.get("kind"); t = parse_iso(row.get("expires_at"))
+    return bool(d > 0 and c and not (t and (now or now_utc()) >= t) and klass(k) in (HOLD, CARD) and k not in (*AGE_KINDS, *PROTECTIVE) and (now or now_utc()) - c > dt.timedelta(days=d))
+
+def _afresh(row, now):
+    """Row 6a: the one card of HIS_ONLY again, on its own row (its old buttons still work): new day, said again as the first time."""
+    put = {"created": iso(now), "status": "OPEN", "delivered_at": ""}; store().update("Owner_Actions", "id", row["id"], put)
+    log(f"{row['id']} ({row.get('kind')}): not answered for {S('CARD_ASK_DAYS', float):g} days and only he can decide it: the same card comes again")
+    if row.get("tier") == "now": _deliver_now(dict(row, **put))
 
 def when(s):
     """MEND3 M6/M7: a time on record as a UTC datetime, or None - "...Z" with or without fractions, "+00:00" or no zone (UTC, as the Sheet keeps it)."""
@@ -420,7 +487,8 @@ def renew(row, now=None):
 def lapse_words(row, now=None):
     """DASH1: the answer a LAPSED row keeps - what happened, in his words."""
     if not aged(row, now) and (stale(row, now) or not too_old(row, now)): return LAPSE_WORDS      # MEND3 M5: a card lapsed by its age alone (M1) is told so
-    d = S("CARD_OLD_DAYS", float)
+    if unanswered(row, now) and row.get("default_action") and row.get("kind") not in DEFAULTS: return f"closed after {S('CARD_ASK_DAYS', float):g} days: {row['default_action']}"
+    d = S("CARD_ASK_DAYS" if unanswered(row, now) else "CARD_OLD_DAYS", float)
     if row.get("kind") == "strategy": return f"closed after {d:g} days: the decision stays in force"
     return f"closed after {d:g} days with nothing done"
 
@@ -462,11 +530,13 @@ def lapse(rows, now=None, tell=True):
     """DASH1 L: close `rows` as LAPSED - their default handler does NOT run (nothing posted, merged or changed) and nothing is deleted: the row keeps its
     kind, text and episode, the made video and the branch stay where they are. `tell`: ONE closed row "Old items closed" (both screens show it 48 hours as
     a row closed by itself, the digest lists it once, then it leaves) - never a flood. Never raises; returns how many were closed."""
-    now = now or now_utc(); n = 0
+    now = now or now_utc(); n = asked = 0
     for r in rows:
-        try: store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": lapse_words(r, now)[:120], "channel": "lapse"}); n += 1
+        try:
+            store().update("Owner_Actions", "id", r["id"], {"status": LAPSED, "answered_at": iso(now), "answer": lapse_words(r, now)[:120], "channel": "lapse"}); n += 1
+            if unanswered(r, now): asked += 1; log(f"{r['id']} ({r.get('kind')}): no answer, {lapse_words(r, now)}")
         except Exception as e: log(f"the stale row {r.get('id')} was not closed: {scrub(e)[:120]}", "WARN")
-    if n: log(f"{n} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
+    if n > asked: log(f"{n - asked} owner row(s) whose time ended more than {S('CARD_LAPSE_H', float):g} hours ago closed as {LAPSED}: no default ran")
     if n and tell:
         from whatifs.manage import paused
         late = any(not aged(r, now) and stale(r, now) for r in rows)    # DASH1 B2: a row closed by age alone was not "from before the pause" (MEND3: nor one of M1)
@@ -527,6 +597,26 @@ def his_time(t, day=True):
     x = (x if x.tzinfo else x.replace(tzinfo=dt.timezone.utc)).astimezone(IST)
     clock = f"{x.hour % 12 or 12}:{x:%M} {'am' if x.hour < 12 else 'pm'}"
     return f"{x:%a} {x.day} {x:%b}, {clock}" if day else clock
+
+# NO HOUR WHILE PAUSED (24 Dec 2026): in a pause nothing goes public, so an hour at which a film would is untrue on every screen. YouTube's own schedule (a film "goes public by itself at ...") asks no pause: its hour stays
+GOES_OUT = ("special_ready", "creative_review", "floor_eye", "prepublic")      # the cards whose silence lets a film go public
+_OUT_AT = re.compile(r"\b([Gg]oes (?:public|live))(?:(?: at| on)(?: its slot,| the next free slot,)?)? [A-Z][a-z]{2} \d{1,2} [A-Z][a-z]{2}, \d{1,2}:\d\d [ap]m(?: \(India time\))?")
+
+def no_hour(text):
+    """`text` as it is true in a pause: "goes public <hour>" is "goes public after your Resume". Not paused: as it is."""
+    from whatifs.manage import paused
+    return _OUT_AT.sub(r"\1 after your Resume", str(text)) if paused() else str(text)
+
+def deadline(row):
+    """The moment a screen names beside what his silence does - none in a pause for a film's card. The row's own clock runs on: his Resume finds it as before."""
+    from whatifs.manage import paused
+    return "" if row.get("kind") in GOES_OUT and paused() else row.get("expires_at") or ""
+
+def pause_words():
+    """Each tick of a pause: the open cards from before it lose the hour they name."""
+    for r in open_rows():
+        t = no_hour(r.get("text") or "")
+        if t != str(r.get("text") or ""): store().update("Owner_Actions", "id", r["id"], {"text": t})
 
 def link(verb, aid):
     """The one-tap link of an owner action (v12 V4: public - the brief's Undo links use it)."""
@@ -592,7 +682,7 @@ def send(kind, text, buttons=(), episode=None, tier="week", default=None, expire
         log(f"for the desk, not sent to the owner ({kind}): {scrub(str(text))[:300]}", "WARN"); return ""
     if _on() and klass(kind) == ALARM: return _alarm(kind, text, buttons, episode, default, expires_h, dedupe_key, mailed=mailed)
     if _on(): buttons, default, expires_h, dedupe_key = _shape(kind, episode, buttons, default, expires_h, dedupe_key)
-    st = store(); key = dedupe_key or f"{kind}|{episode or ''}"
+    st = store(); key = dedupe_key or f"{kind}|{episode or ''}"; text = no_hour(text)
     if _on() and kind == "ypp_tier":                              # v12 B-OWNER (R7's round 2): the tier is told ONCE - any row with its key, open or closed, stands
         for r in st.rows("Owner_Actions"):
             if r.get("dedupe_key") == key: return r["id"]
@@ -716,6 +806,8 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
     alarm's own "URGENT" mail is still tried); with screens=False a raise returns False. With the switch off the call is today's, raising as today."""
     from whatifs import publish as PUB                     # looked up on the module at call time: the older tests replace PUB.email
     if not _on(): return PUB.email(subject, html, kind=level)
+    was = _incident(kind, dedupe_key, now_utc()) if kind in STANDS and screens else None
+    if was and not hushed(was) and not _owed(was, now_utc()): return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, default=default, expires_h=expires_h, dedupe_key=dedupe_key, mailed=True)      # the same stop: counted, mailed only when it is said again
     if own({"kind": kind, "text": text or html, "buttons": json.dumps([list(b) for b in buttons]), "dedupe_key": dedupe_key}):      # CARDS 4: no mail of its own; its row is on the dashboard
         return send(kind, text or _screen_text(subject, html, buttons), buttons, episode, tier="week", default=default, expires_h=expires_h, dedupe_key=dedupe_key) if screens else False
     said = _said_row(kind, dedupe_key, episode) if matter(dedupe_key) != str(dedupe_key or "") else None; t0 = when((said or {}).get("created"))      # CARDS 5: a mail that is sent by the day (the top-up reminder)
@@ -732,44 +824,79 @@ def mail(kind, subject, html, level="essential", screens=True, buttons=(), episo
 # ------------------------------------------------------------------ v12 B-OWNER (PART 3, item 180): ALARMS CAN NEVER BE MUTED
 def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, now=None):
     """An alarm is an INCIDENT (the switch TWO_SCREENS_ON). An OPEN incident with this key: the firing is COUNTED on it (count, last_at, last_text) and
-    pushed again only ALARM_REGROUP_H hours after the push he was given, the count in its first words - never a second alarm, never dropped. No open
+    pushed again only when `_owed` says so (after three days, then once a week), the count in its first words - never a second alarm, never dropped. No open
     incident: a row of tier "now", urgent, count 1 (a "Seen" button when the caller gave none), then AT ONCE, each in its own try: the mail (unless
-    `mailed`), the WhatsApp push, the dashboard's snapshot. It reads NO quiet hours, NO daily cap, NO WhatsApp money cap, NO lever, NO Palace item
+    `mailed`), the WhatsApp push, the dashboard's snapshot. WHAT MOSTLY HEALS BY ITSELF WITHIN A DAY (STAND) is a row of tier "week" first: the dashboard only; `alarm_retry` says it when it still stands after a day. It reads NO quiet hours, NO daily cap, NO WhatsApp money cap, NO lever, NO Palace item
     and calls no model. `delivered_at` is stamped by the first push that returned a message id; where WhatsApp is not set up (outside fake mode)
     nothing is retried and it is stamped when the mail went (R17 ADDS (F)). Returns the incident's id."""
     from whatifs import wa as WA
-    now = now or now_utc(); st = store(); key = key or f"{kind}|{episode or ''}"
-    for r in open_rows():
-        if r.get("dedupe_key") != key: continue
-        n = int(r.get("count") or 1) + 1
-        try: st.update("Owner_Actions", "id", r["id"], {"count": n, "last_at": iso(now), "last_text": str(text)[:300]})      # a repeat is counted, never dropped
+    now = now or now_utc(); st = store(); key = key or f"{kind}|{episode or ''}"; s = stand({"kind": kind, "dedupe_key": key, "text": text}) or ("", "", "", False, False)
+    r = _incident(kind, key, now)
+    if r:
+        n = int(r.get("count") or 1) + 1; put = {"count": n, "last_at": iso(now), "last_text": str(text)[:300]}
+        if hushed(r) and not s[4]:                                    # it was silent, now it refuses: said at once
+            r = dict(r, **put, text=str(text)[:1500]); _first_word(r, now); return r["id"]
+        owed = not hushed(r) and _owed(r, now)
+        if owed and r.get("status") == "ANSWERED": put.update(status="OPEN", answered_at="", answer="", channel="")      # he has seen it and it still lasts: the reminder, on the same card
+        try: st.update("Owner_Actions", "id", r["id"], put)      # a repeat is counted, never dropped
         except Exception as e: log(f"the {kind} alarm's count was not written - it is still told: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA3-15, R1-105): a Sheet error never stops an alarm
-        t = parse_iso(r.get("delivered_at"))
-        if t and (now - t).total_seconds() >= ALARM_REGROUP_H * 3600:
+        if owed:
             since = (parse_iso(r.get("created")) or now).astimezone(IST)
             _tell(r, now, f"x{n} since {his_time(since)}: {str(text)[:1400]}")      # TOOLS PART B W7: his India clock words
         return r["id"]
     aid = _new_id(); exp = (now + dt.timedelta(hours=float(expires_h))).strftime("%Y-%m-%dT%H:%M:%SZ") if expires_h else ""
     btns = list(buttons or ()) or [("Seen", "SEEN")]
-    row = {"id": aid, "created": iso(now), "tier": "now", "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
-           "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in btns]), "default_action": default or "", "expires_at": exp,
+    row = {"id": aid, "created": iso(now), "tier": "week" if s[4] else "now", "kind": str(kind)[:40], "episode_id": episode or "", "text": str(text)[:1500],
+           "buttons": json.dumps([[str(l)[:30], str(v)[:120]] for l, v in btns]), "default_action": default or s[2], "expires_at": exp,
            "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "delivered_at": "", "dedupe_key": key, "urgent": "TRUE",
            "count": 1, "last_at": iso(now), "last_text": str(text)[:300]}
     try: st.append("Owner_Actions", [row])
     except Exception as e: log(f"the {kind} alarm's row was not written - its mail and push still go: {scrub(e)[:120]}", "WARN")      # FINISHED BY FABLE (CA3-15, R1-105): a Sheet error never stops the mail or the push
-    went = bool(mailed)
+    if not s[4]: _first_word(row, now, mailed)
+    try:
+        from whatifs import dash as DS; DS.publish()                   # the dashboard's snapshot now, not at the tick's end
+    except Exception as e: log(f"the alarm's dashboard snapshot failed: {scrub(e)[:120]}", "WARN")
+    return aid
+
+
+ALARM_REGROUP_H, ALARM_WEEK_H = 72, 168      # an alarm that lasts is said again once after so many hours, then once in so many (24 Dec 2026; it was every 24 hours: one stop came 10 to 23 times)
+HEAL_H = 24                 # what mostly heals by itself is said only when it still stands after so many hours
+STANDS = ("pipeline_stop", "org_watchdog")      # the alarms about a stop: his Seen on one holds for as long as the stop lasts
+
+def hushed(row):
+    """An open alarm that is not said yet: the dashboard shows it, no push, no mail and no brief does (STAND; tier "week" until it is said)."""
+    return row.get("tier") == "week" and not row.get("delivered_at") and bool((stand(row) or [0] * 5)[4])
+
+def _owed(row, at):
+    """Is a reminder of this alarm due at `at`? ALARM_REGROUP_H, then ALARM_WEEK_H, counted from the push he was given (two hours of play: a daily job never starts at the same second)."""
+    given, born = parse_iso(row.get("delivered_at")), parse_iso(row.get("created")); first = dt.timedelta(hours=ALARM_REGROUP_H)
+    if not given or not at: return False
+    return at - given >= (dt.timedelta(hours=ALARM_WEEK_H) if born and given - born >= first - dt.timedelta(hours=2) else first) - dt.timedelta(hours=2)
+
+def _incident(kind, key, now):
+    """The row this firing belongs to: the open one of its key; of a stop (STANDS) also the one he closed with Seen while it goes on being seen (fired in the last two days: every detector looks at least daily)."""
+    rows = [r for r in store().rows("Owner_Actions") if r.get("dedupe_key") == key]
+    r = next((r for r in rows if r.get("status") in ("OPEN", "QUEUED")), None)
+    if r or not rows or kind not in STANDS: return r
+    last = parse_iso(rows[-1].get("last_at")); return rows[-1] if rows[-1].get("answer") == "SEEN" and last and now - last <= dt.timedelta(days=2) else None
+
+def _first_word(row, now, mailed=False):
+    """The first time he hears of an alarm, each road in its own try: the mail (unless `mailed`), the WhatsApp push. A row that was only on the dashboard until now becomes one of tier "now"."""
+    from whatifs import wa as WA
+    st = store(); aid = row["id"]; went = bool(mailed)
+    if row.get("tier") != "now":
+        row = dict(row, tier="now"); st.update("Owner_Actions", "id", aid, {k: row.get(k) for k in ("tier", "text", "count", "last_at", "last_text")})
     if not mailed:                                                     # R17 (5 c): an alarm that came through notify.mail is mailed once
         try:
             from whatifs import publish as PUB
             head = subject(row["text"])                                # finish-7dec 12: a whole sentence or whole words, never a cut inside one
             went = bool(PUB.email(head if head.upper().startswith("URGENT") else "URGENT: " + head, _email_body(row)))      # never "URGENT: URGENT: ..."
         except Exception as e: log(f"the alarm's e-mail failed: {scrub(e)[:120]}", "WARN")
+    if not went and not FAKE:                                          # C1: no mail carried it - unheard() asks whether WhatsApp did
+        try: st.update("Owner_Actions", "id", aid, {"channel": NO_MAIL})
+        except Exception as e: log(f"that no mail went was not written: {scrub(e)[:120]}", "WARN")
     if WA.configured() or FAKE: _tell(row, now)
     elif went: st.update("Owner_Actions", "id", aid, {"delivered_at": iso(now)})      # R17 ADDS (F): WhatsApp is not set up - the mail went, the dashboard shows it
-    try:
-        from whatifs import dash as DS; DS.publish()                   # the dashboard's snapshot now, not at the tick's end
-    except Exception as e: log(f"the alarm's dashboard snapshot failed: {scrub(e)[:120]}", "WARN")
-    return aid
 
 
 def _tell(row, now=None, text=None):
@@ -794,23 +921,38 @@ def _tell_together(rows, now):
     return len(rows)
 
 
+ALARM_REFUSED, ALARM_REST_H = 3, 6      # after so many alarms Meta refused inside 24 hours, one try in so many hours (24 Dec 2026: an account it had blocked was asked again at every tick, for days)
+
+def wa_rests(out, now):
+    """How many alarms Meta refused in the last 24 hours with none that went since, while the pause after them lasts; 0 = an alarm may be sent."""
+    no = []
+    for x in out:
+        if x.get("kind") != "alarm": continue
+        if x.get("wamid"): no = []
+        elif str(x.get("status")) in ("refused_send", "refused_template"): no.append(parse_iso(x.get("ts")))
+    no = [t for t in no if t and dt.timedelta(0) <= now - t < dt.timedelta(days=1)]
+    return len(no) if len(no) >= ALARM_REFUSED and now - max(no) < dt.timedelta(hours=ALARM_REST_H) else 0
+
 def alarm_retry(now=None):
-    """R17 (5 a): AN ALARM WHATSAPP DID NOT TAKE IS SENT AGAIN. An alarm is TOLD when its LAST WA_Outbox row with a message id is not marked "failed" by Meta and no 24-hour repeat is owed (CA3-16); every
-    open alarm not yet told is pushed again at every tick - no cap, no quiet hours. Where WhatsApp is not set up there is nothing to retry (R17 ADDS (F)).
+    """R17 (5 a): AN ALARM WHATSAPP DID NOT TAKE IS SENT AGAIN. An alarm is TOLD when its LAST WA_Outbox row with a message id is not marked "failed" by Meta and no reminder is owed (CA3-16, `_owed`); every
+    open alarm not yet told is pushed again at every tick - no cap, no quiet hours; after ALARM_REFUSED refusals of Meta once in ALARM_REST_H hours (wa_rests). Where WhatsApp is not set up there is nothing to retry (R17 ADDS (F)).
     The switch TWO_SCREENS_ON FALSE: nothing (the older path). DESK Q1 (22 Dec 2026; his items 570, 638): an alarm whose matter is settled is not said
     again (settle.settled), and several owed in one tick go as ONE message. Returns how many were told now."""
     if not _on(): return 0
     from whatifs import settle as SETTLE, wa as WA
-    if not (WA.configured() or FAKE): return 0
     now = now or now_utc(); last, recent, due = {}, {}, []
-    for x in store().rows("WA_Outbox"):                                # FINISHED BY FABLE (CA3-16, R1-109): TOLD = the LAST message id Meta has not marked "failed" (the status webhook, wa.py 337)
+    for r in open_rows():                                              # 24 Dec 2026: what mostly heals by itself and still stands after a day is said now
+        if hushed(r) and now - (parse_iso(r.get("created")) or now) >= dt.timedelta(hours=HEAL_H) and not SETTLE.settled(r): _first_word(dict(r, text=r.get("last_text") or r.get("text")), now)
+    if not (WA.configured() or FAKE): return 0
+    out = store().rows("WA_Outbox")
+    if (no := wa_rests(out, now)): log(f"WhatsApp refused the last {no} alarms: the next try comes {ALARM_REST_H} hours after the last one; the e-mail and the dashboard carry them", "WARN"); return 0
+    for x in out:                                                      # FINISHED BY FABLE (CA3-16, R1-109): TOLD = the LAST message id Meta has not marked "failed" (the status webhook, wa.py 337)
         if not x.get("wamid"): continue
         last[x.get("action_id")] = x; t = parse_iso(x.get("ts"))
         if t and (now - t).total_seconds() < 86400: recent[x.get("action_id")] = recent.get(x.get("action_id"), 0) + 1      # R1-116: its pushes that went (each a Cost_Log row) in 24 h
     for r in open_rows():
-        if klass(r.get("kind")) != ALARM: continue
-        given, fired = parse_iso(r.get("delivered_at")), parse_iso(r.get("last_at"))
-        owed = bool(given and fired and (fired - given).total_seconds() >= ALARM_REGROUP_H * 3600)      # a 24-h repeat whose push returned '' (`_alarm`): fired a day after the push he was given, none taken since
+        if klass(r.get("kind")) != ALARM or hushed(r): continue
+        owed = _owed(r, parse_iso(r.get("last_at")))      # a reminder whose push returned '' (`_alarm`): it fired when one was due, and none was taken since
         if r.get("id") in last and last[r["id"]].get("status") != "failed" and not owed: continue
         if recent.get(r.get("id"), 0) >= 3: continue                   # R1-116: three pushes in 24 h - it waits; the e-mail and the dashboard carry it
         if SETTLE.settled(r): continue                                 # DESK Q1: its matter is gone - SETTLE.run closes it later in this tick
@@ -918,13 +1060,13 @@ def phone(row, tail=None):
     btn = labels(row); lines, cut = phone_lines(words, PHONE_LINES - (1 if tail else 0), buttons=btn)
     if btn == ["Seen"] and lines and not says_button(words, btn): lines[-1] += " Seen closes this message."      # TOOLS PART B W2: an alarm's one button, said
     if cut and lines and row.get("kind") not in DASH_PRIVATE: lines[-1] += " (whole text: your dashboard)"
-    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or name(row.get('kind'))}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
+    return "\n".join([f"*{PHONE_HEADS.get(row.get('kind')) or headline(row)}*"] + lines + ([f"Watch: {film}"] if film else []) + ([tail] if tail else []))
 
 def _email_body(row):
     btns = json.loads(row.get("buttons") or "[]")
     links = " ".join(f"<a href='{link(v, row['id'])}'>{l}</a>" for l, v in btns if link(v, row["id"]))      # dashboard redesign: the mail template makes the first answer its one button
     d = str(row.get("default_action") or ""); said = next((l for l, v in btns if v == d), "")      # the default in his words: the answer it stands for
-    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (by {his_time(row['expires_at'])})" if row.get("expires_at") else "") + ".</i></p>") if d else ""
+    dflt = ("<p><i>If you do nothing: " +(f"&ldquo;{said}&rdquo; is chosen for you" if said else d) + (f" (by {his_time(deadline(row))})" if deadline(row) else "") + ".</i></p>") if d else ""
     words = row["text"]
     if row.get("kind") in OUTSIDE_WORDS and not (phone_on() and row.get("kind") not in DASH_PRIVATE):
         from html import escape                                   # K8 (MEND list, review 12): a viewer's words are text, never mark-up, on this path too
@@ -1022,6 +1164,10 @@ def expire_defaults(now=None):
     now = now or now_utc(); st = store(); n = 0; old = []
     for r in st.rows("Owner_Actions"):
         if r.get("status") not in ("OPEN", "QUEUED"): continue
+        if r.get("kind") in HIS_ONLY and unanswered(r, now):         # row 6a
+            try: _afresh(r, now)
+            except Exception as e: log(f"the card {r.get('id')} was not sent again: {scrub(e)[:120]}", "WARN")
+            continue
         if aged(r, now): old.append(r); continue                     # DASH1 B2: no clock of its own and older than CARD_OLD_DAYS - closed with nothing done
         t = parse_iso(r.get("expires_at"))
         if not t or now < t: continue
@@ -1144,15 +1290,30 @@ def plain_notes(text):
         out.append(part if part.endswith(".") else part + "."); kept += 1
     return str(text or "").strip() if kept == len(out) else " ".join(x for x in out if x)      # no mark in it: his words exactly as they were written
 
+def digest_at():
+    """When the last digest went, None = never or not read. parse_iso reads only the Z format, the digest writes an IST isoformat."""
+    raw = str(S("DIGEST_SENT_AT") or ""); t = parse_iso(raw)
+    if t is None:
+        try: t = dt.datetime.fromisoformat(raw)
+        except Exception: return None
+    return t if t.tzinfo else t.replace(tzinfo=dt.timezone.utc)
+
+def _films(now=None):
+    """The Shorts of the last seven days for the evening message, each by its title and what became of it: those that are public (by the time they went out), then those that are finished and wait or are kept. A try that made no film is no video."""
+    from whatifs import ladder as LAD
+    now = now or now_utc(); posted = LAD.posted_at(); out = []; new = lambda t: bool(t) and dt.timedelta(0) <= now - t < dt.timedelta(days=7)
+    for r in store().rows("Specials"):
+        s, made = str(r.get("status") or "").upper(), when(r.get("made"))
+        if r.get("kind") != "short" or not made: continue
+        out_ = s.startswith("POSTED"); t = (when(posted.get(r.get("id"))) or made) if out_ else made
+        if new(t): out.append((not out_, t, f"{str(r.get('title') or r.get('id'))[:50]} [{'public' if out_ else 'finished, kept: a check said no' if 'HELD' in s else 'finished, waits to go out'}]"))
+    return [x[2] for x in sorted(out)]
+
 def digest(now=None, force=False):
     """The Tue/Sat/Sun evening message: this week's videos, money vs cap, open actions (the 'This week' tier lives here). One per day at most."""
     if not force and not _digest_due(now): return False
     from whatifs import governor as G
-    raw = str(S("DIGEST_SENT_AT") or ""); prev = parse_iso(raw)      # PK1 (R6): the last digest, BEFORE anything is written - parse_iso reads only the Z format, the digest writes an IST isoformat
-    if prev is None:
-        try: prev = dt.datetime.fromisoformat(raw)
-        except Exception: prev = None
-    if prev is not None and prev.tzinfo is None: prev = prev.replace(tzinfo=dt.timezone.utc)
+    raw = str(S("DIGEST_SENT_AT") or ""); prev = digest_at()      # PK1 (R6): the last digest, BEFORE anything is written
     if prev is None and raw.strip(): log("digest: DIGEST_SENT_AT not read - the self-closed alarms of the last 7 days are listed", "WARN")      # CR-PKMS SF5
     st = store(); eps = st.rows("Episodes"); week_ago = (now_utc() - dt.timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")
     recent = [e for e in eps if str(e.get("slot_et", "")) >= week_ago]
@@ -1176,7 +1337,10 @@ def digest(now=None, force=False):
         from whatifs import allin as AI
         lines.append("<p>" + "<br>".join(AI.month_lines(now)) + "</p>")
     except Exception as e: log(f"digest: the month's whole money was not listed: {scrub(e)[:120]}", "WARN")
-    lines.append("<p><b>This week:</b> " + (", ".join(f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent) or "no videos yet") + "</p>")
+    films = [f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in recent]
+    try: films += _films(now)                                                              # 24 Dec 2026: the Shorts stand on a tab of their own; without them a week of six films read "no videos yet"
+    except Exception as e: log(f"digest: the week's Shorts were not read: {scrub(e)[:120]}", "WARN"); films += ["the week's Shorts could not be read"]
+    lines.append("<p><b>This week:</b> " + (", ".join(films) or "no videos yet").replace("&", "&amp;").replace("<", "&lt;") + "</p>")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:
             from html import escape as _esc
@@ -1187,7 +1351,7 @@ def digest(now=None, force=False):
     else: lines.append("<p>Nothing is waiting for you.</p>")
     try:
         from whatifs import publish as PUB
-        PUB.email("Reality Engine: " + (now or now_utc()).astimezone(IST).strftime("%a %d %b") + " digest", "".join(lines))
+        PUB.email(mail_subject((now or now_utc()).astimezone(IST).strftime("%a %d %b") + " digest", now), "".join(lines))
     except Exception as e: log(f"digest email failed: {scrub(e)[:120]}", "WARN")
     set_setting("DIGEST_SENT_AT", (now or now_utc()).astimezone(IST).isoformat()); return True      # v10.2: the digest's own IST date (was wall-clock UTC)
 
@@ -1259,4 +1423,103 @@ def out_of_band(kind, text, kv=None):
         if kv is not None: kv.put(key, day)
     except Exception: pass
     log(f"out-of-band alarm {kind}: WhatsApp {'sent' if wa else 'NOT sent'}, dashboard {'updated' if dsh else 'NOT updated'}", "ERROR")
+    if not wa and kind != SIGNIN: by_github(NO_ROAD)                  # C1: it has no mail by design; the dead sign-in is told there by preflight.signin_dead, sent or not
     return {"whatsapp": wa, "dashboard": dsh}
+
+
+# ------------------------------------------------------------------ C1 (24 Dec 2026): THE THIRD ROAD, which needs neither Google nor WhatsApp: GitHub mails him itself
+SIGNIN, NO_ROAD, SHEET = "google_signin_dead", "no_road", "sheet_down"      # three matters, one issue each
+NO_MAIL = "none"                                                       # stands in the cell `channel` of an open alarm no mail carried
+GH_AGAIN_H, SHEET_DOWN_H, SHEET_KEY, GH_BOT = 24, 6, "sheet:down", "github-actions[bot]"
+GH_SAYS = {      # matter -> (title, words). The repository can be public: the code's own words only - never an alarm's text, a figure of money or anything of his
+    SIGNIN: ("Your pipeline stands still: its Google sign-in has ended",
+             "The Google sign-in of the pipeline has ended. Until it is made again no film is made or posted, and its e-mails and its Sheet do not work.\n\n"
+             "Did you change your Google password? Then do the sign-in again, once:\n\n"
+             "1. Here on GitHub open the tab Actions, choose \"Google Sign-in (one time)\", tap Run workflow with the box empty.\n"
+             "2. Open that run when it is done: it shows link 1. Open the link, sign in, allow everything. The last page does not load; that is right. Copy its whole address.\n"
+             "3. Run the same workflow again with that address in the box. The key comes to you by e-mail.\n"
+             "4. Save it here under Settings, Secrets and variables, Actions, as G_REFRESH.\n"
+             "5. The key that only sends mail ends with the password too: run the workflow with the word channel in the box, follow its second link in the same way, and save that key as G_REFRESH_MAIL."),
+    NO_ROAD: ("Your pipeline has an alarm that could not reach you",
+              "The pipeline has an alarm for you, and neither WhatsApp nor e-mail took it. Open your dashboard: it stands at the top there, with what to do."),
+    SHEET: ("Your pipeline stands still: it cannot read its Google Sheet",
+            "For more than six hours the pipeline could not read its Google Sheet. Until it can, no film is made or posted. Its Google sign-in works.\n\n"
+            "1. Open the Sheet on your phone. If it is not there, look into the bin of Google Drive and restore it.\n"
+            "2. If it opens, Google itself may be down: wait a day, it goes on by itself.\n"
+            "3. If this still stands tomorrow: here on GitHub open the tab Actions, then the last red run named after the tick: its last lines say what Google answered.")}
+GH_SETTLES = "You need not close this: once it is settled, its title says so."
+
+def _gh_call(method, path, body=None):
+    """GitHub's issues with the job's OWN key alone (GH_ACTIONS_TOKEN; pipeline.yml's tick holds issues: write). Never the owner's key: GitHub mails nobody about what he wrote himself, and an issue of his starts jobs."""
+    import requests
+    r = requests.request(method, f"https://api.github.com/repos/{env('GH_REPO')}{path}", json=body, timeout=20,
+                         headers={"Authorization": f"Bearer {env('GH_ACTIONS_TOKEN')}", "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28"})
+    if r.status_code >= 300: raise RuntimeError(f"GitHub answered {r.status_code}")
+    return r.json()
+
+_GH_MARK = re.compile(r"<!-- alarm:(\w+)(?: settled:(\S+))? -->")
+def _gh_mark(what, settled=""): return f"<!-- alarm:{what}{' settled:' + settled if settled else ''} -->"
+
+def _gh_mine():
+    """Our own alarms at GitHub: [(issue, its matter, "" or the hour of its last word when it is settled)]. Only what the workflow's own robot wrote: in a public repository anybody can write an issue that looks like one."""
+    return [(i, m[1], m[2] or "") for i in _gh_call("GET", "/issues?state=all&sort=updated&direction=desc&per_page=100") or []
+            if isinstance(i, dict) and "pull_request" not in i and (i.get("user") or {}).get("login") == GH_BOT and (m := _GH_MARK.search(str(i.get("body") or "")))]
+
+def by_github(what, now=None):
+    """Tell him this matter through its ONE issue, assigned to the owner of the repository: opened the first time, a line added after that. ONE FAULT = ONE MAIL: never within GH_AGAIN_H of its last word
+    (GitHub keeps that hour: no Sheet and no store is needed), and a Sheet that cannot be read is not told again by its own issue while another of ours has just told him that all stands still.
+    A list that cannot be read opens nothing. Never raises; True when GitHub took it."""
+    if FAKE or not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return False
+    try:
+        now = now or now_utc(); all_ = _gh_mine(); mine = [x for x in all_ if x[1] == what]
+        if any(now - (parse_iso(told or i.get("updated_at")) or now) < dt.timedelta(hours=GH_AGAIN_H) for i, _w, told in (all_ if what == SHEET else mine)): return False
+        title, words = GH_SAYS[what]; body = f"{words}\n\n{GH_SETTLES}\n\n{_gh_mark(what)}"; was = next((x for x in mine if x[0].get("state") == "open"), None)
+        if not was: _gh_call("POST", "/issues", {"title": title, "body": body, "assignees": [env("GH_REPO").split("/")[0]]})
+        else:
+            n = int(was[0]["number"]); _gh_call("POST", f"/issues/{n}/comments", {"body": ("It is back. " if was[2] else "It still stands. ") + words})
+            if was[2]: _gh_call("PATCH", f"/issues/{n}", {"title": title, "body": body})
+        log(f"the alarm {what} was told through GitHub", "WARN"); return True
+    except Exception as e: log(f"the alarm {what} was not told through GitHub: {scrub(e)[:120]}", "WARN"); return False
+
+def sheet_down(now=None):
+    """Asked by every job that fell of anything but a dead sign-in (cli.main): can the Sheet be read? The hour it first could not is kept outside of it, in the dashboard's store; a tick that finds it
+    unreadable for SHEET_DOWN_H hours, for whatever reason, tells him through GitHub. Never raises."""
+    if FAKE: return
+    from whatifs import core as C
+    try: C.settings(refresh=True); reads = True
+    except Exception: reads = False
+    try:
+        from whatifs import dash as D
+        now = now or now_utc(); kv = D._kv()
+        if kv is None: return
+        since = parse_iso(kv.get(SHEET_KEY) or "")
+        if reads:
+            if since: kv.put(SHEET_KEY, "")
+        elif since is None: kv.put(SHEET_KEY, iso(now))
+        elif now - since >= dt.timedelta(hours=SHEET_DOWN_H): by_github(SHEET, now)
+    except Exception as e: log(f"how long the Sheet cannot be read was not counted: {scrub(e)[:120]}", "WARN")
+
+def unheard():
+    """The open alarms that reached him on no road: no mail carried them (NO_MAIL) and WhatsApp's last word on them is no message, or one Meta could not deliver."""
+    rows = [r for r in open_rows() if r.get("channel") == NO_MAIL and klass(r.get("kind")) == ALARM and not hushed(r)]
+    if not rows: return []
+    last = {x.get("action_id"): x.get("status") for x in store().rows("WA_Outbox") if x.get("wamid")}
+    return [r for r in rows if last.get(r.get("id"), "failed") == "failed"]
+
+def third_road(now=None):
+    """At the end of every tick, in a pause too (cli tick): an alarm that reached him on no road goes to GitHub; what is healthy again is marked "Settled" there. A tick that got here has read its
+    Sheet, so the sign-in works. SETTLED AND NOT CLOSED: GitHub mails him at a closing (its page Email notification headers, reason state_change), and one fault is one mail; a changed title is
+    no reason for a mail there. Never raises."""
+    if FAKE: return
+    try:
+        lost = bool(unheard())
+        from whatifs import dash as D
+        kv = D._kv()
+        if kv is not None and kv.get(SHEET_KEY): kv.put(SHEET_KEY, "")
+        if not (env("GH_ACTIONS_TOKEN") and env("GH_REPO")): return
+        if lost: by_github(NO_ROAD, now)
+        for i, what, settled in _gh_mine():
+            if i.get("state") != "open" or settled or what not in GH_SAYS or what == NO_ROAD and (lost or S("CHANNEL_SHUT_AT")): continue
+            _gh_call("PATCH", f"/issues/{int(i['number'])}", {"title": f"Settled, nothing to do. It was: {GH_SAYS[what][0]}", "body": f"This is settled, you need do nothing. If it comes back, it is told here again.\n\n{_gh_mark(what, i['updated_at'])}"})
+            log("an alarm at GitHub was marked settled: it is healthy again")
+    except Exception as e: log(f"the alarms at GitHub were not looked at: {scrub(e)[:120]}", "WARN")

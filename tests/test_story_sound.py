@@ -126,7 +126,7 @@ def test_the_loud_heart_does_not_keep_the_whole_film_quiet(tmp_path, setting):
 
 def names():
     import os
-    return sorted(f[:-4] for f in os.listdir(SS.RECORDED) if f.endswith(".ogg"))
+    return sorted(f[:-4] for f in os.listdir(SS.RECORDED) if f.endswith(".ogg") and f[:-4] in SS.library())      # a struck sound keeps its file and has no line (test_pr2_mends_24dec holds the list)
 
 def test_the_recordings_are_free_whole_and_used():
     import hashlib, json, os

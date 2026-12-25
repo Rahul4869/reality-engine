@@ -29,7 +29,7 @@ def test_while_the_first_works_the_other_is_never_bought(shop):
 
 def test_a_shot_the_first_refuses_twice_goes_to_the_other(shop):
     m, asked, gone = shop; gone.add((FIRST, "shot 2")); assert set(clips(m, 2)) == {2} and asked == [(FIRST, "shot 2"), (SECOND, "shot 2")]; asked.clear()
-    assert set(clips(m, 1)) == {1} and asked == [(FIRST, "shot 1")]      # one refusal is not its end
+    assert set(clips(m, 1)) == {1} and asked == [(SECOND, "shot 1")]      # ONE CLIP MAKER A FILM (24 Dec 2026): who brought its first clip makes the others too
 
 def test_with_both_gone_the_second_round_asks_the_first_alone(shop):
     """A line that was down for a minute is given its second try, as before; the other maker is not paid twice."""

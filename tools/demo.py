@@ -26,9 +26,10 @@ def own_sheet() -> None:
     ladder has its own rehearsal); THIRD PR: no whole-story Short (format C, about 2:20). The first Short of a Sheet is drawn by its id (formats.short_pick),
     so a third of the minutes drew C, longer than the demo's small long video (tests/test_v12_b10.py: one long video and one Short). The rehearsal
     makes the whole story; the owner's own Sheet keeps its share."""
-    from whatifs.core import set_setting
+    from whatifs.core import set_setting, store
     from whatifs import manage as MG
-    MG.setup(); set_setting("SCENE_FELT_OK", "TRUE"); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("TOPIC_ROAD_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
+    from tools.rehearsal import OLD_ROAD; store().ensure_tabs(); [set_setting(k, v) for k, v in OLD_ROAD.items()]; MG.setup()      # the road first: Setup fills the older road's bench only when it is on
+    set_setting("SCENE_FELT_OK", "TRUE"); set_setting("VOICE", "C"); set_setting("LADDER_ON", "FALSE"); set_setting("TOPIC_ROAD_ON", "FALSE"); set_setting("SHORT_SHARE_C", "0")
 
 def run(out: str) -> dict:
     """Make ONE long video and ONE Short (the paths the rehearsal walks, on a Sheet of their own in fake mode), copy them to `out`, print their two paths and

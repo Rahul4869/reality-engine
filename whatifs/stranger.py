@@ -26,23 +26,24 @@ _VOICE = ('"voice": {"clear": "yes|no", "natural": "yes|no", "same_tone": "yes|n
           '"odd_stress": "<a word said with an odd stress, or none>", "too_quiet": "<a line too quiet to hear, or none>", '
           '"person": "yes|no (does it sound like a person, not a machine)", "fits": "yes|no (does it fit what is told and the scene)", "why": "<one sentence>"}')      # the join (V6): the voice builder's questions, the same call
 
-def _form(picture=True, long=False):
+def _form(picture=True, long=False, story=False):
     """THE ONE FORM: the eye's (with the picture questions) and the ear's (without them) are the same fields, the same names."""
     keep = ("keep watching it" if long else "watch it to the end and again") if picture else "keep listening to the end"
     return ('{"about": "<one sentence: what is this about>", "happens": ["<what happens, in order>"], '
             '"understood_at_s": <the second at which you understood what it is about; null if you never did>, '
+            + ('"wanted": "<what does the one it is about want; empty when you do not know>", "changed": "<what is different at the end from the beginning; empty when nothing>", "cost": "<what does he give up or risk for it; empty when nothing>", ' if story else "")      # storyview, 24 Dec 2026
             + ('"mismatch": [<the numbers of the scenes (1 = the first) whose picture does not show what the voice says>], ' if picture else "")
             + ('"defects": [<the numbers of the scenes that show a deformed or melted face or hand, or garbled or misspelled text>], ' if picture else "")      # THE ONE PR (13 Dec): the Shorts' defect reject, in the same call
             + _VOICE + ", "
             + ('"music": {"present": "yes|no", "effect": "fits|distracts|none", "why": "<one sentence>"}, ' if picture else "")
             + f'"watch": <1 to 10: would you {keep}>, "watch_why": "<the one reason>"}}')
 
-def system(picture=True, long=False):
+def system(picture=True, long=False, story=False):
     what = (("the OPENING of a video" if long else "ONE video") if picture else
             ("the OPENING of one video's narration, without its pictures" if long else "ONE voice recording (the narration of a short video, without its pictures)"))
     how = "Watch it with its sound" if picture else "Listen to it"
     return (f"You are a stranger scrolling a phone. You are given {what} and nothing else: no title, no description, no script. {how}, as it is, and answer "
-            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long))
+            "ONLY from what you saw and heard. Return JSON only, exactly this form: " + _form(picture, long, story))
 
 def inr(seconds, picture=True):
     """The most ONE stranger call costs, in rupees, from the price cells: the seconds at STRANGER_VIDEO_TOK_S tokens (a film: its frames at low
@@ -125,7 +126,7 @@ def _ask(kind, path, premise, title, ep):
     from whatifs import models as M
     pic = kind not in ("ear", "ear_long")
     ask = "The " + ("video" if pic else "recording") + " is attached: fill in the form."
-    return M.ask_video(system(pic, kind in ("long", "ear_long")), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
+    return M.ask_video(system(pic, kind in ("long", "ear_long"), kind == "story"), ask, path, episode=ep, role="gem_pro", fake=fake_answer(premise, title, pic) if FAKE else None,
                        max_tokens=ANSWER, think=THINK)
 
 def _judge(kind, path, premise, title, ep, small=None):
@@ -243,21 +244,39 @@ def frames(rec_field, path, words, ep):
     return record(rec_field, "frames", res)
 
 def first(path, st, ep):
-    """FRAME ZERO of a story Short: its first picture alone, before a word is spoken, and two questions: what can this person do, and what is odd here? Code sets the answer beside the story: "named" = it says one of the topic's
-    words, two telling words of the power and its rule, or two of what is odd in this picture; "missed"; "unread" = no answer, twice: the film goes on, a silent helper stops nothing."""
+    """FRAME ZERO of a story Short: its first picture alone, before a word is spoken, and three questions: what goes on, what can this person do, and what is odd here? Code sets the answer beside the story: "named" = it says one of the topic's
+    words, two telling words of the power and its rule, or two of what is odd in this picture. Where code finds none of them and he said what goes on, one short question asks whether it is the same thing in other words (storyview.same_odd, 25 Dec 2026). "missed" = it is not, or he cannot say what goes on;
+    "unread" = no answer, twice, or nobody could say: the film goes on, a silent helper stops nothing."""
     from PIL import Image
     from whatifs import models as M, storypics as SPI, storyshort as STY
     ans, x, img = None, STY.shots(st)[0], SPI._b64(Image.open(path))
     for _try in (0, 1):
         try: r = M.ask_vision("You see ONE picture, the first of a short video, and nothing else: no sound, no words about it. You know nothing about it. Say only what you see in it; do not be polite and do not guess.",
-                              'What can this person do that nobody can, and what is odd here? Answer ONLY with this JSON: {"can": "<what the one this is about can do that nobody can, one sentence; empty when the picture shows no such thing>", "odd": "<the ONE thing in it that cannot be so, one sentence; empty when all is as it should be>"}', [img], episode=ep, roles=("gem_flash",))
+                              'What goes on here? What can this person do that nobody can, and what is odd? Answer ONLY with this JSON: {"on": "<what goes on, one sentence; empty when one cannot tell>", "can": "<what the one this is about can do that nobody can, one sentence; empty when the picture shows no such thing>", "odd": "<the ONE thing in it that cannot be so, one sentence; empty when all is as it should be>"}', [img], episode=ep, roles=("gem_flash",))
         except Exception as e: log(f"{ep}: the first picture was not looked at: {scrub(e)[:120]}", "WARN", ep); r = None
-        if isinstance(r, dict) and {"can", "odd"} & set(r): ans = {k: " ".join(str(r.get(k) or "").split())[:300] for k in ("can", "odd")}; quiet(ans); break      # the job's log is public and the film is not out
+        if isinstance(r, dict) and {"can", "odd"} & set(r): ans = {k: " ".join(str(r.get(k) or "").split())[:300] for k in ("on", "can", "odd") if k in r or k != "on"}; quiet(ans); break      # the job's log is public and the film is not out
     if not ans: res = {"status": "unread", "why": "nobody answered what is odd in the first picture", "answer": None}
     else:
-        both = STY.own(ans["can"] + " " + ans["odd"]); ok = STY.says(st["topic_words"], " ".join(ans.values())) or len(both & STY.own(st["power"] + " " + st["rule"])) > 1 or len(STY.own(ans["odd"]) & STY.own(x["start"])) > 1
-        res = {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first picture what is odd: {ans['odd'] or ans['can'] or 'nothing, he says'}", "answer": ans}
+        both = STY.own(ans["can"] + " " + ans["odd"]); ok = ans.get("on") != "" and (STY.says(st["topic_words"], ans["can"] + " " + ans["odd"]) or len(both & STY.own(st["power"] + " " + st["rule"])) > 1 or len(STY.own(ans["odd"]) & STY.own(x["start"])) > 1)
+        if not ok and ans.get("on"):
+            from whatifs import storyview as VIEW
+            ok = VIEW.same_odd(st, ans, ep)
+        res = {"status": "unread", "why": "nobody could say whether a stranger saw what is odd in the first picture", "answer": ans} if ok is None else {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first picture what is odd: {ans['odd'] or ans['can'] or 'nothing, he says'}", "answer": ans}
     log(f"{ep}: frame zero {res['status']}", "INFO" if res["status"] == "named" else "WARN", ep); return res
+
+def first_clip(path, st, ep):
+    """THE FIRST CLIP, five of its pictures in their order, without a sound or a word: what happens, and to whom or what does it pull? Set beside the story's power as the first picture's answer is (storyview.same_odd). The same three words as first()."""
+    from whatifs import models as M, storypics as SPI, storyshort as STY, storyview as VIEW
+    x = STY.shots(st)[0]; ans = None
+    try:
+        ims = SPI.frames(path, 5); r = M.ask_vision("You see five pictures of the first seconds of ONE short video, in their order, and nothing else: no sound, no words about it. You know nothing about it. Say only what you see; do not be polite and do not guess.",
+                                                    'What happens here, from the first picture to the last? Does something pull or drive somebody, and to whom or to what does it go? Answer ONLY with this JSON: {"happens": "<what happens, one sentence; empty when one cannot tell>", "pulls": "<what pulls or drives, and to whom or what it goes, one sentence; empty when nothing does>"}',
+                                                    [SPI._b64(im) for im in ims], episode=ep, roles=("gem_flash",)) if ims else None
+        if isinstance(r, dict) and "happens" in r: ans = {k: " ".join(str(r.get(k) or "").split())[:300] for k in ("happens", "pulls")}; quiet(ans)
+    except Exception as e: log(f"{ep}: the first clip was not looked at: {scrub(e)[:120]}", "WARN", ep)
+    ok = None if not ans else False if not ans["happens"] else VIEW.same_odd(st, {"on": ans["happens"], "can": "", "odd": ans["pulls"]}, ep, STY.seen(x))
+    res = {"status": "unread", "why": "nobody could say what happens in the first clip", "answer": ans} if ok is None else {"status": "named" if ok else "missed", "why": "" if ok else f"a stranger does not see in the first clip what happens and to whom it goes: {'; '.join(v for v in ans.values() if v) or 'nothing, he says'}", "answer": ans}
+    log(f"{ep}: the first clip {res['status']}", "INFO" if res["status"] == "named" else "WARN", ep); return res
 
 def record(rec_field, moment, res):
     """Every answer on the Short's record (Specials column `stranger`): {"ear": ..., "eye": ...} as JSON, so the learning job can set the bars

@@ -1,35 +1,42 @@
 {
  "id": "take-back",
  "set": "set-one",
- "title": "What If You Could Un-Drop Your Mother's Birthday Cake?",
+ "title": "What If You Could Take Back Any Mistake?",
  "other_title": "What If You Could Undo Any Mistake?",
  "moment": "If I could do that moment again, I'd get it perfect.",
  "well": "ONE_MORE_TIME",
- "power": "he can take back whatever has just gone wrong",
- "rule": "What he takes back runs backwards before our eyes and never happened; nobody but him remembers it, and the good things in it are gone as well.",
+ "power": "Whatever has just gone wrong he can take back: it runs backwards and never happened.",
+ "rule": "Nobody else remembers it, and the good in that moment is un-done with it.",
  "sign": "the last moment running backwards",
- "why_twice": "It begins with saving the cake and ends with dropping it; one goes back to hear the first sentence again.",
+ "why_twice": "The same drop that was a mistake becomes the gift, done on purpose.",
  "never": "",
  "one_question": {
-  "question": "Can he give his mother a birthday with nothing gone wrong?",
+  "question": "Can he give his mother a perfect birthday?",
   "asked": 2,
-  "answered": 9
+  "answered": 7
  },
  "mood": {
-  "main": "PLAYFUL",
-  "second": "TENDER",
-  "turn_beat": 10,
+  "main": "TENDER",
+  "second": "",
+  "turn_beat": 0,
   "back_beat": 0
  },
  "plant": {
-  "what": "the pink birthday cake",
-  "first": "he drops it on the pavement and takes it back",
-  "pays": 11
+  "what": "the pink cake",
+  "first": "it hangs below his hands in the first picture, unmentioned",
+  "pays": 8
  },
+ "core": {
+  "want": "To give his mother a perfect birthday.",
+  "choice": "He knocks again as himself and drops the cake on purpose.",
+  "cost": "The day stays imperfect, for good.",
+  "ending": "His mother laughs again; they eat the flat cake on her step."
+ },
+ "built": "chain",
  "topic_words": [
-  "undo",
-  "take it back",
-  "birthday cake"
+  "take back",
+  "birthday cake",
+  "undo"
  ],
  "send_to": "a grown son to his mother: I'd drop it again",
  "own_question": "Which mistake would you never take back?",
@@ -37,12 +44,12 @@
   {
    "say": "You drop your mother's birthday cake.",
    "screen": "",
-   "picture": "A sunny pavement. The young man, seen from the front from head to foot, leans forward, both open hands stretched out with the palms up, and just below his hands a whole pink birthday cake with one white candle hangs in the air by itself, tilted, drops of pink cream in the air all round it. His eyes are wide, his mouth is open."
+   "picture": "Her garden path seen from the front door: the young man leans forward, hands out, eyes wide; just below them a pink cake with one candle hangs tilted in the air, a thick ORANGE sock on one foot."
   },
   {
-   "say": "You can undo any mistake. You drop the cake. You take it back.",
+   "say": "You drop your mother's birthday cake.",
    "screen": "",
-   "picture": "A sunny pavement, seen from low down. Very large and near: a whole pink birthday cake with one white candle hangs in the air by itself, tilted, a hand's height above the stones, and drops of pink cream hang all round it. Above it, bent forward, the young man, both open hands stretched out for it, his eyes wide, his mouth open."
+   "picture": "A sunny garden path seen from low down, very large and near: a whole pink birthday cake with one white candle hangs tilted a hand above the stones, drops of pink cream round it, and above it the young man bends forward, both open hands stretched for it, eyes wide, mouth open."
   }
  ],
  "figures": [
@@ -55,83 +62,78 @@
   {
    "id": "MUM",
    "who": "his mother",
-   "voice": "",
+   "voice": "WOMAN",
    "words": "His mother: a small, round woman of about sixty-five, grey hair in a bun, warm light-brown skin, big dark-brown eyes with many laughter lines, thick grey eyebrows, small gold earrings, a SUNFLOWER-YELLOW knitted cardigan over a white blouse, a long dark-blue skirt, soft brown house shoes."
   }
  ],
  "places": [
   {
-   "id": "PAVEMENT",
-   "words": "a sunny pavement of pale stones in a quiet street, low garden walls, green trees"
+   "id": "PATH",
+   "words": "a sunny garden path of pale stones before a small white house, low walls, green bushes"
   },
   {
-   "id": "HOUSE",
+   "id": "LAWN",
    "words": "the front of a small white house with one big window, a green lawn before it, bright sun"
   },
   {
-   "id": "COURT",
-   "words": "a small basketball court between houses, a worn orange floor, a hoop with a white net at each end, thick green bushes along its side, bright sun"
+   "id": "DOOR",
+   "words": "a blue wooden front door of a small house with a brown doormat, one stone step, a pot of red flowers"
   },
   {
-   "id": "DOOR",
-   "words": "the front of a small house, a blue wooden front door with a brown doormat, one stone step, a pot of red flowers"
+   "id": "STEP",
+   "words": "a stone front step by an open door in warm evening light, a pot of red flowers"
   }
  ],
- "seeds": [
-  {
-   "what": "his mother",
-   "first_beat": 1,
-   "matters_beat": 5
-  }
- ],
+ "seeds": [],
  "beats": [
   {
-   "feeling": "shocked",
-   "place": "PAVEMENT",
+   "feeling": "shock",
+   "place": "PATH",
    "figures": [
     "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "quick",
+     "tone": "surprised",
      "say": "You drop your mother's birthday cake."
     },
     {
      "who": "NARRATOR",
-     "tone": "quick",
-     "say": "So you take it back.",
+     "tone": "wicked",
+     "say": "So you take it back. Nobody saw a thing.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.1,
-     "start": "A sunny pavement. The young man, seen from the front from head to foot, leans forward, both open hands stretched out with the palms up, and just below his hands a whole pink birthday cake with one white candle hangs in the air by itself, tilted, drops of pink cream in the air all round it. His eyes are wide, his mouth is open.",
-     "end": "The pink birthday cake lies flat on the stones at his feet, cream all round it, and his two empty hands are still stretched out over it.",
-     "act": "The cake falls out of the air straight down on the stones and goes flat, and pink cream jumps to all sides; his two empty hands stay stretched out.",
-     "camera": "from the front, whole figure, still",
+     "seconds": 2.5,
+     "start": "Her garden path seen from the front door: the young man leans forward, hands out, eyes wide; just below them a pink cake with one candle hangs tilted in the air, a thick ORANGE sock on one foot.",
+     "end": "The pink cake lies flat on the path and pink cream has jumped all round his shoes.",
+     "act": "His hands miss it, so the pink cake falls flat on the path and the pink cream jumps.",
+     "camera": "from the front, near, whole figure",
      "hero": true,
      "figures": [
       "YOU"
      ]
     },
     {
-     "seconds": 2.1,
-     "start": "A sunny pavement. The young man, seen from the front from head to foot, leans forward, both open hands stretched out with the palms up, and just below his hands a whole pink birthday cake with one white candle hangs in the air by itself, tilted, drops of pink cream in the air all round it. His eyes are wide, his mouth is open.",
-     "end": "The pink birthday cake lies flat on the stones at his feet, cream all round it, and his two empty hands are still stretched out over it.",
-     "act": "The cake falls out of the air straight down on the stones and goes flat, and pink cream jumps to all sides; his two empty hands stay stretched out.",
-     "camera": "from the front, whole figure, still",
+     "seconds": 2.7,
+     "start": "The same garden path, the young man bent over the flat pink cake with his hands out.",
+     "end": "The whole cake is back in his two hands and he straightens with a small smile.",
+     "act": "He takes it back, so the cake runs backwards and jumps whole into his two hands.",
+     "camera": "from the front, near, whole figure",
      "hero": false,
      "figures": [
       "YOU"
      ],
      "same": 1,
-     "reverse": true
+     "take": "back",
+     "by_code": "the last hand's breadth: the cake (cut-out) rises level into his two hands"
     }
    ],
    "sound": {
-    "room": "the morning street",
+    "room": "",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -140,30 +142,24 @@
     "silence": 0,
     "hits": [
      {
-      "what": "splat",
+      "what": "gasp",
       "shot": 1,
-      "at": 0.6
+      "at": 0.3
      },
      {
-      "what": "thud_soft",
+      "what": "splat",
       "shot": 1,
-      "at": 0.6
+      "at": 1.3
      },
      {
       "what": "splat",
       "shot": 2,
-      "at": 1.4,
-      "backwards": true
-     },
-     {
-      "what": "thud_soft",
-      "shot": 2,
-      "at": 1.4,
+      "at": 2.0,
       "backwards": true
      }
     ]
    },
-   "question": "What can one do with that?",
+   "question": "Can he keep her day clean?",
    "because": "",
    "carry": {
     "kind": "",
@@ -171,121 +167,53 @@
    }
   },
   {
-   "feeling": "cheeky",
-   "place": "HOUSE",
+   "feeling": "proud",
+   "place": "LAWN",
    "figures": [
     "YOU"
    ],
    "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Her birthday must be perfect."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Broken window? Take it back.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 1.9,
-     "start": "The sunny pavement: the young man, near, seen from the front from the waist up, holds the whole pink birthday cake with one white candle in both hands before his face, his cheeks round, his lips pointed at one tiny grey speck of dust on the smooth pink cream.",
-     "end": "The speck is gone, and he smiles at the clean cake.",
-     "act": "He blows once, softly, the tiny speck of dust flies off the cream, and he begins to smile; both his hands stay on the cake.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "place": "PAVEMENT"
-    },
-    {
-     "seconds": 2.5,
-     "start": "The front of a small white house in bright sun with one big window, its pane whole and shining. The young man stands on the lawn before it, seen from behind and from the side, whole from head to foot, his right leg in the brown shoe swung forward, both arms out for balance, and one step before his shoe an orange ball hangs in the air.",
-     "end": "In the big window is a hole like a star, bright pieces lie on the grass under it, the ball is gone, and he holds both hands on his head.",
-     "act": "The ball flies from his shoe straight through the big window, the pane breaks into many bright pieces, and he pulls up his shoulders.",
-     "camera": "from behind, whole figure, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "reverse": true
-    }
-   ],
-   "sound": {
-    "room": "the morning street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "window_break",
-      "shot": 2,
-      "at": 1.8,
-      "backwards": true
-     }
-    ]
-   },
-   "question": "Will her birthday go right?",
-   "because": "BECAUSE it is her birthday and the cake is whole again, nothing else may go wrong",
-   "carry": {
-    "kind": "sound",
-    "what": "take it back"
-   }
-  },
-  {
-   "feeling": "bold",
-   "place": "COURT",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "wicked",
-     "say": "Now you get ideas. One throw, no looking, cake in hand."
-    },
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Miss. Take it back. Miss. Take it back.",
+     "say": "Now her day must be perfect. Broken window?"
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "smile",
+     "say": "Take it back. Easy.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.0,
-     "start": "A small basketball court in bright sun. Near in front stands the young man with his back to the far hoop, seen from the front from head to foot, a whole pink birthday cake with one white candle on his raised left palm, an orange ball on his right hand beside his shoulder. Far behind him, small, the hoop with its white net.",
-     "end": "His right arm is stretched up, the orange ball is in the air high behind him, and the cake stands on his left palm.",
-     "act": "He bends his knees and throws the ball backwards over his head with his right hand, without looking; the cake on his left palm stays level.",
-     "camera": "from the front, whole figure, still",
+     "seconds": 2.9,
+     "start": "Her small white house with one big window; on the lawn the young man stands on one leg after a show-off trick kick, chin up, arms out like a champion; the orange ball a step from the glass. Very small, at the edge of the lawn, one ORANGE sock hangs on a washing line.",
+     "end": "The big window has burst into pieces and he turns his head to look.",
+     "act": "His trick kick sends the ball flying, so it goes through the window and the pane bursts.",
+     "camera": "from the front, whole figure",
      "hero": false,
      "figures": [
       "YOU"
-     ],
-     "crowd": "three children at the edge of the court"
+     ]
     },
     {
-     "seconds": 2.9,
-     "start": "At the side of the basketball court, before a thick green bush: the young man, seen from the side from the knees up, his right arm stretched out behind him with an open hand, and just off his fingers an orange ball hangs in the air. On his left palm stands the whole pink birthday cake with one white candle.",
-     "end": "The ball is gone in the green bush, only the leaves still shake, and his right hand is empty.",
-     "act": "The ball flies from his right hand into the thick green bush, and the leaves shake and close over it; the cake on his left palm does not move.",
-     "camera": "from the side, still",
+     "seconds": 1.7,
+     "start": "The same lawn before the white house, the window broken and the young man staring at it.",
+     "end": "The pane is whole again and the ball lies at his shoe.",
+     "act": "He takes it back, so the pane becomes whole and the ball comes back to his shoe.",
+     "camera": "from the front, whole figure",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "reverse": true
+     "same": 3,
+     "take": "back",
+     "by_code": "the ball (cut-out) flies the last way back from the glass to his shoe"
     }
    ],
    "sound": {
-    "room": "the street",
+    "room": "the garden",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -296,76 +224,97 @@
      {
       "what": "ball_bounce",
       "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "window_break",
+      "shot": 1,
+      "at": 1.0
+     },
+     {
+      "what": "window_break",
+      "shot": 2,
+      "at": 1.2,
+      "backwards": true
+     },
+     {
+      "what": "bell_small",
+      "shot": 2,
       "at": 0.4
-     },
-     {
-      "what": "ball_leaves",
-      "shot": 2,
-      "at": 0.1
-     },
-     {
-      "what": "ball_leaves",
-      "shot": 2,
-      "at": 1.3,
-      "backwards": true
-     },
-     {
-      "what": "ball_leaves",
-      "shot": 2,
-      "at": 1.5
-     },
-     {
-      "what": "ball_leaves",
-      "shot": 2,
-      "at": 2.7,
-      "backwards": true
      }
     ]
    },
-   "question": "How often will he have to throw?",
-   "because": "BECAUSE nothing can go wrong for him any more, he tries what nobody can do",
+   "question": "What will she notice?",
+   "because": "BECAUSE a broken window would spoil her perfect day",
    "carry": {
-    "kind": "object",
-    "what": "the orange ball"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "proud",
-   "place": "COURT",
-   "figures": [],
+   "feeling": "embarrassed",
+   "place": "DOOR",
+   "figures": [
+    "YOU",
+    "MUM"
+   ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "rising",
-     "say": "Throw sixty-one."
+     "tone": "amused",
+     "say": "Then her door. Happy birthday comes out as a squeak."
     },
     {
      "who": "NARRATOR",
-     "tone": "wicked",
-     "say": "They saw one throw. You're a legend.",
+     "tone": "warm",
+     "say": "She laughs. Really laughs.",
      "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "low",
+     "say": "Embarrassing. Take it back.",
+     "shot": 3
     }
    ],
    "shots": [
     {
-     "seconds": 1.6,
-     "start": "A small basketball court in bright sun, seen from low down behind the hoop. Very large and near: the hoop with its white net, and in the blue sky above it an orange ball at the top of one long high arc. Far away at the other end, tiny, a man in a green cardigan with his back to us.",
-     "end": "The orange ball is through the hoop, and the white net still swings.",
-     "act": "The orange ball comes down in one long arc and drops through the middle of the hoop, and the white net swings.",
-     "camera": "low, from behind the hoop, tilts down with the ball",
-     "hero": true,
-     "figures": [],
-     "crowd": "a man in a green cardigan at the far end, his back to us"
+     "seconds": 3.5,
+     "start": "At her blue front door from the side: the young man holds the cake in both hands, mouth wide open; out of it shoots a jagged yellow squeak mark, and a sparrow falls off the door lamp in fright.",
+     "end": "The whole picture has been squeezed flat and sprung back, the sparrow in the air.",
+     "act": "His voice cracks into a squeak, so the whole picture is squeezed flat and springs back like a rubber toy.",
+     "camera": "shake, one jolt",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "take": "picture",
+     "by_code": "the whole picture is squeezed flat and springs back, like a rubber toy",
+     "effect": "squeeze"
     },
     {
-     "seconds": 2.7,
-     "start": "At the edge of the basketball court in the sun. Very large and near: a child's hand with an ice-cream cone, its white scoop tilted, about to slide off. Behind it three small children stare past us with their mouths wide open.",
-     "end": "The cone is empty, the scoop lies on the ground, and all three children jump with their arms up.",
-     "act": "The scoop slides off the cone and falls to the ground, and the three children throw up their arms.",
-     "camera": "close, low, still",
+     "seconds": 2.2,
+     "start": "In the open blue door, warm light: the mother, one hand on her chest, just starting to laugh.",
+     "end": "Her head is back and her eyes are shut with laughing.",
+     "act": "The squeak was so silly that her head goes back and her eyes shut as she laughs.",
+     "camera": "close, from the front",
      "hero": false,
-     "figures": [],
-     "crowd": "three small children with their mouths wide open"
+     "figures": [
+      "MUM"
+     ]
+    },
+    {
+     "seconds": 2.6,
+     "start": "The same open blue door, the mother laughing with her head back.",
+     "end": "The laugh has run back to its first breath, her hand still on her chest.",
+     "act": "He takes it back, so her laugh runs backwards into a polite face.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "MUM"
+     ],
+     "same": 6,
+     "take": "back"
     }
    ],
    "sound": {
@@ -378,391 +327,306 @@
     "silence": 0,
     "hits": [
      {
-      "what": "net",
+      "what": "doorbell",
       "shot": 1,
-      "at": 0.95
-     },
-     {
-      "what": "kids_scream",
-      "shot": 2,
       "at": 0.2
      },
      {
-      "what": "icecream_fall",
+      "what": "squeak_up",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "mum_laugh",
       "shot": 2,
-      "at": 1.1
-     }
-    ]
-   },
-   "question": "What will he use it for next?",
-   "because": "BECAUSE he took back sixty throws, they have seen only the last one",
-   "carry": {
-    "kind": "object",
-    "what": "the orange ball and the hoop"
-   }
-  },
-  {
-   "feeling": "hopeful",
-   "place": "DOOR",
-   "figures": [
-    "YOU",
-    "MUM"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "soft",
-     "say": "Now the hard one. Your mother's door."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "You say happy birthday. Your voice squeaks. She laughs.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.6,
-     "start": "The front of a small house in the sun: the young man stands before a shut blue wooden front door, seen from behind from head to foot, the whole pink birthday cake with one white candle in both his hands.",
-     "end": "The blue door is half open, and warm light lies on his curls and on the cake.",
-     "act": "The blue door opens inwards, and warm light falls on him and on the pink cake; both his hands stay on the cake.",
-     "camera": "from behind, whole figure, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 3.3,
-     "start": "In the open blue front door, in warm light: his mother, seen from the front from the knees up, looks up at us with bright eyes, her left hand on the edge of the door, her right hand flat on her chest.",
-     "end": "She laughs with her head back and her eyes shut, her right hand on her chest.",
-     "act": "She starts to laugh, her shoulders go up, her head goes back and her eyes shut; her right hand stays on her chest.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "MUM"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the quiet street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "doorbell",
-      "shot": 1,
-      "at": 0.1
+      "at": 0.3
      },
      {
-      "what": "latch",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "gasp_man",
-      "shot": 2,
-      "at": 1.3
-     },
-     {
-      "what": "mum_giggle",
-      "shot": 2,
-      "at": 2.0
-     }
-    ]
-   },
-   "question": "Is a squeak not good enough?",
-   "because": "BECAUSE he can do everything perfectly now, he goes where it counts",
-   "carry": {
-    "kind": "object",
-    "what": "the hands that never miss and the pink cake"
-   }
-  },
-  {
-   "feeling": "ashamed",
-   "place": "DOOR",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quick",
-     "say": "Embarrassing. Take it back."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 1.6,
-     "start": "The blue wooden front door is shut. Before it stands the young man, seen from behind from the waist up, his shoulders pulled up to his ears, the whole pink birthday cake with one white candle in both his hands.",
-     "end": "The blue door stands wide open, warm light falls out, and his curls shine in it.",
-     "act": "The blue door swings open inwards, and warm light falls out on him; he does not move.",
-     "camera": "from behind, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "reverse": true
-    }
-   ],
-   "sound": {
-    "room": "the quiet street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "mum_giggle",
-      "shot": 1,
-      "at": 1.0,
-      "backwards": true
-     },
-     {
-      "what": "latch",
-      "shot": 1,
-      "at": 1.4,
+      "what": "mum_laugh",
+      "shot": 3,
+      "at": 1.8,
       "backwards": true
      }
     ]
    },
-   "question": "What will he do better?",
-   "because": "BECAUSE his voice cracked on the first word, he wants it perfect",
+   "question": "Was the laugh really bad?",
+   "because": "BECAUSE the squeak came out in front of her",
    "carry": {
-    "kind": "object",
-    "what": "the blue door"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "stiff",
+   "feeling": "trying",
    "place": "DOOR",
    "figures": [
     "YOU",
     "MUM"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "stiff",
-     "say": "Take two. Deep voice. She says thank you, sir."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "quick",
-     "say": "Take nine. Roses in your teeth. She checks you for fever.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.6,
-     "start": "At the open blue front door, seen from the side: on the left on the step the young man, his curls combed flat, his chin high, as stiff as a soldier, the whole pink birthday cake with one white candle in both his hands; on the right in the door his mother, both hands folded before her, who looks up at him politely.",
-     "end": "Her head is a little bent, her smile is thin, and he still holds his chin high.",
-     "act": "She nods once, small and polite, both hands folded; he stands stiff and does not move.",
-     "camera": "from the side, whole figures, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "MUM"
-     ]
-    },
-    {
-     "seconds": 4.4,
-     "start": "At the open blue front door, seen from the side: on the left the young man bows low before his mother, his curls combed flat, a bunch of red roses between his teeth, a sheet of paper in his left hand, his right arm stretched out to the side. On the right his mother squints at him, her right hand lifted on its way to his forehead, her left hand on the door.",
-     "end": "Her right palm lies on his forehead, her head is tilted, and he looks up at her over the roses.",
-     "act": "He bows still lower with the roses between his teeth; she narrows her eyes, stretches out her right hand and lays its palm on his forehead.",
-     "camera": "from the side, whole figures, still",
-     "hero": false,
-     "figures": [
-      "YOU",
-      "MUM"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "a quiet hall with a clock",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "throat",
-      "shot": 1,
-      "at": 0.1
-     },
-     {
-      "what": "paper",
-      "shot": 2,
-      "at": 0.7
-     }
-    ]
-   },
-   "question": "Why does she not laugh?",
-   "because": "BECAUSE he has taken the squeak away, he begins again and again",
-   "carry": {
-    "kind": "object",
-    "what": "the open blue door"
-   }
-  },
-  {
-   "feeling": "thoughtful",
-   "place": "DOOR",
-   "figures": [
-    "YOU"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "Perfect isn't working. She only laughed when you squeaked."
+     "say": "Take two, deep voice: thank you, sir."
     },
     {
      "who": "NARRATOR",
-     "tone": "rising",
-     "say": "So you mess up your hair. And knock.",
+     "tone": "amused",
+     "say": "Take nine, roses in your teeth: she checks you for fever.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.9,
-     "start": "The young man sits on the stone step, seen from the front, the shut blue front door behind him, the whole pink birthday cake with one white candle on his knees, both hands on its plate, his curls combed flat, his shoulders low, his eyes on the cake.",
-     "end": "One curl stands straight up on his head, and his eyes are wide: he has got an idea.",
-     "act": "One curl springs up on his flat hair, and he slowly lifts his eyes from the cake; both his hands stay on the plate.",
-     "camera": "from the front, near, a slow push in",
+     "seconds": 2.5,
+     "start": "At the blue door from the side: the young man, hair combed flat, stiff as a soldier, holds the cake before him; the mother, hands folded, looks up politely.",
+     "end": "She has nodded once, small and polite, and he still stands stiff.",
+     "act": "He tries a deep voice, so she only nods once, small and polite.",
+     "camera": "from the side, whole figures",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MUM"
+     ]
+    },
+    {
+     "seconds": 3.8,
+     "start": "At the blue door from the side: the young man bows low with red roses between his teeth; the mother squints, her palm on his forehead.",
+     "end": "He has bowed lower and her hand lies on his forehead.",
+     "act": "He bows lower, so her hand lands on his forehead to check him for a fever.",
+     "camera": "from the side, whole figures",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MUM"
+     ]
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "cough",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "What can make it perfect?",
+   "because": "BECAUSE no perfect try makes her laugh",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "defeated",
+   "place": "STEP",
+   "figures": [
+    "YOU",
+    "MUM"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "Take thirty-one. Perfect still isn't working."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "breaking",
+     "say": "You didn't just undo the squeak. You erased her laugh.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 2.2,
+     "start": "The young man sits on her stone step, waist up and large, the shut blue door behind, the cake beside him, his hair flat.",
+     "end": "His hands rest at the hem of the cardigan and one curl has sprung up.",
+     "act": "He has no more tries, so his hands go to the cardigan to pull it straight and stop, and one curl springs up.",
+     "camera": "from the front, waist up",
      "hero": false,
      "figures": [
       "YOU"
      ]
     },
     {
-     "seconds": 2.9,
-     "start": "Seen from behind, near: the young man before the shut blue front door, his black curls wild and standing out in all directions, the whole pink birthday cake with one white candle on his left palm, his right fist lifted to the wood.",
-     "end": "His right fist rests on the blue wood, and he has lifted his chin.",
-     "act": "He knocks on the blue door twice with his right fist, and his wild curls shake; the cake stays level on his left palm.",
-     "camera": "from behind, near, still",
+     "seconds": 3.8,
+     "start": "Closer on the mother's laughing face in the open door, pale as a memory.",
+     "end": "Her head goes back with laughing, far away and faded.",
+     "act": "He remembers what he took away, so her laugh plays again, slowly, as a pale memory.",
+     "camera": "close, from the front",
      "hero": false,
      "figures": [
-      "YOU"
-     ]
+      "MUM"
+     ],
+     "place": "DOOR",
+     "same": 6,
+     "take": "again",
+     "light": "pale",
+     "near": "her laughing face",
+     "by_code": "CLIP3 forward at half speed",
+     "effect": "slow"
     }
    ],
    "sound": {
-    "room": "the quiet street",
+    "room": "the street",
     "inside_of": "",
     "heart": [],
     "event": "",
     "breath": "",
-    "music": "out",
+    "music": "bed",
     "silence": 0,
     "hits": [
      {
-      "what": "knock",
-      "shot": 2,
-      "at": 1.7
-     }
-    ]
-   },
-   "question": "What has he got in mind?",
-   "because": "BECAUSE she laughed only when it went wrong",
-   "carry": {
-    "kind": "object",
-    "what": "the blue door and his flat curls"
-   }
-  },
-  {
-   "feeling": "daring",
-   "place": "DOOR",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "smile",
-     "say": "You squeak. And drop the cake. On purpose."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.0,
-     "start": "Seen from above, very large and near: a whole pink birthday cake with one white candle hangs in the air close over a brown doormat before a blue front door. At the edge of the mat stand, side by side, one BROWN leather shoe and one foot in a thick bright ORANGE knitted sock.",
-     "end": "The pink cake lies flat on the doormat, its one white candle still upright, and cream lies on the shoe and the sock.",
-     "act": "The cake drops on the doormat and goes flat, and pink cream jumps over the brown shoe and the orange sock.",
-     "camera": "from above, close, still",
-     "hero": false,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "the quiet street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "gasp_man",
+      "what": "breath_out",
       "shot": 1,
       "at": 0.3
      },
      {
-      "what": "splat",
-      "shot": 1,
-      "at": 1.3
-     },
-     {
-      "what": "thud_soft",
-      "shot": 1,
-      "at": 1.3
+      "what": "mum_giggle",
+      "shot": 2,
+      "at": 1.0
      }
     ]
    },
-   "question": "Will he take that back too?",
-   "because": "BECAUSE a perfect cake never made her laugh, he lets it fall",
+   "question": "What will he try now?",
+   "because": "BECAUSE each perfect try erased what was good",
    "carry": {
-    "kind": "object",
-    "what": "the cake before the blue door"
+    "kind": "figure",
+    "what": "mother"
    }
   },
   {
-   "feeling": "home",
+   "feeling": "brave",
+   "place": "DOOR",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "quiet",
+     "say": "One last try."
+    },
+    {
+     "who": "YOU",
+     "tone": "breathless",
+     "say": "Happy birthday, Mom!",
+     "shot": 2
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "close",
+     "say": "And you drop the cake. On purpose.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 1.6,
+     "start": "Closer on the blue door and its little lamp.",
+     "end": "The door has shaken twice with his knocks.",
+     "act": "He tries one last time, so he knocks twice and the picture shakes with each knock.",
+     "camera": "shake, two small jolts",
+     "hero": false,
+     "figures": [],
+     "same": 5,
+     "take": "picture",
+     "near": "the blue door and its lamp"
+    },
+    {
+     "seconds": 3.5,
+     "start": "Closer on the young man's two hands and the pink cake with its candle on the garden path.",
+     "end": "The cake lies flat in the cream and nothing runs backwards.",
+     "act": "He squeaks for all to hear and opens his hands on purpose, so the cake drops flat and stays.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "place": "PATH",
+     "same": 1,
+     "take": "again",
+     "near": "his hands and the cake"
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "bed",
+    "silence": 2,
+    "hits": [
+     {
+      "what": "door_knock",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "door_knock",
+      "shot": 1,
+      "at": 0.8
+     },
+     {
+      "what": "toy_squeak",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "splat",
+      "shot": 2,
+      "at": 2.4,
+      "turn": true
+     }
+    ]
+   },
+   "question": "Will she laugh again?",
+   "because": "BECAUSE he wants her laugh back more than perfect",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "joy",
    "place": "DOOR",
    "figures": [
     "MUM"
    ],
    "lines": [
     {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "She laughs till she cries."
+     "who": "MUM",
+     "tone": "laughing",
+     "say": "Oh! There you are!"
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
-     "start": "In the open blue front door, in warm light: his mother, seen from the front from the knees up, bent forward with laughing, her eyes shut, her mouth wide open, her left hand on the door frame, her right hand at her stomach.",
-     "end": "She has straightened a little, the back of her right hand at one eye, and still laughs.",
-     "act": "She laughs so that her shoulders shake, holds on to the door frame with her left hand, and wipes one eye with the back of her right hand.",
-     "camera": "from the front, near, a slow push in",
-     "hero": true,
+     "seconds": 2.6,
+     "start": "The open blue door, warm light: the mother looks out, a hand on her chest, about to laugh.",
+     "end": "Her head is back and her eyes are shut with laughing again.",
+     "act": "Because he dropped the cake on purpose, her head goes back and she laughs the same laugh again.",
+     "camera": "close, from the front",
+     "hero": false,
      "figures": [
       "MUM"
-     ]
+     ],
+     "same": 6,
+     "take": "again"
     }
    ],
    "sound": {
-    "room": "the quiet street",
+    "room": "the street",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -773,20 +637,20 @@
      {
       "what": "mum_laugh",
       "shot": 1,
-      "at": 0.1
+      "at": 0.3
      }
     ]
    },
-   "question": "And now, take it back?",
-   "because": "BECAUSE he squeaked and dropped the cake on her mat",
+   "question": "Is that the real gift?",
+   "because": "BECAUSE he let the mistake stay",
    "carry": {
     "kind": "object",
-    "what": "the blue door"
+    "what": "door"
    }
   },
   {
-   "feeling": "happy",
-   "place": "DOOR",
+   "feeling": "content",
+   "place": "STEP",
    "figures": [
     "YOU",
     "MUM"
@@ -794,26 +658,43 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "smile",
-     "say": "This one, you don't take back."
+     "tone": "soft",
+     "say": "This one stays broken.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
-     "start": "Evening. On the stone step before the open blue front door, warm light behind them, the young man on the left and his mother on the right sit side by side, seen from the front, each with a spoon in the right hand, the flat pink birthday cake on its doormat before them. A dab of pink cream sits on the tip of his nose.",
-     "end": "Her spoon is in her mouth, her eyes are laughing, and he has leaned his head towards her.",
-     "act": "She dips her spoon into the flat cake and lifts it to her mouth, and he looks at her and smiles; he holds his spoon still.",
-     "camera": "from the front, whole figures, a slow push in",
+     "seconds": 1.5,
+     "start": "Evening on the step, warm light from the open door: the young man and the mother side by side, a spoon each, the flat cake between them, cream on his nose, his eyes on her.",
+     "end": "The picture has moved in on his face with the cream on his nose.",
+     "act": "They share the flat cake, so the picture moves slowly in on his face.",
+     "camera": "slow push",
      "hero": false,
      "figures": [
       "YOU",
       "MUM"
-     ]
+     ],
+     "take": "picture",
+     "near": "his face"
+    },
+    {
+     "seconds": 3.6,
+     "start": "The same step, the two of them side by side with the flat pink cake between them.",
+     "end": "She holds up a full spoon and he watches her and smiles.",
+     "act": "She lifts a spoonful of cake, so he watches her and smiles.",
+     "camera": "from the front, near",
+     "hero": false,
+     "figures": [
+      "YOU",
+      "MUM"
+     ],
+     "same": 15,
+     "take": "clip"
     }
    ],
    "sound": {
-    "room": "the quiet street",
+    "room": "the street",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -822,18 +703,45 @@
     "silence": 0,
     "hits": [
      {
-      "what": "spoons",
+      "what": "mum_giggle",
       "shot": 1,
+      "at": 0.3
+     },
+     {
+      "what": "spoons",
+      "shot": 2,
       "at": 0.4
+     },
+     {
+      "what": "cutlery",
+      "shot": 2,
+      "at": 2.0
      }
     ]
    },
-   "question": "Which one would I not take back?",
-   "because": "BECAUSE her laugh is worth more than a whole cake",
+   "question": "Which mistake would you keep?",
+   "because": "BECAUSE they can laugh over a flat cake",
    "carry": {
-    "kind": "figure",
-    "what": "his mother before the blue door"
+    "kind": "object",
+    "what": "cake"
    }
   }
- ]
+ ],
+ "first_frame": "CAKE DOWN? / UNDO IT",
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the pink cake that flies back up out of its own splat",
+  "picture": "Seen from the side. At the top two open hands wait. Up from a flat pink splat on the pale path a birthday cake flies back into them, very large: its lower half is still pink cream that streams upward out of the splat, its upper half is already whole and perfect, one candle lit on it.",
+  "figures": [
+   "YOU"
+  ],
+  "part": "his two open hands",
+  "camera": "from the side, near",
+  "place": "a sunny garden path of pale stones, a blue wooden front door behind"
+ },
+ "other_sock": {
+  "shot": 3,
+  "where": "on the washing line at the edge of the lawn"
+ }
 }

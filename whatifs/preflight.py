@@ -1,10 +1,12 @@
 """Free health checks before any paid step; a red critical check stops the run before money is spent. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
-import os, shutil
-from whatifs.core import env, log, FAKE, SMALL, WORK, scrub
+import datetime as dt, json, os, shutil
+from whatifs.core import S, env, log, now_utc, set_setting, FAKE, SMALL, WORK, scrub
 
 DRIVE_LEAST_GB = 1.0      # the open rows, row 8 (23 Dec 2026): a Short's film, its kept clips and its copy need about half of this
 DRIVE_KEY = "drive_full"
+DRIVE_SOON_KEY = "drive_full|soon"
+DRIVE_WARN_DAYS = 30
 
 def drive_left_gb():
     """GB free in his Google Drive, None when it cannot be read or has no limit (then nothing stops)."""
@@ -15,12 +17,41 @@ def drive_left_gb():
         return (int(q["limit"]) - int(q.get("usage", 0))) / 1e9 if q.get("limit") else None
     except Exception as e: log(f"Drive's free space was not read ({scrub(e)[:80]})", "WARN"); return None
 
-def drive_room():
+def _drive_warn(left, now=None):
+    """Record today's Drive free GB and warn once (without deleting anything) when measured use over the last 30 days would fill Drive in 30 days or less."""
+    from whatifs import notify as NT
+    today = (now or now_utc()).date(); raw = S("DRIVE_SPACE_LOG")
+    try: hist = json.loads(raw) if raw else []
+    except Exception: hist = []
+    kept = {}
+    for row in hist if isinstance(hist, list) else []:
+        try:
+            d0 = dt.date.fromisoformat(str(row[0])); v0 = float(row[1])
+            if 0 <= (today - d0).days <= DRIVE_WARN_DAYS: kept[str(row[0])] = round(v0, 3)
+        except Exception: continue
+    kept[today.isoformat()] = round(float(left), 3)
+    new = [[k, kept[k]] for k in sorted(kept)]; new_s = json.dumps(new, separators=(",", ":"))
+    if new_s != raw: set_setting("DRIVE_SPACE_LOG", new_s)
+    span = (today - dt.date.fromisoformat(new[0][0])).days; used = float(new[0][1]) - left
+    if span < 7 or used <= 0:      # one big film on one day is no pace
+        NT.close_key(DRIVE_SOON_KEY, "your Google Drive is not filling up"); return None
+    rate = used / span; days_left = left / rate
+    if days_left > DRIVE_WARN_DAYS:
+        NT.close_key(DRIVE_SOON_KEY, "your Google Drive has more than 30 days of room"); return None
+    d = max(0, round(days_left)); full = today + dt.timedelta(days=d)
+    NT.send("drive_full", f"Your Google Drive has {left:.1f} GB free and used about {rate * 7:.1f} GB a week over the last {span} day{'s' if span != 1 else ''}: "
+            f"at that pace it will be full on {full.day} {full:%B %Y} ({d} day{'s' if d != 1 else ''}). Nothing is deleted. Make room or expand storage: "
+            "https://drive.google.com/drive/quota", [("Seen", "SEEN")], tier="week", default="nothing is deleted; you are warned again once this card closes",
+            expires_h=24 * DRIVE_WARN_DAYS, dedupe_key=DRIVE_SOON_KEY)
+    return full
+
+def drive_room(now=None):
     """Row 8: may a Short be paid for? No under DRIVE_LEAST_GB free: its film would be made and lost. ONE card says it; it leaves by itself at the first run that finds room."""
     from whatifs import notify as NT
     left = drive_left_gb()
     if left is None: return True
-    if left >= DRIVE_LEAST_GB: NT.close_key(DRIVE_KEY, "your Google Drive has room again"); return True
+    if left >= DRIVE_LEAST_GB: NT.close_key(DRIVE_KEY, "your Google Drive has room again"); _drive_warn(left, now); return True
+    NT.close_key(DRIVE_SOON_KEY, "your Google Drive is full")
     NT.send("drive_full", f"Your Google Drive has {max(0.0, left):.1f} GB free, and every new film is kept there. No new Short is started and nothing is paid until {DRIVE_LEAST_GB:.0f} GB is free: delete large files you do not need and empty the bin: "
             "https://drive.google.com/drive/quota", [("Seen", "SEEN")], tier="now", default="no new Short is started; it goes on by itself once there is room", expires_h=72, dedupe_key=DRIVE_KEY)
     return False
@@ -84,6 +115,7 @@ def run(need_voice=True):
         left = drive_left_gb()
         if left is not None:
             add("drive space", left >= 3.0, f"{left:.1f} GB free in Drive (need 3)", critical=False)
+            if left >= DRIVE_LEAST_GB: _drive_warn(left)
     except Exception: pass
     try:                                               # v12 V2d: the hero clip model is on fal's listing, active, and still takes what its row says; a warning, never a block (the Steward's next model stands ready)
         from whatifs import clips as CL; cok, cwhy = CL.preflight(); add("clip model", cok, cwhy, critical=False)
@@ -113,28 +145,34 @@ def _google_signin(add):
             add("youtube sign-in", False, scrub(e)[:120])
             if isinstance(e, C.GoogleSignInDead): signin_dead(e)
     if not C.S("DRIFT_ON", bool): return                  # DRIFT_ON FALSE: the older check - nothing dated, nothing said
-    try: signin_dated(C._gtok["main"].get("rt_exp"))
-    except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
+    for kind in ("main", "yt") if env("G_REFRESH_YT") and C._gtok["yt"].get("v") else ("main",):
+        try: signin_dated(C._gtok[kind].get("rt_exp"), *((YT_ITEM, YT_RENEW, "the YouTube channel's own sign-in") if kind == "yt" else ()))
+        except Exception as e: log(f"the Google sign-in's end date was not written ({scrub(e)[:120]})", "WARN")
+
+CHANGED = "Did you change your Google password? Then do the sign-in again"      # C1: the likeliest cause, first
 
 def signin_dead(e):
     """The alarm of a dead Google sign-in, sent without Google (notify.out_of_band, once a day). G2 (22 Dec 2026): called by the pre-flight AND by every job
     that dies of it (cli.main) - with the sign-in gone a job dies at its first Sheet read, long before any pre-flight, and he was never told."""
     from whatifs import notify as NT, drift as DR
     if e.kind == "yt":                                    # the channel's own key: everything of Google's but YouTube still works, so an ordinary card carries it
-        NT.send("pipeline_stop", "The sign-in of the YouTube channel ended: no film goes up until it is made again. Once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the word channel "
+        NT.send("pipeline_stop", f"The sign-in of the YouTube channel ended: no film goes up until it is made again. {CHANGED}, once: in GitHub's Actions page run \"Google Sign-in (one time)\" with the word channel "
                 "in the box and follow its link; the new key goes into the secret G_REFRESH_YT", dedupe_key="pipeline_stop|yt_signin"); return
     if DR.on_cached("DRIFT_ON"):                         # its switch, read from memory only: the Sheet may be what is dead (none in memory = TRUE)
-        NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. Once: in GitHub's "
+        NT.by_github(NT.SIGNIN)                          # C1: a changed password ends the mail with the sign-in, and WhatsApp can be dead too; its own 24 hours are kept at GitHub, so it is asked by every tick
+        NT.out_of_band("google_signin_dead", f"the Google sign-in is dead ({scrub(e)[:120]}): no Sheet, no mail, no new Short and no upload works until it is made again. {CHANGED}, once: in GitHub's "
                        "Actions page run \"Google Sign-in (one time)\" with the box empty and follow its link 1; the new key goes into the secret G_REFRESH")
 
-def signin_dated(rt_exp):
+YT_ITEM, YT_RENEW = "YouTube sign-in (G_REFRESH_YT)", 'run "Google Sign-in (one time)" with the word channel in the box again; for good: the consent screen In production'      # 24 Dec 2026: the channel's own key ends like the main one
+
+def signin_dated(rt_exp, item=SIGNIN_ITEM, renew="Google Sign-in link 1 again; for good: the consent screen In production", whose="the sign-in"):
     """v12 DRIFT S8 step 23 (b): a time-limited sign-in (Google sends refresh_token_expires_in only for a project in Testing) writes / updates its
     Expiry_Calendar row with that date (caretaker.expiry_check cards it at 14 and 3 days) and says ONCE the one step only he can do. No date = a
     sign-in without an end: its row, if any, is tagged noend (caretaker.mark_noend) and never asked for a date. Returns the date written or ""."""
     if not rt_exp:                                       # T-DR-8b (review change 12): read with no end date = the tag noend, no card asks a date
         from whatifs.core import store as _store
         from whatifs import caretaker as CT
-        st = _store(); row = next((r for r in st.rows("Expiry_Calendar") if r.get("item") == SIGNIN_ITEM), None)
+        st = _store(); row = next((r for r in st.rows("Expiry_Calendar") if r.get("item") == item), None)
         if row and "noend" not in str(row.get("reminded") or "").split(","): CT.mark_noend(st, row)
         return ""
     import datetime as dt
@@ -142,16 +180,16 @@ def signin_dated(rt_exp):
     from whatifs import notify as NT
     day = dt.datetime.fromtimestamp(float(rt_exp), dt.timezone.utc).strftime("%Y-%m-%d")
     st = store(); have = {r.get("item"): r for r in st.rows("Expiry_Calendar")}
-    if SIGNIN_ITEM not in have:
-        st.append("Expiry_Calendar", [{"item": SIGNIN_ITEM, "expires": day, "renew": "Google Sign-in link 1 again; for good: the consent screen In production", "reminded": ""}]); told = ""
+    if item not in have:
+        st.append("Expiry_Calendar", [{"item": item, "expires": day, "renew": renew, "reminded": ""}]); told = ""
     else:
-        told = str(have[SIGNIN_ITEM].get("reminded") or "")
-        if have[SIGNIN_ITEM].get("expires") != day: st.update("Expiry_Calendar", "item", SIGNIN_ITEM, {"expires": day})
-        if "noend" in told.split(","): told = ",".join(x for x in told.split(",") if x != "noend"); st.update("Expiry_Calendar", "item", SIGNIN_ITEM, {"reminded": told})
+        told = str(have[item].get("reminded") or "")
+        if have[item].get("expires") != day: st.update("Expiry_Calendar", "item", item, {"expires": day})
+        if "noend" in told.split(","): told = ",".join(x for x in told.split(",") if x != "noend"); st.update("Expiry_Calendar", "item", item, {"reminded": told})
     if "testing" not in told.split(","):
-        NT.send("google_testing", "the Google project is in Testing: the sign-in dies every 7 days until its consent screen is set to In production",
+        NT.send("google_testing", f"the Google project is in Testing: {whose} dies every 7 days until its consent screen is set to In production",
                 tier="week", default="nothing changes: the sign-in keeps ending every 7 days, and each end is an alarm", dedupe_key="google_testing|once")
-        st.update("Expiry_Calendar", "item", SIGNIN_ITEM, {"reminded": ",".join([x for x in told.split(",") if x] + ["testing"])})
+        st.update("Expiry_Calendar", "item", item, {"reminded": ",".join([x for x in told.split(",") if x] + ["testing"])})
     return day
 
 def check(need_voice=True):

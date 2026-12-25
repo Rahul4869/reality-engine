@@ -7,7 +7,6 @@ from tests.test_story_sound import level, made, story, third
 from tests.test_story_write import raw
 
 SR = SS._SR
-FIRST = ("brushing", "tap_drip", "sock_steps", "busdoor", "shriek", "panic", "run_off", "pigeons", "wing_flap", "wings", "pencil", "wade", "paper_drip", "drip", "run_gravel", "umbrella_drop", "puddle_step")      # INVISIBLE's
 
 def have(monkeypatch, places=(), **sounds):
     """A library of our own: places of steady noise, and each sound as it is given."""
@@ -22,7 +21,7 @@ def test_the_writer_is_offered_only_what_we_can_play_and_told_of_the_rest(monkey
     r = raw(); r["beats"][0]["sound"]["hits"] = [{"what": "Gong!", "shot": 1, "at": 0}, {"what": "bell", "shot": 1, "at": 1, "backwards": True}]; st = ST.read(r)      # never a reason to refuse a story
     assert st["beats"][0]["sound"]["hits"] == [{"what": "gong", "shot": 1, "at": 0.0}, {"what": "bell", "shot": 1, "at": 1.0, "backwards": True}]
     said = [w for c, w in ST.faults(st) if c == "sound" and w.startswith("beat 1 ")]; assert len(said) == 1 and "'gong'" in said[0] and "sound" not in ST.BROKEN
-    assert "THE MUSIC COMES ONCE" in ST.form()
+    assert "THE MUSIC: \"bed\" where it plays" in ST.form()
 
 def test_a_place_is_known_by_its_words_the_longest_name_first(monkeypatch):
     have(monkeypatch, ("rain", "rain_umbrella", "park", "street", "night_street", "bus", "cafe", "bathroom", "river"))
@@ -59,16 +58,6 @@ def test_a_sound_played_backwards_ends_on_its_frame(tmp_path, monkeypatch):
     for b in st["beats"]: b["sound"]["room"] = ""
     x, _r = made(st, tmp_path); assert level(x, a + 1.4, a + 1.98) > 0.05 and level(x, a + 1.9, a + 1.98) > 3 * level(x, a + 1.5, a + 1.6) and level(x, a + 2.02, a + 2.5) == 0.0
 
-def test_invisible_s_music_comes_at_the_turn_and_leaves_one_hole_where_he_is_missed():
-    st = ST.read(json.loads(ST._file(os.path.join("first", "invisible.json"))))
-    how = [b["sound"]["music"] for b in st["beats"]]; assert how == ["out"] * 10 + ["bed", "out", "bed", "bed"] and st["beats"][10]["lines"][0]["say"].startswith("She doesn't") and ST.seconds(st) == pytest.approx(49.4)
-    assert all(h["what"] in FIRST for b in st["beats"] for h in b["sound"]["hits"]) and {b["sound"]["room"] for b in st["beats"]} == {"bathroom", "street", "bus", "park", "wind in leaves", "rain", "rain on an umbrella"}
-
-def test_all_the_first_film_places_is_there_but_a_quiet_bathroom():
-    """No free recording of a quiet tiled room was found (24 Dec 2026): it is left out, the brush and the tap are heard alone."""
-    st = ST.read(json.loads(ST._file(os.path.join("first", "invisible.json"))))
-    assert {h["what"] for b in st["beats"] for h in b["sound"]["hits"] if SS._rec(h["what"]) is None} == set() and {b["sound"]["room"] for b in st["beats"] if SS._rec(SS.place(b["sound"]["room"])) is None} == {"bathroom"}
-
 def test_a_stand_in_is_played_softer(tmp_path, monkeypatch):
     have(monkeypatch, good=np.ones(SR // 10), weak=np.ones(SR // 10)); SS.library()["weak"]["level"] = 0.5; st = quiet(story(hits=[{"what": "good", "shot": 1, "at": 1.0}, {"what": "weak", "shot": 1, "at": 2.0}])); _c, a, _e = third(st)
     for b in st["beats"]: b["sound"]["room"] = ""
@@ -90,7 +79,8 @@ def test_every_placed_sound_begins_at_once():
         if t > 0.15: late[n] = t
     assert late == {}
 
-def test_the_films_ask_only_for_what_is_there_and_the_office_is_heard():
-    for f in ("invisible", "hundred-feet-tall", "read-minds", "boss", "stop-time", "take-back"):
-        st = ST.read(json.loads(ST._file(os.path.join("first", f + ".json")))); assert {h["what"] for b in st["beats"] for h in b["sound"]["hits"]} <= set(SS.placed()), f
-    st = ST.read(json.loads(ST._file(os.path.join("first", "boss.json")))); assert [SS.place(b["sound"]["room"]) for b in st["beats"][:2]] == ["office"] * 2 and st["beats"][4]["sound"]["room"] == ""      # nobody is there when the phones ring
+def test_every_told_film_asks_only_for_what_can_be_heard():
+    for f in json.loads(ST._file("first.json"))["stories"]:
+        st = ST.read(json.loads(ST._file(os.path.join("first", f)))); say = {h["what"] for b in st["beats"] for h in b["sound"]["hits"]}
+        assert say <= set(SS.placed()) and not [w for w in say if w not in (SS.STOP, SS.GO) and SS._rec(SS.recording(w, st["id"])) is None], f
+        assert not [r for r in {b["sound"]["room"] for b in st["beats"]} - {""} if SS._rec(SS.place(r)) is None], f

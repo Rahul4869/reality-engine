@@ -41,7 +41,7 @@ def test_m1a_the_spec_markers_are_stripped_before_dispatch(monkeypatch, setting)
 @pytest.mark.parametrize("path", [".github/workflows/x.yml", "tools/plan_guard.py", "whatifs/builds.py"])
 def test_m1b_a_guarded_file_is_never_merged_by_on_default(monkeypatch, path):
     merged, cards = [], []
-    monkeypatch.setattr(BD, "pr_files", lambda n: [{"filename": "whatifs/dash.py"}, {"filename": path}])
+    monkeypatch.setattr(BD, "pr_files", lambda n: [{"filename": "whatifs/charts.py"}, {"filename": path}])
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="": merged.append(n) or (True, f"merged #{n}"))
     monkeypatch.setattr(NT, "send", lambda kind, text, buttons=(), **k: cards.append((kind, text, list(buttons), k)) or "A1")
     kept = []; monkeypatch.setattr(BD, "_keep_open", lambda row, why=None, hours="keep", default=None: kept.append((why, default)))      # TO2 M5 (a pin moved BY DESIGN): the card he has stays his ONE card, open with the reason - never a second card
@@ -51,7 +51,7 @@ def test_m1b_a_guarded_file_is_never_merged_by_on_default(monkeypatch, path):
 
 def test_m1b_an_unguarded_tweak_still_merges_by_itself(monkeypatch):
     merged = []
-    monkeypatch.setattr(BD, "pr_files", lambda n: [{"filename": "whatifs/dash.py"}])
+    monkeypatch.setattr(BD, "pr_files", lambda n: [{"filename": "whatifs/charts.py"}])
     monkeypatch.setattr(BD, "merge_pr", lambda n, why="": merged.append(n) or (True, f"merged #{n}"))
     BD._on_default({"default_action": "auto-merge after 24 h green", "text": "Change #62 (tweak) is built"})
     assert merged == ["62"]

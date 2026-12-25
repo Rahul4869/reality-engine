@@ -1,0 +1,69 @@
+{
+ "what": "pieces of music in the public domain, about 80 seconds each, played from their beginning where a story's music comes in; picked by a machine's ear without names, heard by no person yet (24 Dec 2026)",
+ "pieces": [
+  {
+   "name": "parlor_guitar",
+   "file": "parlor_guitar.ogg",
+   "title": "St Louis Waltz",
+   "maker": "Lucas Gonze",
+   "from": "https://archive.org/details/StLouisWaltz",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "moods": [
+    "PLAYFUL"
+   ],
+   "stories": [
+    "shoes"
+   ],
+   "sha256": "28e0f2e4a150ae17a543d27858c6b42e8365ee4d517dfd43541971b81f591149"
+  },
+  {
+   "name": "light_dance",
+   "file": "light_dance.ogg",
+   "title": "Anitra's Dance (Grieg)",
+   "maker": "Musopen Symphony Orchestra",
+   "from": "https://commons.wikimedia.org/wiki/File:Grieg,_Peer_Gynt_Suite_No._1,_Op._46_-_III._Anitra%27s_Dance.ogg",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "moods": [
+    "PLAYFUL"
+   ],
+   "sha256": "78fc48043432593954e90b71da9a3cf050ff4bc9f79156d9c50527a9678a5353"
+  },
+  {
+   "name": "warm_guitar",
+   "file": "warm_guitar.ogg",
+   "title": "People are spinning",
+   "maker": "Loyalty Freak Music",
+   "from": "https://archive.org/details/LoyaltyFreakMusicTOCHILLANDSTAYAWAKE20170923132621469",
+   "licence": "CC0 1.0 Universal (public domain): free for any use, no credit asked",
+   "moods": [
+    "TENDER",
+    "MYSTERY"
+   ],
+   "sha256": "e171e4a4cb191ac1b96ddc95f84722187d935101df87fa72a6b7a0dfb8f05bc0"
+  },
+  {
+   "name": "morning_mood",
+   "file": "morning_mood.ogg",
+   "title": "Morning Mood (Grieg)",
+   "maker": "Czech National Symphony Orchestra (Musopen)",
+   "from": "https://commons.wikimedia.org/wiki/File:Musopen_-_Morning.ogg",
+   "licence": "public domain: released into the public domain by its author, Musopen, worldwide; free for any use, no credit asked",
+   "moods": [
+    "EPIC"
+   ],
+   "sha256": "9fc87b4876c0f3d7efd463458dd563e9425f912b1213b74bedf6f66f5f912fb4"
+  },
+  {
+   "name": "vltava",
+   "file": "vltava.ogg",
+   "title": "Vltava (Smetana)",
+   "maker": "Czech National Symphony Orchestra (Musopen)",
+   "from": "https://archive.org/details/MusopenCollectionAsFlac",
+   "licence": "Public Domain Mark 1.0 (public domain): free for any use, no credit asked",
+   "moods": [
+    "EPIC"
+   ],
+   "sha256": "1e98f8b1da1f579ed0a435c7ca2b109e1837600f63c11caaace971f57a12b866"
+  }
+ ]
+}

@@ -2,7 +2,7 @@
 # v12 V4: the credit is a dated relief with a meter of our own (credit, cover, lane), one boost that ends by itself (boost), and D11's daily run (watch):
 # the month's fit, the month's cover kept, an overrun as a memo to Operations. The cap stays a breaker: the lane covers at most CREDIT_COVER_MONTH_MAX_INR a month.
 from __future__ import annotations
-import calendar, hashlib, json, re, time
+import calendar, hashlib, json, math, re, time
 import datetime as dt
 from whatifs.core import S, log, store, iso, now_utc, set_setting, scrub, parse_iso
 
@@ -363,6 +363,7 @@ def google_proof_card(now=None):
     import calendar
     now = now or now_utc(); mk = now.strftime("%Y-%m"); inr = S("GOOGLE_CREDIT_MONTH_INR", float)
     if inr <= 0 or str(S("GOOGLE_CREDIT_PAUSED") or "").strip() or google_credit_inr(now) > 0: return ""
+    if any(str(r.get("dedupe_key") or "").startswith(f"{MONTH_KEY}|{mk}|") and PROOF_YES in str(r.get("buttons") or "") for r in store().rows("Owner_Actions")): return ""      # row 27: the month's one card asks it
     rows = store().rows("Owner_Actions"); first = now.replace(day=1, hour=0, minute=0, second=0, microsecond=0)
     claimed = [t for t in (parse_iso(r.get("answered_at")) for r in rows if r.get("kind") == "google_credit") if t]
     if now < max([first] + claimed) + dt.timedelta(days=GOOGLE_PROOF_AFTER_D): return ""
@@ -374,6 +375,51 @@ def google_proof_card(now=None):
                    f"up to Rs {inr:,.0f} of Google's own lines for {now:%B} and the Shorts get more moving clips. Without a Yes it counts Rs 0.",
                    [("Yes", PROOF_YES), ("No or not sure", PROOF_NO)], tier="week", default="the plan counts no Google credit this month", expires_h=min(left_h, 24.0 * GOOGLE_PROOF_GAP_D),
                    dedupe_key=f"google_proof|{mk}|{len(mine) + 1}")
+
+# ------------------------------------------------------------------ row 27 (24 Dec 2026): ONE card on the 1st holds all that needs him; no answer lowers the count, never to 0
+MONTH_KEY, MONTH_DAYS, MONTH_AGAIN_H, MONTH_DONE = "month_card", 7, 48, "MONTH DONE"
+
+def _month_needs(now):
+    """[(the need in a few words, its whole sentence)]: a balance that is not told, runs low or ends before the month does; whether Google shows his Ultra credit; a key or a sign-in that ends this month."""
+    from whatifs import caretaker as CT, dash as DS
+    end = (now.replace(day=28) + dt.timedelta(days=4)).replace(day=1).date(); out = []; day = lambda d: f"{d.day} {d:%b}"
+    for b in DS._balance_rows():
+        if b["id"] == "github" or b.get("auto"): continue
+        name, until = b["name"], _day(b.get("until")) if b.get("until") else None
+        if b["state"] == "UNTRACKED":
+            if b["id"] == "google" or "not told yet" in str(b.get("note") or ""): out.append((f"say what {name}'s page shows", f"{name}: open {b['url']} and type the balance it shows on your dashboard's Money tab, under I have recharged."))
+        elif b["state"] in ("LOW", "EMPTY") or until and until < end:
+            pace = b["v"] / max(1, (until - now.date()).days) if until and b["v"] else 0; v = b["v"] or 0; free = lane(now) if b["id"] == "claude" else None
+            if free: v = max(0.0, v - free["left_inr"] / (S("USD_INR", float) or 117.0)); pace = _burn_usd_day("anthropic")      # row 17a: the free credit ends, what it leaves over pays nothing after it
+            add = math.ceil(max(5.0, pace * 30 - v)); ends = _day(free["until"]) if free else None
+            out.append((f"recharge {name}", f"{name}: " + ("the count says it is empty" if b["state"] == "EMPTY" else f"USD {b['v']:.0f} left" + (f", but its free credit ends on {day(ends)}" if ends else f", enough to about {day(until)}" if until else "")) + f"; add about USD {add}: {b['url']}"))
+    for k in CT.expiring() or []:
+        d = _day(k.get("date"))
+        if d and now.date() <= d < end: out.append((f"renew {k['name']}", f"{k['name']} ends on {day(d)}: renew it on its own page before then."))
+    if S("GOOGLE_CREDIT_MONTH_INR", float) > 0 and not str(S("GOOGLE_CREDIT_PAUSED") or "").strip() and google_credit_inr(now) <= 0:
+        out.append(("look for your Ultra credit", f"Google's billing page (AI Studio): does it show your Ultra credit used last month? If yes, about Rs {S('GOOGLE_CREDIT_MONTH_INR', float):,.0f} more goes into this month's Shorts."))
+    return out
+
+def month_card(now=None):
+    """The daily job, in the first days of a month: the one card with everything that needs him, once more two days later when he did not tap, never a third time, none when nothing needs him
+    or in his pause. His silence stops nothing: the count is made without the credit he did not confirm (google_credit_inr), and an amount he did not tell holds no Short (publicdoor.google_short)."""
+    from whatifs import manage as MG, notify as NT
+    now = now or now_utc(); mk = now.strftime("%Y-%m"); mine = [r for r in store().rows("Owner_Actions") if str(r.get("dedupe_key") or "").startswith(f"{MONTH_KEY}|{mk}|")]
+    if MG.paused() or len(mine) > 1 or not mine and now.day > MONTH_DAYS or any(r.get("status") == "ANSWERED" and r.get("answer") in (MONTH_DONE, PROOF_YES, PROOF_NO) for r in mine): return ""
+    if mine and now < (parse_iso(mine[0].get("created")) or now) + dt.timedelta(hours=MONTH_AGAIN_H): return ""
+    needs = _month_needs(now)
+    if mine: NT.close_key(mine[0]["dedupe_key"], "asked once more" if needs else "nothing needs you any more")
+    if not needs: return ""
+    asks = needs[-1][0] == "look for your Ultra credit"; n = len(needs)
+    text = (f"{now:%B} needs {n} thing{'s' * (n > 1)} from you: " + ", ".join(w for w, _t in needs) + ". Do nothing and films go on, only fewer, until a balance or a key really ends. "
+            + " ".join(f"{i}. {t}" for i, (_w, t) in enumerate(needs, 1)))
+    left_h = (calendar.monthrange(now.year, now.month)[1] - now.day + 1) * 24.0
+    return NT.send("month_card", text, [("Done, the credit is there", PROOF_YES), ("Done, no credit seen", PROOF_NO)] if asks else [("All done", MONTH_DONE)], tier="now",
+                   default="films go on with the money that is sure, only fewer", expires_h=left_h, dedupe_key=f"{MONTH_KEY}|{mk}|{len(mine) + 1}")
+
+def _month_answer(row, choice):
+    """His one tap: done, and with it what Google's page showed (the proof's own road)."""
+    return _google_proved(row, choice) if str(choice).strip() in (PROOF_YES, PROOF_NO) else "Noted. What is still low is told when it is really near its end."
 
 def _google_proved(row, choice):
     """His answer to google_proof_card: Yes stamps GOOGLE_CREDIT_PROVEN_AT (this month's proof), No or not sure changes nothing."""
@@ -476,7 +522,7 @@ def _arrived(row, choice):
 def register():
     from whatifs import notify as NT
     NT.register("credit_line", on_answer=_arrived)
-    NT.register("google_credit", on_answer=_google_claimed)
+    NT.register("google_credit", on_answer=_google_claimed); NT.register("month_card", on_answer=_month_answer)
     NT.register("google_proof", on_answer=_google_proved)
 
 # ------------------------------------------------------------------ PR11 G0b: the plan sees the cover ahead (CREDIT_AHEAD_ON, ships OFF)
@@ -600,7 +646,8 @@ def watch(brief):
 # rows are covered by their own cover (wide_cover) beside V4's breaker and are never his money. Nothing here spends: wide_run is the one way a lane does.
 WIDE_PREFIX = "CRD"
 LANES = {"doctor": {"key": "DOCTOR_SHARE_PCT", "est": "DOCTOR_EST_INR"}, "gold": {"key": "GOLD_PAIRS_PER_CARD", "est": "GOLD_PAIR_EST_INR"},
-         "exam": {"key": None, "est": "EXAM_CALL_EST_INR"}, "explore": {"key": "EXPLORE_ROUNDS_WEEK", "est": "PREMISE_BENCH_EST_INR"}}      # in value order
+         "exam": {"key": None, "est": "EXAM_CALL_EST_INR"}, "explore": {"key": "EXPLORE_ROUNDS_WEEK", "est": "PREMISE_BENCH_EST_INR"},
+         "story": {"key": "STORY_AHEAD_N", "est": "STORY_AHEAD_EST_INR"}}      # in value order; story (24 Dec 2026): the Shorts written ahead (storyshort.write_ahead, the hourly job preprod.yml)
 
 def is_wide(r): return str(r.get("episode_id") or "").startswith(WIDE_PREFIX)
 
@@ -636,17 +683,24 @@ def _paused(now=None):
     pu = parse_iso(S("PAUSED_UNTIL"))
     return bool(pu and pu > (now or now_utc()))
 
-def wide_why(now=None):
-    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed."""
+def lane_of(episode): return (str(episode or "").split("-") + ["", ""])[1]      # of an id made by wide_id
+
+def wide_why(now=None, lane=""):
+    """"" when the wide lanes are open, else the FIRST failing condition: the CEO off, his pause (F2), the switch off, no credit line open, his true zero not confirmed.
+    lane "story" alone is not stopped by his pause (GAP A row 1, 24 Dec 2026, STORY_AHEAD_IN_PAUSE_ON): a credit line always ends, in a pause too; every other condition holds for it."""
     now = now or now_utc()
     if not on(): return "the CEO is off"
-    if _paused(now): return "the pipeline is paused"
+    if _paused(now) and not (lane == "story" and S("STORY_AHEAD_IN_PAUSE_ON", bool)): return "the pipeline is paused"
     if not S("CREDIT_WIDE_ON", bool): return "CREDIT_WIDE_ON is FALSE"
     if not _open_lines(now): return "no credit line is open"
     if not S("CREDIT_TRUE_ZERO_OK", bool): return "your true zero is not confirmed (CREDIT_TRUE_ZERO_OK)"
     return ""
 
-def wide_open(now=None): return not wide_why(now)
+def wide_open(now=None, lane=""): return not wide_why(now, lane)
+
+def ahead_in_pause(now=None):
+    """May the hourly job write stories ahead though the pipeline is paused: on the credit alone, and never while our channel is shut."""
+    return S("STORY_AHEAD_IN_PAUSE_ON", bool) and not S("CHANNEL_SHUT_AT") and wide_open(now, "story")
 
 def boost_wide(key, now=None):
     """The cell's value while the wide lanes are open, else 0 (the reader closes a lane on the line's end, as `boost` does for V4)."""
@@ -667,19 +721,20 @@ def _days(line, now):
     today = now.date()
     return (today - _day(line["from"])).days, max(0, (_day(line["until"]) - today).days)
 
-def wide_room(now=None):
+FLOOR_FREE_D = 30      # GAP A row 1: on a line that ends within so many days the stories written ahead are not held back by the floor: what is kept back there lapses with it
+def wide_room(now=None, lane=""):
     """Rupees the wide lanes may still use on the open line with the OLDEST expiry: what would lapse - the line's left less the floor less the pace of
     the rest (the line's spend without the wide rows, per elapsed day, for the days left); 0.0 unless the lanes are open; never below 0."""
     now = now or now_utc()
-    if not wide_open(now): return 0.0
+    if not wide_open(now, lane): return 0.0
     line = _open_lines(now)[0]; elapsed, days_left = _days(line, now)
     base_day = max(0.0, _f(line["spent_inr"]) - sum(_f(r.get("inr")) for r in wide_rows(now, line))) / elapsed if elapsed > 0 else 0.0
-    room = line["left_inr"] - S("CREDIT_FLOOR_INR", float) - base_day * days_left
+    room = line["left_inr"] - (0.0 if lane == "story" and days_left <= FLOOR_FREE_D else S("CREDIT_FLOOR_INR", float)) - base_day * days_left
     return round(max(0.0, room), 2)
 
-def wide_day(now=None):
+def wide_day(now=None, lane=""):
     """A day's share of the room: the room over the days left less V4b's sweep window (at least 1) - the whole room inside the sweep window."""
-    now = now or now_utc(); room = wide_room(now)
+    now = now or now_utc(); room = wide_room(now, lane)
     if room <= 0: return 0.0
     days_left = _days(_open_lines(now)[0], now)[1]
     return round(room / max(1.0, days_left - S("CREDIT_SWEEP_H", float) / 24), 2)
@@ -698,11 +753,11 @@ def wide_run(lane, est_inr, fn, now=None):
     """The ONE way a lane spends: ("closed", why) | ("failed", words) when it failed today | ("no room", ..) above what is left of the day's share |
     ("quota", ..) at the day's call count (read BEFORE a job starts: one job may pass it by its own calls, no further job starts that day) | else
     fn() inside try -> ("ran", result) or ("failed", words); a failed lane is not tried again the same day (CREDIT_WIDE_FAILED {lane: day})."""
-    now = now or now_utc(); forget(); why = wide_why(now); day = now.strftime("%Y-%m-%d")
+    now = now or now_utc(); forget(); why = wide_why(now, lane); day = now.strftime("%Y-%m-%d")
     if why: return "closed", why
     if _failed().get(lane) == day: return "failed", f"{lane} failed earlier today and is not tried again until tomorrow"
     today = [r for r in wide_rows(now) if _day_of(r) == day]
-    left = wide_day(now) - sum(_f(r.get("inr")) for r in today)
+    left = wide_day(now, lane) - sum(_f(r.get("inr")) for r in today)
     if est_inr > left: return "no room", f"{lane} needs Rs {est_inr:.0f} and the day's share has Rs {max(0.0, left):.0f} left"
     if len(today) >= S("CREDIT_WIDE_CALLS_DAY", int): return "quota", f"{len(today)} wide calls today - the day's quota is reached"
     try: return "ran", fn()
@@ -719,6 +774,9 @@ def wide_count(lane, now=None):
     if lane == "doctor": return G.episodes_left_this_month(now) * max(0, min(100, S("DOCTOR_SHARE_PCT", int))) / 100.0
     if lane == "explore":
         last = calendar.monthrange(now.year, now.month)[1]; return max(0, S("EXPLORE_ROUNDS_WEEK", int)) * (last - now.day + 1) / 7.0
+    if lane == "story":
+        from whatifs import storyshort as ST
+        return float(max(0, ST._room())) if ST.on() else 0.0
     from whatifs.org import exam as EX
     if lane == "gold": return float(EX.to_seed(now))
     if lane == "exam":

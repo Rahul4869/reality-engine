@@ -1,31 +1,38 @@
 {
  "id": "hundred-feet-tall",
  "set": "set-one",
- "title": "What If You Woke Up So Tall Your Roof Was Your Hat?",
- "other_title": "What If You Woke Up 100 Feet Tall?",
- "moment": "For once everybody would have to look up at me.",
+ "title": "What If You Woke Up 100 Feet Tall?",
+ "other_title": "What If You Grew 100 Feet Tall Overnight?",
+ "moment": "Somebody that big could reach her, if only he can be gentle.",
  "well": "RESPECT",
- "power": "he wakes up a hundred feet tall",
- "rule": "He is as tall as a tower and as heavy as one: whatever he does, even a sneeze or a step, is a hundred feet big too.",
- "sign": "the red roof of his own house, which stays on his head like a hat",
- "why_twice": "The roof goes down at the end and comes up again at the beginning, and the red balloon already stands in the sky when he gets up.",
+ "power": "He wakes up a hundred feet tall.",
+ "rule": "All he does is a hundred feet big too: a wave is a gale, a sneeze a storm; only his slowest, smallest move is safe.",
+ "sign": "a red roof on his head and his size against the houses",
+ "why_twice": "Only when he holds still can she reach him.",
  "never": "",
  "one_question": {
-  "question": "Will he get to the girl in the red balloon?",
-  "asked": 3,
-  "answered": 10
+  "question": "Can somebody that big be gentle enough to bring her back?",
+  "asked": 2,
+  "answered": 8
  },
  "mood": {
-  "main": "PLAYFUL",
-  "second": "EPIC",
-  "turn_beat": 9,
+  "main": "EPIC",
+  "second": "TENDER",
+  "turn_beat": 8,
   "back_beat": 0
  },
  "plant": {
-  "what": "the red roof of his house",
-  "first": "it sits on his head like a hat, and nobody says why it stays there",
-  "pays": 12
+  "what": "the red roof",
+  "first": "it sits on his head in the first picture",
+  "pays": 10
  },
+ "core": {
+  "want": "To bring his little sister Lily back safe.",
+  "choice": "He stops running, stands still and holds out one open hand.",
+  "cost": "Only his haste.",
+  "ending": "Lily, safe in his palm, wants it again; he stays tall and sleeps with his feet next door."
+ },
+ "built": "chain",
  "topic_words": [
   "feet tall",
   "giant",
@@ -37,12 +44,12 @@
   {
    "say": "You sit up. Your roof comes with you.",
    "screen": "",
-   "picture": "A sunny morning street of small cream houses. Huge in the middle, seen from the waist up: the young man, as big as a hill, sits up out of one small house, and the whole red tiled roof of that house sits on his black curls like a hat. His left and right hand rest on the walls of the house. The houses beside him reach only to his elbows."
+   "picture": "A sunny street of small cream houses. Huge in the middle, waist up: the young man sits up out of one house, its red tiled roof on his black curls like a hat, chin up, proud; close on both sides of him the chimneys of the next houses reach his elbows."
   },
   {
-   "say": "Your feet are out in the street. Your head's in the roof.",
+   "say": "You sit up. Your roof comes with you.",
    "screen": "",
-   "picture": "A sunny morning street of small cream houses, seen from the pavement. Very large and near: two giant feet stick out of the front door and the window of one small house into the street, the right one in a brown leather shoe as long as a car, the left one in a thick bright ORANGE knitted sock. High above, over the walls of the house, the giant face of the young man looks down at them, the red tiled roof of the house on his black curls like a hat, his eyes wide."
+   "picture": "A sunny street of small cream houses seen from the side: a huge young man sits up out of one house, its red tiled roof on his black curls, tiles sliding, his glasses bright, the next houses reaching only to his elbows."
   }
  ],
  "figures": [
@@ -62,35 +69,33 @@
  "places": [
   {
    "id": "STREET",
-   "words": "a street of small cream houses with red tiled roofs, green hedges and little gardens, a green hill behind the town"
-  },
-  {
-   "id": "ROAD",
-   "words": "a wide road through a small town, small colourful cars, low houses left and right"
-  },
-  {
-   "id": "FAIR",
-   "words": "a small fair on a green hill, striped tents, strings of coloured lamps, round trees"
+   "words": "a sunny street of small cream houses with red roofs, green gardens"
   },
   {
    "id": "SKY",
-   "words": "the wide sky high over a small town, a few low white clouds"
+   "words": "high above a town of small roofs in a wide blue sky"
+  },
+  {
+   "id": "ROAD",
+   "words": "a town road with small cars, seen from low down, warm evening light"
+  },
+  {
+   "id": "CLOUD",
+   "words": "the high blue sky with soft white clouds"
+  },
+  {
+   "id": "FAIR",
+   "words": "a small fair on a green hill with striped tents and trees"
   },
   {
    "id": "SEA",
-   "words": "a wide calm sea in gold evening light, no land in sight"
+   "words": "a wide evening sea in gold light, a small sailboat"
   }
  ],
- "seeds": [
-  {
-   "what": "the little sister in the red balloon",
-   "first_beat": 2,
-   "matters_beat": 3
-  }
- ],
+ "seeds": [],
  "beats": [
   {
-   "feeling": "amazed",
+   "feeling": "wonder",
    "place": "STREET",
    "figures": [
     "YOU"
@@ -105,10 +110,10 @@
    "shots": [
     {
      "seconds": 3.0,
-     "start": "A sunny morning street of small cream houses. Huge in the middle, seen from the waist up: the young man, as big as a hill, sits up out of one small house, and the whole red tiled roof of that house sits on his black curls like a hat. His left and right hand rest on the walls of the house. The houses beside him reach only to his elbows.",
-     "end": "He sits upright, high over all the houses, the red roof a little askew on his curls, his eyes wide.",
-     "act": "He pushes himself up with both hands on the walls of the house, the red roof goes up with his head, and a few tiles slide off its edge.",
-     "camera": "low, from the street, tilts up with him",
+     "start": "A sunny street of small cream houses. Huge in the middle, waist up: the young man sits up out of one house, its red tiled roof on his black curls like a hat, chin up, proud; close on both sides of him the chimneys of the next houses reach his elbows.",
+     "end": "The red roof sits high on his head, his cardigan is pulled straight and his chin is up.",
+     "act": "He pushes up, so the roof rises on his head, and he pulls his cardigan straight with both hands, elbows out, chin up, as if the roof were a hat he had chosen.",
+     "camera": "low, from the front, a slow push in",
      "hero": true,
      "figures": [
       "YOU"
@@ -123,7 +128,18 @@
     "breath": "",
     "music": "out",
     "silence": 0,
-    "hits": []
+    "hits": [
+     {
+      "what": "wood_crack",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "wood_break",
+      "shot": 1,
+      "at": 1.2
+     }
+    ]
    },
    "question": "How big is he?",
    "because": "",
@@ -133,51 +149,8 @@
    }
   },
   {
-   "feeling": "proud",
-   "place": "STREET",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "rising",
-     "say": "You stand. A hundred feet tall."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.2,
-     "start": "Seen from high in the air over a sunny town: the young man, as tall as a tower, half bent, both hands on his knees, stands among small houses that reach only to his knees, the red tiled roof on his black curls like a hat, on his left foot an orange sock as long as a car. Far behind, over a green hill, hangs one small red hot-air balloon.",
-     "end": "He stands upright, the houses at his knees, his head and the red roof high in the blue sky, and looks out over the whole town and the small red balloon.",
-     "act": "He straightens his knees and his back, both hands come away from his knees, and he stands up to his full height.",
-     "camera": "high, from the front, rises with him",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "high wind",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": []
-   },
-   "question": "What does one do up there?",
-   "because": "BECAUSE the house is far too small for him, he stands up",
-   "carry": {
-    "kind": "object",
-    "what": "the red roof"
-   }
-  },
-  {
-   "feeling": "happy",
-   "place": "FAIR",
+   "feeling": "gentle",
+   "place": "SKY",
    "figures": [
     "YOU",
     "LILY"
@@ -186,25 +159,46 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "A girl in a red balloon waves. At last, someone your height."
+     "say": "Your sister's balloon ride. For once, you're eye to eye."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "You wave back. Her balloon rocks.",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 4.6,
-     "start": "High in the sunny air over the roofs of a town and a small fair. On the left, as big as a house: the head and shoulders of the young man, the red tiled roof on his black curls like a hat, both his hands down outside the picture. On the right, level with his round glasses, a red hot-air balloon hangs on a long rope, and in its small basket stands the little sister, no bigger than his nose, one arm up.",
-     "end": "His huge open right hand is up beside his face, and she laughs at him from her basket.",
-     "act": "She waves with one arm; he sees her and smiles, and his huge right hand comes up beside his face and waves back slowly with open fingers, so that the balloon rocks.",
-     "camera": "from the side, both at one height, a slow push in",
+     "seconds": 3.7,
+     "start": "High over the town: on the left, big as a house, his head with the red roof hat; on the right, level with his glasses, a red balloon; in its basket the little sister Lily, no bigger than his nose, waves.",
+     "end": "His huge hand is up beside the balloon and both are waving.",
+     "act": "Lily waves from the basket, so his huge hand comes up and waves back.",
+     "camera": "from the front, wide",
      "hero": false,
      "figures": [
       "YOU",
       "LILY"
-     ]
+     ],
+     "like": 1
+    },
+    {
+     "seconds": 2.4,
+     "start": "Closer on the little sister Lily in the basket under the red balloon.",
+     "end": "The basket has tipped to one side and her mouth is open in a whoop.",
+     "act": "The wind of his hand tips the basket, so Lily holds on and whoops.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "LILY"
+     ],
+     "same": 2,
+     "take": "on",
+     "near": "Lily in the basket"
     }
    ],
    "sound": {
-    "room": "the fair, far below",
+    "room": "high wind",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -216,204 +210,28 @@
       "what": "burner",
       "shot": 1,
       "at": 0.2
-     }
-    ]
-   },
-   "question": "Can he say hello to her?",
-   "because": "BECAUSE nobody else is as high up as he is, he sees her first",
-   "carry": {
-    "kind": "object",
-    "what": "the small red balloon"
-   }
-  },
-  {
-   "feeling": "eager",
-   "place": "ROAD",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "One step toward her."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Your sock is stuck in traffic.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 1.8,
-     "start": "Seen from the road, low, between small cars that stand in a jam: a giant foot in a thick bright ORANGE knitted sock, as big as a bus, hangs in the air over the middle of the road, its shadow on the cars. Above it a dark-grey trouser leg goes up out of the picture. Far ahead over the roofs hangs one small red hot-air balloon.",
-     "end": "The orange sock stands on the road between the cars, as high as a house, the cars beside it stand crooked, and the red balloon still hangs over the roofs.",
-     "act": "The giant foot comes down on the road between the cars with all its weight, and the small cars hop up and rock on their wheels.",
-     "camera": "low, from the road, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "part": "the left foot in its thick orange sock and the lower end of the dark-grey trouser leg"
-    },
-    {
-     "seconds": 2.0,
-     "start": "Seen from inside a small empty car, over its steering wheel: thick bright ORANGE knitted wool fills the whole windscreen, every stitch as big as a hand, so that nothing else can be seen through the glass. Warm orange light lies on the dashboard.",
-     "end": "The orange wool is pressed flat and close against the glass.",
-     "act": "The orange wool outside wriggles from side to side, stuck, and the car rocks softly with it.",
-     "camera": "from the driver's seat, still",
-     "hero": false,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "the morning street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "thud",
-      "shot": 1,
-      "at": 0.8
      },
      {
-      "what": "car_horns",
+      "what": "wind_whistle",
       "shot": 2,
-      "at": 0.1
-     }
-    ]
-   },
-   "question": "Will he get to her?",
-   "because": "BECAUSE she waved at him, he goes to her, straight over the road",
-   "carry": {
-    "kind": "object",
-    "what": "the red balloon"
-   }
-  },
-  {
-   "feeling": "tickled",
-   "place": "SKY",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "surprised",
-     "say": "Then you walk face first into a cloud."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "quick",
-     "say": "It goes up your nose.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.6,
-     "start": "High in the blue morning sky, near: the giant head and shoulders of the young man, the red tiled roof on his black curls like a hat, who walks towards us and looks far ahead, and right before his face, at the height of his nose, one small low white cloud. Both his arms are down, his hands outside the picture. Far behind him hangs a small red balloon.",
-     "end": "His whole face is in the white cloud; only the red roof, his curls and his ears look out of it.",
-     "act": "He walks on without looking, his face goes right into the white cloud, and the cloud folds round his cheeks and his nose; both his arms stay down.",
-     "camera": "from the front, near, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 1.8,
-     "start": "Very large: the giant face of the young man before the blue sky, the edge of the red roof over his black curls, thin rags of white cloud under his nose. His eyes are shut behind his round glasses, his nose is wrinkled, his mouth is a little open. His hands are outside the picture.",
-     "end": "His head is far back, his mouth wide open, his chest swollen, and no cloud is left.",
-     "act": "The last rags of cloud go up into his nose, his nose twitches, his head goes back and his chest swells.",
-     "camera": "very close, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "high wind",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "sniff",
-      "shot": 2,
-      "at": 0.4
-     }
-    ]
-   },
-   "question": "What happens when a giant sneezes?",
-   "because": "BECAUSE he has eyes only for her, he walks right into it",
-   "carry": {
-    "kind": "object",
-    "what": "the small red balloon"
-   }
-  },
-  {
-   "feeling": "shocked",
-   "place": "FAIR",
-   "figures": [],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "surprised",
-     "say": "You sneeze. And her balloon leaves town."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.3,
-     "start": "A small fair on a green hill, seen from the ground. Large in the middle: a red hot-air balloon on a tight rope leans far over to the right in a mighty wind, and the round trees and the striped tents all lean the same way, hats and leaves in the air.",
-     "end": "The torn rope lies on the grass, and the red balloon is a small dot far away over the roofs of the town.",
-     "act": "A mighty gust of wind comes from the left, the rope snaps, and the red balloon shoots away over the roofs; the trees bend after it.",
-     "camera": "low, from the ground, follows the balloon",
-     "hero": false,
-     "figures": []
-    }
-   ],
-   "sound": {
-    "room": "the fair",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "sneeze",
-      "shot": 1,
       "at": 0.1
      },
      {
-      "what": "rope_snap",
-      "shot": 1,
+      "what": "whooping",
+      "shot": 2,
       "at": 1.0
      }
     ]
    },
-   "question": "How will he get her back?",
-   "because": "BECAUSE a giant's sneeze is a storm",
+   "question": "What will his wave do?",
+   "because": "BECAUSE even a wave is a hundred feet big",
    "carry": {
     "kind": "object",
-    "what": "the red balloon in the high wind"
+    "what": "roof"
    }
   },
   {
-   "feeling": "desperate",
+   "feeling": "trouble",
    "place": "ROAD",
    "figures": [
     "YOU"
@@ -421,41 +239,22 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "breathless",
-     "say": "So you run. But the cars jump like popcorn."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "So you tiptoe. Too slow.",
-     "shot": 2
+     "tone": "quick",
+     "say": "One step toward her. Your sock is stuck in traffic."
     }
    ],
    "shots": [
     {
-     "seconds": 4.0,
-     "start": "Seen from the road, low, between small empty cars that are parked left and right: a giant BROWN leather shoe, as big as a truck, comes down out of the sky, its sole just over the road. Above it a dark-grey trouser leg goes up out of the picture.",
-     "end": "The giant shoe is up again at the upper edge, and the last small cars come down crooked on the road.",
-     "act": "The giant shoe lands on the road, and all the small cars hop high into the air and fall back on their wheels; then the shoe lifts off again.",
-     "camera": "low, from the road, still",
+     "seconds": 3.6,
+     "start": "Low on a road between small cars in a jam: one giant foot in a thick ORANGE sock, big as a bus, comes down among them; far above, his MOSS-GREEN cardigan.",
+     "end": "The foot has landed and the little cars have hopped and rocked.",
+     "act": "He takes one step toward her, so the giant foot lands and the cars hop and rock.",
+     "camera": "low, from the road",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "part": "the right foot in its brown leather shoe and the lower end of the dark-grey trouser leg"
-    },
-    {
-     "seconds": 1.9,
-     "start": "The giant young man, whole from head to foot, the red tiled roof on his black curls like a hat, stands on tiptoe between small houses that reach only to his knees, both arms stretched out to the sides for balance, his lower lip between his teeth.",
-     "end": "The orange sock stands on its toes one house further, and he holds quite still.",
-     "act": "He lifts the foot in the orange sock over a small house and sets it down very slowly on the tips of its toes, both arms out wide.",
-     "camera": "wide, from the front, still",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "place": "STREET",
-     "like": 2
+     "part": "one giant foot in the orange sock"
     }
    ],
    "sound": {
@@ -470,39 +269,230 @@
      {
       "what": "thud",
       "shot": 1,
-      "at": 0.6
+      "at": 1.2
      },
      {
-      "what": "cars_clatter",
+      "what": "car_horns",
       "shot": 1,
-      "at": 1.3
-     },
-     {
-      "what": "thud",
-      "shot": 1,
-      "at": 2.3
-     },
-     {
-      "what": "cars_clatter",
-      "shot": 1,
-      "at": 3.0
-     },
-     {
-      "what": "thud_soft",
-      "shot": 2,
-      "at": 0.9
+      "at": 1.6
      }
     ]
    },
-   "question": "Will he be too late?",
-   "because": "BECAUSE his sneeze blew her away, he runs after her over the roofs",
+   "question": "What will the next step break?",
+   "because": "BECAUSE every step is as big as he is",
    "carry": {
     "kind": "place_in_frame",
-    "what": "over the roofs of the houses"
+    "what": "town"
    }
   },
   {
-   "feeling": "afraid",
+   "feeling": "silly",
+   "place": "CLOUD",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "You walk face first into a cloud. It goes up your nose."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 4.2,
+     "start": "Very large before a blue sky: his giant face under the edge of the red roof, rags of white cloud at his nose, his eyes shut and his nose wrinkled.",
+     "end": "His head is tipped far back with the cloud up his nose.",
+     "act": "He walks into the cloud, so it goes up his nose and his head tips back.",
+     "camera": "close, from the front",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "like": 2
+    }
+   ],
+   "sound": {
+    "room": "high wind",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "sniff",
+      "shot": 1,
+      "at": 0.6
+     },
+     {
+      "what": "breath_in",
+      "shot": 1,
+      "at": 2.0
+     },
+     {
+      "what": "breath_in_deep",
+      "shot": 1,
+      "at": 3.0
+     }
+    ]
+   },
+   "question": "Will he sneeze?",
+   "because": "BECAUSE he is tall enough to walk into clouds",
+   "carry": {
+    "kind": "figure",
+    "what": "young man"
+   }
+  },
+  {
+   "feeling": "danger",
+   "place": "FAIR",
+   "figures": [
+    "LILY"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "surprised",
+     "say": "You sneeze. Out goes her flame. Her balloon leaves town."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "quick",
+     "say": "You run after her. The whole town jumps.",
+     "shot": 2
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.5,
+     "start": "A small fair on a green hill: the red balloon leans far over in a mighty wind, its rope snapped; trees and striped tents lean the same way; the flame under the balloon is out, a thread of smoke.",
+     "end": "The balloon has shot away over the roofs.",
+     "act": "His sneeze blows out her flame and snaps the rope, so the balloon shoots away over the roofs.",
+     "camera": "wide, from the side",
+     "hero": true,
+     "figures": [
+      "LILY"
+     ]
+    },
+    {
+     "seconds": 2.9,
+     "start": "Closer on the red balloon, small, going away over the roofs of the town.",
+     "end": "The balloon is farther off and the picture has jolted with each step.",
+     "act": "He runs after her, so the picture jolts with each of his heavy steps.",
+     "camera": "shake, jolt, jolt",
+     "hero": false,
+     "figures": [
+      "LILY"
+     ],
+     "same": 6,
+     "take": "picture",
+     "near": "the balloon going away over the roofs"
+    }
+   ],
+   "sound": {
+    "room": "the fair",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "sneeze",
+      "shot": 1,
+      "at": 0.2
+     },
+     {
+      "what": "rope_snap",
+      "shot": 1,
+      "at": 0.9
+     },
+     {
+      "what": "whooping",
+      "shot": 1,
+      "at": 1.8
+     },
+     {
+      "what": "thud",
+      "shot": 2,
+      "at": 0.3
+     },
+     {
+      "what": "thud",
+      "shot": 2,
+      "at": 1.3
+     }
+    ]
+   },
+   "question": "Where will she come down?",
+   "because": "BECAUSE his sneeze is a storm",
+   "carry": {
+    "kind": "sound",
+    "what": "wind"
+   }
+  },
+  {
+   "feeling": "careful",
+   "place": "ROAD",
+   "figures": [
+    "YOU"
+   ],
+   "lines": [
+    {
+     "who": "NARRATOR",
+     "tone": "amused",
+     "say": "So you tiptoe. Your shoelace becomes a level crossing."
+    }
+   ],
+   "shots": [
+    {
+     "seconds": 3.3,
+     "start": "A road from above: his giant brown shoe on tiptoe at the roadside; its untied lace lies across the road like a barrier; small cars queue before it.",
+     "end": "The giant shoe stands on the ground, no car has hopped, and the picture has moved along the lace to the first car.",
+     "act": "He tiptoes now, so his giant shoe comes down the last bit as softly as a cat and the picture moves along the lace past the waiting cars.",
+     "camera": "slow push",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "take": "picture",
+     "part": "one giant brown shoe and its untied lace",
+     "by_code": "the giant shoe (cut-out) comes down the last bit, softly; no car hops"
+    }
+   ],
+   "sound": {
+    "room": "the street",
+    "inside_of": "",
+    "heart": [],
+    "event": "",
+    "breath": "",
+    "music": "out",
+    "silence": 0,
+    "hits": [
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.5
+     },
+     {
+      "what": "car_horn",
+      "shot": 1,
+      "at": 1.6
+     }
+    ]
+   },
+   "question": "Is tiptoeing enough?",
+   "because": "BECAUSE running shakes the whole town",
+   "carry": {
+    "kind": "place_in_frame",
+    "what": "town"
+   }
+  },
+  {
+   "feeling": "hope",
    "place": "SEA",
    "figures": [
     "YOU"
@@ -511,36 +501,48 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "She's over the sea. And coming down."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "calm",
-     "say": "So you walk in. The deep sea is knee deep.",
-     "shot": 2
+     "say": "Too slow. She's coming down over the sea."
     }
    ],
    "shots": [
     {
-     "seconds": 2.6,
-     "start": "Gold evening light over a wide calm sea. Large in the middle: a red hot-air balloon low in the air over the waves, its cloth slack and wrinkled on one side, its small basket under it. No land is in sight.",
-     "end": "The basket hangs close over the waves, and one side of the red cloth has fallen in.",
-     "act": "The red balloon sinks slowly towards the waves, and its cloth gets slacker.",
-     "camera": "from the front, sinks with the balloon",
-     "hero": false,
-     "figures": []
-    },
-    {
-     "seconds": 2.9,
-     "start": "Seen low over the evening sea: two giant legs in dark-grey trousers stand in the water up to the knees like two towers, and between them passes a small white sailboat, no taller than half his shin.",
-     "end": "One leg stands a step further, white foam round both knees, and the sailboat rocks behind it.",
-     "act": "One giant leg pushes forward through the water, waves roll away from both knees, and the small sailboat rocks up and down between them.",
-     "camera": "low over the water, still",
+     "seconds": 3.0,
+     "start": "A wide evening sea in gold light: two giant legs stand in it to the knee like towers, a small sailboat between them. Very small, far behind the sailboat, one ORANGE sock drifts on the water.",
+     "end": "The red balloon has sunk down to the waves.",
+     "act": "Her balloon comes down, so it sinks slowly to the waves.",
+     "camera": "sink down",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "part": "the two legs in dark-grey trousers, up to the hips"
+     "take": "picture",
+     "part": "two giant legs to the knee",
+     "near": "the open water",
+     "by_code": "the balloon (cut from P5) sinks to the waves",
+     "lifted": [
+      {
+       "what": "the red balloon with its basket",
+       "of": 6,
+       "from": "above",
+       "to": "the open water",
+       "size": "small",
+       "how": "sinks"
+      }
+     ]
+    },
+    {
+     "seconds": 1.5,
+     "start": "The same evening sea with the two giant legs and the small sailboat between them.",
+     "end": "A leg has pushed forward and waves roll away, the boat rocking.",
+     "act": "He goes to meet her, so one leg pushes forward and waves roll off while the boat rocks.",
+     "camera": "from the front, wide",
+     "hero": false,
+     "figures": [
+      "YOU"
+     ],
+     "same": 9,
+     "take": "clip",
+     "part": "two giant legs to the knee"
     }
    ],
    "sound": {
@@ -555,29 +557,34 @@
      {
       "what": "burner_sputter",
       "shot": 1,
-      "at": 0.4
-     },
-     {
-      "what": "wade_heavy",
-      "shot": 2,
       "at": 0.2
      },
      {
+      "what": "gulls",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
       "what": "wade_heavy",
       "shot": 2,
-      "at": 1.6
+      "at": 0.1
+     },
+     {
+      "what": "bell_small",
+      "shot": 2,
+      "at": 0.8
      }
     ]
    },
-   "question": "Can he catch her without crushing her?",
-   "because": "BECAUSE he was too slow, the wind has carried her out to sea",
+   "question": "Will she reach the water?",
+   "because": "BECAUSE slow is the only safe way",
    "carry": {
-    "kind": "object",
-    "what": "his giant legs"
+    "kind": "figure",
+    "what": "young man"
    }
   },
   {
-   "feeling": "tender",
+   "feeling": "relief",
    "place": "SEA",
    "figures": [
     "YOU",
@@ -587,38 +594,22 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
-     "say": "You hold out one hand."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "warm",
-     "say": "She lands in your palm like a ladybug.",
-     "shot": 2
+     "say": "You hold out one hand. She lands like a ladybug."
     }
    ],
    "shots": [
     {
-     "seconds": 2.9,
-     "start": "Sunset over the sea, a huge sky. The giant young man stands in the shining water, seen whole from the knees up, the red tiled roof on his black curls like a hat, and stretches out his right hand, the palm open and flat like a landing place; his left arm hangs down. High over the open palm, tiny, hangs a red hot-air balloon with its basket.",
-     "end": "The small basket hangs just over his open palm, and he looks at it with his mouth a little open.",
-     "act": "The tiny red balloon comes down slowly through the gold light towards his open right palm, and he holds the hand quite still.",
-     "camera": "very wide, from the front, a slow push in",
-     "hero": true,
-     "figures": [
-      "YOU"
-     ]
-    },
-    {
-     "seconds": 3.1,
-     "start": "Very near: a huge open palm, as wide as a garden, and on it stands the small basket of the red balloon with the little sister in it, both her hands on its rim, her head back, her big grin. Behind the palm, soft and large, the giant smiling face of the young man with his round glasses.",
-     "end": "His giant fingers stand round the basket like a wall, and she leans on one of them.",
-     "act": "The basket settles on the palm, and his giant fingers curl up slowly round it like a wall; she looks up at him.",
-     "camera": "close, from the side, a slow push in",
+     "seconds": 4.2,
+     "start": "Very near: his huge open palm; on it the little basket with the little sister Lily, grinning up; behind, soft and large, his smiling face.",
+     "end": "His fingers have curled round the basket like a wall.",
+     "act": "He stands still and holds out his hand, so the basket settles on it and his fingers curl round it like a wall.",
+     "camera": "close, from above the palm",
      "hero": false,
      "figures": [
-      "LILY",
-      "YOU"
-     ]
+      "YOU",
+      "LILY"
+     ],
+     "like": 2
     }
    ],
    "sound": {
@@ -628,48 +619,78 @@
     "event": "",
     "breath": "",
     "music": "bed",
-    "silence": 0,
+    "silence": 1,
     "hits": [
      {
       "what": "wicker",
-      "shot": 2,
-      "at": 0.2
+      "shot": 1,
+      "at": 0.6,
+      "turn": true
+     },
+     {
+      "what": "wade",
+      "shot": 1,
+      "at": 2.4
      }
     ]
    },
-   "question": "Is she cross with him?",
-   "because": "BECAUSE he stands still at last, she can land on him",
+   "question": "Is she safe now?",
+   "because": "BECAUSE he holds quite still and lets her come",
    "carry": {
-    "kind": "object",
-    "what": "the red balloon"
+    "kind": "place_in_frame",
+    "what": "sea"
    }
   },
   {
-   "feeling": "loved",
-   "place": "STREET",
+   "feeling": "joy",
+   "place": "ROAD",
    "figures": [
-    "YOU"
+    "YOU",
+    "LILY"
    ],
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "rising",
-     "say": "You tiptoe home with her. Not one car jumps."
+     "tone": "warm",
+     "say": "You tiptoe her home. Where will you sleep?"
+    },
+    {
+     "who": "LILY",
+     "tone": "laughing",
+     "say": "Again! AGAIN!",
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.4,
-     "start": "Dusk over the town, a few windows lit. The giant young man, whole from head to foot, the red tiled roof on his black curls like a hat, comes on tiptoe between small houses that reach only to his knees, a row of small parked cars close beside his feet, and holds his right hand high before his chest, the small basket of the red balloon on its palm; his left hand shields it.",
-     "end": "He stands nearer, all the windows below him shine, and all the small people wave up at him.",
-     "act": "He walks one careful step on tiptoe, his right hand high, his left hand before it; below him one window after the other lights up, and the small people raise their arms; not one of the parked cars at his feet moves.",
-     "camera": "low, from the street, tilts up to his hand",
+     "seconds": 3.0,
+     "start": "A road from above at dusk: his giant brown shoe on tiptoe at the roadside, small cars with their lamps on.",
+     "end": "The picture has slid back along the road and the lamps are lit.",
+     "act": "He tiptoes home, so the picture slides back along the road as the cars' lamps come on.",
+     "camera": "slide left",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "crowd": "people in the street and at the windows, who look up at him",
-     "like": 10
+     "same": 8,
+     "take": "picture",
+     "light": "night",
+     "part": "one giant brown shoe and its untied lace"
+    },
+    {
+     "seconds": 2.0,
+     "start": "Closer on the little sister Lily on his palm, her two fists up.",
+     "end": "She bounces and her mouth is wide open with a shout.",
+     "act": "She wants it again, so she punches her two fists up and the picture bounces with her.",
+     "camera": "shake, one bounce",
+     "hero": false,
+     "figures": [
+      "LILY",
+      "YOU"
+     ],
+     "same": 11,
+     "take": "picture",
+     "near": "Lily with her fists up"
     }
    ],
    "sound": {
@@ -680,61 +701,33 @@
     "breath": "",
     "music": "bed",
     "silence": 0,
-    "hits": []
+    "hits": [
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 0.4
+     },
+     {
+      "what": "cricket",
+      "shot": 1,
+      "at": 1.2
+     },
+     {
+      "what": "whooping",
+      "shot": 2,
+      "at": 0.2
+     }
+    ]
    },
-   "question": "What does she say to him?",
-   "because": "BECAUSE she lies safe in his hand, he walks as gently as he can",
+   "question": "Would he do it again?",
+   "because": "BECAUSE she was not afraid at all",
    "carry": {
-    "kind": "object",
-    "what": "the basket in his palm"
+    "kind": "figure",
+    "what": "little sister"
    }
   },
   {
-   "feeling": "cheeky",
-   "place": "FAIR",
-   "figures": [
-    "LILY"
-   ],
-   "lines": [
-    {
-     "who": "LILY",
-     "tone": "laughing",
-     "say": "Again! AGAIN!",
-     "heard": "far"
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 1.6,
-     "start": "The fair at dusk, its lamps lit. The little sister stands in the grass beside an open basket, both fists at her chest, her head back, and beside her one giant fingertip, as high as she is, touches the grass. The red cloth of the balloon lies behind her.",
-     "end": "She is in the air, both arms up, her mouth wide open.",
-     "act": "She jumps up and down beside the giant fingertip with both arms up, and shouts up to the sky.",
-     "camera": "from the front, near, whole figure",
-     "hero": false,
-     "figures": [
-      "LILY"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the fair",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": []
-   },
-   "question": "Will he do it again?",
-   "because": "BECAUSE it was the best flight of her life",
-   "carry": {
-    "kind": "object",
-    "what": "the basket of the balloon"
-   }
-  },
-  {
-   "feeling": "home",
+   "feeling": "content",
    "place": "STREET",
    "figures": [
     "YOU"
@@ -742,26 +735,28 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "smile",
-     "say": "Tomorrow. First, you put the roof back."
+     "tone": "soft",
+     "say": "Tomorrow. Tonight you put the roof back. Your feet sleep next door."
     }
    ],
    "shots": [
     {
-     "seconds": 2.9,
-     "start": "Night with a big moon over a street of small houses. The giant young man sits in his own small house without a roof as in a bathtub, seen from the front, his black curls free and wild, and holds the red tiled roof over his head with both hands. Warm light shines out of the windows under him.",
-     "end": "The red roof lies on the walls of the house again, a little askew, and warm light shines out under its edge.",
-     "act": "He bends his head, sinks down into the house and lowers the red roof over himself with both hands like a lid.",
-     "camera": "from the front, still",
+     "seconds": 4.2,
+     "start": "The sunny street of small cream houses at night: the young man sits in his house with the red roof on his curls, its tiles over his head.",
+     "end": "He has sunk back down and the red roof has come down like a lid.",
+     "act": "He puts the roof back, so he sinks back into the house and the roof comes down like a lid.",
+     "camera": "low, from the front",
      "hero": false,
      "figures": [
       "YOU"
      ],
-     "like": 1
+     "same": 1,
+     "take": "back",
+     "light": "night"
     }
    ],
    "sound": {
-    "room": "",
+    "room": "the street",
     "inside_of": "",
     "heart": [],
     "event": "",
@@ -770,18 +765,38 @@
     "silence": 0,
     "hits": [
      {
-      "what": "cricket",
+      "what": "thud",
       "shot": 1,
-      "at": 2.1
+      "at": 1.4
+     },
+     {
+      "what": "sigh",
+      "shot": 1,
+      "at": 3.0
      }
     ]
    },
-   "question": "And tomorrow morning, when he sits up?",
-   "because": "BECAUSE the day is over and she wants him back tomorrow, he goes to bed",
+   "question": "Which way will he sleep?",
+   "because": "BECAUSE she is home and he is still this tall",
    "carry": {
     "kind": "figure",
-    "what": "the giant"
+    "what": "young man"
    }
   }
- ]
+ ],
+ "first_frame": "YOU'RE 100 FEET TALL / THE ROOF CAME TOO",
+ "thumb": {
+  "shot": 1,
+  "words": "",
+  "thing": "the giant with the red roof on his head like a hat between small houses",
+  "crop": {
+   "x": 0.5,
+   "y": 0.48,
+   "w": 0.94
+  }
+ },
+ "other_sock": {
+  "shot": 9,
+  "where": "drifting in the sea like an orange raft behind the sailboat"
+ }
 }

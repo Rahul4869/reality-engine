@@ -854,6 +854,24 @@ def cap_band(pl, W, H):
     foot = H - _cap_mv(m, cap, float((pl.get("captions") or {}).get("margin") or 0.38), H); edge = max(3, int(cap) // 9)
     return round((foot - (1.0 - float(m["top"])) * cap - edge) / H, 4), round((foot + edge + 3) / H, 4)
 
+def _open(text, sz, W, H, m):
+    """(lines, size) of the words over a story film's first picture: two lines at most, as large as the captions where they fit."""
+    return _wrap(text, sz["Cap"], W - 2 * int(W * 0.04), W, H, m, 1.0, TOP_LINES)
+
+def _topic(tw, W, H, m):
+    """The size of a story film's small line: its room is asked 1.25 times, _width counts small letters as capitals, they take 0.73 of that."""
+    s = min(TOPIC_PX * W / 1080.0 / max(0.05, float(m["ratio"])), (TOPIC_Y[1] - TOPIC_Y[0]) * H / (1.0 - float(m["top"])))
+    return _fit(tw.upper(), max(8, int(s)), int(W * (1 - 2 * TOPIC_X) * 1.25), W, H, m)
+
+def story_words(units, pl, W, H):
+    """([(from, to)] of the captions, the large words' (width, height), the small line's), as storyplace.place asks for them: shares of the frame."""
+    m = measure(H); sz = sizes(H, m); said = [(a, e) for a, e, _w, _s in caption_groups(units or [], int((pl.get("captions") or {}).get("words") or 1), _fits(W, H, m), times=True)]; box = [(0.0, 0.0), (0.0, 0.0)]
+    if pr := _clean((pl.get("promise") or {}).get("text")).upper(): lines, s = _open(pr, sz, W, H, m); box[0] = (min(1.0, max(_width(x, s, W, H, m) for x in lines) / W), (_block(lines, s, 0.0, H, m)[1] + edge_of(s)) / H)
+    if tw := _clean((pl.get("topic") or {}).get("text")): s = _topic(tw, W, H, m); box[1] = (min(1.0, _width(tw.upper(), s, W, H, m) / W), (float(m["ratio"]) * s * 1.35) / H)
+    return said, box[0], box[1]
+
+def edge_of(s): return max(3, int(s) // 9)
+
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on (C5: a count's first label from frame one, under the top line - SHORT_COUNT_FIRST_ON), the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
@@ -876,11 +894,11 @@ def ass(tl, path, pl, W, H):
     low = last = 0                                             # the lowest row the words above B's bar reach; the last scene's label ends on
     pr = _clean((pl.get("promise") or {}).get("text")).upper()
     if pr:                                                     # JOIN5: the promise in pages of at most TOP_LINES lines, each page its share of the first seconds by its letters
-        lines, s = _wrap(pr, top, W - 2 * int(W * 0.04), W, H, m)
+        lines, s = _open(pr, sz, W, H, m) if pl.get("story") else _wrap(pr, top, W - 2 * int(W * 0.04), W, H, m)
         pages = [lines[i:i + TOP_LINES] for i in range(0, len(lines), TOP_LINES)]; n_all = sum(len(" ".join(p)) for p in pages); t = 0.0
         for j, pg in enumerate(pages):
             e = top_s if j == len(pages) - 1 else t + top_s * len(" ".join(pg)) / max(1, n_all)
-            blk, end = _block(pg, s, ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
+            blk, end = _block(pg, s, edge(s) + H * float(pl["promise"].get("y") or 0.15) if pl.get("story") else ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Top,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, top)}{ln}")      # above the band that never carries words
             t = e
     def pop(lines, s, peak, ms):                               # JOIN5: the pop as large as `peak` but never past the line (the words rest at their size; only the pop gives way)
@@ -938,6 +956,9 @@ def ass(tl, path, pl, W, H):
     from whatifs import inserts as INS
     for a, e, words, starts in INS.quiet(caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True), pl):      # row 20: never the words that stand painted under them
         if early: a, early = 0.0, False
+        if pr and pl.get("story") and a < top_s:                   # 25 Dec 2026: while a story's large words stand no caption stands with them; what is left of one afterwards must be long enough to be read
+            if e - top_s < 0.3: continue
+            a = top_s
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
@@ -965,11 +986,10 @@ def ass(tl, path, pl, W, H):
         else: mk = {"mark_none": "no room above the labels"}
     tw = _clean((pl.get("topic") or {}).get("text")); tw_style, tw_ty = "", {}      # THE STORY ROAD, ruling 13: one small line of the film's own topic words, white with a thin shadow; it never stands with a top line or a kept line
     if tw:
-        y0, y1 = TOPIC_Y[0] * H, TOPIC_Y[1] * H; s = min(TOPIC_PX * W / 1080.0 / max(0.05, float(m["ratio"])), (y1 - y0) / (1.0 - float(m["top"])))
-        s = _fit(tw.upper(), max(8, int(s)), int(W * (1 - 2 * TOPIC_X) * 1.25), W, H, m)      # its room is asked 1.25 times: _width counts small letters as capitals, they take 0.73 of that
+        y0 = float(pl["topic"].get("y") or TOPIC_Y[0]) * H; s = _topic(tw, W, H, m)
         for a, e in pl["topic"]["at"]:
-            if (a := max(a, top_s if pr else 0.0)) < e: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Topic,,0,0,0,,{{\\an7\\pos({int(TOPIC_X * W)},{round(y0 - float(m['top']) * s, 1)})}}{tw}")
-        tw_style = "Style: Topic,%s,%d,&H00FFFFFF,&H00FFFFFF,&H60000000,&H60000000,0,0,0,0,100,100,1,0,1,1,2,7,0,0,0,1\n" % (FONT, s)
+            if (a := max(a, top_s if pr else 0.0)) < e: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Topic,,0,0,0,,{{\\an7\\pos({int(float(pl['topic'].get('x') or TOPIC_X) * W)},{round(y0 - float(m['top']) * s, 1)})}}{tw}")
+        tw_style = "Style: Topic,%s,%d,&H00FFFFFF,&H00FFFFFF,&H20000000,&H60000000,0,0,0,0,100,100,1,0,1,2,2,7,0,0,0,1\n" % (FONT, s)
         tw_ty = {"topic_band": [round(y0 / H, 4), round((y0 + (1.0 - float(m["top"])) * s) / H, 4)], "topic_s": s}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     cap_mv = _cap_mv(m, cap, margin, H)
@@ -1121,7 +1141,8 @@ def end_db(path, units, sr=16000):
 def master(path, units, stems=None):
     """UPDATE 1 U14 + U15: the Short's mixed sound made ready, in place, with gain alone (the voice over the bed keeps its own balance):
     (1) no fade-out - when the last END_S s sit more than SHORT_END_WITHIN_DB under the speaking level, the sound after the last word is lifted (a
-    0.15 s ramp) to 1 dB inside it; (2) loudness - one gain to SHORT_LUFS integrated, lowered so the true peak stays at SHORT_TRUE_PEAK_DB or under.
+    0.15 s ramp) to 1 dB inside it, never so far that a sound in it peaks over what stood before it (25 Dec 2026, the shoe film: a hush at the very end
+    got +24 dB, and the squeak before it with it); (2) loudness - one gain to SHORT_LUFS integrated, lowered so the true peak stays at SHORT_TRUE_PEAK_DB or under.
     Each step only with its cell above 0; SOUND S2: the same lift and gain on each of `stems` (the mix's stem files), so they stay as the file got
     them. Returns {end_db, lufs, peak} as made (None where not measured). Never raises."""
     import soundfile as sf
@@ -1133,10 +1154,11 @@ def master(path, units, stems=None):
             tail = float(np.sqrt(np.mean(mono[-k:] ** 2))) + 1e-12; under = 20 * math.log10(sp / tail)
             if under > within:
                 g = 10 ** (min(END_LIFT_MAX_DB, under - within + 1.0) / 20.0); a = min(len(mono) - k, int(float(units[-1]["end"]) * r)); ramp = max(1, min(int(0.15 * r), len(mono) - a))
+                g = min(g, max(1.0, float(np.max(np.abs(mono[:a]), initial=0.0)) / (float(np.max(np.abs(mono[a:]))) + 1e-12)))
                 env = np.ones(len(mono)); env[a:a + ramp] = np.linspace(1.0, g, ramp); env[a + ramp:] = g
                 y = y * (env[:, None] if y.ndim > 1 else env); env_ = env
         if S("SHORT_LUFS", float) < 0:
-            sf.write(path, y.astype(np.float32), r); lu, pk = loudness(path)
+            sf.write(path, y.astype(np.float32), r, subtype="FLOAT"); lu, pk = loudness(path)      # FLOAT: what stands over full scale is measured, not cut off
             if lu is not None and pk is not None:
                 gain = min(S("SHORT_LUFS", float) - lu, S("SHORT_TRUE_PEAK_DB", float) - pk); y = y * 10 ** (gain / 20.0); gain_ = 10 ** (gain / 20.0)
         sf.write(path, y.astype(np.float32), r); done = True
@@ -1153,6 +1175,25 @@ def master(path, units, stems=None):
         except Exception as e:
             from whatifs.core import log; log(f"a stem of the Short's sound was not mastered with it ({str(e)[:120]}): check short_bed finds it apart from the file", "WARN")
     return out
+
+def under_peak(path, snd, total, keep=()):
+    """25 Dec 2026: the FINISHED file's true peak at SHORT_TRUE_PEAK_DB or under. The encoder puts peaks back that master took away (the shoe film: +0.8 dB); so its sound is encoded once more from `snd`, lower
+    by what it stands over, at most 3 times; the picture is copied, never made again. A file under it is not touched. keep = the output words of the file's maker. Returns the peak (None = not read). Never raises."""
+    from whatifs.core import log
+    want, cut, pk, tmp = S("SHORT_TRUE_PEAK_DB", float), 0.0, None, os.path.splitext(str(path))[0] + "_peak" + os.path.splitext(str(path))[1]
+    try:
+        if S("SHORT_LUFS", float) >= 0: return None
+        for k in range(4):
+            pk = loudness(path)[1]
+            if pk is None or pk <= want + 0.04 or k == 3: break
+            cut += pk - want + 0.1
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(path), "-i", str(snd), "-map", "0:v?", "-map", "1:a", "-af", f"volume={-cut:.2f}dB", "-t", f"{total:.2f}", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+                            *keep, tmp], check=True, timeout=600); os.replace(tmp, path)
+        if pk is None or pk > want + 0.04: log(f"the finished Short's true peak is {'not read' if pk is None else f'{pk:g} dB, over {want:g}'}", "WARN")
+    except Exception as e:
+        log(f"the finished Short's true peak was not brought under {want:g} dB ({str(e)[:160]}): the file stays as it was", "WARN")
+        if os.path.exists(tmp): os.remove(tmp)
+    return pk
 
 
 # ------------------------------------------------------------------ the checks that read the MADE file

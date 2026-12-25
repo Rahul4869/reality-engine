@@ -1,5 +1,5 @@
 """The repair loop (D8 with every department): a failed promise gets its one written repair where the broken thing is made, the gate's own ledger row is the proof a repair memo carries, and a class out of tries is parked with its reason for the Council and for him. See docs/CURRENT/SYSTEM.md."""
-import os, re, shutil, hashlib, datetime as dt
+import os, re, shutil, hashlib, contextlib, datetime as dt
 from whatifs.core import S, store, iso, now_utc, parse_iso, log, scrub
 from whatifs.org import memos as MEM, registry as REG
 
@@ -234,8 +234,17 @@ def lessons(st=None, now=None):
     if refused: log("repair loop: the Palace refused " + str(len(refused)) + " failure lesson(s): " + "; ".join(f"{d['id']} ({d.get('why') or '?'})" for d in refused)[:300], "WARN")
     return done
 
+_AHEAD = []
+@contextlib.contextmanager
+def ahead():
+    """Inside it the cadence is asked about a day that has not come (shorts2.next_day): no memo of that day is written."""
+    _AHEAD.append(1)
+    try: yield
+    finally: _AHEAD.pop()
+
 def short_stop(n, now):
     """ONE problem memo of the Shorts (D14 to D14) while Shorts keep being held or crashing in a row: the tick asks often, the same body is unchanged."""
+    if _AHEAD: return
     try:
         MEM.write({"type": "problem_memo", "from_dept": "D14", "to_depts": ["D14"], "subject": "Shorts are stopped: several in a row were held or crashed",
                    "body": {"what_failed": f"{n} Shorts in a row were held by the short gate or their job crashed; none was made between", "where": "shorts2.cadence",
@@ -246,6 +255,7 @@ def short_stop(n, now):
 
 def short_clear(now):
     """A Short was made after the stop: every live stop memo of the Shorts is resolved by D14 as verified."""
+    if _AHEAD: return
     for m in MEM.find(type="problem_memo", from_dept="D14", error_class="ShortStop"):
         try: MEM.resolve(m["id"], "D14", "repair_verified", "Specials:made", "a Short was made after the stop", None, now)
         except Exception as e: log(f"repair loop: the Shorts' stop memo {m['id']} was not closed: {e}", "WARN")

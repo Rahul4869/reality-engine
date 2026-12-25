@@ -560,10 +560,10 @@ def audit(st=None, now=None):
     return out
 
 def daily_check(st=None, now=None):
-    """Once a day (learning job): is the SLA watchdog alive? If it has not finished a pass for 6 hours the owner is told once, at once."""
+    """Once a day (learning job): is the SLA watchdog alive? If it has not finished a pass for memos.WATCHDOG_LATE_H hours the owner is told once, at once."""
     now = now or now_utc(); age = MEM.watchdog_age_h(now)
-    if not on() or age is None or age <= 6:
-        if on() and age is not None and age <= 6:                                    # PK1: the watchdog ran again - its own alarm closes itself
+    if not on() or age is None or age <= MEM.WATCHDOG_LATE_H:
+        if on() and age is not None and age <= MEM.WATCHDOG_LATE_H:                                    # PK1: the watchdog ran again - its own alarm closes itself
             try:
                 from whatifs import notify as NT; NT.cleared("org_watchdog|", "the watchdog ran again", now)
             except Exception as e: log(f"watchdog alarm not closed: {scrub(e)[:100]}", "WARN")
@@ -572,7 +572,7 @@ def daily_check(st=None, now=None):
     if paused(): return {"watchdog_age_h": age, "told": False}                       # DESK Q1 (22 Dec 2026): a paused tick returns before the watchdog - its silence is the pause, no fault
     try:
         from whatifs import notify as NT
-        NT.send("org_watchdog", f"The organisation's deadline watchdog has not run for {age:.0f} hours. Memo deadlines are not being enforced until the tick job works again.",
+        NT.send("org_watchdog", f"The pipeline's own watchdog has not run for {age:.0f} hours: until it does, nothing looks after work inside the pipeline that is late. It runs again by itself with the pipeline's next hourly run. Nothing for you to do.",
                 tier="now", urgent=True, dedupe_key=f"org_watchdog|{S('ORG_WATCHDOG_AT')}")      # DESK Q1: the matter is THIS stop (its last pass), not the day - was a new alarm every day
     except Exception as e: log(f"watchdog alarm not sent: {scrub(e)[:100]}", "WARN")
     return {"watchdog_age_h": age, "told": True}

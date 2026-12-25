@@ -23,7 +23,7 @@ def slot(monkeypatch, setting):
     b = {"start": True, "paid": [], "mail": []}
     for m in (MG, MU): monkeypatch.setattr(m, "now_utc", lambda: NOW)
     monkeypatch.setattr(MG, "next_slots", lambda n=4: [SOON]); monkeypatch.setattr(MG, "_makeup_slots", lambda eps: []); monkeypatch.setattr(MG.G, "can_start_episode", lambda: (True, ""))
-    monkeypatch.setattr(DOOR, "may_start", lambda kind, now=None, form=None: (b["start"], "planted"))
+    monkeypatch.setattr(DOOR, "may_start", lambda kind, now=None, form=None, **k: (b["start"], "planted"))
     monkeypatch.setattr(NT, "mail", lambda *a, **k: b["mail"].append(a)); monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: b["paid"].append("upload")); monkeypatch.setattr(EP, "produce", lambda *a, **k: b["paid"].append("produce"))
     return b
 

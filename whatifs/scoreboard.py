@@ -7,6 +7,7 @@ from whatifs.core import S, log, store, iso, now_utc, FAKE, scrub, DEFAULTS
 SRC = "YouTube Analytics (ypp.progress, ypp.views_28) + YouTube Data channels.statistics"
 PACE_DAYS = 28                                   # a subscriber pace needs a reading at least this many days old
 TEN_YEARS = 3650
+LOOK_FIRST = " Before you tap it, look once through our newest 15 films as YouTube's reviewer will: is each one a story of its own?"      # row 29 (the plan's T7)
 
 def on():
     """The scoreboard is part of the CEO (STRATEGY_ON); FALSE = exactly the code V4 is built on (no row, no line)."""
@@ -138,7 +139,7 @@ def apply_now(now=None):
             else f"{shorts:,} of {int(today['shorts']):,} Shorts views in 90 days")
     text = (f"The Partner Program's bar is reached by our reading of {_his_day(r.get('date'))}: {subs:,} of {int(today['subs']):,} subscribers and {road}. "
             "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
-            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card.")
+            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + LOOK_FIRST)
     from whatifs import notify as NT
     key = f"ypp_bar:{today['subs']}:{today['hours']}:{today['shorts']}"
     old = next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == key), None)      # FIX-B9a (CR-B9 item 5): the bar is told ONCE, open or closed - with TWO_SCREENS_ON off too (notify's once-rule runs only while it is on)
@@ -211,7 +212,7 @@ def _apply_both(r, full, first):
             "full gate": f"full gate ({subs:,} of {int(full['subs']):,} subscribers and {_road(r, full)})"}
     text = (f"Reached by our reading of {_his_day(r.get('date'))}: the Partner Programme's {' and its '.join(part[g] for g in want)}. "
             "YouTube also asks for 3 public uploads in the last 90 days - this card does not count them. "
-            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card.")
+            "Open YouTube Studio > Earn today: if it shows Apply, tap it. Studio's page is the proof, not this card." + LOOK_FIRST)
     from whatifs import notify as NT
     return NT.send("ypp_tier", text, tier="now", urgent=True, dedupe_key=key if "full gate" in want else fkey)
 

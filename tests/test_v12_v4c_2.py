@@ -15,6 +15,8 @@ CRD = "CRD-doctor-20261211-0"
 
 def _open(setting, monkeypatch, lines=LINE, now=NOW):
     """The lanes open: the CEO on, the switch on, one line, his true zero confirmed; V4's three cells say the same line."""
+    from whatifs import unwatched      # noqa: F401 (loaded before the clock stops: a module first loaded while it stands keeps the stopped clock for every later test)
+    from whatifs.org import palace      # noqa: F401
     for mod in (core, FIN, G): monkeypatch.setattr(mod, "now_utc", lambda: now)          # core.month_spend reads core's own clock
     for k, v in {"STRATEGY_ON": "TRUE", "CREDIT_WIDE_ON": "TRUE", "CREDIT_TRUE_ZERO_OK": "TRUE", "USD_INR": "99", "CREDIT_FLOOR_INR": "2970",
                  "CLAUDE_CREDIT_LINES": json.dumps(lines), "CLAUDE_CREDIT_USD_MONTH": "200", "CLAUDE_CREDIT_FROM": "2026-12-01",

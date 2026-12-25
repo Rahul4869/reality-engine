@@ -114,7 +114,7 @@ def test_with_his_eye_off_a_judged_short_goes_to_publishing_and_waits_there_for_
 
 
 def test_no_test_clip_goes_up_either_and_a_shut_lock_still_stops_it(topic, monkeypatch, setting):
-    ran = []; monkeypatch.setattr(LA, "upload_check", lambda *a, **k: ran.append(1)); setting("UPLOAD_LOCK", "unknown"); setting("UPLOAD_CHECK_AT", "")
+    ran = []; monkeypatch.setattr(LA, "upload_check", lambda *a, **k: (ran.append(1), setting("UPLOAD_LOCK", "off"))); setting("UPLOAD_LOCK", "unknown"); setting("UPLOAD_CHECK_AT", "")
     assert LA.due_check(); SH.run(force=True, rehearse=True); assert ran == [] and len(topic) == 1
     SH.run(force=True); assert ran == [1]                                                            # any other Short: the check as before
     setting("UPLOAD_LOCK", "on"); assert SH.run(force=True, rehearse=True)["skipped"] == "upload_lock" and len(topic) == 2

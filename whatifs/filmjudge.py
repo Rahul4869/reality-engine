@@ -310,7 +310,7 @@ def _asked(src, question, road, fake, clean, episode=None):
     answer; clean = the reading. None = void (no call, a call that failed, an answer that cannot be read - its shape then stays in the private run log);
     _VOID["why"] says why. episode: the film the call's cost row is booked on (the live judge names its Short; the proving run names none)."""
     from whatifs import models as M
-    from whatifs.governor import monthly_cap_reached
+    from whatifs.governor import monthly_cap_reached, NoRoom
     M.forget_call(); _VOID["why"] = ""          # a look that makes no call reads Rs 0, never the call before it (models.last_call)
     def void(code, why, shape=""):          # the film, its road (W2) and the shape (F2) go into the PRIVATE line only: the public one carries the short code and nothing more
         _VOID["why"] = code
@@ -324,6 +324,7 @@ def _asked(src, question, road, fake, clean, episode=None):
     all_ = src if isinstance(src, tuple) else (src,); files = [str(x) for x in all_ if os.path.isfile(str(x))]
     if files and sum(os.path.getsize(x) for x in files) + len(SYSTEM) + len(question) > M.INLINE_MAX * 3 // 4: return void("large", f"{' and '.join(os.path.basename(x) for x in files)} is too large to send inline")
     try: raw = M.parse_json(M._gemini(LOOK_ROLE, SYSTEM, question, ANSWER_TOK, 0.2, False, True, think=THINK_TOK, **(dict(road(), episode=str(episode)) if episode else road())))
+    except NoRoom as e: return void("cap", e)
     except Exception as e: return void(_transport(e) or ("denied" if _denied(e, len(files) < len(all_)) else "error"), e)
     if str(M.last_call().get("role") or "") != LOOK_ROLE:      # models._gemini falls to the cheap model when the strong one is missing: a cheap model never makes this call
         return void("weak", f"answered by '{M.last_call().get('role')}', not by '{LOOK_ROLE}' - never counted")
@@ -401,6 +402,12 @@ def _worst_inr(seconds):
 def _look_inr():
     """What ONE look is priced at when the set is sized: proving run 3's measured price (LOOK_USD), in the day's rupees a dollar."""
     return LOOK_USD * S("USD_INR", float)
+
+def dearest_inr():
+    """The most ONE look can be booked at (a lost answer is booked so: models._gemini): two films in, its whole room out. The door before a look and the money a film keeps for its looks count it."""
+    from whatifs import models as M
+    pin, pout, _pro = M._gem_prices(LOOK_ROLE, _model())
+    return (M._gem_in_most(SYSTEM, PAIR_QUESTION, images=[("video/mp4", "")] * 2) * float(pin) + (ANSWER_TOK + THINK_TOK) * float(pout)) / 1e6 * S("USD_INR", float)
 
 def _pair_inr():
     """What ONE pair look is priced at: ESTIMATED (none is measured yet) - one look, and one more film of video in: SECONDS seconds at LOW at the price the call
@@ -1147,6 +1154,13 @@ LIVE_PAIRS = 2 * PUBLISH_TOPS      # the publish gate's pair looks: our film bes
 LIVE_DESIGN = LIVE_LOOKS + 1     # M4 FIX: the design looks a film can buy at most - LIVE_LOOKS, and one third where the two differ (costguard's film_judge line counts them)
 LIVE_TRIES = 3             # the paid tries a film gets while a try ends void (a look not read, rows the looks do not settle, a pair look not read); after them nobody looks again (the door's judged days then end its wait: lost and owed)
 TRIED = "judge_tried"      # the door's ledger (stage public_door): one row for each paid try that ended void
+SEEN = "judge_seen"        # ... and one row with the looks that WERE read when Google went away before the last of them: the next try asks for the rest alone, so nothing is paid twice (24 Dec 2026)
+LOST_TRIES = 5             # so many tries that ended in a dropped line or a time-out say nothing about the film (they may be billed, so they end too: judgejob.STARTS is their lid)
+def tries_of(fid):
+    """The paid tries of this film that count against LIVE_TRIES."""
+    from whatifs import publicdoor as PD
+    why = [str(PD._ev(r).get("why") or "") for r in PD._rows(fid, TRIED)]; lost = why.count("lost"); return len(why) - min(lost, LOST_TRIES)
+
 LIVE_MARK = "film_judge"   # the looks' cost rows are marked and booked on the Short itself: its own bill (costguard.lines' line film_judge), never the growth allowance
 LIVE_WORK = "judge_live_"  # the folder a film's small copy is made in (offline, _fake_pair knows our own made film by it)
 
@@ -1195,7 +1209,7 @@ def film_verdict(film_id, kind, path=None):
         return "fail", dict(ev, stills="fail", remake=True, why=f"the stills: {said} (held for a remake)")
     if sa != "pass": return void(f"its stills answer is {sa} ({scrub(str(sev.get('why') or 'no answer on record'))[:80]}): it waits", digest=digest)
     ev["stills"] = "pass"
-    tries = len(PD._rows(fid, TRIED))
+    tries = tries_of(fid)
     if tries >= LIVE_TRIES: return void(f"{tries} tries ended void: nobody looks again", digest=digest)
     try: tops = [address(t["id"]) for t in load_set()["tops"][:PUBLISH_TOPS]]
     except Exception as e: return void(f"the judge's set could not be read: {e}", digest=digest)
@@ -1206,13 +1220,14 @@ def film_verdict(film_id, kind, path=None):
     except Exception as e: return void(f"the money could not be read: {e}", digest=digest)
     if room < most: return void(f"the money door said no: Rs {most:.2f} for the looks, Rs {room:.0f} of production money left this month", digest=digest)
     figure = bool((FMT.SHORTS.get(form) or {}).get("figure")) and not story      # a story has several people, or a hero nobody can see: each is held against his own sheet, picture by picture (storypics.look)
-    fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); looks, choice = [], None
+    fields = PUBLISH_ROWS + (("same_figure",) if figure else ()); choice = None
+    half = PD._ev((PD._rows(fid, SEEN) or [{}])[-1]); half = half["looks"] if half.get("digest") == digest and half.get("version") == v and isinstance(half.get("looks"), list) else []; looks = list(half)
     work = tempfile.mkdtemp(prefix=LIVE_WORK); small = os.path.join(work, f"{fid}.mp4")
     try:
         from whatifs import stranger as ST
         ST.small_copy(p, small)
         with cost_mark(LIVE_MARK):
-            for _i in range(LIVE_LOOKS):
+            for _i in range(len(half), LIVE_LOOKS):
                 looks.append(look(small, m["length_s"], episode=fid))
                 if looks[-1] is None: break          # a look not read settles nothing: the next is not bought
             if third_due(looks, fields): looks.append(look(small, m["length_s"], episode=fid))
@@ -1225,6 +1240,11 @@ def film_verdict(film_id, kind, path=None):
     read = [a for a in looks if a is not None]
     ev.update(rows=word, scores=[a.get("score") for a in read], said=[str(a.get("why") or "")[:80] for a in read])
     def tried(code, why):          # a try that ended void: counted, so a film nobody can settle is not bought again for ever
+        if code in ("transport", "cap") and word == "hold" and choice is None:          # 24 Dec 2026: Google was away or the month's cap was reached: what it refused is not billed and what was read is kept - no try, or an outage gives a finished film up
+            from whatifs import judgejob as JJ
+            if len(read) > len(half): PD._put(fid, SEEN, "void", {"digest": digest, "version": v, "looks": read})
+            JJ.not_looked(fid); return void(f"{why}: " + ("nothing was looked at" if not read else f"{len(read)} of its looks are kept") + ", no try is counted", digest=digest)
+        if code == "lost" and choice is None and len(read) > len(half): PD._put(fid, SEEN, "void", {"digest": digest, "version": v, "looks": read})
         PD._put(fid, TRIED, "void", {"why": code, "version": v, "try": tries + 1})
         return void(f"{why}, try {tries + 1} of {LIVE_TRIES}", digest=digest)
     if word == "fail":

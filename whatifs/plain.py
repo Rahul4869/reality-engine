@@ -19,7 +19,7 @@ TABLE = {
     "risk_gone": (STOPS, "A video is gone from the channel", "I deleted it keeps uploads open; Close the uploads stops them until you open them", FREE, "{default}"),
     "uploads_private": (STOPS, "Uploads are kept private", "open the page and do the step it names", FREE, "new videos stay private"),
     "money_stop": (STOPS, "This month's budget is reached", "{labels}", "what you allow, from next month's money", "no new paid work until the 1st"),
-    "pipeline_stop": (STOPS, "Production stopped", "{labels}", FREE, "no new videos are made"),
+    "pipeline_stop": (STOPS, "{stop}", "read it and do the step it names; {labels} closes the card", FREE, "{default}"),      # its name: notify.STAND, by its own matter
     "org_watchdog": (STOPS, "The watchdog stopped", "{labels}", FREE, "it is checked again at the next run"),
     "input_unread": (STOPS, "A message of yours was not read", "{labels}", FREE, "your message stays unread"),
     # what stops videos now: the holds
@@ -78,6 +78,7 @@ TABLE = {
     "voice_trial": (DEADLINE, "Pick the Shorts' voice", "{labels}", FREE, "{default}"),
     "audit_p0": (DEADLINE, "A serious audit finding", "{labels}", FREE, "{default}"),
     "wa_currency": (DEADLINE, "Your WhatsApp account is not in rupees", "say yes in your chat to a rupee account, then tap Done", FREE, "WhatsApp may stop on 1 January 2027; your dashboard and your e-mail carry everything"),
+    "post_film": (OPEN, "A film to post by hand", "put its file up as private; the pipeline writes the words and opens it", FREE, "{default}"),
     "duty": (OPEN, "A dated duty of yours", "do it, then tap Done", FREE, WAITS),
     "split": (DEADLINE, "How many Shorts this month", "{labels}", FREE, "{default}"),
     "clip_price": (DEADLINE, "A clip price changed", "{labels}", FREE, "{default}"),
@@ -106,6 +107,13 @@ TABLE = {
     "voice_gone": (DEADLINE, "A cast voice is gone", "{labels}", FREE, "{default}"),
     "clip_family_new": (DEADLINE, "A new clip model family", "{labels}", FREE, "{default}"),
     "push": (DEADLINE, "Push for more Shorts", "Start makes more Shorts this month; Keep present plan changes nothing", "the push's own money, shown on the card", "{default}"),
+    "plan_turn": (DEADLINE, "The plan turns", "{labels}", FREE, "{default}"),
+    "half_year": (MONEY, "After half a year: spend less?", "{labels}", "nothing more: the first button halves the month's money", "{default}"),
+    "posting_rest": (DEADLINE, "Posting rests for now", "Post again now ends the rest; without it the Shorts wait and go out by themselves", FREE, "{default}"),
+    "month_card": (MONEY, "What this month needs", "{labels}, from your dashboard", "only what you recharge yourself", "{default}"),
+    "judge_small": (DEADLINE, "The film check needs you", "One tap runs the full check of the model that judges your films", "the check only, at most the sum the message names", "{default}"),
+    "money_cell": (MONEY, "A sum in your Sheet cannot be read", "type it as digits in your Sheet, tab Settings", FREE, "{default}"),
+    "push_end": (DEADLINE, "Keep this pace of Shorts", "No end date keeps it; the other button lets it end on its day", "nothing more: the month's money limit stays as it is", "{default}"),
     "old_private": (DEADLINE, "An old video is kept private", "{labels}", FREE, "{default}"),
     "cold_start": (DEADLINE, "Shorts are not shown yet", "{labels}", FREE, "{default}"),
     # the dashboard's own cards (dash.py builds them, not a sender)
@@ -139,10 +147,10 @@ def words(row, now=None, **vals):
     from whatifs.core import parse_iso
     kind = str(row.get("kind") or "")
     rank, title, tap, cost, leave = TABLE.get(kind) or (STOPS if NT.klass(kind) in (NT.ALARM, NT.HOLD) else DEADLINE, NT.name(kind), "{labels}", FREE, "{default}")
-    t = parse_iso(row.get("expires_at") or row.get("default_at") or "")
+    t = parse_iso(NT.deadline(row) if row.get("expires_at") else row.get("default_at") or "")
     default = str(row.get("default_action") or row.get("default_label") or "").strip().rstrip(".")
     lab = labels(row) or list((row.get("verbs") or {}).keys())
-    v = {"video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
+    v = {"stop": NT.headline(row), "video": NT.title_of(row.get("episode_id"), start=True) if row.get("episode_id") else "A video",
          "default": (f"at {NT.his_time(t)}: {default}" if t and default else default or ("it closes " + NT.his_time(t) if t else WAITS)),
          "parts": str(row.get("text") or "").partition(". ")[2],                       # MONEY SCREEN (his item 1014): the Rs 20,000 card's own parts, after its first sentence
          "when": NT.his_time(t) if t else "", "labels": " or ".join(lab) if lab else "open it and read it", **vals}

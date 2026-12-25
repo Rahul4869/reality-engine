@@ -13,7 +13,7 @@ jobs:
     permissions:
       contents: read
       actions: write    # v11.1: ONLY the tick may start the Shorts / Case Files jobs (least privilege)
-      issues: read      # PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
+      issues: write     # C1 (24 Dec 2026): the alarm that needs neither Google nor WhatsApp (notify.by_github). PR11 G6: the tick reads his open FIX requests (manage.fix_sweep) when builds._h() falls back to this job's own token
       pull-requests: read   # TOOLS PART B TO2 (Duet M2): builds.pr_state - GET /repos/{repo}/pulls/{n} - when builds._h() falls back to this job's own token
       checks: read      # TOOLS PART B TO2 (Duet M2): builds.commit_state - GET /repos/{repo}/commits/{sha}/check-runs (GitHub's permission table: Checks, read)
     concurrency:
@@ -28,6 +28,9 @@ jobs:
       G_REFRESH: ${{ secrets.G_REFRESH }}
       G_REFRESH_YT: ${{ secrets.G_REFRESH_YT }}
       G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
+      # 24 Dec 2026: the next one sends mail and does nothing else; this job alone puts it into the outside clock's letter (caretaker.clock_letter), and the relay key encrypts that letter
+      G_REFRESH_MAIL: ${{ secrets.G_REFRESH_MAIL }}
+      WA_RELAY_KEY: ${{ secrets.WA_RELAY_KEY }}
       ANTHROPIC_KEY: ${{ secrets.ANTHROPIC_KEY }}
       GEMINI_KEY: ${{ secrets.GEMINI_KEY }}
       FAL_KEY: ${{ secrets.FAL_KEY }}
@@ -61,13 +64,13 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
-      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py); REVIEW1 B14: on every tick - on a hit the packages are found installed (a few seconds), and a newer Python 3.11 patch the runner may carry, with no packages, gets them
+      - run: pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "cryptography>=42,<46"        # v10.3: chart images for the WhatsApp briefs; cv2: the un-paused tick reaches costguard.lines -> scenes -> drawn (tests/test_job_imports.py); REVIEW1 B14: on every tick - on a hit the packages are found installed (a few seconds), and a newer Python 3.11 patch the runner may carry, with no packages, gets them
       - id: t
         run: python -m whatifs.cli tick
-      - name: A check that crashed twice in a row before a Short's start makes this job red (group 2b, c - the tick itself goes on to its end; the Repair Bot hears only a red job)
+      - name: A check that crashed twice in a row before a Short's start, or days without a public film (row 24), makes this job red (group 2b, c - the tick itself goes on to its end; the Repair Bot hears only a red job)
         if: hashFiles('last_error.txt') != ''
         run: |
-          echo "::error title=No Short is started::a check before the start crashed twice in a row; last_error.txt is kept for the Repair Bot"
+          echo "::error title=No Short goes out::a check before the start crashed twice in a row, or nothing went public for days; last_error.txt is kept for the Repair Bot"
           exit 1
       - if: failure()                   # LIVE_AUDIT M9 item 9 (G9): the failed tick's error goes up before the job ends (repair.yml downloads error-<run id>)
         uses: actions/upload-artifact@v6

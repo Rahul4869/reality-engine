@@ -314,7 +314,7 @@ def test_a_judge_that_misses_the_planted_reply_voids_the_canary(monkeypatch):
     assert sum(r["kind"] == "look" for r in rows) == 6 and [r["named"] for r in rows if r["kind"] == "planted"] == ["cut"]
     assert asked == ["drift_judge_g"] * 7 and all(r["ok"] for r in rows if r["kind"] == "mech") and not any("text" in r for r in rows)
     assert sorted(set(seen)) == ["fake-nova-1", "fake-sonnet-1"] and len(seen) == 6
-    ask2, _ = _judge_by(True); core.set_setting("TEXT_CANARY_EVERY_DAYS", "0")
+    ask2, _ = _judge_by(True); core.set_setting("TEXT_CANARY_EVERY_DAYS", "0"); core.set_setting("LAST_MONTH_CAP", "99999"); core.store().replace("Cost_Log", []); core._session.clear()      # each stand-in answer is a million letters: six of them had used the month up
     assert DR.canary("sonnet", "fake-sonnet-1", "fake-nova-1", ask=ask2) == "PASS" and DR.verdict_of(core.store().rows("Model_Changes")[-1]) == "PASS"
     assert DR._judge("gem_pro") == "drift_judge_c" and M.route("drift_judge_c")[0] == "board_c" and M.route("drift_judge_g")[0] == "board_g"
 
@@ -1402,3 +1402,11 @@ def test_every_old_switch_set_is_applied():
     loops = [n for n in ast.walk(tree) if isinstance(n, ast.For) and [getattr(e, "id", "") for e in getattr(n.target, "elts", [])] == ["_k", "_v"]]
     used = {x.id for lp in loops for x in ast.walk(lp.iter) if isinstance(x, ast.Name) and x.id.startswith("OLD_")}
     assert names and len(loops) == 1 and names <= used, sorted(names - used)
+
+def test_a_call_our_own_money_or_the_seller_s_weather_stopped_is_no_fault_of_the_model():
+    """24 Dec 2026: an order that no longer fits is not sent (governor.NoRoom). It said nothing about the candidate, yet its shadow test failed and the newer model was refused for good."""
+    from whatifs.governor import NoRoom
+    assert DR.weather(NoRoom("monthly budget cap reached")) and DR.weather(RuntimeError("Claude 529: overloaded")) and not DR.weather(RuntimeError("Claude 400: bad"))
+    good = _vrows(["cand"] * 6); assert DR.canary_verdict(good) == "PASS"
+    out = [dict(r, ok=False, weather=True) if r.get("task") == "t2" and r["kind"] == "mech" else r for r in good]; assert DR.canary_verdict(out) == "VOID"
+    assert DR.canary_verdict([dict(r, weather=False) for r in out]) == "FAIL"      # its own fault stays its own

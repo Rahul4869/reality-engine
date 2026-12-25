@@ -44,7 +44,7 @@ MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE 
 MAKING_STALE_MIN = 90                   # special.yml's timeout-minutes: a MAKING row older than this was left by a job its time limit cut off - a crash
 
 VOICE_WAITING = "VOICE_WAITING"         # THIRD PR T9 (TV-b, ruling A): the Shorts' voice could not speak it - script kept, voiced again after its wait
-VOICE_WAIT_H = (1, 3, 6, 12, 24)        # item 874 (no other voice speaks a Short): hours before the 2nd, 3rd ... try of its voice; after the last one it is set aside
+VOICE_WAIT_H = (1, 3, 6, 12, 24, 27)    # item 874 (no other voice speaks a Short): hours before the 2nd, 3rd ... try of its voice; the last one comes after the three days a refused voice is waited for (eleven.REFUSED_D); then it is set aside
 _TRIAL = set()                          # THE TRIAL SHORT (his item 1021): the one Short of this job his pause lets be made (run(rehearse=True)); never read by anything that sends a film
 
 def _voice_tries(r):
@@ -129,6 +129,10 @@ def _note_stood(ep, shots):
     """STAGE 1 row 15 (24 Dec 2026): the shots of a story whose fault stayed (storypics.SPARED) - on its row (column steps, key "stood_in"), so that how often it happens is seen."""
     if shots: _STEPS_SEEN.setdefault(str(ep), {})["stood_in"] = list(shots)
 
+def _note_uncut(ep, why):
+    """24 Dec 2026: the shots of a story that go without a thing that was to be cut out and laid on them (storypics._dressed), and why - on its row (column steps, key "uncut")."""
+    if why: _STEPS_SEEN.setdefault(str(ep), {})["uncut"] = {str(k): v for k, v in why.items()}
+
 def _put(rec):
     """REVIEW1 S2: how a Short ended, written over its MAKING row (appended when that row is gone) - one row a Short."""
     st = store()
@@ -136,6 +140,204 @@ def _put(rec):
     if not st.update("Specials", "id", rec["id"], rec): st.append("Specials", [rec])
 
 def _unmade(r): return not _made(r)
+
+TRIAL_KEPT = "HELD (the trial film: the pipeline never posts it)"      # READ_69 (24 Dec 2026): whole and shown, posted by hand or not at all; its story counts as told
+HAND_WAITS = "UPLOAD_WAITING (a person puts its file up)"      # rows B22, L36 (24 Dec 2026): a finished story film whose file a person puts on the channel (cell POST_BY_HAND_ON); a made film like every other that waits for its upload
+HAND_MOST, HAND_HITS, FIRST_MOST = 5, 2, 2      # so many may wait for a person before no other film is started; so many follow-ups of a hit beyond them; so many finished films of any kind of waiting before the first push
+_NO_48 = set()      # said once a job
+
+def first_push():
+    """Had one film of this channel lifetime.STEP_TESTED public views at 48 hours (tab Monitor48)? Until then nobody knows whether YouTube shows this channel to anybody. A number that is not there or cannot be read is a no."""
+    from whatifs import lifetime as LIFE
+    try: ms = [m for m in store().rows("Monitor48") if m.get("kind") == "short" and str(m.get("v48") or "").strip() and not LIFE.old(m.get("published"))]
+    except Exception as e:
+        if not _NO_48: _NO_48.add(1); log(f"the views at 48 hours could not be read ({scrub(e)[:100]}): until they can, two finished films may wait, no more", "WARN")
+        return False
+    for m in ms:
+        try:
+            if float(m["v48"]) >= LIFE.STEP_TESTED: return True
+        except (TypeError, ValueError): log(f"the views at 48 hours of {m.get('video_key')} are no number: they count as none", "WARN") if m.get("video_key") not in _NO_48 else None; _NO_48.add(m.get("video_key"))
+    return False
+
+def on_way(rows, now=None):
+    """The finished story films among `rows` that are not on YouTube and can still go there. Not one made longer ago than the window in which films are sent (release.settle sends it no more: after a long pause two of them held every
+    start back for ever), nor one whose YouTube record is closed (its tries are used up): that one kept "UPLOAD_WAITING" for good. 24 Dec 2026."""
+    from whatifs import release as REL, storyshort as STY
+    from whatifs.core import safe_rows
+    shut = {str(x.get("id")) for x in safe_rows(REL.TAB) if x.get("platform") == "youtube" and x.get("state") in REL.FINAL}; now = now or now_utc(); most = max(1, S("LADDER_WINDOW_DAYS", int))
+    return [r for r in rows if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith(("UPLOAD_WAITING", "APPROVED")) and str(r["id"]) not in shut and (t := parse_iso(r.get("made"))) and (now - t).days <= most]
+
+def hand_full(follow=False, now=None):
+    """Why no other film is started now, "" = one may be (publicdoor.may_start), while the cell POST_BY_HAND_ON is TRUE (help desk 4, 24 Dec 2026). HAND_MOST films wait for a person: only a hit's next film (`follow`) still starts, HAND_HITS beyond them.
+    Before the first push FIRST_MOST finished films may wait, for a person or for their hour: no money for films of a channel that YouTube may be showing to nobody."""
+    from whatifs import publicdoor as DOOR
+    if not S("POST_BY_HAND_ON", bool): return ""
+    wait = on_way(_rows(), now)
+    if sum(r.get("status") == HAND_WAITS for r in wait) >= HAND_MOST + (HAND_HITS if follow else 0): return DOOR.BY_HAND_WHY
+    return DOOR.FIRST_PUSH_WHY if not follow and len(wait) >= FIRST_MOST and not first_push() else ""
+
+def file_name(title):
+    """The film's file under its own title, for Studio makes its title of the file's name; without the signs no Windows file may bear."""
+    return re.sub(r'[\\/:*?"<>|\s]+', " ", str(title)).strip() + ".mp4"
+
+def _hand_title(r):
+    from whatifs import release as REL
+    return REL.want_youtube(REL.texts(r))[0]["snippet"]["title"]
+
+def hand_text(rec):
+    """The card of one film: one line and its link. All else the pipeline writes itself."""
+    return (f"Put this film on the channel as PRIVATE, with the YouTube app or Studio: '{_hand_title(rec)}'. The pipeline then writes its title and text, sets its cover and opens it at its hour.\n"
+            f"https://drive.google.com/file/d/{str(rec.get('file')).replace('drive:', '')}/view")
+
+def _hand_card(r): return next((x for x in store().rows("Owner_Actions") if x.get("dedupe_key") == f"special|{r['id']}"), None)
+
+HAND_AGAIN_H = (24, 96)      # the card of a film that still waits is sent again after so many hours, and no more; never for what the pipeline does itself by then (POST_BY_HAND_H)
+def hand_words():
+    """What becomes of a film nobody puts up, as its card says it."""
+    h = S("POST_BY_HAND_H", float); return f"{h:g} hours after this card the pipeline puts it up itself" if h > 0 else "it waits until somebody puts it up"
+
+def _hand_again(now):
+    """The two reminders, on the card's own way (mail, WhatsApp): `count` on its row says how often it went out. One message a day at most: it speaks for every film that waits. Never in a pause."""
+    from whatifs import notify as NT
+    from whatifs.manage import paused
+    if paused(): return
+    own = S("POST_BY_HAND_H", float); again = [h for h in HAND_AGAIN_H if own <= 0 or h < own]
+    cards = sorted((c for r in _rows() if r.get("status") == HAND_WAITS and (c := _hand_card(r)) and c.get("status") == "OPEN" and parse_iso(c.get("created"))), key=lambda c: str(c["created"]))
+    told = max((t for c in cards if (t := parse_iso(c.get("last_at")))), default=None)
+    for c in cards:
+        n = int(float(c.get("count") or 1)); due = sum((now - parse_iso(c["created"])).total_seconds() >= h * 3600 for h in again) + 1
+        if n >= due: continue
+        said = bool(told) and (now - told).total_seconds() < 86400; store().update("Owner_Actions", "id", c["id"], {"count": due, **({} if said else {"last_at": iso(now)})})
+        if not said: told = now; NT._deliver_now({**c, "count": due})
+
+def hand_cards(now=None):
+    """One card a film, once the film judge has said yes; its file in Drive gets the film's name. posted_by_hand closes it. Then the reminders (_hand_again). Returns how many cards were new. Asked by the tick, paused or not."""
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB
+    n = 0; _hand_again(now or now_utc())
+    for r in _rows():
+        key = f"special|{r.get('id')}"
+        if r.get("status") != HAND_WAITS or DOOR.verdict(r["id"])[0] != "pass" or _hand_card(r): continue
+        PUB.drive_rename(str(r.get("file")).replace("drive:", ""), file_name(_hand_title(r)))
+        NT.send("post_film", hand_text(r), [("Done", "OK")], tier="now", episode=r["id"], default=hand_words(), dedupe_key=key); n += 1
+    return n
+
+def _as_long(r, sec):
+    """Whole seconds are what YouTube gives, and 0 or nothing before it has read the file: then no."""
+    own = float(r.get("sec") or 0); return bool(sec) and own > 0 and abs(sec - own) <= 1.5
+
+def _fits(r, vid):
+    """Is that video as long as this film?"""
+    from whatifs import publish as PUB
+    return _as_long(r, PUB.yt_duration_s(vid))
+
+def _our_file(r, f):
+    """Row L54: is the file YouTube got (publish.yt_file) this film's own: the name we gave it (the "(1)" of a second download apart) or the film's id in it, or its size to the byte?"""
+    from whatifs import publish as PUB
+    stem = re.sub(r"\s*\(\d+\)$", "", re.sub(r"\.\w{2,4}$", "", f["name"]))
+    return bool(stem) and PUB.plain(stem) == PUB.plain(file_name(_hand_title(r))[:-4]) or str(r["id"]) in f["name"] or bool(f["size"]) and f["size"] == PUB.drive_size(str(r.get("file")).replace("drive:", ""))
+
+READ_H = 24      # so long a video whose length YouTube has not read yet may still turn out to be the film
+def _look(r, now, own=""):
+    """(the id under which a person put this film on the channel since it was made, "" = none; one plain line for its card about a video that is not surely it, "" = no doubt, None = it cannot be told yet: the channel was not read, or YouTube is
+    still reading the file). It is a video that no record knows, as long as the film, with its title or with its own file in it (_our_file). LENGTH ALONE NEVER DECIDES (row L54, 24 Dec 2026): such a video may be somebody's family; nobody touches it.
+    Of two that are it: the one everybody sees already, else the one that is surely our file, else the one put up first; the other gets the card of a copy (shown.copies). A doubt holds nothing up: after its hours the pipeline puts the film up itself.
+    `own` = the pipeline's own upload of it, which is not a person's. Never raises."""
+    from whatifs import publish as PUB, storyshort as STY
+    link = lambda vs: " or ".join(f"https://youtu.be/{v}" for v in vs)
+    try:
+        known = {own} | {str(x.get("yt_id")) for x in store().rows(PUB.LEDGER)}; new = [(v, PUB.plain(t), at or parse_iso(r.get("made")) or now) for v, t, at in PUB.unheld_new(parse_iso(r.get("made"))) if v not in known]; mine = PUB.plain(_hand_title(r))
+        if not new: return "", ""
+        names = {PUB.plain(_hand_title(x)) for x in _rows() if x["id"] != r["id"] and (x.get("status") == HAND_WAITS or _made(x) and STY.told(x))} - {mine}      # a second copy of a film that is out already is never taken for this one
+        files = {v: PUB.yt_file(v) for v, t, _at in new if t not in names}
+        if None in files.values(): return "", None
+        them = [(v, t == mine, at, files[v], _our_file(r, files[v])) for v, t, at in new if files.get(v)]; its = [x for x in them if x[1] or x[4]]
+        if fit := [x for x in its if _as_long(r, x[3]["sec"])]: return min(fit, key=lambda x: (x[3]["privacy"] != "public", not x[4], x[2]))[0], ""
+        if any(not f["sec"] and (now - at).total_seconds() < READ_H * 3600 for _v, _t, at, f, _o in its): return "", None
+        if its: return "", f"This video bears the film's title or name but is not as long as the film: {link(x[0] for x in its)}. If it was meant to be the film, put the film's file up once more."
+        maybe = [v for v, _t, _at, f, _o in them if f["privacy"] == "private" and _as_long(r, f["sec"])]; return "", f"Is this private video the film? {link(maybe)} Then give it the film's title. If not, leave it: nobody touches it." if maybe else ""
+    except Exception as e: log(f"Short {r['id']}: the channel was not asked whether it was posted ({scrub(e)[:120]})", "WARN", r["id"]); return "", None
+
+def _say_doubt(r, doubt):
+    """The line of a doubt stands on the film's open card for as long as the doubt does."""
+    from whatifs import notify as NT
+    c = _hand_card(r); t = NT.no_hour(hand_text(r) + (f"\n{doubt}" if doubt else ""))
+    if doubt is not None and c and c.get("status") in ("OPEN", "QUEUED") and c.get("text") != t: store().update("Owner_Actions", "id", c["id"], {"text": t})
+
+def _hand_in(r, vid, now):
+    """A person put the film's file up as private: from now on it is a film like every other, only that the queue takes this video instead of an upload (release._look_for)."""
+    from whatifs import notify as NT, publicdoor as DOOR, publish as PUB, release as REL
+    from whatifs.org import audience as AUD
+    if vid: DOOR.record_hand(r["id"], vid); PUB._ledger_add(vid, "short", str(r.get("sha") or ""), PUB.spoken_sha(AUD.spoken(r.get("script"))), now)
+    REL.queue(r["id"], now); store().update("Specials", "id", r["id"], {"status": "APPROVED", "yt_id": ""}); NT.close_key(f"special|{r['id']}", "its file is on the channel" if vid else "the pipeline puts it up itself")
+    log(f"Short {r['id']}: " + (f"its file was put up as private ({vid}); the pipeline does the rest" if vid else "nobody put its file up in time: the pipeline uploads it itself"), "INFO", r["id"])
+
+def hand_late(row, now, own=""):
+    """Asked right before the pipeline uploads a film nobody had put up in time: is it there by now? Its id, else "". What cannot be told yet raises: the film waits (release._look_for)."""
+    vid, doubt = _look(row, now, own)
+    if doubt is None: raise RuntimeError("the channel was not read, or YouTube still reads a file that may be the film")
+    if vid: _hand_in(row, vid, now)
+    return vid
+
+def one_of_two(row, own, now):
+    """NO FILM TWICE (help desk 4, 24 Dec 2026): the pipeline's late upload `own` is on the channel, private, and it is looked once more: did a person put the file up in those very minutes? Then that one is the film, and `own` stays private until a
+    person deletes it (shown.copies: its card). The id that will be opened. An unread channel raises: nothing is opened."""
+    from whatifs import publicdoor as DOOR
+    vid = hand_late(row, now, own)
+    if not vid: DOOR.record_hand(row["id"], own, own=True); return own
+    log(f"Short {row['id']}: a person put its file up ({vid}) while the pipeline uploaded it: that one is opened, {own} stays private", "WARN", row["id"]); return vid
+
+def on_youtube(r):
+    """Is a file of this film on a platform, seen by people or not? Then it gets no other file."""
+    from whatifs import publicdoor as DOOR, release as REL
+    return any(str(r.get(k) or "").strip() for k in ("yt_id", "ig", "fb")) or bool(DOOR.hand_vid(r["id"])) or any(str(x.get("id")) == str(r["id"]) and str(x.get("native_id") or "").strip() for x in store().rows(REL.TAB))
+
+def _too_late(clear, now):
+    """The ONE film the pipeline puts up itself now, or None: the oldest that waits, once its card is POST_BY_HAND_H hours old, not in a pause and not while another film of ours is on its way: the others wait on, a person may still put them up.
+    `clear` = the ids that are surely not on the channel."""
+    from whatifs import publicdoor as DOOR
+    from whatifs.manage import paused
+    h = S("POST_BY_HAND_H", float); rows = _rows()
+    if h <= 0 or paused() or any(r.get("status") != HAND_WAITS for r in on_way(rows, now)): return None
+    r = min((r for r in rows if r["id"] in clear and r.get("status") == HAND_WAITS and DOOR.verdict(r["id"])[0] == "pass"), key=lambda r: str(r.get("made")), default=None); t = parse_iso((_hand_card(r) or {}).get("created")) if r else None
+    return r if t and (now - t).total_seconds() > h * 3600 else None
+
+HIDDEN = ("private", "unlisted")      # put up and not public yet
+def _its_id(s): return re.search(r"(?:shorts/|youtu\.be/|v=|^)([\w-]{11})(?:$|[?&/\s])", s)
+def _may_be(r, m):
+    """May the address typed in its row be this film? Public: a person says so. Hidden: when it is as long. No answer: perhaps."""
+    from whatifs import shown as SHOWN
+    if not m: return False
+    x = SHOWN._ask([m.group(1)])
+    if x is None: return True
+    seen = ((x.get(m.group(1)) or {}).get("status") or {}).get("privacyStatus"); return seen == "public" or seen in HIDDEN and _fits(r, m.group(1))
+
+def posted_by_hand(now=None):
+    """A made film of the story road was posted by hand (the trial film; row B2, 24 Dec 2026: any other one too): its address stands in the yt_id cell of its row. Once YouTube shows it public it is a posted Short, counted from the minute
+    YouTube names, and nothing sends it again (release.rule); its card closes. A film a person posts (HAND_WAITS, row B22) is also found by its title, and goes on to Instagram and Facebook. Put up as PRIVATE (row L36), it goes to the release queue, which
+    writes its words and opens it at its hour; not put up in time, the queue uploads the oldest one (_too_late). One the pipeline sent itself has its line in the upload ledger. Returns how many. Asked by the tick, paused or not."""
+    from whatifs import ladder as LAD, notify as NT, publicdoor as DOOR, publish as PUB, shown as SHOWN, storyshort as STY
+    from whatifs.core import set_setting
+    now = now or now_utc(); n = 0; clear = set()
+    for r in _rows():
+        s = str(r.get("status") or ""); at_ = str(r.get("yt_id") or "").strip()
+        if s == HAND_WAITS and at_ and not _may_be(r, _its_id(at_)): at_ = ""      # an address that is not the film would hold it for good
+        if s == HAND_WAITS and not at_:
+            at_, doubt = _look(r, now); _say_doubt(r, doubt)
+            if not at_ and doubt is not None: clear.add(r["id"])
+        m = _its_id(at_)
+        if not m or s == "POSTED" or not _made(r) or not str(r.get("slate") or "").startswith(STY.MARK) or (LAD.row(r["id"]) or {}).get("state") != "MADE": continue
+        vid = m.group(1)
+        if any(str(x.get("yt_id")) == vid for x in store().rows(PUB.LEDGER)): continue
+        x = (SHOWN._ask([vid]) or {}).get(vid) or {}; seen = (x.get("status") or {}).get("privacyStatus")
+        if s == HAND_WAITS and seen in HIDDEN and DOOR.verdict(r["id"])[0] == "pass" and _fits(r, vid): _hand_in(r, vid, now); n += 1; continue
+        if seen != "public": log(f"Short {r['id']}: the address in its row is not public yet, or YouTube did not answer: asked again at the next tick", "INFO", r["id"]); continue
+        at = parse_iso((x.get("snippet") or {}).get("publishedAt")); t = min(at, now) if at else now
+        store().update("Specials", "id", r["id"], {"yt_id": vid, "status": "POSTED"}); LAD.went_public(r["id"], vid, t); NT.close_key(f"special|{r['id']}", "it was posted by hand"); n += 1
+        if at and (not (t0 := parse_iso(S("JUDGE_FROM"))) or at < t0): set_setting("JUDGE_FROM", iso(at))      # posted before his Resume: it is this channel's all the same, and its numbers count
+        if s in (HAND_WAITS, TRIAL_KEPT): from whatifs import release as REL; REL.put_up(r["id"], vid, t)      # 25 Dec 2026: the trial film too, once a person posted it and typed its address
+        log(f"Short {r['id']}: it was posted by hand; its numbers are read from now on", "INFO", r["id"])
+    if late := _too_late(clear, now): _hand_in(late, "", now)
+    return n
 
 def _kept(r):
     """K1/K3 (MEND list): a Short that was MADE and is KEPT - by the release rule ('HELD (<checks>)', specials.kept_status) or by the gate of its file
@@ -149,13 +351,57 @@ def _file_held(r):
     is not one: his own tap can still post it."""
     return _made(r) and str(r.get("status") or "").startswith("FILE_HELD")      # LOST SHORT 15 Dec
 
+def stock(now=None):
+    """How many finished stories wait for their day: made, nothing of them out, none that will never be shown."""
+    from whatifs import storyshort as STY
+    return sum(1 for r in _rows() if _made(r) and STY.told(r) and not str(r.get("yt_id") or "").strip() and str(r.get("status") or "").startswith("UPLOAD_WAITING"))
+
+def even_out(now, outs):
+    """The hours between two stories going public: evenly over the month, counting what waits and what the money still pays; from the first pass of its India day on (makeup.due_from)."""
+    from whatifs import makeup as MU
+    mk = now.strftime("%Y-%m"); gap = MU.story_gap(now, MU.month_count(mk, now) - sum(1 for t in outs if t.strftime("%Y-%m") == mk), outs, stock(now)); last = max((t for t in outs if t <= now), default=now)
+    return (MU.due_from(last, gap) - last).total_seconds() / 3600
+
 HELD_WAIT_H = 24                        # after a Short the short gate refused, the cadence tries again this many hours later (one paid writing a day at most)
-UNSEEN = "nobody understood its first picture"      # ... of a story held there (storyrun): only its first picture was paid, so the next try waits UNSEEN_WAIT_H; three in a row stop the Shorts only when the story was written for it (a ready one costs a few rupees a try: storyshort.first counts them)
-UNSEEN_WAIT_H = 6
-WAITS = "waits for the free machine"      # ... of a film the free machine left half made while the month does not hold the bought rest (storypics): it keeps what it has, and that is no failed try
+STALLED_WAIT_H = 6                      # ... while every Short is a story, after a fault of the machine, a seller or the money (help desk 4, 24 Dec 2026). A fault that lies in one story (story_no) makes nobody wait:
+STORY_NOS_DAY, STORY_NOS_ROW = 2, 5     # the next one starts at once - but a judge that says no to everything never spends the month: so many refused films an India day, and after so many in a row ONE a day until one passes (a silent channel costs more than one refused film a day)
+WAITS = "waits for its maker"      # ... of a film its maker left half made (storypics): the free machine while the month does not hold the bought rest, or the maker of its clips, a day: it keeps what it has, and that is no failed try
+AWAY, AWAY_WAIT_H = "a provider was away", (1, 3, 6, 12)      # ... of a film a provider's weather stopped (drift.weather): no failed film. It goes on with what it has after so many hours, each time in a row a longer wait, the last one for as long as it lasts (24 Dec 2026)
+AWAY_TRIES = 3                           # ... and so many of them say nothing about its story; one more each is a try like any other, so a story no provider ever answers for ends too
+JUDGE_WAIT_H = 1                         # ... and one whose judge did not answer: the next tick (storyshort.UNJUDGED)
 ORDER_WAIT_H = 6                        # a follow-up order that could not be made (no money, held) is tried again this many hours later
 
 def _followup(r): return str(r.get("id") or "").startswith(("BRK", "PSH"))      # ROLES B5: PSH = the push's daily Short on a winner (outside the cadence too)
+
+STORY_NO = ("film_verdict", "short_stranger", "story_safety")      # the checks of a finished film whose no lies in its story
+def story_no(r):
+    """Did this film of the story road end by a fault of its own story: its text, a picture that kept its fault, the judge's no? Else it was the machine, a seller, the money or a judge that is away."""
+    from whatifs import storyshort as STY
+    s = str(r.get("status") or "")
+    if not str(r.get("slate") or "").startswith(STY.MARK) or STY.UNJUDGED in s or _refused(r): return False
+    if _made(r): return bool(m := re.fullmatch(r"(?:FILE_)?HELD \((.*)\)", s)) and all(x.strip() in STORY_NO for x in m[1].split(","))
+    return s.startswith("HELD")
+
+def away(r): return not _made(r) and str(r.get("status") or "").startswith(f"FAILED ({AWAY}")      # was this film stopped by a provider's weather, and by nothing else?
+def away_why(why, err=None):
+    """What a stopped film's row says: `why`, with the provider's own word in front when its weather is the cause (of `err`, or of the words themselves)."""
+    from whatifs import drift as DR
+    said = DR.away(why if err is None else err); return f"{AWAY} [{said[:40]}]: {why}" if said else why
+
+def _no_word(r):
+    """A row that says nothing about the weather, one way or the other: a film being made, one whose judge or voice is waited for."""
+    from whatifs import storyshort as STY
+    s = str(r.get("status") or ""); return s == MAKING or s.startswith(VOICE_WAITING) or STY.UNJUDGED in s
+
+def away_run(rows=None):
+    """The films the weather stopped one after the other, up to now; [] = the last one was not."""
+    out = []
+    for r in reversed(_rows() if rows is None else rows):
+        if away(r): out.insert(0, r)
+        elif not _no_word(r): break
+    return out
+
+def tells(r): return _followup(r) or bool(str(r.get("follow_of") or ""))      # a film that follows a hit: an extra one, or a planned one
 
 def _refused(r):
     """PART O O3: a made Short he stopped with Don't publish (kept - it costs the month no Short - but never counted as a held run for the breaker)."""
@@ -169,20 +415,20 @@ def gap_h():
     """How far apart the Shorts of the cadence are made: 24 x floor(7 / SHORTS_PER_WEEK) hours (3 a week = 48 hours: the same three weekdays)."""
     return 24 * max(1, 7 // max(1, S("SHORTS_PER_WEEK", int)))
 
+NEXT_DAYS = 14
+def next_day(now=None):
+    """The India day (a time in it) of the next try of a Short as the cadence stands now; None = none in NEXT_DAYS days. The cadence itself is asked, at the last minute of each day; nothing is written."""
+    from whatifs.notify import IST
+    from whatifs.org import repairs as RP
+    now = now or now_utc(); end = now.astimezone(IST).replace(hour=23, minute=59, second=0, microsecond=0).astimezone(dt.timezone.utc)
+    with RP.ahead(): return next((t for t in (end + dt.timedelta(days=k) for k in range(NEXT_DAYS)) if cadence(t)[0]), None)
+
 def follow_ups_today(now):
     from whatifs.notify import IST
-    ts = (parse_iso(r.get("ts")) for r in _rows() if _followup(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
-
-def _day_has_its_story(now):
-    """While every Short is a story one film a day is made: does this India day have it already?"""
-    from whatifs import makeup as MU, storyshort as STY
-    from whatifs.notify import IST
-    if not STY.on(): return False
-    made = (parse_iso(r.get("ts")) for r in _rows() if not _followup(r) and not _unmade(r) and not _kept(r))
-    return follow_ups_today(now) + sum(1 for t in made if t and t.astimezone(IST).date() == now.astimezone(IST).date()) >= MU.day_most(now)
+    ts = (parse_iso(r.get("ts")) for r in _rows() if tells(r) and not _unmade(r) and not _kept(r)); return sum(1 for t in ts if t and t.astimezone(IST).date() == now.astimezone(IST).date())
 
 def cadence(now=None, skip_wait=False, ahead=False):
-    """(due, why): is a Short of the cadence due? Fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
+    """(due, why): is a Short of the cadence due? While every Short is a story: one an India day at most, spread over the month as its money pays, no count (makeup.no_count). The older road: fewer than SHORTS_PER_WEEK made in the last 7 days, fewer than SHORTS_PER_MONTH this calendar
     month, the last one at least gap_h() hours old - and after a Short the gate held or whose job crashed, HELD_WAIT_H hours (it was not made, so
     it does not count - but the writers were paid: at most one such try a day; follow-ups of a winner are outside the cadence). SHORT_FIXES F4: skip_wait
     (his hand start, special.yml skip_wait "true") leaves out ONLY the two time questions - the gap since the last Short and the HELD_WAIT_H wait after a
@@ -209,12 +455,12 @@ def cadence(now=None, skip_wait=False, ahead=False):
     from whatifs import storyshort as STY
     even = STY.on() and not ahead                            # the stories: evenly over what is left of the month (MU.story_gap); no week's rate, no catching up by several a day
     if week >= per_w and not even: return False, f"{week} of {per_w} Shorts were made in the last 7 days"
-    if month >= per_m: return False, f"{month} of {per_m} Shorts were made this month"
+    beside = sum(1 for t, h, r in mine if not h and tells(r) and t.strftime("%Y-%m") == mk) if STY.on() else 0      # a hit's follow-ups stand beside the films of the day: the days of the month are no lid for them
+    if month - beside >= per_m: return False, f"{month - beside} of {per_m} Shorts were made this month"
     if MU.on() or STY.on():                                  # P1 (G24): at most OWED_DAY_MAX Shorts an India day
         from whatifs.notify import IST
-        today = sum(1 for t in made if t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now, per_m, month)
-        if STY.on(): today += follow_ups_today(now)          # a winner's follow-up is the film of its day
-        if today >= most: return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
+        today = sum(1 for t, h, r in mine if not h and not (STY.on() and tells(r)) and t.astimezone(IST).date() == now.astimezone(IST).date()); most = MU.day_most(now)      # the desk, 24 Dec 2026: a hit's follow-up stands beside the film of the day and is not counted ...
+        if today >= most and not (STY.on() and ahead): return False, f"{today} Short{'s were' if today != 1 else ' was'} made today (India time): at most {most} a day"
         one, why1 = first_three(now, per_m - month)            # JOB 30 E7: the first three form-D Shorts are one an India day, while the month's count can still be reached after them
         if one: return False, why1
     apart = min([float(gap_h())] + [x for x in (g5, gap) if x is not None])      # ROLES B3 / B5: a make-up or the push shortens the gap (P1: never under MU.OWED_GAP_MIN_H)
@@ -228,27 +474,36 @@ def cadence(now=None, skip_wait=False, ahead=False):
                 return False, f"this month's money pays {sp['fit']} Shorts beside the long videos ({per_m} were planned) and {month} are made"
             if not owed: apart = max(apart, 24.0 * sp["days_left"] / max(1, sp["fit"] - month))
             per_m = min(per_m, sp["fit"])
+    pace = [t for t, h, r in mine if not h and not tells(r)] if even else made      # the film of the day keeps a pace of its own: a hit's follow-up never takes its place
     if even:
-        from whatifs import governor as G
-        left, sh = per_m - month, G.share_now(now); left = min(left, sh["pays"]) if sh and sh["pays"] > 0 else left      # 24 Dec 2026: spread the films the money pays, not all that are owed - in the simulated January the last film came on the 27th
-        apart = MU.story_gap(now, left, made) if most == 1 else float(MU.OWED_GAP_MIN_H)
-    if made and not skip_wait and (now - max(made)).total_seconds() < apart * 3600: return False, f"the last Short is {(now - max(made)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
-    fresh = parse_iso(S("RESUMED_AT"))
-    held = [(t, UNSEEN_WAIT_H if UNSEEN in str(r.get("status")) else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
+        apart = MU.story_gap(now, per_m - month + beside, pace)      # evenly over what is left of the month, as many as its money pays (24 Dec 2026: spread over all the days, the last film of a simulated January came on the 27th)
+        if stock(now) < S("STORY_FILMS_AHEAD", int): apart = min(apart, float(REL.DAY_H))
+    if pace and not skip_wait and now < (MU.due_from(max(pace), apart) if even else max(pace) + dt.timedelta(hours=apart)): return False, f"the last Short is {(now - max(pace)).total_seconds() / 3600:.0f} hours old (they are made {apart:.0f} hours apart)"
+    fresh = parse_iso(S("RESUMED_AT")); own = lambda r: STY.on() and story_no(r); off = {}
+    for i, (_t, _h, r) in enumerate(mine):                   # the weather's films: each in a row waits longer
+        if away(r): off[id(r)] = AWAY_WAIT_H[min(len(away_run([x[2] for x in mine[:i + 1]])), len(AWAY_WAIT_H)) - 1]
+    held = [(t, off[id(r)] if id(r) in off else JUDGE_WAIT_H if STY.UNJUDGED in str(r.get("status")) else STALLED_WAIT_H if STY.on() else HELD_WAIT_H) for t, h, r in mine if h and (not fresh or t > fresh) and not own(r)]      # the desk, 22 Dec: K2's rule for the day's wait too - a trial Short that failed in the pause never holds the first one after his Resume
     from whatifs.org import repairs as RP                   # v12 B7 step 5: Shorts held or crashed in a row, none made between, stop for SHORT_STOP_WAIT_H hours (one memo says why)
-    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
-    run_rows = [(t, r) for t, r in run_rows if r.get("status") != MAKING or _cut(r, now)]      # 24 Dec 2026: a film that is being made at this moment is no failed one
-    if any(STY.missed(r) for _, r in run_rows): ready = STY.ready_ids(); run_rows = [(t, r) for t, r in run_rows if not (STY.missed(r) and str(r.get("slate") or "")[len(STY.MARK):] in ready)]      # 24 Dec 2026: two such misses and one refusal stood the road still for eight days
+    run_rows = [(t, r) for t, h, r in mine if h and not _refused(r) and r.get("status") not in (HANDOVER_OLD, HANDOVER_TWICE, TRIAL_KEPT, HAND_WAITS) and not str(r.get("status") or "").startswith(VOICE_WAITING) and (not made or t > max(made)) and (not fresh or t > fresh)]      # K2: what failed before his last Resume is over; PART O O3: a Short he stopped is no failure: never the breaker's; T9b (R-b): nor one kept because its hand-over failed for too long (told in its own line)
+    run_rows = [(t, r) for t, r in run_rows if not away(r) and STY.UNJUDGED not in str(r.get("status")) and (r.get("status") != MAKING or _cut(r, now))]      # row 22: a judge that is away is no failed film; nor is a film that is being made at this moment
     said = _breaker_said(run_rows)                          # K3 (c): his answer to the breaker card of this run (Post it / Keep it) clears the stop
     run_ = [t for t, _ in run_rows if not said or t > said]
-    if RP.on() and len(run_) >= S("SHORT_STOP_AFTER", int):
+    nos = sum(1 for t, r in run_rows if t in run_ and own(r))
+    if RP.on() and len(run_) - nos >= S("SHORT_STOP_AFTER", int):
         RP.short_stop(len(run_), now)
         if (now - max(run_)).total_seconds() < S("SHORT_STOP_WAIT_H", float) * 3600:
             rows = [r for t, r in run_rows if t in run_]; _breaker(rows) or _stop_told(rows, max(run_))      # K2: told inside the wait only - after it the words would be untrue
             return False, f"{len(run_)} Shorts in a row were held or crashed: the next try waits {S('SHORT_STOP_WAIT_H', float):.0f} hours (one memo says why)"
-    waits = [(t, w) for t, w in held if (now - t).total_seconds() < w * 3600 and (not made or t > max(made))]
+    if nos >= STORY_NOS_ROW: _nos_told([r for t, r in run_rows if t in run_ and own(r)], now)
+    if not skip_wait:
+        from whatifs.notify import IST
+        row_, nos = nos, sum(1 for t, h, r in mine if h and (not fresh or t > fresh) and own(r) and t.astimezone(IST).date() == now.astimezone(IST).date())
+        if row_ >= STORY_NOS_ROW and nos: return False, f"{row_} films in a row did not pass their checks: one a day is tried until one passes, the next one tomorrow (India time)"
+        if nos >= STORY_NOS_DAY: return False, f"{nos} films of stories were refused today (India time): the next one comes tomorrow"
+    till = lambda t, w: t + dt.timedelta(hours=w)
+    waits = [(t, w) for t, w in held if now < till(t, w) and (not made or t > max(made))]
     if waits and not skip_wait:
-        t, w = max(waits, key=lambda x: x[0] + dt.timedelta(hours=x[1])); return False, f"a Short was held or failed {(now - t).total_seconds() / 3600:.0f} hours ago (the next try comes {w} hours after it)"
+        t, w = max(waits, key=lambda x: till(*x)); return False, f"a Short was held or failed {(now - t).total_seconds() / 3600:.0f} hours ago (the next try comes {w} hours after it)"
     return True, ""
 
 BREAKER = "shorts_kept"      # K3 (c): the one card when the stop fires because Shorts are being kept
@@ -299,10 +554,22 @@ def _breaker(rows):
                           if ("film_verdict" in str(last.get("status") or "") or "no film verdict" in str(last.get("status") or "")) else
                           f"That is a fault the pipeline found, not a matter of taste, so it is not posted. The next Short is made after a {S('SHORT_STOP_WAIT_H', float):g}-hour wait. Nothing for you to do.")
                        + (f" Watch: https://drive.google.com/file/d/{fid}/view" if fid else ""),
-                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now", episode=sid,
+                       [("Post it", f"SHORTS KEPT POST {sid}"), ("Keep it", f"SHORTS KEPT KEEP {sid}")] if post else (), tier="now" if post else "week", episode=sid,      # 24 Dec 2026: one that asks nothing of him is no mail - the morning line says that a film was held
                        default="the Shorts stay kept; the next one is tried when the stop's wait ends", expires_h=S("SHORT_STOP_WAIT_H", float),      # REVIEW1 S11: it leaves his list when the stop's wait ends
                        dedupe_key=f"{BREAKER}|{min(rows, key=lambda x: str(x.get('ts')))['id']}")
     except Exception as e: log(f"the card about kept Shorts was not sent: {scrub(e)[:120]}", "WARN"); return None
+
+def _nos_told(rows, now):
+    """STORY_NOS_ROW films of stories in a row were refused: the repair loop's memo, and ONE line to him for the run (its key: the run's first film), open or closed. Never raises."""
+    from whatifs.org import repairs as RP
+    if RP.on(): RP.short_stop(len(rows), now)
+    try:
+        from whatifs import notify as NT
+        key = f"shortnos|{rows[0].get('id')}"
+        if any(r.get("dedupe_key") == key for r in store().rows("Owner_Actions")): return None
+        return NT.send("slot_skipped", f"{len(rows)} films in a row did not pass their checks, so none of them was posted. Until one passes, one a day is made, not two: so the channel does not stand still and little money goes into the same fault. "
+                       "Nothing for you to do.", tier="now", dedupe_key=key)
+    except Exception as e: log(f"the line about the refused films was not sent: {scrub(e)[:120]}", "WARN"); return None
 
 def _stop_told(rows, last):
     """K2 (D1): the stop fell and no card of kept Shorts tells it (`_breaker`): ONE line to him for each stop (its key: the newest Short of the run), open or
@@ -377,10 +644,10 @@ def order_due(now=None):
         return q
     return None
 
-HIT_SLACK_DAYS = 2                      # the hit join: a day on which a hit got no follow-up is caught up by a PLANNED Short inside this many days more (seven in 7 to 9 days)
+HIT_SLACK_DAYS = 2                      # a day of a hit's first PUSH_WINNER_DAYS on which it got no follow-up is caught up by a planned Short that comes early (hit_ahead) inside this many days more
 
 def hit_made(q, rows=None):
-    """THE HIT JOIN (the desk's ruling, 22 Dec 2026; his item 640: one follow-up a day for 7 days, SEVEN in all): how many follow-ups this hit has since its
+    """THE HIT JOIN (the desk's ruling, 22 Dec 2026): how many follow-ups this hit has since its
     order, made or in the making, over the turn of a month - the extra ones (BRK, PSH) and the planned Shorts that tell its follow-up (Specials
     "follow_of"). A try held or failed is none, nor is a planned one that was kept (nobody saw it, its place is owed and made up); a kept extra one was
     paid for (LIST D D4) and counts. An extra one with no mark (made before the column) counts for every hit open then: never one too many."""
@@ -388,36 +655,29 @@ def hit_made(q, rows=None):
     its = lambda r: str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or ""))
     return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("ts") or "") >= t0 and its(r) and not _held(r) and not _failed(r) and (_followup(r) or not _kept(r)))
 
-def follow_on(q, now, rows):
-    """List 2, row 8 (ruling 4, 23 Dec 2026): may this hit's follow-ups go on after its PUSH_WINNER_DAYS days? In PLANNED Shorts only, at most to day FOLLOW_ON_DAYS, while the last three
-    follow-ups with a 48-hour number have a median of FOLLOW_ON_X times the channel's ordinary median (the hit and its own follow-ups left out) and one of them passed WINNER_FLOOR_VIEWS.
-    Asked again at every new 48-hour number since the last extra day: the first no ends it for good, whatever comes after."""
-    import statistics
+def hit_over(q, rows=None):
+    """The desk, 24 Dec 2026: a hit goes on, one follow-up a day, while it pulls and the month's money carries it: no number of follow-ups, no last day. It is over for good once two of its
+    follow-ups IN A ROW, in the order they went public, stayed under lifetime.STEP_PASSED views at 48 hours (tab Monitor48); one without that number yet says neither. An order from before
+    JUDGE_FROM is the old channel's: over."""
     from whatifs import lifetime as LIFE
-    key, t0, most = str(q.get("video_key") or ""), parse_iso(q.get("ts")), S("FOLLOW_ON_DAYS", float); end = t0 + dt.timedelta(days=S("PUSH_WINNER_DAYS", float)) if t0 else None
-    if not t0 or not end <= now < t0 + dt.timedelta(days=most) or hit_made(q, rows) >= most: return False
-    v48 = {str(m.get("video_key") or ""): m for m in store().rows("Monitor48") if m.get("kind") == "short" and m.get("v48") not in (None, "")}
-    mine = [r for r in rows if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= str(q.get("ts")))]
-    usual = [float(v48[str(r["id"])]["v48"]) for r in rows if str(r.get("id")) in v48 and str(r.get("id")) != key and r not in mine and LIFE.judged(v48[str(r["id"])]["v48"], v48[str(r["id"])].get("published")) != "old"]
-    if not usual: return False
-    line = S("FOLLOW_ON_X", float) * statistics.median(usual)
-    seen = sorted((parse_iso(m.get("published")) + dt.timedelta(hours=48), float(m["v48"])) for r in mine if (m := v48.get(str(r.get("id")))) and parse_iso(m.get("published")))
-    asks = [k for k in range(len(seen) + 1) if k == len(seen) or seen[k][0] > end]      # what was known when the extra days ended, and after every number since
-    return all(k >= 3 and statistics.median([v for _t, v in seen[k - 3:k]]) >= line and max(v for _t, v in seen[k - 3:k]) >= S("WINNER_FLOOR_VIEWS", float) for k in asks)
+    key, t0 = str(q.get("video_key") or ""), str(q.get("ts") or "")
+    if LIFE.old(t0): return True
+    ids = {str(r.get("id")) for r in (_rows() if rows is None else rows) if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= t0)}
+    seen = [float(m["v48"]) for m in sorted(store().rows("Monitor48"), key=lambda m: str(m.get("published"))) if ids and str(m.get("video_key") or "") in ids and m.get("v48") not in (None, "")]
+    return any(a < LIFE.STEP_PASSED and b < LIFE.STEP_PASSED for a, b in zip(seen, seen[1:]))
 
 def open_hit(now=None):
-    """The hit join: the newest hit whose days still run - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
-    push follows the same row), no Stop of his on it, not held twice, fewer than PUSH_WINNER_DAYS follow-ups. Its order's row, or None."""
+    """The hit join: the newest hit that is not over - a Short of ours with an order of one follow-up (tab Breakout_Queue: the ladder writes it, the
+    push follows the same row), no Stop of his on it, not held twice, still pulling (hit_over). Its order's row, or None."""
     from whatifs import ladder as LAD
-    now = now or now_utc(); days = S("PUSH_WINNER_DAYS", float); qs = store().rows(LAD.QUEUE)
+    now = now or now_utc(); qs = store().rows(LAD.QUEUE)
     if not qs: return None
     rows = _rows(); ours = {str(r.get("id")) for r in rows}; _m, dropped = _spent_premises(); off = {q.get("video_key") for q in qs if q.get("status") == "DECLINED"}
     for q in reversed(qs):
         t = parse_iso(q.get("ts"))
         if q.get("video_key") in off or str(q.get("video_key") or "") not in ours or not str(q.get("plan") or "1 ").startswith("1 "): continue
         if given_up(q) or str(_order_premise(q)).strip().lower() in dropped: continue
-        if not t or not 0 <= (now - t).total_seconds() < (days + HIT_SLACK_DAYS) * 86400 or hit_made(q, rows) >= days:
-            if not t or not follow_on(q, now, rows): continue
+        if not t or t > now or hit_over(q, rows): continue
         return q
     return None
 
@@ -441,11 +701,12 @@ def planned_today(now=None):
     return cadence(end if end.date() == now.astimezone(dt.timezone.utc).date() else now)[0] and room_for_one(now)
 
 def hit_ahead(now=None):
-    """Item 640 (23 Dec 2026): in a month of 12 Shorts a hit got five follow-ups, not seven - the pace held three planned Shorts in its days and the winner's part paid the rest at an old price.
-    So on a day of an open hit with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
+    """The desk (23 Dec 2026): in a month of 12 Shorts a hit got five follow-ups in its first seven days - the pace held three planned Shorts in them and the winner's part paid the rest at an old price.
+    So on a day of an open hit's first PUSH_WINNER_DAYS (later on it goes on with the planned Shorts as they fall due and the extra ones the money pays: a month of 12 taken early at one a day would then be silent for weeks) with no planned Short due and no extra one the winner's part can pay, the month's next planned Short comes today and tells its follow-up. Not a rupee and not a Short more."""
     from whatifs import push as PU
     now = now or now_utc(); q = planned_follow(now) if S("HIT_DAILY_ON", bool) else None
-    if not q or PU.winner_left(now) >= est_inr(_order_form(q)) or planned_today(now): return False
+    if not q or hit_made(q) >= S("PUSH_WINNER_DAYS", int) or (now - parse_iso(q["ts"])).total_seconds() >= (S("PUSH_WINNER_DAYS", float) + HIT_SLACK_DAYS) * 86400: return False
+    if PU.winner_left(now) >= est_inr(_order_form(q)) or planned_today(now): return False
     return cadence(now, ahead=True)[0]
 
 def _order_form(q):
@@ -458,7 +719,8 @@ def extra_due(now=None):
     no planned Short due only: that one tells the follow-up and is paid as the planned Short it is. An order on a long video goes as before."""
     from whatifs import push as PU
     now = now or now_utc(); q = order_due(now)
-    if _day_has_its_story(now): return None                                         # one film a day: the follow-up is tomorrow's
+    from whatifs import storyshort as STY
+    if STY.on() and follow_ups_today(now): return None                              # one follow-up a day, beside the film of the day
     if q and not any(str(r.get("id")) == str(q.get("video_key")) for r in _rows()): return q
     if (q or open_hit(now)) and planned_today(now): return None
     if q and PU.winner_left(now) < est_inr(_order_form(q)): return q                   # the winner's part pays an extra one FIRST (the ruling); the ladder's own door (the breakout pocket, then the room the planned Shorts live on) only when it cannot pay a whole one
@@ -825,7 +1087,7 @@ def _slate_topic(fmt, road=True, now=None):
             _slate_alarm(sid or "?", f"The launch Short '{str(row.get('title') or '')[:80]}' (row {sid or '?'} of the launch list) is not made: {'; '.join(bad)[:400]}. "
                          "Nothing was paid for it; the next row takes its place."); continue
         told = [r for r in had if r in no or _stills_no(r)]                              # the noes with a reason the writer can use
-        noes = [r for r in had if r in told or _held(r)]; broke = [r for r in had if _failed(r) and r not in told]
+        noes = [r for r in had if r in told or _held(r)]; off = [r for r in had if away(r)][:AWAY_TRIES]; broke = [r for r in had if _failed(r) and r not in told and r not in off]
         if len(noes) >= SLATE_TRIES or len(broke) >= SLATE_CRASHES:
             last, how = (noes, "was refused by a judge") if len(noes) >= SLATE_TRIES else (broke, "broke off")
             log(f"Shorts: launch slate row {sid} is passed over - its Short {how} {len(last)} times ({', '.join(str(r.get('id')) for r in last)})", "WARN")
@@ -1791,6 +2053,8 @@ def _assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=
     filt.append(f"[body]{f'eq=brightness={float(lift) / 256.0:.4f},' if lift else ''}{grade + ',' if grade else ''}{swell + ',' if swell else ''}ass={ass}:fontsdir={fd}[vout]")      # STAGE 1B J7: the lift
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error"] + inputs + ["-i", snd, "-filter_complex", ";".join(filt), "-map", "[vout]", "-map", f"{len(clips)}:a", "-t", f"{total:.2f}",
                     "-c:v", "libx264", "-preset", "veryfast", "-crf", "19", "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", *CLEAN, "-movflags", "+faststart", out], check=True, timeout=900)
+    from whatifs import shortab as AB
+    AB.under_peak(out, snd, total, (*CLEAN, "-movflags", "+faststart"))      # 25 Dec 2026: the encoder's own peaks
     return out
 
 # ------------------------------------------------------------------ PICTURE MEND 15 Dec (owner, 15 Dec: "making cheap things and trying to make them pass high QC"): each picture looked at as it is made
@@ -2821,7 +3085,7 @@ def _judged_form(fmt):
     if to: log(f"Shorts: form {fmt} is refused ({why}) - this Short is made in form {to}; the cell that names {fmt} (SHORT_SHARE_{fmt}, SHORT_FORMAT_FORCE) makes none until its judge is proven", "WARN")
     return to or fmt
 
-def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False):
+def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, rehearse=False, own=0.0):
     """Make (and post, or send for review) one standalone Short. Returns a record. Order: the topic and its format -> D14 writes -> D7 voices ->
     code plans every second and D13 repairs the plan -> D8's short gate (nothing is paid for a picture before it; a held Short is NOT made and
     the owner is not asked) -> D14 makes it -> review or upload. episode_id = a fixed id (the sweep and the rehearsal); else the id is the minute.
@@ -2832,8 +3096,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
     from whatifs.org import runner as ORG, wraps as WR
     now = now or now_utc()
     if not force and not due(now, skip_wait): return {"ok": False, "skipped": "not due"}      # SHORT_FIXES F4: skip_wait = the cadence's two time questions only
-    from whatifs import publicdoor as DOOR
-    ok_j, why_j = DOOR.may_start("short", now)                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too
+    from whatifs import publicdoor as DOOR, storyshort as STY_
+    ok_j, why_j = DOOR.may_start("short", now, follow=STY_.on())                                    # T12 of job 26: THE question before any paid start - push orders, a voice that waits and force too; whether a story follows a hit is known in storyrun._run, which asks again before a rupee is spent
     if not ok_j: return {"ok": False, "skipped": "scene_not_felt" if why_j == DOOR.felt_lock() else DOOR.skipped(why_j), "why": why_j}
     try: from whatifs import manage as MG; MG.beat_upgrade(store())               # BATCH 2 (22 Dec 2026): the first sentence's live cells (3 -> 3.6 s) move HERE too: the first Short after his Resume, or the trial Short in a pause, may start before the daily pass (learn) moved them
     except Exception as e: log(f"the first sentence's move skipped: {scrub(e)[:120]}", "WARN")
@@ -2844,6 +3108,8 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         try:                                                                      # the first thing a new Sheet makes; before, only the long-video job ran the check, and no Short could be posted
             if LA.due_check() and not rehearse: LA.upload_check()      # a trial sends nothing to YouTube, the test clip included; the lock still stops it
             if LA.lock_state() == "on": log("upload lock is on: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_lock"}
+            if not rehearse and not LA.uploads_open():                            # 24 Dec 2026: a check that could not run says so in words and raises nothing (launch.upload_check): nothing is paid until YouTube is proven open
+                log("the upload check could not run yet: no Short is started (nothing spent)", "WARN"); return {"ok": False, "skipped": "upload_check_unread"}
         except Exception as e:                                                    # PATCH1 B5 (MED8): a check that could not run never lets an unproven lock through to the paid work
             try: open_ = bool(LA.uploads_open())                                  # the door the upload itself asks (release.py)
             except Exception: open_ = False
@@ -2851,11 +3117,11 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
                 log(f"the upload check could not run ({scrub(e)[:100]}) and the lock is not proven open: no Short is started (nothing spent)", "WARN")
                 return {"ok": False, "skipped": "upload_check_unread"}
             log(f"upload check skipped: {scrub(e)[:100]}", "WARN")
-    one = next((r for r in _rows() if G.trial_row(r) and _made(r) and not _kept(r)), None) if rehearse else None
+    one = next((r for r in _rows() if G.trial_row(r, bool(own)) and _made(r) and (not _kept(r) or r.get("status") == TRIAL_KEPT)), None) if rehearse else None
     if one: return {"ok": False, "skipped": "trial_made", "why": f"a Short of the launch slate is made already ({one['id']}): his yes is for one trial, nothing more is bought"}
     from whatifs import storyshort as STY
     if STY.on():                                                                  # THE STORY ROAD (23 Dec 2026): every new Short is a story; what follows here is the older road
-        from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse)
+        from whatifs import storyrun as STR; return STR.run(force, publish, now, episode_id, skip_wait, rehearse, **({"own": own} if own else {}))
     wait = None if episode_id else voice_waiting(now, slate=rehearse)             # THIRD PR T9 (TV-b, ruling A): a Short whose new voice failed once is voiced first,
     order = {} if wait or rehearse else (order_due(now) if episode_id else extra_due(now)) or {}      # on its kept script, before any order or the cadence; v12 V2c-b: a winner's
     #                                                                              EXTRA follow-up comes before the cadence, on a day with no planned Short due (the hit join: extra_due)
@@ -3080,7 +3346,7 @@ def run(force=False, publish=True, now=None, episode_id=None, skip_wait=False, r
         if rec.get("made") and any(r.get("id") == ep and _made(r) for r in _rows()):      # v12 V2c-b2: it crashed AFTER the Short was made and put on record: the Short stands (one row, never a second one)
             log(f"Short {ep} was made; a step after it failed: {scrub(e)[:200]}", "WARN", ep); return dict(rec, ok=True, path=os.path.join(WORK, ep, f"{ep}.mp4"))
         if topic.get("follow_of"): LAD.order_tried(topic["follow_of"], f"the Short failed ({scrub(e)[:100]})", now)
-        try: _put(dict(rec, status=("FAILED (" + scrub(e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
+        try: _put(dict(rec, status=("FAILED (" + away_why(scrub(e), e)[:90] + ")")[:120]))      # v12 V2c-b: a crashed Short is on record (REVIEW1 S2: over its MAKING row) - the cadence waits a day before the next paid try
         except Exception: pass
         if publish and isinstance(e, StillsHeld):                  # DESK B1b: he is told once, in plain words
             try:
@@ -3469,6 +3735,9 @@ def relook(now=None):
             if "short_stranger" in todo:
                 ctx["stranger"] = STRG.look(path, str(r.get("premise") or r.get("title") or ""), str(r.get("title") or ""), ep, wd, waits=())      # one call: this tick is its try
                 st.update("Specials", "id", ep, {"stranger": STRG.record(r.get("stranger"), "eye", ctx["stranger"])})
+                from whatifs import drift as DR, models as MO
+                if ctx["stranger"].get("status") == "unread" and re.match(r"Gemini (?:429|5\d\d)\b", DR.away(MO.vision_down())):      # 24 Dec 2026: Google refused it, nothing was billed - no try, or an outage of a day keeps a finished film for ever
+                    steps["relook"]["tries"] = tries; st.update("Specials", "id", ep, {"steps": json.dumps(steps, separators=(",", ":"), sort_keys=True)}); log(f"Short {ep}: Google was away: it is looked at again in {RELOOK_GAP_H} hours, no try is counted", "WARN", ep); continue
             if "short_look" in todo:
                 from whatifs.org import runner as ORG, look as LOOK
                 ctx["look"] = LOOK.plain(ORG.work("D13", "short_look", ep, lambda b: LOOK.run(b, ep, path, wd, "short", again=True), measure=LOOK.m_run))      # JOB 54 item 1: asked again, past LOOK_MAX_VOID
@@ -3528,7 +3797,7 @@ def _route(rec, title, lines, out, cov, reviewed, now, seen=""):
             wait = min(S("SHORT_EYE_FOLLOW_H", float), wait or S("CREATIVE_REVIEW_WAIT_H", float))
         from whatifs import storyshort as STY
         if STY.told(rec) and wait is not None:                  # a story that passed goes out at its next posting slot, not a day later; until then his two buttons work as ever
-            from whatifs import storyrun as STR; to = STR.slot_h(now); wait = wait if to is None else min(wait, to)
+            from whatifs import storyrun as STR; to = STR.slot_h(now, tells(rec)); wait = wait if to is None else min(wait, to)
         st.update("Specials", "id", ep, {"checks": "pass"})      # HANGS 1 (22 Dec): on record BEFORE the card goes out, as on the road below - a tick that ran while it was sent closed the card and kept the Short (specials._close_unchecked)
         upd = SP._await_review(out, {"title": title, "format": str(rec.get("format") or "")}, "short", ep, [{"who": "GUIDE", "line": l} for l in lines], checks=ck, seen=seen, wait_h=wait, fid=fid)
         upd["checks"] = "pass"                      # K13 (MEND list): the release rule's record on every fully checked Short - asked again at the moment of release (release.approved)
@@ -3554,7 +3823,10 @@ def hand_again(now=None):
     from whatifs import release as REL, ladder as LAD
     for r in [x for x in _rows() if _made(x) and (str(x.get("status") or "") in (HANDOVER_FAILED, HANDOVER_OLD_WORDS) or str(x.get("status") or "").startswith(retry) or _left_made(x, now))]:
         ep = r["id"]; s = str(r.get("status") or "")
-        if s == "MADE" and REL.records(ep): continue                  # HANGS 3: Publishing has it - its own pass of every tick sees it through
+        if s == "MADE":
+            try:
+                if REL.records(ep): continue                  # HANGS 3: Publishing has it - its own pass of every tick sees it through
+            except Exception as e: log(f"Short {ep}: Release_Sheet could not be read ({scrub(e)[:120]}); tried again next tick", "WARN", ep); continue
         ok_ = str(r.get("checks") or "").strip().lower() == "pass"
         if s == "MADE" and r.get("follow_of"): LAD.order_done(str(r["follow_of"]), ep, now, kept="" if ok_ else HANDOVER_OLD)      # HANGS 3: it is its order's paid Short, as at the end of run() - never bought a second time
         if s == "MADE" and not ok_:
