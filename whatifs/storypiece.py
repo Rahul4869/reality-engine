@@ -4,11 +4,13 @@
 # "eyes", "mouth", "hands", "feet" (else the words here say them: a drawing whose eyes nobody ordered came back asleep). A piece that is "letters" is drawn by code and is no order.
 # AN ORDER'S refs: "sheet:YOU" = that figure's kept sheet, "piece:BOSS" = the picture exactly as its maker brought it for the order that holds BOSS (whole, not cut). Its "cells" = where each of its ids was ordered to lie (left, top, right, bottom as
 # shares of the picture), its "open" = {id: "bottom"} for a figure that the lower edge cuts off, its "said" = {id: its words}.
+# KNOWN LIMIT: Google draws at half the price where it may take up to a day (its batch); the road has no second waiting state for that, so it is not used (25 Dec 2026).
 # ONE DRAWING FOR ONE THING: the same words in two shots, or under two ids (two coins), are one drawing. names(st, k) says which drawing each id of shot k is; for_shot() hands a shot its files or boxes under its own ids.
 from __future__ import annotations
 import json, os, re
 
-MOST = 10                       # the most orders of a film, its places not counted
+AIM, MOST, PLACES = 10, 13, 5      # the orders a film is meant to need, the most it may have, and the most empty places beside them (help desk 4, 25 Dec 2026: SNORE needs 13)
+STRETCH = 1.6                   # so many times a drawing may be enlarged: past it a face goes soft, and the shot is one step wider (place)
 SHEET_MOST = 4                  # the most pieces on one picture
 ROOM = {4: 0.25, 3: 0.32, 2: 0.50}      # how tall (a share of the film's picture) a piece may be shown that shares its picture with so many: past it one would see it was drawn small (a drawing is 1376 dots high, the film 1920)
 GROUNDS = {"green": "#00FF00", "blue": "#0000FF", "magenta": "#FF00FF"}
@@ -62,7 +64,7 @@ def _cutoff(p):
     what = p.get("what") or ""
     if p.get("cut") is not None: return p["cut"]      # another pose of a body that is known
     if not _whos(p): return ""
-    return next((k for k, rx in _AWAY.items() if re.search(rx, what, re.I)), "") or ("half" if p.get("on") == "lower edge" and not re.search(r"\b(?:whole|head to (?:foot|toe|shoes?))\b", what, re.I) else "")
+    return next((k for k, rx in _AWAY.items() if re.search(rx, what, re.I)), "") or ("half" if (p.get("on") == "lower edge" or _tall(p) > 1.0) and not re.search(r"\b(?:whole|head to (?:foot|toe|shoes?))\b", what, re.I) else "")
 
 def _limbs(p, beast=False):
     """What eyes, mouth, each hand and the feet do, always all four: from the piece's own fields, else from its words, else the usual for what it feels. What its words say already is not said a second time."""
@@ -112,7 +114,7 @@ def _one(st, p, many=False):
 def _figure(st, p, g):
     ids = _whos(p); cut = _cutoff(p); n = len(ids); who = "ONE single thing" if not ids else "ONE single figure" if n == 1 else f"ONE group of {n} figures who belong together"
     ref = "" if not ids else f"Exactly {'as' if n == 1 else 'as they stand'} in the reference picture{'' if n == 1 else 's'}: same face, same hair, same clothes, same colours. {_people(st, ids, cut)} "
-    stand = ("It is cut off straight by the LOWER edge of the picture and by no other: hair, elbows and everything it wears keep a clear gap to the left, right and upper edge." if cut
+    stand = ("It FILLS the picture from just under the upper edge down to the lower edge. It is cut off straight by the LOWER edge of the picture and by no other: hair, elbows and everything it wears keep a clear gap to the left, right and upper edge." if cut
              else "It is WHOLE, from its top to its lowest point, and fills most of the height; a clear gap of the ground all round, it touches no edge.")
     return " ".join(t for t in (f"A picture for animation: {who}, alone, large, in the middle of an upright 9:16 picture on a flat ground.", f"WHAT IS SEEN: {_one(st, p)}", ref.strip(), stand, _ground_words(g), "Soft even light from the front.", STYLE if ids else STYLE_THING) if t)
 
@@ -202,6 +204,23 @@ def _worn(st, p):
     from whatifs import storyshort as ST
     mine = ST._marks(p.get("what") or ""); return next((f["id"] for f in st["figures"] if mine & ST._marks(f"{f['words']} {f.get('sign') or ''}")), None) if mine else None
 
+def _mood(p): return next((n for n, (rx, _e, _m) in enumerate(_FACE) if re.search(rx, _text(p.get("what") or p.get("only")), re.I)), None)
+
+def _room(st, out, got):
+    """At most MOST of the orders, in their order. What falls out first: a second face of a mood that is drawn already, then other second faces, then what stands in the middle of the film. What the last shot needs, the end of the joke, falls last; what
+    the first shot shows goes just before it."""
+    last = len(_shots(st)); base = lambda o: o.get("of")
+    def rank(o):
+        if last in o["shots"]: return 0
+        if not base(o): return 1 if 1 in o["shots"] else 2
+        i = o["ids"][0]; kin = [got[base(o)]["p"]] + [d["p"] for j, d in got.items() if d["of"] == base(o) and list(got).index(j) < list(got).index(i)]; m = _mood(got[i]["p"]); return 5 if m is not None and m in [_mood(p) for p in kin] else 3 if 1 in o["shots"] else 4
+    keep = sorted(range(len(out)), key=lambda n: (rank(out[n]), n))[:MOST]; out = [o for n, o in enumerate(out) if n in keep]; there = {i for o in out for i in o["ids"]}; return [o for o in out if not base(o) or base(o) in there]
+
+def paper(st):
+    """What the film needs, said before its first order: {"orders", "places", "left_out": [pieces no order brings], "say": "" or one line when it is more than AIM}. The number comes from the paper alone: it does not grow while the film is made."""
+    os_ = orders(st); d = [o for o in os_ if o["kind"] != "place"]; there = {i for o in d for i in o["ids"]}; out = [i for i in _all(st)[0] if i not in there]; n = len(d)
+    return {"orders": n, "places": len(os_) - n, "left_out": out, "say": "" if n <= AIM and not out else f"this film needs {n} drawings and {len(os_) - n} places, more than the {AIM} aimed at" + (f"; no room for {', '.join(out)}" if out else "")}
+
 def orders(st):
     """What is to be drawn for the shots that carry a stage: at most MOST orders and the empty places. The figures first, then their twins, the small things together on as few pictures as their size allows. An order that found no room is left out,
     a twin before a figure: then the first drawing stays."""
@@ -229,14 +248,13 @@ def orders(st):
         if len(s) == 1: out.append(make("figure", s, _figure(st, got[s[0]]["p"], g), refs, g))
         else: out.append(make("sheet", s, _sheet(st, [(i, got[i]["p"], got[got[i]["of"]]["p"] if got[i]["of"] else None) for i in s], g), refs, g, kin={i: got[i]["of"] for i in s if got[i]["of"]}))
     had = {i: o for o in out for i in o["ids"]}
-    last = len(_shots(st)); nth = lambda i: twins(got[i]["of"]).index(i)
-    for i in sorted((i for i in got if got[i]["of"]), key=lambda i: (0 if last in got[i]["shots"] else 1 if 1 in got[i]["shots"] else 2, nth(i))):      # the last shot's new face is the end of the joke, the first shot's holds the thumb: they go before the others where not all find room
+    for i in (i for i in got if got[i]["of"]):
         if i in had or got[i]["of"] not in had or len(had[got[i]["of"]]["ids"]) > 1: continue      # a twin of what lies on a full sheet: that drawing is no picture of its own to draw again
         o = had[got[i]["of"]]; out.append(make("twin", [i], _twin(st, got[i]["p"], got[got[i]["of"]]["p"], o["ground"]), [f"piece:{got[i]['of']}"], o["ground"], of=got[i]["of"]))
-    out = out[:MOST]; places = {}
+    out = _room(st, out, got); places = {}
     for k, x in enumerate(_shots(st), 1):
         if x.get("stage"): places.setdefault((x["place"], x.get("light") or "", bool(re.search(r"\b(?:from (?:straight )?above|overhead|bird)", x["camera"] + " " + x["start"], re.I))), []).append(k)
-    return out + [{"id": f"PLACE_{ks[0]}", "shots": ks, "kind": "place", "ids": [f"PLACE_{ks[0]}"], "words": _place(st, ks), "refs": [], "ground": "", "cells": cells(1), "open": {}, "said": {}} for ks in places.values()]
+    return out + [{"id": f"PLACE_{ks[0]}", "shots": ks, "kind": "place", "ids": [f"PLACE_{ks[0]}"], "words": _place(st, ks), "refs": [], "ground": "", "cells": cells(1), "open": {}, "said": {}} for ks in list(places.values())[:PLACES]]
 
 
 # ------------------------------------------------------------------ the second order, and never a third
@@ -476,11 +494,11 @@ UNDER = 1.02                    # a body that is cut off at its lower end reache
 FACE = (0.22, 0.02, 0.56, 0.30)      # where a figure's face lies in its own picture when nobody found it
 
 def _wide(path):
-    """Width by height of what is solid in a piece's file, and the solid box itself as shares of the file: (ratio, [left, top, width, height])."""
+    """Width by height of what is solid in a piece's file, and the solid box itself as shares of the file: (ratio, its height in dots, [left, top, width, height])."""
     import cv2, numpy as np
     im = cv2.imread(path, cv2.IMREAD_UNCHANGED); a = im[:, :, 3] > 40; x, y = np.nonzero(a.any(0))[0], np.nonzero(a.any(1))[0]; h, w = a.shape
-    if not len(x): return 1.0, [0.0, 0.0, 1.0, 1.0]
-    return (x[-1] + 1 - x[0]) / (y[-1] + 1 - y[0]), [x[0] / w, y[0] / h, (x[-1] + 1 - x[0]) / w, (y[-1] + 1 - y[0]) / h]
+    if not len(x): return 1.0, h, [0.0, 0.0, 1.0, 1.0]
+    return float((x[-1] + 1 - x[0]) / (y[-1] + 1 - y[0])), int(y[-1] + 1 - y[0]), [x[0] / w, y[0] / h, (x[-1] + 1 - x[0]) / w, (y[-1] + 1 - y[0]) / h]
 
 def _flat(path):
     """How much of its width ends on one straight line at the bottom: a body that was cut at the belt nearly all of it, two shoes a third."""
@@ -500,6 +518,8 @@ def place(stage, files, boxes, ground_picture, found):
     for p in real:      # nobody floats
         for q in [p] + (p.get("keys") or []):
             if q.get("tall") is not None: q["tall"] = max(0.02, q["tall"])
+        g = STRETCH * size[p["id"]][1] / 1920 / max(q["tall"] for q in [dict(p, tall=p.get("tall") or 0.25)] + (p.get("keys") or []) if q.get("tall"))
+        if g < 1: [q.update(tall=round(float(q["tall"] * g), 4)) for q in [p] + (p.get("keys") or []) if q.get("tall")]; notes.append(f"{p['id']} is shown one step wider, {g:.2f} of its size: it was drawn too small for more")
         p["tall"] = p.get("tall") or (0.55 if _whos(p) else 0.25); p["x"] = 0.5 if p.get("x") is None else p["x"]
         if _whos(p) and on(p) == "floor" and ("bottom" in told(files[p["id"]]).get("edges", []) or _cutoff(p) or _flat(files[p["id"]]) > 0.6): p["on"] = "lower edge"; notes.append(f"{p['id']} has no feet in its picture: it stands at the lower edge")
     stand = [p for p in real if on(p) == "floor"]
@@ -522,14 +542,14 @@ def place(stage, files, boxes, ground_picture, found):
     def body(p):      # left, top, right, bottom in the film's picture
         r = size[p["id"]][0]; h = p["tall"]; w = h * R * r; top = p["y"] - h if foot(p) else p["y"] - h / 2; return p["x"] - w / 2, top, p["x"] + w / 2, top + h
     def face(p):
-        b = (boxes.get(p["id"]) or {}).get("face"); sx, sy, sw, sh = size[p["id"]][1]; l, t, r, d = body(p); f = [(b[0] - sx) / sw, (b[1] - sy) / sh, b[2] / sw, b[3] / sh] if b else FACE; return l + f[0] * (r - l), t + f[1] * (d - t), l + (f[0] + f[2]) * (r - l), t + (f[1] + f[3]) * (d - t)
+        b = (boxes.get(p["id"]) or {}).get("face"); sx, sy, sw, sh = size[p["id"]][2]; l, t, r, d = body(p); f = [(b[0] - sx) / sw, (b[1] - sy) / sh, b[2] / sw, b[3] / sh] if b else FACE; return l + f[0] * (r - l), t + f[1] * (d - t), l + (f[0] + f[2]) * (r - l), t + (f[1] + f[3]) * (d - t)
     fixed = [p for p in real if p.get("x") is not None and p.get("y") is not None and on(p) in ("floor", "lower edge", "air")]; comes = {d.get("who") for d in do if d.get("do") in ("covers",)}
     for p in fixed:      # inside the picture, and a face above the captions where it can be
         l, t, r, b = body(p)
         if _whos(p) and on(p) == "lower edge":
             f = face(p); up = (b - f[3]) / p["tall"]
             if f[3] > WORDS_AT[0] and f[1] < WORDS_AT[1] and up > 0:
-                need = (p["y"] - WORDS_AT[0] + 0.005) / up; most = 1.12 / (R * size[p["id"]][0]); g = min(need, most) / p["tall"]
+                need = (p["y"] - WORDS_AT[0] + 0.005) / up; most = min(1.12 / (R * size[p["id"]][0]), STRETCH * size[p["id"]][1] / 1920 * p["tall"] / max(p["tall"], _tall(p))); g = min(need, most) / p["tall"]
                 if g > 1.01: p["tall"] = round(float(p["tall"] * g), 4); [q.update(tall=round(float(q["tall"] * g), 4)) for q in p.get("keys") or [] if q.get("tall")]; notes.append(f"{p['id']} is {g:.2f} times as large: its face stands above the captions")
         if t < 0.03 and foot(p) and on(p) == "floor": g = (p["y"] - 0.04) / p["tall"]; p["tall"] = round(float(p["tall"] * g), 4); notes.append(f"{p['id']} is lower: its head was outside the picture")
         l, t, r, b = body(p); w = r - l

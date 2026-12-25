@@ -64,13 +64,22 @@ def test_the_same_words_are_one_drawing_and_small_things_share_one():
     st = story(shot("ROOM", [SON, COIN]), shot("ROOM", [dict(SON), dict(COIN, id="C2"), {"id": "SLIPPER", "what": "one brown slipper", "on": "floor", "tall": 0.12}])); os_ = P.orders(st)
     assert [(o["kind"], o["ids"]) for o in os_] == [("figure", ["SON"]), ("sheet", ["COIN", "SLIPPER"]), ("place", ["PLACE_1"])] and os_[0]["shots"] == [1, 2] and P.names(st, 2) == {"SON": "SON", "C2": "COIN", "SLIPPER": "SLIPPER"} and P.for_shot(st, 2, {"COIN": "c.png"}) == {"C2": "c.png"}
 
-def test_at_most_ten_orders_and_a_twin_goes_before_a_figure():
-    st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}]) for k in range(8)]); os_ = [o for o in P.orders(st) if o["kind"] != "place"]
-    assert len(os_) == P.MOST and sum(o["kind"] == "figure" for o in os_) == 8 and all(o["refs"] == [f"piece:{o['of']}"] and "ONLY THIS IS NEW" in o["words"] for o in os_ if o["kind"] == "twin")
+def test_at_most_thirteen_orders_and_five_places_and_a_twin_goes_before_a_figure():
+    st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}], light=f"light {k}") for k in range(8)]); os_ = [o for o in P.orders(st) if o["kind"] != "place"]
+    assert len(P.orders(st)) - len(os_) == P.PLACES == 5 and len(os_) == P.MOST == 13 and sum(o["kind"] == "figure" for o in os_) == 8 and all(o["refs"] == [f"piece:{o['of']}"] and "ONLY THIS IS NEW" in o["words"] for o in os_ if o["kind"] == "twin")
 
 def test_the_last_face_of_the_joke_finds_room_first_and_no_order_is_too_long():
-    st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}]) for k in range(9)]); assert [o["ids"] for o in P.orders(st) if o["kind"] == "twin"] == [["T8"]]
+    st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")], [{"id": f"T{k}", "of": f"P{k}", "only": "a broad smile"}]) for k in range(15)]); os_ = [o for o in P.orders(st) if o["kind"] != "place"]; assert len(os_) == 13 and [o["ids"] for o in os_ if o["kind"] == "twin"] == [["T14"]] and "P14" in [o["id"] for o in os_] and "P0" in [o["id"] for o in os_]
+    st = story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"smiling, pose number {k}, proud")], [{"id": f"T{k}", "of": f"P{k}", "only": "terrified" if k % 2 else "still proud"}]) for k in range(8)]); assert [o["id"] for o in P.orders(st) if o["kind"] == "twin"] == ["T0", "T1", "T3", "T5", "T7"]      # a second face of the same mood falls out first
     long = "; ".join(f"he holds thing number {k} high above his head" for k in range(40)); st = story(shot("ROOM", [dict(SON, who="YOU+GRUBB", what=long, eyes=long, mouth=long, hands=long, feet=long)])); w = words(st, "SON")["words"]; assert len(w) <= P.MOST_TEXT and "thing number 0" in w and "THE GROUND" in w and "no text" in w
+
+def test_a_film_that_needs_more_than_ten_says_so_before_its_first_order():
+    few = P.paper(story(shot("ROOM", [SON, COIN]))); assert few == {"orders": 2, "places": 1, "left_out": [], "say": ""}
+    p = P.paper(story(*[shot("ROOM", [dict(SON, id=f"P{k}", what=f"standing, pose number {k}")]) for k in range(15)])); assert p["orders"] == 13 and p["left_out"] == ["P12", "P13"] and "13 drawings and 1 places" in p["say"] and "P12, P13" in p["say"]
+
+def test_who_is_shown_larger_than_life_is_a_bust_alone_and_fills_its_picture():
+    big = dict(SON, id="BIG", what="laughing", on="air", tall=1.2); st = story(shot("ROOM", [big, dict(SON, id="BUST", what="his face, head and shoulders, laughing", on="air", tall=0.8), COIN])); os_ = {o["id"]: o for o in P.orders(st)}
+    for i in ("BIG", "BUST"): assert os_[i]["ids"] == [i] and os_[i]["open"] == {i: "bottom"} and "FILLS the picture" in os_[i]["words"]
 
 def test_a_second_order_only_for_a_fault_and_never_a_third():
     st = story(shot("OFFICE", [BOSS], [{"id": "BOSS2", "of": "BOSS", "only": "a soft smile, eyes closed"}])); o, t = words(st, "BOSS"), words(st, "BOSS2"); no = sellers.Declined("declined: third-party content providers")
@@ -182,7 +191,7 @@ def test_the_page_of_stills_names_shot_piece_and_second():
 
 # ------------------------------------------------------------------ where they stand
 def _body(tmp, name, w, h, edge=False, cut=False):
-    p = str(tmp / (name + ".png")); im = np.zeros((h, w, 4), np.uint8); im[:, :] = (90, 120, 200, 255); im[0, :, 3] = 0; im[-h // 8:, w // 5:-w // 5 if not cut else w // 5, 3] = 0; cv2.imwrite(p, im); json.dump({"edges": ["bottom"] if edge else []}, open(p[:-4] + ".json", "w")); return p
+    p = str(tmp / (name + ".png")); w, h = 2 * w, 2 * h; im = np.zeros((h, w, 4), np.uint8); im[:, :] = (90, 120, 200, 255); im[0, :, 3] = 0; im[-h // 8:, w // 5:-w // 5 if not cut else w // 5, 3] = 0; cv2.imwrite(p, im); json.dump({"edges": ["bottom"] if edge else []}, open(p[:-4] + ".json", "w")); return p
 FLOOR = lambda img, what: [0.0, 0.7, 1.0, 1.0] if "floor" in what else None
 
 def test_nobody_floats_and_who_has_no_feet_stands_at_the_lower_edge(tmp_path):
@@ -191,6 +200,9 @@ def test_nobody_floats_and_who_has_no_feet_stands_at_the_lower_edge(tmp_path):
     c = P.place({"pieces": [dict(BOSS, on="floor", what="roaring", x=.7, y=.8)]}, {"BOSS": _body(tmp_path, "CUT", 500, 600, cut=True)}, {}, "g.png", FLOOR); assert c["pieces"][0]["on"] == "lower edge" and json.dumps(c)      # cut straight at the belt, with ground left under it: he hung over the floor
     assert P.place(st, f, {}, "g.png", lambda *a: None)["pieces"][0]["y"] == P.FLOOR and P.place(st, f, {}, "g.png", lambda *a: 1 / 0)["pieces"][0]["y"] == P.FLOOR
     assert P.place({"pieces": [dict(SON, x=.3, y=.93)]}, f, {}, "g.png", FLOOR)["pieces"][0]["y"] == .93      # where the paper is right it stays
+
+def test_a_drawing_is_never_stretched_past_its_dots(tmp_path):
+    f = {"BOSS": _body(tmp_path, "BOSS", 300, 500, True)}; s = P.place({"pieces": [dict(BOSS, x=.5, tall=.9, keys=[{"t": 1, "tall": 1.8}])]}, f, {}, "g", FLOOR); b = s["pieces"][0]; assert max(b["tall"], b["keys"][0]["tall"]) * 1920 <= 1.6 * 1000 + 2 and b["keys"][0]["tall"] == pytest.approx(2 * b["tall"], abs=.001) and "one step wider" in s["placed"][0]
 
 def test_what_is_held_hangs_on_the_hand(tmp_path):
     f = {"SON": _body(tmp_path, "SON", 200, 600), "R": _body(tmp_path, "R", 60, 120)}; s = P.place({"pieces": [dict(SON, x=.5, y=.9), {"id": "R", "what": "a remote", "on": "SON left hand", "x": .1, "y": .1, "tall": .1}]}, f, {}, "g", FLOOR); assert "x" not in s["pieces"][1] and "y" not in s["pieces"][1]
