@@ -37,9 +37,9 @@ PALE = re.compile(r"\b(?:plain )?(?:warm )?(?:cream|white|beige|grey|pale(?: [\w
 WALLS = {"RED": "brick-red", "YELLOW": "mustard-yellow", "BLUE": "deep-blue", "PURPLE": "plum-purple", "GREEN": "deep-green"}
 WORN = re.compile(r"\b(?:RED|ORANGE|YELLOW|GOLD|BLUE|TEAL|PURPLE|VIOLET|GREEN)\b")      # our stories write the colour that matters in capitals
 KIN = {"ORANGE": ("RED", "YELLOW"), "GOLD": ("YELLOW",), "TEAL": ("GREEN", "BLUE"), "VIOLET": ("PURPLE",)}
-EVEN = "What is behind the people is a clear step darker or lighter than they are, never the same pale tone."
+EVEN = "Behind the people all is a clear step darker or lighter than they are, never the same pale tone."
 OUT_OF = "What acts stands out: light on dark, or dark on light."
-SHADOW = "all shadows fall one way, a thin dark one where anything touches the floor."
+SHADOW = "shadows fall one way, a thin dark one where anything touches the floor."
 ONE = "One thing alone has the strongest colour: the one this scene is about."
 
 
@@ -65,13 +65,13 @@ def said(st, k, old=False):
     elif not x["figures"] or x.get("part"): first = BEFORE + (TILTS if TIPS.search(act) and not x["figures"] else ".")
     else: first = BEFORE + (STANDS if ON_LEGS.search(start) and not REST.search(start) and not NEAR.search(x["camera"]) else RESTS)
     own = LAMP.search(f"{start} {place}"); side = "" if own else ", the upper left"; more = []
-    more.append(f"The light comes from ONE side{side}, with real shadow on the other side of faces and bodies; {SHADOW} {EVEN}" if room else f"One main light{' from the upper left' if side else ''}; {SHADOW} {OUT_OF}")
+    more.append(f"Light comes from ONE side{side}, with real shadow on the other side of faces and bodies; {SHADOW} {EVEN}" if room else f"One main light{' from the upper left' if side else ''}; {SHADOW} {OUT_OF}")
     if room and not cover and not x.get("bubble") and len(x["figures"]) < 3 and not WHOLE.search(f"{x['camera']} {start}"): more.append("Whoever acts fills two thirds of the height or more.")
     if room == "room" and not old and (c := wall(st, place)) and not PALE.search(place): more.append(f"The walls are {c}.")
     more.append(ONE)
     if not cover:
         if GOES.search(act) and not NEAR.search(x["camera"]): more.append("A quarter of the picture lies open on the side the movement goes to.")
-        more.append(f"What this scene is about{f', {thing},' if (thing := CLEAR.word(x)) else ''} lies whole between a tenth and four fifths of the height; nothing that matters lies in the lowest fifth or at the right edge.")
+        more.append(f"What this scene is about{f', {thing},' if (thing := CLEAR.word(x)) else ''} lies whole between a tenth and four fifths of the height; nothing that matters is in the lowest fifth or at the right edge.")
         if room and not NEAR.search(x["camera"]): more.append("Three depths, the nearest one soft.")
     return first, more
 

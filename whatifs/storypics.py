@@ -104,7 +104,9 @@ def _mood(st, k):
 def _present(text, st, figs):
     """The words without the parts that name somebody who is not in the picture: the clip model puts such a person into it."""
     away = [re.compile(rf"\b{re.escape(w)}\b", re.I) for w in _who(st, [f["id"] for f in st["figures"] if f["id"] not in figs])]
-    parts = [p for p in re.split(r"(?<=[,;:.!?])\s+", str(text or "")) if not any(rx.search(p) for rx in away)]
+    text = str(text or "")
+    for rx in away: text = re.sub(rx.pattern + r"'s (?:own )?(?=(?:\w+ )?voice\b)", "a ", text, flags=re.I)      # "with the young man's light voice" names nobody who has to be seen: the deed that stands with it is not dropped
+    parts = [p for p in re.split(r"(?<=[,;:.!?])\s+", text) if not any(rx.search(p) for rx in away)]
     return " ".join(parts).rstrip(" ,;:")
 
 def light(st, k):
@@ -177,10 +179,12 @@ def _as_one(st, k, deeds, end):
     ln = ST.shots(st); x = ln[k - 1]; figs = list(dict.fromkeys(i for j in (k, *follow(st, k)) for i in ln[j - 1]["figures"])); one = dict(x, figures=figs, act=" Then: ".join(_stop(d[:1].upper() + d[1:]) for d in deeds), end=end)
     return dict(st, beats=[dict(b, shots=[one if y is x else y for y in b["shots"]]) for b in st["beats"]])
 
+WHY = re.compile(r"(^|[;.] (?:then )?)[^;.]*?, so ")      # a reason inside its own part of the sentence: what is seen before a ";" is never taken with the reason after it (25 Dec 2026: VOICES lost the hand that flies to the mouth)
+
 def _less(deeds):
     """The deeds one step shorter: first the reason goes ("the bus skids, so it runs into the rail": what is seen stays), then the longest one's last part, never a word in the middle and never a whole deed; [] = nothing more can go."""
-    why = next((i for i, d in enumerate(deeds) if ", so " in d), None)
-    if why is not None: return [d.split(", so ", 1)[1] if i == why else d for i, d in enumerate(deeds)]
+    why = next((i for i, d in enumerate(deeds) if WHY.search(d)), None)
+    if why is not None: return [WHY.sub(r"\1", d, count=1) if i == why else d for i, d in enumerate(deeds)]
     long = max((i for i, d in enumerate(deeds) if re.search(r"[,;] ", d)), key=lambda i: len(deeds[i]), default=None)
     return [] if long is None else [re.split(r"[,;] (?!.*[,;] )", d)[0] if i == long else d for i, d in enumerate(deeds)]
 

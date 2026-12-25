@@ -51,9 +51,9 @@ def room(clips, sec):
     return n
 
 def _spent(ep):
-    """What this film cost so far: its rows in the books, and its orders whose answer is not in them yet at their highest price - a job that died paid them perhaps (outbook)."""
-    from whatifs import governor as G, outbook as OB
-    return G._paid_for({ep}) + sum(float(r.get("inr") or 0) for r in store().rows(OB.TAB) if G._film_of(r) == ep and r.get("state") == "out" and r.get("item") != OB.FILM)      # its voices are booked as "<ep>|short"
+    """What this film cost so far: its rows in the books, and its orders whose answer is not in them yet at their highest price - a job that died paid them perhaps (governor._paid_for counts both; its voices are booked as "<ep>|short")."""
+    from whatifs import governor as G
+    return G._paid_for({ep})
 
 def _most(p): return min(S("SET_COST_MAX_INR", float), float(p["film"].get("most") or "inf"))      # the most rupees this film may cost
 
