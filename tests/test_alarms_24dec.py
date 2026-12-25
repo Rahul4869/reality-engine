@@ -225,7 +225,7 @@ def evening(his, monkeypatch, setting):
 
 def test_a_card_that_had_its_own_message_is_not_told_again_by_the_evening_list(his, evening):
     with at(EVE(0) - 9): ASK("token_undated", tier="week", dedupe_key="a"); ASK("month_card", tier="now", dedupe_key="b")
-    told, = CARDS("month_card"); assert told["delivered_at"] and {r["kind"] for r in NT.waiting()} == {"token_undated", "month_card"}, CARDS()
+    with at(EVE(0) - 9): told, = CARDS("month_card"); assert told["delivered_at"] and {r["kind"] for r in NT.waiting()} == {"token_undated", "month_card"}, CARDS()
     core.store().update("Owner_Actions", "id", CARDS("token_undated")[0]["id"], {"status": "ANSWERED"}); n = len(his.pushes), len(his.mails)
     with at(EVE(0)): assert evening.needs_tick() is False and (len(his.pushes), len(his.mails)) == n      # only the one he had this morning is open
     with at(EVE(1)): ASK("token_undated", tier="week", dedupe_key="c"); assert evening.needs_tick() is True      # a new one is
