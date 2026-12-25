@@ -185,6 +185,12 @@ def test_the_two_books_carry_what_the_first_film_taught():
     for t in (rules, two): assert "The power acts ON the one it is about" in t and "never into the lens" in t and "resists" in t
     assert "one more arm, leg or foot" in rules.lower() and "one more arm, leg or foot" in book and "never what is seen in that moment" in words and "clear without a guess" in words and "what is seen in that moment" in book.split("## 6. WHAT TO CUT")[1].split("## 7.")[0]
 
+def test_no_loop_is_forced_and_the_writer_is_told_when_the_camera_stands_still():
+    """clip_words keeps a camera's move only in the hero shot and in a shot without people."""
+    from whatifs import storypics as PICS
+    end = ST._file("DIRECTOR_BOOK.md").split("## 10. ")[1].split("## 11.")[0]; assert end.startswith("THE END\n") and "No loop is forced." in end and "first frame" not in end and "every move you ask for" not in ST.form() and "in a shot with people that is not the hero shot the camera stands still today" in ST.form()
+    st = first(); x = ST.shots(st)[0]; x.update(camera="slow push in", hero=False, figures=[st["figures"][0]["id"]]); assert "The camera: slow push in" not in PICS.clip_words(st, 1); x["hero"] = True; assert "slow push in" in PICS.clip_words(st, 1)
+
 OLD_FIRST = ("a BROWN leather shoe in the air and a foot in a thick bright ORANGE knitted sock, his green cardigan is stretched long. At the lower left corner, large, from behind: the heel of one BLACK ankle boot and the hem of a COBALT-BLUE coat.", "The brown shoe slams down in front of us, his hips are pulled after it, his chest last.")
 def test_a_figure_whose_clothes_a_shot_shows_is_added_to_it_before_a_picture_is_paid(monkeypatch):
     told = []; monkeypatch.setattr(ST, "log", lambda m, *a: told.append(m)); r = json.loads(ST._file(os.path.join("first", "shoes.json"))); r["beats"][0]["shots"][0].update(start=OLD_FIRST[0], act=OLD_FIRST[1], figures=["YOU"]); st = ST.read(r)      # the first shot as it was filmed: a stranger with bare legs stood in her coat

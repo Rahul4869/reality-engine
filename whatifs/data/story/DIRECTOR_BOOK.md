@@ -47,8 +47,8 @@ Each deed has its real sound on its frame. One sound of the body (heart, breath)
 ## 9. THE MOMENTS THAT ARE SENT ON
 Name three: one that is funny as a picture (a dog carried like a surfboard), one that astonishes by its order or size (a school class sitting quietly on a meadow, seats and all), one that hurts sweetly (arms that cannot close). Give each time to be seen, and one small thing in it that is found only the second time.
 
-## 10. THE END IS THE BEGINNING
-The last movement is the smallest or the warmest of the film and answers the first wish. Then one thing (a ball, a foot, a look) leaves the picture where the first frame picks it up: same place, same size, same direction.
+## 10. THE END
+The last movement is the smallest, the warmest or the greatest of the film and answers the first wish. No loop is forced.
 
 ## 11. BEFORE YOU HAND IT IN
 Read your table once with the sound off and once with the eyes shut. Is there a second in which nothing happens and nothing is meant? Is every wound-up movement released? Does anything move that the rule forbids? Is anything promised in the first two seconds and not paid?
