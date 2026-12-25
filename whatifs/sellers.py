@@ -13,6 +13,43 @@ FAKE_SIZE = (720, 1280)                           # the offline stand-in of a pi
 class Unsettled(RuntimeError):
     """The seller took the request and may bill it, but gave no file: its row is written at the kind's bound and the Short fails."""
 
+class Refused(RuntimeError):
+    """JOB 65 (1a): the seller made the picture, billed it and marked it refused itself (fal's has_nsfw_concepts, its page's output schema): booked at what it cost, never written, never looked at; its caller takes a refusal's road."""
+
+class _Heard:
+    """JOB 65 (1): `http` as samplekinds.call uses it, but every JSON answer is kept, so a seller's mark the table's reader leaves aside is read here. A fal
+    status that says COMPLETED with an error inside (fal's queue page: a failed request is COMPLETED too, with error or error_type) is handed on as FAILED:
+    the job is a failed one and its result is never fetched as a file."""
+    def __init__(self, http): self.http, self.said, self.ended = http, [], ""
+    def __getattr__(self, k): return getattr(self.http, k)
+    def post(self, *a, **k): return self._keep(self.http.post(*a, **k), k)
+    def get(self, *a, **k): return self._keep(self.http.get(*a, **k), k)
+    def _keep(self, r, k):
+        if k.get("stream"): return r                    # a file read in pieces: never read whole here
+        try: j = r.json()
+        except Exception: return r
+        if not isinstance(j, dict): return r
+        self.said.append(j)
+        if j.get("status") == "COMPLETED" and (j.get("error") or j.get("error_type")):
+            self.ended = str(j.get("error_type") or "error")[:60]; f = dict(j, status="FAILED")
+            class _Ended:
+                def __getattr__(s, n): return getattr(r, n)
+                def json(s): return f
+            return _Ended()
+        return r
+
+def _marked(kind, said):
+    """JOB 65 (1a, 1b): what the seller marked in its own answer that the table's reader does not read: "refused" (fal's safety flag on a picture),
+    "unfinished" (Google's voice: an Interactions answer whose status is not completed - the Interactions API page names no finish reason; a
+    generateContent-shaped one whose finishReason is not STOP), else ""."""
+    k = SK.KINDS[kind]
+    if k["provider"] == "fal" and k["ext"] == "png" and any(isinstance(j.get("has_nsfw_concepts"), list) and True in j["has_nsfw_concepts"] for j in said): return "refused"
+    if kind == "voice_google":
+        for j in said:
+            if "status" in j and str(j.get("status")).lower() != "completed": return "unfinished"
+            if any(isinstance(c, dict) and c.get("finishReason") not in (None, "STOP") for c in j.get("candidates") or []): return "unfinished"
+    return ""
+
 
 def item(kind):
     """The Cost_Log item a kind is booked under (a picture: image; a clip: hero_clip, in seconds; a voice or music: its seller's own item)."""
@@ -80,7 +117,10 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     ok, why = door(kind)
     if not ok: raise RuntimeError(why)
     from whatifs import governor as G, outbook as OB
-    ask = lambda: SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
+    heard = []
+    def ask():
+        heard[:] = [_Heard(OB.Numbered())]
+        return SK.call(kind, text, http=heard[0], start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     with G.holding_usd(usd(kind), item(kind), k["provider"], ep, says=True):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
         r = ask()
         if kind.startswith("pic_google") and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
@@ -88,6 +128,12 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
             if r["state"] != "failed" or not BUSY.search(str(r.get("why"))): break
             time.sleep(s); r = ask()
         if r["state"] == "failed": raise RuntimeError(f"{kind}: {scrub(r.get('why') or 'the seller refused')[:200]} - nothing billed")
+        if heard[0].ended: r = dict(r, state="unsettled", why=f"fal: the job said COMPLETED with an error inside ({heard[0].ended}): a failed job, its result not fetched")
+        mark = _marked(kind, heard[0].said) if r["state"] == "paid" else ""
+        if mark == "unfinished": r = dict(r, state="unsettled", why="Google marked its answer as not finished: no answer")
+        if mark == "refused":
+            _BOOKED.inr = cost(item(kind), k["provider"], units(kind), float(r["usd"]) * _today(kind), ep, model=r.get("model") or k["model"], cid=OB.mine())
+            raise Refused(f"{kind}: the seller's own safety check refused the picture (a black picture, paid) - never used, ordered again as a refusal is")
         if r["state"] != "paid" or not r.get("data"):
             _BOOKED.inr = cost(item(kind), k["provider"], units(kind), usd(kind), ep, model=r.get("model") or k["model"], basis="unsettled", cid=OB.mine())
             raise Unsettled(f"{kind}: {scrub(r.get('why') or 'the answer holds no file')[:200]} - booked at its bound, USD {usd(kind):g}")
