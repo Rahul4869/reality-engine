@@ -85,15 +85,44 @@ def test_a_faulty_drawing_is_ordered_once_more_with_its_fault_in_front_and_a_twi
 
 NO = "pic_google: declined (400): interests of third-party content providers - nothing billed"
 def refuses(monkeypatch, who, text=NO):
-    """The maker does not want to draw these orders: nothing comes and nothing is billed."""
+    """The maker does not want to draw these orders: nothing comes and nothing is billed. The orders that went out to him, one after the other as they were begun."""
+    out = []
     class Unwilling(SP.StandIn):
         def _buy(self, kind, key, words, ext, start=None, refs=(), p=None):
+            out.append(key)
             if key not in who or p is None: return super()._buy(kind, key, words, ext, start=start, refs=refs, p=p)
             c = SP._count(self.ep); c.setdefault("why", {})[ext, key] = text; c["spent"] -= p; c["tried"].discard(("picture", key)); return None
-    monkeypatch.setattr(SP, "StandIn", Unwilling)
+    monkeypatch.setattr(SP, "StandIn", Unwilling); return out
 
 def test_a_figure_the_maker_will_not_draw_is_ordered_once_in_other_words(parts, shop, monkeypatch):
     refuses(monkeypatch, {"piece_YOU"}); shop(two()); assert row() == {"laid": [1, 3]} and "piece_YOU~2" in bought(shop) and "piece_YOU" not in bought(shop)
+
+def he(i, what): return {"pieces": [{"id": i, "who": "YOU", "what": what, "on": "floor", "x": 0.5, "y": 0.9, "tall": 0.7}], "twins": [], "do": [{"who": i, "do": "leans", "at": 0.3}]}
+def four(): return staged(plain(), {1: A, 3: he("SITS", "he sits on a box"), 4: he("RUNS", "he runs to us"), 6: he("BOWS", "he bends down to a shoe")})
+
+@pytest.mark.parametrize("real", [False, True])
+def test_a_figure_refused_once_buys_nothing_more(parts, shop, monkeypatch, real):
+    """His first drawing came, his second is declined: his third, his fourth and his other face never go out; the things do, and the film is made."""
+    if real: from whatifs import storypiece; monkeypatch.setattr(SF, "_mods", lambda: (type("P", (), {**{n: staticmethod(getattr(storypiece, n)) for n in ("orders", "names", "for_shot", "paper", "refused", "again")}, "AIM": 10, "MOST": 13, "PLACES": 5, **{n: getattr(parts.P, n) for n in ("cut", "check", "look", "place", "look_page", "kept")}}), parts.S))
+    st = four(); ids = [o["id"] for o in SF.needs(st)]; him = [i for i in ids if i != "COIN" and "COIN" not in i]; first_, second = him[0], him[1]; assert len(him) >= 4
+    out = refuses(monkeypatch, {SF._key({"id": second})}); shop(st); sent = [k for k in out if str(k).startswith("piece_")]
+    assert {k for k in sent if "COIN" not in k} == {SF._key({"id": first_}), SF._key({"id": second})} and any("COIN" in k for k in sent) and row()["laid"] and set(row()["fell"].values()) and any("refused" in w for w in row()["fell"].values())
+
+def test_a_twin_stands_on_the_ground_of_the_drawing_it_is_made_from(parts, shop, monkeypatch, tmp_path):
+    """His first drawing let the ground into him, so he was drawn again on blue: a twin that is ordered from that picture asks for blue and is cut on blue."""
+    from whatifs import storypiece as P; real = parts.P.again; cut_ = []; was = parts.P.cut; monkeypatch.setattr(type(parts.P), "_ground_words", staticmethod(P._ground_words), raising=False)
+    monkeypatch.setattr(parts.P, "again", lambda st, o, why, had: dict(x, ground="blue") if (x := real(st, o, why, had)) and isinstance(why, list) else x); monkeypatch.setattr(parts.P, "cut", lambda path, o, outdir: cut_.append((o["id"], o["ground"])) or was(path, o, outdir))
+    keep = parts.P.orders; monkeypatch.setattr(parts.P, "orders", lambda st: [dict(o, of="YOU", words=o["words"] + " " + P._ground_words("green")) if o["kind"] == "twin" else o for o in keep(st)]); parts.P.bad = {"YOU": 1}; said = {}; buy = SF._Buyer._buy
+    monkeypatch.setattr(SF._Buyer, "_buy", lambda self, xs: said.update({k: w for k, w, _r in xs}) or buy(self, xs)); shop(two()); mine = said["piece_YOU2"]
+    assert P._ground_words("blue") in mine and P._ground_words("green") not in mine and {g for i, g in cut_ if i == "YOU2"} == {"blue"} and row() == {"laid": [1, 3]}
+
+def test_when_two_drawings_of_him_are_there_it_is_the_picture_that_was_declined(parts, shop, monkeypatch):
+    out = refuses(monkeypatch, {"piece_BOWS", "piece_BOWS~2"}); shop(four()); assert {"piece_YOU", "piece_SITS", "piece_RUNS", "piece_BOWS", "piece_BOWS~2", "piece_YOU2"} <= set(out) and row() == {"laid": [1, 3, 4], "fell": {"6": row()["fell"]["6"]}} and "BOWS" in parts.P.told
+
+def test_a_piece_that_carries_another_name_among_the_orders_is_cut_from_his_sheet_all_the_same(parts, tmp_path):
+    """Two shots each call their own drawing HE: one stands, one sleeps. The order's name is not the shot's."""
+    b = SF._Buyer(staged(plain(), {1: he("HE", "he stands calm"), 3: he("HE", "he lies asleep")}), "SHK", str(tmp_path), None, {}); b._drawn = lambda o: [ST.shots(b.st)[o["shots"][0] - 1]["stage"]["pieces"][0]]; o = {"kind": "figure", "ids": ["HE_3"], "id": "HE_3"}
+    assert b._stands(dict(o, shots=[3])) == "" and b._stands(dict(o, shots=[1])) == ("YOU" if "YOU" in {c["id"] for c in ST.cast()} else "")
 
 def test_the_road_never_asks_twice_by_itself_for_a_piece_that_was_declined(parts, shop, monkeypatch, tmp_path):
     """Every other declined picture is ordered once more by the maker's own hand (storypics.unlike); a piece's second order is storypiece's, which knows who must stay the same man: never both."""
@@ -153,6 +182,16 @@ def test_the_camera_of_a_laid_shot_is_never_quite_still_unless_its_paper_holds_i
     st = two(); assert [SF.creep(st, k) for k in (1, 2, 3)] == ["a slow push in", "", "a slow pull back"]; assert "SF.creep(st, k)" in __import__("inspect").getsource(CAM.over)
     a, b = (TK.moves(SF.creep(st, k), {"at": [0.5, 0.5], "zoom": 1.0}, 3.0) for k in (1, 3)); assert a[0]["zoom"] == 1.0 < a[-1]["zoom"] and b[0]["zoom"] > b[-1]["zoom"] == 1.0
 
+def test_a_stage_shot_moves_as_a_whole(parts, monkeypatch, tmp_path):
+    """The biggest difference to the films made by hand is the camera: a laid shot of which nothing moves by itself, through storycam: its far corner moves too, it is pushed at the hit, and it no longer counts as standing still."""
+    import subprocess; from whatifs import filmjudge as FJ
+    st = two(); secs = 2.4; n = len(ST.shots(st)); pl = {"shots": [{"start": secs * i, "end": secs * (i + 1), "type": "still"} for i in range(n)]}; bare = str(tmp_path / "bare.mp4"); clips = [bare] + [str(tmp_path / "none.mp4")] * (n - 1); monkeypatch.setattr(CAM, "_faces", lambda *a: [])
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", f"nullsrc=s=270x480:r=30:d=0.04,geq=lum='128+90*sin(X/9)*cos(Y/11)':cb=128:cr=128,loop=loop={int(secs * 30)}:size=1:start=0,setpts=N/30/TB", "-t", str(secs), "-pix_fmt", "yuv420p", bare], check=True)
+    out = CAM.over(st, pl, clips, [(1.0, "thud")], str(tmp_path)); assert out[0] != bare and pl["shots"][0]["cam"]["jolts"] and FJ.still_time(bare) > 95 and FJ.still_time(out[0]) < 25
+    import cv2; v = cv2.VideoCapture(out[0]); pics = []
+    while (r := v.read())[0]: pics.append(r[1])
+    h, w = pics[0].shape[:2]; assert all(abs(pics[0][y, x].astype(int) - pics[-1][y, x].astype(int)).mean() > 4 for y, x in ((slice(0, h // 6), slice(0, w // 6)), (slice(-h // 6, None), slice(-w // 6, None))))
+
 # ------------------------------------------------------------------ how many
 def test_a_drawing_or_a_place_that_finds_no_room_is_known_before_the_first_is_ordered(parts, shop):
     """The list has room for two drawings: what finds none would be missed only when the others are paid."""
@@ -195,6 +234,33 @@ def test_too_many_drawings_are_said_to_him_once_then_that_stage_goes_and_the_num
 def test_his_pieces_may_cost_what_the_storys_clips_cost_and_not_more(director):
     many = copy.deepcopy(A); many["twins"] = [{"id": f"T{i}", "of": "YOU", "only": f"face {i}"} for i in range(30)]; director.say["story_director"] = [directed(many), directed(many)]; got, notes = DIR.directed(paper(), "SH1")
     assert not got["direct"]["taken"] and "cost Rs" in notes[-1] and "drawings of pieces" in notes[-1]
+
+
+# ------------------------------------------------------------------ "not mended" is a fault, never passed
+def F(kind, piece="YOU", k=1): return {"shot": k, "piece": piece, "kind": kind, "second": 0.5, "say": f"{kind}: seen by the page"}
+def eyes(monkeypatch, answer):
+    said = []; monkeypatch.setattr(SF, "_eye", lambda ep, say, ims, when: said.append(say) or answer); return said
+
+@pytest.mark.parametrize("with_one_that_is_mended", [False, True])
+def test_what_no_number_mends_drops_its_shot_also_beside_a_fault_that_is_mended(parts, shop, monkeypatch, with_one_that_is_mended):
+    said = eyes(monkeypatch, True); parts.P.page = [[F("not_understood")] + [F("floats")] * with_one_that_is_mended]; shop(two()); assert row()["laid"] == [3] and "seen on its stills" in row()["fell"]["1"] and len(said) == 1
+
+@pytest.mark.parametrize("answer", [False, None])
+def test_one_look_alone_drops_no_shot(parts, shop, monkeypatch, answer):
+    eyes(monkeypatch, answer); parts.P.page = [[F("not_understood"), F("cut_off")]]; shop(two()); assert row() == {"laid": [1, 3]} and not [k for k in bought(shop) if "~2" in k]
+
+def test_a_fault_of_a_drawing_is_ordered_once_more_and_then_the_shot_falls(parts, shop, monkeypatch):
+    eyes(monkeypatch, True); parts.P.page = [[F("wrong_owner")]]; shop(two()); assert row() == {"laid": [1, 3]} and "piece_YOU~2" in bought(shop) and len(parts.S.laid) == 2
+
+def test_one_drawing_that_two_shots_share_is_ordered_once_and_counts_once(parts, shop, monkeypatch, tmp_path):
+    eyes(monkeypatch, True); parts.P.page = [[F("cut_off"), F("cut_off", k=3)]]; shop(two()); assert row() == {"laid": [1, 3]} and [k for k in bought(shop) if "YOU~" in k] == ["piece_YOU~2"] and SF._list(str(tmp_path / "d1"))["again"] == 1
+
+def test_a_drawing_that_is_wrong_twice_is_not_ordered_a_third_time(parts, shop, monkeypatch):
+    eyes(monkeypatch, True); parts.P.page = [[F("wrong_owner")], [F("wrong_owner")], [F("wrong_owner")]]; shop(two()); assert 1 not in row()["laid"] and [k for k in bought(shop) if "YOU~" in k] == ["piece_YOU~2"]
+
+def test_in_the_finished_film_it_stays_the_one_paid_mend_though_the_second_answer_is_silent(seen, tmp_path):
+    made, gf, left = seen.run([{"broken": [{"second": 0.5, "say": "he hangs"}, {"second": 0.8, "say": "what does the coin do?"}]}], [{"faults": [{"n": 1, "piece": "YOU", "kind": "floats"}, {"n": 2, "piece": "COIN", "kind": "not_understood"}]}])
+    assert seen.laid == [[1]] and gf["ok"] and list(left["wrong"]) == [("picture", 1)] and left["at"][0] == 1; st = two(); SF.fallen(st, left["wrong"], str(tmp_path), "SHB"); assert ST.shots(st)[0]["unstaged"] and SF.live(st) == [3]
 
 
 # ------------------------------------------------------------------ the blunt question: it holds nothing

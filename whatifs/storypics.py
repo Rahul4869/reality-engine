@@ -620,7 +620,7 @@ def frame_zero(st, ep, wd):
         _count(ep)["old"] = _old(wd); SF.pieces(st, ep, wd, by, [1])
         for turn in (0, 1):
             gone = {}; was = None if same else brought(st); got = {1: was[:2]} if was else _whole(st, wd) if 1 not in ST.pictures(st) else _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)
-            if SF.settle(st, ep, wd, got, gone, only=[1]): was, got = None, _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)      # its place or its stage failed: the shot's own picture
+            if SF.settle(st, ep, wd, got, gone, only=[1], by=by): was, got = None, _drawn(st, [1], ep, by, _pages(st, ep, wd, by, [1]), tally, gone)      # its place or its stage failed: the shot's own picture
             if 1 in got:
                 with cost_mark(MARK): said = STRG.first(_laid(st, 1, wd, got[1][0]), st, ep)
                 p = os.path.join(wd, FIRST + ".png"); None if was else shutil.copyfile(got[1][0], p)
@@ -1030,8 +1030,8 @@ def make(st, secs, ep, wd):
     try:
         refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: whole_run(f, look(f, st, k, refs.get(k), ep), ST.used(st, k, secs), lambda g: look(g, st, k, refs.get(k), ep), k, ep) if f.endswith(".mp4") else look(f, st, k, refs.get(k), ep)
         gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again, old=_old(wd)); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
-        SF.pieces(st, ep, wd, by); own = ST.pictures(st); pics = draw([k for k in own if k not in had], gone); pics.update({k: x for k, x in had.items() if k in own})
-        while more := SF.settle(st, ep, wd, pics, gone, secs): pics.update(draw(more, gone))      # a stage that failed: the shot's own picture
+        was = set(own); SF.pieces(st, ep, wd, by); own = ST.pictures(st); pics = draw([k for k in own if k not in had], gone); pics.update({k: x for k, x in had.items() if k in own or k not in was})      # a picture laid from layers (_whole) is nobody's own and stays
+        while more := SF.settle(st, ep, wd, pics, gone, secs, by=by): pics.update(draw(more, gone))      # a stage that failed: the shot's own picture
         SF.clips(st, ep); own = ST.pictures(st); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st, _ways(st)) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
             shots[0]["start"], opens = other, [1]

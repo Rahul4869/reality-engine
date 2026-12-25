@@ -49,7 +49,7 @@ def of(st, k):
     """The stage of shot k as it is laid."""
     x = ST.shots(st)[k - 1]; return x.get("set") or x["stage"]
 
-def live(st): return [k for k in range(1, len(ST.shots(st)) + 1) if ST.staged(st, k)]
+def live(st): return [k for k in range(1, len(ST.shots(st)) + 1) if ST.staged(st, k)] if on() else []      # with the switch off nothing of a story is read here
 
 def bought(st, ks):
     """Of the shots `ks` that would be clips by their people those that are: one with a stage is none, but one whose stage failed and for which there is money (clips). With the switch off a paper full of stages is filmed as its
@@ -185,7 +185,7 @@ def _list(wd):
     try:
         with open(os.path.join(wd, KEPT), encoding="utf-8") as f: d = json.load(f)
     except (OSError, ValueError): d = {}
-    return {**{c: d.get(c) or {} for c in ("orders", "boxes", "set", "drops")}, "again": int(d.get("again") or 0)}
+    return {**{c: d.get(c) or {} for c in ("orders", "boxes", "set", "drops")}, "again": int(d.get("again") or 0), "off": list(d.get("off") or [])}
 
 def _write(wd, d):
     os.makedirs(wd, exist_ok=True)
@@ -235,7 +235,12 @@ class _Buyer:
         self.st, self.ep, self.wd, self.maker, self.sheets, self.PICS = st, ep, wd, maker, sheets, PICS; self.c = PICS._count(ep); self.d = _list(wd); self.cut, self.bad = {}, {}; self.c["piece"] = {**(self.c.get("piece") or {}), **had(st, wd)}
 
     def has(self, o): e = self.d["orders"].get(o["id"]) or {}; return bool(e.get("file") or e.get("kept")) and not e.get("lost") and e["words"] == o["words"]
-    def words(self, o): return (self.d["orders"].get(o["id"]) or {}).get("order") or o      # what it was really ordered with: the milder order after a refusal
+    def words(self, o):
+        """What it was really ordered with: the milder order after a refusal, and for a twin the ground on which its figure's drawing really stands (a figure whose ground lay in it is drawn again on another: storypiece.again)."""
+        x = (self.d["orders"].get(o["id"]) or {}).get("order") or o
+        if o["kind"] != "twin" or not (m := next((q for q in needs(self.st) if q["kind"] != "twin" and any(f"piece:{i}" in (o.get("refs") or ()) for i in q["ids"])), None)): return x
+        g = (((self.d["orders"].get(m["id"]) or {}).get("order") or m).get("ground")) or x.get("ground"); say = getattr(_mods()[0], "_ground_words", None)
+        return x if g == x.get("ground") or not say else dict(x, ground=g, words=x["words"].replace(say(x["ground"]), say(g)))
 
     def _refs(self, o):
         out = []
@@ -250,33 +255,73 @@ class _Buyer:
         self.c["tried"] |= {("picture", k) for k, *_ in want if k.endswith("~2")}      # a second order is no first try: the money of all that has had none is left for it
         got = self.maker._all("pic_google", lambda x, p: self.maker._buy("pic_google", x[0], x[1], "png", refs=x[2], p=p), want); return {k: v[0] for k, v in got.items() if v and v[0]}
 
+    def _there(self): return sorted(i for q in orders(self.st) if q["kind"] != "place" and self.has(q) for i in q["ids"])
+
+    def _drawn(self, o):
+        """The pieces this order draws, as their shots write them; of a twin the one it is a twin of."""
+        out = []
+        for k in o["shots"]:
+            s = ST.shots(self.st)[k - 1].get("stage") or {}; by = {p["id"]: p for p in s.get("pieces") or ()}; mother = {t["id"]: t["of"] for t in s.get("twins") or ()}
+            out += [by[m] for i, n in _named(self.st, k).items() if n in o["ids"] and (m := mother.get(i, i)) in by]
+        return out
+
+    def _figure(self, o):
+        """The one figure this order draws, and nobody beside it; "" = there are two in it, or none."""
+        who = {w for p in self._drawn(o) for w in re.split(r"[+,&\s]+", str(p.get("who") or "").upper()) if w}; return who.pop() if len(who) == 1 else ""
+
+    def _turns(self, todo):
+        """These orders in at most three turns, one after the other: the first drawing of each figure and all the things; each figure's second; the rest. A maker who does not want a figure says it at its second drawing (storypiece.refused): what else
+        is needed of that figure must not be on its way and paid by then."""
+        n, out, ids = {}, ([], [], []), {o["id"] for o in todo}
+        for q in needs(self.st):
+            if q["id"] not in ids and self.has(q): i = self._figure(q); n[i] = n.get(i, 0) + 1
+        for o in todo: i = self._figure(o); out[min(2, n.get(i, 0)) if i else 0].append(o); n[i] = n.get(i, 0) + 1
+        return [some for some in out if some]
+
     def _milder(self, o, why):
         """The one second order for o, in the words that hold what was wrong or what the maker refused (storypiece.again); None = there is none."""
-        try: return _mods()[0].again(self.st, self.words(o), why, sorted(i for q in orders(self.st) if q["kind"] != "place" and self.has(q) for i in q["ids"]))
+        try: return _mods()[0].again(_clean(self.st), self.words(o), why, self._there())
         except Exception as e: log(f"Short {self.ep}: no second order for {o['id']} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", self.ep); return None
+
+    def _refused(self, o, why):
+        """Asked at every refusal: is it the figure the maker refuses, not this one picture? Then nothing more is ordered of it in this film, and what is not there is given up. True = so it is."""
+        try: no = _mods()[0].refused(_clean(self.st), self.words(o), why, self._there())
+        except Exception as e: log(f"Short {self.ep}: NOT CHECKED: whether the figure of {o['id']} is refused ({type(e).__name__}: {scrub(e)[:100]})", "WARN", self.ep); return False
+        if not no: return False
+        self.d["off"] = sorted({*self.d["off"], *no["skip"], *(q["id"] for q in needs(self.st) if self._figure(q) == no["figure"])}); log(f"Short {self.ep}: {no['say']}", "WARN", self.ep)
+        for q in needs(self.st):
+            if q["id"] in no["skip"] and not self.has(q): self._lost(q, no["say"])
+        return True
+
+    def _lost(self, o, why):
+        """This drawing cannot be had: written down and never ordered again. A person who only stands is cut from the sheet we have of him."""
+        self.d["orders"][o["id"]] = {"words": o["words"], "file": "", "tries": 2, **({"kept": who} if (who := self._stands(o)) else {"lost": str(why)[:160]})}; self.c["piece"][o["id"]] = True
 
     def order(self, todo, wrong=None):
         """These orders bought and in the list; one that is faulty, or that the maker refused, once more in other words and under another key (a lost answer bars its first one). A person who stands and whom nobody will draw is cut from the sheet
         we have of him. What cannot be had is written down as lost and never ordered again; what the money did not hold, or a maker who is away, is open for the next try. Those that came."""
+        return [o for some in self._turns(todo) for o in self._turn([o for o in some if o["id"] not in self.d["off"]], wrong or {})]
+
+    def _turn(self, todo, wrong):
         from whatifs import drift as DR
-        wrong, key = wrong or {}, _key; two = {o["id"]: x for o in todo if wrong.get(o["id"]) and (x := self._milder(o, wrong[o["id"]]))}
+        key = _key; two = {o["id"]: x for o in todo if wrong.get(o["id"]) and (x := self._milder(o, wrong[o["id"]]))}
         got = self._buy([(key(o) + "~2" * (o["id"] in two), x["words"], self._refs(x)) for o in todo if not wrong.get(o["id"]) or o["id"] in two for x in [two.get(o["id"]) or self.words(o)]]); got = {o["id"]: f for o in todo if (f := got.get(key(o) + "~2" * (o["id"] in two)))}; done = []
-        for o in [o for o in todo if o["id"] not in got and not wrong.get(o["id"])]:
-            why = (self.c.get("why") or {}).get(("png", key(o)), "")
-            if not why or DR.away(why): continue
+        for o in [o for o in todo if o["id"] not in got and (not wrong.get(o["id"]) or o["id"] in two)]:
+            why = (self.c.get("why") or {}).get(("png", key(o) + "~2" * (o["id"] in two)), "")
+            if not why or DR.away(why) or self._refused(o, why) or wrong.get(o["id"]): continue      # a faulty one whose second drawing is refused: the first is there and stays
             billed = "booked at" in why; self.d["again"] += billed      # a refusal that cost nothing takes no place among the second orders
             if x := self._milder(o, why) if not billed or self.d["again"] <= SECOND else None:
                 if f := self._buy([(key(o) + "~2", x["words"], self._refs(x))]).get(key(o) + "~2"): got[o["id"]], two[o["id"]] = f, x; continue
-            self.d["orders"][o["id"]] = {"words": o["words"], "file": "", "tries": 2, **({"kept": who} if (who := self._stands(o)) else {"lost": f"the maker refused it: {why}"[:160]})}; self.c["piece"][o["id"]] = True
+            self._lost(o, f"the maker refused it: {why}")
         for o in todo:
             if not (f := got.get(o["id"])): continue
             e = self.d["orders"].get(o["id"]) or {}; n = int(e.get("tries") or 0) + 1; name = f"{key(o)}_{n}.png"; shutil.copyfile(f, os.path.join(self.wd, name)); self.maker.booked("image"); done.append(o); self.c["ordered"] = self.c.get("ordered", 0) + 1
-            x = two.get(o["id"]) or e.get("order"); self.d["orders"][o["id"]] = {"words": o["words"], "file": name, "tries": n, **({"was": [e["file"], e.get("order")]} if e.get("file") else {}), **({"order": x} if x else {})}; self.c["piece"][o["id"]] = True
+            x = two.get(o["id"]) or (w if (w := self.words(o)) is not o else None); self.d["orders"][o["id"]] = {"words": o["words"], "file": name, "tries": n, **({"was": [e["file"], e.get("order")]} if e.get("file") else {}), **({"order": x} if x else {})}; self.c["piece"][o["id"]] = True
         _write(self.wd, self.d); return done
 
     def _stands(self, o):
         """The one kept person this order draws, when he only stands there: then his sheet's own drawing does. A sleeper is not shown standing."""
-        p = next((p for x in ST.shots(self.st) if x.get("stage") for p in x["stage"]["pieces"] if p["id"] in o["ids"] and p.get("who")), None)
+        p = next((p for p in self._drawn(o) if p.get("who")), None)
         return p["who"] if o["kind"] == "figure" and len(o["ids"]) == 1 and p and p["who"] in {c["id"] for c in ST.cast()} and not re.search(r"\b(?:s[ia]t\w*|l[iay]\w*ing|lies|sle[ep]\w*|kneel\w*|curl\w*|run\w*|jump\w*|crawl\w*|bend\w*|hold\w*|asleep)\b", p["what"], re.I) else ""
 
     def see(self, todo, eye=True):
@@ -296,7 +341,7 @@ class _Buyer:
 
     def second(self, wrong, eye=True):
         """The faulty ones once more while there is a second try left for them; the better of the two drawings stays."""
-        may = [o for o in needs(self.st) if wrong.get(o["id"]) and self.has(o) and int(self.d["orders"][o["id"]].get("tries") or 0) < 2][:max(0, SECOND - self.d["again"])]
+        may = [o for o in needs(self.st) if wrong.get(o["id"]) and self.has(o) and o["id"] not in self.d["off"] and int(self.d["orders"][o["id"]].get("tries") or 0) < 2][:max(0, SECOND - self.d["again"])]
         if not may: return
         boxes = dict(self.d["boxes"]); self.d["again"] += len(may); done = self.order(may, wrong); now = self.see(done, eye) if done else {}
         for o in done:
@@ -353,7 +398,9 @@ def _all_there(st, k, ep, wd):
     s = of(st, k)
     try: mine = set(_parts(st, k, wd)[0])
     except Exception as e: drop(st, k, f"its pieces could not be handed out: {scrub(e)[:100]}", ep, wd); return
-    if lack := [p["id"] for p in s["pieces"] if not p.get("letters") and p["id"] not in mine]: drop(st, k, f"no whole drawing of {', '.join(lack)}", ep, wd); return
+    if lack := [p["id"] for p in s["pieces"] if not p.get("letters") and p["id"] not in mine]:
+        name, d = _named(st, k), _list(wd)["orders"]; why = next((e["lost"] for o in needs(st) if {name.get(i) for i in lack} & set(o["ids"]) and (e := d.get(o["id"]) or {}).get("lost")), "")
+        drop(st, k, f"no whole drawing of {', '.join(lack)}{': ' * bool(why)}{why}", ep, wd); return
     if away := [t["id"] for t in s["twins"] if t["id"] not in mine]:
         x = ST.shots(st)[k - 1]; x["set"], _n = _mods()[1].read(dict(s, twins=[t for t in s["twins"] if t["id"] not in away], do=[m for m in s["do"] if m.get("to") not in away])); x.pop("on", None); log(f"Short {ep}: shot {k} goes without {', '.join(away)}: the first drawing stays", "WARN", ep)
 
@@ -372,9 +419,10 @@ def room(st, ep):
 
 
 # ------------------------------------------------------------------ on its place, and the page of stills
-def settle(st, ep, wd, pics, gone, secs=None, only=None):
+def settle(st, ep, wd, pics, gone, secs=None, only=None, by=None):
     """The stages whose place is drawn (`pics`: {shot: (its file, ..)}) set on it: the numbers of what stands, hangs or is held, then one page of stills for four shots, and all that numbers can mend mended together, at most twice. A shot whose
-    place could not be drawn (`gone`: {shot: why}, it leaves that list) or that cannot be laid is dropped. The shots whose picture is still to be drawn after that. Never raises."""
+    place could not be drawn (`gone`: {shot: why}, it leaves that list) or that cannot be laid is dropped. What no number mends is a fault, once a second eye sees it too: the drawing is ordered again (`by` = the makers; once), else the shot is
+    dropped. The shots whose picture is still to be drawn after that. Never raises."""
     from whatifs import storypics as PICS, storytake as TK
     if not live(st): return []
     P, STG = _mods(); ln = ST.shots(st); d = _list(wd); open_ = {}; real = lambda k: float((secs or [x["seconds"] for x in ln])[k - 1])
@@ -397,31 +445,54 @@ def settle(st, ep, wd, pics, gone, secs=None, only=None):
             except Exception as e: s = of(st, k); log(f"Short {ep}: shot {k} stands where its paper says, its place was not measured ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
             open_[k] = [s, shot(s), shot, key]
         except Exception as e: out(k, f"it could not be laid: {type(e).__name__}: {scrub(e)[:100]}")
-    look = sorted(open_)
+    look, bad = sorted(open_), {}
     for _turn in range(PASSES):
         faults = []
         for some in [look[i:i + A_PAGE] for i in range(0, len(look), A_PAGE)]:
             try: faults += [dict(f, second=round(float(f["second"]) * ln[f["shot"] - 1]["seconds"] / real(f["shot"]), 3)) if f.get("second") is not None else f for f in P.look_page({k: list(zip(_ts(real(k)), open_[k][1])) for k in some}, {k: open_[k][0] for k in some}, _ask(ep)) or [] if f.get("shot") in some]
             except Exception as e: log(f"Short {ep}: the page of stills of the shots {', '.join(map(str, some))} was not looked at ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
-        look = [k for k in look if _nudged(open_[k], [f for f in faults if f["shot"] == k], k, ep)]
+        look = [k for k in look if _nudged(open_[k], [f for f in faults if f["shot"] == k], k, ep, bad)]
     for k, (s, _p, _f, key) in open_.items(): ln[k - 1].update(set=s, on=key)
     if open_: _keep(st, wd)
+    if bad and _anew(st, ep, wd, by, {k: (some, open_[k][1]) for k, some in bad.items()}, out): return settle(st, ep, wd, pics, gone, secs, only)      # without a maker: nothing is ordered a third time
     room(st, ep); return [k for k in ST.pictures(st) if k not in pics and k not in gone and (only is None or k in only)]
+
+def _anew(st, ep, wd, by, bad, out):
+    """What the page of stills named and no number mends (`bad`: {shot: (its faults, its stills)}), where a second eye sees it too: a fault of a drawing has it ordered once more, any other fault, or a second time, has the shot dropped (out). True =
+    there are new drawings, to be set and looked at."""
+    from PIL import Image
+    from whatifs import storypics as PICS
+    new_ = set()
+    for k, (some, stills_) in sorted(bad.items()):
+        if not ST.staged(st, k) or k in new_: continue      # one drawing in two shots is ordered once
+        ims = [PICS._b64(Image.fromarray(a[:, :, 2::-1])) for a in stills_[:3]]; f = next((f for f in some if _eye(ep, f"{f.get('piece') or 'the picture'}: {f.get('say') or f['kind']}", ims, "of one shot")), None)
+        if f is None: continue
+        i = _named(st, k).get(f.get("piece")); o = next((o for o in needs(st) if i in o["ids"]), None); d = _list(wd); e = d["orders"].get(o["id"]) if o else None
+        if by and e and f["kind"] in DRAWN and e.get("file") and int(e.get("tries") or 0) < 2 and d["again"] < SECOND and o["id"] not in d["off"]:
+            js = {j for j in live(st) if j in o["shots"]}; new_ |= js; e["redo"] = str(f["say"])[:200]; d["again"] += 1; [d["set"].pop(str(j), None) for j in js]; _write(wd, d); [ST.shots(st)[j - 1].pop(c, None) for j in js for c in ("set", "on")]
+        else: out(k, f"seen on its stills: {f.get('say') or f['kind']}")
+    if new_: pieces(st, ep, wd, by, sorted(new_))
+    return bool(new_)
 
 def _keep(st, wd):
     d = _list(wd); d["set"].update({str(k): {"of": x["on"], "set": x["set"]} for k in live(st) for x in [ST.shots(st)[k - 1]] if x.get("set") and x.get("on")}); _write(wd, d)
 
 def _ts(secs): return [round(t, 3) for t in (min(0.1, secs / 4), secs / 2, max(secs / 2, secs - 0.15))]
 
-def _nudged(one, faults, k, ep):
-    """All faults of one shot mended by numbers, together: its stage and its stills are new. False = nothing was said, or no number helps."""
+def _not(faults, notes):
+    """Of these faults those of which storystage.mend says that no number mends them."""
+    return [f for f in faults if any(re.match(rf"{re.escape(str(f.get('kind')))} {re.escape(str(f.get('piece') or '?'))}: not mended", str(n)) for n in notes or ())]
+
+def _nudged(one, faults, k, ep, bad):
+    """All faults of one shot mended by numbers, together: its stage and its stills are new. False = nothing was said, or no number helps. What stays unmended goes into `bad`: {shot: [fault]}."""
     if not faults: return False
     say = "; ".join(f"{f.get('kind')}: {f.get('say')}" for f in faults)[:200]
     try:
         s, notes = _mods()[1].mend(one[0], faults)
+        if left := faults if s == one[0] else _not(faults, notes): bad.setdefault(k, []).extend(left)
         if s == one[0]: log(f"Short {ep}: shot {k}: {say}: no number mends it", "WARN", ep); return False
         now = one[2](s)
-    except Exception as e: log(f"Short {ep}: shot {k}: {say}: not mended ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep); return False
+    except Exception as e: bad.setdefault(k, []).extend(faults); log(f"Short {ep}: shot {k}: {say}: not mended ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep); return False
     one[0], one[1] = s, now; log(f"Short {ep}: shot {k}: {say}: mended by numbers ({'; '.join(map(str, notes or []))[:160]})", "INFO", ep); return True
 
 def clips(st, ep):
@@ -529,7 +600,7 @@ SAID = 3                           # so many of the things he names are followed
 KINDS = {"floats": "it stands or hangs where nothing holds it", "wrong_owner": "a foot, a hand or a thing belongs to somebody else's body", "covers_face": "it lies over a face", "covers_words": "it lies over the words", "out_of_picture": "it is outside the picture or cut by its edge",
          "too_small": "it is too small to be seen", "too_long": "it lasts too long or repeats", "sound_off": "its sound comes too early or too late", "missing": "something that is spoken of is not there", "cut_off": "its drawing lacks a part", "doubled": "it is there twice, or a part of it is",
          "ground_seen": "a coloured rim or ground is seen round it", "not_understood": "one does not understand what it does or why"}
-DRAWN = ("cut_off", "doubled", "ground_seen")      # faults of a drawing: where no number mends them, a new drawing does
+DRAWN = ("cut_off", "doubled", "ground_seen", "wrong_owner")      # faults of a drawing: where no number mends them, a new drawing does
 POINT = """A short animated film is laid together by code from loose drawings. A viewer said what is wrong in it. For each thing he said, name the ONE piece of that shot he means and the ONE kind of fault it is. The kinds:
 @@KINDS@@
 Answer with JSON only: {"faults": [{"n": <the number of what he said>, "piece": "its id, or empty when he means none of them", "kind": "one of the kinds, or empty when none fits"}]}"""
@@ -571,13 +642,14 @@ def pointed(st, pl, said, ep):
     return out, others
 
 def by_numbers(st, faults, ep):
-    """{shot: its stage with other numbers}, all these faults together; one that no number changes is left out."""
-    out = {}
+    """({shot: its stage with other numbers}, {shot: the faults that no number mends}), all these faults together."""
+    out, left = {}, {}
     for k, some in faults.items():
-        try: s, _n = _mods()[1].mend(of(st, k), some)
-        except Exception as e: log(f"Short {ep}: shot {k} was not mended ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep); continue
+        try: s, notes = _mods()[1].mend(of(st, k), some)
+        except Exception as e: s, notes = of(st, k), []; log(f"Short {ep}: shot {k} was not mended ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
         if s != of(st, k): out[k] = s
-    return out
+        if no := some if k not in out else _not(some, notes): left[k] = no
+    return out, left
 
 STANDING = re.compile(r"nothing (?:at all )?moves")      # storyrun.seen's words for a film that stands still
 GAP_S, STIRS = 0.7, 2              # so long nothing may move by itself in a shot that is laid, before something is given to do; so often in one shot
@@ -623,7 +695,7 @@ def watched(st, made, gf, v, pl, got, rec, ep, wd):
     left = None
     if not on(): return made, gf, left
     for _turn in range(PASSES):
-        said = blunt(made["path"], ep, wd); faults, others = pointed(st, pl, said, ep) if said else ({}, []); new_ = by_numbers(st, faults, ep); left = _to_pay(st, pl, {k: f for k, f in faults.items() if k not in new_}, others); room_ = SH.time_left_min()
+        said = blunt(made["path"], ep, wd); faults, others = pointed(st, pl, said, ep) if said else ({}, []); new_, no = by_numbers(st, faults, ep); left = _to_pay(st, pl, no, others) or left; room_ = SH.time_left_min()
         if any(what == "story_film" and STANDING.search(str(why)) for what, why in gf.get("failed") or []): new_ = stirred(st, made, pl, new_, ep)      # a film that stands still is mended in the same pass, and refused only when it still does
         if not new_ or room_ is not None and room_ < TIME_MIN: break
         film2, undo = laid_again(st, new_, v, pl, got, made, rec, ep, wd)
@@ -634,16 +706,22 @@ def watched(st, made, gf, v, pl, got, rec, ep, wd):
     return made, gf, left
 
 def _to_pay(st, pl, faults, others):
-    """The ONE thing a new drawing or a new clip would mend, of what no number helps. None = nothing."""
+    """The ONE thing that is paid for of what no number helps, the earliest in the film: a new drawing of the piece, a new clip, or, where a laid shot is wrong in any other way, its own picture instead (fallen). None = nothing."""
     from whatifs import storyview as VIEW
     for k, some in sorted(faults.items()):
         for f in some:
             if f["kind"] in DRAWN and f["piece"]: return {"wrong": {("piece", k): {"id": f["piece"], "draw": f["say"], "faults": []}}, "said": f"shot {k}: {f['say']}"[:160] + ": that alone was drawn anew", "at": (k, f["second"], f["say"])}
-    for k, t, w in others:
-        if x := VIEW.piece(st, pl, k): return {"wrong": {x: {"draw": f"Seen clearly this time, and not as before ({w.rstrip('. ')[:140]})", "faults": []}}, "said": f"shot {k}: {w}"[:160] + ": that alone was made anew", "at": (k, t, w)}
+    for k, t, w in sorted([*others, *((k, f["second"] or 0.0, f["say"]) for k, some in faults.items() for f in some)]):
+        if x := ("picture", k) if k in faults else VIEW.piece(st, pl, k): return {"wrong": {x: {"draw": f"Seen clearly this time, and not as before ({w.rstrip('. ')[:140]})", "faults": []}}, "said": f"shot {k}: {w}"[:160] + ": that alone was made anew", "at": (k, t, w)}
     return None
 
-SURE = 'A viewer said of an animated film: "{say}" You see three moments of it round that second, in their order. Is it truly so, and would it make a viewer stop or not understand? Answer with JSON only: {{"true": true or false, "why": "a few words"}}'
+SURE = 'A viewer said of an animated film: "{say}" You see three moments {when}, in their order. Is it truly so, and would it make a viewer stop or not understand? Answer with JSON only: {{"true": true or false, "why": "a few words"}}'
+def _eye(ep, say, ims, when):
+    """A second eye on what one look said: is it so? None = nobody answers."""
+    try: a = _ask(ep)("You are the last eye on an animated film. You are fair: you neither excuse a fault nor invent one. Answer with JSON only.", SURE.format(say=say.replace('"', "'"), when=when), ims); yes = isinstance(a, dict) and a.get("true") is True
+    except Exception as e: log(f"Short {ep}: NOT CHECKED: nobody looked a second time at '{say[:80]}' ({scrub(e)[:100]})", "WARN", ep); return None
+    log(f"Short {ep}: a second eye on '{say[:80]}': {'yes, it is so' if yes else 'no'}", "INFO", ep); return yes
+
 def sure(made, pl, at, ep, wd):
     """Does a second eye see it too? A paid mend is not begun for what one viewer said alone. False when nobody answers."""
     import subprocess
@@ -654,8 +732,7 @@ def sure(made, pl, at, ep, wd):
         for i, d in enumerate((-0.3, 0.0, 0.3)):
             p = os.path.join(wd, f"sure_{i}.png"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{min(max(0.0, mid + d), made['seconds'] - 0.1):.2f}", "-i", made["path"], "-frames:v", "1", p], check=True, timeout=120)
             with Image.open(p) as im: ims.append(PICS._b64(im, 768))
-        a = _ask(ep)("You are the last eye on an animated film. You are fair: you neither excuse a fault nor invent one. Answer with JSON only.", SURE.format(say=say.replace('"', "'")), ims); yes = isinstance(a, dict) and a.get("true") is True
-        log(f"Short {ep}: a second eye on '{say[:80]}': {'yes, it is so' if yes else 'no'}", "INFO", ep); return yes
+        return bool(_eye(ep, say, ims, "of it round that second"))
     except Exception as e: log(f"Short {ep}: nobody looked a second time at '{say[:80]}' ({scrub(e)[:100]}): nothing is paid for it", "WARN", ep); return False
 
 SECONDS = re.compile(r"\b(\d+(?:\.\d+)?) ?s(?:ec(?:ond)?s?)?\b|\bsecond (\d+(?:\.\d+)?)", re.I)
@@ -664,7 +741,7 @@ def judge_said(st, v, pl, got, made, why, rec, ep, wd):
     from whatifs import storyrun as STR
     if not on() or not live(st): return None
     try:
-        faults, _o = pointed(st, pl, [(float(a or b), str(why)[:200]) for a, b in SECONDS.findall(str(why))][:SAID], ep); new_ = by_numbers(st, faults, ep)
+        faults, _o = pointed(st, pl, [(float(a or b), str(why)[:200]) for a, b in SECONDS.findall(str(why))][:SAID], ep); new_, _no = by_numbers(st, faults, ep)
         if not new_: return None
         film2, undo = laid_again(st, new_, v, pl, got, made, rec, ep, wd)
         if film2 and STR.file_gate(film2, v, rec, ep)["ok"]: return film2

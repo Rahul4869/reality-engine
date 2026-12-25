@@ -126,10 +126,11 @@ def _line_map(rec, units, pl, ep):
 def _tight(st, v, pl, got, rec, ep, wd):
     """What stands still when its deed is done is taken out of the film (storycut.tight), and its record follows."""
     from whatifs import storycut as CUT
+    mine = SF.laid(st)
     for k, s in enumerate(pl["shots"], 1):      # L23: where the deed is heard in the clip as it is shown, whatever second its paper planned
         s.pop("deed", None)
         if k in (got.get("heard") or {}) and got["heard"][k] < s["end"] - s["start"]: s["deed"] = got["heard"][k]
-        elif (t := SF.deed(st, k, s["end"] - s["start"])) is not None and 0 < t < s["end"] - s["start"]: s["deed"] = t      # one that is laid from pieces: where its strongest move happens
+        elif k in mine and (t := SF.deed(st, k, s["end"] - s["start"])) is not None and 0 < t < s["end"] - s["start"]: s["deed"] = t      # one that is laid from pieces: where its strongest move happens
     if CUT.tight(st, v, pl, got, ep, wd): rec["sec"] = pl["seconds"]; _line_map(rec, v["timeline"]["units"], pl, ep)
 
 def _long(path): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60).stdout.strip() or 0)
