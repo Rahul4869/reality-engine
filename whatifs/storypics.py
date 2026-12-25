@@ -300,19 +300,34 @@ def look(path, st, k, sheet, ep):
             with cost_mark(MARK): r = ask_vision("You are the last eye on an animated film. Answer with JSON only.", ask, send, episode=ep)
         except Exception as e: log(f"Short {ep}: a look at shot {k} failed ({scrub(e)[:100]})", "WARN", ep); r = None
         if isinstance(r, dict) and isinstance(r.get("faults"), list):
-            bad, told = [], []
+            bad, told, when = [], [], []
             for f in r["faults"]:
                 if not isinstance(f, dict) or str(f.get("kind")) not in HARD + SOFT + (CAMERA,) or str(f.get("kind")) in off: continue
                 f, at = (str(f.get("kind")), " ".join(str(f.get("what") or "").split())[:120]), 1 if not clip else int(f["moment"]) if str(f.get("moment")).isdigit() else 0
                 stands, why = _sure(f, at, every, send, send[-1] if sheet else None, st, k, ep) if f[0] in FIRST_AGAIN else (f[0] != CAMERA, "")
-                bad += [f] if stands else []; told.append(f"{f[0]}: {f[1]}" + (f" (looked at again: {why})" if why else ""))
+                bad += [f] if stands else []; when += [at] if stands else []; told.append(f"{f[0]}: {f[1]}" + (f" (looked at again: {why})" if why else ""))
             log(f"Short {ep}: the look at the {'clip' if clip else 'picture'} of shot {k}: {'; '.join(told) or 'whole'}", "INFO", ep)      # every word of a look is kept: what it was wrong about is learned from here
             try: appeal = min(10.0, max(0.0, float(r.get("appeal") or 0)))
             except (TypeError, ValueError): appeal = 0.0
             if clip: _keep_deed(path, r.get("deed"), m)      # JOB 62 part 5: where the scene's deed begins and ends, from this same look
-            return {"faults": bad, "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160], **({"cover": said} if cov and (said := COVER.answer(r.get("cover"))) else {})}
+            return {"faults": bad, **({"when": [(at - 1) / (m - 1) if 1 <= at <= m else None for at in when]} if clip and bad and m > 1 else {}), "appeal": appeal, "draw": " ".join(str(r.get("draw") or "").split())[:160], **({"cover": said} if cov and (said := COVER.answer(r.get("cover"))) else {})}
     from whatifs import drift as DR, models as MO
     raise Held(f"the look at shot {k} gave no answer: nothing is passed unseen, and nothing more is paid for" + (f" ({said[:120]})" if (said := DR.away(MO.vision_down())) else ""))
+
+def whole_run(path, said, need, see, k, ep):
+    """What was said of a clip; where its faults lie in one part of it and the rest is as long as its shot shows, that rest is looked at by itself, and when it is whole it takes the clip's place: no second clip is bought for a hand that comes in when the
+    deed is done (L24, 25 Dec 2026). The deed the first look named has to be in it. The bought clip stays beside it (_bought.mp4)."""
+    import subprocess
+    from whatifs import storyrun as STR
+    at = said.get("when") or []
+    if not said["faults"] or len(at) != len(said["faults"]) or None in at: return said
+    try:
+        long = STR._long(path); at = sorted(x * long for x in at); room = 1.5 / A_SECOND; need += 0.15; deed = _DEEDS.get(_print(path)); a, b = max(((x, y) for x, y in ((0.0, at[0] - room), (at[-1] + room, long))), key=lambda r: r[1] - r[0])
+        if b - a < need or deed and not (a - 0.05 <= deed[0] and deed[1] <= b + 0.05): return said
+        part = path[:-4] + "_part.mp4"; subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{a:.3f}", "-t", f"{b - a:.3f}", "-i", path, "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "14", "-pix_fmt", "yuv420p", part], check=True, timeout=300); new = see(part)
+        if new["faults"]: return said
+        os.replace(path, path[:-4] + "_bought.mp4"); os.replace(part, path); log(f"Short {ep}: the clip of shot {k} is whole from {a:.1f} to {b:.1f} s, and its shot needs {need:.1f}: used without its fault ({said['faults'][0][0]}), nothing is bought again", "INFO", ep); return new
+    except Exception as e: log(f"Short {ep}: whether a part of the clip of shot {k} is whole was not seen ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep); return said
 
 FIRST_AGAIN = HARD + ("sign", "swapped")                                                                                                                  # looked at a second time, and made again before every small one
 
@@ -897,19 +912,29 @@ def _needs(st, k, secs):
 def _fit(src, out, secs, most=QUICK):
     """The clip as its shot shows it, written to `out`; `src` stays. A bought clip is always about five seconds and spreads its deed over all of them (SHOES, 24 Dec 2026: the film showed the first seconds of each, and the deed was cut off): the
     whole clip is played faster, `most` times at most; what is still too long is left out where the least moves, and with equal movement its last seconds stay. A clip about as long as its shot is not touched.
-    JOB 62 part 5: where the look at this clip named its deed, the seconds that are shown hold the deed (_start)."""
+    JOB 62 part 5: where the look at this clip named its deed, the seconds that are shown hold the deed (_start). What it stands before it begins to move is left out first (_wakes); what it stands
+    afterwards is taken out of the film (storycut.tight). The second at which the look heard its deed goes over to the new file (_HEARD)."""
     import subprocess
     from whatifs import shorts2 as SH2, storyrun as STR
     try:
         long, need = STR._long(src), secs + 0.1
         if long > secs + 0.25:
-            quick = min(most, long / need); keep = need * quick; at = _start(src, keep) if keep < long - 0.1 else 0.0
-            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300); return out
+            a = min(_wakes(src), long - need); quick = min(most, (long - a) / need); keep = need * quick; at = max(a, _start(src, keep)) if keep < long - a - 0.1 else a
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-ss", f"{at:.3f}", "-t", f"{keep:.3f}", "-i", src, "-vf", f"setpts=PTS/{quick:.4f},fps={SH2.FPS}", "-an", "-c:v", "libx264", "-preset", "veryfast", "-crf", "16", "-pix_fmt", "yuv420p", out], check=True, timeout=300)
+            if (h := _HEARD.get(_print(src))) is not None and at <= h <= at + secs * quick: _HEARD[_print(out)] = round((h - at) / quick, 3)
+            return out
     except Exception as e: log(f"a clip could not be fitted to its shot, its first {secs:.1f} s are shown ({scrub(e)[:120]})", "WARN")
     shutil.copyfile(src, out); return out
 
-DEED_ASK = ', "deed": {"begins": <the number of the moment at which what the scene says begins>, "ends": <the number of the moment at which it is done>}'      # JOB 62 part 5: asked in the clip's own look, never in a look of its own
-_DEEDS = {}                        # the deed of a clip by the fingerprint of its file: (begins, ends) in its seconds
+DEED_ASK = ', "deed": {"begins": <the number of the moment at which what the scene says begins>, "ends": <the number of the moment at which it is done>, "heard": <the number of the moment at which its loudest sound is heard: a thing lands, breaks, splashes, a hand claps; 0 when it makes no such sound>}'      # JOB 62 part 5: asked in the clip's own look, never in a look of its own
+_DEEDS, _HEARD = {}, {}            # the deed of a clip by the fingerprint of its file: (begins, ends) in its seconds; the second at which it is heard
+
+WAKES_S = 0.6                      # so much of a clip's beginning is left out at most
+def _wakes(src):
+    """The second at which a clip begins to move, whatever its camera does, a moment before it: a bought clip stands for a while before its deed. No later than WAKES_S (what moves little is not seen here) and than the deed its look named; 0 = it moves at once, or cannot be read."""
+    from whatifs import storycam as CAM
+    try: return round(max(0.0, min(next(t for t, p, _b in CAM.moves(src) if p >= CAM.NONE) - 0.1, WAKES_S, (_DEEDS.get(_print(src)) or (WAKES_S,))[0])), 3)
+    except Exception: return 0.0
 
 def _print(path):
     with open(path, "rb") as f: return hashlib.sha256(f.read()).hexdigest()[:16]
@@ -921,7 +946,10 @@ def _keep_deed(path, said, m):
         b, e = int((said or {})["begins"]), int((said or {})["ends"])
         if not (1 <= b <= e <= m) or m < 2: return
         cap = cv2.VideoCapture(path); long = cap.get(cv2.CAP_PROP_FRAME_COUNT) / (cap.get(cv2.CAP_PROP_FPS) or 24.0); cap.release()
-        _DEEDS[_print(path)] = (round((b - 1) * long / (m - 1), 3), round((e - 1) * long / (m - 1), 3))
+        at = lambda i: round((i - 1) * long / (m - 1), 3); _DEEDS[_print(path)] = (at(b), at(e)); h = int(said.get("heard") or 0)
+        if b <= h <= e:      # L23: the look sees four moments a second; the frame is the one of the strongest movement between its two neighbours
+            from whatifs import storycam as CAM
+            near = [(p, t) for t, p, _b in CAM.moves(path) if abs(t - at(h)) <= long / (m - 1)]; _HEARD[_print(path)] = round(max(near)[1], 3) if near and max(near)[0] >= CAM.NONE else at(h)
     except (KeyError, TypeError, ValueError, OSError): return
 
 def _start(src, keep):
@@ -1011,14 +1039,14 @@ def _first_clip(st, had, by, film, words, see, ep, tally):
     log(f"Short {ep}: {one['why']}; it stays as it is", "WARN", ep); return had, one
 
 def make(st, secs, ep, wd):
-    """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}, "find": where the sock lies (storyfind.paste)}. secs = the seconds of each shot on the voice's own clock.
+    """Every shot of the story as a file: {"clips": [path by shot], "pictures": [path by shot], "by_code": [shots], "bought", "machine_usd", "looked", "again", "soft", "stood_in": [the shots of SPARED], "uncut": {shot: why its lifted thing is not in it}, "find": where the sock lies (storyfind.paste), "heard": {shot: the second of its clip at which its deed is heard}}. secs = the seconds of each shot on the voice's own clock.
     Raises Held when a person has no sheet, when the first shot or more than SPARED others have no whole picture or clip, or when the last shot or a hero shot has no whole picture."""
     from PIL import Image
     from whatifs import shorts2 as SH2, storycut as CUT, storyfind as FIND, storygrade as GRADE, storylayer as LAY, storytake as TK
     if bad := LAY.missing(st): raise Held(bad)
     ST.marked(st, ep); seen_ = None; shots = ST.shots(st); n = len(shots); by = makers(ep, wd); os.makedirs(wd, exist_ok=True); zero = _waits(st, wd); tally = dict(zero[2]) if zero else {"looked": 0, "again": 0}
     try:
-        refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: look(f, st, k, refs.get(k), ep)
+        refs = _pages(st, ep, wd, by, range(1, n + 1)); own = ST.pictures(st); see = lambda k, f: whole_run(f, look(f, st, k, refs.get(k), ep), ST.used(st, k, secs), lambda g: look(g, st, k, refs.get(k), ep), k, ep) if f.endswith(".mp4") else look(f, st, k, refs.get(k), ep)
         gone, opens = {}, []; had, shot = paid(st, secs, wd); had.update({1: zero[:2]} if zero else {}); had.update(_whole(st, wd)); _counted(by, st, ep, had, shot); c = _count(ep); whose, again = _paid_by(wd); c.update(by=whose if shot else "", anew=again, old=_old(wd)); hands = lambda: (c["by"], c["anew"]); draw = lambda ks, out: _drawn(st, ks, ep, by, refs, tally, out, had)
         pics = draw([k for k in own if k not in had], gone); pics.update(had); _note_paid(st, wd, pics, shot, secs, hands()); other = _other_opening(st, _ways(st)) if 1 in gone else ""
         if other:      # the first shot opens the film the other way: its words stay, and its act and its end follow from every opening
@@ -1052,7 +1080,7 @@ def make(st, secs, ep, wd):
         if [k for k in done if k not in shot]: save(st, ep, wd)
         stood = sorted(stood + list(no))      # a clip that stays faulty: its own picture is whole, so that one is moved by code
         _spare(stood, {**gone, **no})
-        out, code, show, uncut, hid = [], [], {}, {}, {}; ends = {}      # ends: up to which second of its clip each shot was seen; show: a shot with something laid over it (_dressed) - the ones after it stand on the bare one
+        out, code, show, uncut, hid, heard = [], [], {}, {}, {}, {}; ends = {}      # ends: up to which second of its clip each shot was seen; show: a shot with something laid over it (_dressed) - the ones after it stand on the bare one
         for k in range(1, n + 1):
             p = os.path.join(wd, f"c{k - 1}.mp4")
             if k in held: _closer(out[-1] if k - 1 in done else files[k - 2], files[k - 1])
@@ -1061,7 +1089,9 @@ def make(st, secs, ep, wd):
                 x = shots[k - 1]; sec = secs[k - 1] / (2 if x.get("effect") == "slow" else 1); m = ST.owner(st, x["same"]) if x["take"] != "picture" else 0; src = out[m - 1] if m else None
                 TK.taken(x, src, files[k - 1] if m else FIND.paste(st, k, files[k - 1], wd, ep, hid), p, sec, end=ends.get(x.get("same"), 0.0), k=k, ep=ep); code.append(k)
                 ends[k] = ends.get(x["same"], 0.0) if x["take"] == "held" else (TK.begins(x["take"], sec, TK.length(src), ends.get(x["same"], 0.0)) if m else 0.0) + sec
-            elif k in done: CUT.shown(st, k, done[k][0], secs[k - 1], shots[k - 1]["seconds"], p, _needs(st, k, secs), 1.0 if shots[k - 1].get("effect") == "slow" else QUICK)      # a slow one is not played faster first
+            elif k in done:
+                CUT.shown(st, k, done[k][0], secs[k - 1], shots[k - 1]["seconds"], p, _needs(st, k, secs), 1.0 if shots[k - 1].get("effect") == "slow" else QUICK)      # a slow one is not played faster first
+                if not shots[k - 1].get("effect") and (h := _HEARD.get(_print(p))) is not None: heard[k] = h
             elif ST.laid(st, k) and k not in held: LAY.film(ST.laid(st, k), LAY.file(ST.laid(st, k)["ground"]) if ST.laid(st, k)["ground"] else pics[ST.base(st, k)][0], secs[k - 1] + 0.1, shots[k - 1]["seconds"] * (secs[k - 1] + 0.1) / secs[k - 1], p); code.append(k)
             else: moved(FIND.paste(st, k, files[k - 1], wd, ep, hid) if k not in held else files[k - 1], p, secs[k - 1] + 0.1, k); code.append(k)
             if (k in done or ST.turned(st, k)) and {"near", "flip", "light"} & set(shots[k - 1]): TK.taken(dict(shots[k - 1], take="again"), p, None, p, max(secs[k - 1], ST.used(st, k, secs)), k=k, ep=ep)      # its own clip, seen nearer, mirrored or in another light
@@ -1076,4 +1106,4 @@ def make(st, secs, ep, wd):
         for m in by: m.close()
     usd = by[0].film.told if by[0].name == "machine" else 0.0
     log(f"Short {ep}: {len(own)} pictures and {len(done)} clips, {len(code)} shots moved by code; {tally['looked']} looks, {tally['again']} made again, {bought} bought, USD {usd:.2f} of the free machines" + (f"; {len(had) - bool(zero)} pictures and {len(shot)} clips from the try before" if shot or len(had) > bool(zero) else "") + (f"; {len(stood)} not whole after every try, mended from the shot before or its own picture: {_whys({**gone, **no})}" if stood else "") + ("; it opens the other way" if opens else ""), "WARN" if stood or opens else "INFO", ep)
-    return {"clips": [show[k] for k in range(1, n + 1)], "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, "first_clip": seen_, "stood_in": sorted(opens + stood), "uncut": uncut, "find": hid, **tally}
+    return {"clips": [show[k] for k in range(1, n + 1)], "pictures": files, "by_code": code, "bought": bought, "machine_usd": round(usd, 4), "soft": soft, "first_clip": seen_, "stood_in": sorted(opens + stood), "uncut": uncut, "find": hid, "heard": heard, **tally}
