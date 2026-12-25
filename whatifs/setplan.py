@@ -267,7 +267,7 @@ def _full(): return [r for r in ST.rows(KIND) if '"film"' in str(r.get("json") o
 def sets(): return [load(r) for r in _full()]
 def current(): return next((p for r in reversed(_full()) if not str(r.get("short_id") or "").strip() for p in [load(r)] if not p.get("alone")), None)      # the set that is in the making: its long film is still to come
 def alone():
-    """THE ONE LONG FILM WITHOUT SHORTS that is to be made, or None: the cell LONG_ALONE names it and the most rupees it may cost ("the-photo 900"); without a sum nothing is made. Its paper lies in his Sheet, tab Stories, kind "alone" (storyshort.laid), for this repository is public; else in data/story/alone/the-photo.json. Once it was made, or given up, it is
+    """THE ONE LONG FILM WITHOUT SHORTS that is to be made, or None: the cell LONG_ALONE names it and the most rupees it may cost ("the-photo 900"); without a sum nothing is made. Its paper lies in his Sheet, tab Stories, kind "alone" (storyshort.paper_of), for this repository is public; else in data/story/alone/the-photo.json. Once it was made, or given up, it is
     never made again. Nothing is written here."""
     m = re.fullmatch(r"\s*([a-z0-9-]+)\s+(\d+)\s*", str(S("LONG_ALONE") or ""))
     if not m: return None
@@ -276,7 +276,7 @@ def alone():
     try:
         if row: p = load(row)
         else:
-            raw = ST.laid("alone", m[1])
+            raw = ST.paper_of("alone", m[1])
             if raw is None:
                 with open(os.path.join(ALONE, m[1] + ".json"), encoding="utf-8") as f: raw = json.load(f)
             quiet(raw); p = read(raw)
