@@ -3,7 +3,7 @@
 # one in use sits smallproof's OWN exam (smallproof._one, under the candidate's model for a moment). Its row stands on the ledger under ITS model and version, so the day the old
 # model ends and drift moves the role to it, smallproof.counts reads that row at once: no second proof is paid and nothing shuts. The judge in use never changes by it.
 import datetime as dt, json
-from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting, store
+from whatifs.core import S, env, iso, log, now_utc, parse_iso, scrub, set_setting, store
 
 MONTH_D, WEEK_D, NEAR_D, LAST_D, START_GAP_H = 30, 7, 60, 14, 24      # a look a month; a week from 60 days before the end; a card under 14 days with none proven; one start a day
 MOST_MONTH_INR = 120.0                                                   # both roles together, a calendar month (each model at most smallproof.MOST_INR)
@@ -32,6 +32,10 @@ def _end_day(role, cur):
     except ValueError: return None
 
 
+def _near(role, cur, now):
+    end = _end_day(role, cur); return bool(end and (end - now.date()).days <= NEAR_D)
+
+
 def _owed(role, cur, last, now):
     """Is a look owed: a week from 60 days before a known end, else a month. A role never looked at starts its month now (stamped): the first monthly
     look comes a month after this code first runs, at once only when an end is near."""
@@ -49,11 +53,12 @@ def _roles():
 def due(now=None):
     """The tick asks (judgejob.start), offline: True when a role's look is owed and the judge's job was not started for it in the last day."""
     from whatifs import manage as MG, smallproof as SMP
-    now = now or now_utc(); c = _cell()
-    if MG.paused() or (parse_iso(c.get("start") or "") and now - parse_iso(c["start"]) < dt.timedelta(hours=START_GAP_H)): return False
+    now = now or now_utc(); c = _cell(); start = parse_iso(c.get("start") or "")
+    if MG.paused() or not env("GEMINI_KEY"): return False                    # no key = Google's list cannot be read: no job is started for nothing
     for role in _roles():
         cur, last = SMP._mod(role)._model(), parse_iso(c.get(role) or "")
-        if cur and _owed(role, cur, last, now): return True
+        gap = dt.timedelta(days=WEEK_D if _near(role, cur, now) else MONTH_D)   # a job that did not look is started again only after the look's own gap
+        if cur and _owed(role, cur, last, now) and (not start or now - start >= max(gap, dt.timedelta(hours=START_GAP_H))): return True
     return False
 
 
@@ -149,7 +154,7 @@ def _calm(role, cur, mid):
 def _card(role, cur, end):
     """None passed with under 14 days left: ONE card, with the day."""
     from whatifs import notify as NT, smallproof as SMP
-    NT.send("model_ended", f"Google ends the model that {SMP.PLAIN[role]} on {end:%d %b %Y}, and no newer model has passed our check yet. From that day no Short goes out "
+    NT.send("model_dead", f"Google ends the model that {SMP.PLAIN[role]} on {end:%d %b %Y}, and no newer model has passed our check yet. From that day no Short goes out "
             "until a new model passes it; the pipeline tries each new one by itself, at most Rs 60 a model. Nothing to do now.",
             default="each new model is tried by itself", dedupe_key=f"judge_next|{role}|{cur}")
 

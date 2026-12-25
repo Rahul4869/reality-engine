@@ -1273,7 +1273,6 @@ Every figure here is worked out for one day, 2027-01-01, whatever day this paper
 | A change waits for 1st | build_wait | card | needs | what the card itself says will happen |
 | Keep this pace of Shorts | push_end | card | money | nothing changes; it is reported in the morning message |
 | The film check needs you | judge_small | card | money | nothing changes; it is reported in the morning message |
-| A model the films need | model_ended | card | needs | nothing changes; it is reported in the morning message |
 | A sum cannot be read | money_cell | card | money | nothing changes; it is reported in the morning message |
 | What this month needs | month_card | card | money | nothing changes; it is reported in the morning message |
 | Posting rests for now | posting_rest | card | needs | nothing changes; it is reported in the morning message |

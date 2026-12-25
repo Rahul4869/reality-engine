@@ -83,7 +83,7 @@ def _listing(*ids):
 def chain(monkeypatch, setting):
     """Both judges proven by their paid exams on the models in use (tab Models: the real one); every look is a stand-in that records which model it was asked of."""
     from whatifs import filmjudge as FJ, models as M, stillsproof as SPF, publicdoor as DOOR, stranger as ST, judgejob as JJ, builds as BLD, manage as MG
-    monkeypatch.setattr(DOOR, "LEGACY", False)
+    monkeypatch.setattr(DOOR, "LEGACY", False); monkeypatch.setenv("GEMINI_KEY", "made-up")      # the job reads Google's list (a stand-in here)
     for k, v in (("PAUSED", "FALSE"), ("DRIFT_ON", "TRUE")): setting(k, v)
     core.store().replace("Models", [{"role": "gem_pro", "provider": "google", "model": "judgepro-a"}, {"role": "gem_flash", "provider": "google", "model": "judgeflash-a"}])
     monkeypatch.setattr(M, "model", lambda role: {r["role"]: r["model"] for r in core.store().rows("Models")}.get(role))
@@ -138,18 +138,18 @@ def test_66_2_a_successor_that_misses_is_not_asked_again_the_next_is_and_none_pa
     with _at(day(8)): assert JN.run(get=DR._get) == {}, "within 60 days of the end: a look a week"
     with _at(day(12)): assert JN.run(get=DR._get)["gem_pro"] == "judgepro-b fail", "the one that missed is not asked again; the next on the list is"
     assert [m for _n, m in chain.seen].count("judgepro-c") <= 3
-    with _at(day(19)): assert JN.run(get=DR._get)["gem_pro"] == "no candidate" and not [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_ended"], "no card while 14 days or more are left"
+    with _at(day(19)): assert JN.run(get=DR._get)["gem_pro"] == "no candidate" and not [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_dead"], "no card while 14 days or more are left"
     for d in (26, 27, 33):
         with _at(day(d)): JN.run(get=DR._get); CT.expiry_check()
-    c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] in ("model_ended", "expiry")]; plain(c["text"])
-    assert c["kind"] == "model_ended" and END.strftime("%d %b %Y") in c["text"] and json.loads(c["buttons"] or "[]") == [], "one card, not two, with the day"
+    c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] in ("model_dead", "expiry")]; plain(c["text"])
+    assert c["kind"] == "model_dead" and END.strftime("%d %b %Y") in c["text"] and json.loads(c["buttons"] or "[]") == [], "one card, not two, with the day"
     assert M.model("gem_pro") == "judgepro-a"
 
 def test_66_2_the_month_s_limit_holds_and_no_room_waits_without_a_card(chain):
     from whatifs import judgenext as JN, publicdoor as DOOR
     with _at(day(5)):
         DOOR._put("JUDGE-next-gem_flash", JN.FEATURE, "pass", {"model": "x", "rupees": 119.5})       # the other role spent the month
-        assert JN.run(get=DR._get)["gem_pro"] == "waits for money" and chain.seen == [] and not [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_ended"]
+        assert JN.run(get=DR._get)["gem_pro"] == "waits for money" and chain.seen == [] and not [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_dead"]
         assert JN.month_inr() <= JN.MOST_MONTH_INR
     with _at(_utc(2027, 3, 1, 6)): assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c pass", "the next month it is proven"
 
@@ -225,7 +225,7 @@ def test_66_3_both_gone_no_clip_is_ordered_the_film_waits_and_one_card(sellers):
     assert len(sellers.asked) == n, "no clip is ordered"
     with pytest.raises(PICS.Held): PICS.StandIn("SH4", "x")                                   # the next film's bought maker: nothing is bought for it, no picture either (part 4)
     PICS._FREE["SH5"] = True; PICS.StandIn("SH5", "x"); PICS._FREE.pop("SH5")                  # a film the free machine makes goes on
-    c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_ended"]; plain(c["text"]); assert "pictures already made are kept" in c["text"]
+    c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_dead"]; plain(c["text"]); assert "pictures already made are kept" in c["text"]
     assert not [r for r in core.store().rows("Owner_Actions") if r["dedupe_key"].startswith("clip_gone|clip_") and r["status"] == "OPEN"], "the line of the first end does not stay beside the card"
 
 def test_66_3_back_on_fal_s_list_the_cell_is_emptied_an_announced_end_is_told_and_a_newer_model_is_one_line(sellers, monkeypatch):
@@ -326,7 +326,7 @@ def _walk_voice(monkeypatch):
     got = _two_days(day); assert got == ["waits", "waits"], got
     monkeypatch.setattr(SC, "fal_status", lambda ids: {i: "missing" if "eleven" in i else "active" for i in ids})
     SC.makers_week(); SC.makers_week()
-    c, = [r for r in _cards() if r["kind"] == "model_ended"]; plain(c["text"]); assert EL.TTS["v4"] in c["text"]
+    c, = [r for r in _cards() if r["kind"] == "model_dead"]; plain(c["text"]); assert EL.TTS["v4"] in c["text"]
     assert core.S("SHORT_VOICE_D") == core.DEFAULTS["SHORT_VOICE_D"][0], "the voice never changes by itself"
     return "waits"
 
@@ -388,3 +388,11 @@ def test_66_1_offline_the_page_is_never_read(monkeypatch):
     try: JN.candidates("gem_pro")
     except Exception: pass
     assert asked == [], "fake mode reads no page and no list"
+
+def test_66_2_no_key_no_job_and_a_job_that_did_not_look_is_not_started_every_day(chain, monkeypatch):
+    from whatifs import judgejob as JJ
+    monkeypatch.delenv("GEMINI_KEY"); assert not JJ.start(day(5)), "without the key Google's list cannot be read"
+    monkeypatch.setenv("GEMINI_KEY", "made-up"); assert JJ.start(day(5)) and len(chain.sent) == 1
+    for d in range(6, 12): JJ.start(day(d))
+    assert len(chain.sent) == 1, "its job never looked: started again only after the look's own gap (a week, the end being near)"
+    assert JJ.start(day(12)) and len(chain.sent) == 2

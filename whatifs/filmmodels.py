@@ -21,8 +21,8 @@ def clip_gone():
 
 
 def _makers():
-    from whatifs import storypics as PICS
-    return tuple(PICS.StandIn.CLIPS)
+    from whatifs import scout as SC, storypics as PICS
+    return tuple(getattr(PICS.StandIn, "CLIPS", None) or SC.STAND_INS)      # scout.STAND_INS writes the same two out (a test may stand a function in for the class)
 
 
 def clip_order(clips=None):
@@ -63,7 +63,7 @@ def both_gone():
     from whatifs import notify as NT
     names = " and ".join(_name(k) for k in _makers())
     NT.close_key("clip_gone|clip_", "both clip makers are gone", prefix=True)      # the line that named the other maker no longer holds
-    return NT.send("model_ended", f"Both makers of your films' moving clips have stopped ({names}). No film goes out until one of them is back or a new maker is "
+    return NT.send("model_dead", f"Both makers of your films' moving clips have stopped ({names}). No film goes out until one of them is back or a new maker is "
                    "chosen; the pictures already made are kept, and nothing more is paid for meanwhile. The pipeline looks them up every week.",
                    default="the films wait with their pictures kept", dedupe_key="clip_gone|both")
 
@@ -126,5 +126,5 @@ def unlisted(lines):
 def voice_ended(mid, status):
     """JOB 66 part 4: fal's list no longer has the pinned voice model as active. ONE card that names the model; the voice is never changed by it."""
     from whatifs import notify as NT
-    return NT.send("model_ended", f"The voice model of your films ({mid}) is {status} on fal's list. No other voice speaks in its place by itself, so the films wait for it; "
+    return NT.send("model_dead", f"The voice model of your films ({mid}) is {status} on fal's list. No other voice speaks in its place by itself, so the films wait for it; "
                    "a new voice model is chosen only by ear. Nothing is paid meanwhile.", default="the films wait for their voice", dedupe_key=f"voice_model|{mid}")
