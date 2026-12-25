@@ -69,7 +69,7 @@ def desk(monkeypatch, tmp_path):
         now = {"breath": bool(life), "push": len(keys) > 1, "air": air}; new = [h for h, w in now.items() if w and not had.get(clip, {}).get(h)]; had[clip] = now; did.extend((h, int(clip), air) for h in new); a, b = v[clip]
         v[out] = (0.0 if now["push"] else a, max(0.0, b - sum(steps[h] for h, w in now.items() if w))); return out
     monkeypatch.setattr(FJ, "still_time", lambda p, o=(): v[p][0]); monkeypatch.setattr(CAM, "stands", lambda p, o=(): v[p][1]); monkeypatch.setattr(CAM, "travels", lambda c: 0.0); monkeypatch.setattr(CAM, "_faces", lambda *a: [])
-    monkeypatch.setattr(LIFE, "loosened", lambda clip, wd, name: {"place": 1}); monkeypatch.setattr(LIFE, "made", made); monkeypatch.setattr(CAM, "way", lambda why, *a: ([{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": why[0][0], "at": [0.5, 0.5], "zoom": 1.1, "how": "over"}], []))
+    monkeypatch.setattr(SP, "_print", str); monkeypatch.setattr(LIFE, "loosened", lambda clip, wd, name: {"place": 1}); monkeypatch.setattr(LIFE, "made", made); monkeypatch.setattr(CAM, "way", lambda why, *a: ([{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": why[0][0], "at": [0.5, 0.5], "zoom": 1.1, "how": "over"}], []))
     clips = [str(k) for k in range(1, n + 1)]; return st, pl, clips, v, steps, did, lambda hits=(), units=(): LIFE.mended(st, pl, clips, list(clips), list(hits), list(units), str(tmp_path), "S1")
 
 def test_a_film_that_moves_enough_is_not_touched(desk):
@@ -97,6 +97,9 @@ def test_what_stands_on_purpose_what_moves_and_what_the_stage_moves_is_left_alon
 
 def test_a_figure_starts_at_a_sound_and_at_its_own_word_never_at_a_strangers_nor_at_steps():
     x = {"figures": ["YOU"]}; s = {"start": 10.0, "end": 14.0}; hits = [(10.5, "thud_soft"), (11.6, "steps_stone"), (15.0, "splash")]; units = [{"speaker": "YOU", "start": 12.0}, {"speaker": "YOU", "start": 12.3}, {"speaker": "NARRATOR", "start": 13.0}]; assert LIFE._starts(x, s, hits, units) == [0.5, 2.0]
+
+def test_the_same_shot_is_written_once_however_often_the_film_is_put_together(desk, monkeypatch):
+    _st, _pl, _clips, _v, steps, did, run = desk; steps["breath"] = 45.0; real, n = LIFE.made, []; monkeypatch.setattr(LIFE, "made", lambda clip, out, *a: n.append(out) or open(out, "w").close() or real(clip, out, *a)); one = run(); had = len(n); assert had and run() == one and len(n) == had
 
 def test_in_a_stopped_world_nobody_breathes_and_nobody_starts_at_a_cricket(desk):
     _st, pl, _clips, _v, _s, did, run = desk; rows = pl["shots"]; run(hits=[(rows[2]["start"] + 1.0, "stop"), (rows[4]["start"] + 0.5, "go")]); assert did and not {3, 4, 5} & {k for _h, k, _a in did}; assert LIFE._halted(rows, [(rows[-2]["start"], "stop")]) == {len(rows) - 1, len(rows)}
