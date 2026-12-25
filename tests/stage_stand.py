@@ -31,6 +31,7 @@ class Stage:
         for f in faults:
             for p in s["pieces"]:
                 if p["id"] == f["piece"] and f["kind"] == "floats" and p["y"] != 0.93: p["y"] = 0.93; notes.append(f"{p['id']} stands on the floor")
+            if f["kind"] != "floats": notes.append(f"{f['kind']} {f['piece'] or '?'}: not mended by a number: it is the story's")
         return s, notes
 
 class Piece:
@@ -67,6 +68,11 @@ class Piece:
         if order.get("second"): return None
         if isinstance(why, list): return dict(order, second=True, words=f"MIND THIS: {why[0]['say']}. {order['words']}")
         return None if order["kind"] == "twin" else dict(order, second=True, words="A milder one: " + order["words"])
+    def refused(self, st, order, why, had):
+        """As the real one: its second picture is declined while exactly one is there."""
+        who = {p["id"]: p["who"] for _k, s in self._all(st) for p in s["pieces"]} | {t["id"]: p["who"] for _k, s in self._all(st) for t in s["twins"] for p in s["pieces"] if p["id"] == t["of"]}; w = who.get(order["id"])
+        mine = [i for i, x in who.items() if x == w]; there = [i for i in mine if i in had and i != order["id"]]; self.told = getattr(self, "told", []) + [order["id"]]
+        return {"figure": w, "say": f"this figure is refused, not this picture: {w}", "skip": [i for i in mine if i == order["id"] or i not in had]} if w and "declined" in str(why) and len(there) == 1 else None
     def kept(self, who, outdir):
         p = os.path.join(outdir, "KEPT_" + who + ".png")
         with open(p, "wb") as f: f.write(b"cut from his sheet")

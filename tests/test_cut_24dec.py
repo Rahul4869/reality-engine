@@ -68,10 +68,10 @@ def test_every_cut_of_shoes_fits_its_clip_and_its_shot():
     for k in mine: c = CUT.read(raw[str(k)], str(k)); assert c["play"][-1][0] == ST.shots(st)[k - 1]["seconds"] and all(0 <= b <= 5.1 for _a, b in c["play"])      # a bought clip is 5.17 s long
     laugh = CUT.read(raw["14"], "14")["play"]; assert max(b for _a, b in laugh) < 2.3 and laugh[-1][1] < 0.5      # her look turns to worry at 2.4: the shot ends on the smile she holds back
 
-WORDS = {2: "a51d31669c5b", 4: "3411384d1d97", 5: "b98eca1b8bc5", 6: "8dd0c028f782", 7: "c7a345bcd565", 11: "654cab468749", 13: "7204eeba6508", 14: "cfa165dc6058"}
+WORDS = {2: "c1d527fe38d9", 4: "09d608d3f614", 5: "eba7c71e196e", 6: "8bf6ba6b5099", 7: "d68d92804dd3", 11: "c448c4e5abbe", 13: "96fb6eb533c8", 14: "44e9f252f36f"}      # the same under the look's old words and its new ones (L94, 25 Dec 2026)
 def test_the_words_of_what_is_paid_do_not_change():
-    """A paid picture or clip is found again by the very words it was made from (storypics.paid): one letter more and it is bought twice."""
-    st = tale(); assert {k: hashlib.sha256((SP.picture_words(st, k) + SP.clip_words(st, k)).encode()).hexdigest()[:12] for k in WORDS} == WORDS
+    """A paid picture or clip is found again by the very words it was made from, without those of the look (storypics.paid, _drawn_is): one letter more and it is bought twice."""
+    st = tale(); assert {k: hashlib.sha256((SP._drawn_is(SP.picture_words(st, k)) + SP._drawn_is(SP.clip_words(st, k))).encode()).hexdigest()[:12] for k in WORDS} == WORDS
 
 
 # ------------------------------------------------------------------ the colour
