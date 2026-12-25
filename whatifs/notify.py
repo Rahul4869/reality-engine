@@ -43,6 +43,7 @@ KINDS = {
     **_kinds(CARD, "needs", "posting_rest"),  # row 26: three Shorts in a row that YouTube showed to almost nobody (storycold.rest)
     **_kinds(CARD, "money", "month_card"),    # row 27: on the 1st, all that needs him in one card (finance.month_card)
     **_kinds(CARD, "money", "judge_small"),   # row 25: the paid check of a judge whose new model missed a planted fault twice (smallproof)
+    **_kinds(CARD, "needs", "model_ended"),   # JOB 66: a model the films need ends or ended and nothing proven takes its place (judgenext, the clip makers, the models table) - one card a model
     **_kinds(CARD, "money", "money_cell"),    # 24 Dec 2026: a money cell of his Sheet holds no sum (governor.tell_unreadable)
     **_kinds(CARD, "money", "push_end"),      # row 28 (24 Dec 2026): may the count of Shorts go on after the push's last day (push.ask_end)
     **_kinds(CARD, "money", "budget", "budget_all", "google_credit", "google_proof"),      # the tools join part B (h2): the one plain line while a tool he hears waits for money this month, with the tap that brings it back; it leaves by itself
@@ -105,7 +106,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
     "text_model_switch": "A text model switched", "text_model_back": "A text model went back", "model_rerouted": "Another model answered", "api_drift": "A provider setting moved", "search_lost": "Web search stopped", "yt_quota": "YouTube quota used up", "google_testing": "Google sign-in expires", "google_signin_dead": "Google sign-in stopped", "token_undated": "A key has no end date", "voice_gone": "A cast voice is gone", "clip_family_new": "A new clip model family",
     "build_wait": "A change waits for 1st",      # item 630 (TOOLS I2, AMENDMENT 1)
-    "push_end": "Keep this pace of Shorts", "judge_small": "The film check needs you", "money_cell": "A sum cannot be read", "month_card": "What this month needs", "posting_rest": "Posting rests for now", "plan_turn": "The plan turns", "half_year": "Half a year: your word",
+    "push_end": "Keep this pace of Shorts", "judge_small": "The film check needs you", "model_ended": "A model the films need", "money_cell": "A sum cannot be read", "month_card": "What this month needs", "posting_rest": "Posting rests for now", "plan_turn": "The plan turns", "half_year": "Half a year: your word",
     "push": "Push for more Shorts",      # ROLES B5 (item 639): the push's one card
     "budget": "New tools wait: money", "budget_all": "Rs 20,000 a month", "google_credit": "Your Google credit", "google_proof": "Credit on Google's bill",      # the tools join part B (h2)
     "old_private": "Old video kept private",      # REST W4
@@ -199,7 +200,7 @@ REASONS = {
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
                            "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again
-    **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down")},
+    **{k: STOPPED for k in ("pipeline_stop", "org_watchdog", "shorts_kept", "judge_void", "dash_down", "model_ended")},
 }
 OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really does the job, on the live path
     # the models, their prices and the pages that change

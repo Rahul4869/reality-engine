@@ -365,7 +365,7 @@ def main():
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
-                from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
+                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN; SMP.run(); JN.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film
             if kind == "short":                                          # v11 (K159): one standalone Short (only when due unless --force)
                 from whatifs import shorts2 as SH2
                 out_s = SH2.run(force=trial or "--force" in sys.argv, skip_wait="--skip-wait" in sys.argv, **({"rehearse": True} if trial else {}), **({"own": own} if trial and own > 0 else {}))

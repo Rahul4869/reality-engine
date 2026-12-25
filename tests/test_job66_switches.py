@@ -68,3 +68,103 @@ def test_66_1_discover_reads_the_page_beside_claude_s_list(setting, monkeypatch)
     def get(url): return {"data": [], "models": []}
     with _at(_utc(2026, 12, 28, 6)): DR.discover(get=get)
     assert _ends() == {"Text model gem_pro (judgepro-a) is retired by its maker": "2027-02-03"}
+
+
+# ------------------------------------------------------------------ part 2: the successor of a judge is proven while the old one still answers
+DAY0 = _utc(2027, 2, 1, 6)                       # the end is announced for day 40
+def day(n, hour=6): return DAY0 + n * D + dt.timedelta(hours=hour - 6)
+END = (DAY0 + 40 * D).date()
+
+def _listing(*ids):
+    """Google's model list as drift.list_gemini reads it (one page)."""
+    return lambda url: {"models": [{"name": f"models/{i}", "baseModelId": i, "supportedGenerationMethods": ["generateContent"]} for i in ids]}
+
+@pytest.fixture
+def chain(monkeypatch, setting):
+    """Both judges proven by their paid exams on the models in use (tab Models: the real one); every look is a stand-in that records which model it was asked of."""
+    from whatifs import filmjudge as FJ, models as M, stillsproof as SPF, publicdoor as DOOR, stranger as ST, judgejob as JJ, builds as BLD, manage as MG
+    monkeypatch.setattr(DOOR, "LEGACY", False)
+    for k, v in (("PAUSED", "FALSE"), ("DRIFT_ON", "TRUE")): setting(k, v)
+    core.store().replace("Models", [{"role": "gem_pro", "provider": "google", "model": "judgepro-a"}, {"role": "gem_flash", "provider": "google", "model": "judgeflash-a"}])
+    monkeypatch.setattr(M, "model", lambda role: {r["role"]: r["model"] for r in core.store().rows("Models")}.get(role))
+    FJ.write_row("D", "pass", 6.5, {}, 0.0); SPF.write_row("pass", {}, 0.0)
+    monkeypatch.setattr(ST, "small_copy", lambda p, out, seconds=None: open(out, "wb").write(b"x") and out); monkeypatch.setattr(FJ, "plant", lambda p, kind, out: open(out, "wb").write(b"x") and out)
+    monkeypatch.setattr(FJ, "_duration", lambda p: 8.0); monkeypatch.setattr(FJ, "_worst_inr", lambda s: 2.0)
+    w = type("W", (), {})(); w.seen = []; w.blind = {}; w.ids = ["judgepro-a", "judgepro-c"]; w.dead = set(); w.sent = []
+    def asked(role): return (getattr(M.FORCED, "ids", None) or {}).get(role) or M.model(role)
+    def look(src, seconds=75, episode=None):
+        mid = asked("gem_pro"); core.cost("gem_pro", "gemini", 1, 0.02, episode); name = os.path.basename(str(src)); w.seen.append((name, mid)); b = w.blind.get(mid, ())
+        return {"captions_ok": "_text" not in name or "text" in b, "ends_clean": "_slate" not in name or "slate" in b}
+    monkeypatch.setattr(FJ, "look", look)
+    monkeypatch.setattr(DR, "_get", lambda url: _listing(*w.ids)(url) if "pageSize" in url else {"data": []})
+    monkeypatch.setattr(DR, "_answers", lambda role, mid: (False, "gemini 404: model not found") if mid in w.dead else (True, ""))
+    monkeypatch.setattr(DR, "_fetch_page", lambda url: "")
+    monkeypatch.setattr(M, "FAKE", False); monkeypatch.setattr(M, "_models", None)
+    monkeypatch.setattr(BLD, "dispatch", lambda wf, inputs, ref="main": w.sent.append((wf, inputs)) or True); monkeypatch.setattr(JJ, "can_look", lambda: False); monkeypatch.setattr(MG, "_gh", lambda path: {"workflow_runs": []})
+    DR._expiry({"gem_pro": END.isoformat()}, DR._current())              # part 1 wrote the day
+    return w
+
+def _tap_cards(): return [r for r in core.store().rows("Owner_Actions") if r["status"] == "OPEN" and json.loads(r.get("buttons") or "[]")]
+def _film_looks(w): return [s for s in w.seen if s[0] == "film.mp4"]
+
+def test_66_2_the_successor_passes_on_day_5_and_takes_over_the_day_the_old_one_ends(chain):
+    from whatifs import filmjudge as FJ, judgejob as JJ, judgenext as JN, smallproof as SMP, publicdoor as DOOR, models as M, caretaker as CT
+    from whatifs import drift
+    v_fj, v_sp = FJ.version(), __import__("whatifs.stillsproof", fromlist=["x"]).version()
+    with _at(day(5)):
+        assert JJ.start() and chain.sent == [("special.yml", {"kind": "judge"})], "the tick starts the judge's own job for it"
+        assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c pass"
+        assert {m for _n, m in chain.seen} == {"judgepro-c"} and len(chain.seen) == 3, "the successor sat the small proof: one clean look, two planted faults"
+        assert M.model("gem_pro") == "judgepro-a" and FJ._model() == "judgepro-a" and FJ.version() == v_fj, "the judge in use did not change"
+        assert DOOR.judge_ready("D")[0]; FJ.look("film.mp4"); assert _film_looks(chain) == [("film.mp4", "judgepro-a")], "films go on under the old one"
+        assert JN.proven("gem_pro") == "judgepro-c" and not JJ.start(), "one start a day"
+    with _at(day(26)): assert CT.expiry_check() == [], "no reminder of the old model's end asks him for a tap"
+    with _at(day(40)):
+        chain.dead.add("judgepro-a"); chain.ids = ["judgepro-a", "judgepro-c", "judgepro-d"]; n = len(chain.seen)       # a newer one came that has not sat the proof
+        M.discover_models(dead=("gem_pro",))
+        assert M.model("gem_pro") == "judgepro-c", "the proven one takes over before the newer one"
+        assert DOOR.judge_ready("D")[0] and SMP.owed() == [], "its proof counts at once"
+        SMP.run(); assert len(chain.seen) == n, "no second proof is paid"
+        FJ.look("film.mp4"); assert _film_looks(chain)[-1] == ("film.mp4", "judgepro-c"), "the next film is judged by the proven one the same day"
+        assert _tap_cards() == [], "no card asks for a tap"
+        line, = [r for r in core.store().rows("Owner_Actions") if r["dedupe_key"] == "drift|switch|gem_pro|judgepro-c"]; plain(line["text"]); assert "Nothing for you to do" in line["text"]
+        assert CT.expiry_check() == []
+    assert __import__("whatifs.stillsproof", fromlist=["x"]).version() == v_sp
+
+def test_66_2_a_successor_that_misses_is_not_asked_again_the_next_is_and_none_passing_is_one_card(chain):
+    from whatifs import judgenext as JN, caretaker as CT, models as M
+    chain.ids = ["judgepro-a", "judgepro-b", "judgepro-c"]; chain.blind = {"judgepro-c": ("slate",), "judgepro-b": ("slate", "text")}
+    with _at(day(5)): assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c fail"
+    with _at(day(8)): assert JN.run(get=DR._get) == {}, "within 60 days of the end: a look a week"
+    with _at(day(12)): assert JN.run(get=DR._get)["gem_pro"] == "judgepro-b fail", "the one that missed is not asked again; the next on the list is"
+    assert [m for _n, m in chain.seen].count("judgepro-c") <= 3
+    with _at(day(19)): assert JN.run(get=DR._get)["gem_pro"] == "no candidate" and not [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_ended"], "no card while 14 days or more are left"
+    for d in (26, 27, 33):
+        with _at(day(d)): JN.run(get=DR._get); CT.expiry_check()
+    c, = [r for r in core.store().rows("Owner_Actions") if r["kind"] in ("model_ended", "expiry")]; plain(c["text"])
+    assert c["kind"] == "model_ended" and END.strftime("%d %b %Y") in c["text"] and json.loads(c["buttons"] or "[]") == [], "one card, not two, with the day"
+    assert M.model("gem_pro") == "judgepro-a"
+
+def test_66_2_the_month_s_limit_holds_and_no_room_waits_without_a_card(chain):
+    from whatifs import judgenext as JN, publicdoor as DOOR
+    with _at(day(5)):
+        DOOR._put("JUDGE-next-gem_flash", JN.FEATURE, "pass", {"model": "x", "rupees": 119.5})       # the other role spent the month
+        assert JN.run(get=DR._get)["gem_pro"] == "waits for money" and chain.seen == [] and not [r for r in core.store().rows("Owner_Actions") if r["kind"] == "model_ended"]
+        assert JN.month_inr() <= JN.MOST_MONTH_INR
+    with _at(_utc(2027, 3, 1, 6)): assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c pass", "the next month it is proven"
+
+def test_66_2_a_crash_in_the_middle_gives_the_judge_its_own_model_back(chain, monkeypatch):
+    from whatifs import filmjudge as FJ, judgenext as JN, smallproof as SMP, models as M
+    def boom(role, room=None): raise KeyboardInterrupt("the machine stopped")
+    monkeypatch.setattr(SMP, "_one", boom)
+    with _at(day(5)), pytest.raises(KeyboardInterrupt): JN.sit("gem_pro", "judgepro-c", 60.0)
+    assert FJ._model() == "judgepro-a" and not (getattr(M.FORCED, "ids", None) or {}).get("gem_pro"), "the judge answers under its own model again"
+
+def test_66_2_with_no_end_known_the_look_is_once_a_month(chain):
+    from whatifs import judgenext as JN, judgejob as JJ
+    core.store().replace("Expiry_Calendar", [])
+    with _at(day(0)): assert JN.run(get=DR._get) == {} and not JJ.start(), "the month starts when this code first runs"
+    with _at(day(29)): assert JN.run(get=DR._get) == {} and not JJ.start()
+    with _at(day(31)): assert JJ.start(); assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c pass"
+    with _at(day(45)): assert JN.run(get=DR._get) == {}
+    with _at(day(62)): assert JN.run(get=DR._get)["gem_pro"] == "judgepro-c passed", "a passed one is not paid for again"

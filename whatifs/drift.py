@@ -371,6 +371,10 @@ def discover(dead=(), get=None):
             for line, ms in sorted(((found.get(key) or {}).get("new") or {}).items()): _new_line(provider, line, ms)
     except Exception as e: log(f"drift: a new model line was not written down: {scrub(e)[:120]}", "WARN")
     found["dead"] = {**(found["claude"].get("dead") or {}), **{r: cur.get(r) for r in dead if r}}
+    for role in [r for r in dead if r in PROOFS]:                     # JOB 66 part 2: a judge whose model ended takes the model that already passed the small proof,
+        from whatifs import judgenext as JN                          # before a newer one that has not (its proof counts at once: smallproof.counts)
+        p = JN.proven(role)
+        if p: found["chosen"][role] = p
     _note_retired(found["dead"]); _expiry((found["claude"] or {}).get("retiring") or {}, cur)
     _expiry(judge_ends(cur), cur)                                     # JOB 66 part 1: the two judges' end days, from Google's own page, once a week
     return found
@@ -581,6 +585,8 @@ def revive(role, failed, found=None, probe=None, now=None):
         return _REVIVED[(role, failed)] or None
     key = "gemini" if role.startswith("gem_") else "claude"
     ranked = ((((found or {}).get(key) or {}).get("ranked") or {}).get(role)) or []
+    if role in PROOFS:                                                # JOB 66 part 2: the proven successor of a judge is asked first
+        from whatifs import judgenext as JN; ranked = JN.first(role, ranked)
     skip = set((_tstate().get(role) or {}).get("rejected") or ()) | set((_tstate().get(role) or {}).get("not_found") or ()) | {failed}      # JOB 2B N3: never an id that answered 'not found'
     for mid in [m for m in ranked if m not in skip]:
         ok, why = (probe or _answers)(role, mid)
@@ -1188,6 +1194,12 @@ def switch_text(role, cand, why):
     if any(r.get("role") == role for r in st.rows("Models")): st.update("Models", "role", role, {"model": cand, "chosen_at": iso()})
     else: st.append("Models", [{"role": role, "provider": "anthropic" if role in CLAUDE_FAMILIES else "google", "model": cand, "chosen_at": iso()}])
     _put(role, state="probation", prev=old, cur=cand, cand=cand, since=iso(), fails=0, tries=0)
+    if role in PROOFS:                                                # JOB 66 part 2: a judge's successor that passed the small proof while the old model answered:
+        from whatifs import judgenext as JN                          # no proof fell, films go on, nothing to tap
+        if JN._state_of(role, cand) == "pass":
+            log_change(role, old, cand, "switch", why)
+            return NT.send("text_model_new", f"{PROOFS[role][1][:1].upper()}{PROOFS[role][1][1:]} now runs on {cand} (was {old}): {why}. It passed our check of two planted faults "
+                           "before the old model ended, so films go on. Nothing for you to do.", default="it checks from now on", dedupe_key=f"drift|switch|{role}|{cand}")
     log_change(role, old, cand, "switch", why); fell = _fell(role, old, cand, stood)
     return NT.send("text_model_switch", f"{role} now runs on {cand} (was {old}): {why}.{fell} It is on probation for {S('TEXT_PROBATION_DAYS', int)} days and "
                    "failures roll it back by themselves. 'Go back' returns to the older model now.", buttons=(("OK", "OK"), ("Go back", f"BACK {role}")),
