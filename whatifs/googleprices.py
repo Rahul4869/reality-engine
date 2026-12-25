@@ -80,6 +80,11 @@ def _before(role, mid, ms):
     if role == "gem_tts": return TTS.price_in(mid), TTS.price_out(mid)
     now = (ms.get(mid) or {}).get("now") or TYPED.get(role); return None, float(now) if now else None
 
+def _known_step(mid, p, day):
+    """The dated price our own row already names, where the page names none: kept until its day, never under what the page asks today."""
+    try: t = json.loads(S("MODEL_PRICES") or "{}")[mid]["then"]; return {"from": t["from"], "in": max(p["in"], float(t["in"])), "out": max(p["out"], float(t["out"]))} if _day(t["from"]) > day else None
+    except (ValueError, KeyError, TypeError): return None
+
 def _take(role, mid, p, ms, day):
     """The page's price becomes ours."""
     from whatifs import tts_gemini as TTS
@@ -129,6 +134,7 @@ def read(now=None):
         odd.pop(f"{role}|{mid}", None); steps.append(p["next"]); at = p.pop("next")
         if at:
             q = next(x for x in (listed(page(u), mid, kind, at) for u in PAGES) if x); p["then"] = {"from": at.isoformat(), "in": q["in"], "out": q["out"]}
+        elif role in ("gem_flash", "gem_pro") and (t := _known_step(mid, p, day)): p["then"] = t; steps.append(_day(t["from"]))
         if role == "gem_image" and b and abs(p["out"] / b - 1) > 1e-9: set_setting("PRICE_GEM_IMAGE_USD", f"{S('PRICE_GEM_IMAGE_USD', float) * p['out'] / b:.4g}")
         _take(role, mid, p, ms, day)
         if mid in seen: continue

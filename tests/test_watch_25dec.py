@@ -71,6 +71,15 @@ def test_a_price_named_ahead_counts_from_its_own_day_without_a_word(google, sett
     with at("2027-01-01T00:00:00Z"): assert M._gem_prices("gem_flash", FLASH)[:2] == pytest.approx((1.8, 9.0)) and M._flash_cells() == pytest.approx((1.8, 9.0)) and TG.price_out() == 18.0
     assert look("2027-01-01T06:00:00Z") == "" and len(told()) == 1 and core.S("PRICE_GEM_FLASH_OUT", float) == 9.0, "read again on that day, two readings within one week; the older cells follow"
 
+@pytest.mark.parametrize("times,then", [(1.0, 1.5), (4.0, 3.0)])
+def test_a_step_we_know_of_stays_when_the_page_no_longer_names_it(google, times, then):
+    plain = lambda k: page().replace(dated(.75, 1.5), f"${.75 * k:g}").replace(dated(3.75, 7.5), f"${3.75 * k:g}")
+    google["text"] = plain(times); look("2026-12-28T06:00:00Z")
+    with at("2026-12-28T06:00:00Z"): assert M._gem_prices("gem_flash", FLASH)[0] == .75 * times
+    with at("2027-01-01T00:00:01Z"): assert M._gem_prices("gem_flash", FLASH)[0] == then, "never cheaper than the page's last word"
+    google["text"] = plain(2.0); look("2027-01-01T06:00:00Z")
+    with at("2027-01-01T06:00:00Z"): assert M._gem_prices("gem_flash", FLASH)[0] == 1.5, "read again on that day: the page decides"
+
 @pytest.mark.parametrize("bad", [None, "A page that says the same every day.", "x40", "/40"])
 def test_a_page_that_cannot_be_right_changes_nothing_and_is_told_after_two_weeks_once(google, bad):
     look(MON); before = {k: core.S(k) for k in ("MODEL_PRICES", "PRICE_GEM_FLASH_IN", "PRICE_GEM_PRO_IN", "PRICE_GEM_TTS_OUT", "PRICE_GEM_IMAGE_USD")}
