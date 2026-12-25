@@ -125,7 +125,7 @@ def test_in_shoes_every_squeak_falls_on_the_turn_that_makes_it():
             if not lay or lay["ground"] == "" or not re.search("squeak|creak", h["what"]): continue
             seen += 1; starts = {a["t"] for p in LAY.whole(lay)["pieces"] for said in ([y for y in p["keys"] if "turn" in y],) for a, z in zip(said, said[1:]) if a["turn"] != z["turn"]}; assert any(abs(s - h["at"]) <= 0.1 for s in starts), (k + h["shot"], h["what"], h["at"], sorted(starts))
         k += len(b["shots"])
-    assert seen == 10
+    assert seen == 9      # 25 Dec 2026: the creak in the last picture, which shows no chair, is the coat now (tests/test_gasp_25dec.py)
 
 def test_the_shoes_drag_him_in_the_first_picture_and_the_sock_is_named_where_it_was_lost():
     """RESCUE.md (help desk 4, 24 Dec): nobody understood two pairs of feet in one second; and in shot 5 the maker had put both his shoes on."""
@@ -134,7 +134,7 @@ def test_the_shoes_drag_him_in_the_first_picture_and_the_sock_is_named_where_it_
 
 def test_in_shoes_the_last_squeak_is_alone():
     st = tale("shoes"); sc = SS.score(st, SS.plain_clock(st), ST.seconds(st)); begins = SS.plain_clock(st)[16]["start"]; dont = SS.plain_clock(st)[14]["start"]; last = sc["hits"][-1]
-    assert last[1] == "squeak_up" and [h[1] for h in sc["hits"] if h[0] >= dont] == ["chair_creak", "squeak_up"] and last[0] - begins == pytest.approx(1.32, abs=0.02) and sc["dead"] == [(pytest.approx(dont, abs=0.05), ST.seconds(st))] and all(b <= dont + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(dont, abs=0.05)
+    assert last[1] == "squeak_up" and [h[1] for h in sc["hits"] if h[0] >= dont] == ["hug_cloth", "squeak_up"] and last[0] - begins == pytest.approx(1.32, abs=0.02) and sc["dead"] == [(pytest.approx(dont, abs=0.05), ST.seconds(st))] and all(b <= dont + 0.05 for _a, b, _w in sc["rooms"]) and max(b for _a, b, _m, how in sc["music"] if how == "bed") == pytest.approx(dont, abs=0.05)
 
 def test_words_too_long_for_the_first_seconds_leave_the_title_there():
     r = raw("shoes"); r["first_frame"] = "one two three four five six seven eight nine ten"; st = ST.read(r)
