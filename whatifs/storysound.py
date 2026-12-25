@@ -115,7 +115,7 @@ def _hearts(bs):
     return out
 
 def score(st, clock, total):
-    """All that is heard, as times: {hearts, pulses, inside, silences, rooms, music, hits, backwards, dead, breaths}: a sound played backwards ENDS on its frame; dead = where the place is cut off. The one place that reads the script's sound column."""
+    """All that is heard, as times: {hearts, pulses, inside, silences, rooms, music, hits, backwards, dead, shut, breaths}: a sound played backwards ENDS on its frame; dead = where the place is cut off; shut = from there to where it is back: no music plays in it (L24), the body goes on. The one place that reads the script's sound column."""
     bs = _beats(st, clock); total = float(total); out = {"hearts": _hearts(bs), "inside": [], "silences": [], "rooms": [], "music": [], "hits": [], "backwards": [], "dead": [], "breaths": [], "total": total}; marks = []
     for k, b, a, e, own in bs:
         s = b["sound"]
@@ -137,6 +137,7 @@ def score(st, clock, total):
     for t, what in marks:
         if what == STOP and not (out["dead"] and out["dead"][-1][1] == total): out["dead"].append((t, total))
         if what == GO and out["dead"]: out["dead"][-1] = (out["dead"][-1][0], min(t, out["dead"][-1][1]))
+    out["shut"] = [(a, b) for a, b in out["dead"] if b < total - 1e-6]      # from a stop to its go
     first = next((r[2] for r in out["rooms"] if r[0] == 0.0), "")
     if first and (not out["rooms"] or out["rooms"][-1][2] != first): out["rooms"].append((max(0.0, total - EARLY_S), total, first))      # the end runs back into second 0
     out["pulses"] = sorted({t for t, _g, k in out["hearts"] if st["beats"][k - 1]["sound"]["inside_of"] and not any(a - 1e-6 <= t < e - 1e-6 for a, e in out["silences"])})
@@ -284,6 +285,17 @@ def hush(sc, n):
     """0 in every silence, 1 elsewhere, 8 ms at its edges."""
     return 1.0 - _gate(n, [(a + 0.008, b - 0.008) for a, b in sc["silences"]], 0.008, 0.008)
 
+def closed(sc, units):
+    """[(from, to)] inside a stop and its go in which nothing is ordered to be heard: no line, no sound of its own, no heart and no breath. There it has to be as silent as in a silence (storyrun.heard)."""
+    busy = sorted([(float(u["start"]), float(u["end"]) + 0.1) for u in units] + [(t - 0.05, t + 1.5) for t, _w in sc.get("hits", []) + sc.get("backwards", [])] + [(t - 0.05, t + 0.6) for t, *_x in sc.get("hearts", [])] + [(t - 0.05, t + 1.6) for t, _g in sc.get("breaths", [])]); out = []
+    for a, b in sc.get("shut", []):
+        for p, q in busy + [(b, b)]:
+            if q <= a: continue
+            if p > a: out.append((a, min(p, b)))
+            a = max(a, q)
+            if a >= b: break
+    return out
+
 def under(voice, n):
     """The music's gain under the voice: DUCK_DB lower while somebody speaks, back up within about half a second. voice = the file of the voices, or None (nobody speaks)."""
     if not voice: return np.ones(n)
@@ -330,7 +342,7 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         x = room(words, i1 - i0, rng)
         if x is None: none.add(place(words)); continue
         x = x * live[i0:i1] * alone[i0:i1] * _gate(i1 - i0, [(EARLY_S * 0.75 if a > 0 else 0.0, b - a)], EARLY_S * 0.75, ROOM_OUT_S); out[i0:i1] += x * (np.asarray(keep[i0:i1]) if keep is not None and len(keep) >= i1 else 1.0)
-    beds, since = {}, {}; on = _on(st); own = next((int(a * _SR) for k, _b, a, _e, _o in _beats(st, clock) if k == on), n) if st.get("music_from") == "first beat" else 0; cut = np.ones(n); cut[:own] = live[:own]      # music that begins before its paper says stops dead with the place
+    beds, since = {}, {}; on = _on(st); own = next((int(a * _SR) for k, _b, a, _e, _o in _beats(st, clock) if k == on), n) if st.get("music_from") == "first beat" else 0; cut = 1.0 - _gate(n, sc["shut"], 0.003, 0.003); cut[:own] = np.minimum(cut[:own], live[:own])      # music stops dead with the place; what begins before its paper says does so to its own first beat
     for a, b, mood, how in sc["music"]:
         if how == "out": continue
         i0, i1 = int(a * _SR), min(n, int((b + 0.25) * _SR))
@@ -339,7 +351,7 @@ def track(st, clock, total, seed, path, keep=None, music=None, voice=None):
         x = beds[mood][i0 - since[mood]:i1 - since[mood]] * cut[i0:i1] * _gate(i1 - i0, [(0.02 if a > 0 else 0.0, b - a)], 0.02, 0.25); out[i0:i1] += x; mus[i0:i1] += x
     for k, b, a, e, _own in _beats(st, clock):
         x = two(b["sound"]["event"], mood_at(st, k), e - a - 0.1)
-        if x is not None: _put(out, a, x, 0.33); _put(mus, a, x, 0.33)
+        if x is not None: c = cut[int(round(a * _SR)):][:len(x)]; x = x[:len(c)] * c; _put(out, a, x, 0.33); _put(mus, a, x, 0.33)
     out = out * low; body = np.zeros(n)
     for t, what, g in [(t, "heart", g) for t, g, _k in sc["hearts"]] + [(t, "breath", BREATH_PEAK * g) for t, g in sc["breaths"]] + [(t, what, HIT_PEAK) for t, what in sc["hits"]] + [(t, "<" + what, HIT_PEAK) for t, what in sc["backwards"]]:
         x = _rec(what.lstrip("<"))
