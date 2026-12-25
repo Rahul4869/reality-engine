@@ -12,7 +12,7 @@ H = dt.timedelta(hours=1)
 @pytest.fixture
 def life(month, setting, monkeypatch):
     """live(first tick, money for so many films) -> [when each was made]: a tick every three hours, the real cadence, the real share of the month's money and the real money door; only the film itself is planted, at the plan's own price."""
-    for k, v in (("STORY_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SHORTS_PER_WEEK", "3"), ("SHORTS_NEED_MASTERS", "FALSE"), ("RESUMED_AT", ""), ("PUSH_ON", "TRUE"), ("PUSH_UNTIL", "2027-01-31"), ("MAKEUP_ON", "TRUE")): setting(k, v)
+    for k, v in (("STORY_ON", "TRUE"), ("SHORTS_PER_MONTH", "12"), ("SHORTS_PER_WEEK", "3"), ("SHORTS_NEED_MASTERS", "FALSE"), ("RESUMED_AT", ""), ("PUSH_ON", "TRUE"), ("PUSH_UNTIL", "2027-01-31"), ("MAKEUP_ON", "TRUE"), ("SHORTS_BESIDE_LONG", "31")): setting(k, v)   # 25 Dec 2026: the stories' Shorts have a top (SHORTS_BESIDE_LONG, shipped 10); it is held above the month here, so these tests go on proving how the money and the days spread them
     monkeypatch.setattr(SH, "extra_due", lambda now=None: None); box = {"room": 20000.0}
     monkeypatch.setattr(G, "production_room_inr", lambda: box["room"])
     def live(start, pays, until=None, passes=None):
@@ -34,10 +34,14 @@ def even(ts, most_days):
 # ------------------------------------------------------------------ the count
 def test_a_february_with_money_for_18_makes_18(life): ts = life("2027-02-01 00:00", 18); assert 17 <= len(ts) <= 18; even(ts, 2.6)
 
-@pytest.mark.parametrize("cells", [{"PUSH_ON": "FALSE"}, {"PUSH_UNTIL": "no end"}, {"PUSH_MONTH_SHORTS": '{"2027-02": 12}'}, {"SHORTS_PER_MONTH": "8"}, {"MAKEUP_ON": "FALSE"}])
+@pytest.mark.parametrize("cells", [{"PUSH_ON": "FALSE"}, {"PUSH_UNTIL": "no end"}, {"SHORTS_PER_MONTH": "8"}, {"MAKEUP_ON": "FALSE"}])
 def test_no_cell_of_a_count_ends_it(life, setting, cells):
     for k, v in cells.items(): setting(k, v)
     ts = life("2027-02-01 00:00", 18); assert 17 <= len(ts) <= 18; even(ts, 2.6)
+
+def test_a_months_entry_under_the_money_lowers_the_count(life, setting):
+    """25 Dec 2026: the stories have a top - SHORTS_BESIDE_LONG, and less where the month's entry in PUSH_MONTH_SHORTS says less."""
+    setting("PUSH_MONTH_SHORTS", '{"2027-02": 12}'); ts = life("2027-02-01 00:00", 18); assert len(ts) == 12
 
 def test_january_goes_past_23_and_27_when_the_money_does_and_one_a_day_still_binds(life):
     ts = life("2027-01-01 00:00", 40); assert 29 <= len(ts) <= 31; even(ts, 1.6)
