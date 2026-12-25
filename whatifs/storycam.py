@@ -109,7 +109,7 @@ def _faces(clip, a, b):
     """The heads that stand in a clip between two of its seconds, each as the one box that holds it wherever it went: found in at least three of the looks at it. The finder's box begins at the brow: the hair is added."""
     from whatifs import storyplace as WORDS
     out = []
-    for q in WORDS.faces(WORDS._frames(clip, a, b, 3)):
+    for q in WORDS.faces(WORDS._frames(clip, a, b, max(3, min(12, round(4 * (b - a)))))):
         for g in out:
             m = g[-1]; w, h = min(m[2], q[2]) - max(m[0], q[0]), min(m[3], q[3]) - max(m[1], q[1])
             if w > 0 and h > 0 and w * h > 0.3 * min((m[2] - m[0]) * (m[3] - m[1]), (q[2] - q[0]) * (q[3] - q[1])): g.append(q); break
@@ -135,7 +135,9 @@ def way(why, moved, faces, secs, base=None, named=0, calm=False):
     if not what and top[1] >= 1.0 and any(abs(a - top[0]) <= 0.35 for a, w in why if w != "jolt"): what, t = "deed", top[0]
     if calm or not what or t < 0.12 or secs - t < 0.45: return keys, jolts
     fs = faces(max(0.0, t - 0.1), min(secs, t + 0.3)); big = max(fs, key=lambda f: (f[2] - f[0]) * (f[3] - f[1]), default=None)
-    if named and not fs or big and big[3] - big[1] >= CLOSE: return keys, jolts
+    if big and big[3] - big[1] >= CLOSE: return keys, jolts
+    if len(fs) < named: fs = fs + [f for f in faces(0.0, secs) if not any(min(f[2], g[2]) > max(f[0], g[0]) and min(f[3], g[3]) > max(f[1], g[1]) for g in fs)]      # who looks away just now is kept whole too
+    if named and not fs: return keys, jolts
     near = [b for a, p, b in moved if b and p >= NONE and t - 0.1 <= a <= t + 1.0]; deed = tuple(f(b[i] for b in near) for i, f in enumerate((min, min, max, max))) if near else None; now = max((m for m in moved if m[2] and abs(m[0] - t) <= 0.25), key=lambda m: m[1], default=None)
     to = mid(big) if what == "face" and big else mid(now[2]) if now else mid(big) if big else None; got = aimed(to, fs, deed, FEW if named else PUSH[1]) if to else None
     if not got: return keys, jolts
