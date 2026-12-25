@@ -384,7 +384,7 @@ STRANGER = """You are a stranger. You know nothing of this story but the scenes 
 {"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
  "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay"}"""
 MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
-WORDS = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words. Write the lines, each marked. Answer ONLY with this JSON:
+WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words. Write the lines, each marked. Answer ONLY with this JSON:
 {{"lines": [{{"say": "at most 14 words", "who": "the person speaking, empty for the narrator", "place": "one word", "new": true if something new happens, "joke": 0 or the joke kind 1-4,
   "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
   "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
@@ -422,7 +422,7 @@ def words_step(spine, purse, ask, book):
     sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters = [], []
     for a in range(3):
         before = "THE END OF THE ACT BEFORE\n" + json.dumps(lines[-8:]) if lines else ""
-        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=ALL_WORDS[0] // 3 + 50)),
+        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS_ASK.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=ALL_WORDS[0] // 3 + 50)),
                                                            _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
         chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]
     return lines, chapters
@@ -483,7 +483,152 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     return spine, lines, chapters, book, purse
 
 
+
+
+# ------------------------------------------------------------------ part 4: the shot table, steps 9 and 10
+WORDS = {"kind": ("pair","face","hand","crowd","walk","map","count","split","word","sign","thought"),
+         "crop": ("whole","left","middle","right"),
+         "light": ("day","night","dusk"),
+         "move": ("walk","run","turn","point","grab","lift","throw","fall","jump","hug","shiver","laugh","hide","freeze"),
+         "camera": ("snap","whip","follow","pull","jolt","drift"),
+         "motion": ("still","comes","goes","flies","drops","leans","nods","hops","shakes","becomes","blows","bursts","drains","covers")}
+POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch")
+FACES = ("calm", "happy", "laugh", "surprised", "sad", "angry", "scared", "sly", "blink")
+MOUTHS = ("shut", "half", "open")
+ROW_KEYS = ("line", "kind", "place", "crop", "light", "who", "move", "camera", "thing", "words", "sound")      # "word" may be absent: 0
+LONGEST_S, MEAN_S, MEAN_MOST = 4.5, 2.9, 3.4      # no shot over 4.5 s; about 21 a minute (mean 2.9 s), never a mean over 3.4 s
+PARTS = 3
+
+
+def _share01(v): return isinstance(v, (list, tuple)) and len(v) == 2 and all(isinstance(x, (int, float)) and not isinstance(x, bool) and 0 <= x <= 1 for x in v)
+
+
+def _row_faults(r, lines, people):
+    from whatifs import storyshort as SS
+    if not isinstance(r, dict): return ["is no row"]
+    miss = [k for k in ROW_KEYS if k not in r]
+    if miss: return [f"lacks {', '.join(miss)}"]
+    F = [f"{k} '{r[k]}' is not one of the words" for k in ("kind", "crop", "light", "move", "camera") if r[k] not in WORDS[k]]
+    i = r["line"]
+    if not isinstance(i, int) or isinstance(i, bool) or not 0 <= i < len(lines): F.append(f"line {i} is not a line of the words")
+    else:
+        w = r.get("word") or 0
+        if not isinstance(w, int) or not 0 <= w < max(1, len(_say(lines[i]).split())): F.append(f"word {w} is not a word of line {i}")
+    if r["place"] not in {l["place"] for l in lines}: F.append(f"place '{r['place']}' is no place of the words")
+    if not isinstance(r["who"], list): F.append("who is not a list")
+    for p in r["who"] if isinstance(r["who"], list) else []:
+        p = p if isinstance(p, dict) else {}
+        if str(p.get("person") or "").lower() not in people: F.append(f"person '{p.get('person')}' is unknown")
+        if p.get("pose") not in POSES: F.append(f"pose '{p.get('pose')}' is unknown")
+        if p.get("face") not in FACES: F.append(f"face '{p.get('face')}' is unknown")
+        if not _share01(p.get("at")): F.append(f"at {p.get('at')} is not two shares of the frame")
+        if not isinstance(p.get("scale"), (int, float)) or isinstance(p.get("scale"), bool) or p["scale"] <= 0: F.append(f"scale {p.get('scale')} is not a size")
+    t = r["thing"]
+    if t is not None:
+        if not isinstance(t, dict) or not str(t.get("what") or "").strip(): F.append("the thing says nothing")
+        else:
+            if t.get("motion") not in WORDS["motion"]: F.append(f"motion '{t.get('motion')}' is not one of the words")
+            if not _share01(t.get("at")): F.append(f"at {t.get('at')} is not two shares of the frame")
+    if not isinstance(r["words"], str) or not isinstance(r["sound"], str): F.append("words and sound must be text")
+    else:
+        m = SS.UNSAFE_PICTURE.search(SS.HARMLESS.sub("", r["words"]))
+        if m: F.append(f"unsafe: the picture says '{m.group(0)}'")
+    return F
+
+
+def cast(lines, spine=None):
+    """The people a row may show: hero and dog, everybody who speaks a line, and the spine's people."""
+    return {"hero", "dog"} | {l["who"].lower() for l in lines if l.get("who")} | {str(p.get("name") or "").lower() for p in (spine or {}).get("people") or []}
+
+
+def rows_faults(rows, lines, people=None):
+    """Every refused row as "row 3: why" (empty = all fine): a word outside WORDS, a missing field, an unknown person, pose or face, a line or word that does not fit the lines."""
+    people = people or cast(lines)
+    return [f"row {i}: {f}" for i, r in enumerate(rows) for f in _row_faults(r, lines, people)]
+
+
+def stand_in(line, word, lines, like=None):
+    """A plain shot made by code at a line's word: its place, whoever says it (else the hero) standing, nothing moving but a slow drift."""
+    l = lines[line]; who = l.get("who") or "hero"
+    return {"line": line, "word": word, "kind": "pair", "place": l["place"], "crop": "whole", "light": (like or {}).get("light") if (like or {}).get("light") in WORDS["light"] else "day",
+            "who": [{"person": who, "pose": "stand", "face": l.get("face") if l.get("face") in FACES else "calm", "at": [0.5, 0.9], "scale": 1.0}],
+            "move": "freeze", "camera": "drift", "thing": None, "words": "", "sound": ""}
+
+
+def _start(r, clock):
+    c = clock["lines"][r["line"]]; k = min(c["first"] + (r.get("word") or 0), max(c["first"], c["last"]))
+    return clock["words"][k]["t0"] if 0 <= k < len(clock["words"]) else 0.0
+
+
+def lengths(rows, lines):
+    clock = estimate(lines); s = [_start(r, clock) for r in rows]; end = clock["words"][-1]["t1"] if clock["words"] else 0.0
+    return [b - a for a, b in zip(s, s[1:] + [end])]
+
+
+def fill(rows, lines):
+    """The table in time order, one row a moment (the last one written stays), opening at the first word, and split by code where a shot runs over LONGEST_S or the mean over MEAN_MOST."""
+    clock = estimate(lines); by = {}
+    for r in rows: by[(r["line"], r.get("word") or 0)] = dict(r, word=r.get("word") or 0)
+    rows = sorted(by.values(), key=lambda r: (_start(r, clock), r["line"], r["word"]))
+    if not rows or (rows[0]["line"], rows[0]["word"]) != (0, 0): rows.insert(0, stand_in(0, 0, lines))
+    flat = [(i, k) for i, c in enumerate(clock["lines"]) for k in range(c["last"] - c["first"] + 1)]
+    for _ in range(4 * len(flat)):
+        d = lengths(rows, lines); j = max(range(len(d)), key=lambda x: d[x])
+        if d[j] <= LONGEST_S and sum(d) / len(d) <= MEAN_MOST: break
+        t = _start(rows[j], clock) + d[j] / 2
+        cut = min((p for p in flat if _start({"line": p[0], "word": p[1]}, clock) > _start(rows[j], clock)), key=lambda p: abs(_start({"line": p[0], "word": p[1]}, clock) - t), default=None)
+        if cut is None or (cut[0], cut[1]) in {(r["line"], r["word"]) for r in rows}: break
+        crop = WORDS["crop"][(WORDS["crop"].index(rows[j]["crop"]) + 1) % len(WORDS["crop"])]
+        rows.insert(j + 1, dict(rows[j], line=cut[0], word=cut[1], crop=crop, camera="snap", words="", sound="", place=lines[cut[0]]["place"]))
+    return rows
+
+
+SHOTS = """STEP: THE SHOT TABLE. The film looks like a quick drawn comic: a library of figures drawn once, moved by code. Write the rows of the lines below, about 21 a minute,
+a shot of 2.9 seconds on average and never over 4.5 seconds. A row starts on a word of a line. Answer ONLY with this JSON:
+{"rows": [{"line": line number, "word": index of the word inside the line on which the shot starts, "kind": "%(kind)s", "place": "the line's place",
+  "crop": "%(crop)s", "light": "%(light)s", "who": [{"person": "%(people)s", "pose": "%(poses)s", "face": "%(faces)s", "at": [x, y shares of the frame where the feet stand], "scale": 1.0}],
+  "move": "%(move)s", "camera": "%(camera)s", "thing": {"what": "a file or one plain word", "at": [x, y], "motion": "%(motion)s"} or null, "words": "text on the picture or empty", "sound": "a recording's name or empty"}]}
+Use ONLY these words; any other word refuses the row."""
+RESHOOT = """STEP: THE REFUSED ROWS. The rows below were refused, each with why. Write each again, in the same form, keeping its i. Answer ONLY with this JSON: {"rows": [{"i": row number, ...the row}]}"""
+
+
+def _shots_system(people):
+    w = {k: "|".join(v) for k, v in WORDS.items()}; w.update(people="|".join(sorted(people)), poses="|".join(POSES), faces="|".join(FACES))
+    return _prompt(SHOTS % w, ONLY_JSON)
+
+
+def _read_rows(d):
+    rows = d["rows"]
+    if not isinstance(rows, list) or not rows: raise ValueError("no rows")
+    return rows
+
+
+def shots_step(lines, spine, purse, ask, book):
+    """Steps 9 and 10: the rows in PARTS parts, the refused rows mended once, a row still refused stood in for by code; then the table is filled so that no shot is too long."""
+    people = cast(lines, spine); n = len(lines); cut = [round(k * n / PARTS) for k in range(PARTS + 1)]; rows = []
+    for p in range(PARTS):
+        shown = json.dumps([{"i": i, "say": lines[i]["say"], "who": lines[i]["who"], "place": lines[i]["place"], "words": len(lines[i]["say"].split())} for i in range(cut[p], cut[p + 1])])
+        rows += book.get(f"shots{p + 1}", purse, lambda: ask_read(purse, ask, "shots", _shots_system(people), _prompt("THE LINES\n" + shown), _read_rows))
+    bad = {i: _row_faults(r, lines, people) for i, r in enumerate(rows)}; bad = {i: f for i, f in bad.items() if f}
+    if bad:
+        shown = json.dumps([{"i": i, "row": rows[i], "faults": f} for i, f in bad.items()])
+        got = book.get("reshoot", purse, lambda: ask_read(purse, ask, "reshoot", _shots_system(people), _prompt(RESHOOT, "REFUSED ROWS\n" + shown), _read_rows))
+        for r in got:
+            i = _int(r.get("i")) if isinstance(r, dict) else -1
+            if i in bad: rows[i] = {k: v for k, v in r.items() if k != "i"}
+    out = []
+    for r in rows:
+        if _row_faults(r, lines, people):
+            i = r.get("line") if isinstance(r, dict) and isinstance(r.get("line"), int) and 0 <= r["line"] < n else 0; w = r.get("word") if isinstance(r.get("word"), int) else 0
+            r = stand_in(i, w if 0 <= w < len(lines[i]["say"].split()) else 0, lines, r)
+        out.append(r)
+    return fill(out, lines)
+
+
 def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None):
     """The comic film's writing: {"paper", "lines", "chapters", "rows", "rupees": {"usual", "most"}, "left"}."""
     spine, lines, chapters, book, purse = write(idea, ep, ask, spent, keep, stop, work)
-    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": [], "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left}
+    rows = shots_step(lines, spine, purse, ask or _door, book)
+    left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows)
+    if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left}

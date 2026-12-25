@@ -166,6 +166,9 @@ class Writer:
             return {"lines": part, "chapters": [{"name": f"the kettle chapter {a}{j}", "line": 12 * j} for j in range(4)]}
         if step in ("weak", "bored"): return {"windows": json.loads(prompt.split("WINDOWS:\n", 1)[1].split("\n\n")[0])}
         if step == "readers": return {"windows": [{"i": k, "laughed": True, "felt": True, "bored": False} for k in range(40)], "facts": []}
+        if step == "shots":
+            first = json.loads(prompt.split("THE LINES\n", 1)[1].split("\n\n")[0])[0]["i"]
+            return {"rows": [a_row(i, 6 if j else 0) for i in range(first, min(N, first + 50)) for j in (0, 1)]}
         return {}
 
 
@@ -175,7 +178,7 @@ def steps(w): return [s for _r, s in w.log]
 def test_faked_answers_give_a_whole_script_whose_counts_are_empty(tmp_path):
     w = Writer(); got = CW.run(IDEA, "E1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
     assert CW.counts(got["lines"], CW.estimate(got["lines"])) == [] and len(got["lines"]) == N and got["paper"]["rule"] == RULE
-    assert steps(w) == ["spine", "strangers", "strangers", "words", "words", "words", "weak", "readers", "readers"], "nothing to mend: no mend is paid"
+    assert steps(w) == ["spine", "strangers", "strangers", "words", "words", "words", "weak", "readers", "readers", "shots", "shots", "shots"], "nothing to mend: no mend is paid"
     assert [r for r, s in w.log if s in ("strangers", "readers")] == ["gem_pro", "story_reader"] * 2
     assert got["rupees"]["usual"] > 0 and got["rupees"]["most"] > got["rupees"]["usual"]
 
@@ -214,7 +217,7 @@ def test_a_killed_run_goes_on_and_pays_nothing_twice(tmp_path):
     with pytest.raises(KeyboardInterrupt): CW.run(IDEA, "E6", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
     w2 = Writer(); w2.log = [("story_writer", "words")]      # the act already kept counts as said
     got = CW.run(IDEA, "E6", ask=w2, spent=lambda ep: 0.0, work=str(tmp_path))
-    assert steps(w2)[1:] == ["words", "words", "weak", "readers", "readers"] and len(got["lines"]) == N
+    assert steps(w2)[1:] == ["words", "words", "weak", "readers", "readers", "shots", "shots", "shots"] and len(got["lines"]) == N
     w3 = Writer(); again = CW.run(IDEA, "E6", ask=w3, spent=lambda ep: 0.0, work=str(tmp_path)); assert w3.log == [] and again["lines"] == got["lines"]
     assert again["rupees"] == got["rupees"]
 
@@ -237,3 +240,72 @@ def test_without_an_ask_the_writer_goes_through_models_ask(tmp_path, monkeypatch
     monkeypatch.setattr(M, "ask", lambda role, system, prompt, **kw: seen.append(role) or {})
     with pytest.raises(CW.Held): CW.run(IDEA, "E9", spent=lambda ep: 0.0, work=str(tmp_path))
     assert seen == ["story_writer", "story_writer"] and CW.DOOR["gem_pro"] == "board_gemini" and M.CHAINS[M.route("board_gemini")[0]] == [("g", "gem_pro")]
+
+
+# ------------------------------------------------------------------ part 4: the shot table, steps 9 and 10
+THE_WORDS = {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"),
+             "crop": ("whole", "left", "middle", "right"),
+             "light": ("day", "night", "dusk"),
+             "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
+             "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
+             "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
+
+
+def a_row(line=0, word=0, **kw):
+    r = {"line": line, "word": word, "kind": "pair", "place": f"place{line // 7}", "crop": "whole", "light": "day",
+         "who": [{"person": "hero", "pose": "walk1", "face": "happy", "at": [0.4, 0.9], "scale": 1.0}], "move": "walk", "camera": "follow",
+         "thing": {"what": "kettle", "at": [0.6, 0.7], "motion": "shakes"}, "words": "", "sound": ""}
+    r.update(kw); return r
+
+
+def test_the_closed_words_stand_word_for_word_as_in_the_interface():
+    assert CW.WORDS == THE_WORDS and CW.POSES == tuple("stand walk1 walk2 run sit point reach grab lift throw fall jump hug crouch".split())
+    assert CW.FACES == tuple("calm happy laugh surprised sad angry scared sly blink".split()) and CW.MOUTHS == ("shut", "half", "open")
+
+
+def _gone(k):
+    def f(r): r.pop(k)
+    return f
+
+
+BAD_ROWS = [(lambda r: r.update(kind="dance"), "kind"), (lambda r: r.update(crop="top"), "crop"), (lambda r: r.update(light="noon"), "light"),
+            (lambda r: r.update(move="fly"), "move"), (lambda r: r.update(camera="zoom"), "camera"), (lambda r: r["thing"].update(motion="spins"), "motion"),
+            (_gone("camera"), "lacks"), (_gone("who"), "lacks"), (lambda r: r["who"][0].update(person="wizard"), "person"), (lambda r: r["who"][0].update(pose="dab"), "pose"),
+            (lambda r: r["who"][0].update(face="smug"), "face"), (lambda r: r.update(line=N + 3), "line"), (lambda r: r.update(word=30), "word"),
+            (lambda r: r.update(place="moon"), "place"), (lambda r: r.update(words="a gun on the table"), "unsafe"), (lambda r: r["who"][0].update(at=[2, 0.5]), "at")]
+
+
+@pytest.mark.parametrize("spoil, why", BAD_ROWS)
+def test_a_row_outside_the_interface_is_refused(spoil, why):
+    lines = good(); no_word = a_row(4, thing=None); no_word.pop("word"); assert CW.rows_faults([a_row(3), a_row(4, 2), no_word], lines) == []
+    r = a_row(3); spoil(r); got = CW.rows_faults([a_row(2), r], lines)
+    assert got and all(f.startswith("row 1: ") for f in got) and any(why in f for f in got), got
+
+
+def test_a_stand_in_is_never_refused_and_the_table_has_no_shot_over_four_and_a_half_seconds():
+    lines = good(); rows = CW.fill([a_row(i) for i in range(0, N, 3)], lines)
+    d = CW.lengths(rows, lines)
+    assert CW.rows_faults(rows, lines) == [] and max(d) <= CW.LONGEST_S and sum(d) / len(d) <= CW.MEAN_MOST and rows[0]["line"] == 0 and rows[0]["word"] == 0
+    assert CW.rows_faults([CW.stand_in(5, 0, lines)], lines) == []
+
+
+class Shooter(Writer):
+    """The writer's faked answers, and a shot table with a refused row in each part; the mend mends one of them only."""
+    def __call__(self, role, prompt, **kw):
+        step = kw["step"]
+        if step == "shots":
+            got = super().__call__(role, prompt, **kw); first = got["rows"][0]["line"]
+            return {"rows": got["rows"][:-1] + [a_row(first + 1, kind="dance")]}
+        if step == "reshoot":
+            self.log.append((role, step)); asked = json.loads(prompt.split("REFUSED ROWS\n", 1)[1].split("\n\n")[0])
+            return {"rows": [dict(a_row(x["row"]["line"]), i=x["i"]) if k == 0 else dict(x["row"], i=x["i"]) for k, x in enumerate(asked)]}
+        return super().__call__(role, prompt, **kw)
+
+
+def test_bad_rows_are_mended_once_then_stood_in_for_and_no_row_is_left_refused(tmp_path):
+    w = Shooter(); got = CW.run(IDEA, "E10", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert steps(w)[-4:] == ["shots", "shots", "shots", "reshoot"] and {r for r, s in w.log if s in ("shots", "reshoot")} == {"story_reader"}
+    rows, lines = got["rows"], got["lines"]; d = CW.lengths(rows, lines)
+    assert CW.rows_faults(rows, lines) == [] and max(d) <= CW.LONGEST_S and len(rows) >= 2 * N - 3
+    assert not [r for r in rows if r["kind"] == "dance"] and CW.counts(lines, CW.estimate(lines), rows=rows) == []
+    assert sum(1 for r in rows if r["move"] == "freeze" and r["camera"] == "drift") >= 2, "the rows still refused after the mend became stand-ins"
