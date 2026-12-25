@@ -197,6 +197,10 @@ def faults(p, before=()):
         if new < S("SET_NEW_MIN", float): add("new", f"{new:.0%} of the long film is new; at least {S('SET_NEW_MIN', float):.0%}, {S('SET_NEW_MIN', float) + 0.1:.0%} is better")
         return out
     xs = ST.shots(fs); by = {s["n"]: s for s in p["shorts"]}
+    if p.get("alone"):      # its story hangs on what is heard, so nothing of it is bought while one of its sounds is not there; in a Short such a sound is left out
+        from whatifs import storysound as SS
+        gone = sorted({h["what"] for b in fs["beats"] for h in b["sound"]["hits"] if h["what"] not in (SS.STOP, SS.GO) and SS._rec(h["what"]) is None})
+        if gone: add("sound", f"the long film places sounds that are not there: {', '.join(gone)}")
     for k, x in enumerate(xs, 1):
         if not x["from"]: continue
         n, b = map(int, x["from"].split(".")); s = by.get(n)
