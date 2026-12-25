@@ -90,6 +90,58 @@ def _new_faults(r, who):
     return out
 
 PROPS_MOST = 2
+MOVING_LEAST, LONG_SHOT_S = 0.60, 2.0     # of the shots with a person that last over 2 s, at least so many have a beat, a path or a "to" (Job 80)
+FREEZES_MOST, FREEZE_MOST_S = 3, 1.5      # freezes a film, and seconds one stands still at most
+STILL_MOST = 0.02                         # still time (frames where nothing moves, freezes named by the paper aside), the most share of the film
+
+def _moving(r):
+    return bool(r.get("beats")) or bool(isinstance(r.get("thing"), dict) and r["thing"].get("path")) or any(isinstance(p, dict) and p.get("to") is not None for p in r.get("who") or [])
+
+def _pose0(r):
+    who = r.get("who") or []; return who[0].get("pose") if who and isinstance(who[0], dict) else None
+
+def job80(rows):
+    """Is this paper written for the interface of Job 80 (any row holds "beats", "props", a person's "to" or a thing's "path", even empty)? Every paper comicwrite writes now is (it gives
+    every long shot with a person a beat); a set of rows made before it is not held to the motion counts, so that what was made and checked stays as it was checked."""
+    return any(isinstance(r, dict) and ("beats" in r or "props" in r or (isinstance(r.get("thing"), dict) and "path" in r["thing"]) or any(isinstance(p, dict) and "to" in p for p in r.get("who") or [])) for r in rows)
+
+def motion_faults(rows, dur):
+    """[(row, why)] of what asks for more motion (Job 80): too few long shots with a person that move inside, two shots beside each other with the same place, crop and pose,
+    more than FREEZES_MOST freezes or one that stands still over FREEZE_MOST_S."""
+    out = []; long_ = [i for i, r in enumerate(rows) if r.get("who") and dur[i] > LONG_SHOT_S + 1e-9]
+    if long_:
+        moving = [i for i in long_ if _moving(rows[i])]
+        if len(moving) / len(long_) < MOVING_LEAST - 1e-9: k = next(i for i in long_ if i not in moving); out.append((k, f"{len(moving)} of the {len(long_)} shots with a person over {LONG_SHOT_S:g} s have a beat, a path or a \"to\", under {MOVING_LEAST:.0%}".replace("%", " per cent")))
+    for i in range(1, len(rows)):
+        a, b = rows[i - 1], rows[i]
+        if _pose0(a) and (a.get("place"), a.get("crop"), _pose0(a)) == (b.get("place"), b.get("crop"), _pose0(b)): out.append((i, f"the same place, crop and pose as the row before ({b.get('place')}, {b.get('crop')}, {_pose0(b)})"))
+    fz = [i for i, r in enumerate(rows) if r.get("move") == "freeze"]
+    if len(fz) > FREEZES_MOST: out.append((fz[FREEZES_MOST], f"{len(fz)} freezes, over {FREEZES_MOST} a film"))
+    for i in fz:
+        f = freeze_from(rows[i], dur[i]); s_ = dur[i] - (f or 0.0)
+        if s_ > FREEZE_MOST_S + 1e-9: out.append((i, f"the freeze stands still {s_:.2f} s, over {FREEZE_MOST_S} s (put its beat later)"))
+    return out
+
+def still_share(frames, fps=30, skip=(), change=0.002, grey=8, least=8):
+    """The share of the film's time where nothing moves (Job 80): every stretch of at least `least` frames that no frame differs from visibly (as stands()), the frames in skip (the named freezes) aside."""
+    import cv2
+    ref, run, still, n, k0 = None, 0, 0, 0, 0
+    skip = set(skip); flush = lambda: max(0, run - 1) if run >= least else 0
+    for i, f in enumerate(frames):
+        n += 1
+        if i in skip: still += flush(); ref, run = None, 0; continue
+        g = cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (480, 270), interpolation=cv2.INTER_AREA).astype(np.int16)
+        if ref is None or float((np.abs(g - ref) > grey).mean()) > change: still += flush(); ref, run = g, 1
+        else: run += 1
+    still += flush(); return still / n if n else 0.0
+
+def freeze_frames(rows, clock, fps=30):
+    """The frames of the freezes the paper names (from each freeze's beat to its end): what still_share leaves aside."""
+    out = set()
+    for r, (a, b) in zip(rows, spans(rows, clock, fps)):
+        f = freeze_from(r, (b - a) / fps)
+        if f is not None: out |= set(range(a + math.floor(f * fps + 1e-9), b))
+    return out
 
 def _name(what):
     """The plain name of a thing or prop: "things/note_open.png" -> "note"."""
@@ -190,6 +242,7 @@ def check(rows, clock):
         if not PICTURES[0] <= len(pics) <= PICTURES[1]: k = pics[0] if pics else 0; say(k, ts[k], f"{len(pics)} pictures in a film of {total:.0f} s, not {PICTURES[0]} to {PICTURES[1]}")
         pt = sum(dur[i] for i in pics)
         if pt / total > PICTURE_MOST: say(pics[0], ts[pics[0]], f"pictures stand {pt:.1f} s of {total:.1f} s, over {PICTURE_MOST:.0%} of the time".replace("%", " per cent"))
+    if job80(rows): out += [f"row {i} at {ts[i]:.2f} s: {why}" for i, why in motion_faults(rows, dur)]
     shown = 0.0
     for i, r in enumerate(rows):
         if str(r.get("words") or "").strip():
@@ -1279,6 +1332,7 @@ def demo_set(seconds=40.0):
     clock = {"words": words, "lines": lines}
     for r, (a, b) in zip(rows, spans(rows, clock)):      # Job 80: a freeze stands still at most FREEZE_MOST, from a beat near its end
         if r["move"] == "freeze": r["beats"] = [{"at": round(max(0.0, 1 - 1.2 / max(1e-6, (b - a) / 30)), 3), "who": 0, "face": "surprised"}]
+        elif r["who"]: r["beats"] = [{"at": 0.45, "who": 0, "face": ("happy", "surprised", "sly", "angry")[len(r["kind"]) % 4]}]
     return rows, clock
 
 def demo_places(folder, rows=()):

@@ -436,3 +436,22 @@ def test_code_puts_the_carrier_in_the_first_row_that_shows_it_in_every_strike_an
     assert keep(got[5]) and keep(got[5])[0]["keep"] is False and keep(got[12]) and "note" in got[-1]["draw"]      # named: in the picture too
     assert not keep(got[1]) and CW.rows_faults(got, lines, CW.cast(lines, spine())) == []
     clock = CW.estimate(lines); assert CS.kept_faults(got, clock) == [] and CS.kept_faults(rows[:-1] + [dict(got[2], props=[{"what": "note", "at": [0.5, 0.5], "scale": 0.4, "keep": True}])], clock) != []
+
+
+# ------------------------------------------------------------------ Job 80 part 7: more motion asked for, and made sure of by code
+def test_the_order_asks_for_beats_a_to_and_the_kept_object():
+    s = CW._shots_system(CW.cast(good()))
+    assert '"beats"' in s and '"to"' in s and '"props"' in s and '"path"' in s and "over 2 seconds" in s and "every walk, run and sneak" in s and "At most 3 freezes" in s
+
+def test_code_gives_every_long_shot_with_a_person_a_beat_every_walk_a_to_and_holds_the_freezes():
+    from whatifs import comicshots as CS
+    lines = good(); rows = [a_row(i, move=("walk", "sneak", "freeze", "point")[i % 4], crop=("whole", "left")[i % 2], kind="pair") for i in range(0, 150, 3)]
+    rows[1] = dict(rows[1], crop=rows[0]["crop"], who=[dict(rows[0]["who"][0])], place=rows[0]["place"])
+    got = CW.liven(rows, lines); d = CW.lengths(got, lines)
+    for i, r in enumerate(got):
+        if r["who"] and d[i] > 2.0: assert CS._moving(r), i
+        if r["move"] in ("walk", "sneak"): assert r["who"][0]["to"] and 0 <= r["who"][0]["to"][0] <= 1 and abs(r["who"][0]["to"][0] - r["who"][0]["at"][0]) > 0.3, i
+    fz = [i for i, r in enumerate(got) if r["move"] == "freeze"]; assert len(fz) == 3 and all(d[i] - CS.freeze_from(got[i], d[i]) <= 1.5 for i in fz)
+    assert (got[1]["place"], got[1]["crop"]) != (got[0]["place"], got[0]["crop"]) or got[1]["who"][0]["pose"] != got[0]["who"][0]["pose"]
+    assert CW.rows_faults(got, lines) == []
+    clock = CW.estimate(lines); sp = CS.spans(got, clock); assert CS.motion_faults(got, [(b - a) / 30 for a, b in sp]) == []

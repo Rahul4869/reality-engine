@@ -620,7 +620,13 @@ a shot of 2.9 seconds on average and never over 4.5 seconds. A row starts on a w
   "crop": "%(crop)s", "light": "%(light)s", "who": [{"person": "%(people)s", "pose": "%(poses)s", "face": "%(faces)s", "at": [x, y shares of the frame where the feet stand], "scale": 1.0}],
   "move": "%(move)s", "camera": "%(camera)s", "thing": {"what": "a file or one plain word", "at": [x, y], "motion": "%(motion)s"} or null, "words": "text on the picture or empty", "sound": "a recording's name or empty",
   "draw": "kind picture only: the order words for the picture maker, what the whole drawn picture shows, at most 60 words; else empty",
-  "wants": "3 to 14 words: what somebody in the picture wants or fears RIGHT NOW (want, must, needs, hopes, fears, afraid, tries, dreads, longs, desperate, before, unless, so that); empty only for count, map, word, sign or a row with nobody in it"}]}
+  "wants": "3 to 14 words: what somebody in the picture wants or fears RIGHT NOW (want, must, needs, hopes, fears, afraid, tries, dreads, longs, desperate, before, unless, so that); empty only for count, map, word, sign or a row with nobody in it",
+  "beats": [{"at": 0.0 to 1.0 of the shot, "who": 0 or 1, "pose": "a pose or null", "face": "a face or null", "look": "left|right|you|null"}],
+  "props": [{"what": "one plain word", "at": [x, y], "scale": 0.4, "keep": true for the object that carries the idea}],
+  and in "thing" a "path" when it has a life of its own: [{"at": 0.0 to 1.0, "xy": [x, y], "state": "its drawing", "motion": "hop|leap|run|hang|stop"}], 2 to 4 keys}]}
+MOTION: every shot with a person that lasts over 2 seconds has 1 to 4 "beats" (from that moment the person holds that pose and face); every walk, run and sneak gives the person a "to": [x, y] where the feet arrive.
+Never two shots beside each other with the same place, crop and pose. At most 3 freezes a film, each standing still at most 1.5 seconds (its beat late in the shot).
+The object that carries the idea (a note with the rule on it, a number, a list, the thing wished for) is a prop with "keep": true where it is first seen and in every shot where the idea strikes.
 A picture shows an intention, not a situation: not "he walks to the fridge" but "he must reach the fridge before his sister wakes".
 The mix: about half of the shots plain telling; a quarter large faces and reactions (face, hand, thought); about 15 per cent rich moments; and 3 to 6 whole pictures in a long film.
 A "picture" row is one whole drawn picture shown large, no figure laid on it: a rich moment that deserves its own drawing. Never two picture rows side by side.
@@ -658,7 +664,36 @@ def shots_step(lines, spine, purse, ask, book):
             i = r.get("line") if isinstance(r, dict) and isinstance(r.get("line"), int) and 0 <= r["line"] < n else 0; w = r.get("word") if isinstance(r.get("word"), int) else 0
             r = stand_in(i, w if 0 <= w < len(lines[i]["say"].split()) else 0, lines, r)
         out.append(r)
-    return keep_idea(fill(out, lines), lines, spine)
+    return liven(keep_idea(fill(out, lines), lines, spine), lines)
+
+
+GOES = ("walk", "run", "sneak")
+LIVEN_FACES = ("surprised", "happy", "sly", "angry", "scared", "sad")
+
+
+def liven(rows, lines):
+    """Job 80, more motion: code makes sure of what the order asks. Every shot with a person over 2.0 s that the writer gave no beat, path or "to" gets a beat (its face turns);
+    every walk, run and sneak gets a "to" (across a third of the frame, the way it faces, inside the frame; not in a walk kind, whose place goes by); a freeze stands still at most comicshots.FREEZE_MOST_S, from a beat near its end,
+    and a film keeps comicshots.FREEZES_MOST of them (the later ones turn); two shots beside each other with the same place, crop and pose: the second takes the next crop."""
+    from whatifs import comicshots as CS
+    d = lengths(rows, lines); out = []; fz = 0
+    for i, r in enumerate(rows):
+        r = dict(r); who = [dict(p) for p in r.get("who") or [] if isinstance(p, dict)]; r["who"] = who if isinstance(r.get("who"), list) else r.get("who")
+        if r.get("move") == "freeze":
+            fz += 1
+            if fz > CS.FREEZES_MOST: r["move"] = "turn"
+        if who and r.get("move") in GOES and who[0].get("to") is None and r.get("kind") != "walk":      # a walk kind walks on the spot while its place goes by
+            x, y = (who[0].get("at") or [0.4, 0.9])[:2]; dx = -0.33 if who[0].get("flip") or x > 0.62 else 0.33; who[0]["to"] = [round(min(0.92, max(0.08, x + dx)), 3), y]
+        if r.get("move") == "freeze" and who:
+            at = round(max(0.0, 1 - (CS.FREEZE_MOST_S - 0.2) / max(1e-6, d[i])), 3); bs = [b for b in r.get("beats") or [] if isinstance(b, dict)]
+            if not bs or float(bs[0].get("at") or 0) < at: r["beats"] = [{"at": at, "who": 0, "face": (bs[0].get("face") if bs else None) or "surprised"}] + [b for b in bs if float(b.get("at") or 0) > at][:CS.BEATS_MOST - 1]
+        if who and d[i] > CS.LONG_SHOT_S and not CS._moving(r):
+            l = lines[r["line"]] if 0 <= _int(r.get("line")) < len(lines) else {}; f = next((x for x in LIVEN_FACES if x != who[0].get("face") and x != l.get("face")), "surprised")
+            r["beats"] = [{"at": 0.5, "who": 0, "face": f}]
+        if out and CS._pose0(r) and (out[-1].get("place"), out[-1].get("crop"), CS._pose0(out[-1])) == (r.get("place"), r.get("crop"), CS._pose0(r)):
+            r["crop"] = WORDS["crop"][(WORDS["crop"].index(r["crop"]) + 1) % len(WORDS["crop"])] if r.get("crop") in WORDS["crop"] else "whole"
+        out.append(r)
+    return out
 
 
 def _names(text, name): return bool(name) and re.search(rf"\b{re.escape(name)}s?\b", str(text or "").lower()) is not None

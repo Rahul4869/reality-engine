@@ -22,7 +22,7 @@ def row(i, **kw):
     r = {"line": i, "word": i % 3, "kind": K[i % len(K)], "place": "abc"[i % 3], "crop": CROPS[i % 4], "light": "day",
          "who": [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.4, 0.9], "scale": 1.0}], "move": MV[i % len(MV)], "camera": CAM[i % len(CAM)],
          "thing": {"what": "kettle", "at": [0.65, 0.75], "motion": MO[i % len(MO)]} if i % 2 else None, "words": "a kettle" if i == 0 else "", "sound": "thud_soft" if i % 5 == 1 else "",
-         "wants": "the man wants his kettle to boil", "draw": ""}
+         "wants": "the man wants his kettle to boil", "draw": "", "beats": [{"at": 0.5, "who": 0, "face": "happy"}]}      # Job 80: a shot with a person moves inside
     r.update(kw); return r
 
 def good(n=30): return [row(i) for i in range(n)]
@@ -273,7 +273,8 @@ def test_each_figure_move_moves(fig, tmp_path, mv):
     for r in rs: r["move"] = mv; r["camera"] = "drift" if mv != "walk" else "snap"
     a, b = _mid(rs, c, pl, str(tmp_path), 2, 26)
     base = _mid([dict(r, move="freeze") for r in rs], c, pl, str(tmp_path), 26)[0]
-    if mv == "freeze": assert diff(a, b) == 0.0; return      # Job 80: a freeze stands still from its start, pixel for pixel
+    if mv == "freeze":      # Job 80: a freeze stands still from its beat, pixel for pixel
+        a, b = _mid([dict(r, beats=[]) for r in rs], c, pl, str(tmp_path), 2, 26); assert diff(a, b) == 0.0; return
     assert diff(a, b) > 0.15, mv
     assert diff(b, base) > 0.05, mv
 
@@ -556,6 +557,8 @@ def long_set(n=151, pics=(20, 60, 100, 140), kinds=BASE):
     """302 s: a shot every 2 s, a mix of kinds, pictures at the rows given."""
     rs = [row(i, word=0) for i in range(n)]
     for i, r in enumerate(rs): r["kind"] = "picture" if i in pics else kinds[i % len(kinds)]
+    for i, r in enumerate(rs):
+        if r["move"] == "freeze" and i > 40: r["move"] = "turn"      # Job 80: three freezes a film at most
     return rs, clock(lines=n)
 
 def test_a_long_film_with_a_good_mix_has_no_fault():
@@ -843,3 +846,36 @@ def test_a_prop_is_drawn_where_it_stands_and_a_paper_writes_itself_on_the_spoken
     assert diff(box(st.frame(a + 2)), box(plain.frame(a + 2))) > 5                                        # it is there
     shares = [st.spoken(r, 1, t) for t in (0.0, 0.41, dur - 0.01)]; assert shares[0] < shares[1] < shares[2] == 1.0
     early, late = st.frame(a + 1), st.frame(b - 1); assert diff(box(early), box(late)) > 2                   # more letters later
+
+
+# ------------------------------------------------------------------ Job 80 part 7: more motion asked for
+def test_sixty_per_cent_of_the_long_shots_with_a_person_move_inside():
+    rs = good(); long_ = [i for i, d in enumerate(np.diff([CS._start(r, clock()) for r in rs] + [CS.end(clock())])) if d > 2.0]
+    for i in long_[:int(0.4 * len(long_))]: rs[i]["beats"] = []
+    assert not [f for f in faults(rs) if "a beat, a path" in f]
+    rs[long_[int(0.4 * len(long_)) + 1]]["beats"] = []; got = [f for f in faults(rs) if "a beat, a path" in f]; assert len(got) == 1 and "under 60 per cent" in got[0], got
+    rs[long_[0]]["who"][0]["to"] = [0.9, 0.9]; assert not [f for f in faults(rs) if "a beat, a path" in f]                # a "to" counts too
+
+def test_no_two_neighbours_with_the_same_place_crop_and_pose():
+    rs = good(); rs[5].update(place=rs[4]["place"], crop=rs[4]["crop"], kind="face" if rs[4]["kind"] != "face" else "pair")
+    assert any(f.startswith("row 5 ") and "same place, crop and pose" in f for f in faults(rs))
+    rs[5]["who"] = [dict(rs[5]["who"][0], pose="sit")]; assert not any("same place, crop and pose" in f for f in faults(rs))
+
+def test_at_most_three_freezes_each_still_at_most_one_and_a_half_seconds():
+    rs = good()
+    for i in (3, 9, 15): rs[i].update(move="freeze", beats=[{"at": 0.6, "who": 0, "face": "surprised"}])      # with row 13: four
+    assert rs[13]["move"] == "freeze" and any(f.startswith("row 15 ") and "4 freezes, over 3" in f for f in faults(rs))
+    rs[15]["move"] = "turn"; assert not any("freezes" in f for f in faults(rs))
+    rs[3]["beats"] = [{"at": 0.1, "who": 0}]; assert any(f.startswith("row 3 ") and "stands still" in f and "over 1.5 s" in f for f in faults(rs))
+
+def test_still_share_counts_frames_where_nothing_moves_the_named_freezes_aside():
+    a = np.zeros((1080, 1920, 3), np.uint8); b = a.copy(); b[:300, :600] = 200; moving = [a, b] * 45
+    assert CS.still_share(moving) == 0.0 and CS.still_share(moving[:60] + [a] * 30) == pytest.approx(29 / 90)
+    assert CS.still_share(moving[:60] + [a] * 30, skip=range(60, 90)) == 0.0 and CS.still_share([a] * 5 + moving) == 0.0      # a short rest is no still time
+    rs, c = CS.demo_set(); fz = CS.freeze_frames(rs, c); sp = CS.spans(rs, c)
+    assert fz and all(any(a_ <= n < b_ and rs[k]["move"] == "freeze" for k, (a_, b_) in enumerate(sp)) for n in fz) and len(fz) <= 3 * 1.5 * 30 * (len(rs) / 15 + 1)
+
+def test_a_paper_made_before_the_new_interface_is_not_held_to_the_motion_counts_and_any_new_field_opens_them():
+    old = [{k: v for k, v in r.items() if k != "beats"} for r in good()]
+    assert not CS.job80(old) and not [f for f in faults(old) if "a beat, a path" in f]
+    old[7]["props"] = []; assert CS.job80(old) and [f for f in faults(old) if "a beat, a path" in f]
