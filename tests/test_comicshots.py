@@ -305,3 +305,57 @@ def test_each_camera_word_moves_the_camera(fig, tmp_path, cam):
         assert max(float(np.abs(m - n).max()) for m, n in zip(ms, d)) > 5.0, cam
     if cam in ("snap", "whip", "pull", "jolt"):            # quick: most of it happens in the first half second
         far = lambda m: float(np.abs(m - ms[-1]).max()); assert far(ms[15]) < 0.5 * far(ms[0]) + 3, cam
+
+
+# ------------------------------------------------------------------ part 5: the film, fast
+def frames_of(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    return int(out.stdout.strip())
+
+def _scened(n=9):
+    rs = good(n)
+    for i, r in enumerate(rs): r["place"] = "abc"[(i // 3) % 3]; r["crop"] = CROPS[i % 4]      # three scenes of three rows
+    return rs
+
+def test_scenes_are_rows_in_a_row_with_one_place():
+    assert CS.scenes(_scened()) == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
+    rs = good(5); assert CS.scenes(rs) == [[0], [1], [2], [3], [4]]
+
+def test_the_film_is_as_long_as_the_clock_to_the_frame(fig, tmp_path):
+    c = clock(lines=9); rs = _scened(); out = CS.film(rs, places(tmp_path), c, str(tmp_path / "film.mp4"), str(tmp_path))
+    assert os.path.isfile(out) and frames_of(out) == round(CS.end(c) * 30)
+    assert sorted(CS.LAST["drawn"]) == [0, 1, 2] and CS.LAST["kept"] == []
+    assert len([n for n in os.listdir(out + ".scenes") if n.endswith(".mp4")]) == 3
+
+def test_a_killed_run_goes_on_where_it_stopped(fig, tmp_path, monkeypatch):
+    c = clock(lines=9); rs = _scened(); pl = places(tmp_path); out = str(tmp_path / "film.mp4"); done = []
+    def killed(i):
+        done.append(i)
+        if len(done) == 1: raise KeyboardInterrupt("killed after one scene")
+    monkeypatch.setattr(CS, "_after_scene", killed)
+    with pytest.raises(KeyboardInterrupt): CS.film(rs, pl, c, out, str(tmp_path), procs=1)
+    assert not os.path.exists(out)
+    monkeypatch.setattr(CS, "_after_scene", lambda i: None)
+    CS.film(rs, pl, c, out, str(tmp_path))
+    assert CS.LAST["kept"] == [0] and sorted(CS.LAST["drawn"]) == [1, 2] and frames_of(out) == round(CS.end(c) * 30)
+    rs[4]["move"] = "jump"; CS.film(rs, pl, c, out, str(tmp_path))      # a changed row: only its scene is drawn again
+    assert CS.LAST["drawn"] == [1] and sorted(CS.LAST["kept"]) == [0, 2] and frames_of(out) == round(CS.end(c) * 30)
+
+def test_the_figures_are_drawn_fifteen_times_a_second(fig, tmp_path):
+    seen = []; was = fig.alive; fig.alive = lambda t, seed: (seen.append(round(t, 4)), was(t, seed))[1]
+    st = CS.Stage(good(3), {}, clock(), str(tmp_path), 30)
+    for n in range(30): st.frame(n)
+    assert len(set(seen)) == 15
+
+def test_four_scenes_at_a_time(fig, tmp_path, monkeypatch):
+    got = {}
+    class Pool:
+        def __init__(self, max_workers=None, mp_context=None): got["n"] = max_workers
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def map(self, f, xs): return [f(x) for x in xs]
+    monkeypatch.setattr(CS, "_Pool", Pool)
+    c = clock(lines=15); rs = good(15)
+    for i, r in enumerate(rs): r["place"] = "abcde"[(i // 3) % 5]
+    CS.film(rs, places(tmp_path, "abcde"), c, str(tmp_path / "f.mp4"), str(tmp_path))
+    assert got["n"] == 4 and CS.PROCS == 4

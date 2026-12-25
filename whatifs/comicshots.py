@@ -494,6 +494,90 @@ def stands(frames, fps=30, change=0.002, grey=8):
         most = max(most, run); n += 1
     return (most - 1) / fps if n else 0.0
 
+# ------------------------------------------------------------------ the film, fast
+PROCS = 4                       # scenes drawn at a time, each in its own process
+VERSION = "70.1"                # a scene drawn by another version of this file is drawn again
+LAST = {"drawn": [], "kept": [], "notes": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted
+
+def _pool():
+    import concurrent.futures as cf, multiprocessing as mp
+    return cf.ProcessPoolExecutor, (mp.get_context("fork") if "fork" in mp.get_all_start_methods() else None)
+
+def _Pool(max_workers=None, mp_context=None):
+    P, ctx = _pool(); return P(max_workers=max_workers, mp_context=mp_context or ctx)
+
+def _after_scene(i): pass       # called after each scene drawn in this process (a test stops the run here)
+
+def scenes(rows):
+    """[[row indices]]: the rows in a row with one place."""
+    out = []
+    for i, r in enumerate(rows):
+        if out and rows[out[-1][-1]].get("place") == r.get("place"): out[-1].append(i)
+        else: out.append([i])
+    return out
+
+def _code(fps):
+    from whatifs.setfilm import CODE
+    c = list(CODE); c[c.index("-r") + 1] = f"{fps:g}"; return c
+
+def _key(rows, g, sp, clock, places, lib, fps):
+    """What a scene is drawn from; the same key = the same pictures."""
+    import hashlib, json, os
+    a, b = sp[g[0]][0] / fps, sp[g[-1]][1] / fps; ws = [w for w in clock.get("words") or [] if w["t1"] > a and w["t0"] < b]
+    used = sorted({str(rows[i].get("place")) for i in g}); pl = {n: [places.get(n), *((os.path.getsize(places[n]), int(os.path.getmtime(places[n]))) if places.get(n) and os.path.isfile(places[n]) else ())] for n in used}
+    whose = [ln.get("who") for ln in clock.get("lines") or []]
+    d = {"v": VERSION, "rows": [rows[i] for i in g], "frames": [sp[i] for i in g], "words": ws, "who": whose, "places": pl, "lib": str(lib), "fps": fps}
+    return hashlib.md5(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()[:12]
+
+def _draw_scene(job):
+    """One scene as its own file, in the one shape all film pieces have (setfilm.CODE): written beside, then put in its place, so a killed run leaves no half scene."""
+    import os, subprocess
+    i, rows, places, clock, lib, fps, a, b, path = job; notes = []; st = Stage(rows, places, clock, lib, fps, notes); tmp = path + ".part.mp4"
+    p = subprocess.Popen(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-", *_code(fps), tmp], stdin=subprocess.PIPE)
+    try:
+        for n in range(a, b): p.stdin.write(st.frame(n).tobytes())
+    finally:
+        p.stdin.close(); bad = p.wait()
+    if bad: raise RuntimeError(f"scene {i} could not be written")
+    os.replace(tmp, path); return i, notes
+
+def film(rows, places, clock, out, lib, fps=30, procs=None, notes=None):
+    """The film without sound: every scene (the rows in a row with one place) drawn as its own file, PROCS at a time, then joined without coding again. A scene whose file is there and whose rows are
+    unchanged is not drawn again, so a later run goes on where one stopped. Its length is the clock's end, to the frame. Returns the path of the mp4."""
+    import os, subprocess
+    procs = PROCS if procs is None else procs; notes = notes if notes is not None else []; sp = spans(rows, clock, fps); parts = out + ".scenes"; os.makedirs(parts, exist_ok=True)
+    jobs, kept = [], []
+    for n, g in enumerate(scenes(rows)):
+        path = os.path.join(parts, f"scene{n:03d}_{_key(rows, g, sp, clock, places, lib, fps)}.mp4")
+        (kept.append(n) if os.path.isfile(path) else jobs.append((n, rows, places, clock, lib, fps, sp[g[0]][0], sp[g[-1]][1], path)))
+    names = {os.path.basename(j[-1]) for j in jobs} | {n for n in os.listdir(parts) if any(n.startswith(f"scene{k:03d}_") for k in kept)}
+    for n in os.listdir(parts):
+        if n not in names: os.remove(os.path.join(parts, n))      # what earlier rows drew, and half scenes
+    LAST.update(drawn=[], kept=kept, notes=notes)
+    if jobs and procs > 1 and len(jobs) > 1:
+        with _Pool(max_workers=min(procs, PROCS, len(jobs))) as pool:
+            for i, ns in pool.map(_draw_scene, jobs): LAST["drawn"].append(i); notes += [x for x in ns if x not in notes]
+    else:
+        for j in jobs:
+            i, ns = _draw_scene(j); LAST["drawn"].append(i); notes += [x for x in ns if x not in notes]; _after_scene(i)
+    files = sorted(os.path.join(parts, n) for n in os.listdir(parts) if n.endswith(".mp4") and not n.endswith(".part.mp4"))
+    lst = out + ".list.txt"
+    with open(lst, "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in files))
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-c:v", "copy", "-an", "-movflags", "+faststart", out], check=True, timeout=900)
+    return out
+
+def read(path):
+    """The frames of a made film, one by one (BGR)."""
+    import cv2
+    cap = cv2.VideoCapture(path)
+    try:
+        while True:
+            ok, f = cap.read()
+            if not ok: return
+            yield f
+    finally: cap.release()
+
+
 def picture(rows, places, clock, lib, n, fps=30, notes=None):
     """Frame n of the film of these rows, alone (a still, a test): BGR uint8 1920 x 1080."""
     return Stage(rows, places, clock, lib, fps, notes).frame(n)
