@@ -52,7 +52,7 @@ def test_the_cheapest_way_comes_first_and_it_stops_as_soon_as_the_price_fits():
     for x in moved: ways = TK.moves(x["camera"], {"at": [0.5, 0.5], "zoom": 1.0}, x["seconds"]); assert ways[0]["zoom"] != ways[-1]["zoom"] or ways[0]["at"] != ways[-1]["at"] or len(ways) > 2, "a picture nobody moves is no shot"
 
 def test_a_closer_cut_names_whom_it_goes_to_and_says_so_in_its_own_words(setting):
-    setting("STORY_FILM_MAX_INR", "360"); near = []
+    setting("STORY_FILM_MAX_INR", "340"); near = []
     for st in shipped():
         two, _did = TK.thinned(st)
         for a, b in zip(ST.shots(st), ST.shots(two) if two else []):
