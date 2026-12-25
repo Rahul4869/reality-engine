@@ -39,6 +39,11 @@ _EFFECT = {"fal": "New pictures and clips cannot be bought until it is topped up
            "claude": "No new story is written until it is topped up; the stories that lie ready are filmed, and what Claude checks goes to Google's models.",
            "google": "No new Short is made until it is topped up: its pictures and the looks at the finished film are Google's."}
 
+def effect(provider):
+    """What an empty balance of this seller means for his films."""
+    if provider == "claude" and S("STORY_STANDIN"): return "Google's model writes the stories until it is topped up; the stories that lie ready are filmed first, and what Claude checks goes to Google's models."
+    return _EFFECT.get(provider, "")
+
 def account_fault(err):
     """"money" (the provider says the balance or credit ran out, or HTTP 402), "key" (HTTP 401 or 403, or a refused key) or None (anything else:
     the model's own failure). The switch ACCOUNT_FAULT_ON FALSE: always None (every failure is the model's, as before)."""
@@ -64,7 +69,7 @@ def tell_account(provider, err):
         from whatifs.dash import RECHARGE, recharge_urls
         name = RECHARGE[provider][0]
         if provider == "claude" and any(str(r.get("dedupe_key") or "").startswith("recharge|claude_end|") for r in NT.open_rows()): return True      # C11 (24 Dec 2026): the card of the free credit's end asks for it already
-        with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {_EFFECT.get(provider, '')} Recharge {name}: {recharge_urls()[provider]}",
+        with _TELLING: NT.send("recharge", f"Recharge {name}: {name}'s balance ran out. {effect(provider)} Recharge {name}: {recharge_urls()[provider]}",
                                [("Seen", "SEEN")], tier="now", default=f"nothing changes: every run tries {name} again by itself and goes on once it answers",
                                expires_h=72, dedupe_key=f"recharge|{provider}")
         log(f"{name}'s balance ran out: the owner is told once ({scrub(err)[:120]})", "WARN")

@@ -985,10 +985,15 @@ def _unjudged(key):
     try: return (int(r["note"]), json.loads(r["json"])) if r else (0, None)
     except (ValueError, TypeError, KeyError): return 0, None
 
+def _by(st, ep):
+    """The story with who wrote it, where that was not Claude (L81)."""
+    from whatifs import models as M
+    return dict(st, by="g") if M._ONE_WRITER.get(str(ep)) == "g" else st
+
 def _draft(prompt, ep):
     """One writer's call and its reading: (story, []) or (None, [why it could not be read])."""
     from whatifs.models import ask
-    try: raw = ask("story_writer", book() + "\n\n" + form(), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return read(raw), []
+    try: raw = ask("story_writer", book() + "\n\n" + form(), prompt, max_tokens=MOST_TOKENS, temperature=1.0, episode=ep, fake_key="story_writer"); quiet(raw); return _by(read(raw), ep), []
     except (Unread, ValueError) as e: return None, [("json", f"the JSON could not be used: {scrub(str(e))[:200]}")]
 
 def _shaped(st, shown, none):
@@ -1055,6 +1060,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     """A NEW story found and written by the pipeline: (story, notes). A draft, a cheap retelling of its pictures, its judge, one rewrite, a second reader of that rewrite, then a second version of its weakest lines beside the first (storywords). Raises Held when what is left is broken (BROKEN) or what a viewer does not forgive (HOLD_HEAVY).
     draft = one that was written at an earlier tick and waits for its judge; patient = a judge that does not answer raises Unjudged."""
     from whatifs import storycold as COLD, storydraw as DRAW, storywords as SW
+    if draft: from whatifs import models as M; M._ONE_WRITER[str(ep)] = draft.get("by") or "c"
     told = _kin(past(True), order); cold = COLD.plan(order); shown, none = _shown(order, now); prompt = ask_words(order, now); st, found = (draft, []) if draft else _draft(prompt, ep); notes = []; k = 0; alone = []
     if not st:                                               # an answer that cannot be read is asked for once more, and then judged and mended like any other
         st, found = _draft(prompt + f"\n\nYOUR LAST ANSWER COULD NOT BE READ: {found[0][1]}. Hand in the whole JSON object again.", ep)
@@ -1070,7 +1076,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     if not notes and all(c == "sound" for c, _say in found): return ends(st, found)      # a sound nobody has is left out of the film: no rewrite is paid for it
     def mended(st, say, how):
         """One more version of st with what `say` names mended: (story, its faults), or (None, [why it could not be read])."""
-        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "dream")}, separators=(",", ":"))
+        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "dream", "by")}, separators=(",", ":"))
         two, found2 = _draft(prompt + "\n\n" + before + "\n\n" + how + " Mend exactly this:\n" + "\n".join(f"- {x}" for _c, x in say) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
                                 + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
                                 + " In the field openings hand in this ONE alone, as it stands then: " + json.dumps(st["openings"][k - 1]) if k else "")
@@ -1256,7 +1262,7 @@ def films_n():
 
 def _name(st, ep): return st.get("id") or re.sub(r"[^a-z0-9]+", "-", st["title"].lower()).strip("-")[:50] or str(ep)
 
-def _note(st, notes): return "; ".join([st["opened"], st["followed"], *([st["dream"]] if st.get("dream") else []), *notes])[:900]
+def _note(st, notes): return "; ".join([st["opened"], st["followed"], *([st["dream"]] if st.get("dream") else []), *(["written by Google's model"] if st.get("by") == "g" else []), *notes])[:900]
 
 def reopened(st, ep, notes=()):
     """The story as it opens now, on its row. Never raises."""

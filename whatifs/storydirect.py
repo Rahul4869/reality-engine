@@ -122,6 +122,8 @@ def directed(st, ep, notes=(), paper=None, ahead=False, now=None):
     if was is not st: old = [f"{c}: {say}" for c, say in ST.faults(st)]; return was, [x for x in notes if x not in old] + [f"{c}: {say}" for c, say in ST.faults(was)]
     free = paper is not None or ahead      # one that lay ready paid for no writing, and what is written ahead is paid by the credit
     if not free and not _fits(st, 1): return st, notes + ["director: not asked: with his price the film as it is written would not fit under its ceiling"]
+    from whatifs import models as MDL
+    MDL._ONE_WRITER[str(ep)] = st.get("by") or "c"      # L81: whoever wrote it directs it
     two, why, got, more = None, [], None, ""; ST.quiet(st)      # the job's log is public and the film is not out
     try:
         prompt = _asked(st, now)
