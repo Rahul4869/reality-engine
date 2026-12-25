@@ -2,7 +2,7 @@
 from __future__ import annotations
 import datetime as dt, itertools, json, re
 from zoneinfo import ZoneInfo
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, _plain, FAKE
+from whatifs.core import S, log, store, iso, now_utc, parse_iso, env, set_setting, scrub, _plain, FAKE, count_in
 
 IST = ZoneInfo("Asia/Kolkata")
 TIERS = ("now", "week", "fyi")
@@ -310,7 +310,7 @@ def _again(old, row, fresh=True):
     """CARDS 5: the matter's row updated in place - today's words, taps and clock, how often it came - and open again. `fresh` False: he was told in the
     last AGAIN_DAYS days, so its first time stays."""
     put = {k: row[k] for k in ("text", "buttons", "default_action", "expires_at", "dedupe_key", "tier", "urgent")}
-    store().update("Owner_Actions", "id", old["id"], {**put, "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "count": int(float(old.get("count") or 1)) + 1, "last_at": row["created"],
+    store().update("Owner_Actions", "id", old["id"], {**put, "status": "OPEN", "answered_at": "", "answer": "", "channel": "", "count": count_in(old.get("count"), 1) + 1, "last_at": row["created"],
                                                       **({"created": row["created"]} if fresh else {})})
     return old["id"]
 
@@ -834,7 +834,7 @@ def _alarm(kind, text, buttons, episode, default, expires_h, key, mailed=False, 
     now = now or now_utc(); st = store(); key = key or f"{kind}|{episode or ''}"; s = stand({"kind": kind, "dedupe_key": key, "text": text}) or ("", "", "", False, False)
     r = _incident(kind, key, now)
     if r:
-        n = int(r.get("count") or 1) + 1; put = {"count": n, "last_at": iso(now), "last_text": str(text)[:300]}
+        n = count_in(r.get("count"), 1) + 1; put = {"count": n, "last_at": iso(now), "last_text": str(text)[:300]}
         if hushed(r) and not s[4]:                                    # it was silent, now it refuses: said at once
             r = dict(r, **put, text=str(text)[:1500]); _first_word(r, now); return r["id"]
         owed = not hushed(r) and _owed(r, now)
@@ -957,7 +957,7 @@ def alarm_retry(now=None):
         if r.get("id") in last and last[r["id"]].get("status") != "failed" and not owed: continue
         if recent.get(r.get("id"), 0) >= 3: continue                   # R1-116: three pushes in 24 h - it waits; the e-mail and the dashboard carry it
         if SETTLE.settled(r): continue                                 # DESK Q1: its matter is gone - SETTLE.run closes it later in this tick
-        k = int(r.get("count") or 1)
+        k = count_in(r.get("count"), 1)
         words = f"x{k} since {his_time(parse_iso(r.get('created')) or now)}: {str(r.get('last_text') or r.get('text'))}" if k > 1 else None      # TOOLS PART B W7
         due.append((r, words))
     if len(due) > 1: return _tell_together([dict(r, text=w) if w else r for r, w in due], now)

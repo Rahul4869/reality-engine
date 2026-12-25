@@ -63,7 +63,9 @@ def note(ep, v=None):
         c = SP._count(ep); row = {"picture": [0, 0, {}], "clip": [0, 0, {}], "voice": [0, 0, {}]}; first = {}
         for t in c["tries"]: first.setdefault((t["what"], t["shot"]), []).append(t)
         for (what, _k), some in first.items():
-            best = min((t for t in some if (t["by"], t["words"]) == (some[0]["by"], some[0]["words"])), key=lambda t: len(t["faults"])); r = row[what]; r[0] += 1; r[1] += not best["faults"]
+            seen = [t for t in some if (t["by"], t["words"]) == (some[0]["by"], some[0]["words"]) and t["faults"] is not None]
+            if not seen: continue      # nobody judged its first try (the eye did not answer): it says nothing, and the film keeps its line
+            best = min(seen, key=lambda t: len(t["faults"])); r = row[what]; r[0] += 1; r[1] += not best["faults"]
             for kind in {f[0] for f in best["faults"]}: r[2][kind] = r[2].get(kind, 0) + 1
         s = ((v or {}).get("timeline") or {}).get("tts_stats") or {}; n = int(s.get("chunks") or 0); row["voice"][:2] = [n, max(0, n - int(s.get("line_by_line") or 0))]
         if not sum(row[w][0] for w in ("picture", "clip", "voice")) or any(r["id"] == f"{ep}|{KIND}" for r in ST.rows(KIND)): return

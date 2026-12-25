@@ -89,6 +89,14 @@ def lines(now=None):
         if usd > 0 and frm and until and not bad: out.append({"usd": usd, "from": frm.isoformat(), "until": until.isoformat(), "amount_inr": round(usd * rate, 2)})   # step 18: a mistyped window is no window
     return sorted(out, key=lambda l: (l["until"], l["from"]))
 
+def free_until(now=None):
+    """The last day (YYYY-MM-DD) to which free credit reaches without a gap: from the line that runs today, or the last one that did, through every line that takes over by the next day; "" = there is no line. A later line behind a gap
+    hid the end of this one, and Claude would have stopped with no card sent (row L82, 25 Dec 2026)."""
+    L = sorted(lines(now), key=lambda l: l["from"]); today = (now or now_utc()).date().isoformat(); end = max((l["until"] for l in L if l["from"] <= today), default=L[0]["until"] if L else "")
+    for l in L:
+        if l["from"] <= (_day(end) + dt.timedelta(days=1)).isoformat(): end = max(end, l["until"])
+    return end
+
 def _spend(now, own=False):
     """Each meter row (provider anthropic, not a summary) is charged to the line with the OLDEST expiry that is open on the row's day (our allocation: the
     provider's page does not order two monthly lines). -> (lines, spent_inr per line, spent before this month per line)."""

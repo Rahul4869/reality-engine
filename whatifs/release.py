@@ -230,7 +230,9 @@ def ai_answer(row):
     """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a drawn film of ours says no; every other film says what the cell says."""
     return not drawn(row) and S("AI_LABEL_DEFAULT", bool)
 
-def drawn_id(film_id): return drawn(next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(film_id)), None))
+def drawn_id(film_id):
+    r = next((r for r in store().rows("Specials") if str(r.get("id") or "") == str(film_id)), None)
+    return drawn(r or ({"kind": "long"} if any(str(e.get("episode_id") or "") == str(film_id) for e in store().rows("Episodes")) else None))      # a long film stands in tab Episodes alone (row L82, 25 Dec 2026)
 
 def want_youtube(tx, ai=None):
     from whatifs import publish as PUB
@@ -685,7 +687,7 @@ def _youtube(row, path, digest, cov, tx, rec, now):
     if gated is False and not first and (_js((rec or {}).get("sent"), {}).get("status") or {}).get("privacyStatus") == "private": gated = _rebuild(vid, now, ai)      # CI-1: its record says the gate took it, its row is missing
     if gated: body["status"]["privacyStatus"] = "private"; want.pop("privacy", None)      # the gate's own receipt judges that row, never compare
     elif gated is None: want.pop("privacy", None)                                   # CG-1: HD_Wait unread - `compare` is not asked about the privacy this pass
-    if not (rec or {}).get("receipts") and DOOR.hand_vid(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
+    if not (rec or {}).get("receipts") and DOOR.hand_in(row["id"]) == vid: PUB.yt_dress(vid, body)      # row L36: put up by a person (our own upload has its words), it bears the file's name and nothing else yet; a refusal raises: it stays private, asked again
     got = PUB.yt_read(vid); rc = dict((rec or {}).get("receipts") or {}); was_paid = (rc.get("paid") or [""])[0]
     rc.update(compare("youtube", want, got) if got else {k: [SENT, "the upload could not be read back"] for k in want})
     if gated is False and got.get("privacy") == "private":                          # asked public, came back private: the lock - the detector alerts and production pauses (a gated Short: hdgate.go_public reads it; unread: not judged)

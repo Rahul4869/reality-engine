@@ -124,17 +124,17 @@ def month_need_usd():
     return int(5 * -(-inr / (S("USD_INR", float) or 117.0) // 5))
 
 def claude_card(now=None):
-    """ONE card from CARD_DAYS days before the last free line ends, until he bought credit: how much a month needs, and why. It asks for no more money: it is a part of the month's own."""
+    """ONE card from CARD_DAYS days before the free credit ends or has a gap (finance.free_until), until he bought credit or a line runs again: how much a month needs, and why. It asks for no more money: it is a part of the month's own."""
     from whatifs import dash as D, notify as NT
     from whatifs.org import finance as FIN
     now = now or now_utc(); L = FIN.lines(now)
     if not L: return ""
-    end = max(map(_end, L)); left = (end - now.date()).days
-    if left > CARD_DAYS: return ""
+    end = dt.date.fromisoformat(FIN.free_until(now)); left = (end - now.date()).days; later = min((dt.date.fromisoformat(l["from"]) for l in L if l["from"] > end.isoformat()), default=None)
+    if left > CARD_DAYS: NT.close_key(f"recharge|{CLAUDE_KEY}|", "free Claude credit runs again", prefix=True); return ""
     if S("AUTO_RELOAD_ON", bool) or bought_usd() >= BOUGHT_USD: NT.close_key(f"recharge|{CLAUDE_KEY}|", "Claude credit is bought", prefix=True); return ""
     need = month_need_usd(); day = f"{end.day} {end:%B}"
     return NT.send("recharge", f"Recharge Claude: USD {need} (about Rs {need * (S('USD_INR', float) or 117.0):,.0f}) for a month. The free credit {'ends on' if left >= 0 else 'ended on'} {day}; then Claude, who writes your stories and repairs the pipeline, works only on "
-                   f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. The sum is {S('SHORTS_PER_MONTH', int)} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
+                   f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. {f'The next free credit starts on {later.day} {later:%B}. ' if later else ''}The sum is {S('SHORTS_PER_MONTH', int)} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
                    "type only what you bought.", [("Seen", "SEEN")], tier="now", default="the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
 
 def claude_empty(now=None):

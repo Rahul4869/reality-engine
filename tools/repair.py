@@ -246,6 +246,7 @@ def main():
     if len(fixed) < len(src) * 0.6: main_failed("the repair came back cut short; it is not tried again by itself"); print("repair too short, refused"); return 1
     br = f"repair-{int(time.time())}"
     subprocess.run(["git", "checkout", "-b", br], check=True)
+    held = _api_held(rel, src, fixed)                                                           # row L82: judged before the file is written over, against the code that runs, as the tick judges it
     open(rel, "w").write(fixed)
     g = subprocess.run([sys.executable, "tools/plan_guard.py"], env=_clean_env()).returncode
     if g: main_failed("the repair did not pass its tests; it is not tried again by itself"); print("repair did not pass tests; discarded"); return 1
@@ -258,7 +259,6 @@ def main():
     risky = _new_risky(src, fixed)
     auto = _setting("AUTO_MERGE_REPAIRS", os.environ.get("AUTO_MERGE", "FALSE")).upper() in ("TRUE", "YES", "1", "ON")
     protected = rel.replace("\\", "/") in PROTECTED or guards(rel, src) or guards(rel, fixed)          # Job 63: a file whose own source pays, before or after the repair
-    held = "" if protected or risky else _api_held(rel, src, fixed)
     head = (getattr(subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=False), "stdout", "") or "").strip()
     if auto and not risky and not protected and not held:
         if subprocess.run(["gh", "pr", "merge", br, "--squash", "--delete-branch"] + (["--match-head-commit", head] if re.fullmatch(r"[0-9a-f]{40}", head) else []), check=False).returncode: _tell_owner(rel, "GitHub did not take the merge", url if url.startswith("https://") else "")      # it waits for him after all

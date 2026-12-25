@@ -222,12 +222,15 @@ def uploads():
     if FAKE: return _fake_uploads()
     def ask(what, **q):
         r = requests.get(YT + what, headers=gheaders(), params=q, timeout=30)
+        if what == "search": _yt_seen(r, "search")
         if r.status_code == 404 and none and "playlistNotFound" in r.text: return []
         if r.status_code >= 300: raise RuntimeError(f"YouTube {what} {r.status_code}: the channel's uploads could not be read")
         return r.json().get("items") or []
     none = False; ch = ask("channels", part="contentDetails,statistics", mine="true")[0]; pl = ch["contentDetails"]["relatedPlaylists"]["uploads"]; none = str((ch.get("statistics") or {}).get("videoCount")) == "0"
     got = ask("playlistItems", part="snippet", playlistId=pl, maxResults=50)
     if none and not got:
+        from whatifs import drift as DR
+        if DR.yt_exceeded("search"): raise DR.QuotaHeld(f"YouTube's search quota is used up until {DR.yt_reset()}: the channel's uploads could not be read")
         _yt_count("search", "search")
         return [(i["id"]["videoId"], _html.unescape(str(i["snippet"].get("title") or "")), i["snippet"].get("publishedAt")) for i in ask("search", part="snippet", forMine="true", type="video", order="date", maxResults=50)]
     return [(i["snippet"]["resourceId"]["videoId"], i["snippet"].get("title"), i["snippet"].get("publishedAt")) for i in got]
@@ -388,7 +391,7 @@ def channel_print(old=False):
         return None if v == "mute" else hashlib.sha256(str(v).encode()).hexdigest()[:16]
     try:
         r = requests.get(YT + "channels?part=id&mine=true", headers={"Authorization": "Bearer " + google_access()} if old else gheaders(), timeout=30)
-        _REFUSED[0] = r.status_code == 401
+        if not old: _REFUSED[0] = r.status_code == 401
         if r.status_code != 200: return None
         it = r.json().get("items") or []
     except Exception as e:
@@ -971,9 +974,14 @@ def yt_dress(vid, body):
     if FAKE:
         if "dress" in (_fault("youtube", "refuse") or ()): raise RuntimeError(f"YouTube did not take the words of {vid}")
         return _fake_put("youtube", vid, sent=body)
-    parts = "snippet,status" + (",paidProductPlacementDetails" if body.get("paidProductPlacementDetails") else ""); _yt_count("main", "update")
-    r = requests.put(YT + f"videos?part={parts}", headers=gheaders(), json={"id": vid, **body}, timeout=30); _yt_seen(r)
+    def put(): _yt_count("main", "update"); return _yt_seen(requests.put(YT + f"videos?part={yt_parts(body)}", headers=gheaders(), json={"id": vid, **body}, timeout=30))
+    r = put(); label = paid = None
+    for _ in range(2):      # as at the upload: a field YouTube does not take holds no film, it is set right after
+        if r.status_code == 400 and "containsSyntheticMedia" in r.text and "containsSyntheticMedia" in body["status"]: label = body["status"].pop("containsSyntheticMedia"); r = put()
+        elif r.status_code == 400 and "paidProductPlacement" in r.text and "paidProductPlacementDetails" in body: paid = body.pop("paidProductPlacementDetails"); r = put()
     if r.status_code >= 400: raise RuntimeError(f"YouTube did not take the words of {vid} ({r.status_code}: {r.text[:160]})")
+    if label is not None: yt_set_label(vid, label)
+    if paid and not yt_set_paid(vid): _paid_unset(vid)
 
 @_hands_off(None)
 def yt_comment(vid, text):

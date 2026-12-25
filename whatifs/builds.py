@@ -1,7 +1,7 @@
 """Owner builds and repairs through Claude Code in GitHub Actions (claude-build workflow) and the Merge / Reject / auto-merge rules. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import os, json, re
-from whatifs.core import S, log, env, iso, store, scrub, FAKE, set_setting, now_utc
+from whatifs.core import S, log, env, iso, store, scrub, FAKE, set_setting, now_utc, count_in
 from whatifs import machine_time as MT          # PR10 R5 (M3): outside the room check's try (machine_time imports builds only inside each_tick: no circle)
 
 API = "https://api.github.com"
@@ -40,7 +40,7 @@ def _starts(workflow, n):
     """Cell STARTS_UNANSWERED: how many starts of this job in a row got no answer (n = None: one more; 0: it was answered)."""
     try: d = json.loads(S("STARTS_UNANSWERED") or "{}")
     except ValueError: d = {}
-    was = int(d.get(workflow) or 0); d[workflow] = was + 1 if n is None else n
+    d = d if isinstance(d, dict) else {}; was = count_in(d.get(workflow)); d[workflow] = was + 1 if n is None else n
     if d[workflow] != was: set_setting("STARTS_UNANSWERED", json.dumps({k: v for k, v in d.items() if v}))
     return d[workflow]
 
@@ -95,7 +95,7 @@ MONTH_REPAIRS = 2            # ... at most so many a month
 
 def _month_repairs():
     """How many repairs of this month were paid from the month's own room (cell REPAIRS_FROM_MONTH: "2027-01|1")."""
-    m, _, n = str(S("REPAIRS_FROM_MONTH") or "").partition("|"); return int(n) if m == now_utc().strftime("%Y-%m") else 0
+    m, _, n = str(S("REPAIRS_FROM_MONTH") or "").partition("|"); return count_in(n) if m == now_utc().strftime("%Y-%m") else 0
 
 def _month_room(inputs):
     """24 Dec 2026: what a repair of a fault that stops the films may take when the small build money does not hold it: what the month still has for films, with the maintenance part - all of it inside the cap
