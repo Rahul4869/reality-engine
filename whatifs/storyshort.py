@@ -2,7 +2,7 @@
 # Cell STORY_ON. FALSE: nothing here is asked and every older Short is made exactly as before. TRUE: every new Short is a story. A story is a KIND of form D (its
 # script carries the key "story"), so the money doors, the assembly, the film judge's proof and the publishing of form D are used as they stand.
 from __future__ import annotations
-import hashlib, json, os, re, time, zlib
+import hashlib, json, os, re, threading, time, zlib
 
 from whatifs.core import hushed, iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
@@ -112,7 +112,20 @@ def book():
 # ------------------------------------------------------------------ reading what the writer handed in
 class Unread(ValueError): pass
 
-def _t(v, most=600): return " ".join(str(v if v is not None else "").split())[:most]
+_OVER = threading.local()
+def whole(do):
+    """(what do() gives, [every text it read that was longer than is kept: {"most", "long", "says" = how it begins, "lost" = how the part that fell off begins}]). NO WORD IS CUT IN SILENCE (25 Dec 2026): what a picture was about stood in letters 801 to 813."""
+    was, mine = getattr(_OVER, "list", None), []; _OVER.list = mine
+    try: got = do()
+    finally:
+        _OVER.list = was
+        if was is not None: was += mine
+    return got, [x for i, x in enumerate(mine) if x not in mine[:i]][:12]
+
+def _t(v, most=600):
+    x = " ".join(str(v if v is not None else "").split()); over = getattr(_OVER, "list", None)
+    if len(x) > most and over is not None: over.append({"most": most, "long": len(x), "says": x[:60], "lost": x[most:most + 120]})
+    return x[:most]
 
 def _f(v, lo, hi, name, digits=2):
     try: x = float(v)
@@ -150,6 +163,10 @@ def _dict(v, name):
 def _id(v, name): return re.sub(r"[^A-Z0-9_]", "", _need(v, name, 40).upper().replace(" ", "_")) or "X"
 
 def read(raw):
+    """_read, and in "cut" what of it was too long to be kept, for as long as nobody has written it shorter."""
+    st, cut = whole(lambda: _read(raw)); return dict(st, cut=cut) if cut else st
+
+def _read(raw):
     """The writer's JSON as the road uses it: every field there, every name one of its list, every number a number, nothing else. Raises Unread with the
     first thing that is wrong. What a story should be better at is not asked here (faults)."""
     raw = _dict(raw, "the answer"); raw = raw["story"] if isinstance(raw.get("story"), dict) else raw
@@ -162,7 +179,7 @@ def read(raw):
     st["mood"]["back_beat"] = _i(m.get("back_beat") or 0, 0, n, "mood.back_beat")
     if not st["mood"]["second"] or not st["mood"]["turn_beat"]: st["mood"].update(second="", turn_beat=0, back_beat=0)
     p = _dict(raw.get("plant") or {}, "plant"); st["plant"] = {"what": _t(p.get("what"), 200), "first": _t(p.get("first"), 300), "pays": _i(p.get("pays") or n, 1, n, "plant.pays")}      # empty = this story plants nothing
-    st["core"] = {k: _t(raw["core"][k], 200) for k in CORE if _t(raw["core"].get(k))} if isinstance(raw.get("core"), dict) else {}      # never a reason to refuse a story
+    st["core"] = {k: _t(raw["core"][k], 200) for k in CORE if _t(raw["core"].get(k), 200)} if isinstance(raw.get("core"), dict) else {}      # never a reason to refuse a story
     q = _dict(raw.get("one_question"), "one_question"); st["one_question"] = {"question": _need(q.get("question"), "one_question.question", 200), "asked": _i(q.get("asked"), 1, n, "one_question.asked"), "answered": _i(q.get("answered"), 1, n, "one_question.answered")}
     st["figures"] = []
     for f in _list(raw.get("figures"), "figures", 1, 8):
@@ -237,7 +254,7 @@ def read(raw):
                                       "music": _pick(s.get("music"), MUSIC, f"{at}: music", "bed"), "silence": _i(s.get("silence") or 0, 0, len(got), f"{at}: silence"), "hits": hits},
                             "question": _t(b.get("question"), 200), "because": _t(b.get("because"), 240), "carry": {"kind": _pick(c.get("kind"), CARRIES + ("",), f"{at}: carry", ""), "what": _t(c.get("what"), 120)}})
     st["openings"] = [{"say": _t(x.get("say"), 300), "screen": _t(x.get("screen"), 60) if _words(x.get("screen")) <= SCREEN_WORDS else "", "picture": _t(x.get("picture"), 800)}      # never a reason to refuse a story: without them its own beat 1 stands
-                      for x in (raw.get("openings") if isinstance(raw.get("openings"), list) else []) if isinstance(x, dict) and _t(x.get("say")) and _t(x.get("picture"))][:OPENINGS]
+                      for x in (raw.get("openings") if isinstance(raw.get("openings"), list) else []) if isinstance(x, dict) and str(x.get("say") or "").strip() and str(x.get("picture") or "").strip()][:OPENINGS]
     w = [" ".join(re.findall(r"[a-z0-9']+", x.lower())) for x in (raw.get("topic_words") if isinstance(raw.get("topic_words"), list) else []) if isinstance(x, str)]; w = [x for x in w if x]
     st["topic_words"] = w if TOPIC_WORDS[0] <= len(w) <= TOPIC_WORDS[1] else []
     st["send_to"] = _t(raw.get("send_to"), 160) if isinstance(raw.get("send_to"), str) else ""
@@ -481,6 +498,7 @@ def faults(st, past=()):
     if sec > LEN_S[1]: add("length" if sec > HOLD_S[1] else "long", f"the story runs {sec:g} s; {LEN_S[1]:g} is the most: cut words where nothing changes")
     elif sec < LEN_S[0]: add("length" if sec < HOLD_S[0] else "short", f"the story runs {sec:g} s; {LEN_S[0]:g} is the least: is a wish or a trouble missing?")
     if not BEATS[0] <= n <= BEATS[1]: add("beats", f"{n} beats; {BEATS[0]} to 10 is right")
+    for x in st.get("cut") or []: add("cut", f"the text that begins '{x['says']}' has {x['long']} letters and only {x['most']} are kept: its end fell off ('{x['lost'][:60]}'). Say it shorter")
     if beats[0]["shots"][0]["seconds"] < FIRST_S: add("first_shot", f"the first shot lasts {beats[0]['shots'][0]['seconds']:g} s: nobody can read it")
     for k, b in enumerate(beats, 1):
         s, w = beat_s(b) - mute_s(b), beat_words(b)
@@ -1159,7 +1177,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
     if not notes and all(c == "sound" for c, _say in found): return ends(st, found)      # a sound nobody has is left out of the film: no rewrite is paid for it
     def mended(st, say, how):
         """One more version of st with what `say` names mended: (story, its faults), or (None, [why it could not be read])."""
-        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "dream", "by")}, separators=(",", ":"))
+        before = "YOUR DRAFT:\n" + json.dumps({k: v for k, v in st.items() if k not in ("id", "openings", "opened", "screen", "followed", "retold", "dream", "by", "cut")}, separators=(",", ":"))
         two, found2 = _draft(prompt + "\n\n" + before + "\n\n" + how + " Mend exactly this:\n" + "\n".join(f"- {x}" for _c, x in say) + ("\nBeat 1's first line and its first picture were chosen by a reader out of five: keep both word for word and let the rest of beat 1 follow from them."
                                 + (" Only its line and its words on the screen may change so far that they name the topic." if [n for n in unnamed(st) if n != "the title"] and st["topic_words"] else "")
                                 + " In the field openings hand in this ONE alone, as it stands then: " + json.dumps(st["openings"][k - 1]) if k else "")

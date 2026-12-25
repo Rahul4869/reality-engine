@@ -22,7 +22,7 @@ def money(setting, monkeypatch):
     return room
 
 def longs(n, mk="2027-01", status="POSTED", first=0):
-    core.store().append("Specials", [{"id": f"SF{i}", "kind": "setfilm", "ts": f"{mk}-02T10:00:00Z", "status": status, "yt_id": f"ytSF{i}"} for i in range(first, first + n)])
+    core.store().append("Specials", [{"id": f"SF{i}", "kind": "setfilm", "format": "comic", "ts": f"{mk}-02T10:00:00Z", "status": status, "yt_id": f"ytSF{i}"} for i in range(first, first + n)])
 
 
 # ------------------------------------------------------------------ a: the road off - the money as before
