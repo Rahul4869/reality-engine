@@ -1,5 +1,5 @@
-"""THE STORY ROAD, a film that stands still is mended before it is refused: who stands in a picture is cut out of it, breathes and starts at a sound; then a push; then one small thing in the air. See docs/CURRENT/SYSTEM.md."""
-# WHY (25 Dec 2026, the help desk's ruling 1): a limit first MENDS, then refuses. Each step is measured on the shots before they are joined, with storycam's and filmjudge's own measures; the finished film is judged as before (storyrun.seen).
+"""THE STORY ROAD, life in a picture that stands: who stands in it is cut out of it, breathes and starts at a sound, in every film; a film that still stands too long gets a push, then one small thing in the air, before it is refused. See docs/CURRENT/SYSTEM.md."""
+# WHY (25 Dec 2026, the help desk's rulings): people live in every standing shot, and a limit first MENDS, then refuses. Each step is measured on the shots before they are joined, with storycam's and filmjudge's own measures; the finished film is judged as before (storyrun.seen).
 # WHAT WAS SEEN that day on ten pictures of ours: a breath alone, however deep, is no movement for the eye nor for the measure; leaves' shadows lie on faces like dirt; what helps is the figure itself, loose from its ground.
 # Nothing is bought: the cutter is our own (storymask), its cut is asked for its faults, and a picture without a clean cut keeps its ground and its figure together.
 from __future__ import annotations
@@ -149,19 +149,19 @@ def before(clip, wd, name):
         whole, T = _picture(clip, ways); pic = os.path.join(wd, f"{name}.png"); cv2.imwrite(pic, whole); _DONE[key] = {"who": MASK.whole(cv2.imread(MASK.masked(pic, os.path.join(wd, f"{name}_mask.png")), 0).astype(np.float32) / 255), "way": smooth, "in": T}
     return _DONE[key]
 
-def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air=""):
+def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="", hold=None):
     """The clip once more, as long as it was, with all of it in ONE writing, for each costs it a little of its light: who stands in it (`life`) breathes, sways a little on its foot and starts at the seconds `starts` of the shot; over it the camera
-    (storycam's keys and blows) and the air of the scene (storyfx). Dust lies behind them, snow and rain before them. life = what loosened() gives, or before() when nobody is loose."""
+    (storycam's keys and blows) and the air of the scene (storyfx). Dust lies behind them, snow and rain before them. life = what loosened() gives, or before() when nobody is loose. hold = the second of the shot from which they hold their breath: the silence before a punch."""
     import cv2, numpy as np
     from whatifs import storycam as CAM, storyfx as FX, storylayer as LAY
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; W, H = (int(cap.get(q)) for q in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT)); S = np.diag([W / CAM.SEE[0], H / CAM.SEE[1], 1.0]); part = out[:-4] + "_part.mp4"; p = LAY.pipe(part, fps); i = 0
     try:
         while (r := cap.read())[0]:
-            f, t = r[1], i / fps * slow
-            back = (lambda q: FX.frame(q, air, t, secs)) if air == "dust" and life else None
+            f, t = r[1], i / fps * slow; now = t if hold is None else min(t, hold)
+            back = (lambda q: FX.frame(q, air, now, secs)) if air == "dust" and life else None
             if life:
                 way = life["way"]; j = min(len(way) - 1.0, i / fps * CAM.STEP); a = int(j); m = way[a] * (1 - j + a) + way[min(a + 1, len(way) - 1)] * (j - a); see = S @ m @ np.linalg.inv(S) @ np.linalg.inv(life["in"])
-                if "who" not in life: f = drawn(life["place"], life["figures"], see, t, secs, starts, (W, H), life["held"], back)
+                if "who" not in life: f = drawn(life["place"], life["figures"], see, now, secs, starts, (W, H), life["held"], back)
                 elif back: who = cv2.warpAffine(life["who"], see[:2], (W, H), borderMode=cv2.BORDER_REPLICATE)[:, :, None]; f = np.uint8(f * who + back(f) * (1 - who) + 0.5)
             if len(keys) > 1 or jolts or (W, H) != (LAY.W, LAY.H): f = LAY.frame(CAM.seen(keys or [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}], jolts, t), f, 0.0)
             p.stdin.write((FX.frame(f, air, t, secs) if air and not back else f).tobytes()); i += 1
@@ -188,9 +188,10 @@ def _halted(rows, hits):
         elif w == SS.GO and at is not None: out |= {k for k, s in enumerate(rows, 1) if s["start"] < t and s["end"] > at}; at = None
     return out
 
-def mended(st, pl, bare, shown, hits, units, wd, ep=None):
-    """The film's shots, `shown` as they are when the film moves enough; else with life in those that stand, one step after the other and measured after each: (1) who stands is loose from the ground, breathes and starts at a sound, (2) a push where no camera goes yet, the
-    longest shot first, (3) the air of the scene, the longest first. Over storyrun's two limits only, and never a reason to stop a film: what is still over after it is refused by storyrun.seen."""
+def mended(st, pl, bare, shown, hits, units, wd, ep=None, silences=()):
+    """The film's shots, with life in those that stand: (1) in EVERY film (the help desk, 25 Dec 2026) who stands is loose from the ground, breathes and starts at a sound; only when the film is still over one of storyrun's two limits (2) a push where no
+    camera goes yet, the longest shot first, (3) the air of the scene, the longest first, measured after each. A shot held on purpose and a stopped world stay as they are, and in a silence (`silences`: before a punch) they hold their breath. Never a reason
+    to stop a film: what is still over after it is refused by storyrun.seen."""
     from whatifs import filmjudge as FJ, storycam as CAM, storypics as PICS, storyrun as RUN, storyshort as ST
     xs, rows, out, known, did = ST.shots(st), pl["shots"], list(shown), {}, {}; secs = [float(s["end"]) - float(s["start"]) for s in rows]; count = [k for k, x in enumerate(xs, 1) if not CAM._on_purpose(x)]
     def look(k):
@@ -201,11 +202,11 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None):
     over = lambda v: v[0] > RUN.STILL_MOST or v[1] > RUN.STANDS_MOST
     try:
         was = now = film()
-        if not over(was): return out
         slow = [float(s.get("slow") or 1.0) for s in rows]; life, stopped = {}, _halted(rows, hits); stand = sorted((k for k in count if look(k)[1] >= 50.0 and k not in stopped and not xs[k - 1].get("stage")), key=lambda k: -secs[k - 1]); starts = {k: _starts(xs[k - 1], rows[k - 1], hits, units) for k in stand}
+        hold = {k: min([max(0.0, round(a - float(rows[k - 1]["start"]), 3)) for a, b in silences if a < float(rows[k - 1]["end"]) - 1e-6 and b > float(rows[k - 1]["start"]) + 1e-6] or [None]) for k in stand}; starts = {k: [t for t in v if hold[k] is None or t < hold[k]] for k, v in starts.items()}; lost = 0
         def again(k, what, air=""):
             who = life.get(k)
-            cam = rows[k - 1].get("cam") or {}; how = (slow[k - 1], round(secs[k - 1], 3), starts[k], cam.get("keys") or [], cam.get("jolts") or [], air)
+            cam = rows[k - 1].get("cam") or {}; how = (slow[k - 1], round(secs[k - 1], 3), starts[k], cam.get("keys") or [], cam.get("jolts") or [], air, hold[k])
             try:
                 if air == "dust" and not who: who = before(bare[k - 1], wd, f"life{k}")
                 path = os.path.join(wd, f"life{k}_{hashlib.sha256(repr((PICS._print(bare[k - 1]), bool(who), how)).encode()).hexdigest()[:10]}.mp4")      # a film is put together more than once: the same shot is not written again
@@ -214,15 +215,16 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None):
         near = lambda k: 0 < k <= len(rows) and any(q.get("how") == "over" for q in (rows[k - 1].get("cam") or {}).get("keys") or [])      # the camera went to it quickly: never three such shots in a row
         for k in stand:
             if (look(k)[1] if out[k - 1] == bare[k - 1] else CAM.stands(bare[k - 1])) < 99.0 or any(xs[k - 1].get(q) for q in ("effect", "lifted", "layers")): continue      # more than one picture: something moves in it, falls into it or changes its light
+            if lost > 1: break      # the cutter itself cannot work here: it is not asked shot after shot
             try: life[k] = loosened(bare[k - 1], wd, f"life{k}")
-            except Exception as e: log(f"Short {ep}: nobody in shot {k} could be loosened from the ground ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
+            except Exception as e: lost += not isinstance(e, ValueError); log(f"Short {ep}: nobody in shot {k} could be loosened from the ground ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
             if life.get(k): again(k, "breath")
         now = film()
         for k in stand:
             if not over(now): break
             if k == 1 or near(k) or near(k - 1) and near(k - 2) or near(k + 1) and near(k + 2) or near(k - 1) and near(k + 1) or CAM.travels(bare[k - 1]) > CAM.TRAVEL: continue
             t = next((q for q in starts[k] if 0.3 <= q <= secs[k - 1] - 0.6), round(0.4 * secs[k - 1], 3) if now[0] > RUN.STILL_MOST else 0.0)      # without a cause only where the picture would else stand dead
-            if not t: continue
+            if not t or hold[k] is not None and t >= hold[k]: continue
             keys, _j = CAM.way([(t, "deed")], [], lambda a, b: CAM._faces(bare[k - 1], a / slow[k - 1], b / slow[k - 1]), secs[k - 1], None, len(xs[k - 1]["figures"]), False, lambda t: CAM._crowns(bare[k - 1], t / slow[k - 1], wd))
             if len(keys) < 2: continue
             rows[k - 1]["cam"] = {"jolts": [], **(rows[k - 1].get("cam") or {}), "keys": keys}; again(k, "a push"); now = film()
@@ -231,6 +233,7 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None):
             if xs[k - 1].get("effect"): continue
             what = next((w for rx, w in AIR if re.search(rx, xs[k - 1]["start"], re.I)), "dust"); again(k, what, what); now = film()
         for k, w in did.items(): rows[k - 1]["life"] = w
-        log(f"Short {ep}: it stood still in {was[0]:g} per cent, and nothing moved by itself in {was[1]:g}: mended to {now[0]:g} and {now[1]:g} by " + ("; ".join(f"{' and '.join(w)} in shot {k}" for k, w in sorted(did.items())) or "nothing that could be done"), "WARN" if over(now) else "INFO", ep)
+        what = "; ".join(f"{' and '.join(w)} in shot {k}" for k, w in sorted(did.items())) or "nothing that could be done"
+        if over(was) or did: log(f"Short {ep}: it stood still in {was[0]:g} per cent, and nothing moved by itself in {was[1]:g}; now {now[0]:g} and {now[1]:g}, by {what}", "WARN" if over(now) else "INFO", ep)
     except Exception as e: log(f"Short {ep}: NOT MENDED: a film that may stand still too long stays as it was ({type(e).__name__}: {scrub(e)[:140]})", "WARN", ep); return list(shown)
     return out

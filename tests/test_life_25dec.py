@@ -80,16 +80,26 @@ def desk(monkeypatch, tmp_path):
     """A film whose shots stand by `v`: shot -> (nothing moves, nothing moves by itself), and what each step makes of it. Everything that costs time is a stand-in."""
     st = copy.deepcopy(first()); xs = ST.shots(st)
     for x in xs: x.update(move="", figures=["YOU"], seconds=3.0, act="", end="", take="picture", start="A room."); x.pop("layers", None); x.pop("effect", None); x.pop("stage", None)
-    pl = _plan(st); n = len(xs); v = {str(k): (0.0, 100.0) for k in range(1, n + 1)}; steps = {"breath": 25.0, "push": 0.0, "air": 60.0}; did = []; had = {}
-    def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air=""):
-        now = {"breath": "place" in (life or {}), "push": len(keys) > 1, "air": air}; new = [h for h, w in now.items() if w and not had.get(clip, {}).get(h)]; had[clip] = now; did.extend((h, int(clip), air) for h in new); a, b = v[clip]
+    pl = _plan(st); n = len(xs); v = {str(k): (0.0, 100.0) for k in range(1, n + 1)}; steps = {"breath": 25.0, "push": 0.0, "air": 60.0}; did = []; had = {}; held = {}; pl["was held"] = held
+    def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air="", hold=None):
+        held[int(clip)] = (hold, list(starts)); now = {"breath": "place" in (life or {}), "push": len(keys) > 1, "air": air}; new = [h for h, w in now.items() if w and not had.get(clip, {}).get(h)]; had[clip] = now; did.extend((h, int(clip), air) for h in new); a, b = v[clip]
         v[out] = (0.0 if now["push"] else a, max(0.0, b - sum(steps[h] for h, w in now.items() if w))); return out
     monkeypatch.setattr(FJ, "still_time", lambda p, o=(): v[p][0]); monkeypatch.setattr(CAM, "stands", lambda p, o=(): v[p][1]); monkeypatch.setattr(CAM, "travels", lambda c: 0.0); monkeypatch.setattr(CAM, "_faces", lambda *a: [])
     monkeypatch.setattr(SP, "_print", str); monkeypatch.setattr(LIFE, "loosened", lambda clip, wd, name: {"place": 1}); monkeypatch.setattr(LIFE, "before", lambda clip, wd, name: {"who": 1}); monkeypatch.setattr(LIFE, "made", made); monkeypatch.setattr(CAM, "way", lambda why, *a: ([{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}, {"t": why[0][0], "at": [0.5, 0.5], "zoom": 1.1, "how": "over"}], []))
-    clips = [str(k) for k in range(1, n + 1)]; return st, pl, clips, v, steps, did, lambda hits=(), units=(): LIFE.mended(st, pl, clips, list(clips), list(hits), list(units), str(tmp_path), "S1")
+    clips = [str(k) for k in range(1, n + 1)]; return st, pl, clips, v, steps, did, lambda hits=(), units=(), silences=(): LIFE.mended(st, pl, clips, list(clips), list(hits), list(units), str(tmp_path), "S1", list(silences))
 
-def test_a_film_that_moves_enough_is_not_touched(desk):
-    _st, _pl, clips, v, _s, did, run = desk; v.update({k: (25.0, 60.0) for k in clips}); assert run() == clips and did == []; v.update({k: (0.0, 100.0 if int(k) % 2 else 0.0) for k in clips}); assert run() == clips and did == []      # half of it stands: the limit is not passed
+def test_people_live_in_every_standing_shot_of_a_film_under_the_limits_too_and_nothing_more_is_done(desk):
+    st, pl, clips, v, _s, did, run = desk; v.update({k: (0.0, 100.0 if int(k) % 2 else 0.0) for k in clips}); ST.shots(st)[2]["take"] = "held"; out = run(); odd = [k for k in range(1, len(clips) + 1) if k % 2]      # half of it stands: neither limit is passed
+    assert did == [("breath", k, "") for k in odd if k != 3] and [k for k, (a, b) in enumerate(zip(out, clips), 1) if a != b] == [k for k in odd if k != 3] and "life" not in pl["shots"][2]      # the shot that is held on purpose stays held, a shot that moves is not touched
+
+def test_in_the_silence_before_a_punch_they_hold_their_breath(desk, tmp_path, monkeypatch):
+    _st, pl, clips, _v, _s, _did, run = desk; s = pl["shots"][3]; e = s["end"]; run(hits=[(s["start"] + 1.0, "splash"), (e - 0.3, "splash")], silences=[(e - 0.5, e)]); held = pl["was held"]; assert held[4] == (pytest.approx(e - 0.5 - s["start"], abs=0.002), [1.0]) and all(h is None for k, (h, _t) in held.items() if k != 4)
+    monkeypatch.undo(); monkeypatch.setattr(LAY, "W", W); monkeypatch.setattr(LAY, "H", H); LIFE._DONE.clear(); im, m = drawn(); import cv2
+    monkeypatch.setattr(MASK, "masked", lambda pic, out: (cv2.imwrite(out, m), out)[1]); clip = write(tmp_path / "s.mp4", [im] * (2 * FPS)); life = LIFE.loosened(clip, str(tmp_path), "s"); go = lambda name, hold: frames(LIFE.made(clip, str(tmp_path / name), 1.0, 2.0, life, [0.7], hold=hold)); d = lambda f, a, b: np.abs(f[a].astype(int) - f[b]).mean()
+    n = FPS; free, still_ = go("a.mp4", None), go("b.mp4", 1.0); assert d(still_, 0, n) > 1.0 and d(still_, n + 2, 2 * n - 1) < 0.4 < d(free, n + 2, 2 * n - 1)      # he moves up to the silence, and in it nothing does
+
+def test_a_cutter_that_cannot_work_is_not_asked_shot_after_shot(desk, monkeypatch):
+    n = []; monkeypatch.setattr(LIFE, "loosened", lambda clip, *a: n.append(clip) or 1 / 0); desk[-1](); assert len(n) == 2
 
 def test_breath_comes_first_in_every_standing_shot_and_nothing_more_when_that_is_enough(desk):
     st, pl, clips, v, steps, did, run = desk; steps["breath"] = 45.0; out = run(); assert [h for h, _k, _a in did] == ["breath"] * len(clips) and [k for _h, k, _a in did] == list(range(1, len(clips) + 1)) and not set(out) & set(clips) and pl["shots"][0]["life"] == ["breath"]
@@ -126,4 +136,4 @@ def test_nothing_of_it_ever_stops_a_film(desk, monkeypatch):
 
 def test_the_film_is_put_together_from_the_mended_shots_and_the_writer_is_not_offered_the_dust(monkeypatch):
     import inspect
-    assert "LIFE.mended(st, pl, got[\"clips\"], CAM.over(" in inspect.getsource(STR.film) and "dust" in FX.DRAW and "dust" not in FX.EFFECTS and "dust" not in str(ST.form()).split('"effect"')[1][:400]
+    assert "LIFE.mended(st, pl, got[\"clips\"], CAM.over(" in inspect.getsource(STR.film) and 'units, wd, ep, t["score"].get("silences") or [])' in inspect.getsource(STR.film) and "dust" in FX.DRAW and "dust" not in FX.EFFECTS and "dust" not in str(ST.form()).split('"effect"')[1][:400]
