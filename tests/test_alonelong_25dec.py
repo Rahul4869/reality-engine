@@ -1,7 +1,7 @@
 """ONE LONG FILM WITHOUT SHORTS (help desk 4, 25 Dec 2026): a paper file of the desk's, named once in the cell LONG_ALONE with the most rupees it may cost, made by the long film's own maker over as many jobs as it needs, put on YouTube PRIVATE; the sets stay off."""
 import datetime as dt, json
 import pytest
-from whatifs import builds as BLD, core, governor as G, manage as MG, publicdoor as DOOR, publish as PUB, setfilm as SF, setplan as SPL, shorts2 as SH, storypics as PICS
+from whatifs import builds as BLD, core, governor as G, manage as MG, publicdoor as DOOR, publish as PUB, setfilm as SF, setplan as SPL, shorts2 as SH, storypics as PICS, storysound as SS
 from tools.paper_rows import paper_rows
 from tests.test_set_film import NOW, made, small      # noqa: F401 - fixture
 from tests.test_story_run import road      # noqa: F401 - fixture
@@ -80,6 +80,15 @@ def test_nothing_while_he_paused(one): one("PAUSED", "TRUE"); assert SF.run(NOW)
 
 def test_a_paper_with_a_fault_is_not_made(one, leaf, tmp_path):
     p = leaf; p["film"]["title"] = "What if [NAME]?"; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(p), encoding="utf-8"); assert SF.due(NOW) == ""
+
+def test_a_sound_that_is_not_there_holds_the_film_before_anything_is_bought(one, leaf, tmp_path, capsys):
+    """In a Short a sound without a recording is left out; this film's story hangs on its tune, so it waits."""
+    leaf["film"]["parts"][0]["beats"][0]["sound"]["hits"].append({"what": "tune_of_nobody", "shot": 1, "at": 0.2}); (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
+    assert SF.due(NOW) == "" and "tune_of_nobody" in capsys.readouterr().out and not core.store().rows("Cost_Log")
+
+def test_the_photos_own_sounds_are_there_and_no_other_story_is_offered_them():
+    own = {n for n, x in SS.library().items() if x.get("film")}; assert own == {"tune_iron_five", "tune_iron_two", "tune_whistle_five", "tune_whistle_two", "triangle_two", "iron_breaks"}
+    assert all(SS._rec(n) is not None for n in own) and not own & set(SS.placed())
 
 def test_the_sets_never_take_it_for_theirs(one, monkeypatch):
     monkeypatch.setattr(SH, "time_left_min", lambda: 10); assert SF.run(NOW)["waits"]; one("SET_ON", "TRUE"); assert SPL.current() is None and SF.due(NOW) == "alone"

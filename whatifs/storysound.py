@@ -46,8 +46,8 @@ def library():
     with open(os.path.join(RECORDED, "list.json"), encoding="utf-8") as f: return {x["name"]: x for x in json.load(f)["sounds"]}
 
 def placed():
-    """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own."""
-    return sorted(n for n, x in library().items() if not x.get("place") and not x.get("of") and n not in BODY) + [STOP, GO]
+    """The names a script may place on a frame: what we have a recording of, and the two marks. One more recording of a sound ("of") is no name of its own; one made for a single film ("film") is offered to no other."""
+    return sorted(n for n, x in library().items() if not x.get("place") and not x.get("of") and not x.get("film") and n not in BODY) + [STOP, GO]
 
 def recording(what, sid):
     """Which recording this story hears for that name: a breath or a laugh of which we have several is another one in the next film, and one and the same in one film."""
