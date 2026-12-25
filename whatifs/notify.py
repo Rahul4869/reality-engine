@@ -343,16 +343,20 @@ def waiting(now=None):
     low = [r for r in low if not (end and r["dedupe_key"] == "bal:claude")]; said = {r["dedupe_key"] for r in low}
     return joined([r for r in rows if not (r.get("kind") == "recharge" and D.recharge_key(r) in said)] + low, now)
 
-def first_card(now=None):
+def said_once(r, now=None):
+    """A card about a key with no end date heads one morning and then only the weekly message (Duet job 64: it stood first six days running); it stays on his page until it lapses."""
+    now = now or now_utc(); t = lambda x: parse_iso(x.get("created")); return all(x.get("kind") == "token_undated" and t(x) and now - t(x) > dt.timedelta(days=1) for x in r.get("rows") or [r])
+
+def first_card(now=None, weekly=False):
     """24 Dec 2026: the name of the card he should read first while one waits for HIM, "" = none does: an alarm that needs his hand, then "Needs you" in its own order. What every brief's subject and the dashboard's first line go by."""
     from whatifs import plain as PL
-    rows = {r.get("id"): r for r in [r for r in open_rows() if klass(r.get("kind")) == ALARM and reason(r) != STOPPED and not stale(r) and not hushed(r)] + [x for r in waiting(now) for x in r.get("rows") or [r]]}
+    rows = {r.get("id"): r for r in [r for r in open_rows() if klass(r.get("kind")) == ALARM and reason(r) != STOPPED and not stale(r) and not hushed(r)] + [x for r in waiting(now) for x in r.get("rows") or [r] if weekly or not said_once(x, now)]}
     said = [(klass(r.get("kind")) != ALARM, (w := PL.words(r))["rank"], str(r.get("expires_at") or "9999"), w["title"]) for r in rows.values()]
     return min(said)[3] if said else ""
 
 def mail_subject(what, now=None):
     """The subject of a mail that tells him of everything (the morning's, the week's, the digest): never "No action needed" while a card waits for him - it names that card first."""
-    try: first = first_card(now)
+    try: first = first_card(now, weekly=str(what).startswith("weekly"))
     except Exception as e: first = ""; log(f"the first card was not read for the {what}: {scrub(e)[:120]}", "WARN")
     return f"{NEEDS_YOU}{subject(first, 60)} - {what}" if first else f"Reality Engine{':' if 'digest' in what else ''} {what}"
 

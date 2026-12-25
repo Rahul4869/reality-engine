@@ -945,7 +945,8 @@ def trend_scout():
                     for x in v.get("items", []):
                         found.append({"title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount"),
                                       "len": x["contentDetails"]["duration"]})
-            ch = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
+            from whatifs import storyshort as STY      # while every Short is a story the science chart teaches nothing: not read, not paid for (25 Dec 2026); the policy watch below stays
+            ch = {} if STY.on() else requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics", "chart": "mostPopular",
                               "regionCode": "US", "videoCategoryId": "28", "maxResults": 15}, timeout=30).json()
             for x in ch.get("items", []): chart.append({"chart": "US science top", "title": x["snippet"]["title"], "channel": x["snippet"]["channelTitle"], "views": x["statistics"].get("viewCount")})
             outl = _outliers()

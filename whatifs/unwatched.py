@@ -116,11 +116,19 @@ def shelf_rises(now=None):
         if n == most: set_setting("STORY_AHEAD_N", was)
         set_setting("STORY_AHEAD_WAS", "")
 
+def month_films():
+    """How many films a whole month's money pays, one a day at most: what the month has for production, less its reserve and the long films of sets, by the price of one story. (25 Dec 2026: the cell SHORTS_PER_MONTH said 12 where the money carried
+    18, and the card asked for too little.) On the old road the cell counts."""
+    from whatifs import costguard as CG, governor as G, storyrun as STR, storyshort as STY
+    if not STY.on(): return max(1, S("SHORTS_PER_MONTH", int))
+    long = min(S("SET_FILMS_MONTH", int), G.max_long_videos()) * S("SET_COST_MAX_INR", float) if S("SET_ON", bool) else 0.0
+    return max(1, min(31, int((G.month_room_inr() - S("MONTH_RESERVE_INR", float) - long) / max(1.0, CG.total(CG.lines("short", fmt=STR.FORM))))))
+
 def month_need_usd():
     """What a month asks of Claude: each planned film's own Claude lines of the one cost model, and one repair. In whole five dollars."""
     from whatifs import costguard as CG, models as MDL, storyrun as STR
     mine = lambda l: any(MDL.CHAINS.get(MDL.route(k[5:])[0], [("",)])[0][0] == "c" for k in l["calls"] if k.startswith("text:"))
-    inr = max(1, S("SHORTS_PER_MONTH", int)) * sum(l["inr"] for l in CG.lines("short", fmt=STR.FORM) if mine(l)) + CG.total(CG.lines("build"))
+    inr = month_films() * sum(l["inr"] for l in CG.lines("short", fmt=STR.FORM) if mine(l)) + CG.total(CG.lines("build"))
     return int(5 * -(-inr / (S("USD_INR", float) or 117.0) // 5))
 
 def claude_card(now=None):
@@ -134,7 +142,7 @@ def claude_card(now=None):
     if S("AUTO_RELOAD_ON", bool) or bought_usd() >= BOUGHT_USD: NT.close_key(f"recharge|{CLAUDE_KEY}|", "Claude credit is bought", prefix=True); return ""
     need = month_need_usd(); day = f"{end.day} {end:%B}"
     return NT.send("recharge", f"Recharge Claude: USD {need} (about Rs {need * (S('USD_INR', float) or 117.0):,.0f}) for a month. The free credit {'ends on' if left >= 0 else 'ended on'} {day}; then Claude, who writes your stories and repairs the pipeline, works only on "
-                   f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. {f'The next free credit starts on {later.day} {later:%B}. ' if later else ''}The sum is {S('SHORTS_PER_MONTH', int)} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
+                   f"credit you bought, and of that USD {max(0.0, bought_usd()):.0f} is left. {f'The next free credit starts on {later.day} {later:%B}. ' if later else ''}The sum is {month_films()} films and one repair, a part of the month's money and not on top. Page: {D.recharge_urls()['claude']} . Then on your dashboard, tab Money, tap I have recharged and "
                    "type only what you bought.", [("Seen", "SEEN")], tier="now", default="Google's model writes the stories until Claude can; nothing is repaired by itself" if S("STORY_STANDIN") else "the films whose story is written go on; then no film is started until Claude can write", expires_h=24 * 30, dedupe_key=f"recharge|{CLAUDE_KEY}|{end}")
 
 def claude_empty(now=None):
