@@ -21,7 +21,7 @@ def test_the_price_is_eight_pictures_and_seven_clips_and_no_cell_makes_it_more(s
 
 def test_the_sample_story_and_the_first_film_have_the_size():
     st = ST.read(raw()); assert len(ST.pictures(st)) <= 8 and len(ST.filmed(st)) <= 7 and not {"pictures", "clips", "take", "lifted"} & set(codes(st))
-    st = next(x for x in shipped() if x["id"] == "shoes"); assert (len(ST.pictures(st)), len(ST.filmed(st))) == (9, 8) and not {"take", "lifted"} & set(codes(st)) and not ST.broken(ST.faults(st))      # its new opening is one more of each: a price, and it holds nothing
+    st = next(x for x in shipped() if x["id"] == "shoes"); assert (len(ST.pictures(st)), len(ST.filmed(st))) == (11, 10) and not {"take", "lifted"} & set(codes(st)) and not ST.broken(ST.faults(st))      # two of its top views became faces: a price, and it holds nothing
 
 def test_more_new_pictures_than_planned_are_said_once_to_the_rewrite_with_their_price(asked):
     asked.say["story_writer"] = [big(), raw()]; st, _notes = ST.write("SHW"); assert [r for r, _s, _p in asked.log][:3] == ["story_writer", "jury", "story_writer"]      # no call of its own for it

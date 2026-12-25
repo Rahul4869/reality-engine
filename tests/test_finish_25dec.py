@@ -178,3 +178,17 @@ def test_a_figure_whose_clothes_a_shot_shows_is_added_to_it_before_a_picture_is_
     assert [x["figures"] for x in ST.shots(st)][1:] == before[1:] and ST.filmed(st) == must and len(told) == 1 and "shot 1" in told[0] and ST.marked(st) == []      # one sock alone (shot 2) is a detail; no clip more is bought; once
     from whatifs import storypics as PICS
     assert "COBALT-BLUE" in PICS.picture_words(st, 1) and "young woman" in PICS.picture_words(st, 1)
+
+# ------------------------------------------------------------------ the new opening of the shoes
+PAID_WORDS = {2: "c2ba44407c3b", 5: "fa0231ca5ca7", 6: "75777d98b7eb", 7: "a4ab660d25ba", 8: "7509c42b89d1", 12: "6c18f0699bd5", 14: "542aab528601", 15: "830659dced73"}      # of the first finished film's own orders, by shot: its picture's and its clip's
+def test_of_the_shoes_only_three_shots_are_bought_anew_and_every_other_paid_piece_still_fits(tmp_path, monkeypatch):
+    """paid() finds a picture or a clip by the words it was ordered with (_drawn_is): an archive with the pieces of the first film, and what is taken from it for the new paper."""
+    import hashlib
+    from whatifs import storypics as PICS, storysound as SS_
+    st = ST.read(json.loads(ST._file(os.path.join("first", "shoes.json")))); ST.marked(st); key = lambda k: hashlib.sha256((PICS._drawn_is(PICS.picture_words(st, k)) + "|" + PICS._drawn_is(PICS.clip_words(st, k))).encode()).hexdigest()[:12]
+    assert {k: key(k) for k in PAID_WORDS} == PAID_WORDS and set(ST.pictures(st)) - set(PAID_WORDS) == {1, 3, 4}
+    secs = [x["seconds"] for x in ST.shots(st)]; d = {"pictures": {}, "clips": {}}
+    for k in range(1, 18):
+        for what, n in (("pictures", f"p{k}.png"), ("clips", f"c{k}.mp4")): (tmp_path / n).write_bytes(b"x"); d[what][k] = [n, "", (PICS.picture_words if what == "pictures" else PICS.clip_words)(st, k) if k in PAID_WORDS else "the older words", *([secs[k - 1]] if what == "clips" else [])]
+    (tmp_path / PICS.BACK).write_text(json.dumps(d)); pics, clips = PICS.paid(st, secs, str(tmp_path)); assert set(pics) == set(PAID_WORDS) and set(clips) & set(ST.filmed(st)) == set(PAID_WORDS) - {8}
+    assert set(ST.filmed(st)) - set(clips) == {1, 3, 4} and [l["say"] for l in ST.spoken(st)][-1] == "My turn." and "Tom leaves." not in ST.text(st) and "Don't move." in ST.text(st)
