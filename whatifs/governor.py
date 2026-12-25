@@ -271,8 +271,8 @@ def max_long_videos():
 
 def long_videos_this_month(now=None):
     mk = (now or now_utc()).strftime("%Y-%m")                                                 # v12 V4: time can be planted (None = today)
-    if long_first():      # the long story films made: a held or failed one frees its place
-        return sum(1 for r in store().rows("Specials") if r.get("kind") == "setfilm" and str(r.get("ts") or "").startswith(mk) and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")))
+    if long_first():      # the comic films made (their count and price are theirs alone: a set's film has SET_FILMS_MONTH): a held or failed one frees its place
+        return sum(1 for r in store().rows("Specials") if r.get("kind") == "setfilm" and r.get("format") == "comic" and str(r.get("ts") or "").startswith(mk) and not str(r.get("status") or "").upper().startswith(("HELD", "FILE_HELD", "FAILED")))
     return sum(1 for e in store().rows("Episodes") if str(e.get("slot_et", "")).startswith(mk) and str(e.get("status", "")).upper() not in ("KILLED", "FAILED", "SKIPPED", "DROPPED", "HELD_BY_OWNER", "AWAITING_APPROVAL"))      # the join (FACE2 F11, item 547): a dropped film frees its place; T23 (job 26, DF): so do his refusal and an open approval
 
 def credit_cover_inr():
@@ -304,7 +304,7 @@ def _decision(ref):
 def extras_allowed(est_inr, kind="extra", ref=None):
     """v9.4a (K124, protected core): (ok, reason) for any growth extra (Shorts Lab, research, chat...). Allowed only while (a) the month's extras stay inside
     GROWTH_ALLOWANCE_INR and (b) after this spend the remaining slots' production still fits. Extras pause first; production is never squeezed.
-    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do."""
+    kind="film" (25 Dec 2026): a long or a joined film is no research, so (a) does not hold it; the guard and (b) do. Long films first: instead of (b) what is begun keeps its money (film_room_inr); ref = the film that asks."""
     if kind == "quality":                                                                     # v12 V4c step 14: the quality pocket pays only a change that WON its experiment
         row = _decision(ref)
         won = row is not None and str(row.get("class")) == "C" and str(row.get("state")) in ("kept", "verified")
@@ -334,7 +334,47 @@ def extras_allowed(est_inr, kind="extra", ref=None):
     spent = month_spend_of(_prefixes("GROWTH_ITEMS"))
     if kind != "film" and spent + est_inr > S("GROWTH_ALLOWANCE_INR", float): return False, f"growth allowance used (Rs {spent:.0f} of Rs {S('GROWTH_ALLOWANCE_INR', float):.0f})"
     if pre: return True, "production's own precondition: nothing can publish until it passes"
+    if kind == "film" and long_first():
+        try: room = film_room_inr(ref)
+        except Exception as e: log(f"money door: what is begun was not read, no film is started or gone on with: {str(e)[:100]}", "WARN"); return False, "what is begun was not read"
+        return (True, "ok") if est_inr <= room else (False, f"Rs {room:,.0f} are left for films once what is begun keeps its money, Rs {est_inr:,.0f} are needed")
     return _production_kept(est_inr)
+
+def begun_shorts(now=None):
+    """[(a story's id, the ids of its tries, what it may still cost)] of the Shorts that are begun and not finished: pictures paid, waiting for a voice, or cut off - each with something spent. Raises when it cannot be read."""
+    from whatifs import shorts2 as SH, storyrun as STR, storyshort as STY
+    names = [st["id"] for st in STY.half_paid(now)]; by = {str(r.get("short_id")): str(r.get("id")) for r in STY.rows()}
+    for r in SH._rows():
+        if STY.told(r) and not SH._made(r) and (str(r.get("status") or "").startswith(SH.VOICE_WAITING) or SH._cut(r, now)): names.append(by.get(str(r.get("id")), ""))
+    out = []
+    for n in dict.fromkeys(x for x in names if x):
+        ids = STR.stopped_tries(n, ""); had = _paid_for(ids)
+        if had > 0: out.append((n, ids, max(0.0, SH.est_inr(STR.FORM) - had)))
+    return out
+
+def begun_films():
+    """[(the film's id, what it may still cost)] of the long films whose paper is open and for which something is spent: the set's while the sets are on, and the one that stands alone."""
+    from whatifs import setfilm as SF, setplan as SPL
+    out = {}
+    for p in (SPL.current() if S("SET_ON", bool) else None, SPL.alone()):
+        ep = str(p["film"].get("ep") or "") if p else ""
+        if ep and (had := _paid_for({ep})) > 0: out[ep] = max(0.0, SF._most(p) - had)
+    return list(out.items())
+
+def film_room_inr(ref="", but=(), now=None):
+    """LONG FILMS FIRST: what a film may take now - production's room, less what other jobs hold, less what is begun and has no living job still needs, so that no half-made Short or film is left standing. A Short that is not
+    begun keeps nothing. ref = the film that asks, but = the tries of the begun Short that asks. Raises when it cannot be read."""
+    from whatifs import outbook as OB
+    others = OB.others_inr(again=True); by, live = OB.held(ref); near = cap_inr() - own_spend_inr() - lowered_inr() < OB.NEAR_INR
+    room = production_room_inr() + (others if near else 0.0) - sum(by.values())      # near the month's end remaining_inr took them off already
+    return room - sum(r for _n, ids, r in begun_shorts(now) if not ids & (live | set(but))) - sum(r for ep, r in begun_films() if ep != ref and ep not in live)
+
+def begun_next(now=None):
+    """The begun Short that the road takes up next, as begun_shorts says it, or None."""
+    from whatifs import shorts2 as SH, storyshort as STY
+    w = SH.voice_waiting(now); by = {str(r.get("short_id")): str(r.get("id")) for r in STY.rows()}; st = None if w else STY.goes_on(now)
+    name = by.get(str(w["id"]), "") if w else st["id"] if st else ""
+    return next((x for x in begun_shorts(now) if name and x[0] == name), None)
 
 def _production_kept(est_inr):
     """After this spend the remaining slots' production (the long videos and, with the Shorts guard, the Shorts the month still pays) still fits
