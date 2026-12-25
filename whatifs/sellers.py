@@ -53,7 +53,7 @@ def _seed(seed):
 def _stand_in(kind, text, path, start, seed):
     """Offline: the picture or the clip a kind would give, drawn by code (media's own stand-ins) - no seller is asked."""
     from whatifs import media as MD
-    w, h = FAKE_SIZE; sd = seed if seed is not None else text
+    w, h = FAKE_SIZE[::-1] if kind == "pic_google_wide" else FAKE_SIZE; sd = seed if seed is not None else text
     if SK.KINDS[kind]["ext"] == "png":
         MD.fake_image(path, w, h, sd, text, fine=True); MD._fake_apart(path, w, h, sd, text, True); return path
     if SK.KINDS[kind]["ext"] != "mp4": raise ValueError(f"{kind} has no offline stand-in: a form-D Short's voice is spoken by the voice job")
@@ -83,7 +83,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     ask = lambda: SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
     with G.holding_usd(usd(kind), item(kind), k["provider"], ep):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
         r = ask()
-        if kind == "pic_google" and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
+        if kind.startswith("pic_google") and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
         for s in BUSY_S:
             if r["state"] != "failed" or not BUSY.search(str(r.get("why"))): break
             time.sleep(s); r = ask()
@@ -98,7 +98,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
             break
         except OSError as e:
             if last: raise Unsettled(f"{kind}: paid, but its file could not be written ({scrub(e)[:120]})")
-    if kind == "pic_google" and r.get("model") not in (None, "", k["model"]): _new_maker(k["model"], r["model"])
+    if kind.startswith("pic_google") and r.get("model") not in (None, "", k["model"]): _new_maker(k["model"], r["model"])
     return path
 
 def _next_picture(gone):

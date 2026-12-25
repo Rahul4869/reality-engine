@@ -187,6 +187,11 @@ def yt_hashtags(row):
     return have[:LIMITS["youtube"]]
 
 def texts(row):
+    """What stands next to a Short on each platform (_texts), without a line of order text (row L109, 25 Dec 2026)."""
+    from whatifs import publish as PUB
+    return {p: {k: PUB.unraw(v) if k in ("description", "caption") else v for k, v in x.items()} for p, x in _texts(row).items()}
+
+def _texts(row):
     """What stands next to a Short on each platform, built by code from the Short's own record (title, script) - never one text for all three:
     {'youtube': {title, description, tags}, 'instagram': {caption}, 'facebook': {description}}. YouTube: the title is the title, the description
     opens on the hook. Instagram: the caption opens on the hook (its first line is what shows before 'more'); no link (a caption cannot carry one).
@@ -216,6 +221,8 @@ def text_issues(platform, text):
     if re.search(r"https?://|\bwww\.", t, re.I): out.append("a link")
     n = len(re.findall(r"#\w+", t))
     if n > LIMITS.get(platform, 3): out.append(f"{n} hashtags (at most {LIMITS.get(platform, 3)})")
+    from whatifs import publish as PUB
+    if PUB.raw(t): out.append(f"order text ('{PUB.raw(t)[:20]}')")
     return out
 
 def _same(a, b): return " ".join(str(a or "").split()) == " ".join(str(b or "").split())
@@ -224,7 +231,7 @@ def _same(a, b): return " ".join(str(a or "").split()) == " ".join(str(b or "").
 def drawn(row):
     """Is this row of Specials a film in our stylised 3D look: a story, or the long film of a story set (row L52), or a long film or a compilation of long films whose pictures are drawn (cell ART_STYLE, anything but photoreal: 25 Dec 2026)? The older Shorts look real."""
     from whatifs import storyshort as STY
-    kind = str((row or {}).get("kind") or ""); return STY.told(row) or kind == "set" or kind in ("long", "compilation", "casefiles") and str(S("ART_STYLE")).strip().lower() != "photoreal"
+    kind = str((row or {}).get("kind") or ""); return STY.told(row) or kind in ("set", "setfilm") or kind in ("long", "compilation", "casefiles") and str(S("ART_STYLE")).strip().lower() != "photoreal"
 
 def ai_answer(row):
     """What we answer when YouTube asks whether a film is altered or synthetic. It asks for a yes only where a viewer could take it for REAL (Help 14328491): a drawn film of ours says no; every other film says what the cell says."""

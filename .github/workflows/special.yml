@@ -17,7 +17,7 @@ on:
         default: "false"
         type: string
       rehearse:                         # THE TRIAL SHORT (his item 1021): kind short only, by hand only - no schedule, tick or repair sets it (tests/test_rehearse_22dec.py)
-        description: "kind short only: true = the one trial Short, made and judged WHILE PAUSED (it costs a Short; nothing is posted before Resume); refused when not paused. own 500 = the one trial Short the pipeline invents itself, for at most the rupees the owner said for it; own 500 <story id> = that story and no other (tab Stories, kind ahead; or one of the first list once more, all its films inside the figure)"
+        description: "kind set, true = the one long film the cell LONG_ALONE names, made while paused and put up private. Else kind short only: true = the one trial Short, made and judged WHILE PAUSED (it costs a Short; nothing is posted before Resume); refused when not paused. own 500 = the one trial Short the pipeline invents itself, for at most the rupees the owner said for it; own 500 <story id> = that story and no other (tab Stories, kind ahead; or one of the first list once more, all its films inside the figure)"
         required: false
         default: "false"
         type: string
@@ -154,6 +154,7 @@ jobs:
           elif [ "$SPECIAL_KIND" = "short" ] && [ "${SPECIAL_REHEARSE#sound }" != "$SPECIAL_REHEARSE" ]; then python -m whatifs.cli remix "${SPECIAL_REHEARSE#sound }"
           elif [ "$SPECIAL_KIND" = "short" ] && [ "${SPECIAL_REHEARSE#own }" != "$SPECIAL_REHEARSE" ]; then python -m whatifs.cli special --kind short --rehearse --own "${SPECIAL_REHEARSE#own }"
           elif [ "$SPECIAL_KIND" = "short" ] && [ "$SPECIAL_SKIP_WAIT" = "true" ]; then python -m whatifs.cli special --kind short --skip-wait
+          elif [ "$SPECIAL_KIND" = "set" ] && [ "$SPECIAL_REHEARSE" = "true" ]; then python -m whatifs.cli special --kind set --rehearse
           elif [ -n "$SPECIAL_KIND" ]; then python -m whatifs.cli special --kind "$SPECIAL_KIND"; else python -m whatifs.cli special --kind special --if-due; fi
       - name: No film though one was due, or a crash of the code, makes this job red (row 4, desk I1 - the maker ends quietly; the Repair Bot hears only a red job and buys nothing for "NO FILM")
         if: hashFiles('last_error.txt') != ''

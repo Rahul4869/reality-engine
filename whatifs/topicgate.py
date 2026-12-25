@@ -37,7 +37,7 @@ CLOCK_STOP_S = 12 * 60     # the proving run starts no call this long after it b
 COST_MARK = "advisor:topic_gate"       # the proving run's cost rows carry a GROWTH_ITEMS prefix, as the film judge's do
 ADVICE = "advice"          # JOB 34 Z7: the gate's only word while it is not proven - it is no pass, no fail and no void, and no caller holds or passes on it
 UNPROVEN = "step 0 found nothing against it; the gate is not proven yet, so the model was not asked and nothing is passed"
-LEAVE_OUT = ("compilation", "casefiles")
+LEAVE_OUT = ("compilation", "casefiles", "setfilm")
 
 # RJ's tests 1 to 5 and the opening rules of the design's 4.1, one by one; RJ's sixth ("it ranks above R1-R3") is the rejected line in every call.
 TESTS = (

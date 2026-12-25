@@ -212,7 +212,7 @@ def test_without_the_machine_the_stand_ins_make_it_and_only_what_must_move_is_a_
 
 def test_only_the_picture_maker_takes_long_words(monkeypatch):
     monkeypatch.setattr(SK, "_key", lambda p: "k"); say = "a " * 700; assert SK._refused("pic_google", say, None, [], None) == "" and "too long" in SK._refused("pic_google", "a " * 1300, None, [], None)
-    assert "too long" in SK._refused("pic_plain", say, None, [], None) and {SK.text_most(k) for k in SK.KINDS if k != "pic_google"} == {SK.TEXT_MOST, SK.VOICE_TEXT_MOST}
+    assert "too long" in SK._refused("pic_plain", say, None, [], None) and {SK.text_most(k) for k in SK.KINDS if not k.startswith("pic_google")} == {SK.TEXT_MOST, SK.VOICE_TEXT_MOST}
 
 def test_a_picture_moved_by_code_moves_a_little_and_nothing_else(tmp_path):
     p = _pic(tmp_path / "a.png", 3, (360, 640)); out = SP.moved(p, str(tmp_path / "m.mp4"), 1.0, 1); fr = [np.asarray(f).astype(int) for f in SP.frames(out, 5)]
