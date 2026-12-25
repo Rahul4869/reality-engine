@@ -131,6 +131,12 @@ def test_an_order_that_may_have_left_is_booked(shop, monkeypatch, tmp_path, mark
     with pytest.raises(KeyboardInterrupt): TO.clip(tmp_path)
     shop["net"].answer = real; OB.forget(); _old(); assert OB.settle() == 1 and [float(r["inr"]) for r in TO.K.cost_rows("fal")] == [TO.DEAR()]
 
+def test_an_order_whose_charge_is_on_the_books_is_not_booked_again_when_its_job_dies(shop, monkeypatch, tmp_path):
+    """A life of 25 Dec 2026: Rs 127 billed, Rs 167 written - the last answered orders stood open until the next charge was written."""
+    TO.cap(monkeypatch, 9000); TO.clip(tmp_path); TO.elsewhere(TO.DEAR(), "SHOO1", hours=2); OB.forget(); _old(); assert OB.settle() == 2
+    assert [r["basis"] for r in TO.K.cost_rows("fal")].count("unsettled") == 1 == len(TO.K.cost_rows("fal")) - 1      # its own order is known by its number; another one of the same film that is still out is booked
+    assert [r["state"] for r in core.store().rows(OB.TAB)] == ["back", "booked"]
+
 def test_every_road_to_a_seller_says_that_its_order_leaves(shop, monkeypatch):
     """fal's own road (voices, sounds) as well; a buyer that does not say it stands as an order that is out."""
     from whatifs import media as MD

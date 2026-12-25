@@ -54,6 +54,9 @@ def sent():
     _now.held = False
     try: store().update_many(TAB, "cid", {_now.cid: {"state": "out"}})
     except Exception as e: log(f"it was not written down that an order leaves: {scrub(e)[:120]}", "WARN")
+def mine():
+    """The id of this thread's order: its charge stands in the ledger under it, so that settle knows it is paid. "" = it was not written down."""
+    return getattr(_now, "cid", None) or ""
 def number(url):
     """The seller took the order of this thread and named the address at which it is asked how it stands: written down before the wait."""
     cid = getattr(_now, "cid", None)
@@ -95,11 +98,12 @@ def _refused(url):
 
 def settle(now=None):
     """Every tick: an order whose job died while it waited is booked at its highest price, once, unless the seller says that it failed or it never left; a dead job's film holds nothing any more. Returns how many rows were closed."""
-    now = now or now_utc(); n = 0
+    now = now or now_utc(); n = 0; paid = None
     for r in _open():
         film = r.get("item") == FILM
         if r.get("cid") in _mine or _age_h(r, now) <= (FILM_H if film else DEAD_H): continue
-        word = "over" if film else "never sent" if r.get("state") == HELD and not str(r.get("number") or "") else "not billed" if _refused(str(r.get("number") or "")) else "booked"
+        if paid is None: paid = {str(c.get("cid")) for c in core.safe_rows("Cost_Log") if c.get("cid")}      # a job killed between its charge and the closing of its order had paid it twice in the books (25 Dec 2026)
+        word = "over" if film else "back" if r["cid"] in paid else "never sent" if r.get("state") == HELD and not str(r.get("number") or "") else "not billed" if _refused(str(r.get("number") or "")) else "booked"
         if not store().update(TAB, "cid", r["cid"], {"state": word}): continue      # closed first: a second tick never books it again
         if word == "booked":
             cost(str(r.get("item")), str(r.get("provider")), 1, _inr(r) / S("USD_INR", float), r.get("episode_id"), basis="unsettled")
