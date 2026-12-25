@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "f833e8a78c4606614d73c2ceb134bbf1fac89d1eba82c3fd7a4b087f036592bf",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "aaa1bceb577e40fbd0be7764f72be7afaf62f72a170b4ad113aabbbc94c8f21e",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order
@@ -45,6 +45,8 @@ ALONE_S = 1.0                   # a shot that shows a person for longer is a rea
 STRETCH_S = (5.0, 18.0)         # BUILD THE FEELING, a hint for a love story or a tender one: 6 to 12 s; the coffee date's runs 17 s
 FIGURES, SPEAKERS, CHANGES = 6, 6, 4      # who acts, animals not counted; the voices with the narrator's, as long as each but his and the hero's has two short lines at the most (FLOAT as directed, 24 Dec 2026)
 ONE_ROOM = 5                    # a film in one or two places is right when its situation changes so often; counted by who is in the picture and where, all that code can see of it
+HUES = "red|orange|yellow|gold|golden|blue|teal|purple|violet|green|brown|black|white|cream|grey|gray|pink|silver|beige|navy"      # what marks a figure in a shot's words (_marks)
+WORN_THINGS = r"coats?|cardigans?|shirts?|jackets?|hood(?:ie)?s?|dress(?:es)?|skirts?|turtlenecks?|sweaters?|jumpers?|vests?|suits?|trousers|jeans|legs?|socks?|shoes?|boots?|sneakers?|trainers?|slippers?|scar(?:f|ves)|hats?|caps?|neckties?|ties?|aprons?|gloves?|glasses|hair|curls?|cut|beards?|moustaches?"
 TOPIC_WORDS = (2, 4)            # the everyday words that name the film's topic, the same in its title, first line, first words on the screen and first line of the description
 OPENINGS, SCREEN_WORDS = 5, 6   # so many ways into beat 1 the writer hands in with the story; so many words may stand on the screen with one
 FIRST_S = 1.0                  # a first shot shorter than this is a note: nobody can read it. How long it stands is the story's (24 Dec 2026; it was 2.5, from two films)
@@ -245,6 +247,25 @@ def read(raw):
 
 # ------------------------------------------------------------------ what a story is made of
 def shots(st): return [x for b in st["beats"] for x in b["shots"]]
+
+def _marks(words):
+    """{(colour, thing)} that a text says of somebody: his BROWN leather shoe, her COBALT-BLUE coat; a thing stands within three words after its colour, one or two of it alike."""
+    return {(c.lower().split("-")[-1], w.lower().rstrip("s")) for c, after in re.findall(rf"\b((?:[A-Za-z]+-)?(?:{HUES}))\b((?:[\s-]+[a-z]+){{1,3}})", words, re.I) for w in after.replace("-", " ").split() if re.fullmatch(WORN_THINGS, w, re.I)}
+
+def marked(st, ep=""):
+    """25 Dec 2026: before a picture is paid. A shot whose words show two marks of a figure or more (her COBALT-BLUE coat and her BLACK ankle boot) and that does not name her among its figures gets her: without her words and her sheet the artist
+    invents a stranger in her coat. Two, because one alone (a foot in his sock) is a detail; never where it would buy a clip that nobody counted, and never in a shot that code lays together. In place; [(shot, figure)]."""
+    was, own, out = set(filmed(st)), set(pictures(st)), []
+    for k, x in enumerate(shots(st), 1):
+        if k not in own or x.get("layers") or x.get("wears") or x["figures"] and len(x["figures"]) > 3: continue
+        said = _marks(f"{x['start']} {x['act']} {x['end']}"); mine = lambda f: _marks(f"{f['words']} {f.get('sign') or ''}")
+        for f in st["figures"]:
+            if f["id"] in x["figures"] or len((said & mine(f)).difference(*(mine(o) for o in st["figures"] if o["id"] in x["figures"]))) < 2: continue      # what somebody named there wears too says nothing
+            x["figures"].append(f["id"])
+            if set(filmed(st)) != was: x["figures"].pop(); continue
+            out.append((k, f["id"])); log(f"{ep or st.get('id') or 'a story'}: shot {k} shows {f['who']} by what she, he or it wears and does not name them: added to its figures", "WARN", ep)
+    for b in st["beats"]: b["figures"] += [i for i in dict.fromkeys(i for x in b["shots"] for i in x["figures"]) if i not in b["figures"]]
+    return out
 
 def base(st, k):
     """The number (from 1) of the shot whose picture shot k starts from: its own, or the first of its chain of "same"."""

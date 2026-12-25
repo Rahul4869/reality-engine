@@ -164,3 +164,17 @@ def test_the_large_words_are_as_high_on_the_frame_as_the_captions(tmp_path):
             y += 1
         return [g for g in got if g[1] > 20], int(np.ptp(np.nonzero((np.frombuffer(r, np.uint8).reshape(1920, 1080) > 240).any(0))[0]))
     (big, wide), (cap, _w) = rows(1.0), rows(4.0); assert len(big) == 2 and len(cap) == 1, (big, cap); assert (min(h for _y, h in big) >= 0.95 * cap[0][1] or wide >= 0.85 * 1080) and big[0][1] >= 60 and 0.14 * 1920 <= big[0][0] and big[1][0] + big[1][1] <= 1920 / 3, (big, cap)
+
+# ------------------------------------------------------------------ F: the books' new rules; a figure whose clothes are in a shot is in its figures
+def test_the_two_books_carry_what_the_first_film_taught():
+    brain, book = ST._file("STORY_BRAIN.md"), ST._file("DIRECTOR_BOOK.md"); rules, words = brain.split("## 3. RULES THAT HOLD")[1].split("## 4. HINTS")[0], brain.split("## 6. WORDS")[1].split("## 7.")[0]; two = book.split("## 3. THE FIRST TWO SECONDS")[1].split("## 4.")[0]
+    for t in (rules, two): assert "The power acts ON the one it is about" in t and "never into the lens" in t and "resists" in t
+    assert "one more arm, leg or foot" in rules.lower() and "one more arm, leg or foot" in book and "never what is seen in that moment" in words and "clear without a guess" in words and "what is seen in that moment" in book.split("## 6. WHAT TO CUT")[1].split("## 7.")[0]
+
+OLD_FIRST = ("a BROWN leather shoe in the air and a foot in a thick bright ORANGE knitted sock, his green cardigan is stretched long. At the lower left corner, large, from behind: the heel of one BLACK ankle boot and the hem of a COBALT-BLUE coat.", "The brown shoe slams down in front of us, his hips are pulled after it, his chest last.")
+def test_a_figure_whose_clothes_a_shot_shows_is_added_to_it_before_a_picture_is_paid(monkeypatch):
+    told = []; monkeypatch.setattr(ST, "log", lambda m, *a: told.append(m)); r = json.loads(ST._file(os.path.join("first", "shoes.json"))); r["beats"][0]["shots"][0].update(start=OLD_FIRST[0], act=OLD_FIRST[1], figures=["YOU"]); st = ST.read(r)      # the first shot as it was filmed: a stranger with bare legs stood in her coat
+    before = [list(x["figures"]) for x in ST.shots(st)]; must = ST.filmed(st); assert ST.marked(st, "SH1") == [(1, "MAYA")] and ST.shots(st)[0]["figures"] == ["YOU", "MAYA"] and "MAYA" in st["beats"][0]["figures"]
+    assert [x["figures"] for x in ST.shots(st)][1:] == before[1:] and ST.filmed(st) == must and len(told) == 1 and "shot 1" in told[0] and ST.marked(st) == []      # one sock alone (shot 2) is a detail; no clip more is bought; once
+    from whatifs import storypics as PICS
+    assert "COBALT-BLUE" in PICS.picture_words(st, 1) and "young woman" in PICS.picture_words(st, 1)

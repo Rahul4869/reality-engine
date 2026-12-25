@@ -6,7 +6,7 @@ import json, re, zlib
 from whatifs.core import S, log, scrub
 from whatifs import storydraw as DRAW, storyshort as ST
 
-BOOK = ("DIRECTOR_BOOK.md", "539c7d49f1cf9746a3cb9ace086a99a3c9654524e4b60a33c09ee94f4a7eaada")      # the desk's own words for a director (NOTES/STORY_BRAIN); a changed file needs a changed line here
+BOOK = ("DIRECTOR_BOOK.md", "48e2e8b16d9d52f484f1da459539fc87e2037f43c74911e219a910268579a837")      # the desk's own words for a director (NOTES/STORY_BRAIN); a changed file needs a changed line here
 EST_INR = 60.0                 # the allowance for one directed story on the credit (storyshort.write_ahead): two calls
 SAME = 0.25                    # the turn and the last beat share so many of their telling words with the story's own (directed by hand: 0.38 to 0.49; two different stories of ours: 0.21 at the most)
 FIXED = ("title", "power", "rule")
