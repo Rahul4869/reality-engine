@@ -268,23 +268,25 @@ def _full(): return [r for r in ST.rows(KIND) if '"film"' in str(r.get("json") o
 def sets(): return [load(r) for r in _full()]
 def current(): return next((p for r in reversed(_full()) if not str(r.get("short_id") or "").strip() for p in [load(r)] if not p.get("alone")), None)      # the set that is in the making: its long film is still to come
 def alone():
-    """THE ONE LONG FILM WITHOUT SHORTS that is to be made, or None: the cell LONG_ALONE names it and the most rupees it may cost ("the-photo 900"); without a sum nothing is made. Its paper lies in his Sheet, tab Stories, kind "alone" (storyshort.paper_of), for this repository is public; else in data/story/alone/the-photo.json. Once it was made, or given up, it is
+    """THE ONE LONG FILM WITHOUT SHORTS that is to be made, or None: the cell LONG_ALONE names it and the most rupees it may cost ("the-photo 900"); without a sum nothing is made; "the-photo 900 look 1,9,40" = its voices, its people and these pictures alone, then it waits for the desk; "... look 1,9,40 anew 9" = shot 9 once more, by its words of today. Its paper lies in his Sheet, tab Stories, kind "alone" (storyshort.paper_of), for this repository is public; else in data/story/alone/the-photo.json. Once it was made, or given up, it is
     never made again. Nothing is written here."""
-    m = re.fullmatch(r"\s*([a-z0-9-]+)\s+(\d+)\s*", str(S("LONG_ALONE") or ""))
+    m = re.fullmatch(r"\s*([a-z0-9-]+)\s+(\d+)(?:\s+look\s+(\d+(?:,\d+)*))?(?:\s+anew\s+(\d+(?:,\d+)*))?\s*", str(S("LONG_ALONE") or ""))
     if not m: return None
     row = next((r for r in _full() if r["id"] == MARK + m[1]), None)
     if row and str(row.get("short_id") or "").strip(): return None
     try:
-        if row: p = load(row)
-        else:
+        p = load(row) if row else None
+        if not p or m[3]:      # while the desk looks at its first pictures, its script is read again: a picture may get other words
             raw = ST.paper_of("alone", m[1])
             if raw is None:
                 with open(os.path.join(ALONE, m[1] + ".json"), encoding="utf-8") as f: raw = json.load(f)
-            quiet(raw); p = read(raw)
+            quiet(raw); had, p = p, read(raw); bare = lambda q: [[(l["who"], l["say"]) for l in b["lines"]] + [len(b["shots"])] for b in q["film"]["script"]["beats"]]
+            if had: log("the long film's script was changed in its spoken words or its number of shots after it was begun, or has a fault now: the first one stays", "WARN") if bare(had) != bare(p) or broken(faults(p, [q for q in sets() if q["id"] != p["id"]])) else had["film"].update(script=p["film"]["script"]); p = had
+        if not row:
             bad = broken(faults(p, sets()))
             if bad or not p.get("alone") or not p["film"]["script"] or p["id"] != MARK + m[1]: log(f"the long film {m[1]} is not made: {'; '.join(bad)[:400] or 'its file is no finished long film without Shorts'}", "WARN"); return None
     except Exception as e: log(f"the long film {m[1]} is not made: its file could not be read: {scrub(str(e))[:200]}", "WARN"); return None
-    quiet({k: v for k, v in p.items() if k != "id"}); p["film"]["most"] = float(m[2]); return p
+    quiet({k: v for k, v in p.items() if k != "id"}); ks = lambda t: [int(k) for k in t.split(",")] if t else []; p["film"].update(most=float(m[2]), look=ks(m[3]), anew=ks(m[4])); return p
 def end(p, how, now=None): _row(KIND, p["id"], now, short_id=how[:200])      # the long film that was made, or why there will be none
 
 

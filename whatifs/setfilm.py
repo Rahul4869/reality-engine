@@ -59,6 +59,7 @@ def _pays(p, ep, pics, clips, sec, spoken=True):
     raise Waits(f"money: {why}")
 
 class Waits(RuntimeError): pass
+LOOKS = "its first pictures are there: the desk looks at them (cell LONG_ALONE, look)"
 
 def _shown(p, sec): return SJ.shown_s(SJ.pieces(SPL.record(p)["chapters"], sec))
 
@@ -246,13 +247,18 @@ def make(p, ep, wd):
     if pairs and "beside" not in have: have["beside"] = {"drawn": beside(p, wd, pairs)}; _store(p, "beside", wd, [f"{a}{k:03d}.{b}" for k in pairs if k not in have["beside"]["drawn"] for a, b in (("c", "mp4"), ("p", "png"))], have["beside"])
     for k in have.get("beside", {}).get("drawn") or []: xs[k - 1]["beside"] = ""
     pics = SPL.drawn(fs); sec = v["seconds"]; lost = {int(k) for note in have.values() for k in note.get("lost") or []}; todo = [k for k in pics if k not in lost and not os.path.exists(at(f"p{k:03d}.png"))]; film_ = [k for k in clips if not os.path.exists(at(f"c{k:03d}.mp4"))]
+    whole, first, anew, cell = len(todo), p["film"].get("look") or [], [k for k in p["film"].get("anew") or [] if k in pics and k not in todo and "clips" not in have], str(S("LONG_ALONE"))
+    if anew and not any(note.get("anew") == cell for note in have.values()): todo += anew; whole += len(anew)      # drawn once more, once for these words of the cell
+    if first:
+        todo = [k for k in todo if k in first or k in anew]
+        if not todo: raise Waits(LOOKS)
     by = PICS.makers(ep, at("made"), (Wide, WideStandIn)) if todo or film_ else []; os.makedirs(at("made"), exist_ok=True)
     try:
         refs, page = {}, {}
         if by:
             if "people" in have: sh = {n[6:-4]: at(n) for n in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", n)}
             else:
-                _clock(PICTURES_MIN); _pays(p, ep, len(todo), len(film_), sec); sh = {}
+                _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec); sh = {}
                 for i, f in people(p, ep, wd, by).items():
                     with Image.open(f) as im: im.convert("RGB").save(at(f"sheet_{i}.png")); sh[i] = at(f"sheet_{i}.png")
                 _store(p, "people", wd, [f"sheet_{i}.png" for i in sh])
@@ -263,14 +269,15 @@ def make(p, ep, wd):
             counted(p, ep, by, todo, film_, sec)      # its people are there: from here every picture and clip is counted against the film's own price
         see = lambda k, f: PICS.look(f, fs, k, refs.get(k), ep, width=1360)
         while todo:
-            some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, len(todo), len(film_), sec); tries = max(1, min(3, S("STORY_TRIES", int)))
+            some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec); whole -= len(some); tries = max(1, min(3, S("STORY_TRIES", int)))
             got, left = {}, list(some)
             while left:      # one that is "like" an earlier picture comes after it and is drawn from it too, as a Short's is (storypics._drawn)
                 now_ = [k for k in left if ST.like(fs, k) not in left]; left = [k for k in left if k not in now_]; page_ = {**refs, **{k: PICS._many(refs.get(k)) + [at(f"p{m:03d}.png")] for k in now_ if (m := ST.like(fs, k)) and os.path.exists(at(f"p{m:03d}.png"))}}
                 new = PICS._rounds("picture", now_, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], page_), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False); got.update(new)
                 for k in new:
                     with Image.open(new[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
-            gone = [k for k in some if k not in got]; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}", wd, [f"p{k:03d}.png" for k in got], {"lost": gone}); todo = todo[BATCH:]
+            gone = [k for k in some if k not in got]; bad = gone if first else []; gone = [] if first else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if first or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew else {})}); todo = todo[BATCH:]
+        if first: raise Waits(LOOKS + (f"; no faultless one was made for shot {', shot '.join(map(str, bad))}: the next start asks again" if bad else ""))
         for k in sorted(lost): _other_side(fs, k, lost)
         if film_:
             _clock(CLIPS_MIN); _pays(p, ep, 0, len(film_), sec); c = v["clock"]
