@@ -166,11 +166,24 @@ def analytics_verdict(yt_id, published, fmt, hist, age_h, mark_h):
     if age_h > ANALYTICS_WAIT_H: return "no", f"not followed: YouTube Analytics had not read it {ANALYTICS_WAIT_H} hours after it went up"
     return "wait", why
 
+SIX_H, SIX_LAST_H, SIX_NEAR_MIN = 6.0, 12.0, 90      # row L43 (25 Dec 2026): the hour that tells, the last hour it is asked for, and how near to it a reading of an earlier film must lie (minutes)
+
+def _six_usual(own):
+    """The median hour-6 views of our Shorts (`own` = the ladder's ids; tab Snapshots, each film's reading nearest to hour 6), None under BREAKOUT_MIN_HISTORY of them. A film of the old channel is not in it."""
+    from whatifs import lifetime as LIFE
+    near = {}
+    for r in store().rows("Snapshots"):
+        try: off, v = abs(int(r.get("age_min")) - SIX_H * 60), float(r.get("views"))
+        except (TypeError, ValueError): continue
+        if off <= SIX_NEAR_MIN and r.get("video_key") in own and not LIFE.old(r.get("ts")): near[r["video_key"]] = min(near.get(r["video_key"], (off, v)), (off, v))
+    return statistics.median(v for _o, v in near.values()) if len(near) >= S("BREAKOUT_MIN_HISTORY", int) else None
+
 def hits(vids, views, now):
     """C5 (the desk's ruling, 22 Dec 2026): a standalone Short at HIT_VIEWS public views - and SHORTS_BREAKOUT_X times the median 48-hour count of the
     channel's other Shorts, once BREAKOUT_MIN_HISTORY of them have one - has its follow-up ordered at THIS tick: no mark is waited for and no Analytics
     asked (it runs 48 to 72 hours late, and the engaged and watched bars refused every Short of ours). One order a Short: a row it already has on
-    Breakout_Queue - his Stop too - stands. `views` = this tick's counts; an unread one says nothing. Returns the ids ordered."""
+    Breakout_Queue - his Stop too - stands. `views` = this tick's counts; an unread one says nothing. Returns the ids ordered.
+    HOUR 6 ACTS (row L43, 25 Dec 2026): so is one at HIT_VIEWS_6H by hour 6 - and at SHORTS_BREAKOUT_X times our own usual at that hour; a tick that comes later, to SIX_LAST_H, asks for the same pace."""
     line = S("HIT_VIEWS", float)
     if line <= 0: return []
     from whatifs import ladder as LAD
@@ -180,8 +193,13 @@ def hits(vids, views, now):
         if kind != "short" or key not in own or key in had or y not in views: continue
         hist = [float(m["v48"]) for m in marks if m.get("yt_id") != y]
         base = statistics.median(hist) if len(hist) >= S("BREAKOUT_MIN_HISTORY", int) else None
-        if float(views[y]) < max(line, S("SHORTS_BREAKOUT_X", float) * (base or 0.0)): continue
-        if LAD.order_followup(key, y, float(views[y]), base, max(1, int((now - parse_iso(pub)).total_seconds() // 3600)), now): out.append(key)
+        age = (now - parse_iso(pub)).total_seconds() / 3600; own_line = None      # None = the ladder's own words
+        if float(views[y]) < max(line, S("SHORTS_BREAKOUT_X", float) * (base or 0.0)):
+            six = S("HIT_VIEWS_6H", float)
+            if six <= 0 or age > SIX_LAST_H: continue
+            base = _six_usual(own - {key}); pace = max(1.0, age / SIX_H); own_line = round(six * pace); base = base and base * pace
+            if float(views[y]) < max(own_line, round(S("SHORTS_BREAKOUT_X", float) * (base or 0.0))): continue
+        if LAD.order_followup(key, y, float(views[y]), base, max(1, int(age)), now, line=own_line): out.append(key)
     return out
 
 LATE_DAYS = 30                 # row 21 (24 Dec 2026): a Short may take off weeks after it went up; to this age it is followed like one that did at once
@@ -219,8 +237,8 @@ def reels(now):
 def monitor(now=None):
     """Called by the tick. Records the public views at the 24-hour and the 48-hour mark (real-time: YouTube's own numbers are 48 to 72 hours late).
     A LONG video at BREAKOUT_MULT times the usual 48-hour views gets ONE card with follow-ups to approve. A standalone SHORT that is a winner at
-    either mark (`short_winner`) gets its follow-up ordered by code, with a clock (`ladder.order_followup`); one at HIT_VIEWS gets it at any tick
-    (`hits`). Returns the breakouts found at the marks."""
+    either mark (`short_winner`) gets its follow-up ordered by code, with a clock (`ladder.order_followup`); one at HIT_VIEWS gets it at any tick,
+    one at HIT_VIEWS_6H by its hour 6 (`hits`). Returns the breakouts found at the marks."""
     if not S("BREAKOUT_MONITOR_ON", bool): return []
     now = now or now_utc(); st = store()
     rows = {r.get("yt_id"): r for r in st.rows("Monitor48")}

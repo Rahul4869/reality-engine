@@ -655,13 +655,16 @@ def hit_made(q, rows=None):
     its = lambda r: str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or ""))
     return sum(1 for r in (_rows() if rows is None else rows) if str(r.get("ts") or "") >= t0 and its(r) and not _held(r) and not _failed(r) and (_followup(r) or not _kept(r)))
 
+FOLLOWS_LEAST = 5                       # row L43 (25 Dec 2026): a hit gets so many follow-ups before weak ones may end it (45 channels that broke out: the very next film was mostly small, those who kept posting got a second hit more than twice as often)
+
 def hit_over(q, rows=None):
-    """The desk, 24 Dec 2026: a hit goes on, one follow-up a day, while it pulls and the month's money carries it: no number of follow-ups, no last day. It is over for good once two of its
+    """The desk, 24 Dec 2026: a hit goes on, one follow-up a day, while it pulls and the month's money carries it: no last number of follow-ups, no last day. It is over for good once FOLLOWS_LEAST were made and two of its
     follow-ups IN A ROW, in the order they went public, stayed under lifetime.STEP_PASSED views at 48 hours (tab Monitor48); one without that number yet says neither. An order from before
     JUDGE_FROM is the old channel's: over."""
     from whatifs import lifetime as LIFE
     key, t0 = str(q.get("video_key") or ""), str(q.get("ts") or "")
     if LIFE.old(t0): return True
+    if hit_made(q, [r for r in (_rows() if rows is None else rows) if _made(r)]) < FOLLOWS_LEAST: return False
     ids = {str(r.get("id")) for r in (_rows() if rows is None else rows) if str(r.get("follow_of") or "") == key or (_followup(r) and not str(r.get("follow_of") or "") and str(r.get("ts") or "") >= t0)}
     seen = [float(m["v48"]) for m in sorted(store().rows("Monitor48"), key=lambda m: str(m.get("published"))) if ids and str(m.get("video_key") or "") in ids and m.get("v48") not in (None, "")]
     return any(a < LIFE.STEP_PASSED and b < LIFE.STEP_PASSED for a, b in zip(seen, seen[1:]))

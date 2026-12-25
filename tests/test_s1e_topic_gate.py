@@ -427,11 +427,11 @@ def test_the_command_line_writes_one_row_and_never_fails_the_job(monkeypatch, ca
     assert len(rows) == 1 and rows[0]["episode_id"] == TG.CALIB_ID and rows[0]["status"] in ("pass", "fail")
 
 
-def test_spacing_is_four_hours():
-    """G24b (the desk, 18 Dec): two owed Shorts are at least 4 hours apart - gap = max(4.0, 24 x days left / owed)."""
+def test_spacing_is_five_hours():
+    """L43 (25 Dec 2026; it was 4: G24b): two owed Shorts are at least 5 hours apart - gap = max(5.0, 24 x days left / owed)."""
     import datetime as dt
     from whatifs import makeup as MU
-    assert MU.OWED_GAP_MIN_H == 4
+    assert MU.OWED_GAP_MIN_H == 5
     last_day = dt.datetime(2026, 12, 31, 3, 0, tzinfo=dt.timezone.utc)                             # the month's last India day
     assert MU.owed_gap(last_day, 1) == 4.0 and MU.owed_gap(last_day, 9) >= 4.0
     mid = dt.datetime(2026, 12, 21, 3, 0, tzinfo=dt.timezone.utc)                                  # 11 India days left

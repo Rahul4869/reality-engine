@@ -209,14 +209,14 @@ def test_beside_a_follow_up_is_not_the_film_of_its_day(day, setting):
     setting("STORY_FILMS_AHEAD", "0"); day("SHF", 5, follow_of="SHWIN"); assert "a day" not in SH.cadence(NOW)[1]      # what holds the next one is the even pace of the month, not the day
     day("SHDAY", 5); assert "at most 1 a day" in SH.cadence(NOW)[1]
 
-@pytest.mark.parametrize("sid, other, hours, near, later", [("SHF", "SHDAY", 3, True, False), ("SHF", "SHDAY", 5, False, False), ("SHDAY", "SHF", 5, False, False), ("SHF", "BRKF", 5, True, True), ("SHDAY", "SHDAY2", 5, True, True)])
-def test_beside_the_two_go_public_four_hours_apart_and_each_kind_a_day(day, setting, sid, other, hours, near, later):
+@pytest.mark.parametrize("sid, other, hours, near, later", [("SHF", "SHDAY", 4, True, False), ("SHF", "SHDAY", 5, False, False), ("SHDAY", "SHF", 5, False, False), ("SHF", "BRKF", 5, True, True), ("SHDAY", "SHDAY2", 5, True, True)])
+def test_beside_the_two_go_public_five_hours_apart_and_each_kind_a_day(day, setting, sid, other, hours, near, later):
     setting("PUBLIC_GAP_H", "20")
     for s in (sid, other): day(s, 9, status="UPLOAD_WAITING", yt_id="", **({"follow_of": "SHWIN"} if s.endswith("F") else {}))
     REL._save(other, "youtube", NOW, state=REL.DONE, native_id="y" + other); core.store().append(LAD.TAB, [{"id": other, "yt_id": "y" + other, "state": "POSTED", "posted": z(NOW - hours * H)}])
     assert REL._near(sid, NOW) is near and REL._same_day(sid, NOW) is later
 
-def test_beside_its_posting_hour_is_the_next_one_four_hours_away(day, setting):
+def test_beside_its_posting_hour_is_the_next_one_five_hours_away(day, setting):
     from whatifs import storyrun as STR
     setting("PUBLIC_GAP_H", "20"); setting("STORY_SLOTS_ET", "9,13,18"); day("SHF", 9, follow_of="SHWIN", yt_id=""); core.store().append(LAD.TAB, [{"id": "SHDAY", "yt_id": "ySHDAY", "state": "POSTED", "posted": z(NOW - H)}])
     ny = lambda d, h: dt.datetime(2027, 1, d, h + 5, tzinfo=dt.timezone.utc); assert STR.slot(NOW, hit=True) == ny(20, 13) and STR.slot(NOW) == ny(21, 9)
