@@ -218,3 +218,42 @@ def test_the_films_row_names_what_fell_back(one, monkeypatch):
     monkeypatch.setattr(PICS, "look", lambda f, fs, n, *a, **q: {"faults": [("arm", "a third arm")] if n == k else [], "appeal": 5.0, "draw": ""}); monkeypatch.setattr(LARGE, "on", lambda: True); monkeypatch.setattr(LARGE, "larger", lambda *a: (_ for _ in ()).throw(RuntimeError("no room")))
     monkeypatch.setattr(ART, "compose_thumbnail", lambda *a, **q: (_ for _ in ()).throw(RuntimeError("no font"))); r = SF.run(NOW); assert r["ok"], r
     said = r["checks"].split(" | ")[1]; assert f"another shot's picture: {k}" in said and "not enlarged: 1" in said and "no thumbnail" in said and r["checks"].startswith("not proven")
+
+# ------------------------------------------------------------------ its voices (help desk 4, 25 Dec 2026)
+def test_its_voices_count_as_spent_on_the_film():
+    """A voice is booked as "<film>|short" (storyvoice.speak): the film's stop never saw it."""
+    core.store().append("Cost_Log", [{"ts": core.iso(), "episode_id": "SF1|short", "item": "voice", "inr": 100}, {"ts": core.iso(), "episode_id": "SF12", "item": "image", "inr": 9}])
+    core.store().append("Orders_Out", [{"cid": "v", "ts": core.iso(NOW), "episode_id": "SF1|short", "item": "voice", "provider": "x", "inr": 7, "number": "", "state": "out", "job": "1"}]); assert SF._spent("SF1") == pytest.approx(107)
+
+@pytest.fixture
+def voices(one, monkeypatch):
+    """Every piece that the voice is asked for; the second one fails once."""
+    from whatifs import storyvoice as SV, voice as V
+    asked = []; real = SV.speak; monkeypatch.setattr(SF, "VOICE_S", 5.0)
+    def speak(st, ep, wd):
+        asked.append([l["say"] for b in st["beats"] for l in b["lines"]])
+        if len(asked) == 2: raise V.NewVoiceOnce("the Shorts' voice could not speak: the seller is away")
+        return real(st, ep, wd)
+    monkeypatch.setattr(SV, "speak", speak); return asked
+
+def test_a_spoken_piece_is_never_bought_twice(one, voices):
+    a = job(); assert not a["ok"] and len(voices) == 2; b = SF.run(NOW + dt.timedelta(days=2)); assert b["ok"], b
+    from whatifs import storyshort as ST
+    assert len(voices) >= 3 and voices.count(voices[0]) == 1 and voices.count(voices[1]) == 2; said = [l["say"] for l in ST.spoken(_whole()["film"]["script"])]; assert row()["script"].split("\n") == said and len(said) > 2
+
+def test_a_piece_that_was_cut_otherwise_is_not_taken_for_this_one(one, voices, monkeypatch):
+    from whatifs import storyshort as ST
+    job(); monkeypatch.setattr(SF, "VOICE_S", 50.0); b = SF.run(NOW + dt.timedelta(days=2)); assert b["ok"], b; assert row()["script"].split("\n") == [l["say"] for l in ST.spoken(_whole()["film"]["script"])]
+
+def test_a_voice_that_cannot_speak_costs_no_job_and_is_told(one, voices, made):
+    made.clear(); a = job(); assert a.get("waits", "").startswith("voice") and int(SPL.alone()["film"]["jobs"]) == 0, a; assert len(made) == 1 and "waits for its voice" in made[0] and "the seller is away" in made[0] and "Shorts' voice" not in made[0]
+    assert SF.due(NOW) == "" and SF.due(NOW + dt.timedelta(days=2)) == "alone" and SF._alone_due(NOW, paused=True) == "alone"      # the tick rests a day, a start by hand does not
+
+def test_its_voices_are_priced_by_the_letters_that_are_spoken(monkeypatch):
+    """25 Dec 2026: by the second the closed paper of 577 s was priced at Rs 162 for its voices; the seller is paid by the letter, and a story film is silent for long: the film would have waited for money for ever."""
+    import os
+    from whatifs import eleven as EL, storyrun as STR, storyvoice as SV
+    monkeypatch.setenv("FAL_KEY", "made-up")
+    with open(os.path.join(SPL.DOOR, "set-one.json"), encoding="utf-8") as f: p = SPL.read(json.load(f))
+    fs = p["film"]["script"]; sec = SPL.planned(fs)[-1]["end"]; n = sum(len(EL.say(u)) + 1 for u, _s in SV._units(fs)); x = SF.extra(p); assert x["letters"] == n
+    got = SF.price(10, 2, sec, 30, writing=False, **x)["lines"]["voices"]; assert got == pytest.approx(n / 1000 * core.S("PRICE_ELEVEN_V4_USD_1K", float) * core.S("USD_INR", float) * (1 + STR.AGAIN), abs=0.2) and got < SF.price(10, 2, sec, 30, writing=False)["lines"]["voices"]
