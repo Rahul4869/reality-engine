@@ -57,8 +57,8 @@ def sent():
 def mine():
     """The id of this thread's order: its charge stands in the ledger under it, so that settle knows it is paid. "" = it was not written down."""
     return getattr(_now, "cid", None) or ""
-def about(what="", home=None):
-    """What this thread orders now: it stands behind the order's number (#), so that the job after a dead one knows what was on its way (storypics._on_its_way). home = takes its file the moment it is here (landed)."""
+def about(what=None, home=None):
+    """What this thread orders now: what() is asked when the number has come, and stands behind the order's number (#), so that the job after a dead one knows what was on its way (storypics._on_its_way). home = takes its file the moment it is here (landed)."""
     _now.what, _now.home = what, home
 def landed(data):
     """The file of this thread's order is here: it is kept before the books are written, which can wait a minute for the Sheet. A job killed in between is booked by its order (settle)."""
@@ -69,7 +69,7 @@ def number(url):
     """The seller took the order of this thread and named the address at which it is asked how it stands: written down before the wait."""
     cid = getattr(_now, "cid", None)
     if not cid or not isinstance(url, str): return
-    if what := getattr(_now, "what", ""): url += "#" + what
+    if (what := getattr(_now, "what", None)) and (what := what()): url += "#" + what
     try: store().update_many(TAB, "cid", {cid: {"number": url}})
     except Exception as e: log(f"an order's number was not written down: {scrub(e)[:120]}", "WARN")
 

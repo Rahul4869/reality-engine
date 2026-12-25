@@ -61,11 +61,11 @@ def test_the_seller_is_asked_for_the_file_by_the_orders_number(shop):
 
 def test_what_was_bought_goes_to_drive_before_the_books_are_written(shop, tmp_path):
     """The life of 25 Dec 2026: seven pictures were home for 20 seconds, but the Sheet takes 50 writes a minute and Drive came after it: all seven were bought again."""
-    seen = []; OB.about("", lambda data: seen.append((data, len(TO.K.cost_rows("fal")), TO.out()[0]["state"])))
+    seen = []; OB.about(None, lambda data: seen.append((data, len(TO.K.cost_rows("fal")), TO.out()[0]["state"])))
     try: TO.clip(tmp_path)
     finally: OB.about()
     assert seen == [(b"film", 0, "out")] and len(TO.K.cost_rows("fal")) == 1      # killed right here it is booked: its order is out
-    OB.about("", lambda data: 1 / 0); TO.clip(tmp_path); OB.about(); assert len(TO.K.cost_rows("fal")) == 2      # what cannot be kept is bought and booked all the same
+    OB.about(None, lambda data: 1 / 0); TO.clip(tmp_path); OB.about(); assert len(TO.K.cost_rows("fal")) == 2      # what cannot be kept is bought and booked all the same
 
 def test_a_picture_whose_job_died_while_its_books_were_written_is_not_bought_again(market, eye, tmp_path, monkeypatch):
     st = first(); ST.keep(st, "SHK1"); buy = SL.buy; lost = []
@@ -101,7 +101,8 @@ def test_the_voice_is_kept_with_the_pieces_and_never_paid_twice_for_the_same_wor
     assert SV.keep(w, str(b)) is False      # it lies in Drive already: nothing is sent again
     c.mkdir(); SP.back(st, str(c)); other = first(1); other["beats"][0]["lines"][0]["say"] += " Now."; SV.speak(other, "SHV3", str(c)); assert len(seller) > n
 
-def test_a_job_killed_after_its_voice_pays_neither_it_nor_the_first_picture_again(road, seller, monkeypatch):
+def test_a_job_killed_after_its_voice_pays_neither_it_nor_the_first_picture_again(road, seller, tmp_path, monkeypatch):
+    monkeypatch.setattr(STR, "WORK", str(tmp_path))      # another test of this hour left its first picture in the common folder
     from whatifs import stranger as STRG
     monkeypatch.setattr(STRG, "first", lambda path, st, ep: {"status": "pass", "why": ""}); drawn = []
     def zero(st, ep, wd):
