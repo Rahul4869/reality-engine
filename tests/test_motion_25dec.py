@@ -78,6 +78,13 @@ def test_a_near_face_the_first_picture_and_a_figure_nobody_sees_hold_the_camera_
     seen = lambda n: next(k["zoom"] for k in CAM.way([(1.0, "deed")], MOVED, lambda a, b: [(0.5, 0.45, 0.7, 0.6)], 3.0, named=n)[0] if k.get("how") == "over"); assert seen(1) <= CAM.FEW < seen(0)      # gently with a figure in it
     him, her = (0.1, 0.05, 0.4, 0.3), (0.75, 0.3, 0.95, 0.5); looks = lambda a, b: [her] if b - a < 1 else [her, him]; keys, _j = CAM.way([(1.0, "deed")], MOVED, looks, 3.0, named=2); v = keys[-1]; assert len(keys) > 1 and v["at"][1] - 0.5 / v["zoom"] <= him[1] and v["at"][0] - 0.5 / v["zoom"] <= him[0]      # who is not found just then is kept whole too
 
+def test_a_push_never_goes_over_the_crown_of_somebody_the_finder_of_faces_missed(monkeypatch, tmp_path):
+    lily = lambda a, b: [(0.40, 0.70, 0.60, 0.88)]; go = lambda crowns: max(CAM.way([(1.0, "face")], MOVED, lily, 3.0, named=1, crowns=crowns)[0], key=lambda k: k["zoom"]); top = lambda k: k["at"][1] - 0.5 / k["zoom"]
+    bare, kept = go(None), go(lambda t: [(0.45, 0.03, 0.51, 0.07)]); assert top(bare) > 0.05 and (top(kept) <= 0.03 or kept["zoom"] == 1.0)
+    import cv2; from whatifs import storymask as MASK, storyplace as WORDS; m = np.zeros((640, 360), np.uint8); cv2.circle(m, (200, 100), 60, 255, -1); cv2.rectangle(m, (0, 0), (60, 300), 255, -1); monkeypatch.setattr(WORDS, "_frames", lambda *a: [np.zeros((640, 360, 3), np.uint8)]); monkeypatch.setattr(MASK, "masked", lambda pic, out: (cv2.imwrite(out, m), out)[1])
+    (c,) = CAM._crowns("x", 1.0, str(tmp_path)); assert c[0] < 200 / 360 < c[2] and c[1] == pytest.approx(40 / 640, abs=0.005)      # who is cut off by the edge already has no crown to keep
+    monkeypatch.setattr(MASK, "masked", lambda *a: 1 / 0); assert CAM._crowns("x", 1.0, str(tmp_path)) == []
+
 def test_a_soft_sound_calls_the_camera_only_when_the_picture_moves_with_it():
     assert len(CAM.way([(1.1, "")], MOVED, none, 3.0)[0]) > 1 and len(CAM.way([(2.5, "")], MOVED, none, 3.0)[0]) == 1 and len(CAM.way([], MOVED, none, 3.0)[0]) == 1
 

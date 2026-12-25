@@ -123,6 +123,18 @@ def _snow(f, u, t, secs):
         m = cv2.resize(cv2.GaussianBlur(c, (0, 0), max(0.3, blur * s)), (w, h), interpolation=cv2.INTER_LINEAR)[:, :, None].astype(np.float32) / 255; f = f + (255 - f) * m
     return f
 
+def _dust(f, u, t, secs):
+    """Dust in the light: warm motes that drift up, glint when they turn and show most where the picture is bright. No writer orders it: it is laid by code over a picture that stands (storylife)."""
+    import cv2, numpy as np
+    h, w = f.shape[:2]; H, W, s = h // 2, w // 2, w / 1080; near = cv2.GaussianBlur(cv2.resize(f, (max(8, w // 24), max(8, h // 24)), interpolation=cv2.INTER_AREA).mean(2), (0, 0), 2.0) / 255; near = cv2.resize(near.astype(np.float32), (w, h), interpolation=cv2.INTER_LINEAR)[:, :, None]
+    for n, r, fast, sway, bright, blur, seed in ((165, 1.6, 0.045, 0.012, 210, 0.6, 21), (69, 3.2, 0.075, 0.022, 200, 1.3, 22), (15, 8.5, 0.12, 0.040, 120, 4.5, 23)):
+        c = np.zeros((H, W), np.uint8)
+        for (a, b, d, e), (g, _b, _d, _e) in zip(_drops(n, seed), _drops(n, seed + 10)):
+            y = (b - t * fast * (0.5 + e)) % 1.1 - 0.05; x = (a + sway * math.sin(2 * math.pi * (0.22 + 0.25 * d) * t + 6.3 * e) + 0.02 * t * (g - 0.3)) % 1.0; on = 0.35 + 0.65 * max(0.0, math.sin(2 * math.pi * (0.55 + 0.8 * g) * t + 6.3 * d)) ** 1.5
+            cv2.circle(c, (round(x * W * 16), round(y * H * 16)), max(6, round(r * s * (0.6 + 0.8 * d) * 16)), int(bright * on * (0.6 + 0.4 * e)), -1, cv2.LINE_AA, 4)
+        m = cv2.resize(cv2.GaussianBlur(c, (0, 0), max(0.3, blur * s)), (w, h), interpolation=cv2.INTER_LINEAR)[:, :, None].astype(np.float32) / 255 * (0.45 + 0.75 * near); f = f + (np.float32([190, 225, 255]) - 0.6 * f) * m
+    return f
+
 def _sparks(f, u, t, secs):
     """Small lights that wake and go out, first at the back (higher in the picture), then nearer and larger."""
     import cv2, numpy as np
@@ -136,7 +148,7 @@ def _sparks(f, u, t, secs):
     f = f + big(glow, 7) * np.float32([110, 180, 235]) * 0.8; m = big(core, 0.8); return f + (255 - f) * m
 
 
-DRAW = {"white flash": _flash, "into white": _into, "goes dark": _dark, "warm": _warm, "warm from below": _rises, "pink": _pink, "grey": _grey, "flicker": _flicker, "pulse": _pulse, "shiver": _shiver, "squeeze": _squeeze, "rain": _rain, "snow": _snow, "sparks": _sparks, "dawn": _dawn, "dusk": _dusk}
+DRAW = {"white flash": _flash, "into white": _into, "goes dark": _dark, "warm": _warm, "warm from below": _rises, "pink": _pink, "grey": _grey, "flicker": _flicker, "pulse": _pulse, "shiver": _shiver, "squeeze": _squeeze, "rain": _rain, "snow": _snow, "sparks": _sparks, "dust": _dust, "dawn": _dawn, "dusk": _dusk}
 
 
 # ------------------------------------------------------------------ over a whole shot
