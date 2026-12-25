@@ -117,12 +117,12 @@ def shelf_rises(now=None):
         set_setting("STORY_AHEAD_WAS", "")
 
 def month_films():
-    """How many films a whole month's money pays, one a day at most: what the month has for production, less its reserve and the long films of sets, by the price of one story. (25 Dec 2026: the cell SHORTS_PER_MONTH said 12 where the money carried
+    """How many films a whole month's money pays, one a day at most and never above the month's top (governor.shorts_plan): what the month has for production, less its reserve and the long films of sets, by the price of one story. (25 Dec 2026: the cell SHORTS_PER_MONTH said 12 where the money carried
     18, and the card asked for too little.) On the old road the cell counts."""
     from whatifs import costguard as CG, governor as G, storyrun as STR, storyshort as STY
     if not STY.on(): return max(1, S("SHORTS_PER_MONTH", int))
-    long = min(S("SET_FILMS_MONTH", int), G.max_long_videos()) * S("SET_COST_MAX_INR", float) if S("SET_ON", bool) else 0.0
-    return max(1, min(31, int((G.month_room_inr() - S("MONTH_RESERVE_INR", float) - long) / max(1.0, CG.total(CG.lines("short", fmt=STR.FORM))))))
+    long = G.max_long_videos() * G.long_price() if G.long_first() else min(S("SET_FILMS_MONTH", int), G.max_long_videos()) * S("SET_COST_MAX_INR", float) if S("SET_ON", bool) else 0.0
+    return max(1, min(31, G.shorts_plan(), int((G.month_room_inr() - S("MONTH_RESERVE_INR", float) - long) / max(1.0, CG.total(CG.lines("short", fmt=STR.FORM))))))
 
 def month_need_usd():
     """What a month asks of Claude: each planned film's own Claude lines of the one cost model, and one repair. In whole five dollars."""
