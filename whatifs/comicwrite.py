@@ -390,7 +390,8 @@ WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). A
   "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
   "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice", "name": ["names said in the line"]}}],
  "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
-Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed."""
+Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed.
+8 to 12 chapters in the whole film. In act 3, the last 12 seconds speak into the next film: write NEXT_FILM where its name goes."""
 WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
 Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}]}"""
 READER = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, or were bored. Doubt every fact.
@@ -465,7 +466,7 @@ def bored_step(lines, bored, wrong, purse, ask, book):
     return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone, {i: v for i, v in fx.items() if i not in gone})
 
 
-def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None):
+def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title=""):
     """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
     or the lines still break a count after step 8 (before the shot table is paid for)."""
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
@@ -478,7 +479,9 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     lines = weak_step(lines, purse, ask, book)
     lines, bored, wrong = readers_step(lines, purse, ask, book)
     lines = bored_step(lines, bored, wrong, purse, ask, book)
-    F = counts(lines, estimate(lines))
+    E = ends(lines, chapters, idea["title"])
+    lines = [dict(l, say=l["say"].replace(NEXT, next_title or "the next film")) for l in lines]
+    F = E + counts(lines, estimate(lines))
     if F: raise Held(f"the words break {len(F)} counts after the mends: " + "; ".join(F[:6]))
     return spine, lines, chapters, book, purse
 
@@ -625,10 +628,33 @@ def shots_step(lines, spine, purse, ask, book):
     return fill(out, lines)
 
 
-def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None):
-    """The comic film's writing: {"paper", "lines", "chapters", "rows", "rupees": {"usual", "most"}, "left"}."""
-    spine, lines, chapters, book, purse = write(idea, ep, ask, spent, keep, stop, work)
+def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title=""):
+    """The comic film's writing: {"paper", "lines", "chapters", "rows", "rupees": {"usual", "most"}, "left"}. next_title (else idea["next"]) is the next film's name, put in by code."""
+    spine, lines, chapters, book, purse = write(idea, ep, ask, spent, keep, stop, work, next_title or idea.get("next") or "")
     rows = shots_step(lines, spine, purse, ask or _door, book)
     left = rows_faults(rows, lines, cast(lines, spine)) + counts(lines, estimate(lines), rows=rows)
     if left: raise Held("the shot table still breaks: " + "; ".join(left[:6]))
     return {"paper": spine, "lines": lines, "chapters": chapters, "rows": rows, "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left}
+
+
+# ------------------------------------------------------------------ part 5: the ends (the law's section THE ARC AND THE ENDS)
+CHAPTERS = (8, 12)
+NEXT = "NEXT_FILM"              # the writer writes this where the next film's name goes; code puts the name in
+NEXT_LAST_S, FIRST_S = 12.0, 30.0
+GREETING = re.compile(r"\b(?:hello|hi|hey|welcome|greetings|good (?:morning|evening|afternoon))\b", re.I)
+
+
+def ends(lines, chapters, title=""):
+    """What the ends of the law break, as "at 83 s: ...": 8 to 12 chapters, none telling the end (a telling word of the title's answer that the title and the names do not
+    already say), the last 12 s speaking into the next film (NEXT), no greeting in the first 30 s."""
+    from whatifs import storyshort as SS
+    T, end = times(estimate(lines)); F = []
+    if not CHAPTERS[0] <= len(chapters) <= CHAPTERS[1]: F.append(f"at 0 s: {len(chapters)} chapters, not {CHAPTERS[0]} to {CHAPTERS[1]}")
+    known = SS.own(title) | SS.own(" ".join(l.get("who") or "" for l in lines)) | SS.own(" ".join(n for l in lines for n in l.get("name") or []))
+    spoil = SS.own(" ".join(l["say"] for l in lines if l.get("answer"))) - known
+    for c in chapters:
+        hit = SS.own(c["name"]) & spoil; i = c.get("line") or 0
+        if hit: F.append(f"at {T[i][0] if 0 <= i < len(T) else 0:.0f} s: the chapter '{c['name']}' tells the end ({', '.join(sorted(hit))})")
+    if not any(NEXT in l["say"] for i, l in enumerate(lines) if T[i][1] > end - NEXT_LAST_S): F.append(f"at {max(0.0, end - NEXT_LAST_S):.0f} s: the last {NEXT_LAST_S:.0f} s do not speak into the next film ({NEXT})")
+    F += [f"at {T[i][0]:.0f} s: a greeting" for i, l in enumerate(lines) if T[i][0] < FIRST_S and GREETING.search(l["say"])]
+    return F

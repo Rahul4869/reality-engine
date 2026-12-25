@@ -154,7 +154,8 @@ def spine():
 
 class Writer:
     """Faked answers for each step; `say` overrides one step's answer (a callable of the prompt, or a list used in turn)."""
-    def __init__(self, **say): self.log, self.say, self.lines = [], say, good()
+    def __init__(self, **say):
+        self.log, self.say, self.lines = [], say, good(); self.lines[149]["say"] = "the man and the kettle wait now for NEXT_FILM"
     def __call__(self, role, prompt, **kw):
         step = kw["step"]; self.log.append((role, step))
         if step in self.say:
@@ -163,7 +164,7 @@ class Writer:
         if step == "strangers": return {"retell": "a man, a kettle and a lie", "rule": RULE, "loss": LOSS, "leave": 0, "next": ""}
         if step == "words":
             a = sum(1 for _r, s in self.log if s == "words") - 1; part = self.lines[50 * a: 50 * (a + 1)]
-            return {"lines": part, "chapters": [{"name": f"the kettle chapter {a}{j}", "line": 12 * j} for j in range(4)]}
+            return {"lines": part, "chapters": [{"name": f"tea for one {a}{j}", "line": 12 * j} for j in range(4)]}
         if step in ("weak", "bored"): return {"windows": json.loads(prompt.split("WINDOWS:\n", 1)[1].split("\n\n")[0])}
         if step == "readers": return {"windows": [{"i": k, "laughed": True, "felt": True, "bored": False} for k in range(40)], "facts": []}
         if step == "shots":
@@ -309,3 +310,41 @@ def test_bad_rows_are_mended_once_then_stood_in_for_and_no_row_is_left_refused(t
     assert CW.rows_faults(rows, lines) == [] and max(d) <= CW.LONGEST_S and len(rows) >= 2 * N - 3
     assert not [r for r in rows if r["kind"] == "dance"] and CW.counts(lines, CW.estimate(lines), rows=rows) == []
     assert sum(1 for r in rows if r["move"] == "freeze" and r["camera"] == "drift") >= 2, "the rows still refused after the mend became stand-ins"
+
+
+# ------------------------------------------------------------------ part 5: the law, its arc and its ends
+from whatifs import storyshort as SS
+
+
+def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
+    t = SS._file("LONG_LAW.md"); head, arc = t.split("THE ARC AND THE ENDS", 1)
+    assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
+    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 20))
+    for w in ("1,700 to 2,000 words", "0 to 15 s", "To 3:30", "At 40 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
+              "40 per cent of the jokes", "No joke while", "each half", "Exactly one question", "last 120 s", "14 words", "0 to 3 s one tiny wrong thing", "by 12 s the rule", "by 25 s the first laugh",
+              "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "last 12 s speak into one next film", "NEXT_FILM"):
+        assert w in arc, w
+
+
+@pytest.mark.parametrize("step", [CW.SPINE, CW.MEND, CW.WORDS_ASK, CW.WEAK_ASK, CW.BORED])
+def test_every_writers_prompt_holds_the_new_section(step): s = CW._system(step); assert "THE ARC AND THE ENDS" in s and "17. The first 30 seconds" in s and SS._file("LONG_LAW.md") in s
+
+
+def _ends(lines=None, chapters=None, title="What if your kettle sang"):
+    lines = lines or [CW.read_line(l) for l in Writer().lines]
+    return CW.ends(lines, chapters if chapters is not None else [{"name": f"tea for one {k}", "line": 10 * k} for k in range(10)], title)
+
+
+@pytest.mark.parametrize("spoil, why", [
+    (lambda ls, ch: ch.__delitem__(slice(3, None)), "chapters, not 8 to 12"), (lambda ls, ch: ch.extend(copy.deepcopy(ch)), "chapters, not 8 to 12"),
+    (lambda ls, ch: ch[2].update(name="the window waits"), "tells the end"), (lambda ls, ch: ls[149].update(say="the man and the kettle wait"), "next film"),
+    (lambda ls, ch: ls[2].update(say="hello and welcome to the kettle film"), "greeting")])
+def test_the_ends_are_counted(spoil, why):
+    lines = [CW.read_line(l) for l in Writer().lines]; ch = [{"name": f"tea for one {k}", "line": 10 * k} for k in range(10)]
+    assert _ends(lines, ch) == []; spoil(lines, ch); got = _ends(lines, ch); assert any(why in f for f in got), got
+
+
+def test_run_returns_the_chapters_and_code_puts_the_next_films_name_in(tmp_path):
+    got = CW.run(dict(IDEA, next="The Spoon That Hums"), "E11", ask=Writer(), spent=lambda ep: 0.0, work=str(tmp_path))
+    assert [c["name"] for c in got["chapters"]] == [f"tea for one {a}{j}" for a in range(3) for j in range(4)] and [c["line"] for c in got["chapters"]][:5] == [0, 12, 24, 36, 50]
+    assert got["lines"][-1]["say"].endswith("for The Spoon That Hums") and not [l for l in got["lines"] if CW.NEXT in l["say"]]

@@ -7,3 +7,24 @@ What a story of eight minutes and more needs beside the Shorts' law. Out of a st
 - What was done has two reasons: first the funny one, later the true one, and the second one is deeper.
 - The first picture returns near the end, the same view, with one thing changed; that one thing is what moves.
 - The last minute goes heart, laugh, new riddle, in this order.
+
+THE ARC AND THE ENDS (25 Dec 2026, JOB 71): the comic films of 9 to 14 minutes. Code counts every point it can (whatifs/comicwrite.py); the rest is the writer's.
+1. The voice runs 1,700 to 2,000 words, about 2.8 words a second: 540 to 840 seconds.
+2. 0 to 15 s: one small unfair or impossible thing, SEEN. By 45 s it is paid back with a laugh and the power is shown.
+3. To 3:30: seven to twelve small steps of 16 to 25 s each.
+4. To 40 per cent of the time: larger, for others, with one warm scene that has no joke.
+5. At 40 per cent: the bill, out of the power's own logic.
+6. To 75 per cent: the gift is taken back, the secret stands beside the one who hunts it, and the hero does the wrong of minute 0.
+7. To 90 per cent: the largest crowd; glory is given up for one person.
+8. The end: the planted things come back, changed; the first picture returns; one riddle is left.
+9. Never more than 9 s between two new things (aim 4 to 8 s), never more than 12 s without a joke, a hurt or a fact.
+10. One place never longer than 35 s; places last 20 s or more on average. No more than 4 names in any 3 minutes.
+11. Every planted thing is paid, nothing is paid that was not planted, and one planted thing is paid twice.
+12. All four joke kinds are used, none is more than 40 per cent of the jokes: a giant answer to a tiny wish; a flat word after a big build-up; people praise or curse the hero to the face without knowing it was the hero; an earlier joke returns, changed.
+13. No joke while somebody can be lost.
+14. A true fact in each half of the film, each with its source.
+15. Exactly one question asked inside the story, as a joke, between a third and a half of the time. The title's answer only in the last 120 s.
+16. No line over 14 words, no machine phrase, no unsafe word in the voice or on a picture.
+17. The first 30 seconds: 0 to 3 s one tiny wrong thing in a tender picture; by 12 s the rule in one sentence; by 25 s the first laugh; by 30 s one second of the worst moment to come; no greeting.
+18. 8 to 12 chapters, each named as a joke, none telling the end.
+19. The end goes heart, laugh, riddle, in this order. The last 12 s speak into one next film: write NEXT_FILM where its name goes, and code puts the name in.
