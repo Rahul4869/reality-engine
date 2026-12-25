@@ -135,3 +135,105 @@ def test_the_keep_and_the_stop_are_arguments():
     ask = Asked()
     with pytest.raises(CW.Held): CW.Purse("E1", spent=lambda ep: 0.0, keep=440).call(ask, "spine", "s", "p")
     CW.Purse("E1", spent=lambda ep: 0.0, keep=440, stop=900).call(ask, "spine", "s", "p"); assert len(ask.log) == 1
+
+
+# ------------------------------------------------------------------ part 3: the writing steps 2 to 8
+import json
+
+IDEA = {"title": "What if your kettle sang when you lied", "wish": "a man wants a quiet cup of tea"}
+RULE, LOSS = "the kettle sings whenever its owner tells a lie", "the man loses his quiet tea for good"
+
+
+def spine():
+    return {"want": "a quiet cup of tea", "secret": "he lies to his sister", "rule": RULE, "bill": LOSS,
+            "reasons": {"funny": "the kettle hates tea bags", "true": "the kettle was his mother's"},
+            "scenes": [{"what": f"scene {i} with the kettle", "join": "" if i == 0 else ("BUT" if i % 2 else "SO"), "has": {"man": f"thing {i}"}} for i in range(10)],
+            "planted": [{"id": "kettle", "plant": 1, "pay": 9}], "first": "a kettle on a cold stove", "last": "the kettle on a warm stove",
+            "people": [{"name": "man", "thing": "a kettle", "lack": "quiet"}, {"name": "sister", "thing": "a cup", "lack": "trust"}, {"name": "dog", "thing": "a bone", "lack": "a name"}]}
+
+
+class Writer:
+    """Faked answers for each step; `say` overrides one step's answer (a callable of the prompt, or a list used in turn)."""
+    def __init__(self, **say): self.log, self.say, self.lines = [], say, good()
+    def __call__(self, role, prompt, **kw):
+        step = kw["step"]; self.log.append((role, step))
+        if step in self.say:
+            v = self.say[step]; v = v.pop(0) if isinstance(v, list) else v; return v(prompt) if callable(v) else v
+        if step in ("spine", "mend"): return spine()
+        if step == "strangers": return {"retell": "a man, a kettle and a lie", "rule": RULE, "loss": LOSS, "leave": 0, "next": ""}
+        if step == "words":
+            a = sum(1 for _r, s in self.log if s == "words") - 1; part = self.lines[50 * a: 50 * (a + 1)]
+            return {"lines": part, "chapters": [{"name": f"the kettle chapter {a}{j}", "line": 12 * j} for j in range(4)]}
+        if step in ("weak", "bored"): return {"windows": json.loads(prompt.split("WINDOWS:\n", 1)[1].split("\n\n")[0])}
+        if step == "readers": return {"windows": [{"i": k, "laughed": True, "felt": True, "bored": False} for k in range(40)], "facts": []}
+        return {}
+
+
+def steps(w): return [s for _r, s in w.log]
+
+
+def test_faked_answers_give_a_whole_script_whose_counts_are_empty(tmp_path):
+    w = Writer(); got = CW.run(IDEA, "E1", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert CW.counts(got["lines"], CW.estimate(got["lines"])) == [] and len(got["lines"]) == N and got["paper"]["rule"] == RULE
+    assert steps(w) == ["spine", "strangers", "strangers", "words", "words", "words", "weak", "readers", "readers"], "nothing to mend: no mend is paid"
+    assert [r for r, s in w.log if s in ("strangers", "readers")] == ["gem_pro", "story_reader"] * 2
+    assert got["rupees"]["usual"] > 0 and got["rupees"]["most"] > got["rupees"]["usual"]
+
+
+def test_strangers_who_disagree_end_it_as_held_after_one_mend(tmp_path):
+    w = Writer(strangers=lambda p: {"retell": "a dog", "rule": "the dog can fly at night", "loss": "a bone", "leave": 3, "next": "why"})
+    with pytest.raises(CW.Held, match="after one mend"): CW.run(IDEA, "E2", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert steps(w) == ["spine", "strangers", "strangers", "mend", "strangers", "strangers"]
+
+
+def test_a_stranger_who_would_leave_gets_one_mend_and_then_it_goes_on(tmp_path):
+    ok = {"retell": "a man and a kettle", "rule": RULE, "loss": LOSS, "leave": 0, "next": ""}
+    w = Writer(strangers=[dict(ok, leave=4, next="why the kettle"), ok, ok, ok])
+    CW.run(IDEA, "E3", ask=w, spent=lambda ep: 0.0, work=str(tmp_path)); assert steps(w)[:6] == ["spine", "strangers", "strangers", "mend", "strangers", "strangers"]
+
+
+def test_a_reply_that_cannot_be_read_is_asked_once_more_then_held(tmp_path):
+    w = Writer(spine=["not json at all", spine()]); CW.run(IDEA, "E4", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "a"))
+    assert steps(w)[:2] == ["spine", "spine"]
+    bad = dict(spine(), scenes=spine()["scenes"][:5]); w = Writer(spine=lambda p: bad)
+    with pytest.raises(CW.Held, match="could not be read twice"): CW.run(IDEA, "E5", ask=w, spent=lambda ep: 0.0, work=str(tmp_path / "b"))
+    assert steps(w) == ["spine", "spine"]
+
+
+@pytest.mark.parametrize("spoil, why", [
+    (lambda d: d.pop("secret"), "lacks secret"), (lambda d: d["scenes"][3].update(join="AND"), "not joined"), (lambda d: d["scenes"][4].update(has=d["scenes"][3]["has"]), "changes nobody"),
+    (lambda d: d["planted"][0].update(pay=1), "not paid"), (lambda d: d["people"].pop(), "people"), (lambda d: d["reasons"].update(true=""), "true reason")])
+def test_the_spine_is_held_by_code(spoil, why):
+    d = spine(); spoil(d)
+    with pytest.raises(ValueError, match=why): CW.read_spine(d)
+
+
+def test_a_killed_run_goes_on_and_pays_nothing_twice(tmp_path):
+    def dies(p): raise KeyboardInterrupt
+    w = Writer(words=[lambda p: Writer().__call__("x", p, step="words"), dies])
+    with pytest.raises(KeyboardInterrupt): CW.run(IDEA, "E6", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    w2 = Writer(); w2.log = [("story_writer", "words")]      # the act already kept counts as said
+    got = CW.run(IDEA, "E6", ask=w2, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert steps(w2)[1:] == ["words", "words", "weak", "readers", "readers"] and len(got["lines"]) == N
+    w3 = Writer(); again = CW.run(IDEA, "E6", ask=w3, spent=lambda ep: 0.0, work=str(tmp_path)); assert w3.log == [] and again["lines"] == got["lines"]
+    assert again["rupees"] == got["rupees"]
+
+
+def test_a_joke_no_reader_saw_does_not_count_and_both_bored_windows_are_mended_once(tmp_path):
+    seen = {"windows": [{"i": k, "laughed": k != 2, "felt": True, "bored": k == 5} for k in range(40)], "facts": [{"line": 110, "wrong": True, "why": "made up"}]}
+    w = Writer(readers=lambda p: seen, bored=lambda p: {"windows": [{"i": 5, "lines": json.loads(p.split("WINDOWS:\n", 1)[1].split("\n\n")[0])[0]["lines"]}], "facts": []})
+    with pytest.raises(CW.Held, match="counts"): CW.run(IDEA, "E7", ask=w, spent=lambda ep: 0.0, work=str(tmp_path))
+    assert steps(w)[-1] == "bored" and steps(w).count("bored") == 1
+    lines = [CW.read_line(l) for l in good()]; W = CW.windows(lines)
+    out, bored, wrong = CW.readers_step(lines, CW.Purse("E8", spent=lambda ep: 0.0), Writer(readers=lambda p: seen), CW.Book("E8", str(tmp_path / "r")))
+    assert all(out[i]["joke"] == 0 for i in W[2]) and any(lines[i]["joke"] for i in W[2]) and bored == [5] and wrong == [110]
+    gone = CW.bored_step(out, bored, wrong, CW.Purse("E8", spent=lambda ep: 300.0), Writer(), CW.Book("E8", str(tmp_path / "s")))
+    assert len(gone) == N - 1 and not any(l["fact"] and "window number 110 " in l["say"] + " " for l in gone), "left out for the money: the wrong fact goes"
+
+
+def test_without_an_ask_the_writer_goes_through_models_ask(tmp_path, monkeypatch):
+    seen = []
+    from whatifs import models as M
+    monkeypatch.setattr(M, "ask", lambda role, system, prompt, **kw: seen.append(role) or {})
+    with pytest.raises(CW.Held): CW.run(IDEA, "E9", spent=lambda ep: 0.0, work=str(tmp_path))
+    assert seen == ["story_writer", "story_writer"] and CW.DOOR["gem_pro"] == "board_gemini" and M.CHAINS[M.route("board_gemini")[0]] == [("g", "gem_pro")]

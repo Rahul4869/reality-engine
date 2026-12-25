@@ -183,3 +183,307 @@ class Purse:
             raise Held(f"money: {why}")
         self.usual += price(role, (_in(system, prompt), mt)); self.top += need
         return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)
+
+
+# ------------------------------------------------------------------ part 3: the writing steps 2 to 8
+import json, os
+
+LAW = "LONG_LAW.md"             # the long films' law (whatifs/data/story): every writer's prompt reads it whole
+DOOR = {"gem_pro": "board_gemini"}      # models.ask knows no chain "gem_pro": its call goes by the Board's own Google chain, whose only model is Gemini Pro (the same model price() reads)
+SPINE_KEYS = ("want", "secret", "rule", "bill", "reasons", "scenes", "planted", "first", "last", "people")
+SCENES, PEOPLE = (9, 12), (3, 4)
+JOINS = ("BUT", "SO")
+AGREE = 0.34                    # two tellings of a rule (or of the loss) are the same when a third of the telling words of the shorter one are in the other
+WINDOW_S = 20.0                 # the windows the weak pass and the readers look at
+WEAK = (3, 6)                   # so many of the worst windows are written again
+LINE = {"say": "", "who": "", "place": "", "new": False, "joke": 0, "hurt": False, "fact": False, "source": "", "danger": False, "plant": "", "pay": "",
+        "ask": False, "answer": False, "face": "calm", "tone": "", "name": []}
+ONLY_JSON = "Answer ONLY with the JSON asked, nothing before or after it."
+AGAIN = "\n\nYOUR LAST REPLY COULD NOT BE USED ({why}). Answer once more, ONLY with the JSON asked, every field filled."
+
+
+def law():
+    from whatifs import storyshort as SS
+    return SS._file(LAW)
+
+
+def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
+    """The writer's ask when none is given: models.ask (it routes, falls back and writes the cost on the ledger)."""
+    from whatifs import models as M
+    return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
+
+
+def _json(r):
+    from whatifs import models as M
+    return M.parse_json(r) if isinstance(r, str) else r
+
+
+class Book:
+    """The work folder of one film's writing: each step's result is kept as it comes, so a second run pays nothing twice."""
+    def __init__(self, ep, work=None):
+        from whatifs import core
+        self.dir = work or os.path.join(core.WORK, "comic", str(ep)); os.makedirs(self.dir, exist_ok=True); self.usual = self.top = 0.0
+
+    def get(self, key, purse, make):
+        p = os.path.join(self.dir, f"{key}.json")
+        if os.path.exists(p):
+            with open(p, encoding="utf-8") as f: d = json.load(f)
+        else:
+            u, t = purse.usual, purse.top; v = make(); d = {"result": v, "usual": round(purse.usual - u, 2), "most": round(purse.top - t, 2)}
+            with open(p + ".part", "w", encoding="utf-8") as f: json.dump(d, f)
+            os.replace(p + ".part", p)
+        self.usual += d["usual"]; self.top += d["most"]; return d["result"]
+
+
+def ask_read(purse, ask, step, system, prompt, read, role=None):
+    """One step's call and its reading. A reply that cannot be read is asked once more, then Held. None = step 8 left out for the money."""
+    why = ""
+    for n in range(2):
+        r = purse.call(ask, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
+        if r is None: return None
+        try: return read(_json(r))
+        except (ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:200] or type(e).__name__
+    raise Held(f"{step}: the reply could not be read twice ({why})")
+
+
+def _text(v, what):
+    if not isinstance(v, str) or not v.strip(): raise ValueError(f"{what} is empty")
+    return " ".join(v.split())
+
+
+def read_spine(d):
+    """The spine as code holds it: every field there, 9 to 12 scenes joined by BUT or SO, each changing who has what, every planted thing paid, 3 to 4 people with one thing and one lack."""
+    miss = [k for k in SPINE_KEYS if k not in d]
+    if miss: raise ValueError(f"the spine lacks {', '.join(miss)}")
+    for k in ("want", "secret", "rule", "bill", "first", "last"): _text(d[k], k)
+    _text((d["reasons"] or {}).get("funny"), "the funny reason"); _text(d["reasons"].get("true"), "the true reason")
+    sc = d["scenes"]
+    if not isinstance(sc, list) or not SCENES[0] <= len(sc) <= SCENES[1]: raise ValueError(f"{len(sc) if isinstance(sc, list) else 0} scenes, not {SCENES[0]} to {SCENES[1]}")
+    for i, s in enumerate(sc):
+        _text(s.get("what"), f"scene {i + 1}")
+        if i and str(s.get("join") or "").strip().upper() not in JOINS: raise ValueError(f"scene {i + 1} is not joined by BUT or SO")
+        if not isinstance(s.get("has"), dict) or not s["has"]: raise ValueError(f"scene {i + 1} says nobody has anything")
+        if i and s["has"] == sc[i - 1]["has"]: raise ValueError(f"scene {i + 1} changes nobody's having")
+    for p in d["planted"] or []:
+        a, b = _int(p.get("plant")), _int(p.get("pay"))
+        if not str(p.get("id") or "").strip() or not 1 <= a < b <= len(sc): raise ValueError(f"the planted '{p.get('id')}' is not paid in a later scene")
+    if not d["planted"]: raise ValueError("nothing is planted")
+    pp = d["people"]
+    if not isinstance(pp, list) or not PEOPLE[0] <= len(pp) <= PEOPLE[1]: raise ValueError(f"{len(pp) if isinstance(pp, list) else 0} people, not {PEOPLE[0]} to {PEOPLE[1]}")
+    for p in pp: _text(p.get("name"), "a name"); _text(p.get("thing"), f"{p.get('name')}'s thing"); _text(p.get("lack"), f"{p.get('name')}'s lack")
+    return d
+
+
+def tell(spine):
+    """What a stranger sees: the scenes as plain text, nothing else."""
+    return "\n".join(f"{i + 1}. {(s.get('join') or '').upper() + ' ' if i else ''}{s['what']}" for i, s in enumerate(spine["scenes"]))
+
+
+def read_stranger(d):
+    for k in ("retell", "rule", "loss"): _text(d.get(k), k)
+    return {"retell": " ".join(d["retell"].split()), "rule": " ".join(d["rule"].split()), "loss": " ".join(d["loss"].split()), "leave": _int(d.get("leave")), "next": " ".join(str(d.get("next") or "").split())}
+
+
+def alike(a, b):
+    from whatifs import storyshort as SS
+    A, B = SS.own(a), SS.own(b)
+    return bool(A and B) and len(A & B) / min(len(A), len(B)) >= AGREE
+
+
+def agree(spine, two):
+    """Do both strangers tell the same rule and the same loss, the spine's own? [] = yes, else what is not told alike."""
+    out = []
+    for k, mine in (("rule", spine["rule"]), ("loss", spine["bill"])):
+        if not (alike(two[0][k], two[1][k]) and all(alike(s[k], mine) for s in two)): out.append(f"the {k}: one stranger says '{two[0][k]}', the other '{two[1][k]}'")
+    return out
+
+
+def named(spine, two):
+    """What the strangers named: where they would leave, what they must know next, and what they did not tell alike. [] = nothing to mend."""
+    out = agree(spine, two) + [f"a stranger would leave at scene {s['leave']}" for s in two if s["leave"]]
+    return out + [f"a stranger must know next: {s['next']}" for s in two if out and s["next"]]
+
+
+def read_line(d):
+    if not isinstance(d, dict): raise ValueError("a line is not an object")
+    l = dict(LINE, **{k: d[k] for k in LINE if k in d}); l["say"] = _text(l["say"], "a line"); l["place"] = _text(l["place"], "a line's place")
+    l["joke"] = _int(l["joke"])
+    if l["joke"] not in (0, *JOKE_KINDS): raise ValueError(f"joke kind {l['joke']}")
+    for k in ("new", "hurt", "fact", "danger", "ask", "answer"): l[k] = bool(l[k]) and str(l[k]).lower() not in ("false", "0", "no")
+    for k in ("who", "source", "plant", "pay", "face", "tone"): l[k] = " ".join(str(l[k] or "").split())
+    l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
+    return l
+
+
+def read_act(d):
+    lines = [read_line(x) for x in d["lines"]]
+    if not lines: raise ValueError("an act without lines")
+    ch = [{"name": _text(c.get("name"), "a chapter's name"), "line": _int(c.get("line"))} for c in d.get("chapters") or []]
+    return {"lines": lines, "chapters": [c for c in ch if 0 <= c["line"] < len(lines)]}
+
+
+def windows(lines):
+    """[[line indices]] of each window of WINDOW_S seconds, by the clock that stands in before the voice."""
+    T, end = times(estimate(lines)); out = [[] for _ in range(int(end // WINDOW_S) + 1)]
+    for i, (t0, _t1) in enumerate(T): out[min(len(out) - 1, int(t0 // WINDOW_S))].append(i)
+    return [w for w in out if w]
+
+
+def worst(lines):
+    """The window indices to write again: those the counts find faults in, those without a joke, then without anything new; WEAK[0] to WEAK[1] of them."""
+    W = windows(lines); F = counts(lines, estimate(lines)); hit = [0] * len(W)
+    for f in F:
+        t = float(f.split(" ")[1]); hit[min(len(W) - 1, int(t // WINDOW_S))] += 2
+    for k, w in enumerate(W):
+        hit[k] += (not any(lines[i]["joke"] for i in w)) + (not any(lines[i]["new"] for i in w))
+    order = sorted(range(len(W)), key=lambda k: (-hit[k], k)); n = max(WEAK[0], min(WEAK[1], sum(1 for h in hit if h)))
+    return sorted(order[:n])
+
+
+def read_windows(asked):
+    def read(d):
+        got = {}
+        for w in d["windows"]:
+            k = _int(w.get("i"))
+            if k not in asked: raise ValueError(f"window {k} was not asked")
+            got[k] = [read_line(x) for x in w["lines"]]
+            if not got[k]: raise ValueError(f"window {k} came back empty")
+        return got
+    return read
+
+
+def put(lines, W, new, gone=(), mended=None):
+    """The lines with windows replaced (new: {window index: lines}), facts that go left out and mended facts put in."""
+    first = {W[k][0]: k for k in new}; skip = {i for k in new for i in W[k]}; out = []
+    for i, l in enumerate(lines):
+        if i in first: out += new[first[i]]
+        elif i in skip or i in gone: continue
+        else: out.append(dict(l, **(mended or {}).get(i, {})))
+    return out
+
+
+def read_reader(d):
+    w = {_int(x.get("i")): {k: bool(x.get(k)) for k in ("laughed", "felt", "bored")} for x in d["windows"]}
+    f = {_int(x.get("line")): str(x.get("why") or "") for x in d.get("facts") or [] if x.get("wrong")}
+    return {"windows": w, "wrong": f}
+
+
+def _prompt(*parts): return "\n\n".join(p for p in parts if p)
+
+
+ROOM = """You write the words of a story film of 9 to 14 minutes, a quick drawn comic: a narrator and a few voices, pictures drawn once and moved by code.
+THE LAW of these films follows. Every point of it is a rule for you, above all the section THE ARC AND THE ENDS."""
+SPINE = """STEP: THE SPINE. Out of the idea below, build the story's spine. Answer ONLY with this JSON:
+{"want": "what the hero wants", "secret": "what the hero hides, and from whom", "rule": "the ONE rule of the power, one sentence",
+ "bill": "the bill that comes out of the power's own logic: what it takes from the hero", "reasons": {"funny": "the first reason, the funny one", "true": "the later, deeper, true one"},
+ "scenes": [{"what": "one or two sentences", "join": "BUT or SO (the first scene: empty)", "has": {"name": "what this person has after the scene"}}],
+ "planted": [{"id": "one word", "plant": scene number where it is planted, "pay": later scene number where it pays}],
+ "first": "the first picture", "last": "the last picture (the first one returns, one thing changed)", "people": [{"name": "", "thing": "the one thing this person has", "lack": "the one thing this person lacks"}]}
+9 to 12 scenes; every scene changes who has what; 3 to 4 people; everything planted is paid."""
+STRANGER = """You are a stranger. You know nothing of this story but the scenes below. Answer ONLY with this JSON:
+{"retell": "the story told back in five sentences", "rule": "the one rule of the power, as you understood it", "loss": "what the hero loses, as you understood it",
+ "leave": the number of the scene where you would stop listening (0 = nowhere), "next": "what you must know next to stay"}"""
+MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below. Mend ONLY what they named; change nothing else. Answer ONLY with the whole mended spine, the same JSON."""
+WORDS = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words. Write the lines, each marked. Answer ONLY with this JSON:
+{{"lines": [{{"say": "at most 14 words", "who": "the person speaking, empty for the narrator", "place": "one word", "new": true if something new happens, "joke": 0 or the joke kind 1-4,
+  "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
+  "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
+  "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice", "name": ["names said in the line"]}}],
+ "chapters": [{{"name": "a chapter name that is a joke and never tells the end", "line": index of its first line in THIS act}}]}}
+Joke kinds: 1 a giant answer to a tiny wish; 2 a flat word after a big build-up; 3 people praise or curse the hero to the face without knowing it was the hero; 4 an earlier joke returns, changed."""
+WEAK_ASK = """STEP: THE WEAK WINDOWS. Below are the windows of 20 seconds that are weakest by the counts (faults, no joke, nothing new). Write each again: same length, same place, same plants and pays, stronger.
+Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}]}"""
+READER = """You read a story film's words, window by window (20 seconds each). For each window say honestly whether you laughed, felt something, or were bored. Doubt every fact.
+Answer ONLY with this JSON: {"windows": [{"i": window number, "laughed": true/false, "felt": true/false, "bored": true/false}], "facts": [{"line": line number, "wrong": true/false, "why": ""}]}"""
+BORED = """STEP: THE BORED WINDOWS. Both readers were bored in the windows below, and called the facts below wrong. Write those windows again, and mend each wrong fact or say it goes.
+Answer ONLY with this JSON: {"windows": [{"i": window number, "lines": [lines in the same form]}], "facts": [{"line": line number, "say": "the mended line, or empty: it goes", "source": ""}]}"""
+
+
+def _system(step_text): return _prompt(ROOM, law(), step_text, ONLY_JSON)
+
+
+def _shown_windows(lines, W, ks):
+    return "WINDOWS:\n" + json.dumps([{"i": k, "lines": [lines[i] for i in W[k]]} for k in ks])
+
+
+def spine_step(idea, purse, ask, book):
+    return book.get("spine", purse, lambda: ask_read(purse, ask, "spine", _system(SPINE), f"THE IDEA\ntitle: {idea['title']}\nwish: {idea['wish']}", read_spine))
+
+
+def strangers_step(spine, purse, ask, book, key):
+    return book.get(key, purse, lambda: [ask_read(purse, ask, "strangers", STRANGER, "THE SCENES\n" + tell(spine), read_stranger, role=r) for r in ROLE["strangers"]])
+
+
+def mend_step(spine, notes, purse, ask, book):
+    return book.get("mend", purse, lambda: ask_read(purse, ask, "mend", _system(MEND), _prompt("THE SPINE\n" + json.dumps(spine), "WHAT THE STRANGERS NAMED\n" + "\n".join(notes)), read_spine))
+
+
+def words_step(spine, purse, ask, book):
+    sc = spine["scenes"]; cut = [0, len(sc) // 3, 2 * len(sc) // 3, len(sc)]; lines, chapters = [], []
+    for a in range(3):
+        before = "THE END OF THE ACT BEFORE\n" + json.dumps(lines[-8:]) if lines else ""
+        got = book.get(f"act{a + 1}", purse, lambda: ask_read(purse, ask, "words", _system(WORDS.format(act=a + 1, scenes=f"{cut[a] + 1} to {cut[a + 1]}", n=ALL_WORDS[0] // 3 + 50)),
+                                                           _prompt("THE SPINE\n" + json.dumps(spine), before), read_act))
+        chapters += [dict(c, line=c["line"] + len(lines)) for c in got["chapters"]]; lines += got["lines"]
+    return lines, chapters
+
+
+def weak_step(lines, purse, ask, book):
+    W = windows(lines); ks = worst(lines)
+    new = book.get("weak", purse, lambda: {str(k): v for k, v in ask_read(purse, ask, "weak", _system(WEAK_ASK), _shown_windows(lines, W, ks), read_windows(ks)).items()})
+    return put(lines, W, {int(k): v for k, v in new.items()})
+
+
+def readers_step(lines, purse, ask, book):
+    W = windows(lines); shown = "\n".join(f"[window {k}] " + " / ".join(f"({i}) {lines[i]['say']}" for i in w) for k, w in enumerate(W))
+    facts = "\n".join(f"line {i}: {l['say']} (source: {l['source']})" for i, l in enumerate(lines) if l["fact"])
+    got = book.get("readers", purse, lambda: [ask_read(purse, ask, "readers", READER, _prompt("THE WORDS\n" + shown, "THE FACTS\n" + facts if facts else ""), read_reader, role=r) for r in ROLE["readers"]])
+    for g in got: g["windows"] = {int(k): v for k, v in g["windows"].items()}; g["wrong"] = {int(k): v for k, v in g["wrong"].items()}
+    lines = [dict(l) for l in lines]
+    for k, w in enumerate(W):
+        if not any(g["windows"].get(k, {}).get("laughed") for g in got):
+            for i in w: lines[i]["joke"] = 0      # a JOKE mark that no reader saw does not count
+    bored = [k for k in range(len(W)) if all(g["windows"].get(k, {}).get("bored") for g in got)]
+    wrong = sorted({i for g in got for i in g["wrong"] if 0 <= i < len(lines) and lines[i]["fact"]})
+    return lines, bored, wrong
+
+
+def bored_step(lines, bored, wrong, purse, ask, book):
+    """Step 8: the windows that BOTH readers found bored, and the facts a reader calls wrong, once. Left out for the money: a wrong fact goes, the bored windows stay."""
+    if not bored and not wrong: return lines
+    W = windows(lines)
+    def read(d):
+        new = read_windows(bored)(d); fx = {}
+        for x in d.get("facts") or []:
+            i = _int(x.get("line"))
+            if i in wrong: fx[i] = {"say": " ".join(str(x.get("say") or "").split()), "source": " ".join(str(x.get("source") or "").split())}
+        return {"windows": {str(k): v for k, v in new.items()}, "facts": {str(k): v for k, v in fx.items()}}
+    asked = _prompt(_shown_windows(lines, W, bored), "WRONG FACTS\n" + "\n".join(f"line {i}: {lines[i]['say']} (source: {lines[i]['source']})" for i in wrong) if wrong else "")
+    got = book.get("bored", purse, lambda: ask_read(purse, ask, "bored", _system(BORED), asked, read)) or {"windows": {}, "facts": {}}
+    fx = {int(k): v for k, v in got["facts"].items()}
+    gone = {i for i in wrong if not (fx.get(i) or {}).get("say") or not (fx.get(i) or {}).get("source")}
+    return put(lines, W, {int(k): v for k, v in got["windows"].items()}, gone, {i: v for i, v in fx.items() if i not in gone})
+
+
+def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None):
+    """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
+    or the lines still break a count after step 8 (before the shot table is paid for)."""
+    ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
+    spine = spine_step(idea, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers")
+    notes = named(spine, two)
+    if notes:
+        spine = mend_step(spine, notes, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers2"); still = agree(spine, two)
+        if still: raise Held("the strangers still do not tell the same story after one mend: " + "; ".join(still))
+    lines, chapters = words_step(spine, purse, ask, book)
+    lines = weak_step(lines, purse, ask, book)
+    lines, bored, wrong = readers_step(lines, purse, ask, book)
+    lines = bored_step(lines, bored, wrong, purse, ask, book)
+    F = counts(lines, estimate(lines))
+    if F: raise Held(f"the words break {len(F)} counts after the mends: " + "; ".join(F[:6]))
+    return spine, lines, chapters, book, purse
+
+
+def run(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None):
+    """The comic film's writing: {"paper", "lines", "chapters", "rows", "rupees": {"usual", "most"}, "left"}."""
+    spine, lines, chapters, book, purse = write(idea, ep, ask, spent, keep, stop, work)
+    return {"paper": spine, "lines": lines, "chapters": chapters, "rows": [], "rupees": {"usual": round(book.usual, 2), "most": round(book.top, 2)}, "left": purse.left}
