@@ -39,6 +39,11 @@ def _once(shots):
     from whatifs import looks as LK, sellers as SL
     p, c = _new(shots); each = [LK.plan_usd()] * p + [SL.usd("clip_heygen_768_5s")] * c; return sum(each[:-1]) * S("USD_INR", float)
 
+def writer_prices():
+    """The price row of the model the route gives the story writer (a route that is no Claude family: Opus)."""
+    from whatifs import models as MDL
+    fam = MDL.route("story_writer")[0]; return MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus")
+
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
@@ -53,7 +58,7 @@ def lines(base, shots=None, seconds=None):
         try: said = [s["free"] for s in shots or [] if "free" in s]; room = max(0.0, FM.credit_left() if shots else FM.stop_usd() - FM.used_usd()); free = float(all(said)) if said else min(left, int(room / usd + 1e-9)) / left; cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
         except Exception as e: log(f"story road: the free machines' month was not read ({scrub(e)[:100]}): every picture and clip is counted as bought", "WARN")
     n_p, n_c = round(most_p * (1 - free) + loose * (1 + AGAIN), 1), round(most_c * (1 - free), 1); own = SL.SECONDS["clip_heygen_768_5s"]
-    fam = MDL.route("story_writer")[0]; w, h, s = MDL.prices(fam if fam in MDL.CLAUDE_FAMILIES else "opus"), MDL.prices("haiku"), MDL.prices("sonnet"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
+    w, h, s = writer_prices(), MDL.prices("haiku"), MDL.prices("sonnet"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
     L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SL.usd("clip_heygen_768_5s") / own * u, "visuals", "s", "hero_clip", {"sell:clip_heygen_768_5s": n_c}, most=most_c * own),
          ln("pictures", "the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach", n_p, LK.plan_usd() * u, "visuals", "", "image", {"sell:pic_google": n_p}, most=most_p + round(loose * (1 + AGAIN))),
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),

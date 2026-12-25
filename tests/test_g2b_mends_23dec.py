@@ -1,7 +1,7 @@
 """Group 2b (23 Dec 2026): what a fresh reader of pull request 63 found, and January's count as main has it. a: a hit whose series ends because two tries were held
 is told, once. b: with two hits at once the older one's card says where the daily follow-ups go. c: a check at the door that crashes is told the second time in a row and the
 repair hears it. d: a YouTube that could not be asked is no yes. e: the rupee card promises nothing that no code does. f: what Ultra's credit paid is not taken from the
-prepaid balance. j: January is decided by push.py alone (23, or 27 when earned), and December's unmade ones are not carried on top."""
+prepaid balance. j: January's count is push.py's alone (27 by its rate), and December's unmade ones are not carried on top."""
 import datetime as dt, json, os
 import pytest, time_machine
 from tests.test_hit_22dec import H, NOW, _their_own_day, _won, ours, pushing, queue      # noqa: F401
@@ -95,14 +95,14 @@ def test_what_the_credit_paid_is_not_taken_from_the_prepaid_balance(setting):
         _google("2027-02-02T08:00:00Z", 3); assert _left() == 9                                                          # February unproven: its 3 count, January's 40 stay the credit's
 
 
-# ------------------------------------------------------------------ j. January is decided by push.py alone (his items 867, 873 and 1146)
+# ------------------------------------------------------------------ j. January's count is push.py's alone (his items 867, 873 and 1146)
 def test_no_cell_that_ships_lowers_january_and_an_empty_cell_still_carries_decembers_unmade_ones():
     for k in ("PUSH_WEEK_SHORTS", "PUSH_MONTH_SHORTS", "MAKEUP_FROM", "MAKEUP_ON", "SHORTS_PER_WEEK", "SHORTS_PER_MONTH", "PUSH_SHORTS_PER_WEEK"): core.set_setting(k, core.DEFAULTS[k][0])
-    assert PU.JAN not in PU.month_shorts() and core.DEFAULTS["MAKEUP_FROM"][0] == PU.JAN
+    assert "2027-01" not in PU.month_shorts() and core.DEFAULTS["MAKEUP_FROM"][0] == "2027-01"
     core.set_setting("PUSH_ON", "TRUE"); core.set_setting("MAKEUP_CARRY", ""); jan = T("2027-01-04 06:00")
     core.store().append("Specials", [{"ts": f"2026-12-{d:02d}T10:00:00Z", "id": f"SH{d}", "kind": "short", "status": "POSTED", "made": f"2026-12-{d:02d}T10:20:00Z"} for d in (7, 10)])
     with time_machine.travel(jan):
-        assert PU.terms(jan, 3, 12)[1] == PU.JAN_LOW == 23 and PU.jan_decision()["status"] == "23"      # asked once, decided by the pipeline: 23, or 27 when December earned it
+        assert PU.terms(jan, 3, 12)[1] == 27      # by the rate, like every month (25 Dec 2026: the code no longer decides 23 or 27)
         left = MU.short_left_over("2026-12"); assert left > 0 and MU.turn(jan) == (0, 0)
         core.set_setting("MAKEUP_CARRY", ""); core.set_setting("MAKEUP_FROM", ""); assert MU.turn(jan)[0] == left      # the cell itself still works for who empties it
 
