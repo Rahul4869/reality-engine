@@ -31,9 +31,9 @@ PROTECTED = ("whatifs/qc.py", "whatifs/org/look.py", "whatifs/org/repairs.py", "
              "whatifs/org/exam.py", "whatifs/org/learning.py", "whatifs/outbook.py", "whatifs/outlier_lab.py", "whatifs/owner_brief.py", "whatifs/packaging.py", "whatifs/reach.py",
              "whatifs/remake.py", "whatifs/render.py", "whatifs/replan.py", "whatifs/research.py", "whatifs/room2.py", "whatifs/scout.py", "whatifs/seedbook.py", "whatifs/seo.py",
              "whatifs/sheets.py", "whatifs/silence.py", "whatifs/smallproof.py", "whatifs/steward.py", "whatifs/storycold.py", "whatifs/storycover.py", "whatifs/storydraw.py",
-             "whatifs/storydirect.py", "whatifs/storymarks.py", "whatifs/storymask.py", "whatifs/storypics.py", "whatifs/storyrun.py", "whatifs/storyshort.py", "whatifs/storytake.py", "whatifs/storyview.py", "whatifs/storyvoice.py",
+             "whatifs/stagefilm.py", "whatifs/storydirect.py", "whatifs/storymarks.py", "whatifs/storymask.py", "whatifs/storypics.py", "whatifs/storyrun.py", "whatifs/storyshort.py", "whatifs/storytake.py", "whatifs/storyview.py", "whatifs/storyvoice.py",
              "whatifs/storywords.py", "whatifs/topicroad.py", "whatifs/touches.py", "whatifs/turns.py", "whatifs/unwatched.py", "whatifs/viewers.py", "whatifs/voice.py",
-             "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py")
+             "whatifs/voice_lab.py", "whatifs/voice_trial.py", "whatifs/wa.py", "whatifs/storypiece.py")
 RISKY = [r"\brequests\.", r"\burllib", r"\bsocket\b", r"\bhttp\.client", r"os\.environ", r"\benv\(", r"\bsubprocess\b", r"os\.system",
          r"\beval\(", r"\bexec\(", r"__import__", r"shutil\.rmtree", r"os\.remove", r"https?://", r"base64", r"pickle"]
 # Job 63 (24 Dec 2026): what makes a file one that never goes live by itself - the same signs on a whole file (the list above) and on a repair's added lines

@@ -8,9 +8,10 @@ from whatifs.core import S, log
 from whatifs import storyshort as ST, storysound as SS
 
 # A story's tone -> the seller's audio tag. ElevenLabs' v4 page (best practices, read 23 Dec 2026) names [whispers] [laughs] [curious] [excited] [exhales] [mischievously] and says that descriptions of
-# a state work as well; one word each, so the word timings stay what they are. A tone without a mark is said as the voice says it.
+# a state work as well. A tone without a mark is said as the voice says it.
 MARKS = {"quiet": "[quietly]", "whisper": "[whispers]", "low": "[quietly]", "calm": "[calmly]", "warm": "[warmly]", "soft": "[softly]", "smile": "[smiling]", "amused": "[amused]", "wicked": "[mischievously]", "laughing": "[laughs]",
-         "quick": "[excited]", "surprised": "[surprised]", "breathless": "[breathless]", "rising": "[excited]", "breaking": "[tearful]", "stiff": "[nervously]"}
+         "quick": "[excited]", "surprised": "[surprised]", "breathless": "[breathless]", "rising": "[excited]", "breaking": "[tearful]", "stiff": "[nervously]",
+         "friend": "[incredulous, like telling a friend]"}      # of three ways to say a joke's line this one was heard as funny; "in awe" made it solemn, and laughter ordered as a word brought a gasp (25 Dec 2026)
 FIRST_S, LEAD_S, TAIL_S = 0.05, 0.12, 0.13      # before a film's first word, before a beat's first word, after its last one
 SAME_S, OTHER_S = 0.18, 0.28                    # between two lines of one speaker, of two
 PRESS = ((1.0, 0), (0.95, 0), (0.9, 0), (0.9, 1), (0.8, 1), (0.7, 1), (0.6, 1))      # a film that runs long: the share of its wordless time that is kept, and whether its spare line is left out
@@ -30,18 +31,20 @@ def _units(st):
     return out
 
 def _part(secs, mine, lead, tail):
-    """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to when there is room; else one follows the other, and the shots get longer together."""
-    n, m, plan = len(mine), len(secs), sum(secs)
-    def place(on_shot):
+    """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to. Words that need more than the whole run make their own shots longer, from the one they begin on to the one the next words
+    begin on: the others keep their length and their line (L24, 25 Dec 2026: the whole run was stretched, and the lines left their pictures)."""
+    n, m, secs = len(mine), len(secs), list(secs); own = [i * m // n for i in range(n)]
+    def place(grow):
         out, e = [], 0.0
         for i, (_q, who, d) in enumerate(mine):
             at = e + (0.0 if not i else SAME_S if who == mine[i - 1][1] else OTHER_S)
-            if on_shot or not i: at = max(at, sum(secs[:i * m // n]) + lead)
-            out.append(at); e = at + d
+            if not i or own[i] != own[i - 1] or not grow: at = max(at, sum(secs[:own[i]]) + lead)
+            out.append(at); e = at + d; to = own[i + 1] if i + 1 < n else m; room = sum(secs[own[i]:to]); need = e + (tail if to == m else 0.0) - sum(secs[:own[i]])
+            if grow and to > own[i] and need > room: secs[own[i]:to] = [x * need / room for x in secs[own[i]:to]]
         return out, e + tail if n else tail if tail > TAIL_S else 0.0
-    out, need = place(True)
-    if need > plan: out, need = place(False)
-    return out, [x * max(1.0, need / plan) for x in secs]
+    plan = sum(secs); out, need = place(False)
+    if n and need > plan: out, _need = place(True)
+    return out, secs if n else [x * max(1.0, need / plan) for x in secs]
 
 def _runs(secs, mine, waits, lead, end):
     """These shots and lines as one run, or as two when a line waits for a later shot of its own: what stands before that one keeps its length."""

@@ -16,7 +16,7 @@ def standing(kit, sec):
     return p
 
 def install(life, job, clock, put):
-    from whatifs import shorts2 as SH, filmjudge as FJ, shortab as AB, contract as CON, stranger as ST
+    from whatifs import shorts2 as SH, filmjudge as FJ, shortab as AB, contract as CON, storycam as CAM, stranger as ST
     REC = {}                                                    # finished file -> its shots' starts and its length
     def small(img, out): shutil.copyfile(life.kit.small_clip(), out); return out
     def assemble(shots, clips, snd, ass, fd, out, total, grade="", lift=0.0, swell=""):
@@ -44,7 +44,8 @@ def install(life, job, clock, put):
         r = record(path)
         if r is None: return real_c(path, until, **({"strength": True} if strength else {}))
         return [(c, 0.5) if strength else c for c in r[1] if c < until]
-    put(SH._assemble, assemble); put(FJ.measures, measures); put(AB.cuts_of, cuts_of); put(FJ.still_time, lambda path: 2.0)
+    put(SH._assemble, assemble); put(FJ.measures, measures); put(AB.cuts_of, cuts_of); put(FJ.still_time, lambda path, ordered=(): 2.0)
+    put(CAM.stands, lambda path, ordered=(): 5.0); put(CAM.over, lambda st, pl, clips, hits, wd, ep=None: list(clips))      # the ready picture changes once a second: measured, every story of the life would be held as a row of standing pictures
     put(SH._sight_still, lambda img, out, s, ep: small(img, out)); put(SH._closer, lambda src, out, at, zoom, sec=0.3: small(src, out)); put(SH._reverse, lambda src, out, sec: small(src, out))
     put(SH._frame_at, lambda clip, t, out: open(out, "wb").write(life.kit.picture(hashlib.md5(f"{clip}{t}".encode()).hexdigest())) and None); put(SH._loop_diff, lambda path: 0.009); put(SH.regrade, lambda made, shots: {})
     put(ST.small_copy, lambda path, out, seconds=None: shutil.copyfile(path, out))
