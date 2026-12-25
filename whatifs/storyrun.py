@@ -35,7 +35,7 @@ def look_inr():
 def lines(base, shots=None, seconds=None):
     """What a story costs, as lines of the one cost model: its writing, its voices, its pictures and clips - free for as many whole films as this month's free machine dollars hold (storypics.makers), bought for the rest -, the looks at them, and of the
     form's own lines those that are paid for it too. shots = its real plan; None = the mean of the first five stories, for the month's plan."""
-    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, leavelook as LL, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storymarks as MK, stranger as STRG
+    from whatifs import costguard as CG, filmjudge as FJ, freemotion as FM, leavelook as LL, looks as LK, models as MDL, sellers as SL, shorts2 as SH, storyclear as CLEAR, storymarks as MK, stranger as STRG
     u = S("USD_INR", float); ln = CG._line
     pics = sum(1 for s in shots if s["src"] == "picture" and "picture" not in s.get("had", ())) if shots else MEAN["pictures"]; clips = sum(1 for s in shots if s["type"] != "still" and "clip" not in s.get("had", ())) if shots else MEAN["clips"]
     sec = float(seconds or MEAN["seconds"]); most_p = round((pics + MEAN["people"]) * (1 + AGAIN)); most_c = round(clips * (1 + AGAIN)); usd = FM._film_usd()
@@ -61,7 +61,7 @@ def lines(base, shots=None, seconds=None):
          CG._voice_line(FORM, sec),
          ln("first_same", "did a stranger see in the first picture what is odd there, in other words than the story's: asked where code finds no match, for at most two pictures", 2, p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"text:story_view": 2}),
          *([ln("first_clip", "does a stranger understand the first clip: five of its pictures and one short question, for at most two clips", 2, look_inr() + p(SAME_TOK, s["in"], s["out"]), "ai_writing", "", None, {"vision": 2, "text:story_view": 2})] if S("STORY_FIRST_CLIP_ON", bool) else []),
-         ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two", most_p + most_c + 2 + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
+         ln("story_looks", "one look at every picture and at every clip before it goes into the film, and a stranger's at the first picture, at most two; and where the thing of each shot lies", most_p + most_c + 2 + CLEAR.looks(len(shots or ()) or MEAN["pictures"] + MEAN["clips"]) + sum(bool(s.get("near")) + int(s.get("lifted") or 0) for s in shots or ()), look_inr(), "ai_writing", "", None, None)]
     if n := sum(s.get("cover") or 0 for s in shots) if shots else 1: L.append(ln("cover", "the film's own cover, after it passed its check: the pictures bought for it, a look at each", n, LK.plan_usd() * u + look_inr(), "visuals", "", None, None))
     if cash > 0: L.append(ln("rented_machine", "the rented machines past the month's free credit", 1, cash * u, "visuals", "", "rented_machine", None))
     if LL.on(): L.append(ln(LL.LINE, "one cheap look at the finished film after the judge's pass: where would a bored stranger swipe away, a note", 1, LL.inr(sec), "ai_writing", "", None, {"video:gem_flash": 1}))
@@ -164,7 +164,7 @@ def cover_file(st, got, ep, wd):
 
 def film(st, v, pl, got, ep, wd, under=0.0):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}. under = so many dB further below the voices than ever lies the rest (_mended)."""
-    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycam as CAM, storycut as CUT, storylife as LIFE, storyplace as WORDS
+    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycam as CAM, storyclear as CLEAR, storycut as CUT, storylife as LIFE, storyplace as WORDS
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
     t = SS.track(CUT.sounds(st, pl), v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
     try: g, soft, twin = SS.softer(snd, units)
@@ -174,12 +174,13 @@ def film(st, v, pl, got, ep, wd, under=0.0):
     except Exception as e: soft = []; log(f"Short {ep}: its softer mix was not laid in ({scrub(e)[:120]}): its sound stays as it was mixed first", "WARN", ep)
     SS.tracks(t, snd, wd, g if soft else None)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
-    hits = t["score"].get("hits") or []; shown = LIFE.mended(st, pl, got["clips"], CAM.over(st, pl, got["clips"], hits, wd, ep), hits, units, wd, ep, t["score"].get("silences") or [])      # the archive keeps the bare ones; who stands in a picture breathes and starts, a film that stands still too long is mended further, then judged (seen)
+    CLEAR.where(st, pl, got["clips"], wd, ep); hits = t["score"].get("hits") or []; shown = LIFE.mended(st, pl, got["clips"], CAM.over(st, pl, got["clips"], hits, wd, ep), hits, units, wd, ep, t["score"].get("silences") or [])      # the archive keeps the bare ones; who stands in a picture breathes and starts, a film that stands still too long is mended further, then judged (seen)
+    covered = CLEAR.lies(pl, ep)
     WORDS.place(pl, shown, *AB.story_words(units, pl, W, H)); ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     out = SH._assemble(pl["shots"], shown, snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
     cov = cover_file(st, got, ep, wd)
-    return {"path": out, "still": CAM.still(st, pl), "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
+    return {"path": out, "still": CAM.still(st, pl), "covered": covered, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
 
 
 # ------------------------------------------------------------------ the checks: a story's own rows, in the ledger where every Short's stand
@@ -263,8 +264,9 @@ def heard(made, units):
 
 def judged(made, st, v, pl, rec, ep, wd):
     """The finished file's gate of a story: its picture track, its sound, and the stranger who saw nothing but the film (stranger.look asks a story less: storyshort.told)."""
-    from whatifs import contract as CON, storymarks as MK, storyview as VIEW, stranger as STRG
-    g = gate(ep, "short_file", [("story_film", *seen(made, rec["script"], ep), "a finished film that is whole: its length, its end, and it moves"), ("story_sound", *heard(made, v["timeline"]["units"]), "its voices are heard, its silences are silent")])
+    from whatifs import contract as CON, storyclear as CLEAR, storymarks as MK, storyview as VIEW, stranger as STRG
+    g = gate(ep, "short_file", [("story_film", *seen(made, rec["script"], ep), "a finished film that is whole: its length, its end, and it moves"), ("story_sound", *heard(made, v["timeline"]["units"]), "its voices are heard, its silences are silent"),
+                               ("story_clear", "", CLEAR.told(pl, made.get("covered")), "what a shot is about stands clear of the app's own text")])      # told alone: it never holds a film
     if not g["ok"]: return g                                    # it is held already: no look is paid for
     sg = VIEW.seen(st, made["path"], STRG.look(made["path"], st["title"], st["title"], ep, wd), ep, wd); rec["stranger"] = STRG.record(rec.get("stranger"), "eye", sg); rec["stranger"] = STRG.frames(rec["stranger"], made["path"], st["topic_words"], ep); rec["stranger"] = MK.film(rec["stranger"], made["path"], st, v["timeline"]["units"], ep)      # notes, no gate
     x = CON.run("short_file", {"ep": ep, "short_file": {"path": made["path"], "units": v["timeline"]["units"], "sound": made["sound"], "format": FORM, "plan": pl}, "stranger": sg}, ep, only=[CON.p_short_stranger])
