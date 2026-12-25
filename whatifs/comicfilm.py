@@ -25,6 +25,7 @@ SOUND_PEAK = 0.4                # a row's recording on the bed's scale (storysou
 LOW_DB = 12.0                   # a line is missed when the finished sound is so much quieter than its voice there, or not heard at all
 COVERS = 2                      # two covers are laid; the first goes
 Held, Waits = SF.Held, SF.Waits
+class DoorNo(Held): """The door's judge said no: its own card told him (publicdoor), so no second one is sent."""
 
 
 # ------------------------------------------------------------------ the rows of tab Stories
@@ -89,12 +90,13 @@ def writing_inr(no8=False, most=False):
     for k in steps: n = CW.CALLS.get(k, 1); role = CW.ROLE[k][0]; out += n * CW.most(role, system, "", CW.sized(role, CW.STEP_INR[k] / n, system, ""))
     return out
 
-ORDER = ("script", "voice", "pictures", "check")
+ORDER = ("script", "voice", "pictures", "check", "door")
 
 def _left(p, after):
-    """What is still to come after the step `after` ("" = all of it): (script, voice, pictures, looks)."""
+    """What is still to come after the step `after` ("" = all of it): (script, voice, pictures, looks). The looks: the door's judge (its one verdict, always), and our own check before it (the second
+    look, which lets a mend come before the door's verdict) unless it was given up for the money; a mend round's look is asked when it comes."""
     i = ORDER.index(after) if after in ORDER else -1; f = p.get("flags") or {}
-    looks = 0 if p.get("verdict") else (1 if i < 3 else 0) + (0 if f.get("nosecond") or int(p.get("rounds") or 0) else 1)
+    looks = (0 if p.get("door") or i >= 4 else 1) + (0 if f.get("nosecond") or p.get("verdict") or i >= 3 else 1)
     return i < 0, i < 1, max(0, int(p.get("pictures_left", S("COMIC_PICTURES_MOST", int)))) if i < 2 else 0, looks
 
 def rest_inr(p, after):
@@ -105,7 +107,7 @@ def rest_inr(p, after):
 def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already: its writing, its voices, every picture it buys and every look of its check, each call at its own stop, at today's prices."""
     f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p.get("pictures_all", S("COMIC_PICTURES_MOST", int)))
-    return writing_inr(f.get("no8"), most=True) + voice_inr(sec, f.get("cheap"), most=True) + n * picture_inr() + (1 + ROUNDS) * look_inr(sec, most=True)
+    return writing_inr(f.get("no8"), most=True) + voice_inr(sec, f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS) * look_inr(sec, most=True)
 
 def _out(fid):
     """What the open orders of this film may cost (tab Orders_Out): an order that a killed job left out is counted at its highest price until it is booked."""
@@ -382,7 +384,7 @@ def make(p, wd, now):
     def dump(n, v):
         with open(at(n), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
     out = p.get("out")                                                    # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
-    if out and (out in have or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
+    if out and (out in have or (out == "door" and DOOR.verdict(p["id"])[0] != "void") or (out.startswith("write:") and ("script" in have or _book_n(at("write")) > int(out[6:])))): out = None; _back_in(p)      # it was kept before the job died
     if out and out.startswith("pic-"): p.setdefault("lost", []).append(out[4:]); _back_in(p); log(f"comic film {p['id']}: the picture {out[4:]} was paid by a job that was killed: it is not bought again, its place is drawn flat", "WARN", p["id"])
     elif out: raise Held(f"a paid call ({out}) went out with a job that was killed and was not kept: it is not paid twice")
     if "script" not in have:                                              # 1. the script
@@ -408,6 +410,7 @@ def make(p, wd, now):
         p["step"] = "pictures"; SF._clock(MINUTES["pictures"]); p["pictures_left"] -= 1; _pays(p, f"the picture {x['file']}", picture_inr(), "pictures")
         _sent(p, "pic-" + x["file"][:-4]); buy(p, x, wd); SF._store(p, "pic-" + x["file"][:-4], wd, [x["file"]], {"key": x["key"]}); _back_in(p)
     p["pictures_left"] = 0; under = 0.0
+    if (p.get("flags") or {}).get("nosecond") and not p.get("verdict"): p["verdict"] = ["pass", {"why": "no check of its own: the money has no room for a second look, the door's judge is its one look"}]
     while not p.get("verdict"):
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): rec = load("comic.json"); made = {"path": at("film.mp4"), "missed": rec["missed"], "sounds": rec["sounds"]}; have.pop("film")      # kept by a job that ended
         else:
@@ -421,18 +424,28 @@ def make(p, wd, now):
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked")}]; _back_in(p)
     status, ev = p["verdict"]
     if status == "void": p.pop("verdict"); _keep(p); raise Waits(f"its check gave no verdict ({scrub(ev.get('why') or '')[:120]}): the next job asks again")
-    if DOOR.verdict(p["id"])[0] != status: DOOR.record(p["id"], status, ev, REL.sha(at("film.mp4")))
     if status != "pass": raise Held(f"its check said no: {scrub(ev.get('why') or '')[:160]}")
+    if not os.path.exists(at("film.mp4")):                                                             # no check of its own: the film is made here, once
+        if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): pass
+        else:
+            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd)
+            dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
     else: cv = covers(p, script, wd); SF._store(p, "covers", wd, [os.path.basename(c) for c in cv])
     if "rec" not in have: SF._store(p, "rec", wd, ["comic.json"])
     SPL._row(REC, p["id"], now, json=SPL._js({"title": p["title"], **{k: rec[k] for k in ("engine", "palette", "opening", "ending")}}))
     row = next((r for r in store().rows("Specials") if str(r.get("id")) == p["id"]), None)
-    if row: return row
-    row = {"ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
-           "script": "\n".join(l["say"] for l in script["lines"])[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
-    store().append("Specials", [row]); return row
+    if not row:
+        row = {"ts": iso(now), "id": p["id"], "kind": KIND, "format": FORMAT, "title": p["title"], "status": DOOR.NO_VERDICT, "premise": (p["plan"].get("wish") or "")[:300], "sec": round(v["seconds"], 1),
+               "script": "\n".join(l["say"] for l in script["lines"])[:40000], "yt_id": "", **SH._keep_master(p["id"], at("film.mp4"), cv[0], now)}
+        store().append("Specials", [row])
+    if DOOR.verdict(p["id"])[0] == "void":                                                             # 9. THE DOOR'S JUDGE: only it writes a pass (publicdoor.sweep, for format comic setjudge's own branch)
+        p["step"] = "door"; _pays(p, "the door's look", look_inr(v["seconds"], most=True), "door"); _sent(p, "door"); DOOR.sweep(now, only=p["id"]); p["door"] = True; _back_in(p)
+    said = DOOR.verdict(p["id"])[0]
+    if said == "void": p["door"] = False; _keep(p); raise Waits("the door's judge gave no verdict yet: the next job asks again")
+    if said != "pass": raise DoorNo("the door's judge said no")
+    return next(r for r in store().rows("Specials") if str(r.get("id")) == p["id"])
 
 def record(p, script, v, made):
     """The full record, comic.json (the interface of jobs 73 to 75)."""
@@ -532,8 +545,9 @@ def _film(now, private):
         if not str(x).endswith("goes on from here"): p["jobs"] -= 1
         if str(x).startswith("money"): p["after"] = iso(now + dt.timedelta(hours=REST_H))
         _keep(p, now); return {"ok": False, "waits": str(x), "id": p["id"]}
+    except DoorNo as x: _close(p, f"none: {x}", now); return {"ok": False, "why": str(x), "id": p["id"]}
     except Held as x: return _none(p, scrub(x)[:200], now)
     finally: G.film_over()
-    _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {row['sec']:.0f} s, made", "INFO", p["id"])
+    _close(p, f"made: {p['id']}", now); log(f"comic film {p['id']}: {float(row['sec'] or 0):.0f} s, made", "INFO", p["id"])
     sent = send(row, private)
     return dict(row, ok=True, sent=sent.get("status") or "")

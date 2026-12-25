@@ -71,6 +71,11 @@ def road(monkeypatch, setting, tmp_path):
     monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(): R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "PUBLIC"})
     monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
     monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
+    from whatifs import publicdoor as DOOR, release as REL
+    def door(fid, kind, path):      # the door's judge (for format comic, Job 73's branch of setjudge.verdict): it alone writes a pass
+        R.calls.append(("door", fid)); core.cost("look", "google", 1, 0.02, fid); st, ev = R.door.pop(0) if R.door else ("pass", {})
+        return st, dict(ev, digest=REL.sha(os.path.join(CF.WORK, fid, "film.mp4")))
+    R.door = []; monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "")); monkeypatch.setattr(DOOR, "_judge", lambda: door)
     return R
 
 def made_steps(fid): return set(SF._rows({"id": fid}))
@@ -82,7 +87,7 @@ def paper(): from whatifs import storyshort as ST; return [(r, json.loads(r["jso
 def test_the_oldest_idea_becomes_a_comic_film_step_by_step_and_goes_up(road):
     from whatifs import comicfilm as CF, publicdoor as DOOR, storyshort as ST
     assert CF.due(NOW) == "film"; r = CF.run(NOW); assert r["ok"], r; fid = r["id"]
-    assert fid.startswith("SC") and [c[0] for c in road.calls] == ["script"] + ["voice"] * 4 + ["scenes", "check"] and sum(c[1] for c in road.calls if c[0] == "voice") == 10      # pieces of 10 s at most, joined
+    assert fid.startswith("SC") and [c[0] for c in road.calls] == ["script"] + ["voice"] * 4 + ["scenes", "check", "door"] and sum(c[1] for c in road.calls if c[0] == "voice") == 10      # pieces of 10 s at most, joined
     assert road.calls[0][1:3] == ("The Kettle That Flew", "The Spoon")      # the next idea's title is the next film's name
     idea = {x["id"]: json.loads(x["json"]) for x in ST.rows("comicidea")}; assert idea["idea-kettle"]["state"] == "taken" and idea["idea-spoon"]["state"] == "waiting"
     assert road.bought == ["place_kitchen.png", "place_garden.png", "place_roof.png", "pic_3.png"]      # the most used first
@@ -142,7 +147,7 @@ def test_no_room_takes_the_cheaper_voice_then_no_step_8_then_no_second_look_then
     monkeypatch.setattr(CW, "run", write); r = CF.run(NOW)
     if flags is None: assert not r["ok"] and r["why"].startswith("money") and road.calls == []; return
     (_r, p), = paper(); assert p["flags"] == flags and (picks[0] == "voice_el_turbo") and left_out == [bool(flags.get("no8"))]
-    assert [c[0] for c in road.calls].count("check") == 1
+    assert [c[0] for c in road.calls].count("check") == (0 if flags.get("nosecond") else 1) and [c[0] for c in road.calls].count("door") == 1      # without a second look the door's judge is its one look
 
 def test_the_film_never_costs_more_than_its_own_price_of_today(road, monkeypatch, setting):
     from whatifs import comicfilm as CF
@@ -263,7 +268,7 @@ def test_killed_after_every_step_in_turn_it_goes_on_and_pays_nothing_twice(road,
         assert "waits" in r, r
     fid = r["id"]; calls = [c[0] for c in road.calls]
     assert wrote == ["spine", "strangers", "words"] and calls.count("voice") == 4 and road.bought == ["place_kitchen.png", "place_garden.png", "place_roof.png", "pic_3.png"] and calls.count("check") == 1
-    assert round(spent(fid), 2) == round(3 * 11.7 + 4 * 11.7 + 4 * 5.85 + 2.34, 2) and len(kept) >= 15 and row(fid)["yt_id"] == "vidPUB"      # every paid thing once
+    assert round(spent(fid), 2) == round(3 * 11.7 + 4 * 11.7 + 4 * 5.85 + 2 * 2.34, 2) and len(kept) >= 15 and row(fid)["yt_id"] == "vidPUB"      # every paid thing once
 
 @pytest.mark.parametrize("dear", [1.0, 2.0, 4.0, 8.0])
 def test_with_every_price_at_its_highest_the_stop_holds_at_rs_450(road, monkeypatch, dear):
@@ -283,3 +288,8 @@ def test_with_every_price_at_its_highest_the_stop_holds_at_rs_450(road, monkeypa
     monkeypatch.setattr(CF, "SECONDS", (20.0, 840.0)); r = CF.run(NOW); fid = r["id"]
     assert spent(fid) <= 450.0 and (r.get("ok") or r["why"].startswith("money") or "its script" in r["why"]), (r, spent(fid))
     if dear >= 8.0: assert not r.get("ok")
+
+def test_only_the_doors_judge_writes_a_pass_and_its_no_is_told_once(road, monkeypatch):
+    from whatifs import comicfilm as CF, notify as NT, publicdoor as DOOR
+    cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); road.door.append(("fail", {"why": "too dark"}))
+    r = CF.run(NOW); assert not r["ok"] and DOOR.verdict(r["id"])[0] == "fail" and CF.current() is None and len(cards) == 1 and road.up == []      # the door's own card, no second one
