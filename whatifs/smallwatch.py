@@ -25,6 +25,7 @@ DAYS = 14                   # a Short is filed while it is at most this many day
 UPLOADS = 50                # the newest uploads read a channel (one request of 50; 1 quota unit)
 SHORT_MAX_S = 180           # YouTube's Shorts are at most 3 minutes
 PURGE_AT = 21               # as observatory.PURGE_AT: three weeks, so no row reaches the platform's 30 days
+LONG_VIEWS, LONG_TIMES, LONG_DAYS, LONG_FEW = 60_000, 3, 60, 5      # JOB 75: a long hit (the comic ideas' wishes): so many views, so many times the middle of the long uploads read, so many days old at most; fewer long uploads read = none
 _ID = re.compile(r"^UC[A-Za-z0-9_-]{20,}$")
 _HANDLE = re.compile(r"^@[A-Za-z0-9._-]{2,}$")
 _DUR = re.compile(r"^P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$")
@@ -149,6 +150,19 @@ def hits(vids, now):
     shorts = [v for v in vids or [] if 0 < int(v.get("length_s") or 0) <= SHORT_MAX_S and age(v) is not None]
     top = sorted(shorts, key=lambda v: -_num(v.get("views")))[:TOP_N]
     return [dict(v, age_d=round(age(v), 1)) for v in shorts if v in top and age(v) <= DAYS and _num(v.get("views")) >= HIT_VIEWS]
+
+
+def long_hits(vids, now):
+    """JOB 75: the channel's long hits among the uploads already read (no request): longer than SHORT_MAX_S, LONG_VIEWS views or more, at least LONG_TIMES times the middle
+    of the long uploads read and at most LONG_DAYS days old; none when fewer than LONG_FEW long uploads were read. The middle is worked out here to choose and is never
+    kept, logged or shown: each hit carries only its own fields and age_d."""
+    import statistics
+    def age(v):
+        t = parse_iso(v.get("published")); return (now - t).total_seconds() / 86400 if t else None
+    longs = [v for v in vids or [] if int(v.get("length_s") or 0) > SHORT_MAX_S]
+    if len(longs) < LONG_FEW: return []
+    middle = statistics.median(_num(v.get("views")) for v in longs)
+    return [dict(v, age_d=round(age(v), 1)) for v in longs if age(v) is not None and age(v) <= LONG_DAYS and _num(v.get("views")) >= LONG_VIEWS and _num(v.get("views")) >= LONG_TIMES * middle]
 
 
 def _clean(t): return " ".join(str(t or "").split())[:140]
