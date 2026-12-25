@@ -6,7 +6,7 @@ from whatifs import core, joinfilm as JF, publicdoor as DOOR, release as REL, se
 
 
 def on(setting):
-    for k, v in (("SET_ON", "TRUE"), ("STORY_ON", "TRUE"), ("PAUSED", "FALSE")): setting(k, v)
+    for k, v in (("SET_ON", "TRUE"), ("JOINED_ON", "TRUE"), ("STORY_ON", "TRUE"), ("PAUSED", "FALSE")): setting(k, v)
 
 def _master(path, k, secs=4.0):
     """A stand-in Short: an upright film of one colour that moves, with a tone, so its joins can be measured."""

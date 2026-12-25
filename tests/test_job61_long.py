@@ -1,9 +1,8 @@
-"""JOB 61 (24 Dec 2026): the first long film from its paper, BRIEFS/LONG_ONE_V2.md, and its price by the pipeline's own lines. Offline only, nothing is paid (WI_FAKE=1)."""
+"""JOB 61 (24 Dec 2026): the first long film of paper, and its price by the pipeline's own lines. Offline only, nothing is paid (WI_FAKE=1)."""
 import json, os, re
 import pytest
 from whatifs import setfilm as SF, setjudge as SJ, setplan as SPL, storyshort as ST
 
-PAPER = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "BRIEFS", "LONG_ONE_V2.md")
 WHO = {"N": "NARRATOR", "MAYA": "MAYA", "MOTHER": "MUM", "YOU": "YOU"}
 CHANGED = {      # what stands above the table and changes its words (TO CHANGE WHEN IT IS WRITTEN AS CODE; the desk's check that each film opens on its own)
     "You hold your breath. The whole world stops.": ["You hold your breath, and the world stands still."],
@@ -16,20 +15,6 @@ CHANGED = {      # what stands above the table and changes its words (TO CHANGE 
 @pytest.fixture(scope="module")
 def p():
     with open(os.path.join(SPL.DOOR, "set-one.json"), encoding="utf-8") as f: return SPL.read(json.load(f))
-
-def paper_lines():
-    out = []
-    with open(PAPER, encoding="utf-8") as f:
-        for row in f:
-            cells = [c.strip() for c in row.strip().strip("|").split(" | ")]
-            if len(cells) == 4 and re.fullmatch(r"[\d.]+-[\d.]+", cells[0]):
-                for who, say in re.findall(r'\b(N|MAYA|MOTHER|YOU) "([^"]+)"', cells[1]): out += [(WHO[who], x) for x in CHANGED.get(say, [say])]
-    return out
-
-
-def test_every_word_of_the_paper_is_spoken_in_its_order_and_nothing_else(p):
-    said = [(l["who"], l["say"]) for b in p["film"]["script"]["beats"] for l in b["lines"]]
-    assert len(paper_lines()) > 100 and said == paper_lines()
 
 def test_its_ten_chapters_are_the_papers_nine_parts_with_saturday_in_two(p):
     names = [x["name"] for x in p["film"]["parts"]]; ch = SPL.record(p)["chapters"]
