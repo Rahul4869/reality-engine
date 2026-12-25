@@ -171,6 +171,19 @@ def _fal(model, args, http):
     return "unsettled", None, "fal result unreadable"
 
 
+DECLINES = ("third party", "third-party", "content provider", "copyright", "intellectual property", "trademark", "recitation", "prohibited", "safety", "blocklist", "policy", "policies", "spii",
+            *(f"{no} {do}" for no in ("can't", "cannot", "can not", "unable to", "not able to", "won't") for do in ("generate", "create", "draw", "make", "help", "fulfil")))
+LATER = ("try again later", "overloaded", "temporarily", "high demand", "rate limit", "quota", "too many requests", "currently unavailable")      # a crowd in the words of a refusal: the same order may be drawn in an hour
+def _declines(said): t = str(said).lower(); return any(w in t for w in DECLINES) and not any(w in t for w in LATER)
+
+def _says(j):
+    """What a reply without a file says instead: its errors, its status and its words, short. The seller's page names status and errors[] {code, message} and shows no blocked picture (read 25 Dec 2026), so its plain words are read too."""
+    j = j if isinstance(j, dict) else {}; errs = j.get("errors") or j.get("error") or []; errs = errs if isinstance(errs, list) else [errs]; out = [str(e.get(k) or "") for e in errs if isinstance(e, dict) for k in ("code", "status", "message")]
+    out += [str(c.get("text") or "") for st in j.get("steps") or [] if isinstance(st, dict) for c in st.get("content") or [] if isinstance(c, dict) and c.get("type") == "text"]
+    return " ".join(" ".join(out).split())[:160]
+
+def declined(why): return str(why or "").split(": ", 1)[-1].startswith("declined") or str(why or "").startswith("declined")      # the maker does not want to draw THESE words or this reference: the same order gets the same answer, another one may be drawn (storypiece.again)
+
 def _gem(body, http):
     """ONE Google Interactions request (synchronous). -> (state, reply, why). R2: a refused request or no connection = failed; else not readable = unsettled.
     A 5xx is a refusal too: Google bills no request it answers with a 4xx or a 5xx (its page Billing, "Am I charged for failed, blocked, or canceled requests?", read 24 Dec 2026)."""
@@ -178,7 +191,10 @@ def _gem(body, http):
     try: r = http.post(GEM, headers=h, json=body, timeout=(10, 600))
     except requests.exceptions.ConnectTimeout: return "failed", None, "Google: no connection"
     except Exception as e: return "unsettled", None, "Google unanswered (%s): it may be billed" % type(e).__name__
-    if 400 <= r.status_code < 500: return "failed", None, "Google refused the request (%d)" % r.status_code
+    if 400 <= r.status_code < 500:
+        try: said = _says(r.json())
+        except Exception: said = ""
+        return "failed", None, ("declined (%d): %s" % (r.status_code, said) if r.status_code in (400, 403, 422) and _declines(said) else "Google refused the request (%d)" % r.status_code)
     if r.status_code >= 500: return "failed", None, "Google answered %d" % r.status_code
     if not 200 <= r.status_code < 300: return "unsettled", None, "Google answered %d: it may be billed" % r.status_code
     try:
@@ -300,6 +316,7 @@ def call(kind, text, start=None, refs=(), voice=None, http=None, seed=None, stab
         else:
             raw = _part(j, {"png": "image", "mp4": "video", "wav": "audio"}[k["ext"]])
             if not raw and kind == "clip_omni_720_3s": raw = _fetch_google(_link(j, "video"), http or requests)
+        if not raw and k["provider"] == "google" and _declines(said := _says(j)): return _out(kind, "unsettled", "declined: " + said, model=mid)      # it may be billed, but it is no lost answer
         if not raw: return _out(kind, "unsettled", "the answer holds no file that could be fetched", model=mid)
         data = _png(raw) if k["ext"] == "png" else _wav(raw, 48000 if kind == "music_1min" else 24000) if k["ext"] == "wav" else raw
         extra = {"timestamps": j.get("timestamps")} if kind in RATE else None

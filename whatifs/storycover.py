@@ -105,7 +105,7 @@ def small(im, a):
 def asked(st, k, im, n):
     """(the question about the cover, the small cover, which is picture n) when the cover is cut from the picture of shot k as it is drawn, else None."""
     t = wanted(st)
-    if not t or t["own"] or t["shot"] != k or ST.laid(st, k): return None
+    if not t or t["own"] or t["shot"] != k or ST.laid(st, k) or ST.staged(st, k): return None
     letters = f"the letters on it, one by one as they are drawn, a wrong or a missing one too; {t['word']} should stand there" if t["word"] else "the large letters on it, as they are drawn; empty when there are none"
     return ASK.format(n=n, thing=t["thing"].replace('"', "'"), letters=letters), small(im, t["area"])
 

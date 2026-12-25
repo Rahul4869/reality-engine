@@ -196,10 +196,10 @@ def _write(clip, keys, jolts, slow, out, up=0.0):
 def over(st, pl, clips, hits, wd, ep=None):
     """The film's shots under this camera, as files beside the bare ones, in their order; a shot nothing calls the camera to is its bare clip. The way of each stays with
     the plan of the shots ("cam"): the same clip, as long as it was, gets the same camera when only the film's sound is made anew. A shot whose thing lies under the app's own text is lifted out of it (storyclear.where said where it is; "up"). Never a reason to stop a film."""
-    from whatifs import storyclear as CLEAR, storypics as PICS, storyshort as ST, storytake as TK
-    out, xs, did, near = list(clips), ST.shots(st), [], set(); why, clip_ = causes(st, pl, hits), {*ST.filmed(st), *(k for k, x in enumerate(xs, 1) if x.get("stage"))}      # a shot staged by code has no camera of its own either
+    from whatifs import stagefilm as SF, storyclear as CLEAR, storypics as PICS, storyshort as ST, storytake as TK
+    out, xs, did, near = list(clips), ST.shots(st), [], set(); why, clip_ = causes(st, pl, hits), {*ST.filmed(st), *SF.laid(st)}      # a shot laid from pieces has no camera of its own either; one whose stage fell back to its picture has (storypics.moved)
     rows = pl["shots"]; long, pace = [float(s["end"]) - float(s["start"]) for s in rows], [float(s.get("slow") or 1.0) for s in rows]; marks = [(s.get("thing") or {}).get("at") or [] for s in rows]
-    bases = {k: CLEAR.steered(TK.moves(xs[k - 1]["move"], {"at": [0.5, 0.5], "zoom": 1.0}, long[k - 1]), marks[k - 1]) for k in why if k in clip_ and xs[k - 1].get("move")}
+    bases = {k: CLEAR.steered(TK.moves(xs[k - 1].get("move") or SF.creep(st, k), {"at": [0.5, 0.5], "zoom": 1.0}, long[k - 1]), marks[k - 1]) for k in why if k in clip_ and (xs[k - 1].get("move") or SF.creep(st, k))}
     def whole(k):      # who stands whole in shot k: his crown by the cutter, else his face; [the whole picture] = somebody is in it and nobody knows where his head is
         n = long[k - 1] / pace[k - 1]; tops = _crowns(clips[k - 1], n / 2, wd); fs = [f for f in _faces(clips[k - 1], 0.0, n, 0.0) if not any(c[0] < f[2] and c[2] > f[0] for c in tops or ())]
         return [*(tops or []), *fs] or ([(0.0, 0.0, 1.0, 1.0)] if tops is None and xs[k - 1]["figures"] and not xs[k - 1].get("part") else [])

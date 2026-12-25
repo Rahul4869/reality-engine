@@ -118,8 +118,8 @@ def test_a_picture_that_stands_dead_is_pushed_without_a_sound_too_but_never_thre
 def test_snow_and_rain_only_where_the_scene_has_them_and_no_second_effect_over_a_first(desk):
     st, _pl, clips, _v, steps, did, run = desk; xs = ST.shots(st); xs[0]["start"] = "A street in heavy rain."; xs[1]["start"] = "Deep snow in the yard."; xs[2]["effect"] = "pink"; steps["breath"] = steps["air"] = 0.0; run(); air = {k: a for h, k, a in did if h == "air"}; assert air[1] == "rain" and air[2] == "snow" and 3 not in air and air[4] == "dust" and ("breath", 3, "") not in did
 
-def test_what_stands_on_purpose_what_moves_and_what_the_stage_moves_is_left_alone(desk):
-    st, _pl, clips, v, _s, did, run = desk; xs = ST.shots(st); xs[1]["act"] = "He stands motionless."; xs[2]["stage"] = {"pieces": []}; v["4"] = (0.0, 20.0); v["5"] = (0.0, 80.0); run(); assert not {2, 3, 4} & {k for _h, k, _a in did} and ("breath", 5, "") not in did and ("breath", 6, "") in did
+def test_what_stands_on_purpose_what_moves_and_what_the_stage_moves_is_left_alone(desk, setting):
+    setting("STORY_STAGE_ON", "TRUE"); setting("STORY_DIRECT_ON", "TRUE"); st, _pl, clips, v, _s, did, run = desk; xs = ST.shots(st); xs[1]["act"] = "He stands motionless."; xs[2]["stage"] = {"pieces": [{"id": "YOU"}]}; xs[6].update(stage={"pieces": [{"id": "YOU"}]}, unstaged={"why": "no drawing"}); v["4"] = (0.0, 20.0); v["5"] = (0.0, 80.0); run(); assert not {2, 3, 4} & {k for _h, k, _a in did} and ("breath", 5, "") not in did and ("breath", 6, "") in did and ("breath", 7, "") in did      # 7: its stage fell, so it is a picture that stands like any other
 
 def test_a_figure_starts_at_a_sound_and_at_its_own_word_never_at_a_strangers_nor_at_steps():
     x = {"figures": ["YOU"]}; s = {"start": 10.0, "end": 14.0}; hits = [(10.5, "thud_soft"), (11.6, "steps_stone"), (15.0, "splash")]; units = [{"speaker": "YOU", "start": 12.0}, {"speaker": "YOU", "start": 12.3}, {"speaker": "NARRATOR", "start": 13.0}]; assert LIFE._starts(x, s, hits, units) == [0.5, 2.0]
