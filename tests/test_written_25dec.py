@@ -69,3 +69,13 @@ def test_the_film_shows_them_and_a_fault_never_stops_it(tmp_path, monkeypatch):
     assert got != str(src) and _bright(got, 1.0) > 300
     monkeypatch.setattr(FX, "written", lambda *a: 1 / 0)
     assert SP._dressed(st, 1, str(src), [], 2.0, False, str(tmp_path), "T", {}, {}) == str(src)
+
+
+def test_a_red_word_stands_under_the_words_as_long_as_one_letter_stands():
+    red = lambda n: int(((p := FX._plate(1920, 1080, "I miss you", n, "UNSENT"))[0][:, :, 2] - p[0][:, :, 0] > 100).sum()); assert red(1) == red(10) > 500 and red(0) == 0
+    ink, a, _dark = FX._plate(1920, 1080, "I miss you", 10, "UNSENT"); rows = np.where((ink[:, :, 2] - ink[:, :, 0] > 100).any(axis=1))[0]; white = np.where((ink[:, :, 0] > 200).any(axis=1))[0]; assert white.max() < rows.min() and rows.max() < 0.27 * 1920
+
+
+def test_the_word_under_it_is_kept_and_told_to_the_judge():
+    raw = _story("the-reply"); raw["beats"][0]["shots"][0]["written"] = {"words": "I miss you", "how": "typed", "under": "UNSENT"}; x = ST.shots(ST.read(raw))[0]
+    assert x["written"]["under"] == "UNSENT" and "typed: I miss you, and under it in red UNSENT" in ST.in_words(x)

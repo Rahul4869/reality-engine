@@ -202,7 +202,7 @@ def read(raw):
             elif take or (y.get("same") and not y.get("reverse") and ({"near", "flip", "light"} & set(y) or x.get("lifted") or x.get("effect"))): y["take"] = take or "picture"      # taken again by code, nothing is bought (storytake)
             if x.get("effect"): y["effect"] = _pick(x["effect"], tuple(e.replace(" ", "_") for e in FX.EFFECTS), f"{at}: effect").replace("_", " ")
             if x.get("written"):      # words our own code writes over the finished shot (storyfx.written); a paper of the desk's asks for them, the writer is not told of them
-                w = _dict(x["written"], f"{at}: written"); y["written"] = {"words": _need(w.get("words"), f"{at}: the written words", 200), "how": _pick(w.get("how"), tuple(h.replace(" ", "_") for h in FX.WRITTEN), f"{at}: written").replace("_", " ")}
+                w = _dict(x["written"], f"{at}: written"); y["written"] = {"words": _need(w.get("words"), f"{at}: the written words", 200), "how": _pick(w.get("how"), tuple(h.replace(" ", "_") for h in FX.WRITTEN), f"{at}: written").replace("_", " "), **({"under": _t(w["under"], 12)} if _t(w.get("under")) else {})}
                 if len(y["written"]["words"]) > FX.WRITTEN_MOST: raise Unread(f"{at}: the written words are longer than {FX.WRITTEN_MOST} letters")
             if x.get("lifted"): y["lifted"] = LIFT.read(x["lifted"], at, shots, ids)      # cut out of an earlier picture and laid on this one by code
             if x.get("layers"):
@@ -214,7 +214,7 @@ def read(raw):
         for l in lines:
             if l["shot"] > len(got): raise Unread(f"{at}: a line begins on shot {l['shot']}, which is not there")
             if l["shot"] == 1: del l["shot"]
-        s = _dict(b.get("sound") or {}, f"{at}: sound"); h = _list(s.get("heart"), f"{at}: heart", 0, 2); h = [_i(v, 30, 180, f"{at}: a heart's rate") for v in (h * 2 if len(h) == 1 else h)]
+        s = _dict(b.get("sound") or {}, f"{at}: sound"); h = _list(s.get("heart"), f"{at}: heart", 0, 2); h = [] if h and not any(_t(v) not in ("", "0", "0.0") for v in h) else h; h = [_i(v, 30, 180, f"{at}: a heart's rate") for v in (h * 2 if len(h) == 1 else h)]
         inside = _t(s.get("inside_of"), 40).upper()
         if inside and inside != "BOTH" and inside not in ids: raise Unread(f"{at}: we are inside of {inside}, who is no figure")
         breath = _t(s.get("breath"), 40).upper()
@@ -552,8 +552,9 @@ So each one is spoken by the voice of beat 1's first line, stands in beat 1's pl
 ONE TOPIC, THE SAME WORDS: one of the topic_words stands in the title, in the first spoken line and in every opening's say and screen, as people say it. Where people type a question for it ("What if you could stop time"), the title keeps that form. Never a list of words, never a sentence bent to hold one. A title says it in 45 letters where it can: a phone cuts the rest off.
 WHAT HE FEELS HE ACTS, with eyes, mouth, shoulders and hands; a blush, a tear or sweat may stand in a new picture as part of the face, never as something laid over it later. A shot that shows nobody (letters, a light, a door handle, a road from above) is cheap: use a few, never two in a row.
 CAUSE, THEN EFFECT: in beat 1 the CAUSE and its EFFECT are both seen within the first two seconds, so that it is understood without sound (he hits the pole; she, far away, cries "Ow!"), in ONE picture and its one move. Later too a joke's cause is seen on the screen before its effect, never only said.
-SECOND 5 IS WHERE THEY LEAVE: by second 5 one knows from what is DONE what the power does and what he wants; a sentence that must say the rule is said while something new already happens. Right after the opening something NEW happens to somebody, a person, a turn, a price or a trouble, never the same trick once more. THE WISH ITSELF COMES BEFORE THE TROUBLE, once and in its sweetest form, by second 10: the one line or picture a viewer would send to a person he knows, and the words in "send_to" are about exactly that.
-AFTER THAT each part is a new try for the same goal, and it goes wrong or costs in a new way. A hole in the rule that a viewer asks about at once becomes a joke, or the plant that pays at the end. The hero is never out of the picture for longer than one shot; a close-up that only repeats the wide picture is cut; what is only seen and carries the end is also hinted at for the ear. The last line lands on something nobody expected, a thing, a word of somebody, a small turn, never on what the film has taught.
+AT EVERY SECOND the viewer has to keep only ONE thing in mind; if he must remember who has what, simplify.
+BY SECOND 4 he SEES what can be lost or won, in the same picture as the first joke.
+THE SAME JOKE never three times; the voice never says what the picture has just shown.
 WHAT IS HEARD IS REAL: "hits" are recordings, each on the very action one sees; what is not in the list is not heard, so choose actions the list can sound, at least 8 in the film. "stop" cuts the place and everything dead on its frame, "go" brings it all back. THE MUSIC: "bed" where it plays, "out" where only the place is heard; it begins with beat 1 or at the one beat where the heart turns (a guess: our first films try both).
 WHAT A PICTURE MAKER CAN HOLD: never more than four things that are counted, no writing, number or small drawing one has to read, no mirror, no fingers on a thread, a lace or a string, no crowd near enough to see its faces; in one picture one person does ONE thing. Somebody imagined or new is written with age and height beside somebody we know. "act" says where each hand is and which one moves. Never write flicker, strike, burst or brake in an act or an end: the clip maker draws fire and smoke for them.
 EVERY PHRASE HAS ITS OWN PICTURE: at the moment a phrase is said one sees exactly that, so well that it would be understood with the sound off; a phrase nobody can film goes. No picture stands longer than 3 seconds when the voice says two things. A line is a thing one can see or touch, a number, a name or a turn nobody
@@ -787,12 +788,14 @@ def _shown(order=None, now=None):
 
 OUR_MAN = 5                     # our own man is the hero of the first films; after so many the hero may be anybody (the owner's item 1202)
 MIX_N, MIX_MOST = 9, 4             # the book's section 4: of ten films in a row at most four are built on a rule whose catch is the twist, and at most four end with him and Maya
+LOSS, LOSS_MOST = ("WHEN_I_AM_GONE", "ONE_MORE_TIME"), 3      # ... and at most three of the last nine come from the wells of what is gone (help desk 4, 25 Dec 2026: relatable and empowering, not mostly hurting)
 
 def _mix(order=None):
     """What the next story must not be again, counted over the last MIX_N, those written ahead too; "" = it is free. A hit's next film keeps what the hit had."""
     if (order or {}).get("after"): return ""
     last = past(True)[-MIX_N:]; rule, her = sum(q["built"] == "rule" for q in last), sum("MAYA" in q["ends_with"] for q in last); out = []
     if rule >= MIX_MOST: out.append(f"NOT THIS TIME: {rule} of our last {len(last)} stories were built on a rule whose catch is the twist: tell this one as a chain of troubles, each way out making the next.")
+    if (gone := sum(q["well"] in LOSS for q in last)) >= LOSS_MOST: out.append(f"NOT THIS TIME: {gone} of our last {len(last)} stories were about somebody who is gone or lost: this one is not about a loss, an illness or a parting, whatever its well.")
     if her >= MIX_MOST: out.append(f"NOT THIS TIME: {her} of our last {len(last)} stories end with him and MAYA: here somebody else finds him, or he finds somebody else.")
     return "\n".join(out)
 
@@ -868,7 +871,7 @@ def seen(x):
 
 def in_words(x):
     """seen() for whoever reads the story instead of a picture: with what stands inside a thought bubble, far behind, on somebody's body and what our code lays over the whole picture, which the makers get in fields of their own."""
-    more = "; ".join([f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here"), ("effect", "over the whole picture")) if x.get(c)] + ([f"written large over the picture by our code, {x['written']['how']}: {x['written']['words']}"] if x.get("written") else [])); return seen(x) + (f" ({more})" if more else "")
+    more = "; ".join([f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here"), ("effect", "over the whole picture")) if x.get(c)] + ([f"written large over the picture by our code, {x['written']['how']}: {x['written']['words']}" + (f", and under it in red {x['written']['under']}" if x["written"].get("under") else "")] if x.get("written") else [])); return seen(x) + (f" ({more})" if more else "")
 
 def _plain(st):
     """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""
@@ -912,6 +915,9 @@ def retell(st, ep):
     return out
 
 SWIPE_PAYS = (4, 12)            # a judge who names one of these seconds as the place where the first viewers leave pays the one rewrite: a finished film lost its viewer at second 7, as two judges had said from the paper (25 Dec 2026)
+SWIPE_HELP = ("WHAT HOLDS A VIEWER AT SUCH A SECOND (take the ONE that answers it and leave the rest; the film gets easier to follow, never harder): right after the opening something NEW happens to somebody, a person, a turn, a price or a trouble; "
+              "the rule is one short sentence, understood from what is DONE, and a second condition is thrown out; a new place or person says what or who it is in its first picture or its first two words, and nothing jumps back in time before second 12; "
+              "one small gap that one sees grows narrower and closes at the turn; the turn is seen in a face before anybody says it; the strongest deed stands without words; the last line lands on something nobody expected, never on what the film has taught.")      # it stood in the writer's own text for a day: two blind proofs, 3 to 1 for the shorter text (25 Dec 2026), so it answers a named fault only
 HEAVY = ("nowhere", "made_up", "untrue", "hero_gone", "told_before", "unsafe")      # what a viewer would not follow: mended a second time; every other note is given once to the rewrite
 HOLD_HEAVY = {"unsafe": "something a sixteen-year-old should not see or copy"}      # what holds a new story when a reader still names it after its last mend (cell STORY_HOLD_HEAVY_ON), as the public log may say it; a matter of taste never does (24 Dec 2026)
 
@@ -1065,7 +1071,7 @@ def write(ep, order=None, now=None, draft=None, patient=False):
         if two: two["own_question"] = two["own_question"] or st["own_question"]; two.update({q: st[q] for q in ("retold", "dream", "from_comment", "ask_line") if st.get(q)})
         return two, faults(two, told) + COLD.missed(two, cold) if two else found2
     hold = HOLD_HEAVY if S("STORY_HOLD_HEAVY_ON", bool) else {}
-    two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea and what grips; where a note would make the film duller, leave it.")
+    two, found2 = mended(st, found + notes + ([("draw", t) for _k, _w, t in DRAW.hard(st)] if DRAW.on() else []), "REWRITE IT ONCE. Keep the idea and what grips; where a note would make the film duller, leave it." + (" " + SWIPE_HELP if "swipe_at" in [c for c, _say in notes] else ""))
     again = bool(two) and (len(broken(found2)), len(found2)) <= (len(broken(found)), len(found) + len(notes))      # the judge's notes went into the rewrite: they do not count against it
     if again: st, found, notes = two, found2, []
     whole, wide, did = st, found, []
