@@ -731,3 +731,59 @@ def test_only_shiver_panic_and_a_hit_shake_the_figures_and_the_frame(tmp_path, m
         for tq in (0.6, 0.6 + 1 / 15):
             laid.clear(); st._tau = 0.6; st.person(np.zeros((CS.H, CS.W, 3), np.uint8), CS._aff(), r, 1, 0, r["who"][0], tq, 0.6, 2.0); got.append(laid[-1])
         assert np.array_equal(got[0], got[1]) == same, mv                                              # the same second, another figure frame: no jitter unless it shakes
+
+
+# ------------------------------------------------------------------ Job 80 part 4: a second actor without a library (a thing on a path, its states pictures)
+LEAP = [{"at": 0.0, "xy": [0.2, 0.9], "state": "sit", "motion": "leap"}, {"at": 0.4, "xy": [0.55, 0.45], "state": "fly", "motion": "hang"},
+        {"at": 0.7, "xy": [0.55, 0.45], "state": "fly", "motion": "leap"}, {"at": 1.0, "xy": [0.85, 0.9], "state": "sit", "motion": "stop"}]
+
+def test_a_leap_crouches_flies_a_true_arc_stretched_and_lands_with_a_squash():
+    dur = 4.0; g = lambda t: CS.path_at(LEAP, t, dur)
+    assert g(0.06)["sy"] < 0.9 and g(0.06)["x"] == 0.2 and not g(0.06)["air"]                       # the crouch, 0.12 s, on its place
+    c0, c1 = CS.CROUCH_S, 0.4 * dur; us = np.linspace(0.05, 0.95, 19); pts = [g(c0 + (c1 - c0) * u) for u in us]
+    xs, ys = np.array([p["x"] for p in pts]), np.array([p["y"] for p in pts]); straight = 0.9 + (0.45 - 0.9) * us
+    assert np.allclose(np.diff(xs, 2), 0, atol=1e-9) and np.allclose(np.diff(ys, 2), np.diff(ys, 2)[0], atol=1e-9) and np.diff(ys, 2)[0] > 0      # x even, y a parabola: a true arc
+    assert (ys < straight - 0.01).all() and all(p["sx"] > 1.0 and p["air"] for p in pts)                  # above the straight way, stretched along it, in the air
+    assert pts[0]["ang"] < -5 and abs(pts[-1]["ang"]) < abs(pts[0]["ang"])                                  # the angle follows the way: up first, then less
+    assert g(0.75 * dur + 0.02)["y"] < 0.9 and CS.landing(LEAP, 0.4 * dur + 0.03, dur) == 1.0             # a leap that ends in the air does not land
+    lp = [{"at": 0.0, "xy": [0.2, 0.9], "state": "sit", "motion": "leap"}, {"at": 0.5, "xy": [0.6, 0.9], "state": "sit", "motion": "stop"}]
+    sq = [CS.landing(lp, 1.0 + e, 2.0) for e in (0.0, 0.05, 0.1, 0.3)]; assert sq[0] < 0.85 and sq[1] < 1.0 and sq[-1] == 1.0      # squash and settle on landing
+
+def test_the_shadow_stays_on_the_floor_and_grows_smaller_with_height():
+    dur = 4.0; hs = [(CS.path_at(LEAP, t, dur)["high"], CS.shade(CS.path_at(LEAP, t, dur)["high"])[0]) for t in np.linspace(0.13, 1.6, 30)]
+    assert all(CS.path_at(LEAP, t, dur)["ground"] == 0.9 for t in (0.0, 1.0, 2.0, 3.9)) and CS.shade(0.0) == (1.0, 1.0)
+    order = sorted(hs); assert all(a[1] >= b[1] for a, b in zip(order, order[1:])) and order[-1][1] < 0.5          # higher = smaller
+
+def test_hang_stays_still_in_the_air_and_the_state_shown_is_that_of_the_last_key():
+    dur = 4.0; a, b = CS.path_at(LEAP, 1.7, dur), CS.path_at(LEAP, 2.7, dur)
+    assert (a["x"], a["y"], a["high"]) == (b["x"], b["y"], b["high"]) == (0.55, 0.45, pytest.approx(0.45)) and a["state"] == "fly"
+    assert [CS.path_at(LEAP, t, dur)["state"] for t in (0.0, 1.5, 1.61, 2.9, 3.9, 4.0)] == ["sit", "sit", "fly", "fly", "fly", "sit"]
+    hop = [{"at": 0.0, "xy": [0.1, 0.9], "state": "sit", "motion": "hop"}, {"at": 1.0, "xy": [0.5, 0.9], "state": "sit", "motion": "stop"}]
+    ys = [CS.path_at(hop, t, 2.0)["y"] for t in np.linspace(0, 2.0, 200)]; tops = sum(1 for p, q, r_ in zip(ys, ys[1:], ys[2:]) if q < p and q <= r_)
+    assert tops == round(0.4 / CS.EVERY["hop"]) and min(ys) > 0.9 - 2 * CS.ARC["hop"]                       # small and repeated
+    run = [{"at": 0.0, "xy": [0.1, 0.9], "state": "run", "motion": "run"}, {"at": 1.0, "xy": [0.5, 0.9], "state": "run", "motion": "stop"}]
+    assert min(CS.path_at(run, t, 2.0)["y"] for t in np.linspace(0, 2, 200)) > 0.9 - 2 * CS.ARC["run"] and CS.path_at(run, 1.9, 2.0)["dir"] == 1.0      # low arcs
+
+def _things(lib):
+    import cv2
+    os.makedirs(os.path.join(lib, "things"), exist_ok=True)
+    for st, col in (("sit", (0, 0, 255)), ("fly", (255, 0, 0))):
+        a = np.zeros((120, 160, 4), np.uint8); cv2.ellipse(a, (80, 60), (75, 55), 0, 0, 360, (*col, 255), -1); cv2.imwrite(os.path.join(lib, "things", f"mouse_{st}.png"), a)
+
+def test_the_state_picture_is_drawn_on_its_place_with_its_shadow(tmp_path):
+    lib = _real(tmp_path); _things(lib); c = clock(lines=2, per=10); pl = places(tmp_path)
+    r = dict(good(3)[1], line=0, word=0, kind="pair", place="a", camera="snap", move="point", words="", thing={"what": "mouse", "at": [0.2, 0.9], "motion": "still", "path": LEAP, "scale": 0.5})
+    r["who"] = []; st = CS.Stage([r], pl, c, lib, 30); a, b = st.sp[0]; dur = (b - a) / 30
+    def colour_at(t):
+        dst = np.zeros((CS.H, CS.W, 3), np.uint8); dst[:] = 128; st.actor(dst, CS._aff(), r, r["thing"], t, dur); g = CS.path_at(LEAP, t, dur)
+        x, y = int(g["x"] * CS.W), int(g["y"] * CS.H - 0.25 * 160); return dst[y, x].tolist(), dst[int(0.9 * CS.H), x].tolist()
+    (sit, floor0), (fly, floor1) = colour_at(0.0), colour_at(0.5 * dur)
+    assert sit == [0, 0, 255] and fly == [255, 0, 0] and floor0[0] < 128 and floor1[0] < 128             # the state's own picture; a shadow under it on the floor
+    assert not any("no picture things/mouse" in n for n in st.notes)
+
+def test_a_path_outside_the_interface_is_a_fault():
+    base = good(); ok = dict(base[3]["thing"] or {"what": "mouse", "at": [0.5, 0.5], "motion": "still"}, path=LEAP)
+    rs = copy.deepcopy(base); rs[3]["thing"] = ok; assert faults(rs) == faults(base)
+    for bad, why in ((LEAP[:1], "2 to 4"), (LEAP + LEAP[:1], "2 to 4"), ([LEAP[1], LEAP[0]], "do not rise"), ([LEAP[0], dict(LEAP[1], motion="swim")], "'swim'"),
+                     ([LEAP[0], dict(LEAP[1], state="")], "no state"), ([LEAP[0], dict(LEAP[1], xy=[1.4, 0.2])], "inside the frame")):
+        rs = copy.deepcopy(base); rs[3]["thing"] = dict(ok, path=bad); assert any(f.startswith("row 3 ") and why in f for f in faults(rs)), (why, faults(rs))

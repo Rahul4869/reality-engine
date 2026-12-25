@@ -63,6 +63,18 @@ def _new_faults(r, who):
                 if b.get("pose") is not None and b["pose"] not in POSE_NAMES: out.append(f"a beat's pose {b['pose']!r} is not a pose")
                 if b.get("face") is not None and b["face"] not in FACE_NAMES: out.append(f"a beat's face {b['face']!r} is not a face")
                 if b.get("look") is not None and b["look"] not in LOOKS: out.append(f"a beat's look {b['look']!r} is not left, right, you or null")
+    th = r.get("thing")
+    if isinstance(th, dict) and th.get("path") is not None:
+        ps = th["path"]
+        if not isinstance(ps, list) or not 2 <= len(ps) <= PATH_MOST: out.append(f"the thing's path is no list of 2 to {PATH_MOST} keys")
+        else:
+            last = -1.0
+            for q in ps:
+                if not isinstance(q, dict) or not _share(q.get("at")) or not (_xy(q.get("xy")) and all(0.0 <= v <= 1.0 for v in q["xy"])): out.append("a key of the thing's path has no \"at\" of 0 to 1 or no xy inside the frame"); continue
+                if q["at"] < last: out.append("the keys of the thing's path do not rise in \"at\"")
+                last = q["at"]
+                if not str(q.get("state") or "").strip(): out.append("a key of the thing's path names no state")
+                if q.get("motion") not in THING_MOTIONS: out.append(f"a key's motion {q.get('motion')!r} is not one of {', '.join(THING_MOTIONS)}")
     return out
 
 def check(rows, clock):
@@ -276,6 +288,62 @@ def freeze_from(r, dur):
 def hit_at(r, dur):
     """The second a hit lands in the row, or None (Job 80 part 5)."""
     return None
+
+
+# ------------------------------------------------------------------ a second actor without a library (Job 80): a thing on a path of keys, its states are pictures
+THING_MOTIONS = ("hop", "leap", "run", "hang", "stop")
+CROUCH_S, LAND_S = 0.12, 0.12           # a leap crouches so long before it flies, and squashes so long when it lands
+ARC = {"leap": 0.22, "hop": 0.05, "run": 0.018}       # the top of an arc over the straight way, a share of the frame's height (a leap: more for a longer one)
+EVERY = {"hop": 0.07, "run": 0.045}     # a hop or a run makes one arc every so much of the frame's width
+PATH_MOST = 4
+
+def _keys(path): return sorted([k for k in path or [] if isinstance(k, dict) and _share(k.get("at")) and _xy(k.get("xy"))], key=lambda k: float(k["at"]))
+
+def path_at(path, t, dur):
+    """Where a thing on a path is at its second t: {"x", "y" (shares of the frame, where it stands), "ground" (the y of the floor under it: the lowest key), "high" (its height above the floor),
+    "ang" (degrees, the way of flight), "sx", "sy" (its squash and stretch, sx along the way), "dir" (+1 right, -1 left), "state" (the picture: that of the last key it has passed), "air" (it flies)}.
+    leap: it crouches CROUCH_S, flies a true arc stretched along the way, lands with a squash and settles; hop: the same, small and repeated; run: low arcs; hang: still in the air; stop: still."""
+    ks = _keys(path)
+    if not ks: return None
+    floor = max(float(k["xy"][1]) for k in ks); T = [float(k["at"]) * dur for k in ks]
+    i = max([n for n, tk in enumerate(T) if tk <= t] or [0]); k = ks[i]; state = str(k.get("state") or "")
+    o = {"x": float(k["xy"][0]), "y": float(k["xy"][1]), "ground": floor, "ang": 0.0, "sx": 1.0, "sy": 1.0, "dir": 1.0, "state": state, "air": False}
+    if t < T[0] or i == len(ks) - 1:
+        return dict(o, high=floor - o["y"], dir=(1.0 if len(ks) < 2 or ks[-1]["xy"][0] >= ks[0]["xy"][0] else -1.0) if i == 0 else _last_dir(ks))
+    n = ks[i + 1]; mo = k.get("motion") or "stop"; a, b = T[i], T[i + 1]; (x0, y0), (x1, y1) = k["xy"], n["xy"]; d = 1.0 if x1 >= x0 else -1.0; o["dir"] = d
+    if mo in ("hang", "stop") or b - a < 1e-6: return dict(o, high=floor - o["y"])
+    if mo == "leap":
+        c0, c1 = a + (min(CROUCH_S, 0.25 * (b - a)) if y0 >= floor - 0.02 else 0.0), b      # no crouch in the air
+        if t < c0: v = (t - a) / max(1e-6, c0 - a); q = 1 - 0.22 * math.sin(math.pi * 0.5 * v); return dict(o, sy=q, sx=1 / q, high=floor - o["y"])      # it crouches
+        u = min(1.0, (t - c0) / max(1e-6, c1 - c0)); h = ARC["leap"] * (0.6 + abs(x1 - x0))
+        x = x0 + (x1 - x0) * u; y = y0 + (y1 - y0) * u - 4 * h * u * (1 - u); vx = (x1 - x0); vy = (y1 - y0) - 4 * h * (1 - 2 * u)
+        st = 1.0 + 0.18 * math.sin(math.pi * u); ang = d * math.degrees(math.atan2(vy, abs(vx) + 1e-9)) * 0.6
+        return dict(o, x=x, y=y, high=floor - y, ang=ang, sx=st, sy=1 / st, air=0 < u < 1)
+    if mo in ("hop", "run"):
+        m = max(1, round(abs(x1 - x0) / EVERY[mo])); u = (t - a) / (b - a); w = (u * m) % 1.0; h = ARC[mo]
+        x = x0 + (x1 - x0) * u; y = y0 + (y1 - y0) * u - 4 * h * w * (1 - w); vy = (y1 - y0) / m - 4 * h * (1 - 2 * w); vx = (x1 - x0) / m
+        sq = (1 - 0.15 * math.sin(math.pi * min(1.0, w / 0.15))) if mo == "hop" and w < 0.15 else 1.0
+        ang = d * math.degrees(math.atan2(vy, abs(vx) + 1e-9)) * (0.4 if mo == "hop" else 0.25)
+        return dict(o, x=x, y=y, high=floor - y, ang=ang, sx=1 / sq if sq != 1 else 1.0 + 0.06 * math.sin(math.pi * w), sy=sq if sq != 1 else 1 / (1.0 + 0.06 * math.sin(math.pi * w)), air=w > 0.15 or mo == "run")
+    return dict(o, high=floor - o["y"])
+
+def _last_dir(ks):
+    for a, b in zip(ks[::-1][1:], ks[::-1]):
+        if b["xy"][0] != a["xy"][0]: return 1.0 if b["xy"][0] > a["xy"][0] else -1.0
+    return 1.0
+
+def landing(path, t, dur):
+    """The squash of a thing that has just landed from a leap at a key (1.0 = none): down to 0.78 and back, with one small bounce, in LAND_S * 2."""
+    ks = _keys(path)
+    for i in range(1, len(ks)):
+        if (ks[i - 1].get("motion") or "") != "leap" or float(ks[i]["xy"][1]) < max(float(k["xy"][1]) for k in ks) - 0.02: continue      # it lands only on the floor
+        e = t - float(ks[i]["at"]) * dur
+        if 0 <= e < 2 * LAND_S: v = e / (2 * LAND_S); return 1 - 0.22 * (1 - v) ** 2 * math.cos(1.5 * math.pi * v)
+    return 1.0
+
+def shade(high):
+    """(size, darkness) of a thing's shadow when it is `high` above the floor (shares of the frame): smaller and lighter the higher it is; 1.0 on the ground."""
+    v = max(0.0, float(high)); return 1.0 / (1.0 + 5.0 * v), 1.0 / (1.0 + 3.0 * v)
 
 
 class Stage:
@@ -509,6 +577,7 @@ class Stage:
     def thing(self, dst, C, r, tau, dur, size=1.0, at=None, label=""):
         th = r.get("thing")
         if not th: return
+        if th.get("path") and at is None: return self.actor(dst, C, r, th, tau, dur, size)
         spr = self.thing_sprite(str(th.get("what") or ""), r["light"])
         if label: spr = self.labelled(spr, label)
         x, y = at or (float(th["at"][0]) * W, float(th["at"][1]) * H); st = self.motion(th.get("motion") or "still", tau, dur)
@@ -519,6 +588,25 @@ class Stage:
             if a > 0.01: _lay(dst, _faded(spr, a), _then(C, _aff(z=size * q, ang=ang, at=(w / 2, h / 2), to=(x + dx * W, y + dy * H))))
 
     def motion(self, kind, tau, dur): return thing_motion(kind, tau, dur)
+
+    def state_sprite(self, what, state, light, h):
+        """The picture of a thing in one of its states: things/<what>_<state>.png in the library folder (else its plain picture, noted once)."""
+        import os
+        name = f"{re.sub(r'[^A-Za-z0-9_-]', '', str(what))}_{re.sub(r'[^A-Za-z0-9_-]', '', str(state))}.png"
+        if os.path.isfile(os.path.join(str(self.lib or ""), "things", name)): return self.thing_sprite(name, light, h)
+        self._note(f"thing {what}: no picture things/{name}, its plain picture stands in"); return self.thing_sprite(str(what), light, h)
+
+    def actor(self, dst, C, r, th, tau, dur, size=1.0):
+        """A thing with a life of its own (Job 80): its state's picture on its path (path_at), standing on its xy, turned and stretched along its way, its soft shadow on the floor."""
+        g = path_at(th["path"], tau, dur)
+        if g is None: return
+        hpx = 320 * float(th.get("scale") or 1.0) * size; spr = self.state_sprite(th.get("what") or "", g["state"], r["light"], int(round(hpx)))
+        if g["dir"] < 0: spr = self.memo(("mirror", id(spr)), lambda: np.ascontiguousarray(spr[:, ::-1]))
+        h, w = spr.shape[:2]; x, y, fy = g["x"] * W, g["y"] * H, g["ground"] * H; land = landing(th["path"], tau, dur)
+        z, a = shade(g["high"]); sh = self.memo(("tshadow", w), lambda: _shadow(w / 0.7, 0.6))
+        if a > 0.05: _lay(dst, _faded(sh, a) if a < 0.999 else sh, _then(C, _aff(z=z, at=(sh.shape[1] / 2, sh.shape[0] / 2), to=(x, fy))))
+        sy, sx = g["sy"] * land, g["sx"] / land
+        _lay(dst, spr, _then(C, _aff(ang=g["ang"], sx=sx, sy=sy, at=(w / 2, h - 1), to=(x, y))))
 
     def labelled(self, spr, s, cy=0.5):
         def make():
