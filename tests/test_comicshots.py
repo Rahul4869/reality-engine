@@ -447,3 +447,83 @@ def test_the_three_new_moves_take_their_own_pose_and_face(tmp_path, mv):
     r = dict(good(3)[1], move=mv, kind="pair"); st = CS.Stage([r], {}, clock(), lib, 30); p = r["who"][0]
     spr, feet, br, pose, flip = st.figure(r, 1, 0, p, 1.0, 1.0, 2.0); assert pose == mv and spr.shape[2] == 4
     d = json.load(open(os.path.join(lib, "library.json"))); assert {q["pose"] for q in d["pieces"] if q["person"] == "hero"} >= {mv}      # the demo art has it
+
+
+# ------------------------------------------------------------------ Job 72 part 4: places in layers, with light
+def _layered(tmp, lights=True):
+    """A far sky with upright bars, a mid with bars at its middle rows (open above and below), a near with bars at its bottom rows (open above): 1920 x 1080."""
+    import cv2
+    far = np.zeros((1080, 1920, 3), np.uint8); far[:] = (90, 60, 40)
+    for x in range(0, 1920, 120): far[:, x:x + 40] = (200, 180, 160)
+    mid = np.zeros((1080, 1920, 4), np.uint8)
+    for x in range(30, 1920, 150): mid[420:700, x:x + 60] = (40, 140, 60, 255)
+    near = np.zeros((1080, 1920, 4), np.uint8)
+    for x in range(0, 1920, 200): near[900:1080, x:x + 110] = (20, 50, 30, 255)
+    out = {}
+    for n, im in (("far", far), ("mid", mid), ("near", near)): p = str(tmp / f"lay_{n}.png"); cv2.imwrite(p, im); out[n] = p
+    if lights: out["lights"] = {"night": {"from": [0.95, 0.2], "glow": "#ffcc88", "dark": "#102040", "strength": 0.8}, "day": {"from": [0.05, 0.1], "glow": "#ffffff", "dark": "#404040", "strength": 0.6}}
+    return out
+
+def _marked(tmp):
+    """Three layers, each with one mark of its own colour: far a white bar, mid a blue one at its middle rows, near a red one at its bottom rows."""
+    import cv2
+    far = np.zeros((1080, 1920, 3), np.uint8); far[:] = (90, 60, 40); far[:, 900:940] = 255
+    mid = np.zeros((1080, 1920, 4), np.uint8); mid[420:700, 1000:1060] = (255, 0, 0, 255)
+    near = np.zeros((1080, 1920, 4), np.uint8); near[900:1080, 1100:1180] = (0, 0, 255, 255)
+    out = {}
+    for n, im in (("far", far), ("mid", mid), ("near", near)): p = str(tmp / f"mark_{n}.png"); cv2.imwrite(p, im); out[n] = p
+    return out
+
+def _mark_x(im, y0, y1, ch):
+    band = im[y0:y1, 60:1860].astype(np.int16); other = [c for c in range(3) if c != ch]
+    score = (band[:, :, ch] - band[:, :, other].max(axis=2)).mean(axis=0) if ch is not None else band.min(axis=2).mean(axis=0)
+    return 60 + float(np.argmax(score))
+
+def test_layers_move_apart_with_the_camera(fig, tmp_path):
+    c = clock(); pl = {k: _marked(tmp_path) for k in "abc"}; rs = good(3)
+    for r in rs: r.update(kind="pair", who=[], thing=None, words="", camera="drift", light="day", crop="whole")
+    f0 = round(CS._start(rs[1], c) * 30); n = CS.spans(rs, c, 30)[1][1] - f0 - 1; st = CS.Stage(rs, pl, c, str(tmp_path), 30)
+    a, b = st.frame(f0), st.frame(f0 + n)
+    far, mid, near = (abs(_mark_x(b, y0, y1, ch) - _mark_x(a, y0, y1, ch)) for y0, y1, ch in ((100, 380, None), (470, 650, 0), (960, 1040, 2)))
+    assert 5 < far < mid < near, (far, mid, near)                                                 # the far moves least, the near most
+
+def test_the_near_layer_stands_in_front_of_the_people_and_is_soft(fig, tmp_path):
+    c = clock(); pl = {k: _layered(tmp_path, lights=False) for k in "abc"}; rs = good(3)
+    for r in rs: r.update(kind="pair", thing=None, words="", camera="drift", move="freeze", light="day", crop="whole"); r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.5, 0.99], "scale": 1.2}]
+    im = CS.picture(rs, pl, c, str(tmp_path), 3)
+    band = im[950:1040, 700:1220].reshape(-1, 3).astype(int)
+    assert (np.abs(band - (20, 50, 30)).sum(1) < 30).mean() > 0.15                                # near's colour over the hero's legs: in front
+    col = im[850:960, 1450:1470].astype(int).mean(axis=1); steps = np.abs(np.diff(col, axis=0)).max(1)
+    assert np.abs(col[-1] - col[0]).max() > 60 and steps.max() < 30                              # soft: the top of a near bar fades in over many rows, no hard step
+
+def _lit_person(tmp, places, place="a", light="night", x=0.5, grey=128):
+    lib = _real(tmp); c = clock(); r = dict(good(3)[1], kind="pair", place=place, light=light, move="freeze")
+    p = {"person": "hero", "pose": "stand", "face": "calm", "at": [x, 0.8], "scale": 0.8}; st = CS.Stage([r], places, c, lib, 30)
+    dst = np.full((CS.H, CS.W, 3), grey, np.uint8); st.person(dst, CS._aff(), r, 1, 0, p, 0.5, 0.5, 2.0); return dst, int(x * CS.W), int(0.8 * CS.H)
+
+def test_a_figure_is_lit_on_the_side_of_the_light_and_darker_away(tmp_path):
+    pl = {"a": _layered(tmp_path)}
+    def halves(light):
+        d, cx, fy = _lit_person(tmp_path, pl, light=light, grey=0); m = d.any(axis=2); m[fy - 2:] = False; g = d.astype(float).sum(2)
+        return g[:, :cx][m[:, :cx]].mean(), g[:, cx:][m[:, cx:]].mean()
+    l, r = halves("night"); assert r > l * 1.15, (l, r)                                            # night's light comes from the right
+    l, r = halves("day"); assert l > r * 1.15, (l, r)                                              # day's from the left
+    d0, cx, fy = _lit_person(tmp_path, {"a": "none.png"}, grey=0); m = d0.any(axis=2); m[fy - 2:] = False; g = d0.astype(float).sum(2)
+    assert abs(g[:, :cx][m[:, :cx]].mean() - g[:, cx:][m[:, cx:]].mean()) < 0.1 * g[m].mean()     # a place of one file: no side light, as today
+
+def test_a_soft_shadow_lies_at_the_feet_away_from_the_light(tmp_path):
+    pl = {"a": _layered(tmp_path)}; d, cx, fy = _lit_person(tmp_path, pl, light="night"); hp = 0.8 * CS.PIECE_PX
+    below = d[fy + 4:fy + int(0.04 * hp), :, :].astype(float).mean(axis=(0, 2))
+    left, right = below[cx - int(0.4 * hp):cx - int(0.1 * hp)].mean(), below[cx + int(0.1 * hp):cx + int(0.4 * hp)].mean()
+    assert left < 120 and left < right - 6, (left, right)                                          # the light is on the right: the shadow lies left
+    d1, _, _ = _lit_person(tmp_path, {"a": "none.png"}); assert (d1[fy + 4:fy + int(0.04 * hp)] == 128).all()      # one file: no shadow
+
+def test_the_library_art_is_never_lit(tmp_path):
+    lib = _real(tmp_path); ref = CFIG.draw("hero", "stand", "calm", "shut", 0.8, lib=lib)[0].copy()
+    _lit_person(tmp_path, {"a": _layered(tmp_path)}); assert np.array_equal(CFIG.draw("hero", "stand", "calm", "shut", 0.8, lib=lib)[0], ref)
+
+def test_a_layered_place_without_far_is_flat_and_noted_and_film_keys_it(fig, tmp_path):
+    c = clock(); rs = good(3); notes = []; lay = _layered(tmp_path); bad = {k: v for k, v in lay.items() if k != "far"}
+    im = CS.picture(rs, {"a": bad}, c, str(tmp_path), 3, notes=notes); assert any("place a" in x for x in notes) and im[40:100, 40:240].reshape(-1, 3).std(0).max() < 4
+    sp = CS.spans(rs, c, 30); k1 = CS._key(rs, [0], sp, c, {"a": lay}, str(tmp_path), 30)
+    lay2 = dict(lay, lights={}); assert CS._key(rs, [0], sp, c, {"a": lay2}, str(tmp_path), 30) != k1      # another light: another key

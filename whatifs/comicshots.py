@@ -192,7 +192,7 @@ class Stage:
         """(the place's picture, tinted, BGR uint8; or None = a flat colour)."""
         def make():
             import cv2, numpy as np
-            p = self.places.get(place); im = cv2.imread(p) if p and __import__("os").path.isfile(p) else None
+            p = self.places.get(place); im = cv2.imread(p) if isinstance(p, str) and __import__("os").path.isfile(p) else None
             if im is None: self._note(f"place {place}: no picture, drawn as a flat colour"); return None
             f = max(W / im.shape[1], H / im.shape[0]) * 1.5
             if f < 1: im = cv2.resize(im, (round(im.shape[1] * f), round(im.shape[0] * f)), interpolation=cv2.INTER_AREA)
@@ -203,11 +203,82 @@ class Stage:
         """The place behind the shot, in its crop, through the camera C."""
         import cv2, numpy as np
         from whatifs.setfilm import ZOOM
+        self._backC = C
+        if isinstance(self.places.get(r["place"]), dict): return self.layered(r, C, dst)
         im = self.ground(r["place"], r["light"])
         if im is None: dst[:] = np.clip(np.float32(FLAT) * np.float32(TINT[r["light"]]), 0, 255).astype(np.uint8); return
         h, w = im.shape[:2]; z, xc = ZOOM[r["crop"]]; b = max(W / w, H / h) * z; half = W / 2 / b; x = min(w - half, max(half, w * xc)); y = h / 2
         M = _then(C, np.float32([[b, 0, W / 2 - b * x], [0, b, H / 2 - b * y]]))
         cv2.warpAffine(im, M, (W, H), dst=dst, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+
+    # ---- a place in layers (far, mid, near), with its light
+    def light_of(self, place, light):
+        """{"from": (x, y) in frame pixels, "glow", "dark": BGR float32, "s": strength} of a layered place at this light, or None (a place of one file, or no such light)."""
+        def make():
+            p = self.places.get(place)
+            if not isinstance(p, dict): return None
+            L = (p.get("lights") or {}).get(light) if isinstance(p.get("lights"), dict) else None
+            try:
+                fx, fy = (float(v) for v in L["from"]); s_ = float(L["strength"]); glow, dark = _hex(L["glow"]), _hex(L["dark"])
+                if not (0.0 <= s_ <= 1.0 and math.isfinite(fx) and math.isfinite(fy)): raise ValueError
+            except (TypeError, KeyError, ValueError, AttributeError):
+                self._note(f"place {place}: no light for {light} (from, glow, dark, strength 0 to 1): tinted as one file"); return None
+            return {"from": (fx * W, fy * H), "glow": glow, "dark": dark, "s": s_}
+        return self.memo(("light", place, light), make)
+
+    def layer(self, place, which, light):
+        """(BGRA, x, y, full width, full height) of one layer of a layered place, cut to what it covers, lit once: toward its dark, a glow from its light; near is soft. None: no such layer."""
+        def make():
+            import os, cv2, numpy as np
+            p = (self.places.get(place) or {}).get(which); im = cv2.imread(p, cv2.IMREAD_UNCHANGED) if isinstance(p, str) and os.path.isfile(p) else None
+            if im is None: return None
+            im = cv2.cvtColor(im, cv2.COLOR_GRAY2BGRA) if im.ndim == 2 else cv2.cvtColor(im, cv2.COLOR_BGR2BGRA) if im.shape[2] == 3 else im
+            f = max(W / im.shape[1], H / im.shape[0]) * 1.5
+            if f < 1: im = cv2.resize(im, (round(im.shape[1] * f), round(im.shape[0] * f)), interpolation=cv2.INTER_AREA)
+            h, w = im.shape[:2]; L = self.light_of(place, light); rgb = im[:, :, :3].astype(np.float32)
+            if L:
+                k = 0.6 * L["s"]; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); gx, gy = L["from"][0] / W * w, L["from"][1] / H * h
+                near_ = np.clip(1.0 - np.hypot(xx - gx, yy - gy) / (0.9 * max(w, h)), 0, 1)[:, :, None] ** 2
+                rgb = rgb * (1 - k) + L["dark"] * k; rgb = rgb + (L["glow"] - rgb * 0.3) * (k * near_)
+            else: rgb = rgb * np.float32(TINT[light])
+            im = np.dstack([np.clip(rgb, 0, 255).astype(np.uint8), im[:, :, 3]])
+            if which == "near": im = cv2.GaussianBlur(im, (0, 0), 6)
+            if which == "far": return im, 0, 0, w, h
+            ys, xs = np.nonzero(im[:, :, 3] > 2)
+            if not len(xs): return None
+            x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
+            return np.ascontiguousarray(im[y0:y1, x0:x1]), int(x0), int(y0), w, h
+        return self.memo(("layer", place, which, light), make)
+
+    def _layerM(self, r, C, w, h, depth):
+        """The camera for a layer at depth (far 0.6, mid 1.0, near 1.4): the further, the less it moves; the crop is the same for all."""
+        import numpy as np
+        from whatifs.setfilm import ZOOM
+        z, xc = ZOOM[r["crop"]]; b = max(W / w, H / h) * z; half = W / 2 / b; x = min(w - half, max(half, w * xc)); y = h / 2
+        Cd = np.float32(np.eye(3)[:2]) * (1 - depth) + np.float32(C) * depth
+        return _then(Cd, np.float32([[b, 0, W / 2 - b * x], [0, b, H / 2 - b * y]]))
+
+    def layered(self, r, C, dst):
+        import cv2, numpy as np
+        far = self.layer(r["place"], "far", r["light"])
+        if far is None:
+            self._note(f"place {r['place']}: no far layer, drawn as a flat colour"); dst[:] = np.clip(np.float32(FLAT) * np.float32(TINT[r["light"]]), 0, 255).astype(np.uint8); return
+        im, _x, _y, w, h = far; cv2.warpAffine(np.ascontiguousarray(im[:, :, :3]), self._layerM(r, C, w, h, 0.6), (W, H), dst=dst, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        self.lay_layer(dst, r, C, "mid", 1.0)
+
+    def lay_layer(self, dst, r, C, which, depth):
+        got = self.layer(r["place"], which, r["light"])
+        if got is None: return
+        im, x0, y0, w, h = got; _lay(dst, im, _then(self._layerM(r, C, w, h, depth), _aff(at=(0, 0), to=(x0, y0))))
+
+    def front(self, r, dst):
+        """The near layer over the people of a layered place (through the camera of its back)."""
+        if isinstance(self.places.get(r["place"]), dict) and getattr(self, "_backC", None) is not None: self.lay_layer(dst, r, self._backC, "near", 1.4)
+
+    def shadow(self, dst, C, x, y, hp, L, side):
+        """A soft shadow on the ground at the feet, lying away from the light."""
+        spr = self.memo(("shadow", int(hp), round(L["s"], 2)), lambda: _shadow(hp, L["s"])); h, w = spr.shape[:2]
+        _lay(dst, spr, _then(C, _aff(at=(w / 2, h / 2), to=(x - side * 0.22 * hp, y))))
 
     # ---- the people
     def piece(self, person, pose, face, mo, scale, flip, light):
@@ -219,24 +290,28 @@ class Stage:
             return a, (float(ax), float(ay))
         return self.memo(("piece", person, pose, face, mo, round(scale, 2), bool(flip), light), make)
 
-    def figure(self, r, k, j, p, tq, tauq, dur, walking=False):
+    def figure(self, r, k, j, p, tq, tauq, dur, walking=False, lit=None):
         """(BGRA, feet, breath, pose, flip) of one person of row k at the figure's own time tq: its pose (the row's move for the first person), its face (a blink now and then), its mouth on the voice."""
         cf = _fig(); live = cf.alive(tq, 7 * k + j); mv = r.get("move") if j == 0 else ""; face, pose = p["face"], p["pose"]
         if mv: pose = pose_of(mv, tauq, dur, pose); face = FACE_OF.get(mv, face) if face == "calm" else face
         if walking and pose in ("stand", "walk1", "walk2"): pose = ("walk1", "walk2")[int(tq * 4) % 2]
         if live.get("blink") and face != "blink": face = "blink"
         flip = bool(p.get("flip")) ^ (mv == "turn" and tauq > 0.5 * dur)      # turn: comicfig's move swings, the shot mirrors at half
-        spr, feet = self.piece(p["person"], pose, face, mouth(p["person"], self.clock, tq, self._lines), float(p["scale"]), flip, r["light"])
+        args = (p["person"], pose, face, mouth(p["person"], self.clock, tq, self._lines), float(p["scale"]), flip)
+        spr, feet = self.piece(*args, "day" if lit else r["light"])
+        if lit: spr = self.memo(("lit", *args, r["place"], r["light"], lit[1]), lambda: _lit(spr, lit[0], lit[1]))      # lit once per place, light, side and pose: never in the library art
         return spr, feet, 1.0 if mv == "freeze" else float(live.get("breath") or 1.0), pose, flip
 
     def person(self, dst, C, r, k, j, p, tq, tau, dur, walking=False):
         """One person of row k, laid through the camera: moved by comicfig.move (the first person, by the row's move), breathing, its line trembling FIG_FPS times a second."""
-        spr, (ax, ay), br, pose, flip = self.figure(r, k, j, p, tq, tau, dur, walking); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
+        L = self.light_of(r["place"], r["light"]) if r.get("kind") != "map" else None; side = (1.0 if L["from"][0] >= float(p["at"][0]) * W else -1.0) if L else 0.0
+        spr, (ax, ay), br, pose, flip = self.figure(r, k, j, p, tq, tau, dur, walking, (L, side) if L else None); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
         cf = _fig(); m = cf.move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
         way = (float(cf.way(p["person"], pose, self.lib)) if hasattr(cf, "way") else 1.0) * (-1.0 if flip else 1.0)
         ang, sx, sy, shear, dx, dy = body(m, way, br); dx, dy = dx * hp + rng.uniform(-1.5, 1.5), dy * hp + rng.uniform(-1.5, 1.5)
         if mv == "shiver": dx += 0.012 * hp * math.sin(2 * math.pi * 11 * tq)
         x, y = float(p["at"][0]) * W + dx, float(p["at"][1]) * H + dy
+        if L: self.shadow(dst, C, x, float(p["at"][1]) * H, hp, L, side)      # on the ground, also under a jump
         _lay(dst, spr, _then(C, _aff(ang=ang + rng.uniform(-0.35, 0.35), sy=sy, sx=sx, shear=shear, at=(ax, ay), to=(x, y))))
 
     # ---- the words
@@ -443,9 +518,10 @@ class Stage:
         import bisect, numpy as np
         k = max(0, bisect.bisect_right(self.starts, n) - 1); a, b = self.sp[k]; r = self.rows[k]; dur = (b - a) / self.fps; tau = (n - a) / self.fps
         nq = math.floor(n * FIG_FPS / self.fps); tq = nq / FIG_FPS; tauq = max(0.0, tq - a / self.fps)
-        dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur)
+        dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur); self._backC = None
         {"pair": self.k_pair, "face": self.k_face, "hand": self.k_hand, "crowd": self.k_crowd, "walk": self.k_walk, "map": self.k_map, "count": self.k_count, "split": self.k_split,
          "word": self.k_word, "sign": self.k_sign, "thought": self.k_thought}[r["kind"]](dst, C, r, k, tq, tauq, tau, dur)
+        if r["kind"] in ("pair", "hand", "crowd", "walk", "split", "thought"): self.front(r, dst)
         if r["kind"] not in ("word", "sign", "count"): self.words(dst, r, tau)
         self.border(dst, nq)
         return dst
@@ -533,7 +609,9 @@ def _key(rows, g, sp, clock, places, lib, fps):
     """What a scene is drawn from; the same key = the same pictures."""
     import hashlib, json, os
     a, b = sp[g[0]][0] / fps, sp[g[-1]][1] / fps; ws = [w for w in clock.get("words") or [] if w["t1"] > a and w["t0"] < b]
-    used = sorted({str(rows[i].get("place")) for i in g}); pl = {n: [places.get(n), *((os.path.getsize(places[n]), int(os.path.getmtime(places[n]))) if places.get(n) and os.path.isfile(places[n]) else ())] for n in used}
+    used = sorted({str(rows[i].get("place")) for i in g})
+    stamp = lambda f: [f, *((os.path.getsize(f), int(os.path.getmtime(f))) if isinstance(f, str) and os.path.isfile(f) else ())]
+    pl = {n: ({k: (stamp(v) if k in ("far", "mid", "near") else v) for k, v in places[n].items()} if isinstance(places.get(n), dict) else stamp(places.get(n))) for n in used}
     whose = [ln.get("who") for ln in clock.get("lines") or []]
     d = {"v": VERSION, "rows": [rows[i] for i in g], "frames": [sp[i] for i in g], "words": ws, "who": whose, "places": pl, "lib": str(lib), "fps": fps}
     return hashlib.md5(json.dumps(d, sort_keys=True, default=str).encode()).hexdigest()[:12]
@@ -629,6 +707,25 @@ def _lay3(dst, spr, x, y):
 def _other(spr):
     import cv2
     out = spr.copy(); hsv = cv2.cvtColor(np.ascontiguousarray(out[:, :, :3]), cv2.COLOR_BGR2HSV); hsv[:, :, 0] = (hsv[:, :, 0].astype(np.int16) + 70) % 180; out[:, :, :3] = cv2.cvtColor(hsv, cv2.COLOR_HSV2BGR); return out
+
+def _hex(c):
+    """BGR float32 of "#rrggbb"."""
+    if not (isinstance(c, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", c)): raise ValueError(c)
+    return np.float32([int(c[5:7], 16), int(c[3:5], 16), int(c[1:3], 16)])
+
+def _lit(spr, L, side):
+    """A figure (BGRA) in a place's light: tinted toward its dark, brighter and glowing on the side of the light (side +1: the light is to the right)."""
+    a = spr.astype(np.float32); w = a.shape[1]; k = 0.5 * L["s"]; ramp = np.linspace(0.0, 1.0, w, dtype=np.float32)
+    ramp = (ramp if side > 0 else ramp[::-1])[None, :, None] ** 1.5
+    rgb = a[:, :, :3] * (1 - k) + L["dark"] * k; rgb = rgb * (1 + 0.9 * k * ramp) + L["glow"] * (0.35 * k * ramp)
+    out = spr.copy(); out[:, :, :3] = np.clip(rgb, 0, 255).astype(np.uint8); return out
+
+def _shadow(hp, strength):
+    """A soft dark ellipse (BGRA) of a figure so many pixels high."""
+    import cv2
+    w, h = max(8, int(0.7 * hp)), max(4, int(0.12 * hp)); a = np.zeros((h, w, 4), np.uint8)
+    cv2.ellipse(a, (w // 2, h // 2), (int(0.4 * w), int(0.3 * h)), 0, 0, 360, (0, 0, 0, int(200 * min(1.0, 0.4 + 0.6 * strength))), -1, cv2.LINE_AA)
+    return cv2.GaussianBlur(a, (0, 0), max(1.0, 0.05 * w))
 
 def _faded(spr, a):
     out = spr.copy(); out[:, :, 3] = (out[:, :, 3] * max(0.0, min(1.0, a))).astype(np.uint8); return out
