@@ -192,3 +192,40 @@ def test_pose_at_names_a_pose_for_every_move_and_unknown_words_stand_still():
     assert CF.pose_at("fall", 2.0, 2.0) == "fall" and CF.pose_at("jump", 0.1, 2.0) == "crouch" and CF.pose_at("point", 1.5, 2.0) == "point"
     assert all(CF.move("moonwalk", t / 10, 2.0) == REST for t in range(21)) and CF.pose_at("moonwalk", 1.0, 2.0) == "stand"
     assert CF.move("walk", 1.0, 0) == REST or set(CF.move("walk", 1.0, 0)) == KEYS             # a zero length raises nothing
+
+
+# ------------------------------------------------------------------ part 4: alive and crowd
+def test_alive_breathes_slowly_about_one_per_cent():
+    b = [CF.alive(i / 30, 7)["breath"] for i in range(30 * 12)]
+    assert 0.985 <= min(b) < 0.995 and 1.005 < max(b) <= 1.015
+    assert max(abs(x - y) for x, y in zip(b, b[1:])) < 0.002                                    # slow: no jump from frame to frame
+    assert CF.alive(3.3, 7) == CF.alive(3.3, 7) and isinstance(CF.alive(3.3, 7)["blink"], bool)
+
+
+def test_alive_blinks_every_three_to_five_seconds_for_about_a_tenth_and_by_seed():
+    def blinks(seed):
+        on = [CF.alive(i / 100, seed)["blink"] for i in range(100 * 60)]; starts = [i for i in range(1, len(on)) if on[i] and not on[i - 1]]
+        lens = []
+        for s in starts:
+            n = 0
+            while s + n < len(on) and on[s + n]: n += 1
+            lens.append(n / 100)
+        return starts, lens
+    a, la = blinks(1); b, _lb = blinks(2)
+    gaps = [(y - x) / 100 for x, y in zip(a, a[1:])]; assert 11 <= len(a) <= 21 and all(2.9 <= g <= 5.1 for g in gaps), gaps
+    assert all(0.09 <= x <= 0.15 for x in la) and a != b
+
+
+def test_a_crowd_is_varied_and_the_same_for_the_same_seed(tmp_path):
+    lib = _lib(tmp_path, people={"hero": ["stand", "walk1", "point"], "man": ["stand", "sit"]})
+    c = CF.crowd(12, 5, lib); assert len(c) == 12 and all(im.shape[2] == 4 and im.dtype == np.uint8 and len(a) == 2 for im, a in c)
+    again = CF.crowd(12, 5, lib); assert all(np.array_equal(x[0], y[0]) and x[1] == y[1] for x, y in zip(c, again))
+    other = CF.crowd(12, 6, lib); assert not all(x[0].shape == y[0].shape and np.array_equal(x[0], y[0]) for x, y in zip(c, other))
+    assert len({im.shape[0] for im, _ in c}) >= 4                                               # sizes vary
+    def coat(im): h, w = im.shape[:2]; return tuple(im[int(.4 * h), w // 2, :3])                # the middle of the body
+    assert len({coat(im) for im, _ in c}) >= 5                                                  # a person that repeats wears another colour
+    assert all(len(CF.crowd(n, 1, lib)) == n for n in (0, 1, 3)) and CF.crowd(-2, 1, lib) == []
+
+
+def test_a_crowd_of_an_empty_library_still_stands(tmp_path):
+    c = CF.crowd(4, 3, str(tmp_path / "none")); assert len(c) == 4 and all((im[..., 3] > 0).any() for im, _ in c) and CF.MISSING

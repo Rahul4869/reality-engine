@@ -3,7 +3,7 @@
 # The library is a folder (lib, default whatifs/data/comic) with library.json = {"pieces": [...], "faces": [...]}; every coordinate is a share 0 to 1 of its piece (r: of its height).
 # Pure: no money, no model, no network. A wrong row is left out with one line in the log; what is missing is replaced and named once in MISSING; nothing here raises on the library.
 from __future__ import annotations
-import json, logging, math, os
+import json, logging, math, os, zlib
 
 import numpy as np
 
@@ -301,3 +301,52 @@ def pose_at(kind, t, dur):
     ways = {"point": ((.15, "stand"), (2, "point")), "grab": ((.15, "reach"), (2, "grab")), "lift": ((.25, "crouch"), (2, "lift")), "throw": ((.3, "reach"), (2, "throw")),
             "fall": ((.15, "stand"), (2, "fall")), "jump": ((.28, "crouch"), (.72, "jump"), (.85, "crouch"), (2, "stand")), "hug": ((.15, "reach"), (2, "hug")), "hide": ((.12, "stand"), (2, "crouch"))}
     return next((p for upto, p in ways[kind] if u < upto), "stand") if kind in ways else "stand"
+
+
+# ------------------------------------------------------------------ alive: a figure that stands still still breathes and blinks
+BREATH = 0.01                   # the chest's slow wave, a share of the height
+BLINK_EVERY, BLINK_S = 4.0, 0.12        # a blink in each slot of 4 s, wandering half a second either way (so 3 to 5 s apart), lasting 0.12 s
+
+
+def _h(*key):
+    """A fixed share 0 to 1 of a key: the same words, the same share, on every machine."""
+    return zlib.crc32("|".join(map(str, key)).encode()) / 2 ** 32
+
+
+def alive(t, seed):
+    """{"breath": the height factor of the breath near 1.0, "blink": bool}: the same for the same (t, seed), another rhythm for another seed."""
+    t = float(t) if isinstance(t, (int, float)) and math.isfinite(t) else 0.0
+    per = 3.6 + .8 * _h(seed, "breath"); breath = 1 + BREATH * math.sin(2 * math.pi * t / per + 2 * math.pi * _h(seed, "phase"))
+    shift = BLINK_EVERY * _h(seed, "shift"); k0 = math.floor((t - shift) / BLINK_EVERY)
+    blink = any(0 <= t - (shift + BLINK_EVERY * k + _h(seed, "blink", k) - .5) < BLINK_S for k in (k0 - 1, k0, k0 + 1))
+    return {"breath": float(breath), "blink": bool(blink)}
+
+
+# ------------------------------------------------------------------ the crowd: many from the few that are drawn
+def _recolour(im, head, hands, k):
+    """The coat and the hair of the k-th repeat of a person in another colour: the face and the hands keep theirs."""
+    import cv2
+    h, w = im.shape[:2]; cx, cy, r = head[0] * w, head[1] * h, head[2] * h; yy, xx = np.mgrid[0:h, 0:w]
+    keep = np.hypot(xx + .5 - cx, yy + .5 - cy) <= r * 1.05
+    for x, y in hands: keep |= np.hypot(xx + .5 - x * w, yy + .5 - y * h) <= r * .6
+    hsv = cv2.cvtColor(np.ascontiguousarray(im[..., :3]), cv2.COLOR_RGB2HSV).astype(np.int32); m = ~keep & (im[..., 3] > 0)
+    hsv[..., 0] = np.where(m, (hsv[..., 0] + 23 + 37 * k) % 180, hsv[..., 0])
+    hsv[..., 2] = np.where(m, np.clip(hsv[..., 2] * (.8 + .1 * (k % 4)), 0, 255), hsv[..., 2])      # a grey coat gets lighter or darker
+    out = im.copy(); out[..., :3] = cv2.cvtColor(hsv.astype(np.uint8), cv2.COLOR_HSV2RGB); return out
+
+
+def crowd(n, seed, lib=None):
+    """n figures (RGBA, anchor) of varied person, pose, face, flip and size; a person that repeats wears other colours. The same seed, the same crowd."""
+    n = int(n) if isinstance(n, (int, float)) and not isinstance(n, bool) and n > 0 else 0
+    rng = np.random.default_rng(zlib.crc32(f"crowd|{seed}".encode())); P = people(lib)
+    who = list(P["poses"]) or ["hero"]; faces = [f for f in P["faces"] if f != "blink"] or ["calm"]; seen: dict = {}; out = []
+    for _i in range(n):
+        person = who[int(rng.integers(len(who)))]; poses = P["poses"].get(person) or ["stand"]; pose = poses[int(rng.integers(len(poses)))]
+        face = faces[int(rng.integers(len(faces)))]; flip = bool(rng.integers(2)); scale = float(rng.uniform(.45, .8))
+        im, anc = draw(person, pose, face, "shut", scale, flip, lib); k = seen.get(person, 0); seen[person] = k + 1
+        if k:
+            piece = _find(lib, person, pose, face, "shut")[0]; head = list(piece["head"]) if piece else [.5, .15, .1]; hands = [list(x) for x in piece["hands"]] if piece else []
+            if flip: head[0] = 1 - head[0]; hands = [[1 - x, y] for x, y in hands]
+            im = _recolour(im, head, hands, k)
+        out.append((im, anc))
+    return out
