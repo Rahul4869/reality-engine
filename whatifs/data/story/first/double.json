@@ -352,7 +352,7 @@
       "at": 0.4
      },
      {
-      "what": "chair_creak",
+      "what": "floor_creak",
       "shot": 2,
       "at": 1.2
      },
@@ -427,12 +427,12 @@
     "silence": 0,
     "hits": [
      {
-      "what": "chair_creak",
+      "what": "floor_creak",
       "shot": 1,
       "at": 0.5
      },
      {
-      "what": "chair_creak",
+      "what": "floor_creak",
       "shot": 1,
       "at": 1.8
      },
