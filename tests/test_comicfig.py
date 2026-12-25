@@ -229,3 +229,28 @@ def test_a_crowd_is_varied_and_the_same_for_the_same_seed(tmp_path):
 
 def test_a_crowd_of_an_empty_library_still_stands(tmp_path):
     c = CF.crowd(4, 3, str(tmp_path / "none")); assert len(c) == 4 and all((im[..., 3] > 0).any() for im, _ in c) and CF.MISSING
+
+
+# ------------------------------------------------------------------ part 5: the sheet and the time
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def test_the_sheet_shows_every_person_pose_and_face_labelled(tmp_path):
+    lib = _lib(tmp_path); out = str(tmp_path / "sheet.png")
+    import subprocess, sys
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicfig", "sheet", out, lib], cwd=ROOT, capture_output=True, text=True, env={**os.environ, "WI_FAKE": "1"}, timeout=120)
+    assert r.returncode == 0, r.stderr; im = cv2.imread(out); assert im is not None and im.shape[0] > 216 and im.shape[1] > 216
+    path, labels = CF.sheet(str(tmp_path / "again.png"), lib)
+    assert labels == ["hero stand", "hero walk1", "hero walk2", "hero point", "dog stand", "calm shut", "calm open", "happy shut", "blink shut"]
+    assert np.array_equal(cv2.imread(path), im)
+    assert (im < 100).all(axis=2).sum() > 500                                                   # the labels are written in black
+
+
+def test_the_sheet_of_an_empty_library_is_made_too(tmp_path):
+    path, labels = CF.sheet(str(tmp_path / "s.png"), str(tmp_path / "none")); assert os.path.isfile(path) and labels == ["stand-in"]
+
+
+def test_the_time_draws_three_figures_15_a_second_on_frames_of_30(tmp_path):
+    lib = _lib(tmp_path); got = CF.timing(lib, secs=1.0)
+    assert got["frames"] == 30 and got["pictures"] == 45 and got["s_frame"] > 0 and got["size"] == (1920, 1080)
+    assert got["changed"] > 0.02                                                                # the figures are on the frame

@@ -7,7 +7,7 @@ import json, logging, math, os, zlib
 
 import numpy as np
 
-from whatifs.storystage import _cl, _eo, _lerp, _ss      # the hand-made curves of the stage (changed here never)
+from whatifs.storystage import _cl, _eo, _lerp, _over as _layer, _pm, _ss      # the hand-made curves and layers of the stage (changed here never)
 
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "comic")
 HIGH = 648                      # scale 1.0 = a piece drawn so many pixels high
@@ -350,3 +350,84 @@ def crowd(n, seed, lib=None):
             im = _recolour(im, head, hands, k)
         out.append((im, anc))
     return out
+
+
+# ------------------------------------------------------------------ the sheet (what the library holds, by eye) and the time (what a frame costs)
+def sheet(out, lib=None):
+    """One PNG of every person and pose (calm face) and every face and mouth (on the first piece), labelled: (path, labels)."""
+    import cv2
+    P = people(lib); L = library(lib); cells = []
+    for who, poses in P["poses"].items():
+        for p in poses: cells.append((f"{who} {p}", draw(who, p, "calm", "shut", 1 / 3, lib=lib)[0]))
+    first = next(iter(P["poses"].items()), None)
+    if first:
+        seen = []
+        for f in L["faces"]:
+            if (f["face"], f["mouth"]) not in seen: seen.append((f["face"], f["mouth"]))
+        for fc, m in seen: cells.append((f"{fc} {m}", draw(first[0], first[1][0], fc, m, 1 / 3, lib=lib)[0]))
+    if not cells: cells.append(("stand-in", draw("hero", "stand", "calm", "shut", 1 / 3, lib=lib)[0]))
+    cw = max(160, max(im.shape[1] for _l, im in cells) + 16); ch = max(im.shape[0] for _l, im in cells) + 40; per = max(1, min(len(cells), 8))
+    rows = -(-len(cells) // per); S = np.full((rows * ch, per * cw, 3), 255, np.uint8)
+    for i, (label, im) in enumerate(cells):
+        x0, y0 = (i % per) * cw, (i // per) * ch; h, w = im.shape[:2]; a = im[..., 3:] / 255.0; x = x0 + (cw - w) // 2
+        S[y0 + 4:y0 + 4 + h, x:x + w] = (im[..., :3] * a + S[y0 + 4:y0 + 4 + h, x:x + w] * (1 - a) + .5).astype(np.uint8)
+        cv2.putText(S, label[:22], (x0 + 6, y0 + ch - 12), cv2.FONT_HERSHEY_SIMPLEX, .5, (0, 0, 0), 1, cv2.LINE_AA)
+    cv2.imwrite(out, cv2.cvtColor(S, cv2.COLOR_RGB2BGR))
+    return out, [l for l, _i in cells]
+
+
+def _figure(person, kind, t, dur, seed, scale, lib):
+    """(premultiplied RGBA of the figure moved, breathing and blinking at t, (x, y) of its feet in it)."""
+    import cv2
+    m = move(kind, t % dur, dur); a = alive(t, seed); pose = pose_at(kind, t % dur, dur)
+    im, (ax, ay) = draw(person, pose, "blink" if a["blink"] else "calm", "shut", scale, lib=lib)
+    piece = _find(lib, person, pose, "calm", "shut")[0]; way = -1.0 if piece and piece["facing"] == "left" else 1.0; h, w = im.shape[:2]
+    sy, sx = stretch(m["squash"]); sy *= a["breath"]; th = math.radians(way * m["angle"]); sh = math.tan(math.radians(way * m["lean"]))
+    A = np.array([[math.cos(th), -math.sin(th)], [math.sin(th), math.cos(th)]]) @ np.array([[1, -sh], [0, 1]]) @ np.diag([sx, sy])
+    corners = (np.array([[0, 0], [w, 0], [0, h], [w, h]], float) - (ax, ay)) @ A.T; lo, hi = corners.min(0).astype(int) - 2, corners.max(0).astype(int) + 2
+    M = np.hstack([A, (-A @ np.array([ax, ay]) - lo)[:, None]]); size = (int(hi[0] - lo[0]), int(hi[1] - lo[1]))
+    pm = _pm(im); out = cv2.warpAffine(pm, M, size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
+    return out, (-lo[0] - way * m["dx"] * h, -lo[1] - m["dy"] * h)      # the feet as the frame should take them: moved by dx, dy
+
+
+def _put(C, fig, feet, at):
+    """A premultiplied figure on the frame C (RGB), its feet on at; what lies outside the frame is cut."""
+    H_, W_ = C.shape[:2]; h, w = fig.shape[:2]; x0, y0 = int(round(at[0] - feet[0])), int(round(at[1] - feet[1]))
+    a, b, c, d = max(0, x0), max(0, y0), min(W_, x0 + w), min(H_, y0 + h)
+    if c > a and d > b: _layer(C, a, b, np.ascontiguousarray(fig[b - y0:d - y0, a - x0:c - x0]))
+
+
+def timing(lib=None, secs=60.0, size=(1920, 1080), fps=30, figs=15):
+    """Draws the figures of secs of film: three figures, their pictures made figs a second, the frame fps a second, cv2 only, one processor.
+    {"s_frame": seconds a frame, "frames", "pictures": figure pictures made, "size", "changed": share of the last frame the figures cover}."""
+    import time, cv2
+    cv2.setNumThreads(1); W_, H_ = size; ground = np.full((H_, W_, 3), (205, 196, 178), np.uint8)
+    who = list(people(lib)["poses"]) or ["hero"]; cast = [(who[i % len(who)], k, (W_ * (i + 1) / 4, H_ * .92)) for i, k in enumerate(("walk", "laugh", "point"))]
+    n = max(1, int(round(secs * fps))); kept = [None] * len(cast); made = 0; C = ground
+    t0 = time.perf_counter()
+    for i in range(n):
+        t = i / fps; tf = math.floor(t * figs + 1e-9) / figs; C = ground.copy()
+        for j, (person, kind, at) in enumerate(cast):
+            if kept[j] is None or kept[j][0] != tf: kept[j] = (tf, _figure(person, kind, tf, 4.0, j, 1.0, lib)); made += 1
+            _put(C, *kept[j][1], at)
+    took = time.perf_counter() - t0
+    return {"s_frame": took / n, "frames": n, "pictures": made, "size": (W_, H_), "changed": float((C != ground).any(axis=2).mean())}
+
+
+def _machine():
+    import platform
+    try:
+        with open("/proc/cpuinfo", encoding="utf-8") as f: cpu = next((l.split(":", 1)[1].strip() for l in f if l.startswith("model name")), "")
+    except OSError: cpu = ""
+    return f"{cpu or platform.processor() or platform.machine()}, Python {platform.python_version()}"
+
+
+if __name__ == "__main__":
+    import sys
+    args = sys.argv[1:]
+    if args[:1] == ["sheet"] and len(args) >= 2:
+        p, got = sheet(args[1], args[2] if len(args) > 2 else None); print(f"{p}: {len(got)} pictures")
+    elif args[:1] == ["time"]:
+        r = timing(args[1] if len(args) > 1 else None, float(args[2]) if len(args) > 2 else 60.0)
+        print(f"{r['s_frame']:.4f} s a frame on one processor ({r['frames']} frames of {r['size'][0]}x{r['size'][1]}, {r['pictures']} figure pictures; {_machine()})")
+    else: raise SystemExit("python -m whatifs.comicfig sheet OUT.png LIB  |  python -m whatifs.comicfig time LIB")
