@@ -8,7 +8,7 @@ from whatifs import core, truth as TRU
 ROOT = TRU.ROOT
 # WHAT GOES IN: only tracked files (git ls-files) that start with one of these. A folder ends with "/", a file is named whole.
 PACKED = ("whatifs/", "tools/", "tests/", ".github/workflows/", ".github/actions/", "mission_control/", "docs/CURRENT/", "requirements.txt", "README.md", "PRIVACY.md",
-          "CLAUDE.md", ".gitignore", "LICENSE.txt")
+          "CLAUDE.md", ".gitignore", ".gitattributes", "LICENSE.txt")
 # WHAT STAYS OUT, by name: a tracked top-level entry that is in neither list stops the build, so a new folder is a decision, never an accident.
 NEVER = ("handoff_v12/", "voice_samples/", "docs/ARCHIVE/", "archive/", "last_error.txt", ".keepalive", "DUET/")      # DUET/: the builders' reports (join of 10 Dec)
 LEDGER = "docs/CURRENT/OWNER_REQUIREMENTS_LEDGER.md"
@@ -24,7 +24,7 @@ BUDGET_KEY = "owner.budget_all_in"
 # REV3 25 (i): the packed summary of BUDGET_KEY is this constant - the tracked summary without its sentence on one month's override figure; the rule of that sentence (a one-month cap) stays, its number goes.
 BUDGET_SUMMARY = ("Rs 20,000 a month for everything is the ceiling, no raise is put to him (his items 814, 830; 18 Dec 2026). From January 2027 Google AI Ultra, which he buys himself, is Rs 6,500 of it. "
                   "A one-month cap the owner sets in MONTH_CAP_OVERRIDES replaces this figure for that month only. Until his tap the cap cells stand lower: obey them. Retries, buffers and research are inside. No new subscriptions.")
-TEXT_EXT = (".py", ".md", ".yml", ".yaml", ".json", ".js", ".mjs", ".html", ".txt", ".toml", ".cfg", ".ini", ".gitignore", ".sh", ".csv")
+TEXT_EXT = (".py", ".md", ".yml", ".yaml", ".json", ".js", ".mjs", ".html", ".txt", ".toml", ".cfg", ".ini", ".gitignore", ".gitattributes", ".sh", ".csv")
 
 # THE SECRETS THE WORKFLOWS READ (git grep -o "secrets\.[A-Z0-9_]+" -- .github/workflows) and the known shapes of their values.
 SECRET_NAMES = ("AA_API_KEY", "ANTHROPIC_KEY", "CC_OAUTH_TOKEN", "CF_ACCOUNT_ID", "CF_KV_NAMESPACE_ID", "CF_KV_TOKEN", "FAL_KEY", "GEMINI_KEY",
