@@ -590,3 +590,15 @@ def test_the_check_reports_a_missing_wants():
     rs = good(); del rs[10]["wants"]; _one(rs, clock(), "wants")
     rs = good(); rs[5]["kind"] = "count"; rs[5]["wants"] = ""; assert faults(rs) == []                 # count, map, word and sign are free of it
     rs = good(); rs[6]["who"] = []; rs[6]["wants"] = ""; assert faults(rs) == []                       # so is a row with nobody in it
+
+
+# ------------------------------------------------------------------ Job 72 part 7: the proof with layers and light, the stills, the time
+def test_the_demo_has_a_place_in_three_layers_with_night_light(tmp_path):
+    rs, c = CS.demo_set(); pl = CS.demo_places(str(tmp_path), rs); park = pl["park"]
+    assert isinstance(park, dict) and all(os.path.isfile(park[k]) for k in ("far", "mid", "near")) and {"day", "dusk", "night"} <= set(park["lights"])
+    assert any(r["place"] == "park" and r["light"] == "night" and r["who"] for r in rs) and all(f"pic:{i}" in pl for i, r in enumerate(rs) if r["kind"] == "picture")
+    k = next(k for k in CS.STILLS if rs[k]["place"] == "park" and rs[k]["light"] == "night"); assert rs[k]["kind"] in ("pair", "crowd", "walk", "thought")      # a still of three layers at night
+
+def test_the_eight_job72_stills_are_kept_small():
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "job72_stills"); ps = sorted(n for n in os.listdir(d) if n.endswith(".png"))
+    assert len(ps) == 8 and all(os.path.getsize(os.path.join(d, n)) < 400_000 for n in ps) and any("night" in n and "park" in n for n in ps)

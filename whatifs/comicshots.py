@@ -164,9 +164,9 @@ def _lay(dst, spr, M):
     if x1 <= x0 or y1 <= y0: return
     m = np.float32(M).copy(); m[:, 2] -= (x0, y0)
     q = cv2.warpAffine(spr, m, (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0))
-    a = q[:, :, 3:].astype(np.float32) * (1 / 255.0)
-    if not a.any(): return
-    roi = dst[y0:y1, x0:x1]; roi[:] = (roi * (1 - a) + q[:, :, :3] * a + 0.5).astype(np.uint8)
+    w1 = q[:, :, 3].astype(np.float32)
+    if not w1.any(): return
+    roi = dst[y0:y1, x0:x1]; roi[:] = cv2.blendLinear(np.ascontiguousarray(q[:, :, :3]), np.ascontiguousarray(roi), w1, 255.0 - w1)      # one pass, the same numbers as the float blend (Job 72: cheaper)
 
 def _aff(z=1.0, ang=0.0, sx=1.0, sy=1.0, shear=0.0, at=(0.0, 0.0), to=(0.0, 0.0)):
     """2x3: a point `at` of the sprite goes to `to`; about it the sprite is sheared (x by -shear * y), scaled (sx, sy, z) and turned (degrees, with the clock)."""
@@ -251,13 +251,13 @@ class Stage:
             if f < 1: im = cv2.resize(im, (round(im.shape[1] * f), round(im.shape[0] * f)), interpolation=cv2.INTER_AREA)
             h, w = im.shape[:2]; L = self.light_of(place, light); rgb = im[:, :, :3].astype(np.float32)
             if L:
-                k = 0.6 * L["s"]; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); gx, gy = L["from"][0] / W * w, L["from"][1] / H * h
+                k = 0.85 * L["s"]; yy, xx = np.mgrid[0:h, 0:w].astype(np.float32); gx, gy = L["from"][0] / W * w, L["from"][1] / H * h
                 near_ = np.clip(1.0 - np.hypot(xx - gx, yy - gy) / (0.9 * max(w, h)), 0, 1)[:, :, None] ** 2
                 rgb = rgb * (1 - k) + L["dark"] * k; rgb = rgb + (L["glow"] - rgb * 0.3) * (k * near_)
             else: rgb = rgb * np.float32(TINT[light])
             im = np.dstack([np.clip(rgb, 0, 255).astype(np.uint8), im[:, :, 3]])
             if which == "near": im = cv2.GaussianBlur(im, (0, 0), 6)
-            if which == "far": return im, 0, 0, w, h
+            if which == "far": return np.ascontiguousarray(im[:, :, :3]), 0, 0, w, h
             ys, xs = np.nonzero(im[:, :, 3] > 2)
             if not len(xs): return None
             x0, y0, x1, y1 = xs.min(), ys.min(), xs.max() + 1, ys.max() + 1
@@ -277,7 +277,7 @@ class Stage:
         far = self.layer(r["place"], "far", r["light"])
         if far is None:
             self._note(f"place {r['place']}: no far layer, drawn as a flat colour"); dst[:] = np.clip(np.float32(FLAT) * np.float32(TINT[r["light"]]), 0, 255).astype(np.uint8); return
-        im, _x, _y, w, h = far; cv2.warpAffine(np.ascontiguousarray(im[:, :, :3]), self._layerM(r, C, w, h, 0.6), (W, H), dst=dst, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
+        im, _x, _y, w, h = far; cv2.warpAffine(im, self._layerM(r, C, w, h, 0.6), (W, H), dst=dst, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT_101)
         self.lay_layer(dst, r, C, "mid", 1.0)
 
     def lay_layer(self, dst, r, C, which, depth):
@@ -411,9 +411,12 @@ class Stage:
 
     def k_crowd(self, dst, C, r, k, tq, tauq, tau, dur):
         self.back(r, C, dst); many = self.memo(("crowd", k), lambda: [(np.ascontiguousarray(np.asarray(a, np.uint8)[:, :, [2, 1, 0, 3]]), (float(ax), float(ay))) for a, (ax, ay) in _fig().crowd(15, 11 * k + 3, self.lib)])
+        L = self.light_of(r["place"], r["light"])
         for j, (spr, (ax, ay)) in enumerate(many):
             row, i = (0, j) if j < 6 else (1, j - 6) if j < 11 else (2, j - 11); n = (6, 5, 4)[row]; z = (0.55, 0.75, 1.0)[row] * PIECE_PX * 0.6 / max(1, spr.shape[0])
             x = (i + 0.5 + 0.3 * (row % 2)) / n * W; y = (0.62, 0.78, 0.97)[row] * H + 6 * math.sin(2 * math.pi * 2 * tq + j)
+            if L:      # a place in layers lights the crowd too: tinted, lit on the light's side, a shadow at the feet
+                side = 1.0 if L["from"][0] >= x else -1.0; spr = self.memo(("crowdlit", k, j, r["place"], r["light"], side), lambda: _lit(spr, L, side)); self.shadow(dst, C, x, (0.62, 0.78, 0.97)[row] * H, z * spr.shape[0], L, side)
             _lay(dst, spr, _then(C, _aff(z=z, at=(ax, ay), to=(x, y))))
         self.thing(dst, C, r, tau, dur); self.people(dst, C, r, k, tq, tauq, dur)
 
@@ -607,7 +610,7 @@ def stands(frames, fps=30, change=0.002, grey=8):
 
 # ------------------------------------------------------------------ the film, fast
 PROCS = 4                       # scenes drawn at a time, each in its own process
-VERSION = "70.1"                # a scene drawn by another version of this file is drawn again
+VERSION = "72.1"                # a scene drawn by another version of this file is drawn again
 LAST = {"drawn": [], "kept": [], "notes": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted
 
 def _pool():
@@ -741,7 +744,7 @@ def _hex(c):
 
 def _lit(spr, L, side):
     """A figure (BGRA) in a place's light: tinted toward its dark, brighter and glowing on the side of the light (side +1: the light is to the right)."""
-    a = spr.astype(np.float32); w = a.shape[1]; k = 0.5 * L["s"]; ramp = np.linspace(0.0, 1.0, w, dtype=np.float32)
+    a = spr.astype(np.float32); w = a.shape[1]; k = 0.65 * L["s"]; ramp = np.linspace(0.0, 1.0, w, dtype=np.float32)
     ramp = (ramp if side > 0 else ramp[::-1])[None, :, None] ** 1.5
     rgb = a[:, :, :3] * (1 - k) + L["dark"] * k; rgb = rgb * (1 + 0.9 * k * ramp) + L["glow"] * (0.35 * k * ramp)
     out = spr.copy(); out[:, :, :3] = np.clip(rgb, 0, 255).astype(np.uint8); return out
@@ -943,7 +946,8 @@ def demo_set(seconds=40.0):
     return rows, {"words": words, "lines": lines}
 
 def demo_places(folder, rows=()):
-    """Three places drawn by code: a kitchen, a street, a park; and "pic:i", one drawn picture, for each picture row i of rows."""
+    """Three places drawn by code: a kitchen and a street (one file each), a park in three layers (far, mid, near) with its lights for day, dusk and night;
+    and "pic:i", one drawn picture, for each picture row i of rows."""
     import os, cv2
     os.makedirs(folder, exist_ok=True); out = {}
     def grad(top, bot):
@@ -953,9 +957,19 @@ def demo_places(folder, rows=()):
     s = grad((235, 200, 150), (230, 225, 215)); cv2.rectangle(s, (0, 820), (1920, 1080), (90, 90, 95), -1)
     for i, x in enumerate(range(0, 1920, 330)): cv2.rectangle(s, (x + 20, 260 + 60 * (i % 3)), (x + 300, 820), ((120, 140, 190), (170, 150, 120), (110, 160, 150))[i % 3], -1); [cv2.rectangle(s, (x + 50 + 80 * c, 320 + 60 * (i % 3) + 110 * rr), (x + 100 + 80 * c, 390 + 60 * (i % 3) + 110 * rr), (230, 240, 250), -1) for c in range(3) for rr in range(3)]
     for x in range(0, 1920, 200): cv2.rectangle(s, (x, 940), (x + 110, 960), (240, 240, 240), -1)
-    p = grad((240, 210, 160), (200, 230, 200)); cv2.ellipse(p, (960, 1300), (1600, 600), 0, 0, 360, (80, 170, 100), -1); cv2.circle(p, (1600, 200), 90, (120, 230, 255), -1)
-    for x in (200, 700, 1300): cv2.rectangle(p, (x, 450), (x + 40, 760), (40, 70, 110), -1); cv2.circle(p, (x + 20, 420), 140, (50, 140, 70), -1)
-    for name, im in (("kitchen", k), ("street", s), ("park", p)): f = os.path.join(folder, f"{name}.png"); cv2.imwrite(f, im); out[name] = f
+    far = grad((240, 210, 160), (210, 225, 215))
+    for cx, rx, top, col in ((400, 700, 560, (150, 175, 150)), (1500, 800, 600, (140, 165, 135))): cv2.ellipse(far, (cx, 1000), (rx, 1000 - top), 0, 0, 360, col, -1, cv2.LINE_AA)      # far hills
+    mid = np.zeros((1080, 1920, 4), np.uint8); cv2.ellipse(mid, (960, 1300), (1600, 600), 0, 0, 360, (80, 170, 100, 255), -1, cv2.LINE_AA)
+    for x in (200, 700, 1300, 1750): cv2.rectangle(mid, (x, 450), (x + 40, 780), (40, 70, 110, 255), -1); cv2.circle(mid, (x + 20, 420), 140, (50, 140, 70, 255), -1, cv2.LINE_AA); cv2.circle(mid, (x + 20, 420), 140, (30, 80, 40, 255), 5, cv2.LINE_AA)
+    near = np.zeros((1080, 1920, 4), np.uint8)
+    for x, r in ((80, 150), (420, 120), (1500, 170), (1880, 140)): cv2.circle(near, (x, 1110), r, (30, 90, 40, 255), -1, cv2.LINE_AA)
+    for x in range(0, 1920, 90): cv2.line(near, (x, 1080), (x + 18, 1035), (40, 110, 50, 255), 7, cv2.LINE_AA)
+    park = {}
+    for n_, im in (("far", far), ("mid", mid), ("near", near)): f = os.path.join(folder, f"park_{n_}.png"); cv2.imwrite(f, im); park[n_] = f
+    park["lights"] = {"day": {"from": [0.85, 0.05], "glow": "#fff4d6", "dark": "#5a6a7a", "strength": 0.35}, "dusk": {"from": [0.08, 0.45], "glow": "#ff9a4a", "dark": "#3a2a50", "strength": 0.65},
+                      "night": {"from": [0.8, 0.12], "glow": "#b8d0ff", "dark": "#0c1430", "strength": 0.85}}
+    out["park"] = park
+    for name, im in (("kitchen", k), ("street", s)): f = os.path.join(folder, f"{name}.png"); cv2.imwrite(f, im); out[name] = f
     if any(r.get("kind") == "picture" for r in rows):
         pic = grad((60, 40, 30), (40, 90, 160)); cv2.circle(pic, (1400, 260), 120, (200, 235, 250), -1)      # a whole picture: a kettle on a table under a moon
         cv2.rectangle(pic, (300, 760), (1620, 820), (40, 70, 110), -1); cv2.ellipse(pic, (960, 640), (220, 130), 0, 0, 360, (60, 60, 200), -1); cv2.rectangle(pic, (1150, 560), (1260, 600), (60, 60, 200), -1)
@@ -970,7 +984,7 @@ def _with_fig():
     try: _fig(); return ""
     except ImportError: sys.modules["whatifs.comicfig"] = standin_fig(); return "whatifs.comicfig is not on this branch: the stand-in figures drew it"
 
-STILLS = (0, 1, 2, 4, 6, 8, 10, 13)      # the rows whose middle frame the demo keeps as a still
+STILLS = (0, 2, 3, 6, 7, 11, 14, 15)      # the rows whose middle frame the demo keeps as a still (7: the park in layers by day; 14, 15: by night)
 
 def demo(out, stills=None, procs=None):
     """The made-up 40 s film with all 11 kinds and all 14 moves; check() of its rows must be empty. Prints what it did; returns the path."""
@@ -984,7 +998,7 @@ def demo(out, stills=None, procs=None):
     if stills:
         os.makedirs(stills, exist_ok=True); st = Stage(rows, pl, clock, lib, 30); sp = spans(rows, clock, 30)
         for k in STILLS:
-            a, b = sp[k]; im = cv2.resize(st.frame((a + b) // 2), (480, 270), interpolation=cv2.INTER_AREA); cv2.imwrite(os.path.join(stills, f"still_{k:02d}_{rows[k]['kind']}.png"), im, [cv2.IMWRITE_PNG_COMPRESSION, 9])
+            a, b = sp[k]; im = cv2.resize(st.frame((a + b) // 2), (480, 270), interpolation=cv2.INTER_AREA); cv2.imwrite(os.path.join(stills, f"still_{k:02d}_{rows[k]['kind']}_{rows[k]['place']}_{rows[k]['light']}.png"), im, [cv2.IMWRITE_PNG_COMPRESSION, 9])
         print(f"8 stills in {stills}")
     return out
 
