@@ -123,7 +123,7 @@ def test_in_shoes_every_squeak_falls_on_the_turn_that_makes_it():
             if not lay or lay["ground"] == "" or not re.search("squeak|creak", h["what"]): continue
             seen += 1; starts = {a["t"] for p in LAY.whole(lay)["pieces"] for said in ([y for y in p["keys"] if "turn" in y],) for a, z in zip(said, said[1:]) if a["turn"] != z["turn"]}; assert any(abs(s - h["at"]) <= 0.1 for s in starts), (k + h["shot"], h["what"], h["at"], sorted(starts))
         k += len(b["shots"])
-    assert seen == 5      # 25 Dec 2026: the creak in the last picture, which shows no chair, is the coat now (tests/test_gasp_25dec.py)
+    assert seen == 4      # 25 Dec 2026: the creak in the last picture, which shows no chair, is the coat now (tests/test_gasp_25dec.py)
 
 def test_the_shoes_drag_him_in_the_first_picture_and_the_sock_is_named_where_it_was_lost():
     """RESCUE.md (help desk 4, 24 Dec): nobody understood two pairs of feet in one second; and in shot 5 the maker had put both his shoes on."""
