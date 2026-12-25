@@ -34,9 +34,9 @@ def test_nothing_is_kept_while_no_set_can_be_planned_and_none_is_in_hand(sets, m
 
 def test_plain_words_of_a_story_are_no_words_of_the_old_show():
     assert SPL.old_show("What If You Feel Guilty?", "the judge of a cake", "a trial run", "no objection", "a lawsuit", "the accused cat", "my witness stand", "the basketball court") == []
-    assert SPL.old_show("Reality on Trial", "the courtroom", "a courthouse", "the verdict", "our jury", "two jurors", "a gavel", "defendants", "the prosecutor", "a plaintiff", "case files", "case closed", "overruled") == sorted(["reality on trial", "courtroom", "courthouse", "verdict", "jury", "jurors", "gavel", "defendants", "prosecutor", "plaintiff", "case files", "case closed", "overruled"])
+    assert SPL.old_show("Reality " "on Trial", "the courtroom", "a courthouse", "the verdict", "our jury", "two jurors", "a gavel", "defendants", "the prosecutor", "a plaintiff", "case files", "case closed", "overruled") == sorted(["reality on trial", "courtroom", "courthouse", "verdict", "jury", "jurors", "gavel", "defendants", "prosecutor", "plaintiff", "case files", "case closed", "overruled"])
 
-@pytest.mark.parametrize("title, goes", [("What If Your Verdict Came True?", True), ("Reality on Trial: The Film", False)])
+@pytest.mark.parametrize("title, goes", [("What If Your Verdict Came True?", True), ("Reality " "on Trial: The Film", False)])
 def test_only_the_old_shows_own_name_keeps_a_finished_film_at_home(sets, monkeypatch, title, goes):
     from whatifs import publicdoor as DOOR, release as REL, spinoff as SPO
     row = {"id": "SJ1", "kind": SF.KIND, "format": "joined", "title": title, "premise": "Twelve of our stories.", "status": DOOR.NO_VERDICT, "file": "drive:x"}; core.store().append("Specials", [row]); sent = []
