@@ -9,6 +9,8 @@ from whatifs.core import log, scrub
 
 SHARE = (0.012, 0.75)              # a figure smaller than this share of the picture is part of the place, one wider than this share of its width is a table with people round it: that one only comes nearer
 BREATH, SWAY, START, LEAN = 0.013, 0.9, 0.035, 2.0      # how far a figure rises with a breath and with a start at a sound (of its height), how far it leans to and fro on its foot, and at a start (degrees)
+HELD = 0.07                        # what lies under a figure's lower edge (a cloth in its fingers) goes with it, and less and less over so much of the picture's height
+SAME = 26.0                        # so little apart (of 255) are the colours on both sides of a cut that went through one thing
 NEARER = 0.035                     # so much nearer than its place it has come at the end of the shot
 FAR = re.compile(r"cricket|^bee$|^fly$|gulls|hail|pigeons|rain|_far$|leaves|wind|hum|^fan$|motor|panting|shower|siren|snor|tap_run|burner|fizz|^steam$|vacuum|typewriter|keyboard|brushing|bath_fill|clock|bubbles|frying|^stop$|^go$")      # sounds that go on, or of the place: nobody starts at them
 AIR = ((r"\bsnow\w*|\bblizzard", "snow"), (r"\brain\w*|\bstorm\w*|\bdownpour", "rain"))      # what the scene itself says lies in its air; else it is the dust in the light
@@ -16,7 +18,7 @@ AIR = ((r"\bsnow\w*|\bblizzard", "snow"), (r"\brain\w*|\bstorm\w*|\bdownpour", "
 
 # ------------------------------------------------------------------ who stands there
 def loose(pic, wd, name):
-    """(the place without its figures, [(figure with its see-through ground, (left, top, right, bottom) of it in shares, the dot of the picture at which it begins)]) of one picture, back to front. Raises when there is no clean cut."""
+    """(the place without its figures, [(figure with its see-through ground, (left, top, right, bottom) of it in shares, the dot of the picture at which it begins)], what each of them holds: see _held) of one picture, back to front. Raises when there is no clean cut."""
     import cv2, numpy as np
     from whatifs import storymask as MASK
     g = cv2.imread(pic); H, W = g.shape[:2]; m = MASK.masked(pic, os.path.join(wd, f"{name}_mask.png")); a = MASK.whole(cv2.imread(m, 0).astype(np.float32) / 255); d = MASK.measured(g, a)
@@ -33,7 +35,24 @@ def loose(pic, wd, name):
     hole = cv2.dilate(on, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (2 * r + 1,) * 2)); q = 4
     small = cv2.inpaint(cv2.resize(g, (W // q, H // q), interpolation=cv2.INTER_AREA), cv2.resize(hole, (W // q, H // q), interpolation=cv2.INTER_NEAREST), 5, cv2.INPAINT_TELEA)
     fill = cv2.GaussianBlur(cv2.resize(small, (W, H), interpolation=cv2.INTER_CUBIC), (0, 0), 3); s = cv2.GaussianBlur(hole.astype(np.float32), (0, 0), 3)[:, :, None]
-    return np.uint8(g * (1 - s) + fill * s), sorted(out, key=lambda f: f[1][3])
+    place = np.uint8(g * (1 - s) + fill * s); out.sort(key=lambda f: f[1][3]); return place, out, [_held(g, place, a, on, f, l, t) for f, _b, (l, t) in out]
+
+def _held(g, place, a, on, f, l, t):
+    """What hangs on one figure: (how much of the figure's own movement it takes, 1 at the figure's edge and less and less away from it, the place with that part as it was drawn, the dot at which both begin). It is what lies close under a lower edge (the
+    cloth in its fingers), and what has the figure's own colour across the edge (a cut went through one thing). Without it a finger leaves the cloth it pulls up and a smear shows between them (FLOAT, 25 Dec 2026)."""
+    import cv2, numpy as np
+    H, W = g.shape[:2]; me = np.zeros((H, W), bool); me[t:t + f.shape[0], l:l + f.shape[1]] = f[:, :, 3] > 90; edge = me & ~np.vstack([me[1:], np.ones((1, W), bool)]); up, down = max(4, round(0.02 * H)), max(8, round(HELD * H)); w = np.zeros((H, W), np.float32); had = np.zeros(W, np.float32)
+    for y in range(H): had = np.maximum(had - 1 / down, edge[y]); w[y] = had
+    had = np.zeros(W, np.float32)
+    for y in range(H - 1, -1, -1): had = np.maximum(had - 0.5 / up, 1.5 * edge[y]); w[y] = np.maximum(w[y], np.minimum(1.0, had) * me[y])
+    soft = lambda q, s: cv2.GaussianBlur(q.astype(np.float32), (0, 0), s); side = lambda q: soft(g * q[:, :, None], W / 100) / (soft(q, W / 100)[:, :, None] + 1e-6); rim = me & ~(cv2.erode(np.uint8(me), np.ones((3, 3), np.uint8)) > 0); rim[-3:] = rim[:, :3] = rim[:, -3:] = False
+    far = np.abs(side(me & (a > 0.97)) - side(a < 0.03)).max(2); same = rim & (soft(far * rim, W / 60) / (soft(rim, W / 60) + 1e-6) < SAME)
+    if same.any(): w = np.maximum(w, 1 - cv2.distanceTransform(np.uint8(~same), cv2.DIST_L2, 5) / down)
+    w = np.clip(soft(np.maximum(w, 0), W / 90) * 1.15, 0, 1); w[w < 0.02] = 0
+    if not w.any(): return np.zeros((1, 1), np.float32), place[:1, :1], (0, 0)      # it is cut off by the picture's own edge: nothing lies under it
+    ys, xs = np.nonzero(w); (x0, y0), (x1, y1) = (max(0, int(v.min()) - 60) for v in (xs, ys)), (min(n, int(v.max()) + 60) for v, n in ((xs, W), (ys, H)))
+    base = place.copy(); own = np.zeros((H, W), bool); own[t:t + f.shape[0], l:l + f.shape[1]] = f[:, :, 3] > 0; others = cv2.dilate(np.uint8((on > 0) & ~own), np.ones((9, 9), np.uint8)) > 0; mine = np.where(w > 0.8, a < 0.5, (w > 0) & (a < 0.01)) & ~others; c = np.zeros_like(g); c[t:t + f.shape[0], l:l + f.shape[1]] = f[:, :, :3]; b = a[mine][:, None]
+    under = (g[mine] - c[mine] * b) / (1 - b); good = ((under > -8) & (under < 263) & (np.abs(under - g[mine]) < 90)).all(1)[:, None]; base[mine] = np.uint8(np.clip(np.where(good, under, base[mine]) + 0.5, 0, 255)); return w[y0:y1, x0:x1], base[y0:y1, x0:x1], (x0, y0)      # under its soft edge lies what makes the drawn picture again
 
 def pose(i, box, t, secs, starts):
     """How figure i stands at second t: (how much taller, how much wider, degrees of its lean, how much nearer). It never sinks under its drawn size: what lies behind it is covered. starts = the seconds of the sounds it starts at."""
@@ -44,14 +63,23 @@ def pose(i, box, t, secs, starts):
     lean = 0.0 if wide else SWAY * math.sin(2 * math.pi * (t / (1.35 * long) + 0.23 * i)) + LEAN * way
     return BREATH * b + START * s, 0.5 * BREATH * b - 0.4 * START * s, lean, NEARER * min(1.0, t / max(0.1, secs))
 
-def drawn(place, figures, see, t, secs, starts, size):
-    """The picture at second t: the place, and every figure on its foot. see = how a dot of `place` lies in the picture then, 3 by 3."""
+def drawn(place, figures, see, t, secs, starts, size, held=(), air=None):
+    """The picture at second t: the place, what they hold, and every figure on its foot. see = how a dot of `place` lies in the picture then, 3 by 3. air = what lies in the air behind them (a function of the picture): on a face it looks like dirt."""
     import cv2, numpy as np
-    H, W = place.shape[:2]; out = cv2.warpAffine(place, see[:2], size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32)
-    for i, (f, box, (l, u)) in enumerate(figures):
+    H, W = place.shape[:2]; out = cv2.warpAffine(place, see[:2], size, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).astype(np.float32); ways = []
+    for i, (_f, box, _at) in enumerate(figures):
         tall, wide, lean, up = pose(i, box, t, secs, starts); px, py = (box[0] + box[2]) / 2 * W, box[3] * H; r = math.radians(lean); at = np.float64([[1, 0, px], [0, 1, py], [0, 0, 1]])
-        m = see @ at @ np.float64([[math.cos(r), -math.sin(r), 0], [math.sin(r), math.cos(r), 0], [0, 0, 1]]) @ np.diag([(1 + up) * (1 + wide), (1 + up) * (1 + tall), 1.0]) @ np.linalg.inv(at) @ np.float64([[1, 0, l], [0, 1, u], [0, 0, 1]])
-        ends = m[:2] @ np.float64([[0, f.shape[1], 0, f.shape[1]], [0, 0, f.shape[0], f.shape[0]], [1, 1, 1, 1]]); (x0, y0), (x1, y1) = (max(0, math.floor(e.min())) for e in ends), (min(n, math.ceil(e.max())) for e, n in zip(ends, size))      # only where it lies
+        ways.append(see @ at @ np.float64([[math.cos(r), -math.sin(r), 0], [math.sin(r), math.cos(r), 0], [0, 0, 1]]) @ np.diag([(1 + up) * (1 + wide), (1 + up) * (1 + tall), 1.0]) @ np.linalg.inv(at))
+    def lies(m, h, w):      # only where it lies: (left, top, right, bottom) in the picture
+        ends = m[:2] @ np.float64([[0, w, 0, w], [0, 0, h, h], [1, 1, 1, 1]]); return [max(0, math.floor(e.min())) for e in ends] + [min(n, math.ceil(e.max())) for e, n in zip(ends, size)]
+    for m, (w, base, (l, u)) in zip(ways, held):
+        x0, y0, x1, y1 = lies(see @ np.float64([[1, 0, l], [0, 1, u], [0, 0, 1]]), *w.shape)
+        if x1 <= x0 or y1 <= y0: continue
+        q = np.float32(np.linalg.inv(see)[:2]), np.float32(np.linalg.inv(m)[:2]); X, Y = np.meshgrid(np.arange(x0, x1, dtype=np.float32), np.arange(y0, y1, dtype=np.float32)); (ax, ay), (bx, by) = ((v[0, 0] * X + v[0, 1] * Y + v[0, 2] - l, v[1, 0] * X + v[1, 1] * Y + v[1, 2] - u) for v in q)
+        k = cv2.remap(w, ax, ay, cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=0); on = k > 0.01; out[y0:y1, x0:x1][on] = cv2.remap(base, ax + (bx - ax) * k, ay + (by - ay) * k, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)[on]
+    if air: out = air(out).astype(np.float32)
+    for m, (f, _box, (l, u)) in zip(ways, figures):
+        m = m @ np.float64([[1, 0, l], [0, 1, u], [0, 0, 1]]); x0, y0, x1, y1 = lies(m, *f.shape[:2])
         if x1 <= x0 or y1 <= y0: continue
         m = np.float64([[1, 0, -x0], [0, 1, -y0], [0, 0, 1]]) @ m; q = cv2.warpAffine(f, m[:2], (x1 - x0, y1 - y0), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_CONSTANT, borderValue=(0, 0, 0, 0)).astype(np.float32); a = q[:, :, 3:] / 255; here = out[y0:y1, x0:x1]; here *= 1 - a; here += q[:, :, :3] * a
     return np.clip(out, 0, 255).astype(np.uint8)
@@ -100,28 +128,43 @@ def _picture(clip, ways):
 _DONE = {}      # what was cut once in this process: a film is put together more than once (storyrun._mended)
 
 def loosened(clip, wd, name):
-    """Who stands in the clip of a standing picture, loose from the ground: {"place", "figures", "way", "in"}. Raises and says why when nobody can be; None = that was said before."""
+    """Who stands in the clip of a standing picture, loose from the ground: {"place", "figures", "held", "way", "in"}. Raises and says why when nobody can be; None = that was said before."""
     import cv2
     from whatifs import storypics as PICS
     key = PICS._print(clip)
     if key not in _DONE:
         _DONE[key] = None; ways, smooth = _way(clip)
         if not ways: raise ValueError("its camera was not found")
-        whole, T = _picture(clip, ways); pic = os.path.join(wd, f"{name}.png"); cv2.imwrite(pic, whole); place, figures = loose(pic, wd, name); _DONE[key] = {"place": place, "figures": figures, "way": smooth, "in": T}
+        whole, T = _picture(clip, ways); pic = os.path.join(wd, f"{name}.png"); cv2.imwrite(pic, whole); place, figures, held = loose(pic, wd, name); _DONE[key] = {"place": place, "figures": figures, "held": held, "way": smooth, "in": T}
+    return _DONE[key]
+
+def before(clip, wd, name):
+    """Who stands in front in a clip that nobody was loosened from, for dust lies behind them: {"who": the cutter's mask, "way", "in"}. Raises when its camera was not found."""
+    import cv2, numpy as np
+    from whatifs import storymask as MASK, storypics as PICS
+    key = "before " + PICS._print(clip)
+    if key not in _DONE:
+        ways, smooth = _way(clip)
+        if not ways: raise ValueError("its camera was not found")
+        whole, T = _picture(clip, ways); pic = os.path.join(wd, f"{name}.png"); cv2.imwrite(pic, whole); _DONE[key] = {"who": MASK.whole(cv2.imread(MASK.masked(pic, os.path.join(wd, f"{name}_mask.png")), 0).astype(np.float32) / 255), "way": smooth, "in": T}
     return _DONE[key]
 
 def made(clip, out, slow, secs, life=None, starts=(), keys=(), jolts=(), air=""):
     """The clip once more, as long as it was, with all of it in ONE writing, for each costs it a little of its light: who stands in it (`life`) breathes, sways a little on its foot and starts at the seconds `starts` of the shot; over it the camera
-    (storycam's keys and blows) and the air of the scene (storyfx)."""
+    (storycam's keys and blows) and the air of the scene (storyfx). Dust lies behind them, snow and rain before them. life = what loosened() gives, or before() when nobody is loose."""
     import cv2, numpy as np
     from whatifs import storycam as CAM, storyfx as FX, storylayer as LAY
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; W, H = (int(cap.get(q)) for q in (cv2.CAP_PROP_FRAME_WIDTH, cv2.CAP_PROP_FRAME_HEIGHT)); S = np.diag([W / CAM.SEE[0], H / CAM.SEE[1], 1.0]); part = out[:-4] + "_part.mp4"; p = LAY.pipe(part, fps); i = 0
     try:
         while (r := cap.read())[0]:
             f, t = r[1], i / fps * slow
-            if life: way = life["way"]; j = min(len(way) - 1.0, i / fps * CAM.STEP); a = int(j); m = way[a] * (1 - j + a) + way[min(a + 1, len(way) - 1)] * (j - a); f = drawn(life["place"], life["figures"], S @ m @ np.linalg.inv(S) @ np.linalg.inv(life["in"]), t, secs, starts, (W, H))
+            back = (lambda q: FX.frame(q, air, t, secs)) if air == "dust" and life else None
+            if life:
+                way = life["way"]; j = min(len(way) - 1.0, i / fps * CAM.STEP); a = int(j); m = way[a] * (1 - j + a) + way[min(a + 1, len(way) - 1)] * (j - a); see = S @ m @ np.linalg.inv(S) @ np.linalg.inv(life["in"])
+                if "who" not in life: f = drawn(life["place"], life["figures"], see, t, secs, starts, (W, H), life["held"], back)
+                elif back: who = cv2.warpAffine(life["who"], see[:2], (W, H), borderMode=cv2.BORDER_REPLICATE)[:, :, None]; f = np.uint8(f * who + back(f) * (1 - who) + 0.5)
             if len(keys) > 1 or jolts or (W, H) != (LAY.W, LAY.H): f = LAY.frame(CAM.seen(keys or [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}], jolts, t), f, 0.0)
-            p.stdin.write((FX.frame(f, air, t, secs) if air else f).tobytes()); i += 1
+            p.stdin.write((FX.frame(f, air, t, secs) if air and not back else f).tobytes()); i += 1
     finally: cap.release(); p.stdin.close(); bad = p.wait()
     if bad or not i: raise RuntimeError("the shot could not be written")
     os.replace(part, out); return out
@@ -161,10 +204,12 @@ def mended(st, pl, bare, shown, hits, units, wd, ep=None):
         if not over(was): return out
         slow = [float(s.get("slow") or 1.0) for s in rows]; life, stopped = {}, _halted(rows, hits); stand = sorted((k for k in count if look(k)[1] >= 50.0 and k not in stopped and not xs[k - 1].get("stage")), key=lambda k: -secs[k - 1]); starts = {k: _starts(xs[k - 1], rows[k - 1], hits, units) for k in stand}
         def again(k, what, air=""):
+            who = life.get(k)
             cam = rows[k - 1].get("cam") or {}; how = (slow[k - 1], round(secs[k - 1], 3), starts[k], cam.get("keys") or [], cam.get("jolts") or [], air)
             try:
-                path = os.path.join(wd, f"life{k}_{hashlib.sha256(repr((PICS._print(bare[k - 1]), bool(life.get(k)), how)).encode()).hexdigest()[:10]}.mp4")      # a film is put together more than once: the same shot is not written again
-                out[k - 1] = path if os.path.isfile(path) else made(bare[k - 1], path, how[0], how[1], life.get(k), *how[2:]); did.setdefault(k, []).append(what)
+                if air == "dust" and not who: who = before(bare[k - 1], wd, f"life{k}")
+                path = os.path.join(wd, f"life{k}_{hashlib.sha256(repr((PICS._print(bare[k - 1]), bool(who), how)).encode()).hexdigest()[:10]}.mp4")      # a film is put together more than once: the same shot is not written again
+                out[k - 1] = path if os.path.isfile(path) else made(bare[k - 1], path, how[0], how[1], who, *how[2:]); did.setdefault(k, []).append(what)
             except Exception as e: log(f"Short {ep}: shot {k} stands without {what} ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
         near = lambda k: 0 < k <= len(rows) and any(q.get("how") == "over" for q in (rows[k - 1].get("cam") or {}).get("keys") or [])      # the camera went to it quickly: never three such shots in a row
         for k in stand:
