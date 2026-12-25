@@ -90,3 +90,11 @@ def test_two_refused_in_a_row_end_the_round(road, setting, monkeypatch):
 def test_the_months_own_money_still_writes_one_story_once(road, setting, monkeypatch):
     from whatifs import storyrun as STR
     setting("CREDIT_TRUE_ZERO_OK", "FALSE"); FIN.forget(); monkeypatch.setattr(ST, "STOCK_LEAST", 3); monkeypatch.setattr(STR, "_pays", lambda *a: (True, "")); left = _tries(road, monkeypatch, (1, 0), (2, 0)); assert ST.write_ahead(NOW)["written"] == 1 and len(left) == 1
+
+def test_the_nightly_job_leaves_drafts_stories_and_pictures_to_the_hourly_job(monkeypatch):
+    """25 Dec 2026, the 70-day life: in the credit's last days the nightly job's sweep wrote stories for up to three hours inside a job of 60 minutes; it was cut on three nights, what came after it did not run, and a call that was paid stood in no book."""
+    did = []; monkeypatch.setattr(PP, "_draft", lambda *a: did.append("draft") or {"ok": True, "due": False}); monkeypatch.setattr(ST, "ahead_due", lambda *a: True)
+    monkeypatch.setattr(ST, "write_ahead", lambda *a: did.append("stories") or {"written": 1}); from whatifs import governor as G, manage as MG
+    monkeypatch.setattr(MG, "paused", lambda *a: False); monkeypatch.setattr(G, "opus_allowed", lambda *a, **k: True)
+    monkeypatch.setitem(core.JOB, "name", "learn"); assert PP.run() == {"ok": True, "due": False} and did == []
+    monkeypatch.setitem(core.JOB, "name", "preprod"); assert PP.run()["ahead"] == {"written": 1} and did == ["draft", "stories"]

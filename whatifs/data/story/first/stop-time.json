@@ -7,29 +7,29 @@
  "well": "SAVING",
  "power": "While he holds his breath the whole world holds still and only he moves.",
  "rule": "It lasts one breath; then all goes on from where he left it; and whoever stands still cannot hug him back.",
- "sign": "his round cheeks while everything else hangs still, and his face: pink, then red, then purple",
+ "sign": "his round cheeks while everything else hangs still",
  "why_twice": "The hug he could not have while the world stood still falls on him when he lets go.",
  "never": "",
  "one_question": {
   "question": "How much can one breath save?",
   "asked": 1,
-  "answered": 10
+  "answered": 9
  },
  "mood": {
   "main": "EPIC",
   "second": "TENDER",
-  "turn_beat": 9,
+  "turn_beat": 8,
   "back_beat": 0
  },
  "plant": {
   "what": "the orange sock",
   "first": "he tiptoes on it in the first picture, unmentioned",
-  "pays": 10
+  "pays": 9
  },
  "core": {
   "want": "To save his dog, a painter and his sister Lily, each with one breath.",
-  "choice": "He carries them all out past his limit, then breathes out although the hug is not his yet.",
-  "cost": "All his strength, and the moment he wanted to keep.",
+  "choice": "He carries them out one by one, then breathes out although the hug is not his yet.",
+  "cost": "The moment he wanted to keep.",
   "ending": "Lily, who saw him, tells them; all he saved fall on him in one heap."
  },
  "built": "rule",
@@ -39,13 +39,17 @@
   "hold your breath"
  ],
  "send_to": "a mother to her son: hold this one",
- "ask_line": {"beat": 9, "say": "Quick, subscribe. You're purple again.", "tone": "amused"},
+ "ask_line": {
+  "beat": 8,
+  "say": "Quick, subscribe. Then breathe.",
+  "tone": "amused"
+ },
  "own_question": "Which moment would you hold your breath for?",
  "openings": [
   {
    "say": "You hold your breath. The whole street stops.",
    "screen": "",
-   "picture": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round and red, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air."
+   "picture": "A bright street in the morning, all held still, at the left a baker's shop with a striped roof. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air."
   },
   {
    "say": "You hold your breath. The whole street stops.",
@@ -122,14 +126,14 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "One breath. You carry your dog off like a surfboard.",
+     "say": "So you carry your dog off like a surfboard.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 3.0,
-     "start": "A bright street in the morning, all held still. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round and red, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air.",
+     "seconds": 2.8,
+     "start": "A bright street in the morning, all held still, at the left a baker's shop with a striped roof. Large in the middle the young man in his MOSS-GREEN cardigan tiptoes, cheeks blown round, eyes sideways on Biscuit, his thick ORANGE sock under him. Right above his curls Biscuit, grinning, hangs in mid-leap after a red ball before his nose, a blue truck's grille right behind his tail, two pigeons hang in the air.",
      "end": "He is one tiptoe step from Biscuit, both arms out, while the dog, the ball, the truck and the pigeons hang exactly as before.",
      "act": "Because everything else is held still, only the young man moves: he steps on tiptoe towards Biscuit, both arms held out to the sides for balance.",
      "camera": "from the front, near, a low eye level",
@@ -137,11 +141,13 @@
      "figures": [
       "YOU",
       "BISCUIT"
-     ]
+     ],
+     "effect": "rush then still",
+     "by_code": "for the first 0.7 seconds the street rushes past him, then it stands dead still"
     },
     {
-     "seconds": 3.6,
-     "start": "At the kerb, seen from the side: the young man steps up with stiff Biscuit under one arm like a long plank, cheeks blown round, and behind him the blue truck stands still. Far back in the street, small, a yellow school bus stands still too, the little sister Lily's face at its window.",
+     "seconds": 2.9,
+     "start": "At the kerb before the baker's shop, seen from the side: the young man steps up with stiff Biscuit under one arm like a long plank, cheeks blown round, and behind him the blue truck stands still. Far back in the street, small, a yellow school bus stands still too, the little sister Lily's face at its window.",
      "end": "He stands on the pavement, Biscuit still stiff under his arm, the truck a step behind him.",
      "act": "To get his dog away from the truck, he lifts one foot and steps up onto the kerb, Biscuit held flat under one arm, the other arm out.",
      "camera": "from the side, whole figure",
@@ -166,9 +172,24 @@
     "silence": 0,
     "hits": [
      {
+      "what": "truck_by",
+      "shot": 1,
+      "at": 0.0
+     },
+     {
+      "what": "yap",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "breath_in_deep",
+      "shot": 1,
+      "at": 0.3
+     },
+     {
       "what": "stop",
       "shot": 1,
-      "at": 1.6
+      "at": 0.7
      },
      {
       "what": "road_steps",
@@ -185,7 +206,7 @@
    }
   },
   {
-   "feeling": "caught",
+   "feeling": "relief",
    "place": "STREET",
    "figures": [
     "YOU",
@@ -195,15 +216,15 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "You breathe out. He has no idea."
+     "say": "You breathe out. He licks your face."
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
+     "seconds": 2.4,
      "start": "Seen closer at the kerb: the two faces side by side, the young man's cheeks still round, Biscuit's face stiff and calm next to his.",
-     "end": "His face is purple, he gasps, and he stands pulling his cardigan straight while the truck flashes past behind.",
-     "act": "His breath runs out, his cheeks burst and he gasps, then he takes the hem of the cardigan in both hands and pulls it straight, elbows out, chin up, as if he did this daily; the truck flashes past.",
+     "end": "Biscuit licks him right across the glasses, and behind them the blue truck swerves past on squealing tyres.",
+     "act": "His breath runs out, his cheeks burst and he gasps; under his arm Biscuit comes alive and licks his whole face, while the truck, already steering round a dog that is gone, swerves past behind them.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -235,13 +256,18 @@
       "at": 0.5
      },
      {
-      "what": "truck_by",
+      "what": "dog_lick",
+      "shot": 1,
+      "at": 0.9
+     },
+     {
+      "what": "tyres",
       "shot": 1,
       "at": 1.4
      }
     ]
    },
-   "question": "Can he do it again?",
+   "question": "What about that truck?",
    "because": "BECAUSE a breath lasts only so long",
    "carry": {
     "kind": "figure",
@@ -259,7 +285,7 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "The truck misses him. And finds a ladder."
+     "say": "But the truck still swerves. Into a ladder."
     },
     {
      "who": "NARRATOR",
@@ -270,10 +296,10 @@
    ],
    "shots": [
     {
-     "seconds": 3.0,
+     "seconds": 2.6,
      "start": "A tall pale house seen from below: the painter stands high on a long ladder, a pot of blue paint in one hand, and at the foot of the ladder the corner of the blue truck pokes in.",
      "end": "The ladder has tipped away, the painter's boots are off the rung, and the blue pot flies through the air.",
-     "act": "The truck's corner knocks the foot of the ladder, so it tips, the painter's boots leave the rung and the pot flies out of his hand while his arms swing.",
+     "act": "The truck swerves for a dog who is gone and its corner knocks the foot of the ladder, so it tips, the painter's boots leave the rung and the pot flies out of his hand while his arms swing.",
      "camera": "low, looking up, from the front",
      "hero": false,
      "figures": [
@@ -281,7 +307,7 @@
      ]
     },
     {
-     "seconds": 2.0,
+     "seconds": 1.8,
      "start": "The painter hangs in the air under a long ribbon of blue paint, arms spread, and the young man's puffed round face rises into the picture from below.",
      "end": "The painter is a little closer in the picture and the ribbon of paint curls above him, quite still.",
      "act": "His breath is in again, so the painter and the paint hang where they are and only the picture moves closer.",
@@ -340,7 +366,7 @@
     ]
    },
    "question": "Will the painter fall?",
-   "because": "BECAUSE the truck he let go runs into the ladder",
+   "because": "BECAUSE the truck swerves for a dog who is gone",
    "carry": {
     "kind": "object",
     "what": "blue truck"
@@ -356,15 +382,15 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "Too high to catch. So you borrow a wedding cake."
+     "say": "Too high to catch. So you borrow the baker's wedding cake."
     }
    ],
    "shots": [
     {
-     "seconds": 3.5,
-     "start": "The still street seen from the side: the young man, red-faced, cheeks huge, pushes a trolley with a white wedding cake taller than himself; at the top edge the painter's two brown boots hang in the air.",
+     "seconds": 3.7,
+     "start": "The still street seen from the side: the young man, cheeks blown round, pushes a trolley with a white wedding cake taller than himself; at the top edge the painter's two brown boots hang in the air.",
      "end": "The cake stands right under the two boots and its tiers have leaned a little to one side.",
-     "act": "To break the fall he pushes the trolley with both hands on its bar and rolls the cake under the boots; the tall tiers wobble.",
+     "act": "To break the fall he pushes the baker's trolley with both hands on its bar and rolls the cake under the boots; the tall tiers wobble.",
      "camera": "from the side, whole figure",
      "hero": false,
      "figures": [
@@ -418,13 +444,13 @@
     {
      "who": "NARRATOR",
      "tone": "surprised",
-     "say": "But there's cake in the road. Your little sister's bus swerves.",
+     "say": "But now there's cake on the road. And your sister's bus.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 1.8,
+     "seconds": 1.6,
      "start": "The painter sits chest-deep in the squashed wedding cake, one thumb up, cream on his paper cap; behind him, large, a yellow school bus swerves towards a white bridge rail.",
      "end": "A blob of cream has slid off his cap onto his lip, he has licked it off with his eyes shut, and the bus is closer to the rail.",
      "act": "The cake took the fall, so he holds his thumb up while cream slides off his cap and he licks it off his lip, eyes shut.",
@@ -436,7 +462,7 @@
      "near": "the painter"
     },
     {
-     "seconds": 3.9,
+     "seconds": 3.6,
      "start": "The same view, wider: the painter in the squashed cake in front, and behind him the yellow school bus swerving on the cake crumbs towards the white rail.",
      "end": "The bus has slid into the white rail and pieces of wood fly all round it.",
      "act": "The bus skids on the cake, its wheels slide and it runs into the rail, so the wood breaks apart and flies.",
@@ -498,7 +524,7 @@
    }
   },
   {
-   "feeling": "brave",
+   "feeling": "straining",
    "place": "BRIDGE",
    "figures": [
     "LILY",
@@ -508,44 +534,44 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Breath in! Hold it."
+     "say": "Breath in! But with every breath out, the bus slips."
     },
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "You can't lift a bus. So you carry them out, seats and all.",
+     "tone": "breathless",
+     "say": "You carry them out. Lily last.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 2.2,
-     "start": "All held still: the yellow bus hangs nose-down through the broken white rail over a green river, splinters in the air; at its one near window the little sister Lily with her mouth open; in the lower corner the young man's face, going purple.",
-     "end": "Lily's window is larger in the picture and the young man's face in the corner is darker purple.",
-     "act": "He breathes in and holds it, so the bus stops in the air and only the picture moves towards Lily's window.",
-     "camera": "slow push",
+     "seconds": 2.4,
+     "start": "All held still: the yellow bus hangs nose-down through the broken white rail over a green river, splinters in the air; at its one near window the little sister Lily with her mouth open; in the lower corner the young man's face, cheeks blown round, one drop of sweat on his brow.",
+     "end": "The bus has slipped a step lower towards the river, more splinters fly, and the young man's cheeks are round again.",
+     "act": "He breathes in, so the bus stops in the air; he has to let one breath go, so it slips a step lower with a jolt; he sucks the air in again and it stops, Lily's mouth wide open at the window.",
+     "camera": "shake, one jolt, then a slow push",
      "hero": false,
      "figures": [
       "LILY",
       "YOU"
      ],
-     "take": "picture"
+     "take": "picture",
+     "effect": "pulse",
+     "by_code": "the picture throbs with his pulse and drops a little at each breath out"
     },
     {
-     "seconds": 4.7,
-     "start": "A green river bank: seen from behind, on the grass, rows of bus seats with stiff children in them, arms up; the bus hangs at the broken rail behind; at the right the young man, purple and bent double, carries the last seat with Lily on it.",
-     "end": "The picture has travelled along the rows of seats and rests on the young man, the last seat in his arms.",
-     "act": "He has carried the children out seat by seat, so the picture travels along the rows to the young man, who holds the last seat with both arms.",
-     "camera": "slide right along the rows",
+     "seconds": 3.0,
+     "start": "The grassy river bank beside the stone bridge, seen from the side: behind, the yellow bus hangs nose-down over the green river, its back door open, its windows empty. Large in front the young man in his MOSS-GREEN cardigan, cheeks blown round, one drop of sweat on his brow, has his brown shoe on the bus's step and the thick ORANGE sock of his other foot in the air towards the grass; under one arm he carries the little sister Lily, stiff as a surfboard, her arms stretched out. Small on the grass sit four stiff children. Very small, far off on the white rail of the bridge, hangs one more ORANGE sock.",
+     "end": "The bus has dropped a step behind him, the gap under his foot is wide, and his cheeks are round again.",
+     "act": "In the middle of the step he has to breathe out, so his cheeks go flat and the bus behind him drops a step with a jolt; he gulps the air back in at once, and everything hangs still again while he stretches his foot towards the grass.",
+     "camera": "from the side, whole figure",
      "hero": false,
      "figures": [
       "YOU",
       "LILY"
      ],
      "place": "BANK",
-     "take": "picture",
-     "crowd": "rows of stiff children on bus seats, seen from behind",
-     "near": "the rows of seats"
+     "crowd": "four stiff children who sit on the grass"
     }
    ],
    "sound": {
@@ -553,7 +579,7 @@
     "inside_of": "",
     "heart": [
      115,
-     135
+     160
     ],
     "event": "",
     "breath": "",
@@ -568,71 +594,30 @@
      {
       "what": "stop",
       "shot": 1,
-      "at": 0.5
+      "at": 0.4
      },
      {
-      "what": "thud",
-      "shot": 2,
+      "what": "go",
+      "shot": 1,
+      "at": 1.4
+     },
+     {
+      "what": "metal_scrape",
+      "shot": 1,
       "at": 1.5
+     },
+     {
+      "what": "stop",
+      "shot": 1,
+      "at": 2.0
      }
     ]
    },
-   "question": "Can he get the last one out?",
-   "because": "BECAUSE the bus cannot be lifted and his sister sits in it",
+   "question": "Will the last breath reach the grass?",
+   "because": "BECAUSE the bus skids on the cake and his sister sits in it",
    "carry": {
     "kind": "object",
     "what": "bus"
-   }
-  },
-  {
-   "feeling": "straining",
-   "place": "BRIDGE",
-   "figures": [
-    "LILY"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "low",
-     "say": "You're purple. One seat left. Hers."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.6,
-     "start": "Closer on the near window of the hanging yellow bus: the little sister Lily, mouth open, eyes wide, the glass bright in the sun.",
-     "end": "Lily's face fills the window and the whole picture has throbbed larger.",
-     "act": "His heart pounds, so the picture throbs with it while Lily stays quite still.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "LILY"
-     ],
-     "same": 9,
-     "take": "picture",
-     "near": "Lily's window",
-     "by_code": "the picture throbs with his pulse",
-     "effect": "pulse"
-    }
-   ],
-   "sound": {
-    "room": "the river",
-    "inside_of": "",
-    "heart": [
-     140,
-     170
-    ],
-    "event": "",
-    "breath": "",
-    "music": "bed",
-    "silence": 0,
-    "hits": []
-   },
-   "question": "Will his breath last?",
-   "because": "BECAUSE only her seat is still on the bus",
-   "carry": {
-    "kind": "figure",
-    "what": "little sister"
    }
   },
   {
@@ -644,6 +629,11 @@
    ],
    "lines": [
     {
+     "who": "NARRATOR",
+     "tone": "whisper",
+     "say": "One more step..."
+    },
+    {
      "who": "LILY",
      "tone": "breathless",
      "say": "It was HIM! My brother!",
@@ -653,32 +643,35 @@
    "shots": [
     {
      "seconds": 2.6,
-     "start": "The river bank from behind the rows of seats: at the right the young man, purple, is one step from the grass with Lily's seat still in his arms.",
-     "end": "He drops to the grass, Lily staring at him from the seat, and far behind the yellow bus falls into a white splash.",
-     "act": "His breath gives out one step early: he sinks down with the seat in both arms, Lily stares at him, and behind them the bus drops into the river.",
+     "start": "He is one step from the grass with stiff Lily under his arm, and the bus hangs by its last wheel behind him.",
+     "end": "He sits in the grass, out of breath, Lily beside him points straight at him, and behind them the yellow bus falls into a white splash.",
+     "act": "His breath ends one step too early, so he gasps and drops into the grass with Lily; behind them the bus lets go of the bridge and falls into the river, and she lifts her arm and points at him.",
      "camera": "from the side, whole figure",
      "hero": false,
      "figures": [
       "YOU",
       "LILY"
      ],
+     "place": "BANK",
      "same": 10,
-     "take": "clip",
-     "crowd": "rows of children on bus seats, seen from behind"
+     "take": "on",
+     "near": "the two of them",
+     "crowd": "four children who sit on the grass"
     },
     {
-     "seconds": 2.4,
-     "start": "Closer on the grass: Lily and the young man, he flat on his back, she sitting up beside him with her hand raised.",
-     "end": "Her finger points straight at him and his chest has risen with a great breath.",
-     "act": "She saw him, so she lifts her arm and points at him with one finger while he lies on his back and pants.",
-     "camera": "close, from the front",
+     "seconds": 2.0,
+     "start": "Closer on the grass: Lily with her finger straight at the young man, who sits beside her and laughs, out of breath.",
+     "end": "The picture is nearer to Lily's face and her finger.",
+     "act": "She has seen who it was, so the picture goes quickly closer to her face and her finger.",
+     "camera": "quick push",
      "hero": false,
      "figures": [
       "LILY",
       "YOU"
      ],
-     "same": 12,
-     "take": "on",
+     "place": "BANK",
+     "same": 11,
+     "take": "held",
      "near": "Lily and him"
     }
    ],
@@ -694,40 +687,35 @@
      {
       "what": "gasp_out",
       "shot": 1,
-      "at": 0.2
+      "at": 1.1
      },
      {
       "what": "go",
       "shot": 1,
-      "at": 0.3
+      "at": 1.2
+     },
+     {
+      "what": "thud_soft",
+      "shot": 1,
+      "at": 1.4
      },
      {
       "what": "splash_bus",
       "shot": 1,
-      "at": 1.0
+      "at": 1.9
      },
      {
-      "what": "children_cheer",
-      "shot": 1,
-      "at": 1.6
-     },
-     {
-      "what": "splash_many",
+      "what": "panting",
       "shot": 2,
       "at": 0.2
-     },
-     {
-      "what": "panting_man",
-      "shot": 2,
-      "at": 0.8
      }
     ]
    },
    "question": "Do the others know now?",
-   "because": "BECAUSE the world starts again while the seat is in his arms",
+   "because": "BECAUSE his breath ends one step too early",
    "carry": {
-    "kind": "object",
-    "what": "seat"
+    "kind": "figure",
+    "what": "Lily"
    }
   },
   {
@@ -742,11 +730,6 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "warm",
-     "say": "Here they come. All of them."
-    },
-    {
-     "who": "NARRATOR",
      "tone": "soft",
      "say": "You breathe in. Just to keep it.",
      "shot": 2
@@ -754,10 +737,10 @@
    ],
    "shots": [
     {
-     "seconds": 2.3,
+     "seconds": 1.6,
      "start": "The young man sits in the grass; from all sides Lily, Biscuit, the cream-covered painter and two children run at him with their arms wide.",
      "end": "They are two steps from him, arms wide, and his face is turned up to them.",
-     "act": "They have heard who saved them, so they all run at him with arms wide while he sits in the grass, hands beside him.",
+     "act": "Lily has told them who it was, so they all run at him with arms wide while he sits in the grass, hands beside him.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
@@ -778,7 +761,7 @@
      "figures": [
       "YOU"
      ],
-     "same": 14,
+     "same": 13,
      "take": "held",
      "near": "his round cheeks and shining eyes"
     }
@@ -834,15 +817,20 @@
     {
      "who": "NARRATOR",
      "tone": "soft",
+     "say": "But held still, nobody can hug you back."
+    },
+    {
+     "who": "NARRATOR",
+     "tone": "soft",
      "say": "So you let it go.",
      "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 1.5,
+     "seconds": 2.6,
      "start": "Closer: Lily's two open arms, one hand from the young man's face, both held still in the air.",
-     "end": "His head has leaned in between her arms and they stay open round him.",
+     "end": "His head has leaned in between her arms and they stay open round him; his smile goes out.",
      "act": "He leans in to be hugged, but whoever stands still cannot hug him back, so the arms do not close.",
      "camera": "slow push",
      "hero": false,
@@ -850,7 +838,7 @@
       "LILY",
       "YOU"
      ],
-     "same": 14,
+     "same": 13,
      "take": "picture",
      "near": "Lily's open arms",
      "by_code": "his head (cut-out) leans into her open arms; they do not close"
@@ -859,7 +847,7 @@
      "seconds": 2.6,
      "start": "Lily, Biscuit, the painter and the children, arms wide, one step from the young man who sits in the grass.",
      "end": "All of them lie on him in one heap in the grass and only his thick ORANGE sock sticks out.",
-     "act": "He lets his breath go, so they crash onto him all at once and he is buried, arms and legs under them.",
+     "act": "He lets his breath go and his round cheeks fall flat, so they crash onto him all at once and he is buried, arms and legs under them.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
@@ -868,7 +856,7 @@
       "BISCUIT",
       "PAINTER"
      ],
-     "same": 15,
+     "same": 14,
      "take": "on",
      "crowd": "two children in the heap"
     }
@@ -920,7 +908,7 @@
  "thumb": {
   "shot": 1,
   "words": "",
-  "thing": "his blown-up red face with the puppy hanging in the air right above it, before the truck",
+  "thing": "his blown-up cheeks with the puppy hanging in the air right above it, before the truck",
   "crop": {
    "x": 0.5,
    "y": 0.345,
@@ -929,6 +917,6 @@
  },
  "other_sock": {
   "shot": 10,
-  "where": "over the back of one bus seat in the second row"
+  "where": "far off on the white rail of the bridge"
  }
 }

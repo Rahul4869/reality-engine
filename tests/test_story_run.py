@@ -37,14 +37,11 @@ def test_the_small_line_is_the_films_own_question_in_four_to_eight_words():
     assert STR.topic_line(dict(first(), title="What If Cats Ruled The World And Every Single Dog Had To Pay Them Rent?", topic_words=["cats", "rent"])) == ""      # eight words cannot hold it: no line, never a list
     assert STR.topic_line(dict(first(), title="What If Old Cats Ruled The World And Dogs Paid Rent?", topic_words=["cats", "rent"])) == ""      # "Ruled the world and dogs paid rent" fits and has lost the cats
 
-def test_it_stands_from_the_first_frame_to_four_seconds_and_over_the_last_three_in_its_own_rows(tmp_path, setting):
-    st = first(); v = spoken(st); pl = STR.plan(st, v); path = AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_); lines = _topic_lines(path); T = v["seconds"]
-    assert [l.split(",")[1:3] for l in lines] == [[AB._ts(0), AB._ts(4)], [AB._ts(T - 3), AB._ts(T)]] and all(STR.topic_line(st) in l for l in lines)
-    band = pl["type"]["topic_band"]; assert 290 <= round(band[0] * H_) and band[1] * H_ <= 341 and band[1] < AB.cap_band(pl, W_, H_)[0] and all("\\an7\\pos(65," in l for l in lines)      # its own rows, never on the captions
+def test_it_has_no_seconds_of_its_own_before_the_clips_are_there_and_then_stands_where_it_was_laid(tmp_path, setting):
+    st = first(); v = spoken(st); pl = STR.plan(st, v); assert pl["topic"] == {"text": STR.topic_line(st), "at": []} and _topic_lines(AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_)) == []      # 25 Dec 2026: never over the first picture, never over the last (storyplace.place)
+    pl["topic"].update(at=[[10.0, 12.5]], x=65 / 1080, y=0.3); path = AB.ass(v["timeline"], str(tmp_path / "b.ass"), pl, W_, H_); lines = _topic_lines(path); assert [l.split(",")[1:3] for l in lines] == [[AB._ts(10), AB._ts(12.5)]] and STR.topic_line(st) in lines[0] and "\\an7\\pos(65," in lines[0]
+    band = pl["type"]["topic_band"]; assert abs(band[0] - 0.3) < 0.001 and band[1] - band[0] < 0.03
     style = next(l for l in open(path, encoding="utf-8").read().splitlines() if l.startswith("Style: Topic,")); assert ",&H00FFFFFF," in style and pl["type"]["topic_s"] >= 40            # full white, and to be read
-
-def test_where_words_stand_at_the_top_the_small_line_waits_for_them(tmp_path):
-    st = dict(first(), screen="SHE FEELS IT TOO"); v = spoken(st); pl = STR.plan(st, v); lines = _topic_lines(AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_)); assert lines[0].split(",")[1:3] == [AB._ts(pl["top_s"]), AB._ts(4)] and len(lines) == 2
 
 def test_no_other_short_carries_the_line_and_its_words_file_is_as_before(tmp_path):
     st = first(); v = spoken(st); pl = STR.plan(st, v); a = open(AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, W_, H_), encoding="utf-8").read()

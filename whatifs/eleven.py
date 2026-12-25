@@ -387,6 +387,20 @@ def map_units(wts, unit_words):
     if any(not ws for ws in out) or any(y < x for x, y in zip(starts, starts[1:])): return None
     return out
 
+QUIET_DB, HOP_S = 32.0, 0.005      # a place of a take is quiet when it lies so far under the loudest of the words beside it; how finely it is looked for
+def _quiet_at(a, lo, hi):
+    """Where a take is cut between two lines (25 Dec 2026: the seller's word times are up to 0.25 s off, and "So" lost its first 0.15 s to the line before it): the middle of the longest quiet stretch of the AUDIO between
+    the seconds lo and hi (only what lies between them counts), and where nothing is quiet the middle of its lowest 30 ms."""
+    h = int(HOP_S * SR); n = len(a) // h; i, j = max(0, int(lo / HOP_S)), min(n, int(np.ceil(hi / HOP_S)))
+    if j - i < 6: return float(min(max((lo + hi) / 2, 0.0), len(a) / SR))
+    p = np.convolve(np.mean(np.asarray(a[:n * h], np.float64).reshape(n, h) ** 2, 1), np.ones(3) / 3, "same"); soft = p < max(p[i:j].max() * 10 ** (-QUIET_DB / 10), 1e-12); best = (0, 0.0); k = i
+    while k < j:
+        if not soft[k]: k += 1; continue
+        s = e = k
+        while e < j and soft[e]: e += 1
+        best = max(best, (e - s, (s + e) / 2 * HOP_S)); k = e
+    return best[1] if best[0] >= 6 else (i + int(np.argmin(np.convolve(p[i:j], np.ones(6), "valid"))) + 3) * HOP_S
+
 def _decode(b, sr, asked=""):
     """Audio bytes as mono float32 at `sr`: a WAV, an MP3 / Ogg / FLAC (through ffmpeg), else raw 16-bit PCM at `sr` (the requested pcm_<sr>).
     T3 (job 26): asked "pcm_*", bytes that are no WAV are read raw, never sniffed (a first sample of -1 is FF FF, an MP3 frame's mark); empty or an
@@ -719,11 +733,14 @@ class ElevenBackend:
             if cached: self.stats["cache_hits"] = self.stats.get("cache_hits", 0) + 1
         per = map_units(wts, [_clean(units[i].text).split() for i in g])
         if per is not None:
-            ends = [ws[-1][2] for ws in per]; starts = [ws[0][1] for ws in per]
-            cut = [0.0] + [(ends[k] + starts[k + 1]) / 2 for k in range(len(g) - 1)] + [len(audio) / SR]
+            half = lambda w: (w[1] + w[2]) / 2; cut = [0.0]
+            for k in range(len(g) - 1): lo = max(cut[-1], half(per[k][-1])); cut.append(_quiet_at(audio, lo, max(lo, half(per[k + 1][0]))))      # not at the seller's times: they are off
+            cut.append(len(audio) / SR)
             for k, i in enumerate(g):
-                a0 = int(cut[k] * SR); self.parts[i] = audio[a0:int(cut[k + 1] * SR)]
-                self.words[i] = [{"w": w, "s": round(max(0.0, s - cut[k]), 3), "e": round(max(0.0, e - cut[k]), 3)} for w, s, e in per[k]]
+                self.parts[i] = audio[int(cut[k] * SR):int(cut[k + 1] * SR)]; a, b = per[k][0][1], max(per[k][-1][2], per[k][0][1] + 1e-3); lo, hi = max(a, cut[k]), min(b, cut[k + 1])
+                if hi - lo < 0.5 * (b - a): lo, hi = cut[k], cut[k + 1]      # times that lie beside their own line
+                at = lambda t: round(lo + (t - a) * (hi - lo) / (b - a) - cut[k], 3)      # a line whose times reach over its cut has them moved inside it, all of them in step
+                self.words[i] = [{"w": w, "s": max(0.0, at(s)), "e": max(0.0, at(e))} for w, s, e in per[k]]
             with self._lock: self.align["eleven"] = self.align.get("eleven", 0) + len(g)
             return
         if len(g) == 1: segs = [(0.0, len(audio) / SR)]

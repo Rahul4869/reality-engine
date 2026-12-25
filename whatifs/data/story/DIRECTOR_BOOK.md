@@ -13,11 +13,13 @@ Before any shot, write in one sentence how movement tells THIS story, a language
 - Danger or wish in the first half second, the strange rule working in the next, a surprise before second 2.
 - Write it in steps of a tenth of a second: what moves, how far, what answers.
 - Think of two openings, take the one a stranger understands without words.
+- The power acts ON the one it is about: with the sound off a stranger sees where it pulls and to whom. Every movement goes to that person or thing, never into the lens. The body resists; the power wins.
 
 ## 4. HOW A BODY MOVES
 - Wind-up, deed, overshoot, settle. The wind-up is short (a tenth to a quarter of a second) and goes the other way; the deed is quick (a fifth to a third); it goes a little too far and comes back.
 - Parts arrive one after the other: feet, body, then head, then hair and cloth; the eyes are first when he sees, last when his body betrays him.
 - Weight: who carries leans away from the load; who lands bends; what hits is pressed flat for two or three frames.
+- Nothing may be read as one more arm, leg or foot: a hidden limb is shown together with its sleeve or trouser leg (a foot comes out of the bin WITH its trouser).
 - After a big deed one small, human thing (tugs his cardigan, looks whether anybody saw). It is his habit; at the end the habit is broken or given up, and that says what he learned.
 - A deed has its answer at once: somebody or something reacts within half a second.
 
@@ -31,7 +33,7 @@ Before any shot, write in one sentence how movement tells THIS story, a language
 - One bought clip serves several shots: its last clean frame before the deed is held (free), then it goes on.
 
 ## 6. WHAT TO CUT
-- Everything the picture has already said. After two examples the rule is known: from then on sound and faces do it.
+- Everything the picture has already said, and any line that says what is seen in that moment ("She leaves."). After two examples the rule is known: from then on sound and faces do it.
 - The way to a place, the getting up, the second look. The end of one trouble is the beginning of the next in the same shot.
 - Never show the result before we were afraid for it.
 - A shot that changes nothing. A film is as long as it holds: ours came out at 35 to 37 seconds.
@@ -45,8 +47,8 @@ Each deed has its real sound on its frame. One sound of the body (heart, breath)
 ## 9. THE MOMENTS THAT ARE SENT ON
 Name three: one that is funny as a picture (a dog carried like a surfboard), one that astonishes by its order or size (a school class sitting quietly on a meadow, seats and all), one that hurts sweetly (arms that cannot close). Give each time to be seen, and one small thing in it that is found only the second time.
 
-## 10. THE END IS THE BEGINNING
-The last movement is the smallest or the warmest of the film and answers the first wish. Then one thing (a ball, a foot, a look) leaves the picture where the first frame picks it up: same place, same size, same direction.
+## 10. THE END
+The last movement is the smallest, the warmest or the greatest of the film and answers the first wish. No loop is forced.
 
 ## 11. BEFORE YOU HAND IT IN
 Read your table once with the sound off and once with the eyes shut. Is there a second in which nothing happens and nothing is meant? Is every wound-up movement released? Does anything move that the rule forbids? Is anything promised in the first two seconds and not paid?

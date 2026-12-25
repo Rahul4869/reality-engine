@@ -8,7 +8,7 @@ from whatifs.core import iso, log, now_utc, quiet, S, safe_rows, scrub, store
 from whatifs import formats as FMT, storyfx as FX, storylift as LIFT
 
 DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "story")
-BOOKS = {"STORY_BRAIN.md": "f833e8a78c4606614d73c2ceb134bbf1fac89d1eba82c3fd7a4b087f036592bf",      # the writer's rule book and the moods, word for word as they were approved: another text is
+BOOKS = {"STORY_BRAIN.md": "aaa1bceb577e40fbd0be7764f72be7afaf62f72a170b4ad113aabbbc94c8f21e",      # the writer's rule book and the moods, word for word as they were approved: another text is
          "MOODS.md": "65e6a9ff15112f3f93e50ff289b832aeef7edc4b56f7349559a0d7f8f8c566da"}      # another book and needs its new sum here (tests/test_story_write.py)
 TAB = "Stories"
 WELLS = ("LOVE", "JEALOUSY", "RESPECT", "WHEN_I_AM_GONE", "ONE_MORE_TIME", "SAVING", "TEMPTATION", "FORBIDDEN", "ONLY_ONE", "BELONGING", "POWER_OR_WISH", "WONDER")      # the wells of the book's section 1, in its order
@@ -45,6 +45,8 @@ ALONE_S = 1.0                   # a shot that shows a person for longer is a rea
 STRETCH_S = (5.0, 18.0)         # BUILD THE FEELING, a hint for a love story or a tender one: 6 to 12 s; the coffee date's runs 17 s
 FIGURES, SPEAKERS, CHANGES = 6, 6, 4      # who acts, animals not counted; the voices with the narrator's, as long as each but his and the hero's has two short lines at the most (FLOAT as directed, 24 Dec 2026)
 ONE_ROOM = 5                    # a film in one or two places is right when its situation changes so often; counted by who is in the picture and where, all that code can see of it
+HUES = "red|orange|yellow|gold|golden|blue|teal|purple|violet|green|brown|black|white|cream|grey|gray|pink|silver|beige|navy"      # what marks a figure in a shot's words (_marks)
+WORN_THINGS = r"coats?|cardigans?|shirts?|jackets?|hood(?:ie)?s?|dress(?:es)?|skirts?|turtlenecks?|sweaters?|jumpers?|vests?|suits?|trousers|jeans|legs?|socks?|shoes?|boots?|sneakers?|trainers?|slippers?|scar(?:f|ves)|hats?|caps?|neckties?|ties?|aprons?|gloves?|glasses|hair|curls?|cut|beards?|moustaches?"
 TOPIC_WORDS = (2, 4)            # the everyday words that name the film's topic, the same in its title, first line, first words on the screen and first line of the description
 OPENINGS, SCREEN_WORDS = 5, 6   # so many ways into beat 1 the writer hands in with the story; so many words may stand on the screen with one
 FIRST_S = 1.0                  # a first shot shorter than this is a note: nobody can read it. How long it stands is the story's (24 Dec 2026; it was 2.5, from two films)
@@ -178,7 +180,7 @@ def read(raw):
         got = []
         for x in _list(b.get("shots"), f"{at}: shots", 1, SHOTS_A_BEAT + 1):
             x = _dict(x, f"{at}: a shot"); shots += 1
-            y = {"seconds": _f(x.get("seconds"), 0.4, 10.0, f"{at}: a shot's seconds"), "start": _need(x.get("start"), f"{at}: a shot's start"), "end": _need(x.get("end"), f"{at}: a shot's end", 400), "act": _need(x.get("act"), f"{at}: a shot's act", 400),
+            y = {"seconds": _f(x.get("seconds"), 0.4, 10.0, f"{at}: a shot's seconds"), "start": _need(x.get("start"), f"{at}: a shot's start", 800), "end": _need(x.get("end"), f"{at}: a shot's end", 400), "act": _need(x.get("act"), f"{at}: a shot's act", 500),
                  "camera": _need(x.get("camera"), f"{at}: a shot's camera", 120), "hero": x.get("hero") is True,
                  "figures": [_id(v, f"{at}: a shot's figure") for v in _list(x.get("figures"), f"{at}: a shot's figures", 0, 6)] if x.get("figures") is not None else list(mine), "place": _pick(x.get("place"), spots, f"{at}: a shot's place", spot)}
             if set(y["figures"]) - set(ids): raise Unread(f"{at}: a shot shows a figure that is not in figures: {', '.join(sorted(set(y['figures']) - set(ids)))}")
@@ -224,7 +226,7 @@ def read(raw):
                             "sound": {"room": _t(s.get("room"), 60), "inside_of": inside, "heart": h or ([72, 72] if inside else []), "event": _pick(s.get("event"), EVENTS, f"{at}: event", ""), "breath": breath,
                                       "music": _pick(s.get("music"), MUSIC, f"{at}: music", "bed"), "silence": _i(s.get("silence") or 0, 0, len(got), f"{at}: silence"), "hits": hits},
                             "question": _t(b.get("question"), 200), "because": _t(b.get("because"), 240), "carry": {"kind": _pick(c.get("kind"), CARRIES + ("",), f"{at}: carry", ""), "what": _t(c.get("what"), 120)}})
-    st["openings"] = [{"say": _t(x.get("say"), 300), "screen": _t(x.get("screen"), 60) if _words(x.get("screen")) <= SCREEN_WORDS else "", "picture": _t(x.get("picture"))}      # never a reason to refuse a story: without them its own beat 1 stands
+    st["openings"] = [{"say": _t(x.get("say"), 300), "screen": _t(x.get("screen"), 60) if _words(x.get("screen")) <= SCREEN_WORDS else "", "picture": _t(x.get("picture"), 800)}      # never a reason to refuse a story: without them its own beat 1 stands
                       for x in (raw.get("openings") if isinstance(raw.get("openings"), list) else []) if isinstance(x, dict) and _t(x.get("say")) and _t(x.get("picture"))][:OPENINGS]
     w = [" ".join(re.findall(r"[a-z0-9']+", x.lower())) for x in (raw.get("topic_words") if isinstance(raw.get("topic_words"), list) else []) if isinstance(x, str)]; w = [x for x in w if x]
     st["topic_words"] = w if TOPIC_WORDS[0] <= len(w) <= TOPIC_WORDS[1] else []
@@ -245,6 +247,25 @@ def read(raw):
 
 # ------------------------------------------------------------------ what a story is made of
 def shots(st): return [x for b in st["beats"] for x in b["shots"]]
+
+def _marks(words):
+    """{(colour, thing)} that a text says of somebody: his BROWN leather shoe, her COBALT-BLUE coat; a thing stands within three words after its colour, one or two of it alike."""
+    return {(c.lower().split("-")[-1], w.lower().rstrip("s")) for c, after in re.findall(rf"\b((?:[A-Za-z]+-)?(?:{HUES}))\b((?:[\s-]+[a-z]+){{1,3}})", words, re.I) for w in after.replace("-", " ").split() if re.fullmatch(WORN_THINGS, w, re.I)}
+
+def marked(st, ep=""):
+    """25 Dec 2026: before a picture is paid. A shot whose words show two marks of a figure or more (her COBALT-BLUE coat and her BLACK ankle boot) and that does not name her among its figures gets her: without her words and her sheet the artist
+    invents a stranger in her coat. Two, because one alone (a foot in his sock) is a detail; never where it would buy a clip that nobody counted, and never in a shot that code lays together. In place; [(shot, figure)]."""
+    was, own, out = set(filmed(st)), set(pictures(st)), []
+    for k, x in enumerate(shots(st), 1):
+        if k not in own or x.get("layers") or x.get("wears") or x["figures"] and len(x["figures"]) > 3: continue
+        said = _marks(f"{x['start']} {x['act']} {x['end']}"); mine = lambda f: _marks(f"{f['words']} {f.get('sign') or ''}")
+        for f in st["figures"]:
+            if f["id"] in x["figures"] or len((said & mine(f)).difference(*(mine(o) for o in st["figures"] if o["id"] in x["figures"]))) < 2: continue      # what somebody named there wears too says nothing
+            x["figures"].append(f["id"])
+            if set(filmed(st)) != was: x["figures"].pop(); continue
+            out.append((k, f["id"])); log(f"{ep or st.get('id') or 'a story'}: shot {k} shows {f['who']} by what she, he or it wears and does not name them: added to its figures", "WARN", ep)
+    for b in st["beats"]: b["figures"] += [i for i in dict.fromkeys(i for x in b["shots"] for i in x["figures"]) if i not in b["figures"]]
+    return out
 
 def base(st, k):
     """The number (from 1) of the shot whose picture shot k starts from: its own, or the first of its chain of "same"."""
@@ -518,7 +539,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "send_to": "who sends this film to whom, one person to one person, a colon, and the words he writes with it (my girlfriend: this is us); never friends, never anyone",
  "own_question": "one line that stands under the film: a question to somebody who has just seen it, answered in two or three words, that could stand under no other film (Which lie would she taste first?); it gives nothing of the end away and never asks for a like, a comment or a share",
  "other_title": "a second title for the same film, the plainest way people type this question, with one of the topic_words in it; at most 60 letters (What If You Could Stop Time?)",
- "first_frame": "the words that stand small over the first picture: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
+ "first_frame": "the words that stand large over the first picture for two seconds, in two lines: the power and its catch, at most 8 words, no What If (INVISIBLE EXCEPT ONE SOCK)",
  "thumb": {"shot": <the shot whose picture is the cover: its number, counted through the whole film from 1; the power and what it does in one look, a near calm or grinning face, nothing of the end>, "words": "THE COVER'S RULE: one number or two words standing IN the scene, as on a sign or a stamp, never a sentence, never the title; they are put in later, so no start names them; empty when the picture says it alone"},
  "from_comment": "when the story came from ONE of the lines after 'a viewer wrote' above: that line, copied word for word; else empty",
  "ask_line": <leave it out unless ONE ASK is asked for above; then {"beat": <the beat at whose end it is said>, "say": "the line", "tone": "one of the tones"}>,
@@ -529,7 +550,7 @@ FORM = """HAND IN one JSON object and nothing else, with exactly these fields (t
  "beats": [{"feeling": "one or two words", "mood": <only when this beat has a mood of its own: one of @@MOODS@@; else leave it out>, "place": "CAFE", "figures": ["who is in the picture"],
    "lines": [{"who": "NARRATOR or a figure's id", "tone": "one of @@TONES@@", "say": "the words, no brackets", "shot": <only when the line begins on a later shot of the beat: that shot's number in the beat>, "spare": <true on one short line that can be left out when the voice runs long, else leave the field out>, "heard": <"far" when it comes from far away, "unseen" when its speaker is near and the picture does not show him, else leave the field out>}],
    "shots": [{"seconds": 2.6, "start": "what stands in the picture when the shot begins: who, where, body, face, light; complete in itself, at most 400 characters", "end": "what stands there when it ends; never the same",
-              "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves (locked = no move at all); every move you ask for is kept and laid over the finished shot", "hero": false,
+              "act": "the cause, then what the body does because of it (never the name of a feeling alone)", "camera": "how it looks and moves (locked = no move at all); in a shot with people that is not the hero shot the camera stands still today", "hero": false,
               "figures": [<only when they are not the beat's: who is seen in THIS picture; [] when nobody is>], "place": <only when it is not the beat's>, "part": <only when no more than a part of a person is seen: which, else leave it out>, "crowd": <only when small people stand far behind: who, else leave it out>,
               "bubble": <only when somebody is seen inside a thought bubble: who, else leave it out; "TWO bubbles: in hers ..., in his ..." when two people have one>, "wears": <only when the ONE person in it is dressed otherwise than in figures: what he or she wears here, else leave it out>, "same": <only when the shot starts from an EARLIER shot's picture: that shot's number, counted through the whole film from 1>,
               "take": <only with "same", what this shot shows of that earlier one, nothing is filmed anew: "on" (its clip goes on where it stopped), "again" (its clip from the start), "back" (its clip runs backwards), "held" (its last moment stands still, the camera moves), "picture" (its picture, the camera moves); "picture" may also stand without "same": this new picture is moved by the camera alone>,
@@ -862,8 +883,8 @@ def seen(x):
     return " -> ".join((x["end"], x["start"]) if x.get("reverse") else (x["start"], x["end"]))
 
 def in_words(x):
-    """seen() for whoever reads the story instead of a picture: with what stands inside a thought bubble, far behind and on somebody's body, which the makers get in fields of their own."""
-    more = "; ".join(f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here")) if x.get(c)); return seen(x) + (f" ({more})" if more else "")
+    """seen() for whoever reads the story instead of a picture: with what stands inside a thought bubble, far behind, on somebody's body and what our code lays over the whole picture, which the makers get in fields of their own."""
+    more = "; ".join(f"{say}: {x[c]}" for c, say in (("bubble", "in the thought bubble"), ("crowd", "far behind, small"), ("wears", "worn here"), ("effect", "over the whole picture")) if x.get(c)); return seen(x) + (f" ({more})" if more else "")
 
 def _plain(st):
     """The story as its judge reads it: what is said, seen and heard, beat by beat, and nothing the writer thinks of it."""

@@ -6,7 +6,6 @@ from whatifs import badrule as BR, builds as BLD, core, publicdoor as PD, publis
 from tests import test_story_run as TR
 from tests.test_ownhand_24dec import VID, UP, LATER, cards, film, judge, more, private, ready, row, title      # noqa: F401 - fixtures
 from tests.test_story_run import quick, road      # noqa: F401 - fixtures
-from tests.test_job62_badrule import SILENT, _cards, _film, road as bot      # noqa: F401 - fixture
 
 def walk(ids, hours):
     """The tick through `hours`; {film: the hour at which it was public first}."""
@@ -39,13 +38,6 @@ def test_the_silence_card_names_the_same_hours(ready, setting):
 def test_the_film_posted_by_hand_goes_on_to_the_other_two_once_its_address_is_typed(film, monkeypatch, typed):      # noqa: F811
     monkeypatch.setattr(REL, "probe", lambda p: {"w": 360, "h": 640, "sec": 40.0, "fps": 30.0}); sid, channel, sent = film; core.store().update("Specials", "id", sid, {"status": SH.TRIAL_KEPT, **({"yt_id": f"https://youtu.be/{VID}"} if typed else {})}); PD.sweep(TR.NOW, only=sid); channel.append((VID, title(sid), core.iso(UP)))
     n = SH.posted_by_hand(LATER); REL.settle(LATER); REL.settle(LATER + TR.H(1)); assert (n, sorted(sent), row(sid)["status"]) == ((1, ["fb_reel", "ig_reel"], "POSTED") if typed else (0, [], SH.TRIAL_KEPT))
-
-def test_a_fault_that_had_its_repair_and_came_back_is_not_said_to_be_in_repair(bot, monkeypatch):      # noqa: F811
-    for n in (1, 2, 3): _film(f"SH{n}", SILENT)
-    case = bot(); assert "The pipeline is repairing it." in _cards()[0]["text"]; os.remove(os.environ["WI_CRASH_FILE"])
-    core.store().append("Run_Log", [{"ts": "2026-10-01T00:00:00Z", "message": f"repair attempt {BLD.fault_sig(case)} whatifs/storysound.py"}]); assert _film("SH4") and not _cards()
-    for n in (5, 6, 7): _film(f"SH{n}", SILENT)
-    c, = _cards(); assert "It had its one repair and came back; a repair by itself does not start again. Give this card to a coding assistant." in c["text"] and "is repairing it" not in c["text"] and not bot()
 
 def test_the_bot_and_the_card_know_a_fault_by_the_same_sign():
     src = open(os.path.join(os.path.dirname(BR.__file__), "..", "tools", "repair.py"), encoding="utf-8").read(); line = re.search(r'^    sig = (.+)$', src, re.M).group(1)

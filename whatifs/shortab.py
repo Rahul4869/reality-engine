@@ -854,6 +854,24 @@ def cap_band(pl, W, H):
     foot = H - _cap_mv(m, cap, float((pl.get("captions") or {}).get("margin") or 0.38), H); edge = max(3, int(cap) // 9)
     return round((foot - (1.0 - float(m["top"])) * cap - edge) / H, 4), round((foot + edge + 3) / H, 4)
 
+def _open(text, sz, W, H, m):
+    """(lines, size) of the words over a story film's first picture: two lines at most, as large as the captions where they fit."""
+    return _wrap(text, sz["Cap"], W - 2 * int(W * 0.04), W, H, m, 1.0, TOP_LINES)
+
+def _topic(tw, W, H, m):
+    """The size of a story film's small line: its room is asked 1.25 times, _width counts small letters as capitals, they take 0.73 of that."""
+    s = min(TOPIC_PX * W / 1080.0 / max(0.05, float(m["ratio"])), (TOPIC_Y[1] - TOPIC_Y[0]) * H / (1.0 - float(m["top"])))
+    return _fit(tw.upper(), max(8, int(s)), int(W * (1 - 2 * TOPIC_X) * 1.25), W, H, m)
+
+def story_words(units, pl, W, H):
+    """([(from, to)] of the captions, the large words' (width, height), the small line's), as storyplace.place asks for them: shares of the frame."""
+    m = measure(H); sz = sizes(H, m); said = [(a, e) for a, e, _w, _s in caption_groups(units or [], int((pl.get("captions") or {}).get("words") or 1), _fits(W, H, m), times=True)]; box = [(0.0, 0.0), (0.0, 0.0)]
+    if pr := _clean((pl.get("promise") or {}).get("text")).upper(): lines, s = _open(pr, sz, W, H, m); box[0] = (min(1.0, max(_width(x, s, W, H, m) for x in lines) / W), (_block(lines, s, 0.0, H, m)[1] + edge_of(s)) / H)
+    if tw := _clean((pl.get("topic") or {}).get("text")): s = _topic(tw, W, H, m); box[1] = (min(1.0, _width(tw.upper(), s, W, H, m) / W), (float(m["ratio"]) * s * 1.35) / H)
+    return said, box[0], box[1]
+
+def edge_of(s): return max(3, int(s) // 9)
+
 def ass(tl, path, pl, W, H):
     """The words a scenes Short burns in: the top line (the promise) for the format's first seconds, each scene's label (the time passed) at the top
     from the second scene on (C5: a count's first label from frame one, under the top line - SHORT_COUNT_FIRST_ON), the verdict stamped on the last scene in the house accent, and the captions - big, white, a thick black edge,
@@ -876,11 +894,11 @@ def ass(tl, path, pl, W, H):
     low = last = 0                                             # the lowest row the words above B's bar reach; the last scene's label ends on
     pr = _clean((pl.get("promise") or {}).get("text")).upper()
     if pr:                                                     # JOIN5: the promise in pages of at most TOP_LINES lines, each page its share of the first seconds by its letters
-        lines, s = _wrap(pr, top, W - 2 * int(W * 0.04), W, H, m)
+        lines, s = _open(pr, sz, W, H, m) if pl.get("story") else _wrap(pr, top, W - 2 * int(W * 0.04), W, H, m)
         pages = [lines[i:i + TOP_LINES] for i in range(0, len(lines), TOP_LINES)]; n_all = sum(len(" ".join(p)) for p in pages); t = 0.0
         for j, pg in enumerate(pages):
             e = top_s if j == len(pages) - 1 else t + top_s * len(" ".join(pg)) / max(1, n_all)
-            blk, end = _block(pg, s, ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
+            blk, end = _block(pg, s, edge(s) + H * float(pl["promise"].get("y") or 0.15) if pl.get("story") else ink(H * 0.035, TOP_FS), H, m); low = max(low, end)
             for y, ln in blk: ev.append(f"Dialogue: 2,{_ts(t)},{_ts(e)},Top,,0,0,0,,{{\\an8\\pos({x},{y})}}{_fs(s, top)}{ln}")      # above the band that never carries words
             t = e
     def pop(lines, s, peak, ms):                               # JOIN5: the pop as large as `peak` but never past the line (the words rest at their size; only the pop gives way)
@@ -938,6 +956,9 @@ def ass(tl, path, pl, W, H):
     from whatifs import inserts as INS
     for a, e, words, starts in INS.quiet(caption_groups(tl.get("units") or [], int((pl.get("captions") or {}).get("words") or 1), fits, times=True), pl):      # row 20: never the words that stand painted under them
         if early: a, early = 0.0, False
+        if pr and pl.get("story") and a < top_s:                   # 25 Dec 2026: while a story's large words stand no caption stands with them; what is left of one afterwards must be long enough to be read
+            if e - top_s < 0.3: continue
+            a = top_s
         s = _fit(words, cap, avail, W, H, m); fs = _fs(s, cap)      # J3: a group wider than the line is set smaller to fit it (JOIN5: grouped so it stays over least_size)
         ev.append(f"Dialogue: 1,{_ts(a)},{_ts(e)},Cap,,0,0,0,,{fs}{lit_words(words, starts, a, e, lit) if lit else words}"); cap_ws.append(_width(words, s, W, H, m))
     mk, mk_style = {}, ""                                          # THE ONE PR S1 (the owner's pointer, 13 Dec): the channel's own name, small and half-transparent, at the top
@@ -965,11 +986,10 @@ def ass(tl, path, pl, W, H):
         else: mk = {"mark_none": "no room above the labels"}
     tw = _clean((pl.get("topic") or {}).get("text")); tw_style, tw_ty = "", {}      # THE STORY ROAD, ruling 13: one small line of the film's own topic words, white with a thin shadow; it never stands with a top line or a kept line
     if tw:
-        y0, y1 = TOPIC_Y[0] * H, TOPIC_Y[1] * H; s = min(TOPIC_PX * W / 1080.0 / max(0.05, float(m["ratio"])), (y1 - y0) / (1.0 - float(m["top"])))
-        s = _fit(tw.upper(), max(8, int(s)), int(W * (1 - 2 * TOPIC_X) * 1.25), W, H, m)      # its room is asked 1.25 times: _width counts small letters as capitals, they take 0.73 of that
+        y0 = float(pl["topic"].get("y") or TOPIC_Y[0]) * H; s = _topic(tw, W, H, m)
         for a, e in pl["topic"]["at"]:
-            if (a := max(a, top_s if pr else 0.0)) < e: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Topic,,0,0,0,,{{\\an7\\pos({int(TOPIC_X * W)},{round(y0 - float(m['top']) * s, 1)})}}{tw}")
-        tw_style = "Style: Topic,%s,%d,&H00FFFFFF,&H00FFFFFF,&H60000000,&H60000000,0,0,0,0,100,100,1,0,1,1,2,7,0,0,0,1\n" % (FONT, s)
+            if (a := max(a, top_s if pr else 0.0)) < e: ev.append(f"Dialogue: 0,{_ts(a)},{_ts(e)},Topic,,0,0,0,,{{\\an7\\pos({int(float(pl['topic'].get('x') or TOPIC_X) * W)},{round(y0 - float(m['top']) * s, 1)})}}{tw}")
+        tw_style = "Style: Topic,%s,%d,&H00FFFFFF,&H00FFFFFF,&H20000000,&H60000000,0,0,0,0,100,100,1,0,1,2,2,7,0,0,0,1\n" % (FONT, s)
         tw_ty = {"topic_band": [round(y0 / H, 4), round((y0 + (1.0 - float(m["top"])) * s) / H, 4)], "topic_s": s}
     style = "Style: %s,%s,%d,%s,&H00FFFFFF,&H00000000,&H64000000,1,0,0,0,100,100,1,0,1,%d,%d,%d,40,40,%d,1\n"
     cap_mv = _cap_mv(m, cap, margin, H)

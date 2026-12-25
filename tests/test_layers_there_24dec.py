@@ -50,31 +50,31 @@ def test_missing_or_broken_layer_holds_film_names_shot_and_file_and_buys_nothing
     if how == "no_moves_file":
         cuts_file.unlink()
         want_file = "shoes.json"
-        want_shot = "shot 3"
+        want_shot = "shot 8"
     elif how == "no_entry":
         data = json.loads(cuts_file.read_text(encoding="utf-8"))
-        del data["13"]
+        del data["12"]
         cuts_file.write_text(json.dumps(data), encoding="utf-8")
         want_file = "shoes.json"
-        want_shot = "shot 13"
+        want_shot = "shot 12"
     elif how == "no_piece":
         (pieces_dir / "wool.png").unlink()
         want_file = "wool.png"
-        want_shot = "shot 13"
+        want_shot = "shot 12"
     elif how == "broken_png":
         (pieces_dir / "wool.png").write_bytes(b"not a png")
         want_file = "wool.png"
-        want_shot = "shot 13"
+        want_shot = "shot 12"
     elif how == "no_alpha_png":
         cv2.imwrite(str(pieces_dir / "wool.png"), np.zeros((20, 20, 3), np.uint8))
         want_file = "wool.png"
-        want_shot = "shot 13"
+        want_shot = "shot 12"
     elif how == "no_cut_piece":
         data = json.loads(cuts_file.read_text(encoding="utf-8"))
-        data["14"]["pieces"][0]["file"] = "shoes/cut_only.png"
+        data["13"]["pieces"][0]["file"] = "shoes/cut_only.png"
         cuts_file.write_text(json.dumps(data), encoding="utf-8")
         want_file = "cut_only.png"
-        want_shot = "shot 14"
+        want_shot = "shot 13"
     r = SH.run(force=True, now=NOW)
     assert r["ok"] is False and r.get("held") is True
     assert want_shot in r["why"].lower() and want_file in r["why"]

@@ -89,3 +89,10 @@ def test_no_dead_road_stays_and_each_job_that_stops_ends_red():
     for f, job in (("special.yml", "special"), ("preprod.yml", "preprod")):
         steps = yaml.safe_load(open(os.path.join(ROOT, ".github", "workflows", f), encoding="utf-8"))["jobs"][job]["steps"]; i = next(i for i, s in enumerate(steps) if s.get("if") == "hashFiles('last_error.txt') != ''")
         assert "exit 1" in steps[i]["run"] and [s for s in steps[i + 1:] if s.get("if") == "failure()"], f
+
+def test_a_fault_that_had_its_repair_and_came_back_is_not_said_to_be_in_repair(road, monkeypatch):
+    for n in (1, 2, 3): _film(f"SH{n}", SILENT)
+    case = road(); assert "The pipeline is repairing it." in _cards()[0]["text"]; os.remove(os.environ["WI_CRASH_FILE"])
+    core.store().append("Run_Log", [{"ts": "2026-10-01T00:00:00Z", "message": f"repair attempt {BLD.fault_sig(case)} whatifs/storysound.py"}]); assert _film("SH4") and not _cards()
+    for n in (5, 6, 7): _film(f"SH{n}", SILENT)
+    c, = _cards(); assert "It had its one repair and came back; a repair by itself does not start again. Give this card to a coding assistant." in c["text"] and "is repairing it" not in c["text"] and not road()
