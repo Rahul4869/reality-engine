@@ -54,6 +54,16 @@ def test_a_line_of_one_short_word_keeps_its_word_with_the_errors_the_seller_real
     be = EL.ElevenBackend({"NARRATOR": "Darian"}, episode="SHB1|short", take=True); monkeypatch.setattr(EL, "speak", lambda *x, **k: (a, words, False)); be._one([0, 1, 2], [V.Unit(x, speaker="NARRATOR") for x in said]); cut = 0
     for k, (s, e) in enumerate(real): n = len(be.parts[k]); assert cut / SR <= s + 0.01 and (cut + n) / SR >= e - 0.01, (k, cut / SR, (cut + n) / SR, s, e); cut += n
 
+def test_every_line_that_follows_another_of_its_speaker_is_sent_with_a_tone_before_it():
+    """L83: all lines of a speaker are one take. Where the next line began with a tone he rested in 103 of 103 places of our own takes, 0.21 s at least; where only a space stood, 4 of 77 ran into each other."""
+    from whatifs import storyvoice as SV
+    line = lambda who, tone, say: {"who": who, "tone": tone, "say": say}; st = {"beats": [{"lines": [line("NARRATOR", "close", "Look down."), line("TOM", "close", "No!")]}, {"lines": [line("NARRATOR", "close", "Tom."), line("NARRATOR", "whisper", "Run."), line("TOM", "close", "Go.")]}]}
+    said = lambda st: [EL.say(u) for u, _s in SV._units(st)]; assert said(st) == ["Look down.", "No!", "[calmly] Tom.", "[whispers] Run.", "[calmly] Go."]
+    all_ = [json.load(open(os.path.join(d, f), encoding="utf-8")) for d in [os.path.join(os.path.dirname(ST.__file__), "data", "story", "first")] for f in sorted(os.listdir(d)) if f.endswith(".json")]; assert len(all_) > 10
+    for x in all_:
+        seen = set()
+        for u, _s in SV._units(x): assert u.speaker not in seen or EL.say(u).startswith("["), u.text; seen.add(u.speaker)
+
 # ------------------------------------------------------------------ D: what stands still when its deed is done
 from whatifs import storycut as CUT, storyrun as STR
 

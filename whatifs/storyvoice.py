@@ -11,6 +11,7 @@ from whatifs import storyshort as ST, storysound as SS
 # a state work as well; one word each, so the word timings stay what they are. A tone without a mark is said as the voice says it.
 MARKS = {"quiet": "[quietly]", "whisper": "[whispers]", "low": "[quietly]", "calm": "[calmly]", "warm": "[warmly]", "soft": "[softly]", "smile": "[smiling]", "amused": "[amused]", "wicked": "[mischievously]", "laughing": "[laughs]",
          "quick": "[excited]", "surprised": "[surprised]", "breathless": "[breathless]", "rising": "[excited]", "breaking": "[tearful]", "stiff": "[nervously]"}
+PLAIN = MARKS["calm"]
 FIRST_S, LEAD_S, TAIL_S = 0.05, 0.12, 0.13      # before a film's first word, before a beat's first word, after its last one
 SAME_S, OTHER_S = 0.18, 0.28                    # between two lines of one speaker, of two
 PRESS = ((1.0, 0), (0.95, 0), (0.9, 0), (0.9, 1), (0.8, 1), (0.7, 1), (0.6, 1))      # a film that runs long: the share of its wordless time that is kept, and whether its spare line is left out
@@ -23,10 +24,11 @@ def voices(st):
     mine = EL.short_voice() or EL.DEFAULT_VOICE; return {"NARRATOR": mine, **{f["id"]: EL.figure_voice(SS.CAST[f["voice"]]) or mine for f in st["figures"] if f["voice"]}}
 
 def _units(st):
+    """The story's lines as they are spoken. All lines of one speaker are ONE take: a line that follows another of his always brings a tone, the plain one where its paper names none: before a tone he rested in 103 of 103 places of our own takes, before a mere space not always (25 Dec 2026)."""
     from whatifs.voice import Unit
-    out = []
+    out, spoke = [], set()
     for k, b in enumerate(st["beats"], 1):
-        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], ""), l.get("heard", ""); out.append((u, bool(l.get("spare"))))
+        for l in b["lines"]: u = Unit(l["say"], speaker=l["who"], beat=k, direction=l["tone"]); u.mark, u.heard = MARKS.get(l["tone"], "") or (PLAIN if l["who"] in spoke else ""), l.get("heard", ""); spoke.add(l["who"]); out.append((u, bool(l.get("spare"))))
     return out
 
 def _part(secs, mine, lead, tail):
