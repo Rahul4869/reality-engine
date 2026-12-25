@@ -693,16 +693,23 @@ def _drawn_is(words):
     for w in COMES: words = words.replace(w, "")
     return " ".join([LOOKS.sub("", words).strip(), *more])
 
+def _found(d, shots, words):
+    """{shot: what was paid for it}, known by the words of its order: under its own number, else under another one that no shot of that number claims - a shot before it was left out of the story (25 Dec 2026)."""
+    want = {k: _drawn_is(words(k)) for k in shots}; have = {int(j): x for j, x in d.items()}; is_ = {j: _drawn_is(x[2]) for j, x in have.items()}; got = {k: have[k] for k in want if k in have and is_[k] == want[k]}; free = sorted(set(have) - set(got))
+    for k in sorted(set(want) - set(got)):
+        if j := next((j for j in free if is_[j] == want[k]), 0): got[k] = have[j]; free.remove(j)
+    return got
+
 def paid(st, secs, wd):
     """({shot: (its picture, what was said of it)}, {shot: (its clip, what was said)}) that back() brought and that still fit: the same thing drawn and done (_drawn_is), the picture it is "like" is there too, a clip long enough for the voices of today."""
     try:
         with open(os.path.join(wd, BACK)) as f: d = json.load(f)
     except (OSError, ValueError): return {}, {}
     at = lambda n: os.path.join(wd, n); pics = {}; own = set(ST.pictures(st)); film = {k for k in range(1, len(ST.shots(st)) + 1) if not ST.shots(st)[k - 1].get("reverse")}
-    for k, (n, said, words) in sorted((int(k), x) for k, x in d["pictures"].items()):
-        if k in own and _drawn_is(words) == _drawn_is(picture_words(st, k)) and os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
+    for k, (n, said, _words) in sorted(_found(d["pictures"], own, lambda k: picture_words(st, k)).items()):
+        if os.path.exists(at(n)) and ST.like(st, k) in {0, *pics}: pics[k] = (at(n), said)
     if 1 not in pics and 1 in own and (w_ := _waits(st, wd)): pics[1] = w_[:2]
-    return pics, {k: (at(n), said) for k, (n, said, words, long) in ((int(k), x) for k, x in d["clips"].items()) if k in film and ST.base(st, k) in pics and _drawn_is(words) == _drawn_is(clip_words(st, k)) and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
+    return pics, {k: (at(n), said) for k, (n, said, _words, long) in _found(d["clips"], film, lambda k: clip_words(st, k)).items() if ST.base(st, k) in pics and secs[k - 1] <= long * SLOWER and os.path.exists(at(n))}
 
 def brought(st, wd):
     """What the pictures and clips of a MADE film were paid as, on this job's disk: its row is closed (spent), its archive still lies in Drive. False = it is not there any more."""

@@ -201,17 +201,17 @@ def test_a_figure_whose_clothes_a_shot_shows_is_added_to_it_before_a_picture_is_
 
 # ------------------------------------------------------------------ the new opening of the shoes
 PAID_WORDS = {2: "c2ba44407c3b", 5: "fa0231ca5ca7", 6: "75777d98b7eb", 7: "a4ab660d25ba", 8: "7509c42b89d1", 12: "6c18f0699bd5", 14: "542aab528601", 15: "830659dced73"}      # of the first finished film's own orders, by shot: its picture's and its clip's
-def test_of_the_shoes_only_three_shots_are_bought_anew_and_every_other_paid_piece_still_fits(tmp_path, monkeypatch):
-    """paid() finds a picture or a clip by the words it was ordered with (_drawn_is): an archive with the pieces of the first film, and what is taken from it for the new paper."""
+def test_of_the_shoes_only_two_shots_are_bought_anew_and_every_other_paid_piece_still_fits(tmp_path, monkeypatch):
+    """paid() finds a picture or a clip by the words it was ordered with (_drawn_is): an archive with the pieces of the first film, and what is taken from it for the new paper. Shot 4 went: every later one has another number now than the one it was paid under."""
     import hashlib
     from whatifs import storypics as PICS, storysound as SS_
-    st = ST.read(json.loads(ST._file(os.path.join("first", "shoes.json")))); ST.marked(st); key = lambda k: hashlib.sha256((PICS._drawn_is(PICS.picture_words(st, k)) + "|" + PICS._drawn_is(PICS.clip_words(st, k))).encode()).hexdigest()[:12]
-    assert {k: key(k) for k in PAID_WORDS} == PAID_WORDS and set(ST.pictures(st)) - set(PAID_WORDS) == {1, 3, 4}
+    st = ST.read(json.loads(ST._file(os.path.join("first", "shoes.json")))); ST.marked(st); now = lambda k: k - (k > 4); key = lambda k: hashlib.sha256((PICS._drawn_is(PICS.picture_words(st, k)) + "|" + PICS._drawn_is(PICS.clip_words(st, k))).encode()).hexdigest()[:12]
+    assert {k: key(now(k)) for k in PAID_WORDS} == PAID_WORDS and set(ST.pictures(st)) - {now(k) for k in PAID_WORDS} == {1, 3}
     secs = [x["seconds"] for x in ST.shots(st)]; d = {"pictures": {}, "clips": {}}
     for k in range(1, 18):
-        for what, n in (("pictures", f"p{k}.png"), ("clips", f"c{k}.mp4")): (tmp_path / n).write_bytes(b"x"); d[what][k] = [n, "", (PICS.picture_words if what == "pictures" else PICS.clip_words)(st, k) if k in PAID_WORDS else "the older words", *([secs[k - 1]] if what == "clips" else [])]
-    (tmp_path / PICS.BACK).write_text(json.dumps(d)); pics, clips = PICS.paid(st, secs, str(tmp_path)); assert set(pics) == set(PAID_WORDS) and set(clips) & set(ST.filmed(st)) == set(PAID_WORDS) - {8}
-    assert set(ST.filmed(st)) - set(clips) == {1, 3, 4} and [l["say"] for l in ST.spoken(st)][-1] == "My turn." and "Tom leaves." not in ST.text(st) and "Don't move." in ST.text(st)
+        for what, n in (("pictures", f"p{k}.png"), ("clips", f"c{k}.mp4")): (tmp_path / n).write_bytes(b"x"); d[what][k] = [n, "", (PICS.picture_words if what == "pictures" else PICS.clip_words)(st, now(k)) if k in PAID_WORDS else "the older words", *([secs[now(k) - 1]] if what == "clips" else [])]
+    (tmp_path / PICS.BACK).write_text(json.dumps(d)); pics, clips = PICS.paid(st, secs, str(tmp_path)); assert {k: os.path.basename(p) for k, (p, _s) in pics.items()} == {now(k): f"p{k}.png" for k in PAID_WORDS} and {k: os.path.basename(p) for k, (p, _s) in clips.items() if k in ST.filmed(st)} == {now(k): f"c{k}.mp4" for k in PAID_WORDS if k != 8}
+    assert set(ST.filmed(st)) - set(clips) == {1, 3} and [l["say"] for l in ST.spoken(st)][-1] == "My turn." and "Tom leaves." not in ST.text(st) and "Don't move." in ST.text(st)
 
 # ------------------------------------------------------------------ the first clip, seen by a stranger
 @pytest.fixture
