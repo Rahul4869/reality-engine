@@ -35,10 +35,15 @@ def test_the_price_holds_the_bought_sheets_and_the_looks_for_what_it_goes_near_t
     assert b["lines"]["pictures"] - a["lines"]["pictures"] == pytest.approx(5 * LK.plan_usd() * S("USD_INR", float), abs=0.2) and b["lines"]["looks at them"] - a["lines"]["looks at them"] == pytest.approx(13 * STR.look_inr(), abs=0.2)
     with open(os.path.join(SPL.DOOR, "set-one.json"), encoding="utf-8") as f: p = SPL.read(json.load(f))
     fs = p["film"]["script"]; fs["figures"].append({"id": "BAKER", "who": "the baker", "voice": "HE", "words": "A baker."}); p["alone"] = True; n = SF.extra(p)["sheets"]; fs["beats"][0]["shots"][0]["figures"] = ["BAKER"]
-    assert SF.extra(p)["sheets"] == n + 1 and SF.extra(p, {"people": {}})["sheets"] == 0 and SF.extra(p, {"places": {}})["asks"] == 0
+    assert SF.extra(p)["sheets"] == n + 1 and SF.extra(p, {"people": {}})["sheets"] == 0 and SF.extra(p, {"places": {}})["asks"] == 2 < SF.extra(p)["asks"]      # two of its near shots stand on a clip: each is looked at by itself
 
-def test_a_picture_is_enlarged_to_twice_the_films_size_and_keeps_what_it_shows(tmp_path):
+def test_a_picture_is_enlarged_in_squares_without_a_seam_and_keeps_what_it_shows(tmp_path, monkeypatch):
+    """The squares and the drawn picture laid back; the net itself is a stand-in (onnxruntime is no part of a test machine: test_v12_b0b.ONLY_IN_PRODUCTION)."""
     import cv2, numpy as np
+    class Net:
+        def get_inputs(self): return [type("I", (), {"name": "x"})]
+        def run(self, _out, fed): return [fed["x"].repeat(4, 2).repeat(4, 3)]
+    monkeypatch.setattr(LARGE, "_NET", [Net()])
     f = _png(str(tmp_path / "p.png"), w=344, h=192); out = LARGE.larger(f, str(tmp_path / "big.png")); g, b = cv2.imread(f), cv2.imread(out); assert b.shape[:2] == (4 * 192, 4 * 344)
     small = cv2.resize(b, (344, 192), interpolation=cv2.INTER_AREA); assert np.abs(small.astype(int) - g.astype(int)).mean() < 3 and not np.array_equal(small[:, :150], small[:, 194:])      # the same picture, no colour moved, no seam
 
