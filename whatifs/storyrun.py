@@ -20,7 +20,7 @@ SHIFT_S = 0.15                          # a spoken line found further than this 
 HEARD_MIN = 0.25                        # least normalised correlation for a voice line to be found in the finished file under bed and limiter
 BED_MIN = 0.18                          # ... and for a non-silent bed (lower than a voice: music sits under speech)
 BED_SILENT_DB = -60.0                   # a bed softer than this is treated as silent and not searched for in the finished file
-TOPIC_S, TOPIC_END_S, TOPIC_MOST = 4.0, 3.0, 8      # the small line of the film's own topic words: so long from the first frame, so long before the end, so many words at most (ruling 13)
+OPEN_S, TOPIC_MOST = 2.2, 8      # so long the large words of the opening stand over the first picture; so many words at most they and the small line of the film's own topic words have
 MAKE_MIN = 55                           # the least time its pictures, clips, film and checks need. THE SUM: about 35 pictures at 44 to 68 s and 26 clips at 16 s on one machine each, the waits for them, 6 minutes for the film and its looks
 SLOT_AHEAD_H = 1.0                      # his card stands at least this long before its slot
 
@@ -108,8 +108,8 @@ def plan(st, v):
     own, must, f = set(ST.pictures(st)), set(ST.filmed(st)), FMT.SHORTS[FORM]
     shots = [{"i": i, "beat": c["beat"] - 1, "start": c["start"], "end": c["end"], "slow": 1.0, "src": "picture" if i + 1 in own else "same", "type": "kling" if i + 1 in must else "still", "picture": x["start"], **({"near": True} if x.get("near") else {}), **({"move": x["move"]} if x.get("move") else {}), **({"lifted": n} if (n := LIFT.looks(x)) else {}), **({"cover": n} if i == 0 and (n := COVER.pictures(st)) else {})}
              for i, (x, c) in enumerate(zip(ST.shots(st), v["clock"]))]
-    return {"format": FORM, "story": True, "seconds": v["seconds"], "loop_at": v["seconds"], "scenes": [], "shots": shots, "promise": {"text": st["screen"]},
-            "topic": {"text": topic_line(st), "at": [[0.0, TOPIC_S], [max(TOPIC_S, v["seconds"] - TOPIC_END_S), v["seconds"]]]}, "top_s": max(1.2, shots[0]["end"]), "premise": st["title"],
+    return {"format": FORM, "story": True, "seconds": v["seconds"], "loop_at": v["seconds"], "scenes": [], "shots": shots, "promise": {"text": st.get("first_frame") or st["screen"] or topic_line(st)},
+            "topic": {"text": topic_line(st), "at": []}, "top_s": OPEN_S, "premise": st["title"],
             "captions": {"on": True, "margin": float(f.get("caption_margin") or S("REEL_CAPTION_MARGIN_PCT", float)), "words": int(f.get("caption_words") or 1)}}
 
 def _line_map(rec, units, pl, ep):
@@ -158,7 +158,7 @@ def cover_file(st, got, ep, wd):
 
 def film(st, v, pl, got, ep, wd, under=0.0):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}. under = so many dB further below the voices than ever lies the rest (_mended)."""
-    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycut as CUT
+    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycut as CUT, storyplace as WORDS
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
     t = SS.track(CUT.sounds(st, pl), v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
     try: g, soft, twin = SS.softer(snd, units)
@@ -167,9 +167,9 @@ def film(st, v, pl, got, ep, wd, under=0.0):
     try: twin and SS.laid(snd, g, twin)      # before the pictures are joined to it: they are encoded once, with the sound that stays
     except Exception as e: soft = []; log(f"Short {ep}: its softer mix was not laid in ({scrub(e)[:120]}): its sound stays as it was mixed first", "WARN", ep)
     SS.tracks(t, snd, wd, g if soft else None)
-    ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
-    if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
+    WORDS.place(pl, got["clips"], *AB.story_words(units, pl, W, H)); ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
+    if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
     cov = cover_file(st, got, ep, wd)
     return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}

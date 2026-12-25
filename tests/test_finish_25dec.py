@@ -113,3 +113,54 @@ def test_no_dead_hole_stands_in_a_film_but_the_silence_its_story_orders(tmp_path
     assert max(_levels(x, r, 3.55, 3.95)) < -80 and max(_levels(x, r, 2.7, 3.4)) < max(_levels(x, r, 2.1, 2.5)) - 12      # the silence it orders is one, and the room is soft
     assert max(_levels(x, r, 4.9, 5.9)) <= max(_levels(x, r, 4.1, 4.7)) + 4      # the squeak after the whisper
     st["beats"][1]["sound"]["hits"].append({"what": "go", "shot": 2, "at": 0.0}); clock2 = SS.score(st, clock, 6.0); assert clock2["dead"] == [(2.0, 4.0)] and not [h for h in SS._holes(np.zeros(6 * SS._SR), None, clock2, 6 * SS._SR) if h[0] < 4.0 and h[1] > 2.0]      # stop AND go on its paper: that silence is ordered
+
+# ------------------------------------------------------------------ E: the large words of the opening, the small line of the search words
+from whatifs import shortab as AB, storyplace as PLACE
+from tests.test_story_run import spoken
+from tests.test_story_pics import first
+
+def _picture(path, secs, boxes=(), noise=0, dark=90):
+    """A made-up clip: an even picture with noise in some boxes of it (shares of the frame)."""
+    w, h = PLACE.LOOK; rng = np.random.default_rng(5); f = np.full((h, w), dark, np.uint8)
+    for x0, y0, x1, y1 in boxes: q = f[int(y0 * h):int(y1 * h), int(x0 * w):int(x1 * w)]; q[:] = rng.integers(0, 255, q.shape)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "gray", "-s", f"{w}x{h}", "-r", "10", "-i", "-", "-c:v", "libx264", "-preset", "ultrafast", "-crf", "20", "-pix_fmt", "yuv420p", str(path)], input=np.stack([f] * int(secs * 10 + 2)).tobytes(), check=True); return str(path)
+
+def _laid(tmp_path, monkeypatch, said, face=None, boxes=()):
+    """Five shots of 3 s; face = {shot: box}: what the face finder says of it."""
+    clips = [_picture(tmp_path / f"p{k}.mp4", 3, boxes, dark=90 + k) for k in range(5)]; now = []; fr = PLACE._frames
+    monkeypatch.setattr(PLACE, "_frames", lambda c, a, b, n: (now.append(clips.index(c)), fr(c, a, b, n))[1]); monkeypatch.setattr(PLACE, "faces", lambda ims: [(face or {})[now[-1]]] if now and now[-1] in (face or {}) else [])
+    pl = {"shots": [{"start": 3.0 * k, "end": 3.0 * k + 3, "slow": 1.0} for k in range(5)], "top_s": 2.2, "promise": {"text": "ONE TWO"}, "topic": {"text": "one two", "at": []}}
+    return PLACE.place(pl, clips, said, (0.8, 0.12), (0.5, 0.03))
+
+def test_the_small_line_stands_once_in_a_calm_shot_without_words_never_first_last_or_on_a_face(tmp_path, monkeypatch):
+    talk = lambda *free: [(3.0 * k, 3.0 * k + 2.9) for k in range(5) if k not in free]
+    pl = _laid(tmp_path, monkeypatch, talk(0, 3, 4)); assert pl["topic"]["at"] == [[9.0, 12.0]]                 # shot 4 is the only one between the first and the last in which nobody speaks
+    pl = _laid(tmp_path, monkeypatch, talk(1, 3), face={1: (0, 0, 1, 1)}); assert pl["topic"]["at"] == [[9.0, 12.0]]
+    pl = _laid(tmp_path, monkeypatch, talk(2), boxes=[(0, 0.1, 1, 0.4)]); assert pl["topic"]["at"] == [[6.0, 9.0]] and pl["topic"]["y"] >= 0.4      # on the empty place of it
+    pl = _laid(tmp_path, monkeypatch, talk(1, 2), face={2: (0, 0.1, 1, 0.5)}); x = pl["topic"]; assert len(x["at"]) == 1 and x["at"][0][1] - x["at"][0][0] >= PLACE.SMALL_S and (x["at"][0][0] == 3.0 or x["y"] >= 0.5)
+    said = talk() + []; said[2] = (6.0, 7.3); pl = _laid(tmp_path, monkeypatch, said); assert pl["topic"]["at"] == [[7.3, 9.0]]      # nobody is silent for a whole shot: the longest rest of one, never beside a caption
+    pl = _laid(tmp_path, monkeypatch, talk()); assert len(pl["topic"]["at"]) == 1 and 3.0 <= pl["topic"]["at"][0][0] < 12.0 and pl["topic"]["y"] <= 0.15      # they speak all the time: the upper edge of the calmest shot
+    pl = _laid(tmp_path, monkeypatch, talk(), face={k: (0, 0, 1, 1) for k in range(5)}); assert pl["topic"]["at"] == []
+
+def test_the_large_words_stand_two_seconds_clear_of_a_face_and_no_caption_with_them(tmp_path, monkeypatch):
+    pl = _laid(tmp_path, monkeypatch, []); assert pl["promise"]["y"] == PLACE.OPEN_Y
+    pl = _laid(tmp_path, monkeypatch, [], face={0: (0.3, 0.2, 0.6, 0.35)}); y = pl["promise"]["y"]; assert y + 0.12 <= 0.2 and y >= PLACE.OPEN_IN[0]
+    pl = _laid(tmp_path, monkeypatch, [], face={0: (0.3, 0.05, 0.6, 0.25)}); y = pl["promise"]["y"]; assert y >= 0.25 and y + 0.12 <= PLACE.OPEN_IN[1] + 1e-6
+    for i in range(5):
+        st = first(i); v = spoken(st); v["timeline"]["units"].append({"text": "Then now", "start": 2.0, "end": 3.4, "words": [{"w": "Then", "s": 2.0, "e": 2.1}, {"w": "now", "s": 2.1, "e": 3.4}]}); pl = STR.plan(st, v); assert pl["promise"]["text"] and pl["top_s"] == STR.OPEN_S == 2.2; said, big, small = AB.story_words(v["timeline"]["units"], pl, 1080, 1920); pl["promise"]["y"] = 0.15
+        rows = [l.split(",", 9) for l in open(AB.ass(v["timeline"], str(tmp_path / "a.ass"), pl, 1080, 1920), encoding="utf-8").read().splitlines() if l.startswith("Dialogue")]; top, cap = ([r for r in rows if r[3] == n] for n in ("Top", "Cap"))
+        assert 1 <= len(top) <= 2 and {(r[1], r[2]) for r in top} == {(AB._ts(0), AB._ts(2.2))} and cap and min(r[1] for r in cap) >= AB._ts(2.2), top
+        assert 0.15 + big[1] < 0.4 and big[0] <= 0.95 and small[1] < big[1] / 2 and AB.cap_band(pl, 1080, 1920)[0] > 0.15 + big[1]
+
+def test_the_large_words_are_as_high_on_the_frame_as_the_captions(tmp_path):
+    """Measured on a real frame of 1080 by 1920, drawn by the filter that burns them in."""
+    pl = {"story": True, "format": "D", "seconds": 6.0, "loop_at": 6.0, "scenes": [], "shots": [], "top_s": 2.2, "promise": {"text": "Your shoes point at your crush", "y": 0.15}, "topic": {"text": "", "at": []}, "captions": {"on": True, "margin": 0.38, "words": 3}}
+    tl = {"duration": 6.0, "units": [{"text": "SHOE.", "start": 3.0, "end": 5.0, "words": [{"w": "SHOE.", "s": 3.0, "e": 5.0}]}]}; p = AB.ass(tl, str(tmp_path / "a.ass"), pl, 1080, 1920)
+    def rows(t):
+        f = p.replace("\\", "/").replace(":", "\\:"); r = subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=0x406080:s=1080x1920:r=5:d=5", "-vf", f"ass='{f}':fontsdir={AB._q(AB.fonts_dir())},select=gte(t\\,{t}),format=gray", "-frames:v", "1", "-f", "rawvideo", "-"], capture_output=True, check=True).stdout
+        on = (np.frombuffer(r, np.uint8).reshape(1920, 1080) > 240).sum(1) > 3; got = []; y = 0
+        while y < 1920:
+            if on[y]: z = y; y = next((k for k in range(y, 1920) if not on[k]), 1920); got.append((z, y - z))
+            y += 1
+        return [g for g in got if g[1] > 20], int(np.ptp(np.nonzero((np.frombuffer(r, np.uint8).reshape(1920, 1080) > 240).any(0))[0]))
+    (big, wide), (cap, _w) = rows(1.0), rows(4.0); assert len(big) == 2 and len(cap) == 1, (big, cap); assert (min(h for _y, h in big) >= 0.95 * cap[0][1] or wide >= 0.85 * 1080) and big[0][1] >= 60 and 0.14 * 1920 <= big[0][0] and big[1][0] + big[1][1] <= 1920 / 3, (big, cap)
