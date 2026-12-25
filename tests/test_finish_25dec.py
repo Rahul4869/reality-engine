@@ -240,8 +240,9 @@ def test_a_second_one_that_is_no_better_is_not_taken_and_holds_nothing(clipped, 
 def test_no_money_for_one_more_and_a_silent_stranger_change_nothing(clipped, monkeypatch):
     real = clipped.maker.clips; monkeypatch.setattr(clipped.maker, "clips", lambda want, pics: {} if want[0][1].startswith("Seen at") else real(want, pics)); clipped.say = ["missed"]; r = clipped.make(); assert r["first_clip"]["status"] == "missed" and r["stood_in"] == []
 
-def test_the_cell_turns_it_off(clipped, setting):
-    setting("STORY_FIRST_CLIP_ON", "FALSE"); r = clipped.make(); assert clipped.asked == [] and r["first_clip"] is None
+def test_it_ships_off_and_then_costs_nothing(clipped, setting):
+    has = lambda: "first_clip" in {x["key"] for x in STR.lines([])}; assert core.DEFAULTS["STORY_FIRST_CLIP_ON"][0] == "FALSE" and "off until its question has been tried on real clips" in core.DEFAULTS["STORY_FIRST_CLIP_ON"][1] and has()
+    setting("STORY_FIRST_CLIP_ON", core.DEFAULTS["STORY_FIRST_CLIP_ON"][0]); assert not has(); r = clipped.make(); assert clipped.asked == [] and r["first_clip"] is None
 
 def test_he_sees_five_pictures_in_order_and_is_told_nothing(monkeypatch, eye, asked):
     from PIL import Image
