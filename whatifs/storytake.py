@@ -38,13 +38,33 @@ def found(img, what, ep=None, solid=False):
     if r_ - l < 0.02 or b - t < 0.01: raise ValueError("an empty box")
     return l, t, r_, b
 
+MANY = ('Find each of these in the picture:\n{names}\nAnswer ONLY with this JSON: {{"boxes": {{"1": [top, left, bottom, right], "2": ...}}}}, one box for each number, each value a whole number from 0 to 1000 of the picture\'s height or width, tight around the thing; [] for one that is not there.')
+
+def _stand(box):
+    l, t, r_, b = box; w, h = r_ - l, b - t
+    return {"at": [round((l + r_) / 2, 4), round((t + b) / 2, 4)], "zoom": round(min(NEAR_Z[1], max(NEAR_Z[0], min(0.7 / w, 0.5 / h))), 3)}
+
+def views(img, whats, ep=None):
+    """view() for everything the shots of one picture go near to, by ONE look: {what: {"at", "zoom"}}; what is not there is not in it. Raises when nobody answered."""
+    from PIL import Image
+    from whatifs import storypics as SP
+    from whatifs.core import cost_mark
+    from whatifs.models import ask_vision
+    names = "\n".join(f"{i}. " + w.replace('"', "'").replace("\n", " ") for i, w in enumerate(whats, 1)); out = {}
+    with cost_mark(SP.MARK), Image.open(img) as im: r = ask_vision("You find things in pictures. Answer with JSON only.", MANY.format(names=names), [SP._b64(im)], episode=ep)
+    boxes = r["boxes"]
+    for i, w in enumerate(whats, 1):
+        try: t, l, b, r_ = (min(1.0, max(0.0, float(v) / 1000)) for v in boxes[str(i)])
+        except (KeyError, TypeError, ValueError): continue
+        if r_ - l >= 0.02 and b - t >= 0.01: out[w] = _stand((l, t, r_, b))
+    return out
+
 def view(img, what, ep=None):
     """Where the camera stands to see `what` large: {"at", "zoom"}; the whole picture when nothing is asked for."""
     if not what: return {"at": [0.5, 0.5], "zoom": 1.0}
     from whatifs.core import log, scrub
     try:
-        l, t, r_, b = found(img, what, ep); w, h = r_ - l, b - t
-        return {"at": [round((l + r_) / 2, 4), round((t + b) / 2, 4)], "zoom": round(min(NEAR_Z[1], max(NEAR_Z[0], min(0.7 / w, 0.5 / h))), 3)}
+        return _stand(found(img, what, ep))
     except Exception as e: log(f"the near shot of '{what[:40]}' was not found ({type(e).__name__}: {scrub(e)[:80]}): it goes to the middle", "WARN", ep); return dict(NEAR_NONE)
 
 def moves(camera, v, secs):
@@ -67,7 +87,9 @@ def taken(x, clip, pic, out, secs, end=0.0, k=1, ep=None):
         if take == "held": _frame(clip, end, tmp)
         else: _run("-i", pic, "-frames:v", "1", tmp)
         if flat: two = out[:-4] + "_flat.png"; _run("-i", tmp, "-vf", ",".join(flat), "-frames:v", "1", two); os.replace(two, tmp)
-        return LAY.film({"view": moves(x.get("camera"), view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
+        v = x.get("seen")      # it was found already, in the picture as it was drawn (views)
+        if v and x.get("flip"): v = {"at": [1 - v["at"][0], v["at"][1]], "zoom": v["zoom"]}
+        return LAY.film({"view": moves(x.get("camera"), v or view(tmp, x.get("near"), ep), secs), "pieces": []}, tmp, secs + 0.1, secs + 0.1, out)
     had = length(clip); t0 = begins(take, secs, had, end); part = out[:-4] + "_part.mp4"
     if x.get("near"):
         v = view(_frame(clip, t0 + 0.1, tmp), x["near"], ep); z = v["zoom"]; cx, cy = (min(max(c, 0.5 / z), 1 - 0.5 / z) - 0.5 / z for c in v["at"]); flat = [f"crop=2*trunc(iw/{z}/2):2*trunc(ih/{z}/2):iw*{cx:.4f}:ih*{cy:.4f}", f"scale={LAY.W}:{LAY.H}:flags=lanczos", *flat]
