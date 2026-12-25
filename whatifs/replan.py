@@ -10,7 +10,7 @@ def free_inr(now=None):
     last_week = now.day > calendar.monthrange(now.year, now.month)[1] - 7
     left = G.long_kept(now)
     floor = S("REPLAN_LASTWEEK_FLOOR_INR" if last_week else "REPLAN_FLOOR_INR", float)
-    return G.production_room_inr() - left * G.full_episode_inr() - floor
+    return G.production_room_inr() - left * G.long_price() - floor
 
 def days_left(now=None):
     import calendar

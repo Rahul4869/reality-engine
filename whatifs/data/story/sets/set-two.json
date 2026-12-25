@@ -1012,7 +1012,7 @@
        "silence": 0,
        "hits": [
         {
-         "what": "gasp_man",
+         "what": "breath_in",
          "shot": 1,
          "at": 0.3
         }
@@ -3992,7 +3992,7 @@
          "at": 0.2
         },
         {
-         "what": "gasp_man",
+         "what": "breath_in",
          "shot": 1,
          "at": 4.6
         }

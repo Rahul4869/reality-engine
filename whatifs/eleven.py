@@ -162,8 +162,8 @@ def _gone(out, alt):
     if _GONE.get("of") is not store(): _GONE.clear(); _GONE["of"] = store()      # this job's store: never another job's (or another test's), as _slow
     _GONE.update({v: alt for v in out})
 
-# ONE VOICE (24 Dec 2026, the steady recipe): a refusal is often a passing error, and another voice is HEARD. So a Short waits for its voice (shorts2.VOICE_WAIT_H) for three days; only then the next one speaks, and it stays.
-REFUSED_D, REFUSED_GAP_H = 3, 48      # days a refused voice is waited for; a refusal so many hours after the one before it (a pause, one passing error long ago) begins the three days anew
+# ONE VOICE (24 Dec 2026, the steady recipe): a refusal is often a passing error, and another voice is HEARD. So a Short waits for its voice (shorts2.VOICE_WAIT_H) for 12 hours (25 Dec 2026; it was three days); only then the next one speaks, and it stays.
+REFUSED_H, REFUSED_GAP_H = 12, 48      # hours a refused voice is waited for; a refusal so many hours after the one before it (a pause, one passing error long ago) begins the 12 hours anew
 def _out():
     """What cell SHORT_VOICE_OUT holds: {a refused voice: [its first refusal, its last]} while it is waited for, {a figure's voice: the one that took its place for good}."""
     try: d = json.loads(S("SHORT_VOICE_OUT") or "{}"); return d if isinstance(d, dict) else {}
@@ -172,14 +172,14 @@ def _out():
 def _out_put(d): set_setting("SHORT_VOICE_OUT", json.dumps(d, separators=(",", ":")) if d else "")
 
 def _waits(voice):
-    """The seller refused a Short's voice just now: is it still waited for? The refusal is noted. False = three days are over, or its stand-in spoke in this job already."""
+    """The seller refused a Short's voice just now: is it still waited for? The refusal is noted. False = the 12 hours are over, or its stand-in spoke in this job already."""
     if spoken(voice) != voice: return False
     now = now_utc()
     with _CARD:
         d = _out(); was = [parse_iso(x) for x in d[voice]] if isinstance(d.get(voice), list) else []
         first = was[0] if len(was) == 2 and all(was) and now - was[1] <= dt.timedelta(hours=REFUSED_GAP_H) else now
         d[voice] = [iso(first), iso(now)]; _out_put(d)
-    return now - first < dt.timedelta(days=REFUSED_D)
+    return now - first < dt.timedelta(hours=REFUSED_H)
 
 def _heard(voice):
     """It spoke: its refusals before are forgotten."""
@@ -187,7 +187,7 @@ def _heard(voice):
         with _CARD: d = _out(); d.pop(voice, None); _out_put(d)
 
 def _stays(out, alt, only):
-    """After the three days `alt` spoke for out[0]: it keeps the place, and nothing goes back by itself - the Shorts' own voice in his cell SHORT_VOICE_D (when that names the refused one), a figure's in SHORT_VOICE_OUT."""
+    """After the 12 hours `alt` spoke for out[0]: it keeps the place, and nothing goes back by itself - the Shorts' own voice in his cell SHORT_VOICE_D (when that names the refused one), a figure's in SHORT_VOICE_OUT."""
     with _CARD:
         d = _out(); d.pop(out[0], None)
         if only == "figure": d[out[0]] = alt
@@ -223,7 +223,7 @@ def voice_card(out, alt, short, episode=None, listed=True):
     try:
         from whatifs import notify as NT
         whose = "a figure in your story Shorts" if short == "figure" else "your Shorts" if short else "your long videos"; why = " ElevenLabs ends its old voices on 31 December 2026." if voice in ENDS else ""
-        what = f"ElevenLabs did not take {voice}, the voice of {whose}" + (f", for {REFUSED_D} days." if short else ".") if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
+        what = f"ElevenLabs did not take {voice}, the voice of {whose}" + (f", for {REFUSED_H} hours." if short else ".") if listed else f"{voice}, the voice of {whose}, is no longer on the seller's list."
         did = ("from now on " if short else "") + f"{alt} speaks for {whose} instead" + (f" ({also} was refused too)" if also else "") if alt else (f"{also} {'were' if len(out) > 2 else 'was'} refused too" if also else "no other voice is left") \
             + f", so {'the Short waits and is tried again' if short else 'the video keeps the stand-by voice'}"
         tap = ([(f"Keep {alt}", f"VOICE {alt}")] if alt else []) + [(f"Use {v}", f"VOICE {v}") for v in SHORT_PICKS if v != alt and v not in out] if short and short != "figure" else []
@@ -645,7 +645,7 @@ def _cache_put(key, a, words):
 def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=False):
     """ONE request: (audio at 24 kHz, [(word, start, end)]). The door before it (the narration's purse when one is given: no Sheet read); bounded
     tries on a busy answer (ELEVEN_MAX_RETRIES); a voice the model refuses is no try: the next one is asked (stand_in: a long video's ONE stand-in, a
-    Short's next of the three, only once its own was refused for three days: _waits) and he gets the card (voice_card); a refused request is not billed, and a Cost_Log row (provider fal) is written for
+    Short's next of the three, only once its own was refused for 12 hours: _waits) and he gets the card (voice_card); a refused request is not billed, and a Cost_Log row (provider fal) is written for
     every request that was answered. The answer is kept under the voice that really spoke (a refused voice's key is never kept). only=True (a Short,
     item 874): its own voice - a listing that does not name it is not believed, and no failure but a refusal gives it to another voice."""
     from whatifs.media import FalUnsettled
@@ -672,7 +672,7 @@ def speak(text, voice, mid, seed, episode=None, notes=None, purse=None, only=Fal
             last = e; s = str(e)
             named = bool(re.search(r"voice", s, re.I))                     # a refusal in other words (400, 404, 422) of a Short's voice counts too: refused requests are free, and if the next one speaks the same words after the three days, the voice was the reason
             if named and re.search(r"\b(400|401|403|404|422)\b|fal failed", s) or only and re.search(r"\b(400|404|422)\b", s):
-                if only and not out and _waits(voice): raise ElevenFailed(f"ElevenLabs refused voice {voice}: the Short waits for it, {REFUSED_D} days at most ({scrub(e)[:120]})")
+                if only and not out and _waits(voice): raise ElevenFailed(f"ElevenLabs refused voice {voice}: the Short waits for it, {REFUSED_H} hours at most ({scrub(e)[:120]})")
                 out.append(voice); alt = stand_in(out, only)
                 if not alt: break
                 msg = f"ElevenLabs refused voice {voice}: {alt} speaks"; voice = alt; args["voice"] = _voice_id(voice); log(msg, "WARN", episode)

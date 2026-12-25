@@ -40,7 +40,7 @@ def _alarm(line, check, run, told, fn):
     found = run[-1][1][check]; films = line == "film"
     if any(OUTSIDE.search(r[1][check]) for r in run): why, do, waits = "what stopped them came from outside the code", "Nothing for you to do yet: it is tried again by itself", False
     elif not (job and fn): why, do, waits = "this job has no road to the repair", "Give this card to a coding assistant", False
-    elif BLD.had_repair(case := _said(line, check, run, fn)): why, do, waits = "it had its one repair and came back; a repair by itself does not start again", "Give this card to a coding assistant", False
+    elif BLD.had_repair(case := _said(line, check, run, fn)): why, do, waits = "it was repaired three times in 90 days and came back; a repair by itself does not start again", "You are needed: give this card to a coding assistant, who has to find why the repairs did not hold", False
     else: why, do, waits = BLD.repair_shut(films)
     filed = (not why or waits) and _case(case)
     whole = "finished " if films and check != "story_layers" else ""

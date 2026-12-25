@@ -44,7 +44,7 @@ MAKING = "MAKING"                       # REVIEW1 S2: a Short's row from BEFORE 
 MAKING_STALE_MIN = 90                   # special.yml's timeout-minutes: a MAKING row older than this was left by a job its time limit cut off - a crash
 
 VOICE_WAITING = "VOICE_WAITING"         # THIRD PR T9 (TV-b, ruling A): the Shorts' voice could not speak it - script kept, voiced again after its wait
-VOICE_WAIT_H = (1, 3, 6, 12, 24, 27)    # item 874 (no other voice speaks a Short): hours before the 2nd, 3rd ... try of its voice; the last one comes after the three days a refused voice is waited for (eleven.REFUSED_D); then it is set aside
+VOICE_WAIT_H = (1, 3, 8, 12, 24, 25)    # hours before the 2nd, 3rd ... try of its voice: 1, 4, 12, 24, 48 and 73 hours after the first. At the third a REFUSED voice is given up and the next one speaks (eleven.REFUSED_H); a seller nobody reaches is asked to the last one, then it is set aside
 _TRIAL = set()                          # THE TRIAL SHORT (his item 1021): the one Short of this job his pause lets be made (run(rehearse=True)); never read by anything that sends a film
 
 def _voice_tries(r):
@@ -779,7 +779,7 @@ def _budget_ok(est, now=None):
     left = max(0, min(G.episodes_left_this_month(now), G.max_long_videos() - G.long_videos_this_month()))
     room = G.production_room_inr() - est
     left = G.long_kept(now, left)                            # P1: while no long video may start, one long video's money is kept, not each slot's
-    return (room >= left * G.full_episode_inr(), f"Rs {room:.0f} left after this, Rs {left * G.full_episode_inr():.0f} kept for {left} long slot(s)")
+    return (room >= left * G.long_price(), f"Rs {room:.0f} left after this, Rs {left * G.long_price():.0f} kept for {left} long slot(s)")
 
 # ------------------------------------------------------------------ what came before, and what comes next
 def history(n=10, per=10, but=()):

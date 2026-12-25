@@ -308,7 +308,8 @@ def _org_lines():
     if S("PREMORTEM_ON", bool):                                                  # V4c step 12: at most two a month, one without one of its three events
         from whatifs.org import risk as RK
         out.append(_line("premortem", "the monthly pre-mortem: why the channel failed, given facts only", RK.readings_this_month(), S("PREMORTEM_EST_INR", float), "ai_writing", "", None, {"text:premortem": 1}))
-    if S("AUDITOR_ON", bool):                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
+    from whatifs.org import audit as AUD
+    if AUD.on():                                                   # V4c step 13: a void audit is paid, so the line counts every call the month may make
         out.append(_line("auditor", "the monthly independent audit: facts only, a model that is not the CEO's", S("AUDIT_TRIES_MONTH", int), S("AUDIT_EST_INR", float), "ai_writing", "", None, {"text:auditor": 1}))
     from whatifs.org import learning as LRN
     if S("OPTIMIZER_ON", bool) and not LRN._opt_waits(store()):                 # 23 Dec 2026 (help desk 4): nothing is set aside while it waits for its Shorts | B8 step 14b: OPT_CARDS_PER_RUN rounds x 4.3 weekly runs a month, each OPT_ROUND_EST_INR (one reflection, 12 short writes, 12 judge calls)
