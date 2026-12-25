@@ -7,7 +7,7 @@ from tests.test_p1_share import month, T, _iso, _price, _room_for, _december_goo
 
 
 def _claim(month, when="2027-01-02 06:00"):
-    month.at(when); aid = FIN.google_card(month.now); row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
+    month.setting("GOOGLE_CREDIT_CARD_FROM", "2027-01-01"); month.at(when); aid = FIN.google_card(month.now); row = next(r for r in core.store().rows("Owner_Actions") if r["id"] == aid)
     out = NT.answer(aid, FIN.GOOGLE_CHOICE, who="dash"); assert "Rs 4,680" in out and "once Google's bill shows it" in out, out
     core.store().update("Owner_Actions", "id", aid, {"answered_at": _iso(month.now)}); month.fresh(); return row
 

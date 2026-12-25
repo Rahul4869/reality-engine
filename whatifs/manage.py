@@ -1112,6 +1112,8 @@ def learn():
     except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
     try: localize_upgrade(st)                                    # 23 Dec 2026: Spanish, Portuguese and German first where the cell holds the old ranking, once
     except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
+    try: noultra_upgrade(st)                                     # 25 Dec 2026 (item 1414): no plan of Rs 6,500 and no claim card of Google's credit on his Sheet, once
+    except Exception as x: log(f"the dropped plan's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
@@ -1580,6 +1582,19 @@ def localize_upgrade(st):
     if done: set_setting("LOCALIZE_LANGS", DEFAULTS["LOCALIZE_LANGS"][0])
     set_setting("LOCALIZE_FLIPS_DONE", iso() + " " + (",".join(done) or "none"))
     if done: log("titles are translated into Spanish, Portuguese and German first")
+    return done
+
+def noultra_upgrade(st):
+    """25 Dec 2026 (he dropped Google AI Ultra, item 1414), ONE time (as localize_upgrade moves a cell): an entry in his live OWN_PLANS_INR becomes "2027-01=0", and his GOOGLE_CREDIT_CARD_FROM
+    moves to the default only where it still holds 2027-01-01. No money limit is touched. Stamped (NOULTRA_FLIPS_DONE); never runs twice."""
+    if str(S("NOULTRA_FLIPS_DONE") or "").strip(): return []
+    from whatifs.core import DEFAULTS
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}; done = []; was = have.get("OWN_PLANS_INR")
+    if was and was != "2027-01=0":
+        set_setting("OWN_PLANS_INR", "2027-01=0"); done.append("OWN_PLANS_INR")
+        log(f"Google AI Ultra is dropped: OWN_PLANS_INR was {was}", public="the plan Google AI Ultra is dropped: OWN_PLANS_INR is set")
+    if have.get("GOOGLE_CREDIT_CARD_FROM") == "2027-01-01": set_setting("GOOGLE_CREDIT_CARD_FROM", DEFAULTS["GOOGLE_CREDIT_CARD_FROM"][0]); done.append("GOOGLE_CREDIT_CARD_FROM")
+    set_setting("NOULTRA_FLIPS_DONE", iso() + " wrote " + (",".join(done) or "none"))
     return done
 
 MAKEUP_FROM_NEW = "2027-01"      # core.DEFAULTS["MAKEUP_FROM"]
@@ -2677,6 +2692,8 @@ def setup():
     except Exception as x: log(f"the standing topics' move skipped: {scrub(x)}", "WARN")
     try: localize_upgrade(st)                                    # 23 Dec 2026: Spanish, Portuguese and German first where the cell holds the old ranking, once
     except Exception as x: log(f"the languages' move skipped: {scrub(x)}", "WARN")
+    try: noultra_upgrade(st)                                     # 25 Dec 2026 (item 1414): no plan of Rs 6,500 and no claim card of Google's credit on his Sheet, once
+    except Exception as x: log(f"the dropped plan's move skipped: {scrub(x)}", "WARN")
     try: v12drawn_upgrade(st)                                    # v12 DRAWN (P19): the talking cast off until DRAWN-b
     except Exception as x: log(f"v12 DRAWN flips skipped: {scrub(x)}", "WARN")
     try: v12drawnb_upgrade(st)                                   # v12 DRAWN-b (F-2): the talking cast on again - only his own lock, at its own shape
