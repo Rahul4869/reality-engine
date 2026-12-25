@@ -642,6 +642,9 @@ def _plain_plan(now=None):
     m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
     stories = bool(OV.next_story(now)) and not lg.get("done")                # the older long videos rest while the stories are made
     out.append("This month: " + ("" if stories else f"{lg.get('done', 0)} of {lg.get('plan', 0)} long videos and ") + f"{sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
+    from whatifs import setfilm as SF
+    b = SF.bar(now); step = next((x["name"] for x in (b or {}).get("steps", []) if x["state"] in ("now", "held")), "")
+    if b and step: out.append(f"Long film '{b['title']}': {'held at' if any(x['state'] == 'held' for x in b['steps']) else 'now at'} {step}.")      # Job 61: the set's long film, one plain line
     rec = OV.recommendations(1); t = OV.today(now)
     idea = ((rec.get("next_cases") or [{}])[0]).get("premise") or ""
     slot = (t.get("next_slot") or {}).get("ist") or ""
@@ -1258,6 +1261,9 @@ def _videos():
                  for i, n in enumerate(_STEPS)] if at is not None else []
         nxt = {"episode": e.get("episode_id", ""), "title": str(e.get("title") or "next episode (not written yet)")[:90], "kind": "long", "slot": e.get("slot_et"), "steps": steps}
     from whatifs import owner_view as OV
+    if not nxt:      # THE LONG FILM OF A SET has its bar while it is made, judged and sent (Job 61)
+        from whatifs import setfilm as SF
+        b = SF.bar(now); nxt = {"episode": "", "title": b["title"][:90], "kind": "long", "slot": "", "steps": b["steps"]} if b else None
     if not nxt and OV.next_story(now): nxt = {"episode": "", "title": OV.next_story(now)[:90], "kind": "short", "slot": "", "steps": []}      # while every Short is a story: the next one, without an hour that nobody has promised
     recent = sorted(longs[:5] + shorts[:5], key=lambda x: str(x["at"]), reverse=True)[:5]
     for x in recent: x.update(verdict=_verdict(x["views"], [y["views"] for y in (longs if x["kind"] == "long" else shorts)], x["kind"]), life=_life(x["id"]),

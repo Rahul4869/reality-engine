@@ -741,6 +741,7 @@ def _kin(told, order):
 
 def _follow(order):
     """The words of a winner's order: the hit's next film - its people, power, place and promise, and a new event. The hit's own story stands in the Stories tab under its Short's id."""
+    if (order or {}).get("say"): return str(order["say"])      # a Short of a set: its place in the set (setplan)
     if (order or {}).get("wish"): return f"THIS TIME tell this idea; it comes from the owner of the channel, and what stands between the quotes is the idea itself: \"{_t(order['wish'], 400)}\". Keep what is his in it. Find the private moment in it, the one person it is about and an ending of its own; choose the well that fits it."
     r, st = _hit(order)
     if not r:      # the hit is an older film, no story of ours: what is known of it is its title
@@ -1117,10 +1118,12 @@ def _films(now=None):
     for r in rows(): mine.setdefault(str(r.get("id")), []).append(by.get(str(r.get("short_id"))))
     return [(st, [r for r in mine.get(st["id"], []) if r]) for st in first_list() + shelf(now)]
 
-def _used_up(had):
+def used_up(had):
     """Are the tries of a story used up: FIRST_TRIES noes of its own (its text, its pictures, a finished film), or MOST_TRIES films that ended for any reason? An outage, the money or a crash is no fault of the story."""
     from whatifs import shorts2 as SH
     off = [r for r in had if SH.away(r)][:SH.AWAY_TRIES]; tried = [r for r in had if SH.WAITS not in str(r.get("status")) and r not in off]; return sum(bool(SH.story_no(r) or SH._made(r)) for r in tried) >= FIRST_TRIES or len(tried) >= MOST_TRIES
+
+used_up = used_up      # the name update 2 knows it by
 
 def drawer(now=None):
     """A story whose tries are used up is not told and never vanishes without a word: one line to him, once, and its row (kind "drawer") says so for good. Never raises."""
@@ -1128,7 +1131,7 @@ def drawer(now=None):
     try:
         lies = {r["id"] for r in rows("drawer")}
         for st, had in _films(now):
-            if st["id"] in lies or not _used_up(had) or any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had): continue
+            if st["id"] in lies or not used_up(had) or any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had): continue
             store().append(TAB, [{"ts": iso(now or now_utc()), "kind": "drawer", "id": st["id"], "short_id": str(had[-1].get("id")), "note": f"{len(had)} tries, none good enough: it is not made again", "json": "{}"}])
             NT.send("slot_skipped", f"The story '{st['title']}' lies in the drawer: {len(had)} tries of it were not good enough, and nothing of them was posted. The next story is made. Nothing for you to do.", dedupe_key=f"drawer|{st['id']}")
     except Exception as e: log(f"the drawer was not looked through ({scrub(e)[:120]})", "WARN")
@@ -1141,11 +1144,11 @@ def _otherwise(st):
 
 def first(now=None):
     """The next story that lies ready, or None when all are told: the first list in its order, then the shelf (written ahead), each made once. One that is in the making is waited for by its own Short, one that
-    has used up its tries (_used_up) is passed over. A film that waits for its maker is no such try. A first picture nobody understood holds no film (storypics.frame_zero)."""
+    has used up its tries (used_up) is passed over. A film that waits for its maker is no such try. A first picture nobody understood holds no film (storypics.frame_zero)."""
     from whatifs import shorts2 as SH
     behind = None; laid = shelf(now); told = past() if laid else []
     for st, had in _films(now):
-        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or _used_up(had): continue
+        if any(SH._made(r) and not SH._row_no(r) for r in had) or any(not SH._made(r) and not SH._held(r) and not SH._failed(r) for r in had) or used_up(had): continue
         if st["id"] in {x["id"] for x in laid}:
             st = _carried(st)
             if _late(st, told): continue
@@ -1282,7 +1285,7 @@ def own_story(slate):
 def _begun(order):
     """The story of this winner's order that a provider's weather stopped and that lies ready since: it goes on, nobody writes it again."""
     from whatifs import shorts2 as SH
-    return next((st for st, had in _films() if had and not _used_up(had) and SH.away(had[-1]) and str(had[-1].get("follow_of") or "") == str(order.get("after") or "-")), None)
+    return next((st for st, had in _films() if had and not used_up(had) and SH.away(had[-1]) and str(had[-1].get("follow_of") or "") == str(order.get("after") or "-")), None)
 
 PICKED = [""]                   # 25 Dec 2026: the id of the one story a trial films (cli --own "450 <id>"): one of the shelf that was read on paper first, or one of the first list once more
 def listed(): return PICKED[0] if PICKED[0] in {x["id"] for x in first_list()} else ""      # the named story when it is the desk's own: a trial of it may be a second film (governor.trial_row, shorts2.run)
@@ -1293,14 +1296,17 @@ def _picked(id_):
     return st
 
 def story(ep, order=None, now=None, own=False):
-    """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
+    """THE ROAD'S FIRST STEP: the next story as a script - a winner's order first, then a topic he sent, then a set's Short that is due, then the first list, then the shelf (written ahead), then his open ideas, then one the writer finds. Its row is kept. Raises Held.
     A story of the first list or the shelf that stands alone waits while the last films were left (storycold): the writer opens another way. One of a set never waits: its long film is made of them all. own = the trial of a film the pipeline invents itself: the writer alone, whatever lies ready, or the one story that was named (PICKED)."""
     from whatifs import storycold as COLD, storydirect as DIR
-    his = None if order or own else wish(now); pick = PICKED[0] if own else ""; st = _picked(pick) if pick else None if order or his or own else untold(now); notes = []; drawer(now)
-    if st is not None and not pick and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
+    his = None if order or own else wish(now); pick = PICKED[0] if own else ""; got = None; notes = []; drawer(now)
+    if not (order or his or own) and S("SET_ON", bool): from whatifs import setplan as SPL; got = SPL.next_story(ep, now)      # a set's Short that is due goes before the first list
+    st = _picked(pick) if pick else got[0] if got else None if order or his or own else untold(now)
+    if st is not None and not pick and not got and not st.get("set") and COLD.plan()["left"] and not stuck(): st = None
     if order and (begun := _begun(order)): st = begun
     paper = None
-    if st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]
+    if got: paper = st; st = DIR.again(st); notes = got[1]      # a set's Short lay ready: no writing paid, an earlier direction is not paid twice
+    elif st is not None: paper = st; st = _otherwise(DIR.again(st)); notes = [f"{c}: {say}" for c, say in faults(st)]
     else:
         his = None if order or own else his or open_idea(); key = str((order or {}).get("after") or (his or {}).get("id") or "own"); n, draft = _unjudged(key)
         try: st, notes = write(ep, order or his, now, draft, patient=n < JUDGE_WAITS)

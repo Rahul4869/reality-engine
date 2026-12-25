@@ -33,7 +33,7 @@ def test_judge_not_ready_and_production_short_the_precondition_is_allowed_and_th
 @pytest.mark.parametrize("day,kept", [("2026-12-26", True), ("2026-12-27", False), ("2026-12-31", False), ("2027-02-23", True), ("2027-02-24", False)])
 def test_in_a_months_last_five_days_the_long_videos_money_no_longer_stops_an_extra(monkeypatch, setting, day, kept):
     """P1's rule at the money door: while no long video may start, one long video's money is kept up to the sixth day before a month's end; then it is there for the rest."""
-    _short(setting); _judge(monkeypatch, True); assert core.DEFAULTS["LONG_RELEASE_DAYS"][0] == "5" and PD.JUDGED_KINDS == ("short",)
+    _short(setting); _judge(monkeypatch, True); assert core.DEFAULTS["LONG_RELEASE_DAYS"][0] == "5" and PD.JUDGED_KINDS == ("short", PD.SETFILM)      # Job 61: the story road's long films have their judge; "long" stays out
     with _on(day): assert G.long_kept() == int(kept) and G.extras_allowed(50, kind="extra")[0] is not kept, day
 
 

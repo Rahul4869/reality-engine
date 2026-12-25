@@ -76,7 +76,7 @@ def test_a_story_no_provider_ever_answers_for_lets_the_others_go_first_and_ends_
     st = ST.first_list()[0]
     for i in range(12):
         core.store().append("Specials", [{"id": f"SHX{i}", "kind": "short", "ts": core.iso(NOW + H(i)), "status": OFF, "slate": ST.MARK + st["id"], "made": ""}]); core.store().append(ST.TAB, [{"kind": "story", "id": st["id"], "short_id": f"SHX{i}", "json": "{}"}])
-        had = next(h for x, h in ST._films() if x["id"] == st["id"]); assert (ST.first()["id"] == st["id"]) == (i < 4) and ST._used_up(had) == (i >= 7), i
+        had = next(h for x, h in ST._films() if x["id"] == st["id"]); assert (ST.first()["id"] == st["id"]) == (i < 4) and ST.used_up(had) == (i >= 7), i
 
 def test_a_story_that_was_just_written_is_not_written_again(quick, monkeypatch):
     new = copy.deepcopy(ST.first_list()[3]); new.pop("id"); new.pop("set", None); new["title"] = "What If Nobody Could Lie To You At Night?"; wrote = []

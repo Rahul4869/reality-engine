@@ -491,7 +491,10 @@ def long_kept(now=None, left=None):
     if not shut and str(S("LONG_SHUT_MONTH") or "").strip() != now.strftime("%Y-%m"): return left
     import calendar
     days_left = calendar.monthrange(now.year, now.month)[1] - now.day + 1
-    keep = 0 if STY.on() or days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
+    if STY.on():      # Job 61: the old long videos rest; what the month keeps is the money of the sets' long films that it still carries (setplan.month_room), while the sets are on
+        from whatifs import setplan as SPL
+        return SPL.month_room(now) if S("SET_ON", bool) else 0
+    keep = 0 if days_left <= S("LONG_RELEASE_DAYS", int) else max(0, S("LONG_KEPT_SHUT", int) - (0 if shut else long_videos_this_month(now)))
     return min(left, keep)
 
 def long_shut_note(now=None):
