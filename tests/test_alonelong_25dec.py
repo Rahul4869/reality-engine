@@ -265,3 +265,16 @@ def test_a_piece_that_is_kept_is_not_priced_again(one, voices):
     for b in fs["beats"]:
         if [l["say"] for l in b["lines"]] == voices[0]: n = sum(len(EL.say(u)) + 1 for u, _s in SV._units(dict(fs, beats=[b])))
     assert n and SF.extra(p)["letters"] - SF.extra(p, have)["letters"] == n
+
+REAL_DOOR = G.extras_allowed      # `made` puts a door in its place that is always open
+def _purse(inr): core.store().append("Cost_Log", [{"ts": core.iso(), "item": "gemini_pro", "provider": "google", "inr": inr, "role": "drift", "basis": "logged"}]); core._base["v"] = None
+
+def test_the_purse_for_research_never_holds_a_film(one, setting, monkeypatch):
+    """25 Dec 2026, December's own rows: research had used Rs 1082 of its Rs 1170, and a film of Rs 946 was refused in a month with Rs 12058 left. A film is no research; the guard and the Shorts' money still hold it."""
+    monkeypatch.setattr(G, "extras_allowed", REAL_DOOR); setting("GROWTH_ALLOWANCE_INR", "1170"); setting("BUDGET_CEILING_INR", "15203"); setting("BUDGET_FLOOR_INR", "15203"); setting("SHORTS_GUARD_ON", "FALSE"); setting("LONG_ALONE", "the-photo 976"); _purse(1082)
+    assert "growth allowance" in G.extras_allowed(945.6, kind="extra")[1] and G.extras_allowed(945.6, kind="film") == (True, "ok"); r = SF.run(NOW); assert r["ok"], r
+
+def test_past_the_purse_a_film_still_leaves_the_shorts_their_money_and_stops_at_the_guard(setting):
+    setting("GROWTH_ALLOWANCE_INR", "1170"); setting("BUDGET_CEILING_INR", "15203"); setting("BUDGET_FLOOR_INR", "15203"); cap = G.cap_inr(); near = cap * core.S("BUDGET_GUARD_PCT", float) / 100.0
+    ok, why = G.extras_allowed(near - 10, kind="film"); assert not ok and "protect production" in why      # the Shorts still to come keep theirs
+    _purse(near); ok, why = G.extras_allowed(200, kind="film"); assert not ok and "guard" in why
