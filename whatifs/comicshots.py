@@ -213,18 +213,23 @@ class Stage:
         return self.memo(("piece", person, pose, face, mo, round(scale, 2), bool(flip), light), make)
 
     def figure(self, r, k, j, p, tq, tauq, dur, walking=False):
-        """(BGRA, feet, breath) of one person of row k at the figure's own time tq: its pose, its face (a blink now and then), its mouth on the voice."""
-        cf = _fig(); live = cf.alive(tq, 7 * k + j); face = "blink" if live.get("blink") and p.get("face") != "blink" else p["face"]
-        mo = mouth(p["person"], self.clock, tq, self._lines); pose = p["pose"]
+        """(BGRA, feet, breath) of one person of row k at the figure's own time tq: its pose (the row's move for the first person), its face (a blink now and then), its mouth on the voice."""
+        cf = _fig(); live = cf.alive(tq, 7 * k + j); mv = r.get("move") if j == 0 else ""; face, pose = p["face"], p["pose"]
+        if mv: pose = pose_of(mv, tauq, dur, pose); face = FACE_OF.get(mv, face) if face == "calm" else face
         if walking and pose in ("stand", "walk1", "walk2"): pose = ("walk1", "walk2")[int(tq * 4) % 2]
-        spr, feet = self.piece(p["person"], pose, face, mo, float(p["scale"]), bool(p.get("flip")), r["light"])
-        return spr, feet, float(live.get("breath") or 1.0)
+        if live.get("blink") and face != "blink": face = "blink"
+        flip = bool(p.get("flip")) ^ (mv == "turn" and tauq > 0.45 * dur)
+        spr, feet = self.piece(p["person"], pose, face, mouth(p["person"], self.clock, tq, self._lines), float(p["scale"]), flip, r["light"])
+        return spr, feet, 1.0 if mv == "freeze" else float(live.get("breath") or 1.0)
 
     def person(self, dst, C, r, k, j, p, tq, tau, dur, walking=False):
-        """One person of row k, laid through the camera."""
-        spr, (ax, ay), br = self.figure(r, k, j, p, tq, tau, dur, walking)
-        x, y = float(p["at"][0]) * W, float(p["at"][1]) * H
-        _lay(dst, spr, _then(C, _aff(sy=br, sx=2.0 - br, at=(ax, ay), to=(x, y))))
+        """One person of row k, laid through the camera: moved by comicfig.move (the first person, by the row's move), breathing, its line trembling FIG_FPS times a second."""
+        spr, (ax, ay), br = self.figure(r, k, j, p, tq, tau, dur, walking); hp = float(p["scale"]) * PIECE_PX; mv = r.get("move") if j == 0 else ""
+        m = _fig().move(mv, tau, dur) if mv else {}; rng = np.random.default_rng(1009 * k + 31 * j + int(round(tq * FIG_FPS)))
+        dx, dy = float(m.get("dx") or 0.0) * hp + rng.uniform(-1.5, 1.5), float(m.get("dy") or 0.0) * hp + rng.uniform(-1.5, 1.5)
+        if mv == "shiver": dx += 0.012 * hp * math.sin(2 * math.pi * 11 * tq)
+        sq = float(m.get("squash") or 1.0); x, y = float(p["at"][0]) * W + dx, float(p["at"][1]) * H + dy
+        _lay(dst, spr, _then(C, _aff(ang=float(m.get("angle") or 0.0) + rng.uniform(-0.35, 0.35), sy=br * sq, sx=(2.0 - br) / math.sqrt(max(0.2, sq)), shear=math.tan(math.radians(float(m.get("lean") or 0.0))), at=(ax, ay), to=(x, y))))
 
     # ---- the words
     def text(self, s, px, ink=(20, 20, 20), paper=(250, 250, 245)):
@@ -272,10 +277,13 @@ class Stage:
         spr = self.thing_sprite(str(th.get("what") or ""), r["light"])
         if label: spr = self.labelled(spr, label)
         x, y = at or (float(th["at"][0]) * W, float(th["at"][1]) * H); st = self.motion(th.get("motion") or "still", tau, dur)
+        if st.get("flip"): spr = self.memo(("flipped", id(spr)), lambda: np.ascontiguousarray(spr[:, ::-1]))
         h, w = spr.shape[:2]; z = size * st["z"]
-        _lay(dst, spr if st["a"] >= 0.999 else _faded(spr, st["a"]), _then(C, _aff(z=z, ang=st["ang"], sx=st["sx"], sy=st["sy"], at=(w / 2, h / 2), to=(x + st["dx"] * W, y + st["dy"] * H))))
+        if st["a"] > 0.01: _lay(dst, spr if st["a"] >= 0.999 else _faded(spr, st["a"]), _then(C, _aff(z=z, ang=st["ang"], sx=st["sx"], sy=st["sy"], at=(w / 2, h / 2), to=(x + st["dx"] * W, y + st["dy"] * H))))
+        for dx, dy, q, ang, a in st.get("bits") or []:
+            if a > 0.01: _lay(dst, _faded(spr, a), _then(C, _aff(z=size * q, ang=ang, at=(w / 2, h / 2), to=(x + dx * W, y + dy * H))))
 
-    def motion(self, kind, tau, dur): return {"dx": 0.0, "dy": 0.0, "z": 1.0, "ang": 0.0, "sx": 1.0, "sy": 1.0, "a": 1.0}
+    def motion(self, kind, tau, dur): return thing_motion(kind, tau, dur)
 
     def labelled(self, spr, s, cy=0.5):
         def make():
@@ -398,7 +406,29 @@ class Stage:
     def map_base(self, k, light): return self.memo(("map", k, light), lambda: _map(7 * k + 1, light))
 
     # ---- a frame
-    def camera(self, r, tau, dur): return _aff()
+    def camera(self, r, tau, dur):
+        """The camera of a shot at its second tau, 2x3 over the whole frame: snap in, whip, follow, pull out, jolt, slow drift; each also drifts a little the whole shot long."""
+        z, ox, oy, ang = 1.0 + 0.025 * tau / max(0.5, dur), 0.0, 0.0, 0.0; cam = r.get("camera") or "drift"
+        if cam == "snap": z = 1.0 + 0.2 * _back(min(1.0, tau / 0.25), 2.4) + 0.02 * tau / max(0.5, dur)
+        elif cam == "whip": u = _eo(min(1.0, tau / 0.24), 4); ox = 0.65 * W * (1 - u); ang = 2.5 * (1 - u); z += 0.06
+        elif cam == "follow": d = self.lead(r, tau, dur); ox = -0.8 * d; z += 0.12
+        elif cam == "pull": z = 1.0 + 0.4 * (1 - _eo(min(1.0, tau / 0.4), 3)) + 0.02 * tau / max(0.5, dur)
+        elif cam == "jolt": q = _ring(tau, 6.0, 6.0) + 0.6 * _ring(tau - 0.45 * dur, 6.0, 7.0); ox, oy, ang = 40 * q, 24 * q, 1.6 * q; z += 0.05
+        elif cam == "drift": z = 1.0 + 0.07 * tau / max(0.5, dur); ox = -0.03 * W * tau / max(0.5, dur)
+        return _aff(z=z, ang=ang, at=(W / 2, H / 2), to=(W / 2 + ox, H / 2 + oy))
+
+    def lead(self, r, tau, dur):
+        """How far the first person has walked by now, in pixels (what the follow camera keeps up with)."""
+        who = r.get("who") or []
+        if not who: return 0.0
+        m = _fig().move(r.get("move") or "freeze", tau, dur); return float(m.get("dx") or 0.0) * float(who[0]["scale"]) * PIECE_PX
+
+    def border(self, dst, nq):
+        """The panel's ink line round the picture, drawn anew FIG_FPS times a second, a little off each time: it trembles and never stops."""
+        import cv2
+        rng = np.random.default_rng(nq); j = lambda: rng.uniform(-3.0, 3.0); m = 22
+        pts = np.int32([[m + j(), m + j()], [W / 2 + j(), m + j()], [W - m + j(), m + j()], [W - m + j(), H / 2 + j()], [W - m + j(), H - m + j()], [W / 2 + j(), H - m + j()], [m + j(), H - m + j()], [m + j(), H / 2 + j()]])
+        cv2.polylines(dst, [pts], True, (25, 25, 25), 7, cv2.LINE_AA)
 
     def frame(self, n):
         """Frame n of the film, BGR uint8 (H, W, 3)."""
@@ -408,8 +438,61 @@ class Stage:
         dst = np.empty((H, W, 3), np.uint8); C = self.camera(r, tau, dur)
         getattr(self, "k_" + r["kind"])(dst, C, r, k, tq, tauq, tau, dur)
         if r["kind"] not in ("word", "sign", "count"): self.words(dst, r, tau)
+        self.border(dst, nq)
         return dst
 
+
+# ------------------------------------------------------------------ movement
+POSES = {"walk": ("walk1", "walk2"), "run": ("run", "walk2"), "point": "point", "hug": "hug", "fall": "fall", "hide": "crouch", "grab": ("reach", 0.4, "grab"), "lift": ("crouch", 0.35, "lift"),
+         "throw": ("reach", 0.5, "throw"), "jump": ("crouch", 0.15, "jump", 0.85, "stand")}      # a move's poses when comicfig has no pose_at: a cycle, or poses that follow each other at shares of the shot
+FACE_OF = {"laugh": "laugh", "freeze": "surprised", "shiver": "scared", "hide": "scared", "fall": "surprised"}      # a calm face takes the move's own
+
+def pose_of(mv, t, dur, pose="stand"):
+    """The pose of a figure doing move mv at its second t of dur: comicfig.pose_at where it has one, else POSES."""
+    cf = _fig()
+    if hasattr(cf, "pose_at"): return cf.pose_at(mv, t, dur) or pose
+    q = POSES.get(mv)
+    if q is None: return pose
+    if isinstance(q, str): return q
+    if len(q) == 2: return q[int(t * (8 if mv == "run" else 4)) % 2]
+    u, out = t / max(1e-6, dur), q[0]
+    for k in range(1, len(q), 2):
+        if u >= q[k]: out = q[k + 1]
+    return out
+
+def thing_motion(kind, t, dur):
+    """Where a thing is at its second t (storystage.MOVES read as the law): {"dx", "dy" (shares of the frame), "z", "ang", "sx", "sy", "a", "flip", "bits"}. Quick: it arrives with a jump and settles; even "still" breathes."""
+    o = {"dx": 0.0, "dy": 0.0, "z": 1.0 + 0.012 * math.sin(2 * math.pi * 0.9 * t), "ang": 1.2 * math.sin(2 * math.pi * 0.7 * t), "sx": 1.0, "sy": 1.0, "a": 1.0}
+    sq = lambda k, amt=0.18: o.update(sx=1 + amt * _ring(k, 4.5, 6.0), sy=1 - amt * _ring(k, 4.5, 6.0))
+    if kind == "comes": T = 0.5; u = min(1.0, t / T); o["dx"] = -0.75 * (1 - _back(u, 2.4)); o["dy"] = -0.14 * math.sin(math.pi * u) if u < 1 else 0.0; sq(t - T)
+    elif kind == "goes": T = 0.55; u = min(1.0, t / T); o["dx"] = 0.04 * math.sin(math.pi * min(1.0, u / 0.3)) if u < 0.3 else 0.95 * ((u - 0.3) / 0.7) ** 3; o["a"] = 0.0 if t > T else 1.0
+    elif kind == "flies": T = min(0.9, 0.6 * dur); u = min(1.0, t / T); o.update(dx=0.55 * u, dy=-0.4 * 4 * u * (1 - u) - 0.3 * u * u, ang=360 * u, a=0.0 if t >= T else 1.0)
+    elif kind == "drops": T = 0.34; u = min(1.0, t / T); o["dy"] = -0.75 * (1 - u * u) - 0.03 * abs(_ring(t - T, 3.0, 6.0)) * (t > T); o["sy"] = 1.25 if u < 1 else 1.0; o["sx"] = 0.85 if u < 1 else 1.0; sq(t - T, 0.3) if t > T else None
+    elif kind == "leans": o["ang"] = 18 * _back(min(1.0, t / 0.6), 2.0) + 1.5 * math.sin(2 * math.pi * 0.6 * t)
+    elif kind == "nods": c = (t % 1.4) / 0.7; o["ang"] = (10 if c < 1 else 6) * math.sin(math.pi * (c % 1)) if c < 2 else 0.0; o["dy"] = 0.01 * math.sin(math.pi * (c % 1))
+    elif kind == "hops": c = t % 0.44; o["dy"] = -0.09 * math.sin(math.pi * c / 0.44); sq(c - 0.44 if c > 0.4 else c, 0.2)
+    elif kind == "shakes": o["dx"] = (0.02 * math.exp(-1.2 * t) + 0.004) * math.sin(2 * math.pi * 17 * t); o["ang"] = 5 * math.exp(-1.2 * t) * math.sin(2 * math.pi * 13 * t) + 1.0 * math.sin(2 * math.pi * 9 * t)
+    elif kind == "becomes": h = 0.5 * min(dur, 1.0); sq(t - h, 0.35) if t > h else None; o["flip"] = t > h; o["z"] *= 1 + 0.2 * math.exp(-30 * (t - h) ** 2)
+    elif kind == "blows": T = min(1.2, 0.8 * dur); u = min(1.0, t / T); step = min(3, int(u * 3)) + _eo((u * 3) % 1) if u < 1 else 3; o["z"] = 1 + 0.25 * step; o["a"] = 0.0 if t > T else 1.0
+    elif kind == "bursts": T = 0.07
+    if kind in ("bursts", "blows") and t > (0.07 if kind == "bursts" else min(1.2, 0.8 * dur)):
+        u = min(1.0, (t - (0.07 if kind == "bursts" else min(1.2, 0.8 * dur))) / 0.6); o["a"] = 0.0
+        o["bits"] = [(0.35 * _eo(u) * math.cos(a), 0.35 * _eo(u) * math.sin(a) + 0.2 * u * u, 0.2, 400 * u, 1 - u) for a in np.linspace(0, 2 * math.pi, 12, endpoint=False)]
+    elif kind == "bursts": o["z"] = 1.15
+    elif kind == "drains": T = min(1.9, dur); u = min(1.0, t / T); o.update(z=max(0.0, 1 - u * u), ang=720 * u, a=0.0 if u >= 1 else 1.0)
+    elif kind == "covers": o["z"] = 1 + 9 * _eo(min(1.0, t / 0.5), 3)
+    return o
+
+def stands(frames, fps=30, change=0.002, grey=8):
+    """The longest stretch, in seconds, over which no frame differs visibly from the stretch's first one (more than `change` of the pixels by more than `grey` levels, at a width of 480)."""
+    import cv2
+    ref, run, most, n = None, 0, 0, 0
+    for f in frames:
+        g = cv2.resize(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), (480, 270), interpolation=cv2.INTER_AREA).astype(np.int16)
+        if ref is None or float((np.abs(g - ref) > grey).mean()) > change: ref, run = g, 1
+        else: run += 1
+        most = max(most, run); n += 1
+    return (most - 1) / fps if n else 0.0
 
 def picture(rows, places, clock, lib, n, fps=30, notes=None):
     """Frame n of the film of these rows, alone (a still, a test): BGR uint8 1920 x 1080."""

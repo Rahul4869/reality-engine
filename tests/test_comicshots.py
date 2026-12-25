@@ -188,7 +188,7 @@ def test_a_place_without_a_picture_is_flat_and_noted(fig, tmp_path):
     c = clock(); rs = good(3); notes = []
     im = CS.picture(rs, {}, c, str(tmp_path), 3, notes=notes)
     assert any("no picture" in x and "place a" in x for x in notes)
-    assert im[5:60, 5:200].reshape(-1, 3).std(0).max() < 4                    # a corner of plain colour
+    assert im[40:100, 40:240].reshape(-1, 3).std(0).max() < 4      # a corner of plain colour, inside the panel ink line
 
 def test_night_and_dusk_tint_the_place(fig, tmp_path):
     c = clock(); pl = places(tmp_path); ims = {}
@@ -234,3 +234,74 @@ def test_map_moves_its_mark(fig, tmp_path):
     c = clock(); rs = _kind_rows("map", False, False); f = round(CS._start(rs[1], c) * 30)
     a, b = (CS.picture(rs, places(tmp_path), c, str(tmp_path), f + d) for d in (2, 40))
     assert diff(a, b) > 0.3
+
+
+# ------------------------------------------------------------------ part 4: movement
+def _frames(rs, c, pl, lib, a, b, step=1):
+    st = CS.Stage(rs, pl, c, lib, 30); return [st.frame(n) for n in range(a, b, step)]
+
+def _still_rows(kind, light="day"):
+    rs = _kind_rows(kind, False, False)
+    for r in rs: r["light"] = light
+    return rs
+
+@pytest.mark.parametrize("kind", K)
+def test_nothing_stands_still_for_over_one_and_a_half_seconds(fig, tmp_path, kind):
+    c = clock(); rs = _still_rows(kind)                    # the worst case: a flat place, nobody, no thing, freeze, a slow drift
+    fr = _frames(rs, c, {}, str(tmp_path), 0, 150)
+    assert CS.stands(fr, 30) <= 1.5, kind
+
+def test_a_made_film_never_stands_still(fig, tmp_path):
+    c = clock(lines=6); rs = good(6)
+    for r in rs: r["camera"] = "drift"; r["thing"] = {"what": "kettle", "at": [0.6, 0.7], "motion": "still"}; r["move"] = "freeze"
+    out = CS.film(rs, places(tmp_path), c, str(tmp_path / "f.mp4"), str(tmp_path), procs=1) if hasattr(CS, "film") else None
+    fr = CS.read(out) if out else _frames(rs, c, places(tmp_path), str(tmp_path), 0, round(CS.end(c) * 30))
+    assert CS.stands(fr, 30) <= 1.5
+
+def test_stands_finds_a_still_stretch():
+    a = np.zeros((1080, 1920, 3), np.uint8); b = a.copy(); b[:300, :600] = 200
+    assert CS.stands([a] * 60 + [b] * 10, 30) == pytest.approx(2.0, abs=0.05) and CS.stands([a, b] * 30, 30) <= 0.05
+
+def _mid(rs, c, pl, lib, *dt):
+    f = round(CS._start(rs[1], c) * 30); st = CS.Stage(rs, pl, c, lib, 30); return [st.frame(f + d) for d in dt]
+
+@pytest.mark.parametrize("mv", MV)
+def test_each_figure_move_moves(fig, tmp_path, mv):
+    c = clock(); pl = places(tmp_path); rs = _kind_rows("pair", True, False)
+    for r in rs: r["move"] = mv; r["camera"] = "drift" if mv != "walk" else "snap"
+    a, b = _mid(rs, c, pl, str(tmp_path), 2, 26)
+    base = _mid([dict(r, move="freeze") for r in rs], c, pl, str(tmp_path), 26)[0]
+    assert diff(a, b) > 0.15, mv
+    if mv != "freeze": assert diff(b, base) > 0.05, mv
+
+def test_moves_take_their_poses(fig):
+    for mv in MV: assert isinstance(CS.pose_of(mv, 0.3, 2.0, "stand"), str)
+    assert CS.pose_of("walk", 0.0, 2.0, "stand") != CS.pose_of("walk", 0.3, 2.0, "stand")
+    assert CS.pose_of("jump", 0.05, 2.0, "stand") == "crouch" and CS.pose_of("jump", 0.8, 2.0, "stand") == "jump"
+    fig.pose_at = lambda kind, t, dur: "hug"; assert CS.pose_of("walk", 0.3, 2.0, "stand") == "hug"      # comicfig's own pose_at wins where it has one
+
+@pytest.mark.parametrize("mo", MO)
+def test_each_thing_motion_moves(fig, tmp_path, mo):
+    c = clock(); pl = places(tmp_path); rs = _kind_rows("pair", False, True)
+    for r in rs: r["thing"]["motion"] = mo
+    a, b = _mid(rs, c, pl, str(tmp_path), 3, 11)
+    s = _mid([dict(r, thing=dict(r["thing"], motion="still")) for r in rs], c, pl, str(tmp_path), 11)[0]
+    assert diff(a, b) > 0.05, mo
+    if mo != "still": assert diff(b, s) > 0.05, mo
+
+def test_a_thing_arrives_with_a_jump_and_settles():
+    st = [CS.thing_motion("comes", t / 30, 2.0) for t in range(60)]
+    assert abs(st[0]["dx"]) > 0.5 and abs(st[-1]["dx"]) < 0.01 and min(s["dy"] for s in st) < -0.03
+    assert any(s["dx"] > 0.005 for s in st)                # it goes a little past its place and comes back
+    d = [CS.thing_motion("drops", t / 30, 2.0) for t in range(60)]; assert d[0]["dy"] < -0.5 and abs(d[-1]["dy"]) < 0.01
+
+@pytest.mark.parametrize("cam", CAM)
+def test_each_camera_word_moves_the_camera(fig, tmp_path, cam):
+    st = CS.Stage(good(3), {}, clock(), str(tmp_path), 30); r = dict(good(3)[1], camera=cam)
+    ms = [st.camera(r, t / 30, 2.4) for t in range(0, 40)]
+    assert max(float(np.abs(m - ms[0]).max()) for m in ms) > 1.0, cam
+    if cam != "drift":
+        d = [st.camera(dict(r, camera="drift"), t / 30, 2.4) for t in range(0, 40)]
+        assert max(float(np.abs(m - n).max()) for m, n in zip(ms, d)) > 5.0, cam
+    if cam in ("snap", "whip", "pull", "jolt"):            # quick: most of it happens in the first half second
+        far = lambda m: float(np.abs(m - ms[-1]).max()); assert far(ms[15]) < 0.5 * far(ms[0]) + 3, cam
