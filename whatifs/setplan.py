@@ -226,7 +226,7 @@ def faults(p, before=()):
     if t and not 1 <= t["shot"] <= len(xs): add("thumb", f"its thumbnail is shot {t['shot']}, and the film has {len(xs)} shots")
     if len(drawn(fs)) > S("SET_PICTURES_MOST", int): add("pictures", f"{len(drawn(fs))} pictures are drawn; at most {S('SET_PICTURES_MOST', int)}: let a shot take an earlier one's picture (same)")
     if len(film) > S("SET_CLIPS_MOST", int): add("clips", f"{len(film)} clips; at most {S('SET_CLIPS_MOST', int)}: keep them for the opening, the heroes and the turns")
-    cost = SF.price(len(drawn(fs)), len(film), sec, SJ.shown_s(SJ.pieces(rec["chapters"], sec)), writing=bool(p["film"].get("tries")))["inr"]
+    cost = SF.price(len(drawn(fs)), len(film), sec, SJ.shown_s(SJ.pieces(rec["chapters"], sec)), writing=bool(p["film"].get("tries")), **SF.extra(p))["inr"]
     if cost > S("SET_COST_MAX_INR", float): add("money", f"its {len(drawn(fs))} pictures and {len(film)} clips make it cost Rs {cost:.0f}; Rs {S('SET_COST_MAX_INR', float):.0f} is the most: at most {SF.room(len(film), sec)} pictures. First put moments of the Shorts side by side (beside)")
     for u in ST.unsafe(fs): add("unsafe", f"the long film: {u}")
     if bad := old_show(*shown_texts(p)): add("oldshow", f"the long film says {', '.join(repr(w) for w in bad)}: no word of the old court show, in no title, chapter, line or thumbnail")

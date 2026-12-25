@@ -3,15 +3,15 @@
 # is kept in his Drive at once (rows of kind "setmade" on tab Stories), so the next job on an empty disk goes on from there. Every picture is drawn wide, also one whose moment a Short shows: a Short's picture is upright and
 # never goes into this film, and a Short is never cut out of a wide one (that needs a picture of 3414 x 1920, and no maker of the road draws one). Nothing is bought before the whole rest of the film fits the money.
 from __future__ import annotations
-import datetime as dt, json, math, os, re, subprocess, zipfile
+import datetime as dt, hashlib, json, math, os, re, subprocess, zipfile
 
 from whatifs.core import S, WORK, iso, log, now_utc, parse_iso, quiet, scrub, set_setting, store
-from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS
+from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun as STR, storyshort as ST, storysound as SS, storytake as TAKE
 
 KIND, MADE = SJ.KIND, "setmade"
 W, H, FPS = 1920, 1080, 30
 BATCH = 36                      # so many pictures are made and kept in one go
-PICTURES_MIN, CLIPS_MIN, FILM_MIN = 40, 35, 30      # minutes the job must still have for the next pictures, for the clips, for the film with its look: an ESTIMATE from the Shorts' figures, no film was made yet
+PICTURES_MIN, CLIPS_MIN, FILM_MIN = 40, 35, 45      # minutes the job must still have for the next pictures, for the clips, for the film with its look: an ESTIMATE from the Shorts' figures, no film was made yet
 VOICE_S = 50.0                  # so much of the film is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 LOST_MOST = 3                   # so many pictures may stay without a faultless one: the picture before it is shown instead, from another side; never the first, a hero or a clip
 JOBS_MOST = 12                  # the jobs one long film gets
@@ -23,9 +23,9 @@ class Held(RuntimeError): pass
 
 
 # ------------------------------------------------------------------ the money
-def price(pics, clips, sec, shown, writing=True, spoken=False, ep=""):
+def price(pics, clips, sec, shown, writing=True, spoken=False, ep="", sheets=0, asks=0):
     """What such a film costs him in rupees: {"inr", "lines", "machine_usd", "credit_inr"}. A share of its pictures and clips is made on the free machine, as far as one film's stop (cell SET_FILM_USD) and this month's free
-    dollars reach; the rest is bought. credit_inr = what the free share would cost: it is no money of his and is said beside the sum. Wide clips are not measured on the machine (cloud_motion.GEN)."""
+    dollars reach; the rest is bought. sheets = the people drawn for it, asks = the looks that find what its near shots go near to (extra). credit_inr = what the free share would cost: it is no money of his and is said beside the sum. Wide clips are not measured on the machine (cloud_motion.GEN)."""
     from whatifs import costguard as CG, freemotion as FM, looks as LK, models as MDL, samplekinds as SK
     u = S("USD_INR", float); p, c = math.ceil(pics * (1 + STR.AGAIN)), math.ceil(clips * (1 + STR.AGAIN)); w, h = Wide.EDIT; e = FM.CP.MODELS["edit"]
     usd = (FM.CP.pictures_s("edit", [{"w": w, "h": h, "tries": 1, "refs": [1]}] * p) + (math.ceil(pics / BATCH) - 1) * FM.CP.pictures_s("edit", [])) * e["usd_s"] if p else 0.0
@@ -34,7 +34,7 @@ def price(pics, clips, sec, shown, writing=True, spoken=False, ep=""):
         try: had = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if ep and str(r.get("ep")) == ep); free = max(0.0, min(1.0, (S("SET_FILM_USD", float) - had) / usd, (FM.free_usd() - FM.used_usd()) / usd))
         except Exception as x: log(f"set film: the free machines' month was not read ({scrub(x)[:100]}): every picture and clip is counted as bought", "WARN")
     m = MDL.prices("sonnet"); words = 2 * math.ceil(sec / SPL.SCRIPT_S)
-    L = {"pictures": (1 - free) * p * LK.plan_usd() * u, "clips": (1 - free) * c * SK.KINDS["clip_heygen_768_5s"]["bound"] * u, "looks at them": (p + c) * STR.look_inr(), "voices": 0.0 if spoken else CG._voice_line(STR.FORM, sec)["inr"], "judge": SJ.looks_inr(shown),
+    L = {"pictures": ((1 - free) * p + sheets) * LK.plan_usd() * u, "clips": (1 - free) * c * SK.KINDS["clip_heygen_768_5s"]["bound"] * u, "looks at them": (p + c + sheets + asks) * STR.look_inr(), "voices": 0.0 if spoken else CG._voice_line(STR.FORM, sec)["inr"], "judge": SJ.looks_inr(shown),
          "script": words * (SPL.SCRIPT_TOK[0] * float(m["in"]) + SPL.SCRIPT_TOK[1] * float(m["out"])) / 1e6 * u if writing else 0.0}
     return {"inr": round(sum(L.values()), 1), "lines": {k: round(v, 1) for k, v in L.items()}, "machine_usd": round(usd * free, 2), "credit_inr": round(usd * free * u, 1)}
 
@@ -46,12 +46,18 @@ def room(clips, sec):
 
 def _spent(ep): return sum(float(r.get("inr") or 0) for r in store().rows("Cost_Log") if r.get("episode_id") == ep and r.get("basis") != "summary")
 
-def _pays(p, ep, pics, clips, sec, spoken=True):
+def extra(p, have=()):
+    """{"sheets", "asks"} still to be paid for this film beside its pictures and clips: the sheets of people who are not of the kept cast (a set's are drawn for its Shorts), and one look for each picture that shots go near to, one for each such shot on a clip."""
+    fs = p["film"]["script"]; xs = ST.shots(fs); near = [k for k, x in enumerate(xs, 1) if x.get("near")]; kept = {c["id"]: c["words"] for c in ST.cast()}; on = {i for x in xs for i in x["figures"]}
+    return {"sheets": sum(1 for f in fs.get("figures") or [] if f["id"] in on and kept.get(f["id"]) != f["words"]) if p.get("alone") and "people" not in have else 0,
+            "asks": (len({ST.base(fs, k) for k in near if xs[k - 1].get("take") == "picture"}) if "places" not in have else 0) + sum(1 for k in near if xs[k - 1].get("take") != "picture")}
+
+def _pays(p, ep, pics, clips, sec, spoken=True, have=()):
     """THE MONEY STOP, asked before the voices, the people, every batch of pictures, before the clips and before the film: what was spent on it and all that is still to come stay under SET_COST_MAX_INR, and the month's own door
     has room for the rest. Raises Waits; told once."""
     from whatifs import governor as G, notify as NT
     from whatifs.core import flush_costs
-    flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep)["inr"]; most = min(S("SET_COST_MAX_INR", float), float(p["film"].get("most") or "inf"))
+    flush_costs(); had, rest = _spent(ep), price(pics, clips, sec, _shown(p, sec), writing=False, spoken=spoken, ep=ep, **extra(p, have))["inr"]; most = min(S("SET_COST_MAX_INR", float), float(p["film"].get("most") or "inf"))
     ok, why = (False, f"Rs {had:.0f} are spent on it and Rs {rest:.0f} are to come; Rs {most:.0f} is the most") if had + rest > most else G.extras_allowed(rest, kind="spinoff")
     if ok: return
     try: NT.send("slot_skipped", f"The long film {'' if p.get('alone') else 'of the set '}'{p['title']}' waits for money: Rs {rest:.0f} are needed for the rest of it. Nothing of it is lost, and the Shorts go on.", episode=ep, dedupe_key=f"set_money|{p['id']}")
@@ -173,6 +179,47 @@ def _norm(src, out, n, slow=1.0, back=False, swell=""):
     vf = ",".join(t for t in ("reverse" if back else "", f"setpts={slow:.4f}*(PTS-STARTPTS)", f"scale={W}:{H}:force_original_aspect_ratio=increase:flags=lanczos,crop={W}:{H},setsar=1,fps={FPS},tpad=stop_mode=clone:stop_duration=6,trim=end_frame={n}", swell) if t)
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-vf", vf, *CODE, out], check=True, timeout=600); return out
 
+def _pic(wd, k):
+    """Picture k as the film is cut from it: enlarged when it is."""
+    big = os.path.join(wd, f"p{k:03d}_big.png"); return big if os.path.exists(big) else os.path.join(wd, f"p{k:03d}.png")
+
+def _bases(p): fs = p["film"]["script"]; return sorted({ST.base(fs, k) for k in range(1, len(ST.shots(fs)) + 1)})
+
+def enlarged(p, wd, ep):
+    """Every picture of the film as fine as its near shots need it (storylarge). One that could not be enlarged is cut as it was drawn."""
+    from whatifs import storylarge as LARGE
+    if not LARGE.on(): return
+    for k in _bases(p):
+        f, big = os.path.join(wd, f"p{k:03d}.png"), os.path.join(wd, f"p{k:03d}_big.png")
+        if os.path.exists(big) or not os.path.exists(f): continue
+        try: LARGE.larger(f, big)
+        except Exception as e: log(f"set film {ep}: picture {k} is cut as it was drawn, not enlarged ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
+
+def _sum(f):
+    with open(f, "rb") as h: return hashlib.sha256(h.read()).hexdigest()[:16]
+
+def places(p, wd, ep):
+    """Where in each picture that lies is what its shots go near to: one look a picture, kept (places.json). What was not found is seen from the middle."""
+    fs = p["film"]["script"]; xs = ST.shots(fs); at = os.path.join(wd, "places.json"); d, want, new = {}, {}, False
+    if os.path.exists(at):
+        with open(at, encoding="utf-8") as f: d = json.load(f)
+    for k, x in enumerate(xs, 1):
+        if x.get("near") and x.get("take") == "picture": want.setdefault(ST.base(fs, k), []).append(x["near"])
+    for k, names in want.items():
+        f = os.path.join(wd, f"p{k:03d}.png"); names = list(dict.fromkeys(names)); have = d.get(str(k)) or {}
+        if not os.path.exists(f) or (have.get("sum") == _sum(f) and set(names) <= set(have["asked"])): continue
+        try: d[str(k)] = {"sum": _sum(f), "asked": names, "at": TAKE.views(f, names, ep)}; new = True
+        except Exception as e: log(f"set film {ep}: where to go near in picture {k} was not found ({type(e).__name__}: {scrub(e)[:100]}): its middle is shown", "WARN", ep)
+    if new or not os.path.exists(at):
+        with open(at, "w", encoding="utf-8", newline="\n") as f: json.dump(d, f)
+    if new: _store(p, "places", wd, ["places.json"])
+
+def _seen(wd, k, x):
+    """The shot with the place it goes near to, when the film's pictures were looked at for it (places)."""
+    at = os.path.join(wd, "places.json")
+    if not x.get("near") or x.get("take") != "picture" or not os.path.exists(at): return x
+    with open(at, encoding="utf-8") as f: return dict(x, seen=((json.load(f).get(str(k)) or {}).get("at") or {}).get(x["near"]) or dict(TAKE.NEAR_NONE))
+
 def _cut(p, k, clock, pulses, wd, ends=None, ep=""):
     """Shot k as a piece of the film, to its very frame, as a Short's shot is made (storypics.make), wide: its clip (forwards, backwards, or cut by its deed: storycut), a shot that stands on an earlier picture or clip
     ("take": again, on, held, picture; "near", "flip", "light": storytake), one laid together by code ("layers": storylayer), one effect (storyfx), or its moved picture; where we are inside a body the picture swells with the heart."""
@@ -183,10 +230,10 @@ def _cut(p, k, clock, pulses, wd, ends=None, ep=""):
     with LAY.size(W, H):
         if x.get("take") and not x["back"]:
             m = ST.owner(fs, x["same"]) if x["take"] != "picture" else 0; clip = at(m) if m else None
-            src = TK.taken(x, clip, os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), tmp, secs, end=ends.get(x["same"], 0.0), k=k, ep=ep)
+            src = TK.taken(_seen(wd, ST.base(fs, k), x), clip, _pic(wd, ST.base(fs, k)), tmp, secs, end=ends.get(x["same"], 0.0), k=k, ep=ep)
             ends[k] = ends.get(x["same"], 0.0) if x["take"] == "held" else (TK.begins(x["take"], secs, TK.length(clip), ends.get(x["same"], 0.0)) if m else 0.0) + secs
-        elif ST.laid(fs, k): lay = ST.laid(fs, k); src = LAY.film(lay, LAY.file(lay["ground"]) if lay.get("ground") else os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), secs + 0.1, x["seconds"] * (secs + 0.1) / secs, tmp)
-        elif not (x["clip"] or x["back"] or x["beside"]): src = moved(os.path.join(wd, f"p{ST.base(fs, k):03d}.png"), tmp, secs, x["view"], k)
+        elif ST.laid(fs, k): lay = ST.laid(fs, k); src = LAY.film(lay, LAY.file(lay["ground"]) if lay.get("ground") else _pic(wd, ST.base(fs, k)), secs + 0.1, x["seconds"] * (secs + 0.1) / secs, tmp)
+        elif not (x["clip"] or x["back"] or x["beside"]): src = moved(_pic(wd, ST.base(fs, k)), tmp, secs, x["view"], k)
         elif x["clip"] and (cut := CUT.of(fs, k, src)): src = CUT.film(cut, src, secs + 0.1, x["seconds"] * (secs + 0.1) / secs, tmp)      # a cut file of the desk's for this very clip (data/story/cuts/<the set>.json)
         else: slow = max(1.0, secs / max(0.1, STR._long(src))); back = bool(x["back"] or x.get("reverse"))
         ends.setdefault(k, secs)
@@ -210,12 +257,12 @@ def film(p, v, ep, wd, under=0.0):
     except Exception as e: soft = []; log(f"set film {ep}: its softer mix was not laid in ({scrub(e)[:120]})", "WARN", ep)
     SS.tracks(t, snd, wd, g if soft else None)
     xs = ST.shots(fs); GRADE.film([at(f"c{k:03d}.mp4") for k in SPL.clips(fs) if os.path.exists(at(f"c{k:03d}.mp4"))], [at(f"p{k:03d}.png") for k in sorted({ST.base(fs, k) for k in range(1, len(xs) + 1)}) if os.path.exists(at(f"p{k:03d}.png"))], wd)
-    ends, pieces = {}, []
+    enlarged(p, wd, ep); ends, pieces = {}, []
     for k in range(1, len(clock) + 1): pieces.append(_cut(p, k, clock, t["score"]["pulses"], wd, ends, ep))
     with open(at("list.txt"), "w", encoding="utf-8", newline="\n") as f: f.write("".join(f"file '{os.path.abspath(x)}'\n".replace("\\", "/") for x in pieces))
     out = at(f"{ep}.mp4"); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", at("list.txt"), "-i", snd, "-map", "0:v", "-map", "1:a", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{total:.3f}", "-movflags", "+faststart", out], check=True, timeout=900)
     RN.srt({"units": v["units"]}, at("words.srt")); k, words = thumb(p)
-    try: cover = ART.compose_thumbnail(at(f"p{ST.base(fs, k):03d}.png"), wd, words)[0]
+    try: cover = ART.compose_thumbnail(_pic(wd, ST.base(fs, k)), wd, words)[0]
     except Exception as x: cover = ""; log(f"the thumbnail of {ep} was not drawn ({scrub(x)[:100]})", "WARN", ep)
     return {"path": out, "cover": cover, "srt": at("words.srt"), "stems": AB.stem_paths(snd), "score": t["score"], "softer": soft, "left_out": t["left_out"]}
 
@@ -239,7 +286,7 @@ def make(p, ep, wd):
     from PIL import Image
     os.makedirs(wd, exist_ok=True); fs = p["film"]["script"]; xs = ST.shots(fs); have = _back(p, wd); pics, clips = SPL.drawn(fs), SPL.clips(fs); at = lambda n: os.path.join(wd, n); sec = SPL.planned(fs)[-1]["end"]; tally = {"looked": 0, "again": 0}
     if "voice" not in have:
-        _pays(p, ep, len(pics), len(clips), sec, spoken=False); v = speak(p, ep, wd)
+        _pays(p, ep, len(pics), len(clips), sec, spoken=False, have=have); v = speak(p, ep, wd)
         with open(at("voice.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
         _store(p, "voice", wd, ["voice.wav", "voice.json"])
     with open(at("voice.json"), encoding="utf-8") as f: v = json.load(f)
@@ -258,10 +305,10 @@ def make(p, ep, wd):
         if by:
             if "people" in have: sh = {n[6:-4]: at(n) for n in os.listdir(wd) if re.fullmatch(r"sheet_[A-Z0-9_]+\.png", n)}
             else:
-                _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec); sh = {}
+                _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec, have=have); sh = {}
                 for i, f in people(p, ep, wd, by).items():
                     with Image.open(f) as im: im.convert("RGB").save(at(f"sheet_{i}.png")); sh[i] = at(f"sheet_{i}.png")
-                _store(p, "people", wd, [f"sheet_{i}.png" for i in sh])
+                _store(p, "people", wd, [f"sheet_{i}.png" for i in sh]); have["people"] = {}
             for k, x in enumerate(xs, 1):
                 key = "-".join(x["figures"])
                 if key and key not in page: page[key] = PICS.joined(x["figures"], sh, at(f"cast_{key}.jpg"))
@@ -269,7 +316,7 @@ def make(p, ep, wd):
             counted(p, ep, by, todo, film_, sec)      # its people are there: from here every picture and clip is counted against the film's own price
         see = lambda k, f: PICS.look(f, fs, k, refs.get(k), ep, width=1360)
         while todo:
-            some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec); whole -= len(some); tries = max(1, min(3, S("STORY_TRIES", int)))
+            some = todo[:BATCH]; _clock(PICTURES_MIN); _pays(p, ep, whole, len(film_), sec, have=have); whole -= len(some); tries = max(1, min(3, S("STORY_TRIES", int)))
             got, left = {}, list(some)
             while left:      # one that is "like" an earlier picture comes after it and is drawn from it too, as a Short's is (storypics._drawn)
                 now_ = [k for k in left if ST.like(fs, k) not in left]; left = [k for k in left if k not in now_]; page_ = {**refs, **{k: PICS._many(refs.get(k)) + [at(f"p{m:03d}.png")] for k in now_ if (m := ST.like(fs, k)) and os.path.exists(at(f"p{m:03d}.png"))}}
@@ -280,7 +327,7 @@ def make(p, ep, wd):
         if first: raise Waits(LOOKS + (f"; no faultless one was made for shot {', shot '.join(map(str, bad))}: the next start asks again" if bad else ""))
         for k in sorted(lost): _other_side(fs, k, lost)
         if film_:
-            _clock(CLIPS_MIN); _pays(p, ep, 0, len(film_), sec); c = v["clock"]
+            _clock(CLIPS_MIN); _pays(p, ep, 0, len(film_), sec, have=have); c = v["clock"]
             shoot = lambda m, want: m.clips([(k, w, min(PICS.CLIP_MOST_S, c[k - 1]["end"] - c[k - 1]["start"] + 0.2)) for k, w in want], {k: at(f"p{ST.base(fs, k):03d}.png") for k, _w in want})
             got = PICS._rounds("clip", film_, by, shoot, lambda m, k: PICS.clip_words(fs, k), see, ep, tally, must=False)
             for k in got: os.replace(got[k][0], at(f"c{k:03d}.mp4"))
@@ -289,7 +336,7 @@ def make(p, ep, wd):
     except PICS.Held as x: raise Held(str(x))
     finally:
         for m in by: m.close()
-    _clock(FILM_MIN); _pays(p, ep, 0, 0, sec); log(f"set film {ep}: {len(pics)} pictures and {len(clips)} clips are there; {tally['looked']} looks and {tally['again']} made again in this job", "INFO", ep)
+    _clock(FILM_MIN); _pays(p, ep, 0, 0, sec, have=have); places(p, wd, ep); log(f"set film {ep}: {len(pics)} pictures and {len(clips)} clips are there; {tally['looked']} looks and {tally['again']} made again in this job", "INFO", ep)
     made = film(p, v, ep, wd); made["heard"] = heard(p, made, v, ep, wd); return made, v
 
 def counted(p, ep, by, todo, clips, sec):
@@ -324,7 +371,7 @@ def _film(p, now):
     try:
         if f["jobs"] > JOBS_MOST: raise Held(f"{JOBS_MOST} jobs did not finish it")
         fs = script; sec = SPL.planned(fs)[-1]["end"]
-        if not G.film_holds(ep, price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, _shown(p, sec), writing=False, ep=ep)["inr"]): raise Waits("money: another job holds the last of this month's money")
+        if not G.film_holds(ep, price(len(SPL.drawn(fs)), len(SPL.clips(fs)), sec, _shown(p, sec), writing=False, ep=ep, **extra(p))["inr"]): raise Waits("money: another job holds the last of this month's money")
         made, v = make(p, ep, os.path.join(WORK, ep))
     except Waits as x:
         log(f"set film {ep}: {scrub(x)[:200]}", "INFO", ep); q = SPL.alone() if p.get("alone") else SPL.current()
