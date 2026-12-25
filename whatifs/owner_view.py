@@ -195,8 +195,9 @@ def strategy():
     t = today(); rec = recommendations(2); mode = "standard"
     try: mode = G.budget_mode()
     except Exception: pass
-    plan = [f"Next Short: {t['next_story']}. One film a day at most, spread evenly over the month."] if t.get("next_story") else []
-    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({_per_week() if _tidy() else 'three'} Shorts a week, each a topic of its own).")      # DASH1 C: the cadence in force, never typed
+    lf = G.long_first(); plan = [f"Next Short: {t['next_story']}. One {'Short' if lf else 'film'} a day at most, spread evenly over the month."] if t.get("next_story") else []
+    if lf: plan.insert(0, f"This month: long films first, {G.max_long_videos()} at most, then {G.shorts_plan()} Shorts at most.")
+    if t.get("next_slot"): plan.append(f"Next slot {t['next_slot']['ist']}: a long video about the Short viewers picked ({'long films first' if lf else (_per_week() if _tidy() else 'three') + ' Shorts a week, each a topic of its own'}).")      # DASH1 C: the cadence in force, never typed
     if rec.get("next_cases"): plan.append(("Next long video's strongest idea: " if _tidy() else "Strongest idea on the bench: ") + rec["next_cases"][0]["premise"])
     if _tidy() and rec.get("shorts") and not rec.get("stories"): plan.append("Next Short's topic: " + str(rec["shorts"][0].get("topic") or ""))      # DASH1 D: what will really be made next
     rules = _rows("Data_Rules")[-2:]

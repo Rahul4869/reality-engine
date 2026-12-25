@@ -364,10 +364,11 @@ def _modes():
         return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": "One long case a week (Saturdays), Shorts kept, smaller research and chat caps."},
                 {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": "Two long cases a week (Tue + Sat), the full Shorts Lab, faces, research and chat."},
                 {"id": "growth", "name": "Growth", "cost": None, "text": "Standard plus a share of last month's revenue. Switches on by itself when revenue arrives."}]
-    sh = S("SHORTS_PER_MONTH", int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
-    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {S('RUNWAY_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, smaller research and chat." + stay},
-            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {S('STANDARD_MAX_LONG_PER_MONTH', int)} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
-            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {S('GROWTH_MAX_LONG_PER_MONTH', int)} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
+    from whatifs import governor as G
+    sh = G.shorts_plan(); most = lambda cell: G.max_long_videos() if G.long_first() else S(cell, int); stay = " A tap switches to this mode from now on, until you tap another; with no tap the mode you are in stays."
+    return [{"id": "lean", "name": "Runway", "cost": round(S("RUNWAY_CAP_INR", float)), "text": f"At most {most('RUNWAY_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, smaller research and chat." + stay},
+            {"id": "standard", "name": "Standard", "cost": round(S("BUDGET_CEILING_INR", float)), "text": f"At most {most('STANDARD_MAX_LONG_PER_MONTH')} long videos and {sh} Shorts a month, the full Shorts Lab, faces, research and chat." + stay},
+            {"id": "growth", "name": "Growth", "cost": None, "text": f"Standard plus a share of last month's revenue: up to {most('GROWTH_MAX_LONG_PER_MONTH')} long videos a month. It switches on by itself when revenue arrives, unless you tapped Runway or Standard. A tap here lets it switch by itself again."}]
 
 HEALTH_NOTE = {"ok": "",
                "none": "No run has been read yet, so there is nothing to judge. This is not a green light.",
@@ -641,8 +642,8 @@ def _plain_plan(now=None):
     from whatifs import allin as AI, governor as G, owner_view as OV, push as PU
     now = now or now_utc(); out = []
     m = (_videos().get("month") or {}); lg, sh = m.get("long") or {}, m.get("shorts") or {}
-    stories = bool(OV.next_story(now)) and not lg.get("done")                # the older long videos rest while the stories are made
-    out.append("This month: " + ("" if stories else f"{lg.get('done', 0)} of {lg.get('plan', 0)} long videos and ") + f"{sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
+    lf = G.long_first(); stories = not lf and bool(OV.next_story(now)) and not lg.get("done")                # the older long videos rest while the stories are made
+    out.append("This month: " + ("" if stories else f"{lg.get('done', 0)} of {lg.get('plan', 0)} long {'films' if lf else 'videos'} and ") + f"{sh.get('done', 0)} of {sh.get('plan', 0)} Shorts made.")
     from whatifs import setfilm as SF
     b = SF.bar(now); step = next((x["name"] for x in (b or {}).get("steps", []) if x["state"] in ("now", "held")), "")
     if b and step: out.append(f"Long film '{b['title']}': {'held at' if any(x['state'] == 'held' for x in b['steps']) else 'now at'} {step}.")      # Job 61: the set's long film, one plain line
@@ -654,7 +655,7 @@ def _plain_plan(now=None):
     out.append(f"Money this month: Rs {G.own_spend_inr():,.0f} used of Rs {G.cap_inr():,.0f} for AI and services. {AI.month_tile(now)}")
     if PU.on(now):
         w = PU.terms(now, max(1, S("SHORTS_PER_WEEK", int)), max(1, S("SHORTS_PER_MONTH", int)))[0]
-        out.append(f"The push runs {PU.till()}: {w} Shorts a week, a winner followed daily.")
+        out.append(f"The push runs {PU.till()}: {'' if lf else f'{w} Shorts a week, '}a winner followed daily.")
     y = _yardstick(now)                                                          # DASH1 Y: his 15-day yardstick, one line while it stands
     if y: out.append(y)
     return [l.replace("*", "") for l in out][:6]
@@ -1272,6 +1273,7 @@ def _videos():
     sp = G.split(now)
     from whatifs.manage import MADE_STATUSES                                       # FACE2 F11: "done" on his page = films really made this month (the money door's own count is untouched)
     made = sum(1 for e in store().rows("Episodes") if str(e.get("slot_et") or "").startswith(now.strftime("%Y-%m")) and str(e.get("status") or "").upper() in MADE_STATUSES)
+    if G.long_first(): made = G.long_videos_this_month(now)                        # long films first: the long story films made, not the older long videos
     making = max(0, G.long_videos_this_month(now) - made)                         # REVIEW1 A7: the money door's count less the made ones - one month, one count, told in two parts
     return {"month": {"long": {"done": made, "making": making, "plan": G.max_long_videos()}, "shorts": {"done": sp["made"], "plan": sp["plan"]},
                       "src": "Episodes, Specials; plan: the long videos of this spending mode and SHORTS_PER_MONTH; in the making: the money door's count of the month less the made ones"},

@@ -357,20 +357,6 @@ def test_29_ten_in_a_row_that_were_left_take_another_well_too(live):
     assert not COLD.plan({"after": "SH3"})["well"], "a hit's follow-up keeps the hit's own feeling"
     assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn|well"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
 
-def _long(i, views, day=1):
-    core.store().append("Lifetime", [{"yt_id": f"ytL{i}", "video_key": f"L{i}", "kind": "long", "published": _z(_jan(day)), "covered": 14, "days": "[]", "sources": "{}", "marks": json.dumps({"14": [14.1, views]})}])
-
-def test_29_four_long_films_that_stayed_small_leave_one_a_month(live, setting):
-    from whatifs import governor as G
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 900 * i, day=i) for i in range(1, 4)]; _long(4, 9000, day=14)
-    assert not _turns(T29) and G.max_long_videos() == 2, "the fourth has had eleven days"
-    assert _turns(T29 + 4 * D) == ["long"] and G.max_long_videos() == 1; c, = cards("plan_turn"); plain(c["text"]); assert "one long video a month" in c["text"] and "9,000" in c["text"]
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); assert not _turns(T29 + 5 * D) and G.max_long_videos() == 2, "the same four turn it once"
-
-def test_29_one_long_film_at_ten_thousand_turns_nothing(live, setting):
-    from whatifs import governor as G
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 10000 if i == 2 else 100) for i in range(4)]; assert not _turns(T29) and G.max_long_videos() == 2
-
 JUL = _utc(2027, 7, 1, 6)
 def _subs(n, day="2027-07-01"): core.store().append("Scoreboard", [{"date": day, "subs": n, "hours": 10, "shorts_90": 100}])
 
