@@ -398,7 +398,7 @@ def again(st, past):
     """'' or the earlier story this one tells once more: the same title words, the same power in the same well, or the same sentences. The next film of a hit keeps the hit's power and promise on purpose (_kin): the same sentences alone hold it."""
     mine = st.get("core") or {}; alike = lambda q: all(mine.get(k) and _share(mine[k], (q.get("core") or {}).get(k) or "") >= 0.5 for k in ("want", "choice", "ending"))
     for i, q in enumerate(past or []):
-        if not q.get("kin") and i >= len(past) - LAST_CORES and alike(q): return str(q.get("title") or "an earlier story")
+        if (q.get("kin") or i >= len(past) - LAST_CORES) and alike(q): return str(q.get("title") or "an earlier story")
         if not q.get("kin") and (_share(st["title"], q.get("title")) >= 0.6 or (q.get("well") == st["well"] and _share(st["power"], q.get("power")) >= 0.5)) or (q.get("text") and FMT.likeness(text(st), q["text"]) >= S("SHORT_SIMILAR_MAX", float)): return str(q.get("title") or "an earlier story")
     return ""
 
@@ -753,8 +753,8 @@ def _follow(order):
         return f"THIS TIME: our film '{_t(order['title'], 120)}' is being watched by very many people. Find the private wish or dread it touches and write a NEW story from it: people, places and an ending of its own, never the same film again." if (order or {}).get("after") and _t(order.get("title")) else ""
     since = [q for q in _kin(past(), order) if q.get("kin") and q.get("short") != r.get("short_id")]
     return "\n".join([f"THIS TIME: our film '{st['title']}' is being watched by very many people. Write its NEXT film, for exactly those people.",
-        "KEEP, so that they know it at once: its people, with the same id, who, voice and words; its power and its rule; the place it plays in; the promise of its title; the private moment it comes from; the way it opens, moves and ends.",
-        "BRING a new event: another day, another thing he wants there, a trouble that only this power can make, another ending. Whoever never saw the first film understands this one alone. The title makes the same promise with the new event in it.",
+        "KEEP, so that they know it at once: its people, with the same id, who, voice and words; its power and its rule; the place it plays in; the promise of its title; the private moment it comes from; the way it opens and moves.",
+        "BRING a new event: another day, another thing he wants there, a trouble that only this power can make, another ending. THE TWIST IS NEW: in this film the power does what it did in none of the films before it, and what he wants, what he chooses and how it ends (core) are all other ones. Whoever never saw the first film understands this one alone. The title makes the same promise with the new event in it.",
         "ITS PEOPLE:\n" + "\n".join(f"- {f['id']}, who '{f['who']}', voice {f.get('voice') or 'empty'}{', animal true' if f.get('animal') else ''}: {f['words']}" for f in st["figures"]),
         f"ITS POWER: {st['power']} ITS RULE: {st['rule']} WELL: {st['well']}. ITS PRIVATE MOMENT: {st['moment']}",
         "WHAT HAPPENED IN IT, beat by beat; none of it happens again:\n" + _plain(st)] + (["AND IN THE FILMS AFTER IT, never again either:\n" + "\n".join(f"- {q['title']}: {_t(q['text'], 700)}" for q in since)] if since else []))

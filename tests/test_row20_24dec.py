@@ -9,7 +9,7 @@ def hit(v=26000, sid="SH1", **k):
 
 def nxt(**k):
     """The next film of raw(): the same people and power, other words."""
-    x = copy.deepcopy(raw()); n = 0
+    x = copy.deepcopy(raw()); n = 0; x["core"].update(want="one quiet birthday without a phone", choice="he hides every charger himself", ending="the whole street sings under one candle")
     for b in x["beats"]:
         for l in b["lines"]: n += 1; l["say"] = " ".join(f"{w}{chr(97 + n % 26)}" for w in l["say"].split())
     return x | k
@@ -35,7 +35,7 @@ def test_the_same_power_does_not_hold_the_next_film_of_a_hit_but_the_same_words_
 
 def test_the_third_film_may_keep_the_power_of_the_first_two(asked):
     st = hit(); order = {"after": "SH1", "title": st["title"]}; asked.say["story_writer"] = [nxt()]; two, _n = ST.write("SH2", order); ST.keep(two, "SH2")
-    three = nxt()
+    three = nxt(); three["core"].update(want="a seat beside her on the night train", choice="he gives the window away", ending="both wake up at the sea")
     for b in three["beats"]:
         for l in b["lines"]: l["say"] = " ".join("q" + w for w in l["say"].split())
     asked.say["story_writer"] = [three]; assert ST.write("SH3", order)[0]["power"] == st["power"]
