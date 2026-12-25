@@ -68,7 +68,7 @@ TABS = {
                   "reel3_yt", "reel4_yt", "ig3", "ig4", "fb3", "fb4", "pkg_check", "teacup_json", "kids_check", "render_min", "atmos_json", "shots_json", "drop_posted",
                   "uploaded_at", "public_at", "hd_gate", "voice"],     # v12 B-OWNER (PART 9, step 10): when the long video went up, the time YouTube publishes it now (the HD gate is its one writer; empty = the slot), the gate's line     # v9: teacup placements (t, x, y, scale)     # v8.5 (new columns go at the END so older Sheets keep their order)
  "Cost_Log":     ["ts", "episode_id", "item", "provider", "units", "inr",
-                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job"],      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
+                  "model", "in_tok", "cache_read_tok", "cache_write_tok", "out_tok", "basis", "measured_inr", "est_inr", "role", "ms", "cid", "job", "usd"],      # Job 67 part 7 (25 Dec 2026): + usd (the row's own dollars: a new day's rate changes no balance; old rows stay empty there)      # the open rows, row 10c (23 Dec 2026): + job (the workflow and the command that paid; old rows stay empty) | v11: + ms (call latency); JOB 19 (6): + cid (the row's own id: a write whose answer was lost is never written twice)      # v8.11 (appended): measured token detail per AI call
                                                                                                        # (basis = measured); one 'summary' row per video: measured vs estimated AI ₹ (inr = 0)
  "Run_Log":      ["ts", "job", "episode_id", "level", "message"],
  "Revenue_Log":  ["month", "source", "inr_received", "note"],
@@ -2373,13 +2373,15 @@ _base = {"v": None}
 def _spend_base():
     if _base["v"] is not None and _base["v"].get("m", "") != now_utc().strftime("%Y-%m"): refresh_spend()      # JOB 14: the month turned inside this job - its rows are flushed and the new month is read again (never last month's spend as this month's; REVIEW1 B9)
     if _base["v"] is None:
-        life, month, m = {}, {}, now_utc().strftime("%Y-%m")
+        life, month, m, usd, at = {}, {}, now_utc().strftime("%Y-%m"), {}, booked_rate()
         for r in store().rows("Cost_Log"):
             try: v = float(r.get("inr") or 0)
             except Exception: continue
-            p = r.get("provider", ""); life[p] = life.get(p, 0) + v
+            p = r.get("provider", ""); life[p] = life.get(p, 0) + v; usd[p] = usd.get(p, 0) + row_usd(r, at)
             if str(r.get("ts", "")).startswith(m): month[p] = month.get(p, 0) + v
-        _base["v"] = {"life": life, "month": month, "m": m}
+        s_usd = {}
+        for r in list(_cost_buf): s_usd[r.get("provider", "")] = s_usd.get(r.get("provider", ""), 0) + row_usd(r, at)      # Job 67 part 7: the unwritten rows' dollars, as refresh_spend counts their rupees
+        _base["v"] = {"life": life, "month": month, "m": m, "usd": usd, "s_usd": s_usd}
     return _base["v"]
 _last_cost_flush = [time.time()]
 def lost(e):
@@ -2408,8 +2410,9 @@ def cost(item, provider, units, usd, episode=None, **detail):
     _spend_base()
     with _clock:
         _cost_buf.append(dict({k: v for k, v in detail.items() if k in TABS["Cost_Log"]}, ts=iso(), episode_id=episode or JOB["episode"], item=item, provider=provider, units=units, inr=inr,
-                              job=paid_by(), cid=uuid.uuid4().hex[:16]))      # JOB 19 (6): the row's own id
+                              job=paid_by(), cid=uuid.uuid4().hex[:16], usd=round(float(usd), 6)))      # JOB 19 (6): the row's own id; Job 67 part 7: its own dollars
         _session[provider] = _session.get(provider, 0) + inr
+        if _base["v"] is not None: su = _base["v"].setdefault("s_usd", {}); su[provider] = su.get(provider, 0) + float(usd)
         due = sum(float(r["inr"]) for r in _cost_buf) >= 1.0 or len(_cost_buf) >= 6 or time.time() - _last_cost_flush[0] > 45      # 24 Dec 2026: never more than a rupee unwritten when a job is killed
     for _fn in COST_TAPS:
         try: _fn(inr, provider, item)
@@ -2448,7 +2451,24 @@ def month_spend(provider=None) -> float:
     if provider: return b.get(provider, 0) + _session.get(provider, 0)
     return sum(b.values()) + sum(_session.values())
 def lifetime_spend_usd(provider) -> float:
-    return (_spend_base()["life"].get(provider, 0) + _session.get(provider, 0)) / S("USD_INR", float)
+    """Job 67 part 7 (25 Dec 2026): the DOLLARS the seller was paid for ever, each row at its own (row_usd) - was the rupees over today's rate, so a new rate moved every balance."""
+    b = _spend_base(); return b["usd"].get(provider, 0) + b.get("s_usd", {}).get(provider, 0)
+BOOKED_USD_INR = 117.0      # Job 67 part 7: what a dollar was booked at while the day's rate was read and a row kept no dollars of its own (dollar.DAY_COST, core.DEFAULTS["USD_INR"])
+def booked_rate():
+    """-> rate(ts): the rupees a dollar of a Cost_Log row WITHOUT its own dollars was booked at. BOOKED_USD_INR when DOLLAR_READ shows that the day's rate was looked at on the row's day or
+    after it (the cell moves by itself since: dollar.daily writes it at a read and at a miss alike), else the typed USD_INR, the one figure such a row was ever booked with."""
+    p = (str(S("DOLLAR_READ") or "").split("|") + [""] * 4)[:4]; day = p[0].strip()[:10] if p[3].strip() in ("read", "missed") else ""
+    typed = S("USD_INR", float) or BOOKED_USD_INR
+    return lambda ts: BOOKED_USD_INR if day and str(ts or "")[:10] <= day else typed
+def row_usd(r, rate=None) -> float:
+    """Job 67 part 7: the dollars of one Cost_Log row - its own column usd, else its rupees at the rate it was booked with (booked_rate); 0.0 for a row with no figure."""
+    try:
+        u = str(r.get("usd") if r.get("usd") is not None else "").strip()
+        if u: return float(u)
+    except (TypeError, ValueError): pass
+    try: inr = float(r.get("inr") or 0)
+    except (TypeError, ValueError): return 0.0
+    return inr / (rate or booked_rate())(r.get("ts"))
 
 def safe_append(tab, rows):
     """v7.4: append rows to a tab. A tab missing from an older Sheet is created once. Never raises (reports are optional)."""

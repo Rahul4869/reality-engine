@@ -8,17 +8,21 @@ from whatifs.core import S, iso, log, now_utc, parse_iso, scrub, set_setting, st
 MARK = "spend:mark"             # the key outside the Sheet (the dashboard's own store): this month's paid rows, each under its own id
 OLD_H = 48                      # a job of ours ends several times a day, in a pause too: a Sheet whose own note is older than this is an old copy
 SAME_INR = 1.0                  # less than a rupee apart is rounding
-KEPT = ("ts", "episode_id", "item", "provider", "inr")
+KEPT = ("ts", "episode_id", "item", "provider", "inr", "usd")      # Job 67 part 7 (25 Dec 2026): + usd, the row's own dollars, at the end; a copy kept without them is still read (zip stops at its inr)
 LIGHT = ("setup", "demo", "rehearsal", "prready", "build_ready", "build_used", "wa_inbound", "wa_templates", "dash_action", "dash_drain", "dash_snapshot")      # they start no film: the next job looks
 
 def _paid(mk):
-    """{a cost row's own id: its KEPT values} of one month; a row without an id goes by its hour, item and seller."""
+    """{a cost row's own id: its KEPT values} of one month; a row without an id goes by its hour, item and seller. Its dollars are "" where the row kept none (it is counted as core.row_usd says)."""
     out = {}
     for r in store().rows("Cost_Log"):
         if not str(r.get("ts") or "").startswith(mk): continue
         try: inr = float(r.get("inr") or 0)
         except (TypeError, ValueError): inr = 0.0
-        key = str(r.get("cid") or "|".join(str(r.get(k) or "") for k in ("ts", "item", "provider"))); out[key] = [str(r.get(k) or "") for k in KEPT[:4]] + [round(inr + (out[key][4] if key in out else 0), 2)]
+        try: usd = round(float(str(r.get("usd") or "").strip()), 6) if str(r.get("usd") or "").strip() else ""
+        except ValueError: usd = ""
+        key = str(r.get("cid") or "|".join(str(r.get(k) or "") for k in ("ts", "item", "provider"))); was = out.get(key)
+        if was: usd = round(usd + was[5], 6) if usd != "" and len(was) > 5 and was[5] != "" else ""
+        out[key] = [str(r.get(k) or "") for k in KEPT[:4]] + [round(inr + (was[4] if was else 0), 2), usd]
     return out
 
 def _mark(kv):
