@@ -625,7 +625,7 @@ def cast():
 def rows(kind="story"): return [r for r in store().rows(TAB) if str(r.get("kind") or "") == kind]
 
 def paper_of(kind, id_):
-    """A paper the desk laid by hand into this tab, or None: rows of that kind and id, each with one part of the text in the column json and in the column note "part 2 of 4, 158231 characters in all, sum 0123456789ab" (paper_rows writes them; a cell holds 50,000). This repository is public
+    """A paper the desk laid by hand into this tab, or None: rows of that kind and id, each with one part of the text in the column json and in the column note "part 2 of 4, 158231 characters in all, sum 0123456789ab" (tools/paper_rows.py writes them; a cell holds 50,000). This repository is public
     and the pipeline's Drive key opens only what it made itself: a script that is not out yet lies in his own Sheet. Not whole = ValueError, which says what is wrong and never a word of the text. A kind of its own: no story of the shelf, none told."""
     got = {}; said = set()
     for r in rows(kind):
@@ -644,10 +644,6 @@ def paper_of(kind, id_):
     return json.loads(text)
 
 def _sum(text): return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
-def paper_rows(kind, id_, text, most=45000):
-    """The rows of tab Stories that hold this text, for the desk to lay there (paper_of reads them)."""
-    n = -(-len(text) // most); return [{"kind": kind, "id": id_, "note": f"part {i + 1} of {n}, {len(text)} characters in all, sum {_sum(text)}", "json": text[i * most:(i + 1) * most]} for i in range(n)]
-
 def past(ahead=False):
     """The last PAST_N stories that were told, newest last: {id, title, well, power, text}; ahead = with those that are written and wait for their turn, in that turn: the first list's, then the shelf's."""
     out = []; mine = rows(); had = {str(r.get("id")) for r in mine}

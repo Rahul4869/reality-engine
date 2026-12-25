@@ -711,6 +711,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | tools/livesim_world.py | The outside world of tools/livesim.py: every service the pipeline asks, answered at the wire (requests) from one memory. Nothing here is the pipeline's; nothing here calls out. |
 | tools/mem_probe.py | The memory of a run, measured (v12 U1, J 276): the WHOLE process tree of a command every 2 s and the machine's available memory, until the process ends; one json, one line, the command's own exit code. |
 | tools/package.py | Package: one command zips what a buyer may have, taken from git, and scans that zip for anything personal or secret. |
+| tools/paper_rows.py | The desk's own tool: a long film's script as the rows of tab Stories that storyshort.paper_of reads. python tools/paper_rows.py <kind> <id> <file.json> writes <file.json>.rows.json beside it; nothing of it is printed. |
 | tools/perf_atmosphere.py | Render-time comparison of one rehearsal-size episode with ATMOSPHERE_ON true vs false (usage: WI_FAKE=1 WI_SMALL=1 python tools/perf_atmosphere.py). |
 | tools/plan_guard.py | Plan Guard: runs on every push; RED when code breaks a locked rule (typed model names, flagged words, duplicate definitions, retired concepts in current docs or prompts). |
 | tools/rehearsal.py | Full offline rehearsal: setup -> voices -> tick -> produce -> release -> trends -> learn -> brief with fake models, images and voice; proves every stage connects at zero cost. |

@@ -2,6 +2,7 @@
 import datetime as dt, json
 import pytest
 from whatifs import builds as BLD, core, governor as G, manage as MG, publicdoor as DOOR, publish as PUB, setfilm as SF, setplan as SPL, shorts2 as SH, storypics as PICS
+from tools.paper_rows import paper_rows
 from tests.test_set_film import NOW, made, small      # noqa: F401 - fixture
 from tests.test_story_run import road      # noqa: F401 - fixture
 
@@ -27,11 +28,12 @@ def test_nothing_happens_while_no_film_is_named_or_no_sum_stands_beside_it(one):
     for cell in ("", "the-photo", "3000", "another-film 900"): one("LONG_ALONE", cell); assert SF.due(NOW) == "", cell
     assert core.DEFAULTS["LONG_ALONE"][0] == "" and SPL.current() is None
 
-def test_it_is_made_and_goes_up_private_and_never_a_second_time(one, monkeypatch):
+def test_it_is_made_and_goes_up_private_and_never_a_second_time(one, monkeypatch, capsys):
     sent = []; up = PUB.yt_upload; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append((a, k)) or up(*a, **k))
     assert SF.due(NOW) == "alone"; r = SF.run(NOW); assert r["ok"], r; assert row()["format"] == "alone" and SF.unsent() == [] and SF.due(NOW) == "up"      # the road that makes a film public never takes it
     assert SF.run(NOW)["ok"] and len(sent) == 1; a, k = sent[0]; assert k["privacy"] == "private" and k["category"] == "24" and k["ai_label"] is False and "0:00" in a[2] and "The Shorts about" not in a[2]
     assert row()["yt_id"] and row()["status"].startswith("PRIVATE") and SF.due(NOW) == "" and not SF.run(NOW)["ok"] and len(sent) == 1
+    assert "SIT or STAND" not in capsys.readouterr().out      # the log is public, the film is not yet
 
 def test_it_goes_on_in_the_next_job_and_buys_nothing_twice(one, monkeypatch):
     bought = []; buy = PICS.StandIn._buy; monkeypatch.setattr(PICS.StandIn, "_buy", lambda self, kind, key, *a, **k: bought.append((kind, key)) or buy(self, kind, key, *a, **k)); monkeypatch.setattr(SF, "BATCH", 4)
@@ -46,8 +48,7 @@ def test_the_ceiling_of_every_long_film_stands_above_that_sum(one): one("SET_COS
 
 def _lay(leaf, cut=None, change=None):
     """The paper as the desk lays it into tab Stories, in no order; cut = that row is missing, change = what a row says wrongly."""
-    from whatifs import storyshort as ST
-    rows = ST.paper_rows("alone", "the-photo", json.dumps(leaf), most=-(-len(json.dumps(leaf)) // 4)); assert len(rows) == 4
+    rows = paper_rows("alone", "the-photo", json.dumps(leaf), most=-(-len(json.dumps(leaf)) // 4)); assert len(rows) == 4
     if change: rows[1] = change(rows[1])
     core.store().append("Stories", [dict(r, ts=core.iso(NOW)) for i, r in enumerate(rows) if i != cut][::-1])
 
@@ -67,7 +68,7 @@ def test_a_paper_that_is_not_whole_makes_nothing_and_says_why(one, leaf, tmp_pat
 
 def test_the_desks_rows_fit_a_cell_and_give_the_text_back(one):
     from whatifs import storyshort as ST
-    text = json.dumps({"a": "word " * 32000}); rows = ST.paper_rows("proof", "snore", text); assert len(rows) == 4 and all(len(r["json"]) <= 45000 for r in rows)
+    text = json.dumps({"a": "word " * 32000}); rows = paper_rows("proof", "snore", text); assert len(rows) == 4 and all(len(r["json"]) <= 45000 for r in rows)
     core.store().append("Stories", rows); assert ST.paper_of("proof", "snore") == json.loads(text) and ST.paper_of("alone", "snore") is None and ST.paper_of("proof", "snor") is None
 
 def test_a_laid_paper_is_no_story_of_the_shorts(one, leaf):

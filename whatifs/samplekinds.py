@@ -31,7 +31,7 @@ WAIT_S = 900                    # the longest a fal job is waited on (media.fal_
 TEXT_MOST, VOICE_TEXT_MOST = 900, 500
 PICTURE_TEXT_MOST = 2400         # Google's picture maker reads whole pages: a story's picture goes out with its light and its whole look (up to 1,480 letters; 24 Dec 2026). The other makers and the sample cards keep the 900
 
-def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else PICTURE_TEXT_MOST if kind == "pic_google" else TEXT_MOST
+def text_most(kind): return VOICE_TEXT_MOST if KINDS[kind]["voice"] else PICTURE_TEXT_MOST if kind.startswith("pic_google") else TEXT_MOST
 VOICE_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ._-")
 GOOGLE_HOST = "generativelanguage.googleapis.com"      # the only host a link from a Google answer is fetched from: the key already goes there
 LINK_MOST = 60 * 1024 * 1024    # the most read from such a link (Omni answers with a link instead of the clip above 4 MB)
