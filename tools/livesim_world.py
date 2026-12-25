@@ -64,8 +64,8 @@ def picture_usd(size, tin, tout):
 def google_page(t, k):
     """Google's price page in its own form (read 25 Dec 2026), with the prices this world bills, times k."""
     of = lambda mid: [google_usd(t, mid, *x) * 1e4 * k for x in ((100, 0), (0, 100))]; v = 2 if t >= NEW_YEAR else 1
-    rows = [(m, *of(m)) for m in ("gemini-3.8-flash", "gemini-3.1-pro-preview")] + [("gemini-3.1-flash-tts", 0.5 * v, f"{9.0 * v:g} (audio)")] + [(m, 1.5 * k, f"{7.5 * k:g} (text and thinking)\nEquivalent to ${0.0336 * k:g} per 1K image,") for m in ("gemini-nano-banana-3", "gemini-3.1-flash-image")]
-    return "\n".join(f"## {m} {{#{m}}}\nStandard\nInput price\n${a:g}\nOutput price\n${b if isinstance(b, str) else format(b, 'g')}\nUsed to improve our products\nBatch" for m, a, b in rows)
+    rows = [(m, *of(m)) for m in ("3.8-flash", "3.1-pro-preview")] + [("3.1-flash-tts", 0.5 * v, f"{9.0 * v:g} (audio)")] + [(m, 1.5 * k, f"{7.5 * k:g} (text and thinking)\nEquivalent to ${0.0336 * k:g} per 1K image,") for m in ("nano-banana-3", "3.1-flash-image")]
+    return "\n".join(f"## gemini-{m} {{#gemini-{m}}}\nStandard\nInput price\n${a:g}\nOutput price\n${b if isinstance(b, str) else format(b, 'g')}\nUsed to improve our products\nBatch" for m, a, b in rows)
 def fal_usd(mid, args, sec):
     """What fal's page of this model asks for one order; None = this list has no price for it."""
     chars = len(str(args.get("text") or "")); size = args.get("image_size") if isinstance(args.get("image_size"), dict) else {}; mp = max(1, -(-int(size.get("width") or 720) * int(size.get("height") or 1280) // 1000000))
