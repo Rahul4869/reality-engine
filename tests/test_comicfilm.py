@@ -1,0 +1,295 @@
+"""JOB 74: the comic film's own road (whatifs/comicfilm.py): an idea on tab Stories becomes a comic story film over several jobs, at most Rs 450 a film. Offline, WI_FAKE=1, every other job's part stood in."""
+from whatifs import core
+
+
+# ------------------------------------------------------------------ part 1: the cells
+def test_the_four_cells_ship_off_and_no_money_cell_changes():
+    D = core.DEFAULTS
+    assert (D["COMIC_ON"][0], D["COMIC_FILM_MAX_INR"][0], D["COMIC_PICTURES_MOST"][0], D["COMIC_FILMS_MONTH"][0]) == ("FALSE", "450", "14", "12")
+    assert core.S("COMIC_ON", bool) is False and core.S("COMIC_FILM_MAX_INR", float) == 450.0
+    assert (D["SET_COST_MAX_INR"][0], D["SET_FILM_USD"][0], D["SET_FILMS_MONTH"][0], D["SET_ON"][0], D["LONG_ALONE"][0]) == ("976", "3.6", "2", "FALSE", "")
+    keys = list(D); assert keys.index("COMIC_ON") == keys.index("SET_LAST_DISPATCH") + 1      # beside the sets' cells
+
+
+# ------------------------------------------------------------------ the stand-ins of the other jobs' parts and of the paid makers
+import datetime as dt, json, os, subprocess, sys, types
+import numpy as np, pytest, soundfile as sf
+from whatifs import comicwrite as CW, comicshots as CS, publish as PUB, sellers as SL, setfilm as SF, shorts2 as SH, spinoff as SPO, storyvoice as SV
+
+NOW = dt.datetime(2026, 12, 26, 9, 0, tzinfo=dt.timezone.utc)
+PLACES = ["kitchen"] * 5 + ["garden"] * 3 + ["roof"] * 2      # made-up and trivial: a man, a kettle, a garden
+LINE_S, RATE = 3.0, 8000
+
+
+def script():
+    lines = [{"say": f"the man puts the kettle down number {i}", "who": "" if i % 2 else "TOM", "place": PLACES[i]} for i in range(10)]
+    rows = [{"line": i, "word": 0, "kind": "picture" if i == 3 else "pair", "place": PLACES[i], "crop": "whole", "light": "day", "who": [{"person": "TOM", "pose": "stand", "face": "calm", "at": [0.4, 0.9], "scale": 1.0}],
+             "move": "none", "camera": "still", "thing": None, "words": "", "sound": "", "wants": "the man wants his tea now", "draw": "a kettle that floats over the garden" if i == 3 else ""} for i in range(10)]
+    return {"paper": {"want": "tea"}, "lines": lines, "chapters": [{"name": f"part {k}", "line": k} for k in range(8)], "rows": rows, "rupees": {"usual": 1.0, "most": 2.0}, "left": []}
+
+
+class Road:
+    def __init__(self): self.calls, self.bought, self.drawn, self.verdicts, self.up = [], [], [], [], []
+
+@pytest.fixture
+def road(monkeypatch, setting, tmp_path):
+    from whatifs import comicfilm as CF
+    R = Road(); monkeypatch.setattr(CF, "WORK", str(tmp_path / "work")); setting("COMIC_ON", "TRUE"); monkeypatch.setattr(CF, "SECONDS", (20.0, 60.0)); monkeypatch.setattr(CF, "VOICE_S", 10.0); monkeypatch.setattr(SH, "time_left_min", lambda: None)
+    core.store().append("Stories", [{"ts": core.iso(NOW - dt.timedelta(days=2)), "kind": "comicidea", "id": "idea-kettle", "json": json.dumps({"title": "The Kettle That Flew", "wish": "a kettle that flies", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "state": "waiting"})},
+                                    {"ts": core.iso(NOW - dt.timedelta(days=1)), "kind": "comicidea", "id": "idea-spoon", "json": json.dumps({"title": "The Spoon", "wish": "a spoon that sings", "engine": "rule", "palette": "sea", "opening": "sound", "ending": "gift", "state": "waiting"})}])
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+        R.calls.append(("script", idea["title"], idea.get("next"), keep, stop))
+        p = os.path.join(work, "spine.json")
+        if not os.path.exists(p):
+            core.cost("comic writing", "anthropic", 1, 0.2, ep)
+            with open(p, "w") as f: json.dump({"result": 1, "usual": 1, "most": 1}, f)
+        return script()
+    monkeypatch.setattr(CW, "run", write)
+    def speak(st, ep, wd):
+        R.calls.append(("voice", len(st["beats"]))); os.makedirs(wd, exist_ok=True); n = len(st["beats"]); t = np.arange(int(n * LINE_S * RATE)) / RATE; core.cost("voice", "eleven", 1, 0.1, f"{ep}|short")
+        sf.write(os.path.join(wd, "voice.wav"), (0.3 * np.sin(2 * np.pi * 300 * t)).astype(np.float32), RATE)
+        units = [{"text": b["lines"][0]["say"], "start": k * LINE_S, "end": k * LINE_S + 2.5, "words": [{"w": w, "s": k * LINE_S + j * 0.4, "e": k * LINE_S + j * 0.4 + 0.35} for j, w in enumerate(b["lines"][0]["say"].split())]} for k, b in enumerate(st["beats"])]
+        return {"wav": os.path.join(wd, "voice.wav"), "seconds": n * LINE_S, "timeline": {"units": units}, "clock": []}
+    monkeypatch.setattr(SV, "speak", speak)
+    def film(rows, places, clock, out, lib, fps=30, procs=None, notes=None):
+        d = out + ".scenes"; os.makedirs(d, exist_ok=True); R.calls.append(("scenes", sorted(places)))
+        for k, g in enumerate(CS.scenes(rows)):
+            f = os.path.join(d, f"scene{k:03d}_{len(places)}.mp4")
+            if not os.path.exists(f): open(f, "wb").write(b"scene"); R.drawn.append(k)
+        end = CS.end(clock); subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "color=c=gray:s=64x36:r=30", "-t", f"{end:.3f}", "-c:v", "libx264", "-pix_fmt", "yuv420p", out], check=True); return out
+    monkeypatch.setattr(CS, "film", film)
+    def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
+        R.bought.append(os.path.basename(path)); core.cost("picture", "google", 1, 0.05, ep)
+        from PIL import Image
+        Image.new("RGB", (64, 36), (90, 140, 200)).save(path); return path
+    monkeypatch.setattr(SL, "buy", buy); monkeypatch.setattr(CF, "music", lambda mood, n, name: np.zeros(n))
+    cc = types.ModuleType("whatifs.comiccheck")
+    def verdict(rec, path=None):
+        R.calls.append(("check", rec["id"])); core.cost("look", "google", 1, 0.02, rec["id"])
+        return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
+    cc.verdict, cc.alike = verdict, (lambda row, last: []); monkeypatch.setitem(sys.modules, "whatifs.comiccheck", cc)
+    monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(): R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "PUBLIC"})
+    monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
+    monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
+    from whatifs import publicdoor as DOOR, release as REL
+    def door(fid, kind, path):      # the door's judge (for format comic, Job 73's branch of setjudge.verdict): it alone writes a pass
+        R.calls.append(("door", fid)); core.cost("look", "google", 1, 0.02, fid); st, ev = R.door.pop(0) if R.door else ("pass", {})
+        return st, dict(ev, digest=REL.sha(os.path.join(CF.WORK, fid, "film.mp4")))
+    R.door = []; monkeypatch.setattr(DOOR, "judge_ready", lambda form=None: (True, "")); monkeypatch.setattr(DOOR, "_judge", lambda: door)
+    return R
+
+def made_steps(fid): return set(SF._rows({"id": fid}))
+def row(fid): return next((r for r in core.store().rows("Specials") if r.get("id") == fid), None)
+def paper(): from whatifs import storyshort as ST; return [(r, json.loads(r["json"])) for r in ST.rows("comicfilm")]
+
+
+# ------------------------------------------------------------------ part 2: the order of one film
+def test_the_oldest_idea_becomes_a_comic_film_step_by_step_and_goes_up(road):
+    from whatifs import comicfilm as CF, publicdoor as DOOR, storyshort as ST
+    assert CF.due(NOW) == "film"; r = CF.run(NOW); assert r["ok"], r; fid = r["id"]
+    assert fid.startswith("SC") and [c[0] for c in road.calls] == ["script"] + ["voice"] * 4 + ["scenes", "check", "door"] and sum(c[1] for c in road.calls if c[0] == "voice") == 10      # pieces of 10 s at most, joined
+    assert road.calls[0][1:3] == ("The Kettle That Flew", "The Spoon")      # the next idea's title is the next film's name
+    idea = {x["id"]: json.loads(x["json"]) for x in ST.rows("comicidea")}; assert idea["idea-kettle"]["state"] == "taken" and idea["idea-spoon"]["state"] == "waiting"
+    assert road.bought == ["place_kitchen.png", "place_garden.png", "place_roof.png", "pic_3.png"]      # the most used first
+    assert {"write", "script", "voice", "rec", "film", "pic-place_kitchen", "pic-pic_3", "scene000"} <= made_steps(fid)
+    x = row(fid); assert (x["kind"], x["format"], x["title"]) == ("setfilm", "comic", "The Kettle That Flew") and DOOR.verdict(fid)[0] == "pass" and x["yt_id"] == "vidPUB"
+    assert road.up[0][0] == "public" and road.up[0][2].startswith("0:00 part 0")
+    (pr, pd), = paper(); assert pr["short_id"] == f"made: {fid}"
+    short = next(json.loads(s["json"]) for s in ST.rows("comicrec") if s["id"] == fid); assert short == {"title": "The Kettle That Flew", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return"}
+    wd = os.path.join(core.WORK, "back"); os.makedirs(wd, exist_ok=True); SF._back({"id": fid}, wd, "rec"); rec = json.load(open(os.path.join(wd, "comic.json")))
+    assert set(rec) >= {"id", "seconds", "engine", "palette", "opening", "ending", "lines", "clock", "rows", "chapters", "sounds", "missed"} and rec["missed"] == [] and len(rec["chapters"]) == 8 and rec["seconds"] == 30.0
+    assert len(rec["clock"]["lines"]) == 10 and rec["clock"]["words"][0] == {"w": "the", "t0": 0.0, "t1": 0.35} and rec["clock"]["lines"][4]["who"] == "TOM"
+    assert CF.due(NOW) == "film" and CF.run(NOW)["id"] != fid      # the next idea, a film of its own
+
+def test_a_voice_out_of_its_length_is_held_before_any_picture(road, monkeypatch):
+    from whatifs import comicfilm as CF
+    monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); r = CF.run(NOW); assert not r["ok"] and "30 s long" in r["why"] and road.bought == []
+    (pr, _), = paper(); assert pr["short_id"].startswith("none:") and CF.current() is None
+
+def test_never_more_pictures_than_the_cell_and_the_most_used_ones(road, setting):
+    from whatifs import comicfilm as CF
+    setting("COMIC_PICTURES_MOST", "2"); assert CF.run(NOW)["ok"] and road.bought == ["place_kitchen.png", "place_garden.png"] and "roof" not in road.calls[-2][1]
+
+def test_a_job_that_runs_out_of_time_is_gone_on_with_by_the_next(road, monkeypatch):
+    from whatifs import comicfilm as CF
+    left = iter([90, 90, 90, 5]); monkeypatch.setattr(SH, "time_left_min", lambda: next(left, 90)); a = CF.run(NOW); assert a["waits"].endswith("goes on from here") and CF.due(NOW) == "film"
+    b = CF.run(NOW); assert b["ok"] and b["id"] == a["id"] and [c[0] for c in road.calls].count("script") == 1 and [c[0] for c in road.calls].count("voice") == 4 and len(road.bought) == len(set(road.bought)) == 4      # what is kept is not made again
+
+def test_the_check_mends_what_it_names_alone_two_rounds_at_most(road):
+    from whatifs import comicfilm as CF, publicdoor as DOOR
+    road.verdicts += [("fail", {"why": "scene 1 is dull", "mend": [{"scene": 1}]}), ("fail", {"why": "the roof", "mend": [{"place": "roof"}]})]
+    r = CF.run(NOW); assert r["ok"] and DOOR.verdict(r["id"])[0] == "pass" and road.drawn.count(1) == 2 and road.bought.count("place_roof.png") == 2 and road.drawn.count(0) == 1
+    road.verdicts += [("fail", {"why": "x", "mend": [{"scene": 0}]})] * 3; r = CF.run(NOW); assert not r["ok"] and "said no" in r["why"] and [c[0] for c in road.calls].count("check") == 3 + 3
+
+
+# ------------------------------------------------------------------ part 3: the money
+def spent(fid): return sum(float(r.get("inr") or 0) for r in core.store().rows("Cost_Log") if str(r.get("episode_id") or "").split("|")[0] == fid)
+
+def test_the_open_orders_of_the_film_count_before_every_paid_call(road, monkeypatch):
+    from whatifs import comicfilm as CF, outbook as OB
+    left = iter([90, 90, 5]); monkeypatch.setattr(SH, "time_left_min", lambda: next(left, 90)); fid = CF.run(NOW)["id"]      # its script and its voices, then the job ends
+    core.store().append("Orders_Out", [{"cid": "deadjob1", "ts": core.iso(NOW), "episode_id": f"{fid}|place_kitchen", "item": "picture", "provider": "google", "inr": 400.0, "number": "", "state": "out", "job": "x"}])
+    r = CF.run(NOW); assert not r["ok"] and "out" in r["why"] and road.bought == []
+
+def test_the_looks_still_to_come_are_counted_at_their_most(road, monkeypatch):
+    from whatifs import comicfilm as CF, setjudge as SJ
+    monkeypatch.setattr(SJ, "looks_inr", lambda sec: 500.0); r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and road.calls == [] and spent(r["id"]) == 0
+
+@pytest.mark.parametrize("look, flags", [(113.0, {"cheap": True}), (118.0, {"cheap": True, "no8": True}), (200.0, {"cheap": True, "no8": True, "nosecond": True}), (300.0, None)])
+def test_no_room_takes_the_cheaper_voice_then_no_step_8_then_no_second_look_then_it_is_held(road, monkeypatch, setting, look, flags):
+    """At the made-up prices of this test: the usual script Rs 189 (step 8 Rs 14), the voices of 60 s Rs 10 (turbo Rs 5), 4 pictures; two looks."""
+    from whatifs import comicfilm as CF, comicwrite as CW, looks as LK, setjudge as SJ
+    monkeypatch.setattr(CF, "voice_inr", lambda sec, cheap=False, most=False: 5.0 if cheap else 10.0); monkeypatch.setattr(CF, "picture_inr", lambda: 7.0); setting("COMIC_PICTURES_MOST", "4")
+    monkeypatch.setattr(SJ, "looks_inr", lambda sec: look); left_out = []; was = CW.run
+    picks = []; sp = SV.speak; monkeypatch.setattr(SV, "speak", lambda st, ep, wd: picks.append(LK.voice_pick()[0]) or sp(st, ep, wd))
+    def write(idea, ep, **k):
+        bored = CW.Purse(ep).call(lambda *a, **kw: "asked", "bored", "", ""); left_out.append(bored is None); return was(idea, ep, **k)
+    monkeypatch.setattr(CW, "run", write); r = CF.run(NOW)
+    if flags is None: assert not r["ok"] and r["why"].startswith("money") and road.calls == []; return
+    (_r, p), = paper(); assert p["flags"] == flags and (picks[0] == "voice_el_turbo") and left_out == [bool(flags.get("no8"))]
+    assert [c[0] for c in road.calls].count("check") == (0 if flags.get("nosecond") else 1) and [c[0] for c in road.calls].count("door") == 1      # without a second look the door's judge is its one look
+
+def test_the_film_never_costs_more_than_its_own_price_of_today(road, monkeypatch, setting):
+    from whatifs import comicfilm as CF
+    setting("COMIC_FILM_MAX_INR", "100000"); monkeypatch.setattr(CW, "run", lambda idea, ep, **k: (core.cost("comic writing", "anthropic", 1, 50.0, ep), script())[1])      # Rs 5,850: far over what it should cost
+    r = CF.run(NOW); assert not r["ok"] and r["why"].startswith("money") and "voices" in r["why"] and road.bought == [] and [c for c in road.calls if c[0] == "voice"] == []
+
+def test_the_month_begins_so_many_films_and_asks_the_governors_doors(road, monkeypatch, setting):
+    from whatifs import comicfilm as CF, governor as G
+    setting("COMIC_FILMS_MONTH", "1"); assert CF.run(NOW)["ok"] and CF.due(NOW) == "" and CF.run(NOW).get("skipped") and CF.due(NOW + dt.timedelta(days=10)) == "film"      # January is another month
+    setting("COMIC_FILMS_MONTH", "12"); monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="extra", ref=None: (False, "this month's money is spoken for"))
+    r = CF.run(NOW); assert r["waits"].startswith("money") and CF.due(NOW) == "" and CF.due(NOW + dt.timedelta(hours=25)) == "film" and spent(r["id"]) == 0
+    monkeypatch.setattr(G, "extras_allowed", lambda inr, kind="extra", ref=None: (True, "")); monkeypatch.setattr(G, "film_holds", lambda ep, inr: False)
+    r = CF.run(NOW + dt.timedelta(hours=25)); assert r["waits"].startswith("money") and spent(r["id"]) == 0
+
+class Killed(BaseException): pass
+
+def test_a_job_killed_in_a_paid_call_never_pays_it_twice(road, monkeypatch):
+    """A picture whose order went out with the killed job is left out (its place is drawn flat); a voice or a look that went out holds the film."""
+    from whatifs import comicfilm as CF
+    buy = SL.buy; n = {"k": 0}
+    def dies(kind, text, ep, path, **k):
+        n["k"] += 1
+        if n["k"] == 2: core.cost("picture", "google", 1, 0.05, ep); raise Killed()      # paid, and the job dies before the file is kept
+        return buy(kind, text, ep, path, **k)
+    monkeypatch.setattr(SL, "buy", dies)
+    with pytest.raises(Killed): CF.run(NOW)
+    monkeypatch.setattr(SL, "buy", buy); r = CF.run(NOW); assert r["ok"] and road.bought == ["place_kitchen.png", "place_roof.png", "pic_3.png"] and "place_garden.png" not in road.calls[-2][1]
+    sp = SV.speak; m = {"k": 0}
+    def dies_v(st, ep, wd):
+        m["k"] += 1
+        if m["k"] == 2: raise Killed()
+        return sp(st, ep, wd)
+    monkeypatch.setattr(SV, "speak", dies_v)
+    with pytest.raises(Killed): CF.run(NOW)
+    v = len([c for c in road.calls if c[0] == "voice"]); r = CF.run(NOW); assert not r["ok"] and "paid" in r["why"] and len([c for c in road.calls if c[0] == "voice"]) == v
+
+def test_the_row_says_sending_before_an_upload_and_a_start_that_finds_it_holds_the_film(road, monkeypatch):
+    from whatifs import comicfilm as CF, drift as DR, notify as NT
+    cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); seen = []
+    def quota(path, title, desc, ep, **k): seen.append(row(ep)["status"]); raise DR.QuotaHeld("no request was sent")
+    monkeypatch.setattr(SPO, "_publish_long", quota); fid = CF.run(NOW)["id"]; assert seen == ["SENDING"] and row(fid)["status"] == "HELD (no film verdict)" and CF.due(NOW) == "send"      # no request at all: set back
+    def dies(path, title, desc, ep, **k): seen.append(row(ep)["status"]); raise Killed()
+    monkeypatch.setattr(SPO, "_publish_long", dies)
+    with pytest.raises(Killed): CF.run(NOW)
+    assert row(fid)["status"] == "SENDING" and CF.due(NOW) == "send"; r = CF.run(NOW); assert not r["ok"] and row(fid)["status"].startswith("HELD") and len(seen) == 2 and len(cards) == 1
+    ups = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, **k: ups.append(ep) or {"yt_id": "v2", "status": "PUBLIC"})
+    assert CF.due(NOW) != "send" and CF.run(NOW)["ok"] and fid not in ups and len(ups) == 1 and row(fid)["status"].startswith("HELD")
+
+def test_the_paper_is_closed_before_anything_after_it_can_fail(road, monkeypatch):
+    from whatifs import comicfilm as CF, notify as NT, storyshort as ST
+    app = core.store().append; k = {"n": 0}
+    def once(tab, rows):
+        if tab == "Specials" and not k["n"]: k["n"] = 1; raise RuntimeError("the Sheet was away")
+        return app(tab, rows)
+    monkeypatch.setattr(core.store(), "append", once); assert not CF.run(NOW)["ok"]; assert CF.run(NOW)["ok"] and [c[0] for c in road.calls].count("check") == 1      # a judged film is not judged again
+    monkeypatch.setattr(NT, "send", lambda *a, **k: (_ for _ in ()).throw(RuntimeError("no line"))); monkeypatch.setattr(CF, "SECONDS", (100.0, 200.0)); r = CF.run(NOW + dt.timedelta(hours=1)); assert not r["ok"]
+    assert all(str(x.get("short_id") or "").strip() for x in ST.rows("comicfilm")) and CF.current() is None
+
+
+# ------------------------------------------------------------------ part 4: who starts it (setfilm's one branch and two lines)
+def test_with_comic_on_false_and_set_on_false_every_old_path_is_as_it_was(road, monkeypatch, setting):
+    from whatifs import builds as BLD, manage as MG, storyshort as ST
+    setting("COMIC_ON", "FALSE"); setting("SET_ON", "FALSE"); started = []; monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: started.append(a) or True); monkeypatch.setattr(MG, "_gh", lambda *a, **k: {"workflow_runs": []})
+    assert SF.due(NOW) == "" and SF.run(NOW).get("skipped") and SF.start(NOW) is False and started == [] and ST.rows("comicfilm") == [] and road.calls == []
+
+def test_comic_on_starts_its_job_through_the_sets_door_before_the_sets_are_asked(road, monkeypatch, setting):
+    from whatifs import builds as BLD, manage as MG
+    setting("SET_ON", "FALSE"); started = []; monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: started.append(a) or True); monkeypatch.setattr(MG, "_gh", lambda *a, **k: {"workflow_runs": []})
+    assert SF.due(NOW) == "comic" and SF.start(NOW) is True and started == [("special.yml", {"kind": "set"})]
+    r = SF.run(NOW); assert r["ok"] and r["id"].startswith("SC") and road.up[0][0] == "public"
+
+def test_the_sets_own_send_never_takes_a_comic_row(road, monkeypatch):
+    from whatifs import comicfilm as CF, drift as DR
+    monkeypatch.setattr(SPO, "_publish_long", lambda *a, **k: (_ for _ in ()).throw(DR.QuotaHeld("no request was sent"))); fid = CF.run(NOW)["id"]
+    assert CF.unsent()["id"] == fid and SF.unsent() == []
+
+def test_by_hand_in_his_pause_one_comic_film_is_made_and_goes_up_private(road, setting):
+    from whatifs import setplan as SPL
+    setting("COMIC_ON", "FALSE"); setting("PAUSED", "TRUE")
+    for cell in ("comic", "comic 450", "comic-kettle 300"): setting("LONG_ALONE", cell); assert SPL.alone() is None, cell      # the sets' own film without Shorts never reads such a value
+    assert SF.run(NOW).get("skipped") and road.calls == []      # paused: nothing by itself
+    r = SF.run(NOW, by_hand=True); assert r["ok"] and [u[0] for u in road.up] == ["private"] and row(r["id"])["yt_id"] == "vidPRIV"
+
+
+# ------------------------------------------------------------------ part 5: the whole road
+REAL_FILM = CS.film
+
+def test_the_whole_road_draws_a_real_film_whose_verdict_is_pass(road, monkeypatch):
+    """The real drawing (comicshots.film, the figures stood in by comicfig where the library has none) and the real mix: an idea becomes a film with picture and sound."""
+    from whatifs import comicfilm as CF, publicdoor as DOOR
+    monkeypatch.setattr(CS, "film", REAL_FILM); s = script()
+    for r in s["rows"]: r.update(kind="pair", draw="")      # the "picture" rows are Job 72's
+    monkeypatch.setattr(CW, "run", lambda idea, ep, **k: s); r = CF.run(NOW); assert r["ok"] and DOOR.verdict(r["id"])[0] == "pass"
+    f = os.path.join(CF.WORK, r["id"], "film.mp4"); probe = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_type:format=duration", "-of", "json", f], capture_output=True, text=True, check=True)
+    d = json.loads(probe.stdout); assert {x["codec_type"] for x in d["streams"]} == {"video", "audio"} and abs(float(d["format"]["duration"]) - 30.0) < 0.2
+    assert sorted(os.listdir(os.path.join(CF.WORK, r["id"]))) and os.path.exists(os.path.join(CF.WORK, r["id"], "cover1.jpg")) and os.path.exists(os.path.join(CF.WORK, r["id"], "cover2.jpg"))
+
+def _writer(calls):
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+        for k in ("spine", "strangers", "words"):      # each step asks the money stop before its call, as comicwrite.Purse does
+            spent(ep); p = os.path.join(work, f"{k}.json")
+            if not os.path.exists(p):
+                calls.append(k); core.cost("comic writing", "anthropic", 1, 0.1, ep)
+                with open(p, "w") as f: json.dump({"result": k, "usual": 1, "most": 1}, f)
+        return script()
+    return write
+
+def test_killed_after_every_step_in_turn_it_goes_on_and_pays_nothing_twice(road, monkeypatch):
+    from whatifs import comicfilm as CF
+    wrote = []; monkeypatch.setattr(CW, "run", _writer(wrote)); store = SF._store; kept = []
+    def dies(p, what, wd, names, note=None): store(p, what, wd, names, note); kept.append(what); raise Killed()
+    monkeypatch.setattr(SF, "_store", dies); monkeypatch.setattr(CF, "JOBS_MOST", 100); n = 0      # each kill is a job
+    while True:
+        n += 1; assert n < 80, kept[-12:]
+        try: r = CF.run(NOW)
+        except Killed: continue
+        if r.get("ok"): break
+        assert "waits" in r, r
+    fid = r["id"]; calls = [c[0] for c in road.calls]
+    assert wrote == ["spine", "strangers", "words"] and calls.count("voice") == 4 and road.bought == ["place_kitchen.png", "place_garden.png", "place_roof.png", "pic_3.png"] and calls.count("check") == 1
+    assert round(spent(fid), 2) == round(3 * 11.7 + 4 * 11.7 + 4 * 5.85 + 2 * 2.34, 2) and len(kept) >= 15 and row(fid)["yt_id"] == "vidPUB"      # every paid thing once
+
+@pytest.mark.parametrize("dear", [1.0, 2.0, 4.0, 8.0])
+def test_with_every_price_at_its_highest_the_stop_holds_at_rs_450(road, monkeypatch, dear):
+    """Every maker books what its call can cost at the most, at prices made `dear` times dearer: a film is finished or held, and never more than Rs 450 is spent on it."""
+    from whatifs import comicfilm as CF
+    pic, voice, look = CF.picture_inr, CF.voice_inr, CF.look_inr; u = core.S("USD_INR", float)
+    monkeypatch.setattr(CF, "picture_inr", lambda: dear * pic()); monkeypatch.setattr(CF, "voice_inr", lambda sec, cheap=False, most=False: dear * voice(sec, cheap, most)); monkeypatch.setattr(CF, "look_inr", lambda sec, most=False: dear * look(sec, most))
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+        cw = CW.Purse(ep, spent=spent, keep=keep, stop=stop)
+        for k in CW.STEP_INR:
+            if cw.call(lambda *a, **kw: core.cost("comic writing", "anthropic", 1, dear * CW.STEP_INR[k] * 1.6 / u, ep) or "{}", k, "", "") is None: continue
+        return script()
+    monkeypatch.setattr(CW, "run", write); buy = SL.buy; sp = SV.speak; cc = sys.modules["whatifs.comiccheck"].verdict
+    monkeypatch.setattr(SL, "buy", lambda kind, text, ep, path, **k: (core.cost("picture", "google", 1, CF.picture_inr() / u, ep), buy(kind, text, ep, path, **k))[1])
+    monkeypatch.setattr(SV, "speak", lambda st, ep, wd: (core.cost("voice", "eleven", 1, CF.voice_inr(len(st["beats"]) * LINE_S, most=True) / u, ep), sp(st, ep, wd))[1])
+    monkeypatch.setattr(sys.modules["whatifs.comiccheck"], "verdict", lambda rec, path=None: (core.cost("look", "google", 1, CF.look_inr(rec["seconds"], most=True) / u, rec["id"]), cc(rec, path))[1])
+    monkeypatch.setattr(CF, "SECONDS", (20.0, 840.0)); r = CF.run(NOW); fid = r["id"]
+    assert spent(fid) <= 450.0 and (r.get("ok") or r["why"].startswith("money") or "its script" in r["why"]), (r, spent(fid))
+    if dear >= 8.0: assert not r.get("ok")
+
+def test_only_the_doors_judge_writes_a_pass_and_its_no_is_told_once(road, monkeypatch):
+    from whatifs import comicfilm as CF, notify as NT, publicdoor as DOOR
+    cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); road.door.append(("fail", {"why": "too dark"}))
+    r = CF.run(NOW); assert not r["ok"] and DOOR.verdict(r["id"])[0] == "fail" and CF.current() is None and len(cards) == 1 and road.up == []      # the door's own card, no second one
