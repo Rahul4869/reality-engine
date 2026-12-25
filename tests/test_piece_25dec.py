@@ -110,6 +110,23 @@ def test_googles_own_words_of_a_refusal_are_kept():
     s, _j, why = go(400, "aspect_ratio is not known"); assert s == "failed" and not SK.declined(why)
 
 
+def test_no_order_for_a_picture_names_a_film_studios_look_and_what_was_paid_under_the_old_words_is_known():
+    from whatifs import storypics as SP
+    old = lambda w: w.replace("Warm stylised cartoon 3D look of our own", "Warm stylised 3D animated-feature look")
+    for t in (SP.STYLE, SP.STYLE_A, SP.THING, SP.SHEET, SP.SHEET_A): assert "animated-feature" not in t and "cartoon 3D look of our own" in t
+    for t in (SP.STYLE, SP.THING): a = "The young man, ONE time in the new picture. " + t; assert old(a) != a and SP._drawn_is(old(a)) == SP._drawn_is(a) == "The young man, ONE time in the new picture."      # else every paid picture would be bought again
+
+@pytest.mark.parametrize("billed, second", [(None, 1), (5.9, 0)])
+def test_a_declined_picture_is_ordered_once_more_without_the_sheet_and_never_a_third_time(monkeypatch, tmp_path, billed, second):
+    from whatifs import storypics as SP
+    st = story(shot("ROOM", [SON])); ep = f"SHDECL{second}"; SP._count(ep).update(st=st); sent = []
+    def buy(kind, words, e, path, refs=(), **k): sent.append((words, tuple(refs))); raise sellers.Declined("pic_google: declined: third-party")
+    monkeypatch.setattr(sellers, "buy", buy); monkeypatch.setattr(sellers, "booked_inr", lambda: billed)
+    w = "The reference picture shows one person twice, near and whole: the young man. The young man, ONE time in the new picture, exactly as in the reference picture: two arms. " + SP.STYLE; assert SP.StandIn(ep, str(tmp_path))._buy("pic_google", 2, w, "png", refs=("a.jpg",), p=5.9) is None
+    assert len(sent) == 1 + second and sent[0][1] == ("a.jpg",) and all(r == () and "reference" not in x and "black curls" in x and "our own" not in x and "two arms" in x for x, r in sent[1:])
+    n = len(sent); assert SP.StandIn(ep, str(tmp_path))._buy("pic_google", 2, w, "png", p=5.9) is None and len(sent) == n
+
+
 # ------------------------------------------------------------------ cutting
 @pytest.mark.parametrize("g", list(HUES))
 def test_dark_hair_and_skin_are_cut_without_a_coloured_rim(tmp_path, g):

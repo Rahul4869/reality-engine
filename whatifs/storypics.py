@@ -16,11 +16,11 @@ CLIP_MOST_S = 125 / 24          # the longest clip that was ever measured on the
 ROUNDS = 2                      # tries with one maker: a make, and one more when a fault is found
 SPARED = 2                      # A MEND for a film that is paid already, never a way to make one: so many shots, never two in a row, may stay without a whole picture or clip of their own. No picture: the last frame of the clip before, closer, moved by code - never for the last shot or a hero shot. No clip: their own picture, moved by code
 MARK = "story_look"             # Cost_Log: the looks at a story's pictures and clips
-STYLE = ("Warm stylised 3D animated-feature look, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
+STYLE = ("Warm stylised cartoon 3D look of our own, vertical 9:16. Rounded faces, big expressive eyes, thick clear eyebrows, slightly large heads and hands, matte skin, chunky soft hair and fur. One clear action, "
          "the people large and central. Simple softly blurred background, few props, 35 mm lens. Nothing in the picture is written: no text, no letters.")
 WIDE = {"Simple softly blurred background, few props, 35 mm lens.": "The far background is clear to the horizon, few props."}      # a great or a strange story shows its world; a blurred background made it small (24 Dec 2026). It speaks of what is far alone: the nearest of three depths is soft (storyready)
 NOBODY = " Nobody else is in the picture."
-THING = ("Warm stylised 3D animated-feature look, vertical 9:16, soft rounded shapes, matte surfaces. ONE thing, very large, near the camera, in the middle third of the picture; behind it the whole place, simple and clear, few things in it."
+THING = ("Warm stylised cartoon 3D look of our own, vertical 9:16, soft rounded shapes, matte surfaces. ONE thing, very large, near the camera, in the middle third of the picture; behind it the whole place, simple and clear, few things in it."
          + NOBODY + " Nothing in it is written: no text, no letters.")      # the pictures made by hand on 23 Dec 2026: a thing small before a blurred place loses both
 MOVES = re.compile(r"\b(?:push|pull|tilt|pan|track|follow|mov|glid|ris|sink|orbit|dolly|zoom|drift|circl)\w*\b", re.I)      # a camera's words that say how it moves
 FRAMED = re.compile(r"\b(?:close|near|wide|low|high|above|below|front|side|behind|whole|half)\b", re.I)      # a camera's words that say how a picture is framed; the others only say how it moves
@@ -380,6 +380,12 @@ def rest_inr(st, home=None, whole=False):
     shots = [{"src": "picture" if k in own else "same", "type": "kling" if k in film else "still", "free": False, "start": 0.0, "end": x["seconds"], "had": [w for w in ("picture", "clip") if k in home.get(w, ())]} for k, x in enumerate(ST.shots(st), 1)]
     return sum(x["inr"] for x in CG.lines("short", fmt="D", shots=shots) if whole or x["key"] in ("pictures", "hero_clips"))
 
+def unlike(words, st):
+    """The second order of a picture its maker declined ("interests of third-party content providers", 25 Dec 2026: "animated-feature look" beside a person was enough): without the reference sheet and without any word of it, the people in their own words
+    in full, the look in plainer ones."""
+    who = [f for f in (st or {}).get("figures", []) if f["who"].split(",")[0].strip().lower() in words.lower()]; w = re.sub(r"The (?:second )?reference picture (?:shows|is) [^.]*\. ?", "", words); w = re.sub(r"(?:, )?exactly as in the reference picture", "", w)
+    return " ".join([w.replace("Warm stylised cartoon 3D look of our own", "Soft rounded 3D cartoon, matte like clay and wool"), *(f["words"] for f in who)])
+
 class StandIn:
     """The bought makers, through the sellers' door (its money stop is asked before each buy). One try each time it is asked. Two stops of the film's own come first: a film that was let in as free asks the month before its first
     bought thing, with the price of all that is missing (_let); and no film buys for more than the plan of a bought film says: every shot gets its first try, what is left goes to second tries (_may)."""
@@ -417,12 +423,18 @@ class StandIn:
         if (ext, kind, key) in _count(self.ep)["gone"]: return None      # its answer was lost once: it may be billed, so it is not ordered a second time in this run (_all asked no money for it)
         if p is None: log(f"Short {self.ep}: no second {'picture' if ext == 'png' else 'clip'} is bought for {key}: the film has used what a bought film may cost", "WARN", self.ep); return None
         n = next(self.no); path = os.path.join(self.wd, f"bought_{key}_{n}.{ext}")
-        try: SL.buy(kind, LK._cut(LK.plain(words), SK.text_most(kind)), self.ep, path, start=start, refs=refs, seed=f"{self.ep}|{key}|{n}")
+        go = lambda w, r: SL.buy(kind, LK._cut(LK.plain(w), SK.text_most(kind)), self.ep, path, start=start, refs=r, seed=f"{self.ep}|{key}|{n}")
+        try:
+            try: go(words, refs)
+            except SL.Declined as e:      # not a failure: the same order would be declined again, another one may be drawn. Once, and only where the refusal cost nothing
+                if ext != "png" or SL.booked_inr() is not None: raise
+                log(f"Short {self.ep}: the maker declined the picture of {key} ({scrub(e)[:120]}): ordered once more without the sheet, in plainer words", "WARN", self.ep); go(unlike(words, _count(self.ep)["st"]), ())
         except Exception as e:
             with _LOCK:
                 _count(self.ep).setdefault("why", {})[ext, key] = scrub(e)
                 if isinstance(e, SL.Unsettled) or SL.booked_inr() is not None: _count(self.ep)["gone"].add((ext, kind, key))
                 else: _count(self.ep)["spent"] -= p; _count(self.ep)["tried"].discard(("picture" if ext == "png" else "clip", key))      # nothing billed
+                if isinstance(e, SL.Declined): _count(self.ep)["gone"].add((ext, kind, key))      # it says the same a third time
             log(f"Short {self.ep}: the stand-in maker gave no {ext} for {key} ({scrub(e)[:140]})", "WARN", self.ep); return None
         if SL.booked_inr() is not None:
             with _LOCK: _count(self.ep)["spent"] += SL.booked_inr() - p
@@ -762,7 +774,7 @@ def _unpacked(fid, wd):
     finally:
         if os.path.exists(z): os.remove(z)
 
-LOOKS, COMES = re.compile(r"Warm stylised 3D animated-feature look\b.*", re.S), ("; nobody and nothing comes in from the edges", ", nobody comes in")
+LOOKS, COMES = re.compile(r"Warm stylised (?:3D animated-feature look|cartoon 3D look of our own)\b.*", re.S), ("; nobody and nothing comes in from the edges", ", nobody comes in")
 def _drawn_is(words):
     """What an order says of the picture or the clip itself: who, where, what happens, what stands written in it and what must not be seen; without the style, the light and the words every clip gets. What was paid is known by this: a film that was
     stopped before the look was changed does not buy its pictures and clips again (24 Dec 2026)."""
