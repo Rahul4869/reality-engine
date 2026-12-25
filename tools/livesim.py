@@ -250,7 +250,7 @@ class Life:
         f = self.world.faults; arm = f.get("arm"); land, self.world.landed = self.world.landed, ""
         if not arm: return False
         if len(arm) == 3:
-            if stage != arm[0] and (stage or len([1 for a in self.world.asks if a["job"] == job.id and a["role"] == arm[0] and a["home"] is not None]) <= arm[2]): return False
+            if stage != arm[0] and (stage or len([1 for a in self.world.asks if a["job"] == job.id and a["role"] == arm[0] and a["home"] is not None and a["home"] <= self.t]) <= arm[2]): return False
             f.pop("arm"); self.say_log(f"trouble strikes: {arm[1]} at the {arm[0]}, in {job.run['wf']} {job.name} #{job.id}"); self.seen.setdefault("struck", []).append((self.t, job.id, arm[0], arm[1])); return True if arm[1] == "kill" else "full"
         if stage: return False
         if m[2] == "POST" and "queue.fal.run" in m[3] and "video" in m[3]: job.clips = getattr(job, "clips", 0) + 1
