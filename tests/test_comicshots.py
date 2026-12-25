@@ -387,7 +387,7 @@ def test_the_stand_in_figures_keep_the_interface(tmp_path):
 
 def test_python_m_demo_makes_the_film(tmp_path):
     out = str(tmp_path / "demo.mp4"); stills = str(tmp_path / "stills")
-    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "demo", out, stills], capture_output=True, text=True, timeout=900, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "demo40", out, stills], capture_output=True, text=True, timeout=900, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))      # Job 80: "demo" is the 20 s scene now
     assert r.returncode == 0, r.stderr[-2000:]
     rs, c = CS.demo_set(); assert frames_of(out) == round(CS.end(c) * 30) and "check: no fault" in r.stdout
     assert len([n for n in os.listdir(stills) if n.endswith(".png")]) == 8
@@ -879,3 +879,33 @@ def test_a_paper_made_before_the_new_interface_is_not_held_to_the_motion_counts_
     old = [{k: v for k, v in r.items() if k != "beats"} for r in good()]
     assert not CS.job80(old) and not [f for f in faults(old) if "a beat, a path" in f]
     old[7]["props"] = []; assert CS.job80(old) and [f for f in faults(old) if "a beat, a path" in f]
+
+
+# ------------------------------------------------------------------ Job 80 part 9: see it - the 20 s scene and its strips
+def test_the_scene_holds_every_new_movement_and_passes_the_check():
+    rs, c = CS.demo_scene(); assert CS.check(rs, c) == [] and 19.5 <= CS.end(c) <= 20.5
+    assert rs[0]["move"] == "sneak" and rs[0]["who"][0]["to"] and rs[0]["kind"] == "pair"                                    # a sneak across a room
+    assert len({b["face"] for b in rs[1]["beats"]}) == 2                                                                       # a face that changes twice
+    assert [k["motion"] for k in rs[2]["thing"]["path"]][:2] == ["leap", "hang"]                                              # a small animal that leaps and hangs in the air
+    assert rs[3]["beats"][0]["pose"] == "hit" and rs[3]["thing"]["what"] == "note" and rs[3]["thing"]["path"][-1]["xy"][0] > 0.8      # a slap that puts a note on a door
+    assert rs[4]["move"] == "freeze" and rs[5]["props"][0]["keep"] and "note" in rs[5]["wants"]                                 # a freeze; the note in view when the rule strikes
+
+def test_python_m_demo_makes_the_scene_with_its_strips_and_still_under_two_per_cent(tmp_path):
+    out = str(tmp_path / "scene.mp4"); strips = str(tmp_path / "strips")
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "demo", out, strips], capture_output=True, text=True, timeout=900, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert r.returncode == 0, r.stderr[-2000:]
+    rs, c = CS.demo_scene(); assert frames_of(out) == round(CS.end(c) * 30) and "check: no fault" in r.stdout and "still 0" in r.stdout
+    got = sorted(n for n in os.listdir(strips) if n.endswith(".png")); assert len(got) == 6
+    import cv2
+    assert all(cv2.imread(os.path.join(strips, n)).shape == (135, 8 * 240, 3) for n in got)
+    fr = list(CS.read(out)); assert CS.still_share(fr, 30, CS.freeze_frames(rs, c)) <= CS.STILL_MOST
+
+def test_the_six_job80_strips_are_kept_small():
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "job80_strips"); ps = sorted(n for n in os.listdir(d) if n.endswith(".png"))
+    assert len(ps) == 6 and all(os.path.getsize(os.path.join(d, n)) < 400_000 for n in ps)
+
+def test_the_follow_camera_never_goes_past_the_edge_of_the_place():
+    p = {"person": "hero", "pose": "stand", "face": "calm", "at": [0.1, 0.9], "to": [0.9, 0.9], "scale": 0.6}; r = dict(good(3)[1], move="walk", camera="follow"); r["who"] = [p]
+    st = CS.Stage([r], {}, clock(), None, 30)
+    for t in (0.5, 1.5, 2.9):
+        C = st.camera(r, t, 3.0); left = C @ np.float32([0, 0, 1]); right = C @ np.float32([CS.W, 0, 1]); assert left[0] <= 1e-3 and right[0] >= CS.W - 1e-3, (t, left, right)

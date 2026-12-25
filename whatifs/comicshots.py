@@ -898,7 +898,7 @@ class Stage:
         z, ox, oy, ang = 1.0 + 0.025 * tau / max(0.5, dur), 0.0, 0.0, 0.0; cam = r.get("camera") or "drift"
         if cam == "snap": z = 1.0 + 0.2 * _back(min(1.0, tau / 0.25), 2.4) + 0.02 * tau / max(0.5, dur)
         elif cam == "whip": u = _eo(min(1.0, tau / 0.24), 4); ox = 0.65 * W * (1 - u); ang = 2.5 * (1 - u); z += 0.06
-        elif cam == "follow": d = self.lead(r, tau, dur); ox = -0.8 * d; z += 0.12
+        elif cam == "follow": d = self.lead(r, tau, dur); z += 0.12; m = (z - 1.0) * W / 2; ox = max(-m, min(m, -0.8 * d))      # Job 80: never past the edge of the place (it showed its mirror)
         elif cam == "pull": z = 1.0 + 0.4 * (1 - _eo(min(1.0, tau / 0.4), 3)) + 0.02 * tau / max(0.5, dur)
         elif cam == "jolt": q = _ring(tau, 6.0, 6.0) + 0.6 * _ring(tau - 0.45 * dur, 6.0, 7.0); ox, oy, ang = 40 * q, 24 * q, 1.6 * q; z += 0.05
         elif cam == "drift": z = 1.0 + 0.07 * tau / max(0.5, dur); ox = -0.03 * W * tau / max(0.5, dur)
@@ -992,7 +992,7 @@ def stands(frames, fps=30, change=0.002, grey=8):
 
 # ------------------------------------------------------------------ the film, fast
 PROCS = 4                       # scenes drawn at a time, each in its own process
-VERSION = "72.1"                # a scene drawn by another version of this file is drawn again
+VERSION = "80.1"                # a scene drawn by another version of this file is drawn again
 LAST = {"drawn": [], "kept": [], "notes": []}      # what the last film() did: the scenes it drew, the scenes it found made, what it noted
 
 def _pool():
@@ -1392,6 +1392,81 @@ def demo(out, stills=None, procs=None):
         print(f"8 stills in {stills}")
     return out
 
+# ------------------------------------------------------------------ Job 80: a first scene of 20 s with every new movement, drawn with stand-in art
+SCENE = [      # kind, place, crop, light, seconds, move, camera, who (person, at, to, scale), beats, thing, props, wants, sound
+    ("pair", "room", "whole", "day", 2.6, "sneak", "follow", [("hero", [0.14, 0.93], [0.78, 0.93], 0.6)], [], None, [], "he must reach the desk before the dog wakes", ""),
+    ("face", "room", "middle", "day", 2.4, "", "snap", [("hero", [0.5, 0.93], None, 0.6)], [{"at": 0.33, "who": 0, "face": "surprised"}, {"at": 0.58, "who": 0, "face": "angry", "look": "right"}], None, [],
+     "he fears the dog has seen him", ""),
+    ("crowd", "park", "whole", "dusk", 3.2, "", "drift", [("hero", [0.12, 0.96], None, 0.55)], [{"at": 0.25, "who": 0, "face": "surprised", "look": "right"}],
+     {"what": "mouse", "at": [0.25, 0.9], "motion": "still", "scale": 0.6, "path": [{"at": 0.0, "xy": [0.25, 0.9], "state": "sit", "motion": "leap"}, {"at": 0.32, "xy": [0.55, 0.42], "state": "fly", "motion": "hang"},
+                                                                                     {"at": 0.62, "xy": [0.55, 0.42], "state": "fly", "motion": "leap"}, {"at": 0.86, "xy": [0.82, 0.9], "state": "sit", "motion": "stop"}]},
+     [], "the mouse wants the cheese before the cat comes", ""),
+    ("pair", "room", "right", "day", 2.6, "", "jolt", [("hero", [0.58, 0.93], None, 0.6)], [{"at": 0.25, "who": 0, "pose": "hit", "face": "angry"}],
+     {"what": "note", "at": [0.66, 0.6], "motion": "still", "scale": 0.3, "path": [{"at": 0.0, "xy": [0.66, 0.62], "state": "flat", "motion": "stop"}, {"at": 0.36, "xy": [0.66, 0.62], "state": "flat", "motion": "leap"},
+                                                                                   {"at": 0.52, "xy": [0.86, 0.52], "state": "flat", "motion": "stop"}]},
+     [], "he must nail the note to the door so that nobody lies", "door_knock_hard"),
+    ("face", "room", "left", "day", 2.4, "freeze", "drift", [("dog", [0.5, 0.95], None, 0.6)], [{"at": 0.5, "who": 0, "face": "surprised"}], None, [], "the dog fears it is next", ""),
+    ("thought", "room", "middle", "dusk", 3.0, "", "pull", [("hero", [0.3, 0.93], None, 0.6)], [{"at": 0.35, "who": 0, "face": "scared"}, {"at": 0.7, "who": 0, "pose": "crouch", "face": "sad"}],
+     {"what": "note_flat.png", "at": [0.5, 0.5], "motion": "shakes"}, [{"what": "note_flat.png", "at": [0.86, 0.55], "scale": 0.5, "keep": True, "text": "NO LIES"}], "he dreads the note now that he lied himself", ""),
+    ("walk", "park", "middle", "day", 3.8, "walk", "drift", [("hero", [0.4, 0.95], None, 0.55)], [{"at": 0.5, "who": 0, "face": "sad", "look": "you"}], None, [], "he wants to be far away before the dog wakes", ""),
+]
+STRIPS = ((0, 0.45, "sneak"), (1, 0.30, "face"), (2, 0.04, "leap"), (3, 0.30, "slap"), (4, 0.42, "freeze"), (5, 0.30, "note"))      # (shot, share where the strip begins, name): 8 frames, every third
+
+def demo_scene():
+    """(rows, clock) of the 20 s scene: a sneak across a room, a face that changes twice, a small animal that leaps and hangs in the air, a slap that puts a note on a door, a freeze,
+    and the note in view when the rule strikes its writer. A word every 0.2 s; each shot one line, the hero's lines said by him."""
+    words, lines, rows, t = [], [], [], 0.0
+    for i, (kind, place, crop, light, sec, mv, cam, who, beats, thing, props, wants, snd) in enumerate(SCENE):
+        n = max(2, int(round(sec / 0.2))); first = len(words)
+        for j in range(n): words.append({"w": ("note" if (j == 2 and "note" in wants) else _TALK[(first + j) % len(_TALK)]), "t0": round(t + 0.2 * j, 3), "t1": round(t + 0.2 * j + 0.16, 3)})
+        lines.append({"first": first, "last": first + n - 1, "who": "hero" if i % 2 else ""}); t += 0.2 * n
+        ps = [dict({"person": w, "pose": "stand", "face": "calm", "at": a, "scale": sc}, **({"to": to} if to else {})) for w, a, to, sc in who]
+        rows.append({"line": i, "word": 0, "kind": kind, "place": place, "crop": crop, "light": light, "who": ps, "move": mv or "turn", "camera": cam, "thing": thing, "words": "", "sound": snd,
+                     "wants": wants, "draw": "", "beats": beats, "props": props})
+    rows[1]["move"] = rows[5]["move"] = "point"      # no person turns round in these: a small point, then the beats
+    return rows, {"words": words, "lines": lines}
+
+def scene_art(lib, places):
+    """The scene's stand-in art drawn by code: a room with a door (a place of one file), and the things' states in lib/things (a mouse sitting and flying, a note)."""
+    import os, cv2
+    os.makedirs(os.path.join(lib, "things"), exist_ok=True); out = dict(places)
+    room = np.empty((1080, 1920, 3), np.uint8); room[:] = (170, 200, 225); cv2.rectangle(room, (0, 820), (1920, 1080), (70, 100, 140), -1)
+    cv2.rectangle(room, (1540, 250), (1800, 830), (40, 80, 130), -1); cv2.rectangle(room, (1540, 250), (1800, 830), (25, 45, 70), 10); cv2.circle(room, (1580, 560), 14, (40, 190, 230), -1)
+    cv2.rectangle(room, (260, 600), (760, 640), (50, 70, 100), -1); [cv2.rectangle(room, (x, 640), (x + 30, 820), (50, 70, 100), -1) for x in (290, 700)]
+    cv2.rectangle(room, (300, 200), (640, 450), (230, 235, 240), -1); cv2.rectangle(room, (300, 200), (640, 450), (60, 60, 60), 8)
+    f = os.path.join(os.path.dirname(lib), "room.png"); cv2.imwrite(f, room); out["room"] = f
+    ink = (25, 25, 25, 255)
+    for st in ("sit", "fly"):
+        a = np.zeros((240, 360, 4), np.uint8); grey = (150, 150, 160, 255)
+        if st == "sit": cv2.ellipse(a, (170, 160), (110, 70), 0, 0, 360, grey, -1); cv2.ellipse(a, (170, 160), (110, 70), 0, 0, 360, ink, 6); c = (280, 130)
+        else: cv2.ellipse(a, (180, 120), (150, 50), 0, 0, 360, grey, -1); cv2.ellipse(a, (180, 120), (150, 50), 0, 0, 360, ink, 6); c = (320, 110); [cv2.line(a, (x, 150), (x + d, 200), ink, 8) for x, d in ((110, -40), (250, 40))]
+        cv2.circle(a, c, 42, grey, -1); cv2.circle(a, c, 42, ink, 5); cv2.circle(a, (c[0] - 10, c[1] - 45), 24, (190, 170, 230, 255), -1); cv2.circle(a, (c[0] + 14, c[1] - 6), 7, ink, -1)
+        cv2.line(a, (60, 160 if st == "sit" else 120), (8, 120 if st == "sit" else 90), ink, 7)
+        cv2.imwrite(os.path.join(lib, "things", f"mouse_{st}.png"), a)
+    a = np.zeros((300, 240, 4), np.uint8); cv2.rectangle(a, (10, 10), (230, 290), (235, 245, 250, 255), -1); cv2.rectangle(a, (10, 10), (230, 290), ink, 6)
+    for y in range(90, 280, 40): cv2.line(a, (35, y), (205, y), (170, 170, 170, 255), 5)
+    cv2.imwrite(os.path.join(lib, "things", "note_flat.png"), a)
+    return out
+
+def scene(out, strips=None, procs=None):
+    """The 20 s scene of Job 80 drawn with stand-in art: check() of its rows must be empty; prints its still share; strips (6 strips of 8 frames, every third) into `strips`. Returns the path."""
+    import os, tempfile, time, cv2
+    said = _with_fig(); work = tempfile.mkdtemp(prefix="comicscene_"); lib = demo_library(os.path.join(work, "lib")); rows, clock = demo_scene()
+    pl = scene_art(lib, demo_places(os.path.join(work, "places"))); bad = check(rows, clock)
+    if bad: raise SystemExit("check: " + "; ".join(bad))
+    print("check: no fault"); notes = []; t = time.time(); film(rows, pl, clock, out, lib, procs=procs, notes=notes)
+    fr = list(read(out)); share = still_share(fr, 30, freeze_frames(rows, clock, 30))
+    print(f"made {out}: {end(clock):.2f} s, {len(rows)} shots, {time.time() - t:.1f} s; still {100 * share:.1f} per cent (freezes aside), the longest still stretch {stands(fr, 30):.2f} s" + (f"; {said}" if said else ""))
+    for x in notes: print("noted:", x)
+    if share > STILL_MOST: raise SystemExit(f"still {share:.1%} of the scene, over {STILL_MOST:.0%}")
+    if strips:
+        os.makedirs(strips, exist_ok=True); sp = spans(rows, clock, 30)
+        for k, u, name in STRIPS:
+            a, b = sp[k]; f0 = a + int(u * (b - a)); cells = [cv2.resize(fr[min(len(fr) - 1, f0 + 3 * i)], (240, 135), interpolation=cv2.INTER_AREA) for i in range(8)]
+            cv2.imwrite(os.path.join(strips, f"strip{k + 1}_{name}.png"), np.hstack(cells), [cv2.IMWRITE_PNG_COMPRESSION, 9])
+        print(f"{len(STRIPS)} strips in {strips}")
+    return out
+
 def timing(seconds=60.0):
     """A made-up film of `seconds` at 1920x1080 drawn on ONE processor (this process and its ffmpeg pinned to it): prints seconds a frame, drawn and coded, and drawn alone."""
     import os, platform, tempfile, time
@@ -1412,6 +1487,7 @@ def timing(seconds=60.0):
 if __name__ == "__main__":
     import sys
     a = sys.argv[1:]
-    if a[:1] == ["demo"] and len(a) >= 2: demo(a[1], a[2] if len(a) > 2 else None)
+    if a[:1] == ["demo"] and len(a) >= 2: scene(a[1], a[2] if len(a) > 2 else None)      # Job 80: the 20 s scene and its strips
+    elif a[:1] == ["demo40"] and len(a) >= 2: demo(a[1], a[2] if len(a) > 2 else None)      # the made-up 40 s film of Job 70 and its 8 stills
     elif a[:1] == ["time"]: timing(float(a[a.index("--seconds") + 1]) if "--seconds" in a else 60.0)
-    else: raise SystemExit("python -m whatifs.comicshots demo OUT.mp4 [STILLS_DIR] | time [--seconds N]")
+    else: raise SystemExit("python -m whatifs.comicshots demo OUT.mp4 [STRIPS_DIR] | demo40 OUT.mp4 [STILLS_DIR] | time [--seconds N]")
