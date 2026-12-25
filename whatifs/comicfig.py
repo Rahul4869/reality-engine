@@ -7,6 +7,8 @@ import json, logging, math, os
 
 import numpy as np
 
+from whatifs.storystage import _cl, _eo, _lerp, _ss      # the hand-made curves of the stage (changed here never)
+
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "comic")
 HIGH = 648                      # scale 1.0 = a piece drawn so many pixels high
 POSES = ("stand", "walk1", "walk2", "run", "sit", "point", "reach", "grab", "lift", "throw", "fall", "jump", "hug", "crouch")
@@ -205,3 +207,97 @@ def people(lib=None):
     for f in L["faces"]:
         if f["face"] not in faces: faces.append(f["face"])
     return {"poses": {k: sorted(v, key=order) for k, v in poses.items()}, "faces": faces}
+
+
+# ------------------------------------------------------------------ the moves: every value is an offset from rest; angle and lean are degrees toward where the figure faces (mirror them with it)
+# dx, dy: shares of the figure's height (dy < 0 = up); angle turns the whole figure round its feet; lean slants it (feet stay, head goes); squash 1.0 = none, its width is 1 / squash (stretch()).
+# Each move: a small wind-up the other way, the action, an overshoot past rest and a settling. walk and run stay on their place: the shot carries the figure across.
+STEPS = {"walk": 2.0, "run": 3.0}                      # steps a second
+REST = {"dx": 0.0, "dy": 0.0, "angle": 0.0, "lean": 0.0, "squash": 1.0}
+
+
+def stretch(squash):
+    """(height factor, width factor) of a squash: the area stays, low is wide."""
+    s = squash if isinstance(squash, (int, float)) and squash > 0 else 1.0
+    return float(s), 1.0 / s
+
+
+def _u(t, dur):
+    d = dur if isinstance(dur, (int, float)) and math.isfinite(dur) and dur > 1e-3 else 1e-3
+    t = t if isinstance(t, (int, float)) and math.isfinite(t) else 0.0
+    return _cl(t / d), min(max(t, 0.0), d), d
+
+
+def _set(v, f=1.25):
+    """1 at v = 0, 0 at v = 1, passing below 0 once on the way: an overshoot that settles."""
+    v = _cl(v); return 0.0 if v > 1 - 1e-9 else math.cos(2 * math.pi * f * v) * (1 - v) ** 2
+
+
+def _shape(u, back, peak, w=0.15, a=0.5):
+    """0 -> back (the wind-up) -> peak (the action) -> past 0 -> 0."""
+    if u < w: return back * _ss(u / w)
+    if u < a: return _lerp(back, peak, _eo((u - w) / (a - w)))
+    return peak * _set((u - a) / (1 - a))
+
+
+def _env(u, a, b):
+    """0 at both ends, 1 between: a ramp in of a, out of b (shares of the move)."""
+    return _ss(u / a) * _ss((1 - u) / b) if 0 < u < 1 else 0.0
+
+
+# (back, peak, wind-up end, action end) per value of the one-shot moves; squash is given as its change from 1
+ONESHOT = {"point": {"lean": (-3, 7, .15, .45), "squash": (-.03, .03, .15, .45)},
+           "grab": {"lean": (-4, 12, .15, .35), "dx": (-.01, .03, .15, .35), "squash": (-.04, .04, .15, .35)},
+           "lift": {"lean": (4, -6, .25, .6), "dy": (.02, -.03, .25, .6), "squash": (-.15, .08, .25, .6)},
+           "throw": {"lean": (-14, 20, .3, .5), "angle": (-6, 8, .3, .5), "squash": (-.05, .05, .3, .5)},
+           "hug": {"lean": (-3, 10, .15, .45), "squash": (.03, -.08, .15, .45)},
+           "turn": {"angle": (-4, 8, .15, .5), "squash": (-.03, .12, .15, .5)}}        # turn: the shot mirrors the figure at half, when it is tallest
+
+
+def _cycle(kind, u, tc, d):
+    sps = STEPS[kind]; big = kind == "run"; w = min(.1, .35 / d); e = min(.1, .4 / d); p = tc * sps; env = _env(u, w, e) if u > w else 0.0
+    if u < w: lean = -2 * math.sin(math.pi * u / w)
+    elif u < 1 - e: lean = (12 if big else 6) * _ss((u - w) / w)
+    else: lean = (12 if big else 6) * _set((u - 1 + e) / e)
+    step = abs(math.sin(math.pi * p))
+    return {"dy": -(.04 if big else .022) * step * env, "lean": lean, "squash": 1 - (.06 if big else .03) * (1 - step) * env}
+
+
+def move(kind, t, dur):
+    """{"dx","dy","angle","lean","squash"} of a move word at t seconds of dur. An unknown word, or freeze: rest (freeze breathes by alive())."""
+    u, tc, d = _u(t, dur); out = dict(REST)
+    if kind in ONESHOT:
+        for k, (b, pk, w, a) in ONESHOT[kind].items(): out[k] = (1.0 + _shape(u, b, pk, w, a)) if k == "squash" else _shape(u, b, pk, w, a)
+    elif kind in STEPS: out.update(_cycle(kind, u, tc, d))
+    elif kind == "jump":
+        if u < .2: out["squash"] = 1 - .25 * _ss(u / .2)
+        elif u < .28: out["squash"] = _lerp(.75, 1.25, _ss((u - .2) / .08))
+        elif u < .72: v = (u - .28) / .44; out["dy"] = -.45 * 4 * v * (1 - v); out["squash"] = _lerp(1.25, 1.0, _eo(v * 2))
+        elif u < .8: out["squash"] = 1 - .25 * _ss((u - .72) / .08)
+        else: v = (u - .8) / .2; out["squash"] = 1 - .25 * _set(v); out["dy"] = .012 * _set(v)      # the soft ground gives a hair, and back
+    elif kind == "fall":
+        if u < .15: out["angle"] = -8 * _ss(u / .15); out["squash"] = 1 + .03 * _ss(u / .15)
+        elif u < .6: v = (u - .15) / .45; out["angle"] = _lerp(-8, 96, v * v); out["squash"] = 1.05
+        else: v = (u - .6) / .4; out["angle"] = 90 + 6 * _set(v); out["squash"] = 1 - .15 * _set(v)      # it lies on the ground: its end pose
+    elif kind == "hide":
+        if u < .12: out["lean"] = 3 * _ss(u / .12); out["squash"] = 1 + .02 * _ss(u / .12)
+        elif u < .45: v = _eo((u - .12) / .33); out["lean"] = _lerp(3, -11, v); out["squash"] = _lerp(1.02, .7, v)
+        else: v = (u - .45) / .55; out["lean"] = -8 - 3 * _set(v); out["squash"] = .75 - .05 * _set(v)      # small and pulled back: its end pose
+    elif kind == "shiver":
+        env = _env(u, min(.15, .3 / d), min(.15, .3 / d)); q = 2 * math.pi * tc
+        out.update(angle=(2.5 * math.sin(13 * q) + 1.5 * math.sin(7.3 * q + 1)) * env, dx=.006 * math.sin(11 * q) * env, lean=-3 * env, squash=1 + .015 * math.sin(17 * q) * env)
+    elif kind == "laugh":
+        w = min(.12, .3 / d); env = _env(u, w, min(.15, .4 / d)) if u > w else 0.0; q = 2 * math.pi * tc
+        out.update(lean=3 * math.sin(math.pi * u / w) if u < w else -8 * env, dy=-.012 * abs(math.sin(3 * q)) * env, squash=1 + .03 * math.sin(6 * q) * env)
+    return {k: float(v) for k, v in out.items()}
+
+
+def pose_at(kind, t, dur):
+    """The pose word a move wants at t: walk walk1 / walk2 and run run / walk2 in turn, step by step; stand before and after."""
+    u, tc, d = _u(t, dur)
+    if kind in STEPS:
+        if u < min(.1, .35 / d) or u > 1 - min(.1, .4 / d) or u >= 1: return "stand"
+        two = ("walk1", "walk2") if kind == "walk" else ("run", "walk2"); return two[int(tc * STEPS[kind]) % 2]
+    ways = {"point": ((.15, "stand"), (2, "point")), "grab": ((.15, "reach"), (2, "grab")), "lift": ((.25, "crouch"), (2, "lift")), "throw": ((.3, "reach"), (2, "throw")),
+            "fall": ((.15, "stand"), (2, "fall")), "jump": ((.28, "crouch"), (.72, "jump"), (.85, "crouch"), (2, "stand")), "hug": ((.15, "reach"), (2, "hug")), "hide": ((.12, "stand"), (2, "crouch"))}
+    return next((p for upto, p in ways[kind] if u < upto), "stand") if kind in ways else "stand"

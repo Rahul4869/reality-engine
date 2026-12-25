@@ -137,3 +137,58 @@ def test_a_person_without_stand_still_gets_a_pose_and_no_faces_leave_a_plain_fac
 def test_people_names_what_exists_in_order(tmp_path):
     lib = _lib(tmp_path, people={"dog": ["walk2", "stand"], "hero": ["jump", "stand"]})
     assert CF.people(lib) == {"poses": {"dog": ["stand", "walk2"], "hero": ["stand", "jump"]}, "faces": ["calm", "happy", "blink"]}
+
+
+# ------------------------------------------------------------------ part 3: the moves
+KEYS = {"dx", "dy", "angle", "lean", "squash"}
+REST = {"dx": 0.0, "dy": 0.0, "angle": 0.0, "lean": 0.0, "squash": 1.0}
+
+
+def _run(kind, dur=2.0, n=241): return [CF.move(kind, dur * i / (n - 1), dur) for i in range(n)]
+
+
+@pytest.mark.parametrize("kind", CF.WORDS["move"])
+def test_each_move_changes_stays_in_bounds_and_comes_to_rest(kind):
+    got = _run(kind)
+    for m in got:
+        assert set(m) == KEYS and all(isinstance(v, float) and np.isfinite(v) for v in m.values())
+        assert abs(m["angle"]) <= (100 if kind == "fall" else 45) and abs(m["lean"]) <= 45 and 0.6 <= m["squash"] <= 1.4 and abs(m["dx"]) <= 1 and abs(m["dy"]) <= 1, (kind, m)
+    if kind == "freeze": assert all(m == REST for m in got); return                               # still apart from breath
+    assert any(len({round(m[k], 4) for m in got}) > 3 for k in KEYS), kind                       # a number changes over time
+    assert got[0] == REST, kind                                                                  # it starts from rest
+    end = CF.move(kind, 2.0, 2.0); assert CF.move(kind, 9.0, 2.0) == end
+    if kind in ("fall", "hide"): assert end != REST and max(abs(got[-3][k] - end[k]) for k in KEYS) < 0.5, kind      # its end pose, settled
+    else: assert end == REST, kind
+
+
+@pytest.mark.parametrize("kind", CF.WORDS["move"])
+def test_each_move_winds_up_overshoots_and_settles(kind):
+    if kind == "freeze": return
+    got = _run(kind); k = max(KEYS - {"squash"}, key=lambda k: max(abs(m[k]) for m in got)); peak = max(got, key=lambda m: abs(m[k]))[k]
+    sign = 1 if peak > 0 else -1
+    assert any(sign * m[k] < 0 for m in got[:len(got) // 3]) or any(m["squash"] < 0.97 for m in got[:len(got) // 3]), kind      # a wind-up the other way, or a crouch, first
+    end = got[-1][k]; later = [m[k] for m in got[got.index(max(got, key=lambda m: abs(m[k]))):]]
+    assert any((v - end) * (peak - end) < 0 for v in later) or kind in ("shiver", "walk", "run", "laugh"), kind      # it passes its rest, then settles
+
+
+def test_squash_keeps_the_area_and_is_wide_when_low():
+    m = min(_run("jump"), key=lambda m: m["squash"]); sy, sx = CF.stretch(m["squash"])
+    assert m["squash"] < 0.9 and sx > 1.0 and abs(sx * sy - 1.0) < 1e-9
+
+
+def test_walk_and_run_bob_with_each_step_lean_forward_and_change_feet():
+    for kind, two in (("walk", {"walk1", "walk2"}), ("run", {"run", "walk2"})):
+        got = _run(kind, 4.0, 481); mid = got[60:420]
+        assert max(m["lean"] for m in mid) > 3 and min(m["lean"] for m in mid) > 0, kind          # forward all the way
+        ups = sum(1 for a, b, c in zip(mid, mid[1:], mid[2:]) if b["dy"] < a["dy"] and b["dy"] <= c["dy"]); assert ups >= 4, kind      # a bob for each step
+        poses = [CF.pose_at(kind, 4.0 * i / 480, 4.0) for i in range(60, 420)]
+        assert set(poses) == two and sum(1 for a, b in zip(poses, poses[1:]) if a != b) >= 5, kind
+    assert CF.pose_at("walk", 0.0, 4.0) == "stand" and CF.pose_at("walk", 4.0, 4.0) == "stand"
+
+
+def test_pose_at_names_a_pose_for_every_move_and_unknown_words_stand_still():
+    for kind in CF.WORDS["move"]:
+        for i in range(21): assert CF.pose_at(kind, i / 10, 2.0) in CF.POSES, kind
+    assert CF.pose_at("fall", 2.0, 2.0) == "fall" and CF.pose_at("jump", 0.1, 2.0) == "crouch" and CF.pose_at("point", 1.5, 2.0) == "point"
+    assert all(CF.move("moonwalk", t / 10, 2.0) == REST for t in range(21)) and CF.pose_at("moonwalk", 1.0, 2.0) == "stand"
+    assert CF.move("walk", 1.0, 0) == REST or set(CF.move("walk", 1.0, 0)) == KEYS             # a zero length raises nothing
