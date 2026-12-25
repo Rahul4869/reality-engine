@@ -14,7 +14,7 @@ HEAVY = re.compile(r"^(?:thud(?!_soft)|table_bang|.*_slam|.*crash|.*_break|(?!ic
 SHARP = re.compile(r"^(?:splash|splat|plop|.*snap|.*crack|.*squeak|.*rip$|.*tear$|dive|balloon|ball_bounce|.*_drop$|.*roar|.*scream|car_brake|bus_brakes|firework|clap_one|bite|camera_shutter|wing_flap|birds_take_off|cloth_flap|squeak_up|icecream_fall)")
 FACE = re.compile(r"^(?:gasp|shriek|gulp|sneeze|.*laugh|.*giggle|grunt|yawn|crowd_gasp)")
 JOLTS, APART_S = 3, 2.5            # so many jolts in a film at most, and so far from one another
-PUSH, FEW = (1.08, 1.24), 1.12     # how near a push goes, at least and at most; ... when a figure the shot names is not seen by its face (from behind, only its boots): what stands at the edge may be what the shot is about
+PUSH, TRAVEL = (1.08, 1.24), 0.17  # how near a push goes, at least and at most; a clip whose own camera takes the picture so far (of its width) gets none: measured 25 Dec on 32 shots, those that stand 0 to 0.14, those that travel 0.19 to 1.07
 CREEP = 0.045                      # ... and so much nearer it creeps in a second before the push, to make room for it, and after it
 IN_S, CLOSE = 0.18, 0.38           # the way in; a head that fills so much of the height is near enough
 EDGE, HAIR = 0.02, 0.35            # so much room stays round a head; so much of a face its hair stands above it
@@ -26,15 +26,28 @@ def small(path, step=STEP):
     w, h = SEE; raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(path), "-an", "-vf", f"fps={step},scale={w}:{h}:force_original_aspect_ratio=increase:flags=area,crop={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=300).stdout
     return np.frombuffer(raw, np.uint8).reshape(-1, h, w)
 
+def _step(a, b):
+    """The camera's own step from one small picture to the next (nearer, aside, turned), and the share of the picture that agrees on it; (None, 0.0) = none was found."""
+    import cv2
+    pts = cv2.goodFeaturesToTrack(a, 300, 0.01, 6)
+    if pts is None or len(pts) < 12: return None, 0.0
+    to, ok, _e = cv2.calcOpticalFlowPyrLK(a, b, pts, None, winSize=(15, 15), maxLevel=3); ok = ok[:, 0] == 1
+    if ok.sum() < 12: return None, 0.0
+    m, inl = cv2.estimateAffinePartial2D(pts[ok], to[ok], method=cv2.RANSAC, ransacReprojThreshold=0.8); return m, float(inl.mean()) if m is not None else 0.0
+
+def travels(path):
+    """How far the clip's own camera takes the picture, as a share of its width, at the farthest: a push on top of such a way fights it."""
+    import numpy as np
+    f = small(path); w, h = SEE; at = np.array([[w * x, h * y, 1.0] for x in (0.1, 0.5, 0.9) for y in (0.1, 0.5, 0.9)]).T; now, far = at, 0.0
+    for a, b in zip(f, f[1:]):
+        m, all_ = _step(a, b)
+        if all_ > 0.5: now = np.vstack([m @ now, np.ones(9)]); far = max(far, float(np.hypot(*(now - at)[:2]).max()) / w)
+    return far
+
 def itself(a, b):
-    """What changed from one small picture to the next when the camera's own way (nearer, aside, turned) is taken out: a map of levels."""
+    """What changed from one small picture to the next when the camera's own way is taken out: a map of levels."""
     import cv2, numpy as np
-    w, h = SEE; was = a; pts = cv2.goodFeaturesToTrack(a, 300, 0.01, 6)
-    if pts is not None and len(pts) >= 12:
-        to, ok, _e = cv2.calcOpticalFlowPyrLK(a, b, pts, None, winSize=(15, 15), maxLevel=3); ok = ok[:, 0] == 1
-        if ok.sum() >= 12:
-            m, inl = cv2.estimateAffinePartial2D(pts[ok], to[ok], method=cv2.RANSAC, ransacReprojThreshold=0.8)
-            if m is not None and inl.mean() > 0.35: was = cv2.warpAffine(a, m, (w, h), borderMode=cv2.BORDER_REPLICATE)
+    w, h = SEE; m, all_ = _step(a, b); was = cv2.warpAffine(a, m, (w, h), borderMode=cv2.BORDER_REPLICATE) if all_ > 0.35 else a
     soft = lambda x: cv2.GaussianBlur(x, (0, 0), 1.5).astype(np.float32); r = soft(b) - soft(was); r = np.abs(r - np.median(r)); r[:8] = r[-8:] = 0; r[:, :6] = r[:, -6:] = 0; return r
 
 def moves(path):
@@ -115,16 +128,16 @@ def aimed(at, faces, deed, most):
 
 def way(why, moved, faces, secs, base=None, named=0, calm=False):
     """The camera of one shot: (keys as storylayer reads them, [seconds of a jolt]). why = its causes, moved = moves() of it in its own seconds, faces = a function of (from, to), base = the way its paper names, named = how many figures it names,
-    calm = only a blow moves it: it opens the film, whose first picture was chosen as it is, or the two shots before it were pushed already. The deed first: the sharp sound, or the strongest movement of the shot when any sound stands on it; then a person's own sound; then the jolt's place."""
+    calm = only a blow moves it: it opens the film, whose first picture was chosen as it is, the two shots before it were pushed already, or its own camera travels. The deed first: the sharp sound, or the strongest movement of the shot when any sound stands on it; then a person's own sound. A blow only shakes the picture: a push made the fall before it small (the bed, SNORE). A figure whose face is not found may be cut: no push."""
     from whatifs import storylayer as LAY
     jolts = [t for t, w in why if w == "jolt"]; keys = list(base or [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}]); top = max(moved, key=lambda m: m[1], default=(0.0, 0.0, None)); mid = lambda q: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]
-    what, t = next(((w, a) for w in ("deed", "face", "jolt") for a, w_ in why if w_ == w), ("", 0.0))
-    if not what and top[1] >= 1.0 and any(abs(a - top[0]) <= 0.35 for a, _w in why): what, t = "deed", top[0]
+    what, t = next(((w, a) for w in ("deed", "face") for a, w_ in why if w_ == w), ("", 0.0))
+    if not what and top[1] >= 1.0 and any(abs(a - top[0]) <= 0.35 for a, w in why if w != "jolt"): what, t = "deed", top[0]
     if calm or not what or t < 0.12 or secs - t < 0.45: return keys, jolts
     fs = faces(max(0.0, t - 0.1), min(secs, t + 0.3)); big = max(fs, key=lambda f: (f[2] - f[0]) * (f[3] - f[1]), default=None)
-    if big and big[3] - big[1] >= CLOSE: return keys, jolts
+    if len(fs) < named or big and big[3] - big[1] >= CLOSE: return keys, jolts
     near = [b for a, p, b in moved if b and p >= NONE and t - 0.1 <= a <= t + 1.0]; deed = tuple(f(b[i] for b in near) for i, f in enumerate((min, min, max, max))) if near else None; now = max((m for m in moved if m[2] and abs(m[0] - t) <= 0.25), key=lambda m: m[1], default=None)
-    to = mid(big) if what == "face" and big else mid(now[2]) if now else mid(big) if big else None; got = aimed(to, fs, deed, PUSH[1] if len(fs) >= named else FEW) if to else None
+    to = mid(big) if what == "face" and big else mid(now[2]) if now else mid(big) if big else None; got = aimed(to, fs, deed, PUSH[1]) if to else None
     if not got: return keys, jolts
     was = LAY._now(keys, t); on = was["zoom"] if base else 1 + min(CREEP * t, (got["zoom"] - 1) / 3); u = 0.0 if base else (on - 1) / (got["zoom"] - 1)      # the wind-up: it leans towards the place before it goes there
     keys = [k for k in keys if k["t"] < t - 1e-6] + [{"t": round(t, 3), "at": [round(p + (q - p) * u, 4) for p, q in zip(was["at"], got["at"])], "zoom": round(on, 4), "how": "even"}, {"t": round(t + IN_S, 3), **got, "how": "over"}]
@@ -161,7 +174,7 @@ def over(st, pl, clips, hits, wd, ep=None):
         try:
             s = pl["shots"][k - 1]; secs = float(s["end"]) - float(s["start"]); slow = float(s.get("slow") or 1.0); base = TK.moves(xs[k - 1]["move"], {"at": [0.5, 0.5], "zoom": 1.0}, secs) if k in clip_ and xs[k - 1].get("move") else None
             if not why[k] and not base: continue
-            keys, jolts = way(why[k], [(t * slow, p, b) for t, p, b in moves(c) if t * slow <= secs], lambda a, b: _faces(c, a / slow, b / slow), secs, base, len(xs[k - 1]["figures"]), k == 1 or {k - 1, k - 2} <= near)
+            keys, jolts = way(why[k], [(t * slow, p, b) for t, p, b in moves(c) if t * slow <= secs], lambda a, b: _faces(c, a / slow, b / slow), secs, base, len(xs[k - 1]["figures"]), k == 1 or {k - 1, k - 2} <= near or travels(c) > TRAVEL)
             if any(q.get("how") == "over" for q in keys): near.add(k)
             if len(keys) > 1 or jolts: out[k - 1] = _write(c, keys, jolts, slow, os.path.join(wd, f"cam{k - 1}.mp4")); did.append(k)
         except Exception as e: log(f"shot {k} keeps the camera it was made with ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
