@@ -174,7 +174,7 @@ def film(st, v, pl, got, ep, wd, under=0.0):
     except Exception as e: soft = []; log(f"Short {ep}: its softer mix was not laid in ({scrub(e)[:120]}): its sound stays as it was mixed first", "WARN", ep)
     SS.tracks(t, snd, wd, g if soft else None)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
-    shown = CAM.over(st, pl, got["clips"], t["score"]["hits"], wd, ep)      # the archive keeps the bare ones
+    shown = CAM.over(st, pl, got["clips"], t["score"].get("hits") or [], wd, ep)      # the archive keeps the bare ones
     WORDS.place(pl, shown, *AB.story_words(units, pl, W, H)); ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     out = SH._assemble(pl["shots"], shown, snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
