@@ -229,7 +229,7 @@ class World:
         """One question to a model, or one order of a picture, a clip or a sound, with what came back: who asked it (role), for which film, in which job."""
         job, hint = self.asker; run = getattr(job, "run", None) or {}
         self.asks.append({"t": self.t, "role": role or hint.get("role") or ("film_judge" if hint.get("judge") else "?"), "ep": hint.get("ep") or hint.get("film") or "", "job": getattr(job, "id", 0), "wf": run.get("wf", ""), "at": hint.get("at", ""),
-                          "who": who, "model": str(model), "s": self.text(system), "q": self.text(question), "a": self.text(answer)})
+                          "who": who, "model": str(model), "s": self.text(system), "q": self.text(question), "a": self.text(answer), "home": None if who == "fal" else self.t})      # home: when what was ordered had come (fal's is fetched later: falfile)
 
     # --- Google sign-in
     def oauth(self, t, job, m, p, q, h, b, hint):
@@ -441,7 +441,7 @@ class World:
             usd = fal_usd(mid, args, sec); say = "sound" if "sound" in mid else FAL_SAY[kind]
             if usd is None: self.no_price[mid] = self.no_price.get(mid, 0) + 1; usd = 0.05 * sec if kind == "video" else 0.05      # a guess, and said on the sheet
             self.jobs[rid] = {"mid": mid, "args": {k: v for k, v in args.items() if k not in ("image_url", "reference_image_urls", "start_image_url")}, "at": t, "lat": lat, "kind": kind, "key": key, "sec": sec, "bad": bad}; self.pay(t, "fal", 0.0 if bad else usd, say, mid)
-            self.note("fal", mid, str(args.get("prompt") or args.get("text") or ""), "(it failed)" if bad else f"(a {say})", role=say)
+            self.note("fal", mid, str(args.get("prompt") or args.get("text") or ""), "(it failed)" if bad else f"(a {say})", role=say); self.jobs[rid]["ask"] = self.asks[-1]
             base = f"https://queue.fal.run/{mid}/requests/{rid}"; return js({"request_id": rid, "status": "IN_QUEUE", "status_url": base + "/status", "response_url": base}, 200, 0.8)
         rid = re.search(r"/requests/(r\d+)", p).group(1); J_ = self.jobs[rid]; done = t - J_["at"] >= J_["lat"]
         if p.endswith("/status"): return js({"status": "COMPLETED" if done else "IN_PROGRESS", "request_id": rid})
@@ -454,6 +454,7 @@ class World:
         return js({"audio": {"url": f + ".wav", "content_type": "audio/wav"}})
     def falfile(self, t, job, m, p, q, h, b, hint):
         rid, ext = re.search(r"/files/(r\d+)\.(\w+)", p).groups(); J_ = self.jobs[rid]
+        J_["ask"]["home"] = t
         own = J_["key"].encode()                                   # no two bought files are byte for byte the same
         if ext == "png": data = self.kit.picture(J_["key"]) + own
         elif ext == "mp4": data = self.kit.clip(J_["key"], J_["sec"]) + struct.pack(">I", 8 + len(own)) + b"free" + own
@@ -599,7 +600,7 @@ class World:
                 if q.get("uploadType") == "resumable": return 200, {"Location": f"https://www.googleapis.com/upload/drive/v3/files?session={i}"}, b"", 0.6
             else: self.drive[i].update(json.loads(b))
             return js({"id": i, "name": self.drive[i]["name"]})
-        if not fid: return js({"files": [{"id": k, "name": v["name"]} for k, v in self.drive.items() if v.get("name") and f"'{v['name']}'" in q.get("q", "")]})
+        if not fid: return js({"files": [{"id": k, "name": v["name"]} for k, v in self.drive.items() if v.get("name") and (f"'{v['name']}'" in q.get("q", "") or (g_ := re.search(r"name contains '([^']+)'", q.get("q", ""))) and v["name"].startswith(g_.group(1)))][::-1]})
         F = self.drive.get(fid)
         if F is None: return gerr(404, f"File not found: {fid}.", "notFound")
         if more and more.startswith("/permissions"):
@@ -691,7 +692,7 @@ class World:
             if not f or not film or any(v["film"] == film["id"] for v in self.videos.values()): continue
             self.aired += 1; k = f"OUR{self.aired:03d}xxxxx"
             self.videos[k] = {"snippet": {"title": re.sub(r"\.mp4$", "", str(f["name"])), "description": "", "tags": [], "categoryId": "22"}, "status": {"privacyStatus": "private", "selfDeclaredMadeForKids": False}, "paid": None, "at": t, "sha": hashlib.sha256(f["data"]).hexdigest(), "job": "a person", "bytes": len(f["data"]),
-                              "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True, "file": str(f["name"])}
+                              "film": film["id"], "ch": "UCours", "sec": round(float(film.get("sec") or 50)), "sent": t, "by_hand": True, "file": str(f["name"]), "late": float(self.f("yt_list_late") or 0)}
     def item(self, k, t):
         v = self.videos.get(k)
         if v is None: return self.others(k, t) if not k.startswith("OUR") else None
@@ -744,7 +745,7 @@ class World:
             if m == "POST": return js({"id": "pi1"})
             if q.get("playlistId") == "UUours" and not self.videos: return gerr(404, "The playlist identified with the request's playlistId parameter cannot be found.", "playlistNotFound", "NOT_FOUND")      # a channel without a film has no list of uploads yet (Google's tracker, issue 252506302)
             if q.get("playlistId") == "UUours":                              # our own uploads, newest first, each with its own title and time (invented titles once hid a film from the run that looked for it)
-                own = [(k, v["snippet"]["title"], dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")) for k, v in self.videos.items()][::-1]
+                own = [(k, v["snippet"]["title"], dt.datetime.fromtimestamp(v["at"], dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")) for k, v in self.videos.items() if t >= v["at"] + v.get("late", 0)][::-1]
                 return js({"items": [{"id": k, "snippet": {"title": n, "publishedAt": d, "resourceId": {"videoId": k}}, "contentDetails": {"videoId": k, "videoPublishedAt": d}} for k, n, d in own[:int(q.get("maxResults") or 5)]], "pageInfo": {"totalResults": len(own)}})
             ids = self.newest(str(q.get("playlistId")), int(q.get("maxResults") or 5), t); day = lambda at: dt.datetime.fromtimestamp(at, dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             return js({"items": [{"id": i, "snippet": {"title": f"What if {i[:5]} happened?", "publishedAt": day(at), "resourceId": {"videoId": i}}, "contentDetails": {"videoId": i, "videoPublishedAt": day(at)}} for i, at in ids], "pageInfo": {"totalResults": len(ids)}})

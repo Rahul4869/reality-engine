@@ -1,6 +1,6 @@
 """The alarm of silence: the pipeline runs and nothing goes public - one urgent card with the last true reason. See docs/CURRENT/SYSTEM.md."""
 import datetime as dt, os
-from whatifs.core import FAULTS, S, crash_file, hushed, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
+from whatifs.core import DISK_FULL, FAULTS, S, crash_file, disk_full, hushed, iso, log, now_utc, parse_iso, safe_rows, scrub, set_setting, store
 
 KEY = "pipeline_stop|silence"                       # an alarm of the kind "Production stopped": his mail, his WhatsApp and the dashboard at once
 MEND = "On your dashboard, in the box Type anything, write what this card says and ask for the cause to be found and mended; then tap Build it on the answer."      # the dashboard (C3, 24 Dec 2026): WhatsApp may be the road that is dead; he has no Claude of his own after 10 January 2027; this road is the pipeline's own key
@@ -78,11 +78,13 @@ def no_film(out, now=None, asked=False):
 
 
 def leave(why):
-    """That reason as the record special.yml looks for: the job ends red with it. A crash's own record stays. Never raises."""
+    """That reason as the record special.yml looks for: the job ends red with it. A crash's own record stays. Raises nothing but the job's own end: on a full disk the record cannot be written, so the job says it and ends red here."""
     try:
         if not why or not os.environ.get("WI_CRASH_FILE", "").strip() or os.path.exists(crash_file()): return
         with open(crash_file(), "w", encoding="utf-8") as f: f.write(f"{NO_FILM}{why}\n")
-    except Exception as x: log(f"why no film was made was not left for the job: {scrub(x)[:100]}", "WARN")
+    except Exception as x:
+        log(f"why no film was made was not left for the job: {scrub(x)[:100]}", "WARN")
+        if disk_full(x): print(f"::error title=The Short was not made::{DISK_FULL} ({why})", flush=True); raise SystemExit(1)
 
 
 def _doors(now, start):

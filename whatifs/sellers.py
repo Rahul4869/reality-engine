@@ -81,7 +81,7 @@ def buy(kind, text, ep, path, start=None, refs=(), voice=None, seed=None):
     if not ok: raise RuntimeError(why)
     from whatifs import governor as G, outbook as OB
     ask = lambda: SK.call(kind, text, http=OB.Numbered(), start=_pair(start) if start is not None else None, refs=[_pair(x) for x in refs], voice=voice, seed=_seed(seed))
-    with G.holding_usd(usd(kind), item(kind), k["provider"], ep):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
+    with G.holding_usd(usd(kind), item(kind), k["provider"], ep, says=True):      # its money is held until its charge stands in the ledger: a second worker cannot spend it in between
         r = ask()
         if kind == "pic_google" and r["state"] == "failed" and str(r.get("why")).endswith("(404)") and _next_picture(r["model"]): r = ask()      # nothing was billed: asked once more, of the maker that is there
         for s in BUSY_S:

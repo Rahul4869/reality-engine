@@ -120,6 +120,14 @@ def story(life, sp, D):
         n = len([t for t in w.roles.get(role, ()) if t >= L.RESUME and L.day_of(t) == D])
         if n: life.brk("story", f"the older road's {role} was asked while STORY_ON is TRUE")
 
+def twice(asks, struck):
+    """What a lost job had at home a minute before it was lost and a later job bought again, word for word: [(kind, the lost job, the later job)]. What was on its way at that moment is lost with the machine."""
+    out = []
+    for t, job, _at, how in struck:
+        had = {(a["role"], a["q"]) for a in asks if a["job"] == job and a["home"] is not None and a["home"] < t - 60 and a["role"] in ("voice", "picture", "clip")} if how == "kill" else ()
+        out += [(a["role"], job, a["job"]) for a in asks if (a["role"], a["q"]) in had and a["job"] > job]
+    return out
+
 def longest(public, start, end):
     """The longest wait for a public Short in days: from his Resume to the first, between two, and from the last to the life's end."""
     x = [start] + sorted(t for t in public if t > start) + [end]

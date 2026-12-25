@@ -2,7 +2,7 @@
 # Called by shorts2.voice for a story only. The voice is eleven.ElevenBackend, as for every Short (its money doors, its cache, its word timings); new here: more than one speaker, the tones, and the clock. A shot
 # lasts as long as the story planned it, or as long as its words need; nobody speaks in a silence; a line marked `spare` is left out when the film would run past its length.
 from __future__ import annotations
-import json, os
+import hashlib, json, os, shutil
 import numpy as np
 from whatifs.core import S, log
 from whatifs import storyshort as ST, storysound as SS
@@ -97,12 +97,39 @@ def _faster(x, pace, base):
     import soundfile as sf
     y = sf.read(b, dtype="float32")[0]; os.remove(a); os.remove(b); return y
 
+KEPT = ("kept_voice.wav", "kept_voice.json")      # the spoken story beside the film's pieces, in their archive too (storypics.save): a job that was killed after its voice had to pay it again (25 Dec 2026)
+def _said_of(st, kind):
+    """What the voice and its clock were made from: the lines with their tones, who speaks them, and the lengths and silences they are laid on."""
+    return hashlib.sha256(json.dumps([kind, voices(st), ST.LEN_S, [[b["lines"], [x["seconds"] for x in b["shots"]], b["sound"]["silence"]] for b in st["beats"]]], sort_keys=True).encode()).hexdigest()
+
+def _kept(wd, key):
+    """The voice an earlier try of this film paid for, when it says the same words in the same voices; None = there is none."""
+    wav, js = (os.path.join(wd, n) for n in KEPT)
+    try:
+        with open(js, encoding="utf-8") as f: d = json.load(f)
+        if d["key"] != key: return None
+        out = os.path.join(wd, "voice.wav"); shutil.copyfile(wav, out)
+        with open(os.path.join(wd, "voice_timeline.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(d["voice"]["timeline"], f, indent=1)
+        return dict(d["voice"], wav=out, key=key, kept=True)
+    except (OSError, ValueError, KeyError, TypeError): return None
+
+def keep(v, wd):
+    """The voice laid beside the film's pieces for a next try. True = it is new and has to go into their archive. Never raises."""
+    if v.get("kept") or not v.get("key"): return False
+    try:
+        wav, js = (os.path.join(wd, n) for n in KEPT); shutil.copyfile(v["wav"], wav)
+        with open(js, "w", encoding="utf-8", newline="\n") as f: json.dump({"key": v["key"], "voice": {k: x for k, x in v.items() if k not in ("wav", "key")}}, f)
+        return True
+    except Exception as e: log(f"the voice was not laid beside the film's pieces ({type(e).__name__}): a next try speaks it again", "WARN"); return False
+
 def speak(st, ep, wd):
     """The story spoken: {"wav", "timeline", "seconds", "clock", "secs", "left_out", "pace"}, the timeline as voice.narrate writes it (one unit a line, a time for every word). Raises voice.NewVoiceOnce when the voice cannot
     speak now: the Short keeps its story and is voiced again later; storyshort.Held when its words do not fit into the longest film allowed, before any picture is paid."""
     from whatifs import eleven as EL, looks as LK, voice as V, voiceq as VQ
     us = _units(st); units = [u for u, _s in us]; kind = (LK.VOICE_KINDS.get(LK.voice_pick()[0]) or ("", "v4"))[1] or "v4"
     with EL.forcing("eleven", kind):
+        key = _said_of(st, kind)
+        if was := _kept(wd, key): log(f"Short {ep}: its voice was paid for by an earlier try and is used again", "INFO", ep); return was
         if not EL.wanted(short=True): raise V.NewVoiceOnce("the Shorts' voice could not speak: no key, or the month's ElevenLabs money of its plan is used up")
         try: be = EL.ElevenBackend(voices(st), episode=f"{ep}|short", take=True); be.figures = {f["id"] for f in st["figures"] if f["voice"] != ST.NARRATOR}; be.whole = True; be.prime(units)
         except Exception as e:
@@ -133,4 +160,4 @@ def speak(st, ep, wd):
     tl = {"style": "story", "humanized": True, "duration": round(total, 3), "units": rows, "engine": "eleven", "engine_note": "", "align": be.align, "tts_stats": be.stats, "eleven_voices": dict(be.spk), "eleven_notes": list(be.notes), "voice_fallback": []}
     with open(base + "_timeline.json", "w", encoding="utf-8", newline="\n") as f: json.dump(tl, f, indent=1)
     log(f"Short {ep}: {len(rows)} lines in {len(be.spk)} voices, {total:.1f} s" + (f"; left out for its length: {'; '.join(units[i].text for i in out)}" if out else "") + (f"; spoken {pace:g} times as fast" if pace > 1.0 else ""), "INFO", ep)
-    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace}
+    return {"wav": base + ".wav", "timeline": tl, "seconds": round(total, 3), "clock": clock, "secs": [round(c["end"] - c["start"], 3) for c in clock], "left_out": out, "pace": pace, "key": key}

@@ -1,7 +1,7 @@
 """The push to 31 Jan (ROLES B5, his item 639: "act more aggressively until jan end"): while he has tapped Start and until PUSH_UNTIL, the Shorts run at PUSH_SHORTS_PER_WEEK and the month's count follows; a Short that takes off gets one more Short a day on it while they pull, paid ONLY from the winner's part of the push's money; the push's money is set through the per-month cap override (MONTH_CAP_OVERRIDES). Every gate and the money door are unchanged. After the date or his Stop, the cells go back as before by themselves. See docs/CURRENT/SYSTEM.md."""
 from __future__ import annotations
 import json, math, calendar, datetime as dt
-from whatifs.core import S, log, store, iso, now_utc, parse_iso, set_setting
+from whatifs.core import S, log, store, iso, month_entries, now_utc, parse_iso, set_setting
 
 EP_PREFIX = "PSH"        # a winner's daily Short of the push: every cost of it is charged to the winner's part (governor.extras_allowed kind "push")
 
@@ -297,7 +297,7 @@ def offer(now=None):
 
 def _parse(s):
     out = {}
-    for part in str(s or "").split(","):
+    for part in month_entries(s):
         k, _, v = part.strip().partition("=")
         if k.strip(): out[k.strip()] = v.strip()
     return out
