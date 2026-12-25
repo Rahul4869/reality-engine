@@ -12,7 +12,7 @@
   "answered": 5
  },
  "sign": "A glowing ball of light in the throat, red for the boss's voice, blue for yours, gold for the dog's; it lights up with every word that is spoken.",
- "never": "No mouth forming words in a close picture, no writing on screens, papers, doors or vehicles, nobody choking or in pain, no ball of light anywhere but in an arm, a hand, a paw or a throat, the dog never in clothes and never walking on two legs.",
+ "never": "No mouth forming words in a close picture, no writing anywhere, nobody choking or in pain, no ball of light anywhere but in an arm, a hand, a paw or a throat, the dog never in clothes and never walking on two legs.",
  "mood": {
   "main": "PLAYFUL",
   "second": "TENDER",
@@ -45,14 +45,19 @@
  "thumb": {
   "shot": 1,
   "words": "",
-  "thing": "the big boss who looks at his watch and the small one who talks up at him, a ball of light in each throat"
+  "thing": "the boss as tall as a pole who looks at his watch and the small one who talks up at him, a ball of light in each throat",
+  "crop": {
+   "x": 0.5,
+   "y": 0.5,
+   "w": 0.94
+  }
  },
  "from_comment": "",
  "openings": [
   {
    "say": "Nobody listens to you. Then you and your boss swap voices.",
    "screen": "YOUR VOICES SWAP",
-   "picture": "Side view, large and bright: at the left the slim young man talks up at the huge boss, one finger raised, eager, an apple-sized BLUE ball of light glowing in his throat. At the right the huge boss, an apple-sized RED ball of light in his throat, does not look at him at all but at his own wristwatch; his big right hand is stretched out for a handshake."
+   "picture": "Side view, large and bright: at the left the slim young man talks up at the very tall, thin boss, one finger raised, eager, an apple-sized BLUE ball of light glowing in his throat. At the right the very tall, thin boss, an apple-sized RED ball of light in his long neck, does not look at him at all but at his own wristwatch; his big right hand is stretched out for a handshake."
   },
   {
    "say": "Nobody listens to you. Then you and your boss swap voices.",
@@ -62,17 +67,17 @@
   {
    "say": "Nobody listens to you. Then you and your boss swap voices.",
    "screen": "WHOSE VOICES WOULD YOU SWAP?",
-   "picture": "Seen past the boss's broad grey shoulder and his raised wristwatch: the young man looks up at him with a shy grin, one finger raised, a blue ball of light, as big as an apple, in his throat. The boss's right hand is already stretched out to be rid of him."
+   "picture": "Seen past the boss's narrow mustard-yellow shoulder and his raised wristwatch: the young man looks up at him with a shy grin, one finger raised, a blue ball of light, as big as an apple, in his throat. The boss's right hand is already stretched out to be rid of him."
   },
   {
    "say": "Nobody listens to you. Then you and your boss swap voices.",
    "screen": "VOICES: SWAPPED",
-   "picture": "From below, bright sun behind them: the huge boss on the right looks at his wristwatch, a red ball of light in his throat; the slim young man on the left talks up at him, a blue ball of light in his throat, their right hands just meeting."
+   "picture": "From below, bright sun behind them: the very tall, thin boss on the right looks at his wristwatch, a red ball of light in his long neck; the slim young man on the left talks up at him, a blue ball of light in his throat, their right hands just meeting."
   },
   {
    "say": "Nobody listens to you. Then you and your boss swap voices.",
    "screen": "TODAY VOICES SWAP",
-   "picture": "Side view, bright: the huge boss yawns at his wristwatch, a red ball of light in his throat, and squeezes the right hand of the slim young man without a look at him; the young man talks on with a hopeful smile, a blue ball of light in his throat."
+   "picture": "Side view, bright: the very tall, thin boss yawns at his wristwatch, a red ball of light in his long neck, and squeezes the right hand of the slim young man without a look at him; the young man talks on with a hopeful smile, a blue ball of light in his throat."
   }
  ],
  "figures": [
@@ -86,7 +91,7 @@
    "id": "GRUBB",
    "who": "the boss",
    "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
   },
   {
    "id": "BISCUIT",
@@ -157,8 +162,8 @@
    "shots": [
     {
      "seconds": 3.5,
-     "start": "Side view, large and bright: at the left the slim young man talks up at the huge boss, one finger raised, eager, an apple-sized BLUE ball of light glowing in his throat. At the right the huge boss, an apple-sized RED ball of light in his throat, does not look at him at all but at his own wristwatch; his big right hand is stretched out for a handshake.",
-     "end": "The two right hands are clasped. The red ball glows in the young man's throat, the blue ball in the boss's throat above the necktie, and both pairs of eyes are wide open.",
+     "start": "Side view, large and bright: at the left the slim young man talks up at the very tall, thin boss, one finger raised, eager, an apple-sized BLUE ball of light glowing in his throat. At the right the very tall, thin boss, an apple-sized RED ball of light in his long neck, does not look at him at all but at his own wristwatch; his big right hand is stretched out for a handshake.",
+     "end": "The two right hands are clasped. The red ball glows in the young man's throat, the blue ball in the boss's long neck above the bow tie, and both pairs of eyes are wide open.",
      "act": "The young man talks and nobody listens, so the boss, his eyes still on his watch, grabs the young man's right hand and shakes it once; because of that shake the red ball rolls down the boss's arm, through the two hands and up into the young man's throat, while the blue ball rolls the other way. The boss's left arm sinks.",
      "camera": "near two-shot at chest height, a quick push in on the hands, then up with the balls of light to the two throats",
      "hero": true
@@ -166,8 +171,8 @@
     {
      "seconds": 1.8,
      "start": "The red ball glows in the young man's throat, the blue ball in the boss's throat. The hands are still clasped, both pairs of eyes are wide open.",
-     "end": "The young man's left hand covers his mouth, his glasses sit crooked; the boss's left hand clutches his own necktie, his moustache stands on end.",
-     "act": "The boss's deep voice comes out of the young man, so his left hand flies up and covers his mouth; then the young man's light voice comes out of the boss, so the boss's left hand grabs his own necktie. The right hands stay clasped.",
+     "end": "The young man's left hand covers his mouth, his glasses sit crooked; the boss's left hand clutches his own bow tie, his tiny gold glasses have jumped off his nose and hang from one ear.",
+     "act": "The boss's deep voice comes out of the young man, so his left hand flies up and covers his mouth; then the young man's light voice comes out of the boss, so the boss's glasses jump off his nose and his left hand grabs his own bow tie. The right hands stay clasped.",
      "camera": "a snap closer to the two faces, then one beat of stillness",
      "hero": false,
      "same": 1,
@@ -240,7 +245,7 @@
      "seconds": 3.4,
      "start": "On the left, near and in profile, the young man leans in the open glass door, the red ball glowing in his throat, hands at his sides. In the middle the boss stands with his back to us, both arms thrown up, a blue glow at his neck. Far behind, small office people walk between rows of desks in the sun, all turned away.",
      "end": "The boss's arms have sunk halfway; the small people behind still walk on, turned away; the young man's eyebrows have gone up and he looks at the boss with pity.",
-     "act": "The boss shouts with the young man's light voice, so his arms pump up and down; because nobody listens to that voice, the small people walk on and not one turns round. The young man only lifts his eyebrows, his hands stay at his sides.",
+     "act": "The boss shouts with the young man's light voice, so his arms pump up and down and his gold glasses hop; because nobody listens to that voice, the small people walk on and not one turns round. The young man only lifts his eyebrows, his hands stay at his sides.",
      "camera": "begins on the shouting boss, slides left and stops close on the young man's face",
      "hero": false,
      "crowd": "small office people walking between the desks"
@@ -258,7 +263,7 @@
     }
    ],
    "sound": {
-    "room": "steps and phones",
+    "room": "a big office, steps and phones",
     "inside_of": "",
     "heart": [
      96,
@@ -325,7 +330,7 @@
    "shots": [
     {
      "seconds": 2.8,
-     "start": "A big sunny square before a glass tower. At the left, large, the young man stands on the top step, the red ball in his throat, one arm flung wide. Small office people run out past him over the square and throw jackets and white papers into the air. In the middle the boss runs after them, both arms stretched out, necktie over his shoulder, the blue ball in his throat.",
+     "start": "A big sunny square before a glass tower. At the left, large, the young man stands on the top step, the red ball in his throat, one arm flung wide. Small office people run out past him over the square and throw jackets and white papers into the air. In the middle the boss runs after them, both arms stretched out, his long thin legs flying, the blue ball in his throat.",
      "end": "The small people are gone at the far edge of the square, papers sail down, and the boss is alone in the middle, still running, his back to us.",
      "act": "The young man calls out in the deep voice, so the small people run faster and faster until the square is empty; the boss runs after them with both arms out and catches nobody. The young man's arm stays up.",
      "camera": "starts close at the young man's shoulder, then rises over the square with the flying papers",
@@ -352,7 +357,7 @@
     }
    ],
    "sound": {
-    "room": "wind, a big square",
+    "room": "a wide street in the wind",
     "inside_of": "",
     "heart": [
      110,
@@ -432,9 +437,9 @@
    "shots": [
     {
      "seconds": 2.4,
-     "start": "Low, at the height of a dog: the young man stands in the open front door, blue dusk behind him, arms wide, beaming, the red leash in his right hand, the red ball in his throat. Biscuit runs towards him over the wooden floor, barking, ears flying, tail up, a small GOLD ball of light glowing in his throat. A low shoe bench stands beside the door, a big teal armchair under a warm lamp on the right.",
+     "start": "Low, at a dog's height: the young man in the open front door, blue dusk behind him, arms wide, beaming, the red leash in his right hand, the red ball in his throat. Biscuit runs to him over the wooden floor, barking, ears flying, a small GOLD ball of light in his throat. A low shoe bench by the door, a big teal armchair under a warm lamp on the right.",
      "end": "Biscuit has stopped in the middle of the floor, ears flat, tail down, the small gold ball in his throat gone dim, staring up at the red ball in the young man's throat. The young man's arms are still open, his smile is going.",
-     "act": "The young man calls, and the boss's deep voice comes out of him; because it is not the voice he knows, Biscuit stops, paws sliding on the wood, and his tail sinks. The young man's arms stay open.",
+     "act": "The young man calls, and a deep strange voice comes out of him; because it is not the voice he knows, Biscuit stops, paws sliding on the wood, and his tail sinks. The young man's arms stay open.",
      "camera": "low at the dog's height, a short glide along with him that stops when he stops",
      "hero": false
     },
@@ -634,7 +639,7 @@
    "shots": [
     {
      "seconds": 3.3,
-     "start": "The front door stands open. The huge boss stands in it, bent low, necktie over his shoulder, sweat on his bald head, his open right hand held out, palm up, the blue ball in his throat. Before him Biscuit sits upright on the low shoe bench like a king, chest out, the red ball in his throat, and looks at the hand.",
+     "start": "The front door stands open. The boss stands in it, too tall for the door, folded low like a crane, his bow tie crooked, sweat on his forehead, his open right hand held out, palm up, the blue ball in his throat. Before him Biscuit sits upright on the low shoe bench like a king, chest out, the red ball in his throat, and looks at the hand.",
      "end": "The boss's hand is still empty, his eyebrows beg. Biscuit has tilted his head and looks him straight in the eye.",
      "act": "The boss begs with the young man's light voice and pushes his open right hand nearer, the left hand on his heart; because the dog has what he needs, he has to wait. Biscuit gives no paw, he only tilts his head.",
      "camera": "level with the dog on the bench, a slow slide from the empty hand to the dog's face",
@@ -643,7 +648,7 @@
     {
      "seconds": 1.7,
      "start": "Biscuit sits upright on the low shoe bench, head tilted, the red ball in his throat; the boss stands bent before him with the empty right hand held out.",
-     "end": "The boss sits on the floor before the bench, legs stretched out, both hands in his lap, eyes round, his bald head level with the dog's chest.",
+     "end": "The boss sits on the floor before the bench, legs stretched out, both hands in his lap, eyes round behind the crooked gold glasses, his long neck bent, his flat black hair level with the dog's chest.",
      "act": "Biscuit says one word in the boss's own deep voice and the red ball lights up; because of it the boss's knees give way and he drops onto his backside, both hands in his lap.",
      "camera": "locked, wide enough for both, a small jolt when he lands",
      "hero": false,
@@ -652,9 +657,9 @@
     },
     {
      "seconds": 2.2,
-     "start": "The boss sits on the floor like a good dog, hands in his lap, pink cheeks, looking up. Biscuit sits on the low shoe bench beside him, the red ball in his throat, one front paw laid on top of the boss's bald head, eyes half closed, content. Behind them stands the young man, laughing with his whole face, a small gold ball in his throat.",
-     "end": "Closer: the small paw on the shining bald head, the dog's content face right above it.",
-     "act": "The paw rests on the bald head because the boss has obeyed; nobody moves, only the view goes nearer.",
+     "start": "The boss sits on the floor like a good dog, hands in his lap, looking up, his tiny gold glasses flying off. Biscuit sits on the low shoe bench beside him, the red ball in his throat, one front paw on the boss's black hair, flat as paint under it, eyes half closed, content. Behind them the young man laughs with his whole face, a small gold ball in his throat.",
+     "end": "Closer: the small paw on the hair as flat as paint, the dog's content face right above it.",
+     "act": "The paw rests on the boss's head because he has obeyed, and at the praise his glasses jump off his nose; the paw stays, and the view goes nearer.",
      "camera": "a slow push in on the paw and the two faces",
      "hero": false,
      "figures": [
@@ -702,5 +707,5 @@
    }
   }
  ],
- "note": "closed 25 Dec 2026 08:16 UTC: he wants his own voice back from second 2; the boss is heard running with the wrong one; the dog knows only the true voice"
+ "note": "CLOSED by the desk 25 Dec 2026 09:14 UTC, with the boss's new look; only a broken picture is mended: he wants his own voice back from second 2; the boss is heard running with the wrong one; the dog knows only the true voice"
 }

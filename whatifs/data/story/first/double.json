@@ -5,7 +5,7 @@
  "other_title": "What If Every Part You Tapped Grew Twice As Big?",
  "moment": "One tap, and I'd be the one she looks at.",
  "well": "LOVE",
- "power": "Whatever his finger taps swells to double its size: his own nose, the dog's tail, anything that is alive.",
+ "power": "Whatever a finger taps on a living body swells to double its size: a nose, a head, an ear, a heart.",
  "rule": "Each doubled part is twice as heavy, stiff or wide as well; water turns it back, all but the heart; and anybody's finger can do the tapping.",
  "sign": "one finger that taps, and the part that swells like a balloon",
  "why_twice": "No tap of his own wins her; the one that counts is hers, and it lands on his heart.",
@@ -22,9 +22,9 @@
   "back_beat": 0
  },
  "plant": {
-  "what": "Biscuit's doubled tail",
-  "first": "it sweeps the cup off the basin",
-  "pays": 8
+  "what": "",
+  "first": "",
+  "pays": 0
  },
  "core": {
   "want": "To impress Maya.",
@@ -112,7 +112,7 @@
     {
      "who": "NARRATOR",
      "tone": "wicked",
-     "say": "Biscuit's tail too. I know what you're thinking. Don't!",
+     "say": "Any part. I know what you're thinking. Don't!",
      "shot": 2
     }
    ],
@@ -130,10 +130,10 @@
      ]
     },
     {
-     "seconds": 3.0,
-     "start": "Closer on Biscuit beside the basin and the young man's finger on the curl of his tail.",
-     "end": "The tail is as big as a feather duster, the toothbrush cup is flying off the basin, the young man's ears are red and Biscuit has laid a paw over his eyes.",
-     "act": "The young man's finger touches the dog's tail, so it swells to double its size, wags once and sweeps the toothbrush cup off the basin; his ears go red, his eyes slide to us, and Biscuit lays one paw over his own eyes.",
+     "seconds": 2.9,
+     "start": "Closer on the young man over the wash basin, his nose as big as a plum, one finger in the air.",
+     "end": "His finger is up before his face again and wags at us, his ears are red, and Biscuit has laid a paw over his eyes.",
+     "act": "His finger sinks slowly towards the lower edge of the picture; then his eyes meet ours, he stops, the finger comes back up and wags at us, his ears go red, and Biscuit lays one paw over his own eyes.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -142,7 +142,7 @@
      ],
      "same": 1,
      "take": "on",
-     "near": "the dog and the finger"
+     "near": "his face and his finger"
     }
    ],
    "sound": {
@@ -167,22 +167,17 @@
      {
       "what": "balloon_squeak",
       "shot": 2,
-      "at": 0.3
-     },
-     {
-      "what": "glass_down",
-      "shot": 2,
-      "at": 1.1
-     },
-     {
-      "what": "yap",
-      "shot": 2,
-      "at": 1.4
+      "at": 0.4
      },
      {
       "what": "cough",
       "shot": 2,
-      "at": 2.4
+      "at": 1.5
+     },
+     {
+      "what": "yap",
+      "shot": 2,
+      "at": 2.3
      }
     ]
    },
@@ -204,7 +199,7 @@
     {
      "who": "NARRATOR",
      "tone": "amused",
-     "say": "Maya likes smart people. So you tap your head."
+     "say": "There's Maya! Look smart. You tap your head."
     },
     {
      "who": "NARRATOR",
@@ -654,7 +649,7 @@
     },
     {
      "seconds": 3.0,
-     "start": "Evening on the fountain rim: a red-gold light swells in the young man's chest, a shirt button in the air; the young woman's ear is laid against it, her eyes shut; beside them Biscuit with his big tail.",
+     "start": "Evening on the fountain rim: a red-gold light swells in the young man's chest, a shirt button in the air; the young woman's ear is laid against it, her eyes shut; beside them Biscuit, his tail up.",
      "end": "The light is large and warm and the button has flown past her ear.",
      "act": "Her tap is on his heart, so the light in his chest swells and a button flies off while she keeps her ear on it.",
      "camera": "close, from the front",
@@ -726,8 +721,8 @@
     {
      "seconds": 2.6,
      "start": "The same fountain rim in the evening: her ear on his glowing chest, one finger of his hand a hair above her blue coat, over her heart.",
-     "end": "Two red-gold lights glow, one in the young man's chest and one under her coat, and beat in turn; her eyes are wide open, and Biscuit's big tail stands up behind them.",
-     "act": "The young man puts one finger on her coat, over her heart, so a second light wakes under it; the two lights beat in turn, she opens her eyes wide and laughs, and the dog's big tail thumps on the stone.",
+     "end": "Two red-gold lights glow, one in the young man's chest and one under her coat, and beat in turn; her eyes are wide open, and Biscuit wags behind them.",
+     "act": "The young man puts one finger on her coat, over her heart, so a second light wakes under it; the two lights beat in turn, she opens her eyes wide and laughs, and the dog's tail thumps on the stone.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
@@ -795,5 +790,6 @@
  "other_sock": {
   "shot": 10,
   "where": "floating in the fountain behind the two"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: no tail at the start; his wink stands alone"
 }

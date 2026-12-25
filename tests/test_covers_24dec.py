@@ -9,7 +9,7 @@ from tests.test_story_pics import Maker, _pic
 from tests.test_story_run import spoken
 
 OWN = {"shoes": "", "float": "", "repair": "", "take-back": "", "deleted": "MISS YOU", "photo-of-tomorrow": "NOT YET", "one-day-back": ""}      # a picture of its own, and the word in it
-CUT = {"stop-time": (1, ""), "invisible": (3, ""), "the-reply": (1, "UNSENT"), "double": (3, ""), "voices": (1, ""), "three-wishes": (1, ""), "hundred-feet-tall": (1, ""), "the-powers": (1, ""), "shadow": (1, ""), "fly-unseen": (1, "")}      # cut from the film's picture of this shot
+CUT = {"stop-time": (1, ""), "invisible": (3, ""), "the-reply": (1, "UNSENT"), "double": (3, ""), "voices": (1, ""), "dreams": (1, ""), "three-wishes": (1, ""), "hundred-feet-tall": (1, ""), "the-powers": (1, ""), "shadow": (1, ""), "fly-unseen": (1, "")}      # cut from the film's picture of this shot
 RED, BLUE = (230, 20, 20), (20, 40, 200)
 YES = {"sees": "a thing", "clear": "yes", "huge": "yes", "whole": "yes", "word": "", "box": [0.1, 0.1, 0.9, 0.9], "draw": ""}
 

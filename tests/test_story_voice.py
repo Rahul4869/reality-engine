@@ -131,7 +131,7 @@ def test_a_line_that_belongs_to_a_later_shot_waits_for_it():
 def test_a_line_may_begin_before_its_shot_and_never_over_the_words_before_it():
     """24 Dec 2026, the shoe film: "They point at... Tom." holds a pause before the name, and the name belongs on the first half second of its shot."""
     st = next(s for s in shipped() if s["id"] == "shoes"); ls = [dict(l, beat=k) for k, b in enumerate(st["beats"], 1) for l in b["lines"]]; i = next(n for n, l in enumerate(ls) if l["say"] == "They point at... Tom."); assert ls[i]["early"] == 0.8
-    row = lambda i, l, d, e: (l["beat"], l["who"], d, l.get("shot", 1), e); secs = {l["say"]: 1.0 for l in ls}; secs.update({"Then you look at Maya's.": 1.3, "They point at... Tom.": 1.86, "Of course. Tom.": 1.4})
+    row = lambda i, l, d, e: (l["beat"], l["who"], d, l.get("shot", 1), e); secs = {l["say"]: 1.0 for l in ls}; secs.update({"Then you look at Maya's.": 1.3, "They point at... Tom.": 1.86, "Everybody loves Tom.": 1.4})
     lay = lambda **e: SV.lay(st, [row(n, l, e.get("d", {}).get(l["say"], secs[l["say"]]), e.get("early", l.get("early", 0))) for n, l in enumerate(ls)]); on, clock, _t = lay(); shot = [c for c in clock if c["beat"] == ls[i]["beat"]][0]
     assert shot["start"] - on[i] == pytest.approx(0.8, abs=0.03) and 0.5 <= on[i] + 1.38 - shot["start"] <= 0.85 and on[i + 1] >= on[i] + 1.86 + SV.SAME_S - 0.01      # his name on the shoes, and the next words clear of it
     assert shot["end"] - shot["start"] == pytest.approx(3.2, abs=0.05)      # the shot keeps its planned length

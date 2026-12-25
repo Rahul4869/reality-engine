@@ -7,7 +7,7 @@ from tests.test_story_run import spoken
 from whatifs.packaging import natural_issues
 from whatifs.storyshort import cast, first_list      # as they ship (tests/conftest.py)
 
-ORDER = ["invisible", "float", "shoes", "the-powers", "deleted", "voices", "photo-of-tomorrow", "hundred-feet-tall", "the-reply", "fly-unseen", "repair", "stop-time", "shadow", "one-day-back", "double", "take-back", "three-wishes"]      # help desk 4, 25 Dec 2026, from the strangers who read each on paper
+ORDER = ["invisible", "float", "shoes", "the-powers", "deleted", "voices", "photo-of-tomorrow", "hundred-feet-tall", "the-reply", "fly-unseen", "dreams", "repair", "stop-time", "shadow", "one-day-back", "double", "take-back", "three-wishes"]      # help desk 4, 25 Dec 2026, from the strangers who read each on paper
 SETONE = {"shoes", "stop-time", "float", "invisible", "take-back", "hundred-feet-tall"}
 PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures the music runs through, the small line, who is drawn once for the film, the paper's rows
     "shoes": (("What If Your Shoes Gave Away Your Crush?", "What If Your Shoes Pointed At The One You Love?"), (50, 32.6, 16), (10, 13), "YOUR SHOES POINT AT YOUR CRUSH", {"COLLEAGUE", "CHIEF"}, [
@@ -17,7 +17,7 @@ PAPER = {      # id: (title, plain title), (words, seconds, shots), the pictures
         ("NARRATOR", "So you walk past Maya like this."),
         ("NARRATOR", "You hide your foot in a bin."),
         ("NARRATOR", "Then you look at Maya's."),
-        ("NARRATOR", "They point at... Tom. Of course. Tom."),
+        ("NARRATOR", "They point at... Tom. Everybody loves Tom."),
         ("YOU", "Oh."),
         ("MAYA", "Don't move. My turn.")]),
 }

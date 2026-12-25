@@ -7,7 +7,7 @@ from whatifs.core import DISK_FULL, S, WORK, disk_full, iso, log, now_utc, parse
 from whatifs import storycover as COVER, storylift as LIFT, storyshort as ST, storysound as SS
 
 FORM = "D"                              # a story is a KIND of form D (its film judge is the proven one); its row says so in the column slate (storyshort.told)
-MEAN = {"pictures": 8, "clips": 7, "people": 2, "seconds": 45.0}      # the size rule (storyshort.PICTURES, CLIPS): what a story is priced at before it is written
+MEAN = {"pictures": 8, "clips": 7, "people": 2, "seconds": 38.0}      # the size rule (storyshort.PICTURES, CLIPS): what a story is priced at before it is written
 AGAIN = 0.3                             # an ASSUMPTION until films are made: so many of its pictures and clips are made a second time
 DIRECT_TOK = (13000, 9000)              # the director, one call: the form, its book and the story in (12,000 to 15,000 by their letters), every beat again (4,000) and the thinking out (an estimate, 24 Dec 2026); a mend is asked for only when its film can pay it (storydirect._mend_fits)
 SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)

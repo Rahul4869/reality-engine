@@ -80,10 +80,6 @@
    "words": "a town road with small cars, seen from low down, warm evening light"
   },
   {
-   "id": "CLOUD",
-   "words": "the high blue sky with soft white clouds"
-  },
-  {
    "id": "FAIR",
    "words": "a small fair on a green hill with striped tents and trees"
   },
@@ -308,8 +304,8 @@
    }
   },
   {
-   "feeling": "tickled",
-   "place": "CLOUD",
+   "feeling": "loud",
+   "place": "SKY",
    "figures": [
     "YOU",
     "LILY"
@@ -317,23 +313,22 @@
    "lines": [
     {
      "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Then you walk face first into a cloud."
+     "tone": "quick",
+     "say": "So you call her name."
     },
     {
-     "who": "LILY",
-     "tone": "breathless",
-     "say": "Not the CLOUD!",
-     "heard": "far"
+     "who": "YOU",
+     "tone": "rising",
+     "say": "LILY!"
     }
    ],
    "shots": [
     {
-     "seconds": 3.7,
-     "start": "Very large before a blue sky: his giant face under the edge of the red roof, rags of white cloud at his nose, his eyes shut and his nose wrinkled.",
-     "end": "His head is tipped far back with the cloud up his nose.",
-     "act": "He walks into the cloud, so it goes up his nose and his head tips back.",
-     "camera": "close, from the front",
+     "seconds": 2.6,
+     "start": "Very large before a blue sky: his giant face under the edge of the red roof, both huge hands held round his mouth like a funnel, his mouth wide open, small white clouds right in front of it.",
+     "end": "The small clouds are blown away to all edges of the picture, and his eyes have gone round: he has seen what his voice does.",
+     "act": "He calls her name through both hands, and because he is so big his voice is a storm: the small clouds before his mouth are torn away, and his eyes go round with fright.",
+     "camera": "close, from the front, one jolt",
      "hero": false,
      "figures": [
       "YOU"
@@ -351,19 +346,24 @@
     "silence": 0,
     "hits": [
      {
-      "what": "sniff",
+      "what": "breath_in_deep",
+      "shot": 1,
+      "at": 0.1
+     },
+     {
+      "what": "explosion_far",
       "shot": 1,
       "at": 1.4
      },
      {
-      "what": "breath_in_deep",
+      "what": "wind_whistle",
       "shot": 1,
-      "at": 2.4
+      "at": 1.7
      }
     ]
    },
-   "question": "Oh no. Is he going to sneeze?",
-   "because": "BECAUSE he looks at her and not where he is going",
+   "question": "Does she hear him?",
+   "because": "BECAUSE his step has blown her farther away, he calls after her",
    "carry": {
     "kind": "figure",
     "what": "young man"
@@ -380,36 +380,21 @@
     {
      "who": "NARRATOR",
      "tone": "breathless",
-     "say": "Out goes her flame!",
-     "shot": 2
+     "say": "Out goes her flame!"
     },
     {
      "who": "LILY",
      "tone": "breathless",
      "say": "I'm falling!",
-     "shot": 3
+     "shot": 2
     }
    ],
    "shots": [
     {
-     "seconds": 1.1,
-     "start": "Closer on his giant nose with the last rag of cloud in it.",
-     "end": "His whole face has shot forward, eyes shut, and the picture has jumped with it.",
-     "act": "It tickles too much, so it comes: his whole head shoots forward in one mighty sneeze and the picture jumps.",
-     "camera": "shake, one hard jolt",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ],
-     "same": 5,
-     "take": "on",
-     "near": "his giant nose"
-    },
-    {
      "seconds": 2.2,
      "start": "High over a small fair on a green hill, very near: the red balloon leans far over in a mighty wind; large in its basket the little sister Lily, hair and scarf blown flat, clings to the edge and looks up at the burner over her head, where the flame has just gone out in a thread of smoke; far below striped tents and tables fly away.",
      "end": "The balloon has shot off sideways and begun to sag, and she looks down.",
-     "act": "The sneeze hits her like a storm, so the flame goes out, the balloon shoots off sideways and begins to sag.",
+     "act": "His voice hits her like a storm, so the flame goes out, the balloon shoots off sideways and begins to sag.",
      "camera": "shake, one hard jolt",
      "hero": false,
      "figures": [
@@ -427,7 +412,7 @@
      "figures": [
       "LILY"
      ],
-     "same": 7,
+     "same": 6,
      "take": "on",
      "near": "Lily's face"
     }
@@ -442,34 +427,24 @@
     "silence": 0,
     "hits": [
      {
-      "what": "sneeze",
-      "shot": 1,
-      "at": 0.1
-     },
-     {
-      "what": "explosion_far",
-      "shot": 1,
-      "at": 0.3
-     },
-     {
       "what": "blow",
-      "shot": 2,
+      "shot": 1,
       "at": 0.0
      },
      {
       "what": "burner_sputter",
-      "shot": 2,
+      "shot": 1,
       "at": 0.6
      },
      {
       "what": "wind_whistle",
-      "shot": 3,
+      "shot": 2,
       "at": 0.0
      }
     ]
    },
    "question": "How can he stop her fall?",
-   "because": "BECAUSE a hundred feet of nose make a storm",
+   "because": "BECAUSE a voice as big as a tower is a storm",
    "carry": {
     "kind": "figure",
     "what": "young man"
@@ -519,7 +494,7 @@
       "YOU",
       "LILY"
      ],
-     "same": 9,
+     "same": 8,
      "take": "on",
      "near": "Lily and his nose"
     }
@@ -586,7 +561,7 @@
      "figures": [
       "YOU"
      ],
-     "same": 9,
+     "same": 8,
      "take": "picture",
      "near": "his crossed eyes"
     }
@@ -611,7 +586,7 @@
     ]
    },
    "question": "Will he hold it long enough?",
-   "because": "BECAUSE one more sneeze would be the end of her",
+   "because": "BECAUSE one sneeze would be the end of her",
    "carry": {
     "kind": "figure",
     "what": "young man"
@@ -661,7 +636,7 @@
      "figures": [
       "LILY"
      ],
-     "same": 12,
+     "same": 11,
      "take": "on",
      "near": "Lily on his palm"
     }
@@ -779,7 +754,8 @@
   }
  },
  "other_sock": {
-  "shot": 14,
+  "shot": 13,
   "where": "flying among the roofs over the street"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: the cloud joke is gone: he calls her name, and his voice blows out her flame"
 }

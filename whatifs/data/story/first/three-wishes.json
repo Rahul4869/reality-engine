@@ -76,7 +76,7 @@
    "id": "GRUBB",
    "who": "the boss",
    "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
   },
   {
    "id": "OLDWOMAN",
@@ -218,7 +218,7 @@
    "shots": [
     {
      "seconds": 3.4,
-     "start": "The giant Biscuit sits on a small red car like on a cushion, tongue out; in front of it the boss with his duck tie, both arms up, face going purple. Large at the left edge the young man, waist up, pulls his cardigan straight with both hands, elbows out, chin up, eyes on the sky; two gold sparks at his shoulder.",
+     "start": "The giant Biscuit sits on a small red car like on a cushion, tongue out; in front of it the boss, thin as a pole in his red bow tie, both arms up, face going purple. Large at the left edge the young man, waist up, pulls his cardigan straight with both hands, elbows out, chin up, eyes on the sky; two gold sparks at his shoulder.",
      "end": "The car has sunk on its springs and the dog's tail sweeps the street.",
      "act": "The dog sits down, so the little car sinks and its springs give; the young man pulls his cardigan straight with both hands, elbows out, chin up, and looks at the sky.",
      "camera": "from the front, near",
@@ -288,41 +288,21 @@
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Tie! Quick!"
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Not finished, so it doesn't count.",
-     "shot": 2
+     "say": "Tie! Quick! Unfinished doesn't count."
     }
    ],
    "shots": [
     {
-     "seconds": 2.8,
-     "start": "The young man, on tiptoe, pulls the wide duck tie of his boss up over the boss's moustache and mouth with both hands; the boss's eyes bulge; one gold spark hangs a finger from the tie, waiting.",
-     "end": "The tie is knotted over the mouth like a bandit's scarf and the boss's eyes have gone round.",
-     "act": "The wish is half out, so the young man yanks the boss's own duck tie up over the mouth and knots it; the spark waits and does not burst.",
+     "seconds": 3.8,
+     "start": "The young man, on tiptoe, pulls the big red bow tie of his very tall boss by its rubber band up over the long pointed chin with both hands; the boss's eyes bulge; one gold spark hangs a finger from the bow tie, waiting.",
+     "end": "The red bow tie sits right across the boss's mouth like a plaster, his eyes have gone round behind the tiny gold glasses, and the gold spark drifts back from his face.",
+     "act": "The wish is half out, so the young man yanks the boss's own bow tie up over the chin and lets it snap across the mouth; the spark waits and does not burst.",
      "camera": "close, from the front",
      "hero": false,
      "figures": [
       "YOU",
       "GRUBB"
      ]
-    },
-    {
-     "seconds": 2.2,
-     "start": "Closer on the gold spark by the duck tie over the boss's mouth.",
-     "end": "The spark has drifted back from his face.",
-     "act": "The sentence has no end, so the spark drifts back.",
-     "camera": "slide left",
-     "hero": false,
-     "figures": [
-      "GRUBB"
-     ],
-     "same": 5,
-     "take": "picture",
-     "near": "the spark at the tie"
     }
    ],
    "sound": {
@@ -348,11 +328,6 @@
       "what": "panting_man",
       "shot": 1,
       "at": 2.1
-     },
-     {
-      "what": "fizz",
-      "shot": 2,
-      "at": 1.2
      }
     ]
    },
@@ -408,7 +383,7 @@
      "figures": [
       "YOU"
      ],
-     "same": 7,
+     "same": 6,
      "take": "picture",
      "near": "the snow globe and the last spark",
      "part": "the young man's two hands"
@@ -561,7 +536,7 @@
       "OLDWOMAN",
       "YOU"
      ],
-     "same": 10,
+     "same": 9,
      "take": "on",
      "near": "her face and his hands"
     }
@@ -636,7 +611,7 @@
      "figures": [
       "OLDWOMAN"
      ],
-     "same": 10,
+     "same": 9,
      "take": "picture",
      "near": "her face turned up",
      "by_code": "one white flake sinks onto her nose"
@@ -745,7 +720,7 @@
     {
      "who": "NARRATOR",
      "tone": "warm",
-     "say": "You never even said it out loud.",
+     "say": "You gave the last wish away. And still got yours.",
      "shot": 2
     }
    ],
@@ -769,7 +744,7 @@
      "effect": "snow"
     },
     {
-     "seconds": 3.2,
+     "seconds": 3.4,
      "start": "The same snowy bench with all four of them, snow falling on the little glass snow globe in his fist.",
      "end": "Snowballs fly both ways and Biscuit jumps for one in the air.",
      "act": "The young man gets the fight he never asked for, so the old woman throws the second snowball, Lily throws one back and Biscuit jumps for it.",
@@ -781,7 +756,7 @@
       "LILY",
       "BISCUIT"
      ],
-     "same": 14,
+     "same": 13,
      "take": "clip"
     }
    ],
@@ -836,7 +811,8 @@
   }
  },
  "other_sock": {
-  "shot": 13,
+  "shot": 12,
   "where": "on the tip of the sun umbrella, filling with snow"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: the last line is plain; the half wish is one shot"
 }

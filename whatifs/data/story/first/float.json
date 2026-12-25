@@ -386,12 +386,6 @@
      "who": "YOU",
      "tone": "breaking",
      "say": "Dad! I only come home hoping you'll look up."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Oh. The truth drops you.",
-     "shot": 2
     }
    ],
    "shots": [
@@ -556,12 +550,12 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "His slippers stay down. So it's true. ...Wait."
+     "say": "...Wait."
     }
    ],
    "shots": [
     {
-     "seconds": 3.2,
+     "seconds": 2.2,
      "start": "Under the table seen from the side: on the left the father's two blue checked slippers hang a hand above the floor; on the right the young man's brown shoe and ORANGE sock stand flat.",
      "end": "The two checked slippers stand flat on the floorboards beside the brown shoe and the ORANGE sock.",
      "act": "The two checked slippers come slowly down from the air onto the floorboards and stand flat; the shoe and the sock do not move.",
@@ -590,12 +584,12 @@
      {
       "what": "thud_soft",
       "shot": 1,
-      "at": 2.4
+      "at": 1.2
      },
      {
       "what": "cup_rattle",
       "shot": 1,
-      "at": 2.7
+      "at": 1.6
      }
     ]
    },
@@ -706,12 +700,6 @@
      "who": "YOU",
      "tone": "smile",
      "say": "Me neither."
-    },
-    {
-     "who": "GRANDMOTHER",
-     "tone": "laughing",
-     "say": "Thirty-nine!",
-     "shot": 2
     }
    ],
    "shots": [
@@ -727,21 +715,6 @@
       "FATHER",
       "GRANDMOTHER"
      ]
-    },
-    {
-     "seconds": 1.8,
-     "start": "Closer on the big round moon with the grandmother floating tiny before it in her TURQUOISE suit.",
-     "end": "She has shot up past the moon and out of the picture.",
-     "act": "She takes six more years off her age, a bigger lie than the first, so she shoots up past the moon.",
-     "camera": "sink down quickly",
-     "hero": false,
-     "figures": [
-      "GRANDMOTHER"
-     ],
-     "same": 12,
-     "take": "picture",
-     "near": "the moon and the grandmother",
-     "by_code": "the grandmother (cut from P5) shoots up past the moon"
     }
    ],
    "sound": {
@@ -762,11 +735,6 @@
       "what": "wind_whistle",
       "shot": 1,
       "at": 1.5
-     },
-     {
-      "what": "rocket",
-      "shot": 2,
-      "at": 0.7
      }
     ]
    },
@@ -794,5 +762,6 @@
  "other_sock": {
   "shot": 10,
   "where": "hanging from the chain of the ceiling lamp"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: what the picture shows is no longer said (the slippers, the fall, the table); the grandmother's age joke does not come after the father"
 }

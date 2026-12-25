@@ -13,21 +13,21 @@
  "one_question": {
   "question": "How much can one breath save?",
   "asked": 1,
-  "answered": 9
+  "answered": 7
  },
  "mood": {
   "main": "EPIC",
   "second": "TENDER",
-  "turn_beat": 8,
+  "turn_beat": 6,
   "back_beat": 0
  },
  "plant": {
   "what": "the orange sock",
   "first": "he tiptoes on it in the first picture, unmentioned",
-  "pays": 9
+  "pays": 7
  },
  "core": {
-  "want": "To save his dog, a painter and his sister Lily, each with one breath.",
+  "want": "To save his dog and his sister Lily, each with one breath.",
   "choice": "He carries them out one by one, then breathes out although the hug is not his yet.",
   "cost": "The moment he wanted to keep.",
   "ending": "Lily, who saw him, tells them; all he saved fall on him in one heap."
@@ -40,7 +40,7 @@
  ],
  "send_to": "a mother to her son: hold this one",
  "ask_line": {
-  "beat": 8,
+  "beat": 6,
   "say": "Quick, subscribe. Then breathe.",
   "tone": "amused"
  },
@@ -76,22 +76,12 @@
    "who": "the little sister",
    "voice": "SHE",
    "words": "The little sister: a cheerful girl of nine, small, a mop of black curls, big dark-brown eyes, warm light-brown skin, a big open grin that shows her upper teeth: ONE upper front tooth is MISSING, a clear dark gap in the middle of the row of teeth, a yellow raincoat over a striped long-sleeved shirt, thick grey tights, shiny RED rubber boots, a crescent moon cut out of SILVER cardboard hanging on a string in front of her chest."
-  },
-  {
-   "id": "PAINTER",
-   "who": "the painter",
-   "voice": "",
-   "words": "The painter: a thin, long man of about thirty-five, a long nose, a thin ginger moustache, freckles, ginger hair under a white paper cap, white painter's overalls with splashes of BRIGHT BLUE paint over a white T-shirt, brown work boots."
   }
  ],
  "places": [
   {
    "id": "STREET",
    "words": "a friendly old street with cobbles in bright morning sun, pale stone houses, green trees, a baker's shop with a striped roof"
-  },
-  {
-   "id": "HOUSE",
-   "words": "the front of a tall pale stone house in bright morning sun, green shutters, blue sky above"
   },
   {
    "id": "BRIDGE",
@@ -105,8 +95,8 @@
  "seeds": [
   {
    "what": "little sister",
-   "first_beat": 5,
-   "matters_beat": 6
+   "first_beat": 1,
+   "matters_beat": 3
   }
  ],
  "beats": [
@@ -276,203 +266,28 @@
   },
   {
    "feeling": "danger",
-   "place": "HOUSE",
-   "figures": [
-    "PAINTER",
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "quick",
-     "say": "But the truck still swerves. Into a ladder."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "quiet",
-     "say": "Breath in.",
-     "shot": 2
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 2.6,
-     "start": "A tall pale house seen from below: the painter stands high on a long ladder, a pot of blue paint in one hand, and at the foot of the ladder the corner of the blue truck pokes in.",
-     "end": "The ladder has tipped away, the painter's boots are off the rung, and the blue pot flies through the air.",
-     "act": "The truck swerves for a dog who is gone and its corner knocks the foot of the ladder, so it tips, the painter's boots leave the rung and the pot flies out of his hand while his arms swing.",
-     "camera": "low, looking up, from the front",
-     "hero": false,
-     "figures": [
-      "PAINTER"
-     ]
-    },
-    {
-     "seconds": 1.8,
-     "start": "The painter hangs in the air under a long ribbon of blue paint, arms spread, and the young man's puffed round face rises into the picture from below.",
-     "end": "The painter is a little closer in the picture and the ribbon of paint curls above him, quite still.",
-     "act": "His breath is in again, so the painter and the paint hang where they are and only the picture moves closer.",
-     "camera": "slow push",
-     "hero": false,
-     "figures": [
-      "PAINTER",
-      "YOU"
-     ],
-     "same": 4,
-     "take": "held",
-     "near": "the painter in the air",
-     "by_code": "his puffed head (cut from P1) rises below",
-     "lifted": [
-      {
-       "what": "the young man's round puffed head",
-       "of": 1,
-       "from": "below",
-       "to": "below",
-       "size": "half",
-       "how": "rises",
-       "hidden": "below"
-      }
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the street",
-    "inside_of": "",
-    "heart": [],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "metal_clang",
-      "shot": 1,
-      "at": 1.0
-     },
-     {
-      "what": "breath_in",
-      "shot": 1,
-      "at": 1.5
-     },
-     {
-      "what": "breath_in",
-      "shot": 2,
-      "at": 0.1
-     },
-     {
-      "what": "stop",
-      "shot": 2,
-      "at": 0.5
-     }
-    ]
-   },
-   "question": "Will the painter fall?",
-   "because": "BECAUSE the truck swerves for a dog who is gone",
-   "carry": {
-    "kind": "object",
-    "what": "blue truck"
-   }
-  },
-  {
-   "feeling": "clever",
-   "place": "HOUSE",
-   "figures": [
-    "YOU"
-   ],
-   "lines": [
-    {
-     "who": "NARRATOR",
-     "tone": "amused",
-     "say": "Too high to catch. So you borrow the baker's wedding cake."
-    }
-   ],
-   "shots": [
-    {
-     "seconds": 3.7,
-     "start": "The still street seen from the side: the young man, cheeks blown round, pushes a trolley with a white wedding cake taller than himself; at the top edge the painter's two brown boots hang in the air.",
-     "end": "The cake stands right under the two boots and its tiers have leaned a little to one side.",
-     "act": "To break the fall he pushes the baker's trolley with both hands on its bar and rolls the cake under the boots; the tall tiers wobble.",
-     "camera": "from the side, whole figure",
-     "hero": false,
-     "figures": [
-      "YOU"
-     ]
-    }
-   ],
-   "sound": {
-    "room": "the street",
-    "inside_of": "",
-    "heart": [
-     105,
-     125
-    ],
-    "event": "",
-    "breath": "",
-    "music": "out",
-    "silence": 0,
-    "hits": [
-     {
-      "what": "trolley",
-      "shot": 1,
-      "at": 0.2
-     },
-     {
-      "what": "trolley",
-      "shot": 1,
-      "at": 1.8
-     }
-    ]
-   },
-   "question": "Will a cake save him?",
-   "because": "BECAUSE the painter is too high to catch with his hands",
-   "carry": {
-    "kind": "object",
-    "what": "boots"
-   }
-  },
-  {
-   "feeling": "trouble",
    "place": "BRIDGE",
    "figures": [
-    "PAINTER"
+    "LILY"
    ],
    "lines": [
     {
      "who": "NARRATOR",
      "tone": "quick",
-     "say": "Out. Splat. He's fine."
-    },
-    {
-     "who": "NARRATOR",
-     "tone": "surprised",
-     "say": "But now there's cake on the road. And your sister's bus.",
-     "shot": 2
+     "say": "But the truck still swerves. Right at your sister's bus."
     }
    ],
    "shots": [
     {
-     "seconds": 1.6,
-     "start": "The painter sits chest-deep in the squashed wedding cake, one thumb up, cream on his paper cap; behind him, large, a yellow school bus swerves towards a white bridge rail.",
-     "end": "A blob of cream has slid off his cap onto his lip, he has licked it off with his eyes shut, and the bus is closer to the rail.",
-     "act": "The cake took the fall, so he holds his thumb up while cream slides off his cap and he licks it off his lip, eyes shut.",
-     "camera": "from the front, near",
+     "seconds": 3.4,
+     "start": "A little stone bridge with a white wooden rail over a green river, seen from the side. At the left the blue truck leans round the corner on two wheels, smoke at its tyres. Large in the middle the yellow school bus turns away from it towards the white rail; at its near window the little sister Lily, her mouth wide open. Very small, at the far end of the rail, hangs one ORANGE sock.",
+     "end": "The nose of the bus has gone through the white rail, pieces of wood fly all round it, and the truck stands behind it.",
+     "act": "The truck has swerved for a dog that is gone, so it shoots onto the bridge; the yellow bus turns away from it, skids into the white rail, and the wood breaks and flies.",
+     "camera": "from the side, near, one jolt at the rail",
      "hero": true,
      "figures": [
-      "PAINTER"
-     ],
-     "near": "the painter"
-    },
-    {
-     "seconds": 3.6,
-     "start": "The same view, wider: the painter in the squashed cake in front, and behind him the yellow school bus swerving on the cake crumbs towards the white rail.",
-     "end": "The bus has slid into the white rail and pieces of wood fly all round it.",
-     "act": "The bus skids on the cake, its wheels slide and it runs into the rail, so the wood breaks apart and flies.",
-     "camera": "from the front, whole picture",
-     "hero": false,
-     "figures": [
-      "PAINTER"
-     ],
-     "same": 7,
-     "take": "on"
+      "LILY"
+     ]
     }
    ],
    "sound": {
@@ -485,42 +300,27 @@
     "silence": 0,
     "hits": [
      {
-      "what": "gasp_out",
-      "shot": 1,
-      "at": 0.1
-     },
-     {
-      "what": "go",
+      "what": "tyres",
       "shot": 1,
       "at": 0.2
-     },
-     {
-      "what": "splat",
-      "shot": 1,
-      "at": 0.4
      },
      {
       "what": "bus_horn",
-      "shot": 2,
-      "at": 0.2
-     },
-     {
-      "what": "tyres",
-      "shot": 2,
-      "at": 1.0
+      "shot": 1,
+      "at": 0.7
      },
      {
       "what": "wood_break",
-      "shot": 2,
-      "at": 2.6
+      "shot": 1,
+      "at": 2.3
      }
     ]
    },
-   "question": "Who is on that bus?",
-   "because": "BECAUSE the cake is now all over the road",
+   "question": "Can one breath hold a whole bus?",
+   "because": "BECAUSE the truck swerves for a dog who is gone",
    "carry": {
     "kind": "object",
-    "what": "cake"
+    "what": "blue truck"
    }
   },
   {
@@ -561,7 +361,7 @@
     },
     {
      "seconds": 3.0,
-     "start": "The grassy river bank beside the stone bridge, seen from the side: behind, the yellow bus hangs nose-down over the green river, its back door open, its windows empty. Large in front the young man in his MOSS-GREEN cardigan, cheeks blown round, one drop of sweat on his brow, has his brown shoe on the bus's step and the thick ORANGE sock of his other foot in the air towards the grass; under one arm he carries the little sister Lily, stiff as a surfboard, her arms stretched out. Small on the grass sit four stiff children. Very small, far off on the white rail of the bridge, hangs one more ORANGE sock.",
+     "start": "The grassy river bank beside the stone bridge, seen from the side: behind, the yellow bus hangs nose-down over the green river, its back door open, its windows empty. Large in front the young man in his MOSS-GREEN cardigan, cheeks blown round, one drop of sweat on his brow, has his brown shoe on the bus's step and his other foot in the air towards the grass; under one arm he carries the little sister Lily, stiff as a surfboard, her arms stretched out. Small on the grass sit four stiff children.",
      "end": "The bus has dropped a step behind him, the gap under his foot is wide, and his cheeks are round again.",
      "act": "In the middle of the step he has to breathe out, so his cheeks go flat and the bus behind him drops a step with a jolt; he gulps the air back in at once, and everything hangs still again while he stretches his foot towards the grass.",
      "camera": "from the side, whole figure",
@@ -614,7 +414,7 @@
     ]
    },
    "question": "Will the last breath reach the grass?",
-   "because": "BECAUSE the bus skids on the cake and his sister sits in it",
+   "because": "BECAUSE the bus has gone through the rail and his sister sits in it",
    "carry": {
     "kind": "object",
     "what": "bus"
@@ -653,7 +453,7 @@
       "LILY"
      ],
      "place": "BANK",
-     "same": 10,
+     "same": 6,
      "take": "on",
      "near": "the two of them",
      "crowd": "four children who sit on the grass"
@@ -670,7 +470,7 @@
       "YOU"
      ],
      "place": "BANK",
-     "same": 11,
+     "same": 7,
      "take": "held",
      "near": "Lily and him"
     }
@@ -724,8 +524,7 @@
    "figures": [
     "YOU",
     "LILY",
-    "BISCUIT",
-    "PAINTER"
+    "BISCUIT"
    ],
    "lines": [
     {
@@ -738,18 +537,17 @@
    "shots": [
     {
      "seconds": 1.6,
-     "start": "The young man sits in the grass; from all sides Lily, Biscuit, the cream-covered painter and two children run at him with their arms wide.",
+     "start": "The young man sits in the grass; from all sides Lily, Biscuit and four children run at him with their arms wide.",
      "end": "They are two steps from him, arms wide, and his face is turned up to them.",
-     "act": "Lily has told them who it was, so they all run at him with arms wide while he sits in the grass, hands beside him.",
+     "act": "Lily has called out who it was, so they all run at him with their arms wide while he sits in the grass.",
      "camera": "from the front, near",
      "hero": false,
      "figures": [
       "YOU",
       "LILY",
-      "BISCUIT",
-      "PAINTER"
+      "BISCUIT"
      ],
-     "crowd": "two children who run to him"
+     "crowd": "four children who run to him"
     },
     {
      "seconds": 2.4,
@@ -761,7 +559,7 @@
      "figures": [
       "YOU"
      ],
-     "same": 13,
+     "same": 9,
      "take": "held",
      "near": "his round cheeks and shining eyes"
     }
@@ -810,8 +608,7 @@
    "figures": [
     "LILY",
     "YOU",
-    "BISCUIT",
-    "PAINTER"
+    "BISCUIT"
    ],
    "lines": [
     {
@@ -838,14 +635,14 @@
       "LILY",
       "YOU"
      ],
-     "same": 13,
+     "same": 9,
      "take": "picture",
      "near": "Lily's open arms",
      "by_code": "his head (cut-out) leans into her open arms; they do not close"
     },
     {
      "seconds": 2.6,
-     "start": "Lily, Biscuit, the painter and the children, arms wide, one step from the young man who sits in the grass.",
+     "start": "Lily, Biscuit and the children, arms wide, one step from the young man who sits in the grass.",
      "end": "All of them lie on him in one heap in the grass and only his thick ORANGE sock sticks out.",
      "act": "He lets his breath go and his round cheeks fall flat, so they crash onto him all at once and he is buried, arms and legs under them.",
      "camera": "from the front, near",
@@ -853,12 +650,11 @@
      "figures": [
       "YOU",
       "LILY",
-      "BISCUIT",
-      "PAINTER"
+      "BISCUIT"
      ],
-     "same": 14,
+     "same": 10,
      "take": "on",
-     "crowd": "two children in the heap"
+     "crowd": "the children in the heap"
     }
    ],
    "sound": {
@@ -916,7 +712,8 @@
   }
  },
  "other_sock": {
-  "shot": 10,
-  "where": "far off on the white rail of the bridge"
- }
+  "shot": 4,
+  "where": "at the far end of the white rail of the bridge"
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: painter and cake are gone, his sister's bus comes at second 8; the text of the river bank is whole again"
 }

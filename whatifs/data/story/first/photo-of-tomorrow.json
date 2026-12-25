@@ -43,12 +43,12 @@
   {
    "say": "Midnight. Your phone shows tomorrow. Hugging your boss.",
    "screen": "",
-   "picture": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss in a duck tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror."
+   "picture": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss, tall and thin in a red bow tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror."
   },
   {
    "say": "Midnight. Your phone shows tomorrow. Hugging your boss.",
    "screen": "",
-   "picture": "Seen from the side in a dark bedroom: very large and near, the young man's face lit by the phone he holds close, eyes wide; on the edge of the phone's screen the photo of him, soaked, hugged by his soaked boss in a duck tie."
+   "picture": "Seen from the side in a dark bedroom: very large and near, the young man's face lit by the phone he holds close, eyes wide; on the edge of the phone's screen the photo of him, soaked, hugged by his soaked boss, tall and thin in a red bow tie."
   }
  ],
  "figures": [
@@ -62,7 +62,7 @@
    "id": "GRUBB",
    "who": "the boss",
    "voice": "MAN",
-   "words": "The boss: a grown man of fifty-eight, broad and heavy, bald, a big grey-brown moustache, small stern eyes under bushy eyebrows, pink cheeks, a grey suit, a white shirt, a wide WINE-RED necktie with a pattern of small yellow ducks, black shoes."
+   "words": "The boss: a man of fifty-eight, very tall and as thin as a pole, a long thin neck, a small head, a long pointed chin, side-parted black hair so flat that it looks painted on, tiny round GOLD glasses, thick black eyebrows, pink cheeks, clean shaven, a MUSTARD-YELLOW waistcoat over a light-green shirt with rolled-up sleeves, a RED bow tie with white dots, black trousers, black shoes."
   },
   {
    "id": "MAYOR",
@@ -102,7 +102,13 @@
    "words": "an empty old square at night, wet cobbles, one tall bright street lamp, dark houses all round"
   }
  ],
- "seeds": [],
+ "seeds": [
+  {
+   "what": "Lily, whose missed call stands on the black photo",
+   "first_beat": 1,
+   "matters_beat": 6
+  }
+ ],
  "beats": [
   {
    "feeling": "alarm",
@@ -134,7 +140,7 @@
    "shots": [
     {
      "seconds": 2.6,
-     "start": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss in a duck tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror.",
+     "start": "A phone fills the picture, a thumb at its edge; on its screen a photo of the young man, soaked, hugged by his soaked boss, tall and thin in a red bow tie, white water and spray flying all round the two and nothing else to be seen, the boss beaming, the young man stiff with horror.",
      "end": "The phone has shaken in the hand and the photo is nearer.",
      "act": "He sees what is coming, so the phone shakes in his hand and the picture pushes in.",
      "camera": "shake, then a slow push",
@@ -161,7 +167,7 @@
      "part": "the edge of the phone and the two people in the photo"
     },
     {
-     "seconds": 1.1,
+     "seconds": 1.8,
      "start": "The same phone, filling the picture, its screen now black where the photo was.",
      "end": "The black screen has slid in and the picture has moved close to it.",
      "act": "The last photo is black, so it slides in and the picture pushes closer.",
@@ -172,7 +178,11 @@
      "take": "picture",
      "light": "night",
      "by_code": "the phone's photo painted black",
-     "effect": "goes dark"
+     "effect": "goes dark",
+     "written": {
+      "words": "Missed call: Lily",
+      "how": "stands"
+     }
     }
    ],
    "sound": {
@@ -467,7 +477,7 @@
     {
      "who": "NARRATOR",
      "tone": "low",
-     "say": "Only the black one is left. You hide under the brightest lamp in town."
+     "say": "That leaves the black one. So you hide in the light."
     },
     {
      "who": "NARRATOR",
@@ -478,7 +488,7 @@
    ],
    "shots": [
     {
-     "seconds": 4.2,
+     "seconds": 3.4,
      "start": "An empty square at night, seen from the side: large in one round pool of light under a tall street lamp the young man in his cardigan, back pressed to the lamp post, his phone hugged to his chest, his eyes on the dark all round him.",
      "end": "He has slid down a little along the post and the light above him has begun to flicker.",
      "act": "Black comes from the dark, he thinks, so he presses his back to the lamp post and watches the dark all round; above him the lamp grows weaker.",
@@ -520,12 +530,12 @@
      {
       "what": "magnet_hum",
       "shot": 1,
-      "at": 2.4
+      "at": 1.8
      },
      {
       "what": "clock_beep",
       "shot": 1,
-      "at": 3.2
+      "at": 2.6
      },
      {
       "what": "light_switch",
@@ -557,7 +567,7 @@
     {
      "who": "LILY",
      "tone": "breathless",
-     "say": "There you are! I looked everywhere!"
+     "say": "There you are! I called and called!"
     }
    ],
    "shots": [
@@ -725,5 +735,6 @@
  "other_sock": {
   "shot": 7,
   "where": "on one point of the living statue's stone sword in the row behind"
- }
+ },
+ "note": "closed 25 Dec 2026 08:23 UTC: the sister's missed call stands on the black photo in the first five seconds; the lamp line is half as long"
 }

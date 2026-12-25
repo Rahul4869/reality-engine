@@ -45,7 +45,7 @@ def test_a_struck_sound_is_not_offered_to_the_writer():
     assert all(os.path.exists(os.path.join(SS.RECORDED, n + ".ogg")) for n in STRUCK)
 
 def test_no_story_we_tell_names_a_sound_that_is_not_on_the_list():
-    """A name that is not on the list is not heard, and nothing says so on the screen: each story of first.json, every hit (dreams and she-feels-it are not told)."""
+    """A name that is not on the list is not heard, and nothing says so on the screen: each story of first.json, every hit (she-feels-it is not told)."""
     import json
     from whatifs import storyshort as ST, storysound as SS
     said = {n: {h["what"] for b in json.loads(ST._file(f"first/{n}"))["beats"] for h in b["sound"]["hits"]} for n in json.loads(ST._file("first.json"))["stories"]}

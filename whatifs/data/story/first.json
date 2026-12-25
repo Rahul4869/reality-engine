@@ -1,5 +1,5 @@
 {
- "note": "The first stories of the story road in the order they are told, each a file of its own in first/ (the writer's own JSON: whatifs/storyshort.py). Each is told once; then the writer finds its own. The order was made on 25 Dec 2026 from what two strangers said of each on paper; warm, funny, big and tender take turns. breaths_from = where the count of the recordings of a breath or a laugh begins, so that SHOES, which was heard before the order changed, keeps its own (storysound.recording). NOT TOLD: song.json (what he can lose comes at second 13, and the end is guessed from there), boss.json and read-minds.json (they are written anew), dreams.json and she-feels-it.json (they cost more pictures than a film may).",
+ "note": "The first stories of the story road in the order they are told, each a file of its own in first/ (the writer's own JSON: whatifs/storyshort.py). Each is told once; then the writer finds its own. The order was made on 25 Dec 2026 from what two strangers said of each on paper; warm, funny, big and tender take turns. breaths_from = where the count of the recordings of a breath or a laugh begins, so that SHOES, which was heard before the order changed, keeps its own (storysound.recording). NOT TOLD: song.json (what he can lose comes at second 13, and the end is guessed from there), boss.json and read-minds.json (they are written anew), she-feels-it.json (it costs more pictures than a film may).",
  "breaths_from": 58,
  "stories": [
   "invisible.json",
@@ -12,6 +12,7 @@
   "hundred-feet-tall.json",
   "the-reply.json",
   "fly-unseen.json",
+  "dreams.json",
   "repair.json",
   "stop-time.json",
   "shadow.json",

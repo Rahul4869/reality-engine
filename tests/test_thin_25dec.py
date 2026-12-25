@@ -1,5 +1,5 @@
 """A story refused for its price is never thrown away (help desk 4, 25 Dec 2026): in a practice life on the live settings 79 of 92 written stories were lost to a number. The code thins it, or it waits on the shelf for a month with room."""
-import collections, copy, json
+import collections, copy, json, os
 import pytest
 from whatifs import core, storyrun as RUN, storyshort as ST, storytake as TK
 from whatifs.storyshort import first_list as shipped, cast as shipped_cast      # the conftest swaps both for the older ones
@@ -8,7 +8,9 @@ from tests.test_story_write import asked, raw      # noqa: F401 (a fixture)
 @pytest.fixture(autouse=True)
 def money(setting): setting("STORY_FILM_MAX_INR", less(core.DEFAULTS["STORY_FILM_MAX_INR"][0]))      # the ceiling as it ships; the older tests know none
 
-def paper(name): return next(s for s in shipped() if s["id"] == name)
+def paper(name):
+    """THE BOSS as it was on 24 Dec 2026: the story is written anew since, and what is tested here is the thinning, not the story."""
+    with open(os.path.join(os.path.dirname(__file__), "data", f"{name}_24dec.json"), encoding="utf-8") as f: return ST.read(json.load(f))
 def size(st): return len(ST.pictures(st)), len(ST.filmed(st))
 def over(st): return RUN.dear(*size(st), bool(st.get("id")))
 def less(most): return str(round(float(most) - sum(x["inr"] for x in RUN.lines([]) if x["key"] in RUN.WRITTEN), 2))      # a written story is not charged for its writing (test_written_25dec.py): the same squeeze is a ceiling lower by that
@@ -44,7 +46,7 @@ def test_every_shipped_story_that_can_be_thinned_keeps_what_its_ending_needs(set
         if two is None: continue
         n += 1; assert over(two) == 0 and not codes(two) - codes(st), st["id"]
         ln = ST.shots(st); last = ln[-1]; kept = {1, len(ln), ST.base(st, len(ln))} | {next(k for k, x in enumerate(ln, 1) if f in x["figures"]) for f in last["figures"]}; assert all(ST.shots(two)[k - 1] == ln[k - 1] for k in kept), st["id"]
-    assert n >= 5, n
+    assert n >= 4, n      # 5 until the stories were mended on 25 Dec 2026: fewer are too dear now
 
 def test_the_cheapest_way_comes_first_and_it_stops_as_soon_as_the_price_fits():
     st = nine_and_eight(); two, did = TK.thinned(st); p, c = size(st); q, d = size(two)
