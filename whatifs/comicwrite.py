@@ -101,3 +101,85 @@ def counts(lines, clock, rows=()):
     if not ALL_WORDS[0] <= n <= ALL_WORDS[1]: F.append((0.0, f"{n} words in all, not {ALL_WORDS[0]} to {ALL_WORDS[1]}"))
     if not VOICE_S[0] <= end <= VOICE_S[1]: F.append((end, f"the voice lasts {end:.0f} s, not {VOICE_S[0]} to {VOICE_S[1]}"))
     return [f"at {t:.0f} s: {say}" for t, say in sorted(F, key=lambda x: x[0])]
+
+
+# ------------------------------------------------------------------ part 2: the price and the money stop
+KEEP_INR, STOP_INR = 185.0, 450.0      # what the voice, the pictures and the looks still need after the words; the most one film may cost
+STEP_INR = {"spine": 28, "strangers": 7, "mend": 18, "words": 60, "weak": 14, "readers": 10, "bored": 14, "shots": 31, "reshoot": 7}      # the usual rupees of each step (steps 2 to 10)
+ROLE = {"spine": ("story_writer",), "strangers": ("gem_pro", "story_reader"), "mend": ("story_writer",), "words": ("story_writer",), "weak": ("story_writer",),
+        "readers": ("gem_pro", "story_reader"), "bored": ("story_writer",), "shots": ("story_reader",), "reshoot": ("story_reader",)}
+CALLS = {"strangers": 2, "words": 3, "readers": 2, "shots": 3}      # calls a step makes; each is sized at its share of the step's rupees
+LEFT_OUT = ("bored",)                   # the only step that is left out, not held, when the money has no room for it
+MIN_TOKENS = 1000                       # no step is asked for a shorter answer than this, whatever its rupees say
+
+
+class Held(RuntimeError):
+    """The writing stops here: the money has no room for the next call, a reply could not be read twice, or the story does not hold."""
+
+
+def answers(role):
+    """(provider "c" or "g", the family or Google model) that would really answer a role: the first of the chain models.route gives it."""
+    from whatifs import models as M
+    chain = M.route(role)[0]
+    if chain in M.CHAINS: return M.CHAINS[chain][0]
+    return ("g", chain) if chain.startswith("gem") else ("c", chain)
+
+
+def _usd_m(role):
+    from whatifs import models as M
+    prov, r = answers(role)
+    if prov == "c": p = M.prices(r); return float(p["in"]), float(p["out"])
+    pin, pout, _pro = M._gem_prices(r, M.model(r)); return float(pin), float(pout)
+
+
+def price(route, tokens=None):
+    """Rupees of a call of a role: tokens = (input, output); None = a million of each. The price is that of the model that would really answer (models.route),
+    read from models.prices or models._gem_prices, times the cell USD_INR. No model is named here."""
+    from whatifs.core import S
+    i, o = (1e6, 1e6) if tokens is None else tokens; pin, pout = _usd_m(route)
+    return (float(i) * pin + float(o) * pout) / 1e6 * S("USD_INR", float)
+
+
+def _in(system, prompt):
+    from whatifs import models as M
+    return M.est_tokens(system) + M.est_tokens(prompt)
+
+
+def think(role):
+    """The thinking room a call of the role may fill on top of its answer (models: think_cap for Claude, THINK_ROOM for Gemini); it is paid like the answer."""
+    from whatifs import models as M
+    prov, _r = answers(role)
+    return M.think_cap(role, M.effort_for(role, M.route(role)[1])) if prov == "c" else M.THINK_ROOM
+
+
+def sized(role, rs, system, prompt):
+    """The max_tokens at which a call's usual cost (its input and a full answer) is rs rupees; never under MIN_TOKENS."""
+    per = price(role, (0, 1))
+    return max(MIN_TOKENS, int((rs - price(role, (_in(system, prompt), 0))) / per)) if per > 0 else MIN_TOKENS
+
+
+def most(role, system, prompt, max_tokens):
+    """The most a call can cost: its input, its max_tokens full and its thinking room full."""
+    return price(role, (_in(system, prompt), int(max_tokens) + think(role)))
+
+
+def _spent(ep):
+    from whatifs import setfilm as SF
+    from whatifs.core import flush_costs
+    flush_costs(); return SF._spent(ep)
+
+
+class Purse:
+    """The money stop of one film's writing: before each call, what the film has cost + the most this call can cost + keep must stay at most stop.
+    No room: step 8 ("bored") is left out (None); any other step raises Held and the ask is not called."""
+    def __init__(self, ep, spent=None, keep=KEEP_INR, stop=STOP_INR):
+        self.ep, self.spent, self.keep, self.stop = ep, spent or _spent, float(keep), float(stop); self.usual = self.top = 0.0; self.left = []
+
+    def call(self, ask, step, system, prompt, role=None):
+        role = role or ROLE[step][0]; mt = sized(role, STEP_INR[step] / CALLS.get(step, 1), system, prompt); need = most(role, system, prompt, mt); had = float(self.spent(self.ep) or 0)
+        if had + need + self.keep > self.stop:
+            why = f"Rs {had:.0f} spent + Rs {need:.0f} at most for {step} + Rs {self.keep:.0f} kept is over Rs {self.stop:.0f}"
+            if step in LEFT_OUT: self.left.append(f"{step} left out: {why}"); return None
+            raise Held(f"money: {why}")
+        self.usual += price(role, (_in(system, prompt), mt)); self.top += need
+        return ask(role, prompt, system=system, max_tokens=mt, episode=self.ep, step=step)

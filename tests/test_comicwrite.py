@@ -87,3 +87,51 @@ def test_a_picture_word_that_may_not_be_shown_is_counted_and_a_harmless_one_is_n
 def test_a_clock_that_does_not_fit_the_lines_is_a_fault():
     lines = good(); clock = CW.estimate(lines[:-1])
     assert any("the clock has" in f for f in CW.counts(lines, clock))
+
+
+# ------------------------------------------------------------------ part 2: the price and the money stop
+from whatifs import core, models as M
+
+
+def test_the_price_follows_the_route_to_the_model_that_answers_and_its_cells(setting):
+    a, s, g = CW.price("story_writer"), CW.price("story_reader"), CW.price("gem_pro")
+    u = core.S("USD_INR", float)
+    assert a == pytest.approx((M.prices("opus")["in"] + M.prices("opus")["out"]) * u) and s == pytest.approx((M.prices("sonnet")["in"] + M.prices("sonnet")["out"]) * u)
+    assert g == pytest.approx(sum(M._gem_prices("gem_pro", M.model("gem_pro"))[:2]) * u)
+    assert CW.price("story_writer", (1000, 2000)) == pytest.approx((1000 * M.prices("opus")["in"] + 2000 * M.prices("opus")["out"]) / 1e6 * u)
+    setting("PRICE_OPUS_OUT", "40"); assert CW.price("story_writer") > a
+    setting("USD_INR", "200"); assert CW.price("story_reader") == pytest.approx(s * 200 / u)
+    setting("PRICE_GEM_PRO_OUT", "30"); assert CW.price("gem_pro") > g * 200 / u
+    setting("PRICE_FABLE_OUT", "90"); setting("SCRIPT_MODEL", "fable"); assert M.route("story_writer")[0] == "fable"
+    assert CW.price("story_writer") == pytest.approx((M.prices("fable")["in"] + M.prices("fable")["out"]) * 200)
+
+
+@pytest.mark.parametrize("step", sorted(CW.STEP_INR))
+def test_each_step_is_sized_so_that_its_usual_cost_is_its_rupees(step):
+    role, rs = CW.ROLE[step][0], CW.STEP_INR[step] / CW.CALLS.get(step, 1)
+    mt = CW.sized(role, rs, "a rule", "a man and a kettle " * 400)
+    assert CW.price(role, (M.est_tokens("a rule") + M.est_tokens("a man and a kettle " * 400), mt)) == pytest.approx(rs, abs=0.05)
+    assert CW.most(role, "a rule", "x", mt) > CW.price(role, (0, mt)), "the most counts the thinking room as well"
+
+
+class Asked:
+    def __init__(self, say=None): self.log, self.say = [], say or {}
+    def __call__(self, role, prompt, **kw): self.log.append((role, kw.get("step"), prompt)); return self.say.get(kw.get("step"), {})
+
+
+@pytest.mark.parametrize("had", [0.0, 150.0, 240.0, 260.0, 300.0, 450.0])
+def test_faked_costs_never_pass_the_stop_and_the_ask_is_not_called_over_it(had):
+    ask = Asked(); purse = CW.Purse("E1", spent=lambda ep: had)
+    need = CW.most("story_writer", "s", "p", CW.sized("story_writer", CW.STEP_INR["spine"], "s", "p"))
+    if had + need + CW.KEEP_INR > CW.STOP_INR:
+        with pytest.raises(CW.Held): purse.call(ask, "spine", "s", "p")
+        assert ask.log == []
+        assert purse.call(ask, "bored", "s", "p") is None and ask.log == [], "only step 8 is left out"
+    else:
+        purse.call(ask, "spine", "s", "p"); assert len(ask.log) == 1 and purse.usual == pytest.approx(CW.STEP_INR["spine"], abs=0.05) and purse.top > purse.usual
+
+
+def test_the_keep_and_the_stop_are_arguments():
+    ask = Asked()
+    with pytest.raises(CW.Held): CW.Purse("E1", spent=lambda ep: 0.0, keep=440).call(ask, "spine", "s", "p")
+    CW.Purse("E1", spent=lambda ep: 0.0, keep=440, stop=900).call(ask, "spine", "s", "p"); assert len(ask.log) == 1
