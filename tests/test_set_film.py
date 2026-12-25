@@ -80,6 +80,18 @@ def test_a_wide_order_is_wide_and_a_shorts_order_is_what_it_was(monkeypatch, tmp
     assert asked == [("scene", [(2048, 1152)]), ("edit", [(1360, 768)]), ("clip", [(1280, 720)]), ("scene", [(1152, 2048)]), ("edit", [(768, 1360)]), ("clip", [(720, 1280)])]
     assert "wide 16:9" in SF.words(st, 1) and "9:16" not in SF.words(st, 1) and "9:16" not in SF.words(st, 1, True) and "vertical 9:16" in PICS.picture_words(st, 1) and SF.WideStandIn.PICTURE == "pic_google_wide" and PICS.StandIn.PICTURE == "pic_google"
 
+def test_a_bought_wide_order_keeps_its_whole_look():
+    """25 Dec 2026: a wide order was cut at 900 letters where a Short's may have 2,400: all 80 orders of the second set lost their last sentences, the look and the light, and each picture would have come in a style of its own."""
+    from whatifs import looks as LK, samplekinds as SK
+    p = SPL.read(json.load(open(os.path.join(SPL.DOOR, "set-two.json"), encoding="utf-8"))); fs = p["film"]["script"]; kind = SF.WideStandIn.PICTURE
+    for k in SPL.drawn(fs): w = LK.plain(SF.words(fs, k, short=True)); assert "wide 16:9" in w and LK._cut(w, SK.text_most(kind)) == w, k
+    assert SK.text_most(kind) == SK.text_most("pic_google")
+
+def test_a_wide_picture_too_is_asked_of_the_next_maker_when_its_own_is_gone(monkeypatch, tmp_path):
+    from whatifs import sellers as SL, samplekinds as SK
+    said = iter([{"state": "failed", "why": "gone (404)", "model": "old"}, {"state": "paid", "data": b"x", "usd": 0.05, "model": SK.KINDS["pic_google_wide"]["model"]}]); monkeypatch.setattr(SL, "FAKE", False); monkeypatch.setattr(SL, "door", lambda k: (True, "")); monkeypatch.setattr(SK, "call", lambda *a, **k: next(said)); monkeypatch.setattr(SL, "_next_picture", lambda gone: "new")
+    assert SL.buy("pic_google_wide", "a dog", "E", str(tmp_path / "a.png")) and (tmp_path / "a.png").read_bytes() == b"x"
+
 def test_a_moving_camera_goes_to_its_part_of_the_picture(tmp_path):
     im = Image.new("RGB", (1360, 768), (20, 20, 20)); im.paste((240, 240, 240), (0, 0, 300, 768)); im.save(tmp_path / "a.png"); out = SF.moved(str(tmp_path / "a.png"), str(tmp_path / "a.mp4"), 2.0, ["left", "right"], 1)
     def light(t): return sum(subprocess.run(["ffmpeg", "-loglevel", "error", "-ss", str(t), "-i", out, "-frames:v", "1", "-vf", "scale=32:18,format=gray", "-f", "rawvideo", "-"], capture_output=True).stdout)
