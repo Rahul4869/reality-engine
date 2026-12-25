@@ -412,7 +412,9 @@ class StandIn:
         if c["st"] is None: return p
         with _LOCK:
             first = (what, key) not in c["tried"]; open_ = lambda w, ks, one: one * sum(1 for k in ks if k not in c[w] and (w, k) not in c["tried"]); owed = 0.0 if first else open_("picture", ST.pictures(c["st"]), self._price(self.PICTURE)) + open_("clip", ST.filmed(c["st"]), self._price(c["by"] or self.order[0]))
-            if c["spent"] + p + owed > c["most"] + 0.01: return None
+            if c["spent"] + p + owed > c["most"] + 0.01:
+                if first: c.setdefault("dry", set()).add((what, key))      # never ordered: the film's money ended (setfilm._dry)
+                return None
             c["spent"] += p; c["tried"].add((what, key)); return p
 
     def _buy(self, kind, key, words, ext, start=None, refs=(), p=None):
