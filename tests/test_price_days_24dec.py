@@ -71,7 +71,7 @@ def test_b_a_call_is_booked_at_the_price_of_its_own_moment(books, monkeypatch, s
 def test_c_the_months_plan_counts_a_short_at_the_price_of_the_day(books, s, x):
     dec = month(BEFORE)[1]; lines, sp = month(s); assert sp["short_inr"] == pytest.approx(sum(v["inr"] for v in lines.values()), abs=0.2)
     if x == 1: assert (sp["short_inr"], sp["long_inr"], sp["more"]) == (dec["short_inr"], dec["long_inr"], dec["more"])
-    else: assert sp["short_inr"] > dec["short_inr"] + 5 and sp["long_inr"] > dec["long_inr"] and sp["more"] < dec["more"]
+    else: assert sp["short_inr"] > dec["short_inr"] + 5 and sp["long_inr"] == dec["long_inr"] and sp["more"] < dec["more"]      # while stories run a long film counts at its own stop, one sum in every month (governor.long_price)
 
 def test_c_the_count_of_films_falls_by_the_price_alone(books, setting):
     """The same day of January with and without the step: the money, the days left and the films made are the same, so only the price moves the count."""
