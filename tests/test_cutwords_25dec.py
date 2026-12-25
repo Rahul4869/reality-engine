@@ -45,3 +45,17 @@ def test_the_desks_tool_writes_no_rows_of_such_a_paper(leaf):
 
 def test_a_paper_that_cannot_be_read_is_said_too(leaf):
     leaf["figures"][0]["voice"] = "CHOIR"; say, = PR.too_long("alone", leaf); assert "CHOIR" in say
+
+# ------------------------------------------------------------------ two who speak and sound alike
+def _speaks(p, kinds):
+    """The paper with one speaker more for each of `kinds`, each with a line of its own in the first part."""
+    b = p["film"]["parts"][0]["beats"][0]
+    for i, k in enumerate(kinds): p["figures"].append({"id": f"KID{'AB'[i]}", "who": f"the {'first second'.split()[i]} child", "voice": k, "words": f"The child {i + 1}: six years old, a red scarf."}); b["lines"].append({"who": f"KID{'AB'[i]}", "tone": "calm", "say": "Nobody told us."})
+    return SPL.read(p)
+
+def test_two_children_who_both_speak_are_named_and_hold_nothing():
+    q = _speaks(paper(), ("CHILD", "CHILD")); found = [(c, x) for c, x in SPL.faults(q) if "sound alike" in x]; assert len(found) == 1 and found[0][0] in SPL.SOFT and "KIDA" in found[0][1] and "KIDB" in found[0][1]
+    assert not [x for _c, x in SPL.faults(_speaks(paper(), ("CHILD", "OLDMAN"))) if "sound alike" in x]
+
+def test_a_child_that_never_speaks_sounds_like_nobody():
+    p = paper(); p["figures"].append({"id": "KIDB", "who": "the second child", "voice": "CHILD", "words": "The child: six years old, a red scarf."}); assert not [x for _c, x in SPL.faults(_speaks(p, ("CHILD",))) if "sound alike" in x]

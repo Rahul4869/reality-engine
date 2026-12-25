@@ -29,7 +29,7 @@ ALIKE = 0.5                     # two openings, heroes or circles that share so 
 TRIES = 2 * ST.FIRST_TRIES      # a Short of the set: its own story so often as any story of ours, then another story in its place as often; then the set does without it
 SCRIPT_S, SCRIPT_TRIES = 200.0, 2      # so many seconds of the long film are written in one call; so many jobs may try to write it
 PLAN_TOK, SCRIPT_TOK = (24000, 12000), (30000, 14000)      # tokens in and out of one planning call and of one script call: an ESTIMATE (the book and the forms by their letters)
-SOFT = ("aim", "story_aim", "slop")      # what is written down; every other fault holds the set
+SOFT = ("aim", "story_aim", "slop", "voice")      # what is written down; every other fault holds the set
 
 
 def on(): return S("SET_ON", bool) and ST.on()
@@ -201,7 +201,11 @@ def faults(p, before=()):
         new = sum(min(x["fresh"], x["seconds"]) for x in parts) / max(1.0, sec)
         if new < S("SET_NEW_MIN", float): add("new", f"{new:.0%} of the long film is new; at least {S('SET_NEW_MIN', float):.0%}, {S('SET_NEW_MIN', float) + 0.1:.0%} is better")
         return out
-    xs = ST.shots(fs); by = {s["n"]: s for s in p["shorts"]}
+    xs = ST.shots(fs); by = {s["n"]: s for s in p["shorts"]}; heard = {l["who"] for b in fs["beats"] for l in b["lines"]}; kinds = {}
+    for x in fs["figures"]:
+        if x["voice"] and x["id"] in heard: kinds.setdefault(x["voice"], []).append(x["id"])
+    for ids in kinds.values():
+        if len(ids) > 1: add("voice", f"{', '.join(ids)} sound alike: they speak with one kind of voice")
     if p.get("alone"):      # its story hangs on what is heard, so nothing of it is bought while one of its sounds is not there; in a Short such a sound is left out
         from whatifs import storysound as SS
         gone = sorted({h["what"] for b in fs["beats"] for h in b["sound"]["hits"] if h["what"] not in (SS.STOP, SS.GO) and SS._rec(h["what"]) is None})
