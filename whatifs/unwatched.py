@@ -195,9 +195,11 @@ def hit_cards(live=()):
         two = _second_film(key, yt); had.add(HIT_KEY + yt)
         if not two: continue
         name = SLAB._names().get(yt) or SLAB._names().get(key) or "your Short"
-        NT.send("linkpack", f"'{name}' is a hit. One minute sends its viewers on to a second film: open https://studio.youtube.com/video/{yt}/edit , tap Related video, choose '{two[0]}' ({two[1]}) and save. Then tap Done.",
+        NT.send(HIT_KIND, f"'{name}' is a hit. One minute sends its viewers on to a second film. 1. Open https://studio.youtube.com/video/{yt}/edit . 2. Tap Related video and choose '{two[0]}' ({two[1]}). 3. Tap Save, then tap Done here.",
                 [("Done", "LINKED")], tier="now", default="the hit goes on without a second film under it", expires_h=24 * 7, dedupe_key=HIT_KEY + yt); out.append(yt)
     return out
+
+HIT_KIND = "hit_lead"           # JOB 65 part 5: the hit's own card (it was a "linkpack" row beside the weekly list); its key stays HIT_KEY, so a film that had one never gets another
 
 
 # ------------------------------------------------------------------ A16: the USD 40 a month of Google AI Ultra, used in full
