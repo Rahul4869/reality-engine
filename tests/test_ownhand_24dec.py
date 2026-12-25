@@ -365,7 +365,7 @@ def test_a_table_that_cannot_be_read_is_no_yes_and_is_said_once(film, monkeypatc
 
 def test_nobody_puts_a_file_up_for_thirty_days_and_films_still_go_out(ready, setting):
     """Two that wait never stop the channel for good (help desk 4, 24 Dec 2026): from the first film on a person is away; a new film is made whenever one may start."""
-    setting("PUBLIC_GAP_H", "20"); sid, channel, sent = ready; n = 0; out = {}
+    setting("SHORTS_BESIDE_LONG", "31"); setting("PUBLIC_GAP_H", "20"); sid, channel, sent = ready; n = 0; out = {}      # 25 Dec 2026: the public door holds the month's top of Shorts (shipped 10); this walk plants a film a day, so the top is held above it
     for h in range(6, 24 * 30 + 1, 6):
         now = TR.NOW + TR.H(h)
         if h % 24 == 0 and SH.hand_full() == "":
