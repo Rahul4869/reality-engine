@@ -1,7 +1,7 @@
 """24 Dec 2026, the two gravest decisions, on the story road with his cards on (asked for by an outside reader): (a) a film without a real pass for its own file is never made public, by no road, his silence included;
 (b) one that passed every check is made public without a tap or a cell of his. The real making, card, silence, door and sending; the platforms are offline stand-ins, the film judge's word is put on record here."""
 import datetime as dt, subprocess
-import pytest
+import pytest, time_machine
 from whatifs import core, launch as LA, notify as NT, publicdoor as DOOR, release as REL, shorts2 as SH, specials as SP
 from tests import test_story_run as TR
 from tests.test_story_run import quick, road      # noqa: F401 - fixtures
@@ -15,12 +15,13 @@ def _card(sid): return [r for r in core.store().rows("Owner_Actions") if r.get("
 def film(quick, monkeypatch, setting, tmp_path):
     """One story film, made and on his card; clock(h) = h hours after it was made."""
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=s=1080x1920:r=30:d=20", "-f", "lavfi", "-i", "sine=f=300:d=20", "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-c:a", "aac", "-shortest", str(tmp_path / "f.mp4")], check=True)      # a real file: Publishing measures it
-    _shipped_cells(setting); monkeypatch.setattr(DOOR, "LEGACY", False); r = TR.go(); sid = r["id"]; now = [TR.NOW]
-    from whatifs import publish as PUB
-    PUB.FAKE_FAULTS["youtube"] = {"channel": "UC-one", "channel_old": "UC-old", "channel_name": "Our films"}; setting("YT_CHANNEL_MARK", PUB.channel_print())      # the channel is marked: without it no story goes anywhere (A8), and the judge would not be asked here at all
-    for m in (NT, REL, DOOR, SP, SH): monkeypatch.setattr(m, "now_utc", lambda: now[0], raising=False)
-    def clock(h): now[0] = TR.NOW + H(h); return now[0]
-    f = type("F", (), {})(); f.id, f.clock, f.sha, f.n = sid, clock, _row(sid)["sha"], _count(monkeypatch); assert _row(sid)["status"] == "AWAITING_APPROVAL" and len(_card(sid)) == 1; return f
+    _shipped_cells(setting); monkeypatch.setattr(DOOR, "LEGACY", False)
+    with time_machine.travel(TR.NOW) as hand:      # the whole clock, its making too: the card counted its end from the real day, and from 25 Dec 2026 on it ran out after the last hour asked for here
+        r = TR.go(); sid = r["id"]
+        from whatifs import publish as PUB
+        PUB.FAKE_FAULTS["youtube"] = {"channel": "UC-one", "channel_old": "UC-old", "channel_name": "Our films"}; setting("YT_CHANNEL_MARK", PUB.channel_print())      # the channel is marked: without it no story goes anywhere (A8), and the judge would not be asked here at all
+        def clock(h): hand.move_to(TR.NOW + H(h)); return TR.NOW + H(h)
+        f = type("F", (), {})(); f.id, f.clock, f.sha, f.n = sid, clock, _row(sid)["sha"], _count(monkeypatch); assert _row(sid)["status"] == "AWAITING_APPROVAL" and len(_card(sid)) == 1; yield f
 
 def _days(f, n=3):
     """Every road his silence and the ticks have, for n days: the card runs out, Publishing looks again and again."""
