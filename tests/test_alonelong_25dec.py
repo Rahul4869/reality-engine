@@ -69,3 +69,27 @@ def test_the_tick_starts_its_job_with_the_sets_off(one, monkeypatch):
 
 def test_a_long_film_of_a_set_is_filed_as_entertainment_too():
     import inspect; from whatifs import spinoff as SPO; assert 'category="24" if kind == "setfilm" else None' in inspect.getsource(SPO._publish_long)
+
+# ------------------------------------------------------------------ in the pause (help desk 4, 25 Dec 2026): the desk starts this one film by hand, nothing else moves
+def _cli(monkeypatch, capsys, *a):
+    import sys
+    from whatifs import cli
+    monkeypatch.setattr(sys, "argv", ["whatifs.cli", *a]); cli.main(); return capsys.readouterr().out.strip().splitlines()[-1]
+
+def test_in_the_pause_a_start_by_hand_makes_the_named_film_and_puts_it_up_private(one, monkeypatch, capsys):
+    sent = []; up = PUB.yt_upload; monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: sent.append(k) or up(*a, **k))
+    monkeypatch.setattr("whatifs.contract._channel_lock", lambda: "the pipeline is paused"); monkeypatch.setattr("whatifs.launch.uploads_open", lambda: True); one("PAUSED", "TRUE")
+    a = json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse")); assert a["ok"] and row()["format"] == "alone" and not sent
+    b = json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse")); assert b["ok"] and b["did"] == "up" and [k["privacy"] for k in sent] == ["private"]
+    assert core.S("PAUSED", bool) and not json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse"))["ok"] and len(sent) == 1
+
+def test_in_the_pause_everything_else_stands_still(one, monkeypatch, capsys):
+    """The sets are on and a set is due: neither the job by itself, nor the tick, nor a start by hand touches it; with no film named the start by hand makes nothing; when he is not paused it is refused."""
+    monkeypatch.setattr(BLD, "dispatch", lambda *a, **k: pytest.fail("a job was started")); one("PAUSED", "TRUE"); one("SET_ON", "TRUE"); assert not SF.start(NOW)
+    assert _cli(monkeypatch, capsys, "special", "--kind", "set") == "paused - nothing to do" and SF.run(NOW).get("skipped") and row() is None
+    one("LONG_ALONE", ""); monkeypatch.setattr(SPL, "may_plan", lambda *a, **k: True); monkeypatch.setattr(SPL, "plan", lambda *a, **k: pytest.fail("a set was planned")); assert SF.due(NOW) == "plan"
+    assert not json.loads(_cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse"))["ok"] and row() is None
+    one("LONG_ALONE", "the-photo 3000"); one("PAUSED", "FALSE"); assert _cli(monkeypatch, capsys, "special", "--kind", "set", "--rehearse").startswith("refused: ") and row() is None
+
+def test_a_pause_still_stops_the_film_of_a_job_that_started_before_it(one, monkeypatch):
+    real = SF._clock; monkeypatch.setattr(SF, "_clock", lambda need: one("PAUSED", "TRUE") or real(need)); r = SF.run(NOW); assert "paused" in r["waits"] and row() is None
