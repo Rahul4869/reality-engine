@@ -1,0 +1,167 @@
+"""THE STORY ROAD, the camera over every finished shot: a quick push to the deed or the face, a jolt when something heavy lands, each on the second of its cause; and how much of a film moves by itself. See docs/CURRENT/SYSTEM.md."""
+# WHY (25 Dec 2026, the owner: what-ifs are about QUICK motions and actions): a bought clip is ordered with a camera that stands still (a moving one bent faces), so the first finished film was watched through a window. A camera laid over the
+# finished clip bends nobody and costs nothing. NO MOVE WITHOUT A CAUSE: the cause is a sound of the story that stands on a deed (storysound.score), the place is where the picture moves by itself in that moment, and what does nothing stays as it is:
+# a shot laid together by code and a clip cut by hand have their own camera (storylayer, storycut), a shot that is still on purpose (storycut.STANDS, take held, "locked") has none. No face in the picture is ever cut by it.
+# Laid over the shots only when the film is put together (storyrun.film): the archive keeps the bare ones, so the same film made again gets the same camera once.
+from __future__ import annotations
+import math, os, re, subprocess
+
+from whatifs.core import log, scrub
+
+SEE, STEP = (180, 320), 12         # the small grey pictures that are compared, and how many a second
+DOT, NONE = 10.0, 0.5              # a dot moves by itself when it changed by so many of 255 levels after the camera's own way is taken out; under so many per cent of the dots nothing does
+HEAVY = re.compile(r"^(?:thud(?!_soft)|table_bang|.*_slam|.*crash|.*_break|(?!icecream).*_fall$|explosion|metal_clang|hammer|gong|thunder$|box_down|boots_heavy|door_knock_hard|steps_giant)")
+SHARP = re.compile(r"^(?:splash|splat|plop|.*snap|.*crack|.*squeak|.*rip$|.*tear$|dive|balloon|ball_bounce|.*_drop$|.*roar|.*scream|car_brake|bus_brakes|firework|clap_one|bite|camera_shutter|wing_flap|birds_take_off|cloth_flap|squeak_up|icecream_fall)")
+FACE = re.compile(r"^(?:gasp|shriek|gulp|sneeze|.*laugh|.*giggle|grunt|yawn|crowd_gasp)")
+JOLTS, APART_S = 3, 2.5            # so many jolts in a film at most, and so far from one another
+PUSH, FEW = (1.08, 1.24), 1.12     # how near a push goes, at least and at most; ... when a figure the shot names is not seen by its face (from behind, only its boots): what stands at the edge may be what the shot is about
+CREEP = 0.045                      # ... and so much nearer it creeps in a second before the push, to make room for it, and after it
+IN_S, CLOSE = 0.18, 0.38           # the way in; a head that fills so much of the height is near enough
+EDGE, HAIR = 0.02, 0.35            # so much room stays round a head; so much of a face its hair stands above it
+
+
+# ------------------------------------------------------------------ what moves by itself
+def small(path, step=STEP):
+    import numpy as np
+    w, h = SEE; raw = subprocess.run(["ffmpeg", "-loglevel", "error", "-i", str(path), "-an", "-vf", f"fps={step},scale={w}:{h}:force_original_aspect_ratio=increase:flags=area,crop={w}:{h},format=gray", "-f", "rawvideo", "-"], capture_output=True, check=True, timeout=300).stdout
+    return np.frombuffer(raw, np.uint8).reshape(-1, h, w)
+
+def itself(a, b):
+    """What changed from one small picture to the next when the camera's own way (nearer, aside, turned) is taken out: a map of levels."""
+    import cv2, numpy as np
+    w, h = SEE; was = a; pts = cv2.goodFeaturesToTrack(a, 300, 0.01, 6)
+    if pts is not None and len(pts) >= 12:
+        to, ok, _e = cv2.calcOpticalFlowPyrLK(a, b, pts, None, winSize=(15, 15), maxLevel=3); ok = ok[:, 0] == 1
+        if ok.sum() >= 12:
+            m, inl = cv2.estimateAffinePartial2D(pts[ok], to[ok], method=cv2.RANSAC, ransacReprojThreshold=0.8)
+            if m is not None and inl.mean() > 0.35: was = cv2.warpAffine(a, m, (w, h), borderMode=cv2.BORDER_REPLICATE)
+    soft = lambda x: cv2.GaussianBlur(x, (0, 0), 1.5).astype(np.float32); r = soft(b) - soft(was); r = np.abs(r - np.median(r)); r[:8] = r[-8:] = 0; r[:, :6] = r[:, -6:] = 0; return r
+
+def moves(path):
+    """[(second, per cent of the picture that moves by itself, (left, top, right, bottom) of it or None)] of a clip."""
+    import numpy as np
+    f = small(path); w, h = SEE; out = []
+    for i in range(len(f) - 1):
+        m = itself(f[i], f[i + 1]) > DOT; y, x = np.nonzero(m); box = tuple(float(v) for v in (np.percentile(x, 15) / w, np.percentile(y, 15) / h, np.percentile(x, 85) / w, np.percentile(y, 85) / h)) if len(x) >= 20 else None; out.append(((i + 1) / STEP, 100.0 * float(m.mean()), box))
+    return out
+
+def stands(path, ordered=()):
+    """Per cent of a film in which nothing moves by itself, whatever its camera does: a picture that only comes nearer stands still. ordered = the seconds in which it stands on purpose (still): they do not count."""
+    m = [p for t, p, _b in moves(path) if not any(a <= t <= b for a, b in ordered)]; return round(100.0 * sum(p < NONE for p in m) / max(1, len(m)), 1)
+
+def _on_purpose(x):
+    from whatifs import storycut as CUT
+    return x.get("take") == "held" or bool(CUT.STANDS.search(f"{x.get('act') or ''} {x.get('end') or ''}"))
+
+def still(st, pl):
+    """[(from, to)] of a film in which its picture stands because its story says so. A hush in its sound is none: under it the picture goes on."""
+    from whatifs import storyshort as ST
+    return [(float(s["start"]), float(s["end"])) for x, s in zip(ST.shots(st), pl["shots"]) if _on_purpose(x)]
+
+
+# ------------------------------------------------------------------ which shot gets which move, and why
+STEPS = re.compile(r"steps?$|^steps_|^breath|^sigh|^small_feet|^run_")      # they go on through a shot: no camera answers each of them
+
+def kind(what): return "jolt" if HEAVY.match(what) else "face" if FACE.match(what) else "deed" if SHARP.match(what) else ""
+
+def main(whats):
+    """Which of a shot's sounds is that of its deed, by place: something heavy that lands, else something sharp, else a person's own sound; a sound that stands alone is it too. None = nothing says which."""
+    return next((i for w in ("jolt", "deed", "face") for i, x in enumerate(whats) if kind(x) == w), 0 if len(whats) == 1 and not STEPS.search(whats[0]) else None)
+
+def _own_camera(st):
+    """The shots of a film whose clip was cut by hand, with a camera of its own (storycut)."""
+    import json
+    from whatifs import storylayer as LAY
+    try:
+        with open(LAY.cuts(str(st.get("id") or "none")), encoding="utf-8") as f: return {int(k) for k, x in json.load(f).items() if "clip" in x and x.get("view")}
+    except (OSError, ValueError): return set()
+
+def causes(st, pl, hits):
+    """{shot: [(second in the shot, kind)]}: the sounds of the story in the shots that have no camera of their own and are not still on purpose; kind "" = a sound that answers a deed only when the picture moves with it (way).
+    hits = storysound.score's, in the film's seconds. No more than JOLTS jolts in a film, APART_S from one another."""
+    from whatifs import storyshort as ST
+    own, out, last, n = _own_camera(st), {}, -APART_S, 0
+    for k, (x, s) in enumerate(zip(ST.shots(st), pl["shots"]), 1):
+        if x.get("layers") or k in own or _on_purpose(x) or re.search(r"\b(?:locked|does not move)\b", x["camera"], re.I): continue
+        out[k] = []
+        for t, w in sorted(hits):
+            if not s["start"] - 1e-6 <= t < s["end"] - 0.15 or STEPS.search(w): continue
+            what = kind(w)
+            if what == "jolt" and (n >= JOLTS or t - last < APART_S): what = "deed"
+            if what == "jolt": last, n = t, n + 1
+            out[k].append((round(t - s["start"], 3), what))
+    return out
+
+def _faces(clip, a, b):
+    """The heads that stand in a clip between two of its seconds, each as the one box that holds it wherever it went: found in at least three of the looks at it. The finder's box begins at the brow: the hair is added."""
+    from whatifs import storyplace as WORDS
+    out = []
+    for q in WORDS.faces(WORDS._frames(clip, a, b, 3)):
+        for g in out:
+            m = g[-1]; w, h = min(m[2], q[2]) - max(m[0], q[0]), min(m[3], q[3]) - max(m[1], q[1])
+            if w > 0 and h > 0 and w * h > 0.3 * min((m[2] - m[0]) * (m[3] - m[1]), (q[2] - q[0]) * (q[3] - q[1])): g.append(q); break
+        else: out.append([q])
+    whole = [tuple(float(f(z[i] for z in g)) for i, f in enumerate((min, min, max, max))) for g in out if len(g) >= 3]; return [(x, y - HAIR * (d - y), z, d) for x, y, z, d in whole]
+
+def aimed(at, faces, deed, most):
+    """{"at", "zoom"}: as near to `at` as `most`, with every face that is whole in the picture still whole in it, and all of the deed; None = that would be hardly nearer."""
+    whole = [((f[0], max(EDGE, f[1]), f[2], f[3]), EDGE) for f in faces if f[0] >= 0 and f[2] <= 1] + ([(deed, 0.0)] if deed else [])
+    for i in range(int(round((most - PUSH[0]) / 0.02)), -1, -1):
+        z = PUSH[0] + 0.02 * i; r = 0.5 / z; lo, hi = [r, r], [1 - r, 1 - r]
+        for f, e in whole:
+            for j in (0, 1): lo[j], hi[j] = max(lo[j], min(1 - r, f[j + 2] + e - r)), min(hi[j], max(r, f[j] - e + r))
+        if lo[0] <= hi[0] + 1e-6 and lo[1] <= hi[1] + 1e-6: return {"at": [round(min(max(c, a), b), 4) for c, a, b in zip(at, lo, hi)], "zoom": round(z, 3)}
+    return None
+
+def way(why, moved, faces, secs, base=None, named=0, first=False):
+    """The camera of one shot: (keys as storylayer reads them, [seconds of a jolt]). why = its causes, moved = moves() of it in its own seconds, faces = a function of (from, to), base = the way its paper names, named = how many figures it names,
+    first = it opens the film: its picture was chosen as it is, only a blow moves it. The deed first: the sharp sound, or the strongest movement of the shot when any sound stands on it; then a person's own sound; then the jolt's place."""
+    from whatifs import storylayer as LAY
+    jolts = [t for t, w in why if w == "jolt"]; keys = list(base or [{"t": 0.0, "at": [0.5, 0.5], "zoom": 1.0}]); top = max(moved, key=lambda m: m[1], default=(0.0, 0.0, None)); mid = lambda q: [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2]
+    what, t = next(((w, a) for w in ("deed", "face", "jolt") for a, w_ in why if w_ == w), ("", 0.0))
+    if not what and top[1] >= 1.0 and any(abs(a - top[0]) <= 0.35 for a, _w in why): what, t = "deed", top[0]
+    if first or not what or t < 0.12 or secs - t < 0.45: return keys, jolts
+    fs = faces(max(0.0, t - 0.1), min(secs, t + 0.3)); big = max(fs, key=lambda f: (f[2] - f[0]) * (f[3] - f[1]), default=None)
+    if big and big[3] - big[1] >= CLOSE: return keys, jolts
+    near = [b for a, p, b in moved if b and p >= NONE and t - 0.1 <= a <= t + 1.0]; deed = tuple(f(b[i] for b in near) for i, f in enumerate((min, min, max, max))) if near else None; now = max((m for m in moved if m[2] and abs(m[0] - t) <= 0.25), key=lambda m: m[1], default=None)
+    to = mid(big) if what == "face" and big else mid(now[2]) if now else mid(big) if big else None; got = aimed(to, fs, deed, PUSH[1] if len(fs) >= named else FEW) if to else None
+    if not got: return keys, jolts
+    was = LAY._now(keys, t); on = was["zoom"] if base else 1 + min(CREEP * t, (got["zoom"] - 1) / 3); u = 0.0 if base else (on - 1) / (got["zoom"] - 1)      # the wind-up: it leans towards the place before it goes there
+    keys = [k for k in keys if k["t"] < t - 1e-6] + [{"t": round(t, 3), "at": [round(p + (q - p) * u, 4) for p, q in zip(was["at"], got["at"])], "zoom": round(on, 4), "how": "even"}, {"t": round(t + IN_S, 3), **got, "how": "over"}]
+    if secs - t - IN_S > 0.3: keys.append({"t": round(secs, 3), "at": got["at"], "zoom": round(got["zoom"] + min(0.04, CREEP * (secs - t - IN_S)), 3), "how": "even"})
+    return keys, jolts
+
+def jolt(t, at):
+    """How far the picture is thrown at second t by blows at the seconds `at`: down first, then back and forth, gone in a third of a second. (across, down), as shares of the picture."""
+    x = y = 0.0
+    for a in at:
+        d = t - a
+        if 0 <= d < 0.35: g = math.exp(-d / 0.085); y += 0.017 * g * math.cos(2 * math.pi * 11 * d); x += 0.007 * g * math.sin(2 * math.pi * 9 * d)
+    return x, y
+
+def _write(clip, keys, jolts, slow, out):
+    """The clip once more under this camera, as long and with as many pictures as it was; slow = how much slower the film plays it, the keys are the shot's own seconds."""
+    import cv2
+    from whatifs import storylayer as LAY
+    cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; p = LAY.pipe(out, fps); i = 0
+    try:
+        while (r := cap.read())[0]:
+            t = i / fps * slow; v = LAY._now(keys, t); x, y = jolt(t, jolts); z = max(1.045, v["zoom"]) if jolts else v["zoom"]; i += 1; at = [min(max(c, 0.5 / z), 1 - 0.5 / z) + d for c, d in zip(v["at"], (x, y))]
+            p.stdin.write(LAY.frame({"view": [{"t": 0.0, "at": at, "zoom": z}], "pieces": []}, r[1], 0.0).tobytes())
+    finally: cap.release(); p.stdin.close(); bad = p.wait()
+    if bad or not i: raise RuntimeError("the shot could not be written")
+    return out
+
+def over(st, pl, clips, hits, wd, ep=None):
+    """The film's shots under this camera, as files beside the bare ones, in their order; a shot nothing calls the camera to is its bare clip. Never a reason to stop a film."""
+    from whatifs import storyshort as ST, storytake as TK
+    out, xs, did = list(clips), ST.shots(st), []; why, clip_ = causes(st, pl, hits), set(ST.filmed(st))
+    for k, c in enumerate(clips, 1):
+        if k not in why: continue
+        try:
+            s = pl["shots"][k - 1]; secs = float(s["end"]) - float(s["start"]); slow = float(s.get("slow") or 1.0); base = TK.moves(xs[k - 1]["move"], {"at": [0.5, 0.5], "zoom": 1.0}, secs) if k in clip_ and xs[k - 1].get("move") else None
+            if not why[k] and not base: continue
+            keys, jolts = way(why[k], [(t * slow, p, b) for t, p, b in moves(c) if t * slow <= secs], lambda a, b: _faces(c, a / slow, b / slow), secs, base, len(xs[k - 1]["figures"]), k == 1)
+            if len(keys) > 1 or jolts: out[k - 1] = _write(c, keys, jolts, slow, os.path.join(wd, f"cam{k - 1}.mp4")); did.append(k)
+        except Exception as e: log(f"shot {k} keeps the camera it was made with ({type(e).__name__}: {scrub(e)[:120]})", "WARN", ep)
+    log(f"Short {ep}: the camera answers what happens in the shots {', '.join(map(str, did)) or 'none'}", "INFO", ep); return out

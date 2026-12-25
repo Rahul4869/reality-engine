@@ -155,7 +155,7 @@ def tight(st, v, pl, got, ep, wd):
         if S("FILM_STILL_MAX", float) <= 0 or any(s.get("rest") for s in pl["shots"]): return False
         shots = [(float(c["start"]), float(c["end"])) for c in v["clock"]]; paper = ST.shots(st); slow = [max(1.0, (b - a) / max(0.1, STR._long(c))) for (a, b), c in zip(shots, got["clips"])]
         x = [_squares(c, z, b - a) for (a, b), c, z in zip(shots, got["clips"], slow)]; moves = [moving(y, k in (got.get("by_code") or [])) for k, y in enumerate(x, 1)]; joined = [bool(k) and float(np.abs(x[k][0] - x[k - 1][-1]).mean()) < 1.0 for k in range(len(x))]
-        sc = SS.score(st, v["clock"], v["seconds"]); busy = [(a, b, WORD_S) for a, b in _spoken(v["wav"], v["timeline"]["units"])] + [(t, t, AFTER_S) for t, _w in sc["hits"] + sc["backwards"]] + [(a, b, 0.0) for (a, b), s in zip(shots, paper) if s.get("take") == "held" or STANDS.search(f"{s.get('act') or ''} {s.get('end') or ''}")]      # a picture its paper holds on purpose
+        sc = SS.score(sounds(st, pl), v["clock"], v["seconds"]); busy = [(a, b, WORD_S) for a, b in _spoken(v["wav"], v["timeline"]["units"])] + [(t, t, AFTER_S) for t, _w in sc["hits"] + sc["backwards"]] + [(a, b, 0.0) for (a, b), s in zip(shots, paper) if s.get("take") == "held" or STANDS.search(f"{s.get('act') or ''} {s.get('end') or ''}")]      # a picture its paper holds on purpose
         busy += [(a, b, 0.0) for a, b in sc["dead"] if b < v["seconds"] - 1e-6]      # the hush it orders
         cuts = rests(shots, moves, joined, busy, ST.LEN_S[0])
         if not cuts: return False
@@ -187,16 +187,18 @@ def whole(v, pl, wd):
     for s in pl["shots"]: s.pop("rest", None)
 
 def sounds(st, pl):
-    """The story as its sound reads it: in a shot that lost its rest, every sound stands on the picture it stood on."""
+    """The story as its sound reads it: in a shot that lost its rest, every sound stands on the picture it stood on; where the look heard the deed of a bought clip ("deed": its second), the shot's main sound stands on it, and the others keep their
+    order round it. A shot with an ordered hush keeps its seconds."""
     import copy
-    from whatifs import storyshort as ST
-    if not any(s.get("rest") for s in pl.get("shots") or []): return st
+    from whatifs import storycam as CAM, storyshort as ST, storysound as SS
+    if not any(s.get("rest") or s.get("deed") for s in pl.get("shots") or []): return st
     st = copy.deepcopy(st); shots = iter(zip(ST.shots(st), pl["shots"]))
     for b in st["beats"]:
         for i in range(1, len(b["shots"]) + 1):
             x, s = next(shots); n = float(s["end"]) - float(s["start"]); h, e = s.get("rest") or (0.0, 0.0)
-            if not (h or e): continue
-            for y in b["sound"]["hits"]:
-                if y["shot"] == i: y["at"] = max(0.0, min(n + h + e - 0.05, y["at"] * (n + h + e) / max(0.1, x["seconds"])) - h)
+            hits, deed = [y for y in b["sound"]["hits"] if y["shot"] == i], s.get("deed"); main = CAM.main([y["what"] for y in hits]) if deed and not any(y["what"] in (SS.STOP, SS.GO) or y.get("backwards") for y in hits) else None
+            if not (h or e) and main is None: continue
+            long = n + h + e; put = lambda y: min(long - 0.05, y["at"] * long / max(0.1, x["seconds"])); on = put(hits[main]) if main is not None else 0.0
+            for y, t in [(y, put(y)) for y in hits]: y["at"] = max(0.0, (t if main is None else t * deed / on if t < on else deed + (t - on) * (long - deed) / max(0.05, long - on)) - h)
             x["seconds"] = n
     return st

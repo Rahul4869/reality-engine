@@ -30,18 +30,20 @@ def _units(st):
     return out
 
 def _part(secs, mine, lead, tail):
-    """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to when there is room; else one follows the other, and the shots get longer together."""
-    n, m, plan = len(mine), len(secs), sum(secs)
-    def place(on_shot):
+    """One run of shots without a silence in it: (its lines' starts, its shots' lengths). A line begins on the shot it belongs to. Words that need more than the whole run make their own shots longer, from the one they begin on to the one the next words
+    begin on: the others keep their length and their line (L24, 25 Dec 2026: the whole run was stretched, and the lines left their pictures)."""
+    n, m, secs = len(mine), len(secs), list(secs); own = [i * m // n for i in range(n)]
+    def place(grow):
         out, e = [], 0.0
         for i, (_q, who, d) in enumerate(mine):
             at = e + (0.0 if not i else SAME_S if who == mine[i - 1][1] else OTHER_S)
-            if on_shot or not i: at = max(at, sum(secs[:i * m // n]) + lead)
-            out.append(at); e = at + d
+            if not i or own[i] != own[i - 1] or not grow: at = max(at, sum(secs[:own[i]]) + lead)
+            out.append(at); e = at + d; to = own[i + 1] if i + 1 < n else m; room = sum(secs[own[i]:to]); need = e + (tail if to == m else 0.0) - sum(secs[:own[i]])
+            if grow and to > own[i] and need > room: secs[own[i]:to] = [x * need / room for x in secs[own[i]:to]]
         return out, e + tail if n else tail if tail > TAIL_S else 0.0
-    out, need = place(True)
-    if need > plan: out, need = place(False)
-    return out, [x * max(1.0, need / plan) for x in secs]
+    plan = sum(secs); out, need = place(False)
+    if n and need > plan: out, _need = place(True)
+    return out, secs if n else [x * max(1.0, need / plan) for x in secs]
 
 def _runs(secs, mine, waits, lead, end):
     """These shots and lines as one run, or as two when a line waits for a later shot of its own: what stands before that one keeps its length."""

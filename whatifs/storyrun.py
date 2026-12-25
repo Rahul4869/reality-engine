@@ -13,7 +13,9 @@ DIRECT_TOK = (13000, 9000)              # the director, one call: the form, its 
 SECOND_TOK, PICK_TOK = (3500, 2500), (4000, 2000)          # the second versions of the weakest lines, and the reader who picks: the film in, the lines and the thinking out (an estimate, 24 Dec 2026)
 WRITE_TOK, JUDGE_TOK, READ_TOK, RETELL_TOK, DRAW_TOK, VIEW_TOK, IDEA_TOK, SAME_TOK, SIDE_TOK = (22000, 24000), (16500, 2600), (12000, 2600), (3000, 1500), (2600, 1300), (1200, 120), (500, 400), (550, 150), (4500, 2000)      # two drafts, the one judge, the second reader and the cheap retelling of the pictures: tokens in and out (the book, the moods and the forms measured by their letters; the answers' lengths are an estimate)
 LOOK_TOK = (6000, 300)                  # an ESTIMATE: one look at a picture, or at five frames of a clip, with the sheet: tokens in and out, at Flash's price of the day (look_inr)
-STILL_MOST = 60.0                       # per cent of the film in which nothing at all moves: over it the film is broken, not calm
+STILL_MOST, STILL_GOOD = 25.0, 10.0     # per cent of the film in which nothing at all moves (filmjudge.still_time), its ordered stillness left out: over the first it is refused, over the second its row says so. MEASURED 23 and 25 Dec 2026: 40 films of the niche
+#                                         with a million views and more 0 to 8, one of 878,000 views 10, our own made by hand 0 to 8.5, our first one by this road 21.7. Films that failed read 0 to 9 too: standing still explains no failure below ten
+STANDS_MOST = 60.0                      # ... in which nothing moves by itself, whatever the camera does (storycam.stands): over it the film is a row of standing pictures. Our films 0 to 25, pictures that only come nearer 100
 SOFTEST_LUFS = -22.0                    # softer than this a finished film is hardly heard on a phone: held
 QUIET_DB = 12.0                         # a silence of the story lies at least so far under its voices
 SHIFT_S = 0.15                          # a spoken line found further than this from its place in the stem counts as missing
@@ -121,6 +123,9 @@ def _line_map(rec, units, pl, ep):
 def _tight(st, v, pl, got, rec, ep, wd):
     """What stands still when its deed is done is taken out of the film (storycut.tight), and its record follows."""
     from whatifs import storycut as CUT
+    for k, s in enumerate(pl["shots"], 1):      # L23: where the deed is heard in the clip as it is shown, whatever second its paper planned
+        s.pop("deed", None)
+        if k in (got.get("heard") or {}) and got["heard"][k] < s["end"] - s["start"]: s["deed"] = got["heard"][k]
     if CUT.tight(st, v, pl, got, ep, wd): rec["sec"] = pl["seconds"]; _line_map(rec, v["timeline"]["units"], pl, ep)
 
 def _long(path): return float(subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], capture_output=True, text=True, timeout=60).stdout.strip() or 0)
@@ -159,7 +164,7 @@ def cover_file(st, got, ep, wd):
 
 def film(st, v, pl, got, ep, wd, under=0.0):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}. under = so many dB further below the voices than ever lies the rest (_mended)."""
-    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycut as CUT, storyplace as WORDS
+    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycam as CAM, storycut as CUT, storyplace as WORDS
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
     t = SS.track(CUT.sounds(st, pl), v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
     try: g, soft, twin = SS.softer(snd, units)
@@ -169,11 +174,12 @@ def film(st, v, pl, got, ep, wd, under=0.0):
     except Exception as e: soft = []; log(f"Short {ep}: its softer mix was not laid in ({scrub(e)[:120]}): its sound stays as it was mixed first", "WARN", ep)
     SS.tracks(t, snd, wd, g if soft else None)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
-    WORDS.place(pl, got["clips"], *AB.story_words(units, pl, W, H)); ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
+    shown = CAM.over(st, pl, got["clips"], t["score"]["hits"], wd, ep)      # the archive keeps the bare ones
+    WORDS.place(pl, shown, *AB.story_words(units, pl, W, H)); ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
-    out = SH._assemble(pl["shots"], got["clips"], snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
+    out = SH._assemble(pl["shots"], shown, snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))
     cov = cover_file(st, got, ep, wd)
-    return {"path": out, "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
+    return {"path": out, "still": CAM.still(st, pl), "seconds": round(total, 2), "clips": len(pl["shots"]) - len(got["by_code"]), "pictures": len(ST.pictures(st)), "loop_diff": SH._loop_diff(out), "cover": cov, "sound": t["kind"], "score": t["score"], "stems": AB.stem_paths(snd), "master": mst, "left_out": t["left_out"], "softer": soft}
 
 
 # ------------------------------------------------------------------ the checks: a story's own rows, in the ledger where every Short's stand
@@ -191,14 +197,18 @@ def gate(ep, stage, said):
 
 def seen(made, script, ep):
     """(what is broken in the finished picture track, what was found): its length, a fade to dark at its end, nothing moving in most of it. Its cuts and its pace are written on its row and hold nothing."""
-    from whatifs import filmjudge as FJ, shorts2 as SH
-    try: m = FJ.measures(made["path"], script); m["still_pct"] = FJ.still_time(made["path"])
+    from whatifs import filmjudge as FJ, shorts2 as SH, storycam as CAM
+    try: m = FJ.measures(made["path"], script); calm = made.get("still") or []; m["still_pct"] = FJ.still_time(made["path"], calm) if calm else FJ.still_time(made["path"])
     except Exception as e: log(f"Short {ep}: its picture could not be measured ({scrub(e)[:120]})", "WARN", ep); return f"the finished file could not be measured ({scrub(e)[:120]})", ""
     SH._STEPS_SEEN.setdefault(str(ep), {})["film"] = {k: m.get(k) for k in (*FJ.RECORD_ONLY, "still_pct")}
     bad = [f"it is {m['length_s']:g} s long ({ST.HOLD_S[0]:g} to {FJ.GATES['length_s'][1]:g})" if k == "length_s" else "it ends in a fade to dark, or its end could not be read" for k in FJ.held_gates(m) if ST.held(k, m)]
     bad += [f"it is {m['length_s']:g} s long: {ST.LEN_S[1]:g} s is the most for a story"] if ST.LEN_S[1] + 0.05 < m["length_s"] <= FJ.GATES["length_s"][1] else []
-    bad += [f"nothing moves in {m['still_pct']:g} per cent of it"] if m["still_pct"] > STILL_MOST else []
-    return "; ".join(bad), f"{m['length_s']:g} s, {m['cuts']} cuts, usual shot {m['median_shot_s']:g} s, still {m['still_pct']:g} per cent"
+    rest = m["still_pct"]
+    try: own = CAM.stands(made["path"], calm)
+    except Exception as e: own = None; log(f"Short {ep}: NOT CHECKED: how much of it moves by itself could not be measured ({scrub(e)[:120]})", "WARN", ep)
+    bad += [f"nothing moves in {rest:g} per cent of it"] if rest > STILL_MOST else [f"it is a row of standing pictures: nothing moves by itself in {own:g} per cent of it"] if own is not None and own > STANDS_MOST else []
+    if STILL_GOOD < rest <= STILL_MOST: log(f"Short {ep}: it stands still in {rest:g} per cent of it; the niche's best stand in {STILL_GOOD:g} at most", "WARN", ep)
+    return "; ".join(bad), f"{m['length_s']:g} s, {m['cuts']} cuts, usual shot {m['median_shot_s']:g} s, still {rest:g} per cent" + (f", nothing moves by itself in {own:g}" if own is not None else ", what moves by itself NOT CHECKED")
 
 def heard(made, units):
     """(what is broken in its sound, what was found): every line is heard over what lies under it and sits in the finished file at its time, the bed is there too, a silence is silent, and the film can be heard at all.
@@ -210,7 +220,7 @@ def heard(made, units):
         def track(p): x, r = sf.read(p, dtype="float64"); return (x.mean(1) if x.ndim > 1 else x), r
         (v, r1), (bed, r2), (all_, r3) = track(made["stems"]["voice"]), track(made["stems"]["bed"]), track(wav)
         db, over = SS.db, SS.over(v, r1, bed, r2, units); level = float(np.median([db(all_, r3, u["start"], u["end"]) for u in units]))
-        quiet_ = [level - db(all_, r3, a + 0.1, b - 0.1) for a, b in made["score"]["silences"] if b - a > 0.3]
+        quiet_ = [level - db(all_, r3, a + 0.1, b - 0.1) for a, b in made["score"]["silences"] + SS.closed(made["score"], units) if b - a > 0.3]
         sr = min(8000, r1, r2, r3); w = int(round(SHIFT_S * sr))
         def res(x, r):
             if r == sr or not len(x): return x
@@ -522,6 +532,7 @@ def _mended(st, sc, made, gf, v, pl, got, rec, ep, wd, notes):
     keep = {p: p + ".first" for p in dict.fromkeys([made["path"], made.get("cover") or "", os.path.join(wd, "bed.wav"), os.path.join(wd, "mix.wav"), os.path.join(wd, "captions.ass"), *((made.get("stems") or {}).values()), *(os.path.join(wd, f"sound_{x}.flac") for x in ("voice", "music", "effects"))]) if p and os.path.exists(p)}
     from whatifs import storycut as CUT
     if not low and os.path.exists(v.get("wav") or ""): keep[v["wav"]] = v["wav"] + ".first"      # its clock is laid anew too
+    if not low: keep.update({p: p + ".first" for n in os.listdir(wd) if re.fullmatch(r"c\d+(_laid|_rest)?\.mp4|f\d+\.png", n) for p in [os.path.join(wd, n)]})      # its shots too: the archive and the film that stays show the same (L24)
     was = copy.deepcopy((v, pl))
     for src, dst in keep.items(): shutil.copyfile(src, dst)
     def restore():
