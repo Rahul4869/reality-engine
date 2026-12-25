@@ -1246,31 +1246,41 @@ def learn():
     try:                                                        # v12 V4c step 13 (item 151 (5)): the monthly independent audit (department A), in the daily learning job where nobody waits
         from whatifs.org import runner as ORG, audit as AUD; ORG.run("A", "audit", AUD.work, budget="org")
     except Exception as x: log(f"audit skipped: {scrub(x)}", "WARN")
-    wk = None                                                   # CR-PKMS SF1: None = no Sunday block in this run
-    try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (₹0), never near a release
-        from whatifs import orchestra as OR, visual_lab as VL      # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)
+    try:                                                        # v9.4a: weekly platform change-log watch + Visual Lab ideas (Rs 0), never near a release
+        from whatifs import orchestra as OR                         # v12 DRIFT S9: facts_watch.run is the probe of book row W1 (drift.run("weekly"), any day heavy_allowed says yes)
         if OR.heavy_allowed(what="weekly watch") and now_utc().strftime("%a") in ("Sun",):
-            wk = False                                                   # CR-PKMS SF1: the Sunday block began; True once its free steps were reached
-            VL.register(); VL.suggest()
-            from whatifs import specials as SPX; SPX.record_views()       # v10: specials' 7-day engaged views feed the format weights
-            from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
-            from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
-            from whatifs import microscope as MSC; MSC.learn()                # v10 (K138): data rules from retention
-            from whatifs import caretaker as CTK; CTK.backup(); CTK.backup_proof(); CTK.advisor()  # v10 (K140): weekly Sheet backup + the Advisor card
-            from whatifs import viewers as VWR, ypp as YPPW; VWR.collect(); YPPW.check()   # v10.1 (K147/K148): viewer questions + the 500-tier watch
-            from whatifs import steward as STWD; STWD.watch()                            # v10.1 (K150): retirements and newer models (free)
-            if not paused(): STWD.test_candidates()                                      # the automatic test costs money: never while PAUSED
-            try: STWD.scout_card(now_utc())                                              # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
+            # Job 67 part 8: each Sunday step stands alone - one that fails (no Claude money, a page that is down) writes one log line and the next is still done (the backup too)
+            def alone(what, fn):
+                try: fn()
+                except Exception as x: log(f"{what} skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import visual_lab as VL; VL.register(); VL.suggest()
+            except Exception as x: log(f"Visual Lab ideas skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import specials as SPX; SPX.record_views()       # v10: specials' 7-day engaged views feed the format weights
+            except Exception as x: log(f"specials' views not read: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import shortslab as SL; SL.link_pack()            # v10 (G2): the weekly winners-only link card
+            except Exception as x: log(f"link card skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import occasions as OCC; OCC.refresh_lunar_dates()  # v10 (K136): early December, next year's festival dates
+            except Exception as x: log(f"festival dates not looked for: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import microscope as MSC; MSC.learn()                # v10 (K138): data rules from retention
+            except Exception as x: log(f"retention rules not learned: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import caretaker as CTK; CTK.backup()               # v10 (K140): weekly Sheet backup
+            except Exception as x: log(f"Sheet backup skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import caretaker as CTK; CTK.backup_proof()                                        # the newest backup read back once a month
+            except Exception as x: log(f"backup proof skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import caretaker as CTK; CTK.advisor()                                           # the Advisor card
+            except Exception as x: log(f"advisor card skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import viewers as VWR; VWR.collect()               # v10.1 (K147): viewer questions
+            except Exception as x: log(f"viewer questions not collected: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import ypp as YPPW; YPPW.check()                   # v10.1 (K148): the 500-tier watch
+            except Exception as x: log(f"500-tier watch skipped: {scrub(x)[:120]}", "WARN")
+            try: from whatifs import steward as STWD; STWD.watch()               # v10.1 (K150): retirements and newer models (free)
+            except Exception as x: log(f"model watch skipped: {scrub(x)[:120]}", "WARN")
+            if not paused(): alone("model test", lambda: STWD.test_candidates())  # the automatic test costs money: never while PAUSED
+            try: from whatifs import steward as STWD; STWD.scout_card(now_utc())                                      # MS1: the week's ONE scout card - free, so also while PAUSED (its own try)
             except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
             try: _learn_hour(now_utc())                                                  # PK2: the weekly hour writer (one hour, once in 7 days)
             except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
-            wk = True
     except Exception as x: log(f"weekly watch skipped: {scrub(x)}", "WARN")
-    if wk is False:                                                 # CR-PKMS SF1: an earlier weekly step raised - the free scout card and the hour learner still run, each in its own try
-        try: from whatifs import steward as STWD; STWD.scout_card(now_utc())
-        except Exception as x: log(f"scout card skipped: {scrub(x)[:120]}", "WARN")
-        try: _learn_hour(now_utc())
-        except Exception as x: log(f"publish hour not learned: {scrub(x)[:120]}", "WARN")
     eps = [e for e in st.rows("Episodes") if e.get("status") in ("LIVE1", "LIVE") and e.get("yt_id")]
     old = st.rows("Analytics"); done = {a["episode_id"] for a in old}
     hist = [a for a in old if str(a.get("data_note") or "ok") == "ok" and GR._num(a.get("views")) is not None]
