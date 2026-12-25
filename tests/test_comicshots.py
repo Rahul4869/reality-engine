@@ -1,0 +1,399 @@
+"""Job 70: the comic shots (whatifs/comicshots.py). Rows of shots on the voice's clock become a film without sound. Made-up examples only (a man and a kettle).
+comicfig is another job's file: these tests put a stand-in module under the name whatifs.comicfig (plain coloured round-head figures)."""
+import copy, json, os, subprocess, sys, types
+
+import pytest
+
+from whatifs import comicshots as CS
+
+K = CS.WORDS["kind"]; MV = CS.WORDS["move"]; CAM = CS.WORDS["camera"]; MO = CS.WORDS["motion"]; CROPS = CS.WORDS["crop"]
+
+
+# ------------------------------------------------------------------ made-up clocks and rows
+def clock(lines=30, per=5, step=0.4, who=("", "hero")):
+    """A voice of `lines` lines of `per` words, a word every `step` s (0.35 s sounding, then quiet)."""
+    words, out = [], []
+    for i in range(lines):
+        out.append({"first": len(words), "last": len(words) + per - 1, "who": who[i % len(who)]})
+        for j in range(per): t = len(words) * step; words.append({"w": f"w{len(words)}", "t0": round(t, 3), "t1": round(t + step - 0.05, 3)})
+    return {"words": words, "lines": out}
+
+def row(i, **kw):
+    r = {"line": i, "word": i % 3, "kind": K[i % len(K)], "place": "abc"[i % 3], "crop": CROPS[i % 4], "light": "day",
+         "who": [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.4, 0.9], "scale": 1.0}], "move": MV[i % len(MV)], "camera": CAM[i % len(CAM)],
+         "thing": {"what": "kettle", "at": [0.65, 0.75], "motion": MO[i % len(MO)]} if i % 2 else None, "words": "a kettle" if i == 0 else "", "sound": "thud_soft" if i % 5 == 1 else ""}
+    r.update(kw); return r
+
+def good(n=30): return [row(i) for i in range(n)]
+
+def faults(rows, c=None): return CS.check(rows, c or clock())
+
+
+# ------------------------------------------------------------------ part 1: the check
+def test_words_are_the_interface():
+    assert CS.WORDS == {"kind": ("pair", "face", "hand", "crowd", "walk", "map", "count", "split", "word", "sign", "thought"), "crop": ("whole", "left", "middle", "right"),
+                        "light": ("day", "night", "dusk"), "move": ("walk", "run", "turn", "point", "grab", "lift", "throw", "fall", "jump", "hug", "shiver", "laugh", "hide", "freeze"),
+                        "camera": ("snap", "whip", "follow", "pull", "jolt", "drift"),
+                        "motion": ("still", "comes", "goes", "flies", "drops", "leans", "nods", "hops", "shakes", "becomes", "blows", "bursts", "drains", "covers")}
+
+def test_a_good_set_has_no_fault():
+    assert faults(good()) == []
+
+def _one(rows, c, word):
+    got = faults(rows, c)
+    assert got, f"no fault found, wanted: {word}"
+    assert any(word in f for f in got), got
+    assert all(f.startswith("row ") and " s: " in f for f in got), got
+    return got
+
+def test_a_word_not_in_words():
+    for field, bad in (("kind", "chase"), ("crop", "top"), ("light", "noon"), ("move", "dance"), ("camera", "zoom")):
+        rs = good(); rs[4][field] = bad; got = _one(rs, clock(), "not a word"); assert any(f.startswith("row 4 at ") for f in got)
+    rs = good(); rs[3]["thing"]["motion"] = "spins"; _one(rs, clock(), "not a word")
+
+def test_a_missing_field():
+    rs = good(); del rs[6]["camera"]; got = _one(rs, clock(), "missing"); assert "row 6 at " in got[0]
+    rs = good(); del rs[7]["who"][0]["at"]; _one(rs, clock(), "missing")
+    rs = good(); del rs[5]["word"]; assert faults(rs) == []      # "word" may be absent: 0
+
+def test_line_or_word_outside_the_clock():
+    rs = good(); rs[29]["line"] = 30; _one(rs, clock(), "outside the clock")
+    rs = good(); rs[8]["word"] = 5; _one(rs, clock(), "outside the clock")
+
+def test_rows_out_of_order():
+    rs = good(); rs[10], rs[11] = rs[11], rs[10]; got = _one(rs, clock(), "out of order"); assert any("row 11 at " in f for f in got)
+
+def test_a_shot_over_four_and_a_half_seconds():
+    rs = good(); del rs[12]; del rs[12]; got = _one(rs, clock(), "over 4.5"); assert any("row 11 at " in f for f in got)
+
+def test_under_seventeen_changes_in_a_minute():
+    c = clock(lines=40, per=5, step=0.4)                        # 80 s; a shot every 2 lines = 4 s: 15 changes a minute
+    rs = [row(2 * i, word=0, words="") for i in range(20)]
+    for i, r in enumerate(rs): r["kind"] = K[i % len(K)]; r["crop"] = CROPS[i % 4]; r["place"] = "abc"[i % 3]
+    _one(rs, c, "changes in the minute")
+
+def test_two_neighbours_with_the_same_kind_and_crop():
+    rs = good(); rs[9]["kind"], rs[9]["crop"] = rs[8]["kind"], rs[8]["crop"]; got = _one(rs, clock(), "same kind and crop"); assert any("row 9 at " in f for f in got)
+    rs = good(); rs[9]["kind"] = rs[8]["kind"]; assert faults(rs) == []      # the same kind in another crop is fine
+
+def test_one_kind_over_35_per_cent():
+    rs = good()
+    for i in range(0, 30, 2): rs[i]["kind"] = "pair"
+    _one(rs, clock(), "35 per cent")
+
+def test_a_place_back_with_the_same_light_and_crop():
+    rs = good(); rs[3]["crop"] = rs[0]["crop"]; rs[3]["kind"] = "map"; got = _one(rs, clock(), "comes back"); assert any("row 3 at " in f for f in got)
+    rs[3]["light"] = "night"; assert faults(rs) == []
+
+def test_words_on_the_picture_too_long():
+    rs = good()
+    for i in (3, 9, 15): rs[i]["words"] = "the kettle"
+    _one(rs, clock(), "8 per cent")
+
+def test_a_person_outside_the_frame():
+    rs = good(); rs[13]["who"][0]["at"] = [1.2, 0.9]; got = _one(rs, clock(), "outside the frame"); assert "row 13 at " in got[0]
+
+def test_a_sound_the_library_has_not():
+    rs = good(); rs[14]["sound"] = "kettle_song_9"; got = _one(rs, clock(), "no recording"); assert "row 14 at " in got[0]
+
+def test_the_second_is_the_rows_start():
+    rs = good(); rs[13]["who"][0]["at"] = [-0.1, 0.9]; c = clock()
+    t = c["words"][c["lines"][13]["first"] + 13 % 3]["t0"]
+    assert faults(rs, c)[0].startswith(f"row 13 at {t:.2f} s: ")
+
+
+# ------------------------------------------------------------------ a stand-in for whatifs.comicfig (Job 69's file is not here): plain coloured round-head figures
+import numpy as np
+
+COLOUR = {"hero": (210, 70, 60), "dog": (120, 90, 50)}
+
+def standin():
+    m = types.ModuleType("whatifs.comicfig"); m.MISSING = []; m.CALLS = []
+    def draw(person, pose, face, mouth, scale, flip=False, lib=None):
+        import cv2
+        m.CALLS.append((person, pose, face, mouth)); h = max(16, int(round(648 * scale))); w = max(8, h // 2); a = np.zeros((h, w, 4), np.uint8); c = COLOUR.get(person, (60, 120, 200))
+        cv2.rectangle(a, (w // 4, int(0.3 * h)), (3 * w // 4, int(0.97 * h)), (*c, 255), -1)
+        cv2.circle(a, (w // 2, int(0.16 * h)), int(0.13 * h), (250, 235, 215, 255), -1)
+        arm = (hash(pose) % 7 - 3) * h // 20; cv2.line(a, (w // 4, int(0.4 * h)), (0, int(0.4 * h) + arm), (*c, 255), max(2, h // 40))
+        if face == "blink": cv2.line(a, (w // 2 - h // 20, int(0.13 * h)), (w // 2 + h // 20, int(0.13 * h)), (0, 0, 0, 255), 2)
+        else: cv2.circle(a, (w // 2 - h // 30, int(0.13 * h)), max(1, h // 80), (0, 0, 0, 255), -1); cv2.circle(a, (w // 2 + h // 30, int(0.13 * h)), max(1, h // 80), (0, 0, 0, 255), -1)
+        mh = {"shut": 1, "half": h // 60, "open": h // 30}[mouth]; cv2.ellipse(a, (w // 2, int(0.21 * h)), (h // 25, mh), 0, 0, 360, (90, 20, 20, 255), -1)
+        if flip: a = np.ascontiguousarray(a[:, ::-1])
+        return a, (w // 2, h - 1)
+    def people(lib): return {"poses": {"hero": ["stand", "walk1", "walk2"], "dog": ["stand"]}, "faces": ["calm", "happy", "blink"]}
+    def move(kind, t, dur):
+        u = max(0.0, min(1.0, t / max(1e-6, dur)))
+        return {"dx": 0.4 * u if kind in ("walk", "run") else 0.0, "dy": -0.3 * math.sin(math.pi * u) if kind == "jump" else 0.0, "angle": 80.0 * u if kind == "fall" else 0.0,
+                "lean": 8.0 * math.sin(6 * t) if kind == "laugh" else 0.0, "squash": 1.0 - 0.1 * math.sin(math.pi * u) if kind == "lift" else 1.0}
+    def alive(t, seed): return {"breath": 1.0 + 0.012 * math.sin(2 * math.pi * t / 3.1 + seed), "blink": (t + seed) % 3.7 < 0.12}
+    def crowd(n, seed, lib): return [draw("p%d" % (k % 3), "stand", "calm", "shut", 0.6) for k in range(n)]
+    m.draw, m.people, m.move, m.alive, m.crowd = draw, people, move, alive, crowd
+    return m
+
+import math
+
+@pytest.fixture
+def fig(monkeypatch):
+    m = standin(); monkeypatch.setitem(sys.modules, "whatifs.comicfig", m); return m
+
+def places(tmp, names="abc"):
+    import cv2
+    out, cols = {}, [(40, 40, 200), (200, 80, 30), (40, 160, 40), (180, 180, 40)]
+    for k, n in enumerate(names):
+        im = np.zeros((720, 1280, 3), np.uint8); im[:] = cols[k % 4]; cv2.rectangle(im, (100, 400), (500, 700), (255, 255, 255), -1); cv2.circle(im, (900, 200), 120, (0, 0, 0), -1)
+        p = os.path.join(str(tmp), f"{n}.png"); cv2.imwrite(p, im); out[n] = p
+    return out
+
+def diff(a, b): return float(np.abs(a.astype(np.int16) - b.astype(np.int16)).mean())
+
+
+# ------------------------------------------------------------------ part 2: the frame and the cut
+def test_the_cut_falls_on_the_words_frame(fig, tmp_path):
+    c = clock(); rs = good(12)
+    for r in rs: r["camera"] = "drift"; r["move"] = "freeze"; r["thing"] = None; r["kind"] = "pair" if r["kind"] != "pair" else "pair"
+    pl = places(tmp_path)
+    for k in (1, 4, 7):
+        f = round(CS._start(rs[k], c) * 30)
+        before, at, after = (CS.picture(rs, pl, c, str(tmp_path), n) for n in (f - 1, f, f + 1))
+        assert before.shape == (1080, 1920, 3)
+        assert diff(before, at) > 25, k                 # the new place is there on the word's very frame
+        assert diff(at, after) < 6, k                   # and not a frame later
+
+def test_the_first_shot_runs_from_the_first_frame(fig, tmp_path):
+    c = clock(); rs = good(4); rs[0]["word"] = 2; pl = places(tmp_path)
+    assert CS.spans(rs, c, 30)[0][0] == 0
+    assert diff(CS.picture(rs, pl, c, str(tmp_path), 0), CS.picture(rs, pl, c, str(tmp_path), 5)) < 25
+
+def test_spans_end_on_the_clocks_end():
+    c = clock(); sp = CS.spans(good(), c, 30)
+    assert sp[-1][1] == round(CS.end(c) * 30) and all(a < b for a, b in sp) and all(sp[k][1] == sp[k + 1][0] for k in range(len(sp) - 1))
+    assert [a for a, _ in sp[1:]] == [round(CS._start(r, c) * 30) for r in good()[1:]]
+
+def test_the_mouth_of_the_running_line(fig):
+    c = clock(who=("hero",))                               # every line is the hero's
+    w = c["words"][7]; mid, gap = (w["t0"] + w["t1"]) / 2, w["t1"] + 0.02
+    assert CS.mouth("hero", c, mid) in ("half", "open") and CS.mouth("hero", c, gap) == "shut" and CS.mouth("dog", c, mid) == "shut"
+    seen = {CS.mouth("hero", c, w["t0"] + k / 15) for k in range(5)}; assert seen == {"half", "open"}
+    n = clock(who=("",)); assert CS.mouth("hero", n, mid) == "shut"      # the narrator's line moves nobody's mouth
+
+def test_the_drawn_mouths_follow_the_voice(fig, tmp_path):
+    c = clock(who=("hero",)); rs = good(6)
+    for r in rs: r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.3, 0.9], "scale": 1.0}, {"person": "dog", "pose": "stand", "face": "calm", "at": [0.7, 0.9], "scale": 0.6}]; r["kind"] = "pair" if r["kind"] in ("crowd", "face") else r["kind"]
+    w = c["words"][3]; w["t1"] = round(w["t0"] + 0.2, 3); fig.CALLS.clear(); CS.picture(rs, places(tmp_path), c, str(tmp_path), int(((w["t0"] + w["t1"]) / 2) * 30))
+    got = {p: mo for p, _, _, mo in fig.CALLS}; assert got["hero"] in ("half", "open") and got["dog"] == "shut"
+    fig.CALLS.clear(); CS.picture(rs, places(tmp_path), c, str(tmp_path), int((w["t1"] + 0.05) * 30) + 1)      # a frame in the quiet between two words
+    assert {p: mo for p, _, _, mo in fig.CALLS}["hero"] == "shut"
+
+def test_a_place_without_a_picture_is_flat_and_noted(fig, tmp_path):
+    c = clock(); rs = good(3); notes = []
+    im = CS.picture(rs, {}, c, str(tmp_path), 3, notes=notes)
+    assert any("no picture" in x and "place a" in x for x in notes)
+    assert im[40:100, 40:240].reshape(-1, 3).std(0).max() < 4      # a corner of plain colour, inside the panel ink line
+
+def test_night_and_dusk_tint_the_place(fig, tmp_path):
+    c = clock(); pl = places(tmp_path); ims = {}
+    for light in WORDS_LIGHT:
+        rs = good(3)
+        for r in rs: r["light"] = light; r["who"] = []; r["thing"] = None; r["kind"] = "pair"; r["camera"] = "drift"
+        ims[light] = CS.picture(rs, pl, c, str(tmp_path), 2)
+    assert ims["night"].mean() < ims["dusk"].mean() < ims["day"].mean() + 1e-9 and diff(ims["night"], ims["day"]) > 20
+
+WORDS_LIGHT = ("day", "night", "dusk")
+
+def test_comicfig_is_imported_inside_the_functions():
+    src = open(CS.__file__, encoding="utf-8").read(); top = src.split("\ndef ", 1)[0]
+    assert "comicfig" not in top.replace("whatifs.comicfig (Job 69)", "")
+
+
+# ------------------------------------------------------------------ part 3: the eleven kinds
+def _kind_rows(kind, who=True, thing=True):
+    rs = good(3)
+    for r in rs:
+        r.update(kind=kind, place="a", crop="whole", light="day", camera="drift", move="freeze", words="", sound="")
+        r["who"] = [{"person": "hero", "pose": "stand", "face": "calm", "at": [0.35, 0.92], "scale": 1.0}, {"person": "dog", "pose": "stand", "face": "happy", "at": [0.7, 0.92], "scale": 0.5}] if who else []
+        r["thing"] = {"what": "kettle", "at": [0.6, 0.6], "motion": "still"} if thing else None
+    return rs
+
+@pytest.mark.parametrize("who,thing", [(True, True), (False, False), (True, False), (False, True)])
+def test_each_kind_gives_its_own_frame(fig, tmp_path, who, thing):
+    c = clock(); pl = places(tmp_path); n = round(CS._start(good(3)[1], c) * 30) + 20
+    ims = {k: CS.picture(_kind_rows(k, who, thing), pl, c, str(tmp_path), n) for k in K}
+    for a in K:
+        assert ims[a].shape == (1080, 1920, 3)
+        for b in K:
+            if a < b: assert diff(ims[a], ims[b]) > 2.0, (a, b, diff(ims[a], ims[b]))
+
+def test_count_runs_its_number(fig, tmp_path):
+    c = clock(); rs = _kind_rows("count", False, False)
+    for r in rs: r["words"] = "300 kettles"
+    a, b = (CS.picture(rs, places(tmp_path), c, str(tmp_path), round(CS._start(rs[1], c) * 30) + d) for d in (1, 30))
+    assert diff(a, b) > 1.0
+    assert CS.number("300 kettles") == (300.0, "kettles") and CS.number("12 days")[0] == 12 and CS.number("")[0] > 0 and CS.calendar("12 days") and not CS.calendar("300 kettles")
+
+def test_map_moves_its_mark(fig, tmp_path):
+    c = clock(); rs = _kind_rows("map", False, False); f = round(CS._start(rs[1], c) * 30)
+    a, b = (CS.picture(rs, places(tmp_path), c, str(tmp_path), f + d) for d in (2, 40))
+    assert diff(a, b) > 0.3
+
+
+# ------------------------------------------------------------------ part 4: movement
+def _frames(rs, c, pl, lib, a, b, step=1):
+    st = CS.Stage(rs, pl, c, lib, 30); return [st.frame(n) for n in range(a, b, step)]
+
+def _still_rows(kind, light="day"):
+    rs = _kind_rows(kind, False, False)
+    for r in rs: r["light"] = light
+    return rs
+
+@pytest.mark.parametrize("kind", K)
+def test_nothing_stands_still_for_over_one_and_a_half_seconds(fig, tmp_path, kind):
+    c = clock(); rs = _still_rows(kind)                    # the worst case: a flat place, nobody, no thing, freeze, a slow drift
+    fr = _frames(rs, c, {}, str(tmp_path), 0, 150)
+    assert CS.stands(fr, 30) <= 1.5, kind
+
+def test_a_made_film_never_stands_still(fig, tmp_path):
+    c = clock(lines=6); rs = good(6)
+    for r in rs: r["camera"] = "drift"; r["thing"] = {"what": "kettle", "at": [0.6, 0.7], "motion": "still"}; r["move"] = "freeze"
+    out = CS.film(rs, places(tmp_path), c, str(tmp_path / "f.mp4"), str(tmp_path), procs=1) if hasattr(CS, "film") else None
+    fr = CS.read(out) if out else _frames(rs, c, places(tmp_path), str(tmp_path), 0, round(CS.end(c) * 30))
+    assert CS.stands(fr, 30) <= 1.5
+
+def test_stands_finds_a_still_stretch():
+    a = np.zeros((1080, 1920, 3), np.uint8); b = a.copy(); b[:300, :600] = 200
+    assert CS.stands([a] * 60 + [b] * 10, 30) == pytest.approx(2.0, abs=0.05) and CS.stands([a, b] * 30, 30) <= 0.05
+
+def _mid(rs, c, pl, lib, *dt):
+    f = round(CS._start(rs[1], c) * 30); st = CS.Stage(rs, pl, c, lib, 30); return [st.frame(f + d) for d in dt]
+
+@pytest.mark.parametrize("mv", MV)
+def test_each_figure_move_moves(fig, tmp_path, mv):
+    c = clock(); pl = places(tmp_path); rs = _kind_rows("pair", True, False)
+    for r in rs: r["move"] = mv; r["camera"] = "drift" if mv != "walk" else "snap"
+    a, b = _mid(rs, c, pl, str(tmp_path), 2, 26)
+    base = _mid([dict(r, move="freeze") for r in rs], c, pl, str(tmp_path), 26)[0]
+    assert diff(a, b) > 0.15, mv
+    if mv != "freeze": assert diff(b, base) > 0.05, mv
+
+def test_moves_take_their_poses(fig):
+    for mv in MV: assert isinstance(CS.pose_of(mv, 0.3, 2.0, "stand"), str)
+    assert CS.pose_of("walk", 0.0, 2.0, "stand") != CS.pose_of("walk", 0.3, 2.0, "stand")
+    assert CS.pose_of("jump", 0.05, 2.0, "stand") == "crouch" and CS.pose_of("jump", 0.8, 2.0, "stand") == "jump"
+    fig.pose_at = lambda kind, t, dur: "hug"; assert CS.pose_of("walk", 0.3, 2.0, "stand") == "hug"      # comicfig's own pose_at wins where it has one
+
+@pytest.mark.parametrize("mo", MO)
+def test_each_thing_motion_moves(fig, tmp_path, mo):
+    c = clock(); pl = places(tmp_path); rs = _kind_rows("pair", False, True)
+    for r in rs: r["thing"]["motion"] = mo
+    a, b = _mid(rs, c, pl, str(tmp_path), 3, 11)
+    s = _mid([dict(r, thing=dict(r["thing"], motion="still")) for r in rs], c, pl, str(tmp_path), 11)[0]
+    assert diff(a, b) > 0.05, mo
+    if mo != "still": assert diff(b, s) > 0.05, mo
+
+def test_a_thing_arrives_with_a_jump_and_settles():
+    st = [CS.thing_motion("comes", t / 30, 2.0) for t in range(60)]
+    assert abs(st[0]["dx"]) > 0.5 and abs(st[-1]["dx"]) < 0.01 and min(s["dy"] for s in st) < -0.03
+    assert any(s["dx"] > 0.005 for s in st)                # it goes a little past its place and comes back
+    d = [CS.thing_motion("drops", t / 30, 2.0) for t in range(60)]; assert d[0]["dy"] < -0.5 and abs(d[-1]["dy"]) < 0.01
+
+@pytest.mark.parametrize("cam", CAM)
+def test_each_camera_word_moves_the_camera(fig, tmp_path, cam):
+    st = CS.Stage(good(3), {}, clock(), str(tmp_path), 30); r = dict(good(3)[1], camera=cam)
+    ms = [st.camera(r, t / 30, 2.4) for t in range(0, 40)]
+    assert max(float(np.abs(m - ms[0]).max()) for m in ms) > 1.0, cam
+    if cam != "drift":
+        d = [st.camera(dict(r, camera="drift"), t / 30, 2.4) for t in range(0, 40)]
+        assert max(float(np.abs(m - n).max()) for m, n in zip(ms, d)) > 5.0, cam
+    if cam in ("snap", "whip", "pull", "jolt"):            # quick: most of it happens in the first half second
+        far = lambda m: float(np.abs(m - ms[-1]).max()); assert far(ms[15]) < 0.5 * far(ms[0]) + 3, cam
+
+
+# ------------------------------------------------------------------ part 5: the film, fast
+def frames_of(path):
+    out = subprocess.run(["ffprobe", "-v", "error", "-count_packets", "-select_streams", "v:0", "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path], capture_output=True, text=True, check=True)
+    return int(out.stdout.strip())
+
+def _scened(n=9):
+    rs = good(n)
+    for i, r in enumerate(rs): r["place"] = "abc"[(i // 3) % 3]; r["crop"] = CROPS[i % 4]      # three scenes of three rows
+    return rs
+
+def test_scenes_are_rows_in_a_row_with_one_place():
+    assert CS.scenes(_scened()) == [[0, 1, 2], [3, 4, 5], [6, 7, 8]]
+    rs = good(5); assert CS.scenes(rs) == [[0], [1], [2], [3], [4]]
+
+def test_the_film_is_as_long_as_the_clock_to_the_frame(fig, tmp_path):
+    c = clock(lines=9); rs = _scened(); out = CS.film(rs, places(tmp_path), c, str(tmp_path / "film.mp4"), str(tmp_path))
+    assert os.path.isfile(out) and frames_of(out) == round(CS.end(c) * 30)
+    assert sorted(CS.LAST["drawn"]) == [0, 1, 2] and CS.LAST["kept"] == []
+    assert len([n for n in os.listdir(out + ".scenes") if n.endswith(".mp4")]) == 3
+
+def test_a_killed_run_goes_on_where_it_stopped(fig, tmp_path, monkeypatch):
+    c = clock(lines=9); rs = _scened(); pl = places(tmp_path); out = str(tmp_path / "film.mp4"); done = []
+    def killed(i):
+        done.append(i)
+        if len(done) == 1: raise KeyboardInterrupt("killed after one scene")
+    monkeypatch.setattr(CS, "_after_scene", killed)
+    with pytest.raises(KeyboardInterrupt): CS.film(rs, pl, c, out, str(tmp_path), procs=1)
+    assert not os.path.exists(out)
+    monkeypatch.setattr(CS, "_after_scene", lambda i: None)
+    CS.film(rs, pl, c, out, str(tmp_path))
+    assert CS.LAST["kept"] == [0] and sorted(CS.LAST["drawn"]) == [1, 2] and frames_of(out) == round(CS.end(c) * 30)
+    rs[4]["move"] = "jump"; CS.film(rs, pl, c, out, str(tmp_path))      # a changed row: only its scene is drawn again
+    assert CS.LAST["drawn"] == [1] and sorted(CS.LAST["kept"]) == [0, 2] and frames_of(out) == round(CS.end(c) * 30)
+
+def test_the_figures_are_drawn_fifteen_times_a_second(fig, tmp_path):
+    seen = []; was = fig.alive; fig.alive = lambda t, seed: (seen.append(round(t, 4)), was(t, seed))[1]
+    st = CS.Stage(good(3), {}, clock(), str(tmp_path), 30)
+    for n in range(30): st.frame(n)
+    assert len(set(seen)) == 15
+
+def test_four_scenes_at_a_time(fig, tmp_path, monkeypatch):
+    got = {}
+    class Pool:
+        def __init__(self, max_workers=None, mp_context=None): got["n"] = max_workers
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+        def map(self, f, xs): return [f(x) for x in xs]
+    monkeypatch.setattr(CS, "_Pool", Pool)
+    c = clock(lines=15); rs = good(15)
+    for i, r in enumerate(rs): r["place"] = "abcde"[(i // 3) % 5]
+    CS.film(rs, places(tmp_path, "abcde"), c, str(tmp_path / "f.mp4"), str(tmp_path))
+    assert got["n"] == 4 and CS.PROCS == 4
+
+
+# ------------------------------------------------------------------ part 6: the proof and the time
+def test_the_demo_rows_hold_everything_and_pass_the_check():
+    rs, c = CS.demo_set(); assert CS.check(rs, c) == []
+    assert {r["kind"] for r in rs} == set(K) and {r["move"] for r in rs} == set(MV) and {r["camera"] for r in rs} == set(CAM)
+    assert {(r["thing"] or {}).get("motion") for r in rs} >= set(MO) and 39 <= CS.end(c) <= 41
+
+def test_a_demo_library_follows_the_interface(tmp_path):
+    lib = CS.demo_library(str(tmp_path / "lib")); d = json.load(open(os.path.join(lib, "library.json")))
+    poses = {p["pose"] for p in d["pieces"] if p["person"] == "hero"}; assert poses == set(CS.POSE_NAMES)
+    assert {(f["face"], f["mouth"]) for f in d["faces"]} == {(f, m) for f in CS.FACE_NAMES for m in ("shut", "half", "open")}
+    import cv2
+    p = d["pieces"][0]; im = cv2.imread(os.path.join(lib, p["file"]), cv2.IMREAD_UNCHANGED); assert im.shape[2] == 4 and len(p["head"]) == 3 and p["facing"] in ("left", "right", "front")
+
+def test_the_stand_in_figures_keep_the_interface(tmp_path):
+    lib = CS.demo_library(str(tmp_path / "lib")); f = CS.standin_fig()
+    a, (ax, ay) = f.draw("hero", "run", "happy", "open", 1.0, lib=lib); assert a.shape[2] == 4 and abs(a.shape[0] - 648) <= 2 and 0 <= ax < a.shape[1] and ay >= a.shape[0] - 3
+    f.draw("hero", "dance", "calm", "shut", 0.5, lib=lib); assert any("dance" in m for m in f.MISSING)
+    assert set(f.people(lib)["poses"]["hero"]) == set(CS.POSE_NAMES) and len(f.crowd(5, 1, lib)) == 5
+    assert set(f.move("jump", 0.3, 1.0)) == {"dx", "dy", "angle", "lean", "squash"} and set(f.alive(1.0, 3)) == {"breath", "blink"}
+
+def test_python_m_demo_makes_the_film(tmp_path):
+    out = str(tmp_path / "demo.mp4"); stills = str(tmp_path / "stills")
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "demo", out, stills], capture_output=True, text=True, timeout=900, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert r.returncode == 0, r.stderr[-2000:]
+    rs, c = CS.demo_set(); assert frames_of(out) == round(CS.end(c) * 30) and "check: no fault" in r.stdout
+    assert len([n for n in os.listdir(stills) if n.endswith(".png")]) == 8
+    assert CS.stands(CS.read(out), 30) <= 1.5
+
+def test_python_m_time_prints_seconds_a_frame(tmp_path):
+    r = subprocess.run([sys.executable, "-m", "whatifs.comicshots", "time", "--seconds", "3"], capture_output=True, text=True, timeout=600, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    assert r.returncode == 0, r.stderr[-2000:]
+    assert "seconds a frame on one processor:" in r.stdout and "1920x1080" in r.stdout
+
+def test_the_eight_stills_are_kept_small():
+    d = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "DUET", "job70_stills"); ps = sorted(n for n in os.listdir(d) if n.endswith(".png"))
+    assert len(ps) == 8 and all(os.path.getsize(os.path.join(d, n)) < 400_000 for n in ps)
