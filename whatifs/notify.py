@@ -1395,6 +1395,12 @@ def digest(now=None, force=False):
     try: films = week_line(now)                                                            # Job 64 part 1: the week's PUBLIC films, Shorts and long, with their views (a week of public Shorts read "no videos yet")
     except Exception as e: log(f"digest: the week's public films were not read: {scrub(e)[:120]}", "WARN"); films = "the week's films could not be read"
     lines.append("<p><b>This week:</b> " + films.replace("&", "&amp;").replace("<", "&lt;") + "</p>")
+    try:                                                                                   # ... and the long videos of the week still on their way, by their status in plain words (never called public)
+        from whatifs import dash as DS, makeup as MU
+        week_ago = iso((now or now_utc()) - dt.timedelta(days=7)); way = [f"{str(e.get('title') or e.get('episode_id'))[:50]} [{plain_status(e.get('status'))}]" for e in store().rows("Episodes")
+                                                                         if str(e.get("slot_et") or "") >= week_ago and str(e.get("status") or "").upper() not in (*DS.PUBLIC_LONG, *MU.LOST_LONG)]
+        if way: lines.append("<p><b>On the way:</b> " + ", ".join(way).replace("&", "&amp;").replace("<", "&lt;") + "</p>")
+    except Exception as e: log(f"digest: the long videos on their way were not read: {scrub(e)[:120]}", "WARN")
     if _on():                                                                              # PK1: every self-close since the previous digest, once
         try:
             from html import escape as _esc
