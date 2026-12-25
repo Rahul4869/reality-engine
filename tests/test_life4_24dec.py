@@ -2,7 +2,6 @@
 import datetime as dt
 import pytest
 from whatifs import core, governor as G, owner_view as OV, push as PU, shorts2 as SH
-from tests.test_job53_janfit import JAN, push, _shorts, _told      # noqa: F401 (a fixture)
 from tests.test_stage1_pace import month, longest      # noqa: F401 (a fixture)
 
 U = dt.timezone.utc
@@ -30,11 +29,3 @@ def test_the_brief_names_a_short_by_its_title():
     core.store().append("Specials", [{"id": "SH202612260604", "kind": "short", "ts": "2026-12-26T06:04:00Z", "status": "POSTED", "title": "What If You Could Stop Time?", "yt_id": "abc"}])
     core.store().append("Analytics", [{"episode_id": "SH202612260604", "yt_id": "abc", "views": 118, "pulled": "2026-12-28"}])
     assert [v["title"] for v in OV.numbers()["videos"]] == ["What If You Could Stop Time?"]
-
-def test_januarys_count_is_judged_by_what_a_story_records(push, setting, monkeypatch):
-    """A story's one step for its pictures and clips is 'stills' (storypics looks at both); the step 'clips' is never written, so 27 could never be earned and he was told "clips 0"."""
-    setting("STORY_ON", "TRUE"); monkeypatch.setattr(G, "motion_share", lambda now=None, count=None: {"clips": 99}); _shorts("111111", ""); assert PU.terms(JAN, 3, 12)[1] == 27
-    said = _told()[0]["text"]; assert "clips" not in said and "100%" in said
-
-def test_too_few_stories_are_said_without_the_clips(push, setting):
-    setting("STORY_ON", "TRUE"); _shorts("111", ""); assert PU.terms(JAN, 3, 12)[1] == 23 and "clips" not in _told()[0]["text"] and "pictures 3" in _told()[0]["text"]

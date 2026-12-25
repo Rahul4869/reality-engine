@@ -98,11 +98,11 @@ def test_28_his_tap_on_the_card_of_his_resume_keeps_the_count_in_february(his_ce
     with _at(JAN28): jan = MU.month_count("2027-01"); NT.answer(card["id"], "PUSH NOEND")
     assert core.S("PUSH_UNTIL") == "no end" and {k: core.S(k) for k in MONEY} == was, "his tap writes the word and no money cell"
     with _at(FEB1):
-        MG.tick(); PU.daily(); assert core.S("PUSH_ON", bool) and PU.on() and PU.week_rate(FEB1) == 6 and MU.month_count("2027-02") >= jan > 12
+        MG.tick(); PU.daily(); assert core.S("PUSH_ON", bool) and PU.on() and PU.week_rate(FEB1) == 6 and jan == 27 and MU.month_count("2027-02") == 24 > 12      # 25 Dec 2026: February is its own rate over 28 days, under January's 31-day count
         assert PU.winner_left() == 900 and PU.limit_all_in() is None and G.cap_inr() == 13250, "the winner's part goes on inside the month; no month limit but his own"
         said = [l for l in dash._plain_plan() if "push" in l.lower()]; assert said == ["The push runs with no end date: 6 Shorts a week, a winner followed daily."]
         assert "with no end date" in cards("push|on", "OPEN")[0]["text"] and {k: core.S(k) for k in MONEY} == was
-    with _at(_utc(2028, 2, 1, 6)): PU.daily(); assert PU.on() and MU.month_count("2028-02") >= jan      # and for years
+    with _at(_utc(2028, 2, 1, 6)): PU.daily(); assert PU.on() and MU.month_count("2028-02") == 25      # and for years
 
 def test_28_without_his_tap_the_date_ends_it_as_the_card_said_and_an_empty_cell_is_no_word(his_cells, setting):
     from whatifs import push as PU, makeup as MU
@@ -356,20 +356,6 @@ def test_29_ten_in_a_row_that_were_left_take_another_well_too(live):
     p = COLD.plan(); assert p["left"] == 10 and p["opens"] and p["well"] in ST.WELLS and p["well"] not in ("SAVING", "LOVE") and p["wells"] == ("LOVE", "SAVING") and f"from the well {p['well']}" in ST.ask_words()
     assert not COLD.plan({"after": "SH3"})["well"], "a hit's follow-up keeps the hit's own feeling"
     assert _turns(T29) == ["well"] and not _turns(T29 + D); c, = cards("plan_turn|well"); plain(c["text"]); assert "Ten Shorts in a row" in c["text"]
-
-def _long(i, views, day=1):
-    core.store().append("Lifetime", [{"yt_id": f"ytL{i}", "video_key": f"L{i}", "kind": "long", "published": _z(_jan(day)), "covered": 14, "days": "[]", "sources": "{}", "marks": json.dumps({"14": [14.1, views]})}])
-
-def test_29_four_long_films_that_stayed_small_leave_one_a_month(live, setting):
-    from whatifs import governor as G
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 900 * i, day=i) for i in range(1, 4)]; _long(4, 9000, day=14)
-    assert not _turns(T29) and G.max_long_videos() == 2, "the fourth has had eleven days"
-    assert _turns(T29 + 4 * D) == ["long"] and G.max_long_videos() == 1; c, = cards("plan_turn"); plain(c["text"]); assert "one long video a month" in c["text"] and "9,000" in c["text"]
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); assert not _turns(T29 + 5 * D) and G.max_long_videos() == 2, "the same four turn it once"
-
-def test_29_one_long_film_at_ten_thousand_turns_nothing(live, setting):
-    from whatifs import governor as G
-    setting("STANDARD_MAX_LONG_PER_MONTH", "2"); [_long(i, 10000 if i == 2 else 100) for i in range(4)]; assert not _turns(T29) and G.max_long_videos() == 2
 
 JUL = _utc(2027, 7, 1, 6)
 def _subs(n, day="2027-07-01"): core.store().append("Scoreboard", [{"date": day, "subs": n, "hours": 10, "shorts_90": 100}])

@@ -26,14 +26,14 @@ class Held(RuntimeError): pass
 def price(pics, clips, sec, shown, writing=True, spoken=False, ep="", sheets=0, asks=0):
     """What such a film costs him in rupees: {"inr", "lines", "machine_usd", "credit_inr"}. A share of its pictures and clips is made on the free machine, as far as one film's stop (cell SET_FILM_USD) and this month's free
     dollars reach; the rest is bought. sheets = the people drawn for it, asks = the looks that find what its near shots go near to (extra). credit_inr = what the free share would cost: it is no money of his and is said beside the sum. Wide clips are not measured on the machine (cloud_motion.GEN)."""
-    from whatifs import costguard as CG, freemotion as FM, looks as LK, models as MDL, samplekinds as SK
+    from whatifs import costguard as CG, freemotion as FM, looks as LK, samplekinds as SK
     u = S("USD_INR", float); p, c = math.ceil(pics * (1 + STR.AGAIN)), math.ceil(clips * (1 + STR.AGAIN)); w, h = Wide.EDIT; e = FM.CP.MODELS["edit"]
     usd = (FM.CP.pictures_s("edit", [{"w": w, "h": h, "tries": 1, "refs": [1]}] * p) + (math.ceil(pics / BATCH) - 1) * FM.CP.pictures_s("edit", [])) * e["usd_s"] if p else 0.0
     usd += FM.CM.RATE * FM.CM.takes_s([{"w": Wide.CLIP[0], "h": Wide.CLIP[1], "n": 125, "tries": 1}] * c, False) if c else 0.0; free = 0.0
     if FM.on() and usd:
         try: had = sum(FM._n(r.get("usd"), 1.0) for r in FM._rows() if ep and str(r.get("ep")) == ep); free = max(0.0, min(1.0, (S("SET_FILM_USD", float) - had) / usd, (FM.free_usd() - FM.used_usd()) / usd))
         except Exception as x: log(f"set film: the free machines' month was not read ({scrub(x)[:100]}): every picture and clip is counted as bought", "WARN")
-    m = MDL.prices("sonnet"); words = 2 * math.ceil(sec / SPL.SCRIPT_S)
+    m = STR.writer_prices(); words = 2 * math.ceil(sec / SPL.SCRIPT_S)
     L = {"pictures": ((1 - free) * p + sheets) * LK.plan_usd() * u, "clips": (1 - free) * c * SK.KINDS["clip_heygen_768_5s"]["bound"] * u, "looks at them": (p + c + sheets + asks) * STR.look_inr(), "voices": 0.0 if spoken else CG._voice_line(STR.FORM, sec)["inr"], "judge": SJ.looks_inr(shown),
          "script": words * (SPL.SCRIPT_TOK[0] * float(m["in"]) + SPL.SCRIPT_TOK[1] * float(m["out"])) / 1e6 * u if writing else 0.0}
     return {"inr": round(sum(L.values()), 1), "lines": {k: round(v, 1) for k, v in L.items()}, "machine_usd": round(usd * free, 2), "credit_inr": round(usd * free * u, 1)}
@@ -68,8 +68,8 @@ def _pays(p, ep, pics, clips, sec, spoken=True, have=()):
 
 def _no_money(p, ep, rest, why):
     """The film waits for money: told once, nothing of it is lost. Raises Waits."""
-    from whatifs import notify as NT
-    try: NT.send("slot_skipped", f"The long film {'' if p.get('alone') else 'of the set '}'{p['title']}' waits for money: Rs {rest:.0f} are needed for the rest of it. Nothing of it is lost, and the Shorts go on.", episode=ep, dedupe_key=f"set_money|{p['id']}")
+    from whatifs import governor as G, notify as NT
+    try: NT.send("slot_skipped", f"The long film {'' if p.get('alone') else 'of the set '}'{p['title']}' waits for money: Rs {rest:.0f} are needed for the rest of it. Nothing of it is lost{', it goes on first, and the Shorts wait for it' if G.long_first() else ', and the Shorts go on'}.", episode=ep, dedupe_key=f"set_money|{p['id']}")
     except Exception as x: log(f"the line about the waiting long film was not sent: {scrub(x)[:120]}", "WARN")
     raise Waits(f"money: {why}")
 
@@ -576,10 +576,9 @@ def run(now=None, by_hand=False):
     return {"ok": False, "skipped": "nothing is due"}
 
 def start(now=None):
-    """The tick: one job of special.yml when something is due, never while he is paused, never beside another run of that workflow, GAP_H apart. True when started."""
+    """The tick: one job of special.yml when something is due, never while he is paused, GAP_H apart (the workflow holds these jobs in a queue of their own). True when started."""
     from whatifs import builds as BLD, manage as MG
     now = now or now_utc(); last = parse_iso(S("SET_LAST_DISPATCH"))
     if not (S("SET_ON", bool) or str(S("LONG_ALONE") or "").strip()) or MG.paused() or (last and (now - last).total_seconds() < GAP_H * 3600) or not due(now): return False
-    if any(r.get("status") != "completed" for r in (MG._gh("/actions/workflows/special.yml/runs?per_page=20") or {}).get("workflow_runs") or []): return False
     if not BLD.dispatch("special.yml", {"kind": "set"}): return False
     set_setting("SET_LAST_DISPATCH", iso(now)); return True
