@@ -1,4 +1,4 @@
-Create branch duet/job65-learns from origin/desk/joins4-24dec with your own duet/job64-true-words merged into it (Duet Job 65; it follows Job 64 in the same Task). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. The money stop of the whole Task stands in Job 62 and is not raised by this one. Ask nobody anything. Where this text is silent, take the safer way and say so in the report. Push after each part.
+Create branch duet/job65-learns from origin/desk/setjoin-25dec at 813926b2 (Duet Job 65). First read DUET/QUEUE_RULES.md on branch duet/queue-20dec; every rule there holds, except its last step: open NO pull request. Model Opus. This Task does only Job 65. It stops at USD 90 of its own cost or on 27 Dec 06:00 UTC, whichever is first. Job 64's branch is joined by the desk itself: do not merge it and do not touch its words. Ask nobody anything: the owner has said yes to every test and install this job needs. Where this text is silent, take the safer way and say so in the report. Commit and PUSH after each part, so that the work can be seen.
 
 WHY: from 31 December the pipeline runs for years with nobody watching. It must learn from its own films, and it must read every answer a seller gives. Seven parts, each alone: a test first, seen red, then the least code. Green on the base = the fault is not there: say so, leave the code. Offline, stand-ins only (WI_FAKE=1). One commit a part.
 
@@ -15,4 +15,4 @@ TESTS: yours, then every test file that imports a file you changed. A red one: r
 
 THE REPORT, DUET/REPORT_JOB_65.md, at most 45 lines, plain words: each part mended or "not there", its test, what is not checked. No name, address, key or Sheet id: the repository is public. Merge nothing.
 
-WHEN THIS JOB IS DONE: look once more into DUET/NEXT_B.md as Job 62 says.
+WHEN THIS JOB IS DONE: end. No other job belongs to this Task.
