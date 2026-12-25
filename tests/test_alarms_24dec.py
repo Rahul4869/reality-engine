@@ -178,8 +178,9 @@ def test_the_digest_too_and_the_page_too(quiet_brief, his):
 def test_the_first_line_of_the_page_names_the_card_that_waits_and_a_young_alarm_is_no_problem(his, monkeypatch, setting, tmp_path):
     from whatifs import dash as D
     from tests.test_v12_owner_face import _render
+    real = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")      # the page is drawn by node, whose clock nobody holds: a reading of the held hour was "5 h ago" from 25 Dec 2026, 08:45Z on, and this test red for good
     monkeypatch.setattr("whatifs.dash.low_rows", lambda: []); monkeypatch.setattr("whatifs.settle.settled", lambda row: "")
-    def home(name, **over): h = _render(dict(json.loads(json.dumps(D.build_snapshot(), default=str)), health={"last_runs": [{"ok": True, "wf": "tick", "ago": "1 h"}], "expiring": [], "read": "ok"}, balances={"rows": []}, **over), tmp_path, name); return re.sub(r"<[^>]+>", " ", h["home"] + h["settled"])
+    def home(name, **over): h = _render(dict(json.loads(json.dumps(D.build_snapshot(), default=str)), generated_at=real, health={"last_runs": [{"ok": True, "wf": "tick", "ago": "1 h"}], "expiring": [], "read": "ok"}, balances={"rows": []}, **over), tmp_path, name); return re.sub(r"<[^>]+>", " ", h["home"] + h["settled"])
     with at(0): NT.send("org_watchdog", "The pipeline's own watchdog has not run for 13 hours.", dedupe_key="org_watchdog|x"); h = home("young"); assert "PROBLEM" not in h and "has not run for 13 hours" in h, h[:600]      # on the page, never as a fault of the whole
     with at(1): NT.send("expiry", "Your key ends on 3 Jan.", [("Done", "RENEWED")], dedupe_key="expiry|x|3"); h = home("asks"); assert "NEEDS YOU" in h and "First: Something expires soon" in h, h[:600]
     with at(2): NT.send("pipeline_stop", SAID, dedupe_key=WRONG); h = home("stop"); assert "PROBLEM" in h and "Films wait to go up - read it below" in h and "Nothing needs you" not in h and "Production stopped" not in h, h[:600]
