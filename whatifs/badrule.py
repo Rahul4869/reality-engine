@@ -45,7 +45,7 @@ def _alarm(line, check, run, told, fn):
     filed = (not why or waits) and _case(case)
     whole = "finished " if films and check != "story_layers" else ""
     text = (f"Three {whole if films else 'new '}{'films' if films else 'stories'} in a row were stopped by the same check: {WHAT.get(check, check.replace('_', ' '))} ({found.rstrip('. ').replace('. ', '; ')}). None of them {'went public' if films else 'is filmed'}. "
-            + ("The pipeline is repairing it." if filed and not why else f"Its repair waits for the 1st: {why}. {do}." if filed else f"{why[0].upper() + why[1:]}. {do}." if why.startswith("it had") else f"Nobody repairs it yet: {why or 'its case could not be written'}. {do or 'Give this card to a coding assistant'}."))
+            + ("The pipeline is repairing it." if filed and not why else f"Its repair waits for the 1st: {why}. {do}." if filed else f"{why[0].upper() + why[1:]}. {do}." if why.startswith("it was") else f"Nobody repairs it yet: {why or 'its case could not be written'}. {do or 'Give this card to a coding assistant'}."))
     if told.get(k) and (row := next((r for r in NT.open_rows() if r.get("dedupe_key") == KEY + k), None)): store().update("Owner_Actions", "id", row["id"], {"text": text[:1500]})
     elif not told.get(k): NT.send("pipeline_stop", text, tier="now", urgent=True, default="nothing this check stops goes out; the next ones are still tried", dedupe_key=KEY + k)
     told[k] = "filed" if filed else "told"; log(f"the check {check} stopped {RUN_N} {line}s in a row: {'its case is with the repair road' if filed else why}", "WARN")
