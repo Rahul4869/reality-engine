@@ -167,7 +167,7 @@ def test_the_trial_film_is_no_failed_one(january, setting):
 
 @pytest.mark.parametrize("split, left", [("TRUE", 2), ("FALSE", 29)])
 def test_what_the_months_money_still_pays_counts_a_hits_films_too(january, setting, monkeypatch, split, left):
-    setting("SPLIT_ON", split); _film(1, 60); _film(2, 59, follow_of="SH1"); _film(3, 40); _film(4, 39, follow_of="SH1"); seen = []
+    setting("SHORTS_BESIDE_LONG", "31"); setting("SPLIT_ON", split); _film(1, 60); _film(2, 59, follow_of="SH1"); _film(3, 40); _film(4, 39, follow_of="SH1"); seen = []
     monkeypatch.setattr(G, "split", lambda now=None: {"fits": False, "fit": 6, "days_left": 20}); real = MU.story_gap; monkeypatch.setattr(MU, "story_gap", lambda now, n, made, *a: seen.append(n) or real(now, n, made, *a)); SH.cadence(T); assert seen == [left]
 
 

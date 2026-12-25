@@ -15,11 +15,11 @@ def twelve(world, setting):
     """A month of 12 at 3 a week: what a month counts after his push, planted on January."""
     setting("PUSH_WEEK_SHORTS", '{"2027-01": 3}'); setting("PUSH_MONTH_SHORTS", '{"2027-01": 12}'); setting("MAKEUP_FROM", "2027-01")
 
-def test_the_january_that_ships_gives_a_hit_its_seven_and_keeps_its_23(world):
-    """January as push.py decides it (23, nothing measured) at his monthly cells after his tap (Rs 13,250)."""
+def test_the_january_that_ships_gives_a_hit_its_seven_and_keeps_its_count(world):
+    """January as push.py counts it (27 by the rate) at his monthly cells after his tap (Rs 13,250): the money makes 26 of them."""
     PU.start(JAN)
     for k, v in (("BUDGET_FLOOR_INR", "13250"), ("BUDGET_CEILING_INR", "13250"), ("MONTH_CAP_OVERRIDES", "")): core.set_setting(k, v)
-    got = case(world, JAN, 31, HIT_JAN, push=False); seven(got, HIT_JAN); assert planned("2027-01") == PU.JAN_LOW == 23 and gaps("2027-01") <= 3, sorted(r["ts"] for r in rows())
+    got = case(world, JAN, 31, HIT_JAN, push=False); seven(got, HIT_JAN); assert planned("2027-01") == 26 and gaps("2027-01") <= 3, sorted(r["ts"] for r in rows())
 
 @pytest.mark.parametrize("on", ["FALSE", "TRUE"])
 def test_a_hit_in_a_january_of_12_gets_seven_not_five_in_its_first_days(world, twelve, setting, on):

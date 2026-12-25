@@ -262,7 +262,9 @@ def month_full(kind, film_id, now=None):
     from whatifs import shorts2 as SH
     now = now or now_utc(); mk = now.strftime("%Y-%m")
     if kind == "short" and SH._followup({"id": film_id}): return ""      # ONE COUNT (the desk, 22 Dec, point 7): what was made outside the planned count goes out outside it - seven for a hit and the winner's part bounded it where it was made
-    if kind == "short":
+    if kind in ("long", SETFILM) and G.long_first():      # long films first: the public long story films of the month
+        have, most = _comps_public(mk, SETFILM, film_id), G.max_long_videos()
+    elif kind == "short":
         have, most = _shorts_public(mk, film_id), MU.month_count(mk, now)
     elif kind == "long":
         have, most = _longs_public(mk, film_id), G.max_long_videos()
