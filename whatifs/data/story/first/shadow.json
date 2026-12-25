@@ -58,7 +58,7 @@
   {
    "say": "You stand still in the lift. Your shadow is dancing.",
    "screen": "",
-   "picture": "A bright lift with plain cream walls: large in front the woman stands stiff as a post in her SUNFLOWER-YELLOW coat, both hands on her handbag; on the wall behind her, big and dark, her own shadow dances wildly, both arms up, one leg kicked high."
+   "picture": "A bright lift with plain cream walls: large in front the woman stands stiff as a post in her SUNFLOWER-YELLOW coat, both hands on her handbag; on the wall behind her, big and dark, her own shadow dances wildly, both arms up, one leg kicked high. At the left edge of the wall a narrow strip of bright light: the lift door has begun to open."
   },
   {
    "say": "You stand still in the lift. Your shadow is dancing.",
@@ -134,9 +134,9 @@
    "shots": [
     {
      "seconds": 3.4,
-     "start": "A bright lift with plain cream walls: large in front the woman stands stiff as a post in her SUNFLOWER-YELLOW coat, both hands on her handbag; on the wall behind her, big and dark, her own shadow dances wildly, both arms up, one leg kicked high.",
+     "start": "A bright lift with plain cream walls: large in front the woman stands stiff as a post in her SUNFLOWER-YELLOW coat, both hands on her handbag; on the wall behind her, big and dark, her own shadow dances wildly, both arms up, one leg kicked high. At the left edge of the wall a narrow strip of bright light: the lift door has begun to open.",
      "end": "The shadow stands on the other leg with its arms thrown to the other side; she has not moved, only her eyes have gone to the wall.",
-     "act": "She holds herself still because people might look, so only the shadow on the wall swings its hips, kicks and throws up its arms; her eyes slide sideways to it.",
+     "act": "She holds herself still because people might look, so only the shadow on the wall swings its hips, kicks and throws up its arms; the door opens, so the strip of light grows wider, and her eyes slide sideways to it.",
      "camera": "from the front, near, whole figure",
      "hero": true,
      "figures": [

@@ -26,6 +26,7 @@ First write down 24 private moments. Each is one sentence a real person would th
 If the pipeline hands you viewers' comments ("I wish...", "imagine if...", "this is me"), take at least a third of the 24 from them.
 Then ask of each: which ONE impossible thing puts him into the middle of this moment? That is the "What if". Most of our stories are a joy, a wish or a thrill; pain is one kind among many.
 FIVE QUESTIONS you answer for yourself before the first line (they are questions, no order and no form): Which impossible thing is SEEN within the first second? What does the hero want badly? Which try of his makes it worse? What is the biggest thing that happens? Who chooses something at the end?
+AND ONCE FOR THE FIRST PICTURE: what is going wrong in the first second, and can one SEE how much is left (a crack that grows, a leaf of a calendar, a balloon that sinks: a thing in the picture, never a number on the screen)? Used where the story has it, never forced.
 
 ## 2. THROW AWAY without pity. Out goes a story when
 - nobody ever imagined it, wished for it or feared it.

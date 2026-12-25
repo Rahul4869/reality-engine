@@ -1,0 +1,43 @@
+"""Board L102 (25 Dec 2026), out of a study of a film that 35 million people have watched: one tiny wrong thing one sees at once, a voice that never explains the trick before the eye has found it, and one sign of the first five seconds
+that comes back near the end and means something else. The writer hears it in three short lines, the story's judge is asked for the sign. Fake mode, no keys, no money."""
+import pytest
+from whatifs import models as M, storyshort as ST
+from tests.test_story_write import asked, raw      # noqa: F401 - fixture
+
+LINES = ("IN THE FIRST SECOND one SEES one tiny wrong thing in an ordinary picture, also without sound; where the story has it, one sees too how much is left (a crack that grows, never a number).",
+         "THE VOICE NEVER EXPLAINS THE TRICK before the eye has found it.",
+         "ONE SIGN of the first five seconds (a thing, a gesture, a word) comes back near the end and means something else there.")
+NOTE = "nothing from the first five seconds comes back near the end with another meaning"
+
+def roles(a): return [x[0] for x in a.log]
+def judged(got):
+    keep = M.ask
+    try: M.ask = lambda *a, **k: got; return [c for c, _s in ST.judge(ST.read(raw()), "S1")[0]]
+    finally: M.ask = keep
+
+def test_the_writer_hears_three_short_lines_and_no_more(asked):
+    ST.write("S1"); role, system, prompt = asked.log[0][:3]; assert role == "story_writer" and all((system + prompt).count(x) == 1 for x in LINES) and sum(map(len, LINES)) < 420
+
+def test_the_judge_is_asked_which_sign_returns_when_and_what_it_means_then():
+    assert "returns" in ST.SIDES["ending"][1] and ST.JUDGE.count('"returns": ') == 1 and [s for s in ST.SIDES if '"returns": ' in ST.side(s)] == ["ending"]
+    assert all(w in ST.side("ending") for w in ("which sign of the first five seconds", "the second at which it comes back", "what it means the second time"))
+
+@pytest.mark.parametrize("got", [{"sign": "none"}, {"sign": "None.", "second": 0, "means": ""}, {"sign": "", "means": ""}, {"sign": "the cup", "second": 31, "means": "none"}])
+def test_no_sign_or_no_new_meaning_goes_back_to_the_writer_once(asked, got):
+    assert judged({"returns": got}) == ["returns"]; asked.say["jury"] = [{"returns": got}]; ST.write("S1"); assert roles(asked).count("story_writer") == 2 and NOTE in asked.log[2][2]
+    assert "returns" not in set(ST.HEAVY) | set(ST.HOLD_HEAVY) | set(ST.BROKEN), "it holds no story"
+
+@pytest.mark.parametrize("got", [{"sign": "the word UNSENT", "second": 33, "means": "his brother never sent it either"}, None, "x", [], {}])
+def test_a_sign_that_returns_and_an_answer_nobody_gave_are_no_note(got): assert judged({"returns": got} if got is not None else {}) == []
+
+def test_the_long_films_law_lies_apart_and_no_short_hears_it(asked):
+    t = ST._file("LONG_LAW.md"); rules = [l[2:] for l in t.splitlines() if l.startswith("- ")]; assert t.isascii() and len(rules) == 7 and all(any(w in r for r in rules) for w in ("fails before he can", "outsider", "No joke", "ONE rule", "second one is deeper", "first picture", "riddle"))
+    ST.write("S1"); assert not [r for r in rules for _r, s, p, *_ in asked.log if r in s + p]
+
+@pytest.mark.parametrize("name, first, seen", [("photo-of-tomorrow", 0, "a row of three small photos, the last one all BLACK"), ("shadow", 0, "a narrow strip of bright light: the lift door has begun to open")])
+def test_the_first_picture_shows_how_much_is_left_where_the_story_has_it(name, first, seen):
+    """Board L106: what is going wrong in the first second, and can one SEE how much is left? Asked of all eighteen; these two got it, the others have it already or do not need it."""
+    d = ST.read(__import__("json").loads(ST._file(f"first/{name}.json"))); x = d["beats"][0]["shots"][first]; assert seen in x["start"] and d["openings"][0]["picture"] == x["start"] and len(x["start"]) < 600
+
+def test_the_story_book_asks_the_same_question_once(): assert ST._file("STORY_BRAIN.md").count("can one SEE how much is left") == 1
+def test_his_breath_is_seen_to_run_out(): assert "his blown cheeks go redder and redder" in __import__("json").loads(ST._file("first/stop-time.json"))["beats"][0]["shots"][0]["act"]

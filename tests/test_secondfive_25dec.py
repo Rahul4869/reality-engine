@@ -13,9 +13,9 @@ LAW = ("AT EVERY SECOND the viewer has to keep only ONE thing in mind; if he mus
        "THE SAME JOKE never three times; the voice never says what the picture has just shown.")
 
 
-def test_the_law_is_three_short_lines_and_no_more():
-    """Two blind proofs (the same premise written with a long law and without it) went 3 to 1 for the shorter text: the long one made cleverer stories, not easier ones."""
-    said = ST.FORM.splitlines(); k = said.index(LAW[0]); assert tuple(said[k:k + 3]) == LAW and said[k + 3].startswith("WHAT IS HEARD IS REAL") and "SECOND 5 IS WHERE THEY LEAVE" not in ST.FORM and "HOW A DIRECTOR HOLDS THEM" not in ST.FORM
+def test_the_law_is_these_three_lines_and_the_three_of_l102_and_no_more():
+    """Two blind proofs (the same premise written with a long law and without it) went 3 to 1 for the shorter text: the long one made cleverer stories, not easier ones. Board L102 ordered three more on the same day (tests/test_sign_returns_25dec.py); nothing else may slip in between."""
+    said = ST.FORM.splitlines(); k = said.index(LAW[0]); assert tuple(said[k:k + 3]) == LAW and said[k + 3].startswith("IN THE FIRST SECOND one SEES") and said[k + 6].startswith("WHAT IS HEARD IS REAL") and "SECOND 5 IS WHERE THEY LEAVE" not in ST.FORM and "HOW A DIRECTOR HOLDS THEM" not in ST.FORM
 
 
 def test_the_law_reaches_the_writer_and_the_longer_help_does_not(asked):
