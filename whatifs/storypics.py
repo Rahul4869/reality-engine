@@ -36,8 +36,7 @@ SHEET_A = ("Character reference picture, one single animal, whole body from nose
 NOT_THIS = ("photograph, realistic skin, pores, flat 2D drawing, horror, blood, extra person, the same person twice, third hand, third arm, extra ear, extra leg, extra fingers, fused fingers, deformed hands, melted face, "
             "text, letters, logo, watermark, blurry, low quality")
 STILL_CAMERA, WHOLE = "The camera stays still.", "everybody keeps two arms and two hands and each hand stays where it is unless it is told to move"
-CLIP_STYLE, CLIP_MOST = "Character animation of a modern animated feature film, ", 900      # samplekinds.text_most of the clip makers
-CLIP_ALWAYS = (f"{CLIP_STYLE}movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
+CLIP_ALWAYS = (f"Character animation of a modern animated feature film, movement from the very first frame. {STILL_CAMERA} One continuous shot, no cut; faces, hair, clothes, hands and the place stay exactly the same, "
                f"{WHOLE}; nobody and nothing comes in from the edges.")
 ENTERS = re.compile(r"\b(?:enter|arriv|appear|join)\w*|\b(?:com|walk|run|step|fl(?:y|i)|burst|storm|rush|jump|roll|slid|crash|swing|climb|fall|lean|reach|press|pour)\w* (?:in|into|through|down)\b(?! the air)|\bhands? (?:com|reach)\w* up\b", re.I)      # somebody or something comes in, and the clip is not told that nothing may
 CLIP_ANIMAL = CLIP_ALWAYS.replace("faces, hair, clothes, hands and the place", "face, fur and the place").replace(WHOLE, "the animal keeps its four legs, its ears and its tail")
@@ -147,7 +146,7 @@ def clip_words(st, k):
     if x.get("crowd"): always += f" Far behind, small: {_stop(x['crowd'])}"
     w = " ".join(t for t in (_stop(act[:1].upper() + act[1:]), f"At the end: {_stop(end)}" if end else "", always) if t)
     for rx, say in CLIP_SAYS: w = rx.sub(say, w)
-    return w if len(w) <= CLIP_MOST else w.replace(CLIP_STYLE + "m", "M", 1)      # an order longer than its maker reads loses its end there: what its picture shows already goes first
+    return w
 
 def _worn_on_one_side(f):
     """What a figure wears on one foot or one hand alone, by its "sign" or else by its own words: ["sock", "shoe"]."""
@@ -951,6 +950,7 @@ def _dressed(st, k, clip, files, secs, still, wd, ep, tally, uncut):
         except Exception as e: log(f"Short {ep}: shot {k} goes without its {what} ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
     return now
 
+FILM_STYLE = re.compile(r"(?:Character animation of a modern a|A)nimated feature film, movement from the (?:very )?first frame\. ")
 def _first_clip(st, had, by, film, words, see, ep, tally):
     """((the first clip, what was said of it), a stranger's answer to it): one he does not understand is filmed once more with the reason in front of its order, when the film's money holds one more try; the new one is taken when it is whole and he
     understands it. It holds nothing: else the first stays, with a note (25 Dec 2026)."""
@@ -958,8 +958,8 @@ def _first_clip(st, had, by, film, words, see, ep, tally):
     with cost_mark(MARK): one = STRG.first_clip(had[0], st, ep)
     if one["status"] != "missed": return had, one
     try:
-        x = ST.shots(st)[0]; told = {"draw": f"Seen at the first look, large and clear, from beginning to end: {_stop(st['power'])} It goes to this and nowhere else: {_stop(x['end'])}", "faults": []}
-        new = next(iter(film(by[0], [(1, _again(words(by[0], 1), told))]).get(1) or []), None)
+        told = {"draw": f"Seen at the first look, large and clear, from beginning to end: {_stop(st['power'])}", "faults": []}; order = _again(FILM_STYLE.sub("", words(by[0], 1), 1), told)      # his reason takes the place of what the picture shows already: an order too long loses its end
+        new = next(iter(film(by[0], [(1, order)]).get(1) or []), None)
         if new:
             by[0].booked("hero_clip"); said = see(1, new); tally["looked"] += 1; tally["again"] += 1
             with cost_mark(MARK): two = STRG.first_clip(new, st, ep) if not hard(said) else one

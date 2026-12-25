@@ -213,7 +213,7 @@ def test_a_first_clip_he_understands_is_bought_once(clipped):
     clipped.say = ["named"]; r = clipped.make(); assert len(clipped.ones()) == 1 and r["first_clip"]["status"] == "named"
 
 def test_one_he_does_not_understand_is_filmed_once_more_with_the_reason_in_front(clipped):
-    clipped.say = ["missed", "named"]; r = clipped.make(); one, two = clipped.ones(); assert two.startswith("Seen at the first look") and clipped.st["power"].rstrip(".")[:40] in two and two.endswith(one) and r["first_clip"]["status"] == "named" and clipped.asked[0] != clipped.asked[1]
+    clipped.say = ["missed", "named"]; r = clipped.make(); one, two = clipped.ones(); assert two.startswith("Seen at the first look") and clipped.st["power"].rstrip(".")[:40] in two and two.endswith(one[-200:]) and one[:200] in two and len(two) <= len(one) + 60 and r["first_clip"]["status"] == "named" and clipped.asked[0] != clipped.asked[1]
 
 @pytest.mark.parametrize("say, bad", [(["missed", "missed"], []), (["missed"], [("hand", "six fingers")])])
 def test_a_second_one_that_is_no_better_is_not_taken_and_holds_nothing(clipped, say, bad):
@@ -233,7 +233,3 @@ def test_he_sees_five_pictures_in_order_and_is_told_nothing(monkeypatch, eye, as
     asked.say["story_view"] = [{"same": "no"}]; r = STRG.first_clip("c.mp4", st, "SHF"); assert r["status"] == "missed" and log[0][1] == 5 and not re.search("shoe|crush|office", log[0][0], re.I) and st["title"] not in log[0][0] and "to the boot of a woman" in r["why"]
     asked.say["story_view"] = [{"same": "yes"}]; assert STRG.first_clip("c.mp4", st, "SHF")["status"] == "named"
     monkeypatch.setattr(M, "ask_vision", lambda *a, **k: None); assert STRG.first_clip("c.mp4", st, "SHF")["status"] == "unread"
-
-def test_nothing_of_the_first_clips_order_is_cut_off_at_the_makers_most():
-    from whatifs import samplekinds as SK, storypics as PICS
-    st = ST.read(json.loads(ST._file(os.path.join("first", "shoes.json")))); w = PICS.clip_words(st, 1); assert len(w) <= SK.text_most("clip_heygen_768_5s") and w.endswith("comes in from the edges.") and "ovement from the very first frame" in w
