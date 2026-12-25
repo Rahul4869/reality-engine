@@ -734,9 +734,23 @@ def _still_fits():
     if remaining_inr() >= OB.NEAR_INR: return True
     core.refresh_spend(); OB.others_inr(again=True); return remaining_inr() - _OUT["inr"] >= -0.005
 
+LOST_SHARE, LOST_FREE_D = 0.10, 5      # JOB 65 part 7: a tenth of what the month may still spend on films is kept for lost films; in the month's last five days it is let go
+
+def lost_keep_inr(room=None, now=None):
+    """JOB 65 part 7: what is kept for lost films (a crashed job, a refused film, a re-made clip): the larger of the cell MONTH_RESERVE_INR and LOST_SHARE of `room`
+    (None = what the month may still spend on films, production_room_inr). 0 in the month's last LOST_FREE_D days, so that no money is left over. The cell's default is never changed here."""
+    import calendar
+    now = now or now_utc(); days = calendar.monthrange(now.year, now.month)[1]
+    if days - now.day < LOST_FREE_D: return 0.0
+    return round(max(max(0.0, S("MONTH_RESERVE_INR", float)), LOST_SHARE * max(0.0, production_room_inr() if room is None else float(room))), 2)
+
 def film_holds(ep, inr):
-    """A film is begun: near the month's end what it may cost is held for it, so no other job's film or order takes it away half-way. False = another job was first; nothing is held then. Its hold ends in film_over."""
+    """A film is begun: near the month's end what it may cost is held for it, so no other job's film or order takes it away half-way. False = another job was first; nothing is held then. Its hold ends in film_over.
+    JOB 65 part 7: the start door keeps what is kept for lost films (lost_keep_inr): a film that would take it is not begun."""
     from whatifs import core, outbook as OB
+    room = production_room_inr(); keep = lost_keep_inr(room)
+    if room - float(inr or 0) < keep - 0.005:
+        log(f"{ep}: not begun - after it Rs {room - float(inr or 0):.0f} would be left of this month's money for films, and Rs {keep:.0f} is kept for lost films", "WARN", ep); return False
     cid = OB.write(inr, OB.FILM, "", ep)
     if not cid: return True
     if remaining_inr() < OB.NEAR_INR:
