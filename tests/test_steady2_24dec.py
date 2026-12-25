@@ -12,7 +12,7 @@ H, D = dt.timedelta(hours=1), dt.timedelta(days=1)
 def at(t): return time_machine.travel(t, tick=False)
 
 
-# ------------------------------------------------------------------ 1. one voice: the model is pinned, a refused voice is waited for, after three days the next one stays
+# ------------------------------------------------------------------ 1. one voice: the model is pinned, a refused voice is waited for, after 12 hours the next one stays
 def tries(tmp_path, hours, ep="SHW1"):
     """The same Short voiced at these hours after T0, each in a job of its own: who spoke it, or None = it waits."""
     out = []
@@ -23,13 +23,13 @@ def tries(tmp_path, hours, ep="SHW1"):
             except VO.NewVoiceOnce: out.append(None)
     return out
 
-def test_1_a_refused_voice_is_waited_for_three_days_and_then_the_next_one_stays(seller, tmp_path):
+def test_1_a_refused_voice_is_waited_for_twelve_hours_and_then_the_next_one_stays(seller, tmp_path):
     seller["no"] = {ID["Darian"]}; hours = [0]
-    for h in SH.VOICE_WAIT_H: hours.append(hours[-1] + h)
-    assert hours[-1] >= 24 * EL.REFUSED_D == 72 and all(x < 72 for x in hours[:-1])      # its last try of the row comes after the three days: a film never dies waiting for this
+    for h in SH.VOICE_WAIT_H: hours += [hours[-1] + h] if hours[-1] < EL.REFUSED_H else []
+    assert hours == [0, 1, 4, 12] and EL.REFUSED_H == 12      # the third wait ends with the 12 hours
     assert tries(tmp_path, hours[:-1]) == [None] * (len(hours) - 1) and asked(seller) == [ID["Darian"]] * (len(hours) - 1) and not cards() and cell("SHORT_VOICE_D") in (None, "voice_el_v4|Darian")
     assert tries(tmp_path, hours[-1:]) == ["Sawyer"] and cell("SHORT_VOICE_D") == "voice_el_v4|Sawyer"
-    c, = cards(); plain(c["text"]); assert "did not take Darian, the voice of your Shorts, for 3 days" in c["text"] and "from now on Sawyer speaks for your Shorts" in c["text"] and buttons(c) == ["Keep Sawyer", "Use Eldrin"]
+    c, = cards(); plain(c["text"]); assert "did not take Darian, the voice of your Shorts, for 12 hours" in c["text"] and "from now on Sawyer speaks for your Shorts" in c["text"] and buttons(c) == ["Keep Sawyer", "Use Eldrin"]
     seller["no"] = set(); seller["seen"].clear()                                          # Darian is back: nothing jumps back by itself
     assert tries(tmp_path, [hours[-1] + 40], "SHW2") == ["Sawyer"] and asked(seller) == [ID["Sawyer"]] and len(cards()) == 1
 
@@ -46,17 +46,17 @@ def test_1_a_figure_s_voice_is_waited_for_too_and_its_place_is_taken_for_good(se
     def go(h, ep):
         EL._GONE.clear()
         with at(T0 + h * H): return SV.speak(first(), ep, str(tmp_path / f"{ep}{h}"))["timeline"]["eleven_voices"]
-    for h in (0, 40, 71):
+    for h in (0, 5, 11):
         with pytest.raises(VO.NewVoiceOnce): go(h, "SHW5")
-    assert not cards(); v = go(73, "SHW5"); assert v["SHE"] == near and v["NARRATOR"] == "Darian" and len(cards()) == 1 and f"from now on {near} speaks for a figure in your story Shorts" in cards()[0]["text"]
+    assert not cards(); v = go(13, "SHW5"); assert v["SHE"] == near and v["NARRATOR"] == "Darian" and len(cards()) == 1 and f"from now on {near} speaks for a figure in your story Shorts" in cards()[0]["text"]
     seller["no"] = set(); seller["seen"].clear(); assert go(120, "SHW6")["SHE"] == near and EL._voice_id(she) not in asked(seller) and cell("SHORT_VOICE_D") in (None, "voice_el_v4|Darian")
 
 def test_1_the_ear_s_second_take_waits_for_nobody_and_moves_no_cell(seller, tmp_path):
     seller["no"] = {ID["Sawyer"]}
     with at(T0), EL.forcing("eleven", "v4", "Sawyer"), pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHW7", tmp_path)
-    with at(T0 + 30 * H), EL.forcing("eleven", "v4", "Sawyer"), pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHW7", tmp_path)
+    with at(T0 + 5 * H), EL.forcing("eleven", "v4", "Sawyer"), pytest.raises(VO.NewVoiceOnce): voice_of(script("A"), "SHW7", tmp_path)
     EL._GONE.clear()
-    with at(T0 + 73 * H), EL.forcing("eleven", "v4", "Sawyer"): voice_of(script("A"), "SHW7", tmp_path)
+    with at(T0 + 13 * H), EL.forcing("eleven", "v4", "Sawyer"): voice_of(script("A"), "SHW7", tmp_path)
     assert cell("SHORT_VOICE_D") in (None, "voice_el_v4|Darian")                          # the cell names another voice than the refused one: it stays
 
 def test_1_a_newer_version_on_the_seller_s_list_never_speaks_and_is_told_once(monkeypatch, setting):

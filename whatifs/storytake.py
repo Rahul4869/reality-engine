@@ -117,7 +117,7 @@ def thinned(st, words=True):
     becomes a closer cut of its neighbour, and its words say so. _kept is never touched, no line is changed, and nothing new may be wrong with the story (storyshort.faults). It stops as soon as the price fits. No model is asked."""
     from collections import Counter
     from whatifs import storyrun as RUN, storyshort as ST
-    cost = lambda s: RUN.dear(len(ST.pictures(s)), len(ST.filmed(s))); wrong = lambda s: Counter(c for c, _say in ST.faults(s) if c not in ("price", "pictures", "clips"))
+    cost = lambda s: RUN.dear(len(ST.pictures(s)), len(ST.filmed(s)), bool(s.get("id")) or ST._AHEAD[0]); wrong = lambda s: Counter(c for c, _say in ST.faults(s) if c not in ("price", "pictures", "clips"))
     if not cost(st): return st, []
     keep, was, did = _kept(st), wrong(st), []
     def rank(s, k):

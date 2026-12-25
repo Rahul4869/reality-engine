@@ -1,7 +1,7 @@
 """The independent auditor, department A (V4c step 13): once a month a model that is not the CEO's reads facts only and points at most five things out; it changes nothing. See docs/CURRENT/SYSTEM.md."""
 # v12 V4c step 13 (owner's item 151 (5); item 158 (2)): the auditor reads FACTS only (numbers from closed tabs - never a `why`, a memo's body or a brief). It owns no lever,
 # sends no ticket and imports neither the Execution Engine nor a settings writer. Each kept finding is a `Decisions` row (rule AUDIT, state watch) that the CEO must fix or
-# reject in writing within 7 days (step 10); only a P0 reaches the owner. Switch: AUDITOR_ON.
+# reject in writing within 7 days (step 10); only a P0 reaches the owner. Switch: AUDITOR_ON, or its day AUDITOR_FROM.
 from __future__ import annotations
 import datetime as dt, hashlib, json, re
 from whatifs import core
@@ -112,12 +112,16 @@ def _void(st, now, why):
     line = f"the audit was void: {why}; nothing was written, it is tried again on a later day of the month"
     _said(st, now, line); return {"ran": False, "void": True, "kept": 0, "line": line}
 
+def on(now=None):
+    """Is the auditor on: its switch, or its day has come (cell AUDITOR_FROM: from then on nobody reads the pipeline by hand any more). Rs 25 a call, inside the month's money."""
+    day = str(S("AUDITOR_FROM") or "").strip(); return S("AUDITOR_ON", bool) or bool(day) and iso(now or now_utc())[:10] >= day
+
 def run(now=None, st=None):
     """The monthly audit: once a calendar month and once more after a failed or void one (AUDIT_TRIES_MONTH calls at most), only while step 12's monthly room holds.
     ONE call, role 'auditor'. Returns None (off, done or spent) or {ran, void, kept, line}."""
     from whatifs import models as M, governor as G, costguard as CG
     from whatifs.org import palace as PAL, risk as RK
-    if not S("AUDITOR_ON", bool): return None
+    if not on(now): return None
     st = st or store(); now = now or now_utc(); tries, done = _state(now)
     if done or tries >= S("AUDIT_TRIES_MONTH", int): return None
     if M.learn_paused("the month's audit"): return None                       # before a try is counted

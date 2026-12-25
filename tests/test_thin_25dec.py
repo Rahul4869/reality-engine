@@ -6,11 +6,12 @@ from whatifs.storyshort import first_list as shipped, cast as shipped_cast      
 from tests.test_story_write import asked, raw      # noqa: F401 (a fixture)
 
 @pytest.fixture(autouse=True)
-def money(setting): setting("STORY_FILM_MAX_INR", core.DEFAULTS["STORY_FILM_MAX_INR"][0])      # the ceiling as it ships; the older tests know none
+def money(setting): setting("STORY_FILM_MAX_INR", less(core.DEFAULTS["STORY_FILM_MAX_INR"][0]))      # the ceiling as it ships; the older tests know none
 
 def paper(name): return next(s for s in shipped() if s["id"] == name)
 def size(st): return len(ST.pictures(st)), len(ST.filmed(st))
-def over(st): return RUN.dear(*size(st))
+def over(st): return RUN.dear(*size(st), bool(st.get("id")))
+def less(most): return str(round(float(most) - sum(x["inr"] for x in RUN.lines([]) if x["key"] in RUN.WRITTEN), 2))      # a written story is not charged for its writing (test_written_25dec.py): the same squeeze is a ceiling lower by that
 def nine_and_eight():
     """THE BOSS with one more picture of its own and one more clip: 9 and 8."""
     st = copy.deepcopy(paper("boss")); xs = ST.shots(st)
@@ -36,7 +37,7 @@ def test_a_story_that_fits_is_not_changed_by_a_letter():
 
 @pytest.mark.parametrize("most", ["430", "410", "395"])
 def test_every_shipped_story_that_can_be_thinned_keeps_what_its_ending_needs(setting, most):
-    setting("STORY_FILM_MAX_INR", most); n = 0
+    setting("STORY_FILM_MAX_INR", less(most)); n = 0
     for st in shipped():
         if not over(st): continue
         two, did = TK.thinned(st)
@@ -47,12 +48,12 @@ def test_every_shipped_story_that_can_be_thinned_keeps_what_its_ending_needs(set
 
 def test_the_cheapest_way_comes_first_and_it_stops_as_soon_as_the_price_fits():
     st = nine_and_eight(); two, did = TK.thinned(st); p, c = size(st); q, d = size(two)
-    assert c - d >= 1 and RUN.dear(q, d + 1) > 0 or RUN.dear(q + 1, d) > 0      # one step less would not have been enough
+    assert c - d >= 1 and RUN.dear(q, d + 1, True) > 0 or RUN.dear(q + 1, d, True) > 0      # one step less would not have been enough
     moved = [b for a, b in zip(ST.shots(st), ST.shots(two)) if a != b]; assert moved and all(x["take"] == "picture" for x in moved)
     for x in moved: ways = TK.moves(x["camera"], {"at": [0.5, 0.5], "zoom": 1.0}, x["seconds"]); assert ways[0]["zoom"] != ways[-1]["zoom"] or ways[0]["at"] != ways[-1]["at"] or len(ways) > 2, "a picture nobody moves is no shot"
 
 def test_a_closer_cut_names_whom_it_goes_to_and_says_so_in_its_own_words(setting):
-    setting("STORY_FILM_MAX_INR", "340"); near = []
+    setting("STORY_FILM_MAX_INR", less("340")); near = []
     for st in shipped():
         two, _did = TK.thinned(st)
         for a, b in zip(ST.shots(st), ST.shots(two) if two else []):
@@ -66,7 +67,7 @@ def wide(asked, setting, monkeypatch):
     setting("STORY_ON", "TRUE"); setting("STORY_SECOND_READER_ON", "TRUE"); setting("STORY_FILM_MAX_INR", "410"); monkeypatch.setattr(ST, "first_list", lambda: []); st = nine_and_eight(); st.pop("id"); asked.say["story_writer"] = [st]; asked.say.update({r: [{}] for r in ("story_reader", "story_words", "story_draw", "story_retell")}); asked.say["story_retell"] = ["a man at his desk"]; return asked
 
 def test_a_story_too_dear_is_thinned_and_written_not_refused(wide):
-    assert over(nine_and_eight()) > 0; st, notes = ST.write("SHX1"); assert over(st) == 0 and ST.rows("refused") == [] and any("thinned" in n for n in notes)
+    assert RUN.dear(9, 8) > 0; st, notes = ST.write("SHX1"); assert over(st) == 0 and ST.rows("refused") == [] and any("thinned" in n for n in notes)
     assert "story_reader" in [r for r, _s, _p in wide.log], "it is read once more as it will be filmed"
 
 def test_one_that_cannot_be_thinned_lies_on_the_shelf_until_a_month_has_room(wide, setting, monkeypatch):
@@ -87,7 +88,7 @@ def test_a_story_told_already_is_refused_and_the_next_order_names_it(wide):
     assert len(ST.rows("refused")) == 1 and ST.rows("ahead") == [] and paper("boss")["title"] in ST.ask_words().split("REFUSED LATELY")[1]
 
 def test_a_story_of_the_shelf_is_moved_by_the_camera_when_the_month_carries_a_clip_less(setting, monkeypatch):
-    monkeypatch.setattr(ST, "first_list", lambda: []); st = dict(paper("boss"), title="What If Your Aunt Could Weigh Lies?"); st.pop("id"); ST.keep(st, "SHA1", (), None, "ahead"); setting("STORY_FILM_MAX_INR", "470"); assert size(ST.first()) == size(st)
-    setting("STORY_FILM_MAX_INR", "435"); got = ST.first(); assert over(st) > 0 and got and over(got) == 0 and size(got)[0] == size(st)[0] and size(got)[1] < size(st)[1]
+    monkeypatch.setattr(ST, "first_list", lambda: []); st = dict(paper("boss"), title="What If Your Aunt Could Weigh Lies?"); st.pop("id"); ST.keep(st, "SHA1", (), None, "ahead"); setting("STORY_FILM_MAX_INR", less("470")); assert size(ST.first()) == size(st)
+    setting("STORY_FILM_MAX_INR", less("435")); got = ST.first(); assert over(dict(st, id="x")) > 0 and got and over(got) == 0 and size(got)[0] == size(st)[0] and size(got)[1] < size(st)[1]
     core.store().append(ST.TAB, [{"ts": "2026-12-25T00:00:00Z", "kind": "paid", "id": f"{got['id']}|paid", "short_id": "SH1", "json": "{}"}]); assert ST.shots(ST.first()) == ST.shots(got), "begun with a clip fewer, it goes on with a clip fewer"
     assert [x["start"] for x in ST.shots(got)] == [x["start"] for x in ST.shots(st)]      # no word of it is new: nobody has to read it again
