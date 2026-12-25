@@ -130,22 +130,26 @@ def steps(one, monkeypatch):
 
 def test_it_stops_after_the_first_pictures_that_the_desk_named(one, steps):
     """The owner's yes of 25 Dec 2026 is Rs 976 in all: a few pictures first, the desk looks at them, then the rest, the clips last."""
-    wide = lambda: sorted(k for kind, k in steps if kind == "pic_google_wide"); one("LONG_ALONE", "the-photo 3000 look 1,3"); a = SF.run(NOW, by_hand=False); assert "the desk looks" in a["waits"] and wide() == [1, 3] and not [k for k, _ in steps if k.startswith("clip")]
+    wide = lambda: sorted(k for kind, k in steps if kind == "pic_google_wide"); one("LONG_ALONE", "the-photo 3000 look 1,6"); a = SF.run(NOW, by_hand=False); assert "the desk looks" in a["waits"] and wide() == [1, 6] and not [k for k, _ in steps if k.startswith("clip")]
     steps.clear(); b = SF.run(NOW); assert "the desk looks" in b["waits"] and steps == []      # started again with the same words it buys nothing
-    one("LONG_ALONE", "the-photo 3000"); c = SF.run(NOW); assert c["ok"] and c["id"] == a["id"] and wide() and not {1, 3} & set(wide()) and "pic_google" not in [k for k, _ in steps]
+    one("LONG_ALONE", "the-photo 3000"); c = SF.run(NOW); assert c["ok"] and c["id"] == a["id"] and wide() and not {1, 6} & set(wide()) and "pic_google" not in [k for k, _ in steps]
 
 def test_a_first_picture_is_drawn_again_once_by_its_new_words_and_the_others_stay(one, steps, leaf, tmp_path):
     from whatifs import storyshort as ST
-    one("LONG_ALONE", "the-photo 3000 look 1,3"); SF.run(NOW); steps.clear(); x = leaf["film"]["parts"][0]["beats"][0]["shots"][2]; x["start"] = "Mira holds a green umbrella under the clock."; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
-    one("LONG_ALONE", "the-photo 3000 look 1,3 anew 3"); SF.run(NOW); assert steps == [("pic_google_wide", 3)] and "umbrella" in ST.shots(SPL.alone()["film"]["script"])[2]["start"]
-    SF.run(NOW); assert len(steps) == 1; one("LONG_ALONE", "the-photo 3000"); r = SF.run(NOW); assert r["ok"] and sorted(k for kind, k in steps if kind == "pic_google_wide").count(3) == 1
+    one("LONG_ALONE", "the-photo 3000 look 1,6"); SF.run(NOW); steps.clear(); x = [x for part in leaf["film"]["parts"] for b in part["beats"] for x in b["shots"]][5]; x["start"] = "Mira holds a green umbrella under the clock."; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
+    one("LONG_ALONE", "the-photo 3000 look 1,6 anew 6"); SF.run(NOW); assert steps == [("pic_google_wide", 6)] and "umbrella" in ST.shots(SPL.alone()["film"]["script"])[5]["start"]
+    SF.run(NOW); assert len(steps) == 1; one("LONG_ALONE", "the-photo 3000"); r = SF.run(NOW); assert r["ok"] and sorted(k for kind, k in steps if kind == "pic_google_wide").count(6) == 1
 
 def test_a_first_picture_that_nobody_could_make_ends_nothing(one, steps, monkeypatch):
     """Later a lost first picture is the end of the film; while the desk looks, it is said and may be asked for again."""
-    monkeypatch.setattr(PICS, "look", lambda f, fs, k, *a, **q: {"faults": ["a third arm"], "appeal": 2.0, "draw": "two arms"} if k == 1 else {"faults": [], "appeal": 7.0, "draw": ""}); one("LONG_ALONE", "the-photo 3000 look 1,3")
-    r = SF.run(NOW); assert "shot 1" in r["waits"] and "shot 3" not in r["waits"] and SPL.alone(); monkeypatch.setattr(PICS, "look", lambda *a, **q: {"faults": [], "appeal": 7.0, "draw": ""}); steps.clear(); assert "the desk looks" in SF.run(NOW)["waits"] and {k for _, k in steps} == {1}
+    monkeypatch.setattr(PICS, "look", lambda f, fs, k, *a, **q: {"faults": [("arm", "a third arm")], "appeal": 2.0, "draw": "two arms"} if k == 1 else {"faults": [], "appeal": 7.0, "draw": ""}); one("LONG_ALONE", "the-photo 3000 look 1,6")
+    r = SF.run(NOW); assert "shot 1" in r["waits"] and "shot 6" not in r["waits"] and SPL.alone(); monkeypatch.setattr(PICS, "look", lambda *a, **q: {"faults": [], "appeal": 7.0, "draw": ""}); steps.clear(); assert "the desk looks" in SF.run(NOW)["waits"] and {k for _, k in steps} == {1}
 
 def test_a_paper_whose_spoken_words_changed_after_its_voices_is_not_taken(one, steps, leaf, tmp_path):
     from whatifs import storyshort as ST
     one("LONG_ALONE", "the-photo 3000 look 1"); SF.run(NOW); leaf["film"]["parts"][0]["beats"][0]["lines"][0]["say"] = "Another line is said here."; (tmp_path / "alone" / "the-photo.json").write_text(json.dumps(leaf), encoding="utf-8")
     assert "Another line" not in json.dumps(ST.spoken(SPL.alone()["film"]["script"]))
+
+def test_a_named_shot_without_a_picture_of_its_own_is_said_and_never_starts_the_rest(one, steps, capsys):
+    one("LONG_ALONE", "the-photo 3000 look 1,3"); SF.run(NOW); assert "shot 3 has no picture of its own" in capsys.readouterr().out; steps.clear()
+    one("LONG_ALONE", "the-photo 3000 look 3 anew 1"); r = SF.run(NOW); assert "the desk looks" in r["waits"] and steps == [("pic_google_wide", 1)]
