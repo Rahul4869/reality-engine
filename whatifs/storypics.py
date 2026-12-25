@@ -714,13 +714,13 @@ def _lay(one, box, wd):
     with open(os.path.join(wd, BACK), "w") as f: json.dump(d, f)
 
 def _on_its_way(st, name, wd):
-    """The clips a dead job had ordered and not got: they are paid (outbook.settle books them) and fal keeps them, so they are fetched by their order's number (Rs 20 each: a life of 25 Dec 2026)."""
+    """The clips a dead job had ordered and not kept: they are paid (in the ledger, or outbook.settle books them) and fal keeps them, so they are fetched by their order's number (Rs 20 each: a life of 25 Dec 2026)."""
     from whatifs import outbook as OB
     from whatifs.core import safe_rows
     films = {str(r.get("short_id")) for r in ST.rows() if str(r.get("id")) == name}
     for r in safe_rows(OB.TAB) if films else ():
         url, _, what = str(r.get("number") or "").partition("#"); x = what.split("|")
-        if len(x) != 6 or str(r.get("episode_id")) not in films or r.get("state") not in ("out", "booked") or int(x[1]) > len(ST.shots(st)): continue
+        if len(x) != 6 or str(r.get("episode_id")) not in films or r.get("state") not in ("out", "booked", "back") or int(x[1]) > len(ST.shots(st)): continue
         k, kind, anew = x[1], x[2], x[3] == "1"; words = clip_words(st, int(k)); d = _back_list(wd); was = d["clips"].get(k)
         if _short_hash(words) != x[5] or d.get("by") and (d["by"], bool(d.get("anew"))) != (kind, anew) or was and was[2] == words: continue      # told otherwise since, another maker's film, or it had come
         if not (data := OB.brought(url)): continue
