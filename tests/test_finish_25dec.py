@@ -1,7 +1,9 @@
 """The faults the first finished film showed (25 Dec 2026): each would have come back in every film. Rs 0: made-up takes, made-up clips, no seller, no network."""
-import copy, json, os, subprocess
+import copy, json, os, re, subprocess
 import numpy as np, pytest
 from whatifs import core, eleven as EL, storyshort as ST, storysound as SS, voice as V
+from tests.test_story_pics import eye      # noqa: F401 - a fixture
+from tests.test_story_write import asked      # noqa: F401 - a fixture
 
 SR = EL.SR
 
@@ -192,3 +194,46 @@ def test_of_the_shoes_only_three_shots_are_bought_anew_and_every_other_paid_piec
         for what, n in (("pictures", f"p{k}.png"), ("clips", f"c{k}.mp4")): (tmp_path / n).write_bytes(b"x"); d[what][k] = [n, "", (PICS.picture_words if what == "pictures" else PICS.clip_words)(st, k) if k in PAID_WORDS else "the older words", *([secs[k - 1]] if what == "clips" else [])]
     (tmp_path / PICS.BACK).write_text(json.dumps(d)); pics, clips = PICS.paid(st, secs, str(tmp_path)); assert set(pics) == set(PAID_WORDS) and set(clips) & set(ST.filmed(st)) == set(PAID_WORDS) - {8}
     assert set(ST.filmed(st)) - set(clips) == {1, 3, 4} and [l["say"] for l in ST.spoken(st)][-1] == "My turn." and "Tom leaves." not in ST.text(st) and "Don't move." in ST.text(st)
+
+# ------------------------------------------------------------------ the first clip, seen by a stranger
+@pytest.fixture
+def clipped(monkeypatch, tmp_path, eye, setting):
+    """make() of the first story with one stand-in maker, and a stranger who answers the first clip with `say` in a row; what a look says of clip n is `bad`."""
+    from PIL import Image
+    from tests.test_story_pics import Maker, first
+    from whatifs import storypics as PICS, storyview as VIEW, stranger as STRG
+    setting("STORY_FIRST_CLIP_ON", "TRUE"); s = type("S", (), {"say": [], "asked": [], "bad": []})(); s.maker = Maker("stand-in", tmp_path)
+    monkeypatch.setattr(PICS, "_FILM", {}); monkeypatch.setattr(PICS, "frames", lambda path, n=5: [Image.new("RGB", (9, 16))] * n); monkeypatch.setattr(PICS, "moved", lambda img, out, secs, k, fps=30: open(out, "wb").write(b"code") and out); monkeypatch.setattr(PICS, "makers", lambda ep, wd: [s.maker])
+    def seen(path, st, ep): s.asked.append(path); return {"status": s.say.pop(0), "why": "he does not say to whom", "answer": None}
+    monkeypatch.setattr(STRG, "first_clip", seen); real = PICS.look
+    monkeypatch.setattr(PICS, "look", lambda path, st, k, sheet, ep: {"faults": s.bad, "appeal": 1.0, "draw": ""} if len(s.asked) and path.endswith(".mp4") else real(path, st, k, sheet, ep))
+    st = first(); ST.shots(st)[0]["hero"] = True; [ST.shots(st)[0].pop(k, None) for k in ("layers", "take", "same", "reverse")]; s.st = st; s.make = lambda: PICS.make(st, [2.0] * len(ST.shots(st)), "SHST", str(tmp_path / "wd")); s.ones = lambda: [w for what, v in s.maker.asked if what == "clips" for k, w, _s in v if k == 1]; return s
+
+def test_a_first_clip_he_understands_is_bought_once(clipped):
+    clipped.say = ["named"]; r = clipped.make(); assert len(clipped.ones()) == 1 and r["first_clip"]["status"] == "named"
+
+def test_one_he_does_not_understand_is_filmed_once_more_with_the_reason_in_front(clipped):
+    clipped.say = ["missed", "named"]; r = clipped.make(); one, two = clipped.ones(); assert two.startswith("Seen at the first look") and clipped.st["power"].rstrip(".")[:40] in two and two.endswith(one) and r["first_clip"]["status"] == "named" and clipped.asked[0] != clipped.asked[1]
+
+@pytest.mark.parametrize("say, bad", [(["missed", "missed"], []), (["missed"], [("hand", "six fingers")])])
+def test_a_second_one_that_is_no_better_is_not_taken_and_holds_nothing(clipped, say, bad):
+    clipped.say, clipped.bad = list(say), bad; r = clipped.make(); assert len(clipped.ones()) == 2 and r["first_clip"]["status"] == "missed" and r["stood_in"] == []
+
+def test_no_money_for_one_more_and_a_silent_stranger_change_nothing(clipped, monkeypatch):
+    real = clipped.maker.clips; monkeypatch.setattr(clipped.maker, "clips", lambda want, pics: {} if want[0][1].startswith("Seen at") else real(want, pics)); clipped.say = ["missed"]; r = clipped.make(); assert r["first_clip"]["status"] == "missed" and r["stood_in"] == []
+
+def test_the_cell_turns_it_off(clipped, setting):
+    setting("STORY_FIRST_CLIP_ON", "FALSE"); r = clipped.make(); assert clipped.asked == [] and r["first_clip"] is None
+
+def test_he_sees_five_pictures_in_order_and_is_told_nothing(monkeypatch, eye, asked):
+    from PIL import Image
+    from whatifs import models as M, storypics as PICS, stranger as STRG
+    st = ST.read(json.loads(ST._file(os.path.join("first", "shoes.json")))); log = []; monkeypatch.setattr(PICS, "frames", lambda path, n=5: [Image.new("RGB", (9, 16))] * n)
+    monkeypatch.setattr(M, "ask_vision", lambda system, prompt, images, **k: log.append((system + prompt, len(images))) or {"happens": "shoes drag a man over a floor", "pulls": "to the boot of a woman"})
+    asked.say["story_view"] = [{"same": "no"}]; r = STRG.first_clip("c.mp4", st, "SHF"); assert r["status"] == "missed" and log[0][1] == 5 and not re.search("shoe|crush|office", log[0][0], re.I) and st["title"] not in log[0][0] and "to the boot of a woman" in r["why"]
+    asked.say["story_view"] = [{"same": "yes"}]; assert STRG.first_clip("c.mp4", st, "SHF")["status"] == "named"
+    monkeypatch.setattr(M, "ask_vision", lambda *a, **k: None); assert STRG.first_clip("c.mp4", st, "SHF")["status"] == "unread"
+
+def test_nothing_of_the_first_clips_order_is_cut_off_at_the_makers_most():
+    from whatifs import samplekinds as SK, storypics as PICS
+    st = ST.read(json.loads(ST._file(os.path.join("first", "shoes.json")))); w = PICS.clip_words(st, 1); assert len(w) <= SK.text_most("clip_heygen_768_5s") and w.endswith("comes in from the edges.") and "ovement from the very first frame" in w

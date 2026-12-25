@@ -49,10 +49,10 @@ ODD = """Two people speak about ONE picture, the first of a short film. THE MAKE
 Does what the viewer says name the same odd thing, or the same power, as the maker? "yes" also when it is shorter, vaguer or in other words, or when he does not call it odd himself: "a man floats" is the same as "he flies". "no" when he names only ordinary things of the picture (who, where, what lies about) and not the one that carries the film, when he names something else, or nothing.
 Answer ONLY with this JSON: {"same": "yes|no"}"""
 
-def same_odd(st, a, ep):
-    """Did a stranger who saw the first picture alone see what is odd in it, in whatever words? True | False; None = nobody could say. Asked only where code finds no match (stranger.first)."""
+def same_odd(st, a, ep, scene=""):
+    """Did a stranger who saw the first picture alone see what is odd in it, in whatever words? True | False; None = nobody could say. Asked only where code finds no match (stranger.first). scene = what the first clip shows, when that was what he saw (stranger.first_clip)."""
     from whatifs.models import ask
-    try: got = str(ask("story_view", ODD, f"THE MAKER\n  THE POWER: {st['power']}\n  ITS RULE: {st['rule']}\n  THE PICTURE: {ST.shots(st)[0]['start']}\nTHE VIEWER\n  WHAT GOES ON: {a['on']}\n  WHAT HE CAN DO: {a['can'] or '(nothing)'}\n  WHAT IS ODD: {a['odd'] or '(nothing)'}", max_tokens=300, temperature=0.0, episode=ep, fake_key="story_odd")["same"]).strip().lower()
+    try: got = str(ask("story_view", ODD, f"THE MAKER\n  THE POWER: {st['power']}\n  ITS RULE: {st['rule']}\n  THE PICTURE: {scene or ST.shots(st)[0]['start']}\nTHE VIEWER\n  WHAT GOES ON: {a['on']}\n  WHAT HE CAN DO: {a['can'] or '(nothing)'}\n  WHAT IS ODD: {a['odd'] or '(nothing)'}", max_tokens=300, temperature=0.0, episode=ep, fake_key="story_odd")["same"]).strip().lower()
     except Exception as e: log(f"Short {ep}: what a stranger saw in the first picture was not set beside the story ({scrub(e)[:120]}): nothing is drawn again for it", "WARN", ep); return None
     return {"yes": True, "no": False}.get(got)
 
