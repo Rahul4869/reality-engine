@@ -10,7 +10,7 @@ from whatifs import setjudge as SJ, setplan as SPL, storypics as PICS, storyrun 
 
 KIND, MADE = SJ.KIND, "setmade"
 W, H, FPS = 1920, 1080, 30
-BATCH = 36                      # so many pictures are made and kept in one go
+BATCH = 8                       # so many pictures are made and kept in one go: a job that dies in the middle loses no more than these (it was 36, about Rs 270, 25 Dec 2026)
 PICTURES_MIN, CLIPS_MIN, FILM_MIN = 40, 35, 65      # minutes the job must still have for the next pictures, for the clips, for the film with its look: an ESTIMATE: a wide film of 560 s took 16 minutes to cut offline, enlarging a picture takes 14 s (both measured online 25 Dec 2026)
 VOICE_S = 50.0                  # so much of the film is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 LOST_MOST = 3                   # so many pictures may stay without a faultless one: the picture before it is shown instead, from another side; never the first, a hero or a clip
@@ -122,6 +122,18 @@ def _store(p, what, wd, names, note=None):
         for n in names: f.write(os.path.join(wd, n), n)
     SPL._row(MADE, f"{p['id']}|{what}", short_id=str(PUB.drive_upload(z, os.path.basename(z))[0]), json=SPL._js(note or {})); os.remove(z)
 
+def _rescued(p, ep, wd, what, had):
+    """The job stops in the middle of a batch: the whole pictures or clips it had got are paid, so they are kept before the error goes on its way (25 Dec 2026). had = {shot: its file}."""
+    from PIL import Image
+    try:
+        for k, f in had.items():
+            if what == "clip": os.replace(f, os.path.join(wd, f"c{k:03d}.mp4"))
+            else:
+                with Image.open(f) as im: im.convert("RGB").save(os.path.join(wd, f"p{k:03d}.png"))
+        if what == "clip": _store(p, "clips", wd, sorted(n for n in os.listdir(wd) if re.fullmatch(r"c\d{3}\.mp4", n)))
+        else: _store(p, f"pictures{min(had):03d}-{now_utc():%d%H%M%S%f}", wd, [f"p{k:03d}.png" for k in had], {"lost": []})
+    except Exception as e: log(f"set film {ep}: what was made before it stopped was not kept ({type(e).__name__}: {scrub(e)[:100]})", "WARN", ep)
+
 def _back(p, wd, only=""):
     """Everything earlier jobs made (or that one thing), on this job's disk: {what: its note}."""
     from whatifs import publish as PUB
@@ -142,7 +154,13 @@ class Wide(PICS.Machine):
 class WideStandIn(PICS.StandIn):
     PICTURE = "pic_google_wide"
 
-def words(st, k, short=False): return PICS.picture_words(st, k, short).replace("vertical 9:16", "wide 16:9")
+NAMED = re.compile(r"\b(?:lights?|lit|lamps?(?! posts?\b)|\w*light|sun(?:ny|rise|set|shine)?|moon|candles?|dawn|dusk|twilight|morning|noon|afternoon|evening|nights?|daytime|sky|skies)\b", re.I)      # words that say what light a picture has: a light, a time of day, a sky
+def words(st, k, short=False):
+    """The words of picture k of a long film: a Short's, wide, with its far background clear in every mood (its shots go near into it) - and where the shot's own words or its place name a light, the light of the music's mood is
+    not said on top of it (25 Dec 2026: a grey photograph was ordered in a violet evening)."""
+    w = PICS.picture_words(st, k, short).replace("vertical 9:16", "wide 16:9"); x = ST.shots(st)[k - 1]; own = f"{x['start']} {next(p['words'] for p in st['places'] if p['id'] == x['place'])}"
+    for near, far in PICS.WIDE.items(): w = w.replace(near, far)
+    return w.replace(" " + PICS.light(st, k), "", 1) if NAMED.search(own) else w
 
 def people(p, ep, wd, by):
     """{figure: its sheet}: the kept people's own, those the set's Shorts were drawn from (their private archives), a new one only for somebody no Short has."""
@@ -366,7 +384,10 @@ def make(p, ep, wd):
             got, left = {}, list(some)
             while left:      # one that is "like" an earlier picture comes after it and is drawn from it too, as a Short's is (storypics._drawn)
                 now_ = [k for k in left if ST.like(fs, k) not in left]; left = [k for k in left if k not in now_]; page_ = {**refs, **{k: PICS._many(refs.get(k)) + [at(f"p{m:03d}.png")] for k in now_ if (m := ST.like(fs, k)) and os.path.exists(at(f"p{m:03d}.png"))}}
-                new = PICS._rounds("picture", now_, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], page_), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False); got.update(new)
+                try: new = PICS._rounds("picture", now_, by, lambda m, want: m.pictures(fs, [(k, w, tries) for k, w in want], page_), lambda m, k: words(fs, k, short=m.name != "machine"), see, ep, tally, must=False); got.update(new)
+                except Exception:
+                    if had := {k: x[0] for k, x in {**got, **PICS._count(ep)["picture"]}.items() if k in some}: _rescued(p, ep, wd, "picture", had)
+                    raise
                 for k in new:
                     with Image.open(new[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
             dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[BATCH:]
@@ -376,7 +397,10 @@ def make(p, ep, wd):
         if film_:
             _clock(CLIPS_MIN); _pays(p, ep, 0, len(film_), sec, have=have); c = v["clock"]
             shoot = lambda m, want: m.clips([(k, w, min(PICS.CLIP_MOST_S, c[k - 1]["end"] - c[k - 1]["start"] + 0.2)) for k, w in want], {k: at(f"p{ST.base(fs, k):03d}.png") for k, _w in want})
-            got = PICS._rounds("clip", film_, by, shoot, lambda m, k: PICS.clip_words(fs, k), see, ep, tally, must=False)
+            try: got = PICS._rounds("clip", film_, by, shoot, lambda m, k: PICS.clip_words(fs, k), see, ep, tally, must=False)
+            except Exception:
+                if had := {k: x[0] for k, x in PICS._count(ep)["clip"].items() if k in film_}: _rescued(p, ep, wd, "clip", had)
+                raise
             for k in got: os.replace(got[k][0], at(f"c{k:03d}.mp4"))
             _store(p, "clips", wd, [f"c{k:03d}.mp4" for k in clips if os.path.exists(at(f"c{k:03d}.mp4"))]); bad = [k for k in film_ if k not in got]
             if dry := _dry(ep, "clip", film_, got): _no_money(p, ep, len(dry) * by[-1]._price(by[-1].CLIPS[0]), f"what this film may cost leaves nothing for the clip of shot {', '.join(map(str, dry))}")
