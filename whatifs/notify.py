@@ -49,7 +49,7 @@ KINDS = {
     **_kinds(CARD, "needs", "build_wait"),      # item 630 (TOOLS I2, AMENDMENT 1): a build the month's build money does not hold waits for the 1st - Build on the 1st (silence) / Drop it
     **_kinds(CARD, "needs", "repair_waiting", "api_audit_wait"),      # 23 Dec 2026 (the reader of pull request 63): a repair that waits for his Merge or did not come off, and Google's audit answer he writes in his Sheet - his, so a card and a mail
     **_kinds(CARD, "needs", "wa_currency"),      # 22 Dec 2026: his WhatsApp account at Meta is not in rupees (wa.currency_watch): told once, no clock, it leaves by itself once the account is in rupees
-    **_kinds(CARD, "needs", "hit_lead"),      # JOB 65 part 5: a hit's one card (its Related video in Studio)
+    **_kinds(CARD, "needs", "hit_lead", "studio_week"),      # JOB 65 parts 5 and 6: a hit's one card (its Related video in Studio), and the weekly look into Studio for a warning, a claim or a message
     **_kinds(CARD, "needs", "post_film"),        # row B22 (24 Dec 2026): a finished film a person posts with the YouTube app (cell POST_BY_HAND_ON): it closes once YouTube shows the film
     **_kinds(CARD, "needs", "old_private"),      # REST W4: a video passed over for its age - Publish it / Leave it private; silence does nothing (OLD_KIND)
     **_kinds(CARD, "plan", "scout_deprecated", "model_switch", "model_plan", "model_new", "model_upgrade", "platform_change", "advisor", "feature_b", "watch_blind", "text_model_new",
@@ -96,7 +96,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "contract_hold": "Video held: a check", "floor_hold": "Video held: first view", "look_hold": "Video held: its look", "special_review": "Waits for your review", "hd_blocked": "Video kept private", "door_private": "Video still on its clock", "judge_void": "Nothing made until the judge is ready", "scene_wait": "Shorts wait for a scene",
     "org_lever": "A setting needs your OK", "api_audit": "YouTube audit form", "api_audit_wait": "Google's audit answer", "repair_waiting": "A repair needs you", "ypp_tier": "Apply for monetisation",
     "bakeoff": "Pick the better model", "breakout": "A video is taking off", "expiry": "Something expires soon", "build_ready": "A change is ready",
-    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a second film",
+    "ladder": "The next long video", "occasion": "An occasion special", "replan": "The week's plan", "linkpack": "Link Shorts to videos", "hit_lead": "A hit: link a second film", "studio_week": "Look into Studio",
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
@@ -196,7 +196,7 @@ ONLY_HE, HIS_MONEY, HIS_EYE, STOPPED, OWN = "only_he", "his_money", "his_eye", "
 REASONS = {
     **{k: ONLY_HE for k in ("kids_flag", "policy", "risk_lock", "risk_gone", "uploads_private", "input_unread", "expiry", "recharge", "drive_full", "film_changed", "sheet_full", "backup_bad", "google_credit", "google_proof", "google_testing", "google_signin_dead", "token_undated",
                             "hd_blocked", "door_private", "api_audit", "ypp_tier", "duty", "topup", "advice", "credit_expiry", "credit_line", "balance_empty", "balance_low", "month_card", "posting_rest",
-                            "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "channel_text", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
+                            "repair_waiting", "api_audit_wait", "wa_currency", "post_film", "hit_lead", "studio_week", "channel_text", "go_back", "monthly_fault", "google_cap")},      # the last three: kinds of the branches joined after this one
     **{k: HIS_MONEY for k in ("money_stop", "budget", "budget_all", "voice_budget", "push", "push_end", "judge_small", "money_cell", "half_year", "org_lever", "budget_pct")},
     **{k: HIS_EYE for k in ("contract_hold", "floor_hold", "look_hold", "special_review", "creative_review", "floor_eye", "special_ready",
                            "fact_wrong", "scene_wait")},      # scene_wait: no Short before he felt a scene (item 1081) - an INFORM line told once, never counted as "Needs you", never said again

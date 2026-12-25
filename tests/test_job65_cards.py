@@ -29,3 +29,37 @@ def test_a_hit_gets_one_card_once_with_three_plain_steps_and_it_closes_itself(se
     d, = _open("hit_lead"); assert "'Another hit'" in d["text"]
     with _at(T0 + 8 * DAY + H): NT.answer(d["id"], "LINKED"); UNW.hit_cards()
     assert not _open("hit_lead") and len(_rows("hit_lead")) == 2, "his Done closes it; never a second card"
+
+
+# ------------------------------------------------------------------ part 6
+def test_one_studio_card_a_week_same_weekday_one_line_never_two_never_paused(setting, monkeypatch):
+    from whatifs import silence as SIL
+    setting("TWO_SCREENS_ON", "TRUE"); setting("PAUSED", "FALSE")
+    monkeypatch.setattr(SIL, "last_public", lambda now=None: None)
+    with _at(T0): UNW.studio_week()
+    assert not _rows("studio_week"), "no film is public: nothing to look for"
+    monkeypatch.setattr(SIL, "last_public", lambda now=None: T0 - DAY)
+    for h in (0, 1, 30):
+        with _at(T0 + h * H): UNW.studio_week()
+    c, = _rows("studio_week"); t = c["text"]
+    assert "\n" not in t and "https://studio.youtube.com" in t and "warning" in t and "claim" in t and "message" in t and len(t) <= 220, t      # one line
+    assert NT.asks_him(c) and "studio_week" in NT.KINDS and "studio_week" in PL.TABLE
+    for d in range(1, 7):
+        with _at(T0 + d * DAY): UNW.studio_week()
+    assert len(_rows("studio_week")) == 1, "one a week"
+    with _at(T0 + 7 * DAY + 2 * H): UNW.studio_week()                                # not answered: the next one comes on the same weekday ...
+    assert len(_rows("studio_week")) == 2 and len(_open("studio_week")) == 1, "... and the old one closed itself: never two at once"
+    new, = _open("studio_week"); assert core.parse_iso(new["created"]).weekday() == T0.weekday()
+    with _at(T0 + 8 * DAY): NT.answer(new["id"], "DONE")
+    assert not _open("studio_week")
+    with _at(T0 + 10 * DAY): UNW.studio_week()
+    assert len(_rows("studio_week")) == 2, "Done closed it; the next waits for its weekday"
+    setting("PAUSED", "TRUE")
+    with _at(T0 + 14 * DAY + H): UNW.studio_week()
+    assert len(_rows("studio_week")) == 2, "never while the pipeline is paused"
+    setting("PAUSED", "FALSE")
+    with _at(T0 + 15 * DAY): UNW.studio_week()
+    assert len(_rows("studio_week")) == 2, "a missed weekday is not made up on another day"
+    with _at(T0 + 21 * DAY + H): UNW.studio_week()
+    assert len(_rows("studio_week")) == 3 and len(_open("studio_week")) == 1
+    assert "studio_week)" in inspect.getsource(UNW.credit_end)                     # the tick asks it (in a pause too, where it sends nothing)
