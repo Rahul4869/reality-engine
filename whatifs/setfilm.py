@@ -160,7 +160,7 @@ class Wide(PICS.Machine):
 class WideStandIn(PICS.StandIn):
     PICTURE = "pic_google_wide"
 
-NAMED = re.compile(r"\b(?:lights?|lit|lamps?(?! posts?\b)|\w*light|sun(?:ny|rise|set|shine)?|moon|candles?|dawn|dusk|twilight|morning|noon|afternoon|evening|nights?|daytime|sky|skies)\b", re.I)      # words that say what light a picture has: a light, a time of day, a sky
+NAMED = re.compile(r"\b(?:lights?\b(?!-|\s+(?:skin|skinned|hair|haired|wood|wooden|blue|brown|gr[ea]y|green|red|pink|yellow|orange|purple|violet|white|beige|blonde?)\b(?!\s+and\b))|(?:day|moon|sun|star|candle|lamp|torch|fire|street|spot|head|flash|twi)lights?|lit|lamps?(?! posts?\b)|sun(?:ny|rise|set|shine)?|moon|candles?|dawn|dusk|twilight|morning|noon|afternoon|evening|nights?|daytime|sky|skies)\b", re.I)      # words that say what light a picture has: a light, a time of day, a sky; "a flight of stairs", "light brown hair" say none, "the light grey and weak" does
 def words(st, k, short=False):
     """The words of picture k of a long film: a Short's, wide, with its far background clear in every mood (its shots go near into it) - and where the shot's own words or its place name a light, the light of the music's mood is
     not said on top of it (25 Dec 2026: a grey photograph was ordered in a violet evening)."""
@@ -396,7 +396,7 @@ def make(p, ep, wd):
                     raise
                 for k in new:
                     with Image.open(new[k][0]) as im: im.convert("RGB").save(at(f"p{k:03d}.png"))
-            dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[BATCH:]
+            dry = _dry(ep, "picture", some, got); gone = [k for k in some if k not in got and k not in dry]; bad = gone if only else []; gone = [] if only else gone; lost |= set(gone); _lost(xs, lost); _store(p, f"pictures{some[0]:03d}" + (f"-{now_utc():%d%H%M%S%f}" if only or anew else ""), wd, [f"p{k:03d}.png" for k in got], {"lost": gone, **({"anew": cell} if anew and not dry else {})}); todo = todo[len(some):]
             if dry: _no_money(p, ep, len(dry) * by[-1]._price(by[-1].PICTURE), f"what this film may cost leaves nothing for the picture of shot {', '.join(map(str, dry))}")
         if only: raise Waits(LOOKS + (f"; no faultless one was made for shot {', shot '.join(map(str, bad))}: the next start asks again" if bad else ""))
         for k in sorted(lost): _other_side(fs, k, lost); _fell(ep, "shots that show another shot's picture", k)
