@@ -164,7 +164,7 @@ def cover_file(st, got, ep, wd):
 
 def film(st, v, pl, got, ep, wd, under=0.0):
     """The finished file from its clips, its voices and its own sound, by code: {path, seconds, clips, pictures, loop_diff, cover, sound, score, stems, master}. under = so many dB further below the voices than ever lies the rest (_mended)."""
-    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycam as CAM, storycut as CUT, storyplace as WORDS
+    from whatifs import shorts2 as SH, shortab as AB, specials as SP, storycam as CAM, storycut as CUT, storylife as LIFE, storyplace as WORDS
     W, H = SP._vsize(); total, units = pl["seconds"], v["timeline"]["units"]; p = lambda n: os.path.join(wd, n)
     t = SS.track(CUT.sounds(st, pl), v["clock"], total, ep, p("bed.wav"), music=lambda mood, n: SS.piece(mood, n, ep, st.get("id") or ""), voice=v["wav"]); snd = AB.mix(t["path"], v["wav"], p("mix.wav"), under_db=SS.UNDER_DB + under); g, soft, twin = None, [], ""
     try: g, soft, twin = SS.softer(snd, units)
@@ -174,7 +174,7 @@ def film(st, v, pl, got, ep, wd, under=0.0):
     except Exception as e: soft = []; log(f"Short {ep}: its softer mix was not laid in ({scrub(e)[:120]}): its sound stays as it was mixed first", "WARN", ep)
     SS.tracks(t, snd, wd, g if soft else None)
     for s, c in zip(pl["shots"], got["clips"]): s["slow"] = round(max(1.0, (s["end"] - s["start"]) / max(0.1, _long(c))), 4); s["clip"] = os.path.basename(c)
-    shown = CAM.over(st, pl, got["clips"], t["score"].get("hits") or [], wd, ep)      # the archive keeps the bare ones
+    hits = t["score"].get("hits") or []; shown = LIFE.mended(st, pl, got["clips"], CAM.over(st, pl, got["clips"], hits, wd, ep), hits, units, wd, ep)      # the archive keeps the bare ones; a film that stands still too long is mended first, then judged (seen)
     WORDS.place(pl, shown, *AB.story_words(units, pl, W, H)); ass, fd = AB.ass(v["timeline"], p("captions.ass"), pl, W, H), AB.fonts_dir()
     if os.name == "nt": ass, fd = ("'" + x.replace("\\", "/").replace(":", "\\:") + "'" for x in (ass, fd))      # a drive colon breaks ffmpeg's filter arguments (shorts2.make)
     out = SH._assemble(pl["shots"], shown, snd, ass, fd, p(f"{ep}.mp4"), total, swell=swell(t["score"]["pulses"], W, H))

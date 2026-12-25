@@ -154,6 +154,12 @@ def jolt(t, at):
         if 0 <= d < 0.35: g = math.exp(-d / 0.085); y += 0.017 * g * math.cos(2 * math.pi * 11 * d); x += 0.007 * g * math.sin(2 * math.pi * 9 * d)
     return x, y
 
+def seen(keys, jolts, t):
+    """The view of this camera at second t of the shot, as storylayer reads it: its way, and the throw of its blows, which brings it a little nearer too."""
+    from whatifs import storylayer as LAY
+    v = LAY._now(keys, t); x, y = jolt(t, jolts); z = max(v["zoom"], 1 + 0.045 * max((math.exp((a - t) / 0.17) for a in jolts if t >= a), default=0.0))
+    return {"view": [{"t": 0.0, "at": [min(max(c, 0.5 / z), 1 - 0.5 / z) + d for c, d in zip(v["at"], (x, y))], "zoom": z}], "pieces": []}
+
 def _write(clip, keys, jolts, slow, out):
     """The clip once more under this camera, as long and with as many pictures as it was; a blow throws it a little nearer too, which is the room it shakes in, and it goes back to its own size at once; slow = how much slower the film plays it, the keys are the shot's own seconds."""
     import cv2
@@ -161,8 +167,7 @@ def _write(clip, keys, jolts, slow, out):
     cap = cv2.VideoCapture(clip); fps = cap.get(cv2.CAP_PROP_FPS) or 30.0; p = LAY.pipe(out, fps); i = 0
     try:
         while (r := cap.read())[0]:
-            t = i / fps * slow; v = LAY._now(keys, t); x, y = jolt(t, jolts); z = max(v["zoom"], 1 + 0.045 * max((math.exp((a - t) / 0.17) for a in jolts if t >= a), default=0.0)); i += 1; at = [min(max(c, 0.5 / z), 1 - 0.5 / z) + d for c, d in zip(v["at"], (x, y))]
-            p.stdin.write(LAY.frame({"view": [{"t": 0.0, "at": at, "zoom": z}], "pieces": []}, r[1], 0.0).tobytes())
+            p.stdin.write(LAY.frame(seen(keys, jolts, i / fps * slow), r[1], 0.0).tobytes()); i += 1
     finally: cap.release(); p.stdin.close(); bad = p.wait()
     if bad or not i: raise RuntimeError("the shot could not be written")
     return out
