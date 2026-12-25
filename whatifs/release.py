@@ -1361,6 +1361,44 @@ def approved(sid, kept_ok=False):
         return f"{sid} is approved and waits for the film judge; it is posted by itself when the judge passes it" if word == "void" else f"{sid} is not posted: {out['held']}"
     return f"posted {sid}" if out.get("yt_id") else f"{sid} is approved and waits: {out.get('waiting') or 'the upload did not go through yet'}"
 
+ORDER_H = 6                 # Job 67 part 1: so many hours at most an older film of the same kind that a fault of its own holds keeps a newer one back; then the next one may pass
+HOLDS = "holds_since"       # key in `sent` of the older film's YouTube record: since when it keeps a newer one back
+
+def _made_at(row):
+    t = parse_iso((row or {}).get("made")); return t.timestamp() if t else float("inf")
+
+def _kind(row):
+    from whatifs import shorts2 as SH, storyshort as ST
+    return (SH.tells(row), ST.told(row))
+
+def _holds(sid, now):
+    """Job 67 part 1, after its pass: may this film still keep the newer ones of its kind back? (since when, or None) when it is not on YouTube and its record there is open, and it has kept one back for less than ORDER_H
+    hours; None = it holds nobody (out, closed, or held for long)."""
+    y = next((r for r in records(sid) if r.get("platform") == "youtube"), {})
+    if _out(y) or y.get("state") in FINAL: return None
+    t = parse_iso(_js(y.get("sent"), {}).get(HOLDS))
+    return (t,) if not t or (now - t).total_seconds() < ORDER_H * 3600 else None
+
+def _free(sid, row, now):
+    """Job 67 part 1: would a film of which nothing is out yet pass what every film of its kind meets alike (a pause, a rest, the channel, the hours between two films, the first films of a channel)? Reads only."""
+    from whatifs import publish as PUB, shown as SHOWN, storycold as COLD, storyshort as ST
+    from whatifs.manage import paused
+    if paused() or COLD.resting(now) or (ST.told(row) and PUB.story_waits()) or _near(sid, now) or _same_day(sid, now): return False
+    return SHOWN.may_follow(now)[0]
+
+def _behind(sid, row, recs, held, now):
+    """Job 67 part 1: does the older film of its kind, held this tick by a fault of its own, keep this one back? Only a film of which nothing is out and that would go now; the older one's clock starts the first time
+    it keeps one back, and after ORDER_H hours it keeps nobody back."""
+    k = _kind(row); first, since = held[k]
+    if any(map(_out, recs.values())) or any(r.get("state") == SENDING for r in recs.values()) or not _free(sid, row, now): return False
+    if since is None:
+        y = next((r for r in records(first) if r.get("platform") == "youtube"), {})
+        since = now; _save(first, "youtube", now, sent={**_js(y.get("sent"), {}), HOLDS: iso(now)}); held[k] = (first, since)
+    if (now - since).total_seconds() >= ORDER_H * 3600: held.pop(k); return False      # held for long: it keeps nobody back, and this one may keep the next ones back
+    why = "an older film goes first"; log(f"Short {sid} waits: {first} was made before it and is held this tick; it goes first, for {ORDER_H} hours at most", "INFO", sid)
+    if str(row.get("status") or "") != f"UPLOAD_WAITING ({why})": store().update("Specials", "id", sid, {"status": f"UPLOAD_WAITING ({why})"})
+    return True
+
 def settle(now=None):
     """Every tick: finish what waits. A Short that was HANDED TO PUBLISHING (it has a record - a Short that still waits for the owner's Approve has
     none) and is not out yet goes out as soon as uploads are open; a platform that failed is tried again; a row that waited for YouTube's
@@ -1379,7 +1417,8 @@ def settle(now=None):
     try: _missing_past(made, now)                                                   # v12 B7c (issue 115): past the window a Short's own memo closes itself
     except Exception as e: log(f"release settle: memos past the window not closed: {scrub(e)[:140]}", "WARN")
     from whatifs import publicdoor as DOOR, shorts2 as SH
-    for sid, recs in sorted(by.items(), key=lambda x: not SH.tells(made.get(x[0]) or {})):      # a hit's next film first: the hours between two films then hold the older one
+    held = {}                                                                        # Job 67 part 1: {kind: (the oldest film of it that was held this tick, since when it holds the others)}
+    for sid, recs in sorted(by.items(), key=lambda x: (not SH.tells(made.get(x[0]) or {}), _made_at(made.get(x[0])))):      # a hit's next film first: the hours between two films then hold the older one; then the one made first
         row = made.get(sid)
         if not row or all(str(r.get("checked") or "").strip() for r in recs.values()): continue      # judged: finished
         t0 = parse_iso(row.get("made"))
@@ -1387,7 +1426,11 @@ def settle(now=None):
         try:
             if _busy(recs.values(), now): continue                                       # another run is sending it now: left alone for SENDING_H
             if any(r.get("state") in (QUEUED, RETRY, SENDING) for r in recs.values()):      # an old SENDING: its run died - looked for on the channel, then sent (_look_for)
-                if LA.uploads_open(): short(sid, now=now); done.append(sid)
+                if LA.uploads_open():
+                    k = _kind(row)
+                    if k in held and _behind(sid, row, recs, held, now): continue
+                    short(sid, now=now); done.append(sid)
+                    if k not in held and (t := _holds(sid, now)): held[k] = (sid, t[0])
             elif any(r.get("state") == OPEN for r in recs.values()):
                 y = recs.get("youtube") or {}; late = (now - t0).total_seconds() > S("RELEASE_SETTLE_H", float) * 3600
                 waits_yt = (y.get("receipts") or {}).get("thumbnail", [""])[0] == WAITING
