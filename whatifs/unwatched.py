@@ -127,13 +127,13 @@ def bought_usd():
     return 0.0 if b is None else b - (lane["left_inr"] / (S("USD_INR", float) or 117.0) if lane else 0.0)
 
 def shelf_rises(now=None):
-    """In a free line's last days the shelf of stories written ahead (STORY_AHEAD_N) takes STORY_AHEAD_LAST_N by itself, so what would lapse is written; after the end it gets its own number back. 0 = he wants none: it stays."""
+    """In a free line's last days the shelf of long papers written ahead (COMIC_STOCK_CREDIT) takes COMIC_STOCK_LAST by itself, so what would lapse is written; after the end it gets its own number back. 0 = he wants none: it stays."""
     from whatifs.org import finance as FIN
-    today = (now or now_utc()).date(); last = any(0 <= (_end(l) - today).days <= LAST_DAYS and l["open"] for l in FIN.line_state(now)); n, most, was = S("STORY_AHEAD_N", int), S("STORY_AHEAD_LAST_N", int), str(S("STORY_AHEAD_WAS") or "")
-    if last and not was and 0 < n < most: set_setting("STORY_AHEAD_WAS", str(n)); set_setting("STORY_AHEAD_N", str(most)); log(f"the free Claude credit ends in days: {most} stories may be written ahead, not {n}")
+    today = (now or now_utc()).date(); last = any(0 <= (_end(l) - today).days <= LAST_DAYS and l["open"] for l in FIN.line_state(now)); n, most, was = S("COMIC_STOCK_CREDIT", int), S("COMIC_STOCK_LAST", int), str(S("COMIC_STOCK_WAS") or "")
+    if last and not was and 0 < n < most: set_setting("COMIC_STOCK_WAS", str(n)); set_setting("COMIC_STOCK_CREDIT", str(most)); log(f"the free Claude credit ends in days: {most} long papers may be written ahead, not {n}")
     elif was and not last:
-        if n == most: set_setting("STORY_AHEAD_N", was)
-        set_setting("STORY_AHEAD_WAS", "")
+        if n == most: set_setting("COMIC_STOCK_CREDIT", was)
+        set_setting("COMIC_STOCK_WAS", "")
 
 def month_films():
     """How many films a whole month's money pays, one a day at most and never above the month's top (governor.shorts_plan): what the month has for production, less its reserve and the long films of sets, by the price of one story. (25 Dec 2026: the cell SHORTS_PER_MONTH said 12 where the money carried

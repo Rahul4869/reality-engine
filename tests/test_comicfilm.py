@@ -37,7 +37,7 @@ def road(monkeypatch, setting, tmp_path):
     R = Road(); monkeypatch.setattr(CF, "WORK", str(tmp_path / "work")); setting("COMIC_ON", "TRUE"); monkeypatch.setattr(CF, "SECONDS", (20.0, 60.0)); monkeypatch.setattr(CF, "VOICE_S", 10.0); monkeypatch.setattr(SH, "time_left_min", lambda: None)
     core.store().append("Stories", [{"ts": core.iso(NOW - dt.timedelta(days=2)), "kind": "comicidea", "id": "idea-kettle", "json": json.dumps({"title": "The Kettle That Flew", "wish": "a kettle that flies", "engine": "grows", "palette": "warm", "opening": "thing", "ending": "return", "state": "waiting"})},
                                     {"ts": core.iso(NOW - dt.timedelta(days=1)), "kind": "comicidea", "id": "idea-spoon", "json": json.dumps({"title": "The Spoon", "wish": "a spoon that sings", "engine": "rule", "palette": "sea", "opening": "sound", "ending": "gift", "state": "waiting"})}])
-    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title=""):
+    def write(idea, ep, ask=None, spent=None, keep=0, stop=0, work=None, next_title="", tries=(1, 1), points=()):
         R.calls.append(("script", idea["title"], idea.get("next"), keep, stop))
         p = os.path.join(work, "spine.json")
         if not os.path.exists(p):

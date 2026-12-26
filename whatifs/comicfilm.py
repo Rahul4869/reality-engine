@@ -579,22 +579,54 @@ def line_units(lines, clock):
     return out
 
 # ------------------------------------------------------------------ the writing, also ahead of its film
-def _write(p, wd, have, ep=None, ask=None):
-    """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id)."""
+def _write(p, wd, have, ep=None, ask=None, points=()):
+    """Step 1: the script, each step of it kept as it comes. ep = the id its calls are booked on (the film's own; a paper ahead on the free credit: a credit id, and then it gets its further tries: comicwrite.CREDIT_TRIES).
+    points = the new points of the law a finished paper is mended by, once."""
     from whatifs import comicwrite as CW
-    ep = ep or p["id"]; at = lambda n: os.path.join(wd, n)
+    tries = CW.CREDIT_TRIES if ep and not points else (1, 1); ep = ep or p["id"]; at = lambda n: os.path.join(wd, n); p.setdefault("law", CW.law_marks())
     f = p.get("flags") or {}; log(f"comic film {p['id']}: its plan before the script, at usual prices: " + ", ".join(f"{k} Rs {v:.0f}" for k, v in plan_inr(None, f.get("no8"), pictures_most(p)).items()), "INFO", p["id"]); wk = at("write"); os.makedirs(wk, exist_ok=True); kept = {n for n in os.listdir(wk) if n.endswith(".json")} if "write" in have else set()
     def keep_book():
         done = {n for n in os.listdir(wk) if n.endswith(".json")}      # comicwrite's Book writes each step's result once
         if done - kept: SF._store(p, "write", wd, [os.path.join("write", n) for n in sorted(done)]); kept.update(done)
     def spent(ep): keep_book(); _sent(p, f"write:{_book_n(wk)}"); return _had(ep)      # before each of its paid calls: what it wrote so far is kept, then the call goes out
     try:
-        with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, ""), work=wk)
-    except CW.NotReady as x: keep_book(); _back_in(p); _shelve(p, x.faults); raise NotReady(f"its script: {x}")
+        with _no8((p.get("flags") or {}).get("no8")): w = CW.run(dict(p["plan"], next=p.get("next") or ""), ep, ask=ask, spent=spent, keep=rest_inr(p, "script"), stop=stop(p, "") + CW.more_inr(tries), work=wk, tries=tries, points=points)
+    except CW.NotReady as x:
+        keep_book(); _back_in(p)
+        if not points: _shelve(p, x.faults)
+        raise NotReady(f"its script: {x}")
     except CW.Held as x: keep_book(); _back_in(p); raise Held(f"its script: {x}")
     keep_book()
     with open(at("script.json"), "w", encoding="utf-8", newline="\n") as h: json.dump(dict(w, plan=p["plan"]), h)
     SF._store(p, "script", wd, ["script.json"]); _back_in(p)
+
+def relaw_inr():
+    """What the mend of a finished paper by the law's new points costs at usual prices: the mend, and its rooms and shots again."""
+    from whatifs import comicwrite as CW, stagewrite as STW
+    return CW.repair_inr() + CW.STEP_INR["shots"] + CW.STEP_INR["reshoot"] + STW.ROOMS_INR
+
+def _relaw(p, wd, have, now, ep=None, ask=None):
+    """L203 (d): what the first films taught reaches the papers that wait: one mend pass against the points the law got since the paper was written, before its voices are bought. It does not hold = the paper stays as it was."""
+    from whatifs import comicwrite as CW
+    points = CW.new_points(p.get("law"))
+    if not points: return
+    p["law"] = CW.law_marks(); _keep(p, now)      # said first: a job killed in it does not try again
+    try: _write(p, wd, have, ep, ask, points); log(f"comic film {p['id']}: its paper met {len(points)} new points of the law", "INFO", p["id"])
+    except Held as x: _back_in(p); log(f"comic film {p['id']}: the mend by the law's new points did not hold, the paper stays as it was: {scrub(x)[:200]}", "WARN", p["id"])
+
+def _picked_up():
+    """The paper whose job ended in the writing and that kept what it had: the next job goes on with it (at most PICK_UPS times), so nothing is paid twice; the others are closed and their idea waits again."""
+    out = None
+    for r, d in papers():
+        if str(r.get("short_id") or "").strip() or d.get("step") != "writing": continue
+        if out is None and "write" in SF._rows(d) and int(d.get("picked") or 0) < PICK_UPS: out = d
+        else: _dropped(d, "broken: a job ended in its writing", None)
+    return out
+
+PICK_UPS = 2
+def _old_law():
+    from whatifs import comicwrite as CW
+    return next((d for d in _ready() if CW.new_points(d.get("law"))), None)
 
 def stock_most(now):
     """So many papers may wait: COMIC_STOCK_CREDIT while a free credit is open (it lapses on its last day), else COMIC_STOCK."""
@@ -609,14 +641,18 @@ def _no_paper(now):
 
 def ahead_due(now=None):
     """Would write_ahead pay for a paper now (the hourly job's question, preprod --check)? Pays nothing, writes nothing, never raises."""
-    from whatifs import governor as G, manage as MG
+    from whatifs import comicwrite as CW, governor as G, manage as MG
     from whatifs.org import finance as FIN
     now = now or now_utc()
     try:
-        if _no_paper(now): return False
-        if FIN.wide_run("story", writing_inr(), lambda: 0, now)[0] == "ran": return True
+        half = any(d.get("step") == "writing" and not str(r.get("short_id") or "").strip() for r, d in papers())
+        if not half and _no_paper(now): return bool(S("COMIC_PAPERS_ON", bool) and not S("CHANNEL_SHUT_AT") and _old_law() and FIN.wide_run("story", relaw_inr(), lambda: 0, now)[0] == "ran")
+        if FIN.wide_run("story", writing_inr() + CW.more_inr(), lambda: 0, now)[0] == "ran": return True
         return bool(S("COMIC_ON", bool) and not MG.paused() and G.extras_allowed(writing_inr(), kind="film")[0])
     except Exception as x: log(f"comic films: whether a paper is due could not be read: {scrub(x)[:160]}", "WARN"); return False
+
+def _wd(p):
+    wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True); return wd
 
 def write_ahead(now=None):
     """ONE paper is written ahead and kept (step "ready") while fewer than stock_most() finished papers wait and an idea waits (cell COMIC_PAPERS_ON, also while COMIC_ON is FALSE): on the free Claude credit
@@ -625,21 +661,26 @@ def write_ahead(now=None):
     from whatifs.org import finance as FIN
     now = now or now_utc(); none = lambda why: {"written": 0, "why": why}
     try:
-        for r, d in papers():      # a job ended in the writing: its idea waits again
-            if not str(r.get("short_id") or "").strip() and d.get("step") == "writing": _dropped(d, "broken: a job ended in its writing", now)
-        if why := _no_paper(now): return none(why)
-        w = ideas()
-        p = _paper(w, now); p["step"] = "writing"; wd = os.path.join(WORK, p["id"]); os.makedirs(wd, exist_ok=True)
+        if not S("COMIC_PAPERS_ON", bool) or S("CHANNEL_SHUT_AT"): return none(_no_paper(now))
+        credit = lambda role, prompt, **kw: CW._door("story_reader" if role == "gem_pro" else role, prompt, **kw)      # the credit pays Claude alone
+        half = _picked_up(); why = "" if half else _no_paper(now)
+        if why:
+            old = _old_law()
+            if old: FIN.wide_run("story", relaw_inr(), lambda: _relaw(old, _wd(old), SF._back(old, _wd(old)), now, FIN.wide_id("story", now, f"{old['id']}-law"), credit), now)
+            return none(why)
+        w = ideas(); p = half or _paper(w, now); p["step"] = "writing"; wd = _wd(p)
         def job(ep=None, ask=None):
-            _keep(p, now); _take(w[0], now)
-            try: _write(p, wd, {}, ep, ask)
+            if half: p["picked"] = int(p.get("picked") or 0) + 1
+            if ep: ep = p.setdefault("ep", ep)      # picked up on another day: the same id, so its own stop still counts what it cost
+            _keep(p, now)
+            if not half: _take(w[0], now)
+            try: _write(p, wd, SF._back(p, wd) if half else {}, ep, ask)
             except Held as x: return str(x)      # a fault of this paper, not of the lane
             return ""
-        credit = lambda role, prompt, **kw: CW._door("story_reader" if role == "gem_pro" else role, prompt, **kw)      # the credit pays Claude alone
-        status, why = FIN.wide_run("story", writing_inr(), lambda: job(FIN.wide_id("story", now, p["id"]), credit), now)
+        status, why = FIN.wide_run("story", writing_inr() + CW.more_inr(), lambda: job(FIN.wide_id("story", now, p["id"]), credit), now)
         if status != "ran" and status != "failed" and S("COMIC_ON", bool) and not MG.paused() and G.extras_allowed(writing_inr(), kind="film", ref=p["id"])[0]: status, why = "ran", job()
         if status != "ran":
-            if any(r.get("id") == p["id"] for r, _d in papers()): _dropped(p, f"broken: {scrub(why)[:120]}", now)
+            if any(r.get("id") == p["id"] for r, _d in papers()) and "write" not in SF._rows(p): _dropped(p, f"broken: {scrub(why)[:120]}", now)
             return none(f"{status}: {why}")
         if why: _close(p, f"refused: {scrub(why)[:160]}", now); log(f"comic film {p['id']}: its paper is refused: {scrub(why)[:200]}", "WARN", p["id"]); return none(why)
         p["step"] = "ready"; p.pop("out", None); _keep(p, now); log(f"comic film {p['id']}: its paper is written ahead", "INFO", p["id"]); return {"written": 1, "id": p["id"]}
@@ -674,6 +715,10 @@ def make(p, wd, now, have=None):
     if "script" not in have:                                              # 1. the script
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "")
         _write(p, wd, have)
+    elif "voice" not in have and CW.new_points(p.get("law")):             # a paper that waited meets what the law learned meanwhile
+        SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
+        if not ok: raise Waits(f"money: {why}")
+        _relaw(p, wd, have, now)
     script = load("script.json")
     if "voice" not in have:                                               # 2. the voices, 3. the clock
         p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ())

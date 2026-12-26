@@ -103,7 +103,8 @@ def huge_first_third(ls):
     for i in (0, 9, 10, 19, 20, 29, 30, 39, 40, 49): ls[i]["loss"]["size"] = 8
 def early_biggest(ls): ls[20]["loss"]["size"] = 10
 def falling_climb(ls): ls[130]["loss"]["size"] = 8
-def no_paid_from(ls): ls[136]["loss"].pop("paid_from")
+def no_decides(ls): ls[20].pop("decides")
+def late_decides(ls): ls[20].pop("decides"); ls[90]["decides"] = True
 def long_tail(ls): ls[149]["say"] += " and they wait here for the morning"
 
 T_CASES = [
@@ -113,7 +114,8 @@ T_CASES = [
     ("mean loss size", huge_first_third),
     ("biggest size 10", early_biggest),
     ("size of the last danger falls", falling_climb),
-    ("paid_from", no_paid_from),
+    ("decides", no_decides),
+    ("decides", late_decides),
     ("after the last out", long_tail),
 ]
 
@@ -178,7 +180,7 @@ def test_the_long_writers_instructions_hold_each_law():
                      6: (f"{FL.MOMENTS['long'][0]} to {FL.MOMENTS['long'][1]} big moments", f"{FL.OUT_S[0]:g} to {FL.OUT_S[1]:g} s", '"moment"', "out_from", "out_to", "hit_sound", "face_from", "face_to", "build"),
                      7: ("one hidden thing", '"find"', "two thirds"), 8: ("subscribe, comment or share", "after the story's end"),
                      9: (f"more than {FL.POWERS_MOST}", f"within {FL.POWERS_S:g} s", f"at most {FL.POWERS_WORDS} spoken words", '"power"'),
-                     10: ("TENSION", '"loss"', '"paid_from"', "60 s", "90 s", "85 to 96", "75 to 150", "at least 4 loss marks")}.items():
+                     10: ("TENSION", '"loss"', '"decides"', "60 s", "90 s", "85 to 96", "75 to 150", "at least 4 loss marks")}.items():
         for w in words: assert w in t[f"L{n}"], (n, w)
     assert len(t["L10"]) <= 900 and "THE FILM'S TEN LAWS" in law
     arc = law.split("THE ARC AND THE ENDS", 1)[1]; assert "32. TENSION." in arc

@@ -44,7 +44,7 @@ def with_losses(lines):
             (102, "the bakery", 5, "up"), (112, "the bakery", 7, "up"), (123, "the bakery", 9, "up"), (130, "the bakery", 10, "up"),
             (136, "the bakery", 10, "out"))
     for i, what, size, way in plan: lines[i]["loss"] = {"what": what, "size": size, "way": way}
-    lines[136]["loss"]["paid_from"] = 20
+    lines[20]["decides"] = True
     return lines
 
 
@@ -800,3 +800,11 @@ def test_job82_the_price_of_a_600_s_film_with_the_longer_orders_stays_under_the_
     plan = CF.plan_inr(600); total = sum(steps_inr.values()) + plan["voices"] + plan["pictures"] + plan["second look"] + plan["door's look"]
     print("Job 82 price of a 600 s film, rupees:", steps_inr, "writing", round(sum(steps_inr.values()), 2), {k: round(v, 2) for k, v in plan.items() if k not in ("writing", "all")}, "total", round(total, 2))
     assert total < CF.S("COMIC_FILM_MAX_INR", float) == 450.0 and plan["voices"] == pytest.approx(CF.voice_inr(600)) and CF.voice_inr(600) > CF.voice_inr(600, cheap=True), "the good voice, both looks"
+
+
+def test_what_decides_the_end_stays_on_its_line_when_a_repair_adds_a_line_before_it(tmp_path):
+    """Law 10: the mark stands on the early line itself. A line NUMBER would point at another line after each repair, and the writer, who writes act by act, never knows the film's numbers."""
+    ls = good(); new = dict(ls[5], say="the man waits"); w = lambda *a, **k: json.dumps({"lines": [{"i": 5, "to": [new, dict(new, say="the kettle waits")]}]})
+    out, _ch = CW.laws_step(ls, [], ["line 5: x"], CW.Purse("D1", lambda ep: 0.0), w, CW.Book("D1", str(tmp_path)))
+    assert len(out) == len(ls) + 1 and out[21].get("decides") and [i for i, l in enumerate(out) if l.get("decides")] == [21]
+    assert not [f for f in CW.FL.faults(CW.FL.named(out), "long") if "decides" in f]

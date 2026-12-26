@@ -25,7 +25,7 @@ LOSS_BIG, LOSS_OPEN_S = (9, 10), 12.0      # law 10
 LOSS_LAST_S, LOSS_LAST_N, LOSS_OUT_PC, LOSS_TAIL_S = (75.0, 150.0), 4, (0.85, 0.96), 60.0      # law 10
 MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
 BUILD_KEYS = ("from", "to", "sound", "cut")
-MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end", "loss")      # a line's fields beside those it had ("answer" was there)
+MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end", "loss", "decides")      # a line's fields beside those it had ("answer" was there)
 ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
 
@@ -256,7 +256,7 @@ def _tension(f):
             out.append(f'{f.at(i)}: its loss has size {v.get("size")!r}, not 1 to 10: give it a size from 1 to 10.'); continue
         if way not in ways:
             out.append(f'{f.at(i)}: its loss has way {v.get("way")!r}, not "up", "hold" or "out": give it one of those.'); continue
-        marks.append({"i": i, "t": f.T[i][0], "what": " ".join(what.split()).lower(), "size": size, "way": way, "paid_from": v.get("paid_from")})
+        marks.append({"i": i, "t": f.T[i][0], "what": " ".join(what.split()).lower(), "size": size, "way": way})
     if not seen_loss:
         return ['line 0: no line says what can be lost: give a line "loss": {"what": "whose thing", "size": 1..10, "way": "up" | "hold" | "out"}.']
     if not marks: return out
@@ -339,11 +339,8 @@ def _tension(f):
         share = climb_out["t"] / E if E else 0.0
         if not LOSS_OUT_PC[0] - 1e-6 <= share <= LOSS_OUT_PC[1] + 1e-6:
             out.append(f'{f.at(climb_out["i"])}: the last "out" at {climb_out["t"]:.1f} s is {share * 100:.0f}% of the film, not {LOSS_OUT_PC[0] * 100:g} to {LOSS_OUT_PC[1] * 100:g}%: move it into the last tenth.')
-        p = _num(climb_out.get("paid_from"))
-        ok_p = p is not None and p == int(p) and 0 <= int(p) < climb_out["i"] and int(p) < len(f.lines)
-        if ok_p and not f.T[int(p)][0] < E / 2 - 1e-9: ok_p = False
-        if not ok_p:
-            out.append(f'{f.at(climb_out["i"])}: the last "out" has no "paid_from" on a line before the first half has ended: give it the number of the early line that showed what decides it.')
+        if not any(l.get("decides") and f.T[i][0] < E / 2 - 1e-9 for i, l in enumerate(f.lines)):      # a mark, not a number: it moves with its line when a repair adds or drops one
+            out.append(f'{f.at(climb_out["i"])}: no line before half-time is marked "decides": mark the early line that shows what decides the last "out" with "decides": true, or let an early line show it.')
         if E - climb_out["t"] > LOSS_TAIL_S + 1e-6:
             out.append(f'{f.at(climb_out["i"])}: the film goes on {E - climb_out["t"]:.1f} s after the last out at {climb_out["t"]:.1f} s, over {LOSS_TAIL_S:g} s: end it within {LOSS_TAIL_S:g} s of the out.')
     return out

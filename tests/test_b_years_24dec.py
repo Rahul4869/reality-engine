@@ -314,7 +314,7 @@ END = dt.datetime(2027, 1, 10, 6, 0, tzinfo=dt.timezone.utc)
 def line(setting):
     """USD 200 of free Claude credit from 13 December to 10 January; spent(usd, day) = what Claude cost on a day."""
     from whatifs.org import finance as FIN
-    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("STRATEGY_ON", "TRUE"), ("STORY_ON", "TRUE"), ("USD_INR", "100"), ("SHORTS_PER_MONTH", "20"), ("STORY_AHEAD_N", "30"), ("STORY_AHEAD_LAST_N", "60"),
+    for k, v in (("TWO_SCREENS_ON", "TRUE"), ("STRATEGY_ON", "TRUE"), ("STORY_ON", "TRUE"), ("USD_INR", "100"), ("SHORTS_PER_MONTH", "20"), ("COMIC_STOCK_CREDIT", "30"), ("COMIC_STOCK_LAST", "60"),
                  ("CLAUDE_CREDIT_LINES", json.dumps([{"usd": 200, "from": "2026-12-13", "until": "2027-01-10"}]))): setting(k, v)
     def spent(usd, day):
         core.store().append("Cost_Log", [{"ts": f"{day}T06:00:00Z", "item": "claude", "provider": "anthropic", "units": 1, "inr": usd * 100, "basis": "measured", "cid": f"{day}-{usd}"}]); core._base["v"] = None; FIN.forget()
@@ -330,10 +330,10 @@ def _end(at):
 
 def test_the_shelf_takes_its_higher_number_in_the_last_days_and_gets_its_own_back(line, setting):
     seen = {}
-    for d in (-9, -3, -2, 0, 1): _end(END + d * DAY); seen[d] = core.S("STORY_AHEAD_N", int)
-    assert seen == {-9: 30, -3: 30, -2: 60, 0: 60, 1: 30} and core.S("STORY_AHEAD_WAS") == ""
-    setting("STORY_AHEAD_N", "0"); _end(END); assert core.S("STORY_AHEAD_N") == "0", "0 = he wants none"
-    setting("STORY_AHEAD_N", "30"); _end(END); setting("STORY_AHEAD_N", "45"); _end(END + DAY); assert core.S("STORY_AHEAD_N") == "45", "a number typed meanwhile stays"
+    for d in (-9, -3, -2, 0, 1): _end(END + d * DAY); seen[d] = core.S("COMIC_STOCK_CREDIT", int)
+    assert seen == {-9: 30, -3: 30, -2: 60, 0: 60, 1: 30} and core.S("COMIC_STOCK_WAS") == ""
+    setting("COMIC_STOCK_CREDIT", "0"); _end(END); assert core.S("COMIC_STOCK_CREDIT") == "0", "0 = he wants none"
+    setting("COMIC_STOCK_CREDIT", "30"); _end(END); setting("COMIC_STOCK_CREDIT", "45"); _end(END + DAY); assert core.S("COMIC_STOCK_CREDIT") == "45", "a number typed meanwhile stays"
 
 
 def test_the_end_of_the_free_credit_is_one_thing_on_his_screens_never_two(line, monkeypatch):

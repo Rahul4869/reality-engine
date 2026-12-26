@@ -183,9 +183,9 @@ def test_h_the_hourly_jobs_question_says_yes_for_a_paper_in_a_pause_too(road, se
     setting("COMIC_PAPERS_ON", "TRUE"); _lane(monkeypatch, "no room"); assert not CF.ahead_due(NOW)      # paused: never from the month's money
     setting("COMIC_STOCK", "0"); _lane(monkeypatch); assert not CF.ahead_due(NOW)
 
-def test_h_while_the_credit_that_ends_is_open_sixteen_papers_wait_then_six(setting, monkeypatch):
+def test_h_while_the_credit_that_ends_is_open_twentyfour_papers_wait_then_six(setting, monkeypatch):
     from whatifs.org import finance as FIN
-    monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": lane == "story"); assert CF.stock_most(NOW) == 16
+    monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": lane == "story"); assert CF.stock_most(NOW) == 24
     monkeypatch.setattr(FIN, "wide_open", lambda now=None, lane="": False); assert CF.stock_most(NOW) == 6
 
 def test_h_an_idea_whose_paper_broke_twice_is_not_tried_a_third_time(road, setting, monkeypatch):
