@@ -92,3 +92,12 @@ def test_the_drawer_gets_the_held_frames_of_the_shot_they_begin_in_and_the_check
     was = CG.paper(rows, c, 0); assert all("held" not in s for s in was["shots"])
     s = CG.paper(rows, dict(c, held=[[1.0, 2.2]]), 0)["shots"]; at = next(x for x in s if "held" in x); assert at["held"] == [[25, min(55, at["to"])]] and at["from"] <= 25 < at["to"]
     assert CC.unheld([(0.96, 1.3), (6.0, 1.0)], dict(c, held=[[1.0, 2.2]])) == [(0.96, pytest.approx(0.1)), (6.0, 1.0)] and CC.unheld([(1.0, 1.0)], c) == [(1.0, 1.0)]
+
+
+def test_a_moment_the_writer_put_in_its_paper_lands_on_the_word_it_names():
+    c = {"words": [{"w": "The", "t0": 1.0, "t1": 1.2}, {"w": "bell,", "t0": 1.3, "t1": 1.6}, {"w": "rings", "t0": 1.7, "t1": 2.0}], "lines": [{"first": 0, "last": 2, "who": ""}]}
+    m = {**M, "line": 0, "at": 0.1}
+    assert SO.lands({**m, "word": "Bell"}, c) == 1.4 == SO.lands({**m, "word": 1}, c) == SO.lands({**m, "word": "1"}, c)
+    assert SO.lands({**m, "word": "gong"}, c) == 2.1 == SO.lands({**m, "word": ""}, c)            # spelled otherwise: the line's end
+    script = {"paper": {"moments": [{**m, "word": "Bell", "face_from": 0.2, "face_to": 1.4}]}}
+    assert SO.moments(script) and SO.held(script, c) == [[1.6, 2.8]] and SO.moments({"paper": {}}) == SO.moments({}) == []

@@ -152,7 +152,7 @@ def _plan(monkeypatch, k=1.0, spent=0.0):
 
 def test_at_todays_prices_a_film_of_600_seconds_starts_with_no_cut(monkeypatch):
     CF, p = _plan(monkeypatch); CF._pays(p, "the script", 0.0, "")
-    assert p["flags"] == {} and CF.ORDER_S == (570.0, 630.0) and CW.ORDER_S == (570, 630) and CF.SECONDS == (540.0, 840.0)
+    assert p["flags"] == {} and CF.ORDER_S == (570.0, 630.0) and CW.ORDER_S == (570, 630) and CF.SECONDS == (480.0, 660.0)
     pl = CF.plan_inr(); assert pl["all"] <= 450 and set(pl) == {"writing", "voices", "pictures", "second look", "door's look", "all"} and pl["voices"] == pytest.approx(CF.voice_inr(630.0))
     assert CF.rest_inr(p, "") == pytest.approx(pl["all"], abs=0.01) and CF.plan_inr(600.0)["all"] < pl["all"]
 
@@ -336,7 +336,8 @@ def test_with_every_price_at_its_highest_the_stop_holds_at_rs_450(road, monkeypa
 def test_only_the_doors_judge_writes_a_pass_and_its_no_is_told_once(road, monkeypatch):
     from whatifs import comicfilm as CF, notify as NT, publicdoor as DOOR
     cards = []; monkeypatch.setattr(NT, "send", lambda kind, text, *a, **k: cards.append(text)); road.door += [("fail", {"why": "too dark", "mend": [{"scene": 0}]})] * 3
-    r = CF.run(NOW); assert not r["ok"] and DOOR.verdict(r["id"])[0] == "fail" and CF.current() is None and len(cards) == 1 and road.up == []      # the door's own card, no second one
+    r = CF.run(NOW); assert not r["ok"] and DOOR.verdict(r["id"])[0] == "fail" and CF.current() is None and road.up == []
+    assert len(cards) == 1 and "could not be mended" in cards[0] and road.door == []      # told once, after the last try, with the film's own name
 
 
 # ------------------------------------------------------------------ Job 80 part 5: a shot with a hit lays its sound on the frame the hit lands

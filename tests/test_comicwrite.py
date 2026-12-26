@@ -6,6 +6,10 @@ from whatifs import comicwrite as CW
 N = 150                    # lines of 12 words: 1,800 words, 643 s at 2.8 words a second
 
 
+@pytest.fixture(autouse=True)
+def _the_old_drawer(setting): setting("COMIC_DRAWER", "cutout")      # these are the tests of the flat drawings; the stage's stand in test_stagewrite.py
+
+
 def good():
     """One good made-up set of lines: every count holds."""
     lines = []

@@ -14,7 +14,7 @@ def spoil(f):
 # 1 money: a stage film keeps nothing for pictures
 def test_m1_a_stage_film_keeps_no_money_for_pictures_so_its_reshoot_is_asked(tmp_path, monkeypatch):
     monkeypatch.setattr(CF, "WORK", str(tmp_path / "work")); p = {"id": "S1", "flags": {}}
-    assert CF.pictures_most(p) == 14
+    T.cell(monkeypatch, "cutout"); assert CF.pictures_most(p) == 14
     T.cell(monkeypatch, "stage")
     assert CF.pictures_most(p) == 0
     keep, stop = CF.rest_inr(p, "script"), CF.stop(p); w = T.Planted(shots=[spoil(lambda r: r[3]["who"][0].update(action="moonwalk")), None, None])

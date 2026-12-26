@@ -223,6 +223,8 @@ def _lum(v):
     c = np.asarray(v, np.float64) / 255.0; c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
     return 0.2126 * c[..., 2] + 0.7152 * c[..., 1] + 0.0722 * c[..., 0]      # BGR
 
+TEXT_LEAST = 1.1               # a find under this contrast is no words: our narrow letters, very small, match any stripes
+
 def read_words(frame, s, turns=(0,)):
     """Where code reads the words s on one frame (BGR, 1080 high): {"found", "score", "box": (x0, y0, x1, y1), "px": their height, "contrast"}. Found by the edges of their drawing, at every size."""
     import cv2
@@ -239,7 +241,9 @@ def read_words(frame, s, turns=(0,)):
     ink = cv2.resize((t < 128).astype(np.uint8), (x1 - x0, y1 - y0), interpolation=cv2.INTER_NEAREST).astype(bool); rows = np.where(ink.any(axis=1))[0]
     near = cv2.dilate(ink.astype(np.uint8), np.ones((9, 9), np.uint8)).astype(bool); lum = _lum(frame[y0:y1, x0:x1])
     a, b = float(np.median(lum[ink])), float(np.median(lum[~near])) if (~near).any() else float(np.median(lum[ink]))
-    return {"found": True, "score": round(sc, 3), "box": (x0, y0, x1, y1), "px": int(rows[-1] - rows[0] + 1) if len(rows) else 0, "contrast": round((max(a, b) + 0.05) / (min(a, b) + 0.05), 2)}
+    contrast = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+    if contrast < TEXT_LEAST: return {"found": False, "score": round(sc, 3)}
+    return {"found": True, "score": round(sc, 3), "box": (x0, y0, x1, y1), "px": int(rows[-1] - rows[0] + 1) if len(rows) else 0, "contrast": round(contrast, 2)}
 
 def _frame_at(path, t):
     import cv2

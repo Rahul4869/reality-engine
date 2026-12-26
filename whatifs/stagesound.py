@@ -15,11 +15,19 @@ ROOM = {"airport": "cafe", "bedroom": "living_room", "bus": "bus", "canteen": "c
         "square": "street", "street": "street"}  # the stage's places by our recorded rooms
 OUTSIDE = ("field", "hill", "park", "square", "street")
 
+def _plain(w): return "".join(c for c in str(w or "").lower() if c.isalnum())
+
+def moments(script):
+    """The big moments of a film: the writer keeps them in its paper, a script typed by hand may carry them itself."""
+    return [m for m in script.get("moments") or (script.get("paper") or {}).get("moments") or [] if isinstance(m, dict)]
+
 def lands(m, clock):
     """The second on which a moment lands, or None: its line or its word is not in the film."""
     try:
         ln, w = clock["lines"][int(m["line"])], m.get("word"); words = clock["words"]; a, b = int(ln["first"]), int(ln["last"])
-        if w not in ("", None):
+        if isinstance(w, str) and w.strip() and not w.strip().isdigit():      # the word itself, as the writer names it; one the voice's clock spells otherwise: the line's end (comicwrite.moments_at does the same)
+            t = next((words[k]["t0"] for k in range(a, b + 1) if _plain(words[k].get("w")) == _plain(w)), words[b]["t1"])
+        elif w not in ("", None):
             if not 0 <= int(w) <= b - a: return None
             t = words[a + int(w)]["t0"]
         else: t = words[a]["t0"] if a == b and not str(words[a].get("w") or "").strip() else words[b]["t1"]
@@ -31,8 +39,8 @@ HELD_LEAST = 0.2                # a held picture shorter than this is none
 def held(script, clock):
     """[[from, to]] film seconds of the pictures held whole: the face of each big moment (face_from to face_to, counted from its blow), until somebody in the film speaks (the narrator moves no mouth)."""
     who = [(float(clock["words"][k]["t0"]), float(clock["words"][k]["t1"])) for l in clock["lines"] if l.get("who") for k in range(int(l["first"]), int(l["last"]) + 1) if str(clock["words"][k].get("w") or "").strip()]; out = []
-    for m in script.get("moments") or []:
-        h = lands(m, clock) if isinstance(m, dict) else None
+    for m in moments(script):
+        h = lands(m, clock)
         try: a, b = h + float(m["face_from"]), h + float(m["face_to"])
         except (KeyError, TypeError, ValueError): continue
         a = max([a] + [e for s, e in who if s < a < e]); b = min([b] + [s for s, _e in who if s >= a])
@@ -91,7 +99,7 @@ def bed(script, clock, total, fid, path, rate, music, plain=()):
     from whatifs import comicshots as CS, storysound as SS
     from whatifs.comicfilm import FPS, SOUND_PEAK
     n = max(2, int(total * SS._SR)); rows = script["rows"]; sp = CS.spans(rows, clock, FPS); rng = SS._rng(fid, "stage"); y = np.asarray(music(n), np.float64)[:n]; y = np.pad(y, (0, n - len(y))) + rooms(rows, sp, n, rng); laid = [[0.0, OPENING]]
-    at = [(h, m) for h, m in ((lands(m, clock), m) for i, m in enumerate(script.get("moments") or []) if i not in plain and isinstance(m, dict)) if h is not None]; last = ""
+    at = [(h, m) for h, m in ((lands(m, clock), m) for i, m in enumerate(moments(script)) if i not in plain) if h is not None]; last = ""
     for r, (a, b) in zip(rows, sp):
         name = str(r.get("sound") or "").strip(); x = SS._rec(name) if name else None
         if x is None: continue

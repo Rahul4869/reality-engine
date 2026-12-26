@@ -486,11 +486,19 @@ def mend(p, script, ev, wd):
     return under
 
 
+def _named(ev): return [m for m in (ev or {}).get("mend") or [] if isinstance(m, dict) and any(k in m for k in ("scene", "line", "place", "picture"))]
+
+def _more(p, ev): return int(p.get("again") or 0) < AGAINS and bool(_named(ev) or not p.get("anew"))
+
+def goes_on(fid, ev):
+    """Is this film drawn again after the no `ev`? Then nobody is told of the no."""
+    p = current(); return bool(p) and p["id"] == fid and _more(p, ev)
+
 def _again(p, script, wd, ev):
     """A no is mended, not the end: the shots it names are drawn again from the kept paper and voices (a no that names none: the whole film, once), and both looks are asked once more. False = no more."""
     from whatifs import comicshots as CS, publicdoor as DOOR
-    n = int(p.get("again") or 0); named = [m for m in (ev or {}).get("mend") or [] if isinstance(m, dict) and any(k in m for k in ("scene", "line", "place", "picture"))]
-    if n >= AGAINS or (not named and p.get("anew")): return False
+    n = int(p.get("again") or 0); named = _named(ev)
+    if not _more(p, ev): return False
     if not named: p["anew"] = True; named = [{"scene": g[0]} for g in CS.scenes(script["rows"])]
     p.pop("verdict", None); p["again"], p["door"], p["filmed"] = n + 1, False, -1; _keep(p)
     log(f"comic film {p['id']}: a no ({scrub((ev or {}).get('why') or '')[:120]}): its shots are drawn again, time {n + 1} of {AGAINS}", "INFO", p["id"])
