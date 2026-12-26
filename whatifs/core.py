@@ -773,7 +773,7 @@ DEFAULTS = {
  "BATCH_MAX_WAIT_MIN": ("40", "longest wait for a batch before the normal call is used"),
  "BATCH_JOB_WAIT_MIN": ("20", "the desk, 23 Dec 2026: the most minutes the daily job waits in all for half-price answers (Message Batches). After that a small call is asked at the normal price, and the Review Board, the Council and the month's topic bank start in the next day's job: on the day of a Resume ten waits took 28 of its 60 minutes and it was cut. 0 = no limit"),
  "PRICE_BATCH_DISCOUNT": ("0.5", "batch price as a share of the normal price (Nov 2026 docs; verify)"),
- "FLEX_LOOKS_ON": ("TRUE", "TRUE = Gemini looks and judgements (never a judge's exam: calibrate, smallproof, stillsproof) ask serviceTier flex at half price when the film's slot is more than 2 hours away or unset; after 20 minutes or a refusal the same call goes out once normally"),
+ "FLEX_LOOKS_ON": ("FALSE", "FALSE until the first half-price answer was seen on a real bill (the desk, 26 Dec 2026). TRUE = Gemini looks and judgements (never a judge's exam: calibrate, smallproof, stillsproof) ask serviceTier flex at half price when the film's slot is more than 2 hours away or unset; after 20 minutes or a refusal the same call goes out once normally"),
  "TTS_CACHE_ON": ("TRUE", "TRUE = every voiced request is cached by text + voice + style inside the job, so a retry or a reel never pays for the same audio twice"),
  # tools PART V with AMENDMENT 1 (his items 624, 629, 632; whatifs/eleven.py): ElevenLabs bought THROUGH FAL with the pipeline's FAL_KEY - no account, key or plan of its own
  "VOICE_ENGINE_PICK": ("eleven", "tools V1: which voice speaks the videos: eleven = ElevenLabs Eleven v4 on fal (the desk's pick; his tap on the voice card changes it); google = Google's voice exactly as before [google; also what an absent FAL_KEY means]"),
@@ -1404,7 +1404,6 @@ DEFAULTS = {
  "GOOGLE_CREDIT_CARD_AT": ("", "auto - when the Google credit's claim card was sent (once)"),
  "REPO_VISIBILITY": ("", "help desk 3 ruling 8.3 (19 Dec 2026): the last read of the code's visibility on GitHub (public / private), written by machine_time.repo_public only; empty = never read, counted as private (the careful side). It sets GitHub's most in his one tap's cells (Rs 250 public, Rs 2,000 private) and counts a public repo's standard machines at nothing"),
  "REPO_PRIVATE_FROM": ("", "auto - 24 Dec 2026: the day the code on GitHub turned from public to private (written by machine_time.repo_public): in that month the money for GitHub's machines is kept out for the private days only"),
-"STAGE_WHERE": ("github", "26 Dec 2026: where the long films are drawn: github or modal. With modal no minute of GitHub is counted for a drawing, so GitHub's most stays Rs 250 in a month the code is private too"),
  "MACHINE_RATES": ("std=0.006,slim=0.002", "PR10: USD a billed minute on GitHub's 2-core and 1-core Linux machines (GitHub's price page, 6 Dec 2026)"),
  "MACHINE_COUNT_FROM": ("2026-12-05T03:39:36Z", "PR10: jobs started before this moment are not billed (the repo went private then); every later month starts on its 1st"),
  "MACHINE_EST_USD": ("base_day=0.25,prod_month=8.2,produce=1.44,short=0.12,build=0.54,checks=1.59,stage=1.3", "PR10: estimates used only until the count has measured each"),

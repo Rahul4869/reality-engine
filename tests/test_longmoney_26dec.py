@@ -49,8 +49,8 @@ def on(setting, monkeypatch, now=JAN1, cap=13250):
 
 def redrawn(n, bills, when=JAN1, mark=True):
     for i, bill in enumerate(bills):
-        sid = f"SH{n + i}"; core.store().append("Specials", [{"id": sid, "kind": "short", "ts": core.iso(when + dt.timedelta(minutes=n + i)), "status": "POSTED", "made": core.iso(when)}])
-        core.store().append(ST.TAB, [{"ts": core.iso(when), "kind": "story", "id": "s" + sid, "short_id": sid, "json": json.dumps({"story_scene_of": "SC1"} if mark else {})}]); pay(sid, bill, when)
+        sid = f"SH{n + i}"; core.store().append("Specials", [{"id": sid, "kind": "short", "ts": core.iso(when + dt.timedelta(minutes=n + i)), "status": "POSTED", "made": core.iso(when), "turns": f"story_scene_of=SC1;story_scene={n + i}" if mark else ""}])
+        core.store().append(ST.TAB, [{"ts": core.iso(when), "kind": "story", "id": "s" + sid, "short_id": sid, "json": "{}"}]); pay(sid, bill, when)
 
 def road(monkeypatch, **mods):
     for name, fake in mods.items(): monkeypatch.setitem(sys.modules, "whatifs." + name, None if fake is None else types.SimpleNamespace(**fake))
@@ -128,7 +128,7 @@ def test_the_redrawn_price_lets_the_plan_fit_twenty_and_the_bought_shorts_own_do
 
 # ruling 2: the drawing is a class of its own
 def test_the_drawing_has_its_own_class_average_and_share(setting, monkeypatch):
-    on(setting, monkeypatch, JAN5); setting("REPO_VISIBILITY", "private")
+    on(setting, monkeypatch, JAN5); setting("REPO_VISIBILITY", "private"); setting("STAGE_ROAD", "machines")
     assert MT.klass("Stage", "draw") == "stage" and MT.klass("Stage", "done") == "stage"
     monkeypatch.setattr(MT, "FAKE", False); monkeypatch.setattr(MT, "env", lambda k, d="": "x/y" if k == "GH_REPO" else "t"); monkeypatch.setattr(MT, "repo_public", lambda: False)
     job = lambda h: {"name": "draw", "conclusion": "success", "status": "completed", "runner_group_name": "GitHub Actions", "labels": ["ubuntu-latest"], "started_at": f"2027-01-04T{h:02d}:00:00Z", "completed_at": f"2027-01-04T{h:02d}:50:00Z"}
@@ -139,19 +139,21 @@ def test_the_drawing_has_its_own_class_average_and_share(setting, monkeypatch):
     r = MT.reading(JAN5); assert r["need"]["stage"] == pytest.approx(0.9) and st["days"]["2027-01-04"]["base"] == 0 and r["stage_left"] == pytest.approx(20 * 0.9)
 
 def test_the_drawings_share_is_held_from_a_short_and_never_from_the_clock(setting, monkeypatch):
-    on(setting, monkeypatch, JAN5); setting("REPO_VISIBILITY", "private"); setting("MACHINE_LIMIT_USD", "40")
+    on(setting, monkeypatch, JAN5); setting("REPO_VISIBILITY", "private"); setting("MACHINE_LIMIT_USD", "40"); setting("STAGE_ROAD", "machines")
     state = {"m": "2027-01", "day": "2027-01-05", "usd": {"base": 0.0, "stage": 3.0}, "at": core.iso(JAN5), "days": {}}; setting("MACHINE_TIME_STATE", json.dumps(state))
     r = MT.reading(JAN5); assert r["stage_left"] == pytest.approx(26.0)
     assert MT.room("stage", JAN5)[0] and MT.room("short", JAN5)[0]
     setting("MACHINE_LIMIT_USD", "20"); assert MT.room("stage", JAN5)[0]; ok, why = MT.room("short", JAN5); assert not ok and "drawing" in why
-    for k, v in (("STAGE_WHERE", "modal"), ("REPO_VISIBILITY", "public")):
-        setting(k, v); assert MT.reading(JAN5)["stage_left"] == 0 and MT.room("short", JAN5)[0]; setting("STAGE_WHERE", "github")
+    for k, v in (("STAGE_ROAD", "modal"), ("STAGE_ROAD", "auto"), ("REPO_VISIBILITY", "public")):
+        setting(k, v); assert MT.reading(JAN5)["stage_left"] == 0 and MT.room("short", JAN5)[0]; setting("STAGE_ROAD", "machines")
 
 
 # ruling 10: GitHub's most in a private month
-def test_github_is_250_in_a_private_month_only_while_the_drawing_is_not_on_its_minutes(setting):
-    private = dict(AI.cells(False, now=JAN5)); assert (private["GITHUB_MONTH_MOST_INR"], private["BUDGET_CEILING_INR"]) == ("2000", "11500")
-    setting("STAGE_WHERE", "modal"); got = dict(AI.cells(False, now=JAN5))
+def test_github_is_250_in_a_private_month_only_while_the_drawing_is_not_on_its_minutes(setting, monkeypatch):
+    assert dict(AI.cells(False, now=JAN5))["GITHUB_MONTH_MOST_INR"] == "2000"      # no long films: as before
+    on(setting, monkeypatch, JAN5); assert dict(AI.cells(False, now=JAN5))["GITHUB_MONTH_MOST_INR"] == "250"      # as the cell ships: auto, and the code is private
+    setting("STAGE_ROAD", "machines"); private = dict(AI.cells(False, now=JAN5)); assert (private["GITHUB_MONTH_MOST_INR"], private["BUDGET_CEILING_INR"]) == ("2000", "11500")
+    setting("STAGE_ROAD", "modal"); got = dict(AI.cells(False, now=JAN5))
     assert (got["GITHUB_MONTH_MOST_INR"], got["BUDGET_CEILING_INR"], got["BUDGET_FLOOR_INR"]) == ("250", "13250", "13250") and got == dict(AI.cells(True, now=JAN5))
     assert int(got["GITHUB_MONTH_MOST_INR"]) + int(got["BUDGET_CEILING_INR"]) == int(AI.ALL_IN)
 
@@ -168,14 +170,14 @@ def test_the_rest_of_a_begun_long_film_is_kept_like_other_begun_films(setting, m
 
 # ruling 23: the free credit fills the long papers first
 def test_the_shelf_of_short_stories_is_empty_while_long_films_are_made(setting, monkeypatch):
-    on(setting, monkeypatch); setting("COMIC_ON", "FALSE"); assert ST.shelf_most() == 30 and ST._room() == 30
+    on(setting, monkeypatch); setting("STORY_AHEAD_N", "30"); setting("COMIC_ON", "FALSE"); assert ST.shelf_most() == 30 and ST._room() == 30
     setting("COMIC_ON", "TRUE"); assert ST.shelf_most() == 0 and ST._room() <= 0
     monkeypatch.setattr(ST, "rejudge_due", lambda now=None: True); monkeypatch.setattr(FIN, "wide_run", lambda *a, **k: ("ran", 0)); asked = []; monkeypatch.setattr(ST, "rejudge", lambda now=None: asked.append(1) or {})
     assert not ST.ahead_due(JAN1) and ST.write_ahead(JAN1)["written"] == 0 and not asked
     setting("COMIC_ON", "FALSE"); setting("STORY_AHEAD_N", "0"); assert not ST.ahead_due(JAN1) and not ST.write_ahead(JAN1) .get("rejudged") and not asked
 
 def test_the_last_days_of_the_credit_raise_no_short_shelf_while_long_films_are_made(setting, monkeypatch):
-    on(setting, monkeypatch); monkeypatch.setattr(FIN, "line_state", lambda now=None: [{"until": "2027-01-02", "open": True}]); UNW.shelf_rises(JAN1)
+    on(setting, monkeypatch); setting("STORY_AHEAD_N", "30"); monkeypatch.setattr(FIN, "line_state", lambda now=None: [{"until": "2027-01-02", "open": True}]); UNW.shelf_rises(JAN1)
     assert core.S("STORY_AHEAD_N", int) == 30
 
 def test_the_hourly_job_writes_the_long_papers_and_nothing_of_the_older_kinds(setting, monkeypatch):
@@ -243,3 +245,17 @@ def test_cheaper_films_plan_more_films_with_the_same_money_and_the_cap_holds(set
     print("MONTH", bill, (planned, films, shorts, spent, cap), "440", (d_planned, d_films, d_shorts, d_spent, d_cap))
     assert planned == 20 > d_planned and films > d_films      # the last films of this month are held by the 90% guard of extras, which is not changed here
     assert spent <= cap == 8600 and d_spent <= d_cap == 8600
+
+
+# the seam between the money and the makers (building desk, 26 Dec): one cell says where a film is drawn, one reader finds a scene Short
+def test_the_price_finds_a_scene_short_as_its_maker_marks_it(setting, monkeypatch):
+    from whatifs import shorts2 as SH, scenecut as SC
+    on(setting, monkeypatch, JAN5); core.store().append("Specials", [{"ts": core.iso(JAN5), "id": "SHX1", "kind": "short", "format": "D", "slate": "story:SF1.2", "turns": "story_scene_of=SF1;story_scene=2", "status": "MADE", "title": "t"}])
+    assert SC.mark(next(r for r in SH._rows() if r.get("id") == "SHX1")) == ("SF1", "2") and [r["id"] for r in G.redrawn_shorts()] == ["SHX1"] and G.short_redrawn()
+
+def test_the_money_and_the_drawing_read_one_cell_for_the_road(setting, monkeypatch):
+    from whatifs import stagejob as SJ
+    on(setting, monkeypatch, JAN5); monkeypatch.setattr(MT, "repo_public", lambda *a, **k: False); setting("REPO_VISIBILITY", "private")
+    for cell, way, most in (("auto", "modal", "250"), ("modal", "modal", "250"), ("machines", "machines", "2000")):
+        setting("STAGE_ROAD", cell); assert SJ.road({"id": "x"}) == way and dict(AI.cells(False, now=JAN5))["GITHUB_MONTH_MOST_INR"] == most and MT._stage_free() == (way == "modal"), cell
+    setting("STAGE_ROAD", "auto"); setting("REPO_VISIBILITY", ""); assert not MT._stage_free()      # never read: counted, the careful side

@@ -71,8 +71,8 @@ def test_answered_by_tier_reported(live, monkeypatch, tier, headers, mult, basis
     assert float(rows[0]["inr"]) == pytest.approx(expected, abs=0.01)
 
 
-def test_default_cell_is_true_and_critic_judgement_uses_flex(live, monkeypatch):
-    assert core.DEFAULTS["FLEX_LOOKS_ON"][0] == "TRUE"
+def test_the_cell_waits_for_a_real_bill_and_critic_judgement_uses_flex_when_it_is_on(live, monkeypatch):
+    assert core.DEFAULTS["FLEX_LOOKS_ON"][0] == "FALSE"
     seen = _plant(monkeypatch, lambda m, u, kw: _ok(tier="flex"))
     assert M.ask("critic", "You are a critic.", "Judge this.", want_json=True, max_tokens=200, episode="SHFLEXC") == {"ok": 1}
     assert len(seen) == 1 and seen[0]["json"].get("serviceTier") == "flex"

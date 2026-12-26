@@ -583,7 +583,7 @@ def long_price(margin=False):
     return S("SET_COST_MAX_INR", float) if STY.on() else full_episode_inr() * (S("BUDGET_SAFETY_MARGIN", float) if margin else 1.0)
 
 # ---------------------------------------------------------------- 26 Dec 2026: WHAT IS KEPT FOLLOWS WHAT A FILM REALLY COSTS (rulings 4 and 8). No stop moves: the keeps are only what the month's sums count
-REDRAWN = "story_scene_of"      # the maker of a Short out of a long film's scene marks the Short's row, or its story's json on tab Stories
+REDRAWN = "story_scene_of"      # the maker of a Short out of a long film's scene marks the Short's row (its `turns` cell: shown.scene_mark reads it), or its story's json on tab Stories
 
 def _kept_inr(cell, stop):
     """What a keep cell says, never above the stop; the stop itself where it says nothing."""
@@ -593,13 +593,13 @@ def _kept_inr(cell, stop):
 
 def redrawn_shorts():
     """The rows of the Shorts that are a long film's scene drawn again (REDRAWN)."""
-    from whatifs import shorts2 as SH, storyshort as STY
+    from whatifs import shorts2 as SH, storyshort as STY, shown as SHOWN
     marked = set()
     for r in STY.rows():
         try:
             if json.loads(r.get("json") or "{}").get(REDRAWN): marked.add(str(r.get("short_id") or ""))
         except (ValueError, AttributeError): pass
-    return [r for r in SH._rows() if r.get(REDRAWN) or str(r.get("id") or "") in marked]
+    return [r for r in SH._rows() if SHOWN.scene_mark(r)[0] or str(r.get("id") or "") in marked]
 
 def short_redrawn():
     """Does the month's plan count a Short as a scene drawn again? Long films first, and one such Short is there. Until then every Short keeps today's price."""
