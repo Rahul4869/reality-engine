@@ -84,6 +84,10 @@ def row(fid): return next((r for r in core.store().rows("Specials") if r.get("id
 def paper(): from whatifs import storyshort as ST; return [(r, json.loads(r["json"])) for r in ST.rows("comicfilm")]
 
 
+@pytest.fixture(autouse=True)
+def bought_drawings(setting): setting("COMIC_DRAWER", "cutout")      # this file tests the road that buys drawings; the stage buys none (tests/test_job89.py)
+
+
 # ------------------------------------------------------------------ part 2: the order of one film
 def test_the_oldest_idea_becomes_a_comic_film_step_by_step_and_goes_up(road):
     from whatifs import comicfilm as CF, publicdoor as DOOR, storyshort as ST

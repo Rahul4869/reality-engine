@@ -117,13 +117,13 @@ def rest_inr(p, after):
 
 def plan_inr(sec=None, no8=False, pictures=None):
     """{step: rupees} of a whole film at today's usual prices, as the plan before the script reckons it (sec = ORDER_S[1] when None)."""
-    sec = float(sec or ORDER_S[1]); n = S("COMIC_PICTURES_MOST", int) if pictures is None else pictures
+    sec = float(sec or ORDER_S[1]); n = pictures_most({}) if pictures is None else pictures
     out = {"writing": writing_inr(no8), "voices": voice_inr(sec), "pictures": n * picture_inr(), "second look": look_inr(sec), "door's look": look_inr(sec)}
     return dict(out, all=round(sum(out.values()), 2))
 
 def price_inr(p):
     """TODAY'S PRICE OF THE WHOLE FILM at its most, whatever is spent already: its writing, its voices, every picture it buys and every look of its check, each call at its own stop, at today's prices."""
-    f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p.get("pictures_all", S("COMIC_PICTURES_MOST", int)))
+    f = p.get("flags") or {}; sec = float(p.get("seconds") or SECONDS[1]); n = int(p["pictures_all"] if "pictures_all" in p else pictures_most(p))
     return writing_inr(f.get("no8"), most=True) + voice_inr(sec, f.get("cheap"), most=True) + n * picture_inr() + (2 + ROUNDS) * look_inr(sec, most=True)
 
 def _out(fid):
