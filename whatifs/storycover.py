@@ -3,7 +3,7 @@
 #   thing    the one thing that is huge on it
 #   crop     {"x", "y", "w"}: the middle of that thing's place and its width, in parts of the picture; "box": [left, top, right, bottom] says the same (a look's answer)
 #   picture  an order of its own in words, with figures, place, camera, part, bubble: one picture more, bought when the film has passed its check (finish)
-# A word is part of the picture's own order and painted on a thing in it. The page shows the middle 2:3 of a cover: the named place always lies inside that.
+# A word is part of the picture's own order and painted on a thing in it. A page shows the middle 3:4 (Instagram) or 2:3 (YouTube) of a cover: the named place always lies inside the smaller one.
 from __future__ import annotations
 import json, os, re
 
@@ -11,8 +11,9 @@ from whatifs.core import S, log, scrub
 from whatifs import storyshort as ST
 
 KEY = 99                        # the number a cover's own picture has at the makers: no shot has it
-EDGE = (1 - 1.5 * 9 / 16) / 2   # so much of an upright picture the page cuts off at the top, and as much at the bottom
-SMALL = (113, 170)              # a cover on the page of a phone
+EDGE = 260 / 1920               # so much of an upright picture no page is sure to show at the top, and as much at the bottom (L165, 26 Dec 2026)
+SHOWN = (1 - 2 * EDGE) * 16 / 9 # the height of what is left, in widths
+SMALL = (113, 146)              # what is left of a cover on the page of a phone
 CLOSEST = 0.4                   # a cover is never cut nearer than this part of a picture's width: it would be soft
 TIME_MIN = 10.0                 # no picture is bought for a cover when the job has less time left
 WORDS = 3                       # the most words that stand on a cover
@@ -36,7 +37,7 @@ def _paper(st):
     return dict(own, words=t["words"], start=shots[k - 1])
 
 COVER_FRAME = ("The place is a real one everybody knows, clear to see behind them. The upper quarter is calm background with room for large letters. Nothing that counts stands in the lowest fifth or at the right edge.")
-TOP, ACROSS, LOW = 0.10, 0.78, 0.80      # the letters begin here, are no wider than this, and end above the lowest fifth (parts of the picture)
+TOP, ACROSS, LOW = 0.10, 0.78, 0.80      # the letters begin here (an upright cover: below EDGE), are no wider than this, and end above the lowest fifth (parts of the picture)
 CAP_110 = 9                              # the least height of a capital, in dots, when the cover is 110 dots wide
 WHITE, YELLOW = (255, 255, 255), (255, 225, 0)
 
@@ -90,15 +91,15 @@ def _box(a, size):
     """The named place in dots, inside the picture."""
     w, h = size
     if a.get("box"): x0, y0, x1, y1 = (float(v) for v in a["box"])
-    else: dx, dy = a["w"] / 2, 0.75 * a["w"] * w / h; x0, y0, x1, y1 = a["x"] - dx, a["y"] - dy, a["x"] + dx, a["y"] + dy
+    else: dx, dy = a["w"] / 2, SHOWN / 2 * a["w"] * w / h; x0, y0, x1, y1 = a["x"] - dx, a["y"] - dy, a["x"] + dx, a["y"] + dy
     return max(0.0, x0) * w, max(0.0, y0) * h, min(1.0, x1) * w, min(1.0, y1) * h
 
 def window(size, a):
-    """(left, top, width, height) of the upright 9:16 piece whose middle 2:3 holds the named place, as small as that allows. Where the place touches the picture's upper or lower edge the piece reaches past it (cut fills that strip, which the
+    """(left, top, width, height) of the upright 9:16 piece whose shown middle (EDGE) holds the named place, as small as that allows. Where the place touches the picture's upper or lower edge the piece reaches past it (cut fills that strip, which the
     page never shows). A place that is higher than any piece: the whole picture."""
-    w, h = size; x0, y0, x1, y1 = _box(a, size); wide = min(w, h * 9 / 16, max(x1 - x0, (y1 - y0) / 1.5)); high = wide * 16 / 9
+    w, h = size; x0, y0, x1, y1 = _box(a, size); wide = min(w, h * 9 / 16, max(x1 - x0, (y1 - y0) / SHOWN)); high = wide * 16 / 9
     keep = lambda v, lo, hi: max(lo, min(hi, v)); left = keep((x0 + x1 - wide) / 2, 0, w - wide); top = keep((y0 + y1 - high) / 2, 0, h - high); lo, hi = y1 - high * (1 - EDGE), y0 - high * EDGE
-    return left, keep(top, lo, hi) if lo <= hi else top, wide, high
+    return left, keep(top, lo, hi) if lo <= hi + 1e-6 else top, wide, high
 
 def cut(im, a):
     """The cover's piece of a picture."""
@@ -138,7 +139,7 @@ def set_words(path, words):
     def fits(rows):
         wide = max(d.textlength(r, font=probe) for r in rows); size = int(200 * min(ACROSS * W / (wide + 36), (0.30 if H > W else 0.55) * H / (len(rows) * 210), 0.32 * min(W, H) / 200)); return size, rows
     size, rows = max(fits(r) for r in _lines(words)); f = font(max(8, size)); box = f.getbbox("H"); cap = box[3] - box[1]; edge = max(2, size * 9 // 100); step = cap + 2 * edge + size // 8
-    y = int(TOP * H); wide = max(d.textlength(r, font=f) for r in rows) + 2 * edge; low = y + step * len(rows)
+    y = int((TOP if W >= H else EDGE) * H) + (0 if W >= H else edge + 4); wide = max(d.textlength(r, font=f) for r in rows) + 2 * edge; low = y + step * len(rows)
     bad = ([f"the letters are too small to read at 110 dots ({cap * 110 / W:.0f})"] if cap * 110 / W < CAP_110 else []) + (["the letters reach into the lowest fifth"] if low > LOW * H else []) + (["the letters reach the right edge"] if (W + wide) / 2 > 0.9 * W else [])
     if bad: return bad
     for i, row in enumerate(rows):

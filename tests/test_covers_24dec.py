@@ -75,9 +75,9 @@ def test_the_picture_with_the_word_is_ordered_with_it_and_every_other_one_withou
     st["thumb"]["words"] = ""; assert "no text, no letters" in SP.picture_words(st, 1)
 
 
-# ------------------------------------------------------------------ 3: the page shows the middle 2:3, and the named thing is whole in it
+# ------------------------------------------------------------------ 3: each page shows the lines 260 to 1660 of 1920 (L165), and the named thing is whole in it
 @pytest.mark.parametrize("size", [(768, 1360), (768, 1376), (1152, 2048)])
-@pytest.mark.parametrize("box", [(0.3, 0.3, 0.7, 0.6), (0.0, 0.0, 0.5, 0.3), (0.5, 0.7, 1.0, 1.0), (0.05, 0.4, 0.95, 0.6), (0.4, 0.1, 0.6, 0.85), (0.2, 0.0, 0.8, 0.8)])
+@pytest.mark.parametrize("box", [(0.3, 0.3, 0.7, 0.6), (0.0, 0.0, 0.5, 0.3), (0.5, 0.7, 1.0, 1.0), (0.05, 0.4, 0.95, 0.6), (0.4, 0.1, 0.6, 0.8), (0.2, 0.0, 0.8, 0.7)])
 def test_the_middle_of_a_cut_holds_the_whole_named_thing(size, box):
     im = Image.new("RGB", size, BLUE); w, h = size; at = [round(box[0] * w), round(box[1] * h), round(box[2] * w) - 1, round(box[3] * h) - 1]; ImageDraw.Draw(im).rectangle(at, fill=RED)
     p = COV.cut(im, {"box": list(box)}); assert abs(p.width / p.height - 9 / 16) < 0.004
@@ -96,7 +96,7 @@ def test_the_look_at_the_shots_picture_judges_the_cover_in_the_same_call(eye, tm
     st = tale("the-reply"); p = _pic(tmp_path / "a.png", size=(768, 1360)); eye.line = [fine(word="UNSENT", box=[0.1, 0.2, 0.9, 0.8])]; said = SP.look(p, st, 1, p, "SHCOV")
     assert len(eye.asked) == 1 and len(eye.sent[0]) == 3 and "Picture 3 is the COVER" in eye.asked[0] and "UNSENT should stand there" in eye.asked[0] and "The word UNSENT stands written in it, and that is right" in eye.asked[0] and "the brother's face in the round window" in eye.asked[0]
     import base64, io
-    assert Image.open(io.BytesIO(base64.b64decode(eye.sent[0][2][1]))).size == (339, 510) and said["cover"] == {"clear": True, "huge": True, "whole": True, "sees": "a thing", "word": "UNSENT", "box": [0.1, 0.2, 0.9, 0.8], "draw": ""} and json.loads(json.dumps(said)) == said
+    assert Image.open(io.BytesIO(base64.b64decode(eye.sent[0][2][1]))).size == (339, 438) and said["cover"] == {"clear": True, "huge": True, "whole": True, "sees": "a thing", "word": "UNSENT", "box": [0.1, 0.2, 0.9, 0.8], "draw": ""} and json.loads(json.dumps(said)) == said
     SP.look(p, st, 2, None, "SHCOV"); assert "COVER" not in eye.asked[1] and len(eye.sent[1]) == 1 and "written in it" not in eye.asked[1]      # another shot is looked at as before
     SP.look(p, tale("deleted"), 1, None, "SHCOV"); assert "COVER" not in eye.asked[2]                                                            # its cover is a picture of its own
 

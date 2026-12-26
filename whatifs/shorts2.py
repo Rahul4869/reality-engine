@@ -2070,7 +2070,7 @@ def cover(frame, text, path):
     im = im.resize((int(im.width * k) + 1, int(im.height * k) + 1)); x0, y0 = (im.width - W) // 2, (im.height - H) // 2; im = im.crop((x0, y0, x0 + W, y0 + H))
     words = " ".join(str(text or "").split()).upper()
     if words:
-        d = ImageDraw.Draw(im); f = font(max(24, W // 10)); y = int(H * 0.12)
+        d = ImageDraw.Draw(im); f = font(max(24, W // 10)); y = int(H * 0.137)      # from line 260 of 1920 on every page shows it (L165)
         for line in SP._wrap(d, words, f, int(W * 0.88))[:3]:
             w = d.textlength(line, font=f); d.text(((W - w) / 2 + 3, y + 3), line, font=f, fill=(0, 0, 0)); d.text(((W - w) / 2, y), line, font=f, fill=_accent()[0]); y += int(f.size * 1.15)
     im.save(path, "JPEG", quality=92); return path
