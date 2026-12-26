@@ -490,7 +490,7 @@ AWAY = [(0, 19), (26, 999)]      # a person puts the finished films' files on th
 
 def cells_of(special):
     """The cells a life begins with, beside what ships."""
-    return dict({} if special.get("story") else OLD_ROAD, **dict(special.get("cells", ())))
+    return dict({"STORY_3D_ON": "TRUE"} if special.get("story") else OLD_ROAD, **dict(special.get("cells", ())))
 
 LIVES = {"a": {"said": "quiet: 200 to 900 views a Short", "views": lambda *a: steady(200, 900)(*a)},
          "b": {"said": "one Short takes off at day 9: 25,000 views", "views": _views_b},

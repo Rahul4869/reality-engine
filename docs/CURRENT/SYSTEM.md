@@ -611,6 +611,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/spinoff.py | The 'Case Files' countdown spin-off: a long video built from past episodes, with originality gates. |
 | whatifs/stagejob.py | THE STAGE'S DRAWING JOB: the scenes of one film of the stage are drawn at once, by four machines of GitHub's or by Modal's ordinary processors. |
 | whatifs/stagerows.py | THE STAGE'S SHOT ROW: the one form of a shot of a film drawn by our own stage (whatifs/stage: jointed figures in real rooms, any camera). |
+| whatifs/stagesound.py | The sound of a stage film under its voices: the rooms, the music, what each shot does, and its big moments (build, hush, blow). |
 | whatifs/stagewrite.py | JOB 84: the writer's rooms and shot rows for a film of our own stage (the rows' form is stagerows.py), with code's mends and faults. |
 | whatifs/steward.py | Model Steward: watches picture and clip models and prices, proposes upgrades and tells the owner in advance. |
 | whatifs/stillsproof.py | The stills proof (M4 moved to the stills): the known films by their public address, our design plants frame by frame and three sets of our own stills, through the stills look's own question, twice. |
