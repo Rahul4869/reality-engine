@@ -367,7 +367,7 @@ def main():
                 from whatifs import spinoff as SPO
                 out10 = SPO.compile_month(force="--force" in sys.argv) or {}; print(json.dumps({k: v for k, v in out10.items() if k != "path"}, default=str)); flush_log(); return      # FX-D (SILENTFAIL_MG_D 1): the run's Run_Log lines and last cost rows reach the Sheet (the return skips main's own flush)
             if kind == "judge":                                          # PR 0: the films that wait for the judge, on this job's machine (it has ffmpeg); nothing is made
-                from whatifs import judgejob as JJ, smallproof as SMP; SMP.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired
+                from whatifs import judgejob as JJ, smallproof as SMP, judgenext as JN; SMP.run(); JN.run(); print(json.dumps(JJ.here())); flush_log(); return      # row 25: first the small proof of a judge whose model was retired; JOB 66: then its next model's, never beside a film
             if kind == "set":                                            # the sets (23 Dec 2026): one job for the long film of a set or for the next plan; a film that is finished is judged where it was made
                 from whatifs import judgejob as JJ, setfilm as SF
                 out_f = SF.run(**({"by_hand": True} if lone else {})); JJ.here(); print(json.dumps({k: out_f[k] for k in ("ok", "did", "id", "skipped") if k in out_f})); flush_log(); return

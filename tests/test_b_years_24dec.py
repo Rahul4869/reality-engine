@@ -359,11 +359,11 @@ def test_the_sum_counts_the_films_the_months_money_pays_not_the_cell(line, setti
     from whatifs import costguard as CG, governor as G, storyrun as STR, unwatched as UNW
     with _at(END - 5 * DAY):      # one clock for all of it: a film costs more in January than in December
         one = CG.total(CG.lines("short", fmt=STR.FORM)); setting("SET_ON", "FALSE"); setting("MONTH_RESERVE_INR", "0"); setting("SHORTS_BESIDE_LONG", "40"); room = [18.5 * one]; monkeypatch.setattr(G, "month_room_inr", lambda: room[0])
-        assert UNW.month_films() == 18; need = UNW.month_need_usd(); setting("SHORTS_PER_MONTH", "12"); assert UNW.month_films() == 18 and UNW.month_need_usd() == need
-        _end(END - 5 * DAY); assert "18 films" in _cards("recharge")[0]["text"]
+        assert UNW.month_films() == 16; need = UNW.month_need_usd(); setting("SHORTS_PER_MONTH", "12"); assert UNW.month_films() == 16 and UNW.month_need_usd() == need      # JOB 65 part 7: a tenth of the money is kept for lost films
+        _end(END - 5 * DAY); assert "16 films" in _cards("recharge")[0]["text"]
         room[0] = 99 * one; assert UNW.month_films() == 31      # one a day at most
         room[0] = 0.0; assert UNW.month_films() == 1
-        setting("SET_ON", "TRUE"); setting("SET_FILMS_MONTH", "1"); setting("SET_COST_MAX_INR", str(3 * one)); room[0] = 18.5 * one; assert UNW.month_films() == 15      # a long film of a set takes its money first
+        setting("SET_ON", "TRUE"); setting("SET_FILMS_MONTH", "1"); setting("SET_COST_MAX_INR", str(3 * one)); room[0] = 18.5 * one; assert UNW.month_films() == 13      # a long film of a set takes its money first
         setting("SHORTS_BESIDE_LONG", "10"); assert UNW.month_films() == 10      # 25 Dec 2026: the month's top of Shorts (the test's money alone is held above, the top set high)
 
 
@@ -455,7 +455,7 @@ def test_the_tick_sends_the_card_of_a_hit(films, setting, monkeypatch):
     setting("BREAKOUT_MONITOR_ON", "TRUE"); _short("SH1", "AAAAAAAAAAA", "The hit", 100); _short("SH2", "BBBBBBBBBBB", "Another Short", 900)
     monkeypatch.setattr(BR, "_recent_videos", lambda now: [("SH1", "AAAAAAAAAAA", _z(T0 - DAY), "short")]); monkeypatch.setattr(BR, "_views", lambda ids: {"AAAAAAAAAAA": 21000}); monkeypatch.setattr(BR, "hits", lambda *a: [])
     with _at(T0): BR.monitor(T0)
-    assert [r["dedupe_key"] for r in _cards("linkpack")] == ["linkpack|hit|AAAAAAAAAAA"]
+    assert [r["dedupe_key"] for r in _cards("hit_lead")] == ["linkpack|hit|AAAAAAAAAAA"]      # JOB 65 part 5: the hit's card has a kind of its own
 
 
 # ------------------------------------------------------------------ GAP_B 13 and 19: a restored Sheet does not bring the old channel back
