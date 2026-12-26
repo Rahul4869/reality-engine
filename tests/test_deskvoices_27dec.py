@@ -60,7 +60,7 @@ def test_the_hero_keeps_his_voice_when_the_paper_lists_another_person_first():
     q = CF.own_paper({"lines": [{"say": "one word", "who": w} for w in ("hero", "Nina", "driver", "clerk")], "people": [{"name": "driver", "voice": "Alicia"}, {"name": "clerk", "voice": "Florence"}]})
     with CF._more_voices(): got = SV.voices(CF._story(q["lines"], q["paper"]["people"]))
     assert {k: got[k] for k in ("hero", "Nina", "driver", "clerk")} == {"hero": "Lawrence", "Nina": "Elara", "driver": "Alicia", "clerk": "Florence"}
-    assert CF.cast_voices(["hero", "clerk"], [{"name": "clerk", "voice": "WOMAN"}]) == {"hero": "HE", "clerk": "WOMAN"} and CF.cast_voices(["hero"], [{"name": "Tom", "voice": "MAN"}]) == {"hero": "HE"}
+    assert CF.cast_voices(["hero", "clerk"], [{"name": "clerk", "voice": "WOMAN"}]) == {"hero": "HE", "clerk": "WOMAN"} and CF.cast_voices(["hero"], [{"name": "Tom", "voice": "MAN"}]) == {"hero": "MAN"}, "Tom, who never speaks under his own name, is the hero: the paper's voice stands"
 
 def test_a_voice_that_is_none_of_ours_is_refused():
     from whatifs import comicfilm as CF
