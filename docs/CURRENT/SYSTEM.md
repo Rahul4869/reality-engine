@@ -472,6 +472,7 @@ GENERATED from the code by `python tools/gen_docs.py`. Never edit by hand: chang
 | whatifs/charts.py | Charts as PNG images for WhatsApp and the digests (real numbers only; no data = no chart). |
 | whatifs/checkpoint.py | Saves and restores an episode's expensive state (plan, assets) in the owner's Drive so a retry never pays twice. |
 | whatifs/cli.py | Entry point for every GitHub workflow: python -m whatifs.cli <command>. |
+| whatifs/clickrules.py | THE CLICK AND THE FIRST SECONDS (26 Dec 2026): a long film's title, its two covers (ordered, drawn by our own stage, measured), its first seconds, and the cover changed by itself after posting. |
 | whatifs/clips.py | The clip market (D6): the clip models as the provider's own pages state them, the rule that picks the best-ranked model the month's plan can pay, the request built from a model's row, and clips bought and priced by the second. |
 | whatifs/clipsound.py | Real sound for each moving clip: a video-to-audio model on fal makes the sound of what the clip shows, laid under the voice (CLIP_SOUND_ON). |
 | whatifs/cloud_motion.py | FREE MOTION, the machine's side: an open model turns a Short's pictures into clips on one rented machine that counts its own money. It stands alone. |
@@ -1205,6 +1206,7 @@ Every figure here is worked out for one day, 2027-01-11, whatever day this paper
 | Card | Kind | Class | Group | If you do not answer |
 |---|---|---|---|---|
 | Channel text kept | channel_text | inform | plan | nothing changes; it is reported in the morning message |
+| A second cover? | cover_swap | card | needs | nothing changes; it is reported in the morning message |
 | Shorts not shown yet | cold_start | inform | posted | nothing changes; it is reported in the morning message |
 | Marked made for kids | kids_flag | alarm | needs | nothing changes; it is reported in the morning message |
 | Policy watch | policy | alarm | needs | nothing changes; it is reported in the morning message |
