@@ -69,9 +69,17 @@ def world(monkeypatch, tmp_path, setting):
     def pick(*a, **k): w.topic = real(*a, **k); return w.topic
     monkeypatch.setattr(SH, "pick_topic", pick)
     import sys
+    true_now, clock = core.now_utc, lambda: w.now
     for name, m in list(sys.modules.items()):
-        if name.startswith("whatifs") and getattr(m, "now_utc", None) is not None: monkeypatch.setattr(m, "now_utc", lambda: w.now)
-    return w
+        if name.startswith("whatifs") and getattr(m, "now_utc", None) is not None: monkeypatch.setattr(m, "now_utc", clock)
+    yield w
+    for name, m in list(sys.modules.items()):      # a module first imported inside the test bound this clock, and monkeypatch never set it: it would keep it for every later test of the process
+        if name.startswith("whatifs") and getattr(m, "now_utc", None) is clock: m.now_utc = true_now
+
+@pytest.fixture
+def push_january(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). The tests that ask for this hold what a hit does while the push runs, in the January they were written with."""
+    monkeypatch.setattr(PU, "LAST_MONTH", "2027-01")
 
 def hit(w):
     """The tick finds one of the month's own Shorts at 20,000 views (breakout.monitor's order): the newest one made at least 9 hours ago - with none yet,
@@ -129,7 +137,7 @@ def test_with_the_push_off_the_planned_shorts_of_its_days_are_its_follow_ups(wor
     assert len(got) >= 3
     fresh(world); case(world, JAN, 31, push=False); assert planned("2027-01") == n and s <= spent("2027-01") + 515              # the plan is the plan, with at most the ladder's one beside it
 
-def test_his_stop_after_the_second_follow_up_ends_them_all(world):
+def test_his_stop_after_the_second_follow_up_ends_them_all(world, push_january):
     got = case(world, JAN, 31, HIT_JAN, more={36: lambda: BRK._answer({}, f"BREAKOUT NO {world.hit}")})
     assert len(got) == 2 and max(days_after(HIT_JAN, got)) < 1.5; after = [r for r in rows() if r["ts"] > got[-1]["ts"]]
     assert len(after) > 10 and not any(r.get("follow_of") or SH._followup(r) for r in after)                             # the planned Shorts go on with their own subjects
@@ -140,7 +148,7 @@ def test_an_empty_bench_still_gives_the_hit_its_follow_ups_in_its_own_frame(worl
 
 SLATE = [{"id": f"row{i}", "premise": f"What if row {i} came true?", "title": f"What if ROW {i} came true?", "first_picture": "a man at a window", "first_sentence": f"Row {i} just came true.", "count_from": "", "count_to": ""} for i in range(1, 5)]
 
-def test_slate_rows_wait_while_a_hit_is_followed_and_keep_their_order_and_their_tries(world, monkeypatch):
+def test_slate_rows_wait_while_a_hit_is_followed_and_keep_their_order_and_their_tries(world, push_january, monkeypatch):
     monkeypatch.setattr(SH, "launch_slate", lambda path=None: SLATE); monkeypatch.setattr(SH, "slate_issues", lambda row: [])
     def low(): core.store().append("Monitor48", [{"video_key": r["id"], "yt_id": "y" + r["id"], "published": r["ts"], "v48": 300} for r in follow()[-2:]])      # two in a row that did not pull: the hit is over (shorts2.hit_over)
     t = T("2027-01-04 00:00"); case(world, t, 16, HIT_JAN, more={24 * 8: low}); got = [(r["slate"], bool(r.get("follow_of"))) for r in rows() if not SH._followup(r) and r["id"] != "SHOLD"]
@@ -156,7 +164,7 @@ def test_at_a_dearer_short_the_hit_gets_what_the_plan_makes_and_no_cap_is_passed
     fresh(world); PU.stop("the walk again", start); got = case(world, start, 31, t_hit); assert least <= sum(d < 9 for d in days_after(t_hit, got)), days_after(t_hit, got)
     for mk, part in (("2026-12", 550), ("2027-01", 900)): assert spent(mk) <= base[mk][0] + part and planned(mk) >= base[mk][1], (mk, base[mk], spent(mk), planned(mk))
 
-def test_the_winners_part_pays_an_extra_one_before_the_months_general_room(world):
+def test_the_winners_part_pays_an_extra_one_before_the_months_general_room(world, push_january):
     """The ruling: the winner's part pays the extra one. The ladder's own order is asked of the breakout pocket and then of the room the planned Shorts
     live on - it goes only when the winner's part cannot pay a whole Short."""
     case(world, JAN, 5, HIT_JAN); extra = [r["id"][:3] for r in follow() if SH._followup(r)]; assert extra == ["PSH"], extra
@@ -200,7 +208,7 @@ def test_a_follow_up_by_a_planned_short_is_really_made_and_leaves_true_records(m
     q = rows("Breakout_Queue")[0]; assert q["status"] == "DONE" and q["done"] == r["id"] and SH.order_due(NOW + dt.timedelta(hours=30)) is None      # the ladder's order is done: no extra one is bought for it
     assert not SH._followup(row) and "follow-up of SHH" in LAD.row(r["id"])["note"]                                                                 # a planned Short of the month, on the ladder as the hit's follow-up
 
-def test_its_follow_ups_are_counted_whoever_paid_them_and_only_what_was_made(world):
+def test_its_follow_ups_are_counted_whoever_paid_them_and_only_what_was_made(world, push_january):
     q = found(world)
     put("BRK1", H(1)); put("PSH1", H(25), follow_of=world.hit); put("SH1", H(49), follow_of=world.hit)
     put("SH2", H(50)); put("SH3", H(51), follow_of="another"); put("SH4", H(-1), follow_of=world.hit)          # a planned Short of its own, another hit's, one from before the order
@@ -218,7 +226,7 @@ def test_one_follow_up_an_india_day_the_other_planned_shorts_of_the_day_keep_the
     assert SH.planned_follow(H(6)) is None and SH.planned_follow(H(19))["video_key"] == world.hit                # H(19) = 06:30 the next morning in India
     put("BRK9", H(20)); assert SH.planned_follow(H(26)) is None                                                 # an extra one made that day counts too
 
-def test_a_day_with_a_planned_short_still_to_come_buys_no_extra_one(world, monkeypatch):
+def test_a_day_with_a_planned_short_still_to_come_buys_no_extra_one(world, push_january, monkeypatch):
     found(world); monkeypatch.setattr(SH, "cadence", lambda now, skip_wait=False: (now.hour >= 12, "planted: due at noon UTC"))
     assert SH.planned_today(H(0)) and SH.extra_due(H(0)) is None and not SH.due(H(0)) and SH.due(H(6))
     monkeypatch.setattr(SH, "cadence", lambda now, skip_wait=False: (False, "planted: none today")); assert SH.extra_due(H(0))["push"] and SH.due(H(0))
