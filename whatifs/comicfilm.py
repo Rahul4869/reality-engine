@@ -1,4 +1,4 @@
-"""THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 9 to 14 minutes, one film at a time, over as many jobs as it needs. See docs/CURRENT/SYSTEM.md."""
+"""THE COMIC FILM'S ROAD (Job 74): an idea on tab Stories becomes a drawn comic story film of 8 to 11 minutes, one film at a time, over as many jobs as it needs. See docs/CURRENT/SYSTEM.md."""
 # Called by setfilm.due / setfilm.run (special --kind set), before the sets are asked. The order of one film: the oldest waiting idea is taken -> its script (comicwrite) -> its voices (storyvoice, in pieces) -> its clock
 # -> its pictures (the places, the "picture" rows; the wide seller, the most used first) -> its scenes (comicshots.film) -> its sound and music -> its check (comiccheck, its mends) -> its cover, title and chapters
 # -> its records -> the send. Every step is kept in his Drive (setfilm._store) before the next one is paid, so the next job on an empty disk goes on from there. Waits = the next job goes on; Held = one card, never again.
@@ -12,7 +12,7 @@ IDEA, REC, PAPER, FORMAT = "comicidea", "comicrec", "comicfilm", "comic"      # 
 KIND = SF.KIND                  # its row on Specials is a long film's ("setfilm"), format "comic"
 MARK = "SC"                     # its id begins so
 SELLER = "pic_google_wide"      # the wide seller of the long films (setfilm.WideStandIn)
-SECONDS = (540.0, 840.0)        # its voices, all of them: else it is held before any picture
+SECONDS = (480.0, 660.0)        # its voices, all of them: else it is held before any picture
 VOICE_S = 50.0                  # so much is spoken in one piece (storyvoice.speak holds what runs over 59.5 s)
 FPS, AT_ONCE = 30, 4            # frames a second; scenes drawn at a time (comicshots.film)
 ROUNDS = 2                      # the check's mends: so many rounds at most, then its no stands

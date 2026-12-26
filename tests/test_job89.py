@@ -10,3 +10,8 @@ def test_a_film_of_the_stage_reckons_and_buys_no_picture():
     assert core.DEFAULTS["COMIC_DRAWER"][0] == "stage"
     p = {"id": "SC-A", "flags": {}}
     assert CF.pictures_most(p) == 0 and CF._left(p, "")[2] == 0 and CF.plan_inr()["pictures"] == 0 and CF.price_inr(p) == CF.price_inr(dict(p, pictures_all=0))
+
+
+# ------------------------------------------------------------------ B: one length
+def test_b_a_long_film_runs_eight_to_eleven_minutes():
+    assert CF.SECONDS == (480.0, 660.0) and "8 to 11 minutes" in CF.__doc__ and "8 to 11 minutes" in core.DEFAULTS["COMIC_ON"][1] and "9 to 14" not in CF.__doc__
