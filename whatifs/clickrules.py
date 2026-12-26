@@ -475,8 +475,8 @@ def covers(p, script, wd, n=2, run=None, aspect="16:9", pays=None, done=None, ke
     retry_budget = [1]      # one second try in all for a film: two covers painted and one try again at most (board L199)
     lost_keys = {("a" if str(x) in ("1", "paintedcover1") else "b" if str(x) in ("2", "paintedcover2") else str(x)) for x in (lost or ())}
     had_keys = {("a" if str(x) in ("1", "paintedcover1") else "b" if str(x) in ("2", "paintedcover2") else str(x)): v for x, v in (had or {}).items()}
-    for k, key in enumerate(("a", "b")[:n]):
-        path, notes, faults = draw_cover(order[key], WALLS[(first + k) % len(WALLS)], os.path.join(wd, f"stagecover_{key}"), run)
+    drawn = [draw_cover(order[key], WALLS[(first + k) % len(WALLS)], os.path.join(wd, f"stagecover_{key}"), run) for k, key in enumerate(("a", "b")[:n])]      # both before one is painted: a drawing that breaks has cost nothing
+    for k, (key, (path, notes, faults)) in enumerate(zip(("a", "b"), drawn)):
         f = os.path.join(wd, f"cover{k + 1}.jpg"); Image.open(path).convert("RGB").save(f, quality=93); out.append(f)
         feat = dict(cover_features(order[key], notes, faults), painted=False, painted_faults=[], painted_tries=0)
         kept = had_keys.get(key)
