@@ -53,7 +53,7 @@ export function place(o = {}) {
   K.light = n => { const s = n === 'morning' ? 'day' : STATES[n] ? n : 'day', S = STATES[s]; R.view.set(s === 'packed' ? 'evening' : s, wet); paint(R.root, S.paint); Object.entries(extra).forEach(([m, g]) => { g.visible = m === s; }); Object.entries(on).forEach(([m, g]) => { g.visible = m === s; }); shade.visible = bulb.visible = s !== 'packed';
     U.uMoonOn.value = 0; U.uLampOn.value = 0; U.uRimOn.value = s === 'night' ? 1 : 0; U.uFrOn.value = 0; pools(S.pool); bulb.children[0].material.uniforms.uGlow.value = s === 'night' ? 1 : 0.25;
     U.uKeyRoom.value.copy(C(S.lit)); U.uShRoom.value.copy(C(S.shade)); U.uKeyFig.value.copy(C('#fff6e6')); U.uShFig.value.copy(C('#b3a6c4')); return { key: S.key, back: S.back }; };
-  K.things = { fridge: { open: k => { R.door.rotation.y = 1.9 * k; U.uFrAng.value = 1.9 * k; U.uFrOn.value = R.fridge.position.x ? 0 : k; }, at: [2.06, 1.22, 0.95], move: x => { R.moveFridge(x); if (R.fridge.position.x) U.uFrOn.value = 0; } },
+  K.things = { fridge: { root: R.fridgeRoot, open: k => { R.door.rotation.y = 1.9 * k; U.uFrAng.value = 1.9 * k; U.uFrOn.value = Math.abs(R.fridgeRoot.position.x - 2.45) < 1e-6 ? k : 0; }, at: [2.06, 1.22, 0.95], move: x => { R.moveFridge(x); if (Math.abs(R.fridgeRoot.position.x - 2.45) > 1e-6) U.uFrOn.value = 0; } },
     door: { open: k => R.backDoor.open(k), at: [1.2, 1.0, 4.53] } }; // the fridge's light is drawn at its place by the wall: away from it, it stays off
   K.put = { counter: [0.9, 0.95, 0.4] }; K.walls = { fridge: { x: 2.46, y: 1.42, z: 0.894, yaw: 0 } };
   K.reset = () => { R.reset(); R.moveFridge(2.45); K.things.fridge.open(0); K.things.door.open(0); R.note.visible = false; R.plate.visible = false; }; K.update = t => R.update(t, 0); return K;
