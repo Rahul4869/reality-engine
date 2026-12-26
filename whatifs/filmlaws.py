@@ -20,6 +20,8 @@ MOMENTS, OUT_S = {"long": (5, 7), "short": (1, 3)}, (1.2, 3.0)      # law 6
 FIND_BY = 2 / 3                                    # law 7: told before this share of the time
 ASKS = 1                                           # law 8
 POWERS_MOST, POWERS_S, POWERS_WORDS = 2, 12.0, 6      # law 9
+MOMENT_KEYS = ("word", "at", "build", "out_from", "out_to", "hit_sound", "face_from", "face_to")      # a row of the paper's "moments", beside "line"
+BUILD_KEYS = ("from", "to", "sound", "cut")
 MARKS = ("in_picture", "to_hero", "opening", "sad", "climax", "moment", "find", "power", "story_end")      # a line's fields beside those it had ("answer" was there)
 ASK = re.compile(r"\bsubscrib\w*|(?:^|[.!?]\s*|\bplease\s+)(?:like|share|follow|comment)(?=\s+(?:this|that video|the (?:video|film|channel)|for|if|and|below|with your)\b|\s*[.!]?$)"
                  r"|\b(?:in the comments|comments? (?:below|down)|leave a comment|hit (?:the )?(?:like|bell)|let (?:me|us) know|tell (?:me|us) below)\b", re.I)
@@ -45,6 +47,17 @@ def _num(v): return float(v) if isinstance(v, (int, float)) and not isinstance(v
 def _word(w): return re.sub(r"[^a-z0-9']+", "", str(w).lower())
 
 
+def anchor(m, own, t0, t1):
+    """The second a moment lands on: "at" after the start of its word; no word = after the end of its line; a silent line = after its start. None = the line has no such word.
+    own = the clock's words of the line, t0 and t1 the line's start and end."""
+    at = _num(m.get("at")) or 0.0
+    if len(own) == 1 and own[0].get("w") == "": return t0 + at
+    w = m.get("word")
+    if w in (None, "", 0): return t1 + at
+    hit = next((x for x in own if _word(x.get("w")) == _word(w)), None)
+    return None if hit is None else float(hit["t0"]) + at
+
+
 def named(lines):
     """The paper of lines that carry their marks."""
     p = {"lines": lines, "opening": {}, "moments": [], "find": []}
@@ -54,7 +67,9 @@ def named(lines):
         if l.get("answer"): p["answer"] = i
         if l.get("story_end"): p["story_end"] = i
         if l.get("climax"): p.setdefault("climax", i)
-        if l.get("moment"): p["moments"].append(dict(l["moment"] if isinstance(l["moment"], dict) else {}, line=i))
+        if l.get("moment"):
+            m = l["moment"] if isinstance(l["moment"], dict) else {}
+            p["moments"].append(dict({k: m.get(k) for k in MOMENT_KEYS}, word=m.get("word") or "", line=i))
         if l.get("find"): p["find"].append({"what": l["find"], "told": i})
     return p
 
@@ -157,19 +172,20 @@ def _moments(f):
     for m in ms:
         i = f.i(m.get("line"))
         if i is None: out.append(f'line 0: a big moment names no line of the film: put its "moment" on a line.'); continue
-        say = _say(f.lines[i]).split(); w = m.get("word")
-        if w in (None, ""): anchor = f.T[i][1] if say else f.T[i][0]
-        else:
-            k = next((k for k, x in enumerate(say) if _word(x) == _word(w)), None)
-            if k is None: out.append(f'{f.at(i)}: its moment counts from the word "{w}", which the line does not say: name a word of the line, or leave "word" empty.'); continue
-            j = (f.first[i] if i < len(f.first) else 0) + k; anchor = float(f.words[j]["t0"]) if j < len(f.words) else f.T[i][0]
-        s = str(m.get("hit_sound") or "").strip().lower()
-        if not s: out.append(f'{f.at(i)}: its moment has no "hit_sound": name one.')
-        elif s in sounds: out.append(f'{f.at(i)}: its hit_sound "{s}" is that of line {sounds[s]}: give it another.')
+        build = m.get("build") if isinstance(m.get("build"), list) else []
+        empty = [k for k in MOMENT_KEYS if k not in ("word", "build") and m.get(k) in (None, "")] + ([] if build else ["build"])
+        empty += [f"build {k}" for x in build for k in BUILD_KEYS if not isinstance(x, dict) or x.get(k) in (None, "")]
+        if empty: out.append(f'{f.at(i)}: its moment has empty fields: {", ".join(dict.fromkeys(empty))}: fill every one.'); continue
+        if any(_num(x["from"]) is None or _num(x["to"]) is None or x["to"] <= x["from"] for x in build): out.append(f'{f.at(i)}: its moment\'s build needs "from" and "to" as seconds, "to" the later.'); continue
+        first = f.first[i] if i < len(f.first) else 0; own = f.words[first:first + (1 if _say(f.lines[i]).startswith("SILENCE [") else len(_say(f.lines[i]).split()))]
+        t = anchor(m, own, *f.T[i])
+        if t is None: out.append(f'{f.at(i)}: its moment counts from the word "{m.get("word")}", which the line does not say: name a word of the line, or leave "word" empty.'); continue
+        s = str(m.get("hit_sound")).strip().lower()
+        if s in sounds: out.append(f'{f.at(i)}: its hit_sound "{s}" is that of line {sounds[s]}: give it another.')
         else: sounds[s] = i
         a, b = _num(m.get("out_from")), _num(m.get("out_to"))
         if a is None or b is None or not OUT_S[0] - 1e-6 <= b - a <= OUT_S[1] + 1e-6: out.append(f'{f.at(i)}: its moment\'s out_from to out_to must last {OUT_S[0]:g} to {OUT_S[1]:g} s.'); continue
-        hit = next((x for x in f.words if float(x["t0"]) < anchor + b - 1e-3 and float(x["t1"]) > anchor + a + 1e-3), None)
+        hit = next((x for x in f.words if x["w"] and float(x["t0"]) < t + b - 1e-3 and float(x["t1"]) > t + a + 1e-3), None)
         if hit: out.append(f'{f.at(i)}: the word "{hit["w"]}" is spoken inside its moment\'s out_from to out_to: give the line a longer "hold" or move those times.')
     return out
 

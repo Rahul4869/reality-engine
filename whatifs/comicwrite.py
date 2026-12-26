@@ -18,7 +18,7 @@ JOKE_KINDS = (1, 2, 3, 4, 5, 6)     # 1 a giant answer to a tiny wish; 2 a flat 
 JOKE_KINDS_LEAST = 4            # Job 82: at least so many kinds are used (not all six must be)
 JOKE_SHARE = 0.40               # the most share of all jokes one kind may have
 SEEN_MOST = 30                  # Job 82: words of a line's "seen" (what the picture shows while it is said) at most
-HOLD_MOST, HOLDS_MOST_S = 1.5, 45.0     # Job 82: a line's "hold" (silence after it) is 0 to 1.5 s; all of them in a film at most 45 s
+HOLD_MOST, MOMENT_HOLD_MOST, HOLDS_MOST_S = 1.5, 3.0, 45.0     # Job 82: a line's "hold" (silence after it) is 0 to 1.5 s, to 3 s where a big moment stands; all of them in a film at most 45 s
 FELT = ("wonder", "warm", "suspense")   # Job 82: a line's "felt": it counts like a joke, a hurt or a fact for BEAT_GAP_S
 ASK_AT = (1 / 3, 1 / 2)         # the one ask stands between a third and a half of the time
 ANSWER_LAST_S = 120.0           # the title's answer only in the last so many seconds
@@ -59,15 +59,28 @@ def _place_key(p): return re.sub(r"^(?:the|a|an) ", "", " ".join(re.sub(r"[^a-z0
 def _hold(l):
     try: h = float((l or {}).get("hold") or 0)
     except (TypeError, ValueError): return 0.0
-    return min(HOLD_MOST, max(0.0, h)) if h == h else 0.0
+    most = MOMENT_HOLD_MOST if (l or {}).get("moment") or (l or {}).get("big") else HOLD_MOST      # "big" = the finished line of a moment, whose own fields stand in the paper
+    return min(most, max(0.0, h)) if h == h else 0.0
+
+
+SILENT = re.compile(r"^SILENCE \[.*?(\d+(?:\.\d+)?)\s*(?:s|seconds?)?\]$")      # "SILENCE [what is seen, seconds]"
+
+
+def silent_s(l):
+    m = SILENT.match(_say(l)); return float(m.group(1)) if m else None
+
+
+def _spoken(l): return 0 if silent_s(l) is not None else len(_say(l).split())
 
 
 def estimate(lines):
     """A clock at WPS words a second, for the time before there is a voice: {"words": [{"w","t0","t1"}], "lines": [{"first","last","who"}]}. A line's "hold" (Job 82) is silence after it."""
     words, out, rest = [], [], 0.0
     for l in lines:
-        first = len(words)
-        for w in _say(l).split(): k = len(words); words.append({"w": w, "t0": round(k / WPS + rest, 3), "t1": round((k + 1) / WPS + rest, 3)})
+        first = len(words); quiet = silent_s(l)
+        if quiet is not None:      # a silent line: one word entry without a word, as long as it says
+            t = len(words) / WPS + rest; words.append({"w": "", "t0": round(t, 3), "t1": round(t + quiet, 3)}); rest += quiet - 1 / WPS
+        for w in (_say(l).split() if quiet is None else ()): k = len(words); words.append({"w": w, "t0": round(k / WPS + rest, 3), "t1": round((k + 1) / WPS + rest, 3)})
         out.append({"first": first, "last": len(words) - 1, "who": str((l or {}).get("who") or "")}); rest += _hold(l)
     return {"words": words, "lines": out}
 
@@ -145,7 +158,7 @@ def counts(lines, clock, rows=()):
         if not _int(lines[i].get("joke")): F.append((at(i), "the ask is no joke inside the story"))
         if end and not ASK_AT[0] <= at(i) / end <= ASK_AT[1]: F.append((at(i), f"the ask comes at {100 * at(i) / end:.0f}% of the time, not between a third and a half"))
     F += [(at(i), f"the answer comes before the last {ANSWER_LAST_S:.0f} s") for i, l in enumerate(lines) if l.get("answer") and at(i) < end - ANSWER_LAST_S]
-    F += [(at(i), f"{len(_say(l).split())} words in one line, over {LINE_MOST}") for i, l in enumerate(lines) if len(_say(l).split()) > LINE_MOST]
+    F += [(at(i), f"{_spoken(l)} words in one line, over {LINE_MOST}") for i, l in enumerate(lines) if _spoken(l) > LINE_MOST]
     F += [(at(i), f"slop: '{w}'") for i, l in enumerate(lines) for w in SS.slop(_say(l))]
     for kind, where in WC.hard({"title": "", "beats": [{"line": _say(l)} for l in lines]}):
         m = re.search(r"'(.+)'", where); i = next((i for i, l in enumerate(lines) if m and m.group(1).lower() in _say(l).lower()), None)
@@ -161,7 +174,7 @@ def counts(lines, clock, rows=()):
     other = next((at(i) for i, w in enumerate(who) if w and w != "hero"), None)
     if other is None or other > SECOND_BY_S: F.append((other if other is not None else 0.0, f"no second voice by {SECOND_BY_S:.0f} s"))
     F += _gaps([0.0] + [at(i) for i, w in enumerate(who) if w] + [end], ALONE_MOST_S, "the narrator alone")
-    n = sum(len(_say(l).split()) for l in lines)
+    n = sum(_spoken(l) for l in lines)
     words, voice = all_words(), seconds()
     if not words[0] <= n <= words[1]: F.append((0.0, f"{n} words in all, not {words[0]} to {words[1]}"))
     if not voice[0] <= end <= voice[1]: F.append((end, f"the voice lasts {end:.0f} s, not {voice[0]:.0f} to {voice[1]:.0f}"))
@@ -475,7 +488,7 @@ def read_line(d):
     for k in ("new", "hurt", "fact", "danger", "ask", "answer", "strike", "still"): l[k] = bool(l[k]) and str(l[k]).lower() not in ("false", "0", "no")
     for k in ("who", "source", "plant", "pay", "face", "tone", "seen", "shown", "felt"): l[k] = " ".join(str(l[k] or "").split())
     if len(l["seen"].split()) > SEEN_MOST: raise ValueError(f"a line's seen has {len(l['seen'].split())} words, over {SEEN_MOST}")
-    l["hold"] = _hold(l); l["felt"] = l["felt"].lower() if l["felt"].lower() in FELT else ""
+    l["hold"] = _hold(dict(l, moment=d.get("moment"))); l["felt"] = l["felt"].lower() if l["felt"].lower() in FELT else ""
     if l["who"].lower() in ("hero", "narrator"): l["who"] = "hero" if l["who"].lower() == "hero" else ""
     l["name"] = [str(n) for n in (l["name"] if isinstance(l["name"], list) else [l["name"]]) if str(n).strip()]
     l.update({k: d[k] for k in FL.MARKS if d.get(k)})      # the marks of the film's nine laws (filmlaws), only where given
@@ -571,7 +584,7 @@ MEND = """STEP: THE MEND. Two strangers read only the scenes of the spine below.
 WORDS_ASK = """STEP: THE WORDS, act {act} of 3 (scenes {scenes} of the spine). About {n} words: the whole voice runs {s0} to {s1} seconds. Write the lines, each marked. Answer ONLY with this JSON:
 {{"lines": [{{"say": "at most 14 words", "who": "hero for the hero's own spoken lines, empty for the narrator, else the person's name", "place": "one word", "new": true if something new happens,
   "seen": "what the picture shows while it is said, one sentence, at most 30 words (half the jokes are only seen)", "shown": "words on the carrier or a sign then, else empty",
-  "hold": seconds of silence after the line, 0 to 1.5 (a joke wants 0.5, a hurt 1), "felt": "wonder|warm|suspense or empty", "joke": 0 or the joke kind 1-6,
+  "hold": seconds of silence after the line, 0 to 1.5 (a joke wants 0.5, a hurt 1; up to 3 on a line with a "moment"), "felt": "wonder|warm|suspense or empty", "joke": 0 or the joke kind 1-6,
   "hurt": true if somebody is hurt or loses something, "fact": true if it says a true fact of the real world, "source": "where that fact is written", "danger": true if somebody can be lost,
   "plant": "an id planted here or empty", "pay": "an id paid here or empty", "ask": true for the ONE question inside the story, "answer": true where the title's answer is given,
   "face": "calm|happy|laugh|surprised|sad|angry|scared|sly", "tone": "one word for the voice, or sings", "name": ["names said in the line"],
@@ -740,9 +753,25 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     if F: raise Held(f"the words break {len(F)} counts after the mends: " + "; ".join(F[:6]))
     broken = FL.faults(FL.named(lines), "long")
     if broken: raise Held(f"the words break {len(broken)} of the film's laws after one mend: " + "; ".join(broken[:6]))
-    return spine, lines, chapters, book, purse
+    moments = FL.named(lines)["moments"]
+    lines = [dict({k: v for k, v in l.items() if k != "moment"}, big=True) if l.get("moment") else l for l in lines]
+    return dict(spine, moments=moments), lines, chapters, book, purse
 
 
+
+
+def moments_at(paper, clock):
+    """The paper's big moments in film seconds on a clock: each {line, hit, build: [{from, to, sound, cut}], out_from, out_to, hit_sound, face_from, face_to}."""
+    W, C = clock.get("words") or [], clock.get("lines") or []; T, _end = times(clock); out = []
+    for m in paper.get("moments") or []:
+        i = m["line"]
+        if not 0 <= i < len(C): continue
+        t = FL.anchor(m, W[C[i]["first"]:C[i]["last"] + 1], *T[i])
+        t = T[i][1] + float(m["at"]) if t is None else t      # a word the voice's clock spells otherwise: the line's end
+        at = lambda v: round(t + float(v), 3)
+        out.append(dict({k: m[k] for k in ("hit_sound", "face_from", "face_to")}, line=i, hit=round(t, 3), out_from=at(m["out_from"]), out_to=at(m["out_to"]),
+                        build=[dict(b, **{"from": at(b["from"]), "to": at(b["to"])}) for b in m["build"]]))
+    return out
 
 
 # ------------------------------------------------------------------ part 4: the shot table, steps 9 and 10

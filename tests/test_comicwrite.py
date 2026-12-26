@@ -23,8 +23,8 @@ def marked(lines):
     lines[0].update(say="what if the kettle sets the man down", power="kettle", in_picture=["man", "Tom"], to_hero="Tom", opening="impossible")
     lines[1].update(say="the man sets the kettle down near window 1 again", in_picture=["man"], opening="proof", new=True); lines[2].update(say="the man sets the kettle down near window 2 again", in_picture=["man"], opening="question")
     for k, i in enumerate((30, 70, 86, 116, 142)):      # outside the runs the older tests make still or hold
-        lines[i].update(hold=1.25, new=True, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "a rising hum", "cut": "near"}], "out_from": 0, "out_to": 1.2,
-                                                     "hit_sound": f"clang {k}", "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
+        lines[i].update(hold=1.25, new=True, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "beep", "cut": "near"}], "out_from": 0, "out_to": 1.2,
+                                                     "hit_sound": ("gong", "bell", "knock", "thud", "snap")[k], "face_from": "calm", "face_to": "surprised"}); lines[i + 1]["new"] = True
     lines[40]["find"] = "a red spoon"; lines[120]["climax"] = True
     lines[147]["answer"] = False; lines[148].update(answer=True, story_end=True); lines[149]["shown"] = "subscribe"
     return lines

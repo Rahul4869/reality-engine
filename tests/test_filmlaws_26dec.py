@@ -11,7 +11,7 @@ def short():
     l = lambda say, **kw: dict({"say": say, "who": "", "place": "porch", "in_picture": both}, **kw)
     return [l("what if your shadow left you", to_hero="dog", opening="impossible"), l("it takes the dog", opening="proof"), l("who walks home now", opening="question"),
             l("find the red spoon", find="a red spoon"),
-            l("the dog barks once", hold=1.25, moment={"word": "", "at": 0, "build": [], "out_from": 0, "out_to": 1.2, "hit_sound": "bark", "face_from": "calm", "face_to": "surprised"}),
+            l("the dog barks once", hold=1.25, moment={"word": "", "at": 0, "build": [{"from": -1, "to": 0, "sound": "beep", "cut": "near"}], "out_from": 0, "out_to": 1.2, "hit_sound": "dog_bark", "face_from": "calm", "face_to": "surprised"}),
             l("then the man runs after it", climax=True), l("subscribe for the next walk"), l("his shadow only wanted a walk", answer=True, story_end=True)]
 
 
@@ -76,7 +76,7 @@ CASES = [      # law, kind, spoil, words of the sentence
     ("_sad_beat", "long", span(30, 35, sad=True), "within 15 s"),
     ("_moments", "long", drop(30, "moment"), "4 big moments, not 5 to 7"),
     ("_moments", "short", drop(4, "moment"), "0 big moments, not 1 to 3"),
-    ("_moments", "long", moment(70, hit_sound="clang 0"), "give it another"),
+    ("_moments", "long", moment(70, hit_sound="gong"), "give it another"),
     ("_moments", "long", moment(70, out_to=1.0), "must last 1.2 to 3 s"),
     ("_moments", "long", on(70, hold=0.5), "is spoken inside"),
     ("_moments", "long", moment(70, word="kettle"), "is spoken inside"),
@@ -150,7 +150,7 @@ def run(w, tmp_path): return CW.write(IDEA, "F1", ask=w, spent=lambda ep: 0.0, w
 
 def test_a_faulty_paper_gets_one_mend_with_the_sentences_and_goes_on(tmp_path):
     w = Faulty(lambda l: [dict(l, to_hero="Tom")]); _spine, lines, _ch, _book, _purse = run(w, tmp_path)
-    assert steps(w).count("laws") == 1 and steps(w)[-1] == "laws" and FL.faults(FL.named(lines), "long") == []
+    assert steps(w).count("laws") == 1 and steps(w)[-1] == "laws" and FL.faults(dict(FL.named(lines), moments=_spine["moments"]), "long") == []
     assert "line 0: nobody does or says anything to the hero by second 2" in w.asked[0].split("WHAT THEY BREAK\n", 1)[1]
 
 
