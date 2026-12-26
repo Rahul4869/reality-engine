@@ -59,7 +59,7 @@ export function viewTex(kind = 'street', w = 512, h = 384) {
       if (lit) { g.fillStyle = '#5a4434'; g.fillRect(0, h * 0.62, w, h); g.fillStyle = '#e9cf98'; g.beginPath(); g.arc(w * 0.62, h * 0.3, h * 0.08, 0, 7); g.fill(); }
       g.fillStyle = n === 'day' ? '#b8b2a4' : lit ? '#d9c8a8' : '#2a2f40'; g.fillRect(0, 0, w * 0.16, h); g.fillRect(w * 0.84, 0, w * 0.16, h); return; }
     const sky = { day: ['#9bb8c9', '#c9d6d6'], evening: ['#56577e', '#d89a78'], night: ['#121833', '#273356'] }[n], q = g.createLinearGradient(0, 0, 0, h);
-    q.addColorStop(0, wet ? '#7d8790' : sky[0]); q.addColorStop(1, wet ? '#a3aaae' : sky[1]); g.fillStyle = q; g.fillRect(0, 0, w, h);
+    const low = kind === 'sky' && n === 'night'; q.addColorStop(0, wet ? '#7d8790' : low ? '#41599a' : sky[0]); q.addColorStop(1, wet ? '#a3aaae' : low ? '#5470ac' : sky[1]); g.fillStyle = q; g.fillRect(0, 0, w, h);
     if (kind === 'sky' && n === 'night') { g.fillStyle = '#e8e4cc'; for (let i = 0; i < 60; i++) g.fillRect((i * 137.5) % w, (i * 71.3) % (h * 0.75), 1 + i % 2, 1 + i % 2); g.beginPath(); g.arc(w * 0.72, h * 0.24, h * 0.07, 0, 7); g.fill(); }
     if (kind === 'field') { const gy = h * 0.62; g.fillStyle = n === 'day' ? '#8a948a' : n === 'evening' ? '#4e5054' : '#1c2028'; g.fillRect(0, gy, w, h); g.fillStyle = n === 'day' ? '#6d7476' : '#2c3036'; g.fillRect(0, gy + h * 0.12, w, h * 0.1); g.fillStyle = n === 'day' ? '#d8d4c4' : '#e0c27a'; for (let i = 0; i < 16; i++) g.fillRect(i * w / 16 + 8, gy + h * 0.165, w / 40, n === 'day' ? 2 : 3);
       g.fillStyle = n === 'day' ? '#8e98a0' : '#2a3040'; g.fillRect(w * 0.05, gy - h * 0.1, w * 0.35, h * 0.1); g.fillRect(w * 0.6, gy - h * 0.06, w * 0.3, h * 0.06);
@@ -181,7 +181,7 @@ export function bus(o = {}) {
   // inside
   const I = new Kit(), Gl = new Kit({ glow: 1, line: 0, cast: false, nosolid: true }); I.box(L - 0.2, 0.02, W - 0.2, '#5e544a', 0, floor + 0.01, 0, { solid: false, line: 0.4 }); I.box(L - 0.2, 0.02, W - 0.2, inner, 0, H - 0.1, 0, { solid: false });
   for (const s of [-1, 1]) I.box(L - 0.3, win[0] - floor - 0.05, 0.03, inner, 0, (floor + win[0]) / 2, s * (W / 2 - t - 0.02), { solid: false });
-  const row = (x, z, w = 0.9) => { I.box(w, 0.1, 0.44, seat, x, floor + 0.44, z); I.box(w, 0.6, 0.08, seat, x - 0.24, floor + 0.78, z, { rz: -0.12 }); I.box(w * 0.9, 0.04, 0.06, '#c9c4b4', x - 0.28, floor + 1.12, z, { solid: false }); I.box(0.06, 0.4, 0.06, '#3a3d44', x, floor + 0.2, z); };
+  const row = o.row ? (x, z, w) => o.row(I, x, z, w) : (x, z, w = 0.9) => { I.box(w, 0.1, 0.44, seat, x, floor + 0.44, z); I.box(w, 0.6, 0.08, seat, x - 0.24, floor + 0.78, z, { rz: -0.12 }); I.box(w * 0.9, 0.04, 0.06, '#c9c4b4', x - 0.28, floor + 1.12, z, { solid: false }); I.box(0.06, 0.4, 0.06, '#3a3d44', x, floor + 0.2, z); };
   const sx = [2.7, 1.85, 1.0, -0.65, -1.5, -2.35, -3.2, -4.05]; for (const x of sx) { row(x, -0.73, 0.88); if (!gaps.some(([g0, g1]) => x > g0 - 0.3 && x < g1 + 0.3)) row(x, 0.73, 0.88); }
   I.box(0.5, 0.1, W - 0.25, seat, -5.0, floor + 0.44, 0); I.box(0.1, 0.65, W - 0.25, seat, -5.27, floor + 0.8, 0); I.box(0.5, 0.4, W - 0.3, '#3a3d44', -5.0, floor + 0.2, 0);
   for (const s of [-1, 1]) I.rod([-5.4, H - 0.32, s * 0.55], [5.0, H - 0.32, s * 0.55], 0.018, '#b9b6aa', { solid: false, s: 6 }); for (const x of [2.3, -0.2, -2.8]) I.rod([x, floor, 0.33], [x, H - 0.1, 0.33], 0.02, '#c8a24a', { solid: false, s: 6 });
