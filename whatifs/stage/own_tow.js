@@ -1,5 +1,5 @@
 // Three adjoining night rows. Both hero and driver in who. Seconds from the first row.
-// The independent shoe track, fL.loose, needs the companion figure_shoe.patch.
+// Uses the installed independent footwear channel and the optional hem lift.
 // Work in (s, h, b): metres down the strip, height, offset towards the tracking camera.
 import * as T from 'three';
 import { K, seg, clamp, lerp, ring } from './motion.js';
@@ -268,7 +268,48 @@ function speed(){
     });
   }};
 }
-export const make=()=>({bus:cab(),strap:rope({r:.019,col:'#dd3328',sh:'#8e1624',n:54}),
+// Below a pixel of thickness, the upper needs a stable albedo. Fit a brown
+// surface to the same forefoot, waist and heel rings. Keep the original sole.
+// Its vertices are in shoe coordinates. It cannot drift away from the foot track.
+function leather(){
+  const root=new T.Group(), points=[], indices=[], N=24;
+  const profile=[[-.18,.108,.046],[-.115,.120,.049],[-.055,.104,.050],
+    [0,.082,.057],[.05,.072,.056],[.11,.060,.048]];
+  const sp=x=>Math.sign(x)*Math.pow(Math.abs(x),2/2.6);
+  for(let i=0;i<=20;i++){
+    const a=Math.sin(PI*(i/20-.5)), z=-.035+.145*a;
+    const k=Math.max(1,profile.findIndex(q=>q[0]>=z-1e-8));
+    const l=profile[k-1],r=profile[k],u=(z-l[0])/(r[0]-l[0]);
+    const f=Math.max(.024,(1-Math.abs(a)**4.5)**(1/3.4));
+    const w=lerp(l[2],r[2],u), h=lerp(l[1],r[1],u);
+    for(let j=0;j<N;j++){
+      const b=2*PI*j/N;
+      points.push((w+.0025)*f*sp(Math.cos(b)),
+        .003+h*((1-f)*.12+f*(.52+.52*sp(Math.sin(b)))),z);
+      if(i){const m=i*N+j,n=i*N+(j+1)%N;indices.push(m-N,n-N,n,n,m,m-N);}
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(points,3));geo.setIndex(indices);
+  const hide=new T.Mesh(geo,new T.MeshBasicMaterial({color:0x8a4e2b,side:T.DoubleSide,
+    toneMapped:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1}));
+  root.add(hide);
+  return {root,set(k){hide.scale.y=k;}};
+}
+// A narrow pool of headlight spill behind the two silhouettes. Both occlude it.
+function spill(){
+  const a=new Uint8Array(64*64*4);
+  for(let i=0;i<4096;i++){
+    const x=(i%64-31.5)/32,y=((i>>6)-31.5)/32;
+    a.set([255,241,182,Math.round(255*clamp(1-x*x-y*y)**1.35)],4*i);
+  }
+  const tex=new T.DataTexture(a,64,64);tex.needsUpdate=true;
+  const m=new T.MeshBasicMaterial({map:tex,transparent:true,depthWrite:false,
+    side:T.DoubleSide,toneMapped:false,blending:T.AdditiveBlending});
+  const root=new T.Mesh(new T.PlaneGeometry(.144,.284),m);
+  return {root,set(k){m.opacity=k;}};
+}
+export const make=()=>({leather:leather(),spill:spill(),bus:cab(),strap:rope({r:.019,col:'#dd3328',sh:'#8e1624',n:54}),
   satchel:satchel(),tag:tag(),streaks:speed()});
 
 // The near side clears the hair first, then runs down the trapped sleeve.
@@ -333,7 +374,13 @@ function lens(t,B) {
       [8.63,[1.4,1.1,4,.51,1.22,.23,42]],[9,[1.25,.92,4.1,.59,1,.12,43]]]);
     return shot([B+s,h,b],[B+x,y,v],f);
   }
-  return shot([STOP+1.18,1.35,5.9],[100.25,1.24,-1.09],22.6);
+  const wide=shot([STOP+1.18,1.35,5.9],[100.25,1.24,-1.09],22.6);
+  if(t<=12.4)return wide;
+  // Travel down the clear side of the bus, then hold the line of the slit.
+  // Interpolate image scale instead of distance so the last six frames don't rush.
+  const k=ease(t,12.4,13), w=k/(2.65-1.65*k);
+  return {p:blend(wide.p,[2.68,.42,100.275],w),
+    look:blend(wide.look,[4.32,.915,100.338],w), fov:lerp(22.6,42.2,w)};
 }
 export function scene(c) {
   const id=c.base.hero?'hero':'you';
@@ -346,9 +393,16 @@ export function scene(c) {
   const steering=K(t,[[0,0],[.29,0],[.71,.32],[1.3,-.15],[2.4,.047],[4.6,0],[7.9,-.068],[9.4,0]]);
   const P=slide(c,t,B,y), D=pilot(c,t,B,y,steering,[P.z,P.y+1.38,X-P.x]);
   shoe(t,B,P);
+  const leatherTrack=P.fL.loose;
+  // The rib must clear the near lip as the gap shrinks. No joint or mark changes.
+  if(t>12.4)P.hemLift=.19*seg(t,12.4,12.82);
   const flick=seg(t,.06,.95,'in'), r=ring(t,8.31,1.95,3.7), camera=lens(t,B);
   return {people:{[id]:P,driver:D},camera,upright:{...camera,fov:Math.min(79,camera.fov*1.85)},
     things:{
+      spill:{at:[4.59,.466,B+.06],turn:[0,-PI/2,0],show:t>12.4,set:seg(t,12.4,12.93)},
+      leather:leatherTrack && leatherTrack.height<.42 ?
+        {show:true,at:leatherTrack.p,turn:[0,leatherTrack.yaw,0],set:leatherTrack.height} :
+        {show:false,at:[0,0,0],turn:[0,0,0],set:1},
       bus:{at:pos(B-5.2,y,0),turn:[0,-PI/2,0],set:[steering,seg(t,.32,.47,'in'),(B-12)/.49]},
       tag:{at:pos(B+.16+.47*flick,y+1.31+1.28*flick,1.093+1.14*flick),
         turn:[-flick*5,-PI/2+flick*3,flick*4],show:t<.95},

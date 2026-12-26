@@ -2,7 +2,7 @@
 # `film` replaces comicshots.film for such films: the rows in a row with one place are a scene, a scene is its own file, a later run draws only what is missing or changed, and the scenes are joined without coding again. The rows' form: stagerows.py.
 from __future__ import annotations
 
-import glob, hashlib, json, os, shutil, subprocess, tempfile
+import glob, hashlib, json, os, re, shutil, subprocess, tempfile
 
 from whatifs import comicshots as CS, stagerows as SR
 
@@ -105,12 +105,13 @@ def stage_mark(place):
 
 
 def own_mark(shots):
-    """The files of the moments typed by hand that these shots name: only their scenes are drawn anew when one changes, comes or goes."""
-    h = hashlib.md5(); names = SR.own_names(shots)
-    for n in names:
+    """The files of the moments typed by hand that these shots name, and those they take from (own_stop_again.js is own_stop.js come back to): only their scenes are drawn anew when one changes, comes or goes."""
+    h = hashlib.md5(); names = SR.own_names(shots); todo = list(names)
+    for n in todo:                                                             # todo grows by what each file takes from
         f = os.path.join(STAGE, f"own_{n}.js"); h.update(n.encode() + b"\0")
         if os.path.isfile(f):
-            with open(f, "rb") as s: h.update(s.read() + b"\0")
+            with open(f, "rb") as s: b = s.read()
+            h.update(b + b"\0"); todo += [m for m in re.findall(r"from './own_([a-z0-9_]+)\.js'", b.decode("utf-8", "replace")) if m not in todo]
     return h.hexdigest()[:12] if names else ""
 
 

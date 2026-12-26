@@ -95,6 +95,8 @@ jobs:
           mkdir -p fonts
           [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
           [ -s fonts/Inter-Bold.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Inter-Bold.part "https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf" && mv fonts/Inter-Bold.part fonts/Inter-Bold.ttf; }
+      - name: The stage's one library (three.js, by the lock file), so that its own tests run and none is skipped
+        run: cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund
       - name: Unit tests (hooks, research evidence, cut map, failure paths; no keys, no network)
         env:
           WI_NO_SKIPS: "1"          # v12 B0b: on this run a skipped test is a failure (tests/skip_policy.py)

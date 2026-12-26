@@ -94,4 +94,6 @@ def test_a_changed_moment_draws_its_own_scenes_anew_and_no_other(tmp_path, monke
     monkeypatch.setattr(CG, "paper", lambda rows, clock, k, fps: {"place": rows[k]["place"], "shots": [rows[k]]}); monkeypatch.setattr(CG, "scenes", lambda rows: [[i] for i in range(len(rows))])
     rows = [row(0, "tow"), row(1)]; a = CG.files(rows, clock); (tmp_path / "own_slide.js").write_text("new"); assert CG.files(rows, clock) == a
     (tmp_path / "own_tow.js").write_text("new"); b = CG.files(rows, clock); assert b[0] != a[0] and b[1] == a[1]
+    (tmp_path / "own_slide.js").write_text("export { make, scene } from './own_tow.js';"); rows = [row(0, "slide"), row(1)]; c = CG.files(rows, clock)      # a moment come back to later: its file only takes from the first one's
+    (tmp_path / "own_tow.js").write_text("newer"); d = CG.files(rows, clock); assert d[0] != c[0] and d[1] == c[1]
     (tmp_path / "own_tow.js").unlink(); c = CG.files(rows, clock); assert c[0] not in (a[0], b[0]) and c[1] == a[1]
