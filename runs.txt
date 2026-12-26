@@ -1,0 +1,10 @@
+page=page.html mode=clip div=25 step=6 frames=300 procs=1
+page=page.html mode=clip div=25 step=6 frames=300 procs=1 cull=1
+page=page.html mode=clip div=25 step=6 frames=300 procs=1 cull=1 gl=vk
+page=page.html mode=clip div=25 step=6 frames=300 procs=1 cull=1 gl=egl
+page=page.html mode=clip div=25 step=6 frames=300 procs=1 cull=1 gl=x
+page=page.html mode=clip div=25 step=6 frames=300 procs=1 cull=1 gl=vk aa=0
+page=page.html mode=clip div=25 step=6 frames=300 procs=1 cull=1 gl=vk sm=2048
+page=page.html mode=clip div=25 step=6 frames=300 procs=1 cull=1 gl=vk w=1280 h=720
+page=page.html mode=clip div=25 step=6 frames=300 procs=4 cull=1 gl=vk
+page=page.html mode=clip div=25 frames=250 procs=4 cull=1
