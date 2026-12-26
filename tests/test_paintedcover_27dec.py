@@ -369,3 +369,11 @@ def test_a_job_that_died_in_a_painted_picture_does_not_hold_the_film_at_its_rest
     with pytest.raises(CF.Waits):
         CF.make(p, str(tmp_path), None, have={})
     assert p.get("painted_lost") == ["2"] and "out" not in p or not p.get("out")
+
+
+def test_both_covers_are_drawn_before_one_is_painted(tmp_path, monkeypatch):
+    """A second drawing that breaks must cost nothing: no painting is bought before both drawings lie there."""
+    from whatifs import clickrules as CK
+    rig(tmp_path, monkeypatch); seen = []; real = CK.draw_cover
+    monkeypatch.setattr(CK, "draw_cover", lambda *a, **k: seen.append("drawn") or real(*a, **k)); monkeypatch.setattr(CK, "paint_cover", lambda *a, **k: seen.append("painted") or (None, [], 1))
+    CK.covers({"id": "F9", "title": TITLE}, script(), str(tmp_path), 2, fake_drawer([])); assert seen == ["drawn", "drawn", "painted", "painted"]
