@@ -1,0 +1,48 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_launch.py tests/test_longmoney_26dec.py tests/test_judge_24dec.py tests/test_battle_a_22dec.py tests/test_monthcount_24dec.py tests/test_ow31_resumeday.py tests/test_b_years2_24dec.py tests/test_v12_mru1e.py tests/test_stage1_miss.py tests/test_v12_v4c_4_prod.py tests/test_desk_carry_after_floor.py > out/p0.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p0.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_owner.py tests/test_hit_22dec.py tests/test_tools_i_no_plan.py tests/test_k12_voice.py tests/test_c2_long_stop.py tests/test_thin_25dec.py tests/test_m4_pause_owed.py tests/test_v11_stage_e.py tests/test_g2b_hit_23dec.py tests/test_stock_24dec.py tests/test_m_p4_january.py > out/p1.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p1.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_b10.py tests/test_v811.py tests/test_docs_current.py tests/test_v12_v4c_3.py tests/test_v93.py tests/test_job62_badrule.py tests/test_job61_doors.py tests/test_t3_held_long.py tests/test_stage1_pace.py tests/test_s1f_winner_room.py tests/test_alreadywritten_25dec.py tests/test_dash1_words.py > out/p2.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p2.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_strategy.py tests/test_v12_floor_report.py tests/test_steady2_24dec.py tests/test_p1_share.py tests/test_patch1_wf.py tests/test_longbegun_25dec.py tests/test_m_p1_owed.py tests/test_stage1_life.py tests/test_watched_24dec.py tests/test_dash1_aged.py tests/test_job62_size.py tests/test_life4_24dec.py tests/test_joined_24dec.py > out/p3.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p3.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_drift.py tests/test_finish_25dec.py tests/test_b_years_24dec.py tests/test_finish_7dec_b.py tests/test_posting_24dec.py tests/test_s1z_fit.py tests/test_m_judge_ready.py tests/test_g2b_mends_23dec.py tests/test_s1e_hears.py tests/test_noultra_25dec.py tests/test_p1_credit.py tests/test_claude_end_24dec.py tests/test_job64_asks.py tests/test_job53_janfit.py > out/p4.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p4.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_motion.py tests/test_joinb.py tests/test_m0_kinds.py tests/test_watch_25dec.py tests/test_v12_cutdowns.py tests/test_hitjoin_22dec.py tests/test_job23_needs.py tests/test_m_allin_tap.py tests/test_price_days_24dec.py tests/test_s1f_google_credit.py tests/test_v12_v4c_18.py tests/test_ow13_follow.py tests/test_v12_v4c_1.py tests/test_m_t14b_mail_words.py tests/test_fm3_paused_build.py > out/p5.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p5.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_exec.py tests/test_tools_partb_money.py tests/test_short_fixes.py tests/test_v12_creative.py tests/test_v12_b0b.py tests/test_kept_25dec.py tests/test_v94a.py tests/test_director_24dec.py tests/test_m0_workflow.py tests/test_gap_a1_24dec.py tests/test_v12_desk9_3.py tests/test_ow6_bill.py tests/test_nolostday_24dec.py tests/test_setjoin_25dec.py tests/test_paper_24dec.py tests/test_ships_24dec.py tests/test_duet_resil_guards.py > out/p6.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p6.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_pr11_growth.py tests/test_v12_v4c_15.py tests/test_partb_to.py tests/test_dash_panel.py tests/test_set_judge.py tests/test_v810.py tests/test_v12_learn_16.py tests/test_hunt_watch_25dec.py tests/test_v12_v4c_17.py tests/test_safety.py tests/test_s1f_visibility.py tests/test_stage1b_oldrests.py tests/test_m_p2_long_owed.py tests/test_m12_machine_mails.py tests/test_private_24dec.py tests/test_job62_ownchange.py > out/p7.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p7.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_m0_samples.py tests/test_ownhand_24dec.py tests/test_tools_v_eleven.py tests/test_job3_short_formats.py tests/test_hunt_money_24dec.py tests/test_audit_15dec.py tests/test_v12_v4c_5.py tests/test_longfirst_25dec.py tests/test_join_11dec.py tests/test_rejudge.py tests/test_duet25_mends_t21t14.py tests/test_unread_cost_26dec.py tests/test_job49_proof_prod.py tests/test_standin_writer_25dec.py tests/test_ow24_cells.py tests/test_third_t14.py > out/p8.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p8.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_pr10_machine_time.py tests/test_roles_o.py tests/test_format_c.py tests/test_rehearse_22dec.py tests/test_pr14_short_pictures.py tests/test_v12_f305.py tests/test_tv_bad_day.py tests/test_m28_stale_lines.py tests/test_t3_winner_seven.py tests/test_v12_c18_f9.py tests/test_orders_out_24dec.py tests/test_m_allin_credit.py tests/test_cutwords_25dec.py tests/test_third_t13.py tests/test_m3_thirteenth.py tests/test_q5_25dec.py tests/test_update2_g18.py > out/p9.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p9.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_release.py tests/test_asks_22dec.py tests/test_livesim_watched_24dec.py tests/test_money_screen.py tests/test_repair_hears_shorts.py tests/test_slate_back_22dec.py tests/test_onepr_g.py tests/test_patch2_owner.py tests/test_steady_24dec.py tests/test_patch1_money.py tests/test_roles_b1.py tests/test_row30_24dec.py tests/test_v9_cost.py tests/test_integration.py tests/test_long_l4.py tests/test_dash1_figures.py tests/test_m_t5d_december.py > out/p10.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p10.txt | cut -c1-200 | tail -n 40; exit $r"
+          - "pip install -q pytest-xdist; python -m pytest -q -p no:cacheprovider --tb=short -n 4 -rf tests/test_v12_money.py tests/test_v12_ladder.py tests/test_v12_opening.py tests/test_years_24dec.py tests/test_job_imports.py tests/test_k2_losses.py tests/test_v12_learn_14b.py tests/test_batch2_join_22dec.py tests/test_v12_v4c_2.py tests/test_roles_b5.py tests/test_job42_rnd_topics.py tests/test_evenjan_23dec.py tests/test_duet20_pins.py tests/test_s1d_money.py tests/test_signin_dead_22dec.py tests/test_refused_24dec.py > out/p11.txt 2>&1; r=$?; grep -E '^FAILED|passed|failed|^ERROR' out/p11.txt | cut -c1-200 | tail -n 40; exit $r"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

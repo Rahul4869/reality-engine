@@ -9,7 +9,7 @@ CAP = 30               # job-list calls in one pass at most; the rest waits for 
 FRESH_H = 3            # a count older than this many hours holds nothing
 TEST_WF = ("Checks", "Claude build", "Repair Bot")
 BUTTONS = [("Budget +5 USD", "RAISE5"), ("Budget -5 USD", "LOWER5")]
-WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair"}
+WORDS = {"produce": "The next long video", "short": "The next Short", "build": "A change you ordered", "repair": "A code repair", "stage": "The long film's drawing"}
 RAISED = ("When you raise GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
           "GitHub's budget itself.")      # T14 (F73): a raise of any figure is told by "I raised it" (dash.funded), never by USD 5 taps; T14b (job 26): the dollars added, not a total
 OVER = ("If you raised GitHub's budget, tap I raised it for GitHub on the dashboard and type the US dollars you added: the pipeline cannot read "
@@ -49,7 +49,8 @@ def _when(t):
     return his_time(t)
 
 def klass(wf, job):
-    """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix) or "base"."""
+    """Which share of the month a job's minutes belong to: "test" (a change's tests and builds), "prod" (a long video, a Short, a fix), "stage" (the drawing of a long film, its own share) or "base"."""
+    if wf == "Stage": return "stage"
     if wf in TEST_WF: return "test"
     if (wf == "Pipeline" and str(job).startswith("produce")) or (wf == "Special reel" and job == "special") or wf == "Fix held video": return "prod"
     return "base"
@@ -100,8 +101,8 @@ def _since(now):
     return max(first, parse_iso(S("MACHINE_COUNT_FROM")) or first)
 
 def _blank(m, day):
-    return {"m": m, "day": day, "done": {}, "usd": {"base": 0.0, "prod": 0.0, "test": 0.0}, "days": {}, "live": 0.0,
-            "avg": {"produce": [], "short": [], "checks": []}, "at": "", "behind": False, "err": "", "last": {}}
+    return {"m": m, "day": day, "done": {}, "usd": {"base": 0.0, "prod": 0.0, "test": 0.0, "stage": 0.0}, "days": {}, "live": 0.0,
+            "avg": {"produce": [], "short": [], "checks": [], "stage": []}, "at": "", "behind": False, "err": "", "last": {}}
 
 def _state(now):
     """The count's cell as a dict; unreadable or empty = a fresh one. A new month starts usd again; `last` keeps the old month's usd; the open day and
@@ -127,12 +128,26 @@ def _before(day):
 
 def _need(st):
     est = _pairs("MACHINE_EST_USD"); a = st["avg"]; checks = _mean(a.get("checks")) or est["checks"]
-    return {"produce": _mean(a.get("produce")) or est["produce"], "short": _mean(a.get("short")) or est["short"], "checks": checks, "build": est["build"] + checks}
+    return {"produce": _mean(a.get("produce")) or est["produce"], "short": _mean(a.get("short")) or est["short"], "checks": checks, "build": est["build"] + checks,
+            "stage": 0.0 if _stage_free() else _mean(a.get("stage")) or est["stage"]}
+
+def _stage_free():
+    """Does a drawing cost no minute of GitHub: the code is public (the last read), or it is drawn on Modal (cell STAGE_WHERE)?"""
+    return str(S("REPO_VISIBILITY") or "").strip().lower() == "public" or str(S("STAGE_WHERE") or "").strip().lower() == "modal"
+
+def _stage_left(now, each):
+    """The drawing's own share: `each` for every long film still planned this month."""
+    if each <= 0: return 0.0
+    try:
+        from whatifs import governor as G
+        return G.long_kept(now) * each if G.long_first() else 0.0
+    except Exception as e: log(f"machine time: the films still planned were not read ({scrub(e)[:100]}) - no drawing's share is held", "WARN"); return 0.0
 
 def _expect(wf, jobs, need):
     """What a run not finished yet is expected to cost in all: a long video, a Short or a change's tests; 0 for the clock's small jobs. Only jobs that
     have started count (a produce job the tick may still skip is not a long video)."""
     ks = {klass(wf, str(j.get("name") or "")) for j in jobs if j.get("status") == "in_progress" or (j.get("status") == "completed" and j.get("conclusion") != "skipped")}
+    if "stage" in ks: return need["stage"]
     if "prod" in ks: return need["short"] if wf == "Special reel" else need["produce"]
     if "test" in ks: return need["checks"] if wf == "Checks" else need["build"]
     return 0.0
@@ -176,10 +191,11 @@ def count(now=None):
                 name = str(j.get("name") or ""); k = klass(wf, name); c = billed(j, since, now, first)
                 usd[k] = round(usd.get(k, 0.0) + c, 4); mins += _minutes(j, since, now, first); total += c
                 jd = str(j.get("completed_at") or j.get("started_at") or d.isoformat())[:10]
-                row = days.setdefault(jd, {"base": 0.0, "prod": 0.0, "test": 0.0}); row[k] = round(row.get(k, 0.0) + c, 4)
+                row = days.setdefault(jd, {"base": 0.0, "prod": 0.0, "test": 0.0, "stage": 0.0}); row[k] = round(row.get(k, 0.0) + c, 4)
                 if c and j.get("conclusion") == "success" and wf == "Pipeline" and name.startswith("produce"): avg["produce"] = (avg.get("produce", []) + [round(c, 4)])[-3:]
                 if c and j.get("conclusion") == "success" and wf == "Special reel" and name == "special": avg["short"] = (avg.get("short", []) + [round(c, 4)])[-3:]
             if wf == "Checks" and run.get("conclusion") in ("success", "failure") and mins >= 60: avg["checks"] = (avg.get("checks", []) + [round(total, 4)])[-3:]
+            if wf == "Stage" and run.get("conclusion") == "success" and total: avg["stage"] = (avg.get("stage", []) + [round(total, 4)])[-3:]
             done.update({f"{rid}:{a}": d.isoformat() for a in range(1, n + 1)})
         d += dt.timedelta(days=1)
     st["day"] = (open_day or today).isoformat()
@@ -211,8 +227,9 @@ def reading(now=None):
     else: line = f"Machine time (GitHub): last counted {_when(at)}: too old to act on." if at and not st.get("behind") else "Machine time (GitHub): not counted yet."
     sent = str(S("MACHINE_WARN_SENT") or "").split(",")
     tag = "Held" if any(t.startswith(now.strftime("%Y-%m") + ":held:") for t in sent) else ("Low" if fresh and (left < reserve or wall) else "")
+    need = _need(st)
     return {"used": used, "live": live, "limit": limit, "left": left, "days_left": days_left, "base_day": base_day, "reserve": reserve, "pace": pace,
-            "wall": wall, "need": _need(st), "prod_left": prod_left, "renew": renew, "fresh": fresh, "err": st.get("err", ""), "line": line, "tag": tag,
+            "stage_left": _stage_left(now, need["stage"]), "wall": wall, "need": need, "prod_left": prod_left, "renew": renew, "fresh": fresh, "err": st.get("err", ""), "line": line, "tag": tag,
             "src": "GitHub Actions job times, counted by the pipeline"}
 
 INCLUDED = 12.0        # USD of machine time a month his GitHub plan includes (the limit's own words in core.py: "the included 12 plus the owner's own GitHub budget")
@@ -260,14 +277,15 @@ def shown(now=None):
                 src=f"GitHub's own bill, read {_when(c['at'])}" + (", and the days counted since" if c["since"] else ""))
 
 def room(kind, now=None):
-    """(ok, why) before a big job starts - kind produce | short | build | repair. Open whenever the count is not fresh (no count, an old one, one still
+    """(ok, why) before a big job starts - kind produce | short | stage | build | repair. A Short and a change keep the drawing's share of the long films still planned too. Open whenever the count is not fresh (no count, an old one, one still
     catching up) or more is used than the limit (GitHub then plainly does not block); shut only when what is left cannot carry the job AND keep the
     clock's share (and, for a change, the month's remaining videos' share). The clock, his taps and releases are never held."""
     r = reading(now)
     if not r["fresh"] or r["used"] > r["limit"] + 0.5: return True, ""
-    need = r["need"]["build" if kind == "repair" else kind]; keep = r["reserve"] + (r["prod_left"] if kind == "build" else 0.0)
+    need = r["need"]["build" if kind == "repair" else kind]; films = r["stage_left"] if kind in ("short", "build") else 0.0
+    keep = r["reserve"] + films + (r["prod_left"] if kind == "build" else 0.0)
     if r["left"] - need >= keep: return True, ""
-    who = "the clock and this month's videos need" if kind == "build" else "the clock needs"
+    who = "the clock and this month's videos need" if kind == "build" else "the clock and the long films' drawing need" if films else "the clock needs"
     return False, f"USD {r['left']:.2f} of machine time is left this month; this needs about USD {need:.2f} and {who} USD {keep:.2f} until {_day(r['renew'])}"
 
 def held(kind, why, keep=None):
