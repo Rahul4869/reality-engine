@@ -277,7 +277,7 @@ class Purse:
         need = CW.price(role, (CW._in(system, prompt), max_tokens)); had = max(float(self.spent(self.ep) or 0), self.priced)
         if had + need + self.keep > self.stop: raise Held(f"Rs {had:.1f} spent + Rs {need:.1f} for {step} + Rs {self.keep:.1f} kept is over Rs {self.stop:.0f}")
         self.priced += need; self.calls += 1
-        return self.ask(role, prompt, system=system, max_tokens=max_tokens, episode=self.ep, step=step)
+        r = self.ask(role, prompt, system=system, max_tokens=max_tokens, episode=self.ep, step=step); CW._quiet(r); return r
 
 
 def _spent(ep):

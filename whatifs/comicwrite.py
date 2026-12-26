@@ -500,6 +500,12 @@ def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
         return M.ask(DOOR.get(role, role), system, prompt, want_json=True, max_tokens=max_tokens, temperature=1.0 if role == "story_writer" else 0.2, episode=episode, fake_key=f"comic_{step}")
 
 
+def _quiet(*parts):
+    """The job's log is public and the film is not out: from here on no printed line carries these words (core.quiet)."""
+    from whatifs.core import quiet
+    quiet(*parts)
+
+
 def _json(r):
     from whatifs import models as M
     return M.parse_json(r) if isinstance(r, str) else r
@@ -536,7 +542,7 @@ class Book:
             os.replace(p + ".part", p)
             for f in glob.glob(glob.escape(self.file(key, ".")) + "*.order.json"): os.remove(f)      # the result is kept: its orders' files go
             if Book._on_save: Book._on_save()
-        self.usual += d["usual"]; self.top += d["most"]; return d["result"]
+        self.usual += d["usual"]; self.top += d["most"]; _quiet(d["result"]); return d["result"]
 
 
 class _Failed(Exception):
@@ -569,7 +575,7 @@ def ask_read(purse, ask, step, system, prompt, read, role=None):
             r = purse.call(guarded, step, system, prompt + (AGAIN.format(why=why) if n else ""), role)
             if r is None and step in LEFT_OUT: return None
             if r is None: raise ValueError("no answer")
-            out = read(_json(r)); keep({"result": out})
+            _quiet(r); d = _json(r); _quiet(d); out = read(d); keep({"result": out})      # the job's log is public and the film is not out: neither is a reply that is refused
             return out
         except (_Failed, ValueError, KeyError, TypeError, AttributeError, IndexError) as e: why = str(e)[:200] or type(e).__name__
     from whatifs.core import log

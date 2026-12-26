@@ -2411,13 +2411,14 @@ def _words_at(text): return [(m.group(0).lower(), m.start(), m.end()) for m in r
 
 def quiet(*parts):
     """The words of a film that is not out yet (texts, or lists and dicts of them: a topic, a script, a kept draft): from now on no line this job prints carries
-    four of them in a row (hushed). The whole line still goes to his Sheet's Run_Log."""
+    four of them in a row, nor a shorter scrap of them in quotes (hushed). The whole line still goes to his Sheet's Run_Log."""
     for p in parts:
         if isinstance(p, dict): quiet(*p.values())
         elif isinstance(p, (list, tuple)): quiet(*p)
         elif isinstance(p, str):
-            w = [x[0] for x in _words_at(p)]; _UNRELEASED.update(tuple(w[i:i + QUIET_RUN]) for i in range(len(w) - QUIET_RUN + 1))
+            w = [x[0] for x in _words_at(p)]; _UNRELEASED.update(tuple(w[i:i + n]) for n in range(1, QUIET_RUN + 1) for i in range(len(w) - n + 1))
 
+_SCRAP = re.compile(r"(?<!\w)(['\"\u2018\u201c])([^'\"\u2018\u201c\u201d\n]{1,60}?)(['\"\u2019\u201d])(?!\w)")
 def hushed(text):
     """`text` with every run of four or more words of an unreleased film (quiet) as ***: what happened stays readable, what the film says does not."""
     text = str(text)
@@ -2429,7 +2430,7 @@ def hushed(text):
             if cut and a <= cut[-1][1]: cut[-1][1] = b
             else: cut.append([a, b])
     for a, b in reversed(cut): text = text[:a] + "***" + text[b:]
-    return text
+    return _SCRAP.sub(lambda m: f"{m[1]}***{m[3]}" if tuple(x[0] for x in _words_at(m[2])) in _UNRELEASED else m[0], text)      # 27 Dec 2026: THE PHOTO's log held five scraps of one to three words
 
 def log(msg, level="INFO", episode=None, public=None):
     """public = a short, content-free text for the (public) Actions log. The full message still goes to the private Run_Log tab."""

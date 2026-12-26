@@ -5,7 +5,7 @@
 from __future__ import annotations
 import datetime as dt, json, math, os, re, subprocess
 
-from whatifs.core import GoogleSignInDead, S, WORK, disk_full, iso, log, now_utc, parse_iso, scrub, store
+from whatifs.core import GoogleSignInDead, S, WORK, disk_full, iso, log, now_utc, parse_iso, quiet, scrub, store
 from whatifs import setfilm as SF, setplan as SPL, storyshort as ST
 
 DESK = "comicown"               # a paper the desk closed by hand (tools/paper_rows.py lays its rows)
@@ -51,7 +51,7 @@ def current():
 
 AHEAD_STEPS = ("writing", "ordered", "ready", "speaking", "spoken")      # a paper written ahead: being written, waiting for a half-price order (several may stand side by side), waiting for its film; the desk's own: its voices alone are bought, or lie ready
 
-def _keep(p, now=None): SPL._row(PAPER, p["id"], now, json=SPL._js(p))
+def _keep(p, now=None): quiet(p.get("title"), p.get("next"), p.get("plan")); SPL._row(PAPER, p["id"], now, json=SPL._js(p))
 def _close(p, how, now=None): p["closed"] = iso(now or now_utc()); SPL._row(PAPER, p["id"], now, short_id=str(how)[:200], json=SPL._js(p))
 
 def begin(now):
@@ -265,6 +265,7 @@ def cast_voices(who, people=()):
     the paper gives, or another of the same kind while that one is taken and another of its kind is free; the hero ("hero" or the first person's name) speaks with the first person's.
     A speaker the paper does not give takes the next free voice. The narrator's is never among them. The lasting cast (CAST_VOICE) is asked first: each of them keeps its own voice in every film."""
     first = next((str(q.get("name") or "").strip().lower() for q in people or () if isinstance(q, dict)), "")
+    if {"hero", first} <= {str(w).lower() for w in who}: first = "hero"      # both speak: the one listed first is somebody else
     key = lambda w: "hero" if w.lower() in ("hero", first) else w.lower()
     by = {}
     def pick(v):
@@ -579,7 +580,7 @@ def _again(p, script, wd, ev):
     if not _more(p, ev): return False
     if not named: p["anew"] = True; named = [{"scene": g[0]} for g in CS.scenes(script["rows"])]
     p.pop("verdict", None); p["again"], p["door"], p["filmed"] = n + 1, False, -1; _keep(p)
-    log(f"comic film {p['id']}: a no ({scrub((ev or {}).get('why') or '')[:120]}): its shots are drawn again, time {n + 1} of {AGAINS}", "INFO", p["id"])
+    log(f"comic film {p['id']}: a no ({scrub((ev or {}).get('why') or '')[:120]}): its shots are drawn again, time {n + 1} of {AGAINS}", "INFO", p["id"], public=f"comic film {p['id']}: a no: its shots are drawn again, time {n + 1} of {AGAINS}")
     p["under"] = max(float(p.get("under") or 0), mend(p, script, {"mend": named}, wd)); _keep(p)
     if DOOR.verdict(p["id"])[0] != "void": DOOR.record(p["id"], "void", {"why": "drawn again: judged anew"})
     return True
@@ -958,7 +959,9 @@ def make(p, wd, now, have=None):
     from whatifs import comicwrite as CW, publicdoor as DOOR, release as REL, shorts2 as SH
     os.makedirs(wd, exist_ok=True); at = lambda n: os.path.join(wd, n); have = SF._back(p, wd) if have is None else have      # given = drawn again after a no: what lies here is kept
     def load(n):
-        with open(at(n), encoding="utf-8") as f: return json.load(f)
+        with open(at(n), encoding="utf-8") as f: d = json.load(f)
+        if n == "script.json": quiet(d)      # the job's log is public and the film is not out
+        return d
     def dump(n, v):
         with open(at(n), "w", encoding="utf-8", newline="\n") as f: json.dump(v, f)
     out = p.get("out")                                                    # A KILLED JOB PAYS NOTHING TWICE: what went out with it and was not kept
@@ -1233,6 +1236,7 @@ def asked():
 
 def own_paper(raw):
     """A paper of the desk as this road reads it: {"title", "lines", "paper"} and, where it is ready to be drawn, all the writer gives ("rows", "chapters" ...). Raises ValueError, which names the line and never says a word of it."""
+    quiet(raw)
     if not isinstance(raw, dict) or not isinstance(raw.get("lines"), list) or not raw["lines"]: raise ValueError("it has no lines")
     for n, l in enumerate(raw["lines"], 1):
         if not isinstance(l, dict) or not isinstance(l.get("say"), str) or not l["say"].strip(): raise ValueError(f"line {n} says nothing")
@@ -1240,7 +1244,14 @@ def own_paper(raw):
         if silence(l) is not None: continue
         if re.search(r"[\[\]<>{}*_]|^\s*SILENCE", l["say"]): raise ValueError(f"line {n} holds a mark that would be spoken")
         if (l.get("tone") or "") not in ("", *ST.TONES): raise ValueError(f"line {n}: its tone is none of ours")
-    paper = dict(raw.get("paper") or {}); paper["people"] = paper.get("people") or raw.get("people") or []; q = dict(raw, paper=paper)
+    from whatifs import storysound as SS
+    paper = dict(raw.get("paper") or {}); people = [dict(x) for x in paper.get("people") or raw.get("people") or []]; keys = {n.lower(): k for k, n in {**SS.CAST, **CAST_MORE}.items() if k in KINDS}
+    for x in people:      # a voice by its own name or by its place in the cast; one that is none of ours would be given another in silence
+        v = str(x.get("voice") or "").strip()
+        if v and v.upper() not in KINDS and v.lower() not in keys: raise ValueError("a voice of its people is none of ours")
+        if v: x["voice"] = v.upper() if v.upper() in KINDS else keys[v.lower()]
+    if any(str(l.get("who") or "").lower() == "hero" for l in raw["lines"]) and not any(str(x.get("name") or "").lower() == "hero" for x in people): people.insert(0, {"name": "hero"})      # the first of the people is the hero (cast_voices)
+    paper["people"] = people; q = dict(raw, paper=paper)
     if raw.get("rows") and isinstance(raw["rows"], list):
         q.setdefault("drawer", "stage"); q.setdefault("rooms", [{"place": a, "set": b or a} for a, b in dict((r.get("place"), r.get("set")) for r in raw["rows"] if isinstance(r, dict)).items()])
     return q
