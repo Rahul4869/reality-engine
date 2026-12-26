@@ -735,7 +735,7 @@ def test_job82_e19_the_law_says_the_new_things_in_the_writers_words():
     assert "caused by the one before (BUT, SO), never a list" in pt[3] and "40 to 55 per cent" in pt[5] and "every step that bit him in the first half carries him" in pt[7] and "the great choice" in pt[7]
     assert "at most 12 places, each named the same way every time" in pt[10] and "At least four joke kinds" in pt[12] and "only seen" in pt[12] and "None to two" in pt[14]
     assert "the first laugh by 25 s" in pt[2] and "by 25 s the first laugh" in pt[17], "points 2 and 17 agree"
-    assert "The last picture is never broken: his own situation sends us on" in pt[19]
+    assert "The film ends at most 2.5 s after the line that answers its last question; nothing speaks into another film." in pt[19]
     assert "holds its maker too" in pt[20] and "shut in a picture before 50 s" in pt[21] and "what he gives up is his own" in pt[22] and "keeps to the rule; never a trick" in pt[23] and "One end, not five" in pt[24]
 
 
@@ -746,7 +746,7 @@ def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_befor
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 4600 for v in grew.values()), grew      # 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
+    assert all(v <= 5600 for v in grew.values()), grew      # 4600 until job 90 (three steps, the find, the powers, the marks: about 200 tokens a call); 2700 until the film's nine laws stood in LONG_LAW.md (about 450 tokens a call); 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
@@ -756,7 +756,7 @@ def lines82():
     for i, h in ((12, 0.5), (52, 0.5), (92, 0.5), (16, 1.0), (56, 1.0)): ls[i].update(hold=h); ls[i + 1]["new"] = True      # the line after a hold brings something new
     for i in (25, 105): ls[i]["felt"] = "wonder"
     for i in range(124, 133): ls[i].update(still=True, joke=0, hurt=False, felt="warm" if i == 128 else "")
-    ls[149]["say"] = "the man and the kettle wait now for NEXT_FILM"
+    ls[149]["say"] = "the man and the kettle wait now"
     return ls
 
 
