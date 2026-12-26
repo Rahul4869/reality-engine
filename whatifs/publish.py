@@ -339,9 +339,9 @@ def _yt_count(bucket, what):
     """v12 DRIFT S7 step 21: count a costly YouTube call in the day's quota ledger (drift.yt_spend), one line BEFORE its request."""
     from whatifs import drift as DR; DR.yt_spend(bucket, None, what)
 
-def _yt_seen(r, bucket="main"):
+def _yt_seen(r, bucket="main", now=None):
     """v12 DRIFT S7 step 22: the reply of a counted call - a 403 quotaExceeded marks its bucket and alarms once (drift.yt_seen). Returns the reply."""
-    from whatifs import drift as DR; DR.yt_seen(r, bucket); return r
+    from whatifs import drift as DR; DR.yt_seen(r, bucket, now); return r
 
 def _paid_unset(vid):
     """RUL-U3R 3 (READERS_U3R_sf 1) + RUL-U3B 3: the insert refused the paid-placement field and the set right after failed or did not read back.
@@ -585,7 +585,7 @@ def yt_upload(path, title, description, tags, publish_at=None, made_for_kids=Fal
                 body.pop("paidProductPlacementDetails", None); later["paid"] = True
                 _yt_count("upload", "upload")
                 r = requests.post(UP + "videos?uploadType=resumable&part=" + yt_parts(body) + quiet, headers=h, json=body, timeout=60)
-            _yt_seen(r, "upload")      # v12 DRIFT S7 step 22
+            _yt_seen(r, "upload", now)      # v12 DRIFT S7 step 22
             if "uploadLimitExceeded" in r.text: raise DR.QuotaHeld("YouTube takes no more uploads from this channel for now (a young channel may send fewer a day) - the upload waits")      # 24 Dec 2026
             if r.status_code >= 400: raise RuntimeError(f"YouTube start {r.status_code}: {r.text[:400]}")
             at = r.headers["Location"]; session.update(row=_ledger_open("short" if short else "long", fsha, script_sha, size, at, now) if led else "", loc=at)      # on record before the first byte

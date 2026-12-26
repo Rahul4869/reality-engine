@@ -57,9 +57,10 @@ def lines(base, shots=None, seconds=None):
     if FM.on():
         try: said = [s["free"] for s in shots or [] if "free" in s]; room = max(0.0, FM.credit_left() if shots else FM.stop_usd() - FM.used_usd()); free = float(all(said)) if said else min(left, int(room / usd + 1e-9)) / left; cash = max(0.0, FM.used_usd() + usd * left * free - max(FM.free_usd(), FM.used_usd())) / left
         except Exception as e: log(f"story road: the free machines' month was not read ({scrub(e)[:100]}): every picture and clip is counted as bought", "WARN")
-    n_p, n_c = round(most_p * (1 - free) + loose * (1 + AGAIN), 1), round(most_c * (1 - free), 1); own = SL.SECONDS["clip_heygen_768_5s"]
+    from whatifs import filmmodels as FMD
+    n_p, n_c = round(most_p * (1 - free) + loose * (1 + AGAIN), 1), round(most_c * (1 - free), 1); mk = FMD.clip_maker(); own = SL.SECONDS[mk]      # JOB 66 part 3 (d): the maker that will really be asked
     w, h, s = writer_prices(), MDL.prices("haiku"), MDL.prices("sonnet"); p = lambda tok, i, o: (tok[0] * float(i) + tok[1] * float(o)) / 1e6 * u
-    L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SL.usd("clip_heygen_768_5s") / own * u, "visuals", "s", "hero_clip", {"sell:clip_heygen_768_5s": n_c}, most=most_c * own),
+    L = [ln("hero_clips", "the clips of the shots in which a person is seen, bought where the free machine's month does not reach", round(n_c * own, 1), SL.usd(mk) / own * u, "visuals", "s", "hero_clip", {f"sell:{mk}": n_c}, most=most_c * own),
          ln("pictures", "the picture of each shot and the sheet of each new person, bought where the free machine's month does not reach", n_p, LK.plan_usd() * u, "visuals", "", "image", {"sell:pic_google": n_p}, most=most_p + round(loose * (1 + AGAIN))),
          ln("writing", "the story found and written, and one rewrite", 1, p(WRITE_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_writer": 2}),
          *([ln("story_director", "the written story is directed once more, movement alone", 1, p(SF.TOK if SF.on() else DIRECT_TOK, w["in"], w["out"]), "ai_writing", "", None, {"text:story_director": 1})] if S("STORY_DIRECT_ON", bool) else []),
@@ -476,7 +477,7 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
         wd = os.path.join(WORK, ep); os.makedirs(wd, exist_ok=True)
         try: sc = sc or ST.story(ep, {"after": key, "title": _title(key)} if key else None, now, **({"own": True} if own else {}))
         except ST.Unjudged as e: return _ends(ep, key, now, str(e), rec, "HELD", {"held": True})
-        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED" if isinstance(e, ST.Unwritten) else "HELD", {"held": True}, say("story"))
+        except ST.Held as e: return _ends(ep, key, now, f"held: {scrub(e)[:200]}", rec, "FAILED" if isinstance(e, ST.Unwritten) else "HELD", {"held": True}, say("outside" if isinstance(e, ST.Unwritten) else "story"), err=e)
         st = sc["story"]; topic = {"premise": st["title"], "origin": "story", "new_subject": True, **({"follow_of": key} if key else {})}; rec["slate"] = ST.MARK + ST._name(st, ep)
         name = ST._name(st, ep); counted = _count_past(name, ep)      # before its pictures are known: what all its tries cost past one ceiling
         if not wait:      # one that waited for its voice has its line already
@@ -484,6 +485,8 @@ def _run(force, publish, now, episode_id, skip_wait, rehearse, own=0.0):
             rec["ask"], st = COLD.asked(st, rec["slate"]); sc = dict(ST.script(st), story_notes=sc.get("story_notes"))
         rec.update(title=st["title"], premise=st["title"], hook="story", script=ST.text(st))
         notes = sc.get("story_notes") or []; SH.step(ep, "text", "m" if notes else "1"); SH._note_missed(ep, notes)
+        if any("nobody judged it" in x for x in notes):
+            return _ends(ep, key, now, f"{ST.UNJUDGED}: nothing is paid while the judge is away", rec, "HELD", {"held": True}, (lambda: __import__("whatifs.notify", fromlist=["send"]).send("slot_skipped", "The story judge (Gemini) is not answering, so no new Short was started. Nothing was paid, and it is tried again by itself. Nothing for you to do.", episode=ep, dedupe_key="special|lost|judge")) if publish else None)
         from whatifs import storylayer as LAY
         bad = LAY.missing(st); checks = [("story_script", "", ("aims missed, none holds it: " + "; ".join(notes)) if notes else "every aim met", "a story of ours that is whole, safe and new")]
         if bad: checks.append(("story_layers", bad, "", "every layer and cut file of the story is there and readable"))

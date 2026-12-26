@@ -251,3 +251,10 @@ def test_shorts_spread_far_apart_are_said_and_a_near_one_is_not(month):
     sp = G.split(); assert sp["fit"] == 13 and "hours apart" in SH.cadence(core.now_utc())[1], (sp, SH.cadence(core.now_utc()))
     G.split_tell(); assert len(month.told("split")) == 1 and month.told("split")[0].startswith("Shorts wait: ")
     core.store().d["Owner_Actions"] = []; month.room(90000); month.fresh(); G.split_tell(); assert month.told("split") == [], month.told("split")
+
+
+@pytest.fixture(autouse=True)
+def push_months(monkeypatch):
+    """26 Dec 2026 (ruling 28): the push's money and counts end with December (push.LAST_MONTH). These tests hold the push's own working for the months they were written with, so that last month is set far off."""
+    from whatifs import push
+    monkeypatch.setattr(push, "LAST_MONTH", "9999-12")

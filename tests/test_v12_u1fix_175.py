@@ -16,6 +16,8 @@ TRIAL = [k for k, f in FMT.FORMATS.items() if f["show"]]
 def palace(setting):
     MG.setup(); setting("ORG_SINCE", "2026-01-01T00:00:00Z")
     st = core.store(); PAL.ensure_seed(st=st); CANON.ensure_cast(st)
+    k = PAL.item_id("seed:fmt.case_files")      # retired since 26 Dec 2026; brought back here as the owner could, the leaving-out still holds for it
+    PAL.transition(k, "proposed", "owner", "brought back for this test"); PAL.transition(k, "accepted", "owner", "brought back for this test")
     aired = "EP202611010900"
     CANON.record(aired, {"spine": {"premise": "What if the Moon walked out?", "show_plan": {"charge": "The Moon is charged with leaving.", "verdict": {"winner": "vale"}}},
                          "script": {"script": "x"}})
@@ -54,7 +56,7 @@ def test_an_item_naming_the_cast_is_left_out_of_a_writers_playbook_outside_a_tri
         assert CANON.cast_left_out("D9", fmt) == set() and CANON.cast_left_out("D8", fmt) == set()
     for fmt in TRIAL:
         assert CANON.cast_left_out("D4", fmt) == set() and CASE_FILES in PAL.playbook("D4", rs=rs, leave_out=CANON.cast_left_out("D4", fmt), record=False)["items"]
-    assert CASE_FILES in PAL.playbook("D9", rs=rs, record=False)["items"]                  # the compilations' department still has it
+    assert CASE_FILES in PAL.playbook("D9", rs=rs, record=False, cap=4000)["items"]        # nothing leaves it out for the compilations' department (given room: other rows rank before it)
 
 
 def test_the_writers_whole_brief_holds_no_cast_line_outside_a_trial_and_the_trial_keeps_its_own(palace, monkeypatch, setting):

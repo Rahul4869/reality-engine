@@ -95,19 +95,21 @@ def _pictures(work, buy):
     return "pass", f"{CATCH} planted faults caught"
 
 
-def _one(role):
-    """One try: its row on the ledger (pass, fail = a miss, void = no answer about the judge) with what it cost."""
+def _one(role, room=None):
+    """One try: its row on the ledger (pass, fail = a miss, void = no answer about the judge) with what it cost. room = rupees this try may spend at most
+    besides the Rs 60 of the version (judgenext: what the month of the successor proofs has left)."""
     from whatifs import filmjudge as FJ, governor as G, publicdoor as DOOR
     mod = _mod(role); had = sum(float(DOOR._ev(r).get("rupees") or 0) for r in tries(role)); spent = [0.0]; work = tempfile.mkdtemp(prefix="small_proof_")
     def buy(ask, worst):
         if had + spent[0] + worst > MOST_INR: raise _Void(f"money: one more look does not fit Rs {MOST_INR:.0f}")
+        if room is not None and spent[0] + worst > room: raise _Void(f"money: one more look does not fit the Rs {room:.0f} left this month")
         tap = lambda inr, *_a: spent.__setitem__(0, spent[0] + inr); COST_TAPS.append(tap)
         try: a = ask()
         finally: COST_TAPS.remove(tap)
         if a is None: raise _Void("a look was not read")
         return a
     try:
-        ok, why = G.extras_allowed(max(0.0, MOST_INR - had), kind="precondition")
+        ok, why = G.extras_allowed(max(0.0, MOST_INR - had if room is None else min(MOST_INR - had, room)), kind="precondition")
         if not ok: raise _Void(f"the money door said no: {why}")
         with cost_mark(FJ.COST_MARK): st, why = (_films if role == "gem_pro" else _pictures)(work, buy)
     except Exception as e: st, why = "void", str(e) if isinstance(e, _Void) else f"{type(e).__name__}: {e}"

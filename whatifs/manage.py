@@ -953,7 +953,7 @@ def trend_scout():
                 if not DR.yt_allowed("search"): break      # v12 DRIFT S7 step 22: a research read is skipped, never an upload
                 DR.yt_spend("search", None, "search")      # v12 DRIFT S7 step 21: counted one line before the request (the request text is not touched)
                 r = requests.get("https://www.googleapis.com/youtube/v3/search", headers=gheaders(), params={"part": "snippet", "q": q, "type": "video",
-                                 "order": "viewCount", "publishedAfter": after, "maxResults": 10, "relevanceLanguage": "en", "regionCode": "US"}, timeout=30).json()
+                                 "order": "viewCount", "publishedAfter": after, "maxResults": 10, "relevanceLanguage": "en", "regionCode": "US", "videoDuration": "medium"}, timeout=30).json()      # 26 Dec 2026: long films (4 to 20 minutes)
                 DR.yt_seen(r, "search")
                 ids = ",".join(i["id"]["videoId"] for i in r.get("items", []))
                 if ids:
@@ -977,7 +977,7 @@ def trend_scout():
             from whatifs import smallwatch as SW; small = SW.scout_items()
     except Exception as e: log(f"the small channels' hits were not read for the scout: {scrub(e)[:120]}", "WARN")
     api = _scout_items([outl, small, chart, gtr, found])          # UPDATE 1 U1: the measured outliers first, then each source in turn - none falls past the cut
-    rep = ask("research", P.fill(P.TRENDS, channels=S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",
+    rep = ask("research", P.fill(P.TRENDS, channels=", ".join(dict.fromkeys(str(o["channel"]) for o in outl if o.get("channel"))) or S("TREND_CHANNELS"), api=json.dumps(api)), "Research now. Return the JSON only.",      # their names where the read gave them: an id says nothing to a search
               search=True, fake_key="research", temperature=0.3)
     wk = now_utc().strftime("%G-W%V"); rows = []
     from whatifs import notdone as ND                            # UPDATE 1 U11: every technique filed carries its mark (by code): done by us / can do now / needs
@@ -1033,13 +1033,13 @@ def _outliers():
     out, missing = [], []
     for h in [x.strip() for x in S("TREND_CHANNELS").split(",") if x.strip()][:10]:
         try:
-            c = requests.get("https://www.googleapis.com/youtube/v3/channels", headers=gheaders(), params={"part": "contentDetails", "forHandle": h}, timeout=30).json()
+            c = requests.get("https://www.googleapis.com/youtube/v3/channels", headers=gheaders(), params={"part": "contentDetails", ("id" if h.startswith("UC") else "forHandle"): h}, timeout=30).json()
             up = c["items"][0]["contentDetails"]["relatedPlaylists"]["uploads"]
             pl = requests.get("https://www.googleapis.com/youtube/v3/playlistItems", headers=gheaders(), params={"part": "contentDetails", "playlistId": up, "maxResults": 15}, timeout=30).json()
             ids = ",".join(i["contentDetails"]["videoId"] for i in pl.get("items", []))
             v = requests.get("https://www.googleapis.com/youtube/v3/videos", headers=gheaders(), params={"part": "snippet,statistics,contentDetails", "id": ids}, timeout=30).json().get("items", [])
             for x in sorted(v, key=lambda x: -int(x["statistics"].get("viewCount", 0)))[:3]:
-                out.append({"channel": h, "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount", 0)), "len": x["contentDetails"]["duration"]})
+                out.append({"channel": x["snippet"].get("channelTitle") or h, "title": x["snippet"]["title"], "views": int(x["statistics"].get("viewCount", 0)), "len": x["contentDetails"]["duration"]})
         except Exception as e: log(f"outlier scan {h} failed: {e}", "WARN"); missing.append(h)
     status("trend_channels", not missing, ("not found: " + ", ".join(missing)) if missing else "all watched channels found")
     return out
@@ -1153,6 +1153,10 @@ def learn():
     except Exception as x: log(f"the Observatory's off move skipped: {scrub(x)}", "WARN")
     try: update1_move(st)                                        # UPDATE 1: the small-channel watch's switch and list on his Sheet; the lab's search off the old words (once)
     except Exception as x: log(f"UPDATE 1 move skipped: {scrub(x)}", "WARN")
+    try: niche_move(st)                                          # 26 Dec 2026: the weekly look's channels and search words to the long story niche, the old shelf to 0 (once)
+    except Exception as x: log(f"the niche's move skipped: {scrub(x)}", "WARN")
+    try: fundoff_move(st)                                        # 26 Dec 2026: the pocket held back for a hit's follow-ups closes, the month's money is the long films' (once)
+    except Exception as x: log(f"the pocket's off move skipped: {scrub(x)}", "WARN")
     try:                                                         # UPDATE 1 U2: the small channels' watch - daily, paused or not, Rs 0 (about 2 YouTube quota units a channel)
         from whatifs import smallwatch as SWT; SWT.run()
     except Exception as x: log(f"the small channels' watch skipped: {scrub(x)}", "WARN")
@@ -1848,6 +1852,34 @@ def update1_move(st):
     kept = [f"{k}={have[k]}" for k in UPDATE1_CELLS + tuple(k for k, _o in UPDATE1_FLIPS) if k in have and k not in done]
     set_setting("UPDATE1_DONE", iso() + " wrote " + (",".join(done) or "none") + ("; kept " + ",".join(kept) if kept else ""))
     if done: log("UPDATE 1: " + ", ".join(done) + " written on the Sheet (the small channels' watch: its switch and its list; the lab's search; the Shorts' bed and first word)")
+    return done
+
+NICHE_FLIPS = (      # 26 Dec 2026: the cells that still hold a value of the closed plan, moved once and only while they hold what shipped
+    ("TREND_CHANNELS", ("@MolliKroni3D,@theinsidehow,@sixequalsthree,@MedExplained3,@zackdfilms,@blipstory,@stickadoxy,@IF_Thinkable,@CuriousWhatWouldHappen,@KekLolFilms",
+                        "@WhatIfScienceShow,@kurzgesagt,@veritasium,@Vsauce,@RealLifeLore,@TheInfographicsShow,@zackdfilms,@MrBeast")),
+    ("RESEARCH_YT_QUERIES", ("what if|what would happen if|science explained",)),
+    ("SCOUT_QUERIES", ("what if you|what if your|what if earth|what if the|if you ever|what to do if|how to survive", "what if you|what if your|what if earth|what if the")),
+    ("STORY_AHEAD_N", ("30", "45")))
+
+def fundoff_move(st):
+    """ONE time (26 Dec 2026, its own done cell FUND_OFF_DONE): the pocket held back for a hit's follow-ups closes (BREAKOUT_FUND_ON TRUE -> FALSE), so the month's money is the long films'. No limit is touched; any
+    other value stays. Returns the cells written."""
+    if str(S("FUND_OFF_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = ["BREAKOUT_FUND_ON"] if have.get("BREAKOUT_FUND_ON", "").upper() == "TRUE" else []
+    if done: set_setting("BREAKOUT_FUND_ON", "FALSE"); log("long films first: the pocket held back for a hit's follow-ups is closed (BREAKOUT_FUND_ON)")
+    set_setting("FUND_OFF_DONE", iso() + " wrote " + (",".join(done) or "none"))
+    return done
+
+def niche_move(st):
+    """ONE time (26 Dec 2026, its own done cell NICHE_MOVE_DONE): the weekly look and the searches reach the long what-if story niche, and the shelf of the old 3D Short stories goes to 0. A value somebody typed
+    stays; no money cell. Returns the cells written."""
+    if str(S("NICHE_MOVE_DONE") or "").strip(): return []
+    have = {r.get("key"): str(r.get("value", "")).strip() for r in st.rows("Settings")}
+    done = [k for k, olds in NICHE_FLIPS if have.get(k) in olds]
+    for k in done: set_setting(k, DEFAULTS[k][0])
+    set_setting("NICHE_MOVE_DONE", iso() + " wrote " + (",".join(done) or "none"))
+    if done: log("the long story niche: " + ", ".join(done) + " written on the Sheet")
     return done
 
 DEC_BILL = {"m": "2026-12", "usd": 26.93, "at": "2026-12-22T05:34:11Z"}      # what GitHub's own bill charged for Actions in December, read by the build on that minute (the jobs' tokens may not read it); USD 0.00 a day since the code is public
@@ -2754,6 +2786,10 @@ def setup():
     except Exception as x: log(f"STAGE 1 form D move skipped: {scrub(x)}", "WARN")
     try: observatory_off_move(st)                                # 23 Dec 2026: the Observatory, which counts over several owners' channels, off on his Sheet (once)
     except Exception as x: log(f"the Observatory's off move skipped: {scrub(x)}", "WARN")
+    try: niche_move(st)                                          # 26 Dec 2026: the long story niche's channels and search words, the old shelf to 0 (once)
+    except Exception as x: log(f"the niche's move skipped: {scrub(x)}", "WARN")
+    try: fundoff_move(st)                                        # 26 Dec 2026: the pocket held back for a hit's follow-ups closes, the month's money is the long films' (once)
+    except Exception as x: log(f"the pocket's off move skipped: {scrub(x)}", "WARN")
     try: n3_price_rows(st)                                       # JOB 2B N3: the two live Gemini ids get their price rows from Google's page
     except Exception as x: log(f"JOB 2B N3 move skipped: {scrub(x)}", "WARN")
     try: roles_b2_upgrade(st)                                    # ROLES B2 (item 636): the pre-mortem and the auditor step aside on his Sheet (once)

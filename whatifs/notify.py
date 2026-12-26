@@ -37,7 +37,7 @@ KINDS = {
     # CARD, a decision with a deadline and a default
     **_kinds(CARD, "needs", "bakeoff", "breakout", "expiry", "build_ready", "ladder", "occasion", "replan", "linkpack", "model_dead", "style_pick", "visual_idea",
              "creative_review", "floor_eye", "special_ready", "maker_line", "owner_verdict", "org_stuck", "pin_comment", "title_pick", "short_title", "script_preview", "drive_full", "film_changed", "fact_wrong", "sheet_full", "backup_bad",
-             "sheets_review", "voice_pick", "voice_trial", "prepublic", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
+             "sheets_review", "voice_pick", "voice_trial", "prepublic", "end_screen", "audit_p0", "model_preview_only", "text_model_price", "google_testing", "google_signin_dead", "token_undated", "voice_gone"),      # V4c step 13: only a P0 finding of the independent auditor reaches him
     **_kinds(CARD, "needs", "duty", "shorts_kept"),      # v12 B10 step 11: a dated duty of his (a price page to re-read, a credit that ends) - told 7 days before its day, again urgent when the day passes undone; it waits on his list for his Done
     **_kinds(CARD, "money", "budget_guard", "split", "clip_price", "scout_price", "voice_budget", "push", "recharge"),      # JOB 19 (1): "recharge" - a provider says its balance ran out, one card per provider (steward.tell_account); tools V5: the budget card of the new voice and sound, once; ROLES B5: "push" - the one card: Start or Keep present plan; "push_on" (plan): his panel line with Stop
     **_kinds(CARD, "needs", "posting_rest"),  # row 26: three Shorts in a row that YouTube showed to almost nobody (storycold.rest)
@@ -101,7 +101,7 @@ NAMES = {      # v12 B-OWNER: the plain name of every kind that can ask him or a
     "model_dead": "A model stopped working", "style_pick": "Pick the show's look", "visual_idea": "A visual idea", "creative_review": "Review the new video",
     "floor_eye": "Watch before it posts", "special_ready": "Your new Short is ready", "maker_line": "Your line for the film", "owner_verdict": "Your verdict",
     "org_stuck": "A department is stuck", "pin_comment": "Pin a comment", "title_pick": "Pick title + thumbnail", "short_title": "Pick a Short's title", "script_preview": "A script preview",
-    "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "audit_p0": "A serious audit finding",
+    "sheets_review": "Character pictures", "voice_pick": "Voice samples", "voice_trial": "Pick the Shorts' voice", "prepublic": "Before it goes public", "end_screen": "A long film's end screen", "audit_p0": "A serious audit finding",
     "drive_full": "Google Drive is full", "film_changed": "A film was changed", "fact_wrong": "A public fact is wrong", "sheet_full": "Google Sheet nearly full", "backup_bad": "A backup is not whole", "duty": "A dated duty of yours", "shorts_kept": "Shorts are being kept", "budget_guard": "Budget guard", "split": "Shorts this month", "voice_budget": "Budget for new voice", "clip_price": "A clip price changed", "recharge": "A balance needs you", "scout_price": "A price changed",
     "scout_deprecated": "A model is retiring", "model_switch": "A model was switched", "model_plan": "A planned model switch", "model_new": "A newer model appeared",
     "model_upgrade": "A model test result", "platform_change": "A platform page changed", "advisor": "The advisor's note", "feature_b": "A change to leave or use", "watch_blind": "A check could not look", "text_model_new": "A new text model", "model_preview_only": "Only a preview model", "text_model_price": "Model price not known",
@@ -233,7 +233,7 @@ OWN_BY = {      # CARDS 3: "own" is never a shrug - the function that really doe
 }
 NOBODY = {      # CARDS 3: jobs nobody does by itself today - said here and in the report, never hidden; the card stays as an optional tap (`OPTIONAL`)
     "org_build_held": "a code change the organisation asks for is not built while ORG_BUILDS_ON is FALSE: the request stays on its ticket",
-    "linkpack": "YouTube lets no program set a Short's Related video: only a hand in Studio can", "pin_comment": "YouTube lets no program pin a comment", "prepublic": "YouTube lets no program add an end screen",
+    "linkpack": "YouTube lets no program set a Short's Related video: only a hand in Studio can", "pin_comment": "YouTube lets no program pin a comment", "prepublic": "YouTube lets no program add an end screen", "end_screen": "YouTube lets no program add an end screen",
     "feature_b": "a switch inside an app that only a person can turn: it is left as it is", "visual_idea": "no code builds a visual idea: it stays parked", "old_private": "no code decides to publish a film older than CARD_OLD_DAYS: it stays private",
 }
 REASONS.update({k: OWN for k in [*OWN_BY, *NOBODY]})
@@ -277,7 +277,7 @@ def done_by_itself(now=None, most=5):
     return [said(k, got[k]) for k in WEEKLY_TOLD if got.get(k)][:most]
 
 OPTIONAL = ("special_ready", "short_title", "title_pick", "ab_ready", "comment_reply", "short_why", "week_pick", "maker_line", "owner_verdict", "script_preview", "sheets_review", "style_pick", "voice_pick", "voice_trial",
-            "linkpack", "pin_comment", "prepublic", "feature_b", "visual_idea", "old_private", "occasion")      # CARDS 6: the kinds whose taps are his if he likes - they sit on the video's or the topic's own row
+            "linkpack", "pin_comment", "prepublic", "end_screen", "feature_b", "visual_idea", "old_private", "occasion")      # CARDS 6: the kinds whose taps are his if he likes - they sit on the video's or the topic's own row
 
 def optional(row, now=None):
     """CARDS 6: is this open row an optional tap of his - Good, Don't publish, a title, a topic, a ready reply, a step in Studio? It is shown on the
@@ -1184,7 +1184,7 @@ def _deliver_now(row):
     except Exception: pass
     if hit and not sent and not pushed: st.update("Owner_Actions", "id", row["id"], {"status": "QUEUED"}); return False      # neither the message nor the mail went: he was not told, the next tick tries again
     st.update("Owner_Actions", "id", row["id"], {"status": "OPEN", "channel": "email", "delivered_at": iso()} if sent else {"status": "OPEN", "channel": "dashboard"})      # T17 (job 26, F61): stamped only when the mail went
-    return sent or hit and pushed
+    return sent or pushed
 
 
 def flush():

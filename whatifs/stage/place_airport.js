@@ -7,7 +7,7 @@ import { Kit, group, tiles, floorSheet, flat, stain, cable, lights, plant, bin, 
 const WALL = '#3b8aa6', DESK = '#277994', FLOOR = '#d6be94', NAVY = '#1c2c4a', AMBER = '#d99a38', CREAM = '#f4ecd8';
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, sat: 1.5, edge: [DESK, AMBER] }, add = x => { root.add(x); return x; }, W = 12, D = 9.5, HH = 4.6;
-  add(floorSheet(W + 1, D + 1, tiles(FLOOR, '#ccb288', '#00000018', 2), 0, D / 2, [W / 1.5, D / 1.5]));
+  const fl = add(floorSheet(W + 1, D + 1, tiles(FLOOR, '#ccb288', '#00000018', 2), 0, D / 2, [W / 1.5, D / 1.5])); fl.userData.mirror = 0.32;
   const S = new Kit({ line: 0.8 }); S.box(W, HH, 0.12, WALL, 0, HH / 2, -0.06); S.box(0.12, HH, D, WALL, -W / 2 - 0.06, HH / 2, D / 2, { lit: true }); S.box(W, 0.9, 0.04, DESK, 0, 0.45, 0.02, { solid: false }); S.box(0.04, 0.9, D, DESK, -W / 2 + 0.02, 0.45, D / 2, { solid: false, lit: true });
   for (const x of [-5.6, 5.6]) S.box(0.5, HH, 0.25, FLOOR, x, HH / 2, 0.1); // a pillar at each end of the back wall, none behind a face
   S.box(W, 0.12, 0.04, NAVY, 0, 0.06, 0.02, { solid: false }); S.box(0.04, 0.12, D, NAVY, -W / 2 + 0.02, 0.06, D / 2, { solid: false });

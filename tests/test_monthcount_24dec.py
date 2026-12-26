@@ -40,8 +40,9 @@ def test_no_cell_of_a_count_ends_it(life, setting, cells):
     ts = life("2027-02-01 00:00", 18); assert 17 <= len(ts) <= 18; even(ts, 2.6)
 
 def test_a_months_entry_under_the_money_lowers_the_count(life, setting):
-    """25 Dec 2026: the stories have a top - SHORTS_BESIDE_LONG, and less where the month's entry in PUSH_MONTH_SHORTS says less."""
-    setting("PUSH_MONTH_SHORTS", '{"2027-02": 12}'); ts = life("2027-02-01 00:00", 18); assert len(ts) == 12
+    """25 Dec 2026: the stories have a top - SHORTS_BESIDE_LONG, and less where the month's entry in PUSH_MONTH_SHORTS says less.
+    26 Dec: an entry is read only while the push runs, and no month after December has one (rulings 7, 28): the money decides."""
+    setting("PUSH_MONTH_SHORTS", '{"2027-02": 12}'); ts = life("2027-02-01 00:00", 18); assert 17 <= len(ts) <= 18
 
 def test_january_goes_past_23_and_27_when_the_money_does_and_one_a_day_still_binds(life):
     ts = life("2027-01-01 00:00", 40); assert 29 <= len(ts) <= 31; even(ts, 1.6)
