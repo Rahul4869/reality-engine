@@ -32,7 +32,7 @@ export function place(o = {}) {
     aisle2: { x: -0.9, z: 0.0, yaw: -Math.PI / 2, what: 'seats' }, aisle3: { x: -1.95, z: 0.0, yaw: Math.PI / 2, what: 'seats' }, back: { x: -3.0, z: 0.0, yaw: Math.PI / 2, what: 'back row' } };
   K.views = { front: { p: [4.85, 1.95, 0.15], look: [-5, 1.25, 0], fov: 58 }, left: { p: [-5.0, 2.08, -0.3], look: [4.5, 1.15, 0.45], fov: 56 }, right: { p: [4.3, 1.7, 0.75], look: [-4, 1.2, -0.55], fov: 56 } };
   K.see = () => {};
-  const STATES = { night: { lit: '#f2f3ff', shade: '#8c9ad4', key: [0.45, 0.72, 0.52], back: '#4a6ea6', pool: 1.2 }, evening: { lit: '#fff0e0', shade: '#9a8cc4', key: [0.55, 0.55, 0.62], back: '#5a68a8', pool: 1.15 }, day: { lit: '#fffaf2', shade: '#98a8d0', key: [0.35, 0.78, 0.52], back: '#4e80b4', pool: 1.08 } };
+  const STATES = { night: { lit: '#f2f3ff', shade: '#8c9ad4', key: [0.45, 0.72, 0.52], back: '#4a6ea6', pool: 1.2 }, evening: { lit: '#fff0e0', shade: '#9a8cc4', key: [0.55, 0.55, 0.62], back: '#5a68a8', pool: 1.15 }, day: { lit: '#fffaf2', shade: '#aab8e0', key: [0.35, 0.78, 0.52], back: '#4e80b4', pool: 1.08 } };
   K.light = n => { const S = STATES[n] || STATES.day; drawTown(STATES[n] ? n : 'day'); K.strips.forEach(s => s.lp.visible = n !== 'day'); lights(n, {}); U.uRimOn.value = n === 'night' ? 1 : 0;
     U.uKeyRoom.value.set(S.lit).multiplyScalar(1.18); U.uShRoom.value.set(S.shade).multiplyScalar(1.12); pools([3.2, 0.8, -2.0].map(x => ({ kind: 'cone', at: [x, H - 0.1, 0], to: [x, 0, 0.15], deg: 29, col: CREAM, gain: S.pool }))); return { key: S.key, back: S.back }; };
   K.things = { doors: { open: k => B.open(k), at: B.at } };

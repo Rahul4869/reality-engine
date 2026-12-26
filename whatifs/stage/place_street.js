@@ -8,7 +8,7 @@ const SLATE = '#567386', BLUE = '#274964', NAVY = '#14264a', TRIM = '#c9b48c', W
 export const STATES = {
   night: { key: [-0.35, 0.75, 0.56], lit: '#e9ecff', shade: '#6e72b4', back: '#10223b', far: '#3a4a80', lamp: 0.95 },
   evening: { key: [0.72, 0.45, 0.52], lit: '#ffeade', shade: '#827cb8', back: '#7a68ad', far: '#a890c4', lamp: 0.45 },
-  day: { key: [-0.35, 0.78, 0.55], lit: '#fffaf2', shade: '#98a4cc', back: '#8fc4e8', far: '#ffffff', lamp: 0 },
+  day: { key: [-0.35, 0.78, 0.55], lit: '#fffaf2', shade: '#acb8da', back: '#8fc4e8', far: '#ffffff', lamp: 0 },
 };
 export function place(o = {}) {
   const root = new THREE.Group(), K = { root, sat: 1.75, edge: ['#14264a', '#567386'] }, wet = weather(o) !== 'dry', add = x => { root.add(x); return x; };

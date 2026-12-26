@@ -18,7 +18,8 @@ export function place(o = {}) {
       g.fillStyle = c[2]; g.fillRect(0, h - 10, w, 10); for (let i = 0; i < 26; i++) { g.beginPath(); g.ellipse((i * 41.7) % w, h - 8, 16 + (i * 7) % 14, 5 + (i * 5) % 6, 0, 0, 7); g.fill(); } }); };
   paint('day'); const w_ = floorSheet(110, 22, water, 0, -13, [1, 1]); w_.material.uniforms.uFlat.value = 1; w_.position.y = -0.005; add(w_);
   add(flat(110, 26, sky, 0, 13, -24, {})); for (const x of [-34, 34]) add(flat(46, 26, sky, x, 13, -1, { ry: x < 0 ? Math.PI / 2 : -Math.PI / 2 }));
-  const Bk = new Kit({ line: 0.8 }); Bk.box(110, 0.14, 0.22, '#25404a', 0, 0.02, -2.0, { solid: false }).box(110, 0.14, 1.6, '#25404a', 0, -0.07, -20, { solid: false }); // the road across the water, where the bus passes for (let i = 0; i < 30; i++) { const x = -29 + i * 2; if (Math.abs(Math.abs(x) - 6) < 3 || Math.abs(x) < 3) continue; Bk.ball(0.55, 0.24, 0.4, '#25404a', x, 0.12, -1.9, { solid: false, s: 7, s2: 5 }); } Bk.build(root);
+  const Bk = new Kit({ line: 0.8 }); Bk.box(110, 0.14, 0.22, '#25404a', 0, 0.02, -2.0, { solid: false }).box(110, 0.2, 1.6, '#d8c49c', 0, 0.34, -20, { solid: false }).box(110, 0.07, 0.1, '#25404a', 0, 0.21, -19.15, { solid: false }); for (let x = -30; x <= 30; x += 4) Bk.box(0.5, 0.3, 0.3, '#25404a', x, 0.1, -19.3, { solid: false }); // the bridge across the water, where the bus passes
+  for (let i = 0; i < 30; i++) { const x = -29 + i * 2; if (Math.abs(Math.abs(x) - 6) < 3 || Math.abs(x) < 3) continue; Bk.ball(0.55, 0.24, 0.4, '#25404a', x, 0.12, -1.9, { solid: false, s: 7, s2: 5 }); } Bk.build(root);
   // three benches, two trees, a bin, a lamp post; a paper left on the middle bench, a worn patch where people cut across
   K.benches = [-4.6, 0, 4.6].map((x, i) => { const b = bench({ w: 1.6, col: '#c87a32', iron: '#25404a' }); b.root.position.set(x, 0, 0.55); add(b.root); return b; });
   const pp = new Kit({ line: 0.5 }); pp.box(0.3, 0.012, 0.4, '#e6e0d0', 0.3, 0.465, 0.5, { ry: 0.35, solid: false }).box(0.28, 0.01, 0.38, '#d8d2c2', 0.32, 0.475, 0.52, { ry: 0.5, solid: false }); pp.build(root);
@@ -28,7 +29,7 @@ export function place(o = {}) {
   add(stain(1.6, 0.9, '#8a6a48', 2.8, 0.008, 4.0, { rx: -Math.PI / 2, rz: 0.4 }));
   // the stop beyond the grass on the left, and a bus that only passes, far off across the water
   const st = new Kit({ line: 0.8 }); st.cyl(0.035, 0.035, 2.4, '#25404a', -8.4, 1.2, 3.3, { s: 8, solid: false }).box(0.42, 0.3, 0.05, '#c87a32', -8.4, 2.45, 3.3, { solid: false }).box(0.3, 0.1, 0.06, '#f4ecd8', -8.4, 2.46, 3.3, { solid: false, line: 0 }); st.build(root);
-  const far = cityBus({}); far.root.position.set(6.5, -0.1, -20); far.root.scale.setScalar(0.7); add(far.root);
+  const far = cityBus({}); far.root.position.set(6.5, 0.44, -20); far.root.scale.setScalar(0.7); add(far.root);
   K.spots = { bench_left: { x: -4.6, z: 1.15, yaw: 0, what: 'bench_left', seat: [-4.6, 0.46, 0.55] }, bench_right: { x: 4.6, z: 1.15, yaw: 0, what: 'bench_right', seat: [4.6, 0.46, 0.55] },
     path_a: { x: -2.2, z: 2.1, yaw: 0.6, what: '' }, path_b: { x: 0.3, z: 2.3, yaw: 0, what: '' }, path_c: { x: 2.6, z: 2.2, yaw: -0.6, what: '' }, grass: { x: -0.9, z: 4.1, yaw: Math.PI, what: '' } };
   K.views = { front: { p: [0.0, 1.7, 8.6], look: [0.0, 1.35, 0], fov: 48 }, left: { p: [-8.8, 1.7, 4.2], look: [2.6, 1.05, 1.0], fov: 46 }, right: { p: [9.0, 1.7, 4.3], look: [-2.6, 1.05, 1.0], fov: 46 } };
