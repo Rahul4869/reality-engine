@@ -165,6 +165,13 @@ def test_an_older_long_video_keeps_six_hours_too(setting, hours, near):
     setting("PUBLIC_GAP_H", "20"); core.store().append("Episodes", [{"episode_id": "EPL", "yt_id": "ytL", "status": "LIVE", "slot_et": core.iso(NOW - hours * H)}])
     assert REL._near("SHNEW", NOW) is near
 
+def test_the_six_hours_count_from_the_hour_a_long_film_opens_not_from_its_upload(setting):
+    """Practice days of 27 Dec 2026: a long film goes up days before its hour; a Short kept its distance from that upload and could have opened beside the film itself."""
+    import json
+    setting("PUBLIC_GAP_H", "20"); longs(1); core.store().update("Specials", "id", "SF0", {"ts": core.iso(NOW - 2 * H)})
+    core.store().append("Stories", [{"ts": core.iso(NOW), "kind": "comicsend", "id": "SF0|send", "json": json.dumps({"n": 0, "at": core.iso(NOW + 48 * H)})}])
+    assert REL._near("SHNEW", NOW) is False and REL._near("SHNEW", NOW + 43 * H) is True and REL._near("SHNEW", NOW + 53 * H) is True and REL._near("SHNEW", NOW + 55 * H) is False
+
 def test_two_shorts_keep_twenty_and_a_long_film_is_no_short_of_the_day(setting):
     setting("PUBLIC_GAP_H", "20"); core.store().append("Ladder", [{"id": "SHX", "yt_id": "ytSHX", "posted": core.iso(NOW - 19 * H), "state": "POSTED"}])
     assert REL._near("SHNEW", NOW) is True and REL._near("SHNEW", NOW + 2 * H) is False
