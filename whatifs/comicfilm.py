@@ -652,6 +652,13 @@ def _held_up(row, why):
     except Exception as x: log(f"the line about the comic film's upload was not sent: {scrub(x)[:120]}", "WARN")
     return {"status": f"HELD ({why})"}
 
+def publish_slot(now):
+    """When the film goes public: the next hour of the plan (manage.next_slots) on a day, US Eastern, that no other long film of ours holds. None = the plan has no day: at once."""
+    from whatifs import manage as MG
+    took = [parse_iso(_tried(str(r.get("id"))).get("at")) or parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == KIND and str(r.get("yt_id") or "").strip()]
+    held = {t.astimezone(MG.ET).date() for t in took if t}
+    return next((iso(t) for t in MG.next_slots(30, after=now) if t.astimezone(MG.ET).date() not in held), None)
+
 def _went(row, got, wd):
     """The film is on YouTube: its row says so, and its cover is set."""
     from whatifs import publish as PUB
@@ -691,10 +698,11 @@ def send(row, private, now=None):
     with open(os.path.join(wd, "comic.json"), encoding="utf-8") as f: rec = json.load(f)
     later = [r for r in store().rows("Specials") if r.get("format") == FORMAT and str(r.get("ts") or "") > str(row.get("ts") or "") and str(r.get("yt_id") or "").strip()]
     desc = describe(rec, later[0]["yt_id"] if later else "")
-    _try(fid, {"n": n, "after": later_at}, now); store().update("Specials", "id", fid, {"status": SENDING})
+    at = None if private else publish_slot(now)
+    _try(fid, {"n": n, "after": later_at, **({"at": at} if at else {})}, now); store().update("Specials", "id", fid, {"status": SENDING})
     try:
         if private: got = {"yt_id": PUB.yt_upload(path, row["title"], desc, ["comic", "story"], privacy="private", ai_label=REL.ai_answer({"kind": KIND}), category="24"), "status": "PRIVATE (the desk looks at it and opens it)"}
-        else: got = SPO._publish_long(path, row["title"], desc, fid, kind=KIND, tags=["comic", "story"])
+        else: got = SPO._publish_long(path, row["title"], desc, fid, kind=KIND, tags=["comic", "story"], publish_at=at)
     except DR.QuotaHeld as x: log(f"comic film {fid}: {scrub(x)[:160]}", "INFO", fid); _try(fid, old, now); store().update("Specials", "id", fid, {"status": was}); return {"status": was}      # no request was sent: the next job asks again
     except Exception as x:
         log(f"comic film {fid}: its upload broke: {scrub(x)[:160]}", "WARN", fid)

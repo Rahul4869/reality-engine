@@ -121,3 +121,19 @@ def test_f_a_film_that_did_not_pass_clean_holds_the_first_pace_for_a_week():
     _done(9, days=6, again=1)
     for n in range(3): _done(n, days=1)
     assert CF.week_most(NOW) == 3 and CF.week_most(NOW + dt.timedelta(days=2)) == 5
+
+
+# ------------------------------------------------------------------ G: at the hour of the plan, one long film a day
+def test_g_a_public_film_is_scheduled_at_the_plans_hour_on_a_day_of_its_own(road, monkeypatch):
+    from whatifs import spinoff as SPO, manage as MG
+    at = []; monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, publish_at=None, **k: at.append(publish_at) or {"yt_id": f"vid{len(at)}", "status": "POSTED"})
+    assert CF.run(NOW)["ok"] and CF.run(NOW)["ok"]
+    a, b = (core.parse_iso(x) for x in at); plan = MG.next_slots(5, after=NOW)
+    assert a == plan[0] and b == plan[1] and a.astimezone(MG.ET).date() != b.astimezone(MG.ET).date()
+
+def test_g_the_schedule_is_youtubes_own(monkeypatch):
+    from whatifs import spinoff as SPO, publish as PUB, publicdoor as DOOR, release as REL
+    got = {}; monkeypatch.setattr(SPO, "FAKE", False); monkeypatch.setattr(DOOR, "may_go_public", lambda *a: (True, "")); monkeypatch.setattr(DOOR, "record_sent", lambda *a: None)
+    monkeypatch.setattr(REL, "sha", lambda p: "x"); monkeypatch.setattr(SPO, "channel_name", lambda: "c"); monkeypatch.setattr(PUB, "yt_upload", lambda *a, **k: got.update(k) or "v")
+    SPO._publish_long("f.mp4", "t", "d", "E1", kind="setfilm", publish_at="2026-12-28T15:00:00Z")
+    assert got["publish_at"] == "2026-12-28T15:00:00Z"

@@ -69,7 +69,7 @@ def road(monkeypatch, setting, tmp_path):
         return R.verdicts.pop(0) if R.verdicts else ("pass", {"why": "", "faults": [], "mend": [], "not_checked": []})
     cc.verdict, cc.alike = verdict, (lambda row, last: []); monkeypatch.setitem(sys.modules, "whatifs.comiccheck", cc)
     import whatifs; monkeypatch.setattr(whatifs, "comiccheck", cc, raising=False)      # also where another test file has imported the real one already
-    monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(): R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "PUBLIC"})
+    monkeypatch.setattr(SPO, "_publish_long", lambda path, title, desc, ep, kind="", tags=(), publish_at=None: R.up.append(("public", title, desc)) or {"yt_id": "vidPUB", "status": "PUBLIC"})
     monkeypatch.setattr(PUB, "yt_upload", lambda path, title, desc, tags, **k: R.up.append((k.get("privacy"), title, desc)) or "vidPRIV")
     monkeypatch.setattr(PUB, "yt_thumbnail", lambda *a, **k: None)
     from whatifs import publicdoor as DOOR, release as REL
