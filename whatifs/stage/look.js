@@ -8,10 +8,10 @@ export function aim(L, key, c, asp, reach = 6) { // the shadow follows what the 
   L.shadow.camera.updateProjectionMatrix(); }
 export const stand = (s, face = 'deadpan') => ({ x: s.x, z: s.z, yaw: s.yaw, dy: -0.004, fL: { p: [s.x + 0.085 * Math.cos(s.yaw) + 0.1 * Math.sin(s.yaw), 0, s.z - 0.085 * Math.sin(s.yaw) + 0.1 * Math.cos(s.yaw)], yaw: s.yaw + 0.22, pitch: 0, toe: 0 }, fR: { p: [s.x - 0.085 * Math.cos(s.yaw) + 0.1 * Math.sin(s.yaw), 0, s.z + 0.085 * Math.sin(s.yaw) + 0.1 * Math.cos(s.yaw)], yaw: s.yaw - 0.22, pitch: 0, toe: 0 }, aL: { sw: 0.06, out: 0.16, el: 0.32 }, aR: { sw: 0, out: 0.16, el: 0.4 }, hr: 0.03, lean: 0.03, roll: 0.03, side: -0.02, face: FACES[face] });
 export async function film(R, W, H, grab, q, log) {
-  const { place } = await import(`./place_${(q.place || 'kitchen').replace(/[^a-z_]/g, '')}.js`), K = place(), sc = new THREE.Scene(), L = sun(sc), cam = new THREE.PerspectiveCamera(35, W / H, 0.05, 200), t = +q.t || 0; sc.add(K.root);
+  const { place } = await import(`./place_${(q.place || 'kitchen').replace(/[^a-z_]/g, '')}.js`), K = (await import('./law.js')).load(place), sc = new THREE.Scene(), L = sun(sc), cam = new THREE.PerspectiveCamera(35, W / H, 0.05, 200), t = +q.t || 0; sc.add(K.root);
   const men = q.folk === '0' ? [] : Object.entries(K.spots).map(([n, s]) => { const f = new Figure(); sc.add(f.root); f.reset(); f.at = s; f.spot = n; return f; });
   for (const n of (q.light || 'day,evening,night').split(',')) for (const v of (q.view || 'front,left,right').split(',')) {
-    K.reset(); const l = K.light(n), c = K.views[v]; if (q.open) Object.values(K.things).forEach(x => x.open?.(1)); K.see(v); K.update(t); sc.background = new THREE.Color(l.back); aim(L, l.key, c, W / H);
+    K.reset(); const l = K.light(n), c = K.views[v]; if (q.open) Object.values(K.things).forEach(x => x.open?.(1)); K.see(v, true); K.update(t); sc.background = new THREE.Color(l.back); aim(L, l.key, c, W / H);
     U.uPx.value = 3.4; U.uPxRoom.value = 2.2; for (const f of men) { f.eye = V(...c.p); f.apply(stand(f.at)); }
     cam.position.set(...c.p); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.lookAt(...c.look); R.render(sc, cam); await grab(`${q.place || 'kitchen'}_${n}_${v}${q.open ? '_open' : ''}.jpg`); log(`${q.place || 'kitchen'} ${n} ${v}: draw calls ${R.info.render.calls}, triangles ${R.info.render.triangles}`); }
 }

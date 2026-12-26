@@ -7,9 +7,9 @@
 "field": {"spots":{"fence_l":"fence","fence_m":"fence","fence_r":"fence","grass_a":"","puddle":"puddle","back":""},"things":[],"put":[],"walls":["gate","post"],"lights":["day","evening","night"],"kind":"outside"},
 "hall": {"spots":{"door":"door","post":"post","mirror":"mirror","rail":"stairs","coats":"coats","front":""},"things":["door"],"put":["rail"],"walls":["door","wall"],"lights":["day","evening","night"],"kind":"inside"},
 "hill": {"spots":{"rail_left":"rail","rail_mid":"rail","rail_right":"rail","road_a":"","road_b":"","road_c":""},"things":[],"put":["rail"],"walls":["rail","sign"],"lights":["day","evening","night"],"kind":"outside"},
-"kitchen": {"spots":{"back_left":"","back":"window","back_right":"fridge","left":"","right":"","front":""},"things":["door","fridge"],"put":["counter"],"walls":["fridge"],"lights":["day","evening","night","rain"],"kind":"inside"},
+"kitchen": {"spots":{"back_left":"","back":"window","back_right":"fridge","left":"","right":"","front":""},"things":["door","fridge"],"put":["counter"],"walls":["fridge"],"lights":["day","evening","night","morning","packed","rain"],"kind":"inside"},
 "office": {"spots":{"lift":"lift","clock":"clock","window":"window","desks":"desk","aisle":"","front":""},"things":["lift"],"put":["desk","printer"],"walls":["lift","wall"],"lights":["day","evening","night"],"kind":"inside"},
 "park": {"spots":{"bench_left":"bench_left","bench_right":"bench_right","path_a":"","path_b":"","path_c":"","grass":""},"things":[],"put":["bench","bin"],"walls":["lamp","tree"],"lights":["day","evening","night"],"kind":"outside"},
 "square": {"spots":{"front":"fountain","front_left":"fountain","front_right":"fountain","back_left":"fountain","back_right":"fountain","lamp":"lamp post"},"things":[],"put":["basin","bench"],"walls":["house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"},
-"street": {"spots":{"a":"","b":"house door","c":"","d":"","e":"kerb","f":"bin"},"things":["bus","window"],"put":["bin"],"walls":["bus","house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"}
+"street": {"spots":{"a":"bin","b":"house door","c":"","d":"","e":"kerb","f":""},"things":["bus","window"],"put":["bin"],"walls":["bus","house","lamp"],"lights":["day","evening","night","rain"],"kind":"outside"}
 }

@@ -43,3 +43,8 @@ export function tuba(o = {}) { const K = kit({ line: 0.9 }); K.lathe([[0.05, 0],
 export function ladder(o = {}) { const h = o.h || 2.4, K = kit(); for (const x of [-0.22, 0.22]) K.box(0.05, h, 0.06, '#9a9a9e', x, h / 2, 0); for (let i = 1; i < h / 0.3; i++) K.box(0.44, 0.03, 0.05, '#8a8a8e', 0, i * 0.3, 0); return out(K, [0.22, 1.1, 0]); }
 // the list: name -> maker, for check.mjs and for whoever picks a thing by name
 export const ALL = { pad, pencil, note, booklet, plate, fork, spoon, bowl, cup, umbrella, phone, suitcase, coat, sock, broom, strainer, microphone, paperBag, paperStack, magnet, jamJar, guitar, tuba, ladder };
+// the things of props.js, by the same names: a paper's row asks for them as for any other
+export { chair, officechair, cake, passport, plane, boardingpass, doorway } from './props.js';
+export const bus = o => cityBus(o), ticket = o => boardingpass(o);
+import { cityBus, chair as chair_, officechair, cake, passport, plane, boardingpass, doorway } from './props.js';
+Object.assign(ALL, { bus, chair: chair_, officechair, cake, passport, plane, boardingpass, ticket, doorway });

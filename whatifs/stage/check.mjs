@@ -44,7 +44,7 @@ export function check(K, name = 'place') {
   K.reset(); return bad;
 }
 async function places() { const names = arg.place ? arg.place.split(',') : fs.readdirSync(base).filter(f => /^place_[a-z_]+\.js$/.test(f)).map(f => f.slice(6, -3)); const out = [];
-  for (const n of names) { const { place } = await import(`./place_${n}.js`); out.push([n, place()]); } return out; }
+  const { load } = await import('./law.js'); for (const n of names) { const { place } = await import(`./place_${n}.js`); out.push([n, load(place)]); } return out; }
 function good() { // a small place that keeps the contract, for the selftest
   const root = new THREE.Group(), box = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial()); m.position.set(x, y, z); root.add(m); return m; };
   box(8, 3, 0.1, 0, 1.5, -0.05); box(0.1, 3, 6, -4, 1.5, 3); box(0.1, 3, 6, 4, 1.5, 3); const fl = new THREE.Mesh(new THREE.PlaneGeometry(8, 6), new THREE.MeshBasicMaterial()); fl.rotation.x = -Math.PI / 2; fl.position.set(0, 0, 3); root.add(fl);
