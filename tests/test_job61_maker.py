@@ -54,7 +54,7 @@ def test_its_bought_makers_count_every_picture_and_clip_against_its_own_price(mo
     fs = p["film"]["script"]; sec = SPL.planned(fs)[-1]["end"]; ep = "SFMONEY"; PICS._FILM.pop(ep, None); by = [SF.WideStandIn(ep, ".")]
     SF.counted(p, ep, by, SPL.drawn(fs)[:3], SPL.clips(fs)[:1], sec); c = PICS._count(ep); most = c["most"]
     m = by[0]; r = SF.price(3, 1, sec, SF._shown(p, sec), writing=False, spoken=True, ep=ep)["lines"]; assert c["st"] is fs and c["asked"] and abs(most - (4 * m._price(m.PICTURE) + 2 * m._price(m.CLIPS[0]))) < 0.01 and most >= r["pictures"] + r["clips"]      # the seller's own prices: never below the price lines
-    assert set(c["picture"]) == set(SPL.drawn(fs)[3:]) and len(c["clip"]) == len(SPL.clips(fs)) - 1      # what earlier jobs made costs nothing more
+    assert set(c["picture"]) == set(SPL.drawn(fs)[3:]) and set(c["clip"]) == set(range(1, len(ST.shots(fs)) + 1)) - set(SPL.clips(fs)[:1])      # what earlier jobs made costs nothing more, and no other shot is a clip still to come (26 Dec 2026)
     paid = [m._may(m.PICTURE, k) for k in range(1, 40)]; assert None in paid and sum(x for x in paid if x) <= most + 0.01      # the film's own stop holds
     c["gone"].add(("png", m.PICTURE, 77)); assert m._buy(m.PICTURE, 77, "a picture", "png", p=1.0) is None      # an answer that was lost is never bought twice
     PICS._FILM.pop(ep, None)

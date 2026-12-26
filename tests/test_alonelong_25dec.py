@@ -41,7 +41,7 @@ def test_it_goes_on_in_the_next_job_and_buys_nothing_twice(one, monkeypatch):
     monkeypatch.setattr(SH, "time_left_min", lambda: None); b = SF.run(NOW); assert b["ok"] and b["id"] == a["id"] and len(bought) == len(set(bought))
 
 def test_the_sum_beside_its_name_is_the_most_it_may_cost(one):
-    one("LONG_ALONE", "the-photo 40"); r = SF.run(NOW); assert "Rs 40 is the most" in r["waits"] and not [x for x in core.store().rows("Cost_Log") if str(x.get("episode_id")) == r["id"]]
+    one("LONG_ALONE", "the-photo 15"); r = SF.run(NOW); assert "Rs 15 is the most" in r["waits"] and not [x for x in core.store().rows("Cost_Log") if str(x.get("episode_id")) == r["id"]]
     assert SF.due(NOW) == "" and SF.due(NOW + dt.timedelta(days=3)) == "alone"
 
 def test_the_ceiling_of_every_long_film_stands_above_that_sum(one): one("SET_COST_MAX_INR", "50"); assert SF.due(NOW) == "" and not SF.run(NOW)["ok"] and row() is None
