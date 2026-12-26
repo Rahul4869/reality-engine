@@ -1,6 +1,7 @@
 name: Stage
-# THE STAGE'S DRAWING JOB (26 Dec 2026, whatifs/stagejob.py): four machines draw the scenes of the one film in the making, each its share. Started by the film's own job (special.yml, kind set), never by a clock.
-# Nothing here is paid: no key of a seller is given to it. A scene is kept in Drive as soon as it is drawn; a machine that dies loses only the scene in hand.
+# THE STAGE'S DRAWING JOB (26 Dec 2026, whatifs/stagejob.py): the scenes of the one film in the making. Started by the film's own job (special.yml, kind set), never by a clock. Two roads: draw = four machines here, each its
+# share; cloud = one machine that only waits while Modal's ordinary processors draw inside the month's free credit (used once the code is private and every minute here is counted).
+# No key of a seller is given to it; the free machines' two keys stand on one step. A scene is kept in Drive as soon as it is drawn; a machine that dies loses only the scene in hand.
 on:
   workflow_dispatch:
     inputs:
@@ -8,6 +9,11 @@ on:
         description: "the id of the film in the making (SC...)"
         required: true
         type: string
+      road:
+        description: "machines = four of GitHub's; modal = Modal's processors on the free month (whatifs/stagejob.py road chooses)"
+        type: choice
+        options: [machines, modal]
+        default: machines
 permissions:
   contents: read
 concurrency:
@@ -22,7 +28,33 @@ env:
   G_REFRESH_DRIVE: ${{ secrets.G_REFRESH_DRIVE }}
   GH_REPO: ${{ github.repository }}
 jobs:
+  cloud:
+    if: ${{ inputs.road == 'modal' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: actions/cache@v5
+        with:
+          path: fonts
+          key: fonts-v1
+      - name: What the waiting needs, and the free machines' client in a folder of its own
+        run: |
+          pip install -q "requests>=2.31,<3" "numpy>=1.26,<2.1" "pillow>=10,<13" "opencv-python-headless>=4.9,<5"
+          mkdir -p fonts; [ -s fonts/Anton-Regular.ttf ] || { curl -sfL --retry 4 --retry-delay 5 --retry-all-errors -o fonts/Anton-Regular.part https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf && mv fonts/Anton-Regular.part fonts/Anton-Regular.ttf; }
+          python -m venv "$HOME/modal-client" && "$HOME/modal-client/bin/pip" install -q "modal==1.7.1"
+      - name: The scenes that are missing, on Modal's processors
+        env:
+          MODAL_TOKEN_ID: ${{ secrets.MODAL_TOKEN_ID }}
+          MODAL_TOKEN_SECRET: ${{ secrets.MODAL_TOKEN_SECRET }}
+        run: python -m whatifs.cli stage "$FILM" cloud
   draw:
+    if: ${{ inputs.road != 'modal' }}
     runs-on: ubuntu-latest
     timeout-minutes: 150
     strategy:
@@ -55,7 +87,7 @@ jobs:
           PART: ${{ matrix.part }}
         run: python -m whatifs.cli stage "$FILM" "$PART"
   done:
-    needs: draw
+    needs: [cloud, draw]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
