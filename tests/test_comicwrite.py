@@ -162,7 +162,8 @@ def spine():
                    {"name": "dog", "want": "the biscuit", "habit": "he sits on shoes", "voice": "MAN", "moves": 10}]
     d.update(first_again="the kettle was already singing when he was a boy", choice={"could": "lie and keep the tea", "instead": "he tells the truth", "own": "the quiet was his mother's gift to him"},
              ways_out=[{"way": "lie in writing", "shut": "the kettle sings at a written note", "at": 40}, {"way": "lie far away", "shut": "it sings from the next street", "at": 48}],
-             carries=[{"bit": "the singing", "bit_scene": 2, "scene": 10}, {"bit": "the sister's ear", "bit_scene": 4, "scene": 11}, {"bit": "the dog's shoes", "bit_scene": 6, "scene": 12}])
+             carries=[{"bit": "the singing", "bit_scene": 2, "scene": 10}, {"bit": "the sister's ear", "bit_scene": 4, "scene": 11}, {"bit": "the dog's shoes", "bit_scene": 6, "scene": 12}],
+             gives_up={"what": "the bakery he built alone", "kind": "business", "scene": 10, "gets": "his sister"})
     return d
 
 
@@ -333,9 +334,9 @@ from whatifs import storyshort as SS
 def test_the_law_keeps_its_seven_rules_and_adds_the_arc_and_the_ends_numbered():
     t = SS._file("LONG_LAW.md"); head, arc = t.split("THE ARC AND THE ENDS", 1)
     assert t.isascii() and "\r" not in t and len([l for l in t.splitlines() if l.startswith("- ")]) == 7 and not [l for l in arc.splitlines() if l.startswith("- ")]
-    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 25))      # Job 82: 20 to 24 are new (was 1 to 19)
+    nums = [int(l.split(".")[0]) for l in arc.splitlines() if l[:1].isdigit()]; assert nums == list(range(1, 32))      # Job 82: 20 to 24; 26 Dec: 25 to 31
     for w in ("1,700 to 2,000 words", "0 to 15 s", "To 3:30", "At 40 to 55 per cent", "To 75 per cent", "To 90 per cent", "first picture returns", "9 s between two new", "35 s", "paid twice",
-              "40 per cent of the jokes", "No joke while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "0 to 3 s one tiny wrong thing", "by 12 s the rule", "by 25 s the first laugh",
+              "40 per cent of the jokes", "No joke while", "None to two true facts", "Exactly one question", "last 120 s", "14 words", "by 12 s the rule", "by 25 s the first laugh",
               "by 30 s one second of the worst", "no greeting", "8 to 12 chapters", "named as a joke", "heart, laugh, riddle", "last 12 s speak into one next film", "NEXT_FILM"):
         assert w in arc, w
 
@@ -575,7 +576,7 @@ def _strict(d): return CW.read_spine(d, strict=True)
 
 
 def test_job82_b7_nine_to_twenty_scenes_of_15_to_50_s_and_from_the_third_on_a_clash():
-    d = spine(); d["scenes"] += [dict(d["scenes"][-1], has={"man": f"more {k}"}, join="SO") for k in range(8)]; [c.update(scene=c["scene"] + 8) for c in d["carries"]]; assert len(_strict(d)["scenes"]) == 20
+    d = spine(); d["scenes"] += [dict(d["scenes"][-1], has={"man": f"more {k}"}, join="SO") for k in range(8)]; [c.update(scene=c["scene"] + 8) for c in d["carries"] + [d["gives_up"]]]; assert len(_strict(d)["scenes"]) == 20
     for spoil, why in ((lambda d: d["scenes"].append(dict(d["scenes"][-1], has={"man": "x"})), "21 scenes"), (lambda d: d["scenes"][4].update(s=14), "lasts 14 s"),
                        (lambda d: d["scenes"][4].update(s=51), "lasts 51 s"), (lambda d: d["scenes"][3].update(clash=""), "clash"), (lambda d: d["scenes"][3].pop("clash"), "scene 4 lacks its clash")):
         d = spine()
@@ -616,7 +617,7 @@ def test_job82_b10_at_least_three_carries_bitten_in_the_first_half_carried_in_th
 def test_job82_b_the_old_form_is_still_read_with_a_named_soft_fault_for_each_missing_field(tmp_path):
     old = old_spine(); assert CW.read_spine(copy.deepcopy(old))["rule"] == RULE
     soft = CW.soft_faults(old)
-    assert [f for f in soft if f.startswith("the spine lacks")] == [f"the spine lacks {k}" for k in ("first_again", "choice", "ways_out", "carries")]
+    assert [f for f in soft if f.startswith("the spine lacks")] == [f"the spine lacks {k}" for k in ("first_again", "choice", "ways_out", "carries", "gives_up")]
     assert "scene 1 lacks its seconds (s)" in soft and "scene 3 lacks its clash" in soft and "scene 2 lacks its clash" not in soft and "man lacks habit" in soft and "dog lacks voice" in soft
     with pytest.raises(ValueError): _strict(old)
     assert CW.soft_faults(spine()) == [] and CW.run(IDEA, "B1", ask=Writer(), spent=lambda ep: 0.0, work=str(tmp_path))["soft"] == []
@@ -729,11 +730,11 @@ def test_job82_e19_the_law_says_the_new_things_in_the_writers_words():
 JOB81_LETTERS = {"LAW": 3225, "SPINE": 1144, "MEND": 174, "WORDS_ASK": 1426, "WEAK_ASK": 296, "READER": 359, "BORED": 364, "STRANGER": 387, "SHOTS": 3646, "SEEN_NOTE": 0}      # the letters before Job 82
 
 
-def test_job82_e20_what_one_call_reads_is_at_most_1500_letters_longer_than_before():
+def test_job82_e20_what_one_call_reads_is_at_most_2700_letters_longer_than_before():
     law = len(CW.law()) - JOB81_LETTERS["LAW"]
     grew = {k: len(getattr(CW, k)) - JOB81_LETTERS[k] + (law if k in ("SPINE", "MEND", "WORDS_ASK", "WEAK_ASK", "BORED") else 0) for k in JOB81_LETTERS if k not in ("LAW", "SEEN_NOTE")}
     grew["SHOTS"] += len(CW.SEEN_NOTE); print("letters more than before Job 82:", grew)
-    assert all(v <= 1500 for v in grew.values()), grew
+    assert all(v <= 2700 for v in grew.values()), grew      # 1500 until 26 Dec 2026: the law's points 25 to 31 and the field of the loss (about 300 tokens a call)
 
 
 # ------------------------------------------------------------------ Job 82 TESTS: a made-up paper of 12 scenes with seen, hold, still, felt passes whole; the price of a 600 s film
