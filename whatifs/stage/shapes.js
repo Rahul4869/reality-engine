@@ -54,11 +54,11 @@ export function path(j, n, round = 0.4) {
 // tube along joints; rad(s) s 0..1 -> radius or [a,b]; hint = direction of the v axis; round ends
 export function tube(loft, joints, rad, hint, { n = 16, S = 14, round = 0.4, cap = [1, 1], e = 2 } = {}) {
   const p = path(joints, n, round), rings = []; let v = hint.clone();
-  const R = s => { const r = rad(s); return Array.isArray(r) ? r : [r, r]; };
-  const mk = (c, t, a, b) => { v = v.clone().addScaledVector(t, -v.dot(t)); if (v.lengthSq() < 1e-8) v.set(0.3, 1, 0.2).addScaledVector(t, -t.y); v.normalize(); return { c, u: V().crossVectors(v, t), v: v.clone(), pts: oval(a, b, b, e, S) }; };
+  const R = s => { const r = rad(s); return Array.isArray(r) ? r.length > 2 ? r : [r[0], r[1], r[1]] : [r, r, r]; }; // radius, [half width, half depth] or [half width, depth on the hint's side, depth on the other]
+  const mk = (c, t, a, b, b2 = b) => { v = v.clone().addScaledVector(t, -v.dot(t)); if (v.lengthSq() < 1e-8) v.set(0.3, 1, 0.2).addScaledVector(t, -t.y); v.normalize(); return { c, u: V().crossVectors(v, t), v: v.clone(), pts: oval(a, b, b2, e, S) }; };
   const [a0, b0] = R(0), [a1, b1] = R(1), z = p[0], y = p[n - 1], m0 = Math.min(a0, b0) * cap[0], m1 = Math.min(a1, b1) * cap[1];
   for (const [d, k] of [[1, 0.02], [0.87, 0.5], [0.5, 0.87]]) rings.push(mk(z.c.clone().addScaledVector(z.t, -m0 * d), z.t, a0 * k, b0 * k));
-  p.forEach((q, i) => { const [a, b] = R(i / (n - 1)); rings.push(mk(q.c, q.t, a, b)); });
+  p.forEach((q, i) => { const [a, b, b2] = R(i / (n - 1)); rings.push(mk(q.c, q.t, a, b, b2)); });
   for (const [d, k] of [[0.5, 0.87], [0.87, 0.5], [1, 0.02]]) rings.push(mk(y.c.clone().addScaledVector(y.t, m1 * d), y.t, a1 * k, b1 * k));
   return loft.set(rings);
 }
