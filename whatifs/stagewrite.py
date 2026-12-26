@@ -347,6 +347,19 @@ def stand_in(line, word, lines, rooms, like=None):
             "things": [], "insert": None, "beats": [], "wants": f"{who} {STANDIN_WANTS}", "sound": ""}, lines, rooms)
 
 
+def plainer(rows, i, lines, spine, rooms):
+    """The table with shot i drawn more plainly, for a fault seen in its picture: first the same people and deeds from the front with a still camera; when it was that already, was typed by hand or is a card, the plain shot by code.
+    A table that would bring a fault the drawer cannot draw is not taken: then the rows come back as they are."""
+    if not 0 <= i < len(rows): return rows
+    r = rows[i]; c = r["camera"]; front = {"view": "front", "on": c["on"], "size": {"eyes": "face", "room": "whole"}.get(c["size"], c["size"]), "move": "still"}
+    tries = [] if r["kind"] == "insert" or r.get("own") or c == front else [dict(r, camera=front)]
+    people = CW.cast(lines, spine) - {"dog"}; kind = lambda t: {f.split(": ", 1)[1] for f in hard_faults(t, lines, people, rooms)}; had = kind(rows)
+    for new in tries + [stand_in(r["line"], r["word"], lines, rooms, r)]:
+        got = settle(rows[:i] + [new] + rows[i + 1:])
+        if got[i] != r and not kind(got) - had: return got
+    return rows
+
+
 def _order(rows, lines, rooms, clock=None):
     """One row a moment (the last written stays), in time order, opening on the first word; where the place changes a new shot starts."""
     clock = clock or CW.estimate(lines); by = {(r["line"], r["word"]): r for r in rows}
