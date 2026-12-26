@@ -1124,7 +1124,7 @@ DEFAULTS = {
  "JOB3_SHORTS_DONE": ("", "auto - when Setup's one-time JOB 3 switch ran (from then on the Shorts are made in the formats of scenes: SHORT_SHARE_S1/S2/S3 to 0, SHORT_SHARE_A and SHORT_SHARE_B to 50; the shares it found are kept here)"),
  "MIX_C_DONE": ("", "auto - THIRD PR T4 (manage.mix_c_move): when the one-time move wrote the decided mix A 42 / B 25 / C 33 on a Sheet whose JOB 3 move ran before format C (and what it found), or that it kept shares moved since by him or the learner - never runs twice"),
  "LIVE_AUDIT_M8_DONE": ("", "auto - when the one-time LIVE_AUDIT M8 move ran (four YouTube Help pages joined the weekly page watch)"),
- "BREAKOUT_FUND_ON": ("FALSE", "TRUE = last month's unspent money is held back as a fund for follow-ups of a hit alone. FALSE since 26 December 2026: long films come first, so the whole month's money is theirs and a hit's follow-up is asked for inside it"),
+ "BREAKOUT_FUND_ON": ("FALSE", "TRUE = of last month's unspent money, what this month's own plan leaves free is held back as a fund for follow-ups of a hit alone. FALSE since 26 December 2026: long films come first, so the whole month's money is theirs and a hit's follow-up is asked for inside it"),
  "BREAKOUT_FUND_CAP_INR": ("1000", "v11: the most that carries over"),
  "BREAKOUT_FUND_INR": ("0", "auto"), "BREAKOUT_FUND_MONTH": ("", "auto"),
  "BREAKOUT_ITEMS": ("breakout,followup", "v11: Cost_Log role/item prefixes paid from the breakout fund"),

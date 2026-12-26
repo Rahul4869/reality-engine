@@ -45,6 +45,8 @@ def test_with_the_long_films_off_every_sum_is_what_it_was(setting, monkeypatch):
 # ------------------------------------------------------------------ the roads on
 def on(setting, monkeypatch, now=JAN1, cap=13250):
     for k, v in (("STORY_ON", "TRUE"), ("COMIC_ON", "TRUE"), ("SET_ON", "FALSE"), ("SHORTS_TRACK_ON", "TRUE"), ("PAUSED", "FALSE"), ("BUDGET_FLOOR_INR", str(cap)), ("BUDGET_CEILING_INR", str(cap)), ("USD_INR", "117.9")): setting(k, v)
+    from whatifs import comicfilm as CF
+    monkeypatch.setattr(CF, "week_most", lambda now: 7)      # one a day: the top alone holds here; the week's pace has its own test at the end
     clock = [now]; at(monkeypatch, clock); monkeypatch.setattr(NT, "send", lambda *a, **k: "id"); OB.forget(); return clock
 
 def redrawn(n, bills, when=JAN1, mark=True):
@@ -259,3 +261,12 @@ def test_the_money_and_the_drawing_read_one_cell_for_the_road(setting, monkeypat
     for cell, way, most in (("auto", "modal", "250"), ("modal", "modal", "250"), ("machines", "machines", "2000")):
         setting("STAGE_ROAD", cell); assert SJ.road({"id": "x"}) == way and dict(AI.cells(False, now=JAN5))["GITHUB_MONTH_MOST_INR"] == most and MT._stage_free() == (way == "modal"), cell
     setting("STAGE_ROAD", "auto"); setting("REPO_VISIBILITY", ""); assert not MT._stage_free()      # never read: counted, the careful side
+
+
+# no money lies idle (board L211): what the week's pace can no longer make is not kept to the month's end
+def test_money_is_kept_only_for_the_long_films_the_pace_can_still_make(setting, monkeypatch):
+    from whatifs import comicfilm as CF
+    on(setting, monkeypatch, JAN1); setting("COMIC_FILMS_MONTH", "20"); pace = [3]; monkeypatch.setattr(CF, "week_most", lambda now: pace[0])
+    assert (G.long_kept(JAN1), G.long_kept(T("2027-01-25 06:00")), G.long_kept(T("2027-01-31 06:00"))) == (14, 3, 1)
+    slow = G.month_fit(20, 0, now=JAN1)["long_left"]; pace[0] = 5; assert G.long_kept(JAN1) == 20 and G.month_fit(20, 0, now=JAN1)["long_left"] == slow == 20      # what a count would cost is asked without the pace
+    monkeypatch.setattr(CF, "week_most", lambda now: 1 / 0); assert G.long_kept(JAN1) == 20      # a pace nobody could read keeps the money of every film owed

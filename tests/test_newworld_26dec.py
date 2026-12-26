@@ -36,9 +36,8 @@ def _old_seed(to):
 
 def test_a_memory_that_holds_the_old_plan_ends_up_with_the_new_one(tmp_path, monkeypatch):
     old = tmp_path / "seed"; old.mkdir(); _old_seed(str(old)); st = core.store()
-    with monkeypatch.context() as m:
-        m.setattr(PAL, "SEED_DIR", str(old)); PAL._SEED.clear(); PAL.ensure_seed(st=st)
-    PAL._SEED.clear()
+    new = PAL.SEED_DIR; monkeypatch.setattr(PAL, "SEED_DIR", str(old)); PAL._SEED.clear(); PAL.ensure_seed(st=st)
+    monkeypatch.setattr(PAL, "SEED_DIR", new); PAL._SEED.clear()
     assert PAL.get(_id("owner.cadence_4_a_month"))["status"] == "accepted" and "plain what-if" in PAL.get(_id("owner.not_adopted"))["summary"]
     got = PAL.ensure_seed(st=st)
     assert PAL.seed_issues() == [] and got["added"] == len(ADDED) and got["retired"] == len(RETIRED) and got["updated"] >= len(WAS)

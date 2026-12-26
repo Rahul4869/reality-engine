@@ -39,7 +39,7 @@ export function place(o = {}) {
   const MF = new Kit({ line: 0.8 }); MF.box(2.16, 1.46, 0.08, NAVY, 0, 0, -0.03, { solid: false }).box(2.16, 0.07, 0.05, AMBER, 0, 0.72, 0.01, { solid: false }).box(2.16, 0.07, 0.05, AMBER, 0, -0.72, 0.01, { solid: false }); const mfG = group(0, 1.78, -0.83); counter2G.add(mfG); MF.build(mfG);
   const mirrorG = group(0, 1.78, -0.78); counter2G.add(mirrorG);
   const mirrorShader = { name: 'AirportMirror', uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } }, vertexShader: Reflector.ReflectorShader.vertexShader,
-    fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vUv; void main(){ vec4 b = texture2DProj(tDiffuse, vUv); float l = dot(b.rgb, vec3(0.299, 0.587, 0.114)); float s = clamp((l * 0.26 + 0.32) / max(l, 0.03), 0.72, 3.0); gl_FragColor = vec4(b.rgb * s, 1.0);
+    fragmentShader: `uniform sampler2D tDiffuse; varying vec4 vUv; void main(){ vec4 b = texture2DProj(tDiffuse, vUv); gl_FragColor = vec4(b.rgb * vec3(0.92, 0.96, 1.0), 1.0);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
 }` };
