@@ -488,8 +488,8 @@ def judge(rec, path):
     return CC.verdict(rec, path)
 
 def mend(p, script, ev, wd):
-    """What the check named, alone: a scene is drawn again, a place or a picture bought again (and its scenes drawn again), a line mixed again softer under its voice. Returns how many dB further the bed lies."""
-    under = 0.0; d = os.path.join(wd, "silent.mp4.scenes"); rows = script["rows"]
+    """What the check named, alone: a scene is drawn again (of our stage: the shot it names from a plainer paper, for the same paper gives the same picture), a place or a picture bought again (and its scenes drawn again), a line mixed again softer under its voice. Returns how many dB further the bed lies."""
+    under = 0.0; d = os.path.join(wd, "silent.mp4.scenes"); rows = script["rows"]; anew = False
     def drop(k):
         for n in os.listdir(d) if os.path.isdir(d) else []:
             if n.startswith(f"scene{k:03d}_"): os.remove(os.path.join(d, n))
@@ -503,6 +503,9 @@ def mend(p, script, ev, wd):
             drop(k)
             if staged(script):
                 from whatifs import stagejob as SJ
+                if isinstance(m.get("row"), int):
+                    from whatifs import stagewrite as SW
+                    script["rows"] = rows = SW.plainer(rows, m["row"], script["lines"], script.get("paper"), script.get("rooms") or []); anew = True
                 SJ.again(p, k)
         elif "line" in m: under = 3.0
         elif "place" in m or "picture" in m:
@@ -511,6 +514,9 @@ def mend(p, script, ev, wd):
             _pays(p, f"the picture {x['file']} again", picture_inr(), "pictures"); _sent(p, "pic-" + x["file"][:-4]); buy(p, x, wd); SF._store(p, "pic-" + x["file"][:-4], wd, [x["file"]], {"again": True}); _back_in(p)
             for k, g in enumerate(groups):
                 if any((rows[i].get("place") == key) or f"pic:{i}" == key for i in g): drop(k)
+    if anew:      # the drawing machines read the paper from Drive
+        with open(os.path.join(wd, "script.json"), "w", encoding="utf-8", newline="\n") as f: json.dump(script, f)
+        SF._store(p, "script", wd, ["script.json"])
     return under
 
 
@@ -827,7 +833,7 @@ def make(p, wd, now, have=None):
         p["step"] = "check"; SF._clock(MINUTES["check"]); _pays(p, "a look of its check", look_inr(v["seconds"], most=True), "check")
         _sent(p, "check"); status, ev = judge(rec, made["path"]); ev = dict(ev or {}); p["out"] = None      # 7. the check
         if status == "fail" and ev.get("mend") and int(p.get("rounds") or 0) < mend_rounds(p, v["seconds"]):
-            p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = max(under, mend(p, script, ev, wd)); continue
+            p["rounds"] = int(p.get("rounds") or 0) + 1; _keep(p); under = p["under"] = max(under, mend(p, script, ev, wd)); _keep(p); continue      # kept: the next job may be the one that mixes
         p["verdict"] = [status, {k: ev.get(k) for k in ("why", "faults", "mend", "not_checked", "digest")}]; _back_in(p)
     status, ev = p["verdict"]
     if status == "void":
@@ -839,7 +845,7 @@ def make(p, wd, now, have=None):
     if not os.path.exists(at("film.mp4")) or p.get("filmed") == -1:                                                             # no check of its own: the film is made here, once
         if "film" in have and p.get("filmed") == int(p.get("rounds") or 0): pass
         else:
-            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd)
+            p["step"] = "scenes"; SF._clock(MINUTES["scenes"]); scenes(p, script, v, wd); p["step"] = "sound"; SF._clock(MINUTES["sound"]); made = sound(p, script, v, wd, under)
             dump("comic.json", record(p, script, v, made)); p["filmed"] = int(p.get("rounds") or 0); _keep(p); SF._store(p, "film", wd, ["film.mp4", "comic.json"], {"missed": made["missed"]})
     rec = load("comic.json")                                                                           # 8. the cover, the title, the chapters
     if "covers" in have: cv = [at(f"cover{k + 1}.jpg") for k in range(COVERS)]
@@ -930,7 +936,7 @@ def unsent(now=None):
     now = now or now_utc()
     def ready(r):
         if r.get("status") == SENDING: t = parse_iso(_tried(r["id"]).get("after")); return not t or now >= t
-        return r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass"
+        return r.get("status") == DOOR.NO_VERDICT and DOOR.verdict(r["id"])[0] == "pass" and not (S("COMIC_ON", bool) and DOOR.month_full(KIND, r["id"], now))      # a full month: it waits for the next one, it is not held for good
     return next((r for r in store().rows("Specials") if r.get("kind") == KIND and r.get("format") == FORMAT and not str(r.get("yt_id") or "").strip() and str(r.get("file") or "").startswith("drive:") and ready(r)), None)
 
 def _on_youtube(row, now):
@@ -952,11 +958,12 @@ def _held_up(row, why):
     return {"status": f"HELD ({why})"}
 
 def publish_slot(now):
-    """When the film goes public: the next hour of the plan (manage.next_slots) on a day, US Eastern, that no other long film of ours holds. None = the plan has no day: at once."""
+    """When the film goes public: the next hour of the plan (manage.next_slots) on any day, US Eastern, that lies as far from our other long films as the week's pace asks (three a week: two days, five: one). None = no such day: at once.
+    The cell PUBLISH_DAYS is the old road's, one a week: by it three films a week would have waited for Saturdays (26 Dec 2026)."""
     from whatifs import manage as MG
     took = [parse_iso(_tried(str(r.get("id"))).get("at")) or parse_iso(r.get("ts")) for r in store().rows("Specials") if r.get("kind") == KIND and str(r.get("yt_id") or "").strip()]
-    held = {t.astimezone(MG.ET).date() for t in took if t}
-    return next((iso(t) for t in MG.next_slots(30, after=now) if t.astimezone(MG.ET).date() not in held), None)
+    held = {t.astimezone(MG.ET).date() for t in took if t}; apart = max(1, 7 // max(1, week_most(now)))
+    return next((iso(t) for t in MG.next_slots(30, after=now, days=range(7)) if all(abs((t.astimezone(MG.ET).date() - d).days) >= apart for d in held)), None)
 
 def _went(row, got, wd, public):
     """The film is on YouTube: its row says so, and its cover is set."""
@@ -967,7 +974,7 @@ def _went(row, got, wd, public):
         except Exception as x: log(f"comic film {row['id']} is up; its cover is not: {scrub(x)[:160]}", "WARN", row["id"])
     from whatifs import clickrules as CK
     if CK.on():
-        try: CK.posted(row["id"], got["yt_id"], public=public)
+        try: CK.posted(row["id"], got["yt_id"], parse_iso(_tried(row["id"]).get("at")), public=public)      # from its public hour, not its upload
         except Exception as x: log(f"comic film {row['id']}: its cover will not be judged by itself: {scrub(x)[:120]}", "WARN", row["id"])
     try:      # its own captions, from the clock of its voice (as a set's long film gets them)
         from whatifs import render as RN

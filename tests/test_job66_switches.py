@@ -356,6 +356,37 @@ def test_66_4_a_paid_model_on_a_story_film_s_road_without_a_line_in_the_table_tu
     assert {r["model"] for r in FMD.TABLE} >= {"writer", "gem_pro", "gem_flash", "picture maker", "clip makers", "voice", "sounds and music"}
 
 
+def _row(tag, *cells): return "<tr>\n" + "".join(f"<{tag}>\n{c}\n</{tag}>\n" if c else f"<{tag}></{tag}>\n" for c in cells) + "</tr>\n"
+def test_the_page_with_every_cell_on_its_own_line_is_read_too():
+    """The form Google's own page had on 26 December 2026 for this reader: a table's tags as text, each cell on its own line; before, no end was ever found and the look of the week was spent."""
+    t = "## Models\n<table>\n<thead>\n" + _row("th", "Model", "Release date", "Shutdown date", "Recommended replacement") + "</thead>\n<tbody>\n" + \
+        _row("th", "`judgepro-a`", "June 17, 2025", "December 1, 2026", "`judgeflash-a` (Effective December 9, 2026, the endpoint automatically routes API requests to `judgeflash-a`.)") + \
+        _row("td", "`judgepro-b`", "February 19, 2026", "No shutdown date announced", "") + "</tbody>\n</table>\n"
+    assert DR.ends_of(t, "judgepro-a") == "2026-12-01"
+    assert DR.ends_of(t, "judgepro-b") == ""
+    assert DR.ends_of(t, "judgeflash-a") == ""
+
+_ANSWERS = DR._answers      # the real one-token question (the fixture below puts a stand-in there)
+
+def test_66_2_a_judge_answered_by_another_model_is_followed_by_its_proven_successor(chain, monkeypatch):
+    """Google answers an ended model's id with another model and never says 'not found' (its own page, 26 Dec 2026): the next daily run takes the successor that passed."""
+    from whatifs import judgenext as JN, models as M
+    with _at(day(5)): JN.run(get=DR._get)
+    with _at(day(40)):
+        monkeypatch.setattr(DR, "_answers", _ANSWERS); swapped = {"judgepro-a": "judgepro-z"}
+        def google(role, *a, **k):
+            mid = M.FORCED.ids[role]; M._served(role, mid, swapped.get(mid, mid)); raise M.Truncated("one token")
+        monkeypatch.setattr(M, "_gemini", google)
+        chain.ids = ["judgepro-a", "judgepro-c", "judgepro-d"]; DR.served("gem_pro", "judgepro-a", "judgepro-z"); DR.advance()
+        assert M.model("gem_pro") == "judgepro-c"
+
+def test_66_2_one_strange_answer_moves_no_judge_that_answers_itself_again(chain, monkeypatch):
+    from whatifs import models as M
+    monkeypatch.setattr(DR, "_answers", _ANSWERS)
+    def google(role, *a, **k): M._served(role, M.FORCED.ids[role], M.FORCED.ids[role]); raise M.Truncated("one token")
+    monkeypatch.setattr(M, "_gemini", google)
+    with _at(day(5)): DR.served("gem_pro", "judgepro-a", "judgepro-z"); DR.advance(); assert M.model("gem_pro") == "judgepro-a"
+
 # ------------------------------------------------------------------ part 5: a stock of four finished films, read as an enemy
 from whatifs import shorts2 as SH2, storyshort as STY
 TS = dt.datetime(2027, 1, 12, 9, tzinfo=dt.timezone.utc)
