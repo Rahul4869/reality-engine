@@ -1,0 +1,40 @@
+name: Try
+on:
+  push:
+    branches: ["try/**"]
+permissions:
+  contents: read
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        cmd:
+          - "mkdir -p out; python -m pytest -q tests/test_comicshots.py tests/test_stage_25dec.py tests/test_onepr_g.py tests/test_v12_money.py::test_whole_shorts_pay_exactly_the_seconds_their_plan_said > out/tests.txt 2>&1"
+          - "mkdir -p out fonts; curl -sfL --retry 4 -o fonts/Anton-Regular.ttf https://github.com/google/fonts/raw/main/ofl/anton/Anton-Regular.ttf; curl -sfL --retry 4 -o fonts/Inter-Bold.ttf \"https://github.com/google/fonts/raw/main/ofl/inter/Inter%5Bopsz,wght%5D.ttf\"; python -m pytest -q -vv tests/test_comicshots.py tests/test_stage_25dec.py tests/test_onepr_g.py tests/test_v12_money.py::test_whole_shorts_pay_exactly_the_seconds_their_plan_said > out/tests.txt 2>&1"
+          - "mkdir -p out; (cd whatifs/stage && npm ci --ignore-scripts --no-audit --no-fund) > out/npm.txt 2>&1; du -sh whatifs/stage/node_modules >> out/npm.txt; env WI_NO_SKIPS=1 python -m pytest -q tests/test_cuts_22dec.py tests/test_gaze_27dec.py tests/test_moves4_26dec.py tests/test_push_30dec.py tests/test_scenecut_26dec.py tests/test_stageactors.py tests/test_stageinsert.py tests/test_stageown.py tests/test_stageshot.py tests/test_swing_27dec.py > out/tests.txt 2>&1"
+          - "mkdir -p out; for i in 1 2 3; do python -m pytest -q tests/test_v12_money.py >> out/tests.txt 2>&1; done"
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - uses: ./.github/actions/ffmpeg
+      - run: pip install -q "numpy>=1.26,<2.1" "opencv-python-headless>=4.9,<5" "pillow>=10,<13" "soundfile>=0.12,<0.14" "requests>=2.31,<3" pytest pyyaml python-docx "cryptography>=42,<46" "time-machine>=2.13,<4"
+      - env:
+          CMD: ${{ matrix.cmd }}
+          LIVESIM_SHORT: "1"
+          FILMSIZE: "1"
+        run: |
+          rm .github/workflows/try.yml; mkdir -p out
+          bash -c "$CMD" 2>&1 | tee out/log.txt; exit ${PIPESTATUS[0]}
+      - if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: part-${{ strategy.job-index }}
+          path: out
+          retention-days: 2

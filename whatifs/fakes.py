@@ -633,6 +633,7 @@ def fake_reply(key, prompt):
         return json.dumps({"movement": "offline", "beats": beats})
     if key == "story_retell": return "A young man lies to his grandmother on the telephone. Her tea turns green with each lie. She is angry. He comes home and tells her the truth. I did not understand why there were two cups."
     if key == "story_second": return json.dumps({"lines": [{"n": 3, "say": "You say it."}]})
+    if key == "repair_read": return json.dumps({"harm": "none"})          # K1: the offline second reader finds no harm (the tests plant their own answers)
     if key == "story_view": return json.dumps({k: "yes" for k in ("happened", "wanted", "changed", "cost")})
     if key == "story_odd": return json.dumps({"same": "yes"})
     if key == "story_idea": return json.dumps({"known": "yes", "wait": "yes", "why": ""})
@@ -844,6 +845,9 @@ def fake_reply(key, prompt):
             "description": "What happens if every pillow on Earth floats away at once?\n\nChapters\n\n#science #whatif #space",
             "tags": ["what if", "science"], "pinned_comment": "Would you chase yours?"})
     if key == "vision":
+        if "PAINTED COVER LOOK" in prompt:
+            m = re.search(r"note's words are: ([A-Z0-9 ]+)\.", prompt)
+            return json.dumps({"people": "yes", "clothes": "yes", "sides": "yes", "words": m.group(1).strip() if m else "", "only_words": "yes", "hands": "yes", "feelings": "yes", "mark": "no"})      # the painted cover offline (board L199): the same people, exactly the note's words, unless a test drives the eye
         if "1. shows - does the picture" in prompt: return json.dumps({"shows": True, "clean": True, "why": "fine"})      # PICTURE MEND 15 Dec: the picture eye offline - every picture fine unless a test drives the eye
         if "You are shown the FIRST picture of a short vertical video" in prompt: return json.dumps({"seen": "a wave over the street", "moment": "happening", "size": "over a half"})      # THE BEAT SHEET 22 Dec: the look at picture 1 offline - fine unless a test drives it
         if "Name the four corners of the largest flat" in prompt: return json.dumps({"ground": [[80, 950], [920, 950], [600, 500], [400, 500]]})      # row 20 (23 Dec 2026): the look at a drawn moment's ground offline

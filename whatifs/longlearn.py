@@ -142,6 +142,11 @@ def lessons():
             if "s" in c: out.append((f"film:{key}", f"OUR LONG FILM '{' '.join(str(mine[key].get('title') or '').split())[:80]}' lost most of its viewers at {mmss(c['s'])}" + (f", on the line '{c['line']}'" if c.get("line") else "")
                                      + ". A line of this story that would lose them for the same reason is mended."))
     except Exception as e: log(f"long films: the lessons for the waiting papers were not read: {scrub(e)[:100]}", "WARN")
+    try:
+        from whatifs import lessons as LS
+        held = LS.holding_for_waiting()
+        if held: return (held + out)[:LS.MAX_WAITING_LESSONS]
+    except Exception as e: log(f"long films: lesson book holding lessons were not read: {scrub(e)[:100]}", "WARN")
     return out
 
 
