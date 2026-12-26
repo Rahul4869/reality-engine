@@ -392,3 +392,20 @@ def test_d87_a_thing_may_lie_on_a_put_or_a_wall_and_a_standing_thing_the_set_has
     lines, R = rows87("the office", "office", seen="he sits on a sofa by the window")
     r = ST.norm(a_row(0, who=[dict(a_row(0)["who"][0], spot="lift")], things=[{"what": "note", "at": "printer"}, {"what": "cup", "at": "wall"}]), lines, R, {"hero"})
     at = {t["what"]: t["at"] for t in r["things"]}; assert at["note"] == "printer" and at["sofa"] in ("desk", "printer", "lift", "wall") and "window" not in at and ST.row_faults(r, lines, {"hero"}, R) == []
+
+
+# ------------------------------------------------------------------ JOB 87 F: a film of three places of the words goes through the fake writer and every row fits its set
+def test_f87_a_film_of_office_bus_and_park_has_only_spots_puts_and_walls_of_each_set(tmp_path):
+    where = ("office", "bus", "park"); lines = [dict(l, place=where[min(2, i * 3 // 40)]) for i, l in enumerate(paper())]
+    def shots(prompt):
+        rows = []
+        for l in json.loads(prompt.split("THE LINES\n", 1)[1].split("\n\n")[0]):
+            spot = SR.spots_of(l["place"])[{"hero": 0, "Nina": 1, "boss": 2}.get(l["who"] or "hero", 0)]
+            rows += [a_row(l["i"], w, l, who=[{"person": l["who"] or "hero", "spot": "front_left" if l["i"] % 5 == 0 else spot, "action": "talk", "faces": "you", "face": "calm"}]) for w in (0, 7)]
+        return {"rows": rows}
+    w = Planted(rooms={"rooms": [{"place": p, "set": p} for p in where]}, shots=[shots, shots, shots]); got = run(tmp_path, w, lines=lines)
+    assert hard(got) == [] and [r["set"] for r in got["rooms"]] == list(where) and {r["set"] for r in got["rows"]} == set(where)
+    for r in got["rows"]:
+        e = SR.catalogue()[r["set"]]; assert r["place"] == got["lines"][r["line"]]["place"] == r["set"]
+        assert all(p["spot"] in e["spots"] and (p["to_spot"] is None or p["to_spot"] in e["spots"]) for p in r["who"]), r
+        assert all(t["at"] in set(e["spots"]) | set(e["put"]) | set(e["walls"]) for t in r["things"]), r
