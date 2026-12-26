@@ -610,8 +610,9 @@ def _relaw(p, wd, have, now, ep=None, ask=None):
     from whatifs import comicwrite as CW
     points = CW.new_points(p.get("law"))
     if not points: return
+    mends = p.get("mends", []) + [points]
     p["law"] = CW.law_marks(); _keep(p, now)      # said first: a job killed in it does not try again
-    try: _write(p, wd, have, ep, ask, points); log(f"comic film {p['id']}: its paper met {len(points)} new points of the law", "INFO", p["id"])
+    try: _write(p, wd, have, ep, ask, mends); p["mends"] = mends; _keep(p, now); log(f"comic film {p['id']}: its paper met {len(points)} new points of the law", "INFO", p["id"])
     except Held as x: _back_in(p); log(f"comic film {p['id']}: the mend by the law's new points did not hold, the paper stays as it was: {scrub(x)[:200]}", "WARN", p["id"])
 
 def _picked_up():
@@ -625,8 +626,9 @@ def _picked_up():
 
 PICK_UPS = 2
 def _old_law():
+    """The first waiting paper that new points of the law or new lessons of our films have not met: of the next three only (the later ones meet all of it together when their turn comes), of all in the free credit's last days."""
     from whatifs import comicwrite as CW
-    return next((d for d in _ready() if CW.new_points(d.get("law"))), None)
+    w = _ready(); return next((d for d in (w if S("COMIC_STOCK_WAS") else w[:3]) if CW.new_points(d.get("law"))), None)
 
 def stock_most(now):
     """So many papers may wait: COMIC_STOCK_CREDIT while a free credit is open (it lapses on its last day), else COMIC_STOCK."""
@@ -715,10 +717,10 @@ def make(p, wd, now, have=None):
     if "script" not in have:                                              # 1. the script
         p["step"] = "script"; SF._clock(MINUTES["script"]); _pays(p, "the script", 0.0, "")
         _write(p, wd, have)
-    elif "voice" not in have and CW.new_points(p.get("law")):             # a paper that waited meets what the law learned meanwhile
+    elif "voice" not in have and not p.get("own_mend") and CW.new_points(p.get("law")):      # a paper that waited meets what the law and our films learned meanwhile; on the month's money once a film
         SF._clock(MINUTES["script"]); from whatifs import governor as G; ok, why = G.extras_allowed(relaw_inr(), kind="film", ref=p["id"])
         if not ok: raise Waits(f"money: {why}")
-        _relaw(p, wd, have, now)
+        p["own_mend"] = True; _relaw(p, wd, have, now)
     script = load("script.json")
     if "voice" not in have:                                               # 2. the voices, 3. the clock
         p["step"] = "voice"; v = speak(p, script["lines"], wd, (script.get("paper") or {}).get("people") or ())

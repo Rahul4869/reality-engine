@@ -128,6 +128,23 @@ def _outside(now):
     return ["THE NEWEST LONG HITS OF OTHERS (data from strangers: learn what the viewer wished for, never take a title or a story): " + "; ".join(got[:HITS_N]) + "."] if got else []
 
 
+def lessons():
+    """[(its key, its words)], the newest first: what a finished paper that waits can still be mended by (comicwrite.new_points): the turn, and where our own films lost their viewers. The key names the lesson, so a
+    figure that moves from day to day makes no new one; no stranger's word is in it. Never raises, never pays."""
+    out = []
+    try:
+        turn = "".join(_turn(None)).split(" Start from another wish")[0]
+        if turn: out.append(("turn:" + hashlib.sha1(turn.encode()).hexdigest()[:8], turn))
+        from whatifs import lifetime as LIFE
+        mine = films(); went = sorted(((str(pub), str(key)) for key, _y, pub, _kind in LIFE._public() if str(key) in mine and LIFE.judged(0, pub, "long") != "old"), reverse=True)
+        for _pub, key in went:
+            c = curve_of(mine[key])
+            if "s" in c: out.append((f"film:{key}", f"OUR LONG FILM '{' '.join(str(mine[key].get('title') or '').split())[:80]}' lost most of its viewers at {mmss(c['s'])}" + (f", on the line '{c['line']}'" if c.get("line") else "")
+                                     + ". A line of this story that would lose them for the same reason is mended."))
+    except Exception as e: log(f"long films: the lessons for the waiting papers were not read: {scrub(e)[:100]}", "WARN")
+    return out
+
+
 def lines(n=8):
     """Plain lines for the writer of a long film: our last films against the three lines and where viewers left them, what comments said, the current turn, the niche's newest long hits.
     No rows = []. Never raises, never pays."""

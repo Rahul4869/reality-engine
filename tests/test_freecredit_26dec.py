@@ -91,11 +91,14 @@ def test_the_new_points_of_the_law_are_the_lines_it_did_not_have(monkeypatch):
 
 def test_a_paper_is_mended_once_by_the_new_points_and_only_then_its_shots_are_asked_again(tmp_path):
     first = Writer(); a = CW.run(IDEA, "C4", ask=first, spent=lambda ep: 0.0, work=str(tmp_path))
-    same = Writer(laws=lambda p: {"lines": []}); b = CW.run(IDEA, "C4", ask=same, spent=lambda ep: 0.0, work=str(tmp_path), points=["C. the kettle is red"])
+    same = Writer(laws=lambda p: {"lines": []}); b = CW.run(IDEA, "C4", ask=same, spent=lambda ep: 0.0, work=str(tmp_path), points=[["C. the kettle is red"]])
     assert steps(same) == ["laws"] and b["lines"] == a["lines"] and b["rows"] == a["rows"], "nothing broke a point: nothing else is asked"
     def red(p): assert "C. the kettle is blue" in p; l = json.loads(p.split("THE LINES\n", 1)[1].split("\n\n")[0])[5]; l.pop("i"); return {"lines": [{"i": 5, "to": [dict(l, say="the man sets the blue kettle near window 5 and waits")]}]}
-    w = Writer(laws=red); c = CW.run(IDEA, "C4", ask=w, spent=lambda ep: 0.0, work=str(tmp_path), points=["C. the kettle is blue"])
+    w = Writer(laws=red); c = CW.run(IDEA, "C4", ask=w, spent=lambda ep: 0.0, work=str(tmp_path), points=[["C. the kettle is blue"]])
     assert steps(w) == ["laws", "shots", "shots", "shots"] and "blue kettle" in c["lines"][5]["say"] and os.path.exists(tmp_path / "shots1.json")
+    def far(p): assert "D. the window is far" in p and "blue kettle" in p; l = json.loads(p.split("THE LINES\n", 1)[1].split("\n\n")[0])[7]; l.pop("i"); return {"lines": [{"i": 7, "to": [dict(l, say=l["say"].replace("window", "far window"))]}]}
+    w = Writer(laws=far); d = CW.run(IDEA, "C4", ask=w, spent=lambda ep: 0.0, work=str(tmp_path), points=[["C. the kettle is blue"], ["D. the window is far"]])
+    assert steps(w) == ["laws", "shots", "shots", "shots"] and "blue kettle" in d["lines"][5]["say"] and "far window" in d["lines"][7]["say"], "a second mend goes on from the first one, which is not paid again"
 
 
 # ------------------------------------------------------------------ the film's side: the credit's id, the picked-up job, the mend before the voices
@@ -145,12 +148,33 @@ def test_a_paper_that_kills_its_job_each_time_is_given_up(road, setting, monkeyp
 def test_a_waiting_paper_meets_the_new_law_once_before_its_voices(road, setting, monkeypatch):
     setting("COMIC_ON", "FALSE"); lane(monkeypatch); got = writes(monkeypatch); monkeypatch.setattr(CW, "law", lambda: "A. one"); CF.write_ahead(NOW); assert paper()[0][1]["law"] == CW.law_marks()
     monkeypatch.setattr(CW, "law", lambda: "A. one\nB. two"); setting("COMIC_ON", "TRUE"); r = CF.run(NOW + dt.timedelta(days=1)); assert r["ok"], r
-    assert [g["points"] for g in got] == [[], ["B. two"]] and got[1]["ep"] == r["id"] and [c[0] for c in road.calls].index("voice") == 0
+    assert [g["points"] for g in got] == [[], [["B. two"]]] and got[1]["ep"] == r["id"] and [c[0] for c in road.calls].index("voice") == 0
 
 def test_on_the_credit_the_waiting_papers_are_mended_while_the_stock_is_full(road, setting, monkeypatch):
     setting("COMIC_ON", "FALSE"); setting("COMIC_STOCK", "1"); setting("COMIC_STOCK_CREDIT", "1"); lane(monkeypatch); got = writes(monkeypatch); monkeypatch.setattr(CW, "law", lambda: "A. one"); CF.write_ahead(NOW); assert not CF.ahead_due(NOW)
     monkeypatch.setattr(CW, "law", lambda: "A. one\nB. two"); assert CF.ahead_due(NOW); CF.write_ahead(NOW); CF.write_ahead(NOW)
-    assert [g["points"] for g in got] == [[], ["B. two"]] and got[1]["ep"].startswith("CRD-story-") and got[1]["ep"] != got[0]["ep"] and not CF.ahead_due(NOW) and paper()[0][1]["step"] == "ready"
+    assert [g["points"] for g in got] == [[], [["B. two"]]] and got[1]["ep"].startswith("CRD-story-") and got[1]["ep"] != got[0]["ep"] and not CF.ahead_due(NOW) and paper()[0][1]["step"] == "ready"
+
+def taught(monkeypatch, *ids):
+    from whatifs import longlearn as LL
+    monkeypatch.setattr(LL, "lessons", lambda: [(f"film:{k}", f"OUR LONG FILM {k} lost its viewers at 3:58.") for k in ids])
+
+def test_a_lesson_of_our_films_mends_the_waiting_papers_and_no_new_lesson_asks_nothing(road, setting, monkeypatch):
+    """Help desk 4, 26 Dec: the law changes by a merge alone, what the films taught comes every week."""
+    setting("COMIC_ON", "FALSE"); setting("COMIC_STOCK", "1"); setting("COMIC_STOCK_CREDIT", "1"); lane(monkeypatch); got = writes(monkeypatch); taught(monkeypatch, "A"); CF.write_ahead(NOW); assert len(got) == 1 and not CF.ahead_due(NOW)
+    taught(monkeypatch, "B", "A"); assert CF.ahead_due(NOW); CF.write_ahead(NOW); CF.write_ahead(NOW); assert [g["points"] for g in got[1:]] == [[["OUR LONG FILM B lost its viewers at 3:58."]]] and not CF.ahead_due(NOW)
+    taught(monkeypatch, "F", "E", "D", "C", "B", "A"); CF.write_ahead(NOW); CF.write_ahead(NOW)
+    assert len(got) == 3 and [len(b) for b in got[2]["points"]] == [1, 3] and "FILM F" in got[2]["points"][1][0] and "FILM C" not in str(got[2]["points"]), "the first mend stands, the three newest lessons go into the second"
+
+def test_on_the_months_money_a_film_is_mended_once_at_most(road, setting, monkeypatch):
+    setting("COMIC_ON", "FALSE"); lane(monkeypatch); got = writes(monkeypatch); taught(monkeypatch, "A"); CF.write_ahead(NOW); taught(monkeypatch, "B", "A"); setting("COMIC_ON", "TRUE")
+    def no_voice(*a, **k): raise SF.Waits("the voices wait")
+    was = CF.speak; monkeypatch.setattr(CF, "speak", no_voice); CF.run(NOW + dt.timedelta(days=1)); assert len(got) == 2
+    taught(monkeypatch, "C", "B", "A"); monkeypatch.setattr(CF, "speak", was); r = CF.run(NOW + dt.timedelta(days=2)); assert r["ok"] and len(got) == 2, (r, got)
+
+def test_only_the_next_three_papers_are_mended_until_the_credits_last_days(road, setting, monkeypatch):
+    seen = []; monkeypatch.setattr(CF, "_ready", lambda: [{"id": k, "law": [] if k == "p4" else CW.law_marks()} for k in ("p1", "p2", "p3", "p4")])
+    assert CF._old_law() is None; setting("COMIC_STOCK_WAS", "24"); assert CF._old_law()["id"] == "p4"
 
 def test_a_mend_that_does_not_hold_leaves_the_paper_as_it_was(road, setting, monkeypatch):
     setting("COMIC_ON", "FALSE"); lane(monkeypatch); monkeypatch.setattr(CW, "law", lambda: "A. one"); writes(monkeypatch); CF.write_ahead(NOW); was = CW.run

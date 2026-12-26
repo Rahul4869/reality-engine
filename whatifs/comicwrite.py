@@ -341,15 +341,26 @@ def law():
     return SS._file(LAW)
 
 
-def law_marks():
-    """A short mark of each point (line) of the law: what a paper was written to."""
+def _points():
+    """([the points (lines) of the law], [what our films taught, the newest first]), each as (its mark, its words)."""
     import hashlib
-    return [hashlib.sha1(x.strip().encode()).hexdigest()[:8] for x in law().splitlines() if x.strip()]
+    from whatifs import longlearn as LL
+    m = lambda x: hashlib.sha1(x.encode()).hexdigest()[:8]
+    return [(m(x.strip()), x.strip()) for x in law().splitlines() if x.strip()], [(m(k), x) for k, x in LL.lessons()]
+
+
+def law_marks():
+    """A short mark of each point of the law and of each lesson of our films: what a paper was written to."""
+    return [m for part in _points() for m, _x in part]
 
 
 def new_points(marks):
-    """The points of today's law that were not in the law of these marks. None = the paper does not say what it was written to: nothing is new."""
-    return [] if marks is None else [x.strip() for x, m in zip([x for x in law().splitlines() if x.strip()], law_marks()) if m not in marks]
+    """The points of today's law, and at most LESSONS_A_MEND of our films' lessons (the newest), that these marks do not hold. None = the paper does not say what it was written to: nothing is new."""
+    if marks is None: return []
+    law_, taught = _points(); return [x for m, x in law_ if m not in marks] + [x for m, x in taught if m not in marks][:LESSONS_A_MEND]
+
+
+LESSONS_A_MEND = 3
 
 
 def _door(role, prompt, system="", max_tokens=6000, episode=None, step=""):
@@ -871,8 +882,8 @@ def laws_step(lines, chapters, faults, purse, ask, book, key="laws", order=LAWS_
 
 def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=None, next_title="", tries=(1, 1), points=()):
     """Steps 2 to 8: (paper, lines, chapters, book, purse). Held when the money has no room, a reply cannot be read twice, the strangers still disagree after one mend,
-    or the lines still break a count after step 8 (before the shot table is paid for). tries = so many spines and wordings (best). points = a finished paper meets these new points of the law once: only
-    when a line changed are the steps after it asked again."""
+    or the lines still break a count after step 8 (before the shot table is paid for). tries = so many spines and wordings (best). points = the mends of a finished paper, one list of
+    new points each: it meets each list once, on top of the mends before it; only when a line changed are the steps after it asked again."""
     ask = ask or _door; purse = Purse(ep, spent, keep, stop); book = Book(ep, work)
     lost = last_losses(); spine = best("spine", tries[0], lambda k, made: spine_step(idea, purse, ask, book, lost, k, made), tell, purse, ask, book); two = strangers_step(spine, purse, ask, book, "strangers")
     notes = named(spine, two)
@@ -883,15 +894,14 @@ def write(idea, ep, ask=None, spent=None, keep=KEEP_INR, stop=STOP_INR, work=Non
     lines = weak_step(lines, purse, ask, book)
     said = []; lines, bored, wrong = readers_step(lines, purse, ask, book, said)
     lines = bored_step(lines, bored, wrong, purse, ask, book, said)
-    mends = [""] * (REPAIRS + (CREDIT_REPAIRS if max(tries) > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
-    for n, new in enumerate(mends + ["points"] + mends if points else mends):
+    mends = range(REPAIRS + (CREDIT_REPAIRS if max(tries) > 1 or book.has(f"laws{REPAIRS + 1}") else 0))
+    for n, new in [x for new in [None, *points] for x in ([(0, new)] if new else []) + [(k, None) for k in range(len(mends))]]:
         if new:
             import hashlib
-            was = lines; tag = "p" + hashlib.sha1("\n".join(points).encode()).hexdigest()[:8] + "_"
-            lines, chapters = laws_step(lines, chapters, list(points), purse, ask, book, tag + "points", POINTS_ASK)
-            if lines == was: break
-            book.tag = tag; continue
-        n %= len(mends) + 1
+            was = lines; tag = "p" + hashlib.sha1("\n".join(new).encode()).hexdigest()[:8] + "_"
+            lines, chapters = laws_step(lines, chapters, list(new), purse, ask, book, tag + "points", POINTS_ASK)
+            if lines != was: book.tag += tag
+            continue
         broken = FL.faults(FL.named(lines), "long") + sound_faults(lines) + tail_faults(lines)
         if not broken: continue
         lines, chapters = laws_step(lines, chapters, broken, purse, ask, book, "laws" + (str(n + 1) if n else ""))

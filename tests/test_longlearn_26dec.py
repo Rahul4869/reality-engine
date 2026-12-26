@@ -199,6 +199,17 @@ def test_no_rows_no_lines():
     assert LL.lines() == []
 
 
+def test_a_lesson_is_the_same_lesson_tomorrow_whatever_its_views(monkeypatch):
+    """What a waiting paper is mended by: where our own films lost their viewers and the turn; no figure that moves from day to day makes it new, no stranger's word is in it."""
+    from whatifs import longlearn as LL
+    assert LL.lessons() == []
+    _film("SF1", 5 * D, stranger=json.dumps({"curve": {"7": {"s": 238, "lost": 20.0, "line": "then the bus does not stop"}}})); _life("SF1", 640, age=5 * D); _film("SF2", 4 * D, stranger=json.dumps({"curve": {"3": {"few": 12}}}))
+    _comments(monkeypatch, {"yt_SF1": [_comment("c1", "I wanted the driver to wave back at the end", 9)]}); TURN._keep("long_line", "THE TURN: open it another way. Start from another wish than theirs (tea).")
+    with time_machine.travel(NOW, tick=False): got = LL.lessons()
+    with time_machine.travel(NOW + 2 * D, tick=False): later = LL.lessons()
+    text = " ".join(t for _k, t in got); assert got == later and len(got) == 2 and "3:58" in text and "bus does not stop" in text and "open it another way" in text and "another wish" not in text and "wave back" not in text and "640" not in text, got
+
+
 def test_the_writer_reads_our_films_the_turn_the_comments_and_the_long_hits_of_others(monkeypatch):
     from whatifs import longlearn as LL
     _film("SF1", 5 * D, stranger=json.dumps({"curve": {"7": {"s": 238, "lost": 20.0, "line": "then the bus does not stop"}}})); _life("SF1", 640, age=5 * D)
