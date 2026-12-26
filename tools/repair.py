@@ -20,7 +20,7 @@ PROTECTED = ("whatifs/qc.py", "whatifs/storyclear.py", "whatifs/freepics.py", "w
              # desk I1 (22 Dec 2026): what judges, buys and publishes a Short today - the door to the public and its judges, the text and file gates, the sellers and samples, the counts, his money tap
              "whatifs/publicdoor.py", "whatifs/filmjudge.py", "whatifs/stillsproof.py", "whatifs/topicgate.py", "whatifs/stranger.py", "whatifs/shortab.py", "whatifs/shorthook.py", "whatifs/slop.py",
              "whatifs/similarity.py", "whatifs/launch.py", "whatifs/specials.py", "whatifs/spinoff.py", "whatifs/push.py", "whatifs/makeup.py", "whatifs/settle.py", "whatifs/allin.py", "whatifs/sellers.py",
-             "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py",
+             "whatifs/samples.py", "whatifs/samplekinds.py", "whatifs/eleven.py", "whatifs/drift.py", "whatifs/judgenext.py", "whatifs/filmmodels.py",
              # Job 63 (24 Dec 2026): what tests/test_job63_repairs.py COMPUTES from the source (PAYS below): every file in whatifs/ that buys, holds a price or a ceiling,
              # writes to the public, deletes, judges a film or reads a key
              "whatifs/anim.py", "whatifs/badrule.py", "whatifs/bakeoff.py", "whatifs/beat.py", "whatifs/breakout.py", "whatifs/caretaker.py", "whatifs/carousel.py", "whatifs/cli.py", "whatifs/clickrules.py", "whatifs/clipsound.py",
