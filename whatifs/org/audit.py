@@ -15,6 +15,7 @@ FACT_TABS = {
     "Feature_Ledger": ("feature", "status"),
     "Release_Sheet": ("id", "platform", "kind", "state", "receipts", "tries"),
     "Features": ("week", "class", "source_date", "action"),      # CR-2C (R13.4): the feature watch's newest dated notes
+    "Plan_Facts": ("day", "pair", "plan", "fact", "done"),       # 26 Dec 2026: what the daily check of plan and facts did
 }
 DECISION_COLS = ("key", "old", "new", "state", "effect_before", "effect_after", "observed", "scored")      # K1
 MAX_FINDINGS = 5
@@ -59,6 +60,7 @@ def facts(now=None, st=None):
     rel = st.rows("Release_Sheet"); one = str(rel[-1].get("id") or "") if rel else ""      # ONE release end to end: the newest row's id, every platform and its receipts
     out["Release_Sheet"] = [_pick(r, FACT_TABS["Release_Sheet"]) for r in rel if one and str(r.get("id") or "") == one][:8]
     out["Features"] = [_pick(r, FACT_TABS["Features"]) for r in st.rows("Features") if r.get("source_date")][-5:]
+    out["Plan_Facts"] = [_pick(r, FACT_TABS["Plan_Facts"]) for r in st.rows("Plan_Facts")[-30:]]
     out["last_audit"] = [_pick(r, DECISION_COLS) for r in st.rows("Decisions") if r.get("rule") == "AUDIT"][-10:]      # the findings with C's answers (observed)
     return out
 

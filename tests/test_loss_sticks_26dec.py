@@ -12,7 +12,7 @@ def _strict(d, **kw): return CW.read_spine(json.loads(json.dumps(d)), strict=Tru
 def points(): return {int(l.split(".")[0]): l for l in SS._file("LONG_LAW.md").split("THE ARC AND THE ENDS", 1)[1].splitlines() if l[:1].isdigit()}
 
 def test_the_law_says_it_in_the_writers_words():
-    pt = points(); assert list(pt) == list(range(1, 33))
+    pt = points(); assert list(pt) == list(range(1, 34))
     for n, w in ((8, "turns the first one round"), (17, "sentence one = the power at work on a thing of yours"), (17, "sentence two = a number or a second blow that makes one smile"), (25, "an everyday thing and an exact number"),
                  (25, "ONE mechanical catch"), (26, "a named rival and a named loved one"), (27, "gives up the win"), (28, "never gets back"), (28, "He gets the person instead"), (29, "worth being selfish about"), (29, "ten years"),
                  (30, "never bad luck"), (31, "same kind of loss")): assert w in pt[n], (n, w)
